@@ -5,11 +5,9 @@ A tool that runs past its time budget is retried exactly once.
 Only a second timeout under free headroom is a tooling failure
 the checks can ask about; a timeout on a busy machine waits
 instead.
-A headless session has no one to ask, so it never emits the ask.
 A deferred tool scores pessimistically and never holds a commit.
 """
 
-import os
 import subprocess
 import time
 from dataclasses import dataclass
@@ -79,8 +77,6 @@ GENUINE_TIMEOUTS_ALLOWED = 2
 # the load past the headroom limit itself must still end.
 MAX_ATTEMPTS = 3
 ASK_CHOICES = ("fix now", "defer")
-ENTRYPOINT_VARIABLE = "CLAUDE_CODE_ENTRYPOINT"
-INTERACTIVE_ENTRYPOINT = "cli"
 
 HEADROOM_SCRIPT = Path(__file__).resolve().parent.parent / "check-machine-headroom.sh"
 
@@ -102,23 +98,22 @@ def machine_has_headroom():
     return run_command([str(HEADROOM_SCRIPT)]).returncode == 0
 
 
-def measure_language_entry_or_ask(declaration, file_path, tool_map, environ=None):
+def measure_language_entry_or_ask(declaration, file_path, tool_map):
     """`{"language", "ask", "measurements"}` for one changed
     code file.
 
     A file no language entry claims yields an ask, naming its
     extension as the tool to fix, and no measurements. Once
-    that extension is deferred in `tool_map`'s batch, or when
-    no session can ask (see `session_can_ask`), the file is
-    listed as not measured and scored pessimistically. With no
-    `tool_map` there is no deferral list to read, so it never
-    asks.
+    that extension is deferred in `tool_map`'s batch, the file
+    is listed as not measured and scored pessimistically. With
+    no `tool_map` there is no deferral list to read, so it
+    never asks.
     """
     try:
         return {"language": language_for_file(declaration, file_path), "ask": None, "measurements": []}
     except NoLanguageEntryError as error:
         tool = f"language entry ({Path(file_path).suffix})"
-        ask = tool_map and ask_or_defer(tool_map, tool, "language_entry", str(error), environ)
+        ask = tool_map and ask_unless_deferred(tool_map, tool, "language_entry", str(error))
         if ask:
             return {"language": None, "ask": ask, "measurements": []}
         return {"language": None, "ask": None, "measurements": [unmeasured_file_measurement(file_path)]}
@@ -178,18 +173,15 @@ def function_tool_failure_records(target, metrics, error, coverage_run):
 
     The ask joins `coverage_run.asks`, once per tool however
     many files it failed on. It is None once the tool is
-    deferred in the batch or when no session can ask. It needs
-    a tool map: the caller re-raises `error` when there is
-    none.
+    deferred in the batch. It needs a tool map: the caller
+    re-raises `error` when there is none.
     """
     _ask_once(coverage_run, error.tool, "function metrics", str(error))
     return [_deferred_function_metric(target, metric) for metric in metrics]
 
 
 def _ask_once(coverage_run, tool, metric, reason):
-    ask = ask_or_defer(
-        coverage_run.tool_map, tool, metric, reason, coverage_run.environ
-    )
+    ask = ask_unless_deferred(coverage_run.tool_map, tool, metric, reason)
     if ask:
         add_ask_once(coverage_run, ask)
 
@@ -215,18 +207,6 @@ def static_tool_failure_records(target, metric, error, coverage_run):
     return [
         deferred_flagged_measurement(target, metric, 1, STATIC_METRIC_LIMIT)
     ]
-
-
-def session_can_ask(environ=None):
-    """False when the entry point is set and is not the
-    interactive CLI.
-
-    A headless run (`claude -p` sets `sdk-cli`) has no human to
-    ask, so the variable decides, not the agent. Unset means a
-    session can ask. `environ` defaults to os.environ.
-    """
-    entry_point = (os.environ if environ is None else environ).get(ENTRYPOINT_VARIABLE)
-    return entry_point is None or entry_point == INTERACTIVE_ENTRYPOINT
 
 
 def tooling_ask(tool, metric, reason):
@@ -256,16 +236,6 @@ def ask_unless_deferred(tool_map, tool, metric, reason):
     if tool in tool_map.entry()["deferred"]:
         return None
     return tooling_ask(tool, metric, reason)
-
-
-def ask_or_defer(tool_map, tool, metric, reason, environ=None):
-    """A tooling ask, or None when `tool` is deferred.
-
-    It asks in a headless session too, since main fixes the
-    tool there as well. None means the caller scores the metric
-    pessimistically.
-    """
-    return ask_unless_deferred(tool_map, tool, metric, reason)
 
 
 def holds_commit(records):

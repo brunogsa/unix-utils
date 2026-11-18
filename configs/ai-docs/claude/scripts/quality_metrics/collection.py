@@ -23,7 +23,7 @@ from quality_metrics.coverage_result import (
 )
 from quality_metrics.dependencies import head_tree
 from quality_metrics.dependency_trees import is_clean_checkout_of
-from quality_metrics.failures import TimeoutPolicy, add_ask_once, ask_or_defer
+from quality_metrics.failures import TimeoutPolicy, add_ask_once, ask_unless_deferred
 from quality_metrics.go_coverage import collect_go
 from quality_metrics.javascript_coverage import collect_javascript, declares_npm_test
 from quality_metrics.python_coverage import collect_python
@@ -76,8 +76,8 @@ class CoverageRun:
     tool that crashed, timed out or wrote no coverage data, runs
     the global collector.
 
-    A failing global collector asks (or defers on the spot in a
-    session that cannot ask) and reads as deferred coverage.
+    A failing global collector asks, unless the batch already
+    deferred it, and reads as deferred coverage.
     Failing tests are a red build.
 
     A repo jest run whose related e2e or integration specs
@@ -107,7 +107,6 @@ class CoverageRun:
     base_ref: Optional[str] = None
     head_ref: Optional[str] = None
     policy: Optional[TimeoutPolicy] = None
-    environ: Optional[dict] = None
     changed_files: dict = field(default_factory=dict)
     reclaim_leaked_processes: Optional[Callable[[Path], dict]] = None
     leaked_processes: Optional[dict] = field(default=None, init=False)
@@ -176,13 +175,12 @@ class CoverageRun:
 
         The caller scores deferred coverage however the ask
         ends. No ask is raised with no tool map to ask through,
-        or once the ask is deferred, on the spot or earlier in
-        the batch.
+        or once the ask is deferred earlier in the batch.
         """
         if self.tool_map is None:
             return
         reason = failed_specs_reason(failed_specs)
-        ask = ask_or_defer(self.tool_map, tool, "coverage", reason, self.environ)
+        ask = ask_unless_deferred(self.tool_map, tool, "coverage", reason)
         if ask is not None:
             add_ask_once(self, {**ask, "failed_specs": list(failed_specs)})
 
@@ -237,7 +235,7 @@ class CoverageRun:
             return NO_COVERAGE_DATA
         if self.tool_map is None:
             raise error
-        ask = ask_or_defer(self.tool_map, tool, "coverage", str(error), self.environ)
+        ask = ask_unless_deferred(self.tool_map, tool, "coverage", str(error))
         if ask is not None:
             self.asks.append(ask)
         return DEFERRED_COVERAGE

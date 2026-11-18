@@ -243,12 +243,12 @@ class TestE2eSpecsThatFailOrCannotRun:
         assert failed["spec"] == "pkg/test/checkout.e2e.spec.js"
         assert "timed out" in failed["reason"]
 
-    def test_should_raise_one_tooling_ask_naming_the_failed_e2e_spec_when_the_session_can_ask(
+    def test_should_raise_one_tooling_ask_naming_the_failed_e2e_spec_while_jest_is_not_deferred(
         self, tmp_path, jest_stub
     ):
         repo = make_repo(tmp_path, fees_workspace(""))
         jest_stub(e2e_fails=True)
-        coverage_run = coverage_run_for(repo, tmp_path, environ={}, changed_files={"src/fees.js": "js"})
+        coverage_run = coverage_run_for(repo, tmp_path, changed_files={"src/fees.js": "js"})
         target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
 
         coverage_records_of(tmp_path, target, coverage_run)
@@ -266,7 +266,7 @@ class TestE2eSpecsThatFailOrCannotRun:
     ):
         repo = make_repo(tmp_path, fees_workspace(""))
         jest_stub(e2e_fails=True)
-        coverage_run = coverage_run_for(repo, tmp_path, environ={}, changed_files={"src/fees.js": "js"})
+        coverage_run = coverage_run_for(repo, tmp_path, changed_files={"src/fees.js": "js"})
         target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
 
         records = coverage_records_of(tmp_path, target, coverage_run)
@@ -278,7 +278,7 @@ class TestE2eSpecsThatFailOrCannotRun:
     ):
         repo = make_repo(tmp_path, fees_workspace(""))
         jest_stub(e2e_fails=True)
-        coverage_run = coverage_run_for(repo, tmp_path, environ={}, changed_files={"src/fees.js": "js"})
+        coverage_run = coverage_run_for(repo, tmp_path, changed_files={"src/fees.js": "js"})
         tool_map = coverage_run.tool_map
         record_deferred_tool(tool_map.repo, tool_map.base_sha, "jest", tool_map.session_id, tool_map.map_dir)
         target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")

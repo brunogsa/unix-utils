@@ -1,9 +1,9 @@
 """A changed code file no language entry claims never reads
 clean.
 
-The CLI asks about it when a session can ask, and scores it as
-not measured otherwise, so skipping a language is no way around
-the gate.
+The CLI asks about it until the batch defers its extension, and
+scores it as not measured from then on, so skipping a language
+is no way around the gate.
 """
 
 import json
@@ -96,11 +96,10 @@ def test_should_score_an_unclaimed_code_file_pessimistically_once_its_extension_
     record_deferred_tool(repo, head_of(repo), "language entry (.rb)", SESSION_ID, tmp_path)
     declaration_path = tmp_path / "declaration.yaml"
     declaration_path.write_text(NO_RUBY_DECLARATION_TEXT)
-    env = {**stubbed_env(), "CLAUDE_CODE_ENTRYPOINT": "cli"}
 
     result = run_measure(
         repo, declaration_path, "--files", "lib/convert.rb",
-        *session_arguments(tmp_path), env=env,
+        *session_arguments(tmp_path), env=stubbed_env(),
     )
 
     report = json.loads(result.stdout)

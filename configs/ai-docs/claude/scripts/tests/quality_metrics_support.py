@@ -146,8 +146,7 @@ def stubbed_env():
     GIT_ENV froze its PATH at import, so a stub installed by
     `install_stub_tool` is only on os.environ's PATH.
     """
-    return {**os.environ, **GIT_ENV, "PATH": os.environ["PATH"],
-            "CLAUDE_CODE_ENTRYPOINT": "cli"}
+    return {**os.environ, **GIT_ENV, "PATH": os.environ["PATH"]}
 
 
 class NothingDeferredToolMap:

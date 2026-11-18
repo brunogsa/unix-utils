@@ -188,7 +188,6 @@ def test_should_ask_about_a_function_tool_that_timed_out_twice(
     make_function_tool_time_out(monkeypatch)
     declaration_path = tmp_path / "declaration.yaml"
     declaration_path.write_text(DECLARATION_TEXT)
-    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
     monkeypatch.chdir(repo)
     monkeypatch.setattr(
         collection, "TimeoutPolicy",

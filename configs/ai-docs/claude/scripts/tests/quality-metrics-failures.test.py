@@ -51,7 +51,6 @@ from quality_metrics.touched import Target, touched_files_since
 MEASURED_COMPLEXITY = {"metric": "complexity", "value": 7}
 
 SESSION_ID = "session-4c9e21"
-INTERACTIVE_SESSION = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
 
 
 def timing_out_then(outcomes, timeouts_seen):
@@ -217,11 +216,11 @@ def test_should_list_a_file_with_no_language_entry_as_not_measured_and_scored_pe
     declaration = python_only_declaration(tmp_path)
 
     before_defer = measure_language_entry_or_ask(
-        declaration, "lib/convert.rb", tool_map, environ=INTERACTIVE_SESSION
+        declaration, "lib/convert.rb", tool_map
     )
     record_deferred_tool(repo, base_sha, "language entry (.rb)", SESSION_ID, tmp_path)
     after_defer = measure_language_entry_or_ask(
-        declaration, "lib/convert.rb", tool_map, environ=INTERACTIVE_SESSION
+        declaration, "lib/convert.rb", tool_map
     )
 
     assert before_defer["ask"]["tool"] == "language entry (.rb)"
@@ -292,15 +291,11 @@ def test_should_emit_an_ask_for_a_missing_or_crashing_global_tool_and_score_cove
     install_global_collector(
         monkeypatch, global_calls, error=ToolError("c8 crashed with a traceback")
     )
-    first_run = CoverageRun(
-        repo, lazy_tool_map_with_detectors(repo, tmp_path), environ=INTERACTIVE_SESSION
-    )
+    first_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path))
 
     first_records = coverage_records_of(tmp_path, target, first_run)
     record_deferred_tool(repo, base_sha, "c8", SESSION_ID, tmp_path)
-    later_run = CoverageRun(
-        repo, lazy_tool_map_with_detectors(repo, tmp_path), environ=INTERACTIVE_SESSION
-    )
+    later_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path))
     later_records = coverage_records_of(tmp_path, target, later_run)
 
     assert first_run.asks[0]["tool"] == "c8"
@@ -323,9 +318,7 @@ def test_should_emit_an_ask_when_a_passing_global_coverage_run_writes_no_data(tm
     target = Target(repo / "src/cart.js", "js", None, repo_path="src/cart.js")
     install_stub_tool(tmp_path, monkeypatch, "jest", JEST_CRASH_STUB)
     install_stub_tool(tmp_path, monkeypatch, "c8", "#!/bin/sh\nexit 0\n")
-    coverage_run = CoverageRun(
-        repo, lazy_tool_map_with_detectors(repo, tmp_path), environ=INTERACTIVE_SESSION
-    )
+    coverage_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path))
 
     records = coverage_records_of(tmp_path, target, coverage_run)
 
@@ -345,9 +338,7 @@ def test_should_ask_about_the_global_tool_when_the_repo_jest_is_not_installed_an
     install_global_collector(
         monkeypatch, [], error=ToolError("c8 crashed with a traceback")
     )
-    coverage_run = CoverageRun(
-        repo, lazy_tool_map_with_detectors(repo, tmp_path), environ=INTERACTIVE_SESSION
-    )
+    coverage_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path))
 
     coverage_records_of(tmp_path, target, coverage_run)
 

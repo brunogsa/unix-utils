@@ -92,7 +92,6 @@ class TestMissingTool:
         (repo / "cart.py").write_text(UNUSED_IMPORT_MODULE)
         (tmp_path / "maps").mkdir()
         monkeypatch.chdir(repo)
-        monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
         return repo
 
     def test_should_flag_unused_code_pessimistically_and_ask_when_ruff_is_missing(
