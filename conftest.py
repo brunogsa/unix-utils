@@ -1,14 +1,17 @@
 """Show pytest's operand diff for failed asserts in this repo's
 `<stem>.test.py` suites.
 
-Under `--import-mode=importlib` pytest imports `x.test.py` as
-the module "x_test" (dots become underscores). Its assertion-
-rewrite hook then looks for `x_test.py` beside it, finds none,
-and leaves the asserts unrewritten: a failure prints a bare
+Under `--import-mode=importlib` pytest names a module from its
+path under the rootdir, dots between the parts: `x.test.py` at
+the rootdir is "x_test", and `a/b/x.test.py` is "a.b.x_test"
+(dots in the stem become underscores). Its assertion-rewrite
+hook then looks for `x_test.py` beside it, finds none, and
+leaves the asserts unrewritten: a failure prints a bare
 AssertionError.
 
-This finder resolves "x_test" to `x.test.py` and hands that
-file to pytest's own rewrite hook.
+This finder matches the last dotted part of the module name
+("x_test") to the `x.test.py` in the directory pytest searches,
+and hands that file to pytest's own rewrite hook.
 """
 
 import importlib.util
@@ -34,7 +37,7 @@ def find_dotted_test_file(directories, module_name):
     `module_name`, or None."""
     for directory in directories:
         for test_file in Path(directory).glob(DOTTED_TEST_FILE_GLOB):
-            if test_file.stem.replace(".", "_") == module_name:
+            if test_file.stem.replace(".", "_") == module_name.rpartition(".")[2]:
                 return test_file
     return None
 
