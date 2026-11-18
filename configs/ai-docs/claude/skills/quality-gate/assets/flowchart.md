@@ -110,7 +110,7 @@ def quality_gate(arg):
     ] if in_git else [metrics_leg_only])
     # 12f · hook: check-reviewer-writes. Each leg is told /tmp is writable,
     #      or it skips the $work_dir persistence its compaction-resume needs.
-    # 12g · a leg's tooling ask is raised by MAIN, never the subagent:
+    # 12g · a leg's tooling ask is handled by MAIN, never the subagent:
     #      12h · main fixes the tool without asking, in every mode (a flag or a
     #            non-cli CLAUDE_CODE_ENTRYPOINT changes nothing), and resumes
     #            the leg only after the fixed tool runs; defer only when the
@@ -297,7 +297,7 @@ flowchart TD
   end
 
   n12f["12f. Hook: check-reviewer-writes.<br/>Each leg is told /tmp is writable, or it skips<br/>the $work_dir persistence its compaction-resume needs"]:::hook
-  n12g{"12g. Does a leg report a tooling ask?<br/>MAIN raises it, never the subagent"}
+  n12g{"12g. Does a leg report a tooling ask?<br/>MAIN fixes the tool, never the subagent"}
   n12h["12h. Main fixes the tool without asking, in every mode.<br/>The leg resumes only after the fixed tool runs;<br/>a failed fix is investigated again;<br/>defer only when the user explicitly said so"]:::gate
   n13{"13. Step 4 · Each leg's verdict file<br/>present and non-empty?"}
   n13a["13a. Re-dispatch that leg ONCE; still missing,<br/>flag it and let the others stand.<br/>Never report from a capped return message"]:::dispatch

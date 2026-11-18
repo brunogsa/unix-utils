@@ -31,7 +31,7 @@ Run `~/.claude/scripts/measure-quality-metrics.py` once, from the repo root, red
   - Exit 1 is a violation, gate-input violation, or open ask: valid JSON, render it (section 3).
   - Exit 2 means the run did not measure: report the stderr failure, never a pass (`metrics-leg.md` §4).
 
-Return each `asks` entry verbatim as an `ask` record; main raises it (`metrics-leg.md` §2).
+Return each `asks` entry verbatim as an `ask` record; main fixes the tool without asking (`metrics-leg.md` §2).
 
 ## 2. Infer a layer map when none is declared
 

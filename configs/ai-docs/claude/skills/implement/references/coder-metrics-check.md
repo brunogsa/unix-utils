@@ -18,7 +18,7 @@ Read the map once per run, never per task. Follow that file for double-checking 
 
 ## 2. Asks
 
-A coder never asks the human. It returns each tooling problem as an `ask` record under its report's Ask field, and the orchestrator raises it.
+A coder never asks the human. It returns each tooling problem as an `ask` record under its report's Ask field, and the orchestrator fixes the tool without asking the human.
 
 Follow [`metrics-leg.md`](../../metrics-review/references/metrics-leg.md) section 2 for what fixing and `defer` mean; main fixes the tool in every mode, and `defer` applies only when the user explicitly said so.
 
