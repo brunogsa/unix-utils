@@ -50,6 +50,8 @@ Read `~/.claude/skills/address-pr-comments/references/self-ai-gate.md` and apply
 
 If nothing remains after filtering, report and stop.
 
+- An auto-solve fetch pass never stops here; see `auto-solve-judge.md` "Fetch pass".
+
 ### 3f. Cluster, rank, propose
 
 Load `code-review-pipeline/references/review-principles.md` first - it governs severity, drop framing, and actionable calls.

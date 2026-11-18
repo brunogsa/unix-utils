@@ -60,7 +60,7 @@ Create the run dir with `mktemp -d /tmp/address-pr-comments.XXXXXX` and persist 
 
 ## Fetch pass (step-3 subagent)
 
-3a also saves its raw `gh api graphql` response as `<run>/gql.json`. After 3a-3e, write three files and return only `items: <count>, candidates: <count>`:
+3a also saves its raw `gh api graphql` response as `<run>/gql.json`. 3e's stop on zero items does not apply: always write all three files. After 3a-3e, write three files and return only `items: <count>, candidates: <count>`:
 
 - `<run>/items.json` holds `{"items": [...], "dropped": [...]}`.
   - `items` are the items 3d's gate and 3e's filters kept, with the fields 3f lists.
