@@ -4,6 +4,8 @@ workspace `test` script keeps those specs out of a plain run.
 
 They run in a jest run of their own, so one that fails or
 cannot run never changes the figure the unit specs measured.
+Its tooling ask, once deferred, scores the coverage as
+deferred instead.
 """
 
 import json
@@ -18,8 +20,14 @@ from quality_metrics_support import SCRIPTS_DIR, coverage_records_of, coverage_r
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+from quality_metrics.deferred import DEFERRED_LABEL
+from quality_metrics.failures import ENTRYPOINT_VARIABLE
 from quality_metrics.sourcing import run_repo_jest
+from quality_metrics.tool_map import record_deferred_tool
 from quality_metrics.touched import Target
+
+# The entry point `claude -p` sets: a run with no human to ask.
+HEADLESS_SESSION = {ENTRYPOINT_VARIABLE: "sdk-cli"}
 
 # Stands in for jest, logging each call's arguments one call
 # per line, tab-separated.
@@ -256,3 +264,24 @@ class TestE2eSpecsThatFailOrCannotRun:
             "reason": "PrismaClientInitializationError: Can't reach database server at localhost:5433",
         }]
         assert ask["reason"].startswith("1 e2e or integration spec importing a changed file")
+
+    @pytest.mark.parametrize(
+        ("environ", "jest_deferred_in_batch"),
+        [({}, True), (HEADLESS_SESSION, False)],
+        ids=["jest already deferred in this batch", "a headless session that cannot ask"],
+    )
+    def test_should_score_the_coverage_as_deferred_rather_than_the_unit_spec_figure_when_the_failed_e2e_spec_ask_is_deferred(
+        self, tmp_path, jest_stub, environ, jest_deferred_in_batch
+    ):
+        repo = make_repo(tmp_path, fees_workspace(""))
+        jest_stub(e2e_fails=True)
+        coverage_run = coverage_run_for(repo, tmp_path, environ=environ, changed_files={"src/fees.js": "js"})
+        if jest_deferred_in_batch:
+            tool_map = coverage_run.tool_map
+            record_deferred_tool(tool_map.repo, tool_map.base_sha, "jest", tool_map.session_id, tool_map.map_dir)
+        target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
+
+        records = coverage_records_of(tmp_path, target, coverage_run)
+
+        assert [(record["value"], record.get("label")) for record in records] == [(0, DEFERRED_LABEL)]
+        assert coverage_run.asks == []

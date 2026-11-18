@@ -80,6 +80,11 @@ class CoverageRun:
     session that cannot ask) and reads as deferred coverage.
     Failing tests are a red build.
 
+    A repo jest run whose related e2e or integration specs
+    failed or could not run asks too; once that ask is
+    deferred, the language reads as deferred coverage, never
+    as the figure the other specs measured.
+
     `sources` gets one entry per language measured, naming the
     tool and the repo gap; `asks` gets one entry per ask raised.
     A repo test run that timed out or never started sets
@@ -157,20 +162,30 @@ class CoverageRun:
             reason = FALL_THROUGH_REASONS[failure.exit_class]
             return self._measure_globally(language, f"repo {tool} {reason}", tree, failure.exit_class)
         self._keep_only_killed_once_started(run["exit_class"])
-        self._ask_about_failed_related_specs(tool, run.get("failed_related_specs", []))
+        is_deferred = self._ask_about_failed_related_specs(tool, run.get("failed_related_specs", []))
+        if is_deferred:
+            return _Measured(DEFERRED_COVERAGE, run["exit_class"], source, None)
         result = CoverageResult(normalized_hits(run_dir, run["hits_by_file"], ""), False)
         return _Measured(result, run["exit_class"], source, None)
 
     def _ask_about_failed_related_specs(self, tool, failed_specs):
         """One tooling ask naming each e2e or integration spec
         that failed or could not run, so its lost hits never
-        pass unseen; coverage keeps the other specs' figure."""
+        pass unseen.
+
+        Returns True when the ask is deferred, on the spot or
+        earlier in the batch: the caller then scores deferred
+        coverage, since the other specs' figure is incomplete.
+        While the ask is open, coverage keeps that figure.
+        """
         if not failed_specs or self.tool_map is None:
-            return
+            return False
         reason = failed_specs_reason(failed_specs)
         ask = ask_or_defer(self.tool_map, tool, "coverage", reason, self.environ)
-        if ask is not None:
-            add_ask_once(self, {**ask, "failed_specs": list(failed_specs)})
+        if ask is None:
+            return True
+        add_ask_once(self, {**ask, "failed_specs": list(failed_specs)})
+        return False
 
     def _reclaimer(self):
         if self.reclaim_leaked_processes is None:
