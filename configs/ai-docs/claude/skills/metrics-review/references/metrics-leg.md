@@ -24,20 +24,21 @@ Main dispatches the read-only inspector before the leg, never the leg itself.
 
 A subagent never asks the human. The leg returns each tooling problem as an `ask` record (`tooling_ask` in `quality_metrics/failures.py`): the `tool`, its `metric`, the `reason`, and `choices` of `fix now` and `defer`. A missing or crashed global tool and a changed code file whose language has no declaration entry both arrive this way.
 
-**Nobody can be asked** when `--report-only` or `--auto-solve` was passed, or when `CLAUDE_CODE_ENTRYPOINT` is set to anything but `cli` (`session_can_ask` in the same file). `/implement`'s batch end always passes one of the two flags, so every tooling ask in that tail defers.
-
-The variable decides, never your judgment. Answer `defer` without asking:
-- coverage and CRAP read `pessimistic, tooling deferred` at 0%,
-- a file with no language entry reads `not measured: no language entry`,
-- both score as failing in the report, never neutral and never passing.
-
-**Otherwise** main never asks fix-or-defer: it finds the cause, fixes the tool (or dispatches the fix), proposing a language entry for the human to apply when an entry is missing, then re-runs or re-dispatches the leg.
+Every mode works the same way, whether or not a human is present (a `--report-only` or `--auto-solve` flag, or a non-cli `CLAUDE_CODE_ENTRYPOINT`): main never asks fix-or-defer. It finds the cause, fixes the tool (or dispatches the fix), then re-runs or re-dispatches the leg.
 - The leg resumes only after the fixed tool runs, and the metric then reports its measured value.
 
 - A fix that fails is investigated again, never turned into a question.
 
-- **defer**: only when the user explicitly said so; the leg scores the metric as above, and the batch completes.
-  - Before the leg re-runs, main records the deferral with `detect-repo-metric-tools.py --repo <repo> --base <base> --session-id <id> --defer <tool>`.
+- A file with no language entry gets a proposed entry for the human to apply, since main never edits `quality-metrics.yaml`.
+
+- With no human present, the report carries the proposed entry and the metric reads `not measured: no language entry`, which scores as failing.
+
+- **defer**: only when the user explicitly said to defer that tool. The leg then scores the metric as failing and the batch completes:
+  - coverage and CRAP read `pessimistic, tooling deferred` at 0%,
+  - a file with no language entry reads `not measured: no language entry`,
+  - both score as failing in the report, never neutral and never passing.
+
+- Before the leg re-runs, main records a deferral with `detect-repo-metric-tools.py --repo <repo> --base <base> --session-id <id> --defer <tool>`.
 
   - Copy `tool` verbatim from the ask, because the map matches it by exact string. Usage is in the script's header.
 

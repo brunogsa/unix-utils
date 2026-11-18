@@ -111,10 +111,10 @@ def quality_gate(arg):
     # 12f · hook: check-reviewer-writes. Each leg is told /tmp is writable,
     #      or it skips the $work_dir persistence its compaction-resume needs.
     # 12g · a leg's tooling ask is raised by MAIN, never the subagent:
-    #      12h · a flag, or a non-cli CLAUDE_CODE_ENTRYPOINT, means nobody can
-    #            answer, so it is deferred (pessimistic / not measured);
-    #      12i · otherwise main fixes the tool without asking and resumes
-    #            the leg only after the fixed tool runs.
+    #      12h · main fixes the tool without asking, in every mode (a flag or a
+    #            non-cli CLAUDE_CODE_ENTRYPOINT changes nothing), and resumes
+    #            the leg only after the fixed tool runs; defer only when the
+    #            user explicitly said so.
 
     for leg in legs:                                         # 13 · Step 4
         if not present_and_non_empty(leg.verdict_path):
@@ -298,8 +298,7 @@ flowchart TD
 
   n12f["12f. Hook: check-reviewer-writes.<br/>Each leg is told /tmp is writable, or it skips<br/>the $work_dir persistence its compaction-resume needs"]:::hook
   n12g{"12g. Does a leg report a tooling ask?<br/>MAIN raises it, never the subagent"}
-  n12h["12h. A flag, or a non-cli CLAUDE_CODE_ENTRYPOINT: nobody can ask.<br/>Defer - CRAP reads pessimistic, tooling deferred;<br/>no-entry language reads not measured: no language entry"]:::gate
-  n12i["12i. Main fixes the tool without asking.<br/>The leg resumes only after the fixed tool runs;<br/>a failed fix is investigated again"]:::gate
+  n12h["12h. Main fixes the tool without asking, in every mode.<br/>The leg resumes only after the fixed tool runs;<br/>a failed fix is investigated again;<br/>defer only when the user explicitly said so"]:::gate
   n13{"13. Step 4 · Each leg's verdict file<br/>present and non-empty?"}
   n13a["13a. Re-dispatch that leg ONCE; still missing,<br/>flag it and let the others stand.<br/>Never report from a capped return message"]:::dispatch
 
@@ -401,8 +400,7 @@ flowchart TD
   n12e -.->|"guards"| n12f
   n12e --> n12g
   n12g -->|"no ask"| n13
-  n12g -->|"ask, nobody can answer"| n12h --> n13
-  n12g -->|"ask, a human can"| n12i --> n13
+  n12g -->|"ask"| n12h --> n13
   n12a --> n13
   n12b --> n13
   n12c --> n13
