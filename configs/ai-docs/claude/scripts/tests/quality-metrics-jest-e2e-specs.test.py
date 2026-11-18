@@ -4,8 +4,8 @@ workspace `test` script keeps those specs out of a plain run.
 
 They run in a jest run of their own, so one that fails or
 cannot run never changes the figure the unit specs measured.
-Its tooling ask, open or deferred, scores the coverage as
-deferred instead.
+The coverage then always reads as deferred; with a tool map,
+its tooling ask names the failed specs.
 """
 
 import json
@@ -20,6 +20,7 @@ from quality_metrics_support import SCRIPTS_DIR, coverage_records_of, coverage_r
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+from quality_metrics.collection import CoverageRun
 from quality_metrics.deferred import DEFERRED_LABEL
 from quality_metrics.failures import ENTRYPOINT_VARIABLE
 from quality_metrics.sourcing import run_repo_jest
@@ -296,3 +297,47 @@ class TestE2eSpecsThatFailOrCannotRun:
 
         assert [(record["value"], record.get("label")) for record in records] == [(0, DEFERRED_LABEL)]
         assert coverage_run.asks == []
+
+
+@pytest.fixture
+def repo_jest_with_no_tool_map(monkeypatch):
+    """Has the repo jest measure js coverage in a run with no
+    tool map.
+
+    No public input reaches that state today: with no tool map,
+    `source_for` picks the global c8 for js. The guard still
+    covers it, so a later source choice cannot reopen the gap.
+    """
+    from quality_metrics import collection
+
+    def repo_jest_source(metric, tool_map, language):
+        return {"metric": metric, "source": {"kind": "repo", "tool": "jest"}, "side_pr_candidate": None}
+
+    monkeypatch.setattr(collection, "source_for", repo_jest_source)
+
+
+class TestRepoJestWithNoToolMap:
+    def test_should_score_the_coverage_as_deferred_with_no_ask_when_an_e2e_spec_importing_the_changed_source_fails(
+        self, tmp_path, jest_stub, repo_jest_with_no_tool_map
+    ):
+        repo = make_repo(tmp_path, fees_workspace(""))
+        jest_stub(e2e_fails=True)
+        coverage_run = CoverageRun(repo, None, changed_files={"src/fees.js": "js"})
+        target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
+
+        records = coverage_records_of(tmp_path, target, coverage_run)
+
+        assert [(record["value"], record.get("label")) for record in records] == [(0, DEFERRED_LABEL)]
+        assert coverage_run.asks == []
+
+    def test_should_score_the_unit_and_e2e_spec_coverage_when_every_e2e_spec_importing_the_changed_source_passes(
+        self, tmp_path, jest_stub, repo_jest_with_no_tool_map
+    ):
+        repo = make_repo(tmp_path, fees_workspace(""))
+        jest_stub()
+        coverage_run = CoverageRun(repo, None, changed_files={"src/fees.js": "js"})
+        target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
+
+        records = coverage_records_of(tmp_path, target, coverage_run)
+
+        assert [record["value"] for record in records] == [pytest.approx(100 * 2 / 3)]
