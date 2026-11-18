@@ -30,6 +30,24 @@ JEST_SUITE_LOAD_HEADING = "● Test suite failed to run"
 # short enough to stay one readable line in the report.
 ERROR_LINE_MAX_CHARS = 300
 
+# Room for a failing test's full name, its matcher line and a
+# few differing lines of its diff. Past it, a large object diff
+# would bury the spec bullet the tooling ask renders it in.
+FAILED_TEST_REASON_MAX_CHARS = 600
+
+NO_TEST_NAME = "a test jest gave no name"
+
+# The lines of a jest failure message that carry a value: the
+# `- Expected` / `+ Received` diff header and differing lines,
+# or the `Expected:` / `Received:` pair a scalar matcher prints.
+JEST_VALUE_LINE_PREFIXES = ("-", "+", "Expected", "Received")
+
+JEST_STACK_FRAME_PREFIX = "at "
+
+# Joins a failure message's lines, since the reason renders
+# inside one markdown bullet, where a newline would break it.
+FAILURE_LINE_SEPARATOR = " | "
+
 
 def _load_excluded_specs_script():
     spec = importlib.util.spec_from_file_location("get_excluded_specs_for_range", EXCLUDED_SPECS_SCRIPT_PATH)
@@ -79,17 +97,73 @@ def first_jest_error_line(output):
     return error_lines[0][:ERROR_LINE_MAX_CHARS] if error_lines else None
 
 
+def _failure_detail(message):
+    """A failed test's message on one line: its first line, then
+    the lines carrying the expected and received values, up to
+    the first stack frame, with ANSI colour codes removed."""
+    lines = [ANSI_ESCAPE.sub("", line).strip() for line in message.splitlines()]
+    non_blank_lines = [line for line in lines if line]
+    frame_indexes = [
+        index for index, line in enumerate(non_blank_lines) if line.startswith(JEST_STACK_FRAME_PREFIX)
+    ]
+    message_lines = non_blank_lines[: (frame_indexes or [len(non_blank_lines)])[0]]
+    if not message_lines:
+        return NO_FAILURE_MESSAGE
+    value_lines = [line for line in message_lines[1:] if line.startswith(JEST_VALUE_LINE_PREFIXES)]
+    return FAILURE_LINE_SEPARATOR.join([message_lines[0], *value_lines])
+
+
+def _failed_tests(result):
+    """The failed entries of a suite's `assertionResults`; none
+    when jest wrote none, as for a suite that never loaded."""
+    assertion_results = result.get("assertionResults")
+    if not isinstance(assertion_results, list):
+        return []
+    return [test for test in assertion_results if isinstance(test, dict) and test.get("status") == "failed"]
+
+
+def _test_name(test):
+    name = test.get("fullName")
+    return name if isinstance(name, str) and name.strip() else NO_TEST_NAME
+
+
+def _first_failure_message(test):
+    messages = test.get("failureMessages")
+    if not isinstance(messages, list):
+        return ""
+    text_messages = [message for message in messages if isinstance(message, str)]
+    return (text_messages or [""])[0]
+
+
+def _spec_failure_reason(result):
+    """Why a failed suite failed: its failing-test count, the
+    first failing test's name and what differed, cut to
+    FAILED_TEST_REASON_MAX_CHARS; the suite's own message when
+    no test in it failed."""
+    failed_tests = _failed_tests(result)
+    if not failed_tests:
+        return failure_reason(result.get("message", ""))
+    first_name = _test_name(failed_tests[0])
+    heading = (
+        f'test "{first_name}" failed'
+        if len(failed_tests) == 1
+        else f'{len(failed_tests)} tests failed, first "{first_name}"'
+    )
+    detail = _failure_detail(_first_failure_message(failed_tests[0]))
+    return f"{heading}: {detail}"[:FAILED_TEST_REASON_MAX_CHARS]
+
+
 def failed_specs_in_jest_results(repo, results_path):
     """Each spec jest's `--json` results file reports failed,
-    repo-relative, with the line saying why; none when the file
-    is missing or unreadable."""
+    repo-relative, with why it failed; none when the file is
+    missing or unreadable."""
     try:
         test_results = json.loads(Path(results_path).read_text())["testResults"]
     except (OSError, ValueError, KeyError, TypeError):
         return []
     failed_results = [result for result in test_results if result.get("status") == "failed"]
     return [
-        {"spec": repo_relative(repo, result["name"]), "reason": failure_reason(result.get("message", ""))}
+        {"spec": repo_relative(repo, result["name"]), "reason": _spec_failure_reason(result)}
         for result in failed_results
     ]
 

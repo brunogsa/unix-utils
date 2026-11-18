@@ -23,6 +23,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from quality_metrics.collection import CoverageRun
 from quality_metrics.deferred import DEFERRED_LABEL
+from quality_metrics.related_e2e_specs import FAILED_TEST_REASON_MAX_CHARS, failed_specs_in_jest_results
 from quality_metrics.sourcing import run_repo_jest
 from quality_metrics.tool_map import record_deferred_tool
 from quality_metrics.touched import Target
@@ -288,6 +289,109 @@ class TestE2eSpecsThatFailOrCannotRun:
 
         assert [(record["value"], record.get("label")) for record in records] == [(0, DEFERRED_LABEL)]
         assert coverage_run.asks == []
+
+
+# A jest `toEqual` failure message as `--json` writes it: the
+# matcher line, the diff header, context lines, the differing
+# value lines, then the stack frames, all in ANSI colour.
+FEE_MISMATCH_MESSAGE = (
+    "Error: \x1b[2mexpect(\x1b[22m\x1b[31mreceived\x1b[39m\x1b[2m).\x1b[22mtoEqual\x1b[2m(\x1b[22m"
+    "\x1b[32mexpected\x1b[39m\x1b[2m) // deep equality\x1b[22m\n"
+    "\n"
+    "\x1b[32m- Expected  - 1\x1b[39m\n"
+    "\x1b[31m+ Received  + 1\x1b[39m\n"
+    "\n"
+    "\x1b[2m  Object {\x1b[22m\n"
+    '\x1b[32m-   "fee": 6,\x1b[39m\n'
+    '\x1b[31m+   "fee": 5,\x1b[39m\n'
+    '\x1b[2m    "total": 5,\x1b[22m\n'
+    '\x1b[2m    "waiver": 0,\x1b[22m\n'
+    "\x1b[2m  }\x1b[22m\n"
+    "    at Object.<anonymous> (/repo/pkg/test/checkout.e2e.spec.js:12:41)\n"
+    "    at Promise.then.completed (/repo/node_modules/jest-circus/build/utils.js:298:28)"
+)
+
+FEE_MISMATCH_LINES = (
+    "Error: expect(received).toEqual(expected) // deep equality"
+    ' | - Expected  - 1 | + Received  + 1 | -   "fee": 6, | +   "fee": 5,'
+)
+
+CHECKOUT_FEE_TEST = "checkout charges the shipping fee on a paid order"
+
+
+def checkout_spec_results(repo, tmp_path, assertion_results):
+    """A jest `--json` results file whose checkout e2e spec
+    failed with `assertion_results`."""
+    results_path = tmp_path / "results.json"
+    results_path.write_text(json.dumps({"testResults": [{
+        "name": str(repo / "pkg/test/checkout.e2e.spec.js"),
+        "status": "failed",
+        "message": f"  \x1b[1m● {CHECKOUT_FEE_TEST}\x1b[22m\n\n    expect(received).toEqual(expected) // deep equality",
+        "assertionResults": assertion_results,
+    }]}))
+    return results_path
+
+
+class TestFailedE2eSpecNamesItsFailingTest:
+    def test_should_name_the_failing_test_and_the_expected_and_received_values_that_differed(self, tmp_path):
+        results_path = checkout_spec_results(tmp_path, tmp_path, [
+            {"fullName": "checkout refunds the fee", "status": "passed", "failureMessages": []},
+            {"fullName": CHECKOUT_FEE_TEST, "status": "failed", "failureMessages": [FEE_MISMATCH_MESSAGE]},
+        ])
+
+        (failed,) = failed_specs_in_jest_results(tmp_path, results_path)
+
+        assert failed == {
+            "spec": "pkg/test/checkout.e2e.spec.js",
+            "reason": f'test "{CHECKOUT_FEE_TEST}" failed: {FEE_MISMATCH_LINES}',
+        }
+
+    def test_should_count_the_failing_tests_and_name_the_first_when_several_fail_in_one_spec(self, tmp_path):
+        results_path = checkout_spec_results(tmp_path, tmp_path, [
+            {"fullName": CHECKOUT_FEE_TEST, "status": "failed", "failureMessages": [FEE_MISMATCH_MESSAGE]},
+            {"fullName": "checkout waives the fee for a school", "status": "failed", "failureMessages": ["Error: boom"]},
+        ])
+
+        (failed,) = failed_specs_in_jest_results(tmp_path, results_path)
+
+        assert failed["reason"] == f'2 tests failed, first "{CHECKOUT_FEE_TEST}": {FEE_MISMATCH_LINES}'
+
+    def test_should_keep_the_reason_on_one_bounded_line_when_the_diff_runs_long(self, tmp_path):
+        many_lines = "".join(f'-   "fee{index}": 6,\n+   "fee{index}": 5,\n' for index in range(200))
+        results_path = checkout_spec_results(tmp_path, tmp_path, [
+            {"fullName": CHECKOUT_FEE_TEST, "status": "failed", "failureMessages": [f"Error: diff\n{many_lines}"]},
+        ])
+
+        (failed,) = failed_specs_in_jest_results(tmp_path, results_path)
+
+        assert "\n" not in failed["reason"]
+        assert 200 < len(failed["reason"]) <= FAILED_TEST_REASON_MAX_CHARS
+
+    @pytest.mark.parametrize("assertion_result, reason", [
+        (
+            {"fullName": CHECKOUT_FEE_TEST, "status": "failed", "failureMessages": []},
+            f'test "{CHECKOUT_FEE_TEST}" failed: jest gave no failure message',
+        ),
+        (
+            {"fullName": None, "status": "failed", "failureMessages": [{"matcher": "toEqual"}]},
+            'test "a test jest gave no name" failed: jest gave no failure message',
+        ),
+    ], ids=["no failure message", "out-of-domain name and message values"])
+    def test_should_still_name_a_failing_test_whose_failure_message_or_name_jest_left_out(
+        self, tmp_path, assertion_result, reason
+    ):
+        results_path = checkout_spec_results(tmp_path, tmp_path, [assertion_result])
+
+        (failed,) = failed_specs_in_jest_results(tmp_path, results_path)
+
+        assert failed["reason"] == reason
+
+    def test_should_quote_the_spec_load_error_when_no_test_in_the_spec_failed(self, tmp_path):
+        results_path = checkout_spec_results(tmp_path, tmp_path, [])
+
+        (failed,) = failed_specs_in_jest_results(tmp_path, results_path)
+
+        assert failed["reason"] == "expect(received).toEqual(expected) // deep equality"
 
 
 # How long one e2e spec's jest run takes, against the budget
