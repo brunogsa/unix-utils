@@ -2,6 +2,8 @@
 
 Executed only by the subagent [`address-pr-comments/SKILL.md`](../SKILL.md) dispatches - main never reads this file. Run the subsections in order for your dispatch prompt's PR and filters.
 
+When the prompt names an auto-solve pass, run only the subsections it names, plus the pass's section of `references/auto-solve-judge.md`.
+
 ### 3a. Inline review comments via GraphQL (need `isResolved`)
 
 Query: `references/queries.graphql`. Invoke via:

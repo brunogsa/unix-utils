@@ -8,7 +8,9 @@ disable-model-invocation: false
 
 ## Usage
 
-`/address-pr-comments <PR#> [filters]`
+`/address-pr-comments <PR#> [filters] [--auto-solve]`
+
+**`--auto-solve`:** a judge rules each unresolved thread you did not reply to last, and the run addresses its rulings with no approval. Load [`references/auto-solve-judge.md`](references/auto-solve-judge.md) at skill start; its overrides win.
 
 `<PR#>` is required. Filters are freeform; parse semantically. Recognised forms:
 
@@ -32,7 +34,7 @@ Examples: `/address-pr-comments 169`, `/address-pr-comments 169 by alice, bob in
 
 ## Scope
 
-One live PR on the current repo's GitHub remote, self-comments included (labeled `(yours)`). Never resolves threads, requests re-review, dismisses reviews, or touches another PR; the user closes threads.
+One live PR on the current repo's GitHub remote, self-comments included (labeled `(yours)`). Never resolves threads, requests re-review, dismisses reviews, or touches another PR; the user closes threads, `--auto-solve` included.
 
 ## Execution (Hybrid)
 
@@ -78,11 +80,11 @@ If `PR_BRANCH != CUR_BRANCH`, load [`references/branch-switch.md`](references/br
 
 ### 1c. Green baseline (lint + test - opt-in)
 
-On a yes to step 0's "Green baseline check?", load [`references/opt-in-gates.md`](references/opt-in-gates.md) for the runner table and abort rule.
+On a yes to step 0's "Green baseline check?", load [`references/opt-in-gates.md`](references/opt-in-gates.md).
 
 ### 1d. Tails toggle
 
-Not a pass/fail check - read step 0's persisted tails answer. Default no if unanswered.
+Read step 0's persisted tails answer; default no.
 
 ## Step 2: Resolve repo + own login (main)
 
@@ -187,7 +189,7 @@ If a cluster's edits touch files outside its scope (drift), always split them in
 
 ### Repo-green gate (opt-in, after all apply clusters are committed, before step 8's push)
 
-Runs only when step 0's "Repo-green gate after changes?" is on - otherwise go straight to step 8. Load [`references/opt-in-gates.md`](references/opt-in-gates.md) for the gate dispatch and verdict handling. On `HALT`, stop here - never push broken commits, and never hand-fix a failure the gate returned.
+Runs only when step 0's "Repo-green gate after changes?" is on - otherwise go straight to step 8. Load [`references/opt-in-gates.md`](references/opt-in-gates.md). On `HALT`, stop here - never push broken commits, and never hand-fix a failure the gate returned.
 
 ## Step 8: Batch push (main)
 
@@ -197,11 +199,11 @@ If the push is rejected (remote moved), abort and surface it - the commits stand
 
 ## Step 9: Post replies (main)
 
-Before the first reply, load [`references/reply-patterns.md`](references/reply-patterns.md) - step 6's subagent read never reached main - and reload it if a compaction dropped it. It holds the reply loop, templates, `gh api` calls and the signature rule.
+Before the first reply, load [`references/reply-patterns.md`](references/reply-patterns.md) - step 6's subagent read never reached main - and reload it if a compaction dropped it.
 
 ### 9b. Optional refactor + auto-review tails (main, when step 1d's toggle is on)
 
-When the toggle is off, skip to step 10. Otherwise load [`references/opt-in-gates.md`](references/opt-in-gates.md) for the tail-pair dispatch and its arguments.
+When the toggle is off, skip to step 10. Otherwise load [`references/opt-in-gates.md`](references/opt-in-gates.md).
 
 ## Step 10: Final report (main)
 
