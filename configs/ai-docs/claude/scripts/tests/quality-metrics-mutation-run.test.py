@@ -17,6 +17,8 @@ from quality_metrics_support import (
     SCRIPTS_DIR,
     coverage_records_of,
     coverage_run_for,
+    git,
+    head_of,
     install_global_collector,
     install_repo_tool_that_always_times_out,
     make_repo,
@@ -32,6 +34,7 @@ from quality_metrics.failures import TimeoutPolicy
 from quality_metrics.touched import Target
 from quality_metrics.mutation import BatchResult
 from quality_metrics.mutation_run import run_mutation
+from quality_metrics.static_run import StaticRun
 
 DISCOUNT_SOURCE = """export function discount(total: number): number {
   return total > 100 ? total - 10 : total;
@@ -84,6 +87,7 @@ def mutated_paths(tmp_path, monkeypatch):
     )
 
     def run(files):
+        git(tmp_path, "init", "--quiet", "--initial-branch=main")
         for repo_path, text in files.items():
             (tmp_path / repo_path).parent.mkdir(parents=True, exist_ok=True)
             (tmp_path / repo_path).write_text(text)
@@ -93,7 +97,7 @@ def mutated_paths(tmp_path, monkeypatch):
         )
         setup = SimpleNamespace(
             declaration=declaration,
-            static_run=SimpleNamespace(tree=lambda: tmp_path),
+            static_run=SimpleNamespace(repo_dir=tmp_path, tree=lambda: tmp_path),
             coverage_run=SimpleNamespace(),
         )
         result = run_mutation(setup, dict.fromkeys(files), dict.fromkeys(files, "ts"))
@@ -211,3 +215,130 @@ class TestCodeFreeFilesAreNeverMutated:
 
         assert handed == ["core/src/discount.ts"]
         assert recorded_files(result) == set()
+
+
+TS_MUTATION_DECLARATION = Declaration(
+    languages={"ts": Language(extensions=(".ts",), metrics=("mutation",))},
+    excluded_paths=(), ignored_extensions=(), per_unit=(),
+)
+OPENAPI_BUNDLE = '{"openapi": "3.0.3"}\n'
+HEAD_REF_EXPORT, WORKING_FILES_COPY = "head-ref export", "working-files copy"
+
+
+def _tree_refs(repo, mode):
+    """`(base_ref, head_ref)` of a StaticRun building its tree
+    in `mode`: a head-ref export, or a working-files copy."""
+    head = head_of(repo)
+    return (head, head) if mode == HEAD_REF_EXPORT else ("HEAD", None)
+
+
+@pytest.fixture
+def tree_during_mutation(tmp_path, monkeypatch):
+    """Runs the mutation phase on a changed `src/discount.ts` of
+    a repo holding `files`, in the tree a real StaticRun builds
+    in `mode`; `after_commit` edits the repo once its refs are
+    taken.
+
+    Returns `(read, tree_after)`: what the Stryker batch could
+    read from its tree, as name to text or None, for each of
+    `names`, and whether the static tree still holds each one
+    once the phase has ended.
+    """
+    def run(files, names, mode, after_commit=lambda repo: None):
+        read = {}
+
+        def read_batch(tree, path, ranges, deadline):
+            for name in names:
+                is_readable = (tree / name).is_file()
+                read[name] = (tree / name).read_text() if is_readable else None
+            return BatchResult(killed=1, survivors=[])
+
+        monkeypatch.setattr(
+            mutation, "measure_javascript_mutation",
+            partial(mutation.measure_javascript_mutation, run_batch=read_batch),
+        )
+        repo = make_repo(tmp_path, {"src/discount.ts": DISCOUNT_SOURCE, **files})
+        base_ref, head_ref = _tree_refs(repo, mode)
+        after_commit(repo)
+        static_run = StaticRun(repo, base_ref, head_ref, {"src/discount.ts": "ts"})
+        setup = SimpleNamespace(
+            declaration=TS_MUTATION_DECLARATION, static_run=static_run, coverage_run=SimpleNamespace(),
+        )
+        try:
+            run_mutation(setup, {"src/discount.ts": None}, {"src/discount.ts": "ts"})
+            tree_after = {name: (static_run.tree() / name).exists() for name in names}
+        finally:
+            static_run.close()
+        return read, tree_after
+
+    return run
+
+
+@pytest.mark.parametrize("mode", [HEAD_REF_EXPORT, WORKING_FILES_COPY])
+class TestGitignoredFilesOfTheWorkingTree:
+    def test_lets_the_tests_read_a_gitignored_build_output_beside_the_changed_code(self, tree_during_mutation, mode):
+        read, _ = tree_during_mutation({
+            ".gitignore": "src/assets/integrator.json\n",
+            "src/assets/README.md": "Built by scripts/copy-jsonspec.sh\n",
+            "src/assets/integrator.json": OPENAPI_BUNDLE,
+        }, ["src/assets/integrator.json"], mode)
+
+        assert read == {"src/assets/integrator.json": OPENAPI_BUNDLE}
+
+    def test_lets_the_tests_read_a_gitignored_file_whose_folder_holds_no_tracked_file(
+        self, tree_during_mutation, mode
+    ):
+        read, _ = tree_during_mutation({
+            ".gitignore": "*.generated.json\n",
+            "src/generated/openapi.generated.json": OPENAPI_BUNDLE,
+        }, ["src/generated/openapi.generated.json"], mode)
+
+        assert read == {"src/generated/openapi.generated.json": OPENAPI_BUNDLE}
+
+    def test_lets_the_tests_read_every_file_of_a_wholly_gitignored_build_folder(self, tree_during_mutation, mode):
+        read, _ = tree_during_mutation({
+            ".gitignore": "dist\n",
+            "dist/index.js": "module.exports = {};\n",
+            "dist/types/index.d.ts": "export {};\n",
+        }, ["dist/index.js", "dist/types/index.d.ts"], mode)
+
+        assert read == {"dist/index.js": "module.exports = {};\n", "dist/types/index.d.ts": "export {};\n"}
+
+    def test_hides_a_gitignored_type_checker_config_while_showing_a_gitignored_build_output(
+        self, tree_during_mutation, mode
+    ):
+        read, _ = tree_during_mutation({
+            ".gitignore": "tsconfig.local.json\nsrc/assets/integrator.json\n",
+            "tsconfig.local.json": '{"compilerOptions": {"strict": false}}\n',
+            "src/assets/integrator.json": OPENAPI_BUNDLE,
+        }, ["tsconfig.local.json", "src/assets/integrator.json"], mode)
+
+        assert read == {"tsconfig.local.json": None, "src/assets/integrator.json": OPENAPI_BUNDLE}
+
+    def test_removes_every_gitignored_file_from_the_tree_once_mutation_ends(self, tree_during_mutation, mode):
+        read, tree_after = tree_during_mutation({
+            ".gitignore": "src/assets/integrator.json\ndist\n",
+            "src/assets/integrator.json": OPENAPI_BUNDLE,
+            "dist/index.js": "module.exports = {};\n",
+        }, ["src/assets/integrator.json", "dist/index.js"], mode)
+
+        assert read == {"src/assets/integrator.json": OPENAPI_BUNDLE, "dist/index.js": "module.exports = {};\n"}
+        assert tree_after == {"src/assets/integrator.json": False, "dist/index.js": False}
+
+
+def test_keeps_the_head_ref_copy_of_a_file_the_working_tree_now_ignores_beside_a_linked_sibling(
+    tree_during_mutation
+):
+    def ignore_the_committed_bundle(repo):
+        git(repo, "rm", "--cached", "--quiet", "src/assets/integrator.json")
+        (repo / ".gitignore").write_text("src/assets/*.json\n")
+        (repo / "src/assets/integrator.json").write_text('{"openapi": "rebuilt-locally"}\n')
+        (repo / "src/assets/schema.json").write_text('{"type": "object"}\n')
+
+    read, _ = tree_during_mutation(
+        {"src/assets/integrator.json": OPENAPI_BUNDLE},
+        ["src/assets/integrator.json", "src/assets/schema.json"],
+        HEAD_REF_EXPORT, after_commit=ignore_the_committed_bundle,
+    )
+
+    assert read == {"src/assets/integrator.json": OPENAPI_BUNDLE, "src/assets/schema.json": '{"type": "object"}\n'}

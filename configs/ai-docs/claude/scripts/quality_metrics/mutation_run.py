@@ -7,10 +7,13 @@ deadline, so the whole phase stays inside one budget.
 
 import time
 from collections import Counter
+from contextlib import nullcontext
 
 from quality_metrics import declaration, mutation, mutation_python
+from quality_metrics.checked_trees import gitignored_files_linked
 from quality_metrics.executable_code import has_no_executable_code
 from quality_metrics.failures import add_ask_once
+from quality_metrics.static_run import CONFIG_NAMES
 
 BUDGET_SECONDS = 300
 MUTATION_METRIC = "mutation"
@@ -32,9 +35,9 @@ def run_mutation(setup, touched_by_file, changed_files):
     survivors, not_run, summary = [], [], Counter()
     opt_out_reason = getattr(setup.coverage_run, "mutation_opt_out_reason", None)
     is_opted_out = opt_out_reason is not None
-    for measure, languages in (
-        (mutation.measure_javascript_mutation, JAVASCRIPT_LANGUAGES),
-        (mutation_python.measure_python_mutation, PYTHON_LANGUAGES),
+    for measure, languages, tree_for in (
+        (mutation.measure_javascript_mutation, JAVASCRIPT_LANGUAGES, _with_gitignored_files),
+        (mutation_python.measure_python_mutation, PYTHON_LANGUAGES, _as_built),
     ):
         changed = _changed_ranges(setup, tree, touched_by_file, changed_files, languages)
         if not changed:
@@ -42,7 +45,8 @@ def run_mutation(setup, touched_by_file, changed_files):
         if is_opted_out:
             result = _opted_out(changed, opt_out_reason)
         else:
-            result = measure(tree, changed, deadline)
+            with tree_for(setup, tree) as run_tree:
+                result = measure(run_tree, changed, deadline)
         survivors += result["surviving_mutants"]
         not_run += result["mutants_not_run"]
         summary.update(result["mutation_summary"])
@@ -54,6 +58,21 @@ def run_mutation(setup, touched_by_file, changed_files):
         "mutation_summary": dict(summary),
         "mutation_opted_out": is_opted_out,
     }
+
+
+def _with_gitignored_files(setup, tree):
+    """The tree with the working tree's gitignored files linked
+    in, until Stryker ends.
+
+    Stryker runs the repo's own tests, which may read a build
+    output git ignores. The static tools and mutmut never see
+    the links.
+    """
+    return gitignored_files_linked(setup.static_run.repo_dir, tree, CONFIG_NAMES)
+
+
+def _as_built(setup, tree):
+    return nullcontext(tree)
 
 
 def _opted_out(changed, reason):

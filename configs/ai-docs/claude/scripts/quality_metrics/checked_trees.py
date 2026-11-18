@@ -99,6 +99,52 @@ def _write_fresh_file(tree, name, text):
         handle.write(text)
 
 
+@contextmanager
+def gitignored_files_linked(repo_dir, tree, config_names):
+    """`tree` with each gitignored path of the working tree at
+    `repo_dir` linked to the repo's copy; the links are removed
+    on exit, the folders made for them are kept.
+
+    A wholly ignored folder is one link. A dependency or `.git`
+    path, a name matching `config_names`, a path the tree
+    already holds and a path under a link of the tree are left
+    out, so no base-pinned config is loosened and no link is
+    made inside a folder the tree links to the repo.
+    """
+    repo = Path(repo_dir)
+    links = []
+    try:
+        for name in _gitignored_names(repo):
+            if _is_linkable(tree, name, config_names):
+                link = tree / name
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(repo / name)
+                links.append(link)
+        yield tree
+    finally:
+        for link in links:
+            link.unlink()
+
+
+def _gitignored_names(repo):
+    listed = run_tool(
+        ["git", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"],
+        cwd=repo,
+    ).split("\0")
+    return [name.rstrip("/") for name in listed if name]
+
+
+def _is_linkable(tree, name, config_names):
+    path = Path(name)
+    is_excluded = DEPENDENCY_DIRECTORY in path.parts or ".git" in path.parts
+    if is_excluded or _is_config(name, config_names):
+        return False
+    link = tree / path
+    if link.exists() or link.is_symlink():
+        return False
+    return not any((tree / parent).is_symlink() for parent in path.parents)
+
+
 def _link_dependencies(repo, tree):
     for current, directories, _ in os.walk(repo):
         if DEPENDENCY_DIRECTORY in directories:
