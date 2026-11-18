@@ -27,7 +27,7 @@ It runs from any directory. Inside a clone of the PR's repo it reuses that clone
 
 Seed the TaskList per CLAUDE.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
 
-Each Bash call starts a fresh shell, so shell variables never carry over between calls. Step 1 prints the values every later step needs. From Step 2 on, write those printed values as literals into every command and every subagent prompt. A `<name>` below stands for the printed value of that name.
+Each Bash call starts a fresh shell, so variables never carry over. Step 1 prints the values later steps need; from Step 2 on, write them as literals into every command and subagent prompt. A `<name>` below stands for that printed value.
 
 ## Step 1 · Resolve the snapshot
 
@@ -35,9 +35,7 @@ Read everything at the PR's head commit, never in the working tree, which may be
 
 Run the block as one Bash call, with `$pr` replaced by the PR argument. Its last line prints the values to carry forward.
 
-The block reuses the current directory as `<clone>` when it is a clone of the PR's repo, and otherwise clones that repo into `<work_dir>/clone`.
-
-The clone is blobless (`--filter=blob:none`), so `git show <sha>:<path>` and `git diff` fetch only the file bodies they touch. A plain clone would download every historical blob for a review that reads one diff.
+The clone is blobless (`--filter=blob:none`), so `git show` and `git diff` fetch only the blobs they touch, not every historical one.
 
 ```bash
 work_dir=$(mktemp -d /tmp/code-review-guide.XXXXXX)
@@ -74,7 +72,7 @@ printf 'work_dir=%s\nclone=%s\nskill_dir=%s\nrepo=%s\nnumber=%s\nsha=%s\nshort_s
 
 ### Business-goal sources
 
-Collect them here so the writer gets them as input and never fetches anything.
+Collect them here, so the writer never fetches anything.
 
 - Find the PR's ticket, in this order:
   - a Linear (`linear.app/...`) or Jira (`atlassian.net/browse/...`) URL in the PR body;
@@ -89,7 +87,7 @@ Collect them here so the writer gets them as input and never fetches anything.
   - A bare key goes to Linear first, then Jira when Linear does not find it.
 
 - Also read the ticket's Linear project, or its Jira epic or parent, the same read-only way.
-  - A ticket often states only the technical task while its project names the business outcome. PR 2720's tickets did; its project said "p/ Remessa Antecipada de BKO".
+  - A ticket often states only the technical task while its project names the business outcome (PR 2720's said "p/ Remessa Antecipada de BKO").
 
   - Read the project's `summary` field as well as its description. The summary often states the goal most plainly.
 
@@ -104,7 +102,7 @@ Collect them here so the writer gets them as input and never fetches anything.
 
 ## Step 2 · Stack context
 
-A PR can sit inside a stack whether or not its base is the default branch, so the children are always looked up. The parents are looked up only when `<base>` is not `<default>`.
+A PR can sit in a stack whatever its base, so children are always looked up; parents only when `<base>` is not `<default>`.
 
 Pass `--repo "<repo>"` to every `gh pr list` and `gh pr view` here, since the current directory may not be a clone of it.
 
@@ -119,7 +117,7 @@ Pass `--repo "<repo>"` to every `gh pr list` and `gh pr view` here, since the cu
 
 - Append each parent's ticket, project, body and title to `<work_dir>/goal-sources.txt`, found and read the same way as in Step 1.
   - For the PR part, pipe `gh pr view <n> --repo "<repo>" --json url,title,body` into the same `jq -r` filter.
-  - The stack block states the goal of the whole stack, so the writer needs every PR's sources.
+  - The stack block states the whole stack's goal, so the writer needs every PR's sources.
 
 - Write `<work_dir>/stack.md` with the ordered list, from the base of the stack up: `#N title` and URL for each PR, with this PR marked.
 
@@ -147,11 +145,11 @@ Its prompt names these, all by absolute path or literal value:
 
 It writes `<work_dir>/guide.md`, keeping `{EST1}` and `{EST2}` in the two layer headings.
 
-The prompt also asks it to return which business-goal source it used: the ticket URL, the project URL, "PR body", "PR title", or "none", plus "uncertain" when the source only hints at the goal. The run report needs that answer, and only the writer knows it.
+The prompt also asks it to return the business-goal source it used (the ticket URL, the project URL, "PR body", "PR title" or "none"), plus "uncertain" when the source only hints at the goal. The run report needs it.
 
 ## Step 4 · Deterministic checks
 
-Each round stamps a copy, so `guide.md` keeps its placeholders for the next round and line numbers stay the same in both files.
+Each round stamps a copy, so `guide.md` keeps its placeholders and line numbers match in both files.
 
 ```bash
 cp <work_dir>/guide.md <work_dir>/guide.stamped.md
@@ -186,7 +184,7 @@ Report both exit codes, then route on the stamp exit before the check exit.
 
 ## Step 5 · Fresh-context verification
 
-Dispatch a separate `general-purpose` subagent, model opus, effort high, with the description `Verify review guide - opus high`, that never saw the writer's reasoning. Wait for its completion notification before the next step.
+Dispatch a separate `general-purpose` subagent, model opus, effort high, description `Verify review guide - opus high`, with no sight of the writer's reasoning. Wait for its completion notification before the next step.
 
 - Give it `<work_dir>/guide.stamped.md`, `<repo>`, `<sha>`, `<merge_base>`, `<clone>`, `<work_dir>/diff.patch` and `<work_dir>/goal-sources.txt`.
   - It reads code only with `git -C <clone> show <sha>:<path>`, and the PR's changes from `diff.patch`, never from a guessed base.
@@ -210,11 +208,11 @@ Dispatch a separate `general-purpose` subagent, model opus, effort high, with th
 
 - Then re-run Step 4. The verification runs once per run; its fixes are covered by the deterministic checks.
 
-Why it exists: on the prototype, this pass found 8 real mismatches the writer missed, among them wrong totals, a wrong B2B scope and wrong edges.
+Why: on the prototype this pass found 8 real mismatches the writer missed (wrong totals, B2B scope, edges).
 
 ## Step 6 · Post
 
-Wrap the stamped guide and POST it as a new issue comment. The wrapper lives in `<skill_dir>/scripts/payload.jq`. Its blank lines around the guide are required: GitHub renders markdown inside `<details>` only with them.
+POST the stamped guide as a new issue comment, wrapped by `<skill_dir>/scripts/payload.jq`. Its blank lines around the guide are required: GitHub renders markdown inside `<details>` only with them.
 
 Run it as one Bash call, with `<short_sha>` and the other values written as literals:
 
@@ -230,7 +228,7 @@ jq -r .html_url <work_dir>/guide-response.json
 
 - The last line prints the comment URL.
 
-Close the run with a report to the user:
+Close with a report to the user:
 
 - the comment URL;
 
@@ -242,4 +240,4 @@ Close the run with a report to the user:
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+[`assets/flowchart.md`](assets/flowchart.md) is the human-facing diagram of this flow; don't load it. The steps above win; regenerate it when the flow changes.
