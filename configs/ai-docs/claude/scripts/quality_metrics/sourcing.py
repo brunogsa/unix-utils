@@ -575,22 +575,10 @@ def _related_e2e_run_failures(workspace_jest, specs, result, results_path):
     return every_spec_failed(repo, specs, reason)
 
 
-def _run_related_e2e_specs(workspace_jest, changed_paths):
-    """The jest run of the e2e and integration specs that
-    import a changed file, which the workspace `test` script
-    often ignores: their hits, and each spec that failed or
-    could not run.
-
-    The hits are None when no such spec exists or one failed,
-    so a failed spec never shifts the unit specs' figure.
-    They run one at a time, since they often share one test
-    database.
-    """
-    repo, run_dir, timeout_seconds = workspace_jest.repo, workspace_jest.run_dir, workspace_jest.timeout_seconds
-    specs = e2e_specs_importing(repo, run_dir, changed_paths)
-    if not specs:
-        return {"hits_by_file": None, "failed_specs": []}
-    ignore_flags = _ignore_flags(_test_path_ignore_patterns(workspace_jest, []))
+def _run_one_related_e2e_spec(workspace_jest, spec, ignore_flags):
+    """The jest run of one e2e or integration spec: its hits,
+    and the spec when it failed or could not run."""
+    repo, timeout_seconds = workspace_jest.repo, workspace_jest.timeout_seconds
     with tempfile.TemporaryDirectory() as run_files_dir:
         report_dir = Path(run_files_dir) / "coverage"
         report_dir.mkdir()
@@ -599,18 +587,51 @@ def _run_related_e2e_specs(workspace_jest, changed_paths):
             "jest", "--coverage", "--passWithNoTests",
             "--coverageReporters=lcov", f"--coverageDirectory={report_dir}",
             "--runInBand", "--json", f"--outputFile={results_path}",
-            *workspace_jest.config_flags, *ignore_flags, "--runTestsByPath", *specs,
+            *workspace_jest.config_flags, *ignore_flags, "--runTestsByPath", spec,
         ]
         try:
-            result = run_command(command, cwd=run_dir, env=workspace_jest.env, timeout=timeout_seconds)
+            result = run_command(command, cwd=workspace_jest.run_dir, env=workspace_jest.env, timeout=timeout_seconds)
         except subprocess.TimeoutExpired:
-            timed_out = every_spec_failed(repo, specs, f"jest timed out at {timeout_seconds}s")
+            timed_out = every_spec_failed(repo, [spec], f"jest timed out at {timeout_seconds}s")
             return {"hits_by_file": None, "failed_specs": timed_out}
-        failed_specs = _related_e2e_run_failures(workspace_jest, specs, result, results_path)
+        failed_specs = _related_e2e_run_failures(workspace_jest, [spec], result, results_path)
         hits_by_file = None if failed_specs else _lcov_hits(workspace_jest, report_dir)
         if not failed_specs and hits_by_file is None:
-            failed_specs = every_spec_failed(repo, specs, "jest wrote no lcov report")
+            failed_specs = every_spec_failed(repo, [spec], "jest wrote no lcov report")
         return {"hits_by_file": hits_by_file, "failed_specs": failed_specs}
+
+
+def _run_related_e2e_specs(workspace_jest, changed_paths):
+    """The jest runs of the e2e and integration specs that
+    import a changed file, which the workspace `test` script
+    often ignores: their summed hits, and each spec that failed
+    or could not run.
+
+    The hits are None when no such spec exists or one failed,
+    so a failed spec never shifts the unit specs' figure.
+
+    - Each spec runs in its own jest process with its own time
+      budget, since one spec can take most of that budget and
+      a run of them all would time out every spec.
+
+    - The specs run one after another, never in parallel, since
+      they often share one test database.
+
+    - Every spec runs even after one failed, so each failure is
+      named.
+    """
+    specs = e2e_specs_importing(workspace_jest.repo, workspace_jest.run_dir, changed_paths)
+    if not specs:
+        return {"hits_by_file": None, "failed_specs": []}
+    ignore_flags = _ignore_flags(_test_path_ignore_patterns(workspace_jest, []))
+    spec_runs = [_run_one_related_e2e_spec(workspace_jest, spec, ignore_flags) for spec in specs]
+    failed_specs = [failed for spec_run in spec_runs for failed in spec_run["failed_specs"]]
+    if failed_specs:
+        return {"hits_by_file": None, "failed_specs": failed_specs}
+    hits_by_file = {}
+    for spec_run in spec_runs:
+        hits_by_file = summed_hits(hits_by_file, spec_run["hits_by_file"])
+    return {"hits_by_file": hits_by_file, "failed_specs": []}
 
 
 def _run_jest_in_workspace(repo, workspace, timeout_seconds, base_ref, changed_paths):

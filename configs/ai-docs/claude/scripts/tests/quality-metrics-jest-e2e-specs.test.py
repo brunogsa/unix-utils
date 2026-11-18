@@ -9,6 +9,7 @@ its tooling ask names the failed specs.
 """
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -287,6 +288,90 @@ class TestE2eSpecsThatFailOrCannotRun:
 
         assert [(record["value"], record.get("label")) for record in records] == [(0, DEFERRED_LABEL)]
         assert coverage_run.asks == []
+
+
+# How long one e2e spec's jest run takes, against the budget
+# each run is given: one spec fits it, all three together do
+# not.
+E2E_SPEC_RUN_SECONDS = 4
+E2E_RUN_BUDGET_SECONDS = 10
+
+# How many times each e2e spec importing the fees source runs
+# its line 2.
+LINE_TWO_HITS_BY_E2E_SPEC = {"checkout.e2e.spec.js": 1, "refunds.e2e.spec.js": 2, "payouts.integration.spec.js": 4}
+
+
+def fees_workspace_with_three_e2e_specs():
+    """A jest workspace whose fees source has a unit spec and
+    three e2e or integration specs importing it."""
+    files = fees_workspace("pkg/")
+    for spec in LINE_TWO_HITS_BY_E2E_SPEC:
+        files[f"pkg/test/{spec}"] = "const { fee } = require('../src/fees');\n"
+    return files
+
+
+def timed_e2e_runs(monkeypatch, spec_that_hangs=None):
+    """Stands in for every e2e jest run, which takes
+    E2E_SPEC_RUN_SECONDS per spec it runs, never ends for
+    `spec_that_hangs`, and writes the lcov of the specs it ran.
+
+    The run raises the timeout itself, so the outcome never
+    depends on how long a stub takes to start under load. Every
+    other command, the unit spec run included, goes to the real
+    runner.
+    """
+    from quality_metrics import tools
+
+    def run_command(command, *args, timeout=None, **options):
+        if "--runInBand" not in command:
+            return tools.run_command(command, *args, timeout=timeout, **options)
+        spec_names = [Path(spec).name for spec in command[command.index("--runTestsByPath") + 1:]]
+        if spec_that_hangs in spec_names or E2E_SPEC_RUN_SECONDS * len(spec_names) > timeout:
+            raise subprocess.TimeoutExpired(command, timeout)
+        (report_dir,) = [argument.split("=", 1)[1] for argument in command if argument.startswith("--coverageDirectory=")]
+        line_two_hits = sum(LINE_TWO_HITS_BY_E2E_SPEC[name] for name in spec_names)
+        lcov = f"SF:src/fees.js\nDA:1,0\nDA:2,{line_two_hits}\nDA:3,0\nend_of_record\n"
+        (Path(report_dir) / "lcov.info").write_text(lcov)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr("quality_metrics.sourcing.run_command", run_command)
+
+
+class TestE2eSpecsEachUnderItsOwnTimeBudget:
+    def test_should_count_every_e2e_spec_that_fits_the_budget_alone_though_together_they_exceed_it(
+        self, tmp_path, monkeypatch, jest_stub
+    ):
+        repo = make_repo(tmp_path, fees_workspace_with_three_e2e_specs())
+        jest_stub()
+        timed_e2e_runs(monkeypatch)
+
+        run = run_repo_jest(repo, timeout_seconds=E2E_RUN_BUDGET_SECONDS, changed_paths=["pkg/src/fees.js"])
+
+        assert run["failed_related_specs"] == []
+        assert run["hits_by_file"]["pkg/src/fees.js"] == {1: 1, 2: 7, 3: 0}
+
+    def test_should_name_only_the_e2e_spec_that_ran_out_of_time(self, tmp_path, monkeypatch, jest_stub):
+        repo = make_repo(tmp_path, fees_workspace_with_three_e2e_specs())
+        jest_stub()
+        timed_e2e_runs(monkeypatch, spec_that_hangs="refunds.e2e.spec.js")
+
+        run = run_repo_jest(repo, timeout_seconds=E2E_RUN_BUDGET_SECONDS, changed_paths=["pkg/src/fees.js"])
+
+        assert run["failed_related_specs"] == [{
+            "spec": "pkg/test/refunds.e2e.spec.js",
+            "reason": f"jest timed out at {E2E_RUN_BUDGET_SECONDS}s",
+        }]
+
+    def test_should_count_no_e2e_spec_lines_when_one_e2e_spec_ran_out_of_time_while_the_others_passed(
+        self, tmp_path, monkeypatch, jest_stub
+    ):
+        repo = make_repo(tmp_path, fees_workspace_with_three_e2e_specs())
+        jest_stub()
+        timed_e2e_runs(monkeypatch, spec_that_hangs="refunds.e2e.spec.js")
+
+        run = run_repo_jest(repo, timeout_seconds=E2E_RUN_BUDGET_SECONDS, changed_paths=["pkg/src/fees.js"])
+
+        assert run["hits_by_file"]["pkg/src/fees.js"] == UNIT_HITS
 
 
 @pytest.fixture
