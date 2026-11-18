@@ -15,14 +15,15 @@ Each comment is a snapshot of one head commit, so a re-run posts another comment
 /code-review-guide [<pr>] [--metrics <path>]
 ```
 
-- `<pr>`: a PR number or URL. When absent, use the current branch's open PR: `gh pr view --json number`.
+- `<pr>`: a PR number, a URL, or `owner/repo#N`. When absent, use the current branch's open PR: `gh pr view --json number`.
+  - Outside a clone of the PR's repo, a bare number cannot name the repo, so pass a URL or `owner/repo#N`.
 
 - `--metrics <path>`: a quality-metrics JSON (`measure-quality-metrics.py` output) or a metrics verdict `.md`.
   - When absent, take the newest `verdict_metrics_*.md` or `verdict_quality-gate_*.md` in CWD, but only if it names the PR's head branch and its mtime is newer than the head commit.
 
   - With no metrics, the guide carries no ⚠️ mark and no ⚠️ legend. That is a normal guide, not a degraded one.
 
-Run it from a clone of the PR's repo. The callers `create-pr` and `pr-review` invoke it with the same arguments.
+It runs from any directory. Inside a clone of the PR's repo it reuses that clone; elsewhere Step 1 clones the repo under `<work_dir>`. The callers `create-pr` and `pr-review` run inside the clone, so they pass nothing extra.
 
 Seed the TaskList per CLAUDE.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
 
@@ -34,22 +35,39 @@ Read everything at the PR's head commit, never in the working tree, which may be
 
 Run the block as one Bash call, with `$pr` replaced by the PR argument. Its last line prints the values to carry forward.
 
+The block reuses the current directory as `<clone>` when it is a clone of the PR's repo, and otherwise clones that repo into `<work_dir>/clone`.
+
+The clone is blobless (`--filter=blob:none`), so `git show <sha>:<path>` and `git diff` fetch only the file bodies they touch. A plain clone would download every historical blob for a review that reads one diff.
+
 ```bash
 work_dir=$(mktemp -d /tmp/code-review-guide.XXXXXX)
-gh pr view "$pr" --json number,url,title,body,headRefName,headRefOid,baseRefName,additions,deletions,changedFiles > "$work_dir/pr.json"
-gh repo view --json nameWithOwner,defaultBranchRef > "$work_dir/repo.json"
+case "$pr" in
+  https://github.com/*/pull/*) pr_repo=$(printf '%s' "$pr" | sed -E 's#^https://github.com/([^/]+/[^/]+)/pull/.*#\1#') ;;
+  *#*) pr_repo=${pr%%#*}; pr=${pr##*#} ;;
+  *) pr_repo="" ;;
+esac
+cwd_repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)
+if [ -z "$pr_repo" ] && [ -z "$cwd_repo" ]; then echo "Not inside a clone of the PR's repo: pass a PR URL or owner/repo#N, not a bare number"; exit 1; fi
+pr_repo=${pr_repo:-$cwd_repo}
+if [ "$(printf '%s' "$pr_repo" | tr A-Z a-z)" = "$(printf '%s' "$cwd_repo" | tr A-Z a-z)" ]; then
+  clone=$(git rev-parse --show-toplevel)
+else
+  clone="$work_dir/clone"; gh repo clone "$pr_repo" "$clone" -- --filter=blob:none || exit 1
+fi
+gh pr view "$pr" --repo "$pr_repo" --json number,url,title,body,headRefName,headRefOid,baseRefName,additions,deletions,changedFiles > "$work_dir/pr.json"
+gh repo view "$pr_repo" --json nameWithOwner,defaultBranchRef > "$work_dir/repo.json"
 number=$(jq -r .number "$work_dir/pr.json"); sha=$(jq -r .headRefOid "$work_dir/pr.json")
 base=$(jq -r .baseRefName "$work_dir/pr.json"); head=$(jq -r .headRefName "$work_dir/pr.json")
 repo=$(jq -r .nameWithOwner "$work_dir/repo.json"); default=$(jq -r .defaultBranchRef.name "$work_dir/repo.json")
-git fetch origin "pull/$number/head" "$base"
-git cat-file -e "$sha"
-merge_base=$(git merge-base "origin/$base" "$sha")
-git diff "$merge_base...$sha" > "$work_dir/diff.patch"
-clone=$(git rev-parse --show-toplevel); skill_dir="$HOME/.claude/skills/code-review-guide"
+git -C "$clone" fetch origin "pull/$number/head" "$base"
+git -C "$clone" cat-file -e "$sha"
+merge_base=$(git -C "$clone" merge-base "origin/$base" "$sha")
+git -C "$clone" diff "$merge_base...$sha" > "$work_dir/diff.patch"
+skill_dir="$HOME/.claude/skills/code-review-guide"
 printf 'work_dir=%s\nclone=%s\nskill_dir=%s\nrepo=%s\nnumber=%s\nsha=%s\nshort_sha=%s\nmerge_base=%s\nbase=%s\nhead=%s\ndefault=%s\n' "$work_dir" "$clone" "$skill_dir" "$repo" "$number" "$sha" "${sha:0:7}" "$merge_base" "$base" "$head" "$default"
 ```
 
-- Stop with the error when `gh pr view` fails, when the PR URL's `owner/repo` is not `<repo>`, or when `git cat-file` cannot find the head commit.
+- Stop with the error when the block exits on a bare number outside a clone, or when `gh repo clone`, `gh pr view` or `git cat-file` fails.
   - Each one means the guide would describe code other than the PR's.
 
 - Resolve the metrics per Usage. Note which file was used, or none, for the run report.
@@ -88,9 +106,11 @@ Collect them here so the writer gets them as input and never fetches anything.
 
 A PR can sit inside a stack whether or not its base is the default branch, so the children are always looked up. The parents are looked up only when `<base>` is not `<default>`.
 
-- Walk down through the children: `gh pr list --base "<head>" --state all --json number,title,url,state`, then the children of each one, with the same cap as the walk up.
+Pass `--repo "<repo>"` to every `gh pr list` and `gh pr view` here, since the current directory may not be a clone of it.
 
-- Walk up through the parents only when `<base>` is not `<default>`: `gh pr list --head "<base>" --state all --json number,title,body,url,baseRefName,state`.
+- Walk down through the children: `gh pr list --repo "<repo>" --base "<head>" --state all --json number,title,url,state`, then the children of each one, with the same cap as the walk up.
+
+- Walk up through the parents only when `<base>` is not `<default>`: `gh pr list --repo "<repo>" --head "<base>" --state all --json number,title,body,url,baseRefName,state`.
   - Take the open PR when there is one, else the most recently updated, and repeat with its base.
 
   - Stop at the default branch, or after 10 levels; past 10, report the walk as cut short.
@@ -98,7 +118,7 @@ A PR can sit inside a stack whether or not its base is the default branch, so th
 - With no parent and no child, the PR is not stacked: write no `stack.md` and skip the rest of this step.
 
 - Append each parent's ticket, project, body and title to `<work_dir>/goal-sources.txt`, found and read the same way as in Step 1.
-  - For the PR part, pipe `gh pr view <n> --json url,title,body` into the same `jq -r` filter.
+  - For the PR part, pipe `gh pr view <n> --repo "<repo>" --json url,title,body` into the same `jq -r` filter.
   - The stack block states the goal of the whole stack, so the writer needs every PR's sources.
 
 - Write `<work_dir>/stack.md` with the ordered list, from the base of the stack up: `#N title` and URL for each PR, with this PR marked.
