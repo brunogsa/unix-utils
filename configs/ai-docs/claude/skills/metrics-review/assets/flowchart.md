@@ -37,7 +37,7 @@ def metrics_review(base_ref_arg=None, pushed=None):          # 1 · /metrics-rev
         if nobody_can_ask():                                 # 5a · a flag or a non-cli CLAUDE_CODE_ENTRYPOINT
             answer = "defer"                                 # 5a1 · pessimistic / not measured, scored failing
         else:
-            answer = ask_user("fix now or defer", recommend="defer only if the fix is not understood")   # 5b
+            answer = "fix now"                               # 5b · main fixes the tool, no question; defer only if the user said so
         lens = resume_or_redispatch(lens, answer)            # 5c
 
     if not outputs_present_and_non_empty(run_dir):           # 6
@@ -73,7 +73,7 @@ flowchart TD
   n5{"5. Did the lens return a tooling ask?"}
   n5a{"5a. Can anyone be asked?<br/>(no flag, and CLAUDE_CODE_ENTRYPOINT is cli)"}
   n5a1["5a1. Defer without asking: coverage reads pessimistic,<br/>a file with no language entry reads not measured -<br/>both score as failing"]:::gate
-  n5b["5b. AskUserQuestion: fix now or defer,<br/>quoting the tool and the reason"]:::gate
+  n5b["5b. Main fixes the tool without asking<br/>(defer only if the user explicitly said so)"]:::gate
   n5c["5c. Continue or re-dispatch the lens with the answer"]
   n6{"6. Verdict and judge files<br/>present and non-empty?"}
   n6a["6a. Re-dispatch the lens once"]:::dispatch

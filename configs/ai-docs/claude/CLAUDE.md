@@ -172,8 +172,8 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **Patch gaps the moment they bite** -- when a missing or wrong doc, test, or script both costs you time and blocks the task, fix it inline.
   - [Why] The gap should teach the next reader once; the "blocks the task" trigger keeps the fix in scope, not a derail.
 
-- [Instruction] When a tool in my global setup is missing or crashes mid-task, ask me "fix now or defer" before patching it, even when it blocks the task.
-  - [Why] Fixing my global tools needs only you and me, so it is cheap, but making a delivery wait on it is my call.
+- [Instruction] When a tool in my global setup is missing, crashes, or reads wrong mid-task, look into the cause and fix it without asking, unless I explicitly said to defer it.
+  - [Why] An ask stalls the delivery for a decision I already made once as a default: understand the problem, solve it and keep things going.
 
 - [Instruction] Never block a delivery on a work repo's missing or broken tooling - report the gap to me instead.
   - [Why] Repo tooling is the team's work and can take days, while I only need to know the gap exists to fix it for the team.

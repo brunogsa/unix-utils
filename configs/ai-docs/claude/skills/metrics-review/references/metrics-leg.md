@@ -31,15 +31,12 @@ The variable decides, never your judgment. Answer `defer` without asking:
 - a file with no language entry reads `not measured: no language entry`,
 - both score as failing in the report, never neutral and never passing.
 
-**Otherwise** raise every open ask in one `AskUserQuestion`: `fix now` or `defer`, recommending `defer` only when the fix is not yet understood, and quoting the tool and the reason.
-- Relay the answer by continuing or re-dispatching the leg.
+**Otherwise** main never asks fix-or-defer: it finds the cause, fixes the tool (or dispatches the fix), proposing a language entry for the human to apply when an entry is missing, then re-runs or re-dispatches the leg.
+- The leg resumes only after the fixed tool runs, and the metric then reports its measured value.
 
-- **fix now**: fix the tool, proposing a language entry for the human to apply when an entry is missing.
-  - The leg resumes only after the fixed tool runs, and the metric then reports its measured value.
+- A fix that fails is investigated again, never turned into a question.
 
-  - A fix that fails asks again: fix again or defer.
-
-- **defer**: the leg scores the metric as above, and the batch completes.
+- **defer**: only when the user explicitly said so; the leg scores the metric as above, and the batch completes.
   - Before the leg re-runs, main records the deferral with `detect-repo-metric-tools.py --repo <repo> --base <base> --session-id <id> --defer <tool>`.
 
   - Copy `tool` verbatim from the ask, because the map matches it by exact string. Usage is in the script's header.

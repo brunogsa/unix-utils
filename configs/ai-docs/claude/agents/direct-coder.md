@@ -98,7 +98,7 @@ Issue every independent call in one message - the reads that open the files, the
 
    - Return it under the report's Ask field as an `ask` record: `tool`, `metric`, `reason`, and `choices` of `fix now` and `defer`.
 
-   - The caller raises that record and relays the answer.
+   - The caller fixes the tool without asking the human, unless the human explicitly said to defer.
 
 7. Commit, one commit per logical change, in the order the caller listed them, each under `commit-standards` including the `Co-Authored-By` trailer - the git-guard hook rejects commits without it.
    - A refactor the per-unit check forced puts a `Gate: metrics` line directly above the `Co-Authored-By` line inside the last `-m`.

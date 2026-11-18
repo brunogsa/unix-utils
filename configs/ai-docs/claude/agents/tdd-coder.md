@@ -231,7 +231,7 @@ PHASE METRICS, after GREEN and before any commit:
 
   - Exit 1 with `holds_commit` false and no `asks` is a pessimistic or deferred record that holds nothing.
 
-  - Return it as an `ask` record under the report's Ask field: `tool`, `metric`, `reason`, and `choices` of `fix now` and `defer`. The caller raises it and relays the answer.
+  - Return it as an `ask` record under the report's Ask field: `tool`, `metric`, `reason`, and `choices` of `fix now` and `defer`. The caller fixes the tool without asking.
 
 PHASE COMMIT:
 
@@ -349,7 +349,7 @@ Report back - structured text, never a silent "done":
 - **Degraded**: when an opt-in module you called fails mid-task (disconnected MCP, timeout, 5xx, auth rejection), fall back to the non-module path.
   - Report it as its own line: which module, which task, which path took over.
 
-- **Ask**: present only when PHASE METRICS hit a tooling problem - each `ask` record, verbatim, for the caller to raise.
+- **Ask**: present only when PHASE METRICS hit a tooling problem - each `ask` record, verbatim, for the caller to act on.
 - **Exceptions claimed**: present only when a unit claimed one - file, function, metric, saved split diff path, split value.
 - **Blocked on**: present only when Status is `blocked` - the units that never went green, or the missing/unusable required input, and exactly what's needed to clear it.
 
