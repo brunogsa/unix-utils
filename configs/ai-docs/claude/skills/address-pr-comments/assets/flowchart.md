@@ -92,6 +92,13 @@ def address_pr_comments(pr, filters, auto_solve):
         #        pr.diff and candidates.json (unresolved inline threads whose
         #        latest comment is not ME's and that hold no ME marker).
         dispatch("general-purpose · sonnet · high", pass_="fetch", run=run)
+        # 10a2a · recompute the candidates from gql.json with --me and the
+        #         by/in filters; name each thread missing or extra.
+        while check_auto_solve_fetch_candidates(run, me, filters) != 0:
+            if already_redispatched:                       # 10a2b
+                return stop(checker_output)                # 10a2c · nothing committed or posted
+            dispatch("general-purpose · sonnet · high", pass_="fetch",
+                     extra=checker_output)                 # 10a2d · once
         if candidates(run):                                # 10a3
             # 10a4 · the judge: pinned opus · high, so no model= in the call.
             #        Writes judge-rulings.json: AI! / AI? / none + PT-BR reason
@@ -312,6 +319,10 @@ flowchart TD
   n10a{"10a. Step 3 &middot; --auto-solve passed?"}
   n10a1["10a1. mktemp -d /tmp/address-pr-comments.XXXXXX<br/>persist the run dir"]:::state
   n10a2["10a2. Fetch pass: step-3 subagent, foreground<br/>3a-3e, then writes items.json, pr.diff, candidates.json<br/>(unresolved inline threads not last answered by ME, holding no ME marker)"]:::dispatch
+  n10a2a{"10a2a. check-auto-solve-fetch-candidates.py<br/>exit 0?"}
+  n10a2b{"10a2b. Fetch pass already<br/>re-dispatched once?"}
+  n10a2c["10a2c. Stop with the checker output<br/>nothing committed or posted"]
+  n10a2d["10a2d. Re-dispatch the fetch pass once<br/>with the checker output"]:::dispatch
   n10a3{"10a3. candidates.json<br/>non-empty?"}
   n10a4["10a4. Judge: agent-pinned code-reviewer<br/>opus &middot; high, foreground, fresh context<br/>writes judge-rulings.json: AI! / AI? / none<br/>none = PT-BR reason + evidence; markers never posted"]:::dispatch
   n10a5{"10a5. check-auto-solve-judge-coverage.py<br/>exit 0?"}
@@ -405,7 +416,12 @@ flowchart TD
   n10 --> n10a
   n10a -->|"yes"| n10a1
   n10a1 --> n10a2
-  n10a2 --> n10a3
+  n10a2 --> n10a2a
+  n10a2a -->|"yes"| n10a3
+  n10a2a -->|"no"| n10a2b
+  n10a2b -->|"yes"| n10a2c
+  n10a2b -->|"no"| n10a2d
+  n10a2d --> n10a2a
   n10a3 -->|"no - empty"| n10a6
   n10a3 -->|"yes"| n10a4
   n10a4 --> n10a5
