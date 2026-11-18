@@ -81,9 +81,9 @@ class CoverageRun:
     Failing tests are a red build.
 
     A repo jest run whose related e2e or integration specs
-    failed or could not run asks too; once that ask is
-    deferred, the language reads as deferred coverage, never
-    as the figure the other specs measured.
+    failed or could not run asks too; while that ask is open
+    or once it is deferred, the language reads as deferred
+    coverage, never as the figure the other specs measured.
 
     `sources` gets one entry per language measured, naming the
     tool and the repo gap; `asks` gets one entry per ask raised.
@@ -173,19 +173,18 @@ class CoverageRun:
         that failed or could not run, so its lost hits never
         pass unseen.
 
-        Returns True when the ask is deferred, on the spot or
-        earlier in the batch: the caller then scores deferred
-        coverage, since the other specs' figure is incomplete.
-        While the ask is open, coverage keeps that figure.
+        Returns True whenever specs failed and a tool map
+        exists: the caller then scores deferred coverage, open
+        ask or deferred, since the other specs' figure is
+        incomplete.
         """
         if not failed_specs or self.tool_map is None:
             return False
         reason = failed_specs_reason(failed_specs)
         ask = ask_or_defer(self.tool_map, tool, "coverage", reason, self.environ)
-        if ask is None:
-            return True
-        add_ask_once(self, {**ask, "failed_specs": list(failed_specs)})
-        return False
+        if ask is not None:
+            add_ask_once(self, {**ask, "failed_specs": list(failed_specs)})
+        return True
 
     def _reclaimer(self):
         if self.reclaim_leaked_processes is None:

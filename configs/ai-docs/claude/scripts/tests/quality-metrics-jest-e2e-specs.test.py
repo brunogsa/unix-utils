@@ -4,7 +4,7 @@ workspace `test` script keeps those specs out of a plain run.
 
 They run in a jest run of their own, so one that fails or
 cannot run never changes the figure the unit specs measured.
-Its tooling ask, once deferred, scores the coverage as
+Its tooling ask, open or deferred, scores the coverage as
 deferred instead.
 """
 
@@ -246,7 +246,25 @@ class TestE2eSpecsThatFailOrCannotRun:
         assert failed["spec"] == "pkg/test/checkout.e2e.spec.js"
         assert "timed out" in failed["reason"]
 
-    def test_should_raise_one_tooling_ask_naming_the_failed_e2e_spec_and_score_the_unit_spec_coverage(
+    def test_should_raise_one_tooling_ask_naming_the_failed_e2e_spec_when_the_session_can_ask(
+        self, tmp_path, jest_stub
+    ):
+        repo = make_repo(tmp_path, fees_workspace(""))
+        jest_stub(e2e_fails=True)
+        coverage_run = coverage_run_for(repo, tmp_path, environ={}, changed_files={"src/fees.js": "js"})
+        target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
+
+        coverage_records_of(tmp_path, target, coverage_run)
+
+        (ask,) = coverage_run.asks
+        assert (ask["tool"], ask["metric"]) == ("jest", "coverage")
+        assert ask["failed_specs"] == [{
+            "spec": "test/checkout.e2e.spec.js",
+            "reason": "PrismaClientInitializationError: Can't reach database server at localhost:5433",
+        }]
+        assert ask["reason"].startswith("1 e2e or integration spec importing a changed file")
+
+    def test_should_score_the_coverage_as_deferred_rather_than_the_unit_spec_figure_while_the_failed_e2e_spec_ask_is_open(
         self, tmp_path, jest_stub
     ):
         repo = make_repo(tmp_path, fees_workspace(""))
@@ -256,14 +274,7 @@ class TestE2eSpecsThatFailOrCannotRun:
 
         records = coverage_records_of(tmp_path, target, coverage_run)
 
-        assert [record["value"] for record in records] == [pytest.approx(100 / 3)]
-        (ask,) = coverage_run.asks
-        assert (ask["tool"], ask["metric"]) == ("jest", "coverage")
-        assert ask["failed_specs"] == [{
-            "spec": "test/checkout.e2e.spec.js",
-            "reason": "PrismaClientInitializationError: Can't reach database server at localhost:5433",
-        }]
-        assert ask["reason"].startswith("1 e2e or integration spec importing a changed file")
+        assert [(record["value"], record.get("label")) for record in records] == [(0, DEFERRED_LABEL)]
 
     @pytest.mark.parametrize(
         ("environ", "jest_deferred_in_batch"),
