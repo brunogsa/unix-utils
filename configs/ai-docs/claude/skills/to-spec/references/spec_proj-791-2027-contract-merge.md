@@ -1,21 +1,21 @@
-# Spec: one merged SALES agreement per 2027 B2C school (SAS, SAE, IS)
+# Spec: one merged SALES agreement per 2027 B2C school (ALFA, BETA, GAMA)
 
-Design doc (LLD, PT-BR): [docs/designs/sales-agreements_2027-contract-merge_lld.md](docs/designs/sales-agreements_2027-contract-merge_lld.md), on [PR #2671](https://github.com/arco-cv/arco2-integrator/pull/2671).
+Design doc (LLD, PT-BR): [docs/designs/sales-agreements_2027-contract-merge_lld.md](docs/designs/sales-agreements_2027-contract-merge_lld.md), on [PR #2671](https://github.com/acme-org/acme-integrator/pull/2671).
 
 ## Evidence and working notes (not exhaustive)
 
-The research behind this spec lives untracked in the working directory, in `cdpi-791-evidence/` and `cdpi-791-scratchpad/`. The list below names only the most useful entry points and is not exhaustive: search both folders (`grep -rn`) for anything it does not list.
+The research behind this spec lives untracked in the working directory, in `proj-791-evidence/` and `proj-791-scratchpad/`. The list below names only the most useful entry points and is not exhaustive: search both folders (`grep -rn`) for anything it does not list.
 
-- `cdpi-791-evidence/README.md`: the spike's answer and an index of the evidence folders, with how each was collected.
-- `cdpi-791-evidence/merge-simulation/`: the SAE production 2027 Remessa vs Venda and Bonificado comparison, and the offline replay of each merge alternative.
-- `cdpi-791-evidence/protheus-prod-sas/`: Protheus SAS production reads for contract year 2027.
-- `cdpi-791-evidence/protheus-prod-same-type-sweep/`: same-type, same-business-model duplicate contracts in SAS and SAE production.
-- `cdpi-791-evidence/is-hub-linked-contracts/`: whether the SAS/SAE contract-discovery calls find linked contracts on Protheus IS.
-- `cdpi-791-evidence/merge-warn-count/REPORT.md`: production counts of SKUs with more than one sellable or bonused line.
-- `cdpi-791-scratchpad/notes.md`: findings, decisions and rejected approaches, under fixed headings.
-- `cdpi-791-scratchpad/session-scratchpad/brainstorm-why-brief.md`: the problem-space brief this spec was written from.
-- `cdpi-791-scratchpad/lld-facts.md`: code facts behind the LLD (entry points, feature flags, cache, logs, tests), with file:line references.
-- `cdpi-791-evidence/raw-bodies-contact-data/` holds unredacted school contact data; keep it out of any upload or commit.
+- `proj-791-evidence/README.md`: the spike's answer and an index of the evidence folders, with how each was collected.
+- `proj-791-evidence/merge-simulation/`: the BETA production 2027 Remessa vs Venda and Bonificado comparison, and the offline replay of each merge alternative.
+- `proj-791-evidence/protheus-prod-alfa/`: Protheus ALFA production reads for contract year 2027.
+- `proj-791-evidence/protheus-prod-same-type-sweep/`: same-type, same-business-model duplicate contracts in ALFA and BETA production.
+- `proj-791-evidence/gama-hub-linked-contracts/`: whether the ALFA/BETA contract-discovery calls find linked contracts on Protheus GAMA.
+- `proj-791-evidence/merge-warn-count/REPORT.md`: production counts of SKUs with more than one sellable or bonused line.
+- `proj-791-scratchpad/notes.md`: findings, decisions and rejected approaches, under fixed headings.
+- `proj-791-scratchpad/session-scratchpad/brainstorm-why-brief.md`: the problem-space brief this spec was written from.
+- `proj-791-scratchpad/lld-facts.md`: code facts behind the LLD (entry points, feature flags, cache, logs, tests), with file:line references.
+- `proj-791-evidence/raw-bodies-contact-data/` holds unredacted school contact data; keep it out of any upload or commit.
 
 ---
 ## Background / Context
@@ -24,17 +24,17 @@ From school year 2027, Protheus registers a B2C school as 2 or 3 contracts: Vend
 
 Today the Integrator merges only Venda and Bonificado, keeps the first line of each SKU, and never reads the Remessa items.
 
-The primary consumer is the Backoffice (BKO) "Remessa Antecipada" feature (the Backoffice "Remessa Antecipada B2C" PRD, v4.1, PM Igor Bergara, approved 2026-09-25).
+The primary consumer is the Backoffice (BKO) "Early Shipment" feature (the Backoffice "Early Shipment B2C" PRD).
 
 - BKO reads one SALES agreement per B2C school and splits the shipment into three order groups by each SKU's `isBonification` and `targetUser`.
 
 - The three groups are student standard, student courtesy, and professor/coordinator.
 
-- Pain removed: about 16,000 manual remessa orders in 2026, and supply problems are about 30% of SAS/SAE support tickets.
+- Pain removed: about 16,000 manual remessa orders in 2026, and supply problems are about 30% of ALFA/BETA support tickets.
 
 - Remessa generation starts in October 2026; the business deadline is 2026-10-19.
 
-The Integrator must therefore return one SALES agreement per B2C school and year, carrying the Venda's id and merging the 2-3 contracts, for the Protheus brands SAS, SAE and IS.
+The Integrator must therefore return one SALES agreement per B2C school and year, carrying the Venda's id and merging the 2-3 contracts, for the Protheus brands ALFA, BETA and GAMA.
 
 BKO blocks or flags a CSV line when a school's SALES SKUs lack data, so a 422 from the SKU endpoints blocks that school's remessa.
 
@@ -44,17 +44,17 @@ PRD calculation, for context only (not Integrator work): the CSV percentage appl
 
 ### Scope split
 
-- P1 (first phase): SAS end to end (listing, SKU GETs, events, orders reading the same use cases, error policy, shadow test, enablement).
+- P1 (first phase): ALFA end to end (listing, SKU GETs, events, orders reading the same use cases, error policy, shadow test, enablement).
 
-- P2 (second phase): SAE, same shape as P1.
+- P2 (second phase): BETA, same shape as P1.
 
-- P3 (third phase): IS, including IS contract linking and IS B2C hub consumption.
+- P3 (third phase): GAMA, including GAMA contract linking and GAMA B2C hub consumption.
 
-- Today the IS hub sync discards non-B2B events as terminal; it must consume B2C and B2B agreements and webhooks for every year, with 2026 on today's rules.
+- Today the GAMA hub sync discards non-B2B events as terminal; it must consume B2C and B2B agreements and webhooks for every year, with 2026 on today's rules.
 
 ### Out of scope
 
-- Any feature or change in the Backoffice or another external system (Protheus, the IS and SAE hubs, the Meu Arco Stores, Eskolare, OMS, WMS).
+- Any feature or change in the Backoffice or another external system (Protheus, the GAMA and BETA hubs, the Meu Acme Stores, Lojix, OMS, WMS).
 
   - What the Integrator rollout waits on is listed as a dependency.
 
@@ -66,11 +66,11 @@ PRD calculation, for context only (not Integrator work): the CSV percentage appl
 
   - Retiring the v1 unpacking belongs to ADR 29, outside this spec.
 
-- Feeding the merged agreement into the v2 product event `SalesAgreementProductChangedV2`, which CDPI-1157 creates: a follow-up that blocks nothing, brand enablement included.
+- Feeding the merged agreement into the v2 product event `SalesAgreementProductChangedV2`, which PROJ-1157 creates: a follow-up that blocks nothing, brand enablement included.
 
   - Orders keep their own kit explosion until they read v2 (ADR 29).
 
-- NSE and SAP One B2B orders; complementary SKUs (a later PRD); SHIPMENT/BONUS as separate consumer sources.
+- DELTA and SAP One B2B orders; complementary SKUs (a later PRD); SHIPMENT/BONUS as separate consumer sources.
 
 - Per-SKU partial success (returning only valid SKUs) and per-SKU entries in `dataQualityErrors` on the v1 routes and the agreement listing; the user declined both there.
 
@@ -80,7 +80,7 @@ PRD calculation, for context only (not Integrator work): the CSV percentage appl
 
 - Listing 2026 contracts with a blank business model in `dataQualityErrors`: today's B2C filter keeps dropping them silently, because this spec leaves 2026 output unchanged.
 
-- A Protheus `relatedAgreements` field, for SAS, SAE and IS alike, and an IS-only flag.
+- A Protheus `relatedAgreements` field, for ALFA, BETA and GAMA alike, and an GAMA-only flag.
 
 - A "BKO sees Escola and Cortesia separately" view, `sourceLines`, and a per-CNPJ release gate; all dropped.
 
@@ -90,7 +90,7 @@ PRD calculation, for context only (not Integrator work): the CSV percentage appl
 
 ### Date and Plan B
 
-- BKO Remessa Antecipada is the tie-breaker over "2.0 architecture purity" and over "data quality cleanup".
+- BKO Early Shipment is the tie-breaker over "2.0 architecture purity" and over "data quality cleanup".
 
 - Deliver to stage on 2026-10-07, run internal tests until 2026-10-12, then one week with the business teams (to 2026-10-19). This supersedes an earlier stage target of 2026-10-05.
 
@@ -98,7 +98,7 @@ PRD calculation, for context only (not Integrator work): the CSV percentage appl
 
 ### Business rules
 
-Scope: year >= 2027, brands SAS, SAE, IS (COORDINATOR SKUs follow the same rules in all three brands; business reports no IS coordinator SKUs today, but IS handles them exactly as SAS and SAE do).
+Scope: year >= 2027, brands ALFA, BETA, GAMA (COORDINATOR SKUs follow the same rules in all three brands; business reports no GAMA coordinator SKUs today, but GAMA handles them exactly as ALFA and BETA do).
 
 Year 2026 and earlier is unchanged, and so is any caller that does not send `contractMerge2=true` until its brand is enabled.
 
@@ -164,7 +164,7 @@ What each caller returns for each result:
 
 #### Assembly
 
-- **Linking** [B2C only]: contracts of one school link by CNPJ + year + business model, identically for SAS, SAE and IS (IS uses a list lookup, no flag).
+- **Linking** [B2C only]: contracts of one school link by CNPJ + year + business model, identically for ALFA, BETA and GAMA (GAMA uses a list lookup, no flag).
 
   - A B2B contract never joins a B2C agreement, and a B2C contract never joins a B2B one.
 
@@ -182,7 +182,7 @@ What each caller returns for each result:
 
 - **Blank fields** [B2C only]: a blank `modeloNegocio` or `tipoContrato` on a 2027 contract rejects the school-year B2C agreement with its own error code.
 
-- **No status filter** [B2C only]: the Protheus contract payload carries no status field (checked on SAS, SAE and the IS hub), so the Integrator cannot filter on status.
+- **No status filter** [B2C only]: the Protheus contract payload carries no status field (checked on ALFA, BETA and the GAMA hub), so the Integrator cannot filter on status.
 
   - The shadow test surfaces it: a cancelled or closed contract next to an active one shows up as a duplicate-contract rejection.
 
@@ -195,7 +195,7 @@ What each caller returns for each result:
 
 - **Output** [B2C only]: 1 SALES agreement with the Venda's legacy id, every field from the Venda except `contractedSegmentsAndGrades`.
 
-- **Grades** [B2C and B2B (2027+)]: derived from the agreement's final SKUs, with the same algorithm for SAS, SAE and IS.
+- **Grades** [B2C and B2B (2027+)]: derived from the agreement's final SKUs, with the same algorithm for ALFA, BETA and GAMA.
 
   - The rule is the same whether those SKUs came from one contract or were merged from several.
 
@@ -205,13 +205,13 @@ What each caller returns for each result:
 
   - `bonused` is never absent from a grade, because OpenAPI requires the field.
 
-  - Today SAS and SAE add only STUDENT 0 from their mapper, and IS lists only values above 0; on the 2027+ path all three gain the zero entries.
+  - Today ALFA and BETA add only STUDENT 0 from their mapper, and GAMA lists only values above 0; on the 2027+ path all three gain the zero entries.
 
   - 2026 output stays as today.
 
   - On the 2027+ path, a grade code repeated within one segment of the Venda yields one grade whose student count is the sum of the repeated entries.
 
-    - Example: an IS 2026 Venda listed grade 11 twice, with 45 and 8 students; the 2027+ path reports 53.
+    - Example: an GAMA 2026 Venda listed grade 11 twice, with 45 and 8 students; the 2027+ path reports 53.
 
     - 2026 output stays as today, which keeps one entry.
 
@@ -221,7 +221,7 @@ What each caller returns for each result:
 
 - **Sold versus bonified** [B2C and B2B (2027+)]: Protheus `isSellable` is read only in the Venda; every Bonificado line, and every Remessa teacher, coordinator or other line, is bonified whatever `isSellable` says.
 
-- **`isSellable` outside the Venda** [B2C only]: ignored; Protheus sends it unreliably there (12 of 20 SAS 2027 schools have courtesy lines with `isSellable=true`).
+- **`isSellable` outside the Venda** [B2C only]: ignored; Protheus sends it unreliably there (12 of 20 ALFA 2027 schools have courtesy lines with `isSellable=true`).
 
   - Trade-off: a Bonificado student line or a Remessa teacher, coordinator or other line that Protheus marks as sold is not detected as a registration error; it is returned as bonified.
 
@@ -259,7 +259,7 @@ What each caller returns for each result:
 
 - **Sold plus bonified standard SKU** [B2C only]: sold in the Venda and bonified in the Bonificado becomes 1 SKU, quantities kept apart, sold price, `isBonification=false`.
 
-- **Supplementary** [SAS, SAE and IS, all years]: comes from Protheus `isSupplementary`, trusted as sent and output as sent on the Integrator SKU, `false` when Protheus sends none.
+- **Supplementary** [ALFA, BETA and GAMA, all years]: comes from Protheus `isSupplementary`, trusted as sent and output as sent on the Integrator SKU, `false` when Protheus sends none.
 
   - It is never inferred from placement, except on the v2 algorithm's B2C 2027+ path with the flag off (see "Student bonified placement").
 
@@ -291,10 +291,10 @@ What each caller returns for each result:
 - **`sku.isBonification`** [all years]: true only if ALL items are bonified, otherwise false, and OpenAPI must say so.
   - Output `isSellable` stays deprecated.
   - `isBonification` stays a validated field under the existing bonification feature flag.
-  - SAS and SAE 2026 output does not change: only the description does, since they already return true only for a SKU with no sold line.
+  - ALFA and BETA 2026 output does not change: only the description does, since they already return true only for a SKU with no sold line.
 
-  - IS sets it from the Hub's `isSellable`, which does not deliver this rule.
-    - IS is fixed to compute it like SAS and SAE, for every year and regardless of `contractMerge2`.
+  - GAMA sets it from the Hub's `isSellable`, which does not deliver this rule.
+    - GAMA is fixed to compute it like ALFA and BETA, for every year and regardless of `contractMerge2`.
     - This is its own task and does not block enablement.
 
 - **Grade minimum** [B2C and B2B (2027+)]: OpenAPI `estimatedStudentCount` minimum becomes 0 for every grade, matching AsyncAPI, because teacher-only grades fail validation on stage today (OpenAPI validation is on there).
@@ -389,11 +389,11 @@ What each caller returns for each result:
 
 - **Event content** [B2C and B2B (2027+)]: events carry all `targetUser` types with no Integrator-side filter.
 
-- **Webhooks** [B2C only]: the SAS/SAE webhook on a Remessa or Bonificado keeps re-resolving to the B2C Venda and publishing for it.
+- **Webhooks** [B2C only]: the ALFA/BETA webhook on a Remessa or Bonificado keeps re-resolving to the B2C Venda and publishing for it.
 
 - **Technical error** [B2C and B2B (2027+)]: for this initiative's technical errors (the related-contract fetch failure in the sync consumers), retried, then DLQ, no error callback.
 
-  - Technical errors that already publish a callback today (SAE and IS hub sync, Isaac and Eskolare order flows) keep it.
+  - Technical errors that already publish a callback today (BETA and GAMA hub sync, Vela and Lojix order flows) keep it.
 
 - **Business (registration) error** [B2C and B2B (2027+)]: publishes an error callback, is not sent to the DLQ, the message is deleted, and the payload stays persisted for a future reprocess.
 
@@ -421,19 +421,19 @@ What each caller returns for each result:
 
   - This initiative keeps that best-effort behavior: a failed publish never changes the message's fate, so a rejected message is still deleted.
 
-- **SAS B2C callbacks** [B2C only]: the SAS B2C agreement sync publishes no error callback today, and its SKU sync swallows errors and publishes under the NSE flow code.
+- **ALFA B2C callbacks** [B2C only]: the ALFA B2C agreement sync publishes no error callback today, and its SKU sync swallows errors and publishes under the DELTA flow code.
 
-  - Both gain a SAS B2C flow code of their own and match SAE and IS.
+  - Both gain a ALFA B2C flow code of their own and match BETA and GAMA.
 
   - The `dataQualityErrors` listing shows both error kinds alike.
 
-- **Policy reach** [B2C and B2B (2027+)]: SAS, SAE and IS sync consumers in every year, plus order flows, for this initiative's errors only; other order errors keep today's routing.
+- **Policy reach** [B2C and B2B (2027+)]: ALFA, BETA and GAMA sync consumers in every year, plus order flows, for this initiative's errors only; other order errors keep today's routing.
 
 #### v2 SKU routes (offers)
 
 Both v2 SKU routes accept `contractMerge2` exactly as v1 does and build their offers from the merged agreement. Agreement-level errors answer 422 on both routes, while a SKU-level error drops only that SKU from the listing.
 
-The v2 routes come from ADR 29 in `docs/adrs/`: the listing `GET /v2/schools/{docNumber}/sales-agreements/{id}/skus` and the detail `GET /v2/schools/{docNumber}/sales-agreements/{id}/skus/{sku}`. Today they ignore `contractMerge2` and are deployed in Stage for SAS, SAE and IS; SAS and SAE read the v1 sibling-contract fetch, while IS reads only the queried agreement, with no sibling fetch.
+The v2 routes come from ADR 29 in `docs/adrs/`: the listing `GET /v2/schools/{docNumber}/sales-agreements/{id}/skus` and the detail `GET /v2/schools/{docNumber}/sales-agreements/{id}/skus/{sku}`. Today they ignore `contractMerge2` and are deployed in Stage for ALFA, BETA and GAMA; ALFA and BETA read the v1 sibling-contract fetch, while GAMA reads only the queried agreement, with no sibling fetch.
 
 - **Delivery** [B2C and B2B (2027+)]: a new PR on top of the stack adds the merge to both v2 routes.
 
@@ -457,9 +457,9 @@ The v2 routes come from ADR 29 in `docs/adrs/`: the listing `GET /v2/schools/{do
 
   - The offerId stays `<sales contract legacyId>:<gradeCode>:<targetUser>:<product legacyId>`; its last segment is the product's legacy id, not its `sku`.
 
-  - On IS, entries sharing a `sku` under distinct legacy ids (a child listed once per kit) give one offer, with the first listed entry's legacy id.
+  - On GAMA, entries sharing a `sku` under distinct legacy ids (a child listed once per kit) give one offer, with the first listed entry's legacy id.
 
-- **IS offers** [B2C only]: the IS v2 routes have no sibling fetch; with `contractMerge2` they read the merged agreement, so every IS offerId carries the Venda's legacy id.
+- **GAMA offers** [B2C only]: the GAMA v2 routes have no sibling fetch; with `contractMerge2` they read the merged agreement, so every GAMA offerId carries the Venda's legacy id.
 
 - **Kits** [B2C and B2B (2027+)]: the v2 routes always explode kits into `offers[]`, one per sales contract, grade and targetUser, whatever the brand's unpacking flags.
 
@@ -551,7 +551,7 @@ The v2 routes come from ADR 29 in `docs/adrs/`: the listing `GET /v2/schools/{do
 ---
 ## Goals and Success Metrics / KPIs
 
-- Goal 1: the Integrator returns one merged SALES agreement per B2C school and year for SAS, SAE and IS, with correct per-SKU classification.
+- Goal 1: the Integrator returns one merged SALES agreement per B2C school and year for ALFA, BETA and GAMA, with correct per-SKU classification.
 
 - Goal 2: invalid registrations are rejected loudly with an error the business can act on, instead of silently producing wrong quantities.
 
@@ -559,59 +559,59 @@ The v2 routes come from ADR 29 in `docs/adrs/`: the listing `GET /v2/schools/{do
 
   - The error policy for this initiative's errors: technical error retries then goes to the DLQ; business error calls back with no DLQ.
 
-  - The SAS B2C SKU flow aligned to SAE and IS.
+  - The ALFA B2C SKU flow aligned to BETA and GAMA.
 
-  - IS hub consumption of B2C events.
+  - GAMA hub consumption of B2C events.
 
   - These ship regardless of opt-in.
 
-- Success metric and flip bar: a shadow test over ALL 2027 agreements of every CRM Account whose ContractedBrands has SAS, SAE or IS.
+- Success metric and flip bar: a shadow test over ALL 2027 agreements of every CRM Account whose ContractedBrands has ALFA, BETA or GAMA.
 
-- The shadow test diff is validated by the BKO team and the Meu Arco B2C (Isaac) team.
+- The shadow test diff is validated by the BKO team and the Meu Acme B2C (Vela) team.
 
 - Gate to enable a brand has two required parts.
 
   - The shadow-test report is clean, and every remaining rejection is confirmed as a real registration error with a named owner.
 
-  - BKO validated the result on stage, and Meu Arco B2C is consulted with the report.
+  - BKO validated the result on stage, and Meu Acme B2C is consulted with the report.
 
-- A brand's gate does not wait for Protheus to fill `isSupplementary`: with the flag off (the default), SAS and SAE pass once the business team (Negócios) fixes the blank contract classification.
+- A brand's gate does not wait for Protheus to fill `isSupplementary`: with the flag off (the default), ALFA and BETA pass once the business team (Negócios) fixes the blank contract classification.
 
   - Turning the flag on waits for Protheus to fill the field in every enabled brand.
 
-- For IS, the gate also cannot pass while the hub lists no Remessa.
+- For GAMA, the gate also cannot pass while the hub lists no Remessa.
 
-- Enablement order is SAS, then SAE, then IS, each when its own gate passes, never all at once.
+- Enablement order is ALFA, then BETA, then GAMA, each when its own gate passes, never all at once.
 
 ---
 ## Context Diagram
 
 ```mermaid
 flowchart LR
-  protheus["Protheus SAS / SAE / IS hub<br/>Venda, Remessa, Bonificado"]
+  protheus["Protheus ALFA / BETA / GAMA hub<br/>Venda, Remessa, Bonificado"]
   integrator["Integrator<br/>merged SALES agreement"]
-  bko["Backoffice<br/>Remessa Antecipada"]
-  isaac["Meu Arco B2C (Isaac)<br/>Store and orders"]
+  bko["Backoffice<br/>Early Shipment"]
+  vela["Meu Acme B2C (Vela)<br/>Store and orders"]
   oms["OMS"]
-  b2b["Meu Arco B2B"]
+  b2b["Meu Acme B2B"]
   protheus -->|"contracts, webhooks"| integrator
   integrator -->|"GET with contractMerge2=true"| bko
-  integrator -->|"Upserted and ProductChanged events"| isaac
+  integrator -->|"Upserted and ProductChanged events"| vela
   integrator -->|"events, unfiltered queues"| oms
   b2b -->|"may read the agreement GETs, B2B output unchanged"| integrator
-  isaac -->|"orders read the same use cases"| integrator
+  vela -->|"orders read the same use cases"| integrator
 ```
 
 ---
 ## User Stories
 
-- As a BKO operator, I want one SALES agreement per B2C school with each SKU classified by `isBonification` and `targetUser` so that Remessa Antecipada builds the right order groups.
+- As a BKO operator, I want one SALES agreement per B2C school with each SKU classified by `isBonification` and `targetUser` so that Early Shipment builds the right order groups.
 
 - As a Protheus data owner on a business team, I want each rejected agreement to name the contract, SKU and broken rule so that I can fix the registration.
 
 - As the Integrator engineer, I want a querystring preview, per-brand enablement and a replay so that I can enable, roll back and republish one brand at a time.
 
-- As a Meu Arco B2C engineer, I want 2026 and non-opted-in behavior unchanged until the shadow-test report is reviewed so that the Store and orders do not break unexpectedly.
+- As a Meu Acme B2C engineer, I want 2026 and non-opted-in behavior unchanged until the shadow-test report is reviewed so that the Store and orders do not break unexpectedly.
 
 ---
 ## Non-Functional and Technical Requirements
@@ -620,7 +620,7 @@ flowchart LR
 
 - No per-brand feature flag: today's use cases become the v1 algorithm, and the controller picks v1 or v2 algorithm by brand enablement and contract year.
 
-- The v2 algorithm is one base use case with one child per brand, built SAS first, then SAE, then IS.
+- The v2 algorithm is one base use case with one child per brand, built ALFA first, then BETA, then GAMA.
 
 - The one feature flag, `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED`, enables no brand: it only picks the `isSupplementary` rule of the v2 algorithm's B2C 2027+ merge (see "Student bonified placement").
 
@@ -632,7 +632,7 @@ flowchart LR
 
 - Only the literal value `true` opts in; any other value, an empty value, or absence means today's output.
 
-- BKO and the shadow test send it; Meu Arco B2C does not; there is no caller allowlist.
+- BKO and the shadow test send it; Meu Acme B2C does not; there is no caller allowlist.
 
 - BKO calls the listing with `dataQualityErrors=true`, so a rejected school shows up in `errors[]` instead of being indistinguishable from an absent one.
 
@@ -658,10 +658,10 @@ flowchart LR
   - A timeout or 5xx on one CNPJ is reported, the other CNPJs continue, and the exit code is non-zero.
 
 - **Fake webhook upsert**: given a brand, a CNPJ, a `collectionYear` and the Venda's contract number, it posts one sales-agreement upsert to that brand's webhook.
-  - The SAS webhook serves SAS, and the hub webhook serves SAE and IS.
+  - The ALFA webhook serves ALFA, and the hub webhook serves BETA and GAMA.
   - It throttles too, since the webhook routes have no API Gateway throttling and each event makes the consumer call Protheus.
 
-  - The body carries the contract's current Protheus data, since the SAS and SAE consumers map the body as received; the plan picks where the script reads it.
+  - The body carries the contract's current Protheus data, since the ALFA and BETA consumers map the body as received; the plan picks where the script reads it.
 
   - Dry-run by default, printing the exact requests; it posts only with the post flag, in any environment.
 
@@ -685,7 +685,7 @@ flowchart LR
 
 ### Shadow test
 
-- Chains CNPJs by brand and agreements by CNPJ for SAS, SAE and IS.
+- Chains CNPJs by brand and agreements by CNPJ for ALFA, BETA and GAMA.
 
 - It reads all their 2027 agreements with `contractMerge2=true&dataQualityErrors=true`, and without `contractMerge2` for the diff base.
 
@@ -707,11 +707,11 @@ flowchart LR
 
 - Known findings the shadow test must list:
 
-  - IS CNPJ 52319359000120 (contracts 015314 and 015400) as a duplicate-contract rejection.
+  - GAMA CNPJ 11222333000181 (contracts 000101 and 000102) as a duplicate-contract rejection.
 
-  - 80 SAS production contracts arrive with a blank `tipoContrato` and a null `modeloNegocio`; any 2027 one rejects its school-year B2C agreement.
+  - 80 ALFA production contracts arrive with a blank `tipoContrato` and a null `modeloNegocio`; any 2027 one rejects its school-year B2C agreement.
 
-- The Backoffice and Meu Arco B2C validate the report, and every remaining rejection has a named business owner.
+- The Backoffice and Meu Acme B2C validate the report, and every remaining rejection has a named business owner.
 
 ### Contract and cache
 
@@ -719,26 +719,26 @@ flowchart LR
 
 - OpenAPI also gets `estimatedStudentCount` minimum 0, the `isBonification` "true only if 100% bonified, else false" wording for every year, and the new `errorCode`s and 422 shapes.
 
-- OpenAPI and AsyncAPI describe the grade and SKU `bonused` as counting every `targetUser` for SAS, SAE and IS; today their descriptions name only SAE and SAS, and NSE stays student-only.
+- OpenAPI and AsyncAPI describe the grade and SKU `bonused` as counting every `targetUser` for ALFA, BETA and GAMA; today their descriptions name only BETA and ALFA, and DELTA stays student-only.
 
 - OpenAPI declares the SKU `quantity` as the sold quantity only, with minimum 0, optional in the shared SKU schema; this is its own task and does not block enablement.
   - Bonified units are never counted in it, since they are in `bonused`.
 
-  - Its description says SAS, SAE and IS always send it and NSE omits it.
+  - Its description says ALFA, BETA and GAMA always send it and DELTA omits it.
 
-  - The SKU schema is shared with NSE, which has no SKU quantity, so `quantity` is optional.
+  - The SKU schema is shared with DELTA, which has no SKU quantity, so `quantity` is optional.
 
-  - The SAS, SAE and IS mappers' unit tests guarantee it is present for those brands.
+  - The ALFA, BETA and GAMA mappers' unit tests guarantee it is present for those brands.
 
-  - IS passes the Hub's value through, so the plan confirms on a real IS SKU with sold and bonified units that the Hub sends the sold quantity only.
+  - GAMA passes the Hub's value through, so the plan confirms on a real GAMA SKU with sold and bonified units that the Hub sends the sold quantity only.
 
 - OpenAPI declares the SKU `isSupplementary` as a boolean, optional in the shared SKU schema, for every contract year; this is its own task and does not block enablement.
 
-  - Its description says SAS, SAE and IS always send it and NSE omits it, so an NSE SKU without it still passes.
+  - Its description says ALFA, BETA and GAMA always send it and DELTA omits it, so an DELTA SKU without it still passes.
 
-  - The schema is shared with NSE, which has no supplementary concept, so the property is optional.
+  - The schema is shared with DELTA, which has no supplementary concept, so the property is optional.
 
-  - The SAS, SAE and IS mappers' unit tests guarantee it is present for those brands.
+  - The ALFA, BETA and GAMA mappers' unit tests guarantee it is present for those brands.
 
 - The SKU endpoints stop returning `returnable`, which no consumer uses, and OpenAPI never declares it; this is its own task and does not block enablement.
 
@@ -770,18 +770,18 @@ flowchart LR
 
 - OMS queues are unfiltered and receive the v2 algorithm's events and replay bursts; this is not treated as breaking and OMS is not notified.
 
-- Meu Arco B2B subscribes to no agreement event topic, so it receives none of the v2 algorithm's events; it may read the agreement GETs, and B2B output does not change.
-  - Its team still gets the shadow-test report before each brand's gate, as Meu Arco B2C does.
+- Meu Acme B2B subscribes to no agreement event topic, so it receives none of the v2 algorithm's events; it may read the agreement GETs, and B2B output does not change.
+  - Its team still gets the shadow-test report before each brand's gate, as Meu Acme B2C does.
 
-- Isaac (SAS, SAE, IS B2C) and Eskolare SAS orders read the same agreement and SKU use cases, so a rejected agreement can no longer translate an order.
+- Vela (ALFA, BETA, GAMA B2C) and Lojix ALFA orders read the same agreement and SKU use cases, so a rejected agreement can no longer translate an order.
 
 - This is an accepted risk with no cycle-1 mitigation.
 
 - Accepted risk: order code never reads `targetUser`, so after enablement an order carrying a teacher SKU from the v2 algorithm passes as a contract SKU.
 
-- The shadow-test report only checks that Eskolare's order code does not crash on the new output.
+- The shadow-test report only checks that Lojix's order code does not crash on the new output.
 
-- The Backoffice migrates to the v2 SKU routes first (ADR 29 section G), and it already sends `contractMerge2=true` on the v1 GETs (CDPBKO-436).
+- The Backoffice migrates to the v2 SKU routes first (ADR 29 section G), and it already sends `contractMerge2=true` on the v1 GETs (PROJ-436).
 
   - `contractMerge2` on the v2 routes keeps its 2027 merge preview working after that migration.
 
@@ -789,29 +789,29 @@ flowchart LR
 
 - New flows extend the log context with `transactionId` plus the domain keys (CNPJ, agreement id, brand); a sold teacher, coordinator or other SKU in B2B logs a warning.
 
-- Dependency: Protheus fills `isSupplementary`, outside this spec, only to turn the flag on; it is unpopulated today (SAS 1 of 12,577 items, SAE 0 of 15,234, IS hub 0 of 60).
+- Dependency: Protheus fills `isSupplementary`, outside this spec, only to turn the flag on; it is unpopulated today (ALFA 1 of 12,577 items, BETA 0 of 15,234, GAMA hub 0 of 60).
 
   - It does not block enablement: with the flag off (the default) the placement sets the class, so the rollout date does not wait on it.
 
-  - Turning the flag on before the field is filled would reject 18 of 20 SAS and 4 of 4 SAE 2027 schools.
+  - Turning the flag on before the field is filled would reject 18 of 20 ALFA and 4 of 4 BETA 2027 schools.
 
   - With the flag off, a SKU bonused in the wrong contract leaves with the wrong class and no rejection.
 
   - The shadow test lists the inferred class for the business team to check.
 
-- Dependency: the IS hub lists the 2027 Remessa, outside this spec; it lists none today (0 of 11 B2C CNPJs), so every IS B2C 2027 agreement is rejected.
+- Dependency: the GAMA hub lists the 2027 Remessa, outside this spec; it lists none today (0 of 11 B2C CNPJs), so every GAMA B2C 2027 agreement is rejected.
 
-  - The IS gate waits until the hub lists it.
+  - The GAMA gate waits until the hub lists it.
 
-- Dependency: the Meu Arco B2C Store drops every non-STUDENT SKU before a brand is enabled.
+- Dependency: the Meu Acme B2C Store drops every non-STUDENT SKU before a brand is enabled.
 
-- Dependency: the Meu Arco B2C Store may read the student `bonusedQuantity`, which grows by the courtesy share once a brand is enabled; its validation of the shadow-test report covers that list.
+- Dependency: the Meu Acme B2C Store may read the student `bonusedQuantity`, which grows by the courtesy share once a brand is enabled; its validation of the shadow-test report covers that list.
 
-- Dependency: the SAE hub sent no event for the 2027 Bonificado contracts with a blank `modeloNegocio` (1 on stage, 4 in prod), so no sync consumer ran.
+- Dependency: the BETA hub sent no event for the 2027 Bonificado contracts with a blank `modeloNegocio` (1 on stage, 4 in prod), so no sync consumer ran.
 
   - Only the `dataQualityErrors` listing and the shadow test surface these rejections.
 
-- The kit-unpacking work for SAS and SAE is merged and deployed, not a pending PR, so it blocks neither the Integrator nor its shadow test.
+- The kit-unpacking work for ALFA and BETA is merged and deployed, not a pending PR, so it blocks neither the Integrator nor its shadow test.
 
   - The shadow test's v1 comparison runs without unpacking, and its v2 comparison diffs offers, which always explode kits.
 
@@ -832,9 +832,9 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 
 - **And** the exceptions are:
   - the error policy for this initiative's errors.
-  - the SAS B2C SKU flow aligned to SAE and IS.
-  - IS hub consumption of B2C events.
-  - IS `isBonification`, `quantity` and `returnable`.
+  - the ALFA B2C SKU flow aligned to BETA and GAMA.
+  - GAMA hub consumption of B2C events.
+  - GAMA `isBonification`, `quantity` and `returnable`.
 
 - **And** negative case: a request with `contractMerge2=false`, or without `contractMerge2`, returns today's output
 
@@ -846,18 +846,18 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 <details>
 <summary>Scenario</summary>
 
-- **Given** the SAS enablement deploy is live and the cache TTL has passed
-- **When** a 2027 SAS GET is called without `contractMerge2`, and a 2026 GET likewise
+- **Given** the ALFA enablement deploy is live and the cache TTL has passed
+- **When** a 2027 ALFA GET is called without `contractMerge2`, and a 2026 GET likewise
 - **Then** the 2027 response equals the v2 algorithm output and the 2026 response equals the v1 algorithm output
 
 </details>
 
-### AC-3: While SAS is enabled, SAE and IS shall stay on the v1 algorithm
+### AC-3: While ALFA is enabled, BETA and GAMA shall stay on the v1 algorithm
 <details>
 <summary>Scenario</summary>
 
-- **Given** the SAS enablement deploy is live
-- **When** a 2027 SAE and a 2027 IS GET are called without `contractMerge2`
+- **Given** the ALFA enablement deploy is live
+- **When** a 2027 BETA and a 2027 GAMA GET are called without `contractMerge2`
 - **Then** both return the v1 algorithm output
 
 </details>
@@ -890,7 +890,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 <details>
 <summary>Scenario</summary>
 
-- **Given** an SAS 2027 B2C school with 1 Venda, 1 Remessa and 1 Bonificado
+- **Given** an ALFA 2027 B2C school with 1 Venda, 1 Remessa and 1 Bonificado
 - **When** `GET /v1/schools/{CNPJ}/sales-agreements?contractMerge2=true`
 - **Then** `successes` holds exactly 1 SALES whose id is the Venda's legacy id
 - **And** its header fields equal the Venda's, and `contractedSegmentsAndGrades` is derived from the SKUs of all three contracts
@@ -931,12 +931,12 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 <details>
 <summary>Scenario</summary>
 
-- **Given** an SAE Cortesia contract with empty `modeloNegocio` (today silently dropped by the B2C filter)
+- **Given** an BETA Cortesia contract with empty `modeloNegocio` (today silently dropped by the B2C filter)
 - **And** a contract whose `tipoContrato` holds only spaces
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
 - **Then** `errors` has an entry with `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION` naming the contract
 - **And** the whitespace-only case gets the same `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
-- **And** an SAS contract with `modeloNegocio: null` gets the same `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
+- **And** an ALFA contract with `modeloNegocio: null` gets the same `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
 
 </details>
 
@@ -954,7 +954,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 <details>
 <summary>Scenario</summary>
 
-- **Given** 2 Vendas for one 2027 B2C CNPJ (for IS, two B2C SALES contracts)
+- **Given** 2 Vendas for one 2027 B2C CNPJ (for GAMA, two B2C SALES contracts)
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
 - **Then** `errors` has 1 entry per Venda with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`; nothing is merged
 - **And** variant: a school with 2 Remessas gets 1 entry under the Venda's id with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`
@@ -973,13 +973,13 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-### AC-14: While the IS hub lists no Remessa for a 2027 B2C CNPJ, the IS listing with `contractMerge2=true` shall reject the agreement with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`, so the IS gate cannot pass
+### AC-14: While the GAMA hub lists no Remessa for a 2027 B2C CNPJ, the GAMA listing with `contractMerge2=true` shall reject the agreement with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`, so the GAMA gate cannot pass
 <details>
 <summary>Scenario</summary>
 
-- **Given** an IS 2027 B2C CNPJ with a Venda and a Bonificado, no Remessa
+- **Given** an GAMA 2027 B2C CNPJ with a Venda and a Bonificado, no Remessa
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
-- **Then** `errors` has the `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT` entry; once the hub lists the Remessa, IS links by CNPJ, year and business model and merges as SAS and SAE do
+- **Then** `errors` has the `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT` entry; once the hub lists the Remessa, GAMA links by CNPJ, year and business model and merges as ALFA and BETA do
 
 </details>
 
@@ -1118,9 +1118,9 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 #### SKU fields
 
-Covers the SKU fields whose output and OpenAPI declaration apply to every contract year: `isSupplementary`, `quantity`, `returnable` and the IS `isBonification`.
+Covers the SKU fields whose output and OpenAPI declaration apply to every contract year: `isSupplementary`, `quantity`, `returnable` and the GAMA `isBonification`.
 
-### AC-27: The SKU endpoints shall expose `isSupplementary` for SAS, SAE and IS exactly as Protheus sent it, on every contract year and with or without `contractMerge2`, and output `false` when Protheus sent none, except on the v2 algorithm's B2C 2027+ path with the flag off
+### AC-27: The SKU endpoints shall expose `isSupplementary` for ALFA, BETA and GAMA exactly as Protheus sent it, on every contract year and with or without `contractMerge2`, and output `false` when Protheus sent none, except on the v2 algorithm's B2C 2027+ path with the flag off
 <details>
 <summary>Scenario</summary>
 
@@ -1130,23 +1130,23 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 - **And** the SKU with no value is output as `false`
 - **And** a 2026 or B2B contract, or a request served by the v1 algorithm, shows the value Protheus sent whatever the flag state
 - **And** the v2 algorithm's B2C 2027+ path with the flag off is covered by the flag-off inference AC below
-- **And** an NSE SKU is unchanged and carries no `isSupplementary`
+- **And** an DELTA SKU is unchanged and carries no `isSupplementary`
 
 </details>
 
-### AC-28: The OpenAPI SKU schema shall declare `isSupplementary` as an optional boolean in the shared SKU schema, described as always sent by SAS, SAE and IS and omitted by NSE, for every contract year and with or without `contractMerge2`
+### AC-28: The OpenAPI SKU schema shall declare `isSupplementary` as an optional boolean in the shared SKU schema, described as always sent by ALFA, BETA and GAMA and omitted by DELTA, for every contract year and with or without `contractMerge2`
 <details>
 <summary>Scenario</summary>
 
 - **Given** the bundled OpenAPI
 - **When** the SKU schema is read and SKU responses are validated against it
-- **Then** `isSupplementary` is declared as an optional boolean, and its description says SAS, SAE and IS always send it and NSE omits it
-- **And** the SAS, SAE and IS mapper unit tests assert their SKUs carry `isSupplementary`, and NSE SKUs do not
-- **And** an NSE SKU without `isSupplementary` passes validation, and a SKU with a non-boolean value fails
+- **Then** `isSupplementary` is declared as an optional boolean, and its description says ALFA, BETA and GAMA always send it and DELTA omits it
+- **And** the ALFA, BETA and GAMA mapper unit tests assert their SKUs carry `isSupplementary`, and DELTA SKUs do not
+- **And** an DELTA SKU without `isSupplementary` passes validation, and a SKU with a non-boolean value fails
 
 </details>
 
-### AC-29: The OpenAPI SKU schema shall declare `quantity` with minimum 0 as an optional property in the shared SKU schema, described as always sent by SAS, SAE and IS and omitted by NSE, for every contract year and with or without `contractMerge2`
+### AC-29: The OpenAPI SKU schema shall declare `quantity` with minimum 0 as an optional property in the shared SKU schema, described as always sent by ALFA, BETA and GAMA and omitted by DELTA, for every contract year and with or without `contractMerge2`
 <details>
 <summary>Scenario</summary>
 
@@ -1154,10 +1154,10 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 - **When** the SKU schema is read and SKU responses are validated against it
 
 - **Then** `quantity` is declared optional with minimum 0 and documented as the sold quantity only
-- **And** its description says SAS, SAE and IS always send it and NSE omits it
+- **And** its description says ALFA, BETA and GAMA always send it and DELTA omits it
 
-- **And** the SAS, SAE and IS mapper unit tests assert their SKUs carry `quantity`, and NSE SKUs do not
-- **And** an NSE SKU without `quantity` passes validation, and a SKU with `quantity` -1 fails
+- **And** the ALFA, BETA and GAMA mapper unit tests assert their SKUs carry `quantity`, and DELTA SKUs do not
+- **And** an DELTA SKU without `quantity` passes validation, and a SKU with `quantity` -1 fails
 
 </details>
 
@@ -1171,14 +1171,14 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 
 </details>
 
-### AC-31: An IS SKU shall have `isBonification` true only when all of its units are bonified, otherwise false, for every contract year and with or without `contractMerge2`
+### AC-31: An GAMA SKU shall have `isBonification` true only when all of its units are bonified, otherwise false, for every contract year and with or without `contractMerge2`
 <details>
 <summary>Scenario</summary>
 
-- **Given** an IS agreement whose Hub SKU has sold units and bonified units
+- **Given** an GAMA agreement whose Hub SKU has sold units and bonified units
 - **When** `/skus` or `/skus/{sku}` is called
 - **Then** the SKU has `isBonification=false`, whatever `isSellable` the Hub sends
-- **And** an IS SKU with bonified units only has `isBonification=true`, whatever `isSellable` the Hub sends
+- **And** an GAMA SKU with bonified units only has `isBonification=true`, whatever `isSellable` the Hub sends
 
 </details>
 
@@ -1200,7 +1200,7 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 <details>
 <summary>Scenario</summary>
 
-- **Given** an IS 2027 merged agreement with a grade whose SKUs are all sold, and OpenAPI validation turned on
+- **Given** an GAMA 2027 merged agreement with a grade whose SKUs are all sold, and OpenAPI validation turned on
 - **When** it is listed with `contractMerge2=true`
 - **Then** the grade's `bonused` holds exactly four entries, STUDENT, TEACHER, COORDINATOR and OTHER, each 0, and the agreement is not rejected for it
 - **And** a 2026 agreement with the same shape keeps today's `bonused` output
@@ -1211,7 +1211,7 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 <details>
 <summary>Scenario</summary>
 
-- **Given** an IS 2027 B2C merged agreement with a grade whose only bonified SKUs are teacher SKUs
+- **Given** an GAMA 2027 B2C merged agreement with a grade whose only bonified SKUs are teacher SKUs
 - **When** it is listed with `contractMerge2=true`
 - **Then** the grade's `bonused[]` holds the TEACHER count and STUDENT 0, COORDINATOR 0 and OTHER 0
 
@@ -1228,11 +1228,11 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 
 </details>
 
-### AC-36: When a SAS, SAE or IS B2B agreement is listed, its grades shall be derived from its final SKUs by the same rule as a merged B2C agreement
+### AC-36: When a ALFA, BETA or GAMA B2B agreement is listed, its grades shall be derived from its final SKUs by the same rule as a merged B2C agreement
 <details>
 <summary>Scenario</summary>
 
-- **Given** separately: a 2027 SAS B2B Venda, a 2027 SAE B2B Venda and a 2027 IS B2B Venda
+- **Given** separately: a 2027 ALFA B2B Venda, a 2027 BETA B2B Venda and a 2027 GAMA B2B Venda
 - **When** listed with `contractMerge2=true`
 - **Then** for each, `contractedSegmentsAndGrades` is derived from the Venda's kit-level and standalone SKUs, never kit children
 - **And** the four `bonused[]` entries and the one-entry-per-grade-code rule apply as on a merged B2C agreement
@@ -1292,9 +1292,9 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 <details>
 <summary>Scenario</summary>
 
-- **Given** a rejected agreement of brand SAS
+- **Given** a rejected agreement of brand ALFA
 - **When** listed with `contractMerge2=true`, no `dataQualityErrors`
-- **Then** status 200, header `X-Failed-Brands` includes SAS, no SAS agreements returned
+- **Then** status 200, header `X-Failed-Brands` includes ALFA, no ALFA agreements returned
 
 </details>
 
@@ -1347,38 +1347,38 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 
 #### Events, syncs and orders
 
-Covers what the sync consumers publish and what the Isaac and Eskolare order flows do, for valid and for rejected agreements.
+Covers what the sync consumers publish and what the Vela and Lojix order flows do, for valid and for rejected agreements.
 
-### AC-46: When a Protheus webhook edits a 2027 SAS Remessa to add a teacher kit after SAS enablement, the sync consumer shall publish the Venda's Upserted carrying that SKU plus one ProductChanged ADD
+### AC-46: When a Protheus webhook edits a 2027 ALFA Remessa to add a teacher kit after ALFA enablement, the sync consumer shall publish the Venda's Upserted carrying that SKU plus one ProductChanged ADD
 <details>
 <summary>Scenario</summary>
 
-- **Given** SAS is enabled and the school's agreement is valid
+- **Given** ALFA is enabled and the school's agreement is valid
 - **When** the webhook for the Remessa arrives
 - **Then** one `SalesAgreementUpserted` for the Venda's id contains the teacher SKU
 - **And** exactly one `SalesAgreementProductChanged` ADD for that SKU
 
 </details>
 
-### AC-47: When the IS hub sends a B2C agreement or webhook event, in any year, the IS hub sync shall consume it instead of discarding it as terminal, publishing a 2027 one only while IS runs the v1 algorithm or when a Remessa exists
+### AC-47: When the GAMA hub sends a B2C agreement or webhook event, in any year, the GAMA hub sync shall consume it instead of discarding it as terminal, publishing a 2027 one only while GAMA runs the v1 algorithm or when a Remessa exists
 <details>
 <summary>Scenario</summary>
 
-- **Given** an IS hub event for a B2C agreement of 2026 and one of 2027
+- **Given** an GAMA hub event for a B2C agreement of 2026 and one of 2027
 - **When** the sync consumer processes them
 - **Then** the 2026 one is published by today's rules, and neither is deleted as terminal; B2B events still publish
-- **And** the 2027 one is published only while IS runs the v1 algorithm (before IS enablement) or when a Remessa exists
-- **And** after IS enablement, a 2027 IS B2C agreement without a Remessa publishes nothing and sends a business error callback, consistent with the missing-Remessa rejection
+- **And** the 2027 one is published only while GAMA runs the v1 algorithm (before GAMA enablement) or when a Remessa exists
+- **And** after GAMA enablement, a 2027 GAMA B2C agreement without a Remessa publishes nothing and sends a business error callback, consistent with the missing-Remessa rejection
 
 </details>
 
-### AC-48: When a SAE or IS Remessa or Bonificado webhook arrives, the sync consumer shall re-resolve to the Venda and publish for it
+### AC-48: When a BETA or GAMA Remessa or Bonificado webhook arrives, the sync consumer shall re-resolve to the Venda and publish for it
 <details>
 <summary>Scenario</summary>
 
-- **Given** SAE (or IS) enabled and a webhook for a 2027 B2C Remessa or Bonificado
+- **Given** BETA (or GAMA) enabled and a webhook for a 2027 B2C Remessa or Bonificado
 - **When** the consumer processes it
-- **Then** it re-resolves to the Venda and publishes for the Venda's id, as the SAS webhook does
+- **Then** it re-resolves to the Venda and publishes for the Venda's id, as the ALFA webhook does
 
 </details>
 
@@ -1386,7 +1386,7 @@ Covers what the sync consumers publish and what the Isaac and Eskolare order flo
 <details>
 <summary>Scenario</summary>
 
-- **Given** SAS enabled and a webhook for a Bonificado that now holds a coordinator SKU
+- **Given** ALFA enabled and a webhook for a Bonificado that now holds a coordinator SKU
 - **When** the consumer processes it
 - **Then** one error callback, classified `integrator_sales_agreement_rejected`, carries the GET's `errorCode` and `solutionMsg` in its message, no event of either kind is published, and the message is deleted
 
@@ -1402,11 +1402,11 @@ Covers what the sync consumers publish and what the Isaac and Eskolare order flo
 
 </details>
 
-### AC-51: If an Isaac order reads a business-rejected agreement, then the order flow shall publish an error callback, skip the DLQ and keep the payload persisted for a future reprocess
+### AC-51: If an Vela order reads a business-rejected agreement, then the order flow shall publish an error callback, skip the DLQ and keep the payload persisted for a future reprocess
 <details>
 <summary>Scenario</summary>
 
-- **Given** an Isaac SAS B2C order for a rejected 2027 agreement, after enablement
+- **Given** an Vela ALFA B2C order for a rejected 2027 agreement, after enablement
 - **When** the order flow runs
 - **Then** an error callback is published, the message is deleted and not in the DLQ
 - **And** the error row keeps the payload; other order errors keep today's routing
@@ -1414,11 +1414,11 @@ Covers what the sync consumers publish and what the Isaac and Eskolare order flo
 
 </details>
 
-### AC-52: If a rejected agreement is read by an Eskolare SAS order, then the order flow shall follow the same business-error policy
+### AC-52: If a rejected agreement is read by an Lojix ALFA order, then the order flow shall follow the same business-error policy
 <details>
 <summary>Scenario</summary>
 
-- **Given** an Eskolare SAS order for a rejected 2027 agreement, after enablement
+- **Given** an Lojix ALFA order for a rejected 2027 agreement, after enablement
 - **When** the order flow runs
 - **Then** an error callback is published, the message is deleted and not in the DLQ
 
@@ -1432,7 +1432,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 <details>
 <summary>Scenario</summary>
 
-- **Given** a 2027 SAS B2C agreement with a Venda, a Remessa and a Bonificado, before SAS enablement
+- **Given** a 2027 ALFA B2C agreement with a Venda, a Remessa and a Bonificado, before ALFA enablement
 - **When** `GET /v2/schools/{docNumber}/sales-agreements/{id}/skus` and `.../skus/{sku}` are called without `contractMerge2`, and again with `contractMerge2=false`
 - **Then** every response equals today's v2 output, built from the v1 sibling-contract fetch
 
@@ -1442,8 +1442,8 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 <details>
 <summary>Scenario</summary>
 
-- **Given** the SAS enablement deploy is live and the cache TTL has passed
-- **When** the v2 listing of a 2027 SAS B2C agreement is called without `contractMerge2`
+- **Given** the ALFA enablement deploy is live and the cache TTL has passed
+- **When** the v2 listing of a 2027 ALFA B2C agreement is called without `contractMerge2`
 - **Then** the response equals the same call with `contractMerge2=true`
 
 </details>
@@ -1526,7 +1526,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 <details>
 <summary>Scenario</summary>
 
-- **Given** the v2 routes deployed in Stage for SAS, SAE and IS
+- **Given** the v2 routes deployed in Stage for ALFA, BETA and GAMA
 - **When** the shadow test runs over the 2027 agreements
 - **Then** the report shows, per agreement, the offers added, removed and changed by `contractMerge2=true` on the v2 listing
 
@@ -1583,12 +1583,12 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-87: When the IS v2 listing is called with `contractMerge2=true`, it shall build every offerId on the Venda's legacy id
+### AC-87: When the GAMA v2 listing is called with `contractMerge2=true`, it shall build every offerId on the Venda's legacy id
 <details>
 <summary>Scenario</summary>
 
-- **Given** a 2027 IS B2C agreement with Venda V, a Remessa and a Bonificado that bonifies a student SKU
-- **When** the IS v2 listing is called with `contractMerge2=true`
+- **Given** a 2027 GAMA B2C agreement with Venda V, a Remessa and a Bonificado that bonifies a student SKU
+- **When** the GAMA v2 listing is called with `contractMerge2=true`
 - **Then** every offerId starts with `V:`
 
 </details>
@@ -1679,17 +1679,17 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 <details>
 <summary>Scenario</summary>
 
-- **Given** a 2027 SAS B2B school with Venda V
+- **Given** a 2027 ALFA B2B school with Venda V
 - **When** the v2 listing of V is called with `contractMerge2=true`
 - **Then** every offer comes from V's SKUs and every offerId starts with `V:`
 
 </details>
 
-### AC-97: When a SAE 2027 B2C agreement is read on the v2 listing with `contractMerge2=true`, it shall build the offers from the merged agreement
+### AC-97: When a BETA 2027 B2C agreement is read on the v2 listing with `contractMerge2=true`, it shall build the offers from the merged agreement
 <details>
 <summary>Scenario</summary>
 
-- **Given** a SAE 2027 B2C agreement with a Venda, a Remessa and a Bonificado
+- **Given** a BETA 2027 B2C agreement with a Venda, a Remessa and a Bonificado
 - **When** the v2 listing is called with `contractMerge2=true`
 - **Then** the offers equal those built from that brand's merged agreement
 
@@ -1699,7 +1699,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 <details>
 <summary>Scenario</summary>
 
-- **Given** a 2026 SAS B2C agreement
+- **Given** a 2026 ALFA B2C agreement
 - **When** the v2 listing and the v2 detail are called with `contractMerge2=true`
 - **Then** every response equals the same call without `contractMerge2` before this initiative
 
@@ -1736,11 +1736,11 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-102: When an IS 2027 B2C agreement is read on the v2 listing with `contractMerge2=true`, it shall build the offers from the merged agreement
+### AC-102: When an GAMA 2027 B2C agreement is read on the v2 listing with `contractMerge2=true`, it shall build the offers from the merged agreement
 <details>
 <summary>Scenario</summary>
 
-- **Given** an IS 2027 B2C agreement with a Venda, a Remessa and a Bonificado
+- **Given** an GAMA 2027 B2C agreement with a Venda, a Remessa and a Bonificado
 - **When** the v2 listing is called with `contractMerge2=true`
 - **Then** the offers equal those built from that brand's merged agreement
 
@@ -1851,7 +1851,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 <details>
 <summary>Scenario</summary>
 
-- **Given** SAS enabled and the shadow test report listing N ADD and M UPDATE changes, one agreement of them rejected
+- **Given** ALFA enabled and the shadow test report listing N ADD and M UPDATE changes, one agreement of them rejected
 - **When** the replay runs with the post flag
 - **Then** the brand's webhook receives one fake webhook upsert per agreement
 - **And** the resulting ProductChanged counts equal N and M
@@ -1863,12 +1863,12 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 <details>
 <summary>Scenario</summary>
 
-- **Given** every CRM Account whose ContractedBrands includes SAS, SAE or IS
+- **Given** every CRM Account whose ContractedBrands includes ALFA, BETA or GAMA
 - **When** the shadow test reads their 2027 agreements via the GET with `contractMerge2=true&dataQualityErrors=true`, and without `contractMerge2` for the diff base
 - **Then** the report lists each agreement with its success or rejection code and the ADD/UPDATE/REMOVE counts
 - **And** a 504 with `contractMerge2=true` where the call without it succeeds is flagged as a regression
 - **And** a 504 on both calls is listed as a timeout that exists without the merge
-- **And** the Backoffice and Meu Arco B2C validate it, and every remaining rejection has a named business owner
+- **And** the Backoffice and Meu Acme B2C validate it, and every remaining rejection has a named business owner
 
 </details>
 
@@ -1956,11 +1956,11 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 Covers the contract tests for the new OpenAPI wording and error shapes, and the logging of requests the v2 algorithm serves.
 
-### AC-64: The contract tests shall cover the OpenAPI `isBonification` wording, the `bonused` wording for IS and the new error shapes
+### AC-64: The contract tests shall cover the OpenAPI `isBonification` wording, the `bonused` wording for GAMA and the new error shapes
 <details>
 <summary>Scenario</summary>
 
-- **Given** the OpenAPI spec with the "true only if 100% bonified" wording, the `bonused` wording for IS and the new `errorCode`s and 422 shapes
+- **Given** the OpenAPI spec with the "true only if 100% bonified" wording, the `bonused` wording for GAMA and the new `errorCode`s and 422 shapes
 - **When** the contract tests run in `docs/`
 - **Then** they cover the wordings and the new error shapes and pass
 
@@ -2028,11 +2028,11 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 
 </details>
 
-### AC-70: After `contractMerge2` is retired, the GET endpoints shall return the v2 algorithm (merged) result for every 2027+ SAS, SAE or IS agreement without the `contractMerge2` querystring
+### AC-70: After `contractMerge2` is retired, the GET endpoints shall return the v2 algorithm (merged) result for every 2027+ ALFA, BETA or GAMA agreement without the `contractMerge2` querystring
 <details>
 <summary>Scenario</summary>
 
-- **Given** `contractMerge2` and the per-brand enablement are retired, and a 2027+ agreement of SAS, SAE or IS
+- **Given** `contractMerge2` and the per-brand enablement are retired, and a 2027+ agreement of ALFA, BETA or GAMA
 - **When** it is fetched without the `contractMerge2` querystring
 - **Then** the response is the v2 algorithm (merged) result
 - **And** `contractMerge2` is no longer in the API Gateway cache key
@@ -2105,7 +2105,7 @@ None
 
 - rate limits / throttling (429): covered (BKO's key gets 429 above its configured rate and burst limits, and other callers are unaffected)
 
-- concurrency / race / double-submit: covered (the SAS webhook queue and the SAE/IS hub queue (`integrator__hub__sales_agreement_upserted__integrator.fifo`) are both FIFO, and this initiative does not change their ordering or the snapshot handling)
+- concurrency / race / double-submit: covered (the ALFA webhook queue and the BETA/GAMA hub queue (`integrator__hub__sales_agreement_upserted__integrator.fifo`) are both FIFO, and this initiative does not change their ordering or the snapshot handling)
 
 - idempotency (repeat-request behavior): covered (replay republishes the same agreement; ProductChanged is a diff against the stored snapshot)
 
@@ -2143,7 +2143,7 @@ None
 
   - __Discarded__ building grades from student SKUs only: the user relaxed the OpenAPI `estimatedStudentCount` minimum to 0 instead.
 
-  - __Accepted__ that on the 2027+ path a grade's `bonused[]` always carries STUDENT, TEACHER, COORDINATOR and OTHER, 0 when none, on SAS, SAE and IS; 2026 output is unchanged.
+  - __Accepted__ that on the 2027+ path a grade's `bonused[]` always carries STUDENT, TEACHER, COORDINATOR and OTHER, 0 when none, on ALFA, BETA and GAMA; 2026 output is unchanged.
 
 </details>
 
@@ -2175,11 +2175,11 @@ None
 
   - __Accepted__ that with the flag off a SKU bonused in the wrong contract leaves with the wrong class and no rejection; the shadow test lists the inferred class.
 
-  - __Accepted__ that turning the flag on before Protheus fills the field would reject 18 of 20 SAS and 4 of 4 SAE schools, so it waits for the field.
+  - __Accepted__ that turning the flag on before Protheus fills the field would reject 18 of 20 ALFA and 4 of 4 BETA schools, so it waits for the field.
 
   - __Discarded__ inferring only, with no flag: unverifiable against Protheus registration.
 
-  - __Discarded__ validating only, with no flag: it would block SAS and SAE until Protheus fills the field.
+  - __Discarded__ validating only, with no flag: it would block ALFA and BETA until Protheus fills the field.
 
 </details>
 
@@ -2210,11 +2210,11 @@ None
 
   - OpenAPI wording updated; output `isSellable` stays deprecated.
 
-  - __Discarded__ reading `isSellable` in every contract (the earlier spec choice), which rejected 12 of 20 SAS schools over courtesy lines.
+  - __Discarded__ reading `isSellable` in every contract (the earlier spec choice), which rejected 12 of 20 ALFA schools over courtesy lines.
 
   - __Accepted__ that a line marked sold outside the Venda is returned as bonified, not rejected; the supplementary placement check (flag on) is unaffected.
 
-  - __Accepted__ that IS `isBonification` is recomputed like SAS and SAE instead of copied from the Hub's `isSellable`, changing IS 2026 output.
+  - __Accepted__ that GAMA `isBonification` is recomputed like ALFA and BETA instead of copied from the Hub's `isSellable`, changing GAMA 2026 output.
 
 </details>
 
@@ -2223,20 +2223,20 @@ None
 
 - **DECISION:** __Chose__ no merge for B2B and a one-per-type rule for B2C, __because__ the business RFC returns only the B2B Venda.
 
-  - Meu Arco B2B already supports several B2B agreements per CNPJ and year (confirmed by the user).
+  - Meu Acme B2B already supports several B2B agreements per CNPJ and year (confirmed by the user).
 
   - The B2C link is CNPJ + year + business model.
 
   - A hub also lists one B2B legacy id under several CNPJs.
 
-  - __Discarded__ an IS `relatedAgreements` field plus an IS-only flag: the user wants the three brands equal and it depends on Protheus IS.
+  - __Discarded__ an GAMA `relatedAgreements` field plus an GAMA-only flag: the user wants the three brands equal and it depends on Protheus GAMA.
 
 </details>
 
 <details>
 <summary><strong>DECISION:</strong> Error policy: technical errors retry to the DLQ, business errors call back without a DLQ</summary>
 
-- **DECISION:** __Chose__ one policy for SAS/SAE/IS sync consumers in every year and for order flows (this initiative's errors only), __because__ only the team that can act should be alerted.
+- **DECISION:** __Chose__ one policy for ALFA/BETA/GAMA sync consumers in every year and for order flows (this initiative's errors only), __because__ only the team that can act should be alerted.
 
   - Business teams cannot act on timeouts.
 
@@ -2258,7 +2258,7 @@ None
 <details>
 <summary><strong>DECISION:</strong> Rollout by querystring preview, per-brand code enablement, no per-brand flag</summary>
 
-- **DECISION:** __Chose__ `contractMerge2=true` as a temporary preview (the name marks the second merge version), and one deploy per brand (SAS, SAE, IS).
+- **DECISION:** __Chose__ `contractMerge2=true` as a temporary preview (the name marks the second merge version), and one deploy per brand (ALFA, BETA, GAMA).
 
   - The controller forks between the v1 and v2 algorithm use cases.
 
@@ -2281,15 +2281,15 @@ None
 </details>
 
 <details>
-<summary><strong>DECISION:</strong> IS B2C hub consumption ships in P3 with IS</summary>
+<summary><strong>DECISION:</strong> GAMA B2C hub consumption ships in P3 with GAMA</summary>
 
-- **DECISION:** __Chose__ the IS hub sync consuming B2C and B2B agreements and webhooks, __because__ IS is to be treated like SAS and SAE.
+- **DECISION:** __Chose__ the GAMA hub sync consuming B2C and B2B agreements and webhooks, __because__ GAMA is to be treated like ALFA and BETA.
 
   - It applies to every year, with 2026 on today's rules.
 
-  - __Discarded__ keeping IS B2C hub events discarded.
+  - __Discarded__ keeping GAMA B2C hub events discarded.
 
-  - __Supersedes__ "IS B2C consumption ships first, before any brand is enabled".
+  - __Supersedes__ "GAMA B2C consumption ships first, before any brand is enabled".
 
 </details>
 
@@ -2302,12 +2302,12 @@ None
 
   - __Discarded__ notifying OMS with the shadow-test report.
 
-  - __Discarded__ treating the unpacking PRs as blocking the SAS/SAE shadow test.
+  - __Discarded__ treating the unpacking PRs as blocking the ALFA/BETA shadow test.
 
 </details>
 
 <details>
-<summary><strong>DECISION:</strong> Accepted risk: rejected agreements cannot translate Isaac and Meu Arco B2C orders</summary>
+<summary><strong>DECISION:</strong> Accepted risk: rejected agreements cannot translate Vela and Meu Acme B2C orders</summary>
 
 - **DECISION:** __Chose__ to accept the risk without a cycle-1 mitigation, __because__ the user decided so.
 
@@ -2318,13 +2318,13 @@ None
 <!-- ── execution begins below; entries above are frozen, append-only below ── -->
 
 <details>
-<summary><strong>DECISION:</strong> COORDINATOR SKUs get the same handling in IS as in SAS and SAE</summary>
+<summary><strong>DECISION:</strong> COORDINATOR SKUs get the same handling in GAMA as in ALFA and BETA</summary>
 
 - **DECISION:** __Chose__ the same COORDINATOR rules for all three brands, __because__:
-  - business reports no IS coordinator SKUs today but one may appear.
-  - a future IS coordinator SKU must not need a code change.
+  - business reports no GAMA coordinator SKUs today but one may appear.
+  - a future GAMA coordinator SKU must not need a code change.
 
-  - __Discarded__ excluding COORDINATOR on IS: it would need a code change the day one appears.
+  - __Discarded__ excluding COORDINATOR on GAMA: it would need a code change the day one appears.
 
 </details>
 
@@ -2340,7 +2340,7 @@ None
 <details>
 <summary><strong>DECISION:</strong> Shadow test compares 504 timeouts</summary>
 
-- **DECISION:** __Chose__ to flag as a regression a 504 that only the `contractMerge2=true` call gets, __because__ SAS already times out on stage without the merge.
+- **DECISION:** __Chose__ to flag as a regression a 504 that only the `contractMerge2=true` call gets, __because__ ALFA already times out on stage without the merge.
 
   - __Discarded__ recording durations without ever failing the gate.
 
@@ -2353,7 +2353,7 @@ None
 
 - **DECISION:** __Chose__ to merge only B2C contracts and to return each B2B Venda translated but unmerged, __because__ B2B has a single contract per school.
 
-  - This settles the business model of related contracts for SAS, SAE and IS, which an earlier draft deferred.
+  - This settles the business model of related contracts for ALFA, BETA and GAMA, which an earlier draft deferred.
 
   - __Discarded__ linking B2B and B2C contracts of one school: they are never merged together.
 
@@ -2424,7 +2424,7 @@ None
 <details>
 <summary><strong>DECISION:</strong> `isSupplementary` on every year and path</summary>
 
-- **DECISION:** __Chose__ outputting `isSupplementary` for SAS, SAE and IS on every contract year and path, __because__ the OpenAPI cannot make a field required by contract year.
+- **DECISION:** __Chose__ outputting `isSupplementary` for ALFA, BETA and GAMA on every contract year and path, __because__ the OpenAPI cannot make a field required by contract year.
 
   - A 2027-only field would fail validation on 2026 responses.
 
@@ -2437,15 +2437,15 @@ None
 <details>
 <summary><strong>DECISION:</strong> `isSupplementary` and `quantity` are optional in the shared SKU schema</summary>
 
-- **DECISION:** __Chose__ optional `isSupplementary` and `quantity`, __because__ the SKU schema is shared with NSE, which has neither concept.
+- **DECISION:** __Chose__ optional `isSupplementary` and `quantity`, __because__ the SKU schema is shared with DELTA, which has neither concept.
 
-  - Each description says SAS, SAE and IS always send the property and NSE omits it.
+  - Each description says ALFA, BETA and GAMA always send the property and DELTA omits it.
 
-  - The SAS, SAE and IS mappers' unit tests guarantee presence for those brands.
+  - The ALFA, BETA and GAMA mappers' unit tests guarantee presence for those brands.
 
-  - __Discarded__ NSE sending `false`, which would claim "standard SKU" for a brand with no such concept.
+  - __Discarded__ DELTA sending `false`, which would claim "standard SKU" for a brand with no such concept.
 
-  - __Discarded__ required and nullable with NSE sending null.
+  - __Discarded__ required and nullable with DELTA sending null.
 
 </details>
 
@@ -2577,19 +2577,19 @@ Local, untracked files at the repo root that hold this spec's evidence and worki
 
 - `design-by-human.md`: the human-approved business rules this spec builds on.
 
-- `cdpi-791-scratchpad/notes.md`: working notes under Findings, Decisions, Rejected, Open questions and Artifacts.
+- `proj-791-scratchpad/notes.md`: working notes under Findings, Decisions, Rejected, Open questions and Artifacts.
 
-- `cdpi-791-scratchpad/session-scratchpad/brainstorm-why-brief.md`: the problem-space brief, with every finding's code evidence and every decision's discarded alternatives.
+- `proj-791-scratchpad/session-scratchpad/brainstorm-why-brief.md`: the problem-space brief, with every finding's code evidence and every decision's discarded alternatives.
 
-- `cdpi-791-scratchpad/session-scratchpad/linear-spec-mapping.md` and `linear-project-issues.md`: how the tracker's issues map onto this spec's scope.
+- `proj-791-scratchpad/session-scratchpad/linear-spec-mapping.md` and `linear-project-issues.md`: how the tracker's issues map onto this spec's scope.
 
-- `cdpi-791-scratchpad/session-scratchpad/rules-flow.mmd` and `rules-flow.png`: the validation-rules flowchart source and render.
+- `proj-791-scratchpad/session-scratchpad/rules-flow.mmd` and `rules-flow.png`: the validation-rules flowchart source and render.
 
-- `cdpi-791-scratchpad/lld-facts.md`, `lld-dispatch.md` and `rfc-dispatch.md`: code facts and briefs behind the LLD and the RFC absorption.
+- `proj-791-scratchpad/lld-facts.md`, `lld-dispatch.md` and `rfc-dispatch.md`: code facts and briefs behind the LLD and the RFC absorption.
 
-- `cdpi-791-evidence/README.md`: index of the read-only evidence (Protheus and Integrator reads, log queries, sweeps, the merge simulation), one folder per investigation under `cdpi-791-evidence/`.
+- `proj-791-evidence/README.md`: index of the read-only evidence (Protheus and Integrator reads, log queries, sweeps, the merge simulation), one folder per investigation under `proj-791-evidence/`.
 
-  - `cdpi-791-evidence/raw-bodies-contact-data/` holds school contact data; never share or upload it.
+  - `proj-791-evidence/raw-bodies-contact-data/` holds school contact data; never share or upload it.
 
 - Committed design doc: [docs/designs/sales-agreements_2027-contract-merge_lld.md](docs/designs/sales-agreements_2027-contract-merge_lld.md).
   - It absorbed the former ADR 25, which was removed; the single-agreement decision and its discarded alternatives are in its D-01 section.

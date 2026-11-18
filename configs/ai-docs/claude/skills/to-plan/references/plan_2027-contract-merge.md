@@ -1,8 +1,8 @@
-# Plan: one merged SALES agreement per 2027 B2C school (SAS, SAE, IS)
+# Plan: one merged SALES agreement per 2027 B2C school (ALFA, BETA, GAMA)
 
-Spec: [spec_cdpi-791-2027-contract-merge.md](spec_cdpi-791-2027-contract-merge.md)
+Spec: [spec_proj-791-2027-contract-merge.md](spec_proj-791-2027-contract-merge.md)
 
-Linear: `https://linear.app/isaac/project/todos-os-skus-no-contrato-sales-para-o-bko-sas-sae-e-is-a0f23e9497eb`
+Linear: `https://linear.example/acme/project/contract-merge`
 
 LLD (PT-BR, owns structure, contracts, error codes, flows and phases): [docs/designs/sales-agreements_2027-contract-merge_lld.md](docs/designs/sales-agreements_2027-contract-merge_lld.md). This plan recaps and links it. The code design below (the base use case and the pure pipeline functions) refines the LLD's single merge function, and the LLD follows in its own update.
 
@@ -11,7 +11,7 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): [docs/des
 
 The Integrator returns one SALES agreement per 2027 B2C school by merging its Venda, Remessa and optional Bonificado contracts. The controller and the sync consumers fork by brand between the v1 algorithm (today's code, renamed) and the v2 algorithm (contract merge).
 
-- The v2 algorithm is one shared base use case, `BaseProtheusMergedAgreementUseCase`, with one child per brand (SAS, SAE, IS) that only fetches its contracts and maps them to the merge input.
+- The v2 algorithm is one shared base use case, `BaseProtheusMergedAgreementUseCase`, with one child per brand (ALFA, BETA, GAMA) that only fetches its contracts and maps them to the merge input.
   - The base runs a pipeline of pure, brand-agnostic functions, detailed ahead.
 
   - Most rules apply only to B2C agreements; the rules shared with B2B are named in each function below.
@@ -25,7 +25,7 @@ The Integrator returns one SALES agreement per 2027 B2C school by merging its Ve
 
   - That SKU becomes one `data.errors` entry on the v2 listing and a 400 on its v2 detail.
 
-- Work ships as small vertical PRs in the order the HOW interview fixed, so BKO can test SAS on QA early.
+- Work ships as small vertical PRs in the order the HOW interview fixed, so BKO can test ALFA on QA early.
 
 ```mermaid
 flowchart TD
@@ -44,7 +44,7 @@ flowchart TD
     snap[("Snapshot table<br/>DynamoDB")]
   end
   subgraph trust_erp["trust: ERP"]
-    erp["Protheus SAS, SAE, IS hub"]
+    erp["Protheus ALFA, BETA, GAMA hub"]
   end
   bko --> gw --> mw --> ctrl
   mw --> ctrlV2
@@ -62,7 +62,7 @@ flowchart TD
 Trade-offs the diagram cannot show:
 
 - The v2 algorithm gets its own base and never subclasses the Protheus bases of the v1 algorithm.
-  - The IS SKU use case does not extend them, and base edits would leak into the v1 algorithm.
+  - The GAMA SKU use case does not extend them, and base edits would leak into the v1 algorithm.
 
 - The new `isSupplementary` field changes every SKU hash, so one UPDATE wave follows the first sync of each agreement; accepted, no migration.
 
@@ -136,14 +136,14 @@ The base use case owns the whole pipeline; each brand child only fetches its con
 
   - v2 routes (`/v2/.../skus` and `/v2/.../skus/{sku}`): the merged SKUs become a `SkuOfferSources`, which the unchanged `buildSkuOffersV2` explodes into offers. The v2 base on `origin/main` runs no `validateSkuBonification`, so this branch skips it.
 
-  - The v2 branch reads nested kit child details whatever the SAS and SAE flags, keeps kits and keeps `isShrinked` (Task 29).
+  - The v2 branch reads nested kit child details whatever the ALFA and BETA flags, keeps kits and keeps `isShrinked` (Task 29).
 
   - Task 29 builds the v2 branch, and Task 31 sets how SKU-level violations and the grade clash behave on the v2 routes.
 
 ```mermaid
 flowchart TD
   entry(["BaseProtheusMergedAgreementUseCase<br/>listAgreements, listSkus or getSku<br/><br/>callers: controller fork, sync consumers, order flows"]):::start
-  fetch["fetchContracts + toContractInput<br/>« abstract, one child per brand »<br/><br/>SAS, SAE: Protheus by CNPJ, year and model<br/>IS: hub list by CNPJ, plus enrichChildSkusWithShrinkStatus<br/>kit children fetched only for the SKU paths"]
+  fetch["fetchContracts + toContractInput<br/>« abstract, one child per brand »<br/><br/>ALFA, BETA: Protheus by CNPJ, year and model<br/>GAMA: hub list by CNPJ, plus enrichChildSkusWithShrinkStatus<br/>kit children fetched only for the SKU paths"]
   mand["validateMandatoryFields « pure »<br/><br/>runs right after the fetch: contract id, lines list,<br/>each line's SKU code, quantities and price<br/>AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING<br/>each line's targetUser: STUDENT, TEACHER, COORDINATOR or OTHER<br/>AGREEMENT_INVALID_TARGET_USER"]
   rep["mergeRepeatedSkuLines « pure », once per contract<br/><br/>B2C and B2B: sums sold with sold, bonified with bonified<br/>a divergent match field becomes a line-conflict violation"]
   set["validateContractSet « pure »<br/><br/>B2C and B2B: blank classification, year, B2B BONUS or SHIPMENT<br/>B2C only: Venda and Remessa pair, duplicate type,<br/>direct Remessa or Bonificado id, B2B contract offered to B2C"]
@@ -157,7 +157,7 @@ flowchart TD
   merged["MergedSalesAgreement<br/><br/>kit-level and standalone SKUs, nothing unpacked yet"]
   grades["deriveContractedSegmentsAndGrades « pure »<br/><br/>agreement listing, B2C and B2B: from kit-level SKUs<br/>and standalone SKUs with no kit parent, never kit children<br/>four bonused targetUsers, one entry per grade code"]
   bonif["validateSkuBonification<br/><br/>FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED"]
-  unpack["validateSkuShrinkStatus, unpackSalesAgreementKits, stripShrinkStatus<br/><br/>FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_SAS_ENABLED,<br/>_SAE_ENABLED, _IS_ENABLED, or forceProductUnpacking<br/>leaves with the v1 unpacking, per ADR 29"]
+  unpack["validateSkuShrinkStatus, unpackSalesAgreementKits, stripShrinkStatus<br/><br/>FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_ALFA_ENABLED,<br/>_BETA_ENABLED, _GAMA_ENABLED, or forceProductUnpacking<br/>leaves with the v1 unpacking, per ADR 29"]
   offerSources["merged SkuOfferSources<br/><br/>kit-level and standalone SKUs, isShrinked kept,<br/>nestedChildSkusByKit, salesContractLegacyId = the Venda's id,<br/>skuViolations = one entry per dropped SKU"]
   offers["buildSkuOffersV2 « pure, unchanged »<br/><br/>explodes kits into offers"]
 
@@ -190,9 +190,9 @@ export abstract class BaseProtheusMergedAgreementUseCase<TRawContract> {
   protected abstract isProductUnpackingEnabled(forceProductUnpacking: boolean): boolean;
 }
 // @Injectable children, one per brand:
-//   ProtheusSasMergedAgreementUseCase extends BaseProtheusMergedAgreementUseCase<SasProtheusContract>
-//   ProtheusSaeMergedAgreementUseCase extends BaseProtheusMergedAgreementUseCase<SaeProtheusContract>
-//   ProtheusIsMergedAgreementUseCase  extends BaseProtheusMergedAgreementUseCase<IsHubContract>
+//   ProtheusAlfaMergedAgreementUseCase extends BaseProtheusMergedAgreementUseCase<AlfaProtheusContract>
+//   ProtheusBetaMergedAgreementUseCase extends BaseProtheusMergedAgreementUseCase<BetaProtheusContract>
+//   ProtheusGamaMergedAgreementUseCase  extends BaseProtheusMergedAgreementUseCase<GamaHubContract>
 
 // core/src/modules/sales-agreements/shared/merge-contracts/types.ts
 // Raw fields stay nullable: validateMandatoryFields and validateContractSet are the steps that reject a missing or blank one.
@@ -417,8 +417,8 @@ describe("BaseProtheusMergedAgreementUseCase", () => {
 ```
 
 ```
-// core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts (the SAE and IS children repeat these titles, except the nested kit child details one, which SAE alone repeats)
-describe("ProtheusSasMergedAgreementUseCase", () => {
+// core/test/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.spec.ts (the BETA and GAMA children repeat these titles, except the nested kit child details one, which BETA alone repeats)
+describe("ProtheusAlfaMergedAgreementUseCase", () => {
   it("should fetch the Venda and its related contracts of the same CNPJ, year and business model");                    // AC-6 T7 T9 T11
   it("should map the brand's supplementary field and every mandatory field into ContractInput");                       // AC-27 AC-71 T7 T9 T11
   it("should fetch kit children only on the SKU paths");                                                               // T7 T9 T11
@@ -428,8 +428,8 @@ describe("ProtheusSasMergedAgreementUseCase", () => {
 ```
 
 ```
-// core/test/modules/sales-agreements/shared/use-cases/protheus-is-merged-agreement.use-case.spec.ts, IS only
-describe("ProtheusIsMergedAgreementUseCase", () => {
+// core/test/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.spec.ts, GAMA only
+describe("ProtheusGamaMergedAgreementUseCase", () => {
   it("should resolve the B2C Venda, Remessa and Bonificado by CNPJ, year and business model from the hub list");       // AC-14 T11
   it("should reject the agreement with the missing sales or shipment code when the hub lists no Remessa");             // AC-14 T11
 });
@@ -456,9 +456,9 @@ describe("SalesAgreementsController contractMerge2", () => {
 // core/test/modules/sales-agreements/shared/controller-v2.e2e.spec.ts, for /v2/.../skus and /v2/.../skus/{sku}
 describe("SalesAgreementsV2Controller contractMerge2", () => {
   // Happy cases
-  it.each(["SAS", "SAE", "IS"])("should build the %s offers of the listing and the detail from the merged agreement when contractMerge2 is true for a 2027 agreement"); // AC-74 AC-97 AC-102 T29
+  it.each(["ALFA", "BETA", "GAMA"])("should build the %s offers of the listing and the detail from the merged agreement when contractMerge2 is true for a 2027 agreement"); // AC-74 AC-97 AC-102 T29
   it("should set salesContractLegacyId to the Venda's id on every offer built from the merged agreement, never one carrying the Bonificado's id for a SKU bonified only in the Bonificado"); // AC-82 T29
-  it("should start every offerId of an IS 2027 B2C agreement with the Venda's legacy id, when its Bonificado bonifies a student SKU"); // AC-87 T29
+  it("should start every offerId of an GAMA 2027 B2C agreement with the Venda's legacy id, when its Bonificado bonifies a student SKU"); // AC-87 T29
   it("should explode every kit into offers even with the brand's unpacking and KIT_CHILD_DETAILS flags off");      // AC-83 T29
   it("should return 1 offer with the sold quantity and price and the bonified units in bonused, isBonification false, when a SKU is sold and bonified with the same grade and target user"); // AC-75 T29
   it("should return two offers, the Venda's first, and no data.errors entry when a standalone SKU is sold in the Venda with one grade and bonified in the Bonificado with another"); // AC-76 T31
@@ -492,7 +492,7 @@ describe("SalesAgreementsV2Controller contractMerge2", () => {
 ```
 
 ```
-// core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts, the v2 SKU routes (the SAS, SAE and IS children repeat the loadMergedOfferSources title)
+// core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts, the v2 SKU routes (the ALFA, BETA and GAMA children repeat the loadMergedOfferSources title)
 describe("BaseProtheusMergedAgreementUseCase for the v2 SKU routes", () => {
   // Happy cases
   it("should return a SkuOfferSources with the kit-level and standalone merged SKUs, isShrinked kept, nestedChildSkusByKit and the Venda's id as salesContractLegacyId"); // AC-74 T29
@@ -513,7 +513,7 @@ describe("BaseProtheusMergedAgreementUseCase for the v2 SKU routes", () => {
 ```
 // core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement/index.spec.ts, the v2 SKU router, where the fork sits
 describe("GetSkusV2FromSalesAgreementUseCase contractMerge2", () => {
-  it.each(["SAS", "SAE", "IS"])("should ask the %s v2 use case for the merged agreement when the controller passes isContractMerge2OptedIn true"); // AC-74 T29
+  it.each(["ALFA", "BETA", "GAMA"])("should ask the %s v2 use case for the merged agreement when the controller passes isContractMerge2OptedIn true"); // AC-74 T29
   it("should ask for the merged agreement without the opt-in once the brand is enabled");                           // AC-73 T29
   it("should not ask for the merged agreement when the opt-in is false and the brand is not enabled");             // AC-72 T29
   it("should throw SalesAgreementSkusV2NotImplementedError (501) for a non-Protheus ERP, with and without the opt-in"); // AC-80 T29
@@ -521,8 +521,8 @@ describe("GetSkusV2FromSalesAgreementUseCase contractMerge2", () => {
 ```
 
 ```
-// core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-sas/index.spec.ts (the SAE and IS specs repeat these titles)
-describe("GetSkusV2FromSalesAgreementProtheusSASUseCase contractMerge2", () => {
+// core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-alfa/index.spec.ts (the BETA and GAMA specs repeat these titles)
+describe("GetSkusV2FromSalesAgreementProtheusALFAUseCase contractMerge2", () => {
   it("should load the offer sources from the merged agreement when the router asks for the merge");                 // AC-74 T29
   it("should load the offer sources from today's sibling-contract fetch when the router does not ask for the merge"); // AC-72 T29
   it("should fall back to today's sibling-contract fetch for a 2026 or earlier agreement when the router asks for the merge"); // AC-98 T29
@@ -542,11 +542,11 @@ describe("sales-agreements contract", () => {
   it("should validate contractMerge2 variations on both v2 SKU endpoints");                                        // AC-90 T29
   it("should declare the 422 response on the v2 listing, as the v2 detail already does");                          // AC-77 AC-91 T29
   it("should accept estimatedStudentCount 0 for every grade");                                                     // AC-32 T1
-  it("should describe isBonification as true only when 100 percent bonified and bonused as counting every targetUser for IS"); // AC-64 T1
-  it("should declare isSupplementary as an optional boolean described as sent by SAS, SAE and IS and omitted by NSE"); // AC-28 T1
-  it("should declare quantity as optional with minimum 0, described as sent by SAS, SAE and IS and omitted by NSE"); // AC-29 T24
-  it("should accept an NSE SKU that carries no isSupplementary");                                                  // AC-28 T1
-  it("should accept an NSE SKU that carries no quantity");                                                         // AC-29 T24
+  it("should describe isBonification as true only when 100 percent bonified and bonused as counting every targetUser for GAMA"); // AC-64 T1
+  it("should declare isSupplementary as an optional boolean described as sent by ALFA, BETA and GAMA and omitted by DELTA"); // AC-28 T1
+  it("should declare quantity as optional with minimum 0, described as sent by ALFA, BETA and GAMA and omitted by DELTA"); // AC-29 T24
+  it("should accept an DELTA SKU that carries no isSupplementary");                                                  // AC-28 T1
+  it("should accept an DELTA SKU that carries no quantity");                                                         // AC-29 T24
   // Failure scenarios
   it("should declare the 422 response on /skus with the errors entry plus message");                               // AC-43 T1
   it("should reject a SKU response that omits bonused on a grade");                                                // AC-64 T1
@@ -569,14 +569,14 @@ describe("API Gateway behavior on QA", () => {
 ```
 
 ```
-// core/test/modules/sales-agreements/sync-sales-agreements-protheus-sas-b2c/consumer.spec.ts (SAE and IS hub consumers repeat the re-resolve, rejection and technical titles)
+// core/test/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/consumer.spec.ts (BETA and GAMA hub consumers repeat the re-resolve, rejection and technical titles)
 describe("sync consumers", () => {
   // Happy cases
   it("should publish the Venda Upserted carrying a teacher kit and one ProductChanged ADD when a Remessa webhook adds it"); // AC-46 T12
   it("should re-resolve a Remessa or Bonificado webhook to the Venda and publish for it");                          // AC-48 T9 T11 T12
-  it("should consume a B2C IS hub event in any year instead of discarding it as terminal");                         // AC-47 T26
+  it("should consume a B2C GAMA hub event in any year instead of discarding it as terminal");                         // AC-47 T26
   // Corner cases
-  it("should keep the SAS B2C event fork on the v1 algorithm while the enablement constant is false");              // AC-1 T12
+  it("should keep the ALFA B2C event fork on the v1 algorithm while the enablement constant is false");              // AC-1 T12
   // Failure scenarios
   it("should publish no events, send an error callback and delete the message when a published agreement is later rejected"); // AC-49 T9 T11 T12
   it("should retry then send to the DLQ with no callback when the related-contract fetch fails");                   // AC-50 T9 T11 T12
@@ -585,23 +585,23 @@ describe("sync consumers", () => {
 ```
 
 ```
-// core/test/modules/error-callbacks and the order-flow specs (the Isaac SAE B2C and Isaac IS B2C order specs repeat the Isaac titles)
+// core/test/modules/error-callbacks and the order-flow specs (the Vela BETA B2C and Vela GAMA B2C order specs repeat the Vela titles)
 describe("order flows and callbacks", () => {
   it("should classify the rejection error as integrator_sales_agreement_rejected of type BUSINESS_ISSUE");           // AC-49 T3
-  it("should publish an error callback, skip the DLQ and keep the payload persisted when an Isaac order reads a rejected agreement"); // AC-51 T13 T9 T11
-  it("should follow the same business-error policy when an Eskolare SAS order reads a rejected agreement");          // AC-52 T13
+  it("should publish an error callback, skip the DLQ and keep the payload persisted when an Vela order reads a rejected agreement"); // AC-51 T13 T9 T11
+  it("should follow the same business-error policy when an Lojix ALFA order reads a rejected agreement");          // AC-52 T13
   it("should keep the order fork on the v1 algorithm while the enablement constant is false");                       // AC-1 T13 T9 T11
 });
 ```
 
 ```
-// core/test/modules/sales-agreements mapper specs for SAS, SAE and IS
+// core/test/modules/sales-agreements mapper specs for ALFA, BETA and GAMA
 describe("SKU mappers", () => {
   it("should output isSupplementary as Protheus sent it on every year, and false when none was sent");              // AC-27 T23
-  it("should carry isSupplementary on every SAS, SAE and IS SKU and on no NSE SKU");                                // AC-28 T23
-  it("should carry quantity on every SAS, SAE and IS SKU and on no NSE SKU");                                       // AC-29 T24
+  it("should carry isSupplementary on every ALFA, BETA and GAMA SKU and on no DELTA SKU");                                // AC-28 T23
+  it("should carry quantity on every ALFA, BETA and GAMA SKU and on no DELTA SKU");                                       // AC-29 T24
   it("should not return or declare returnable on any year");                                                        // AC-30 T24
-  it("should set IS isBonification true only when all units are bonified, on every year");                          // AC-31 T25
+  it("should set GAMA isBonification true only when all units are bonified, on every year");                          // AC-31 T25
 });
 ```
 
@@ -609,7 +609,7 @@ describe("SKU mappers", () => {
 // enablement e2e specs, one per brand PR
 describe("brand enablement", () => {
   it("should return the v2 algorithm for a 2027 GET without the querystring and the v1 algorithm for 2026 once the brand is enabled"); // AC-2 T20 T21 T22
-  it("should keep SAE and IS on the v1 algorithm while only SAS is enabled");                                        // AC-3 T20
+  it("should keep BETA and GAMA on the v1 algorithm while only ALFA is enabled");                                        // AC-3 T20
   it("should return the merged offers on the v2 listing of a 2027 agreement without contractMerge2 once the brand is enabled"); // AC-73 T20 T21 T22
 });
 ```
@@ -625,7 +625,7 @@ describe("contract merge scripts", () => {
   it("should list the offers diff of the v2 /skus listing with and without contractMerge2 for each agreement");      // AC-81 T19
   it("should list every supplementary SKU found in a Bonificado when FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED is on"); // AC-55 T19
   it("should list the inferred class of each bonified student SKU when FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED is off"); // AC-55 T19
-  it("should list the IS CNPJ 52319359000120 duplicate-contract rejection and every 2027 SAS contract with a blank tipoContrato and null modeloNegocio as known findings"); // AC-55 T19
+  it("should list the GAMA CNPJ 11222333000181 duplicate-contract rejection and every 2027 ALFA contract with a blank tipoContrato and null modeloNegocio as known findings"); // AC-55 T19
   // Corner cases
   it("should mark the report not clean when a call with contractMerge2 returns 504 and the same call without it succeeds"); // AC-55 T19
   it("should list a 504 on both calls as a timeout that exists without the merge and not mark the report not clean for it"); // AC-55 T19
@@ -645,7 +645,7 @@ AC-1 also covers events and orders staying on today's behavior; that part rides 
 
 AC-54, AC-58 and AC-59 are not provable by script unit tests alone, so each is also verified by a stage rehearsal of the replay, run by hand.
 
-The rehearsal runs on stage with the Task 20 branch deployed, because consumers stay on the v1 algorithm until Task 20 flips the enablement constant. Its commands and output go in the Task 20 PR description (the SAS enablement).
+The rehearsal runs on stage with the Task 20 branch deployed, because consumers stay on the v1 algorithm until Task 20 flips the enablement constant. Its commands and output go in the Task 20 PR description (the ALFA enablement).
 
 ```
 // Stage rehearsal, run by hand against the stage account (not CI), evidence pasted in the enablement PR description
@@ -659,7 +659,7 @@ describe("replay on stage", () => {
 ```
 // retirement e2e and cache-key guard specs, updated in the retirement PR
 describe("contractMerge2 retirement", () => {
-  it("should return the v2 algorithm result for a 2027+ SAS, SAE or IS agreement without the querystring");         // AC-70 T28
+  it("should return the v2 algorithm result for a 2027+ ALFA, BETA or GAMA agreement without the querystring");         // AC-70 T28
   it("should still return the v1 algorithm result for a 2026 agreement");                                           // AC-70 T28
   it("should assert contractMerge2 is no longer in cacheKeyParameters");                                              // AC-70 T28
   it("should build the v2 SKU routes' offers from the merged agreement for a 2027+ agreement without the querystring, with contractMerge2 gone from the v2 cacheKeyParameters"); // AC-70 T28
@@ -739,7 +739,7 @@ flowchart TD
 
 **Brief Description**: Edit the OpenAPI YAML first. Declare `contractMerge2` as an optional string on the three v1 GETs and in each `cacheKeyParameters`, add the 422 on `/skus` (spec and API Gateway mapping), list the new error codes, set `estimatedStudentCount` minimum 0, and reword `isBonification` and `bonused`.
 
-Declare `isSupplementary` as an optional boolean in the shared SKU schema (additive), described as sent by SAS, SAE and IS and omitted by NSE.
+Declare `isSupplementary` as an optional boolean in the shared SKU schema (additive), described as sent by ALFA, BETA and GAMA and omitted by DELTA.
 
 The new error codes include `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`, for a 2027+ contract fetched without a mandatory field. The `bonused` wording says a v2 algorithm agreement lists STUDENT, TEACHER, COORDINATOR and OTHER on every grade, at 0 when none is bonified.
 
@@ -754,9 +754,9 @@ Add TestDefinition branches and make `yarn bundle:json-docs && yarn test` pass i
 
 **Brief Description**: Rebase on `origin/main` first. Main moved the Protheus use cases onto shared bases under `core/src/modules/sales-agreements/shared/use-cases/` and added the kit-unpacking helpers, so re-derive Task 2's file list after the rebase.
 
-Rename the SAS, SAE and IS listing, SKU list and SKU detail use cases, and their shared bases, to a v1 algorithm name and update module providers and every importer, with no behavior change.
+Rename the ALFA, BETA and GAMA listing, SKU list and SKU detail use cases, and their shared bases, to a v1 algorithm name and update module providers and every importer, with no behavior change.
 
-The importers are the generic listing and SKU use cases, the barrel, the SAS B2C and IS and SAE hub sync use cases, and the Isaac and Eskolare order use cases, all listed in Task 2's files.
+The importers are the generic listing and SKU use cases, the barrel, the ALFA B2C and GAMA and BETA hub sync use cases, and the Vela and Lojix order use cases, all listed in Task 2's files.
 
 Existing specs keep passing unchanged and prove the rename is structural.
 
@@ -832,26 +832,26 @@ The feature flag arrives as a boolean argument, so each function stays pure.
 
 **Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): add the B2C merge, the B2B translation and grades`
 
-### 7. [Done] Base use case and the SAS child (listing, SKU list, SKU detail)
+### 7. [Done] Base use case and the ALFA child (listing, SKU list, SKU detail)
 
 **Depends on**:
 - Task 1
 - Task 2
 - Task 6
 
-**Brief Description**: Add `BaseProtheusMergedAgreementUseCase`, which runs the pipeline drawn in the code design above, and its first child, `ProtheusSasMergedAgreementUseCase`, which only fetches the SAS contracts and maps them to `ContractInput`.
+**Brief Description**: Add `BaseProtheusMergedAgreementUseCase`, which runs the pipeline drawn in the code design above, and its first child, `ProtheusAlfaMergedAgreementUseCase`, which only fetches the ALFA contracts and maps them to `ContractInput`.
 
 The base throws the rejection error with the plain-language messages, reports related-contract fetch failures by the LLD rules, and logs one info line with the extended log context. It derives grades on the listing before any unpacking.
 
-On the SKU paths the base runs the existing `validateSkuBonification`, then `validateSkuShrinkStatus`, `unpackSalesAgreementKits` and `stripShrinkStatus`. Those run under `FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED` and `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_SAS_ENABLED` or `forceProductUnpacking`, exactly as the v1 algorithm does.
+On the SKU paths the base runs the existing `validateSkuBonification`, then `validateSkuShrinkStatus`, `unpackSalesAgreementKits` and `stripShrinkStatus`. Those run under `FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED` and `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_ALFA_ENABLED` or `forceProductUnpacking`, exactly as the v1 algorithm does.
 
-Update the two 'SAS only' comments in `core/src/modules/sales-agreements/shared/utils/enrich-contracted-segments-and-grades.ts` (on the `includeBonusedForOtherTargetUsers` option and on the block that fills `bonused` for teacher, coordinator and other): SAE also passes `includeBonusedForOtherTargetUsers: true`, so the comments must say SAS and SAE.
+Update the two 'ALFA only' comments in `core/src/modules/sales-agreements/shared/utils/enrich-contracted-segments-and-grades.ts` (on the `includeBonusedForOtherTargetUsers` option and on the block that fills `bonused` for teacher, coordinator and other): BETA also passes `includeBonusedForOtherTargetUsers: true`, so the comments must say ALFA and BETA.
 
-The base reads `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` through `configService` and passes it to the pure functions as a boolean. The SAS child maps SAS Protheus `suplementar` (`lib/src/protheus-client/src/sas/types.ts:59`) into `ContractInput`. The v2 algorithm SKU output carries the classified `isSupplementary` on every SKU.
+The base reads `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` through `configService` and passes it to the pure functions as a boolean. The ALFA child maps ALFA Protheus `suplementar` (`lib/src/protheus-client/src/alfa/types.ts:59`) into `ContractInput`. The v2 algorithm SKU output carries the classified `isSupplementary` on every SKU.
 
-**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): add the merged-agreement base use case and its SAS child`
+**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): add the merged-agreement base use case and its ALFA child`
 
-### 8. [Done] Controller fork, SKU query params and cache guard (SAS)
+### 8. [Done] Controller fork, SKU query params and cache guard (ALFA)
 
 **Depends on**:
 - Task 1
@@ -861,33 +861,33 @@ The base reads `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` thro
 
 The guard test asserts `contractMerge2` is in `cacheKeyParameters` for every sales-agreement GET listed in `terraform/api-gw/cached-api-methods.json`. Verify cache and 422 behavior on QA and paste the evidence in the PR.
 
-**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): fork the GETs on contractMerge2 for SAS`
+**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): fork the GETs on contractMerge2 for ALFA`
 
-### 9. [Done] SAE child, fork and hub consumer
+### 9. [Done] BETA child, fork and hub consumer
 
 **Depends on**:
 - Task 6
 - Task 8
 - Task 13
 
-**Brief Description**: Add `ProtheusSaeMergedAgreementUseCase`, the SAE child of the base, register it in `sales-agreements.module.ts` and extend the controller fork. Then fork the SAE hub sync to the v2 algorithm with the error policy (rejection calls back and deletes; technical error retries then DLQ).
+**Brief Description**: Add `ProtheusBetaMergedAgreementUseCase`, the BETA child of the base, register it in `sales-agreements.module.ts` and extend the controller fork. Then fork the BETA hub sync to the v2 algorithm with the error policy (rejection calls back and deletes; technical error retries then DLQ).
 
-The SAE child fetches the SAE contracts and maps the SAE Protheus supplementary field into `ContractInput`. Its SKU paths unpack under `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_SAE_ENABLED` or `forceProductUnpacking`, as the v1 algorithm does.
+The BETA child fetches the BETA contracts and maps the BETA Protheus supplementary field into `ContractInput`. Its SKU paths unpack under `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_BETA_ENABLED` or `forceProductUnpacking`, as the v1 algorithm does.
 
-Also fork the Isaac SAE B2C order flow (`create-isaac-order-sae-b2c-use-case`) to the v2 algorithm by the same enablement constant and translate a rejection with the non-retryable order error Task 13 adds, with its order tests.
+Also fork the Vela BETA B2C order flow (`create-vela-order-beta-b2c-use-case`) to the v2 algorithm by the same enablement constant and translate a rejection with the non-retryable order error Task 13 adds, with its order tests.
 
-**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): add the SAE merged-agreement child and fork`
+**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): add the BETA merged-agreement child and fork`
 
-### 10. [Done] Confirm the IS hub sends sold-only quantity
+### 10. [Done] Confirm the GAMA hub sends sold-only quantity
 
 **Depends on**:
 - none
 
-**Brief Description**: On one real IS SKU with sold and bonified units, read the hub payload and record whether `quantity` is sold-only, closing the LLD risk before the IS child relies on it. The finding lands in the description of the IS child PR, so this task makes no commit.
+**Brief Description**: On one real GAMA SKU with sold and bonified units, read the hub payload and record whether `quantity` is sold-only, closing the LLD risk before the GAMA child relies on it. The finding lands in the description of the GAMA child PR, so this task makes no commit.
 
-**Commits (sketch, minimum)**: none; the finding is recorded in the IS child PR description
+**Commits (sketch, minimum)**: none; the finding is recorded in the GAMA child PR description
 
-### 11. [Done] IS child, hub listing resolver and fork
+### 11. [Done] GAMA child, hub listing resolver and fork
 
 **Depends on**:
 - Task 6
@@ -895,37 +895,37 @@ Also fork the Isaac SAE B2C order flow (`create-isaac-order-sae-b2c-use-case`) t
 - Task 10
 - Task 13
 
-**Brief Description**: Add `ProtheusIsMergedAgreementUseCase`, the IS child of the base, which resolves B2C contracts by CNPJ, year and model from the hub list, with new IS agreement fixtures. Register it in `sales-agreements.module.ts`, then fork the controller and the IS hub consumer for B2B only; B2C consumption lands in Task 26.
+**Brief Description**: Add `ProtheusGamaMergedAgreementUseCase`, the GAMA child of the base, which resolves B2C contracts by CNPJ, year and model from the hub list, with new GAMA agreement fixtures. Register it in `sales-agreements.module.ts`, then fork the controller and the GAMA hub consumer for B2B only; B2C consumption lands in Task 26.
 
-The IS child maps the IS hub supplementary field into `ContractInput`. Its SKU paths unpack under `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_IS_ENABLED` or `forceProductUnpacking`, as the v1 algorithm does.
+The GAMA child maps the GAMA hub supplementary field into `ContractInput`. Its SKU paths unpack under `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_GAMA_ENABLED` or `forceProductUnpacking`, as the v1 algorithm does.
 
-Also fork the Isaac IS B2C order flow (`create-isaac-order-is-b2c-use-case`) to the v2 algorithm by the same enablement constant and translate a rejection with the non-retryable order error Task 13 adds, with its order tests.
+Also fork the Vela GAMA B2C order flow (`create-vela-order-gama-b2c-use-case`) to the v2 algorithm by the same enablement constant and translate a rejection with the non-retryable order error Task 13 adds, with its order tests.
 
-**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): add the IS merged-agreement child and fork`
+**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): add the GAMA merged-agreement child and fork`
 
-### 12. [Done] SAS consumer fork and SAS B2C callbacks
-
-**Depends on**:
-- Task 3
-- Task 7
-- Task 8
-
-**Brief Description**: Fork the SAS B2C agreement sync and its SKU sync to the v2 algorithm by the enablement constant Task 8 creates (all false), let the SKU sync stop swallowing errors, give it the SAS B2C flow code `SYNC_SAS_B2C_SALES_AGREEMENT_PRODUCTS` of its own, and publish the rejection callback. Technical errors retry then DLQ with no callback.
-
-**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): fork the SAS B2C consumers with the new error policy`
-
-### 13. [Done] SAS order flows translate a rejection
+### 12. [Done] ALFA consumer fork and ALFA B2C callbacks
 
 **Depends on**:
 - Task 3
 - Task 7
 - Task 8
 
-**Brief Description**: Both SAS order flows (Isaac SAS B2C and Eskolare SAS) already call the SAS agreement and SKU use cases directly. Make them turn a rejected agreement into a new non-retryable error, so the callback publishes and the DLQ is skipped.
+**Brief Description**: Fork the ALFA B2C agreement sync and its SKU sync to the v2 algorithm by the enablement constant Task 8 creates (all false), let the SKU sync stop swallowing errors, give it the ALFA B2C flow code `SYNC_ALFA_B2C_SALES_AGREEMENT_PRODUCTS` of its own, and publish the rejection callback. Technical errors retry then DLQ with no callback.
+
+**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): fork the ALFA B2C consumers with the new error policy`
+
+### 13. [Done] ALFA order flows translate a rejection
+
+**Depends on**:
+- Task 3
+- Task 7
+- Task 8
+
+**Brief Description**: Both ALFA order flows (Vela ALFA B2C and Lojix ALFA) already call the ALFA agreement and SKU use cases directly. Make them turn a rejected agreement into a new non-retryable error, so the callback publishes and the DLQ is skipped.
 
 Each flow picks the v1 or v2 algorithm by the enablement constant Task 8 creates. Add order-flow tests on the v2 algorithm SKU format.
 
-Tasks 9 and 11 reuse that error for the Isaac SAE B2C and Isaac IS B2C order flows.
+Tasks 9 and 11 reuse that error for the Vela BETA B2C and Vela GAMA B2C order flows.
 
 **Commits (sketch, minimum)**: `integrator` - `feat(orders): translate a rejected agreement into a non-retryable order error`
 
@@ -936,7 +936,7 @@ Tasks 9 and 11 reuse that error for the Isaac SAE B2C and Isaac IS B2C order flo
 
 **Brief Description**: Add BKO's own API key through terraform's existing `api_clients` list.
 
-Add a `backoffice` entry to the `api_clients` list in `terraform/api-gw.tf` (existing names are descriptive, such as `app_isaac_b2c` and `pic_arco`), which makes `aws_api_gateway_api_key.default`, a usage plan and `aws_api_gateway_usage_plan_key.default` in `terraform/api-gw/main.tf` create the key `integrator_api_backoffice_api_key`. Its usage plan gets no throttle or quota yet, like every existing usage plan; Task 27 adds the limit.
+Add a `backoffice` entry to the `api_clients` list in `terraform/api-gw.tf` (existing names are descriptive, such as `app_vela_b2c` and `pic_acme`), which makes `aws_api_gateway_api_key.default`, a usage plan and `aws_api_gateway_usage_plan_key.default` in `terraform/api-gw/main.tf` create the key `integrator_api_backoffice_api_key`. Its usage plan gets no throttle or quota yet, like every existing usage plan; Task 27 adds the limit.
 
 The key gets no `api_keys_to_save` entry in `terraform/secrets-manager.tf`: only the serverless caller reads its key from Secrets Manager, and every other external client gets its key value from API Gateway (e.g. `aws apigateway get-api-key --include-value`). So there is no secret, no `.secrets` placeholder and no "Manual deploy prerequisite" PR note.
 
@@ -990,17 +990,17 @@ After merge, the key value goes to the BKO team, which switches from `uat_test` 
 - Task 16
 - Task 31
 
-**Brief Description**: Read 2027 agreements of SAS, SAE and IS with and without `contractMerge2=true` and write a gitignored JSON and Markdown report with outcomes, ADD, UPDATE and REMOVE counts, HTTP status and duration, plus the 504 regression rule.
+**Brief Description**: Read 2027 agreements of ALFA, BETA and GAMA with and without `contractMerge2=true` and write a gitignored JSON and Markdown report with outcomes, ADD, UPDATE and REMOVE counts, HTTP status and duration, plus the 504 regression rule.
 
 Besides the existing v1 comparison without unpacking, the report also compares each agreement's `/v2/schools/{docNumber}/sales-agreements/{id}/skus` output with and without `contractMerge2=true` and lists the offers diff. That comparison needs Task 31, which gives the v2 listing its final SKU-level errors.
 
 The report also lists every SKU whose student `bonusedQuantity` changes and, with `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` on, every supplementary SKU found in a Bonificado. With that feature flag off, it lists the inferred class of each bonified student SKU, for the business team to check.
 
-It lists the spec's known findings: IS CNPJ 52319359000120 (contracts 015314 and 015400) as a duplicate-contract rejection, and the 80 SAS production contracts that arrive with a blank `tipoContrato` and a null `modeloNegocio`, any 2027 one of which rejects its school-year B2C agreement.
+It lists the spec's known findings: GAMA CNPJ 11222333000181 (contracts 000101 and 000102) as a duplicate-contract rejection, and the 80 ALFA production contracts that arrive with a blank `tipoContrato` and a null `modeloNegocio`, any 2027 one of which rejects its school-year B2C agreement.
 
 **Commits (sketch, minimum)**: `integrator` - `feat(scripts): add the shadow test report`
 
-### 20. Enable SAS
+### 20. Enable ALFA
 
 **Depends on**:
 - Task 8
@@ -1010,31 +1010,31 @@ It lists the spec's known findings: IS CNPJ 52319359000120 (contracts 015314 and
 - Task 19
 - Task 31
 
-**Brief Description**: Flip the SAS enablement constant after its gate passes (shadow report clean, BKO validated on stage, Meu Arco B2C consulted). The PR carries the deploy-day steps from the LLD.
+**Brief Description**: Flip the ALFA enablement constant after its gate passes (shadow report clean, BKO validated on stage, Meu Acme B2C consulted). The PR carries the deploy-day steps from the LLD.
 
-**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): enable the v2 algorithm for SAS`
+**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): enable the v2 algorithm for ALFA`
 
-### 21. Enable SAE
+### 21. Enable BETA
 
 **Depends on**:
 - Task 9
 - Task 20
 
-**Brief Description**: Flip the SAE enablement constant after its own gate passes.
+**Brief Description**: Flip the BETA enablement constant after its own gate passes.
 
-**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): enable the v2 algorithm for SAE`
+**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): enable the v2 algorithm for BETA`
 
-### 22. Enable IS
+### 22. Enable GAMA
 
 **Depends on**:
 - Task 11
 - Task 21
 
-**Brief Description**: Flip the IS enablement constant after its gate passes, which also needs the hub to list the Remessa.
+**Brief Description**: Flip the GAMA enablement constant after its gate passes, which also needs the hub to list the Remessa.
 
-Only IS B2B agreements replay at enablement: until Task 26 lands, the IS hub sync throws the terminal unsupported-business-model error for B2C, so an IS B2C replay would be discarded. The IS B2C replay waits for Task 26, and this task does not depend on it.
+Only GAMA B2B agreements replay at enablement: until Task 26 lands, the GAMA hub sync throws the terminal unsupported-business-model error for B2C, so an GAMA B2C replay would be discarded. The GAMA B2C replay waits for Task 26, and this task does not depend on it.
 
-**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): enable the v2 algorithm for IS`
+**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): enable the v2 algorithm for GAMA`
 
 ### 23. isSupplementary on every year (v1 and v2 algorithms)
 
@@ -1042,9 +1042,9 @@ Only IS B2B agreements replay at enablement: until Task 26 lands, the IS hub syn
 - Task 11
 - Task 22
 
-**Brief Description**: Output `isSupplementary` from the v1 algorithm mappers of SAS, SAE and IS on every year, so 2026 and older too; Task 1 already declares it in the schema. Expect one UPDATE wave from the changed hashes and note it in the PR with a post-deploy log check.
+**Brief Description**: Output `isSupplementary` from the v1 algorithm mappers of ALFA, BETA and GAMA on every year, so 2026 and older too; Task 1 already declares it in the schema. Expect one UPDATE wave from the changed hashes and note it in the PR with a post-deploy log check.
 
-Tasks 23, 24 and 25 each change every SKU hash in the product snapshot (new `isSupplementary` field, removed `returnable`, IS `isBonification`). Landing one between the shadow test and a replay makes the replay's UPDATE counts diverge from the shadow report, so all three wait for Task 22.
+Tasks 23, 24 and 25 each change every SKU hash in the product snapshot (new `isSupplementary` field, removed `returnable`, GAMA `isBonification`). Landing one between the shadow test and a replay makes the replay's UPDATE counts diverge from the shadow report, so all three wait for Task 22.
 
 **Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): output isSupplementary on every year`
 
@@ -1054,34 +1054,34 @@ Tasks 23, 24 and 25 each change every SKU hash in the product snapshot (new `isS
 - Task 11
 - Task 22
 
-**Brief Description**: Stop returning `returnable` and declare `quantity` as optional sold-only with minimum 0 in the shared schema, described as always sent by SAS, SAE and IS.
+**Brief Description**: Stop returning `returnable` and declare `quantity` as optional sold-only with minimum 0 in the shared schema, described as always sent by ALFA, BETA and GAMA.
 
 It waits for Task 22 for the reason stated in Task 23.
 
 **Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): drop returnable and document quantity`
 
-### 25. IS isBonification for every year
+### 25. GAMA isBonification for every year
 
 **Depends on**:
 - Task 11
 - Task 22
 
-**Brief Description**: Compute IS `isBonification` as true only when all units are bonified, like SAS and SAE, for every year and regardless of `contractMerge2`.
+**Brief Description**: Compute GAMA `isBonification` as true only when all units are bonified, like ALFA and BETA, for every year and regardless of `contractMerge2`.
 
 It waits for Task 22 for the reason stated in Task 23.
 
-**Commits (sketch, minimum)**: `integrator` - `fix(sales-agreements): compute IS isBonification from all items`
+**Commits (sketch, minimum)**: `integrator` - `fix(sales-agreements): compute GAMA isBonification from all items`
 
-### 26. IS hub B2C consumption
+### 26. GAMA hub B2C consumption
 
 **Depends on**:
 - Task 11
 
-**Brief Description**: Stop throwing the terminal unsupported-business-model error for B2C in the IS hub sync, consume B2C in every year, and publish a 2027 one only while IS runs the v1 algorithm or when a Remessa exists.
+**Brief Description**: Stop throwing the terminal unsupported-business-model error for B2C in the GAMA hub sync, consume B2C in every year, and publish a 2027 one only while GAMA runs the v1 algorithm or when a Remessa exists.
 
-Once it lands, the IS B2C replay runs with the Task 18 replay script.
+Once it lands, the GAMA B2C replay runs with the Task 18 replay script.
 
-**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): consume B2C events in the IS hub sync`
+**Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): consume B2C events in the GAMA hub sync`
 
 ### 27. BKO usage plan throttle
 
@@ -1163,9 +1163,9 @@ Interim behaviour, until Task 31 lands: any merge violation, agreement-level or 
 - Merged readers: the base gains `loadMergedOfferSources(agreementId, schoolDocNumber, { disableRetry })`, returning a `SkuOfferSources`. `buildSkuOffersV2` stays unchanged.
   - It holds the kit-level and standalone merged SKUs, `nestedChildSkusByKit`, and `salesContractLegacyId` set to the Venda's id.
 
-  - Its query asks for nested kit child details whatever the unpacking and `KIT_CHILD_DETAILS` flags, through a new `ContractQuery` field the SAS and SAE `getKitChildParams` honor.
+  - Its query asks for nested kit child details whatever the unpacking and `KIT_CHILD_DETAILS` flags, through a new `ContractQuery` field the ALFA and BETA `getKitChildParams` honor.
 
-  - The IS reader needs no change, since it always asks for kit children when `shouldIncludeKitChildren` is set.
+  - The GAMA reader needs no change, since it always asks for kit children when `shouldIncludeKitChildren` is set.
 
   - It skips `prepareSkusForOutput`: kits are kept, nothing is unpacked, `isShrinked` is not stripped and `validateSkuBonification` does not run.
 
@@ -1267,7 +1267,7 @@ The v1 routes keep the whole-agreement 422 for every code.
 
 **Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): report SKU-level merge violations per SKU on the v2 SKU routes`
 
-**Follow-up (out of this plan)**: feeding `SalesAgreementProductChangedV2` from the merged SAS, SAE and IS sync consumers waits on Linear CDPI-1157, the v2 product sync, which is not built yet. It gets its own Linear ticket and blocks nothing in this plan.
+**Follow-up (out of this plan)**: feeding `SalesAgreementProductChangedV2` from the merged ALFA, BETA and GAMA sync consumers waits on Linear PROJ-1157, the v2 product sync, which is not built yet. It gets its own Linear ticket and blocks nothing in this plan.
 
 ---
 ## PR Breakdown
@@ -1329,9 +1329,9 @@ Every PR targets `main`; one stacks on its predecessor's branch only while that 
 
 **Depends on**: none
 
-**Branch**: `feat/cdpi-791-2027-merge/pr1`
+**Branch**: `feat/proj-791-2027-merge/pr1`
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-840/chave-de-api-propria-para-o-bko`
+**Linear**: `https://linear.example/acme/issue/PROJ-840`
 
 **Milestone**: Desenvolvimento
 
@@ -1343,9 +1343,9 @@ It ships first so BKO can start integrating and testing on QA with its own key w
 
 **Depends on**: PR-1
 
-**Branch**: `feat/cdpi-791-2027-merge/pr2`
+**Branch**: `feat/proj-791-2027-merge/pr2`
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-841/contrato-openapi-do-contractmerge2-e-dos-novos-erros`
+**Linear**: `https://linear.example/acme/issue/PROJ-841`
 
 **Milestone**: Desenvolvimento
 
@@ -1355,9 +1355,9 @@ It ships first so BKO can start integrating and testing on QA with its own key w
 
 **Depends on**: PR-2
 
-**Branch**: `feat/cdpi-791-2027-merge/pr3`
+**Branch**: `feat/proj-791-2027-merge/pr3`
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-842`
+**Linear**: `https://linear.example/acme/issue/PROJ-842`
 
 **Milestone**: Desenvolvimento
 
@@ -1367,81 +1367,81 @@ It ships first so BKO can start integrating and testing on QA with its own key w
 
 **Depends on**: PR-3
 
-**Branch**: `feat/cdpi-791-2027-merge/pr4`
+**Branch**: `feat/proj-791-2027-merge/pr4`
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-843`
+**Linear**: `https://linear.example/acme/issue/PROJ-843`
 
 **Milestone**: Desenvolvimento
 
-### PR-5. [Done] Base use case and SAS child
+### PR-5. [Done] Base use case and ALFA child
 
 **Tasks**: 7
 
 **Depends on**: PR-4
 
-**Branch**: `feat/cdpi-791-2027-merge/pr5`
+**Branch**: `feat/proj-791-2027-merge/pr5`
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-844`
+**Linear**: `https://linear.example/acme/issue/PROJ-844`
 
 **Milestone**: Desenvolvimento
 
-### PR-6. [Done] Controller wiring for SAS
+### PR-6. [Done] Controller wiring for ALFA
 
 **Tasks**: 8
 
 **Depends on**: PR-5
 
-**Branch**: `feat/cdpi-791-2027-merge/pr6`
+**Branch**: `feat/proj-791-2027-merge/pr6`
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-845/fork-do-controller-por-contractmerge2-parametros-de-sku-e-guarda-de`
+**Linear**: `https://linear.example/acme/issue/PROJ-845`
 
 **Milestone**: Desenvolvimento
 
-### PR-7. [Done] SAS order flows
+### PR-7. [Done] ALFA order flows
 
 **Tasks**: 13
 
 **Depends on**: PR-6
 
-**Branch**: `feat/cdpi-791-2027-merge/pr7`
+**Branch**: `feat/proj-791-2027-merge/pr7`
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-849/fluxos-de-pedido-sas-traduzem-acordo-rejeitado-em-erro-nao-retryable`
+**Linear**: `https://linear.example/acme/issue/PROJ-849`
 
 **Milestone**: Desenvolvimento
 
-### PR-8. [Done] SAE child and fork
+### PR-8. [Done] BETA child and fork
 
 **Tasks**: 9
 
 **Depends on**: PR-7
 
-**Branch**: `feat/cdpi-791-2027-merge/pr8`
+**Branch**: `feat/proj-791-2027-merge/pr8`
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-846`
+**Linear**: `https://linear.example/acme/issue/PROJ-846`
 
 **Milestone**: Desenvolvimento
 
-### PR-9. [Done] IS child and fork
+### PR-9. [Done] GAMA child and fork
 
 **Tasks**: 10, 11
 
 **Depends on**: PR-8
 
-**Branch**: `feat/cdpi-791-2027-merge/pr9`
+**Branch**: `feat/proj-791-2027-merge/pr9`
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-847`
+**Linear**: `https://linear.example/acme/issue/PROJ-847`
 
 **Milestone**: Desenvolvimento
 
-### PR-10. [Done] SAS consumer fork
+### PR-10. [Done] ALFA consumer fork
 
 **Tasks**: 12
 
 **Depends on**: PR-9
 
-**Branch**: `feat/cdpi-791-2027-merge/pr10`
+**Branch**: `feat/proj-791-2027-merge/pr10`
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-848`
+**Linear**: `https://linear.example/acme/issue/PROJ-848`
 
 **Milestone**: Desenvolvimento
 
@@ -1453,9 +1453,9 @@ It ships first so BKO can start integrating and testing on QA with its own key w
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-850/script-listar-cnpjs-de-uma-marca-a-partir-do-crm`
+**Linear**: `https://linear.example/acme/issue/PROJ-850`
 
-**Milestone**: Habilitação por marca (SAS, SAE, IS)
+**Milestone**: Habilitação por marca (ALFA, BETA, GAMA)
 
 ### PR-12. Script agreements by CNPJ
 
@@ -1465,9 +1465,9 @@ It ships first so BKO can start integrating and testing on QA with its own key w
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-851/script-ler-acordos-por-cnpj-com-throttling`
+**Linear**: `https://linear.example/acme/issue/PROJ-851`
 
-**Milestone**: Habilitação por marca (SAS, SAE, IS)
+**Milestone**: Habilitação por marca (ALFA, BETA, GAMA)
 
 ### PR-13. Script fake webhook upsert
 
@@ -1477,9 +1477,9 @@ It ships first so BKO can start integrating and testing on QA with its own key w
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-852/script-upsert-de-webhook-falso-a-partir-da-listagem`
+**Linear**: `https://linear.example/acme/issue/PROJ-852`
 
-**Milestone**: Habilitação por marca (SAS, SAE, IS)
+**Milestone**: Habilitação por marca (ALFA, BETA, GAMA)
 
 ### PR-14. Script replay
 
@@ -1489,9 +1489,9 @@ It ships first so BKO can start integrating and testing on QA with its own key w
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-853/script-replay-de-uma-marca`
+**Linear**: `https://linear.example/acme/issue/PROJ-853`
 
-**Milestone**: Habilitação por marca (SAS, SAE, IS)
+**Milestone**: Habilitação por marca (ALFA, BETA, GAMA)
 
 ### PR-15. Script shadow test
 
@@ -1501,13 +1501,13 @@ It ships first so BKO can start integrating and testing on QA with its own key w
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-854/script-shadow-test-com-relatorio-de-diferencas`
+**Linear**: `https://linear.example/acme/issue/PROJ-854`
 
-**Milestone**: Habilitação por marca (SAS, SAE, IS)
+**Milestone**: Habilitação por marca (ALFA, BETA, GAMA)
 
 Besides the existing v1 comparison without unpacking, the shadow test also compares each agreement's `/v2/.../skus` output with and without `contractMerge2` (offers diff), so it needs PR-26, which gives the v2 listing its final SKU-level errors.
 
-### PR-16. Enable SAS
+### PR-16. Enable ALFA
 
 **Tasks**: 20
 
@@ -1515,11 +1515,11 @@ Besides the existing v1 comparison without unpacking, the shadow test also compa
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-855`
+**Linear**: `https://linear.example/acme/issue/PROJ-855`
 
-**Milestone**: Habilitação por marca (SAS, SAE, IS)
+**Milestone**: Habilitação por marca (ALFA, BETA, GAMA)
 
-### PR-17. Enable SAE
+### PR-17. Enable BETA
 
 **Tasks**: 21
 
@@ -1527,11 +1527,11 @@ Besides the existing v1 comparison without unpacking, the shadow test also compa
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-856`
+**Linear**: `https://linear.example/acme/issue/PROJ-856`
 
-**Milestone**: Habilitação por marca (SAS, SAE, IS)
+**Milestone**: Habilitação por marca (ALFA, BETA, GAMA)
 
-### PR-18. Enable IS
+### PR-18. Enable GAMA
 
 **Tasks**: 22
 
@@ -1539,11 +1539,11 @@ Besides the existing v1 comparison without unpacking, the shadow test also compa
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-857`
+**Linear**: `https://linear.example/acme/issue/PROJ-857`
 
-**Milestone**: Habilitação por marca (SAS, SAE, IS)
+**Milestone**: Habilitação por marca (ALFA, BETA, GAMA)
 
-Only IS B2B agreements replay at enablement, because the IS hub sync throws the terminal unsupported-business-model error for B2C until PR-22 lands. The IS B2C replay waits for PR-22, and this PR does not depend on it.
+Only GAMA B2B agreements replay at enablement, because the GAMA hub sync throws the terminal unsupported-business-model error for B2C until PR-22 lands. The GAMA B2C replay waits for PR-22, and this PR does not depend on it.
 
 ### PR-19. isSupplementary on every year
 
@@ -1553,9 +1553,9 @@ Only IS B2B agreements replay at enablement, because the IS hub sync throws the 
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-858`
+**Linear**: `https://linear.example/acme/issue/PROJ-858`
 
-**Milestone**: Mudanças sem opt-in e IS B2C
+**Milestone**: Mudanças sem opt-in e GAMA B2C
 
 ### PR-20. Remove returnable, document quantity
 
@@ -1565,11 +1565,11 @@ Only IS B2B agreements replay at enablement, because the IS hub sync throws the 
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-859/remover-returnable-e-documentar-quantity-como-opcional`
+**Linear**: `https://linear.example/acme/issue/PROJ-859`
 
-**Milestone**: Mudanças sem opt-in e IS B2C
+**Milestone**: Mudanças sem opt-in e GAMA B2C
 
-### PR-21. IS isBonification
+### PR-21. GAMA isBonification
 
 **Tasks**: 25
 
@@ -1577,11 +1577,11 @@ Only IS B2B agreements replay at enablement, because the IS hub sync throws the 
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-860/corrigir-isbonification-do-is-para-considerar-todos-os-itens`
+**Linear**: `https://linear.example/acme/issue/PROJ-860`
 
-**Milestone**: Mudanças sem opt-in e IS B2C
+**Milestone**: Mudanças sem opt-in e GAMA B2C
 
-### PR-22. IS hub B2C consumption
+### PR-22. GAMA hub B2C consumption
 
 **Tasks**: 26
 
@@ -1589,11 +1589,11 @@ Only IS B2B agreements replay at enablement, because the IS hub sync throws the 
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-861/consumir-eventos-b2c-no-hub-sync-do-is`
+**Linear**: `https://linear.example/acme/issue/PROJ-861`
 
-**Milestone**: Mudanças sem opt-in e IS B2C
+**Milestone**: Mudanças sem opt-in e GAMA B2C
 
-Once it lands, the IS B2C replay runs with the Task 18 replay script.
+Once it lands, the GAMA B2C replay runs with the Task 18 replay script.
 
 ### PR-23. BKO usage plan throttle
 
@@ -1603,7 +1603,7 @@ Once it lands, the IS B2C replay runs with the Task 18 replay script.
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-862/throttle-no-usage-plan-da-chave-do-bko`
+**Linear**: `https://linear.example/acme/issue/PROJ-862`
 
 **Milestone**: Limite do BKO e retirada do contractMerge2
 
@@ -1615,7 +1615,7 @@ Once it lands, the IS B2C replay runs with the Task 18 replay script.
 
 **Branch**:
 
-**Linear**: `https://linear.app/isaac/issue/CDPI-863`
+**Linear**: `https://linear.example/acme/issue/PROJ-863`
 
 **Milestone**: Limite do BKO e retirada do contractMerge2
 
@@ -1625,7 +1625,7 @@ Once it lands, the IS B2C replay runs with the Task 18 replay script.
 
 **Depends on**: PR-5, PR-6, PR-8, PR-9
 
-**Branch**: `feat/cdpi-791-2027-merge/pr11`
+**Branch**: `feat/proj-791-2027-merge/pr11`
 
 **Linear**: one new ticket shared with PR-26, not created yet
 
@@ -1635,7 +1635,7 @@ Once it lands, the IS B2C replay runs with the Task 18 replay script.
 
 Also called PR-25a: the first half of the old PR-25, which was split in two. Until PR-26 lands, any merge violation, agreement-level or SKU-level, answers 422 on both v2 routes, and a grade clash still rejects.
 
-Operational note: it branches off PR-10's branch, `feat/cdpi-791-2027-merge/pr10`, only because that branch holds every earlier PR today.
+Operational note: it branches off PR-10's branch, `feat/proj-791-2027-merge/pr10`, only because that branch holds every earlier PR today.
 
 ### PR-26. SKU-level errors and the grade clash on v2 SKU routes
 
@@ -1643,7 +1643,7 @@ Operational note: it branches off PR-10's branch, `feat/cdpi-791-2027-merge/pr10
 
 **Depends on**: PR-25
 
-**Branch**: `feat/cdpi-791-2027-merge/pr12`
+**Branch**: `feat/proj-791-2027-merge/pr12`
 
 **Linear**: one new ticket shared with PR-25, not created yet
 
@@ -1651,7 +1651,7 @@ Operational note: it branches off PR-10's branch, `feat/cdpi-791-2027-merge/pr10
 
 **Gates**: QA and Stage curl evidence on both v2 SKU routes with `contractMerge2`, pasted in the PR description.
 
-Also called PR-25b: the second half of the old PR-25, which was split in two. It stacks on PR-25's branch, `feat/cdpi-791-2027-merge/pr11`.
+Also called PR-25b: the second half of the old PR-25, which was split in two. It stacks on PR-25's branch, `feat/proj-791-2027-merge/pr11`.
 
 It must merge before PR-16, because Backoffice migrates to the v2 routes first and already sends `contractMerge2=true`.
 
@@ -1672,8 +1672,8 @@ None.
 - AC-4: `contractMerge2` is in `cacheKeyParameters` of the three v1 GET routes.
 - AC-32: `estimatedStudentCount` minimum 0 in both branches.
 - AC-43: `/skus` declares the 422 in the OpenAPI and the API Gateway response mapping.
-- AC-64: wording for `isBonification` and IS `bonused`, plus the new error shapes.
-- AC-28: `isSupplementary` is declared as an optional boolean in the shared SKU schema (additive), described as sent by SAS, SAE and IS and omitted by NSE.
+- AC-64: wording for `isBonification` and GAMA `bonused`, plus the new error shapes.
+- AC-28: `isSupplementary` is declared as an optional boolean in the shared SKU schema (additive), described as sent by ALFA, BETA and GAMA and omitted by DELTA.
 
 **Verification**: `yarn lint:openapi && yarn bundle:json-docs && yarn test` in `docs/`, then `yarn contracts:validate`.
 
@@ -1696,24 +1696,24 @@ None.
 **Verification**: `yarn workspace integrator-core test -- sales-agreements` and `yarn lint:core`.
 
 **Files (logical order)**:
-- `core/src/modules/sales-agreements/get-sales-agreements-protheus-sas/`, `-sae/`, `-is/`
-- `core/src/modules/sales-agreements/get-skus-from-sales-agreement-sas/`, `-sae/`, `-protheus-is/`
-- `core/src/modules/sales-agreements/get-sku-from-sales-agreement-sas-detail/`, `-sae-detail/`, `-is-detail/`
+- `core/src/modules/sales-agreements/get-sales-agreements-protheus-alfa/`, `-beta/`, `-is/`
+- `core/src/modules/sales-agreements/get-skus-from-sales-agreement-alfa/`, `-beta/`, `-protheus-is/`
+- `core/src/modules/sales-agreements/get-sku-from-sales-agreement-alfa-detail/`, `-beta-detail/`, `-gama-detail/`
 - `core/src/modules/sales-agreements/sales-agreements.module.ts`
 - `core/src/modules/sales-agreements/index.ts`
-- `core/src/modules/sales-agreements/shared/types.ts` (doc comment naming the IS SKU use case)
+- `core/src/modules/sales-agreements/shared/types.ts` (doc comment naming the GAMA SKU use case)
 - `core/src/modules/sales-agreements/get-sales-agreements-by-contrated-brands/index.ts`
 - `core/src/modules/sales-agreements/get-skus-from-sales-agreement/index.ts`
 - `core/src/modules/sales-agreements/get-sku-detail-from-sales-agreement/get-sku-detail-from-sales-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/sync-sales-agreements-protheus-sas-b2c/index.ts`
-- `core/src/modules/sales-agreements/sync-sales-agreement-products-protheus-sas-b2c/index.ts`
-- `core/src/modules/sales-agreements/sync-hub-is-sales-agreement/index.ts`
-- `core/src/modules/sales-agreements/sync-hub-is-sales-agreement-products/index.ts`
-- `core/src/modules/sales-agreements/sync-hub-sae-sales-agreement-products/index.ts`
-- `core/src/modules/orders/create-isaac-order-sas-b2c-use-case/index.ts`
-- `core/src/modules/orders/create-isaac-order-sae-b2c-use-case/index.ts`
-- `core/src/modules/orders/create-isaac-order-is-b2c-use-case/index.ts`
-- `core/src/modules/orders/create-eskolare-sas-order/index.ts`
+- `core/src/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/index.ts`
+- `core/src/modules/sales-agreements/sync-sales-agreement-products-protheus-alfa-b2c/index.ts`
+- `core/src/modules/sales-agreements/sync-hub-gama-sales-agreement/index.ts`
+- `core/src/modules/sales-agreements/sync-hub-gama-sales-agreement-products/index.ts`
+- `core/src/modules/sales-agreements/sync-hub-beta-sales-agreement-products/index.ts`
+- `core/src/modules/orders/create-vela-order-alfa-b2c-use-case/index.ts`
+- `core/src/modules/orders/create-vela-order-beta-b2c-use-case/index.ts`
+- `core/src/modules/orders/create-vela-order-gama-b2c-use-case/index.ts`
+- `core/src/modules/orders/create-lojix-alfa-order/index.ts`
 
 </details>
 
@@ -1802,23 +1802,23 @@ None.
 </details>
 
 <details>
-<summary>Task 7 - Base use case and the SAS child</summary>
+<summary>Task 7 - Base use case and the ALFA child</summary>
 
 **Testable Acceptance criteria**:
 - AC-6, AC-7, AC-16, AC-18, AC-19, AC-37, AC-39, AC-66: the happy grids over every valid B2C and B2B combination.
 - AC-9, AC-25, AC-40, AC-42, AC-44, AC-45, AC-71: rejection wording, the mandatory-field and `targetUser` short-circuit and related-contract fetch failures.
-- AC-27, AC-36, AC-38, AC-65: the SAS mapping, grades before unpacking, the B2B warning log and the info log.
+- AC-27, AC-36, AC-38, AC-65: the ALFA mapping, grades before unpacking, the B2B warning log and the info log.
 
 **Verification**: `yarn build:lib`, then `yarn workspace integrator-core test -- shared/use-cases`.
 
 **Files (logical order)**:
 - `core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.ts`
 - `core/src/modules/sales-agreements/sales-agreements.module.ts`
 - `core/src/modules/sales-agreements/shared/utils/enrich-contracted-segments-and-grades.ts`
-- `lib/src/test-utils/src/fixtures/protheus/sas/`
+- `lib/src/test-utils/src/fixtures/protheus/alfa/`
 - `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts`
+- `core/test/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.spec.ts`
 
 </details>
 
@@ -1841,34 +1841,34 @@ None.
 </details>
 
 <details>
-<summary>Task 9 - SAE child, fork and hub consumer</summary>
+<summary>Task 9 - BETA child, fork and hub consumer</summary>
 
 **Testable Acceptance criteria**:
-- AC-1, AC-6, AC-27, AC-40, AC-41, AC-42, AC-44, AC-45, AC-48, AC-49, AC-50, AC-51, AC-65, AC-66, AC-71 for SAE, including the Isaac SAE B2C order fork and its rejection translation.
+- AC-1, AC-6, AC-27, AC-40, AC-41, AC-42, AC-44, AC-45, AC-48, AC-49, AC-50, AC-51, AC-65, AC-66, AC-71 for BETA, including the Vela BETA B2C order fork and its rejection translation.
 
-**Verification**: `yarn workspace integrator-core test -- protheus-sae-merged-agreement sync-hub-sae-sales-agreement create-isaac-order-sae-b2c`.
+**Verification**: `yarn workspace integrator-core test -- protheus-beta-merged-agreement sync-hub-beta-sales-agreement create-vela-order-beta-b2c`.
 
-First confirm the SAE Protheus supplementary field on a real payload. Extend the lib type when it is missing, then run `yarn build:lib` before core tests. A field absent from the source reaches the pipeline as not sent, which `classifySupplementary` already treats as `false` per AC-23.
+First confirm the BETA Protheus supplementary field on a real payload. Extend the lib type when it is missing, then run `yarn build:lib` before core tests. A field absent from the source reaches the pipeline as not sent, which `classifySupplementary` already treats as `false` per AC-23.
 
 **Files (logical order)**:
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-sae-merged-agreement.use-case.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-sae-merged-agreement.use-case.spec.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-beta-merged-agreement.use-case.ts`
+- `core/test/modules/sales-agreements/shared/use-cases/protheus-beta-merged-agreement.use-case.spec.ts`
 - `core/src/modules/sales-agreements/sales-agreements.module.ts`
-- `core/src/modules/sales-agreements/sync-hub-sae-sales-agreement/index.ts`
-- `core/src/modules/orders/create-isaac-order-sae-b2c-use-case/index.ts`
-- `core/test/modules/orders/create-isaac-order-sae-b2c-use-case/index.spec.ts`
+- `core/src/modules/sales-agreements/sync-hub-beta-sales-agreement/index.ts`
+- `core/src/modules/orders/create-vela-order-beta-b2c-use-case/index.ts`
+- `core/test/modules/orders/create-vela-order-beta-b2c-use-case/index.spec.ts`
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
-- lib type for the SAE Protheus agreement (if the field is missing)
+- lib type for the BETA Protheus agreement (if the field is missing)
 
 </details>
 
 <details>
-<summary>Task 10 - Confirm the IS hub sends sold-only quantity</summary>
+<summary>Task 10 - Confirm the GAMA hub sends sold-only quantity</summary>
 
 **Testable Acceptance criteria**:
 - AC-29: the PR description states, with the payload excerpt, whether the hub `quantity` excludes bonified units.
 
-**Verification**: the recorded read-only hub response on a real IS SKU with sold and bonified units.
+**Verification**: the recorded read-only hub response on a real GAMA SKU with sold and bonified units.
 
 **Files (logical order)**:
 - none (read-only check; result goes in the PR description)
@@ -1876,65 +1876,65 @@ First confirm the SAE Protheus supplementary field on a real payload. Extend the
 </details>
 
 <details>
-<summary>Task 11 - IS child, hub listing resolver and fork</summary>
+<summary>Task 11 - GAMA child, hub listing resolver and fork</summary>
 
 **Testable Acceptance criteria**:
-- AC-1, AC-6, AC-14, AC-27, AC-40, AC-41, AC-42, AC-44, AC-45, AC-48, AC-49, AC-50, AC-51, AC-65, AC-66, AC-71 for IS, including the Isaac IS B2C order fork and its rejection translation.
+- AC-1, AC-6, AC-14, AC-27, AC-40, AC-41, AC-42, AC-44, AC-45, AC-48, AC-49, AC-50, AC-51, AC-65, AC-66, AC-71 for GAMA, including the Vela GAMA B2C order fork and its rejection translation.
 
-**Verification**: `yarn workspace integrator-core test -- protheus-is-merged-agreement sync-hub-is-sales-agreement create-isaac-order-is-b2c`.
+**Verification**: `yarn workspace integrator-core test -- protheus-gama-merged-agreement sync-hub-gama-sales-agreement create-vela-order-gama-b2c`.
 
-First confirm the IS hub supplementary field on a real payload. Extend the lib type when it is missing, then run `yarn build:lib` before core tests. A field absent from the source reaches the pipeline as not sent, which `classifySupplementary` already treats as `false` per AC-23.
+First confirm the GAMA hub supplementary field on a real payload. Extend the lib type when it is missing, then run `yarn build:lib` before core tests. A field absent from the source reaches the pipeline as not sent, which `classifySupplementary` already treats as `false` per AC-23.
 
 **Files (logical order)**:
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-is-merged-agreement.use-case.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-is-merged-agreement.use-case.spec.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.ts`
+- `core/test/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.spec.ts`
 - `core/src/modules/sales-agreements/sales-agreements.module.ts`
-- `core/src/modules/sales-agreements/sync-hub-is-sales-agreement/index.ts`
-- `core/src/modules/orders/create-isaac-order-is-b2c-use-case/index.ts`
-- `core/test/modules/orders/create-isaac-order-is-b2c-use-case/index.spec.ts`
+- `core/src/modules/sales-agreements/sync-hub-gama-sales-agreement/index.ts`
+- `core/src/modules/orders/create-vela-order-gama-b2c-use-case/index.ts`
+- `core/test/modules/orders/create-vela-order-gama-b2c-use-case/index.spec.ts`
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
-- lib type for the IS hub agreement (if the field is missing)
+- lib type for the GAMA hub agreement (if the field is missing)
 
 </details>
 
 <details>
-<summary>Task 12 - SAS consumer fork and SAS B2C callbacks</summary>
+<summary>Task 12 - ALFA consumer fork and ALFA B2C callbacks</summary>
 
 **Testable Acceptance criteria**:
 - AC-1, AC-46, AC-48, AC-49, AC-50, AC-51.
 
-**Verification**: `yarn workspace integrator-core test -- sync-sales-agreements-protheus-sas-b2c sync-sales-agreement-products-protheus-sas-b2c sync-sales-agreement-products-by-snapshot`.
+**Verification**: `yarn workspace integrator-core test -- sync-sales-agreements-protheus-alfa-b2c sync-sales-agreement-products-protheus-alfa-b2c sync-sales-agreement-products-by-snapshot`.
 
 **Files (logical order)**:
-- `core/src/modules/sales-agreements/sync-sales-agreements-protheus-sas-b2c/consumer.ts`
-- `core/src/modules/sales-agreements/sync-sales-agreement-products-protheus-sas-b2c/`
+- `core/src/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/consumer.ts`
+- `core/src/modules/sales-agreements/sync-sales-agreement-products-protheus-alfa-b2c/`
 - `core/src/modules/sales-agreements/sync-sales-agreement-products-by-snapshot/index.ts`
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
-- `core/test/modules/sales-agreements/sync-sales-agreements-protheus-sas-b2c/consumer.spec.ts`
-- `core/test/modules/sales-agreements/sync-sales-agreements-protheus-sas-b2c/index.spec.ts`
-- `core/test/modules/sales-agreements/sync-sales-agreement-products-protheus-sas-b2c/index.spec.ts`
+- `core/test/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/consumer.spec.ts`
+- `core/test/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/index.spec.ts`
+- `core/test/modules/sales-agreements/sync-sales-agreement-products-protheus-alfa-b2c/index.spec.ts`
 - `core/test/modules/sales-agreements/sync-sales-agreement-products-by-snapshot/index.spec.ts`
 
 </details>
 
 <details>
-<summary>Task 13 - SAS order flows translate a rejection</summary>
+<summary>Task 13 - ALFA order flows translate a rejection</summary>
 
 **Testable Acceptance criteria**:
-- AC-1: the SAS order flows read the same enablement constant as the GET fork.
-- AC-51: the Isaac SAS order flow publishes the callback, skips the DLQ and keeps the payload.
-- AC-52: the Eskolare SAS order flow follows the same policy.
+- AC-1: the ALFA order flows read the same enablement constant as the GET fork.
+- AC-51: the Vela ALFA order flow publishes the callback, skips the DLQ and keeps the payload.
+- AC-52: the Lojix ALFA order flow follows the same policy.
 
-**Verification**: `yarn workspace integrator-core test -- create-isaac-order-sas-b2c create-eskolare-sas-order`.
+**Verification**: `yarn workspace integrator-core test -- create-vela-order-alfa-b2c create-lojix-alfa-order`.
 
 **Files (logical order)**:
-- `core/src/modules/orders/create-isaac-order-sas-b2c-use-case/index.ts`
-- `core/src/modules/orders/create-eskolare-sas-order/index.ts`
+- `core/src/modules/orders/create-vela-order-alfa-b2c-use-case/index.ts`
+- `core/src/modules/orders/create-lojix-alfa-order/index.ts`
 - `core/src/modules/orders/orders.module.ts`
 - `core/src/modules/orders/shared/errors/`
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
-- `core/test/modules/orders/create-isaac-order-sas-b2c-use-case/index.spec.ts`
-- `core/test/modules/orders/create-eskolare-sas-order/index.spec.ts`
+- `core/test/modules/orders/create-vela-order-alfa-b2c-use-case/index.spec.ts`
+- `core/test/modules/orders/create-lojix-alfa-order/index.spec.ts`
 
 </details>
 
@@ -1946,7 +1946,7 @@ First confirm the IS hub supplementary field on a real payload. Extend the lib t
 
 **Verification**: `terraform plan` shows only the new key, its usage plan and its usage-plan association. The repo requires empirical QA verification for infra behavior changes, so after apply on QA run the commands below and paste each command and its output in the PR description.
 - `aws apigateway get-api-keys --name-query integrator_api_backoffice_api_key --include-values` returns the key.
-- `curl` of a sales-agreement GET on `https://integrator.qa.arcocv.co` with the new key returns 200, and with no key returns 403.
+- `curl` of a sales-agreement GET on `https://integrator.qa.acme.example` with the new key returns 200, and with no key returns 403.
 - The same GET with the serverless caller key still returns 200.
 
 After merge, the key value goes to the BKO team, which switches from `uat_test` to the new key in its own repository (outside this plan).
@@ -2019,7 +2019,7 @@ After merge, the key value goes to the BKO team, which switches from `uat_test` 
 **Testable Acceptance criteria**:
 - AC-55: report carries outcome, ADD, UPDATE, REMOVE, status and duration; a 504 only with the merge marks the report not clean.
   - A 504 on both calls is listed as a timeout that exists without the merge.
-  - The report also lists the items the Backoffice and Meu Arco B2C validate, and each remaining rejection with its named business owner.
+  - The report also lists the items the Backoffice and Meu Acme B2C validate, and each remaining rejection with its named business owner.
 
 - The report also lists, per agreement, the offers diff of `/v2/schools/{docNumber}/sales-agreements/{id}/skus` with and without `contractMerge2=true`.
 
@@ -2033,7 +2033,7 @@ After merge, the key value goes to the BKO team, which switches from `uat_test` 
 </details>
 
 <details>
-<summary>Task 20 - Enable SAS</summary>
+<summary>Task 20 - Enable ALFA</summary>
 
 **Testable Acceptance criteria**:
 - AC-2, AC-3.
@@ -2050,10 +2050,10 @@ Before merge, deploy this branch to stage and run the replay rehearsal with the 
 </details>
 
 <details>
-<summary>Task 21 - Enable SAE</summary>
+<summary>Task 21 - Enable BETA</summary>
 
 **Testable Acceptance criteria**:
-- AC-2 for SAE.
+- AC-2 for BETA.
 
 **Verification**: e2e plus the deploy-day steps.
 
@@ -2064,14 +2064,14 @@ Before merge, deploy this branch to stage and run the replay rehearsal with the 
 </details>
 
 <details>
-<summary>Task 22 - Enable IS</summary>
+<summary>Task 22 - Enable GAMA</summary>
 
 **Testable Acceptance criteria**:
-- AC-2 for IS.
+- AC-2 for GAMA.
 
 **Verification**: e2e plus the deploy-day steps, after the hub lists the Remessa.
 
-Only IS B2B agreements replay at enablement. The IS B2C replay waits for Task 26 and runs with the Task 18 script.
+Only GAMA B2B agreements replay at enablement. The GAMA B2C replay waits for Task 26 and runs with the Task 18 script.
 
 **Files (logical order)**:
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
@@ -2090,7 +2090,7 @@ Only IS B2B agreements replay at enablement. The IS B2C replay waits for Task 26
 This task waits for Task 22: the v1 algorithm hash change must not land between the shadow test and a replay.
 
 **Files (logical order)**:
-- SAS, SAE and IS SKU mappers under `core/src/modules/sales-agreements/`
+- ALFA, BETA and GAMA SKU mappers under `core/src/modules/sales-agreements/`
 
 </details>
 
@@ -2107,12 +2107,12 @@ This task waits for Task 22, for the reason stated in Task 23.
 **Files (logical order)**:
 - `docs/integrator/schemas/sales-agreements.yaml`
 - `docs/test/integrator/endpoints/definitions/sales-agreements/`
-- SAS, SAE and IS SKU mappers under `core/src/modules/sales-agreements/`
+- ALFA, BETA and GAMA SKU mappers under `core/src/modules/sales-agreements/`
 
 </details>
 
 <details>
-<summary>Task 25 - IS isBonification for every year</summary>
+<summary>Task 25 - GAMA isBonification for every year</summary>
 
 **Testable Acceptance criteria**:
 - AC-31.
@@ -2127,17 +2127,17 @@ This task waits for Task 22, for the reason stated in Task 23.
 </details>
 
 <details>
-<summary>Task 26 - IS hub B2C consumption</summary>
+<summary>Task 26 - GAMA hub B2C consumption</summary>
 
 **Testable Acceptance criteria**:
 - AC-47.
 
-**Verification**: `yarn workspace integrator-core test -- sync-hub-is-sales-agreement`.
+**Verification**: `yarn workspace integrator-core test -- sync-hub-gama-sales-agreement`.
 
-Once this task lands, the IS B2C replay runs with the Task 18 script. Task 22 does not depend on this task.
+Once this task lands, the GAMA B2C replay runs with the Task 18 script. Task 22 does not depend on this task.
 
 **Files (logical order)**:
-- `core/src/modules/sales-agreements/sync-hub-is-sales-agreement/index.ts`
+- `core/src/modules/sales-agreements/sync-hub-gama-sales-agreement/index.ts`
 - `core/src/modules/sales-agreements/sync-hub-sales-agreement/errors/unsupported-business-model.error.ts`
 
 </details>
@@ -2168,7 +2168,7 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 <summary>Task 28 - Retire contractMerge2</summary>
 
 **Testable Acceptance criteria**:
-- AC-70: after retirement the GETs return the v2 algorithm result for every 2027+ SAS, SAE or IS agreement with no querystring, and the v1 algorithm result for 2026.
+- AC-70: after retirement the GETs return the v2 algorithm result for every 2027+ ALFA, BETA or GAMA agreement with no querystring, and the v1 algorithm result for 2026.
   - 2026 agreements still return today's result.
   - `contractMerge2` is no longer in `cacheKeyParameters`.
 
@@ -2196,12 +2196,12 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 
 - AC-73: once a brand is enabled by deploy, a 2027 v2 listing without `contractMerge2` returns the offers built from the merged agreement.
 
-- AC-74, AC-97, AC-102: with `contractMerge2=true` and a 2027+ SAS, SAE or IS agreement, both v2 routes build their offers from the merged agreement.
+- AC-74, AC-97, AC-102: with `contractMerge2=true` and a 2027+ ALFA, BETA or GAMA agreement, both v2 routes build their offers from the merged agreement.
   - The offers come from the kit-level and standalone SKUs with `isShrinked` kept, plus each kit's nested children.
 
   - AC-83: every kit explodes into offers whatever the brand's unpacking and `KIT_CHILD_DETAILS` flags.
 
-  - AC-82, AC-87: every offer carries `salesContractLegacyId` set to the Venda's id, so every IS offerId starts with it too.
+  - AC-82, AC-87: every offer carries `salesContractLegacyId` set to the Venda's id, so every GAMA offerId starts with it too.
 
 - AC-75: a SKU sold and bonified with the same grade and targetUser gives 1 offer with the sold quantity and price, the bonified units in `bonused` and `isBonification` false.
 
@@ -2247,23 +2247,23 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `terraform/api-gw/cached-api-methods.json`
 - `core/src/modules/sales-agreements/shared/merge-contracts/types.ts`
 - `core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-sae-merged-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-is-merged-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-sas/index.ts`
-- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-sae/index.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-beta-merged-agreement.use-case.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.ts`
+- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-alfa/index.ts`
+- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-beta/index.ts`
 - `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-is/index.ts`
 - `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement/index.ts`
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
 - `core/src/modules/sales-agreements/shared/controller.ts`
 - `core/src/modules/sales-agreements/shared/controller-v2.ts`
 - `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-sae-merged-agreement.use-case.spec.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-is-merged-agreement.use-case.spec.ts`
+- `core/test/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.spec.ts`
+- `core/test/modules/sales-agreements/shared/use-cases/protheus-beta-merged-agreement.use-case.spec.ts`
+- `core/test/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.spec.ts`
 - `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement/index.spec.ts`
-- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-sas/index.spec.ts`
-- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-sae/index.spec.ts`
+- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-alfa/index.spec.ts`
+- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-beta/index.spec.ts`
 - `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-is/index.spec.ts`
 - `core/test/modules/sales-agreements/shared/controller-v2.e2e.spec.ts`
 - `docs/designs/sales-agreements_2027-contract-merge_lld.md`
@@ -2315,21 +2315,21 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `core/src/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.ts`
 - `core/src/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.ts`
 - `core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-sae-merged-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-is-merged-agreement.use-case.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-beta-merged-agreement.use-case.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.ts`
 - `core/src/modules/sales-agreements/shared/types-v2.ts`
 - `core/src/modules/sales-agreements/shared/errors/sales-agreement-sku-rejected.error.ts`
 - `core/src/modules/sales-agreements/shared/errors/index.ts`
 - `core/src/modules/sales-agreements/shared/use-cases/base-get-skus-v2-from-sales-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-sas/index.ts`
-- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-sae/index.ts`
+- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-alfa/index.ts`
+- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-beta/index.ts`
 - `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-is/index.ts`
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts`
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`
 - `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
-- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-sas/index.spec.ts`
-- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-sae/index.spec.ts`
+- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-alfa/index.spec.ts`
+- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-beta/index.spec.ts`
 - `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-is/index.spec.ts`
 - `core/test/modules/sales-agreements/shared/controller-v2.e2e.spec.ts`
 - `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts`
@@ -2356,25 +2356,25 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `core/src/modules/sales-agreements/shared/errors/sales-agreement-rejected.error.ts`
 - `core/src/modules/sales-agreements/shared/merge-contracts/`
 - `core/src/modules/sales-agreements/shared/utils/enrich-contracted-segments-and-grades.ts`
-- `core/src/modules/sales-agreements/get-sales-agreements-protheus-sas/`
-- `core/src/modules/sales-agreements/get-sales-agreements-protheus-sae/`
+- `core/src/modules/sales-agreements/get-sales-agreements-protheus-alfa/`
+- `core/src/modules/sales-agreements/get-sales-agreements-protheus-beta/`
 - `core/src/modules/sales-agreements/get-sales-agreements-protheus-is/`
-- `core/src/modules/sales-agreements/get-skus-from-sales-agreement-sas/`
-- `core/src/modules/sales-agreements/get-skus-from-sales-agreement-sae/`
+- `core/src/modules/sales-agreements/get-skus-from-sales-agreement-alfa/`
+- `core/src/modules/sales-agreements/get-skus-from-sales-agreement-beta/`
 - `core/src/modules/sales-agreements/get-skus-from-sales-agreement-protheus-is/`
-- `core/src/modules/sales-agreements/get-sku-from-sales-agreement-sas-detail/`
-- `core/src/modules/sales-agreements/get-sku-from-sales-agreement-sae-detail/`
-- `core/src/modules/sales-agreements/get-sku-from-sales-agreement-is-detail/`
-- `core/src/modules/sales-agreements/sync-sales-agreements-protheus-sas-b2c/consumer.ts`
-- `core/src/modules/sales-agreements/sync-sales-agreement-products-protheus-sas-b2c/`
+- `core/src/modules/sales-agreements/get-sku-from-sales-agreement-alfa-detail/`
+- `core/src/modules/sales-agreements/get-sku-from-sales-agreement-beta-detail/`
+- `core/src/modules/sales-agreements/get-sku-from-sales-agreement-gama-detail/`
+- `core/src/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/consumer.ts`
+- `core/src/modules/sales-agreements/sync-sales-agreement-products-protheus-alfa-b2c/`
 - `core/src/modules/sales-agreements/sync-sales-agreement-products-by-snapshot/index.ts`
-- `core/src/modules/sales-agreements/sync-hub-sae-sales-agreement/index.ts`
-- `core/src/modules/sales-agreements/sync-hub-is-sales-agreement/index.ts`
+- `core/src/modules/sales-agreements/sync-hub-beta-sales-agreement/index.ts`
+- `core/src/modules/sales-agreements/sync-hub-gama-sales-agreement/index.ts`
 - `core/src/modules/sales-agreements/sync-hub-sales-agreement/errors/unsupported-business-model.error.ts`
 - `core/src/modules/error-callbacks/shared/error-classifiers/`
 - `core/.env.local.example`
 - `core/test/modules/sales-agreements/`
-- `lib/src/test-utils/src/fixtures/protheus/sas/`
+- `lib/src/test-utils/src/fixtures/protheus/alfa/`
 - `terraform/qa.params`
 - `terraform/stage.params`
 - `terraform/prod.params`
@@ -2387,9 +2387,9 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `core/src/modules/sales-agreements/`
 - `core/src/modules/sales-agreements/get-skus-from-sales-agreement-protheus-is/index.ts`
 - `core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-sae-merged-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/shared/use-cases/protheus-is-merged-agreement.use-case.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-beta-merged-agreement.use-case.ts`
+- `core/src/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.ts`
 - `core/src/modules/sales-agreements/shared/errors/merge-input-not-b2c.error.ts`
 - `core/src/modules/sales-agreements/shared/merge-contracts/types.ts`
 - `core/src/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.ts`
@@ -2405,20 +2405,20 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `core/src/modules/error-callbacks/shared/error-classifiers/error-code.enum.ts`
 - `core/src/modules/error-callbacks/shared/error-classifiers/sales-agreement-rejected.classifier.ts`
 - `core/src/modules/error-callbacks/shared/error-classifiers/index.ts`
-- `core/src/modules/orders/create-isaac-order-sas-b2c-use-case/index.ts`
-- `core/src/modules/orders/create-isaac-order-sae-b2c-use-case/index.ts`
-- `core/src/modules/orders/create-isaac-order-is-b2c-use-case/index.ts`
-- `core/test/modules/orders/create-isaac-order-sae-b2c-use-case/index.spec.ts`
-- `core/test/modules/orders/create-isaac-order-is-b2c-use-case/index.spec.ts`
-- `core/test/modules/orders/create-isaac-order-sas-b2c-use-case/index.spec.ts`
-- `core/test/modules/orders/create-eskolare-sas-order/index.spec.ts`
-- `core/test/modules/sales-agreements/sync-sales-agreements-protheus-sas-b2c/consumer.spec.ts`
-- `core/test/modules/sales-agreements/sync-sales-agreements-protheus-sas-b2c/index.spec.ts`
-- `core/test/modules/sales-agreements/sync-sales-agreement-products-protheus-sas-b2c/index.spec.ts`
+- `core/src/modules/orders/create-vela-order-alfa-b2c-use-case/index.ts`
+- `core/src/modules/orders/create-vela-order-beta-b2c-use-case/index.ts`
+- `core/src/modules/orders/create-vela-order-gama-b2c-use-case/index.ts`
+- `core/test/modules/orders/create-vela-order-beta-b2c-use-case/index.spec.ts`
+- `core/test/modules/orders/create-vela-order-gama-b2c-use-case/index.spec.ts`
+- `core/test/modules/orders/create-vela-order-alfa-b2c-use-case/index.spec.ts`
+- `core/test/modules/orders/create-lojix-alfa-order/index.spec.ts`
+- `core/test/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/consumer.spec.ts`
+- `core/test/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/index.spec.ts`
+- `core/test/modules/sales-agreements/sync-sales-agreement-products-protheus-alfa-b2c/index.spec.ts`
 - `core/test/modules/sales-agreements/sync-sales-agreement-products-by-snapshot/index.spec.ts`
-- lib type for the SAE Protheus agreement (if the field is missing)
-- lib type for the IS hub agreement (if the field is missing)
-- `core/src/modules/orders/create-eskolare-sas-order/index.ts`
+- lib type for the BETA Protheus agreement (if the field is missing)
+- lib type for the GAMA hub agreement (if the field is missing)
+- `core/src/modules/orders/create-lojix-alfa-order/index.ts`
 - `core/src/modules/orders/orders.module.ts`
 - `core/src/modules/orders/shared/errors/`
 - `core/src/modules/sales-agreements/index.ts`
@@ -2426,10 +2426,10 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `core/src/modules/sales-agreements/get-sales-agreements-by-contrated-brands/index.ts`
 - `core/src/modules/sales-agreements/get-skus-from-sales-agreement/index.ts`
 - `core/src/modules/sales-agreements/get-sku-detail-from-sales-agreement/get-sku-detail-from-sales-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/sync-sales-agreements-protheus-sas-b2c/index.ts`
-- `core/src/modules/sales-agreements/sync-sales-agreement-products-protheus-sas-b2c/index.ts`
-- `core/src/modules/sales-agreements/sync-hub-is-sales-agreement-products/index.ts`
-- `core/src/modules/sales-agreements/sync-hub-sae-sales-agreement-products/index.ts`
+- `core/src/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/index.ts`
+- `core/src/modules/sales-agreements/sync-sales-agreement-products-protheus-alfa-b2c/index.ts`
+- `core/src/modules/sales-agreements/sync-hub-gama-sales-agreement-products/index.ts`
+- `core/src/modules/sales-agreements/sync-hub-beta-sales-agreement-products/index.ts`
 - `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts`
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts`
@@ -2441,9 +2441,9 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`
 - `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`
 - `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-sae-merged-agreement.use-case.spec.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-is-merged-agreement.use-case.spec.ts`
+- `core/test/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.spec.ts`
+- `core/test/modules/sales-agreements/shared/use-cases/protheus-beta-merged-agreement.use-case.spec.ts`
+- `core/test/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.spec.ts`
 - `scripts/sales-agreement-contract-merge/package.json`
 - `scripts/sales-agreement-contract-merge/cnpjs-by-brand.ts`
 - `scripts/sales-agreement-contract-merge/cnpjs-by-brand.spec.ts`
@@ -2458,8 +2458,8 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `docs/test/integrator/endpoints/definitions/sales-agreements/getSkusFromSalesAgreementV2.ts`
 - `docs/test/integrator/endpoints/definitions/sales-agreements/getSkuFromSalesAgreementV2.ts`
 - `core/src/modules/sales-agreements/shared/use-cases/base-get-skus-v2-from-sales-agreement.use-case.ts`
-- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-sas/index.ts`
-- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-sae/index.ts`
+- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-alfa/index.ts`
+- `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-beta/index.ts`
 - `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-is/index.ts`
 - `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement/index.ts`
 - `core/src/modules/sales-agreements/shared/controller-v2.ts`
@@ -2467,8 +2467,8 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `core/src/modules/sales-agreements/shared/errors/sales-agreement-sku-rejected.error.ts`
 - `core/src/modules/sales-agreements/shared/errors/index.ts`
 - `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement/index.spec.ts`
-- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-sas/index.spec.ts`
-- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-sae/index.spec.ts`
+- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-alfa/index.spec.ts`
+- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-beta/index.spec.ts`
 - `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-is/index.spec.ts`
 - `core/test/modules/sales-agreements/shared/controller-v2.e2e.spec.ts`
 - `docs/designs/sales-agreements_2027-contract-merge_lld.md`
@@ -2484,7 +2484,7 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 
   - __Because__ 2026 traffic carries no regression risk, the brands share one pipeline the way the PIC agreements sync shares its base, and retirement deletes the fork.
 
-  - __Discarded__ subclassing the v1 algorithm Protheus bases: the IS SKU use case does not extend them and base edits would leak into the v1 algorithm.
+  - __Discarded__ subclassing the v1 algorithm Protheus bases: the GAMA SKU use case does not extend them and base edits would leak into the v1 algorithm.
 
   - __Discarded__ an `if (v2)` branch inside today's use cases: it puts risk on 2026 and retirement means unpicking branches.
 
@@ -2493,9 +2493,9 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 <details>
 <summary><strong>DECISION:</strong> Small vertical PRs in the user's order</summary>
 
-- **DECISION:** __Chose__ BKO key, OpenAPI, rename, pure pipeline, base use case with the SAS child, wiring, SAE, IS, SAS consumers and one PR per script, then per-brand enablement.
-  - __Because__ BKO can test SAS on QA about two days in, and starts on its own key from the first PR.
-  - __Discarded__ layered horizontal PRs and merge core inside the SAS PR: scripts before brand code delay BKO, and shared rules double that PR.
+- **DECISION:** __Chose__ BKO key, OpenAPI, rename, pure pipeline, base use case with the ALFA child, wiring, BETA, GAMA, ALFA consumers and one PR per script, then per-brand enablement.
+  - __Because__ BKO can test ALFA on QA about two days in, and starts on its own key from the first PR.
+  - __Discarded__ layered horizontal PRs and merge core inside the ALFA PR: scripts before brand code delay BKO, and shared rules double that PR.
 
 </details>
 
@@ -2519,15 +2519,15 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 <details>
 <summary><strong>DECISION:</strong> isSupplementary and quantity are optional in the shared SKU schema</summary>
 
-- **DECISION:** __Chose__ optional properties described as always sent by SAS, SAE and IS, __because__ NSE has neither concept, and mapper tests guarantee presence.
-  - __Discarded__ NSE sending false (misleading) and required-nullable.
+- **DECISION:** __Chose__ optional properties described as always sent by ALFA, BETA and GAMA, __because__ DELTA has neither concept, and mapper tests guarantee presence.
+  - __Discarded__ DELTA sending false (misleading) and required-nullable.
 
 </details>
 
 <details>
 <summary><strong>DECISION:</strong> No-opt-in changes get their own PRs after the brand PRs</summary>
 
-- **DECISION:** __Chose__ separate PRs for isSupplementary, returnable and quantity, and IS isBonification, __because__ the BKO path stays short.
+- **DECISION:** __Chose__ separate PRs for isSupplementary, returnable and quantity, and GAMA isBonification, __because__ the BKO path stays short.
   - __Discarded__ folding them into the OpenAPI PR (mixes contract and v1 algorithm behavior).
 
 </details>
@@ -2563,7 +2563,7 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 <details>
 <summary><strong>DECISION:</strong> One base use case for the v2 algorithm, one child per brand</summary>
 
-- **DECISION:** __Chose__ `BaseProtheusMergedAgreementUseCase`, which owns the pipeline, with SAS, SAE and IS children that only fetch and map contracts.
+- **DECISION:** __Chose__ `BaseProtheusMergedAgreementUseCase`, which owns the pipeline, with ALFA, BETA and GAMA children that only fetch and map contracts.
   - __Because__ it mirrors the PIC Agreements Sync base, and the three brands share every rule after the fetch.
 
   - __Supersedes__ the sibling `v2.ts` files and the discarded subclassing above. The new base never extends a v1 algorithm base, so the v1 algorithm stays untouched.
@@ -2668,7 +2668,7 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 
   - The merged readers expose a `SkuOfferSources` equivalent, with `salesContractLegacyId` set to the Venda's id, and `buildSkuOffersV2` stays unchanged.
 
-  - __Because__ Backoffice migrates to the v2 routes first and already sends `contractMerge2=true` (CDPBKO-436, ADR 29).
+  - __Because__ Backoffice migrates to the v2 routes first and already sends `contractMerge2=true` (PROJ-436, ADR 29).
 
   - __Discarded__ leaving the v2 routes on the v1 sibling-contract fetch, which ignores `contractMerge2`.
 
@@ -2716,7 +2716,7 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 <summary><strong>DECISION:</strong> PR-25 depends on PR-5, PR-6, PR-8 and PR-9</summary>
 
 - **DECISION:** __Chose__ PR-5, PR-6, PR-8 and PR-9 as PR-25's dependencies, superseding "stacked on PR-10" in "contractMerge2 on the v2 SKU routes, in a new PR before enablement".
-  - Branching off `feat/cdpi-791-2027-merge/pr10` stays only as an operational note.
+  - Branching off `feat/proj-791-2027-merge/pr10` stays only as an operational note.
 
   - PR-26, the second half of the old PR-25, depends on PR-25 alone.
 
@@ -2800,9 +2800,9 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 <summary><strong>DECISION:</strong> One new Linear ticket for PR-25 and PR-26</summary>
 
 - **DECISION:** __Chose__ one new Linear ticket under the milestone "Desenvolvimento" for both PR-25 and PR-26.
-  - PR-25 ships on branch `feat/cdpi-791-2027-merge/pr11` and PR-26 on `feat/cdpi-791-2027-merge/pr12`.
+  - PR-25 ships on branch `feat/proj-791-2027-merge/pr11` and PR-26 on `feat/proj-791-2027-merge/pr12`.
 
-  - The old Task 30 is out of this plan and gets its own ticket once Linear CDPI-1157 builds the v2 product sync.
+  - The old Task 30 is out of this plan and gets its own ticket once Linear PROJ-1157 builds the v2 product sync.
 
   - __Because__ the two PRs are the halves of one change, `contractMerge2` on the v2 SKU routes.
 
