@@ -2,6 +2,7 @@
 coverage sources, and the tooling-only verdict quality-gate puts
 ahead of the merged findings."""
 
+import json
 import re
 import subprocess
 import sys
@@ -112,6 +113,36 @@ class TestFailedRelatedSpecsAsk:
     def test_should_render_eighteen_failed_specs_the_prose_checker_passes(self, tmp_path, checker):
         verdict_path = tmp_path / "tooling.md"
         verdict_path.write_text(_tooling_verdict_for(EIGHTEEN_TIMED_OUT_SPECS))
+
+        result = subprocess.run(
+            [str(support_report.DOC_SCRIPTS_DIR / checker), str(verdict_path)],
+            capture_output=True, text=True,
+        )
+
+        assert (result.returncode, result.stdout) == (0, ""), result.stdout + result.stderr
+
+    @pytest.mark.parametrize("checker", support_report.PROSE_CHECKERS)
+    @pytest.mark.parametrize("other_failed_specs", [
+        [],
+        [{"spec": "core/test/orders/invoice.e2e.spec.ts", "reason": TIMED_OUT}],
+    ], ids=["one failed spec", "two failed specs whose reasons differ"])
+    def test_should_render_a_failed_spec_whose_failing_test_diff_runs_long_the_prose_checker_passes(
+        self, tmp_path, checker, other_failed_specs
+    ):
+        differing_lines = "".join(f'-   "fee{index}": 6,\n+   "fee{index}": 5,\n' for index in range(200))
+        results_path = tmp_path / "results.json"
+        results_path.write_text(json.dumps({"testResults": [{
+            "name": str(tmp_path / "core/test/orders/checkout.e2e.spec.ts"),
+            "status": "failed",
+            "assertionResults": [{
+                "fullName": "checkout charges the shipping fee on a paid order",
+                "status": "failed",
+                "failureMessages": [f"Error: expect(received).toEqual(expected) // deep equality\n{differing_lines}"],
+            }],
+        }]}))
+        failed_specs = related_e2e_specs.failed_specs_in_jest_results(tmp_path, results_path)
+        verdict_path = tmp_path / "tooling.md"
+        verdict_path.write_text(_tooling_verdict_for([*failed_specs, *other_failed_specs]))
 
         result = subprocess.run(
             [str(support_report.DOC_SCRIPTS_DIR / checker), str(verdict_path)],

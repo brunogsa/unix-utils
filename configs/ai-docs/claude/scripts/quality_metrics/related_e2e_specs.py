@@ -9,6 +9,7 @@ uncovered without them.
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 
 from quality_metrics.cannot_run import ANSI_ESCAPE
@@ -31,9 +32,15 @@ JEST_SUITE_LOAD_HEADING = "● Test suite failed to run"
 ERROR_LINE_MAX_CHARS = 300
 
 # Room for a failing test's full name, its matcher line and a
-# few differing lines of its diff. Past it, a large object diff
-# would bury the spec bullet the tooling ask renders it in.
-FAILED_TEST_REASON_MAX_CHARS = 600
+# few differing lines of its diff.
+#
+# Both stay under the doc-standards density cap of 512 chars
+# and 64 words per paragraph, which the tooling ask's reason
+# must pass after its "Each spec below failed" lead-in.
+FAILED_TEST_REASON_MAX_CHARS = 448
+FAILED_TEST_REASON_MAX_WORDS = 48
+
+WORD = re.compile(r"\S+")
 
 NO_TEST_NAME = "a test jest gave no name"
 
@@ -135,11 +142,20 @@ def _first_failure_message(test):
     return (text_messages or [""])[0]
 
 
+def _within_reason_bound(text):
+    """`text` cut after its FAILED_TEST_REASON_MAX_WORDS-th
+    word, then to FAILED_TEST_REASON_MAX_CHARS."""
+    word_ends = [match.end() for match in WORD.finditer(text)]
+    if len(word_ends) > FAILED_TEST_REASON_MAX_WORDS:
+        text = text[: word_ends[FAILED_TEST_REASON_MAX_WORDS - 1]]
+    return text[:FAILED_TEST_REASON_MAX_CHARS]
+
+
 def _spec_failure_reason(result):
     """Why a failed suite failed: its failing-test count, the
-    first failing test's name and what differed, cut to
-    FAILED_TEST_REASON_MAX_CHARS; the suite's own message when
-    no test in it failed."""
+    first failing test's name and what differed, within the
+    reason bound; the suite's own message when no test in it
+    failed."""
     failed_tests = _failed_tests(result)
     if not failed_tests:
         return failure_reason(result.get("message", ""))
@@ -150,7 +166,7 @@ def _spec_failure_reason(result):
         else f'{len(failed_tests)} tests failed, first "{first_name}"'
     )
     detail = _failure_detail(_first_failure_message(failed_tests[0]))
-    return f"{heading}: {detail}"[:FAILED_TEST_REASON_MAX_CHARS]
+    return _within_reason_bound(f"{heading}: {detail}")
 
 
 def failed_specs_in_jest_results(repo, results_path):
