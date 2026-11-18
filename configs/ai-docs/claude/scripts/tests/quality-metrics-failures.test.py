@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from quality_metrics_support import (
     JEST_CRASH_STUB,
     SCRIPTS_DIR,
+    NothingDeferredToolMap,
     commit_all,
     coverage_records_of,
     head_of,
@@ -139,12 +140,11 @@ FUNCTION_TOOL_METRICS = [
     "size", "nesting", "parameters", "cognitive_complexity", "crap",
     CODE_METRIC, TEST_METRIC,
 ]
-HEADLESS_SESSION = {"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}
 
 
-def headless_coverage_run(repo_dir):
-    """A run with a tool map in a session that cannot ask."""
-    return CoverageRun(repo_dir, tool_map=object(), environ=HEADLESS_SESSION)
+def nothing_deferred_coverage_run(repo_dir):
+    """A run with a tool map whose batch deferred no tool."""
+    return CoverageRun(repo_dir, tool_map=NothingDeferredToolMap())
 
 
 @pytest.mark.parametrize("metric", FUNCTION_TOOL_METRICS)
@@ -155,7 +155,7 @@ def test_should_flag_a_function_metric_over_its_limit_when_its_function_tool_fai
     error = FunctionToolError("lizard", "lizard crashed with a traceback")
 
     (record,) = function_tool_failure_records(
-        target, [metric], error, headless_coverage_run(tmp_path)
+        target, [metric], error, nothing_deferred_coverage_run(tmp_path)
     )
 
     assert record["metric"] == metric
@@ -169,7 +169,7 @@ def test_should_score_coverage_0_percent_when_its_function_tool_failed(tmp_path)
     error = FunctionToolError("lizard", "lizard crashed with a traceback")
 
     (record,) = function_tool_failure_records(
-        target, ["coverage"], error, headless_coverage_run(tmp_path)
+        target, ["coverage"], error, nothing_deferred_coverage_run(tmp_path)
     )
 
     assert (record["metric"], record["value"], record["pessimistic"]) == ("coverage", 0, True)
@@ -356,23 +356,21 @@ def test_should_ask_about_the_global_tool_when_the_repo_jest_is_not_installed_an
     assert coverage_run.sources[0]["side_pr_candidate"] == "repo jest crashed"
 
 
-def test_should_defer_without_asking_when_the_session_entry_point_is_set_and_is_not_the_interactive_cli(
+def test_should_ask_about_a_crashed_global_tool_in_a_headless_session_that_has_not_deferred_it(
     tmp_path, monkeypatch
 ):
     repo, target = repo_with_crashing_jest(tmp_path, monkeypatch)
-    install_global_collector(monkeypatch, [], error=ToolError("coverage.py is not installed"))
-    coverage_run = CoverageRun(
-        repo,
-        lazy_tool_map_with_detectors(repo, tmp_path),
-        environ={"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"},
-    )
+    install_global_collector(monkeypatch, [], error=ToolError("c8 is not installed"))
 
-    records = coverage_records_of(tmp_path, target, coverage_run)
+    # The entry point `claude -p` sets: no human at the prompt.
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "sdk-cli")
+    coverage_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path))
 
-    assert coverage_run.asks == []
-    assert [(record["value"], record["pessimistic"], record["label"]) for record in records] == [
-        (0, True, "pessimistic, tooling deferred")
-    ]
+    coverage_records_of(tmp_path, target, coverage_run)
+
+    (ask,) = coverage_run.asks
+    assert (ask["tool"], ask["metric"]) == ("c8", "coverage")
+    assert "c8 is not installed" in ask["reason"]
 
 
 def test_should_not_count_a_timeout_under_no_go_headroom_as_the_tool_failing():
@@ -401,7 +399,7 @@ def test_should_flag_a_test_file_function_size_against_the_test_function_limit_w
     error = FunctionToolError("lizard", "lizard crashed with a traceback")
 
     (record,) = function_tool_failure_records(
-        target, ["size"], error, headless_coverage_run(tmp_path)
+        target, ["size"], error, nothing_deferred_coverage_run(tmp_path)
     )
 
     assert (record["limit"], record["value"]) == (TEST_FUNCTION_LINES_LIMIT, TEST_FUNCTION_LINES_LIMIT + 1)

@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
     SCRIPTS_DIR,
+    head_of,
     install_stub_tool,
     load_measure_script,
     make_repo,
@@ -26,6 +27,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 from quality_metrics import collection
 from quality_metrics.deferred import DEFERRED_LABEL
 from quality_metrics.failures import TimeoutPolicy
+from quality_metrics.tool_map import record_deferred_tool
 
 SESSION_ID = "session-f3a9c1"
 
@@ -99,24 +101,27 @@ def test_should_ask_about_a_crashed_function_tool_and_score_the_file_pessimistic
         assert record["label"] == DEFERRED_LABEL
 
 
-def measure_cart_headless(tmp_path, monkeypatch):
-    """A crashed lizard in a session that cannot ask, so the
-    run raises no ask and defers on the spot."""
+def measure_cart_with_tool_deferred(tmp_path, monkeypatch, tool, stub, declaration_text):
+    """A crashed `tool` the batch already deferred, so the run
+    raises no ask and scores pessimistically."""
     repo = make_repo(tmp_path, {"src/cart.py": CART_PYTHON})
-    install_stub_tool(tmp_path, monkeypatch, "lizard", LIZARD_CRASH_STUB)
+    record_deferred_tool(repo, head_of(repo), tool, SESSION_ID, tmp_path)
+    install_stub_tool(tmp_path, monkeypatch, tool, stub)
     declaration_path = tmp_path / "declaration.yaml"
-    declaration_path.write_text(DECLARATION_TEXT)
+    declaration_path.write_text(declaration_text)
     return run_measure(
         repo, declaration_path, "--files", "src/cart.py",
         "--session-id", SESSION_ID, "--map-dir", str(tmp_path),
-        env={**stubbed_env(), "CLAUDE_CODE_ENTRYPOINT": "sdk-cli"},
+        env=stubbed_env(),
     )
 
 
-def test_should_exit_1_listing_the_function_metrics_as_violations_when_a_crashed_function_tool_raises_no_ask(
+def test_should_exit_1_listing_the_function_metrics_as_violations_when_a_crashed_function_tool_is_already_deferred(
     tmp_path, monkeypatch
 ):
-    result = measure_cart_headless(tmp_path, monkeypatch)
+    result = measure_cart_with_tool_deferred(
+        tmp_path, monkeypatch, "lizard", LIZARD_CRASH_STUB, DECLARATION_TEXT
+    )
 
     report = json.loads(result.stdout)
     assert report["asks"] == []
@@ -140,18 +145,11 @@ exit 1
 """
 
 
-def test_should_exit_1_on_the_flagged_duplication_record_when_a_crashed_jscpd_raises_no_ask(
+def test_should_exit_1_on_the_flagged_duplication_record_when_a_crashed_jscpd_is_already_deferred(
     tmp_path, monkeypatch
 ):
-    repo = make_repo(tmp_path, {"src/cart.py": CART_PYTHON})
-    install_stub_tool(tmp_path, monkeypatch, "jscpd", JSCPD_CRASH_STUB)
-    declaration_path = tmp_path / "declaration.yaml"
-    declaration_path.write_text(DUPLICATION_DECLARATION_TEXT)
-
-    result = run_measure(
-        repo, declaration_path, "--files", "src/cart.py",
-        "--session-id", SESSION_ID, "--map-dir", str(tmp_path),
-        env={**stubbed_env(), "CLAUDE_CODE_ENTRYPOINT": "sdk-cli"},
+    result = measure_cart_with_tool_deferred(
+        tmp_path, monkeypatch, "jscpd", JSCPD_CRASH_STUB, DUPLICATION_DECLARATION_TEXT
     )
 
     report = json.loads(result.stdout)
@@ -164,7 +162,9 @@ def test_should_exit_1_on_the_flagged_duplication_record_when_a_crashed_jscpd_ra
 def test_should_not_hold_the_commit_on_the_flagged_records_of_a_crashed_function_tool(
     tmp_path, monkeypatch
 ):
-    result = measure_cart_headless(tmp_path, monkeypatch)
+    result = measure_cart_with_tool_deferred(
+        tmp_path, monkeypatch, "lizard", LIZARD_CRASH_STUB, DECLARATION_TEXT
+    )
 
     report = json.loads(result.stdout)
     assert report["violations"] != []

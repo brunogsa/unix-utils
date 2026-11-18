@@ -259,13 +259,12 @@ def ask_unless_deferred(tool_map, tool, metric, reason):
 
 
 def ask_or_defer(tool_map, tool, metric, reason, environ=None):
-    """A tooling ask, or None when no session can ask or `tool`
-    is deferred.
+    """A tooling ask, or None when `tool` is deferred.
 
-    None means the caller scores the metric pessimistically.
+    It asks in a headless session too, since main fixes the
+    tool there as well. None means the caller scores the metric
+    pessimistically.
     """
-    if not session_can_ask(environ):
-        return None
     return ask_unless_deferred(tool_map, tool, metric, reason)
 
 

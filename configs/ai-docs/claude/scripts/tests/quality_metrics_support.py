@@ -150,6 +150,14 @@ def stubbed_env():
             "CLAUDE_CODE_ENTRYPOINT": "cli"}
 
 
+class NothingDeferredToolMap:
+    """A tool map whose batch has deferred no tool, for a test
+    that needs a run to ask without a real repo to map."""
+
+    def entry(self):
+        return {"deferred": []}
+
+
 def install_stub_tool(tmp_path, monkeypatch, name, script):
     """Put an executable `name` first on PATH, standing in for
     a real tool.

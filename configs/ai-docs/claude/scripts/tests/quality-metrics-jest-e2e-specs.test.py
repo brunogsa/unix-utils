@@ -22,13 +22,9 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from quality_metrics.collection import CoverageRun
 from quality_metrics.deferred import DEFERRED_LABEL
-from quality_metrics.failures import ENTRYPOINT_VARIABLE
 from quality_metrics.sourcing import run_repo_jest
 from quality_metrics.tool_map import record_deferred_tool
 from quality_metrics.touched import Target
-
-# The entry point `claude -p` sets: a run with no human to ask.
-HEADLESS_SESSION = {ENTRYPOINT_VARIABLE: "sdk-cli"}
 
 # Stands in for jest, logging each call's arguments one call
 # per line, tab-separated.
@@ -277,20 +273,14 @@ class TestE2eSpecsThatFailOrCannotRun:
 
         assert [(record["value"], record.get("label")) for record in records] == [(0, DEFERRED_LABEL)]
 
-    @pytest.mark.parametrize(
-        ("environ", "jest_deferred_in_batch"),
-        [({}, True), (HEADLESS_SESSION, False)],
-        ids=["jest already deferred in this batch", "a headless session that cannot ask"],
-    )
-    def test_should_score_the_coverage_as_deferred_rather_than_the_unit_spec_figure_when_the_failed_e2e_spec_ask_is_deferred(
-        self, tmp_path, jest_stub, environ, jest_deferred_in_batch
+    def test_should_score_the_coverage_as_deferred_rather_than_the_unit_spec_figure_once_jest_is_deferred_in_the_batch(
+        self, tmp_path, jest_stub
     ):
         repo = make_repo(tmp_path, fees_workspace(""))
         jest_stub(e2e_fails=True)
-        coverage_run = coverage_run_for(repo, tmp_path, environ=environ, changed_files={"src/fees.js": "js"})
-        if jest_deferred_in_batch:
-            tool_map = coverage_run.tool_map
-            record_deferred_tool(tool_map.repo, tool_map.base_sha, "jest", tool_map.session_id, tool_map.map_dir)
+        coverage_run = coverage_run_for(repo, tmp_path, environ={}, changed_files={"src/fees.js": "js"})
+        tool_map = coverage_run.tool_map
+        record_deferred_tool(tool_map.repo, tool_map.base_sha, "jest", tool_map.session_id, tool_map.map_dir)
         target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
 
         records = coverage_records_of(tmp_path, target, coverage_run)

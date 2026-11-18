@@ -20,6 +20,7 @@ from quality_metrics_report_support import (
     target,
 )
 from quality_metrics_support import (
+    NothingDeferredToolMap,
     verdict_entry_headings as entry_headings,
     verdict_record_bullets as record_bullets,
     verdict_section as section,
@@ -176,11 +177,9 @@ class TestDeferredMetrics:
         self, tmp_path
     ):
         error = FunctionToolError("lizard", "lizard crashed with a traceback")
-        headless_run = CoverageRun(
-            tmp_path, tool_map=object(), environ={"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}
-        )
+        coverage_run = CoverageRun(tmp_path, tool_map=NothingDeferredToolMap())
         records = function_tool_failure_records(
-            target("src/deferred.py"), ["nesting"], error, headless_run
+            target("src/deferred.py"), ["nesting"], error, coverage_run
         )
 
         verdict = report.build_verdict(measured(*records))
@@ -201,11 +200,9 @@ class TestDeferredMetrics:
         self, tmp_path, metric, title
     ):
         error = FunctionToolError("lizard", "lizard crashed with a traceback")
-        headless_run = CoverageRun(
-            tmp_path, tool_map=object(), environ={"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}
-        )
+        coverage_run = CoverageRun(tmp_path, tool_map=NothingDeferredToolMap())
         records = function_tool_failure_records(
-            target("src/deferred.py"), [metric], error, headless_run
+            target("src/deferred.py"), [metric], error, coverage_run
         )
 
         verdict = report.build_verdict(measured(*records))

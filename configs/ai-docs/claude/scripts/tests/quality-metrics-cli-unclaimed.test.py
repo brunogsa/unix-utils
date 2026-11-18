@@ -10,6 +10,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
@@ -54,10 +56,14 @@ def session_arguments(tmp_path):
     return ["--session-id", SESSION_ID, "--map-dir", str(tmp_path)]
 
 
-def test_should_ask_about_a_changed_code_file_no_language_entry_claims_when_a_session_can_ask(
-    tmp_path,
+# `cli` is the interactive session, `sdk-cli` the headless one
+# `claude -p` runs: both ask, since main fixes the tool in
+# either.
+@pytest.mark.parametrize("entry_point", ["cli", "sdk-cli"])
+def test_should_ask_about_a_changed_code_file_no_language_entry_claims_in_an_interactive_or_a_headless_session(
+    tmp_path, entry_point
 ):
-    result, _ = measure_unclaimed_ruby_file(tmp_path, "cli", *session_arguments(tmp_path))
+    result, _ = measure_unclaimed_ruby_file(tmp_path, entry_point, *session_arguments(tmp_path))
 
     report = json.loads(result.stdout)
     assert result.returncode == 1
