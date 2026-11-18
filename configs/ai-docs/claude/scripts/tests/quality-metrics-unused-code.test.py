@@ -32,6 +32,26 @@ JS_SUPPRESSED = (
 )
 BASH_UNUSED_VARIABLE = "#!/bin/bash\nleftover=1\necho hello\n"
 
+# A leading `_` marks a name as unused on purpose, in each place
+# a name can go unused; only `event`, on line 10, lacks it.
+JS_UNDERSCORE_NAMES = (
+    "export function onClick(_event) {\n"
+    "  const _ignored = 1;\n"
+    "  const [_first, second] = [1, 2];\n"
+    "  try {\n"
+    "    console.log(second);\n"
+    "  } catch (_error) {\n"
+    "    console.log(2);\n"
+    "  }\n"
+    "}\n"
+    "export function onSubmit(event) {}\n"
+)
+TS_UNDERSCORE_NAMES = (
+    JS_UNDERSCORE_NAMES
+    .replace("(_event)", "(_event: MouseEvent)")
+    .replace("(event)", "(event: SubmitEvent)")
+)
+
 
 def target_for(tmp_path, name, text, language):
     path = tmp_path / name
@@ -120,6 +140,20 @@ def test_should_lint_a_relative_target_path_like_its_absolute_form(
     record = single_record(relative)
 
     assert record["findings"] == [{"line": 1, "rule": rule, "name": "leftover"}]
+
+
+@pytest.mark.parametrize("name, text, language, rule", [
+    ("handlers.js", JS_UNDERSCORE_NAMES, "js", "no-unused-vars"),
+    ("handlers.ts", TS_UNDERSCORE_NAMES, "ts", "@typescript-eslint/no-unused-vars"),
+])
+def test_should_skip_unused_names_starting_with_an_underscore_but_count_the_others(
+    tmp_path, name, text, language, rule
+):
+    target = target_for(tmp_path, name, text, language)
+
+    record = single_record(target)
+
+    assert record["findings"] == [{"line": 10, "rule": rule, "name": "event"}]
 
 
 def test_should_raise_a_tool_error_when_eslint_ignores_the_file(tmp_path):

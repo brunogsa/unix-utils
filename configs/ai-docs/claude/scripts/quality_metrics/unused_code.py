@@ -1,8 +1,12 @@
 """Counts the unused imports and variables in one file.
 
-Each language's tool runs with the repo's own config and inline
-disable comments bypassed, so a repo cannot hide unused code.
+Each language's tool ignores the repo's own config and its
+inline disable comments, so a repo cannot hide unused code.
 Go has no entry: its compiler already rejects unused code.
+
+A name starting with `_` is unused on purpose and is no finding:
+ruff and shellcheck skip it by default, the ESLint configs in
+node_tools/ by their options.
 """
 
 import json

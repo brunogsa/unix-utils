@@ -3,6 +3,8 @@
 // that disables the rule cannot hide its unused code.
 import tseslint from "typescript-eslint";
 
+import { UNUSED_VARS_OPTIONS } from "./unused-vars-options.mjs";
+
 export default [
   {
     files: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
@@ -13,6 +15,8 @@ export default [
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
     plugins: { "@typescript-eslint": tseslint.plugin },
-    rules: { "@typescript-eslint/no-unused-vars": "error" },
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["error", UNUSED_VARS_OPTIONS],
+    },
   },
 ];
