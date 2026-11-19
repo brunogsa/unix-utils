@@ -140,7 +140,7 @@ repairing a flagged line stays the user's call.
 
 ### Severity in the verdict headings
 
-Each finding heading stamps an ordinal severity right after the number: `### N. [HIGH] path:lines`.
+Each finding heading stamps an ordinal severity right after the number: `### N. [Important] path:lines` (`Important`, `Recommended` or `Nit`, chosen by the finding's kind: code behavior wrong or unguarded, doc/comment/PR text outdated or a test missing or flaky, or behavior unchanged and nothing outdated).
 
 That is the same shape `/test-sdd` and `/refactor` emit, so `/address-verdicts` parses all three lenses identically.
 
@@ -150,7 +150,7 @@ The heading carries the ordinal each of those maps to, per the "Priority tags" s
 
 A `QUESTION` finding heads `### N. [QUESTION] …` instead, carrying no ordinal at all.
 
-`/address-verdicts`' severity floor therefore never filters it out, so a question that must be answered can't vanish under a `high` floor.
+`/address-verdicts`' severity floor therefore never filters it out, so a question that must be answered can't vanish under an `important` floor.
 
 Emitting a priority tag where the ordinal belongs is what silently drops this lens out of every floored selection, since a floor has nothing to compare it against.
 

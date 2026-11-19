@@ -82,26 +82,33 @@ Never pad to reach the budget. A finding whose summary line and suggestion block
 
 The tag sets the tone. The ordinal rank beside it is what a severity floor compares.
 
-`/address-verdicts` §2 takes floor arguments like `high` and `high+`, and a tone vocabulary orders nothing on its own.
+`/address-verdicts` §2 takes floor arguments like `important` and `important+`, and a tone vocabulary orders nothing on its own.
 
-- **MANDATORY** (`OBRIGATÓRIO`) - ordinal severity `HIGH`. Must fix before merge (correctness, security, critical bugs). Direct, assertive tone.
+- **MANDATORY** (`OBRIGATÓRIO`) - ordinal severity `Important`. Must fix before merge (correctness, security, critical bugs). Direct, assertive tone.
 
-- **RECOMMENDED** (`RECOMENDADO`) - ordinal severity `MEDIUM`. Should address (code quality, performance, best practices).
+- **RECOMMENDED** (`RECOMENDADO`) - ordinal severity `Recommended`. Should address (code quality, performance, best practices).
 
-- **NITPICK** (`NITPICK`) - ordinal severity `LOW`. Optional improvements (minor style, subjective). Friendly, non-pedantic tone.
+- **NITPICK** (`NITPICK`) - ordinal severity `Nit`. Optional improvements (minor style, subjective). Friendly, non-pedantic tone.
 
-- **OPTIONAL** (`OPCIONAL`) - ordinal severity `LOW`. Pre-existing issue surfaced for awareness only, not introduced or worsened by this diff.
+- **OPTIONAL** (`OPCIONAL`) - ordinal severity `Nit`. Pre-existing issue surfaced for awareness only, not introduced or worsened by this diff.
   - Drop it entirely if it is one of the [low-value kinds](#skip-low-value-comments): formatting, linting, subjective refactors.
 
 - **QUESTION** (`PERGUNTA`) - no ordinal severity, so it passes every severity floor instead of ranking under one. Standalone: must be answered. Embedded in other tags: include inline.
 
 Why: a NITPICK with MANDATORY tone is hostile. A MANDATORY with NITPICK tone is ignored. Matching severity to tone keeps the signal honest.
 
-Why these four ranks: the ordinal scale measures the cost of leaving a finding undone, which is the axis the tags already carry.
+Why these three ranks: the ordinal tag is chosen by the finding's kind, never by a felt severity, so two reviewers tag the same finding the same way.
 
-`HIGH` is a defect that ships or persists, `MEDIUM` a maintenance cost that compounds on the next touch, `LOW` no practical cost ever.
+- `Important` - code behavior is wrong or unguarded (correctness, security, data loss, contract break).
+  - [Why] A defect that ships or persists is the one kind of finding that must be fixed first.
 
-OPTIONAL joins NITPICK at `LOW` because an issue this diff neither introduced nor worsened costs this change nothing.
+- `Recommended` - a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
+  - [Why] Wrong text misleads the next reader and a test gap hides the next regression, though behavior is right today.
+
+- `Nit` - behavior unchanged and nothing outdated: structure, naming, duplication, readability, wording.
+  - [Why] A refactor that changes no behavior costs nothing if left undone, so it never outranks a defect.
+
+OPTIONAL joins NITPICK at `Nit` because an issue this diff neither introduced nor worsened costs this change nothing.
 
 Why QUESTION is exempt rather than ranked: it asks for information instead of naming work, so it has no cost-of-leaving-it-undone to compare.
 

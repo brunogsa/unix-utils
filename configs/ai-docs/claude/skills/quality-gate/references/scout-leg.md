@@ -54,7 +54,7 @@ The source file main merges. `<ts>` is `date +%Y-%m-%d_%H:%M`.
 ```markdown
 ## Findings
 
-### 1. [MEDIUM][scout] `path:start_line-line`
+### 1. [Recommended][scout] `path:start_line-line`
 
 **[RECOMMENDED]**
 
@@ -73,6 +73,9 @@ The source file main merges. `<ts>` is `date +%Y-%m-%d_%H:%M`.
 ```
 
 - One finding per in-goal scout that still reproduces, in the four-part body of [`local-review-template.md`](../../code-review-pipeline/references/local-review-template.md), with the lens tag `[scout]` right after the severity tag.
+
+- Tag each finding `Important`, `Recommended` or `Nit` by its kind, per the `[SEVERITY]` rule in the template above, never by felt severity.
+  - [Why] The same scale on every lens keeps `/address-verdicts`' floor comparable across the merged file.
 
 - Put the `**Scout task**: #<id>` line last, at column 0, after a blank line. Main reads it to delete the task, so never write the id in any other shape.
 

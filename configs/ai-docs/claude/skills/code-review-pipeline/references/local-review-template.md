@@ -7,7 +7,15 @@ Placeholders resolved by the orchestrator:
 - Findings are numbered sequentially, ordered by severity
 - Action items are grouped by file, then severity
 
-- `[SEVERITY]`: the finding's ordinal rank - `HIGH` / `MEDIUM` / `LOW` - or `QUESTION` for a finding that carries no rank
+- `[SEVERITY]`: the finding's ordinal rank - `Important` / `Recommended` / `Nit` - or `QUESTION` for a finding that carries no rank
+  - Pick it by the finding's kind, not by felt severity.
+
+  - `Important`: code behavior is wrong or unguarded.
+
+  - `Recommended`: a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
+
+  - `Nit`: behavior unchanged and nothing outdated (structure, naming, duplication, readability, wording).
+
   - Read it off the priority tag via the "Priority tags" section of [`review-principles.md`](review-principles.md), which owns that mapping.
   - Emit the ordinal, never the priority tag: `/address-verdicts`' severity floor compares ranks, and a tag it cannot rank drops this lens out of every floored selection.
 
@@ -39,7 +47,7 @@ Each finding's body holds exactly four parts: the bold priority tag, a one-sente
 ## Worked example
 
 ````markdown
-### 1. [HIGH] `src/billing/fees.ts:42-42`
+### 1. [Important] `src/billing/fees.ts:42-42`
 
 **[MANDATORY]**
 
@@ -57,9 +65,9 @@ Fees come out 100x too high because `ratePercent` (e.g. `3.11`) is multiplied as
   - [-] Every invoice built since this change carries the same factor.
 - [+] None - a one-line fix with no caller change.
 
-### 2. [MEDIUM] `src/orders/validate.ts:18-31`
+### 2. [Nit] `src/orders/validate.ts:18-31`
 
-**[RECOMMENDED]**
+**[NITPICK]**
 
 `validateOrder` re-implements the postal-code check that `isValidPostalCode` in `src/shared/address.ts:12` already owns.
 

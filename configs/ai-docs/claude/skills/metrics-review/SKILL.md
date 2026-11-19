@@ -44,7 +44,7 @@ Main performs this skill, because the lens agent never spawns a nested reviewer 
 
 ## 2. Report
 
-Print both verdict paths, the open-violation and finding counts per severity, each deferred tooling ask with its reading (`pessimistic, tooling deferred` or `not measured: no language entry`, both failing scores), and any detector edit main committed.
+Print both verdict paths, the open-violation and finding counts per severity (`Important`, `Recommended`, `Nit`), each deferred tooling ask with its reading (`pessimistic, tooling deferred` or `not measured: no language entry`, both failing scores), and any detector edit main committed.
 
 Applying is not this skill's job. `/address-verdicts` applies the findings, and `/quality-gate` merges them with its other legs.
 

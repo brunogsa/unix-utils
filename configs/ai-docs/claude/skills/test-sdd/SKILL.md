@@ -183,7 +183,7 @@ Tasks opted out via `**DECISION:** Skip planned-test check`: <ids with reasons, 
 
 ## Findings
 
-### 1. [HIGH] Missing planned test - task <N>: "<planned title>"
+### 1. [Recommended] Missing planned test - task <N>: "<planned title>"
 
 - **Task:** <N> - <task heading title> <status marker, or "no status marker">
 
@@ -195,7 +195,7 @@ Tasks opted out via `**DECISION:** Skip planned-test check`: <ids with reasons, 
 
 - **Why it is a miss:** why the nearest match does not cover the planned title
 
-### 2. [LOW] Unplanned tests added by the branch
+### 2. [Nit] Unplanned tests added by the branch
 
 - `path:line` - gate: <changed-line coverage | CRAP | entangled-test split | gate unknown>
 
@@ -206,9 +206,10 @@ Rules the schema depends on:
 
 - Keep a blank line between bullets and every line within the doc-standards caps: `/quality-gate` copies findings verbatim into a checked repo file.
 
-- Severity is fixed at `[HIGH]` for every missing title - a test the plan declared is not optional, so there is no judgment call to make.
+- Severity is fixed at `[Recommended]` for every missing title, since a missing test is that kind.
+  - A test the plan declared is not optional, so there is no judgment call to make.
 
-- The unplanned-tests finding is one per run, listing every unplanned test, at fixed severity `[LOW]`.
+- The unplanned-tests finding is one per run, listing every unplanned test, at fixed severity `[Nit]`.
   - Its title is exactly `Unplanned tests added by the branch`, which `get-test-sdd-dispatch-list.py` matches to keep it away from `tdd-coder`.
   - The gate is the `Gate: <name>` trailer value the script returns, and `gate unknown` when it has none.
   - Zero unplanned tests → write no such finding.
@@ -218,7 +219,7 @@ Rules the schema depends on:
 
 - Keep that exact heading shape - `### N. [SEVERITY] <title>`.
 
-  `/quality-gate`'s apply step stamps `[Done]` right after the number, giving `### 1. [Done][HIGH] …`. This follows the same prefix-after-the-number convention `plan-status-markers` defines for plan headings.
+  `/quality-gate`'s apply step stamps `[Done]` right after the number, giving `### 1. [Done][Recommended] …`. This follows the same prefix-after-the-number convention `plan-status-markers` defines for plan headings.
 
 - **Zero findings of either kind** → write the file anyway, with a `## Findings` section reading `None - every planned test is present.`
 

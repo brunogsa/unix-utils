@@ -145,21 +145,26 @@ When the finding is also `mechanical`, `[LINTER GAP]` follows the severity tag: 
 
 `/address-verdicts` prepends its own `[Done]` in front of both once it applies the finding -- its own §5 rule places `[Done]` right after the number, before any severity tag.
 
-The resulting order, top to bottom: `[Done]` (if applied), then `[SEVERITY]`, then `[LINTER GAP]` (if mechanical), then the title -- e.g. `### 5. [Done][HIGH][LINTER GAP] <title>`.
+The resulting order, top to bottom: `[Done]` (if applied), then `[SEVERITY]`, then `[LINTER GAP]` (if mechanical), then the title -- e.g. `### 5. [Done][Important][LINTER GAP] <title>`.
 
 The title is the `` `path:start_line-line` `` anchor, same as auto-review: `### N. [SEVERITY] \`path:start_line-line\``.
 
 The body follows `~/.claude/skills/code-review-pipeline/references/local-review-template.md` exactly - bold priority tag, one-sentence summary, **Suggestion**, **Trade-off of not doing it** - so point at its worked example rather than re-deriving the shape.
 
-- Tag per the "Priority tags" section of `~/.claude/skills/code-review-pipeline/references/review-principles.md`: HIGH -> MANDATORY, MEDIUM -> RECOMMENDED, LOW -> NITPICK.
+- Tag per the "Priority tags" section of `~/.claude/skills/code-review-pipeline/references/review-principles.md`: Important -> MANDATORY, Recommended -> RECOMMENDED, Nit -> NITPICK.
 - Prefer a `diff` block in **Suggestion** for a multi-file move.
 - Write in English.
 
-Severity is how much it matters if the change is never made, stamped into the heading right after the number:
+The tag is chosen by the finding's kind, never by a felt severity, stamped into the heading right after the number:
 
-- `HIGH` -- if never done, a real defect ships or persists: wrong behavior, misleading code, or a violated MUST-level standard.
-- `MEDIUM` -- if never done, the code stays correct but harder to maintain, or drifts from convention -- cost compounds on the next touch.
-- `LOW` -- if never done, no practical cost ever accrues; this is pure polish.
+- `Important` -- code behavior is wrong or unguarded (correctness, security, data loss, contract break).
+  - [Why] A defect that ships or persists outranks everything else.
+
+- `Recommended` -- a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
+  - [Why] Behavior is right today, but wrong text misleads the next reader and a test gap hides the next regression.
+
+- `Nit` -- behavior unchanged and nothing outdated: structure, naming, duplication, readability, wording.
+  - [Why] A refactor that changes no behavior costs nothing if left undone, so it is never `Important`.
 
 After writing `$VERDICT_PATH`, run `python3 ~/.claude/skills/code-review-pipeline/scripts/check-finding-bodies.py "$VERDICT_PATH"`.
 

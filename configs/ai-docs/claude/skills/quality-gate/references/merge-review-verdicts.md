@@ -20,11 +20,11 @@ Write the file in the layout of [`local-review-template.md`](../../code-review-p
 - One numbered list, `### k+1.`, `### k+2.`, ... in that order, ordered by severity as that template orders it. With `k` = 0 it starts at `### 1.`.
 
 - Every finding heading carries exactly one lens tag right after the severity ordinal:
-  - `### N. [HIGH][auto-review] <title>`
-  - `### N. [MEDIUM][refactor] <title>`
-  - `### N. [MEDIUM][test-sdd] <title>`
-  - `### N. [MEDIUM][metrics] <title>`
-  - `### N. [MEDIUM][scout] <title>`
+  - `### N. [Important][auto-review] <title>`
+  - `### N. [Nit][refactor] <title>`
+  - `### N. [Recommended][test-sdd] <title>`
+  - `### N. [Recommended][metrics] <title>`
+  - `### N. [Recommended][scout] <title>`
   - Reason: `/address-verdicts` routes on this tag, so a heading with no tag, or two, is a defect.
 
 - A `test-sdd` finding is copied verbatim with `[test-sdd]` inserted right after its severity tag. Keep its title word for word: `get-test-sdd-dispatch-list.py` keys on it.
@@ -41,7 +41,7 @@ Write the file in the layout of [`local-review-template.md`](../../code-review-p
 
 - A `detector-edits.md` finding is copied verbatim, `### N. [Done][SEV][metrics] <title>`, keeping its `[Done]` mark ahead of the severity and its commit SHA.
 
-- Keep every other tag the source heading had, with the lens tag right after the severity and before any of them: `### N. [MEDIUM][refactor][LINTER GAP] <title>`.
+- Keep every other tag the source heading had, with the lens tag right after the severity and before any of them: `### N. [Nit][refactor][LINTER GAP] <title>`.
 
 - Start the file with one line of counts under a `## Findings` heading: findings taken from each source, findings absorbed by duplicate groups, findings written.
 
@@ -49,7 +49,7 @@ Write the file in the layout of [`local-review-template.md`](../../code-review-p
 
 A duplicate is the same defect at overlapping lines of the same file, across the `refactor` and `auto-review` lenses or within one. Collapse each into one finding:
 
-- Keep the higher severity.
+- Keep the higher severity (`Important` > `Recommended` > `Nit`).
 
 - Keep one body in the four-part layout - pick the clearer one, never concatenate two.
 
