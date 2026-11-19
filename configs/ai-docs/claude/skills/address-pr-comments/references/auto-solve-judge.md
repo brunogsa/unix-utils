@@ -34,7 +34,8 @@ These win over the matching steps of `SKILL.md`:
 - Steps 7-10 run as written, fix verification included (it also covers each `none` and `AI?` reply); a rejected push aborts, with no rebase.
   - Steps 9 and 10 also follow "Replies and report".
 
-- Zero clusters but a `none` or `AI?` ruling: skip steps 4-8, then run step 9's `none` and `AI?` replies and step 10.
+- Zero clusters but a `none` or `AI?` ruling: skip steps 4-8, then run step 9's `none` and `AI?` replies, step 9c and step 10.
+  - Step 9c runs even with zero clusters, and it reports `not stacked` when the PR has no children.
   - Zero clusters and neither ruling: stop before step 4.
 
 ## Step 3 under the flag
