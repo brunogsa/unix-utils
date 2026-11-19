@@ -48,10 +48,13 @@ languages:
     extensions: [.js, .jsx, .mjs, .cjs]
     nesting_reader: min
     metrics: [size, nesting, parameters, cognitive_complexity, crap, coverage, code_duplication, test_duplication, dependency_direction, entangled_tests, unused_code, dead_code, mutation]
+
+  # type_casts is TypeScript's alone: JavaScript has no type
+  # assertions to count.
   ts:
     extensions: [.ts, .tsx]
     nesting_reader: min
-    metrics: [size, nesting, parameters, cognitive_complexity, crap, coverage, code_duplication, test_duplication, dependency_direction, entangled_tests, unused_code, type_errors, dead_code, mutation]
+    metrics: [size, nesting, parameters, cognitive_complexity, crap, coverage, code_duplication, test_duplication, dependency_direction, entangled_tests, unused_code, type_errors, type_casts, dead_code, mutation]
 
   # HTML and CSS have no functions: only size and code
   # duplication apply, the latter from token clones of 4 lines

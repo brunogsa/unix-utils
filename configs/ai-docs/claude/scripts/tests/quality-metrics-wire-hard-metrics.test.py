@@ -15,6 +15,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 declaring = importlib.import_module("quality_metrics.declaration")
 measuring = importlib.import_module("quality_metrics.measuring")
 type_check = importlib.import_module("quality_metrics.type_check")
+unused_code = importlib.import_module("quality_metrics.unused_code")
 tools = importlib.import_module("quality_metrics.tools")
 
 DECLARATION = """\
@@ -142,6 +143,48 @@ class TestMissingTool:
         assert code == 2
         assert output.out == ""
         assert "uvx" in output.err
+
+
+TS_DECLARATION = """\
+excluded_paths: []
+ignored_extensions: [.md, .json, .yaml, .toml]
+per_unit: []
+languages:
+  ts:
+    extensions: [.ts]
+    metrics: [type_casts]
+"""
+
+CLEAN_TS_MODULE = "export const retries = 3;\n"
+TS_CAST_MODULE = CLEAN_TS_MODULE + 'export const settings = JSON.parse("{}") as object;\n'
+CRASHING_ESLINT_STUB = "#!/bin/sh\necho 'Oops! Something went wrong!' >&2\nexit 2\n"
+
+
+class TestTypeCastsEslintCrash:
+    def test_should_flag_type_casts_pessimistically_and_ask_about_eslint_when_it_crashes(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        repo = make_repo(tmp_path, {"settings.ts": CLEAN_TS_MODULE})
+        (repo / "settings.ts").write_text(TS_CAST_MODULE)
+        (tmp_path / "maps").mkdir()
+        declaration_path = tmp_path / "quality-metrics.yaml"
+        declaration_path.write_text(TS_DECLARATION)
+        stub = tmp_path / "eslint"
+        stub.write_text(CRASHING_ESLINT_STUB)
+        stub.chmod(0o755)
+        monkeypatch.setattr(unused_code, "ESLINT", stub)
+        monkeypatch.chdir(repo)
+
+        code = load_measure_script().main([
+            "--batch-end", "--declaration", str(declaration_path),
+            "--session-id", "s-w1", "--map-dir", str(tmp_path / "maps"),
+        ])
+
+        report = json.loads(capsys.readouterr().out)
+        flagged = [item for item in report["violations"] if item["metric"] == "type_casts"]
+        assert code == 1
+        assert [(item["value"], item["pessimistic"]) for item in flagged] == [(1, True)]
+        assert ("eslint", "type_casts") in [(ask["tool"], ask["metric"]) for ask in report["asks"]]
 
 
 class TestBaseSidePass:

@@ -25,6 +25,7 @@ METRIC_NAMES = (
     "dependency_direction",
     "unused_code",
     "type_errors",
+    "type_casts",
     "dead_code",
     "mutation",
 )
@@ -39,10 +40,13 @@ SOFT_METRIC_KEYS = {
 }
 
 # Too slow, or too judgment-bound, to run on every unit.
+# unused_code and type_casts bypass the repo's own config, so
+# they wait for the batch end instead.
 NEVER_PER_UNIT_METRICS = (
     "code_duplication",
     "test_duplication",
     "unused_code",
+    "type_casts",
     "type_errors",
     "dead_code",
     "mutation",

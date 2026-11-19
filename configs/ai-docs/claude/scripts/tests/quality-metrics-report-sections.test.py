@@ -504,6 +504,8 @@ class TestMetricTitles:
          lambda metric: function_record("src/report.py", "build", metric, 30, 10)),
         ("code_duplication", "Code duplication", "Duplication candidates",
          lambda metric: file_record("src/report.py", metric, 30, 10)),
+        ("type_casts", "Type casts", "Open violations",
+         lambda metric: file_record("src/report.ts", metric, 1, 0)),
     ])
     def test_should_title_a_listed_measurement_with_the_display_name_not_the_raw_metric_key(
         self, metric, title, section_title, make_record

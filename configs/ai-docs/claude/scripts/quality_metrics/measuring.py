@@ -12,7 +12,7 @@ from pathlib import Path
 
 from quality_metrics import crap_coverage
 from quality_metrics import declaration as declaring
-from quality_metrics import dependencies, unused_code
+from quality_metrics import dependencies, type_casts, unused_code
 from quality_metrics.failures import (
     function_tool_failure_records,
     static_tool_failure_records,
@@ -41,10 +41,11 @@ DUPLICATION_MODULE = "duplication"
 # the base ref, so every file shares one run.
 DEPENDENCIES_MODULE = "dependencies"
 
-# Both read the run's checked tree or bypass repo config, so
-# neither runs per unit or on a base-side copy.
+# Each reads the run's checked tree or bypasses repo config, so
+# none runs per unit or on a base-side copy.
 UNUSED_CODE_MODULE = "unused_code"
 TYPE_CHECK_MODULE = "type_check"
+TYPE_CASTS_MODULE = "type_casts"
 
 # Dead code reads the same checked tree, across files.
 DEAD_CODE_MODULE = "dead_code"
@@ -67,6 +68,7 @@ METRIC_MODULES = {
     "dependency_direction": DEPENDENCIES_MODULE,
     "unused_code": UNUSED_CODE_MODULE,
     "type_errors": TYPE_CHECK_MODULE,
+    "type_casts": TYPE_CASTS_MODULE,
     "dead_code": DEAD_CODE_MODULE,
     "mutation": MUTATION_MODULE,
 }
@@ -204,6 +206,7 @@ def _measure_module(setup, target, module_name, module_metrics):
         DEPENDENCIES_MODULE: setup.dependency_run,
         UNUSED_CODE_MODULE: setup.static_run,
         TYPE_CHECK_MODULE: setup.static_run,
+        TYPE_CASTS_MODULE: setup.static_run,
         DEAD_CODE_MODULE: setup.static_run,
     }
     if module_name == MUTATION_MODULE:
@@ -214,17 +217,23 @@ def _measure_module(setup, target, module_name, module_metrics):
         return []
     if module_name == DEPENDENCIES_MODULE:
         return dependencies.measure(target, module_metrics, setup.dependency_run)
-    if module_name in (UNUSED_CODE_MODULE, TYPE_CHECK_MODULE, DEAD_CODE_MODULE):
+    static_modules = (
+        UNUSED_CODE_MODULE, TYPE_CHECK_MODULE, TYPE_CASTS_MODULE, DEAD_CODE_MODULE,
+    )
+    if module_name in static_modules:
         return _measure_static(setup, target, module_name, module_metrics)
     return _measure_with_module_file(setup, target, module_name, module_metrics)
 
 
 def _measure_static(setup, target, module_name, module_metrics):
-    """The unused_code, type_errors or dead_code records; a tool
-    failure reads as a flagged worst case plus an ask."""
+    """The unused_code, type_errors, type_casts or dead_code
+    records; a tool failure reads as a flagged worst case plus
+    an ask."""
     try:
         if module_name == UNUSED_CODE_MODULE:
             return unused_code.measure_unused_code(target)
+        if module_name == TYPE_CASTS_MODULE:
+            return type_casts.measure_type_casts(target)
         if module_name == DEAD_CODE_MODULE:
             return setup.static_run.dead_code_records_for(target)
         return setup.static_run.type_error_records_for(target)

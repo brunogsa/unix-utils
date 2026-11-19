@@ -267,8 +267,8 @@ def _coverage_run_for(options, judged_against, head_ref, changed_files):
 
 
 def _static_run_for(options, judged_against, head_ref, changed_files):
-    """The run unused_code and type_errors share; per unit
-    skips both, so it has none."""
+    """The run unused_code, type_errors and type_casts share;
+    per unit skips them, so it has none."""
     if options.per_unit:
         return None
     return StaticRun(Path.cwd(), judged_against, head_ref, changed_files)

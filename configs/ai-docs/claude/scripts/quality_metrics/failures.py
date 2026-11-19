@@ -56,6 +56,7 @@ STATIC_TOOLS = {
     ("type_errors", "python"): "pyright",
     ("type_errors", "ts"): "tsc",
     ("type_errors", "go"): "go vet",
+    ("type_casts", "ts"): "eslint",
     ("dead_code", "python"): "vulture",
     ("dead_code", "js"): "knip",
     ("dead_code", "ts"): "knip",
@@ -194,8 +195,9 @@ def add_ask_once(coverage_run, ask):
 
 
 def static_tool_failure_records(target, metric, error, coverage_run):
-    """The flagged pessimistic record for an unused_code or
-    type_errors `metric` whose tool failed on `target`.
+    """The flagged pessimistic record for an unused_code,
+    type_errors or type_casts `metric` whose tool failed on
+    `target`.
 
     It reads as a violation with a labelled worst case. With no
     tool map there is nobody to defer to, so `error` is raised.

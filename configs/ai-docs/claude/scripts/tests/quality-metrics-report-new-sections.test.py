@@ -108,6 +108,16 @@ class TestFindingLines:
         assert "line 3: F401 os" in text
         assert "line 9: F841 tmp" in text
 
+    def test_should_list_a_type_cast_finding_by_line_and_rule_since_a_cast_has_no_name(self):
+        record = file_record("src/a.ts", "type_casts", 1, 0)
+        record["findings"] = [
+            {"line": 4, "rule": "@typescript-eslint/consistent-type-assertions"},
+        ]
+
+        text = section(report.build_verdict(measured(record)), "Open violations")
+
+        assert "  - line 4: @typescript-eslint/consistent-type-assertions" in text.splitlines()
+
     def test_should_list_one_line_per_type_error(self):
         record = file_record("src/a.py", "type_errors", 2, 0)
         record["errors"] = [

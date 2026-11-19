@@ -144,6 +144,7 @@ class TestBenchmarkPlacement:
             "test_duplication",
             "unused_code",
             "type_errors",
+            "type_casts",
             "dead_code",
             "mutation",
         }

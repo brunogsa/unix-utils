@@ -39,6 +39,7 @@ METRIC_TITLES = {
     ("dependency_direction", "file"): "Dependency direction",
     ("unused_code", "file"): "Unused code",
     ("type_errors", "file"): "Type errors",
+    ("type_casts", "file"): "Type casts",
     ("dead_code", "file"): "Dead code",
     ("mutation", "file"): "Surviving mutant",
 }
@@ -543,11 +544,20 @@ def _describe(record):
     uncovered_lines = record.get("uncovered_lines")
     if uncovered_lines:
         lines.append(f"Uncovered lines: {', '.join(uncovered_lines)}")
-    lines += [f"- line {f['line']}: {f['rule']} {f['name']}" for f in record.get("findings", [])]
+    lines += [_finding_line(finding) for finding in record.get("findings", [])]
     lines += [
         f"- line {e['line']}: {e['rule']} - {e['message']}" for e in record.get("errors", [])
     ]
     return "\n".join(lines)
+
+
+def _finding_line(finding):
+    """A finding's bullet; a type cast has no name to show, only
+    its line and rule."""
+    line = f"- line {finding['line']}: {finding['rule']}"
+    if "name" in finding:
+        return f"{line} {finding['name']}"
+    return line
 
 
 def _shown_value(record):

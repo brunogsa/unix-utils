@@ -124,6 +124,20 @@ class TestCornerCases:
         assert status == "not applicable"
         assert status != "passed"
 
+    @pytest.mark.parametrize("language, status", [
+        ("ts", "applies"),
+        ("js", "not applicable"),
+        ("python", "not applicable"),
+        ("go", "not applicable"),
+        ("bash", "not applicable"),
+    ])
+    def test_should_check_type_casts_in_typescript_only_and_read_not_applicable_elsewhere(
+        self, language, status
+    ):
+        loaded = declaration.load_declaration(SHIPPED_DECLARATION)
+
+        assert declaration.metric_status(loaded, language, "type_casts") == status
+
 
 class TestFailureScenarios:
     def test_should_fail_before_measuring_and_name_the_entry_when_a_metric_name_is_unknown(
@@ -211,7 +225,7 @@ class TestTestFileMetrics:
         self,
     ):
         # These depend on a per-language tool.
-        tool_dependent = {"unused_code", "type_errors", "mutation"}
+        tool_dependent = {"unused_code", "type_errors", "type_casts", "mutation"}
         loaded = declaration.load_declaration(SHIPPED_DECLARATION)
 
         metric_sets = {

@@ -73,6 +73,11 @@ class TestDebtScore:
         assert debt.debt_score([type_error], 1)["minutes"] == 10
         assert debt.debt_score([unused_code], 1)["minutes"] == 5
 
+    def test_should_price_a_type_cast_at_10_minutes(self):
+        type_cast = function_record("src/a.ts", "build", "type_casts", 1, 0)
+
+        assert debt.debt_score([type_cast], 1)["minutes"] == 10
+
     def test_should_price_a_dead_code_candidate_at_10_minutes_and_a_surviving_mutant_at_15(self):
         dead_code = function_record("src/a.py", "build", "dead_code", 1, 0)
         mutant = function_record("src/a.py", "build", "mutation", 1, 0)
