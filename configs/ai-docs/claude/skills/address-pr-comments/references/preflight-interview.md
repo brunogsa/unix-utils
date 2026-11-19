@@ -8,8 +8,7 @@ Loaded by main at Step 0, before any other step. Probe read-only - run nothing y
 
 Then ask via `AskUserQuestion`, only the questions whose condition holds - never a freeform chat message.
 
-Each option gets a `description` (what picking it does) and a `preview` (the detail behind "what you mean" - dirty-file list, runner candidates, what the gate runs) so
-the user checks detail without a round trip. Recommended option always first, labeled "(Recommended)".
+Each option gets a `description` (what picking it does) and a `preview` (the detail behind "what you mean" - dirty-file list, runner candidates, what the gate runs) so the user checks detail without a round trip. Recommended option always first, labeled "(Recommended)".
 
 ## Candidate questions
 
@@ -26,9 +25,7 @@ Candidate questions, in priority order (only those whose condition holds are sen
 
 ## Row 4 vs row 2
 
-Row 4 is independent of row 2 - a "yes" here never re-runs row 2's file-scoped 1c baseline. It captures its own full-repo baseline internally
-(see `opt-in-gates.md`'s "Repo-green gate" section) purely so the pre-push gate has something to diff against; that internal capture is never
-surfaced as a second baseline question.
+Row 4 is independent of row 2 - a "yes" here never re-runs row 2's file-scoped 1c baseline. It captures its own full-repo baseline internally (see `opt-in-gates.md`'s "Repo-green gate" section) purely so the pre-push gate has something to diff against; that internal capture is never surfaced as a second baseline question.
 
 ## Batching rule
 
