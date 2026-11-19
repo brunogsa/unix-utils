@@ -64,11 +64,11 @@ See "When a subagent might still help" below for the one case worth revisiting.
 3. **Freeze, then launch the learn run, then create one TaskList task per cluster** you identified - don't file a task per raw marker if several belong to one theme.
    - When step 2 found at least 1 marker, freeze first: copy every file that holds a marker into the snapshot dir, per [`improve-from-user/references/lateral-learn.md`](../improve-from-user/references/lateral-learn.md) "Code context".
 
-   - Write `<scratchpad>/feedback_ai-markers_<ts>.md` in Mode E format, opening with `Document:` (the target paths), `Repo:` and `References:` (the snapshot copies).
+   - Write `<scratchpad>/feedback_ai-markers_<ts>.md` in the feedback-file mode format, opening with `Document:` (the target paths), `Repo:` and `References:` (the snapshot copies).
 
    - Write one item per marker, in improve-from-user's unified item format.
      - **Verbatim**: the marker line exactly.
-     - **Origin**: the marker's repo-relative file path, the same string `improve-from-user` Mode C uses as its origin.
+     - **Origin**: the marker's repo-relative file path, the same string `improve-from-user`'s file-markers mode uses as its origin.
        - Why: a learn run relaunched from a new snapshot must not re-propose the same marker, and the feedback file's own path changes every run.
 
      - **Context**: `<snapshot copy>:<line>` plus one line on what it annotates.

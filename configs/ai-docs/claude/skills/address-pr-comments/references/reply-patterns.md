@@ -134,4 +134,4 @@ jq --arg author "alice" '
 
 ## Reuse note (fetch primitives)
 
-This skill duplicates `gh api` fetch primitives from `improve-from-user` Mode B intentionally - that flow uses REST only; this one needs GraphQL for `isResolved`.
+This skill duplicates `gh api` fetch primitives from `improve-from-user`'s PR-comments mode intentionally - that flow uses REST only; this one needs GraphQL for `isResolved`.

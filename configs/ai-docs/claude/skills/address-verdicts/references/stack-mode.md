@@ -93,7 +93,7 @@ Stop, naming the branches, on any of these:
 
 - Ask every pre-flight question in one `AskUserQuestion`: §2's questions for every marked finding across every file.
 
-- Launch the learn run before the first checkout, following `~/.claude/skills/improve-from-user/references/lateral-learn.md`: Mode D, `/improve-from-user verdict marks on <every verdict_quality-gate_*.md, absolute paths>`.
+- Launch the learn run before the first checkout, following `~/.claude/skills/improve-from-user/references/lateral-learn.md`: the verdict-marks mode, `/improve-from-user verdict marks on <every verdict_quality-gate_*.md, absolute paths>`.
   - Do not ask and do not wait: carry on with the chain in the same message.
 
   - Launch nothing when any verdict file already carries a `[Done]` heading, and tell the user so in one line.
