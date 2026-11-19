@@ -1,12 +1,12 @@
 ---
 name: improve-from-user
-description: "Mine current session, a PR's comments, AI!/AI?/AI: comments you left in files, your [AI!] picks and notes in verdict files, or a feedback file a spec/plan skill wrote, for CLAUDE.md / skill updates."
+description: "Mine current session, a PR's comments, AI!/AI?/AI: comments you left in files, your [AI!] picks and notes in verdict files, or a feedback file address-ai-comments wrote, for CLAUDE.md / skill updates."
 disable-model-invocation: false
 ---
 
 # Improve from User
 
-Review user feedback - from the current session, a pull request's comments, AI!/AI?/AI: comments left in files, the findings picked in verdict files, or a feedback file a spec/plan skill wrote - and identify learnings to add to CLAUDE.md or skills.
+Review user feedback - from the current session, a pull request's comments, AI!/AI?/AI: comments left in files, the findings picked in verdict files, or a feedback file `address-ai-comments` wrote - and identify learnings to add to CLAUDE.md or skills.
 
 Steps 2-7 run inline; only step 1's read stage can fan out to background subagents (session-sweep mode only, per its reference).
 
@@ -39,7 +39,7 @@ Examples:
 - `/improve-from-user AI! comments on files src/foo.ts, plan_<slug>.md`
 - `/improve-from-user AI! comments on src/components, docs/`
 - `/improve-from-user verdict marks`
-- `/improve-from-user feedback in /tmp/scratch/feedback_my-spec_1.md`
+- `/improve-from-user feedback in /tmp/scratch/feedback_ai-markers_20261119T0850.md`
 
 ## Scope
 
