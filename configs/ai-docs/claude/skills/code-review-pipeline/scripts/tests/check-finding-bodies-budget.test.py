@@ -15,8 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from finding_bodies_support import (
     EN_SUGGESTION,
-    MANDATORY_CAP,
-    NON_MANDATORY_CAP,
+    IMPORTANT_CAP,
+    NON_IMPORTANT_CAP,
     assert_passes,
     check_text,
     make_body,
@@ -30,31 +30,32 @@ from finding_bodies_support import (
 
 
 class TestLengthBudget:
-    @pytest.mark.parametrize("tag,ordinal", [("RECOMMENDED", "Recommended"), ("NITPICK", "Nit")])
-    def test_non_mandatory_body_at_512_chars_passes(self, tmp_path, tag, ordinal):
-        body = padded_body(NON_MANDATORY_CAP, tag)
+    @pytest.mark.parametrize("tag,ordinal", [("RECOMMENDED", "Recommended"), ("NIT", "Nit")])
+    def test_non_important_body_at_512_chars_passes(self, tmp_path, tag, ordinal):
+        body = padded_body(NON_IMPORTANT_CAP, tag)
         finding = make_finding(prefix=f"[{ordinal}]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
-    def test_non_mandatory_body_at_513_chars_is_flagged_with_measure_and_cap(self, tmp_path):
-        body = padded_body(NON_MANDATORY_CAP + 1, "RECOMMENDED")
+    def test_non_important_body_at_513_chars_is_flagged_with_measure_and_cap(self, tmp_path):
+        body = padded_body(NON_IMPORTANT_CAP + 1, "RECOMMENDED")
         path = write_file(tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=body)))
         lines = violations_of(run_script(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 1: ")
         assert "513" in lines[0] and "512" in lines[0]
 
-    def test_mandatory_body_at_1024_chars_passes(self, tmp_path):
-        body = padded_body(MANDATORY_CAP, "MANDATORY")
+    @pytest.mark.parametrize("tag", ["IMPORTANT", "IMPORTANTE"])
+    def test_important_body_at_1024_chars_passes(self, tmp_path, tag):
+        body = padded_body(IMPORTANT_CAP, tag)
         assert_passes(check_text(tmp_path, make_verdict(make_finding(body=body))))
 
-    def test_mandatory_body_at_1025_chars_is_flagged_with_measure_and_cap(self, tmp_path):
-        body = padded_body(MANDATORY_CAP + 1, "MANDATORY")
+    def test_important_body_at_1025_chars_is_flagged_with_measure_and_cap(self, tmp_path):
+        body = padded_body(IMPORTANT_CAP + 1, "IMPORTANT")
         lines = violations_of(check_text(tmp_path, make_verdict(make_finding(body=body))))
         assert len(lines) == 1
         assert "1025" in lines[0] and "1024" in lines[0]
 
-    def test_mandatory_body_over_16_non_blank_lines_is_flagged_with_measure_and_cap(
+    def test_important_body_over_16_non_blank_lines_is_flagged_with_measure_and_cap(
         self, tmp_path,
     ):
         bullets = "\n".join(f"- [-] Invoice {n} is overbilled." for n in range(1, 13))
@@ -63,7 +64,7 @@ class TestLengthBudget:
         assert len(lines) == 1
         assert "17" in lines[0] and "16" in lines[0]
 
-    def test_mandatory_body_with_blank_lines_between_16_lines_passes(self, tmp_path):
+    def test_important_body_with_blank_lines_between_16_lines_passes(self, tmp_path):
         bullets = "\n\n".join(f"- [-] Invoice {n} is overbilled." for n in range(1, 12))
         body = make_body(tradeoff_text=bullets)
         assert_passes(check_text(tmp_path, make_verdict(make_finding(body=body))))
@@ -135,7 +136,7 @@ class TestAddressVerdictsAnnotations:
 
     def test_long_annotation_line_is_not_charged_against_the_budget(self, tmp_path):
         annotation = "APPLIED (fa169db4) - " + "verified on staging. " * 30
-        body = annotation + "\n\n" + padded_body(NON_MANDATORY_CAP, "RECOMMENDED")
+        body = annotation + "\n\n" + padded_body(NON_IMPORTANT_CAP, "RECOMMENDED")
         finding = make_finding(prefix="[Done][Recommended]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
@@ -148,7 +149,7 @@ class TestMetricsJudgeRecordLine:
         record = "**Record**: " + ", ".join(
             f"`size {spec}:{line} (anonymous)`" for line in (74, 184, 657)
         )
-        body = padded_body(NON_MANDATORY_CAP, "RECOMMENDED") + "\n\n" + record
+        body = padded_body(NON_IMPORTANT_CAP, "RECOMMENDED") + "\n\n" + record
         finding = make_finding(prefix="[Recommended][metrics]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
@@ -166,17 +167,17 @@ class TestQualityGateJudgeRuling:
     def test_body_of_512_reviewer_chars_passes_with_judge_ruling_appended_and_513_still_fails(
         self, tmp_path
     ):
-        at_cap = padded_body(NON_MANDATORY_CAP, "RECOMMENDED")
+        at_cap = padded_body(NON_IMPORTANT_CAP, "RECOMMENDED")
         assert_passes(check_text(
             tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=self._judged(at_cap)))))
-        over_cap = padded_body(NON_MANDATORY_CAP + 1, "RECOMMENDED")
+        over_cap = padded_body(NON_IMPORTANT_CAP + 1, "RECOMMENDED")
         lines = violations_of(check_text(
             tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=self._judged(over_cap)))))
         assert len(lines) == 1
         assert "513" in lines[0] and "512" in lines[0]
 
     def test_line_mentioning_the_standards_check_label_mid_line_still_counts(self, tmp_path):
-        at_cap = padded_body(NON_MANDATORY_CAP, "RECOMMENDED")
+        at_cap = padded_body(NON_IMPORTANT_CAP, "RECOMMENDED")
         body = f"{at_cap}\n\nSee the **Standards check**: Fix label below."
         lines = violations_of(check_text(
             tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=body))))
@@ -204,7 +205,7 @@ class TestTestSddLensExemption:
     def test_test_sdd_finding_is_skipped_while_a_same_file_auto_review_finding_is_checked(
         self, tmp_path,
     ):
-        assert len(self.UNPLANNED_BULLETS) > NON_MANDATORY_CAP
+        assert len(self.UNPLANNED_BULLETS) > NON_IMPORTANT_CAP
         text = "# Merged\n\n" + self._unplanned_finding() + "\n" + self._auto_review_finding(False)
         path = write_file(tmp_path, text)
         lines = violations_of(run_script(path))

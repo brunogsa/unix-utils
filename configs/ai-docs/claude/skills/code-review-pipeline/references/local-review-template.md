@@ -42,14 +42,14 @@ This template is also the shared shape for the `refactor` lens's verdict file.
 Each finding's body holds exactly four parts: the bold priority tag, a one-sentence summary, **Suggestion**, **Trade-off of not doing it**.
 
 - Leave out verification labels (CONFIRMED/PLAUSIBLE), "How it happens"/"Scenario"/"Spec gap" sections, a fix-or-skip prior, and scope or Scout notes.
-  - Out-of-diff or pre-existing items go in the Wave 6 terminal summary instead, or become their own OPTIONAL finding when they sit in the diff.
+  - Out-of-diff or pre-existing items go in the Wave 6 terminal summary instead, or become their own NIT finding when they sit in the diff.
 
 ## Worked example
 
 ````markdown
 ### 1. [Important] `src/billing/fees.ts:42-42`
 
-**[MANDATORY]**
+**[IMPORTANT]**
 
 Fees come out 100x too high because `ratePercent` (e.g. `3.11`) is multiplied as if it were a fraction.
 
@@ -67,7 +67,7 @@ Fees come out 100x too high because `ratePercent` (e.g. `3.11`) is multiplied as
 
 ### 2. [Nit] `src/orders/validate.ts:18-31`
 
-**[NITPICK]**
+**[NIT]**
 
 `validateOrder` re-implements the postal-code check that `isValidPostalCode` in `src/shared/address.ts:12` already owns.
 

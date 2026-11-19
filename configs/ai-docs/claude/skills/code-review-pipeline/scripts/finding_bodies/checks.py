@@ -15,29 +15,30 @@ ANNOTATION_PREFIXES = ("APPLIED (", "SKIPPED (", "**Standards check**: ", "**Rec
 # The checker judges new verdicts only, so a heading still on
 # the retired HIGH / MEDIUM / LOW scale reads as having no
 # ordinal: no legacy tag is accepted here.
+#
+# A body on a retired tag (MANDATORY, OBRIGATÓRIO, NITPICK,
+# OPTIONAL, OPCIONAL) likewise reads as having no tag.
 ORDINAL_BY_TAG = {
-    "MANDATORY": "Important",
-    "OBRIGATÓRIO": "Important",
+    "IMPORTANT": "Important",
+    "IMPORTANTE": "Important",
     "RECOMMENDED": "Recommended",
     "RECOMENDADO": "Recommended",
-    "NITPICK": "Nit",
-    "OPTIONAL": "Nit",
-    "OPCIONAL": "Nit",
+    "NIT": "Nit",
     "QUESTION": "QUESTION",
     "PERGUNTA": "QUESTION",
 }
 HEADING_ORDINALS = set(ORDINAL_BY_TAG.values())
-MANDATORY_TAGS = {"MANDATORY", "OBRIGATÓRIO"}
+IMPORTANT_TAGS = {"IMPORTANT", "IMPORTANTE"}
 QUESTION_TAGS = {"QUESTION", "PERGUNTA"}
-NITPICK_TAG = "NITPICK"
+NIT_TAG = "NIT"
 BLOCKQUOTE_PREFIX = "> "
 
 SUGGESTION_LABELS = ("**Suggestion**", "**Sugestão**")
 TRADEOFF_LABELS = ("**Trade-off of not doing it**", "**Trade-off de não fazer**")
 
 CHAR_CAP = 512
-MANDATORY_CHAR_CAP = 1024
-MANDATORY_LINE_CAP = 16
+IMPORTANT_CHAR_CAP = 1024
+IMPORTANT_LINE_CAP = 16
 QUOTED_LINE_MAX = 60
 
 # The reviewer's private rule files: the PR author cannot open
@@ -81,12 +82,12 @@ def _check_tag_position(body, tag_line_index, tag):
     if tag is None:
         return [f"body must open with a severity tag line **[TAG]**, TAG one of {tag_names}; none found"]
     opening = [line for line in body[:tag_line_index] if line.strip()]
-    is_nitpick_prefix = (
-        tag == NITPICK_TAG
+    is_nit_prefix = (
+        tag == NIT_TAG
         and len(opening) == 1
         and opening[0].startswith(BLOCKQUOTE_PREFIX)
     )
-    if not opening or is_nitpick_prefix:
+    if not opening or is_nit_prefix:
         return []
     first = opening[0][:QUOTED_LINE_MAX]
     return [f'body must open with the severity tag line **[{tag}]**; got "{first}"']
@@ -122,8 +123,8 @@ def _check_sections(prose, tag):
 
 
 def _check_budget(prose, tag):
-    is_mandatory = tag in MANDATORY_TAGS
-    char_cap = MANDATORY_CHAR_CAP if is_mandatory else CHAR_CAP
+    is_important = tag in IMPORTANT_TAGS
+    char_cap = IMPORTANT_CHAR_CAP if is_important else CHAR_CAP
     char_count = len("\n".join(prose).strip())
     reasons = []
     if char_count > char_cap:
@@ -131,9 +132,9 @@ def _check_budget(prose, tag):
             f"body is {char_count} chars, over the {char_cap}-char cap (code blocks excluded)"
         )
     line_count = sum(1 for line in prose if line.strip())
-    if is_mandatory and line_count > MANDATORY_LINE_CAP:
+    if is_important and line_count > IMPORTANT_LINE_CAP:
         reasons.append(
-            f"body is {line_count} non-blank lines, over the {MANDATORY_LINE_CAP}-line cap"
+            f"body is {line_count} non-blank lines, over the {IMPORTANT_LINE_CAP}-line cap"
             " (code blocks excluded)"
         )
     return reasons

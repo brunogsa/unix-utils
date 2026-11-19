@@ -13,10 +13,9 @@ PENDING review created: <review_url>
 Review ID: <review_id>
 
 Findings posted: <N>
-  MANDATORY: <m>
+  IMPORTANT: <m>
   RECOMMENDED: <p>
-  NITPICK: <q>
-  OPTIONAL: <o>
+  NIT: <q>
   QUESTION: <s>
 
 Dropped findings (one line each, for validation):

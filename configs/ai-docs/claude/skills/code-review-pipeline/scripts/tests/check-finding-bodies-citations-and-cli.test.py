@@ -14,7 +14,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from finding_bodies_support import (
-    NON_MANDATORY_CAP,
+    NON_IMPORTANT_CAP,
+    PT_NIT_PREFIX,
     PT_SUGGESTION,
     PT_TRADEOFF,
     assert_passes,
@@ -142,15 +143,15 @@ class TestInternalRuleCitations:
 
 class TestFindingsJsonMode:
     def test_array_of_well_formed_portuguese_bodies_passes(self, tmp_path):
-        nitpick = make_body(
-            tag="NITPICK", before_tag="> Opinião subjetiva - fique à vontade para ignorar.",
+        nit = make_body(
+            tag="NIT", before_tag=PT_NIT_PREFIX,
             suggestion_label=PT_SUGGESTION, tradeoff_label=PT_TRADEOFF,
         )
-        findings = [make_json_finding(), make_json_finding(body=nitpick, line=7, severity="low")]
+        findings = [make_json_finding(), make_json_finding(body=nit, line=7, severity="low")]
         assert_passes(run_findings_json(write_json_file(tmp_path, findings)))
 
     def test_body_over_the_512_char_cap_is_flagged_with_its_index_path_and_line(self, tmp_path):
-        long_body = padded_body(NON_MANDATORY_CAP + 1, "RECOMENDADO")
+        long_body = padded_body(NON_IMPORTANT_CAP + 1, "RECOMENDADO")
         findings = [
             make_json_finding(),
             make_json_finding(body=long_body, path="src/orders/validate.py", line=18),

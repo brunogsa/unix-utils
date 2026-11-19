@@ -34,7 +34,7 @@ them harder.
 ## Signals outside your scope
 - Correctness under large inputs → corner-cases-and-side-effects (edge
   behavior).
-- Database schema / index design → out of scope; comment OPTIONAL with a
+- Database schema / index design → out of scope; comment NIT with a
   pointer if you notice it.
 - Caching strategy choices unless the diff breaks an existing one.
 ```

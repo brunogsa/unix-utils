@@ -53,8 +53,7 @@ Type design:
   construction.
 
 Testing:
-- New behavior with no test (rate by impact: critical path → MANDATORY, edge
-  case → RECOMMENDED, nice-to-have → NITPICK).
+- New behavior with no test (always RECOMMENDED, whatever the impact).
 - Test title describing implementation ("should call `setUser()`") instead of
   behavior ("should reject when the user is already logged in").
 - Test title carrying a lookup token from a design doc (`R4`, `BR-02`,
@@ -98,5 +97,5 @@ signal: they're where corner cases live.
 - Naming of the type itself (unless actively misleading) → code-design-clarity.
 - Missing test infrastructure / CI setup → out of scope.
 - Subjective test style preferences not rooted in `test-standards` → flag as
-  NITPICK with the subjectivity prefix.
+  NIT with the subjectivity prefix.
 ```

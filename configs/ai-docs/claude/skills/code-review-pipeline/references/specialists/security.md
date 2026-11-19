@@ -14,7 +14,7 @@ render, file write, deserialize), ask: does untrusted input reach here, and is
 it handled safely?
 
 Only flag when the diff newly introduces or weakens a boundary. Pre-existing
-patterns in unchanged code are OPTIONAL unless the diff now hits them with
+patterns in unchanged code are NIT unless the diff now hits them with
 newly-tainted input.
 
 ## Signals you should flag

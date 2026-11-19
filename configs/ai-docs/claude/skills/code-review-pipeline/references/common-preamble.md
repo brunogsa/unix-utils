@@ -38,7 +38,7 @@ from the diff; pull full files only when you need broader context to decide.
   `static-lint.txt`, `static-typecheck.txt`, `static-dead-code.txt`,
   `static-circular.txt`, `tests-unit.txt`, `tests-integration.txt`,
   `tests-e2e.txt`, `coverage.txt`, `discovered-commands.txt`. Failures
-  **inside the diff** become findings (MANDATORY/RECOMMENDED per severity);
+  **inside the diff** become findings (IMPORTANT/RECOMMENDED per severity);
   failures **outside the diff** are not findings - Wave 4 drops anything
   outside `commentable-lines.txt`, and Wave 6's drop log is where they
   surface. A `not-available: <reason>` line means the project does not
@@ -87,7 +87,7 @@ The gate exists because speculative findings erode trust. Every false positive
 makes the reviewer discount the next real one.
 
 ## Don't-flag list (hard rule, enforced here and again at validation)
-- Pre-existing issues in unchanged code → if you flag, severity must be OPTIONAL
+- Pre-existing issues in unchanged code → if you flag, severity must be NIT
   (the diff didn't introduce or worsen the problem).
 - Linter-catchable style/formatting - trust the linter exists.
 - Issues explicitly silenced by lint-ignore / eslint-disable / ts-expect-error -
@@ -103,7 +103,7 @@ makes the reviewer discount the next real one.
 
 ## Subjective opinions
 If a finding is rooted in personal taste rather than `code-standards`,
-`test-standards`, `doc-standards`, or a CLAUDE.md rule, tag it NITPICK and
+`test-standards`, `doc-standards`, or a CLAUDE.md rule, tag it NIT and
 prefix the body with:
 - Portuguese (GH mode): `> Opinião subjetiva - sinta-se livre para ignorar.`
 - English (LOCAL mode): `> Subjective opinion - feel free to ignore.`
@@ -138,8 +138,8 @@ JSON. Each finding object:
   "start_line": 42,                  // inclusive
   "line": 42,                        // inclusive; equal to start_line for single-line
   "side": "RIGHT",                   // always RIGHT; comments target new code
-  "severity": "MANDATORY|RECOMMENDED|NITPICK|OPTIONAL|QUESTION",
-  "body": "**[OBRIGATÓRIO]**\n\n<resumo de uma linha>\n\n**Sugestão**\n\n<bloco suggestion com o código corrigido>\n\n**Trade-off de não fazer**\n\n- [-] ...\n  - [-] ...\n- [+] ...",
+  "severity": "IMPORTANT|RECOMMENDED|NIT|QUESTION",
+  "body": "**[IMPORTANTE]**\n\n<resumo de uma linha>\n\n**Sugestão**\n\n<bloco suggestion com o código corrigido>\n\n**Trade-off de não fazer**\n\n- [-] ...\n  - [-] ...\n- [+] ...",
   "confidence": 0.85,                // 0.0-1.0 self-reported
   "scope_tag": "<current lens name>"     // e.g. "security"; used for dedup
 }
@@ -162,10 +162,10 @@ Be AS CONCISE AS POSSIBLE: scannable, visual, simple enough for an intern
 unfamiliar with the module. Add a sentence only when it changes what the
 reader does.
 
-- **Severity tag** (first line, bold + bracketed): `**[OBRIGATÓRIO]**` /
-  `**[RECOMENDADO]**` / `**[NITPICK]**` / `**[OPCIONAL]**` / `**[PERGUNTA]**`
-  in GH/PT-BR mode; `**[MANDATORY]**` / `**[RECOMMENDED]**` / `**[NITPICK]**` /
-  `**[OPTIONAL]**` / `**[QUESTION]**` in LOCAL/English mode. Must match the
+- **Severity tag** (first line, bold + bracketed): `**[IMPORTANTE]**` /
+  `**[RECOMENDADO]**` / `**[NIT]**` / `**[PERGUNTA]**`
+  in GH/PT-BR mode; `**[IMPORTANT]**` / `**[RECOMMENDED]**` / `**[NIT]**` /
+  `**[QUESTION]**` in LOCAL/English mode. Must match the
   `severity` field 1:1 - the visible tag and the JSON field can never disagree.
 
 Permalinks (GH mode only): when referencing *another* file inside a comment body,

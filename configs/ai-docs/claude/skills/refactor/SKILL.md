@@ -151,7 +151,7 @@ The title is the `` `path:start_line-line` `` anchor, same as auto-review: `### 
 
 The body follows `~/.claude/skills/code-review-pipeline/references/local-review-template.md` exactly - bold priority tag, one-sentence summary, **Suggestion**, **Trade-off of not doing it** - so point at its worked example rather than re-deriving the shape.
 
-- Tag per the "Priority tags" section of `~/.claude/skills/code-review-pipeline/references/review-principles.md`: Important -> MANDATORY, Recommended -> RECOMMENDED, Nit -> NITPICK.
+- Tag per the "Priority tags" section of `~/.claude/skills/code-review-pipeline/references/review-principles.md`: Important -> IMPORTANT, Recommended -> RECOMMENDED, Nit -> NIT.
 - Prefer a `diff` block in **Suggestion** for a multi-file move.
 - Write in English.
 

@@ -25,10 +25,11 @@ EN_TRADEOFF = "**Trade-off of not doing it**"
 PT_SUGGESTION = "**Sugestão**"
 PT_TRADEOFF = "**Trade-off de não fazer**"
 
-NITPICK_PREFIX = "> Subjective opinion - feel free to ignore."
+NIT_PREFIX = "> Subjective opinion - feel free to ignore."
+PT_NIT_PREFIX = "> Opinião subjetiva - sinta-se livre para ignorar."
 
-NON_MANDATORY_CAP = 512
-MANDATORY_CAP = 1024
+NON_IMPORTANT_CAP = 512
+IMPORTANT_CAP = 1024
 
 
 @dataclass
@@ -36,7 +37,7 @@ class BodyParts:
     """The parts of a finding body; a None label or text drops
     that part."""
 
-    tag: str = "MANDATORY"
+    tag: str = "IMPORTANT"
     summary: str = SUMMARY
     suggestion_label: str | None = EN_SUGGESTION
     tradeoff_label: str | None = EN_TRADEOFF
@@ -45,7 +46,7 @@ class BodyParts:
     tradeoff_text: str = TRADEOFF_TEXT
 
 
-def make_body(tag: str = "MANDATORY", **overrides) -> str:
+def make_body(tag: str = "IMPORTANT", **overrides) -> str:
     """Build a finding body from the BodyParts defaults, with
     `overrides` naming the BodyParts fields to change."""
     parts = BodyParts(tag=tag, **overrides)
@@ -63,7 +64,7 @@ def make_body(tag: str = "MANDATORY", **overrides) -> str:
 
 def make_pt_body(summary: str) -> str:
     return make_body(
-        tag="OBRIGATÓRIO", summary=summary,
+        tag="IMPORTANTE", summary=summary,
         suggestion_label=PT_SUGGESTION, tradeoff_label=PT_TRADEOFF,
     )
 

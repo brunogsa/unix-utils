@@ -1,7 +1,7 @@
 ---
 # performance-check budget override, not review content.
 # The real redundancy was already trimmed out (1187 -> 1108 words). What remains is the nine
-# review dimensions with their scope examples and the five severity tags with PT-BR mappings -
+# review dimensions with their scope examples and the four severity tags with PT-BR mappings -
 # cutting further deletes reviewer scope. Doubled from the 1024w bundled default.
 words-budget: 2048
 ---
@@ -36,7 +36,7 @@ Avoid speculative "maybe"/"possibly"/"consider" at the emission gate without str
 
 Every review comment opens with a bold, bracketed severity tag on its own line, then a one-sentence plain summary, then two bold-labeled sections:
 
-- **Severity tag**: one of the five under "Priority tags" below, bracketed and bold - `**[OBRIGATÓRIO]**` in PT-BR output, `**[MANDATORY]**` in English.
+- **Severity tag**: one of the four under "Priority tags" below, bracketed and bold - `**[IMPORTANTE]**` in PT-BR output, `**[IMPORTANT]**` in English.
   - The tag must match the finding's `severity` field 1:1 - the visible tag and the machine-readable field can never disagree.
 
 - **Summary line**: one plain sentence naming the visible effect and its cause, with no bold label and no bullet.
@@ -72,7 +72,7 @@ It makes the cost of ignoring the comment explicit instead of leaving it as the 
 
 Two sections instead of four because the summary line already states what is wrong; a section for that only restated the same defect at greater length.
 
-Length budget per body: **≤512 characters**. A MANDATORY finding may go to **≤1024 characters and ≤16 lines**.
+Length budget per body: **≤512 characters**. An IMPORTANT finding may go to **≤1024 characters and ≤16 lines**.
 
 Fenced code blocks count toward neither - the visual diff is the point, and charging it against the budget pushes reviewers back to prose.
 
@@ -80,39 +80,26 @@ Never pad to reach the budget. A finding whose summary line and suggestion block
 
 ## Priority tags - match severity to tone, and each tag to an ordinal rank
 
-The tag sets the tone. The ordinal rank beside it is what a severity floor compares.
+The tag sets the tone, and its name is the ordinal rank a severity floor compares, such as `/address-verdicts` §2's `important` or `important+`.
 
-`/address-verdicts` §2 takes floor arguments like `important` and `important+`, and a tone vocabulary orders nothing on its own.
+The tag follows the finding's kind, never a felt severity, so two reviewers tag the same finding the same way.
 
-- **MANDATORY** (`OBRIGATÓRIO`) - ordinal severity `Important`. Must fix before merge (correctness, security, critical bugs). Direct, assertive tone.
-
-- **RECOMMENDED** (`RECOMENDADO`) - ordinal severity `Recommended`. Should address (code quality, performance, best practices).
-
-- **NITPICK** (`NITPICK`) - ordinal severity `Nit`. Optional improvements (minor style, subjective). Friendly, non-pedantic tone.
-
-- **OPTIONAL** (`OPCIONAL`) - ordinal severity `Nit`. Pre-existing issue surfaced for awareness only, not introduced or worsened by this diff.
-  - Drop it entirely if it is one of the [low-value kinds](#skip-low-value-comments): formatting, linting, subjective refactors.
-
-- **QUESTION** (`PERGUNTA`) - no ordinal severity, so it passes every severity floor instead of ranking under one. Standalone: must be answered. Embedded in other tags: include inline.
-
-Why: a NITPICK with MANDATORY tone is hostile. A MANDATORY with NITPICK tone is ignored. Matching severity to tone keeps the signal honest.
-
-Why these three ranks: the ordinal tag is chosen by the finding's kind, never by a felt severity, so two reviewers tag the same finding the same way.
-
-- `Important` - code behavior is wrong or unguarded (correctness, security, data loss, contract break).
+- **IMPORTANT** (`IMPORTANTE`) - code behavior is wrong or unguarded (correctness, security, data loss, contract break). Must fix before merge. Direct, assertive tone.
   - [Why] A defect that ships or persists is the one kind of finding that must be fixed first.
 
-- `Recommended` - a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
+- **RECOMMENDED** (`RECOMENDADO`) - a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
   - [Why] Wrong text misleads the next reader and a test gap hides the next regression, though behavior is right today.
 
-- `Nit` - behavior unchanged and nothing outdated: structure, naming, duplication, readability, wording.
-  - [Why] A refactor that changes no behavior costs nothing if left undone, so it never outranks a defect.
+- **NIT** (`NIT`) - behavior unchanged and nothing outdated: structure, naming, duplication, readability, wording, performance that changes no result. Friendly, non-pedantic tone.
+  - [Why] A change that alters no behavior costs nothing if left undone, so it never outranks a defect.
+  - A pre-existing issue the diff neither introduced nor worsened is also a `NIT`, since it costs this change nothing.
+  - Drop it entirely if it is one of the [low-value kinds](#skip-low-value-comments): formatting, linting, subjective refactors.
 
-OPTIONAL joins NITPICK at `Nit` because an issue this diff neither introduced nor worsened costs this change nothing.
+- **QUESTION** (`PERGUNTA`) - no ordinal severity, so it passes every severity floor. Standalone: must be answered. Embedded in other tags: include inline.
+  - [Why] It asks for information, not work, so neither rank fits it.
+  - Ranked low, an `important` floor would drop it unanswered. Ranked high, it would reach an apply agent with no fix to make.
 
-Why QUESTION is exempt rather than ranked: it asks for information instead of naming work, so it has no cost-of-leaving-it-undone to compare.
-
-Ranking it low would let a `high` floor silently swallow a standalone question that must be answered; ranking it high would route a finding with no fix to an apply agent.
+Why: a NIT with IMPORTANT tone is hostile. An IMPORTANT with NIT tone is ignored. Matching severity to tone keeps the signal honest.
 
 ## Review in priority order - most critical first
 
@@ -126,7 +113,7 @@ Ranking it low would let a `high` floor silently swallow a standalone question t
 8. **Performance** - hot paths, Big O, I/O, memory, N+1 queries.
 9. **Security** - injection, path traversal, deserialization, authn/authz, secrets, SSRF/RCE.
 
-Why: time-boxed reviews need to surface MANDATORY issues first. If you spend the budget on NITPICK before scanning for correctness, you ship bugs.
+Why: time-boxed reviews need to surface IMPORTANT issues first. If you spend the budget on NIT before scanning for correctness, you ship bugs.
 
 ## Only review modified code
 
@@ -160,7 +147,7 @@ Why: every addition is one more copy to keep in sync with the code, and the drif
 
 **UNLESS** Wave 1's repo-wide check outputs (`static-lint.txt`, `tests-*.txt`) show that lint error or test failure landing **inside the diff**.
 
-Those become findings at MANDATORY/RECOMMENDED severity, per `references/common-preamble.md`'s "Context you have" section.
+Those become findings at IMPORTANT/RECOMMENDED severity, per `references/common-preamble.md`'s "Context you have" section.
 
 **DO** provide feedback on: typos (user-facing), misleading names, convention-breaking formatting.
 
@@ -181,15 +168,15 @@ Why: a line number lets the author jump to the exact spot, and a range tells the
 ## Action Items
 
 ### src/services/auth.ts
-- [MANDATORY] Line 42: Validate userId before query
+- [IMPORTANT] Line 42: Validate userId before query
 - [RECOMMENDED] Line 67: Extract retry logic to helper function
 
 ### src/controllers/user.ts
-- [MANDATORY] Line 23: Add input sanitization for email parameter
-- [NITPICK] Line 45: Consider more descriptive variable name
+- [IMPORTANT] Line 23: Add input sanitization for email parameter
+- [NIT] Line 45: Consider more descriptive variable name
 ```
 
-Why: file grouping minimizes context switches for the author. Priority ordering inside each file ensures MANDATORY items can't get lost among NITPICK noise.
+Why: file grouping minimizes context switches for the author. Priority ordering inside each file ensures IMPORTANT items can't get lost among NIT noise.
 
 ## Read the PR in this order
 

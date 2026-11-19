@@ -144,7 +144,7 @@ Each finding heading stamps an ordinal severity right after the number: `### N. 
 
 That is the same shape `/test-sdd` and `/refactor` emit, so `/address-verdicts` parses all three lenses identically.
 
-The reviewer still reasons in the five priority tags: `MANDATORY`, `RECOMMENDED`, `NITPICK`, `OPTIONAL`, `QUESTION`.
+The reviewer still reasons in the four priority tags: `IMPORTANT`, `RECOMMENDED`, `NIT`, `QUESTION`.
 
 The heading carries the ordinal each of those maps to, per the "Priority tags" section of `~/.claude/skills/code-review-pipeline/references/review-principles.md`, which owns that mapping.
 

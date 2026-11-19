@@ -27,7 +27,7 @@ Distinct defects that happen to share a line both stay. A null check and a unit-
 
 Keep exactly one of each duplicate set, by this order:
 
-1. Highest severity - `MANDATORY` > `RECOMMENDED` > `NITPICK` > `OPTIONAL` > `QUESTION`.
+1. Highest severity - `IMPORTANT` > `RECOMMENDED` > `NIT` > `QUESTION`.
 2. Still tied → highest `confidence`.
 3. Still tied → the one appearing first in the merged array.
 
@@ -70,15 +70,11 @@ Is `start_line..line` the tightest range that captures the problem?
 - The range is 1 line but the suggestion block replaces 3 → **widen**.
 - Range is fine as-is → **leave alone**.
 
-Constraint: the final range must be contained in `commentable-lines.txt`.
-Wave 4 drops any finding whose range falls outside it, at every severity -
-the filter reads no `severity` field, so OPTIONAL buys no exemption.
+Constraint: the final range must be contained in `commentable-lines.txt`. Wave 4 drops any finding whose range falls outside it, at every severity - the filter reads no `severity` field, so NIT buys no exemption.
 
-So an OPTIONAL finding about pre-existing code must be snapped to the closest
-commentable line in the same hunk. Left off-diff, it never reaches Wave 5.
+So a NIT finding about pre-existing code must be snapped to the closest commentable line in the same hunk. Left off-diff, it never reaches Wave 5.
 
-Do **not** adjust just for style - only when the current anchor actually
-misleads the reader about where the issue is.
+Do **not** adjust just for style - only when the current anchor actually misleads the reader about where the issue is.
 
 ---
 
