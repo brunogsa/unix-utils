@@ -13,6 +13,106 @@ from quality_metrics_functions_support import (
 )
 from quality_metrics_support import head_of, make_repo, measure_report
 
+TYPESCRIPT_DECLARATION = """\
+excluded_paths: [dist/]
+ignored_extensions: [.md, .txt, .json, .yaml, .yml, .toml]
+per_unit: [size]
+languages:
+  ts:
+    extensions: [.ts]
+    metrics: [size]
+"""
+
+# One line past the 256-line test function limit: lizard counts
+# a callback's opening line and its closing `});` with its body.
+OVER_TEST_FUNCTION_LIMIT = 257
+BODY_STATEMENTS_OVER_LIMIT = OVER_TEST_FUNCTION_LIMIT - 2
+
+
+def write_typescript_declaration(tmp_path):
+    path = tmp_path / "quality-metrics.yaml"
+    path.write_text(TYPESCRIPT_DECLARATION)
+    return path
+
+
+def spec_with_callbacks(heads):
+    """A spec whose callbacks each open with one of `heads` and
+    span 257 lines from their last head line.
+
+    Returns the text and that last head line of each callback,
+    which is the line lizard starts the function on.
+    """
+    lines = []
+    start_lines = []
+    for head in heads:
+        lines += head.split("\n")
+        start_lines.append(len(lines))
+        lines += [
+            f"  expect(total).toBe({number});" for number in range(BODY_STATEMENTS_OVER_LIMIT)
+        ]
+        lines.append("});")
+    return "\n".join(lines) + "\n", start_lines
+
+
+def measure_spec(tmp_path, text):
+    repo = make_repo(tmp_path, {"cart.spec.ts": ""})
+    (repo / "cart.spec.ts").write_text(text)
+    return measure_report(
+        repo, write_typescript_declaration(tmp_path), "--per-unit", "--files", "cart.spec.ts"
+    )
+
+
+class TestSizeOfJestCallbacks:
+    def test_should_measure_no_size_for_a_describe_callback_whatever_form_its_call_takes(
+        self, tmp_path
+    ):
+        text, _ = spec_with_callbacks([
+            "describe('cart totals', () => {",
+            'describe("cart totals", function () {',
+            "describe.each(carts)('cart %s', (cart) => {",
+            "describe.each([\n  ['empty'],\n  ['full'],\n])('cart %s', (cart) => {",
+            "describe.skip('cart totals', () => {",
+            "describe.only('cart totals', () => {",
+            "describe(\n  'cart totals when the coupon expired before checkout',\n  () => {",
+            "describe(\n  'cart totals when the coupon expired before checkout', () => {",
+        ])
+
+        report = measure_spec(tmp_path, text)
+
+        assert [
+            item["line"] for item in report["measurements"]
+            if item["metric"] == "size" and item["scope"] == "function"
+        ] == []
+
+    def test_should_still_flag_an_it_a_test_a_hook_and_a_helper_over_256_lines_inside_a_describe(
+        self, tmp_path
+    ):
+        cases, start_lines = spec_with_callbacks([
+            "  it('sums every line', () => {",
+            "  test('sums every line', async () => {",
+            "  it(\n    'sums every line when the coupon expired before checkout',\n    async () => {",
+            "  beforeEach(() => {",
+            "  const buildCart = () => {",
+        ])
+        describe_line = "describe('cart totals', () => {\n"
+
+        report = measure_spec(tmp_path, describe_line + cases + "});\n")
+
+        assert sorted(
+            (item["line"], item["value"], item["limit"]) for item in report["violations"]
+            if item["scope"] == "function"
+        ) == [(line + 1, OVER_TEST_FUNCTION_LIMIT, 256) for line in start_lines]
+
+    def test_should_count_a_describe_callback_lines_in_the_spec_file_length(self, tmp_path):
+        text, _ = spec_with_callbacks(["describe('cart totals', () => {"])
+
+        report = measure_spec(tmp_path, text)
+
+        assert [
+            (item["value"], item["limit"]) for item in report["measurements"]
+            if item["scope"] == "file"
+        ] == [(OVER_TEST_FUNCTION_LIMIT, 2048)]
+
 
 class TestSizeLimits:
     def test_should_pass_64_lines_and_5_parameters_and_flag_65_lines_and_6_parameters(

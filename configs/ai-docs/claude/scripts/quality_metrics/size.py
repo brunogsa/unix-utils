@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 from quality_metrics.declaration import is_test_file
+from quality_metrics.describe_callbacks import describe_callback_start_lines
 from quality_metrics.functions import (
     BASH,
     measurement,
@@ -28,9 +29,13 @@ FILE_LINES_LIMIT = 512
 # already cover what hurts in tests.
 TEST_FILE_LINES_LIMIT = 2048
 
-# A test file's function, such as a jest `describe` callback,
-# holds every case it groups, so it runs far past a code
-# function.
+# A test file's function, such as a jest `it` callback or a
+# fixture builder, sets up more data than a code function.
+#
+# A jest or vitest `describe` callback is not measured at all.
+# It spans every case it groups, a whole spec for a root
+# describe, while the test file limit and each case's own limit
+# already bound it.
 TEST_FUNCTION_LINES_LIMIT = 256
 
 # HTML and CSS have no function syntax: only file length
@@ -78,9 +83,15 @@ def function_lines_limit_for(target):
 
 def _function_length_measurements(target):
     limit = function_lines_limit_for(target)
+    functions = touched_functions(target)
+    if _is_test_target(target):
+        describe_lines = describe_callback_start_lines(target.path.read_text())
+        functions = [
+            function for function in functions if function.start not in describe_lines
+        ]
     return [
         measurement(target, "size", function.nloc, limit, function)
-        for function in touched_functions(target)
+        for function in functions
     ]
 
 
