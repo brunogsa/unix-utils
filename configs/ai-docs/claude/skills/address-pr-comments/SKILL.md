@@ -38,11 +38,11 @@ One live PR on the current repo's GitHub remote, self-comments included (labeled
 
 ## Execution (Hybrid)
 
-Subagents can't post replies, commit, or push (permission UIs live in main). Main runs every step except two drafts: step 3's read-only fetch and clustering goes to a background subagent returning only the proposal block, and step 6's plan to a Plan subagent that main then checks.
+Subagents can't post replies, commit, or push (permission UIs live in main). Main runs every step except two: step 3's read-only fetch and clustering (a background subagent returning only the proposal block) and step 6's plan (a Plan subagent main checks).
 
 If step 3 reports zero candidate comments, stop before step 4.
 
-Once step 5's debate closes the run asks the user nothing (they may be away): a rule below decides every later fork.
+After step 5's debate the run asks nothing (the user may be away); a rule below decides each later fork.
 
 ## Run-state file + TaskList state
 
@@ -52,15 +52,15 @@ Persist as produced, never at the end: pre-flight answers, then each cluster's t
 
 When the repo-green gate is on, also persist its baseline and final verdict - never log content - per `references/opt-in-gates.md`.
 
-Step 4 creates the TaskList. Put machine-checkable state (`action`, `commit_sha`, `status`, `kind`) in each task's `metadata`; keep narrative rationale in the run-state file.
+Put machine-checkable state (`action`, `commit_sha`, `status`, `kind`) in each step 4 task's `metadata`; keep narrative rationale in the run-state file.
 
 ## Step 0: Pre-flight interview (main - before any other step)
 
-Ask via `AskUserQuestion` up to 6 candidate questions (branch switch, dirty tree, baseline, checker cmd, green gate, tails) - only those whose condition holds, never freeform chat. One call holds 4, so more than 4 take a second call. Probes, conditions, wording, options, batching: [`references/preflight-interview.md`](references/preflight-interview.md) - load it now.
+Ask via `AskUserQuestion` up to 6 candidate questions (branch switch, dirty tree, baseline, checker cmd, green gate, tails) - only those whose condition holds, never freeform chat; past 4, use a second call. Probes, conditions, wording, options, batching: [`references/preflight-interview.md`](references/preflight-interview.md) - load it now.
 
 ## Step 1: Validate preconditions (main)
 
-Run 1a-1d in order, fail-fast on the first failure (1c only when step 0 opted in). On a failure, abort with the suggested fix. The one recovery is the branch switch the user approved in step 0.
+Run 1a-1d in order (1c only when step 0 opted in); on the first failure, abort with the suggested fix. The one recovery is the branch switch the user approved in step 0.
 
 ### 1a. Clean working tree
 
@@ -248,7 +248,10 @@ PR <n> address summary
 - Fix verification: <n> threads checked -> <n> solved, <n> fixed after review (<SHA list>), <n> fix failed (<thread URL list>)
 - Reply failures: <target URL + unposted reply text, or none>
 - Open threads remaining for you to resolve: <link to PR's "Files changed">
+- Stack merged forward: <~/.claude/scripts/check-stack-merged-forward.py <n> summary, or "not stacked">
 ```
+
+The run never merges; that line only reports the gap.
 
 When step 7's repo-green gate ran, append its verdict (`GREEN` / `GREEN-WITH-EXCEPTIONS` + Scout/Unclassifiable lists / `HALT` + surviving red). When step 9b ran, append its two report paths and top findings.
 
