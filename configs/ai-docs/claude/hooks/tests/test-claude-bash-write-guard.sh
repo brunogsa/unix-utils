@@ -373,9 +373,69 @@ it_should_allow_cat_piping_files_that_pass_the_format_rules_into_write_atomicall
   assert_eq "should allow cat piping files that pass the markdown format rules into write-atomically.py onto a markdown file inside the repo" "0" "$HOOK_EXIT"
 }
 
-it_should_allow_write_atomically_restoring_a_file_from_a_stdin_redirect() {
+it_should_allow_write_atomically_reading_stdin_from_a_file_that_passes_the_format_rules() {
   run_hook "$HOME/.claude/scripts/write-atomically.py README.md < $outside_dir/batch.md"
-  assert_eq "should allow write-atomically.py writing a repo markdown file from a stdin redirect, which it does not check" "0" "$HOOK_EXIT"
+  assert_eq "should allow write-atomically.py writing a repo markdown file from a stdin redirect of a file that passes the format rules" "0" "$HOOK_EXIT"
+}
+
+it_should_block_write_atomically_reading_stdin_from_a_file_that_breaks_the_format_rules() {
+  run_hook "$HOME/.claude/scripts/write-atomically.py docs/verdict.md < $scratch_dir/findings.md"
+  assert_eq "should block write-atomically.py writing a repo markdown file from a stdin redirect of a file with hard-wrapped, gap-less bullets" "2" "$HOOK_EXIT"
+}
+
+it_should_block_write_atomically_reading_stdin_from_an_attached_redirect_of_a_file_that_breaks_the_format_rules() {
+  run_hook "$HOME/.claude/scripts/write-atomically.py docs/verdict.md <$scratch_dir/findings.md"
+  assert_eq "should block write-atomically.py with an attached <file redirect of a file with hard-wrapped, gap-less bullets" "2" "$HOOK_EXIT"
+}
+
+it_should_target_the_path_after_a_leading_stdin_redirect() {
+  run_hook "$HOME/.claude/scripts/write-atomically.py < $scratch_dir/findings.md docs/verdict.md"
+  assert_eq "should read docs/verdict.md, not the redirect source, as the write-atomically.py target when < comes first" "2" "$HOOK_EXIT"
+}
+
+it_should_block_write_atomically_reading_stdin_from_a_missing_file() {
+  run_hook "$HOME/.claude/scripts/write-atomically.py docs/verdict.md < $outside_dir/missing.md"
+  assert_eq "should block write-atomically.py onto a repo markdown file from a stdin redirect of a file that does not exist, which cannot be checked" "2" "$HOOK_EXIT"
+}
+
+it_should_block_echo_piped_into_write_atomically_onto_a_repo_markdown_file() {
+  run_hook "echo hi | $HOME/.claude/scripts/write-atomically.py docs/verdict.md"
+  assert_eq "should block echo piped into write-atomically.py onto a repo markdown file, since the typed text is unchecked" "2" "$HOOK_EXIT"
+}
+
+it_should_block_a_heredoc_into_write_atomically_onto_a_repo_markdown_file() {
+  run_hook "$(printf '%s/.claude/scripts/write-atomically.py docs/verdict.md <<%s\nsome prose\nEOF\n' "$HOME" "'EOF'")"
+  assert_eq "should block a heredoc fed to write-atomically.py onto a repo markdown file" "2" "$HOOK_EXIT"
+}
+
+it_should_block_a_here_string_into_write_atomically_onto_a_repo_markdown_file() {
+  run_hook "$HOME/.claude/scripts/write-atomically.py docs/verdict.md <<< 'some prose'"
+  assert_eq "should block a here-string fed to write-atomically.py onto a repo markdown file" "2" "$HOOK_EXIT"
+}
+
+it_should_block_a_filter_between_cat_and_write_atomically_onto_a_repo_markdown_file() {
+  run_hook "cat README.md | grep x | $HOME/.claude/scripts/write-atomically.py docs/verdict.md"
+  assert_eq "should block a grep filter between cat and write-atomically.py, since the filter can change the text" "2" "$HOOK_EXIT"
+}
+
+it_should_block_write_atomically_with_no_stdin_onto_a_repo_markdown_file() {
+  run_hook "$HOME/.claude/scripts/write-atomically.py docs/verdict.md"
+  assert_eq "should block write-atomically.py with no visible stdin onto a repo markdown file" "2" "$HOOK_EXIT"
+}
+
+it_should_allow_echo_piped_into_write_atomically_onto_a_scratch_file() {
+  run_hook "echo hi | $HOME/.claude/scripts/write-atomically.py /tmp/x.md"
+  assert_eq "should allow echo piped into write-atomically.py onto a /tmp markdown file" "0" "$HOOK_EXIT"
+}
+
+it_should_allow_echo_piped_into_write_atomically_onto_a_gitignored_markdown_file() {
+  run_hook "echo hi | $HOME/.claude/scripts/write-atomically.py build/x.md"
+  assert_eq "should allow echo piped into write-atomically.py onto a git-ignored markdown file" "0" "$HOOK_EXIT"
+}
+
+it_should_allow_a_command_output_piped_into_write_atomically_onto_a_diff_file() {
+  run_hook "git diff | $HOME/.claude/scripts/write-atomically.py split.diff"
+  assert_eq "should allow git diff piped into write-atomically.py onto a .diff file, an extension no checker covers" "0" "$HOOK_EXIT"
 }
 
 # why: tasklist.md holds verbatim TaskGet text no edit may fix,
@@ -854,7 +914,19 @@ it_should_block_a_copy_through_cat_with_a_rewritten_search_path
 it_should_block_copying_a_scratch_file_whose_text_breaks_the_destinations_format_rules
 it_should_block_cat_piping_a_hard_wrapped_finding_file_into_write_atomically_onto_a_repo_markdown_file
 it_should_allow_cat_piping_files_that_pass_the_format_rules_into_write_atomically
-it_should_allow_write_atomically_restoring_a_file_from_a_stdin_redirect
+it_should_allow_write_atomically_reading_stdin_from_a_file_that_passes_the_format_rules
+it_should_block_write_atomically_reading_stdin_from_a_file_that_breaks_the_format_rules
+it_should_block_write_atomically_reading_stdin_from_an_attached_redirect_of_a_file_that_breaks_the_format_rules
+it_should_target_the_path_after_a_leading_stdin_redirect
+it_should_block_write_atomically_reading_stdin_from_a_missing_file
+it_should_block_echo_piped_into_write_atomically_onto_a_repo_markdown_file
+it_should_block_a_heredoc_into_write_atomically_onto_a_repo_markdown_file
+it_should_block_a_here_string_into_write_atomically_onto_a_repo_markdown_file
+it_should_block_a_filter_between_cat_and_write_atomically_onto_a_repo_markdown_file
+it_should_block_write_atomically_with_no_stdin_onto_a_repo_markdown_file
+it_should_allow_echo_piped_into_write_atomically_onto_a_scratch_file
+it_should_allow_echo_piped_into_write_atomically_onto_a_gitignored_markdown_file
+it_should_allow_a_command_output_piped_into_write_atomically_onto_a_diff_file
 it_should_allow_copying_a_scratch_file_that_breaks_the_format_rules_onto_a_tasklist
 it_should_allow_cp_copying_a_scratch_file_that_breaks_the_format_rules_over_a_tracked_markdown_file
 it_should_block_mv_moving_a_scratch_file_that_breaks_the_format_rules_over_a_tracked_markdown_file

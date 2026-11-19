@@ -67,12 +67,17 @@
 #
 # A heredoc, a pipe, `-` stdin or a `cat` flag still blocks.
 #
-# Such a `cat` piped into `write-atomically.py <path>` is the
-# same copy onto <path>, so it gets the same source check.
+# Such a `cat` piped into `write-atomically.py <path>`, or a
+# `< file` redirect into it, is the same copy onto <path>, so it
+# gets the same source check.
 #
 # quality-gate assembles its verdict that way from /tmp files
-# no checker saw. Any other stdin of write-atomically.py fails
-# open.
+# no checker saw.
+#
+# Any other stdin of write-atomically.py onto a guarded path
+# blocks: typed text (echo, a heredoc, a here-string), a
+# filtered pipe, a missing redirect source, or no visible stdin
+# at all cannot be checked.
 #
 # A bare system `cp`, `mv` or `install` into a guarded path
 # gets the same check: each literal source must pass the
@@ -702,13 +707,54 @@ def copied_source_paths(exe, tokens, cwd, is_piped_into):
     return paths
 
 
-def atomic_write_target(exe, tokens):
-    """The path a write-atomically.py segment writes its stdin to, else None."""
+STDIN_REDIRECT = re.compile(r'^0?<(<{0,2})(.*)$')
+
+AtomicWrite = collections.namedtuple('AtomicWrite', 'target stdin_files has_typed_stdin')
+
+
+def atomic_write(exe, tokens):
+    """The AtomicWrite of a write-atomically.py segment: its target, its `<file` stdin sources and whether a heredoc or here-string types its stdin; None for any other segment."""
     if exe != ATOMIC_WRITER:
         return None
     executable_indexes = [index for index, token in enumerate(tokens) if os.path.basename(token) == exe]
-    arguments = positional_arguments(tokens[executable_indexes[0] + 1:])
-    return arguments[0] if arguments else None
+    arguments = without_redirects(tokens[executable_indexes[0] + 1:])
+    operands = []
+    stdin_files = []
+    has_typed_stdin = False
+    index = 0
+    while index < len(arguments):
+        token = arguments[index]
+        index += 1
+        match = STDIN_REDIRECT.match(token)
+        if not match:
+            if not token.startswith('-') or token == '-':
+                operands.append(token)
+            continue
+        # why: a bare `<` or `<<<` takes its operand from the next
+        # token; an attached one carries it.
+        operand = match.group(2)
+        if not operand and index < len(arguments):
+            operand = arguments[index]
+            index += 1
+        if match.group(1):
+            has_typed_stdin = True
+        else:
+            stdin_files.append(operand)
+    return AtomicWrite(operands[0] if operands else None, stdin_files, has_typed_stdin)
+
+
+def atomic_stdin_sources(write, cwd, upstream_cat_sources):
+    """The absolute source paths whose text write-atomically.py reads, or None when its stdin holds text no checker can read."""
+    # why: unlike a bare `cat` copy, the writer's stdin may be
+    # typed (echo, a heredoc, a here-string), generated, filtered,
+    # or absent; only a literal existing `<file`, or a bare `cat`
+    # of such files piped in, has a source the guard can check.
+    if write.has_typed_stdin:
+        return None
+    if write.stdin_files:
+        paths = [literal_existing_file(cwd, source) for source in write.stdin_files]
+        return None if None in paths else paths
+    return upstream_cat_sources
 
 
 def is_system_executable(token, name):
@@ -1098,9 +1144,10 @@ for segment, is_piped_into in segments:
     previous_cat_sources = sources
     for target in write_targets(exe, tokens, cwd):
         record_write(block_reason(cwd, target), sources)
-    target = atomic_write_target(exe, tokens)
-    if target and upstream_cat_sources is not None:
-        record_write(block_reason(cwd, target), upstream_cat_sources)
+    write = atomic_write(exe, tokens)
+    if write and write.target:
+        record_write(block_reason(cwd, write.target),
+                     atomic_stdin_sources(write, cwd, upstream_cat_sources))
     for target, source, is_directory in copy_destinations(exe, tokens, cwd):
         if is_directory:
             record_directory_copy(guarded_tree_path(cwd, target))
