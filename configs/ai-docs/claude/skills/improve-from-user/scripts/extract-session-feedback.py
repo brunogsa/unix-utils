@@ -2,7 +2,7 @@
 """Recover compaction-proof feedback from a Claude Code session
 transcript.
 
-Mode A of the improve-from-user skill used to
+The session-sweep mode of the improve-from-user skill used to
 "review the conversation history" - i.e. Claude's in-context
 memory. Compaction thins that memory to a summary, so verbatim
 user corrections from earlier in the session are gone by the
