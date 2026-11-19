@@ -19,13 +19,15 @@ user turns intact.
 
 This script reads that file and emits two things:
   1. verbatim user turns  - each with a one-line note of what
-     Claude did next
+     Claude did next. A turn is typed prose, or an
+     AskUserQuestion answer that corrects Claude (a pick other
+     than the (Recommended) option, free text, or notes)
   2. compaction boundaries - marked inline so you see where
      memory was thinned
 
 Scope: a multi-session sweep, not a single file. Every
 transcript whose mtime falls in the --since window AND holds
->= 2 real user turns qualifies; the running session's own
+>= 2 such turns qualifies; the running session's own
 transcript is always excluded, even when it qualifies.
 
 Usage:
@@ -49,6 +51,7 @@ import glob
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -59,6 +62,20 @@ USER_TURN_CHAR_CAP = 6000
 
 # Chars of the following assistant text to show as context.
 NEXT_TEXT_HEAD = 200
+
+ASK_TOOL_NAME = "AskUserQuestion"
+RECOMMENDED_LABEL_SUFFIX = "(Recommended)"
+
+# First line of a turn body that holds an AskUserQuestion answer
+# instead of typed prose.
+ASK_ANSWER_MARKER = "[AskUserQuestion answer]"
+
+# What follows the last answer in a result's text: the closing
+# quote, then a fixed instruction sentence; or, between two
+# answers, the closing quote and a comma.
+ASK_RESULT_CLOSING = re.compile(
+    r'"(?:,\s*|\.\s+(?:You can now continue|Read the answers carefully).*)?\Z', re.DOTALL
+)
 
 
 def die(msg, code=2) -> NoReturn:
@@ -86,6 +103,136 @@ def is_real_user_prose(d):
     return True
 
 
+def remember_ask_questions(d, questions_by_tool_use_id):
+    """Record the questions of an assistant AskUserQuestion
+    tool_use under its id, so the user's tool_result answering
+    it can be matched back to the questions and options."""
+    if d.get("type") != "assistant":
+        return
+    content = d.get("message", {}).get("content")
+    if not isinstance(content, list):
+        return
+    for block in content:
+        if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == ASK_TOOL_NAME:
+            questions = (block.get("input") or {}).get("questions")
+            questions_by_tool_use_id[block.get("id")] = questions if isinstance(questions, list) else []
+
+
+def _split_answer_and_notes(body):
+    """Split one answer's text into (answer, notes).
+
+    Older results append ` selected preview:<text>` and
+    ` notes: <text>` after the picked label.
+    """
+    before_notes, _, notes = body.partition(" notes: ")
+    answer = before_notes.split(" selected preview:")[0]
+    return answer.strip(), notes.strip()
+
+
+def _answers_from_result_text(text, questions):
+    """Read (answers, notes) from the result's text, for older
+    transcripts whose user record has no structured
+    toolUseResult.
+
+    The known question texts locate each `"<question>"="`
+    marker, so the answer text itself is never parsed for
+    quotes.
+    """
+    markers = []
+    for question in questions:
+        marker = f'"{question.get("question", "")}"="'
+        index = text.find(marker)
+        if index != -1:
+            markers.append((index, question["question"], index + len(marker)))
+    markers.sort()
+
+    answers, notes = {}, {}
+    for position, (_, question, begin) in enumerate(markers):
+        end = markers[position + 1][0] if position + 1 < len(markers) else len(text)
+        region = text[begin:end]
+        closing = ASK_RESULT_CLOSING.search(region)
+        body = region[: closing.start()] if closing else region
+        answers[question], notes[question] = _split_answer_and_notes(body)
+    return answers, notes
+
+
+def _read_ask_answers(block, tool_use_result, questions):
+    """Return (answers, notes), each keyed by question text,
+    from the structured toolUseResult when present, else from
+    the result text."""
+    if isinstance(tool_use_result, dict) and isinstance(tool_use_result.get("answers"), dict):
+        annotations = tool_use_result.get("annotations") or {}
+        notes = {q: a.get("notes", "") for q, a in annotations.items() if isinstance(a, dict)}
+        return tool_use_result["answers"], notes
+    text = block.get("content")
+    return _answers_from_result_text(text, questions) if isinstance(text, str) else ({}, {})
+
+
+def _render_corrected_question(question, answer, notes):
+    labels = [str(option.get("label", "")) for option in question.get("options", [])]
+    lines = [
+        f"QUESTION: {question['question']}",
+        f"OPTIONS: {' | '.join(labels)}",
+        f"ANSWER: {answer}",
+    ]
+    if notes:
+        lines.append(f"NOTES: {notes}")
+    return "\n".join(lines)
+
+
+def _is_correction(question, answers, notes):
+    """True when the user answered question with anything but
+    its (Recommended) label, or attached notes to the answer."""
+    text = question.get("question", "")
+    if text not in answers:
+        return False
+    recommended = {
+        option.get("label")
+        for option in question.get("options", [])
+        if str(option.get("label", "")).endswith(RECOMMENDED_LABEL_SUFFIX)
+    }
+    return answers[text] not in recommended or bool(notes.get(text))
+
+
+def ask_correction_text(d, questions_by_tool_use_id):
+    """Text of an AskUserQuestion answer that corrects the
+    assistant, else None.
+
+    An answer corrects when the user picked a label not marked
+    (Recommended), typed free text, or attached notes. A
+    question with no (Recommended) option counts every answer
+    as a correction. A rejected tool use is no answer.
+    """
+    if d.get("type") != "user" or d.get("isMeta"):
+        return None
+    content = d.get("message", {}).get("content")
+    if not isinstance(content, list):
+        return None
+    for block in content:
+        if not isinstance(block, dict) or block.get("type") != "tool_result" or block.get("is_error"):
+            continue
+        questions = questions_by_tool_use_id.get(block.get("tool_use_id"))
+        if not questions:
+            continue
+        answers, notes = _read_ask_answers(block, d.get("toolUseResult"), questions)
+        corrected = [
+            _render_corrected_question(question, answers[question["question"]], notes.get(question["question"], ""))
+            for question in questions
+            if _is_correction(question, answers, notes)
+        ]
+        if corrected:
+            return ASK_ANSWER_MARKER + "\n" + "\n\n".join(corrected)
+    return None
+
+
+def feedback_turn_text(d, questions_by_tool_use_id):
+    """Text of a record that is user feedback - a real prose
+    turn or a correcting AskUserQuestion answer - else None."""
+    if is_real_user_prose(d):
+        return d["message"]["content"].strip()
+    return ask_correction_text(d, questions_by_tool_use_id)
+
+
 def assistant_parts(d):
     """Return (text, [tool names]) for an assistant message."""
     content = d.get("message", {}).get("content")
@@ -111,32 +258,41 @@ def one_line(text, cap):
     return collapsed[:cap] + ("…" if len(collapsed) > cap else "")
 
 
-def _real_user_turn_texts(path):
-    """Yield each real user prose turn's stripped text content
-    from path.
-
-    Shared by count_real_user_turns and survey() so the
-    JSONL-parse loop and the is_real_user_prose filter live in
-    exactly one place. A malformed trailing line (a
-    live-appending transcript's partial write) is skipped,
-    matching the pre-existing behavior this sweep preserves.
-    """
+def _transcript_records(path):
+    """Yield (line number, parsed record) for each JSONL line
+    of path, skipping blank and malformed lines."""
     with open(path, encoding="utf-8") as fh:
-        for raw in fh:
+        for lineno, raw in enumerate(fh, 1):
             raw = raw.strip()
             if not raw:
                 continue
             try:
-                d = json.loads(raw)
+                yield lineno, json.loads(raw)
             except json.JSONDecodeError:
                 continue
-            if is_real_user_prose(d):
-                yield d["message"]["content"].strip()
+
+
+def _real_user_turn_texts(path):
+    """Yield each feedback turn's text from path: a real user
+    prose turn, or a correcting AskUserQuestion answer.
+
+    Shared by count_real_user_turns and survey() so the
+    JSONL-parse loop and the feedback filter live in exactly
+    one place. A malformed trailing line (a live-appending
+    transcript's partial write) is skipped, matching the
+    pre-existing behavior this sweep preserves.
+    """
+    ask_questions = {}
+    for _, d in _transcript_records(path):
+        remember_ask_questions(d, ask_questions)
+        text = feedback_turn_text(d, ask_questions)
+        if text is not None:
+            yield text
 
 
 def count_real_user_turns(path):
-    """Count path's real user prose turns (see
-    is_real_user_prose)."""
+    """Count path's feedback turns: prose turns plus
+    correcting AskUserQuestion answers."""
     return sum(1 for _ in _real_user_turn_texts(path))
 
 
@@ -192,6 +348,17 @@ def survey(qualifying, extract_text):
     }
 
 
+def _attach_assistant_burst(turn, d):
+    """Add the tools and first text of assistant message d to
+    the user turn it answers."""
+    text, tools = assistant_parts(d)
+    for tool in tools:
+        if tool not in turn["tools"]:
+            turn["tools"].append(tool)
+    if not turn["next_text"] and text:
+        turn["next_text"] = text
+
+
 def parse_transcript(path):
     """Parse one transcript into (turns, boundaries).
 
@@ -212,42 +379,32 @@ def parse_transcript(path):
     # The user turn currently collecting its "next action".
     current = None
 
-    with open(path, encoding="utf-8") as fh:
-        for lineno, raw in enumerate(fh, 1):
-            raw = raw.strip()
-            if not raw:
-                continue
-            try:
-                d = json.loads(raw)
-            except json.JSONDecodeError:
-                continue
+    # AskUserQuestion questions, by the id of their tool_use.
+    ask_questions = {}
 
-            if d.get("type") == "system" and d.get("subtype") == "compact_boundary":
-                boundaries.append(lineno)
-                if current is not None:
-                    current["boundaries_after"].append(lineno)
-                continue
+    for lineno, d in _transcript_records(path):
+        if d.get("type") == "system" and d.get("subtype") == "compact_boundary":
+            boundaries.append(lineno)
+            if current is not None:
+                current["boundaries_after"].append(lineno)
+            continue
 
-            if is_real_user_prose(d):
-                current = {
-                    "ts": d.get("timestamp", ""),
-                    "line": lineno,
-                    "text": d["message"]["content"].strip(),
-                    "tools": [],
-                    "next_text": "",
-                    "boundaries_after": [],
-                }
-                turns.append(current)
-                continue
+        remember_ask_questions(d, ask_questions)
+        text = feedback_turn_text(d, ask_questions)
+        if text is not None:
+            current = {
+                "ts": d.get("timestamp", ""),
+                "line": lineno,
+                "text": text,
+                "tools": [],
+                "next_text": "",
+                "boundaries_after": [],
+            }
+            turns.append(current)
+            continue
 
-            if d.get("type") == "assistant":
-                text, tools = assistant_parts(d)
-                if current is not None:
-                    for t in tools:
-                        if t not in current["tools"]:
-                            current["tools"].append(t)
-                    if not current["next_text"] and text:
-                        current["next_text"] = text
+        if d.get("type") == "assistant" and current is not None:
+            _attach_assistant_burst(current, d)
 
     return turns, boundaries
 

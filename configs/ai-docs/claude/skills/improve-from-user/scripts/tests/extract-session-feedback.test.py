@@ -294,6 +294,213 @@ class TestCornerCases:
         assert "task-notification" not in result.stdout
 
 
+RETRY_QUESTION = {
+    "question": "Should a failed school sync be retried automatically?",
+    "header": "Retry",
+    "multiSelect": False,
+    "options": [
+        {"label": "Retry once (Recommended)", "description": "One more attempt, then an error callback."},
+        {"label": "Never retry", "description": "Report the first failure straight away."},
+    ],
+}
+
+LOGGING_QUESTION = {
+    "question": "Where should the sync failure be logged?",
+    "header": "Logging",
+    "multiSelect": False,
+    "options": [
+        {"label": "Controller (Recommended)", "description": "The controller owns the log line."},
+        {"label": "Use case", "description": "The use case logs where it fails."},
+    ],
+}
+
+UNRANKED_QUESTION = {
+    "question": "Which brand should the first release cover?",
+    "header": "Brand",
+    "multiSelect": False,
+    "options": [
+        {"label": "Pleno", "description": "The smaller catalog."},
+        {"label": "Sistema Ari de Sa", "description": "The larger catalog."},
+    ],
+}
+
+ASK_TOOL_USE_ID = "toolu_01AskRetryQuestion"
+ASK_RESULT_TIMESTAMP = "2026-01-01T00:05:00"
+REJECTED_TOOL_USE_TEXT = (
+    "The user doesn't want to proceed with this tool use. The tool use was rejected "
+    "(eg. if it was a file edit, the new_string was NOT written to the file). "
+    "STOP what you are doing and wait for the user to tell you how to proceed."
+)
+
+
+def _ask_question_line(questions):
+    block = {"type": "tool_use", "id": ASK_TOOL_USE_ID, "name": "AskUserQuestion", "input": {"questions": questions}}
+    return json.dumps({"type": "assistant", "message": {"content": [block]}})
+
+
+def _ask_answer_line(questions, answers, notes_by_question=None, with_structured_result=True):
+    answer_text = ", ".join(f'"{question}"="{answer}"' for question, answer in answers.items())
+    block = {
+        "type": "tool_result",
+        "tool_use_id": ASK_TOOL_USE_ID,
+        "content": f"The user answered: {answer_text}. You can now continue with these answers in mind.",
+    }
+    record = {"type": "user", "timestamp": ASK_RESULT_TIMESTAMP, "message": {"content": [block]}}
+    if with_structured_result:
+        annotations = {question: {"notes": notes} for question, notes in (notes_by_question or {}).items()}
+        record["toolUseResult"] = {"questions": [], "answers": answers, "annotations": annotations}
+    return json.dumps(record)
+
+
+def _ask_rejection_line():
+    block = {"type": "tool_result", "tool_use_id": ASK_TOOL_USE_ID, "is_error": True, "content": REJECTED_TOOL_USE_TEXT}
+    return json.dumps(
+        {
+            "type": "user",
+            "timestamp": ASK_RESULT_TIMESTAMP,
+            "message": {"content": [block]},
+            "toolUseResult": "User rejected tool use",
+        }
+    )
+
+
+def _session_with_ask(tmp_path, ask_lines, prose_turns=2):
+    lines = _two_turn_lines("first real user correction about retries", "second real user correction about retries")[: prose_turns * 2]
+    _write_transcript(tmp_path / "interview.jsonl", lines + ask_lines, seconds_ago=DAY)
+    return _run_script(["--since", "7", "--project-dirs", str(tmp_path)]).stdout
+
+
+class TestAskUserQuestionAnswers:
+    def test_should_emit_an_answer_that_picks_an_option_other_than_the_recommended_one(self, tmp_path):
+        stdout = _session_with_ask(
+            tmp_path,
+            [_ask_question_line([RETRY_QUESTION]), _ask_answer_line([RETRY_QUESTION], {RETRY_QUESTION["question"]: "Never retry"})],
+        )
+
+        assert "[AskUserQuestion answer]" in stdout
+        assert RETRY_QUESTION["question"] in stdout
+        assert "Retry once (Recommended)" in stdout
+        assert "ANSWER: Never retry" in stdout
+
+    def test_should_head_the_emitted_answer_with_the_timestamp_of_the_answer_turn(self, tmp_path):
+        stdout = _session_with_ask(
+            tmp_path,
+            [_ask_question_line([RETRY_QUESTION]), _ask_answer_line([RETRY_QUESTION], {RETRY_QUESTION["question"]: "Never retry"})],
+        )
+
+        assert f"#### turn @ {ASK_RESULT_TIMESTAMP}" in stdout
+
+    def test_should_emit_a_typed_free_text_answer_that_matches_none_of_the_options(self, tmp_path):
+        typed_answer = "Retry three times with backoff, the ERP is flaky on Mondays"
+        stdout = _session_with_ask(
+            tmp_path,
+            [_ask_question_line([RETRY_QUESTION]), _ask_answer_line([RETRY_QUESTION], {RETRY_QUESTION["question"]: typed_answer})],
+        )
+
+        assert f"ANSWER: {typed_answer}" in stdout
+
+    def test_should_emit_a_recommended_answer_that_carries_notes_with_the_notes_verbatim(self, tmp_path):
+        notes = "Retry once, but only for timeouts, never for validation errors"
+        stdout = _session_with_ask(
+            tmp_path,
+            [
+                _ask_question_line([RETRY_QUESTION]),
+                _ask_answer_line(
+                    [RETRY_QUESTION],
+                    {RETRY_QUESTION["question"]: "Retry once (Recommended)"},
+                    notes_by_question={RETRY_QUESTION["question"]: notes},
+                ),
+            ],
+        )
+
+        assert f"NOTES: {notes}" in stdout
+
+    def test_should_list_only_the_corrected_questions_when_one_call_mixes_recommended_and_other_picks(self, tmp_path):
+        questions = [RETRY_QUESTION, LOGGING_QUESTION]
+        stdout = _session_with_ask(
+            tmp_path,
+            [
+                _ask_question_line(questions),
+                _ask_answer_line(
+                    questions,
+                    {RETRY_QUESTION["question"]: "Retry once (Recommended)", LOGGING_QUESTION["question"]: "Use case"},
+                ),
+            ],
+        )
+
+        assert LOGGING_QUESTION["question"] in stdout
+        assert RETRY_QUESTION["question"] not in stdout
+
+    def test_should_emit_any_answer_when_the_question_offers_no_recommended_option(self, tmp_path):
+        stdout = _session_with_ask(
+            tmp_path,
+            [_ask_question_line([UNRANKED_QUESTION]), _ask_answer_line([UNRANKED_QUESTION], {UNRANKED_QUESTION["question"]: "Pleno"})],
+        )
+
+        assert "ANSWER: Pleno" in stdout
+
+    def test_should_read_the_answer_from_the_result_text_when_the_result_has_no_structured_answers(self, tmp_path):
+        stdout = _session_with_ask(
+            tmp_path,
+            [
+                _ask_question_line([RETRY_QUESTION]),
+                _ask_answer_line([RETRY_QUESTION], {RETRY_QUESTION["question"]: "Never retry"}, with_structured_result=False),
+            ],
+        )
+
+        assert "ANSWER: Never retry" in stdout
+
+    def test_should_leave_out_an_answer_where_every_question_picked_the_recommended_option_without_notes(self, tmp_path):
+        questions = [RETRY_QUESTION, LOGGING_QUESTION]
+        stdout = _session_with_ask(
+            tmp_path,
+            [
+                _ask_question_line(questions),
+                _ask_answer_line(
+                    questions,
+                    {RETRY_QUESTION["question"]: "Retry once (Recommended)", LOGGING_QUESTION["question"]: "Controller (Recommended)"},
+                ),
+            ],
+        )
+
+        assert "[AskUserQuestion answer]" not in stdout
+
+    def test_should_emit_nothing_when_the_user_rejected_the_question(self, tmp_path):
+        stdout = _session_with_ask(tmp_path, [_ask_question_line([RETRY_QUESTION]), _ask_rejection_line()])
+
+        assert "[AskUserQuestion answer]" not in stdout
+        assert "doesn't want to proceed" not in stdout
+
+
+class TestAskUserQuestionAnswersCountTowardTheTwoTurnFilter:
+    def test_should_select_a_transcript_with_one_prose_turn_and_one_corrected_answer(self, tmp_path):
+        stdout = _session_with_ask(
+            tmp_path,
+            [_ask_question_line([RETRY_QUESTION]), _ask_answer_line([RETRY_QUESTION], {RETRY_QUESTION["question"]: "Never retry"})],
+            prose_turns=1,
+        )
+
+        assert "interview.jsonl" in stdout
+        assert "1 files · 2 real user turns" in stdout
+
+    def test_should_skip_a_transcript_whose_only_other_turn_is_an_all_recommended_answer(self, tmp_path):
+        stdout = _session_with_ask(
+            tmp_path,
+            [
+                _ask_question_line([RETRY_QUESTION]),
+                _ask_answer_line([RETRY_QUESTION], {RETRY_QUESTION["question"]: "Retry once (Recommended)"}),
+            ],
+            prose_turns=1,
+        )
+
+        assert "interview.jsonl" not in stdout
+
+    def test_should_skip_a_transcript_whose_only_other_turn_is_a_rejected_question(self, tmp_path):
+        stdout = _session_with_ask(tmp_path, [_ask_question_line([RETRY_QUESTION]), _ask_rejection_line()], prose_turns=1)
+
+        assert "interview.jsonl" not in stdout
+
+
 class TestSurveyEstimate:
     def test_should_estimate_the_size_of_the_extract_text_that_follows_the_survey_line(self, tmp_path):
         # Short turns make the per-turn header, NEXT line and
