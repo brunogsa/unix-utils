@@ -30,13 +30,21 @@ TEST_SDD_TAG = "test-sdd"
 # tags.
 LENS_TAGS = {"auto-review", "refactor", "metrics", "scout", TEST_SDD_TAG}
 
+SEVERITY_TAGS = ("Important", "Recommended", "Nit", "QUESTION")
+
+# Verdicts written before the scale moved to Important /
+# Recommended / Nit still sit untracked in users' CWDs, so the
+# old tags still read. Remove this legacy read on 2026-12-31.
+LEGACY_SEVERITY_TAGS = ("HIGH", "MEDIUM", "LOW")
+
 # Optional mark before the severity tag: [Done], or the
 # selection mark [AI!], [AI!: <message>] or [AI! <message>].
 # Further bracket tags may follow the severity, as in a merged
-# verdict: [MEDIUM][refactor][LINTER GAP].
+# verdict: [Recommended][refactor][LINTER GAP].
 FINDING_HEADING = re.compile(
     r"^### \d+\. (?:\[Done\]|\[AI!(?:[: ][^\]]*)?\])?"
-    r"\[[A-Z]+\](?P<tags>(?:\[[^\]]*\])*) (?P<title>.*?)\s*$"
+    rf"\[(?:{'|'.join(SEVERITY_TAGS + LEGACY_SEVERITY_TAGS)})\]"
+    r"(?P<tags>(?:\[[^\]]*\])*) (?P<title>.*?)\s*$"
 )
 
 BRACKET_TAG = re.compile(r"\[([^\]]*)\]")

@@ -18,20 +18,20 @@ VERDICT_BODY = """# test-sdd verdict
 
 ## Findings
 
-### 1. [HIGH] Missing planned test - task 3: "parses a quoted field"
+### 1. [Important] Missing planned test - task 3: "parses a quoted field"
 
 - **Task:** 3 - Parse quoted fields
 
-### 2. [LOW] Unplanned tests added by the branch
+### 2. [Nit] Unplanned tests added by the branch
 
 - tests/parse.test.ts:39 rejects an empty row
 
-### 3. [Done][HIGH] Missing planned test - task 4: "sums a column"
+### 3. [Done][Important] Missing planned test - task 4: "sums a column"
 
 - **Task:** 4 - Sum a column
 
 ```md
-### 4. [HIGH] Missing planned test - task 9: "inside a fence"
+### 4. [Important] Missing planned test - task 9: "inside a fence"
 ```
 """
 
@@ -40,13 +40,13 @@ MERGED_VERDICT_BODY = """# quality-gate verdict
 
 ## Findings
 
-### 1. [HIGH][auto-review] Null dereference in parser
+### 1. [Important][auto-review] Null dereference in parser
 
-### 2. [MEDIUM][refactor][LINTER GAP] Split the long function
+### 2. [Recommended][refactor][LINTER GAP] Split the long function
 
-### 3. [LOW][metrics] CRAP score over the limit
+### 3. [Nit][metrics] CRAP score over the limit
 
-### 4. [LOW][test-sdd] Missing planned test - task 2: "x"
+### 4. [Nit][test-sdd] Missing planned test - task 2: "x"
 """
 
 
@@ -78,8 +78,8 @@ class TestTestSddFindingsSentToTddCoder:
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [
-            '### 1. [HIGH] Missing planned test - task 3: "parses a quoted field"',
-            '### 3. [Done][HIGH] Missing planned test - task 4: "sums a column"',
+            '### 1. [Important] Missing planned test - task 3: "parses a quoted field"',
+            '### 3. [Done][Important] Missing planned test - task 4: "sums a column"',
         ]
 
     def test_should_keep_a_finding_the_human_marked_for_address_verdicts_on_the_dispatch_list_whether_the_mark_carries_a_message_or_not(
@@ -88,9 +88,9 @@ class TestTestSddFindingsSentToTddCoder:
         verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
-            "### 1. [AI!][HIGH] Some planned test\n\n"
-            "### 2. [AI!: use the csv fixture][MEDIUM] Other test\n\n"
-            "### 3. [AI! use the csv fixture][LOW] Third test\n",
+            "### 1. [AI!][Important] Some planned test\n\n"
+            "### 2. [AI!: use the csv fixture][Recommended] Other test\n\n"
+            "### 3. [AI! use the csv fixture][Nit] Third test\n",
             encoding="utf-8",
         )
 
@@ -98,9 +98,9 @@ class TestTestSddFindingsSentToTddCoder:
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [
-            "### 1. [AI!][HIGH] Some planned test",
-            "### 2. [AI!: use the csv fixture][MEDIUM] Other test",
-            "### 3. [AI! use the csv fixture][LOW] Third test",
+            "### 1. [AI!][Important] Some planned test",
+            "### 2. [AI!: use the csv fixture][Recommended] Other test",
+            "### 3. [AI! use the csv fixture][Nit] Third test",
         ]
 
     def test_should_keep_the_unplanned_tests_finding_off_the_dispatch_list_even_when_the_human_marked_it_for_address_verdicts(
@@ -108,7 +108,7 @@ class TestTestSddFindingsSentToTddCoder:
     ):
         _assert_nothing_dispatched(
             tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md",
-            "### 3. [AI!][LOW] Unplanned tests added by the branch\n",
+            "### 3. [AI!][Nit] Unplanned tests added by the branch\n",
         )
 
     def test_should_list_only_the_test_sdd_finding_from_a_merged_verdict_holding_one_finding_per_review_source(
@@ -121,7 +121,7 @@ class TestTestSddFindingsSentToTddCoder:
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [
-            '### 4. [LOW][test-sdd] Missing planned test - task 2: "x"',
+            '### 4. [Nit][test-sdd] Missing planned test - task 2: "x"',
         ]
 
     def test_should_keep_a_scout_finding_off_the_dispatch_list_since_it_is_a_lens_finding_not_a_missing_planned_test(
@@ -129,7 +129,7 @@ class TestTestSddFindingsSentToTddCoder:
     ):
         _assert_nothing_dispatched(
             tmp_path / "verdict_quality-gate_master_2026-11-17_10:00.md",
-            "### 7. [MEDIUM][scout] Stale retry comment in the invoice parser\n\n"
+            "### 7. [Recommended][scout] Stale retry comment in the invoice parser\n\n"
             "**Scout task**: #43\n",
         )
 
@@ -140,7 +140,7 @@ class TestTestSddFindingsSentToTddCoder:
 
         _assert_nothing_dispatched(
             verdict,
-            "### 2. [LOW][test-sdd] Unplanned tests added by the branch\n",
+            "### 2. [Nit][test-sdd] Unplanned tests added by the branch\n",
         )
 
     def test_should_list_a_merged_test_sdd_finding_the_human_marked_done_or_marked_for_address_verdicts(
@@ -149,8 +149,8 @@ class TestTestSddFindingsSentToTddCoder:
         verdict = tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
-            "### 4. [Done][HIGH][test-sdd] Missing planned test - task 5\n\n"
-            "### 5. [AI!: do it][HIGH][test-sdd] Missing planned test - task 6\n",
+            "### 4. [Done][Important][test-sdd] Missing planned test - task 5\n\n"
+            "### 5. [AI!: do it][Important][test-sdd] Missing planned test - task 6\n",
             encoding="utf-8",
         )
 
@@ -158,8 +158,8 @@ class TestTestSddFindingsSentToTddCoder:
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [
-            "### 4. [Done][HIGH][test-sdd] Missing planned test - task 5",
-            "### 5. [AI!: do it][HIGH][test-sdd] Missing planned test - task 6",
+            "### 4. [Done][Important][test-sdd] Missing planned test - task 5",
+            "### 5. [AI!: do it][Important][test-sdd] Missing planned test - task 6",
         ]
 
     def test_should_keep_listing_findings_after_an_indented_fence_line_since_only_a_fence_at_column_zero_opens_a_code_block(
@@ -170,7 +170,7 @@ class TestTestSddFindingsSentToTddCoder:
             "## Findings\n\n"
             "- an indented fence inside a list item:\n"
             "  ```\n\n"
-            '### 1. [HIGH] Missing planned test - task 3: "after the indent"\n',
+            '### 1. [Important] Missing planned test - task 3: "after the indent"\n',
             encoding="utf-8",
         )
 
@@ -178,7 +178,7 @@ class TestTestSddFindingsSentToTddCoder:
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [
-            '### 1. [HIGH] Missing planned test - task 3: "after the indent"',
+            '### 1. [Important] Missing planned test - task 3: "after the indent"',
         ]
 
     def test_should_leave_a_finding_off_the_dispatch_list_once_its_body_holds_a_skipped_annotation_line_while_an_unannotated_sibling_stays_listed(
@@ -187,10 +187,10 @@ class TestTestSddFindingsSentToTddCoder:
         verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
-            '### 1. [HIGH] Missing planned test - task 3: "already ruled"\n\n'
+            '### 1. [Important] Missing planned test - task 3: "already ruled"\n\n'
             "- **Task:** 3 - Parse quoted fields\n\n"
             "SKIPPED (needs an answer: which delimiter does the csv use?)\n\n"
-            '### 2. [HIGH] Missing planned test - task 4: "still open"\n\n'
+            '### 2. [Important] Missing planned test - task 4: "still open"\n\n'
             "- **Task:** 4 - Sum a column\n",
             encoding="utf-8",
         )
@@ -199,7 +199,7 @@ class TestTestSddFindingsSentToTddCoder:
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [
-            '### 2. [HIGH] Missing planned test - task 4: "still open"',
+            '### 2. [Important] Missing planned test - task 4: "still open"',
         ]
 
     def test_should_leave_a_skipped_test_sdd_finding_off_the_list_when_the_merged_verdict_tags_it_test_sdd(
@@ -208,9 +208,9 @@ class TestTestSddFindingsSentToTddCoder:
         verdict = tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
-            '### 1. [LOW][test-sdd] Missing planned test - task 2: "ruled"\n\n'
+            '### 1. [Nit][test-sdd] Missing planned test - task 2: "ruled"\n\n'
             "SKIPPED (out of scope for this branch)\n\n"
-            '### 2. [LOW][test-sdd] Missing planned test - task 5: "open"\n\n'
+            '### 2. [Nit][test-sdd] Missing planned test - task 5: "open"\n\n'
             "## Other section\n",
             encoding="utf-8",
         )
@@ -219,7 +219,7 @@ class TestTestSddFindingsSentToTddCoder:
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [
-            '### 2. [LOW][test-sdd] Missing planned test - task 5: "open"',
+            '### 2. [Nit][test-sdd] Missing planned test - task 5: "open"',
         ]
 
     def test_should_keep_listing_a_finding_whose_only_skipped_line_is_quoted_inside_a_fenced_code_block(
@@ -228,7 +228,7 @@ class TestTestSddFindingsSentToTddCoder:
         verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
-            '### 1. [HIGH] Missing planned test - task 3: "quotes a ruling"\n\n'
+            '### 1. [Important] Missing planned test - task 3: "quotes a ruling"\n\n'
             "```\n"
             "SKIPPED (quoted from another verdict)\n"
             "```\n",
@@ -239,7 +239,45 @@ class TestTestSddFindingsSentToTddCoder:
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [
-            '### 1. [HIGH] Missing planned test - task 3: "quotes a ruling"',
+            '### 1. [Important] Missing planned test - task 3: "quotes a ruling"',
+        ]
+
+    def test_should_list_a_question_finding_like_any_other_missing_planned_test(
+        self, tmp_path
+    ):
+        verdict = tmp_path / "verdict_test-sdd_master_2026-11-19_10:00.md"
+        verdict.write_text(
+            "## Findings\n\n"
+            '### 1. [QUESTION] Missing planned test - task 7: "which delimiter?"\n',
+            encoding="utf-8",
+        )
+
+        completed = _run(verdict)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == [
+            '### 1. [QUESTION] Missing planned test - task 7: "which delimiter?"',
+        ]
+
+    def test_should_still_list_findings_of_a_verdict_written_before_the_scale_moved_off_high_medium_and_low(
+        self, tmp_path
+    ):
+        verdict = tmp_path / "verdict_test-sdd_master_2026-11-10_10:00.md"
+        verdict.write_text(
+            "## Findings\n\n"
+            '### 1. [HIGH] Missing planned test - task 3: "parses a quoted field"\n\n'
+            '### 2. [MEDIUM][test-sdd] Missing planned test - task 4: "sums a column"\n\n'
+            '### 3. [Done][LOW] Missing planned test - task 5: "trims a cell"\n',
+            encoding="utf-8",
+        )
+
+        completed = _run(verdict)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == [
+            '### 1. [HIGH] Missing planned test - task 3: "parses a quoted field"',
+            '### 2. [MEDIUM][test-sdd] Missing planned test - task 4: "sums a column"',
+            '### 3. [Done][LOW] Missing planned test - task 5: "trims a cell"',
         ]
 
     def test_fails_with_a_stderr_message_when_the_verdict_file_is_unreadable(
