@@ -56,8 +56,8 @@ class TestExitCodesAndFiles:
         assert result.returncode == 2
 
     def test_violations_in_two_files_are_each_reported_under_their_own_path(self, tmp_path):
-        first = write_file(tmp_path, make_verdict(make_finding(prefix="[LOW]")), "verdict_a.md")
-        second = write_file(tmp_path, make_verdict(make_finding(prefix="[MEDIUM]")), "verdict_b.md")
+        first = write_file(tmp_path, make_verdict(make_finding(prefix="[Nit]")), "verdict_a.md")
+        second = write_file(tmp_path, make_verdict(make_finding(prefix="[Recommended]")), "verdict_b.md")
         lines = violations_of(run_script(first, second))
         assert len(lines) == 2
         assert lines[0].startswith(f"{first}: finding 1: ")
@@ -65,7 +65,7 @@ class TestExitCodesAndFiles:
 
     def test_clean_file_beside_a_failing_one_contributes_no_lines(self, tmp_path):
         clean = write_file(tmp_path, make_verdict(make_finding()), "verdict_clean.md")
-        failing = write_file(tmp_path, make_verdict(make_finding(prefix="[LOW]")), "verdict_bad.md")
+        failing = write_file(tmp_path, make_verdict(make_finding(prefix="[Nit]")), "verdict_bad.md")
         lines = violations_of(run_script(clean, failing))
         assert len(lines) == 1
         assert lines[0].startswith(f"{failing}: ")

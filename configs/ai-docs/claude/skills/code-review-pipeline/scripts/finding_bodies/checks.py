@@ -12,14 +12,17 @@ SEVERITY_TAG_LINE = re.compile(r"^\*\*\[([^\]]+)\]\*\*$")
 # wrote.
 ANNOTATION_PREFIXES = ("APPLIED (", "SKIPPED (", "**Standards check**: ", "**Record**: ")
 
+# The checker judges new verdicts only, so a heading still on
+# the retired HIGH / MEDIUM / LOW scale reads as having no
+# ordinal: no legacy tag is accepted here.
 ORDINAL_BY_TAG = {
-    "MANDATORY": "HIGH",
-    "OBRIGATÓRIO": "HIGH",
-    "RECOMMENDED": "MEDIUM",
-    "RECOMENDADO": "MEDIUM",
-    "NITPICK": "LOW",
-    "OPTIONAL": "LOW",
-    "OPCIONAL": "LOW",
+    "MANDATORY": "Important",
+    "OBRIGATÓRIO": "Important",
+    "RECOMMENDED": "Recommended",
+    "RECOMENDADO": "Recommended",
+    "NITPICK": "Nit",
+    "OPTIONAL": "Nit",
+    "OPCIONAL": "Nit",
     "QUESTION": "QUESTION",
     "PERGUNTA": "QUESTION",
 }
@@ -93,7 +96,7 @@ def _check_ordinal(heading_tokens, tag):
     ordinals = [token for token in heading_tokens if token in HEADING_ORDINALS]
     expected = ORDINAL_BY_TAG.get(tag)
     if not ordinals:
-        needed = f"[{expected}]" if expected else "[HIGH], [MEDIUM], [LOW] or [QUESTION]"
+        needed = f"[{expected}]" if expected else "[Important], [Recommended], [Nit] or [QUESTION]"
         return [f"heading has no ordinal; it needs {needed}"]
     if expected and ordinals[0] != expected:
         return [f"heading ordinal [{ordinals[0]}] must be [{expected}] to match the tag [{tag}]"]

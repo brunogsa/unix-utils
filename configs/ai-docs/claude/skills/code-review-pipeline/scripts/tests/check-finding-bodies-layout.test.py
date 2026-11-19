@@ -33,13 +33,13 @@ from finding_bodies_support import (
 )
 
 TAG_ORDINALS = [
-    ("MANDATORY", "HIGH"),
-    ("OBRIGATÓRIO", "HIGH"),
-    ("RECOMMENDED", "MEDIUM"),
-    ("RECOMENDADO", "MEDIUM"),
-    ("NITPICK", "LOW"),
-    ("OPTIONAL", "LOW"),
-    ("OPCIONAL", "LOW"),
+    ("MANDATORY", "Important"),
+    ("OBRIGATÓRIO", "Important"),
+    ("RECOMMENDED", "Recommended"),
+    ("RECOMENDADO", "Recommended"),
+    ("NITPICK", "Nit"),
+    ("OPTIONAL", "Nit"),
+    ("OPCIONAL", "Nit"),
     ("QUESTION", "QUESTION"),
     ("PERGUNTA", "QUESTION"),
 ]
@@ -100,11 +100,11 @@ class TestSeverityTagLine:
 
 class TestHeadingOrdinal:
     def test_ordinal_contradicting_the_tag_is_flagged(self, tmp_path):
-        path = write_file(tmp_path, make_verdict(make_finding(prefix="[MEDIUM]")))
+        path = write_file(tmp_path, make_verdict(make_finding(prefix="[Recommended]")))
         lines = violations_of(run_script(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 1: ")
-        assert "[MEDIUM]" in lines[0] and "[HIGH]" in lines[0]
+        assert "[Recommended]" in lines[0] and "[Important]" in lines[0]
 
     def test_heading_with_no_ordinal_is_flagged(self, tmp_path):
         text = make_verdict(make_finding(prefix="[Done]"))
@@ -112,15 +112,39 @@ class TestHeadingOrdinal:
         assert len(lines) == 1
         assert "ordinal" in lines[0]
 
+    @pytest.mark.parametrize("tag,legacy_ordinal,ordinal", [
+        ("MANDATORY", "HIGH", "Important"),
+        ("RECOMMENDED", "MEDIUM", "Recommended"),
+        ("NITPICK", "LOW", "Nit"),
+    ])
+    def test_heading_still_on_the_retired_high_medium_low_scale_is_flagged_naming_the_new_ordinal(
+        self, tmp_path, tag, legacy_ordinal, ordinal,
+    ):
+        before_tag = NITPICK_PREFIX if tag == "NITPICK" else None
+        body = make_body(tag=tag, before_tag=before_tag)
+        finding = make_finding(prefix=f"[{legacy_ordinal}]", body=body)
+        lines = violations_of(check_text(tmp_path, make_verdict(finding)))
+        assert len(lines) == 1
+        assert f"heading has no ordinal; it needs [{ordinal}]" in lines[0]
+
+    def test_heading_with_no_ordinal_and_an_unknown_tag_lists_every_ordinal_of_the_new_scale(
+        self, tmp_path,
+    ):
+        finding = make_finding(prefix="[Done]", body=make_body(tag="CRITICAL"))
+        lines = violations_of(check_text(tmp_path, make_verdict(finding)))
+        assert any(
+            "[Important], [Recommended], [Nit] or [QUESTION]" in line for line in lines
+        )
+
     def test_ordinal_is_read_between_a_done_mark_and_a_linter_gap_mark(self, tmp_path):
-        finding = make_finding(prefix="[Done][HIGH][LINTER GAP]")
+        finding = make_finding(prefix="[Done][Important][LINTER GAP]")
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
 
 class TestSuggestionSection:
     def test_non_question_finding_without_a_suggestion_line_is_flagged(self, tmp_path):
         body = make_body(tag="RECOMMENDED", suggestion_label=None)
-        finding = make_finding(prefix="[MEDIUM]", body=body)
+        finding = make_finding(prefix="[Recommended]", body=body)
         path = write_file(tmp_path, make_verdict(finding))
         lines = violations_of(run_script(path))
         assert len(lines) == 1
@@ -135,7 +159,7 @@ class TestSuggestionSection:
 
 
 class TestTradeOffSection:
-    @pytest.mark.parametrize("tag,ordinal", [("MANDATORY", "HIGH"), ("QUESTION", "QUESTION")])
+    @pytest.mark.parametrize("tag,ordinal", [("MANDATORY", "Important"), ("QUESTION", "QUESTION")])
     def test_finding_without_a_trade_off_line_is_flagged_even_for_a_question(
         self, tmp_path, tag, ordinal,
     ):
@@ -163,19 +187,19 @@ class TestNitpickBlockquote:
             tag="NITPICK", before_tag="> Opinião subjetiva - fique à vontade para ignorar.",
             suggestion_label=PT_SUGGESTION, tradeoff_label=PT_TRADEOFF,
         )
-        finding = make_finding(prefix="[LOW]", body=body)
+        finding = make_finding(prefix="[Nit]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
     def test_blockquote_before_a_non_nitpick_tag_is_flagged(self, tmp_path):
         body = make_body(tag="RECOMMENDED", before_tag=NITPICK_PREFIX)
-        finding = make_finding(prefix="[MEDIUM]", body=body)
+        finding = make_finding(prefix="[Recommended]", body=body)
         lines = violations_of(check_text(tmp_path, make_verdict(finding)))
         assert len(lines) == 1
         assert "severity tag" in lines[0]
 
     def test_two_blockquote_lines_before_a_nitpick_tag_are_flagged(self, tmp_path):
         body = make_body(tag="NITPICK", before_tag=f"{NITPICK_PREFIX}\n> And another aside.")
-        finding = make_finding(prefix="[LOW]", body=body)
+        finding = make_finding(prefix="[Nit]", body=body)
         lines = violations_of(check_text(tmp_path, make_verdict(finding)))
         assert len(lines) == 1
         assert "severity tag" in lines[0]
@@ -188,13 +212,13 @@ class TestEveryFailingCheckIsReported:
             "**CONFIRMED.** How it happens:", "**[MANDATORY]**", filler,
             EN_SUGGESTION, SUGGESTION_TEXT,
         ])
-        finding = make_finding(number=7, prefix="[MEDIUM]", body=body)
+        finding = make_finding(number=7, prefix="[Recommended]", body=body)
         path = write_file(tmp_path, make_verdict(finding))
         lines = violations_of(run_script(path))
         assert len(lines) == 4
         assert all(line.startswith(f"{path}: finding 7: ") for line in lines)
         joined = "\n".join(lines)
         assert "severity tag" in joined
-        assert "[MEDIUM]" in joined
+        assert "[Recommended]" in joined
         assert "Trade-off" in joined
         assert "1024" in joined

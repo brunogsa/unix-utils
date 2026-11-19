@@ -68,7 +68,7 @@ def make_pt_body(summary: str) -> str:
     )
 
 
-def make_finding(number=1, prefix="[HIGH]", body=None, location="src/billing/fees.py:42-48"):
+def make_finding(number=1, prefix="[Important]", body=None, location="src/billing/fees.py:42-48"):
     body = make_body() if body is None else body
     return f"### {number}. {prefix} `{location}`\n\n{body}\n"
 
