@@ -79,7 +79,7 @@ def _report():
     }
 
 
-def _finding(number, *keys, severity="MEDIUM"):
+def _finding(number, *keys, severity="Recommended"):
     records = ", ".join(f"`{key}`" for key in keys)
     return (
         f"### {number}. [{severity}][metrics] Split the long merged-agreement test body\n\n"
@@ -240,7 +240,7 @@ class TestCitationsThatCountForNothing:
 
     def test_should_not_count_a_record_line_under_a_finding_of_another_lens(self, tmp_path):
         other_lens = (
-            "### 2. [LOW][refactor] Rename the error class\n\n"
+            "### 2. [Nit][refactor] Rename the error class\n\n"
             f"**Record**: `{DEAD_ERROR_KEY}`\n"
         )
         judge = _judge(findings=[_finding(1, *_every_key_but(DEAD_ERROR_KEY)), other_lens])
