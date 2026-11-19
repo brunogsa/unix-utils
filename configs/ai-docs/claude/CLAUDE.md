@@ -159,7 +159,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] File a missing test outside the current goal as `[Side]`, not `[Scout]`.
   - [Why] A test the goal does not need is separate work, and a Scout would imply a defect in code the goal never touches.
 
-- [Instruction] File a wrong doc, code comment, or PR text as `[Harness]` with the `[Doc]` mark, never as a `[Scout]`.
+- [Instruction] File a wrong doc, code comment, or PR text as `[Harness]` with the `[Recommended]` mark, never as a `[Scout]`.
   - [Why] The fix is small and I do not review it, but wrong text misleads the AI and the harness.
 
 - [Instruction] Fix a wrong doc, code comment, or PR text as we go in the PR that owns the text, never in its own PR.
@@ -169,13 +169,13 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
   - [Why] A commit-message fix changes no code, so a Scout raised during it is about code the task never touched.
 
 - [Instruction] Give every `[Scout]`, `[Harness]` and `[Side]` task subject a second mark right after its category.
-  - [Why] I triage correctness first, and the mark lets me do that without opening each entry.
+  - [Why] I triage by impact, `[Important]` first, and the mark lets me do that without opening each entry.
 
-  - [Example] `[Correctness]` when code behavior is wrong or unguarded, including a missing or flaky test.
+  - [Example] `[Important]` when code behavior is wrong or unguarded.
 
-  - [Example] `[Style]` when behavior is unchanged: structure, naming, duplication, readability.
+  - [Example] `[Recommended]` when a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
 
-  - [Example] `[Doc]` when a doc, comment or PR text is wrong or could read better.
+  - [Example] `[Nit]` when behavior is unchanged and nothing is outdated: structure, naming, duplication, readability, or wording that could read better.
 
 ### Robust, in-scope work
 
@@ -292,7 +292,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
   - [Example] Final shape ` <id>. [#<returned-id>][<category>] <description>`. Default `[Task]`; also `[Feature]`, `[Spike]`, `[Debt]`, `[Refactor]`.
 
-  - [Example] A `[Scout]`, `[Harness]` or `[Side]` subject adds its second mark after the category: ` 289. [#289][Harness][Doc] LLD says isSupplementary is always present`.
+  - [Example] A `[Scout]`, `[Harness]` or `[Side]` subject adds its second mark after the category: ` 289. [#289][Harness][Recommended] LLD says isSupplementary is always present`.
 
 - [Instruction] Persist machine-checkable task state - step counters, gate outcomes, attempt counts, decisions, artifact/experiment links - in the task's `metadata` field, not in prose subjects or descriptions.
   - [Why] Metadata survives compaction and reads back as structured fields, so a resumed skill needn't re-parse prose.
