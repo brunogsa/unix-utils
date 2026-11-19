@@ -435,9 +435,14 @@ def related_specs(sources, *, flags, cwd, env, timeout):
 
     `flags` are the config and ignore flags the coverage run
     takes, so the listing sees the same specs it would.
+
+    jest's haste map holds real paths, so each source is given
+    by its real path: one reached through a symlinked folder
+    (macOS `/var` is `/private/var`) lists no specs otherwise.
     """
+    real_sources = [os.path.realpath(source) for source in sources]
     listing = run_command(
-        ["jest", *flags, "--listTests", "--findRelatedTests", *sources], cwd=cwd, env=env, timeout=timeout,
+        ["jest", *flags, "--listTests", "--findRelatedTests", *real_sources], cwd=cwd, env=env, timeout=timeout,
     )
     if listing.returncode != 0:
         raise ToolError(f"jest --listTests --findRelatedTests exited {listing.returncode}: {listing.stderr.strip()}")

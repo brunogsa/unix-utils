@@ -72,8 +72,12 @@ def run_jest_on(tmp_path, monkeypatch):
     """Runs `run_repo_jest` on a temp repo with the listing
     stub as jest, returning the repo and its jest calls."""
 
-    def run(files, changed_paths, related_specs=None, listing_fails=False):
+    def run(files, changed_paths, related_specs=None, listing_fails=False, reach_repo_through_symlink=False):
         repo = make_repo(tmp_path, {**WORKSPACE_CONFIG, **files})
+        repo_to_run = repo
+        if reach_repo_through_symlink:
+            repo_to_run = tmp_path / "linked-repo"
+            repo_to_run.symlink_to(repo)
         lcov_fixture = tmp_path / "cart.lcov"
         lcov_fixture.write_text(CART_LCOV)
         related_specs_dir = tmp_path / "related-specs"
@@ -89,7 +93,7 @@ def run_jest_on(tmp_path, monkeypatch):
         if listing_fails:
             monkeypatch.setenv("LIST_TESTS_FAILS", "1")
         install_stub_tool(tmp_path, monkeypatch, "jest", JEST_LISTING_STUB)
-        run_repo_jest(repo, changed_paths=changed_paths)
+        run_repo_jest(repo_to_run, changed_paths=changed_paths)
         return repo, JestCalls(calls_log)
 
     return run
@@ -178,6 +182,26 @@ class TestSourcesWithNoSpecOfTheirName:
         assert calls.scope_of_the_coverage_run() == [
             str(repo / "pkg/src/fees.js"), str(repo / "pkg/test/checkout.test.js"),
         ]
+
+    def test_should_ask_jest_for_the_related_specs_of_the_real_path_of_a_source_reached_through_a_symlinked_folder(
+        self, run_jest_on
+    ):
+        # jest's haste map holds real paths, so a path through a
+        # symlink (macOS /var is /private/var) lists no specs.
+        files = {
+            **CART_FILES,
+            "pkg/src/fees.js": "module.exports = { fee: () => 5 };\n",
+            "pkg/test/checkout.test.js": "require('../src/fees');\n",
+        }
+
+        repo, calls = run_jest_on(
+            files, changed_paths=["pkg/src/fees.js"],
+            related_specs={"pkg/src/fees.js": ["pkg/test/checkout.test.js"]},
+            reach_repo_through_symlink=True,
+        )
+
+        (listing,) = calls.listings()
+        assert listing[listing.index("--findRelatedTests") + 1:] == [str(repo / "pkg/src/fees.js")]
 
     def test_should_skip_the_related_specs_of_a_changed_source_that_more_than_50_specs_exercise(
         self, run_jest_on
