@@ -105,3 +105,46 @@ class TestCounting:
 
         with pytest.raises(tools.ToolError, match="could not lint"):
             type_casts.measure_type_casts(target)
+
+
+# Line 1 holds a cast the base already had; line 2 adds a new
+# one.
+OLD_AND_NEW_CAST = (
+    'const saved = JSON.parse("{}") as { retries: number };\n'
+    'const fresh = JSON.parse("{}") as { retries: number };\n'
+)
+
+# One cast spanning lines 1 to 3, whose `as` sits on line 3.
+MULTI_LINE_CAST = (
+    "const settings = (\n"
+    '  JSON.parse("{}")\n'
+    ") as { retries: number };\n"
+)
+
+
+class TestTouchedLines:
+    def test_should_count_zero_when_the_change_touched_no_line_holding_a_cast(self, tmp_path):
+        target = target_for(tmp_path, "settings.ts", CASTS, touched_lines={1, 2})
+
+        record = single_record(target)
+
+        assert record["value"] == 0
+        assert record["findings"] == []
+
+    def test_should_count_only_the_cast_on_a_touched_line_and_not_the_older_one(self, tmp_path):
+        target = target_for(tmp_path, "settings.ts", OLD_AND_NEW_CAST, touched_lines={2})
+
+        record = single_record(target)
+
+        assert record["value"] == 1
+        assert record["findings"] == [{"line": 2, "rule": RULE}]
+
+    def test_should_count_every_cast_when_the_whole_file_counts_as_touched(self, tmp_path):
+        target = target_for(tmp_path, "settings.ts", OLD_AND_NEW_CAST, touched_lines=None)
+
+        assert single_record(target)["value"] == 2
+
+    def test_should_count_a_multi_line_cast_whose_last_line_the_change_touched(self, tmp_path):
+        target = target_for(tmp_path, "settings.ts", MULTI_LINE_CAST, touched_lines={3})
+
+        assert single_record(target)["findings"] == [{"line": 1, "rule": RULE}]
