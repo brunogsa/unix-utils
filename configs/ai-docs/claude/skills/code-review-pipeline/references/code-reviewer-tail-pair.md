@@ -4,8 +4,6 @@ Shared dispatch for a two-lens, report-only review over a commit range: one `cod
 
 Consumed directly by path - `code-review-pipeline/references/code-reviewer-tail-pair.md` - by `address-pr-comments` (optional post-apply tails), `address-ai-comments` (optional post-sweep tails), and `test-sdd` (its report-only preamble only).
 
-`loop-auto-review` also uses it for per-round dispatch inside its own loop.
-
 It is not part of the 7-wave pipeline those callers' sibling skills (`/auto-review`, `/pr-review`) run - it's a separate, smaller mechanic that happens to share `code-review-pipeline`'s reviewer-tooling home.
 
 ## Inputs the caller supplies
@@ -114,7 +112,3 @@ Never do this as an unprompted default, and never as a repeating loop:
 **Callers may override this generic routing.** The `address-verdicts` skill routes by lens instead - refactor-lens findings to the `refactor` agent, auto-review-lens findings to `tdd-coder`.
 
 Lens routing beats one generic applier because the `refactor` agent refuses behavior changes by design, so a correctness finding has to reach `tdd-coder` to get a test written for it at all.
-
-**Repeating this across rounds until the tails come back dry is `loop-auto-review`'s job, not this reference's**.
-
-That repeat-and-auto-apply behavior only exists behind a direct `/loop-auto-review` invocation, since the user invoking that skill by name is itself the opt-in ask.
