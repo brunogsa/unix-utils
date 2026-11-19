@@ -24,6 +24,19 @@ _via Claude Code (`address-pr-comments`)_
 
 **Answer** (an `AI?` cluster) - a PT-BR summary written for the reviewer, signed.
 
+**Answer replies, all kinds** - the `AI?`/Answer template, the auto-solve `none` and `AI?` replies, and an Apply reply that appends an answer - are as easy to understand as possible: concise (a no-debate answer is 1-2 sentences), plain words, and evidence a human can check without the AI. Link the evidence, never a bare `path:line`:
+
+- code: `https://github.com/<OWNER_REPO>/blob/<head SHA>/<path>#L<line>`, the permalink to the PR head commit
+- a commit SHA: its commit URL
+- a doc: its URL
+
+Why: the reviewer reads the reply in GitHub with no checkout, so a bare `path:line` makes them hunt for the code.
+
+```
+Bad:  O client já repete a chamada (client.py:88).
+Good: O client já repete a chamada uma vez no timeout: https://github.com/acme/widgets/blob/3f9c2a7.../src/widgets/client.py#L88
+```
+
 **Drop** (a command dropped in the debate) - the same summary format, explaining why the command was not applied.
 
 **Summary format** for answer and drop, in PT-BR - at most 2 paragraphs of 1-4 sentences each, covering what was decided, what was considered, why, and the consequence for the PR. A reviewer who never saw the debate must be able to act on it.

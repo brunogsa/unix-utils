@@ -10,12 +10,22 @@ These win over the matching steps of `SKILL.md`:
 
 - Step 0: ask nothing, and persist these answers.
   - Abort off the PR branch or on a dirty tree.
+  - Abort when the local HEAD is not the PR's head commit.
   - No baseline, no repo-green gate, no tails.
+
+- Step 0's head check runs `git fetch origin <branch>`, `git rev-parse HEAD` and `gh pr view <n> --json headRefOid -q .headRefOid`.
+
+  - Run each as its own call with literal values, since the git guard blocks a `$( )` around a guarded subcommand (`SKILL.md` 1b).
+
+  - On a mismatch, abort with no pull and no reset, name both SHAs, and tell the user to pull or push.
+
+  - Why: the judge reads the checkout, so a stale or unpushed one makes it rule on code the reviewer never saw.
 
 - Step 3: run the four passes of the next section.
 
 - Step 5: no debate.
-  - Each `AI?` posts its `Draft answer` as its reply.
+  - Each judge `AI?` posts its `text` as a question to the PR author, in the thread (see "Replies and report").
+  - Each user-marked `AI?` posts its `Draft answer` as its reply.
   - Each `AI!` is applied with its Planned change, Rule and Sites as proposed.
   - Each `Dropped as already answered` item stays dropped.
 
@@ -24,8 +34,8 @@ These win over the matching steps of `SKILL.md`:
 - Steps 7-10 run as written; a rejected push aborts, with no rebase.
   - Steps 9 and 10 also follow "Replies and report".
 
-- Zero clusters but a `none` ruling: skip steps 4-8, then run step 9's `none` replies and step 10.
-  - Zero clusters and no `none` ruling: stop before step 4.
+- Zero clusters but a `none` or `AI?` ruling: skip steps 4-8, then run step 9's `none` and `AI?` replies and step 10.
+  - Zero clusters and neither ruling: stop before step 4.
 
 ## Step 3 under the flag
 
@@ -89,26 +99,30 @@ Create the run dir with `mktemp -d /tmp/address-pr-comments.XXXXXX` and persist 
 
 You are the auto-solve judge. Rule each candidate thread once; edit, commit and post nothing.
 
-Inputs: `<run>/candidates.json` and `<run>/pr.diff`. Read the code a thread cites at HEAD, and `git log` when it may already be handled.
+Inputs: `<run>/candidates.json` and `<run>/pr.diff`. Read the code a thread cites in the checkout, which step 0 guarantees equals the PR's head commit, so you see the code the reviewer saw. Use `git log` and the diff too. When a reviewer asks a question, answer it yourself from that code before ruling.
 
 Rule each thread as one of:
 
-- `AI!` - the thread asks for a change that is right, inside this PR's scope and not done yet.
+- `AI!` - the thread asks for a change, or your answer shows one is needed, that is right, in scope and not done yet.
+  - Prefer it whenever the answer leads to an action.
   - `text` is the instruction, written as the PR author would write an `AI!` note.
 
-- `AI?` - the thread asks something the code can answer, or a change whose right call depends on an answer first.
-  - `text` is the question. When torn between `AI!` and `none`, rule `AI?`.
-
-- `none` - no action. `text` is a PT-BR reason, written for the reviewer.
-  - It opens with the case that applies: `Já tratado`, `Não acionável`, `Fora do escopo` or `Incorreto`.
+- `none` - no change is needed, including a question the code answers. `text` is a PT-BR reply for the reviewer.
+  - It opens with the case that applies: `Já tratado`, `Não acionável`, `Fora do escopo`, `Incorreto` or `Resposta`.
   - `evidence` lists what backs it, each a bare `path:line`, an `http(s)` URL or a commit SHA - never prose.
+
+- `AI?` - only a question the code cannot answer and only the PR author (`ME`) can decide: intent, a business rule, or a choice between valid options.
+  - `text` is that question in PT-BR, written to the PR author, with what the code shows and your recommended option.
+  - Never rule `AI?` for something the code answers.
+
+When torn between `AI!` and `none`, rule `AI!` if the change is cheap and inside scope, else `none` with the reason.
 
 Write only `<run>/judge-rulings.json`, then return one line: `AI!: <count>, AI?: <count>, none: <count>`.
 
 ```json
 {
   "PRRT_kwDOAbc123": {"ruling": "AI!", "text": "Retry the cart fetch once on a timeout"},
-  "PRRT_kwDOAbc456": {"ruling": "AI?", "text": "Does the client already retry inside get()?"},
+  "PRRT_kwDOAbc456": {"ruling": "AI?", "text": "O retry de timeout deve ficar no cart ou no client? O client já repete 1x em get() (src/widgets/client.py:88); recomendo manter só no client."},
   "PRRT_kwDOAbc789": {
     "ruling": "none",
     "text": "Já tratado: o cliente já repete a chamada uma vez no timeout.",
@@ -119,28 +133,32 @@ Write only `<run>/judge-rulings.json`, then return one line: `AI!: <count>, AI?:
 
 ## Cluster pass (step-3 subagent)
 
-Read `<run>/items.json`, `<run>/candidates.json` and `<run>/judge-rulings.json`. Then run 3f-3g over the items plus every thread the judge ruled `AI!` or `AI?`:
+Read `<run>/items.json`, `<run>/candidates.json` and `<run>/judge-rulings.json`. Then run 3f-3g over the items plus every thread the judge ruled `AI!`:
 
-- Each such ruling counts as a marked note of `ME`'s: a `command` (`AI!`) or `question` (`AI?`) marker whose message is the ruling's `text`.
+- Each such ruling counts as a marked note of `ME`'s: a `command` (`AI!`) marker whose message is the ruling's `text`.
 
 - List it in the proposal as `[judge] (judge) [kind: ...] path:line - "AI!: <text>"`, so main tags it judge-marked.
   - The note itself is never posted to GitHub.
 
-- `none` threads stay out of the proposal; main replies to them.
+- `none` and `AI?` threads stay out of the proposal; main replies to them.
 
 - Write every `Draft answer` in PT-BR in `reply-patterns.md`'s summary format, since main posts it as is.
 
 ## Replies and report (main)
 
-Step 9 posts one reply per `none` thread, with the inline GraphQL call from `reply-patterns.md`:
+Step 9 posts one reply per `none` thread, with the inline GraphQL call from `reply-patterns.md`, following its rule for answer replies:
 
 ```
 <the ruling's text>
 
-Evidência: <each evidence entry, comma-separated>
+Evidência: <each evidence entry, comma-separated, each as a link>
 
 _via Claude Code (`address-pr-comments --auto-solve`, juiz automático)_
 ```
+
+Render each evidence entry as `reply-patterns.md` says: a `path:line` becomes a permalink to the PR head commit, a SHA a commit URL, a URL stays.
+
+Step 9 posts one reply per judge `AI?` thread the same way: `@<ME> <the ruling's text>`, then the signature. `<ME>` is the real login resolved in step 2. The thread stays open, awaiting the user.
 
 A judge-marked cluster's reply ends with that signature too, so the reviewer knows the AI chose the action.
 
@@ -149,4 +167,5 @@ Step 10 tags each judge-marked cluster `(judge)` and adds:
 ```
 - Judge: <count> threads ruled -> <count> AI!, <count> AI?, <count> none
 - None replies: <count> posted (failures under Reply failures)
+- Awaiting you (AI? questions posted): <thread URL>, one per line
 ```

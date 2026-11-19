@@ -10,7 +10,7 @@ disable-model-invocation: false
 
 `/address-pr-comments <PR#> [filters] [--auto-solve]`
 
-**`--auto-solve`:** a judge rules each unresolved thread you did not reply to last, and the run addresses its rulings with no approval. Load [`references/auto-solve-judge.md`](references/auto-solve-judge.md) at skill start; its overrides win.
+**`--auto-solve`:** a judge reads the PR branch's code and rules each unresolved thread you did not reply to last (`AI!` act, `none` reply with evidence, `AI?` ask you); the run addresses its rulings with no approval and aborts when your checkout is not the PR's head commit. Load [`references/auto-solve-judge.md`](references/auto-solve-judge.md) at skill start; its overrides win.
 
 `<PR#>` is required. Filters are freeform; parse semantically. Recognised forms:
 

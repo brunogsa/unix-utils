@@ -29,7 +29,8 @@ def address_pr_comments(pr, filters, auto_solve):
 
     if auto_solve:                                         # 2a
         # 2a1 · load references/auto-solve-judge.md; ask nothing. The defaults
-        #       abort off the PR branch or on a dirty tree, and turn off the
+        #       abort off the PR branch, on a dirty tree or when HEAD is not the
+        #       PR's head commit (headRefOid), and turn off the
         #       baseline, the repo-green gate and the tails.
         answers = auto_solve_defaults()                    # 2a1
     else:
@@ -108,8 +109,8 @@ def address_pr_comments(pr, filters, auto_solve):
                 if already_redispatched:                   # 10a5a
                     return stop(checker_output)            # 10a5a1 · nothing committed or posted
                 dispatch("code-reviewer", extra=checker_output)  # 10a5b · once
-        # 10a6 · cluster pass, foreground: each AI!/AI? ruling counts as a
-        #        ME marker tagged (judge); none threads stay out.
+        # 10a6 · cluster pass, foreground: each AI! ruling counts as a
+        #        ME marker tagged (judge); none and AI? threads stay out.
         clusters = dispatch("general-purpose · sonnet · high", pass_="cluster", run=run)
     else:
         # 11 · Step 3 - ONE subagent, general-purpose · sonnet · high, background.
@@ -140,8 +141,8 @@ def address_pr_comments(pr, filters, auto_solve):
             TaskCreate(f"[Sub-Step] {marker}", metadata={"kind": marker.kind})
 
     if auto_solve:                                         # 13a
-        # 13a1 · no debate and no Plan subagent: each AI? replies with its
-        #        Draft answer, each AI! is applied as proposed, and the
+        # 13a1 · no debate and no Plan subagent: each user AI? replies with its
+        #        Draft answer, each judge AI? posts its question to ME, each AI! is applied as proposed, and the
         #        proposal's cluster order + reply texts are persisted as the plan.
         state.write(plan_from_proposal(clusters))          # 13a1
     else:
@@ -291,7 +292,7 @@ flowchart TD
   n1(["1. /address-pr-comments PR# [filters] [--auto-solve]"]):::start
   n2["2. Create run-state file<br/>scratchpad/address-pr-comments_&lt;session_id&gt;_&lt;ts&gt;.json"]:::state
   n2a{"2a. --auto-solve passed?"}
-  n2a1["2a1. Load references/auto-solve-judge.md; ask nothing<br/>defaults: abort off the PR branch or on a dirty tree;<br/>no baseline, no repo-green gate, no tails"]:::skill
+  n2a1["2a1. Load references/auto-solve-judge.md; ask nothing<br/>defaults: abort off the PR branch, on a dirty tree,<br/>or when HEAD is not the PR head commit;<br/>no baseline, no repo-green gate, no tails"]:::skill
   n3["3. Step 0: git status --porcelain;<br/>probe lint/test runner markers;<br/>compare PR head branch to current branch;<br/>git worktree list (all read-only)"]
   n4["4. Step 0: AskUserQuestion, 4 per call<br/>(only conditions that hold; a 5th/6th goes in a second call)<br/><br/>- Switch this checkout to the PR branch?<br/>(if not on it and no other worktree holds it)<br/>- Dirty tree -&gt; commit now? (if dirty)<br/>- Green baseline check? (default no)<br/>- Runner pick (if ambiguous/none)<br/>- Repo-green gate after changes? (default no)<br/>- Tails after this batch? (default no)"]:::gate
   n5["5. Persist step-0 answers to<br/>run-state file - survives compaction"]:::state
@@ -329,7 +330,7 @@ flowchart TD
   n10a5a{"10a5a. Judge already<br/>re-dispatched once?"}
   n10a5a1["10a5a1. Stop with the checker output<br/>nothing committed or posted"]
   n10a5b["10a5b. Re-dispatch the judge once<br/>with the checker output"]:::dispatch
-  n10a6["10a6. Cluster pass: step-3 subagent, foreground<br/>each AI!/AI? ruling counts as a ME marker, tagged (judge);<br/>none threads stay out; returns the proposal block"]:::dispatch
+  n10a6["10a6. Cluster pass: step-3 subagent, foreground<br/>each AI! ruling counts as a ME marker, tagged (judge);<br/>none and AI? threads stay out; returns the proposal block"]:::dispatch
   n11["11. Step 3: Dispatch subagent<br/>general-purpose &middot; sonnet &middot; high<br/>background<br/><br/>Fetch, filter, cluster, rank, propose<br/>Self-AI gate: unresolved, not yet answered by a later ME reply, where ME left an AI!/AI?/AI: note<br/><br/>AI! cluster: generalizes the note into a PR-wide Rule,<br/>sweeps every added line, returns Sites (before -&gt; after previews)<br/>AI? cluster: returns a Draft answer<br/>Lists items dropped as already answered (url + note preview)<br/>Returns only the proposal block"]:::dispatch
   n12{"12. Subagent found zero<br/>candidate comments?"}
   n12a{"12a. --auto-solve with<br/>a none ruling?"}
@@ -338,7 +339,7 @@ flowchart TD
   n12b["12b. Step 3: launch lateral learn run<br/>/improve-from-user PR &lt;OWNER_REPO&gt;#&lt;n&gt;<br/>same message as step 4, never wait on the window"]:::dispatch
   n13["13. Step 4: Create the TaskList (before any chat or edit)<br/>one parent [Task] per cluster<br/>one [Sub-Step] per marker, metadata.kind = command | question<br/>parent metadata: comment_ids, thread_ids, urls<br/>(an answer-only cluster still gets a [Task])"]:::state
   n13a{"13a. --auto-solve passed?"}
-  n13a1["13a1. No debate, no Plan subagent:<br/>each AI? replies with its Draft answer,<br/>each AI! is applied as proposed;<br/>persist cluster order + reply texts as the plan"]:::state
+  n13a1["13a1. No debate, no Plan subagent:<br/>each user AI? replies with its Draft answer,<br/>each judge AI? posts its question to ME,<br/>each AI! is applied as proposed;<br/>persist cluster order + reply texts as the plan"]:::state
   n14["14. Step 5: ONE chat message<br/>answer EVERY AI? from its Draft answer first,<br/>then challenge each AI! that looks wrong, over-reaching,<br/>or already handled (seeded by its Concern:)<br/>each tied to path:line;<br/>lists every apply cluster's Rule + Sites;<br/>ends: closing the debate approves the commits, push, replies"]:::gate
   n15{"15. Reply handled: any question or<br/>challenge open, or did it change a decision?"}
   n15a{"15a. User replies: bare ok while<br/>several items are open?"}
