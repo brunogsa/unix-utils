@@ -63,7 +63,7 @@ If the baseline dispatch halted or timed out, the gate has nothing to diff again
 
 ## Refactor + auto-review tails - step 9b
 
-Runs only on a yes to step 1d's persisted toggle. When it is off, skip straight to step 10.
+Runs only on a yes to step 1d's persisted toggle. When it is off, skip straight to step 9c.
 
 Otherwise dispatch the shared code-reviewer tail pair - [`code-reviewer-tail-pair.md`](../../code-review-pipeline/references/code-reviewer-tail-pair.md).
 

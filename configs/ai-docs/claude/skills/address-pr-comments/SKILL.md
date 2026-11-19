@@ -34,7 +34,7 @@ Examples: `/address-pr-comments 169`, `/address-pr-comments 169 by alice, bob in
 
 ## Scope
 
-One live PR on the current repo's GitHub remote, self-comments included (labeled `(yours)`). Never resolves threads, requests re-review, dismisses reviews, or touches another PR; the user closes threads, `--auto-solve` included.
+One live PR on the current repo's GitHub remote, self-comments included (labeled `(yours)`). Never resolves threads, requests re-review, dismisses reviews, or touches another PR beyond step 9c's merge of this PR into its child PRs; the user closes threads, `--auto-solve` included.
 
 ## Execution (Hybrid)
 
@@ -231,7 +231,11 @@ Before the first reply, load [`references/reply-patterns.md`](references/reply-p
 
 ### 9b. Optional refactor + auto-review tails (main, when step 1d's toggle is on)
 
-When the toggle is off, skip to step 10. Otherwise load [`references/opt-in-gates.md`](references/opt-in-gates.md).
+When the toggle is off, skip to step 9c. Otherwise load [`references/opt-in-gates.md`](references/opt-in-gates.md).
+
+### 9c. Merge the stack forward (main)
+
+Run `check-stack-merged-forward.py <n> --json`. When it exits 1, load [`references/stack-merge-forward.md`](references/stack-merge-forward.md) and merge each pair it lists into its child PR, without asking.
 
 ## Step 10: Final report (main)
 
@@ -248,10 +252,8 @@ PR <n> address summary
 - Fix verification: <n> threads checked -> <n> solved, <n> fixed after review (<SHA list>), <n> fix failed (<thread URL list>)
 - Reply failures: <target URL + unposted reply text, or none>
 - Open threads remaining for you to resolve: <link to PR's "Files changed">
-- Stack merged forward: <~/.claude/scripts/check-stack-merged-forward.py <n> summary, or "not stacked">
+- Stack merged forward: <step 9c's outcome per pair (pushed SHA, STOPPED, skipped), "all merged", or "not stacked">
 ```
-
-The run never merges; that line only reports the gap.
 
 When step 7's repo-green gate ran, append its verdict (`GREEN` / `GREEN-WITH-EXCEPTIONS` + Scout/Unclassifiable lists / `HALT` + surviving red). When step 9b ran, append its two report paths and top findings.
 
