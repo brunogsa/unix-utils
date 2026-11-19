@@ -67,7 +67,7 @@ def assert_repo_restored_after_conflict(repo, original_head):
 
 
 def assert_finding_passes_the_body_checker(finding):
-    assert finding.read_text().startswith("### 1. [MEDIUM][metrics] ")
+    assert finding.read_text().startswith("### 1. [Recommended][metrics] ")
     checked = subprocess.run(
         [sys.executable, str(FINDING_CHECKER), str(finding)],
         capture_output=True, text=True,

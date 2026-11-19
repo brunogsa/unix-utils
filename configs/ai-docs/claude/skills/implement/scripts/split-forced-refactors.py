@@ -56,7 +56,7 @@ REFACTOR_PR_ENTRY_TEMPLATE = """\
 
 Forced refactors moved off {feature_pr} so they land first."""
 CONFLICT_FINDING_TEMPLATE = """\
-### 1. [MEDIUM][metrics] Forced refactors stay in the feature PR: {operation} conflict
+### 1. [Recommended][metrics] Forced refactors stay in the feature PR: {operation} conflict
 
 **[RECOMMENDED]**
 
