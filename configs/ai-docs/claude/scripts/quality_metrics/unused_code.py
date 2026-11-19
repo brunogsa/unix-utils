@@ -64,35 +64,47 @@ def _ruff_findings(path):
     ]
 
 
-def _eslint_findings(command):
-    """Run eslint from the filesystem root, so its default
-    ignore of node_modules sees the file's whole path."""
-    findings = []
+def eslint_messages(config, path):
+    """The rule messages eslint gives `path` under `config`
+    alone, with the repo's own config and inline disable
+    comments ignored.
+
+    Raises ToolError when eslint is missing, crashes, skips the
+    file or cannot parse it.
+    """
+
+    # Run from the filesystem root, so eslint's default
+    # ignore of node_modules sees the file's whole path.
+    #
+    # The path goes absolute, because a relative one would
+    # then resolve against / instead of the caller's cwd.
+    command = [
+        str(ESLINT), "-c", str(config), "--no-inline-config",
+        "-f", "json", str(Path(path).absolute()),
+    ]
+    messages = []
     for file_result in _json_output(command, cwd="/"):
         for message in file_result["messages"]:
             if message["ruleId"] is None:
                 raise ToolError(f"eslint could not lint the file: {message['message']}")
-            findings.append({
-                "line": message["line"], "rule": message["ruleId"],
-                "name": _name_in(message["message"]),
-            })
-    return findings
+            messages.append(message)
+    return messages
+
+
+def _eslint_findings(config, path):
+    return [
+        {"line": message["line"], "rule": message["ruleId"],
+         "name": _name_in(message["message"])}
+        for message in eslint_messages(config, path)
+    ]
 
 
 def _javascript_findings(path):
-    # Absolute, because eslint runs from / and a relative path
-    # would resolve there instead of against the caller's cwd.
-    return _eslint_findings([
-        str(ESLINT), "-c", str(JS_ESLINT_CONFIG), "--no-inline-config",
-        "-f", "json", str(Path(path).absolute()),
-    ])
+    return _eslint_findings(JS_ESLINT_CONFIG, path)
 
 
 def _typescript_findings(path):
-    return _eslint_findings([
-        str(ESLINT), "-c", str(TS_ESLINT_CONFIG), "--no-inline-config",
-        "-f", "json", str(Path(path).absolute()),
-    ])
+    return _eslint_findings(TS_ESLINT_CONFIG, path)
 
 
 def _bash_findings(path):

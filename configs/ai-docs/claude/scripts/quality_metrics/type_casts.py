@@ -1,0 +1,31 @@
+"""Counts the TypeScript type assertions a change adds.
+
+An assertion (`x as T`, `<T>x`) tells the compiler to stop
+checking a value's shape, so code-standards treats each one as
+a defect. `as const` and `satisfies` keep the compiler checking,
+so they are no finding.
+"""
+
+from quality_metrics.functions import measurement
+from quality_metrics.unused_code import NODE_TOOLS, eslint_messages
+
+METRIC = "type_casts"
+TYPE_CASTS_LIMIT = 0
+CASTS_ESLINT_CONFIG = NODE_TOOLS / "eslint.casts.config.mjs"
+
+
+def measure_type_casts(target):
+    """The file's `type_casts` record, with each counted cast's
+    line and rule.
+
+    Raises ToolError when eslint is missing, crashes, skips the
+    file or cannot parse it.
+    """
+    messages = eslint_messages(CASTS_ESLINT_CONFIG, target.path)
+    findings = [
+        {"line": message["line"], "rule": message["ruleId"]}
+        for message in messages
+    ]
+    record = measurement(target, METRIC, len(findings), TYPE_CASTS_LIMIT)
+    record["findings"] = findings
+    return [record]
