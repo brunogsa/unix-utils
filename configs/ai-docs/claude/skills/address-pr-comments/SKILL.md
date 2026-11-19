@@ -48,7 +48,7 @@ Once step 5's debate closes the run asks the user nothing (they may be away): a 
 
 At skill start, create `<scratchpad>/address-pr-comments_<session_id>_<ts>.json` as this run's working-state file (`<ts>` = `date +%Y%m%d-%H%M%S`).
 
-Persist as produced, never at the end: pre-flight answers, then each cluster's title, action, marker kinds, planned change, Rule and Sites as the debate leaves them (apply), drop reason, reply text, step 6's checked plan, and commit SHA. Step 6's subagent takes every decision from this file alone, so one missing here is missing from the plan.
+Persist as produced, never at the end: pre-flight answers, then each cluster's title, action, marker kinds, planned change, Rule and Sites as the debate leaves them (apply), drop reason, reply text, step 6's checked plan, and every commit SHA of the cluster. Step 6's subagent takes every decision from this file alone, so one missing here is missing from the plan.
 
 When the repo-green gate is on, also persist its baseline and final verdict - never log content - per `references/opt-in-gates.md`.
 
@@ -183,13 +183,41 @@ For each `apply` cluster, **in the plan's order**:
 
    Leave a blank line between the `Addresses:` label and its first URL - commitlint reads a URL's `#discussion_r…` fragment as an issue reference that starts the footer, and warns `footer-leading-blank` when no blank line precedes it.
 
-4. Capture the commit SHA into the cluster's TaskList metadata and the run-state file - step 9's reply link needs it. Mark the cluster's command sub-steps done.
+4. Capture the commit SHA into the cluster's TaskList metadata and the run-state file as a list, since the fix verification below can add commits, and step 9's reply links every one.
+
+   Mark the cluster's command sub-steps done.
 
 If a cluster's edits touch files outside its scope (drift), always split them into a separate `[Drift]` commit per the `task-breakdown` skill and list it in step 10's report. The user is away, and a separate commit stays revertable.
 
 ### Repo-green gate (opt-in, after all apply clusters are committed, before step 8's push)
 
 Runs only when step 0's "Repo-green gate after changes?" is on - otherwise go straight to step 8. Load [`references/opt-in-gates.md`](references/opt-in-gates.md). On `HALT`, stop here - never push broken commits, and never hand-fix a failure the gate returned.
+
+### Fix verification (every run, after the commits and the gate, before step 8's push)
+
+Why: fixes were posted that did not solve their thread, and the session that wrote a fix reads it as done, so fresh eyes check it before anything is irreversible.
+
+It runs once, with and without `--auto-solve`. It never loops: no second verification after the fixes, and a failed fix is reported, never retried.
+
+1. Dispatch one `agent(subAgent=general-purpose, title=Verify fix for <thread URL>, model=opus)` per cluster that gets a reply, in the background, all in one message.
+
+   That means an `apply` cluster, an answer-only `AI?` cluster, and under `--auto-solve` each judge `none` / `AI?` reply.
+
+   `general-purpose` carries the `model=opus` override because `agents/code-reviewer.md` lists no `allowedModelOverrides` entry for `opus`; use `code-reviewer` with `model=opus` if that list ever does.
+
+   Each reviewer gets only the thread's comment text and URL, the cluster's Rule and Sites, its commit SHA(s) (it reads `git show <sha>` and the code at HEAD) and the planned reply text - never the run's reasoning, so it is not anchored on it.
+
+   Its one question per thread: does this commit really solve what the thread asks, and does this reply really answer it? It returns `solved` or `not solved`, with the gap and `path:line` evidence.
+
+2. For each `not solved`, main fixes it once:
+
+   - Code gap: dispatch the agent step 7's fix used (`tdd-coder` for behavior, `refactor` for structure, `direct-coder` for prose/config) for a follow-up commit.
+
+   - Never amend or rebase. Add the new SHA to the cluster's commit list in the TaskList metadata and the run-state file.
+
+   - Reply gap only: rewrite the reply text in the run-state file.
+
+3. A thread whose fix failed still gets its reply, saying what remains open.
 
 ## Step 8: Batch push (main)
 
@@ -217,6 +245,7 @@ PR <n> address summary
 - Dropped:  <count> clusters → <count> replies
 - No reply (per plan): <count> clusters
 - Drift commits: <SHA list, or none>
+- Fix verification: <n> threads checked -> <n> solved, <n> fixed after review (<SHA list>), <n> fix failed (<thread URL list>)
 - Reply failures: <target URL + unposted reply text, or none>
 - Open threads remaining for you to resolve: <link to PR's "Files changed">
 ```

@@ -14,10 +14,11 @@ Once a cluster's last reply posts, or the plan marked it "no reply", mark its `[
 
 ## Templates, by action
 
-**Apply** - optional one-word ack + commit URL, nothing more. No praise, no re-explaining, no double-anchoring the SHA. When the cluster also holds an `AI?` marker, append that question's answer in the summary format after the commit URL - the commit alone never answers a question.
+**Apply** - optional one-word ack + one commit URL per commit of the cluster (the fix verification can add follow-up commits), nothing more. No praise, no re-explaining, no double-anchoring the SHA. When the cluster also holds an `AI?` marker, append that question's answer in the summary format after the commit URL - the commit alone never answers a question.
 
 ```
 <optional one-word ack> https://github.com/<OWNER_REPO>/pull/<n>/commits/<FULL_SHA>
+<one more line like it per further commit of the cluster>
 
 _via Claude Code (`address-pr-comments`)_
 ```

@@ -124,7 +124,7 @@ def address_pr_comments(pr, filters, auto_solve):
 
     if not clusters:                                       # 12
         if auto_solve and none_rulings(run):               # 12a
-            post_none_replies(run)                         # 12a1 · same as 23d1, steps 4-8 skipped
+            post_none_replies(run)                         # 12a1 · same as 25d1, steps 4-8 skipped
             return print(final_summary())                  # 12a1 · then step 10
         return stop("no candidate comments")               # 12a2
 
@@ -236,48 +236,65 @@ def address_pr_comments(pr, filters, auto_solve):
             #        runner already handed back.
             return abort("repo-green gate HALT - surface surviving red")  # 20b1
 
-    # 21 · Step 8 - single batch push, no confirmation: step 1b verified the
+    # 21 · Step 7 - fix verification, ONCE, every run (with and without
+    #      --auto-solve). One fresh general-purpose opus reviewer per cluster that gets
+    #      a reply, parallel, background; each sees only the thread text + URL,
+    #      Rule + Sites, commit SHA(s) and planned reply - never the run's reasoning.
+    verdicts = dispatch_parallel("general-purpose", model="opus",
+                                 per=clusters_with_a_reply)   # 21 · solved / not solved + gap
+    if any(v.not_solved for v in verdicts):                # 22
+        # 22a · fix each gap once and never re-verify: a failed fix is reported,
+        #       not retried, and its reply says what remains open.
+        for v in verdicts.not_solved:
+            if v.code_gap:
+                sha = dispatch(same_agent_as_step_7, follow_up_commit=True)  # 22a · never amend
+                v.cluster.commit_shas.append(sha)          # 22a · TaskList metadata + run-state file
+            else:
+                state.rewrite_reply(v.cluster)             # 22a · reply gap only
+
+    # 23 · Step 8 - single batch push, no confirmation: step 1b verified the
     #      branch and step 5's debate close (or the --auto-solve flag) covered the push.
-    git("push")                                            # 21
-    if push_rejected_remote_moved():                       # 22
-        # 22a · the commits stand; never auto-rebase. The user resolves the
+    git("push")                                            # 23
+    if push_rejected_remote_moved():                       # 24
+        # 24a · the commits stand; never auto-rebase. The user resolves the
         #       divergence, then only the push is re-attempted, skipping step 7.
-        return abort("remote moved")                       # 22a
+        return abort("remote moved")                       # 24a
 
     # ---- Step 9 · one reply per reply target, skipping "no reply" clusters ----
     # A target is one thread_id, one top-level comment, or one review-summary -
     # never a single comment inside a thread, which would post duplicates.
-    while targets_remaining_in_planned_clusters():         # 23
-        # 23a · per reply-patterns.md templates (apply / answer / drop; main
+    while targets_remaining_in_planned_clusters():         # 25
+        # 25a · per reply-patterns.md templates (apply / answer / drop; main
         #       loads it itself before the first reply, and reloads it if a
         #       compaction dropped it). Signature none only on text
         #       the user dictated verbatim. Loop, never batch.
         #       inline -> GraphQL addPullRequestReviewThreadReply(thread_id)
         #       top-level / review-summary -> REST issue comment
         #       cluster also holds an AI? -> append the answer summary after the commit URL
+        #       a cluster with several commits -> one commit URL per commit
         #       judge-marked cluster -> the auto-solve judge signature instead
-        result = post_reply(next_target())                 # 23a
-        if result.gh_api_failed:                           # 23b
-            retry = retry_gh_api_once()                    # 23b1
-            if not retry.succeeded:                        # 23b2
-                skip_and_list_in_final_report()            # 23b3 · target URL + unposted text
-                continue                                   # 23b3 · cluster's [Task] stays open; loop never stops
-        if cluster_done_or_no_reply(target):               # 23c
-            mark_done(cluster.task, cluster.open_sub_steps)  # 23c · last reply posted, or plan said "no reply"
+        result = post_reply(next_target())                 # 25a
+        if result.gh_api_failed:                           # 25b
+            retry = retry_gh_api_once()                    # 25b1
+            if not retry.succeeded:                        # 25b2
+                skip_and_list_in_final_report()            # 25b3 · target URL + unposted text
+                continue                                   # 25b3 · cluster's [Task] stays open; loop never stops
+        if cluster_done_or_no_reply(target):               # 25c
+            mark_done(cluster.task, cluster.open_sub_steps)  # 25c · last reply posted, or plan said "no reply"
 
-    if auto_solve and none_rulings(run):                   # 23d
-        # 23d1 · one signed PT-BR reply per none thread: the ruling's reason,
-        #        then its evidence; same retry-once-then-list rule as 23b.
-        post_none_replies(run)                             # 23d1
+    if auto_solve and none_rulings(run):                   # 25d
+        # 25d1 · one signed PT-BR reply per none thread: the ruling's reason,
+        #        then its evidence; same retry-once-then-list rule as 25b.
+        post_none_replies(run)                             # 25d1
 
-    if tails_on:                                           # 24 · Step 9b
-        # 24a · tail pair per opt-in-gates.md: 2x code-reviewer, parallel,
+    if tails_on:                                           # 26 · Step 9b
+        # 26a · tail pair per opt-in-gates.md: 2x code-reviewer, parallel,
         #       background, BASE_REF = batch_base_sha, no spec/plan.
         #       Report-only: the check-reviewer-writes.sh hook enforces it.
-        dispatch_parallel("code-reviewer", base_ref=batch_base_sha)  # 24a
+        dispatch_parallel("code-reviewer", base_ref=batch_base_sha)  # 26a
 
-    # 25 · Step 10 - applied / sites skipped / answered / dropped / no reply
-    #      (per plan) / drift commits / reply failures (target URL + unposted
+    # 27 · Step 10 - applied / sites skipped / answered / dropped / no reply
+    #      (per plan) / drift commits / fix verification counts / reply failures (target URL + unposted
     #      text) / open threads link,
     #      plus the repo-green verdict (when it ran) and tails report paths.
     #      Under --auto-solve: judge-marked clusters tagged (judge), plus the
@@ -334,7 +351,7 @@ flowchart TD
   n11["11. Step 3: Dispatch subagent<br/>general-purpose &middot; sonnet &middot; high<br/>background<br/><br/>Fetch, filter, cluster, rank, propose<br/>Self-AI gate: unresolved, not yet answered by a later ME reply, where ME left an AI!/AI?/AI: note<br/><br/>AI! cluster: generalizes the note into a PR-wide Rule,<br/>sweeps every added line, returns Sites (before -&gt; after previews)<br/>AI? cluster: returns a Draft answer<br/>Lists items dropped as already answered (url + note preview)<br/>Returns only the proposal block"]:::dispatch
   n12{"12. Subagent found zero<br/>candidate comments?"}
   n12a{"12a. --auto-solve with<br/>a none ruling?"}
-  n12a1["12a1. Skip steps 4-8: post the none replies (as 23d1),<br/>then print the step-10 summary"]
+  n12a1["12a1. Skip steps 4-8: post the none replies (as 25d1),<br/>then print the step-10 summary"]
   n12a2["12a2. Stop - no candidate comments"]
   n12b["12b. Step 3: launch lateral learn run<br/>/improve-from-user PR &lt;OWNER_REPO&gt;#&lt;n&gt;<br/>same message as step 4, never wait on the window"]:::dispatch
   n13["13. Step 4: Create the TaskList (before any chat or edit)<br/>one parent [Task] per cluster<br/>one [Sub-Step] per marker, metadata.kind = command | question<br/>parent metadata: comment_ids, thread_ids, urls<br/>(an answer-only cluster still gets a [Task])"]:::state
@@ -367,21 +384,24 @@ flowchart TD
   n20a["20a. Dispatch repo-green-runner<br/>mode=gate (background)<br/><br/>Fixes only batch-caused red<br/>(own 3-cycle/signature budget);<br/>never touches pre-existing red"]:::dispatch
   n20b{"20b. Gate verdict?<br/>GREEN / GREEN-WITH-EXCEPTIONS / HALT"}
   n20b1["20b1. Abort: stop before push<br/>surface surviving red set<br/>never hand-fix, never auto-retry"]
-  n21["21. Step 8: git push origin &lt;branch&gt; - single batch push<br/>no confirmation (step 5 debate close, or the --auto-solve flag, covered it)"]
-  n22{"22. Push rejected<br/>remote moved?"}
-  n22a["22a. Abort: surface to user<br/>commits stand, never auto-rebase<br/>user resolves; only the push is re-attempted"]
-  n23{"23. Step 9 &middot; More reply targets in<br/>clusters with a planned reply?<br/>(target = one thread_id, top-level, or review-summary)"}
-  n23a["23a. Post reply per reply-patterns.md templates<br/>(main loads it itself before the first reply)<br/>apply / answer / drop<br/>signature none only on user-dictated text<br/>inline &rarr; GraphQL addPullRequestReviewThreadReply<br/>top-level/review-summary &rarr; REST issue comment<br/>cluster also holds an AI? &rarr; append the answer summary after the commit URL<br/>judge-marked cluster &rarr; auto-solve judge signature"]:::gate
-  n23b{"23b. gh api<br/>call failed?"}
-  n23b1["23b1. Retry gh api once"]
-  n23b2{"23b2. Retry<br/>succeeded?"}
-  n23b3["23b3. Skip reply; cluster's [Task] stays open<br/>list target URL + unposted text in final report"]
-  n23c["23c. Cluster's last reply posted, or plan said no reply:<br/>mark its parent [Task] and any open sub-steps done"]:::state
-  n23d{"23d. --auto-solve with<br/>a none ruling?"}
-  n23d1["23d1. Post one signed PT-BR reply per none thread<br/>reason + Evidência: path:line / URL / SHA<br/>retry once, then list the failure in the final report"]:::gate
-  n24{"24. Step 9b &middot; Tails toggle on<br/>(step 1d)?"}
-  n24a["24a. Dispatch code-reviewer tail pair per opt-in-gates.md<br/>2x code-reviewer, parallel, background<br/>BASE_REF = BATCH_BASE_SHA, no spec/plan<br/>report-only (check-reviewer-writes.sh hook enforces it)"]:::dispatch
-  n25["25. Step 10: Print final summary<br/>applied / sites skipped / answered / dropped /<br/>no reply (per plan) / drift commits /<br/>reply failures (target URL + unposted text) / open-threads link<br/>+ repo-green verdict (if it ran)<br/>+ tails report paths and top findings (if they ran)<br/>--auto-solve: (judge) tags, ruling counts, none replies posted;<br/>no thread is ever resolved"]
+  n21["21. Step 7 &middot; Fix verification, once: dispatch one general-purpose &middot; opus reviewer<br/>per cluster that gets a reply (parallel, background)<br/>gets only thread text + URL, Rule + Sites, commit SHA(s), planned reply<br/>answers solved / not solved + gap + path:line"]:::dispatch
+  n22{"22. Any thread<br/>not solved?"}
+  n22a["22a. Main fixes each gap once, never re-verifies<br/>code gap: same agent as step 7, follow-up commit (never amend),<br/>SHA added to the cluster's commit list<br/>reply gap: rewrite reply text in run-state file<br/>a failed fix is reported; its reply says what stays open"]:::state
+  n23["23. Step 8: git push origin &lt;branch&gt; - single batch push<br/>no confirmation (step 5 debate close, or the --auto-solve flag, covered it)"]
+  n24{"24. Push rejected<br/>remote moved?"}
+  n24a["24a. Abort: surface to user<br/>commits stand, never auto-rebase<br/>user resolves; only the push is re-attempted"]
+  n25{"25. Step 9 &middot; More reply targets in<br/>clusters with a planned reply?<br/>(target = one thread_id, top-level, or review-summary)"}
+  n25a["25a. Post reply per reply-patterns.md templates<br/>(main loads it itself before the first reply)<br/>apply / answer / drop<br/>signature none only on user-dictated text<br/>inline &rarr; GraphQL addPullRequestReviewThreadReply<br/>top-level/review-summary &rarr; REST issue comment<br/>cluster also holds an AI? &rarr; append the answer summary after the commit URL<br/>judge-marked cluster &rarr; auto-solve judge signature"]:::gate
+  n25b{"25b. gh api<br/>call failed?"}
+  n25b1["25b1. Retry gh api once"]
+  n25b2{"25b2. Retry<br/>succeeded?"}
+  n25b3["25b3. Skip reply; cluster's [Task] stays open<br/>list target URL + unposted text in final report"]
+  n25c["25c. Cluster's last reply posted, or plan said no reply:<br/>mark its parent [Task] and any open sub-steps done"]:::state
+  n25d{"25d. --auto-solve with<br/>a none ruling?"}
+  n25d1["25d1. Post one signed PT-BR reply per none thread<br/>reason + Evidência: path:line / URL / SHA<br/>retry once, then list the failure in the final report"]:::gate
+  n26{"26. Step 9b &middot; Tails toggle on<br/>(step 1d)?"}
+  n26a["26a. Dispatch code-reviewer tail pair per opt-in-gates.md<br/>2x code-reviewer, parallel, background<br/>BASE_REF = BATCH_BASE_SHA, no spec/plan<br/>report-only (check-reviewer-writes.sh hook enforces it)"]:::dispatch
+  n27["27. Step 10: Print final summary<br/>applied / sites skipped / answered / dropped /<br/>no reply (per plan) / drift commits /<br/>fix verification counts (solved / fixed after review / fix failed) /<br/>reply failures (target URL + unposted text) / open-threads link<br/>+ repo-green verdict (if it ran)<br/>+ tails report paths and top findings (if they ran)<br/>--auto-solve: (judge) tags, ruling counts, none replies posted;<br/>no thread is ever resolved"]
 
   n1 --> n2
   n2 --> n2a
@@ -481,23 +501,27 @@ flowchart TD
   n20 -->|"no"| n21
   n21 --> n22
   n22 -->|"yes"| n22a
+  n22a --> n23
   n22 -->|"no"| n23
-  n23 -->|"yes"| n23a
-  n23a --> n23b
-  n23b -->|"no"| n23c
-  n23b -->|"yes"| n23b1
-  n23b1 --> n23b2
-  n23b2 -->|"yes"| n23c
-  n23b2 -->|"no"| n23b3
-  n23b3 --> n23
-  n23c --> n23
-  n23 -->|"no - all replied"| n23d
-  n23d -->|"yes"| n23d1
-  n23d1 --> n24
-  n23d -->|"no"| n24
+  n23 --> n24
   n24 -->|"yes"| n24a
-  n24a --> n25
   n24 -->|"no"| n25
+  n25 -->|"yes"| n25a
+  n25a --> n25b
+  n25b -->|"no"| n25c
+  n25b -->|"yes"| n25b1
+  n25b1 --> n25b2
+  n25b2 -->|"yes"| n25c
+  n25b2 -->|"no"| n25b3
+  n25b3 --> n25
+  n25c --> n25
+  n25 -->|"no - all replied"| n25d
+  n25d -->|"yes"| n25d1
+  n25d1 --> n26
+  n25d -->|"no"| n26
+  n26 -->|"yes"| n26a
+  n26a --> n27
+  n26 -->|"no"| n27
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px

@@ -31,7 +31,7 @@ These win over the matching steps of `SKILL.md`:
 
 - Step 6: no Plan subagent; persist the proposal's cluster order and reply texts to the run-state file as the plan.
 
-- Steps 7-10 run as written; a rejected push aborts, with no rebase.
+- Steps 7-10 run as written, fix verification included (it also covers each `none` and `AI?` reply); a rejected push aborts, with no rebase.
   - Steps 9 and 10 also follow "Replies and report".
 
 - Zero clusters but a `none` or `AI?` ruling: skip steps 4-8, then run step 9's `none` and `AI?` replies and step 10.
