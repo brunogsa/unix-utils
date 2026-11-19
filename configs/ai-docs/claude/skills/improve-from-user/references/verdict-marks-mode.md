@@ -1,6 +1,6 @@
-# Mode D - verdict marks
+# Verdict-marks mode
 
-Load this only when Step 1 detected Mode D: the arg mentions `verdict` (e.g. `verdict marks`).
+Load this only when Step 1 detected verdict-marks mode: the arg mentions `verdict` (e.g. `verdict marks`).
 
 Optional file restriction via `on <paths>` - comma-separated verdict files; default is every `verdict_*.md` in CWD, top-level only.
 

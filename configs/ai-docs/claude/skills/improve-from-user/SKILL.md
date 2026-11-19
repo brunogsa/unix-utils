@@ -8,7 +8,7 @@ disable-model-invocation: false
 
 Review user feedback - from the current session, a pull request's comments, AI!/AI?/AI: comments left in files, the findings picked in verdict files, or a feedback file a spec/plan skill wrote - and identify learnings to add to CLAUDE.md or skills.
 
-Steps 2-7 run inline; only step 1's read stage can fan out to background subagents (Mode A only, per its reference).
+Steps 2-7 run inline; only step 1's read stage can fan out to background subagents (session-sweep mode only, per its reference).
 
 This skill is **read-only on input artifacts**: it does NOT strip AI markers, resolve PR comments, or address the questions they raise.
 
@@ -24,11 +24,11 @@ The `feedback-source` arg is freeform; parse it semantically. Recognised forms:
 
 | Form | Mode |
 |---|---|
-| omitted, `this session`, `current session` (± `--since <days>`) | **A. Session sweep** - verbatim user turns from on-disk transcripts across the last `<days>` (default 7); survives compaction |
-| `PR <n>`, `PR#<n>`, `pull <n>`, `#<n>`, a full PR URL, `<owner>/<repo>#<n>` | **B. PR comments** - your comments carrying an `AI!`, `AI?` or `AI:` marker on PR `<n>` (other users and unmarked comments ignored); the URL and `<owner>/<repo>#<n>` forms name the repo, a bare number uses CWD's |
-| `AI! comments`, `AI? comments`, `AI markers`, `AI comments` (± `on <paths>`) | **C. AI markers in files** - `AI!`, `AI?` and `AI:` markers you left; `<paths>` is comma-separated and each entry can be a file OR a folder |
-| `verdict marks` (± `on <files>`) | **D. Verdict marks** - the `verdict_*.md` findings you tagged `[AI!]` and your `[AI!: <message>]` notes; untagged findings are ignored |
-| `feedback in <path>` | **E. Feedback file** - the corrections a caller skill (`to-spec`, `to-plan`, `address-ai-comments`) recorded in `<path>`; launched by [`lateral-learn.md`](references/lateral-learn.md) |
+| omitted, `this session`, `current session` (± `--since <days>`) | **Session-sweep mode** - verbatim user turns from on-disk transcripts across the last `<days>` (default 7); survives compaction |
+| `PR <n>`, `PR#<n>`, `pull <n>`, `#<n>`, a full PR URL, `<owner>/<repo>#<n>` | **PR-comments mode** - your comments carrying an `AI!`, `AI?` or `AI:` marker on PR `<n>` (other users and unmarked comments ignored); the URL and `<owner>/<repo>#<n>` forms name the repo, a bare number uses CWD's |
+| `AI! comments`, `AI? comments`, `AI markers`, `AI comments` (± `on <paths>`) | **File-markers mode** - `AI!`, `AI?` and `AI:` markers you left; `<paths>` is comma-separated and each entry can be a file OR a folder |
+| `verdict marks` (± `on <files>`) | **Verdict-marks mode** - the `verdict_*.md` findings you tagged `[AI!]` and your `[AI!: <message>]` notes; untagged findings are ignored |
+| `feedback in <path>` | **Feedback-file mode** - the code-marker corrections `address-ai-comments` recorded in `<path>`; launched by [`lateral-learn.md`](references/lateral-learn.md) |
 
 Examples:
 - `/improve-from-user`
@@ -58,9 +58,9 @@ Every run, from any repo, can write the global set: the repo-tracked paths behin
 
 Running from any repo other than unix-utils adds a second set, that repo's own `CLAUDE.md` / `.claude/skills/*`, as reported by the resolver.
 
-This write-target rule covers all five modes, but repo-scoping the **read** side only applies to Mode A - which `~/.claude/projects/*` transcripts the session sweep mines.
+This write-target rule covers all five modes, but repo-scoping the **read** side only applies to session-sweep mode - which `~/.claude/projects/*` transcripts the session sweep mines.
 
-Modes B and C keep reading PR comments and AI markers (`AI!`, `AI?`, `AI:`) globally, from any repo. Mode D reads the verdict files in CWD, or the paths it is given. Mode E reads only the feedback file it is given.
+PR-comments and file-markers modes keep reading PR comments and AI markers (`AI!`, `AI?`, `AI:`) globally, from any repo. Verdict-marks mode reads the verdict files in CWD, or the paths it is given. Feedback-file mode reads only the feedback file it is given.
 
 ## Execution
 
@@ -70,14 +70,14 @@ If step 1 yields zero items (no quote-worthy session moments, no marked (`AI!`, 
 
 Detect the mode from the arg (see the Usage table), then load and run the matching mode reference. The five modes are mutually exclusive per invocation - load only the one matched:
 
-- **Mode A** (empty arg / `this session`) → [`references/mode-a-session.md`](references/mode-a-session.md)
-- **Mode B** (explicit PR token) → [`references/mode-b-pr-comments.md`](references/mode-b-pr-comments.md)
-- **Mode D** (mentions `verdict`) → [`references/mode-d-verdict-marks.md`](references/mode-d-verdict-marks.md)
-  - Check it before Mode C, since a verdict mark is also spelled `[AI!]` and would otherwise route to Mode C.
+- **Session-sweep mode** (empty arg / `this session`) → [`references/session-sweep-mode.md`](references/session-sweep-mode.md)
+- **PR-comments mode** (explicit PR token) → [`references/pr-comments-mode.md`](references/pr-comments-mode.md)
+- **Verdict-marks mode** (mentions `verdict`) → [`references/verdict-marks-mode.md`](references/verdict-marks-mode.md)
+  - Check it before file-markers mode, since a verdict mark is also spelled `[AI!]` and would otherwise route to file-markers mode.
 
-- **Mode C** (mentions `AI!`, `AI?`, `AI markers` or `AI comments`) → [`references/mode-c-ai-comments.md`](references/mode-c-ai-comments.md)
+- **File-markers mode** (mentions `AI!`, `AI?`, `AI markers` or `AI comments`) → [`references/file-markers-mode.md`](references/file-markers-mode.md)
 
-- **Mode E** (`feedback in <path>`) → [`references/mode-e-feedback-file.md`](references/mode-e-feedback-file.md)
+- **Feedback-file mode** (`feedback in <path>`) → [`references/feedback-file-mode.md`](references/feedback-file-mode.md)
 
 Then drop items an earlier run already decided, per [`references/learn-ledger.md`](references/learn-ledger.md).
 
@@ -98,7 +98,7 @@ This also lets an escalated read-stage subagent's returned items merge cleanly w
   - **Lesson drawn**: <generalizable takeaway as you currently see it; step 2's clustering will challenge and refine it>
 ```
 
-This list is step 2-7's working input. When Mode A's read stage escalates to subagents, merge every subagent's returned items into this one list before step 2.
+This list is step 2-7's working input. When session-sweep mode's read stage escalates to subagents, merge every subagent's returned items into this one list before step 2.
 
 - Verbatim quotes matter most for an escalated read-stage subagent, which sees only its own file slice.
 
@@ -127,7 +127,18 @@ When the launch prompt or feedback file carries `Repo:`, `Snapshot:` or `Referen
    - Detailed code example or pattern → `skills/code-standards/SKILL.md`
    - Test example or strategy → `skills/test-standards/SKILL.md`
    - Review process improvement → `skills/code-review-pipeline/references/review-principles.md`
-   - How a spec or plan is authored, or what its reviewer should have caught → see "Where a lesson lands" in [`references/mode-e-feedback-file.md`](references/mode-e-feedback-file.md)
+   - How a spec or plan is authored (acceptance-criterion shape, a required spec section, a required plan task kind) → the `spec-writer` / `plan-writer` agent, or `skills/spec-driven-development/references/`
+     - Those files are `spec-writing.md`, `spec-acceptance-criteria.md`, `plan-writing.md`, `plan-tasks-and-appendix.md`, `self-review-checks.md`.
+
+   - What a spec or plan reviewer should have caught → the `spec-reviewer` / `plan-reviewer` agent or `self-review-checks.md`
+     - Use `code-review-pipeline/references/review-principles.md` when a code reviewer would also miss it.
+
+   - A design principle about the system being specified → `code-standards`, or `test-standards` for test strategy
+     - Examples: a closed enum over an open string, a missing identity field is an error, a data format detected at the boundary.
+
+     - Use the global `CLAUDE.md` when the principle is cross-cutting.
+
+   - Lessons from code markers → see "Where a lesson lands" in [`references/feedback-file-mode.md`](references/feedback-file-mode.md)
    - Domain-specific knowledge → relevant domain skill
    - New topic not covered by existing skills → propose a new skill
 

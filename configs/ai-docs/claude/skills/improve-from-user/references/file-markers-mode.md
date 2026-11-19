@@ -1,6 +1,6 @@
-# Mode C - AI markers in files
+# File-markers mode - AI markers in files
 
-Load this only when Step 1 detected Mode C: the arg mentions `AI!`, `AI?`, `AI:`, `AI markers` or `AI comments` (e.g. `AI! comments`, `AI? comments`) and does not mention `verdict`.
+Load this only when Step 1 detected file-markers mode: the arg mentions `AI!`, `AI?`, `AI:`, `AI markers` or `AI comments` (e.g. `AI! comments`, `AI? comments`) and does not mention `verdict`.
 
 Optional path restriction via `on <paths>` - comma-separated, where each entry can be a **file or folder**.
 
@@ -30,7 +30,7 @@ Steps:
      git ls-files --others --exclude-standard    # untracked
      ```
 
-   - Drop every `verdict_*.md` from either list: an `[AI!]` there is a finding pick, which Mode D mines.
+   - Drop every `verdict_*.md` from either list: an `[AI!]` there is a finding pick, which verdict-marks mode mines.
 
 3. Scan each file for lines carrying an `AI!`, `AI?` or `AI:` marker, regardless of comment syntax.
    - Matching rule: section "3d" of [`address-pr-comments/references/fetch-cluster-propose.md`](../../address-pr-comments/references/fetch-cluster-propose.md) - strip the comment syntax (`//`, `#`, `<!--`) first.

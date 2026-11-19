@@ -19,16 +19,16 @@ The origin must stay stable while the source is edited, so it carries no line nu
 
 | Mode | Origin |
 |---|---|
-| A | `<session-id>#<turn timestamp>` - the transcript file name without `.jsonl`, plus the `#### turn @ <ts>` value from the extractor |
-| B | the comment's `html_url` |
-| C | the repo-relative path of the file holding the marker |
-| D | `<verdict file path>#<finding heading text>`, with the status tag and any annotation stripped (see below) |
-| E | the item's `Origin:` line; otherwise `<feedback file path>#<item heading text>` |
+| Session-sweep | `<session-id>#<turn timestamp>` - the transcript file name without `.jsonl`, plus the `#### turn @ <ts>` value from the extractor |
+| PR-comments | the comment's `html_url` |
+| File-markers | the repo-relative path of the file holding the marker |
+| Verdict-marks | `<verdict file path>#<finding heading text>`, with the status tag and any annotation stripped (see below) |
+| Feedback-file | the item's `Origin:` line; otherwise `<feedback file path>#<item heading text>` |
 
-- Mode A: the extractor emits no message uuid, only the session file path and a timestamp per turn.
+- Session-sweep mode: the extractor emits no message uuid, only the session file path and a timestamp per turn.
   - The pair is stable across re-runs and compactions, since compaction only appends.
 
-- Mode D: strip the status tag from the heading text before keying, keeping the number, the lens tag (`auto-review`, `refactor`, `test-sdd` or `metrics`) and any severity tag.
+- Verdict-marks mode: strip the status tag from the heading text before keying, keeping the number, the lens tag (`auto-review`, `refactor`, `test-sdd` or `metrics`) and any severity tag.
 
   - A `[metrics]` heading from the rendered verdict (a deferred metric, tooling ask or exception) has no severity tag; a metrics-judge finding has one.
 

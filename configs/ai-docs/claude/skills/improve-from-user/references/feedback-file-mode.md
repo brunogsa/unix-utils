@@ -1,8 +1,8 @@
-# Mode E - feedback file
+# Feedback-file mode
 
-Load this only when Step 1 detected Mode E: the arg is `feedback in <path>`.
+Load this only when Step 1 detected feedback-file mode: the arg is `feedback in <path>`.
 
-The file is written by a caller skill (`to-spec`, `to-plan`, `address-ai-comments`) per [`lateral-learn.md`](lateral-learn.md), from the human's corrections to a spec or plan, or the markers left in code.
+The file is written by `address-ai-comments` per [`lateral-learn.md`](lateral-learn.md), from the markers it strips from code.
 
 Its items are already in the unified item format, so no extraction runs: read the file and hand its items to step 2.
 
@@ -35,17 +35,6 @@ This mode is read-only on the feedback file and on the document it names.
 ## Where a lesson lands
 
 The run happens from `~/unix-utils`, so every target below is in the global set.
-
-- **How a spec or plan is authored** (acceptance-criterion shape, a required spec section, a required plan task kind) → the `spec-writer` / `plan-writer` agent, or `skills/spec-driven-development/references/`.
-  - Those files are `spec-writing.md`, `spec-acceptance-criteria.md`, `plan-writing.md`, `plan-tasks-and-appendix.md`, `self-review-checks.md`.
-
-- **What a reviewer should have caught** → the `spec-reviewer` / `plan-reviewer` agent or `self-review-checks.md`.
-  - Use `code-review-pipeline/references/review-principles.md` when a code reviewer would also miss it.
-
-- **A design principle about the system being specified** → `code-standards`, or `test-standards` for test strategy.
-  - Examples: a closed enum over an open string, a missing identity field is an error, a data format detected at the boundary.
-
-  - Use the global `CLAUDE.md` when the principle is cross-cutting.
 
 - **About the code, from code markers** → the repo's own `CLAUDE.md`, which is listed and not written, per the work-repo rule below.
   - Use `code-standards`, `test-standards` or `doc-standards` when the lesson holds across repos.

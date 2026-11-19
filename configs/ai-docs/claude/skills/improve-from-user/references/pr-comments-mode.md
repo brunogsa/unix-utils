@@ -1,8 +1,8 @@
-# Mode B - PR comments
+# PR-comments mode
 
-Load this only when Step 1 detected Mode B: the arg matches `PR <n>`, `PR#<n>`, `pull <n>`, `#<n>`, or similar with an **explicit** PR token. A repo-qualified form also qualifies: a full PR URL (`https://github.com/<owner>/<repo>/pull/<n>`) or `<owner>/<repo>#<n>`.
+Load this only when Step 1 detected PR-comments mode: the arg matches `PR <n>`, `PR#<n>`, `pull <n>`, `#<n>`, or similar with an **explicit** PR token. A repo-qualified form also qualifies: a full PR URL (`https://github.com/<owner>/<repo>/pull/<n>`) or `<owner>/<repo>#<n>`.
 
-A bare number alone is not sufficient - require the prefix to avoid misrouting Mode A inputs.
+A bare number alone is not sufficient - require the prefix to avoid misrouting session-sweep inputs.
 
 Steps:
 

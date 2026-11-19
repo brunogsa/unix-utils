@@ -1,6 +1,6 @@
-# Mode A - Session sweep (default)
+# Session-sweep mode (default)
 
-Load this only when Step 1 detected Mode A: the arg is empty, `this session`, `current session`, or anything semantically equivalent.
+Load this only when Step 1 detected session-sweep mode: the arg is empty, `this session`, `current session`, or anything semantically equivalent.
 
 ## Extract session feedback and confirm the survey
 
@@ -21,6 +21,8 @@ Pass `--since <days>` to widen or narrow the window, e.g. a deliberate quarterly
 ```bash
 python3 ~/.claude/skills/improve-from-user/scripts/extract-session-feedback.py --since 30
 ```
+
+- The sweep also carries `AskUserQuestion` answers that correct a recommendation (a non-recommended pick, free text, or notes), which is how `to-spec` and `to-plan` interview corrections are learned.
 
 The running session's own transcript is always excluded, even when it otherwise qualifies.
 
