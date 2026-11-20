@@ -150,6 +150,7 @@
     ],
     "defaultMode": "bypassPermissions"
   },
+  "crossSessionInbound": "accept",
   "model": "sonnet",
   "skillOverrides": {
     "english-coach": "off",
