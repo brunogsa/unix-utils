@@ -72,6 +72,8 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
   - [Example] Bad: "fixed" after only reading the diff. Good: "the code reads as fixed; not run yet".
 
+  - [Example] Bad: excluding `metrics-review` from a review-skill scope as "only reads tool output", judged from its name. Good: the `SKILL.md` line saying a fresh-context `code-reviewer` judges its metrics.
+
 - [Instruction] Count as evidence only an artifact another human can open and check without you.
   - [Why] A summary of a log asks the reader to trust you, while the raw artifact lets them rebuild the conclusion themselves.
   - [Example] Bad: "another system wrote to EBS". Good: our last upsert's log line, plus the EBS row with a later `last_update_date`.
@@ -185,6 +187,8 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **CRITICAL: No speculative scope** -- don't add features, configurability, abstractions, comments, tests, or principles the user didn't ask for. Every line should trace to the request.
   - [Why] Speculative additions inflate diff size, dilute review attention, and ship code with no real caller.
   - [Example] Bad: an ERP in scope without the bug in production; a requested field no flow reads. Good: a log line proving the bug per system, a traced consumer per field.
+
+  - [Example] Bad: recommending a skill into scope that `settings.json` `skillOverrides` turns `"off"`. Good: check each candidate is live before scoping it in.
 
 - [Instruction] Give every temporary guard - a rollout alarm, a kill-switch flag, a workaround - its removal date inside the guard itself, where on-call reads it.
   - [Why] A guard whose removal lives only in a tracker nobody opens when it fires outlives its rollout and pages for nothing.
