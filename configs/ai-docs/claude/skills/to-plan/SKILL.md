@@ -128,11 +128,13 @@ Its qualitative leg runs only when `qualitative_pass` is true, read back from `<
 Decide each finding yourself and dispatch `plan-editor` with the ones you accept.
 After the last `plan-editor` batch and its gate re-run, run `diff -u <copy> <plan>` and dispatch `agent(subAgent=plan-reviewer, effort=xhigh, title=Fresh-eyes review of plan edits)` in the background, pointed at that diff and the plan path. It judges only the changed lines, plus enough context to read them.
 
-That review reports findings only. No `plan-editor` dispatch follows it, so there is no loop.
+Decide each of that review's findings yourself, the same way, and dispatch one last `plan-editor` batch with the ones you accept. No review follows that batch, so there is no loop.
 
-Report every finding to the user in one block, applied or skipped with the reason, naming any check skipped by toggle. Include the post-apply review's findings in that same block.
+Why apply them now: a confirmed defect left for a later step reaches the human unfixed, and asking the user what to do with the findings hands back a judgment this session already holds.
 
-The full review runs once per plan, never twice over the same text. The post-apply review reads only the editor's diff, and its findings are reported, never re-applied.
+Report every finding to the user in one block, applied or skipped with the reason, naming any check skipped by toggle. Include the post-apply review's findings in that same block, each applied or skipped with the reason, and say that no review read the last batch's edits.
+
+The full review runs once per plan, never twice over the same text. The post-apply review reads only the editor's diff and runs once. The batch that applies its findings gets the gates, never another review.
 
 Why fresh eyes: this session never wrote the plan, but it holds the context and would read the plan as complete from memory.
 
