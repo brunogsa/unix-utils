@@ -1,10 +1,32 @@
+---
+# performance-check budget override, approved by the user 2026-11-21.
+# A finished, real-sized plan kept whole as a worked example: trimming or
+# splitting it would stop it showing the finished shape it exists to show.
+# plan-writer opens one section at a time through the contents list below.
+words-budget: 32768
+lines-budget: 2048
+---
+
 # Plan: one merged SALES agreement per 2027 B2C school (ALFA, BETA, GAMA)
 
-Spec: [spec_proj-791-2027-contract-merge.md](spec_proj-791-2027-contract-merge.md)
+Spec: [spec_proj-791-2027-contract-merge.md](../../to-spec/references/spec_proj-791-2027-contract-merge.md)
 
 Linear: `https://linear.example/acme/project/contract-merge`
 
 LLD (PT-BR, owns structure, contracts, error codes, flows and phases): [docs/designs/sales-agreements_2027-contract-merge_lld.md](docs/designs/sales-agreements_2027-contract-merge_lld.md). This plan recaps and links it. The code design below (the base use case and the pure pipeline functions) refines the LLD's single merge function, and the LLD follows in its own update.
+
+## Contents
+
+- [Technical Approach & High Level Architecture](#technical-approach--high-level-architecture)
+- [Threat Model](#threat-model)
+- [General Flow](#general-flow)
+- [Test Design](#test-design)
+- [Task Breakdown](#task-breakdown)
+- [PR Breakdown](#pr-breakdown)
+- [Open Questions](#open-questions)
+- [Task Details](#task-details)
+- [Files to Create or Modify](#files-to-create-or-modify)
+- [Technical Decisions](#technical-decisions)
 
 ---
 ## Technical Approach & High Level Architecture

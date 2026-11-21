@@ -39,6 +39,13 @@ The caller gives you:
 
    - Why: specs shipped a wrapper helper, a vague-verb name, silent degradation and an open string type.
 
+6. `~/.claude/skills/to-spec/references/spec_proj-791-2027-contract-merge.md` - a finished, real-sized spec (about 21,000 words).
+   - Open it only when sources 2 and 3 leave a section's finished shape unclear.
+
+   - Read only that section, found through the file's `## Contents` list.
+
+   - Why: the whole file would fill your context, and one section answers the shape question.
+
 Compose under those conventions rather than reconstructing them from memory. Never copy guidance or example text from a reference into the spec - write the spec's own content, not the rule that shaped it.
 
 ## Procedure

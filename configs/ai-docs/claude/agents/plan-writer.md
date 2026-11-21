@@ -39,6 +39,13 @@ You inherit no session context. Every fact you write down has to come from the s
 
    - Why: plans shipped a wrapper helper, a vague-verb name, silent degradation and an open string type.
 
+6. `~/.claude/skills/to-plan/references/plan_2027-contract-merge.md` - a finished, real-sized plan (about 19,000 words).
+   - Open it only when sources 1, 2 and 4 leave a section's finished shape unclear.
+
+   - Read only that section, found through the file's `## Contents` list.
+
+   - Why: the whole file would fill your context, and one section answers the shape question.
+
 Compose under those conventions rather than reconstructing them from memory. Never copy guidance or example text from a reference into the plan - write the plan's own content, not the rule that shaped it.
 
 ## Procedure

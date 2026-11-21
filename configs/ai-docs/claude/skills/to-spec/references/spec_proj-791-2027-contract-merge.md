@@ -1,6 +1,29 @@
+---
+# performance-check budget override, approved by the user 2026-11-21.
+# A finished, real-sized spec kept whole as a worked example: trimming or
+# splitting it would stop it showing the finished shape it exists to show.
+# spec-writer opens one section at a time through the contents list below.
+words-budget: 32768
+lines-budget: 2048
+---
+
 # Spec: one merged SALES agreement per 2027 B2C school (ALFA, BETA, GAMA)
 
 Design doc (LLD, PT-BR): [docs/designs/sales-agreements_2027-contract-merge_lld.md](docs/designs/sales-agreements_2027-contract-merge_lld.md), on [PR #2671](https://github.com/acme-org/acme-integrator/pull/2671).
+
+## Contents
+
+- [Evidence and working notes (not exhaustive)](#evidence-and-working-notes-not-exhaustive)
+- [Background / Context](#background--context)
+- [Goals and Success Metrics / KPIs](#goals-and-success-metrics--kpis)
+- [Context Diagram](#context-diagram)
+- [User Stories](#user-stories)
+- [Non-Functional and Technical Requirements](#non-functional-and-technical-requirements)
+- [Testable Acceptance Criteria](#testable-acceptance-criteria)
+- [Open Questions](#open-questions)
+- [Coverage Checklists](#coverage-checklists)
+- [Functional Decisions](#functional-decisions)
+- [Working Files](#working-files)
 
 ## Evidence and working notes (not exhaustive)
 
