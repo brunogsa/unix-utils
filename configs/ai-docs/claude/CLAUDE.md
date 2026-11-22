@@ -274,6 +274,10 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
   - [Example] DO NOT pre-show + ask "does this look good?" or "confirm and I'll run it". UNLESS: the `address-pr-comments` batch `git push` - irreversible, so its debate close is that confirm.
 
+- [Instruction] Commit each change you made the moment its checks pass, without asking - this overrides the harness default of committing only when asked.
+  - [Why] Uncommitted work sits in a tree other sessions share, where their commits can sweep it in, and asking costs me a round-trip.
+  - [Example] Bad: "tell me once the other session commits and I'll commit". Good: the stage-and-commit chain, run as soon as the guard allows it.
+
 - [Instruction] **CRITICAL: Never delete or overwrite an existing artifact without explicit instruction.**
   - [Why] Each step up the destruction ladder risks losing unrecoverable context the user can't undo.
 
