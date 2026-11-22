@@ -54,6 +54,7 @@
 
 import argparse
 import glob
+import hashlib
 import json
 import os
 import re
@@ -74,6 +75,24 @@ HOME = os.path.expanduser("~")
 # ACTIVITY being measured, not the work it delivers, so
 # counting it lets config churn look like shipped output.
 PERSONAL_ENV = ("unix-utils", "neovim", "tmux", "oh-my-zsh", "ghostty")
+
+# Repos whose real names may reach the written ledger, on
+# top of any repo the developer's GitHub login owns.
+#
+# `brag` is the developer's own and still counts as
+# delivery, which is why it sits here and not in
+# PERSONAL_ENV.
+#
+# Never add a work repo here: this file is public, and the
+# list exists so no employer term ever has to be written.
+PERSONAL_REPOS = PERSONAL_ENV + ("brag",)
+
+# What a work PR's branch and title read as once written.
+WORK_REDACTED = "(work)"
+
+# The owner and repo segments of an SSH or HTTPS GitHub
+# remote URL.
+REMOTE_REPO_RE = re.compile(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$")
 
 # Vendored trees: plugin managers clone hundreds of
 # repos whose commits belong to other people entirely.
@@ -116,6 +135,142 @@ def git(path, *args):
     except (OSError, subprocess.CalledProcessError):
         return ""
     return out.stdout.strip()
+
+
+def github_login():
+    """The developer's GitHub login, or "" when gh cannot
+    report it.
+
+    Read at runtime rather than written down, so the rule
+    that tells personal repos from work ones names no value
+    at all.
+    """
+    cmd = ["gh", "api", "user", "--jq", ".login"]
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+    return out.stdout.strip()
+
+
+def remote_repo(path):
+    """The `(owner, name)` of the GitHub repo a checkout
+    clones.
+
+    A ticket checkout or worktree is named after its ticket,
+    so the name comes from the origin remote. With no remote,
+    it falls back to the directory name and an empty owner.
+    """
+    match = REMOTE_REPO_RE.search(git(path, "remote", "get-url", "origin"))
+    if not match:
+        return "", os.path.basename(path)
+    return match.group(1), match.group(2)
+
+
+def is_personal_repo(owner, name, login):
+    """Whether a repo's real name may be written to the
+    ledger file.
+
+    An empty login fails closed: with no login, no repo can
+    be proven the developer's own, so every repo reads as
+    work.
+    """
+    if not login:
+        return False
+    return owner.lower() == login.lower() or name in PERSONAL_REPOS
+
+
+def work_placeholder(name):
+    """A stable stand-in for a work repo's name, derived from
+    that name alone.
+
+    Stable so the same repo reads the same across runs and
+    across the ledger's fields, which keeps per-repo counts
+    aggregating.
+    """
+    digest = hashlib.sha256(name.encode()).hexdigest()
+    return f"work-{digest[:8]}"
+
+
+class WorkNames:
+    """Swaps work repo names for placeholders, and remembers
+    each swap so free-text warnings can get the same ones."""
+
+    def __init__(self, login):
+        self.login = login
+        self.replacements = {}
+
+    def checkout(self, path, owner, name):
+        """The name a checkout's commit count is written
+        under."""
+        if is_personal_repo(owner, name, self.login):
+            return path
+        placeholder = work_placeholder(name)
+        self.replacements[path] = placeholder
+        return placeholder
+
+    def repo(self, full):
+        """The name an `owner/repo` PR repo is written as."""
+        owner, _, name = full.rpartition("/")
+        if is_personal_repo(owner, name, self.login):
+            return full
+        placeholder = work_placeholder(name)
+        self.replacements[full] = placeholder
+        self.replacements[name] = placeholder
+        if owner:
+            self.replacements[owner] = WORK_REDACTED
+        return placeholder
+
+    def pull_request(self, row):
+        """A PR row as written: a work PR loses its repo,
+        branch and title."""
+        shown = self.repo(row["repo"])
+        if shown == row["repo"]:
+            return row
+
+        # An empty branch would blank out every warning.
+        if row["branch"]:
+            self.replacements[row["branch"]] = WORK_REDACTED
+        return dict(row, repo=shown, branch=WORK_REDACTED,
+                    title=WORK_REDACTED)
+
+    def text(self, text):
+        """`text` with every remembered real name swapped.
+
+        Longest name first, so `owner/repo` is swapped whole
+        before its `repo` part could leave the owner behind.
+        """
+        for real in sorted(self.replacements, key=len, reverse=True):
+            text = text.replace(real, self.replacements[real])
+        return text
+
+
+def hide_work_names(ledger, login, checkout_repos):
+    """The ledger with every work repo, branch and title
+    replaced, ready for the public repo.
+
+    Personal repos keep their real names. `checkout_repos`
+    maps each `commit_repos` key to its `remote_repo()`.
+    """
+    names = WorkNames(login)
+
+    commit_repos = Counter()
+    for path, count in ledger["commit_repos"].items():
+        commit_repos[names.checkout(path, *checkout_repos[path])] += count
+
+    pr_repos = Counter()
+    for full, count in ledger["pr_repos"].items():
+        pr_repos[names.repo(full)] += count
+
+    pull_requests = [names.pull_request(row)
+                     for row in ledger["pull_requests"]]
+
+    # Last, so every swap the fields above made is known.
+    warnings = [names.text(w) for w in ledger["warnings"]]
+    return dict(ledger,
+                commit_repos=dict(commit_repos.most_common()),
+                pr_repos=dict(pr_repos.most_common()),
+                pull_requests=pull_requests, warnings=warnings)
 
 
 def find_repos(root=HOME):
@@ -591,6 +746,26 @@ def load(path=LEDGER_PATH):
         return {}
 
 
+def write_ledger(ledger, root=HOME, path=LEDGER_PATH):
+    """Write `ledger` to `path` with every work name hidden.
+
+    Only this file is committed to the public repo, so the
+    scrub runs here and nowhere else: the printed ledger keeps
+    the real names a warning needs to say which repo to
+    fetch.
+
+    `root` is the directory build() walked, which its
+    `commit_repos` keys are relative to.
+    """
+    checkout_repos = {name: remote_repo(os.path.join(root, name))
+                      for name in ledger["commit_repos"]}
+    public = hide_work_names(ledger, github_login(), checkout_repos)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as fh:
+        json.dump(public, fh, indent=2, sort_keys=True)
+        fh.write("\n")
+
+
 def render_text(ledger):
     days = ledger["days"]
     window = ledger["window"]
@@ -658,10 +833,7 @@ def main():
     ledger = build(since_day, until_day)
 
     if args.refresh:
-        os.makedirs(os.path.dirname(LEDGER_PATH), exist_ok=True)
-        with open(LEDGER_PATH, "w") as fh:
-            json.dump(ledger, fh, indent=2, sort_keys=True)
-            fh.write("\n")
+        write_ledger(ledger, path=LEDGER_PATH)
         print(f"wrote {LEDGER_PATH}")
 
     if args.json:

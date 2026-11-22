@@ -13,13 +13,17 @@ Usage:
   python3 scripts/tests/test_delivered_work_ledger.py
 """
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).parent.parent
 
@@ -449,6 +453,217 @@ class TestAttributeWorkTime(unittest.TestCase):
             rows[0]["lead_hours"], 54.0,
             msg="lead time answers how long the work sat, which is a "
                 "different question from how long it took to do")
+
+
+# Every name below is fictional. The ledger is committed to a
+# public repo, so a test that used a real employer name would
+# leak the very value it guards.
+DEVELOPER_LOGIN = "dev-login"
+
+# The first 8 hex of sha256("real-repo"), computed outside the
+# code under test.
+WORK_PLACEHOLDER = "work-b478b615"
+
+
+def _merged_pr(repo, title="docs: describe the retry budget",
+               branch="docs/retry-budget", number=17,
+               merged="2026-07-16T15:00:00Z"):
+    """One merged PR as both gh calls report it: the search row
+    and the per-repo branch row."""
+    search_row = (merged[:10], repo, title)
+    branch_row = {"repo": repo, "number": number, "branch": branch,
+                  "title": title, "merged_day": merged[:10],
+                  "merged_epoch": ledger.parse_epoch(merged)}
+    return search_row, branch_row
+
+
+class TestPseudonymizeWorkRepositories(unittest.TestCase):
+    """The written ledger lands in a public repo, so the names
+    of work repos, branches and PR titles must never reach it,
+    while the developer's own repos keep their real names."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+        self.addCleanup(self.tmp.cleanup)
+
+    def _checkout(self, remote, *parts):
+        """A local clone with one shipped commit on
+        origin/main."""
+        repo = _init_repo(self.root, os.path.join(*parts))
+        _commit(repo, "Ship the retry budget", authored_on="2026-07-15")
+        _git(repo, "remote", "add", "origin", remote)
+        _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        return repo
+
+    def _build(self, prs, branch_warning=""):
+        search_rows = [search for search, _ in prs]
+        branch_rows = [branch for _, branch in prs]
+        with mock.patch.object(ledger, "merged_pull_requests",
+                               return_value=(search_rows, "")), \
+             mock.patch.object(ledger, "pull_request_branches",
+                               return_value=(branch_rows, branch_warning)), \
+             mock.patch.object(ledger, "branch_activity", return_value={}):
+            return ledger.build("2026-07-01", "2026-07-31", root=self.root)
+
+    def _written(self, prs, login=DEVELOPER_LOGIN, branch_warning=""):
+        """The ledger exactly as the refresh writes it to
+        disk."""
+        built = self._build(prs, branch_warning)
+        path = os.path.join(self.root, "delivered-work.json")
+        with mock.patch.object(ledger, "github_login", return_value=login,
+                               create=True):
+            ledger.write_ledger(built, root=self.root, path=path)
+        with open(path) as fh:
+            return json.load(fh)
+
+    def test_keeps_the_real_name_of_a_repository_the_github_login_owns(self):
+        written = self._written([_merged_pr("dev-login/side-project",
+                                            title="feat: add a dark theme",
+                                            branch="feat/dark-theme")])
+
+        self.assertEqual(
+            (written["pr_repos"], written["pull_requests"][0]["repo"],
+             written["pull_requests"][0]["branch"],
+             written["pull_requests"][0]["title"]),
+            ({"dev-login/side-project": 1}, "dev-login/side-project",
+             "feat/dark-theme", "feat: add a dark theme"),
+            msg="the developer's own repos are public already, and hiding "
+                "them would make the ledger unreadable for no gain")
+
+    def test_hides_every_repository_name_when_the_github_login_cannot_be_read(self):
+        written = self._written([_merged_pr("dev-login/side-project")],
+                                login="")
+
+        self.assertNotIn(
+            "side-project", json.dumps(written),
+            msg="without the login no repo can be proven personal, so the "
+                "ledger must fail closed rather than write a real name")
+
+    def test_names_a_work_repository_by_one_stable_placeholder_in_every_field(self):
+        self._checkout("git@github.com:other-org/real-repo.git",
+                       "workspace", "code", "other-team", "real-repo")
+        written = self._written([_merged_pr("other-org/real-repo")])
+
+        self.assertEqual(
+            (written["commit_repos"], written["pr_repos"],
+             written["pull_requests"][0]["repo"]),
+            ({WORK_PLACEHOLDER: 1}, {WORK_PLACEHOLDER: 1}, WORK_PLACEHOLDER),
+            msg="the same repo must read as the same placeholder across "
+                "runs and fields, or per-repo counts stop aggregating")
+
+    def test_names_a_ticket_checkout_by_the_placeholder_of_the_repository_it_clones(self):
+        self._checkout("git@github.com:other-org/real-repo.git",
+                       "workspace", "code", "other-team", "ticket-123")
+        written = self._written([_merged_pr("other-org/real-repo")])
+
+        self.assertEqual(
+            (written["commit_repos"], written["pr_repos"]),
+            ({WORK_PLACEHOLDER: 1}, {WORK_PLACEHOLDER: 1}),
+            msg="each ticket is worked in a checkout named after the "
+                "ticket, so only the remote's repo name lets its commits "
+                "and its PRs land under one placeholder")
+
+    def test_names_no_work_repository_in_any_warning(self):
+        written = self._written(
+            [_merged_pr("other-org/lost-repo")],
+            branch_warning="head branches unavailable, work time omitted "
+                           "for: other-org/lost-repo (gh exited 1)")
+
+        self.assertNotIn(
+            "lost-repo", json.dumps(written["warnings"]),
+            msg="a warning is written to the same public file, so it must "
+                "not carry the work repo name the other fields hide")
+
+    def test_writes_no_branch_or_title_for_a_work_pull_request(self):
+        written = self._written([
+            _merged_pr("other-org/real-repo", title="TICK-12 fix sync timeout",
+                       branch="feat/tick-12", number=17),
+            _merged_pr("other-org/second-repo", title="TICK-12 follow-up",
+                       branch="feat/tick-12", number=18),
+        ])
+
+        self.assertNotIn(
+            "tick-12", json.dumps(written).lower(),
+            msg="work branches and titles carry ticket ids, and the "
+                "branch-collision warning must not spell the branch out "
+                "either")
+
+    def test_writes_no_work_owner_checkout_directory_or_repository_anywhere_in_the_file(self):
+        self._checkout("git@github.com:other-org/real-repo.git",
+                       "workspace", "code", "other-team", "real-repo")
+        written = json.dumps(self._written([_merged_pr("other-org/real-repo")]))
+
+        leaked = [term for term in ("other-org", "other-team", "real-repo")
+                  if term in written]
+        self.assertEqual(
+            leaked, [],
+            msg="a commit_repos key is the checkout's path under home, so "
+                "its team directory names the employer as surely as the "
+                "repo name does")
+
+
+class TestOnlyTheWrittenLedgerIsPseudonymized(unittest.TestCase):
+    """The scrub guards the one file that gets committed. The
+    printed ledger is read by the developer alone, who needs the
+    real name to know which repo to fetch."""
+
+    WORK_LEDGER = {
+        "window": {"since": "2026-07-01", "until": "2026-07-31"},
+        "days": {"2026-07-16": {"shipped_commits": 0, "merged_prs": 1,
+                                "pr_work_minutes": 0.0}},
+        "commit_repos": {},
+        "pr_repos": {"other-org/real-repo": 1},
+        "pull_requests": [{"repo": "other-org/real-repo", "number": 17,
+                           "branch": "feat/tick-12",
+                           "title": "TICK-12 fix sync timeout",
+                           "merged_day": "2026-07-16", "records": 0,
+                           "work_minutes": 0.0, "lead_hours": 0.0}],
+        "work_time": {"idle_cap_minutes": 30, "attributed_prs": 0,
+                      "unattributed_prs": 1, "work_hours": 0.0,
+                      "hours_per_merged_pr": 0.0},
+        "excluded_personal_env": [],
+        "warnings": ["other-org/real-repo: 1 merged PR(s) but no shipped "
+                     "commits - no local checkout found"],
+    }
+
+    def _refresh(self, *flags):
+        """Run the CLI with --refresh plus `flags`; return
+        what it printed and what it wrote."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "delivered-work.json")
+            printed = io.StringIO()
+            argv = ["delivered-work-ledger.py", "--since", "2026-07-01",
+                    "--until", "2026-07-31", "--refresh", *flags]
+            with mock.patch.object(ledger, "build",
+                                   return_value=self.WORK_LEDGER), \
+                 mock.patch.object(ledger, "LEDGER_PATH", path), \
+                 mock.patch.object(ledger, "github_login",
+                                   return_value=DEVELOPER_LOGIN, create=True), \
+                 mock.patch.object(sys, "argv", argv), \
+                 contextlib.redirect_stdout(printed), \
+                 contextlib.redirect_stderr(printed):
+                ledger.main()
+            with open(path) as fh:
+                return printed.getvalue(), fh.read()
+
+    def test_keeps_the_real_work_repository_name_in_the_json_output_but_not_in_the_written_file(self):
+        printed, written = self._refresh("--json")
+
+        self.assertEqual(
+            ("other-org/real-repo" in printed, "real-repo" in written),
+            (True, False),
+            msg="--json is only printed, so it keeps the name a warning "
+                "needs, while the written file is the one committed")
+
+    def test_keeps_the_real_work_repository_name_in_the_terminal_report_but_not_in_the_written_file(self):
+        printed, written = self._refresh()
+
+        self.assertEqual(
+            ("other-org/real-repo" in printed, "real-repo" in written),
+            (True, False),
+            msg="the terminal report tells the developer which repo to "
+                "fetch, so only the committed file loses the name")
 
 
 if __name__ == "__main__":

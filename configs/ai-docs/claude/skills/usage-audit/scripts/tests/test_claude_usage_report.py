@@ -1774,5 +1774,106 @@ class TestSpawnAttribution(unittest.TestCase):
                 "correct last-resort label, not a wrong guess")
 
 
+class TestSnapshotHidesSessionNames(unittest.TestCase):
+    """A snapshot is committed to a public repo, so it carries
+    no session title at all, and a session that spent in a work
+    repo loses its project directory too.
+
+    Every name here is fictional: a real employer name in a
+    fixture would leak the value the test guards.
+    """
+
+    DAY = "2026-07-20"
+    WORK_PROJECT = "-Users-dev-workspace-code-other-team-real-repo"
+
+    # The first 8 hex of sha256(WORK_PROJECT), computed outside
+    # the code under test.
+    WORK_PLACEHOLDER = "work-21d7e7c6"
+    WORK_CWD = "/Users/dev/workspace/code/other-team/real-repo"
+    TOOLING_PROJECT = "-Users-dev-unix-utils"
+    TOOLING_CWD = "/Users/dev/unix-utils"
+    TOOLING_TITLE = "Tighten the git guard"
+    SESSION_FILE = "5d0c9a2e-7b41-4c8e-9f3a-2e6b1d8c4a70.jsonl"
+
+    def _top_session(self, project, cwd, title, extra_records=(),
+                     day=DAY):
+        """The top_sessions row one session gets in a payload:
+        a committed snapshot when `day` is set, ad-hoc output
+        when it is None."""
+        since, _ = cur.day_bounds(self.DAY)
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = os.path.join(tmp, project)
+            os.makedirs(project_dir)
+            path = _write_transcript(project_dir, self.SESSION_FILE, [
+                {"type": "ai-title", "aiTitle": title,
+                 "timestamp": _iso(since + 3500)},
+                _assistant_record("msg_one", "req_one", since + 3600,
+                                   input_tokens=1000, output_tokens=500,
+                                   cwd=cwd),
+                *extra_records,
+            ])
+            result = cur.aggregate([path], [], *cur.day_bounds(self.DAY))
+            payload = cur.build_payload(result, 5, day=day)
+        return payload["top_sessions"][0], tmp
+
+    def test_names_a_work_session_project_by_a_stable_placeholder(self):
+        session, tmp = self._top_session(
+            self.WORK_PROJECT, self.WORK_CWD, "TICK-12 fix sync timeout")
+
+        self.assertEqual(
+            session["path"],
+            os.path.join(tmp, self.WORK_PLACEHOLDER, self.SESSION_FILE),
+            msg="the encoded project directory spells the work repo out, "
+                "while the session file name is what the viewer shows")
+
+    def test_hides_the_project_of_a_session_that_spent_mostly_on_tooling_but_also_touched_a_work_repo(self):
+        since, _ = cur.day_bounds(self.DAY)
+        costlier_tooling_turn = _assistant_record(
+            "msg_two", "req_two", since + 3700,
+            input_tokens=90000, output_tokens=20000, cwd=self.TOOLING_CWD)
+        session, tmp = self._top_session(
+            self.WORK_PROJECT, self.WORK_CWD, "TICK-12 fix sync timeout",
+            extra_records=[costlier_tooling_turn])
+
+        self.assertEqual(
+            session["path"],
+            os.path.join(tmp, self.WORK_PLACEHOLDER, self.SESSION_FILE),
+            msg="any work spend means the project may be a work "
+                "checkout, so only a session that never touched work "
+                "keeps its directory")
+
+    def test_keeps_the_project_of_a_tooling_session(self):
+        session, tmp = self._top_session(
+            self.TOOLING_PROJECT, self.TOOLING_CWD, self.TOOLING_TITLE)
+
+        self.assertEqual(
+            session["path"],
+            os.path.join(tmp, self.TOOLING_PROJECT, self.SESSION_FILE),
+            msg="the tooling repos are public already, so hiding them "
+                "would only make the snapshot harder to read")
+
+    def test_writes_no_title_for_a_work_session(self):
+        session, _ = self._top_session(
+            self.WORK_PROJECT, self.WORK_CWD, "TICK-12 fix sync timeout")
+
+        self.assertEqual(
+            session["title"], "",
+            msg="an ai-title names the ticket and repo it worked on, and "
+                "the viewer already falls back to the session id")
+
+    def test_writes_no_title_for_a_tooling_session_while_ad_hoc_output_keeps_it(self):
+        snapshot, _ = self._top_session(
+            self.TOOLING_PROJECT, self.TOOLING_CWD, self.TOOLING_TITLE)
+        ad_hoc, _ = self._top_session(
+            self.TOOLING_PROJECT, self.TOOLING_CWD, self.TOOLING_TITLE,
+            day=None)
+
+        self.assertEqual(
+            (snapshot["title"], ad_hoc["title"]),
+            ("", self.TOOLING_TITLE),
+            msg="a title is free text that can name the employer from "
+                "any repo, while ad-hoc output is never committed")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

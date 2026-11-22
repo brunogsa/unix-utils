@@ -6,10 +6,11 @@
 # public name here, so callers keep importing them from that
 # script.
 
+import os
 from collections import defaultdict
 from datetime import datetime
 
-from usage_report_core import REPO_CLASSES, TOKEN_KINDS
+from usage_report_core import REPO_CLASSES, TOKEN_KINDS, work_placeholder
 from usage_report_scan import (
     attribute_subagent, collect_agent_spawns, scan_transcript,
     span_owner)
@@ -75,6 +76,17 @@ def session_repo_class(stats):
     if not by_class:
         return "work"
     return max(by_class.items(), key=lambda kv: (kv[1], kv[0]))[0]
+
+
+def has_work_spend(stats):
+    """Whether any of a session's spend ran in a work repo.
+
+    Unlike session_repo_class(), one cheap work turn is
+    enough: it alone can mean the project is a work checkout.
+    A session with no spend at all fails closed and counts.
+    """
+    by_class = stats["by_repo_class"]
+    return not by_class or by_class.get("work", 0) > 0
 
 
 def session_duration(stats):
@@ -352,6 +364,7 @@ def session_row(path, stats, duration):
     return {
         "path": path,
         "title": stats["title"],
+        "has_work_spend": has_work_spend(stats),
         "cost": stats["cost"],
         "api_calls": stats["api_calls"],
         "duration_s": duration,
@@ -504,8 +517,12 @@ def payload_skills_marginal(result):
     }
 
 
+def ranked_sessions(result, top_n):
+    """The `top_n` costliest sessions, costliest first."""
+    return sorted(result["sessions"], key=lambda s: -s["cost"])[:top_n]
+
+
 def payload_top_sessions(result, top_n):
-    ranked_sessions = sorted(result["sessions"], key=lambda s: -s["cost"])[:top_n]
     return [{
         "path": s["path"],
         "title": s["title"],
@@ -519,7 +536,35 @@ def payload_top_sessions(result, top_n):
         "tokens": s["tokens"],
         "cache_hit_rate": round(s["cache_hit_rate"], 3),
         "skills": s["skills"],
-    } for s in ranked_sessions]
+    } for s in ranked_sessions(result, top_n)]
+
+
+def snapshot_session_row(row, session):
+    """A top_sessions row as a committed snapshot holds it.
+
+    A title is free text that can name the employer from any
+    repo, so no snapshot row keeps one; the viewer falls back
+    to the session id.
+
+    A session with work spend also loses its encoded project
+    directory, which spells out the work repo. The session
+    file name stays, since the viewer reads the id from it.
+    """
+    hidden = dict(row, title="")
+    if session["has_work_spend"]:
+        project_dir, session_file = os.path.split(row["path"])
+        root, project = os.path.split(project_dir)
+        hidden["path"] = os.path.join(root, work_placeholder(project),
+                                      session_file)
+    return hidden
+
+
+def snapshot_top_sessions(result, top_n):
+    """payload_top_sessions() as a committed snapshot holds
+    it."""
+    rows = payload_top_sessions(result, top_n)
+    return [snapshot_session_row(row, session)
+            for row, session in zip(rows, ranked_sessions(result, top_n))]
 
 
 def payload_ab_tests(result):
@@ -594,7 +639,12 @@ def build_payload(result, top_n, day=None, coverage="complete", reconciliation=N
                              for k, v in result["by_subagent_type"].items()},
         "by_skill": payload_skills(result),
         "by_skill_marginal": payload_skills_marginal(result),
-        "top_sessions": payload_top_sessions(result, top_n),
+
+        # A day-keyed payload is the snapshot committed to the
+        # public repo; an ad-hoc window is only printed, and
+        # keeps the names for the reader auditing their spend.
+        "top_sessions": (payload_top_sessions(result, top_n) if day is None
+                         else snapshot_top_sessions(result, top_n)),
     }
     if reconciliation is not None:
         payload["reconciliation"] = reconciliation

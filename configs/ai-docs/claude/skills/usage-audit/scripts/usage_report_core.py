@@ -18,8 +18,9 @@ import sys
 from datetime import datetime
 
 
-def _load_personal_env():
-    """The ledger's PERSONAL_ENV tuple, imported by file path.
+def _load_ledger():
+    """delivered-work-ledger.py as a module, imported by file
+    path.
 
     Its filename has dashes, so it is not importable as a
     module name and needs the spec dance below.
@@ -32,10 +33,10 @@ def _load_personal_env():
                         "delivered-work-ledger.py")
     spec = importlib.util.spec_from_file_location("delivered_work_ledger", path)
     if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load PERSONAL_ENV from {path}")
+        raise ImportError(f"cannot load the ledger from {path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.PERSONAL_ENV
+    return module
 
 
 TOKEN_KINDS = ("input", "output", "cache_read", "cache_write_5m", "cache_write_1h")
@@ -43,7 +44,13 @@ TOKEN_KINDS = ("input", "output", "cache_read", "cache_write_5m", "cache_write_1
 # Read from the ledger rather than restated here, so the
 # spend split and the delivered-work denominator can never
 # disagree about which repos count as tooling.
-PERSONAL_ENV = _load_personal_env()
+_LEDGER = _load_ledger()
+PERSONAL_ENV = _LEDGER.PERSONAL_ENV
+
+# Reused so both committed files hide a work name the same
+# way, rather than two hash schemes drifting apart.
+work_placeholder = _LEDGER.work_placeholder
+
 REPO_CLASSES = ("work", "tooling")
 
 # The literal record Claude Code writes when the user presses
