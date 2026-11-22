@@ -192,7 +192,7 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
 
 ### 5. Apply post-push changes
 
-Two entry points, neither firing on most runs: a change the user asks for after the push, or step 4 finding the branch already had an open PR.
+Three entry points, none firing on most runs: a change the user asks for after the push, step 4 finding the branch already had an open PR, or a later change that alters the PR's scope or a decision its body states.
 
 Rules, the editing target, and the GitHub-body-update hazard: [`references/post-push-changes.md`](references/post-push-changes.md).
 
