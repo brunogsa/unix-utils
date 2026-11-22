@@ -46,6 +46,7 @@ REWRITTEN_CHARS = "$`*?[{"
 GLOB_CHARS = "*?[{"
 LITERAL_COMMANDS = {"git", "git-hunk"}
 OPERATOR_CHARS = "();<>|&\n"
+REDIRECT_OPERATORS = {"<", ">", ">>", "<<", "<<<", "<>", ">|", "&>", "&>>", ">&", "<&"}
 WRAPPERS = {"sh", "bash", "zsh", "eval"}
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE = {".", "./"}
@@ -462,17 +463,43 @@ def runs_git(tokens):
     return any(token == "git" or token.endswith("/git") for token in tokens)
 
 
+def has_redirect_before_subcommand(tokens, start, sub_index):
+    """True when a redirect sits in git's words from start up
+    to its subcommand at sub_index, and a word git runs still
+    follows it, so the redirect hides that subcommand.
+
+    A number just before a redirect is that redirect's fd, as
+    in 2>, so `git 2>/dev/null` alone hides nothing."""
+    is_fd = sub_index + 1 < len(tokens) and tokens[sub_index].isdigit() and is_redirect(tokens[sub_index + 1])
+    if not is_fd and not any(is_redirect(word) for word in tokens[start:sub_index + 1]):
+        return False
+    git_words = get_commands_without_redirects(tokens[start:])[0]
+    fd_words = 1 if is_fd else 0
+    return len(git_words) > fd_words
+
+
+def check_git_subcommand(tokens, start):
+    """Blocks the git just before start when a redirect hides
+    its subcommand, the shell rewrites it, or a -c option can
+    define an alias that renames it."""
+    options, sub_index = skip_globals(tokens, start)
+    if has_redirect_before_subcommand(tokens, start, sub_index):
+        block("a redirect goes after git's subcommand and its arguments, never between git"
+              " and its subcommand", None)
+    if any(option == "-c" or option.startswith("--config-env") for option in options):
+        block("git -c and --config-env can define an alias; run git without them", None)
+    if sub_index < len(tokens) and any(char in tokens[sub_index] for char in REWRITTEN_CHARS):
+        block("git's subcommand must be a plain word, never built from $, a backtick,"
+              " a glob or braces", None)
+
+
 def check_git_words(tokens):
-    """Blocks a git whose subcommand the shell rewrites, or
-    whose config can define an alias that renames one."""
+    """Blocks a git whose subcommand the shell rewrites or a
+    redirect hides, or whose config can define an alias that
+    renames one."""
     for index, token in enumerate(tokens):
         if token == "git" or token.endswith("/git"):
-            options, sub_index = skip_globals(tokens, index + 1)
-            if any(option == "-c" or option.startswith("--config-env") for option in options):
-                block("git -c and --config-env can define an alias; run git without them", None)
-            if sub_index < len(tokens) and any(char in tokens[sub_index] for char in REWRITTEN_CHARS):
-                block("git's subcommand must be a plain word, never built from $, a backtick,"
-                      " a glob or braces", None)
+            check_git_subcommand(tokens, index + 1)
     if runs_git(tokens) and any(CONFIG_ROUTE.search(token) for token in tokens):
         block("a git alias or include, or a GIT_CONFIG, HOME or XDG_CONFIG_HOME override, can"
               " rename a guarded subcommand; leave git config alone", None)
@@ -482,6 +509,15 @@ def is_redirect(token):
     """True for <, >, >>, &>, >&, <<< and the like; false
     for <( and >(, which start a command, not a file name."""
     return is_operator(token) and bool(set(token) & set("<>")) and not set(token) & set("()")
+
+
+def check_glued_redirects(tokens):
+    """Blocks an operator token that glues a command separator
+    to a redirect, as in ;>f: is_redirect reads it as one
+    redirect, so the two commands it splits read as one."""
+    glued = next((token for token in tokens if is_redirect(token) and token not in REDIRECT_OPERATORS), None)
+    if glued:
+        block(f"a command separator and a redirect need a space between them, not {glued}", None)
 
 
 def get_commands_without_redirects(tokens):
@@ -571,6 +607,7 @@ def check_tokens(tokens, segments, text, strip_heredoc_bodies):
     if any(token == "aigitcommit" or token.endswith("/aigitcommit") for token in tokens):
         block("aigitcommit is never allowed; run git commit directly")
     check_wrappers(segments, strip_heredoc_bodies)
+    check_glued_redirects(tokens)
     check_command_words(tokens, text)
     check_git_words(tokens)
 

@@ -96,6 +96,7 @@ def assert_blocked(result):
             "cat <<'EOF'\npush to main later\ngit push origin main\nEOF", id="cat heredoc printed to the terminal"
         ),
         pytest.param("command -v git >/dev/null", id="lookup of the git binary"),
+        pytest.param("command -v git 2>/dev/null", id="lookup of the git binary with its errors discarded"),
         pytest.param('echo "the word aigitcommit appears here"', id="aigitcommit named inside a quoted echo"),
         pytest.param("ls hooks | xargs basename", id="xargs running a tool other than git"),
         pytest.param("grep -rn git configs", id="git as a search word"),
@@ -668,6 +669,60 @@ def test_allows_a_redirect_to_a_variable_named_file_beside_a_quoted_guarded_word
 )
 def test_blocks_a_guarded_word_whose_command_a_redirect_splits_from_it(repo, command):
     assert_blocked(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git >f push origin main", id="output redirect before push"),
+        pytest.param("git > f push", id="spaced output redirect before push"),
+        pytest.param("git 2>/dev/null push", id="error redirect with its fd number before push"),
+        pytest.param("git -C . >f reset --hard", id="redirect after the -C option before reset"),
+        pytest.param("git -C >f . reset --hard", id="redirect inside the -C option before reset"),
+        pytest.param("git >f commit -m x", id="redirect before commit"),
+    ],
+)
+def test_blocks_a_redirect_between_git_and_its_subcommand(repo, command):
+    assert_blocked(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("X=git; git status;>f $X push", id="semicolon glued to a redirect"),
+        pytest.param("git log &&>f $X push", id="and-list glued to a redirect"),
+        pytest.param("git log |>f $X push", id="pipe glued to a redirect"),
+    ],
+)
+def test_blocks_a_command_separator_glued_to_a_redirect(repo, command):
+    assert_blocked(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git push >f origin main", id="redirect right after push"),
+        pytest.param("git push origin >f main", id="redirect between push's remote and branch"),
+        pytest.param("git reset >f --hard", id="redirect right after reset"),
+        pytest.param("git clean >f -fd", id="redirect right after clean"),
+        pytest.param("2>f git push origin main", id="error redirect before git"),
+        pytest.param("git push origin main", id="plain push to main"),
+        pytest.param("git reset --hard", id="plain hard reset"),
+    ],
+)
+def test_still_blocks_an_unlisted_push_reset_or_clean_form_with_or_without_a_redirect(repo, command):
+    assert_blocked(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git log --oneline > log.txt 2>&1; echo done", id="git output and errors saved to a file"),
+        pytest.param("git status &>/dev/null && echo tidy", id="git all output discarded before an and-list"),
+    ],
+)
+def test_allows_an_unguarded_git_whose_redirect_follows_its_subcommand(repo, command):
+    assert_allowed(run_hook(command, repo))
 
 
 # Staged comment format, and a guard installed without its libs
