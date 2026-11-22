@@ -32,8 +32,8 @@ git diff --cached --quiet && git add configs/foo.txt && git commit -q -m "fix(sy
 git diff --cached --quiet && git-hunk stage 2a70dfa0 -l 4-11 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
 # push: origin plus one plain branch name, never main, master or HEAD
-git push -u origin feat/cdpi-805-blank-business-model
-git push --force-with-lease origin feat/cdpi-805-blank-business-model
+git push -u origin feat/abc-805-blank-business-model
+git push --force-with-lease origin feat/abc-805-blank-business-model
 
 # reset: --soft or --mixed only
 git reset --soft HEAD~1

@@ -10,7 +10,7 @@ Read before the first Linear write of an export. It covers what each issue body 
 
 - Never paste in the plan's decision log, dependency graph or appendix. Linear cannot carry them and the plan keeps them.
 
-- Never substitute a body Arco's skills would suggest.
+- Never substitute a body Acme's skills would suggest.
 
 - A `[Clarify]` task's issue: the body is that task's own body entry, and the title is its heading text after `### N. `, keeping the `[Clarify]` tag.
 

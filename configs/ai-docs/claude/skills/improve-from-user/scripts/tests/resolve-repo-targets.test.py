@@ -178,13 +178,13 @@ class TestHappyPath:
 class TestCornerCases:
     def test_should_match_a_worktree_slug_to_its_parent_repo_with_no_worktree_specific_logic(self, tmp_path):
         home = _make_home(tmp_path)
-        repo = _make_git_repo(tmp_path, "arco2-integrator")
+        repo = _make_git_repo(tmp_path, "acme-repo")
 
         # Shaped like a real worktree project-dir slug,
         # <repo-slug>--claude-worktrees-<branch>. No worktree
         # exists: plain prefix+boundary matching must be what
         # includes it.
-        worktree_slug = f"{_slug(repo)}--claude-worktrees-someone-cdpi-1-fix"
+        worktree_slug = f"{_slug(repo)}--claude-worktrees-someone-abc-1-fix"
         _add_project_dir(home, worktree_slug)
 
         verdict = _verdict(repo, home)

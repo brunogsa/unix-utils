@@ -83,7 +83,7 @@ Flagged rather than configured: unix-utils session `cd929793` ran 455/609 main-l
 
 ## 2026-07-16 - Reduce the per-compaction reload tax
 
-Flagged rather than configured: arco2-integrator session `bee71a6f` (`/address-pr-comments`) hit 18 compactions in 6.3h against 9 in a comparable 5.8h session.
+Flagged rather than configured: acme-repo session `bee71a6f` (`/address-pr-comments`) hit 18 compactions in 6.3h against 9 in a comparable 5.8h session.
 
 - **Hypothesis**: high compaction counts in skill-heavy async loops multiply the reload tax, arguing for a cheaper reload scope.
 - **Watch signal**: output-token spike immediately after each `compact_boundary` in sessions with 10+ compactions.

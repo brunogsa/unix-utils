@@ -153,7 +153,7 @@ Present a short summary first - a numbered bullet list of cluster names with eve
 - Include a **Total** row at the bottom.
 - Do NOT show the full event tables yet.
 
-Format cluster names as: `Cluster name (2-3 examples from that cluster)` - e.g., "Reviews (RFC Auth Hub, Design Pedidos SAS, ADR OMS NF)".
+Format cluster names as: `Cluster name (2-3 examples from that cluster)` - e.g., "Reviews (RFC Auth Hub, Design Pedidos Omicron, ADR OMS NF)".
 
 This helps the user quickly judge if events landed in the right cluster.
 

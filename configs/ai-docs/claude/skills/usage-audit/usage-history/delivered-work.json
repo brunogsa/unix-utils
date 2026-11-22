@@ -1,8 +1,8 @@
 {
   "commit_repos": {
     "brag": 3,
-    "workspace/code/team-engineering/arco2-error-monitor": 20,
-    "workspace/code/team-engineering/arco2-integrator": 31,
+    "workspace/code/team-engineering/acme-monitor": 20,
+    "workspace/code/team-engineering/acme-repo": 31,
     "workspace/code/team-engineering/technical-refining": 14
   },
   "days": {
@@ -125,9 +125,9 @@
     "ghostty"
   ],
   "pr_repos": {
-    "arco-cv/arco2-error-monitor": 3,
-    "arco-cv/arco2-integrator": 31,
-    "arco-cv/b2b-store-front": 1
+    "acme-org/acme-monitor": 3,
+    "acme-org/acme-repo": 31,
+    "acme-org/b2b-store-front": 1
   },
   "pull_requests": [
     {
@@ -136,7 +136,7 @@
       "merged_day": "2026-06-17",
       "number": 219,
       "records": 0,
-      "repo": "arco-cv/b2b-store-front",
+      "repo": "acme-org/b2b-store-front",
       "title": "[DBMA-841][DBMA-842] Erros de Sync: aba abre direto \u00e0 tabela de erros, com filtro de escola opcional",
       "work_minutes": 0.0
     },
@@ -146,7 +146,7 @@
       "merged_day": "2026-06-25",
       "number": 2147,
       "records": 0,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "docs(designs): add HLD for PIC 1.9 sync agreements to ERPs 1.0",
       "work_minutes": 0.0
     },
@@ -156,8 +156,8 @@
       "merged_day": "2026-07-04",
       "number": 2190,
       "records": 0,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "feat(terraform): enable SAS product unpacking feature flag in prod",
+      "repo": "acme-org/acme-repo",
+      "title": "feat(terraform): enable Omicron product unpacking feature flag in prod",
       "work_minutes": 0.0
     },
     {
@@ -166,28 +166,28 @@
       "merged_day": "2026-07-13",
       "number": 2191,
       "records": 0,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "[Sync Acordos PIC 1.9 > ERPs 1.0] LLD Tradutor SGE",
       "work_minutes": 0.0
     },
     {
-      "branch": "feat/itgd-2947_sge-translator",
+      "branch": "feat/acme-2947_sge-translator",
       "lead_hours": 6.6,
       "merged_day": "2026-07-16",
       "number": 2212,
       "records": 4404,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "Tradutor SGE para sync de acordos PIC",
       "work_minutes": 317.4
     },
     {
-      "branch": "fix/itgd-3288",
+      "branch": "fix/acme-3288",
       "lead_hours": 17.9,
       "merged_day": "2026-07-17",
       "number": 2233,
       "records": 2030,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "fix(ITGD-3288): remove obrigatoriedade de pagamentos para Acordos B2C",
+      "repo": "acme-org/acme-repo",
+      "title": "fix(ACME-3288): remove obrigatoriedade de pagamentos para Acordos B2C",
       "work_minutes": 119.8
     },
     {
@@ -196,7 +196,7 @@
       "merged_day": "2026-07-17",
       "number": 2237,
       "records": 2512,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "feat(ci): switch infra approval-gate signal from terraform plan-diff to git diff",
       "work_minutes": 186.6
     },
@@ -206,7 +206,7 @@
       "merged_day": "2026-07-17",
       "number": 2239,
       "records": 700,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "Sync Agreements: OpenAPI ignores \"pagamento\" field on B2C agreements, instead of rejecting with 400",
       "work_minutes": 31.1
     },
@@ -216,37 +216,37 @@
       "merged_day": "2026-07-17",
       "number": 2246,
       "records": 909,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "fix: SGE consumer n\u00e3o estava sendo registrado em sales-agreements.module.ts",
       "work_minutes": 75.6
     },
     {
-      "branch": "test/itgd-3283",
+      "branch": "test/acme-3283",
       "lead_hours": 95.0,
       "merged_day": "2026-07-21",
       "number": 2241,
       "records": 17725,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "test(ITGD-3283): add PIC\u2192ERP E2E specs for Oracle EBS, SAP B1, and Ra\u00edzes",
+      "repo": "acme-org/acme-repo",
+      "title": "test(ACME-3283): add PIC\u2192ERP E2E specs for Oracle EBS, SAP B1, and Ra\u00edzes",
       "work_minutes": 621.5
     },
     {
-      "branch": "test/itgd-3280",
+      "branch": "test/acme-3280",
       "lead_hours": 19.7,
       "merged_day": "2026-07-21",
       "number": 2250,
       "records": 6196,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "fix(ITGD-3280): stop mutating PIC marca casing, enforce brand enum in OpenAPI",
+      "repo": "acme-org/acme-repo",
+      "title": "fix(ACME-3280): stop mutating PIC marca casing, enforce brand enum in OpenAPI",
       "work_minutes": 282.8
     },
     {
-      "branch": "test/itgd-3280",
+      "branch": "test/acme-3280",
       "lead_hours": 23.7,
       "merged_day": "2026-07-21",
       "number": 2256,
       "records": 6196,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "Resolve merge conflict na main",
       "work_minutes": 282.8
     },
@@ -256,58 +256,58 @@
       "merged_day": "2026-07-22",
       "number": 2262,
       "records": 41,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "feat(smoke-tests): log response body and underlying fetch cause",
       "work_minutes": 2.9
     },
     {
-      "branch": "test/itgd-3283",
+      "branch": "test/acme-3283",
       "lead_hours": 146.4,
       "merged_day": "2026-07-23",
       "number": 2260,
       "records": 17725,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "test(ITGD-3283): E2E mediador presence/absence + SGE reject + isolate e2e suite",
+      "repo": "acme-org/acme-repo",
+      "title": "test(ACME-3283): E2E mediador presence/absence + SGE reject + isolate e2e suite",
       "work_minutes": 621.5
     },
     {
-      "branch": "test/itgd-3341",
+      "branch": "test/acme-3341",
       "lead_hours": 25.9,
       "merged_day": "2026-07-23",
       "number": 2271,
       "records": 1213,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "fix(ITGD-3341): detect Oracle EBS customer upsert failures masked by HTTP 200",
+      "repo": "acme-org/acme-repo",
+      "title": "fix(ACME-3341): detect Oracle EBS customer upsert failures masked by HTTP 200",
       "work_minutes": 84.8
     },
     {
-      "branch": "test/itgd-3345",
+      "branch": "test/acme-3345",
       "lead_hours": 24.6,
       "merged_day": "2026-07-23",
       "number": 2277,
       "records": 1128,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "fix(sge): read chaveContrato from the real SGE response shape (ITGD-3345)",
+      "repo": "acme-org/acme-repo",
+      "title": "fix(sge): read chaveContrato from the real SGE response shape (ACME-3345)",
       "work_minutes": 90.0
     },
     {
-      "branch": "test/itgd-3340",
+      "branch": "test/acme-3340",
       "lead_hours": 47.2,
       "merged_day": "2026-07-24",
       "number": 2279,
       "records": 5568,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "[ITGD-3340] Payload de erro completo enviado ao PIC no callback de contrato",
+      "repo": "acme-org/acme-repo",
+      "title": "[ACME-3340] Payload de erro completo enviado ao PIC no callback de contrato",
       "work_minutes": 402.1
     },
     {
-      "branch": "test/itgd-3311",
+      "branch": "test/acme-3311",
       "lead_hours": 124.8,
       "merged_day": "2026-07-27",
       "number": 2282,
       "records": 8994,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "feat(sales-agreements): bill from CRM, deliver from PIC (ITGD-3311)",
+      "repo": "acme-org/acme-repo",
+      "title": "feat(sales-agreements): bill from CRM, deliver from PIC (ACME-3311)",
       "work_minutes": 790.2
     },
     {
@@ -316,28 +316,28 @@
       "merged_day": "2026-07-27",
       "number": 2288,
       "records": 0,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "feat(salesforce): add update-sobject script and improve tooling",
       "work_minutes": 0.0
     },
     {
-      "branch": "feat/itgd-3373",
+      "branch": "feat/acme-3373",
       "lead_hours": 10.1,
       "merged_day": "2026-07-28",
       "number": 2296,
       "records": 4754,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "fix(sales-agreements): [ITGD-3373] recover from PIC\u2192SGE duplicate-contract errors via PUT-retry",
+      "repo": "acme-org/acme-repo",
+      "title": "fix(sales-agreements): [ACME-3373] recover from PIC\u2192SGE duplicate-contract errors via PUT-retry",
       "work_minutes": 340.4
     },
     {
-      "branch": "feat/itgd-3374",
+      "branch": "feat/acme-3374",
       "lead_hours": 14.4,
       "merged_day": "2026-07-28",
       "number": 2297,
       "records": 11522,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "fix(sales-agreements): correct SGE contract payload per QA capture (ITGD-3374)",
+      "repo": "acme-org/acme-repo",
+      "title": "fix(sales-agreements): correct SGE contract payload per QA capture (ACME-3374)",
       "work_minutes": 606.5
     },
     {
@@ -346,28 +346,28 @@
       "merged_day": "2026-07-28",
       "number": 2310,
       "records": 1608,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "fix(sge-client): log resolvable duplicate-contract failures at info, not error",
       "work_minutes": 144.0
     },
     {
-      "branch": "feat/itgd-3363",
+      "branch": "feat/acme-3363",
       "lead_hours": 24.1,
       "merged_day": "2026-07-29",
       "number": 2316,
       "records": 5108,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "fix(ITGD-3363): remove dead multi-kit rateio branch from CollectionSplitPriceUseCase",
+      "repo": "acme-org/acme-repo",
+      "title": "fix(ACME-3363): remove dead multi-kit rateio branch from CollectionSplitPriceUseCase",
       "work_minutes": 437.4
     },
     {
-      "branch": "feat/itgd-3372",
+      "branch": "feat/acme-3372",
       "lead_hours": 48.9,
       "merged_day": "2026-07-30",
       "number": 2319,
       "records": 7686,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "ci(ITGD-3372): wire PIC\u2192ERP e2e suite into CI, repair stale specs",
+      "repo": "acme-org/acme-repo",
+      "title": "ci(ACME-3372): wire PIC\u2192ERP e2e suite into CI, repair stale specs",
       "work_minutes": 579.2
     },
     {
@@ -376,7 +376,7 @@
       "merged_day": "2026-08-03",
       "number": 64,
       "records": 675,
-      "repo": "arco-cv/arco2-error-monitor",
+      "repo": "acme-org/acme-monitor",
       "title": "chore: agent-onboard Tier Climb \u2014 tooling, CI coverage gates, and agent-readiness docs",
       "work_minutes": 38.3
     },
@@ -386,7 +386,7 @@
       "merged_day": "2026-08-04",
       "number": 65,
       "records": 1007,
-      "repo": "arco-cv/arco2-error-monitor",
+      "repo": "acme-org/acme-monitor",
       "title": "docs: auditoria Agent Readiness (Prata) + reconcilia\u00e7\u00e3o de docs",
       "work_minutes": 111.7
     },
@@ -396,28 +396,28 @@
       "merged_day": "2026-08-05",
       "number": 66,
       "records": 3340,
-      "repo": "arco-cv/arco2-error-monitor",
+      "repo": "acme-org/acme-monitor",
       "title": "test(frontend): add harness de e2e com Playwright para o dashboard",
       "work_minutes": 152.9
     },
     {
-      "branch": "brunoagostini/cdpi-84-foundational-tabel",
+      "branch": "brunoagostini/abc-84-foundational-tabel",
       "lead_hours": 117.0,
       "merged_day": "2026-08-11",
       "number": 2352,
       "records": 1265,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "\ud83d\udfe2 [CDPI-84] feat: provisiona tabela de cooldown para controle de vaz\u00e3o do reprocessamento",
+      "repo": "acme-org/acme-repo",
+      "title": "\ud83d\udfe2 [ABC-84] feat: provisiona tabela de cooldown para controle de vaz\u00e3o do reprocessamento",
       "work_minutes": 79.2
     },
     {
-      "branch": "brunoagostini/cdpi-89-foundational-contr",
+      "branch": "brunoagostini/abc-89-foundational-contr",
       "lead_hours": 4.5,
       "merged_day": "2026-08-11",
       "number": 2358,
       "records": 1887,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "\ud83d\udfe2 [CDPI-89] feat: controle de vaz\u00e3o do reprocessamento e rota provis\u00f3ria no Integrador",
+      "repo": "acme-org/acme-repo",
+      "title": "\ud83d\udfe2 [ABC-89] feat: controle de vaz\u00e3o do reprocessamento e rota provis\u00f3ria no Integrador",
       "work_minutes": 119.2
     },
     {
@@ -426,63 +426,63 @@
       "merged_day": "2026-08-12",
       "number": 2361,
       "records": 478,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "\ud83d\udfe2 chore: add standalone typecheck script for core",
       "work_minutes": 37.9
     },
     {
-      "branch": "fix/ITGD-3471/detalhes-contrato-suplementar",
+      "branch": "fix/ACME-3471/detalhes-contrato-suplementar",
       "lead_hours": 25.3,
       "merged_day": "2026-08-12",
       "number": 2362,
       "records": 3164,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "\ud83d\udfe2 fix(ITGD-3471): include suplementar product SKU in DetalhesContrato",
+      "repo": "acme-org/acme-repo",
+      "title": "\ud83d\udfe2 fix(ACME-3471): include suplementar product SKU in DetalhesContrato",
       "work_minutes": 315.9
     },
     {
-      "branch": "feat/itgd-3409_prepara",
+      "branch": "feat/acme-3409_prepara",
       "lead_hours": 74.2,
       "merged_day": "2026-08-14",
       "number": 2376,
       "records": 2943,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "\ud83d\udfe2 feat(pic-client): add PREPARA_INTENSIVO to PicSerie enum (ITGD-3409)",
+      "repo": "acme-org/acme-repo",
+      "title": "\ud83d\udfe2 feat(pic-client): add PREPARA_INTENSIVO to PicSerie enum (ACME-3409)",
       "work_minutes": 270.6
     },
     {
-      "branch": "feat/itgd-3409_prepara-t2",
+      "branch": "feat/acme-3409_prepara-t2",
       "lead_hours": 70.8,
       "merged_day": "2026-08-14",
       "number": 2377,
       "records": 794,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "\ud83d\udfe2 [ITGD-3409] feat(docs): accept nivel PV / serie PREPARA INTENSIVO in Sync de Acordos OpenAPI",
+      "repo": "acme-org/acme-repo",
+      "title": "\ud83d\udfe2 [ACME-3409] feat(docs): accept nivel PV / serie PREPARA INTENSIVO in Sync de Acordos OpenAPI",
       "work_minutes": 64.8
     },
     {
-      "branch": "feat/itgd-3409_prepara-t3",
+      "branch": "feat/acme-3409_prepara-t3",
       "lead_hours": 70.7,
       "merged_day": "2026-08-14",
       "number": 2380,
       "records": 390,
-      "repo": "arco-cv/arco2-integrator",
-      "title": "\ud83d\udfe2 feat(sync-pic-agreements): map PREPARA_INTENSIVO to Ensino M\u00e9dio 3 in SGE de/para (ITGD-3409)",
+      "repo": "acme-org/acme-repo",
+      "title": "\ud83d\udfe2 feat(sync-pic-agreements): map PREPARA_INTENSIVO to Ensino M\u00e9dio 3 in SGE de/para (ACME-3409)",
       "work_minutes": 43.9
     },
     {
-      "branch": "feat/itgd-3409_prepara-t4",
+      "branch": "feat/acme-3409_prepara-t4",
       "lead_hours": 70.5,
       "merged_day": "2026-08-14",
       "number": 2381,
       "records": 2866,
-      "repo": "arco-cv/arco2-integrator",
+      "repo": "acme-org/acme-repo",
       "title": "\ud83d\udfe2 Map PREPARA_INTENSIVO to Ensino Medio 3 in Oracle EBS series de/para",
       "work_minutes": 180.3
     }
   ],
   "warnings": [
-    "arco-cv/b2b-store-front: 1 merged PR(s) but no shipped commits \u2014 last fetched 2026-06-03",
+    "acme-org/b2b-store-front: 1 merged PR(s) but no shipped commits \u2014 last fetched 2026-06-03",
     "5 of 35 merged PR(s) have no transcript records on their branch \u2014 transcripts aged out, so they are excluded from work time rather than read as zero"
   ],
   "window": {

@@ -13,17 +13,17 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "get-plan-tasks-for-branch.py"
 
-BRANCH_PR1 = "feat/cdpi-791-2027-merge/pr1"
-BRANCH_PR9 = "feat/cdpi-791-2027-merge/pr9"
-BRANCH_PR10 = "feat/cdpi-791-2027-merge/pr10"
+BRANCH_PR1 = "feat/abc-791-2027-merge/pr1"
+BRANCH_PR9 = "feat/abc-791-2027-merge/pr9"
+BRANCH_PR10 = "feat/abc-791-2027-merge/pr10"
 
 PLAN_INTRO = """# Plan: 2027 contract merge
 
 ## Tasks
 
-### Task 8. Controller wiring for SAS
+### Task 8. Controller wiring for Omicron
 
-**Branch**: `feat/cdpi-791-2027-merge/pr1` named in a task body, not a PR entry
+**Branch**: `feat/abc-791-2027-merge/pr1` named in a task body, not a PR entry
 
 """
 
@@ -73,12 +73,12 @@ class TestTaskIdsPrintedForTheBranch:
                     f"**Branch**: `{BRANCH_PR1}`",
                 ),
                 _pr_entry(
-                    "PR-9. IS child and fork",
+                    "PR-9. Rho child and fork",
                     "**Tasks**: 10, 11",
                     f"**Branch**: `{BRANCH_PR9}`",
                 ),
                 _pr_entry(
-                    "PR-10. [Done] SAS consumer fork",
+                    "PR-10. [Done] Omicron consumer fork",
                     "**Tasks**: 12",
                     f"**Branch**: `{BRANCH_PR10}`",
                 ),
@@ -97,7 +97,7 @@ class TestTaskIdsPrintedForTheBranch:
             tmp_path,
             _plan_with_breakdown(
                 _pr_entry(
-                    "PR-10. [Done] SAS consumer fork",
+                    "PR-10. [Done] Omicron consumer fork",
                     "**Tasks**: 12",
                     f"**Branch**: `{BRANCH_PR10}`",
                 ),
@@ -131,7 +131,7 @@ class TestTaskIdsPrintedForTheBranch:
             _plan_with_breakdown(
                 fenced_example,
                 _pr_entry(
-                    "PR-9. IS child and fork",
+                    "PR-9. Rho child and fork",
                     "**Tasks**: 10, 11",
                     f"**Branch**: `{BRANCH_PR9}`",
                 ),
@@ -152,7 +152,7 @@ class TestFallbackToEveryTask:
             tmp_path,
             _plan_with_breakdown(
                 _pr_entry(
-                    "PR-9. IS child and fork",
+                    "PR-9. Rho child and fork",
                     "**Tasks**: 10, 11",
                     f"**Branch**: `{BRANCH_PR9}`",
                 ),
@@ -200,7 +200,7 @@ class TestFailures:
             tmp_path,
             _plan_with_breakdown(
                 _pr_entry(
-                    "PR-9. IS child and fork",
+                    "PR-9. Rho child and fork",
                     "**Tasks**: 10, 11",
                     f"**Branch**: `{BRANCH_PR9}`",
                 ),
@@ -216,7 +216,7 @@ class TestFailures:
 
         assert completed.returncode != 0
         assert completed.stdout == ""
-        assert "PR-9. IS child and fork" in completed.stderr
+        assert "PR-9. Rho child and fork" in completed.stderr
         assert "PR-25. contractMerge2 on v2 SKU routes" in completed.stderr
 
     def test_should_fail_naming_the_pr_heading_when_the_matching_entry_has_no_tasks_line(
@@ -226,7 +226,7 @@ class TestFailures:
             tmp_path,
             _plan_with_breakdown(
                 _pr_entry(
-                    "PR-6. [Done] Controller wiring for SAS",
+                    "PR-6. [Done] Controller wiring for Omicron",
                     "",
                     f"**Branch**: `{BRANCH_PR9}`",
                 ),
@@ -237,7 +237,7 @@ class TestFailures:
 
         assert completed.returncode != 0
         assert completed.stdout == ""
-        assert "PR-6. [Done] Controller wiring for SAS" in completed.stderr
+        assert "PR-6. [Done] Controller wiring for Omicron" in completed.stderr
 
     def test_should_fail_naming_the_pr_heading_when_the_matching_entry_lists_no_task_ids(
         self, tmp_path
@@ -246,7 +246,7 @@ class TestFailures:
             tmp_path,
             _plan_with_breakdown(
                 _pr_entry(
-                    "PR-6. [Done] Controller wiring for SAS",
+                    "PR-6. [Done] Controller wiring for Omicron",
                     "**Tasks**:",
                     f"**Branch**: `{BRANCH_PR9}`",
                 ),
@@ -257,7 +257,7 @@ class TestFailures:
 
         assert completed.returncode != 0
         assert completed.stdout == ""
-        assert "PR-6. [Done] Controller wiring for SAS" in completed.stderr
+        assert "PR-6. [Done] Controller wiring for Omicron" in completed.stderr
 
     def test_should_fail_naming_the_path_when_the_plan_file_does_not_exist(
         self, tmp_path

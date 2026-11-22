@@ -103,7 +103,7 @@
   "frete": {  // object | required
 
     // string | required | enum [E=pago pela Escola, S=pago pela
-    // Arco]
+    // Acme]
     "tipoNormal": "S",
 
     // string | required | mesmo enum de tipoNormal

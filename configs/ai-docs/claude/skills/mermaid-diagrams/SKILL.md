@@ -72,7 +72,7 @@ When `mmdc` reports `Parse error on line N` with a caret:
 Every node, box, or actor must name the actual component it represents - never generic labels.
 
 - **Architecture / context diagrams** - name the actual system, service, or data store.
-  - Good: `Integrator API`, `Arco SAS`, `Postgres: users_db`, `Redis cache`
+  - Good: `Integrator API`, `Acme Omicron`, `Postgres: users_db`, `Redis cache`
   - Bad: `Service A`, `Backend`, `DB`
 
 - **Flow / sequence diagrams** - name the actual module, class, function, or service.

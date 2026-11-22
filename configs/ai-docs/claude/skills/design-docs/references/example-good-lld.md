@@ -6,17 +6,17 @@ words-budget: 16384
 lines-budget: 2048
 ---
 
-# LLD - Tradutor SGE: Sync de Acordos PIC Arco 1.9 → SGE (de/para)
+# LLD - Tradutor SGE: Sync de Acordos PIC Acme 1.9 → SGE (de/para)
 
 Status: Draft.
 
 Documentos relacionados:
 
-- HLD do épico: [Sync de Acordos: PIC Arco → ERPs 1.0 (Fase 1)](./sync-agreements-pic1.9_hld.md) - escopo, ADRs, premissas e riscos de todo o épico.
+- HLD do épico: [Sync de Acordos: PIC Acme → ERPs 1.0 (Fase 1)](./sync-agreements-pic1.9_hld.md) - escopo, ADRs, premissas e riscos de todo o épico.
 
-- LLD pai (Fundação): [PIC Arco 1.9 → ERPs 1.0: Fundação](./Fundacao-PIC-ERPs.md) - OpenAPI, filas, roteamento, Orquestrador, lock, anti-OLD, state machine, callback e tratamento de erros; tudo herdado, este LLD **não** repete.
+- LLD pai (Fundação): [PIC Acme 1.9 → ERPs 1.0: Fundação](./Fundacao-PIC-ERPs.md) - OpenAPI, filas, roteamento, Orquestrador, lock, anti-OLD, state machine, callback e tratamento de erros; tudo herdado, este LLD **não** repete.
 
-- **Doc PIC Arco 1.9 (canônico)** - contrato do webhook: campos, enums e constantes. [Google Doc](https://docs.google.com/document/d/1dZA9PcF8lMlU5TQ1jqRAVbdqOy-wnWN1DhyDUAX97Cg/edit?tab=t.oy55j4l3kv4q).
+- **Doc PIC Acme 1.9 (canônico)** - contrato do webhook: campos, enums e constantes. [Google Doc](https://docs.google.com/document/d/1dZA9PcF8lMlU5TQ1jqRAVbdqOy-wnWN1DhyDUAX97Cg/edit?tab=t.oy55j4l3kv4q).
 
 - **Doc SGE (consultoria)** - API Contrato Terceiro, endpoints `POST /api/contratos-terceiro` e `POST /api/contratos-terceiro/{chaveContrato}/itens` (schemas no apêndice). [Google Doc](https://docs.google.com/document/d/1dZA9PcF8lMlU5TQ1jqRAVbdqOy-wnWN1DhyDUAX97Cg/edit?tab=t.7trztc7yrj7f#heading=h.ixdh0t2q1j5k) - mesmo gdoc do PIC, aba própria do SGE.
 
@@ -41,16 +41,16 @@ Este é o LLD (Low Level Design) de **um único componente**: o **Tradutor SGE**
 É a subclasse concreta do Orquestrador (Fundação) que implementa o par de hooks `translate` / `publish` para o ERP 1.0 **SGE**.
 
 O escopo deste documento é **exclusivamente o de/para (mapeamento campo a campo)**:
-- do payload PIC Arco 1.9, fornecido pelo orquestrador/fundação, para os contratos HTTP do ERP 1.0 SGE;
-- do retorno do ID do Contrato retornado do SGE, devolvido ao orquestrador/fundação para o callback PIC Arco.
+- do payload PIC Acme 1.9, fornecido pelo orquestrador/fundação, para os contratos HTTP do ERP 1.0 SGE;
+- do retorno do ID do Contrato retornado do SGE, devolvido ao orquestrador/fundação para o callback PIC Acme.
 
-Orquestração, lock, anti-OLD/dedup, máquina de estados, retry/DLQ, alarmes e o cliente de callback (`PicArcoClient`) são **herdados da Fundação** e **não** são redefinidos aqui - apenas referenciados quando necessário.
+Orquestração, lock, anti-OLD/dedup, máquina de estados, retry/DLQ, alarmes e o cliente de callback (`PicAcmeClient`) são **herdados da Fundação** e **não** são redefinidos aqui - apenas referenciados quando necessário.
 
 ### 1.2. Escopo e a restrição que molda tudo: SGE é somente B2C
 
-Pelas tabelas de roteamento (no HLD e na Fundação), o SGE recebe **apenas** acordos com `tipoContrato = "Loja Virtual"` (B2C) do conglomerado PSD.
+Pelas tabelas de roteamento (no HLD e na Fundação), o SGE recebe **apenas** acordos com `tipoContrato = "Loja Virtual"` (B2C) do conglomerado ASD.
 
-Marcas PSD, como o PIC as envia (contrato do webhook no HLD): **Positivo, Conquista, Maralto, PES** (e `PIÁ` como alias de Maralto).
+Marcas ASD, como o PIC as envia (contrato do webhook no HLD): **Alfa, Beta, Gama, Epsilon** (e `Delta` como alias de Gama).
 
 Os mesmos `brandSlug` em B2B (`Venda Padrão` / `Comercializador`) roteiam para **Oracle EBS**, não para o SGE - e estão descritos em outro LLD.
 
@@ -80,7 +80,7 @@ Cada divergência resolvida vira uma Premissa ou Decisão (com o risco residual 
 
 ### 2.1. Funcionais
 
-1. Traduzir o payload PIC Arco 1.9 recebido da Fundação para o(s) contrato(s) HTTP do SGE, garantindo sincronia/upsert do Acordo;
+1. Traduzir o payload PIC Acme 1.9 recebido da Fundação para o(s) contrato(s) HTTP do SGE, garantindo sincronia/upsert do Acordo;
 
 2. Sincronizar via **chamadas em série** ao SGE para minimizar problemas de race conditions (ver HLD para detalhes);
 
@@ -131,7 +131,7 @@ Provisória - risco de timezone incorreto registrado adiante.
 
 Validada com o time 1.0. Cada POST traz **1 marca**, mas o Acordo original pode ser **multimarca**.
 
-Regra: Acordo **mono-marca** (só grupo PSD) → `tipoVenda = "LNE"`; **multimarca** → `"ESK"`. A lógica vive no de/para do cabeçalho (adiante).
+Regra: Acordo **mono-marca** (só grupo ASD) → `tipoVenda = "LNE"`; **multimarca** → `"ESK"`. A lógica vive no de/para do cabeçalho (adiante).
 
 A detecção de multimarca compara o conjunto de marcas dos materiais do Acordo (`materiais[].marca`) - mais de uma marca distinta ⇒ multimarca (decisão detalhada adiante).
 
@@ -203,7 +203,7 @@ Os mesmos - `discipline`, `usagePeriod`, `volume`, `isDigital`, `targetUser`, `s
 
 Este Tradutor não escreve catálogo - só envia `produtoGrafica` (`skuColecao`/`skuKIT`) + valores do Acordo (preço, quantidade).
 
-Não há caminho que alimente o catálogo do SGE a partir do 2.0: o 4MDG (fonte da verdade de produtos) só propaga a Protheus (SAS/IS/SAE), não ao SGE.
+Não há caminho que alimente o catálogo do SGE a partir do 2.0: o MDG (fonte da verdade de produtos) só propaga a Protheus (Omicron/Rho/Sigma), não ao SGE.
 
 - Se o `produtoGrafica` não existir no SGE, a chamada de itens retorna 4XX; o `publish` reclassifica esse `SgeRequestError` via `checkIfDataQualityError` como qualidade de dado - terminal (`shouldDeleteMessage: true`).
   É qualidade de dado do Acordo, não indisponibilidade do ERP, então não deve ser retentado.
@@ -213,9 +213,9 @@ Não há caminho que alimente o catálogo do SGE a partir do 2.0: o 4MDG (fonte 
 
 `sistema` é um enum `{SPE, CQT, LIVROS}`. De/para a partir da marca comercial do PIC:
 
-- `Positivo` → `SPE`.
-- `Conquista` → `CQT`.
-- Qualquer outra marca (`Maralto`, `PES`, `PIÁ`) → `LIVROS`.
+- `Alfa` → `SPE`.
+- `Beta` → `CQT`.
+- Qualquer outra marca (`Gama`, `Epsilon`, `Delta`) → `LIVROS`.
 
 Provisória - "até algo mudar": firma o valor enquanto o time SGE 1.0 não publica a tabela completa. Substitui o antigo passthrough de marca; `siglaNivel`/`siglaSerie` seguem em passthrough (PR-14).
 
@@ -382,7 +382,7 @@ O `tipoVenda` do SGE precisa saber se o Acordo é multimarca, mas cada POST carr
 O rateio (PR-11) divide o preço da coleção entre os kits; a soma das fatias arredondadas pode não bater o total por precisão.
 O Tradutor **barra o envio ao SGE** se `Σ (valorUnitario dos kits)` não igualar o preço da coleção.
 
-Reúsa as **funções puras** de reconciliação (arredonda cada fatia a 2 casas, joga o resíduo em um único item) hoje no unpacking de kits B2C SAS (`unpackSasKitItems`/`toTwoDecimals`).
+Reúsa as **funções puras** de reconciliação (arredonda cada fatia a 2 casas, joga o resíduo em um único item) hoje no unpacking de kits B2C Omicron (`unpackOmicronKitItems`/`toTwoDecimals`).
 
 - **As funções puras são movidas para um local compartilhado**, fora do módulo orders - os dois fluxos passam a depender de uma cópia única, sem import cross-módulo nem drift.
 
@@ -397,7 +397,7 @@ Se ainda não reconciliar, lança `SgeKitPriceIrreconcilableError`, **retryável
 - **Retryável → DLQ mesmo sendo determinístico:** o retry é fútil, mas o payload fica no DLQ para redrive após o fix e o erro permanece visível/alarmável.
   - Preferível a descartar um bug silenciosamente.
 
-- **Erro SGE-específico próprio, não o `KitPriceIrreconcilableError` do módulo orders:** propósito e contexto distintos (SAS divide kit→avulsos; aqui coleção→kits), ainda que ambos sejam retryáveis.
+- **Erro SGE-específico próprio, não o `KitPriceIrreconcilableError` do módulo orders:** propósito e contexto distintos (Omicron divide kit→avulsos; aqui coleção→kits), ainda que ambos sejam retryáveis.
 - Esta é a instância concreta da dívida técnica de classificação de erro (o caso "sem retry + DLQ" não é representável com o booleano único); registrada em `tech-debt_pic-erp-error-classification.md`.
 
 ---
@@ -533,10 +533,10 @@ As convenções a seguir (notação, formato JSONC, prioridades) valem para os b
 **Notação (prefixo do sistema).**
 Para tornar a procedência inequívoca, todo campo é qualificado pelo sistema. Cada linha mapeia **destino ← origem**:
 
-- `pic.*` - campo do payload PIC Arco (**origem**). Ex.: `pic.escola.cpfCnpj`.
+- `pic.*` - campo do payload PIC Acme (**origem**). Ex.: `pic.escola.cpfCnpj`.
 - `sge.*` - campo da API de contrato do SGE (**destino**; e origem do `idContratoERP` no callback). Ex.: `sge.cliente`.
 - `hub.*` - campo do endpoint Hub de escolas (**destino**). Ex.: `hub.schoolDocNumber`.
-- `callback.*` - campo do callback PIC Arco (**destino**). Ex.: `callback.idContratoERP`.
+- `callback.*` - campo do callback PIC Acme (**destino**). Ex.: `callback.idContratoERP`.
 - `crm.*` - campo lido do CRM (**origem** do que PIC e SGE não fornecem).
 - `const` - valor fixo, sem origem em nenhum sistema.
 
@@ -723,7 +723,7 @@ Sucesso parcial (etapa 1 ok, etapa 2 falha) é erro do fluxo: redrive reprocessa
 
 - **Guard B2C (D-06):** antes de qualquer chamada (primeiro passo do fluxograma de chamadas), o Tradutor rejeita `pic.entrega.local` ≠ escola (`M`/`O`) lançando `SgeAgreementDeliveryNotToSchoolError` (terminal), sem chamar Hub nem SGE.
 
-- **`tipoVenda` (PR-04):** `LNE` se o Acordo é mono-marca (só grupo PSD); `ESK` se multimarca.
+- **`tipoVenda` (PR-04):** `LNE` se o Acordo é mono-marca (só grupo ASD); `ESK` se multimarca.
   Cada POST traz 1 marca, então a detecção olha o conjunto de marcas dos materiais do Acordo (D-08).
 
 **🔴 Obrigatórios (read-back).**
@@ -909,7 +909,7 @@ O SGE recebe um **array plano**: um item de coleção e um item por kit, no mesm
 ### 7.6. Retorno ao Orquestrador
 
 O Tradutor devolve ao Orquestrador apenas o `idContratoERP` (o `chaveContrato` lido do response do SGE - PR-19).
-A montagem do callback ao PIC Arco (status, ecos do inbound, timestamp, mensagem) é do Orquestrador (Fundação), não deste Tradutor.
+A montagem do callback ao PIC Acme (status, ecos do inbound, timestamp, mensagem) é do Orquestrador (Fundação), não deste Tradutor.
 
 ---
 
@@ -919,9 +919,9 @@ A montagem do callback ao PIC Arco (status, ecos do inbound, timestamp, mensagem
 
 > Referência sob demanda. O de/para é autossuficiente; consulte aqui para ver os formatos completos.
 
-#### 8.1.1. Origem - Webhook PIC Arco
+#### 8.1.1. Origem - Webhook PIC Acme
 
-Payload completo no HLD (`POST /v1/webhooks/cross/picarco/sync-agreements`) e tabela de campos na Fundação. Campos consumidos por este Tradutor (1 marca por POST, já validado pelo middleware):
+Payload completo no HLD (`POST /v1/webhooks/cross/picacme/sync-agreements`) e tabela de campos na Fundação. Campos consumidos por este Tradutor (1 marca por POST, já validado pelo middleware):
 
 Schema completo (exceto `requestUuid` - identificador da chamada HTTP; 1 marca por POST; B2C `tipoContrato = "Loja Virtual"`):
 
@@ -979,10 +979,10 @@ Schema completo (exceto `requestUuid` - identificador da chamada HTTP; 1 marca p
   // "Loja Virtual" roteia ao SGE
   "tipoContrato": "Loja Virtual",
 
-  // string | required | enum nomes comerciais PSD [Positivo, Conquista,
-  // Maralto, PES, PIÁ]; siglas SPE/CQT NÃO trafegam (HLD);
-  // sistema do SGE = Positivo→SPE, Conquista→CQT, senão LIVROS (PR-13)
-  "marca": "Positivo",
+  // string | required | enum nomes comerciais ASD [Alfa, Beta,
+  // Gama, Epsilon, Delta]; siglas SPE/CQT NÃO trafegam (HLD);
+  // sistema do SGE = Alfa→SPE, Beta→CQT, senão LIVROS (PR-13)
+  "marca": "Alfa",
 
   "escola": {  // object | required | escola titular
     // string | required | max 255 | razão social
@@ -1038,7 +1038,7 @@ Schema completo (exceto `requestUuid` - identificador da chamada HTTP; 1 marca p
   },
 
   "frete": {  // object | required | sem destino definido no SGE - ver R-11
-    "tipoNormal": "S",  // string | required | enum [E=Escola, S=Arco]
+    "tipoNormal": "S",  // string | required | enum [E=Escola, S=Acme]
     "tipoComplementar": "S",  // string | required | mesmo enum de tipoNormal
     "normal": {  // object | required
       "automatico": true,  // boolean | required
@@ -1059,7 +1059,7 @@ Schema completo (exceto `requestUuid` - identificador da chamada HTTP; 1 marca p
   "pagamento": {
     "diaFixoPagamento": 10,  // integer | required | 1..31
     "condicoesPagamentoPorMarca": {  // object | required | map keyed pela marca
-      "Positivo": {
+      "Alfa": {
         "parcelas": [
           {
             // integer | required | 1..12
@@ -1200,7 +1200,7 @@ Schema completo (exceto `requestUuid` - identificador da chamada HTTP; 1 marca p
 
       // string | required | mesmo enum da marca raiz
       // → sistema do item via de/para de sigla (PR-13)
-      "marca": "Positivo",
+      "marca": "Alfa",
 
       // boolean | required | indica se o kit é comodato (útil para ERP Raizes)
       // do doc PIC fala de "kit", mas o exemplo oficial posiciona o campo
@@ -1256,10 +1256,10 @@ Lista completa dos 30 valores de `serie` (webhook PIC):
 - 3A SERIE
 - PRE-UNI
 - INF I
-- 9O ANO SAS ADAPT
-- 1A SERIE SAS ADAPT
-- 2A SERIE SAS ADAPT
-- 1O SAS FUVEST SUDESTE
+- 9O ANO Omicron ADAPT
+- 1A SERIE Omicron ADAPT
+- 2A SERIE Omicron ADAPT
+- 1O Omicron FUVEST SUDESTE
 - COMBO
 - PV ESSENCIAL
 - AVULSO
@@ -1269,7 +1269,7 @@ Lista completa dos 30 valores de `serie` (webhook PIC):
 - AVULSO EM
 - APROVA + AMPLIADO
 
-#### 8.1.2. Destino - Callback PIC Arco
+#### 8.1.2. Destino - Callback PIC Acme
 
 Definido no HLD e na Fundação (`POST {pic_api_base}/contract_callback/{versaoId}`).
 
@@ -1277,7 +1277,7 @@ Definido no HLD e na Fundação (`POST {pic_api_base}/contract_callback/{versaoI
 // path param: versaoId (espelha o versaoId do payload inbound)
 {
   "anoVigencia": 2027,  // integer | required | espelha do inbound
-  "marca": "Positivo",  // string | required | espelha do inbound
+  "marca": "Alfa",  // string | required | espelha do inbound
   "status": "integrado",  // string | required | enum [integrado, erro]
 
   // string | required, nullable | = chaveContrato em sucesso, null em erro
@@ -1373,7 +1373,7 @@ Exemplo **do doc SGE** (consultoria). Os payloads reais divergem em vários camp
 
   // string | required | enum {SPE, CQT, LIVROS} | de/para marca→sigla (PR-13)
   // doc traz "LIVROS"; payloads reais usaram a sigla da marca ("SPE" p/
-  // Positivo) - o de/para do PR-13 cobre os dois casos
+  // Alfa) - o de/para do PR-13 cobre os dois casos
   "sistema": "LIVROS",
 
   // integer | required | fixo 1 conforme doc e PR-17
@@ -1468,7 +1468,7 @@ Exemplo (1 coleção + 1 dos seus 4 kits; os outros 3 omitidos):
     "sistema": "CQT",
 
     // string | required | descrição da capa
-    "descricaoCapa": "COLEÇÃO CONQUISTA GRUPO 2",
+    "descricaoCapa": "COLEÇÃO BETA GRUPO 2",
 
     // boolean | required | assumido fixo false (PR-15)
     "modular": false,
@@ -1519,7 +1519,7 @@ Exemplo (1 coleção + 1 dos seus 4 kits; os outros 3 omitidos):
     "sistema": "CQT",
 
     // string | required | descrição do kit
-    "descricaoCapa": "CONQUISTA GRUPO 2 - BIMESTRE 1",
+    "descricaoCapa": "BETA GRUPO 2 - BIMESTRE 1",
 
     "modular": false,  // boolean | required | assumido fixo false (PR-15)
     "produtoServico": false,  // boolean | required | fixo false (PR-17)
@@ -1638,7 +1638,7 @@ Campos brutos correlatos de contribuinte no `Account` (não consumidos - o valor
 - **Etapa 1 / Etapa 2** - `POST /api/contratos-terceiro` (cabeçalho) e `POST /api/contratos-terceiro/{chaveContrato}/itens` (composição comercial).
 
 - **Hub (modo hub)** - endpoint padronizado `PUT /v1/integrator-hub/schools` que o ERP expõe para upsert de escola (contraste com o modo ativo do Acordo).
-- Demais termos (PIC 1.9, PSD/Positivo/Conquista/Maralto/PES e as siglas SPE/CQT, Acordo, de/para, Intermediador, CGI/Institution ID) no HLD.
+- Demais termos (PIC 1.9, ASD/Alfa/Beta/Gama/Epsilon e as siglas SPE/CQT, Acordo, de/para, Intermediador, CGI/Institution ID) no HLD.
 
 ### 8.3. Referências de implementação (da Fundação)
 

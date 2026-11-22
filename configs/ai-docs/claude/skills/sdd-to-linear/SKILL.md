@@ -59,7 +59,7 @@ Two label groups are single-select, so exactly one value of each lands per issue
 
 Derive each PR's value from the tasks that roll into it.
 
-Never set `Issue Origin`. Arco's own plugins and skills own that field.
+Never set `Issue Origin`. Acme's own plugins and skills own that field.
 
 Milestone: set one only where the PR is a feature. Leave it empty for a non-feature PR.
 
@@ -95,7 +95,7 @@ Export a clarify issue by these rules:
 
 Set initiative, project, the `Application` label, the `Issue Type` label, and the milestone where the PR is a feature.
 
-The body carries the tasks that roll into that PR, in the user's own content shape, never Arco's suggested body.
+The body carries the tasks that roll into that PR, in the user's own content shape, never Acme's suggested body.
 
 Write every Linear issue in PT-BR, matching the user's flat rule for PR and Linear text.
 

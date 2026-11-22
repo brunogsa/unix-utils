@@ -1,6 +1,6 @@
 ---
 name: debug-sync-agreement-flow
-description: Trace a contract through the PIC → ERP sales-agreement sync, fetch its CloudWatch payloads into one CWD notes file, and optionally post it as a Jira comment. Use for /debug-sync-agreement-flow, a contract that failed to sync, or an ITGD sync ticket.
+description: Trace a contract through the PIC → ERP sales-agreement sync, fetch its CloudWatch payloads into one CWD notes file, and optionally post it as a Jira comment. Use for /debug-sync-agreement-flow, a contract that failed to sync, or an ACME sync ticket.
 ---
 
 # Debug Sync Agreement Flow
@@ -172,7 +172,7 @@ retry silently.
 
 ## Notes file layout
 
-Write it in the language of the ticket or the reader (Portuguese for ITGD tickets). This doubles as
+Write it in the language of the ticket or the reader (Portuguese for ACME tickets). This doubles as
 the Jira comment body, so it must survive the ADF conversion - see the constraint below.
 
 ````markdown

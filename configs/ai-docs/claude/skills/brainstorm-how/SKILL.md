@@ -39,9 +39,9 @@ Seed the TaskList per CLAUDE.md's `[Reminder]` category with one entry per step 
 
 This skill wraps no module: it offers no choice at pre-flight, runs no `get-enabled-modules.py`, and nests no `Skill()` call.
 
-It never offers `sdd-grill-tech`, even on a machine where the Arco plugin is present.
+It never offers `sdd-grill-tech`, even on a machine where the Acme plugin is present.
 
-Why: `sdd-grill-tech` hard-requires an Arco-pipeline `domains/**/<initiative>/prd.md` with `status != draft`, which this design never produces, so a `spec_<slug>.md` in CWD can never satisfy it.
+Why: `sdd-grill-tech` hard-requires an Acme-pipeline `domains/**/<initiative>/prd.md` with `status != draft`, which this design never produces, so a `spec_<slug>.md` in CWD can never satisfy it.
 
 Read [`../brainstorm-why/references/interview-engine.md`](../brainstorm-why/references/interview-engine.md) and run it, never restating its discipline here. The engine lives under `brainstorm-why/` so that one directory owns it.
 

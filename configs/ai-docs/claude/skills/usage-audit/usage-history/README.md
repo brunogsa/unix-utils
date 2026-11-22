@@ -126,9 +126,9 @@ Four rows divide by what actually **shipped**, sourced from `delivered-work.json
 
   - A squash-merge repo collapses a whole branch into one commit on its default branch.
 
-    - `arco2-integrator` has 247 of your commits authored in the window, but only 23 reachable from `origin/main` - one per merged PR, and it has exactly 23.
+    - `acme-repo` has 247 of your commits authored in the window, but only 23 reachable from `origin/main` - one per merged PR, and it has exactly 23.
 
-  - `arco2-error-monitor` and `technical-refining` lose nothing to squashing, so their commits count individually.
+  - `acme-monitor` and `technical-refining` lose nothing to squashing, so their commits count individually.
 
     - A day spent in the integrator therefore looks ~10× costlier per commit than a day in the other two, on merge policy alone.
 
@@ -150,7 +150,7 @@ Measured over 2026-06-14..2026-08-08: **150.4 hours across 23 attributable PRs, 
 
 - **The join key is the branch name alone** - never the repository.
 
-  - Each ticket is worked in its own checkout (`integrator-3311`, not `arco2-integrator`), and that directory is deleted once the PR merges.
+  - Each ticket is worked in its own checkout (`integrator-3311`, not `acme-repo`), and that directory is deleted once the PR merges.
 
   - The first probe matched the repository name as a path segment and read 15 of 25 branches as untouched. The data was there the whole time.
 
@@ -158,13 +158,13 @@ Measured over 2026-06-14..2026-08-08: **150.4 hours across 23 attributable PRs, 
 
 - **Work time is the sum of gaps between consecutive records, dropping any gap over 30 minutes** - not the span from first touch to last.
 
-  - A branch is picked up over several sittings across days, so its span would bill the nights between them: `feat/itgd-2947_sge-translator` spans 140.2 hours and holds 38.5 hours of attention.
+  - A branch is picked up over several sittings across days, so its span would bill the nights between them: `feat/acme-2947_sge-translator` spans 140.2 hours and holds 38.5 hours of attention.
 
   - The cap barely moves the total: the same series reads 51.6h at a 5-minute cap and 67.8h at 60 minutes. The number is not an artifact of where the cap sits.
 
 - **A branch that shipped two PRs has its hours split between them**, because the pooled ratio divides by every merged PR and a double-count would inflate it by exactly that much.
 
-  - `test/itgd-3283` backs two merged PRs and reports 621.5 minutes on each, summing to the 1243 minutes actually spent.
+  - `test/acme-3283` backs two merged PRs and reports 621.5 minutes on each, summing to the 1243 minutes actually spent.
 
 - **A PR whose transcripts aged out is excluded, not read as zero hours.** 4 of the 27 merged PRs fall outside transcript retention.
 

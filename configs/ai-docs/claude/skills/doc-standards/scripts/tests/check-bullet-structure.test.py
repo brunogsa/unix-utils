@@ -101,10 +101,10 @@ def test_colon_item_followed_by_a_sibling_at_the_same_indent_is_reported(tmp_pat
         tmp_path,
         "1. **Desligar o sync de escolas**, antes da carga oficial de 15/06/2026.\n"
         "   - A decisão foi tomada na reunião de 12/06/2026 e executada no mesmo dia:\n"
-        "   - SAS: `BATCH_SIZE_X` = 0 em `terraform/prod.tfvars`.\n"
+        "   - Omicron: `BATCH_SIZE_X` = 0 em `terraform/prod.tfvars`.\n"
         "     - Com batch size 0, o Integrador não consome a fila.\n"
         "\n"
-        "   - IS: nenhuma mudança foi feita.\n",
+        "   - Rho: nenhuma mudança foi feita.\n",
     )
 
     assert hits(result) == [(2, "dangling-colon")]
@@ -162,7 +162,7 @@ def test_colon_item_introducing_deeper_children_after_a_blank_line_is_not_report
         "- **Como religar o sync?** Em 29/09/2026, surgiram dois caminhos:\n"
         "\n"
         "  - Confirmar o saneamento e religar o sync atual.\n"
-        "  - Pedir ao Protheus SAS e IS o endpoint `PUT /schools`.\n",
+        "  - Pedir ao Protheus Omicron e Rho o endpoint `PUT /schools`.\n",
     )
 
     assert hits(result) == []
@@ -210,7 +210,7 @@ def test_colon_inside_a_trailing_inline_code_span_is_not_reported(tmp_path):
     result = run(
         tmp_path,
         "- The log prefix is `sync-school:`\n"
-        "- The queue name is `crm-sync-sas`.\n",
+        "- The queue name is `crm-sync-omicron`.\n",
     )
 
     assert hits(result) == []
@@ -328,13 +328,13 @@ def test_ignores_a_dash_that_sits_inside_a_trailing_inline_code_span(tmp_path):
 def test_three_level_single_child_chain_is_reported_once_at_its_head_with_its_span(tmp_path):
     result = run(
         tmp_path,
-        "- **O desligamento do IS dependia de uma configuração ausente.**\n"
-        "  - Sem essa chave, o use case do IS não envia a escola.\n"
+        "- **O desligamento do Rho dependia de uma configuração ausente.**\n"
+        "  - Sem essa chave, o use case do Rho não envia a escola.\n"
         "  - Em 29/09/2026, o PR #2644 adicionou a chave.\n"
-        "    - O sync do IS passou a enviar escolas ao Protheus em produção.\n"
-        "      - No mesmo dia, a DLQ do IS recebeu uma mensagem recusada com HTTP 400.\n"
+        "    - O sync do Rho passou a enviar escolas ao Protheus em produção.\n"
+        "      - No mesmo dia, a DLQ do Rho recebeu uma mensagem recusada com HTTP 400.\n"
         "\n"
-        "  - Ainda em 29/09/2026, o PR #2657 zerou o batch size do IS.\n",
+        "  - Ainda em 29/09/2026, o PR #2657 zerou o batch size do Rho.\n",
     )
 
     assert hits(result) == [(3, "staircase:3-5")]
@@ -344,11 +344,11 @@ def test_three_level_single_child_chain_is_reported_once_at_its_head_with_its_sp
 def test_four_level_single_child_chain_is_reported_once_spanning_all_four_levels(tmp_path):
     result = run(
         tmp_path,
-        "- **Como o PIC 1.9 escreve os Acordos no Protheus SAS/IS?**\n"
+        "- **Como o PIC 1.9 escreve os Acordos no Protheus Omicron/Rho?**\n"
         "  - A resposta importa porque o PIC 2.0 vai reutilizar o mecanismo.\n"
         "  - O sync de Acordos cadastra o cliente no ERP antes de enviar o Acordo.\n"
         "    - Em produção, usa os mesmos endpoints de cliente que o sync de escolas.\n"
-        "      - Está desligado para SAS e IS.\n"
+        "      - Está desligado para Omicron e Rho.\n"
         "        - Ligá-lo antes do saneamento traz de volta a sobrescrita?\n",
     )
 
@@ -358,7 +358,7 @@ def test_four_level_single_child_chain_is_reported_once_spanning_all_four_levels
 def test_numbered_item_counts_as_a_chain_level(tmp_path):
     result = run(
         tmp_path,
-        "1. Desligar o sync de escolas do SAS.\n"
+        "1. Desligar o sync de escolas do Omicron.\n"
         "   - O batch size da fila foi zerado.\n"
         "     - Com batch size 0, o Integrador não consome a fila.\n",
     )
@@ -384,8 +384,8 @@ def test_parent_with_a_single_child_and_no_grandchild_is_not_reported(tmp_path):
 def test_chain_where_a_middle_level_has_two_children_is_not_reported(tmp_path):
     result = run(
         tmp_path,
-        "- Pedir ao Protheus SAS e IS o endpoint `PUT /schools`.\n"
-        "  - Os syncs de SAS e IS passam pelo http-caller.\n"
+        "- Pedir ao Protheus Omicron e Rho o endpoint `PUT /schools`.\n"
+        "  - Os syncs de Omicron e Rho passam pelo http-caller.\n"
         "    - Manda para a DLQ as respostas 4xx do Protheus.\n"
         "    - O sync hub genérico não usa o http-caller.\n"
         "      - Falta confirmar se o endereço de entrega é opcional.\n",

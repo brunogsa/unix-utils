@@ -79,7 +79,7 @@ The repo's template is the base structure, never the thing being replaced.
 
    Capitalize the first word of the `<Title>` part, except a leading code token (`gh`, `npm`, a backticked identifier), which keeps its own case.
 
-   Good: `[ITGD-1234] Remove 26 phantom changes from every plan (dead eventbridge IAM role)`. Bad: `Remove dead eventbridge IAM role and colliding policy`.
+   Good: `[ACME-1234] Remove 26 phantom changes from every plan (dead eventbridge IAM role)`. Bad: `Remove dead eventbridge IAM role and colliding policy`.
 
    That title is often permanent: a squash-only repo with `squash_merge_commit_title: PR_TITLE` writes it into `main` as the commit subject, discarding the branch's own messages.
 

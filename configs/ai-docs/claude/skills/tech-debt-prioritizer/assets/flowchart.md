@@ -13,7 +13,7 @@ Python-shaped for readability only; nothing here runs, and the function names st
 #     "review the priorities of this project", pasted Jira keys or Linear ids/URLs.
 def tech_debt_prioritizer(issues_or_project):
     # 2 · Choosing the platform - evidence only, never key shape
-    #     (ITGD-3160 and CDPI-399 look the same).
+    #     (ACME-3160 and ABC-399 look the same).
     platform = platform_from_evidence(issues_or_project)
     if platform is None:                                       # 2
         platform = ask_user("Jira or Linear?")                 # 2a · gate

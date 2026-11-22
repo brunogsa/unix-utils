@@ -1,63 +1,63 @@
 ---
 # performance-check budget override, not part of the guide itself.
-# This file reproduces the real, user-approved review guide for PR 2720,
+# This file reproduces the real, user-approved review guide for PR 1234,
 # so trimming it would make the worked example unrealistic rather than
 # smaller. Both budgets are raised from the bundled defaults (1024 words,
 # 256 lines) to the next power of two that fits.
 words-budget: 8192
 lines-budget: 512
 ---
-# Guia de review: PR #2720
+# Guia de review: PR #1234
 
-Snapshot gerado sobre o commit [`2e38a6a`](https://github.com/arco-cv/arco2-integrator/pull/2720/commits/2e38a6a).
+Snapshot gerado sobre o commit [`2e38a6a`](https://github.com/acme-org/acme-repo/pull/1234/commits/2e38a6a).
 
 ## ⏱ Camada 1 · o essencial (~4 min)
 
-**Objetivo de negócio.** O BKO passa a ler só o contrato SALES do integrador, então esse contrato precisa trazer todos os SKUs de SAS, SAE e IS que o BKO usa: aluno pagante, aluno cortesia e professor/coordenador. Hoje ele chega com SKUs faltando ([fonte](https://linear.app/isaac/project/contratos-b2c-sas-sae-e-is-e-skus-como-sales-p-remessa-antecipada-de-a0f23e9497eb)).
+**Objetivo de negócio.** O back office passa a ler só o contrato SALES do integrador, então esse contrato precisa trazer todos os SKUs de Omicron, Sigma e Rho que o back office usa: aluno pagante, aluno cortesia e professor/coordenador. Hoje ele chega com SKUs faltando ([fonte](https://linear.app/acme/project/contratos-b2c-omicron-sigma-e-rho-e-skus-como-sales-p-remessa-antecipada-de-a0f23e9497eb)).
 
-**Entregável.** Use cases que leem contratos do Protheus SAS e devolvem acordos de venda e SKUs já mesclados e validados por escopo, ainda sem nenhum chamador.
+**Entregável.** Use cases que leem contratos do Protheus Omicron e devolvem acordos de venda e SKUs já mesclados e validados por escopo, ainda sem nenhum chamador.
 
 **Risco de mudança: Baixo.**
 
-- Nenhum código de produção chama os use cases novos: `sales-agreements.module.ts` só os registra ([:95](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/sales-agreements.module.ts#L95)) e exporta ([:203](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/sales-agreements.module.ts#L203)).
+- Nenhum código de produção chama os use cases novos: `sales-agreements.module.ts` só os registra ([:95](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/sales-agreements.module.ts#L95)) e exporta ([:203](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/sales-agreements.module.ts#L203)).
 
 - Duas funções existentes mudam: `buildMergedSku` copia 3 campos novos para cada SKU mesclado, e `translateB2BContract` devolve `warnings` como `SoldStaffSkuWarning[]`.
 
-- Só o use case novo chega nessas duas funções ([B:328](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L328), [B:398](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L398)).
+- Só o use case novo chega nessas duas funções ([B:328](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L328), [B:398](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L398)).
 
 - O resto dos arquivos existentes faz mudanças menores:
 
-  - Acrescenta códigos de erro e o campo opcional `isSupplementary` ([data-quality.error.ts:11](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/get-sales-agreements-by-contrated-brands/errors/data-quality.error.ts#L11), [types.ts:47](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/lib/src/protheus-client/src/sas/types.ts#L47)).
+  - Acrescenta códigos de erro e o campo opcional `isSupplementary` ([data-quality.error.ts:11](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/get-sales-agreements-by-contrated-brands/errors/data-quality.error.ts#L11), [types.ts:47](https://github.com/acme-org/acme-repo/blob/2e38a6a/lib/src/protheus-client/src/omicron/types.ts#L47)).
 
-  - Move campos de tipo e extrai `hasFourDigitYear` de uma checagem que já existia ([validate-contract-set.ts:27](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L27)).
+  - Move campos de tipo e extrai `hasFourDigitYear` de uma checagem que já existia ([validate-contract-set.ts:27](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L27)).
 
-  - Exporta nomes novos nos índices ([index.ts:9](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/index.ts#L9)).
+  - Exporta nomes novos nos índices ([index.ts:9](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/index.ts#L9)).
 
   - Remove o tipo `SalesAgreements` e o export de `InvalidItemDisciplineError`, ambos sem uso restante no código.
 
-**O que muda.** Novo use case que lê acordos de venda do Protheus SAS e devolve acordos e SKUs já mesclados por *escopo*. Os termos em itálico estão definidos no Glossário logo abaixo.
+**O que muda.** Novo use case que lê acordos de venda do Protheus Omicron e devolve acordos e SKUs já mesclados por *escopo*. Os termos em itálico estão definidos no Glossário logo abaixo.
 
-- Uma classe base genérica guarda a regra de merge, validação e SKU; a classe SAS só busca e mapeia.
+- Uma classe base genérica guarda a regra de merge, validação e SKU; a classe Omicron só busca e mapeia.
 
-- 2 arquivos novos concentram o código de produção: base +672 e SAS +441 linhas, com 107 testes em 2 specs novos (+1394, +1154).
+- 2 arquivos novos concentram o código de produção: base +672 e Omicron +441 linhas, com 107 testes em 2 specs novos (+1394, +1154).
 
 - Os outros 15 arquivos de produção somam +194/-44, incluindo o novo `contract-read-failed.error.ts` (+90). Outros 3 specs somam +53/-7.
 
-- Entrada / Saída: só 2 GETs HTTP ao Protheus SAS. Nenhum banco, fila, tópico ou cache.
+- Entrada / Saída: só 2 GETs HTTP ao Protheus Omicron. Nenhum banco, fila, tópico ou cache.
 
 **Glossário.** As abstrações do código que o resto do guia usa, na ordem em que o fluxo passa por elas.
 
-- *Hook* ([B:124-143](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L124-L143)): um dos 4 métodos abstratos da classe base que a classe SAS preenche: `fetchContracts`, `findAgreementYear`, `toContractInput` e `isProductUnpackingEnabled`.
+- *Hook* ([B:124-143](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L124-L143)): um dos 4 métodos abstratos da classe base que a classe Omicron preenche: `fetchContracts`, `findAgreementYear`, `toContractInput` e `isProductUnpackingEnabled`.
 
-- *Falha de leitura* (`ContractReadFailedError`, [contract-read-failed.error.ts:33](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/errors/contract-read-failed.error.ts#L33)): um GET ao Protheus que falhou. Derruba só o seu ano (B2C) ou o seu contrato.
+- *Falha de leitura* (`ContractReadFailedError`, [contract-read-failed.error.ts:33](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/errors/contract-read-failed.error.ts#L33)): um GET ao Protheus que falhou. Derruba só o seu ano (B2C) ou o seu contrato.
 
   - A listagem a devolve em `errors[]`. Os caminhos de SKU a lançam com 500, e a mensagem volta à fila.
 
-- *Contrato* (`ContractInput`, [types.ts:95](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L95)): um contrato do Protheus já mapeado pela classe SAS, com id (`legacyId`), tipo, modelo de negócio, ano e linhas de SKU.
+- *Contrato* (`ContractInput`, [types.ts:95](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L95)): um contrato do Protheus já mapeado pela classe Omicron, com id (`legacyId`), tipo, modelo de negócio, ano e linhas de SKU.
 
-- *Tipo de contrato* ([shared/types.ts:31](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/types.ts#L31)): Venda (`SALES`), Remessa (`SHIPMENT`) ou Bonificado (`BONUS`). O acordo leva o id e o cabeçalho do contrato de Venda.
+- *Tipo de contrato* ([shared/types.ts:31](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/types.ts#L31)): Venda (`SALES`), Remessa (`SHIPMENT`) ou Bonificado (`BONUS`). O acordo leva o id e o cabeçalho do contrato de Venda.
 
-- *Escopo* ([B:262-283](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L262-L283)): a unidade que é mesclada ou rejeitada junta.
+- *Escopo* ([B:262-283](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L262-L283)): a unidade que é mesclada ou rejeitada junta.
 
   - B2C: os contratos de uma escola e um ano formam um escopo, que vira um acordo.
 
@@ -65,69 +65,69 @@ Snapshot gerado sobre o commit [`2e38a6a`](https://github.com/arco-cv/arco2-inte
 
   - B2B: cada contrato B2B é um escopo sozinho, e um B2B que não é de Venda é rejeitado.
 
-  - Um ano malformado junta todos os contratos B2C da escola num só escopo, rejeitado inteiro. Só os ids que as violações nomeiam vão para `errors[]` ([B:413-424](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L413-L424), [B:431](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L431)).
+  - Um ano malformado junta todos os contratos B2C da escola num só escopo, rejeitado inteiro. Só os ids que as violações nomeiam vão para `errors[]` ([B:413-424](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L413-L424), [B:431](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L431)).
 
-- *Conjunto B2C* (`B2CContractSet`, [validate-contract-set.ts:23](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L23)): a Venda de um escopo B2C, com a sua Remessa e, se houver, o seu Bonificado.
+- *Conjunto B2C* (`B2CContractSet`, [validate-contract-set.ts:23](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L23)): a Venda de um escopo B2C, com a sua Remessa e, se houver, o seu Bonificado.
 
-  - São rejeitados: Venda sem Remessa, Remessa ou Bonificado sem Venda, e 2 contratos do mesmo tipo no mesmo ano ([validate-contract-set.ts:165](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L165), [:118](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L118), [:135](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L135)).
+  - São rejeitados: Venda sem Remessa, Remessa ou Bonificado sem Venda, e 2 contratos do mesmo tipo no mesmo ano ([validate-contract-set.ts:165](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L165), [:118](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L118), [:135](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L135)).
 
-- *Suplementar* (`isSupplementary`, [classify-supplementary.ts:9](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/classify-supplementary.ts#L9)): marca uma linha de SKU como suplementar ou padrão.
+- *Suplementar* (`isSupplementary`, [classify-supplementary.ts:9](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/classify-supplementary.ts#L9)): marca uma linha de SKU como suplementar ou padrão.
 
   - Com `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` ligada, vale o que o Protheus mandou, e `false` quando ele não manda nada.
 
   - Desligada, só o SKU de aluno bonificado recebe a marca: suplementar se veio da Venda, padrão se veio do Bonificado. As outras linhas perdem o valor.
 
-- *Violação* (`AgreementViolation`, [types.ts:108](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L108)): uma regra quebrada, com código e mensagem. Um escopo com qualquer violação é rejeitado inteiro.
+- *Violação* (`AgreementViolation`, [types.ts:108](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L108)): uma regra quebrada, com código e mensagem. Um escopo com qualquer violação é rejeitado inteiro.
 
-- *Rejeição* (`AgreementRejection`, [sales-agreement-rejected.error.ts:8](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/errors/sales-agreement-rejected.error.ts#L8)): o que a listagem devolve em `errors[]`, com as suas violações.
+- *Rejeição* (`AgreementRejection`, [sales-agreement-rejected.error.ts:8](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/errors/sales-agreement-rejected.error.ts#L8)): o que a listagem devolve em `errors[]`, com as suas violações.
 
-  - Sai uma por id que as violações nomeiam. A violação sem id vai para a Venda do escopo, ou para o primeiro contrato se não há Venda ([B:426-449](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L426-L449)).
+  - Sai uma por id que as violações nomeiam. A violação sem id vai para a Venda do escopo, ou para o primeiro contrato se não há Venda ([B:426-449](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L426-L449)).
 
-- *Acordo mesclado* (`MergedSalesAgreement`, [types.ts:149](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L149)): o resultado de um escopo aceito.
+- *Acordo mesclado* (`MergedSalesAgreement`, [types.ts:149](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L149)): o resultado de um escopo aceito.
 
   - B2C: `mergeB2CContracts` junta o conjunto num acordo.
 
   - B2B: `translateB2BContract` traduz a Venda sozinha, sem merge.
 
-- *SKU mesclado* (`MergedSku`, [types.ts:128](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L128)): um código de SKU do acordo, juntando as linhas dos contratos do conjunto. Guarda as quantidades vendida e bonificada separadas.
+- *SKU mesclado* (`MergedSku`, [types.ts:128](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L128)): um código de SKU do acordo, juntando as linhas dos contratos do conjunto. Guarda as quantidades vendida e bonificada separadas.
 
 - *Kit*: um SKU composto por outros SKUs, os filhos.
 
-  - Desempacotar ([B:381](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L381)) troca cada kit pelos seus filhos na saída de SKUs.
+  - Desempacotar ([B:381](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L381)) troca cada kit pelos seus filhos na saída de SKUs.
 
-  - Liga com `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_SAS_ENABLED` ou com `forceProductUnpacking` no pedido ([S:136-138](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.ts#L136-L138)).
+  - Liga com `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_OMICRON_ENABLED` ou com `forceProductUnpacking` no pedido ([S:136-138](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.ts#L136-L138)).
 
-**Entrypoints.** Não há ponto de entrada único: nenhum controller, consumer ou handler chama esses use cases ainda. Só o registro em `sales-agreements.module.ts` ([:95](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/sales-agreements.module.ts#L95)).
+**Entrypoints.** Não há ponto de entrada único: nenhum controller, consumer ou handler chama esses use cases ainda. Só o registro em `sales-agreements.module.ts` ([:95](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/sales-agreements.module.ts#L95)).
 
-- Comece em `BaseProtheusMergedAgreementUseCase` ([B:111](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L111)), nos 3 métodos públicos: `listAgreements`, `listSkus` e `getSku`.
+- Comece em `BaseProtheusMergedAgreementUseCase` ([B:111](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L111)), nos 3 métodos públicos: `listAgreements`, `listSkus` e `getSku`.
 
-- Depois veja os 4 hooks que `ProtheusSasMergedAgreementUseCase` ([S:48](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.ts#L48)) preenche.
+- Depois veja os 4 hooks que `ProtheusOmicronMergedAgreementUseCase` ([S:48](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.ts#L48)) preenche.
 
 ## ⏱ Camada 2 · fluxos: comportamento pelos testes, depois o diagrama (~27 min)
 
 Feature flags lidas:
 
-- `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_SAS_ENABLED` ([S:137](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.ts#L137))
+- `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_OMICRON_ENABLED` ([S:137](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.ts#L137))
   - Ligada, ou com `forceProductUnpacking`: valida o shrinkStatus dos filhos e troca cada kit pelos seus SKUs filhos.
 
   - Desligada: os SKUs saem como estão, só sem o shrinkStatus.
 
-- `FEAT_FLAG_SAS_SALES_AGREEMENT_KIT_CHILD_DETAILS_ENABLED` ([S:276](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.ts#L276))
-  - Só age nos caminhos de SKU (`listSkus` e `getSku`). A listagem de acordos não pede filhos de kit ([S:265](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.ts#L265), [B:198](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L198)).
+- `FEAT_FLAG_OMICRON_SALES_AGREEMENT_KIT_CHILD_DETAILS_ENABLED` ([S:276](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.ts#L276))
+  - Só age nos caminhos de SKU (`listSkus` e `getSku`). A listagem de acordos não pede filhos de kit ([S:265](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.ts#L265), [B:198](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L198)).
 
   - Ligada, ou com o desempacotamento ligado: pede ao Protheus os filhos de cada kit com detalhes, incluindo o shrinkStatus.
 
   - Desligada: pede só os códigos dos filhos.
 
-- `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` ([B:384](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L384))
+- `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` ([B:384](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L384))
   - Ligada: `isSupplementary` vem do Protheus, e o merge B2C reprova um SKU de aluno bonificado no contrato errado.
 
   - Desligada: o contrato em que o SKU de aluno bonificado está diz se ele é suplementar. Só reprova o SKU bonificado nos dois contratos.
 
-- `FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED` ([B:367](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L367))
-  - Ligada: os caminhos de SKU lançam `BonificationValidationErrors` para kit bonificado com filho não bonificado, ou `storePrice` 0 sem bonificação ([validate-sku-bonification.use-case.ts:42-56](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/validate-sku-bonification.use-case.ts#L42-L56)).
+- `FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED` ([B:367](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L367))
+  - Ligada: os caminhos de SKU lançam `BonificationValidationErrors` para kit bonificado com filho não bonificado, ou `storePrice` 0 sem bonificação ([validate-sku-bonification.use-case.ts:42-56](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/validate-sku-bonification.use-case.ts#L42-L56)).
 
-  - A checagem de bonificação parcial nunca reprova aqui: `toSku` monta `bonused` sempre em valor absoluto ([base-protheus-merged-agreement.use-case.ts:561](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L561), [validate-sku-bonification.use-case.ts:18-21](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/validate-sku-bonification.use-case.ts#L18-L21)).
+  - A checagem de bonificação parcial nunca reprova aqui: `toSku` monta `bonused` sempre em valor absoluto ([base-protheus-merged-agreement.use-case.ts:561](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L561), [validate-sku-bonification.use-case.ts:18-21](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/validate-sku-bonification.use-case.ts#L18-L21)).
 
   - Desligada: nenhuma dessas checagens roda.
 
@@ -135,11 +135,11 @@ Cada fluxo abaixo traz primeiro os seus testes, depois o seu diagrama. Cada test
 
 Um ⚠️ numa caixa de diagrama marca uma métrica no limite ou acima dele, ou linhas que nenhum dos 803 testes unitários de `shared/` executa. Os testes e2e não rodaram.
 
-### Listagem: CNPJ → contratos SAS → merge por escopo → successes[] + errors[]
+### Listagem: CNPJ → contratos Omicron → merge por escopo → successes[] + errors[]
 
-A listagem **nunca lança** por problema de um acordo: violações e falhas de leitura viram `errors[]`. Exceção: falha na primeira `findSalesAgreement` ([S:73](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.ts#L73)) propaga.
+A listagem **nunca lança** por problema de um acordo: violações e falhas de leitura viram `errors[]`. Exceção: falha na primeira `findSalesAgreement` ([S:73](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.ts#L73)) propaga.
 
-#### Fluxo 1: leitura no SAS
+#### Fluxo 1: leitura no Omicron
 
 **Testes deste fluxo (50).**
 
@@ -153,7 +153,7 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - A listagem não pede os filhos de kit ao Protheus. O mapeamento guarda o shrinkStatus de cada filho que vier.
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › mapping into ContractInput
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › mapping into ContractInput
 
 - `should map the brand's supplementary field and every mandatory field into ContractInput while the flag is on`
 
@@ -163,13 +163,13 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - `should carry the Protheus item description as title and description of a standalone and a non-unpacked kit SKU`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › kit children
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › kit children
 
 - `should send no kit-child param on the agreement listing`
 
 - `should keep the shrink status Protheus sends on each kit child so the unpacking can run`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › fetching the contracts
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › fetching the contracts
 
 - `should fetch the Venda contract and every related contract of the same CNPJ and year, whatever its business model, and the related contracts of a year with no B2C Venda contract`
 
@@ -177,7 +177,7 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - `should list the contracts of the year with one read of no contract type, whatever the number of B2C Venda contracts`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › contract read failures
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › contract read failures
 
 - `should word the failure message by the read that failed, for the read OWN_ITEMS`
 
@@ -194,13 +194,13 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - Na listagem, a leitura dos contratos relacionados roda sem retry.
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › mapping into ContractInput
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › mapping into ContractInput
 
 - `should serve the magnitude of a negative Protheus discount, never a negative discount`
 
 - `should serve a SKU as without volume when Protheus sends its volume blank, not as a non-number`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › related read failures
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › related read failures
 
 - `should disable retries on the related read of the listing`
 
@@ -217,7 +217,7 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - Remessa B2B, ou Remessa sem Venda no ano, é rejeitada sozinha e o acordo B2C segue. Bonificado com modelo de negócio em branco rejeita o acordo do ano.
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › mapping into ContractInput
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › mapping into ContractInput
 
 - `should reject the agreement when Protheus sends a line without its price`
 
@@ -231,7 +231,7 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - `should reject a B2C contract whose contract type is "doacao" instead of treating it as a Venda contract`
 
-- … e mais 1 caso do mesmo `it.each` (4 no total), [no spec](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts#L217)
+- … e mais 1 caso do mesmo `it.each` (4 no total), [no spec](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts#L217)
 
 - `should reject a contract whose year Protheus sent as "" without reporting a year Protheus never sent`
 
@@ -241,7 +241,7 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - `should reject the agreement when Protheus sends a contract without its lines list`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › related read failures
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › related read failures
 
 - `should report a related read failing with 502 as ERP_TIMEOUT_ERROR under the Venda contract id`
 
@@ -249,9 +249,9 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - `should report a related read failing with 404 as AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED under the Venda contract id`
 
-- … e mais 3 casos do mesmo `it.each` (6 no total), [no spec](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts#L603)
+- … e mais 3 casos do mesmo `it.each` (6 no total), [no spec](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts#L603)
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › related items read failures isolated per year
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › related items read failures isolated per year
 
 - `should serve the healthy year and the B2B Venda contract and report only the failing year under its Venda contract`
 
@@ -259,7 +259,7 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - `should report one entry per Venda contract of a failing year`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › own items read failures
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › own items read failures
 
 - `should report the items failure of a B2C Venda contract under its id, with no timeout or 5xx, and still serve another year and the B2B Venda contract`
 
@@ -267,7 +267,7 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - `should report the items failure of one B2B Venda contract only, and still serve another B2B Venda contract and the B2C year`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › related contracts outside the B2C Venda contract year and business model
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › related contracts outside the B2C Venda contract year and business model
 
 - `should reject the agreement of a year whose Bonificado contract has a blank business model instead of serving it without the bonused units`
 
@@ -279,7 +279,7 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - `should report the items read failure of an orphan Remessa contract under its own id, and still serve the B2C agreement`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › contract read failures
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › contract read failures
 
 - `should not retry and report the ERP error code on the Venda contract id when a related contract read fails with TIMEOUT, giving ERP_TIMEOUT_ERROR`
 
@@ -300,7 +300,7 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 
 - Uma falha de leitura gera um aviso com a leitura, o tipo da falha e a causa do Protheus, e entra na linha info da listagem, que leva o CNPJ.
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › logging
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › logging
 
 - `should log one info line carrying the cnpj when the listing reports a related-contract fetch failure`
 
@@ -313,11 +313,11 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 flowchart TD
   caller(("schoolDocNumber<br/>filters")):::ioIn
   la["listAgreements<br/>(schoolDocNumber, filters) → AgreementListResult<br/><br/>Lista os acordos de uma escola: aceitos em successes[], rejeições e falhas de leitura em errors[]"]
-  sas{{"Protheus SAS « HTTP GET »<br/><br/>findSalesAgreement<br/>findSalesAgreementItems"}}
+  omicron{{"Protheus Omicron « HTTP GET »<br/><br/>findSalesAgreement<br/>findSalesAgreementItems"}}
 
   subgraph merge["mergeAgreements(query: ContractQuery) → MergeResult"]
-    fc["SAS · fetchContracts<br/>(query) → FetchedContracts#lt;SasRawContract#gt;<br/><br/>Lê os contratos e os itens de cada um. Uma leitura que falha derruba só o seu ano ou contrato"]
-    tci["SAS · toContractInput<br/>(raw) → ContractInput<br/><br/>Converte o contrato do SAS no formato comum do merge"]
+    fc["Omicron · fetchContracts<br/>(query) → FetchedContracts#lt;OmicronRawContract#gt;<br/><br/>Lê os contratos e os itens de cada um. Uma leitura que falha derruba só o seu ano ou contrato"]
+    tci["Omicron · toContractInput<br/>(raw) → ContractInput<br/><br/>Converte o contrato do Omicron no formato comum do merge"]
   end
 
   next(("ContractInput[]<br/>segue no fluxo 2")):::ioOut
@@ -325,8 +325,8 @@ flowchart TD
 
   caller -->|"1. chamada futura, nenhum chamador neste PR"| la
   la -->|"2. ContractQuery + disableRetry"| fc
-  fc -->|"3. GET, Promise.all por ano e contrato"| sas
-  fc -->|"4. SasRawContract[]"| tci
+  fc -->|"3. GET, Promise.all por ano e contrato"| omicron
+  fc -->|"4. OmicronRawContract[]"| tci
   tci -->|"5. merge por escopo"| next
   fc -.->|"fetchFailures: ContractReadFailedError[]"| la
   la -->|"10. successes + errors, com os acordos e rejeições do fluxo 2"| out
@@ -348,7 +348,7 @@ flowchart TD
 
 - A listagem calcula as séries pelos kits e SKUs avulsos, sem desempacotar.
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › happy cases
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › happy cases
 
 - `should list the merged agreement under successes when every check passes`
 
@@ -358,7 +358,7 @@ flowchart TD
 
 - `should accept a B2C agreement with FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED off, the Bonificado contract present, a supplementary student SKU placed where that flag allows, a OTHER Remessa contract SKU and repeated lines in the Bonificado contract`
 
-- … e mais 57 casos do mesmo `it.each` (60 no total), [no spec](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L290)
+- … e mais 57 casos do mesmo `it.each` (60 no total), [no spec](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L290)
 
 - `should accept a B2B Venda contract holding a STUDENT SKU, sold only, with repeated lines absent`
 
@@ -366,13 +366,13 @@ flowchart TD
 
 - `should accept a B2B Venda contract holding a TEACHER SKU, 100% bonified, with repeated lines absent`
 
-- … e mais 9 casos do mesmo `it.each` (12 no total), [no spec](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L356)
+- … e mais 9 casos do mesmo `it.each` (12 no total), [no spec](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L356)
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › kits
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › kits
 
 - `should derive grades on the agreement listing from kit-level and standalone SKUs, without unpacking kits`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › B2C contracts of several years
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › B2C contracts of several years
 
 - `should list one merged agreement per year when a B2C school has contracts for two years`
 
@@ -389,27 +389,27 @@ flowchart TD
 
 - Um SKU B2B com público que não é aluno só gera um aviso, e o acordo é listado.
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › logging
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › logging
 
 - `should log one warning per B2B Venda contract SKU whose target user is not a student, and still list the agreement`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED
 
 - `should list a student SKU bonused in the Venda contract but sent as not supplementary while the flag is off`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED
 
 - `should still list a sold SKU priced at zero while the flag is on, when listAgreements is called`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › merge violations
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › merge violations
 
 - `should list a clean B2B agreement under successes while a rejected B2C agreement of the same school goes under errors with the B2C Venda contract id`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › SKU query by the id of a non-Venda contract › two B2C Venda contracts of the same year
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › SKU query by the id of a non-Venda contract › two B2C Venda contracts of the same year
 
 - `should list one errors entry per Venda contract`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › B2C contracts of several years
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › B2C contracts of several years
 
 - `should list the valid year's agreement while another year's B2C set is rejected`
 
@@ -426,11 +426,11 @@ flowchart TD
 
 - Também rejeitam: modelo de negócio ou tipo de contrato em branco, e um ano malformado, que derruba todo o escopo B2C da escola.
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED
 
 - `should reject a student SKU bonused in the Venda contract but sent as not supplementary while the flag is on`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › merge violations
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › merge violations
 
 - `should reject with only the mandatory field code, running no later check, when a fetched contract misses a mandatory field`
 
@@ -442,7 +442,7 @@ flowchart TD
 
 - `should word the errors entry as 'Sales agreement {id} is invalid:' followed by every violation`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › per-field rejections
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › per-field rejections
 
 - `should reject with only the invalid targetUser code, running no later check, when a fetched "ADMIN" targetUser sits on a B2C line`
 
@@ -450,7 +450,7 @@ flowchart TD
 
 - `should reject with only the invalid targetUser code, running no later check, when a fetched "   " targetUser sits on a B2C line`
 
-- … e mais 3 casos do mesmo `it.each` (6 no total), [no spec](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L1247)
+- … e mais 3 casos do mesmo `it.each` (6 no total), [no spec](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L1247)
 
 - `should reject the B2C agreement with the blank contract classification code when a fetched contract has a null modeloNegocio`
 
@@ -458,9 +458,9 @@ flowchart TD
 
 - `should reject the B2C agreement with the blank contract classification code when a fetched contract has a null tipoContrato`
 
-- … e mais 2 casos do mesmo `it.each` (5 no total), [no spec](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L1287)
+- … e mais 2 casos do mesmo `it.each` (5 no total), [no spec](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L1287)
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › B2C contracts of several years
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › B2C contracts of several years
 
 - `should reject the whole B2C scope with the invalid year code when one contract's year is malformed`
 
@@ -475,7 +475,7 @@ flowchart TD
 
 - Uma Venda B2B com linhas repetidas em conflito não é traduzida, então não gera aviso de tradução.
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › logging
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › logging
 
 - `should log one info line carrying the cnpj when the listing is served`
 
@@ -534,27 +534,27 @@ A leitura, o mapeamento e o merge por escopo são os mesmos da listagem, então 
 
 - Pede ao Protheus só os códigos dos filhos de kit com as duas flags desligadas, e os detalhes com o desempacotamento ligado ou forçado, ou com a flag de detalhes.
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › kit children
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › kit children
 
 - `should ask for the flat kit child codes on a SKU query while the unpacking and the details flag are off`
 
-- `should ask for the nested kit child details on a SKU query when the SAS unpacking flag is on`
+- `should ask for the nested kit child details on a SKU query when the Omicron unpacking flag is on`
 
 - `should ask for the nested kit child details on a SKU query when the unpacking is forced`
 
 - `should ask Protheus for the nested kit child details when the details flag is on and the unpacking is off`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › fetching the contracts › scoped to the requested agreement
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › fetching the contracts › scoped to the requested agreement
 
 - `should read the items of the requested B2B Venda contract alone, not the other B2B Venda contracts or the B2C set of the year`
 
 - `should read the items of the B2C Venda contract and its related contracts, and no B2B Venda contract, when a B2C Venda contract is requested`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › SKU query by the id of a non-Venda contract
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › SKU query by the id of a non-Venda contract
 
 - `should serve listSkus by the id of the B2C Venda contract of the same set`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › B2C contracts of several years
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › B2C contracts of several years
 
 - `should serve listSkus for the 2028 Venda contract of a school with 2027 and 2028 B2C contracts`
 
@@ -571,37 +571,37 @@ A leitura, o mapeamento e o merge por escopo são os mesmos da listagem, então 
 
 - Nos caminhos de SKU, a leitura dos contratos relacionados mantém o retry.
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › related read failures
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › related read failures
 
 - `should keep retries on the related read of the SKU path`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › related items read failures isolated per year
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › related items read failures isolated per year
 
 - `should serve the SKU query of an agreement of a healthy year while another year failed`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › own items read failures
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › own items read failures
 
 - `should serve the SKUs of a healthy B2B Venda contract when the items of another B2B Venda contract of the same year fail`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › SKU paths read only the requested agreement year
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › SKU paths read only the requested agreement year
 
 - `should serve the SKUs of the agreement even when an old contract of the school has a malformed year`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › fetching the contracts › scoped to the requested agreement
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › fetching the contracts › scoped to the requested agreement
 
 - `should read the whole year when the requested agreement is not among the listed contracts`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › merge violations
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › merge violations
 
 - `should serve listSkus on a clean B2B agreement while a B2C agreement of the same school is rejected`
 
 - `should serve getSku on a clean B2B agreement while a B2C agreement of the same school is rejected`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › SKU query by the id of a non-Venda contract › two B2C Venda contracts of the same year
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › SKU query by the id of a non-Venda contract › two B2C Venda contracts of the same year
 
 - `should answer a SKU query on the second Venda contract with its own rejection, not as not found`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › contract read failures
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › contract read failures
 
 - `should reject the queried agreement with its own rejection, not another agreement's retryable read failure`
 
@@ -618,47 +618,47 @@ A leitura, o mapeamento e o merge por escopo são os mesmos da listagem, então 
 
 - Falha de leitura do próprio acordo lança com o status de hoje do Protheus, depois dos retries, e nomeia a Venda cujos itens falharam.
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › related items read failures isolated per year
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › related items read failures isolated per year
 
 - `should still fail the SKU query of the agreement whose year failed`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › own items read failures
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › own items read failures
 
 - `should name the Venda contract whose items failed when failing the SKU query of a sibling Venda contract of the same year`
 
 - `should fail the SKU query of a B2B Venda contract whose own items read failed`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › related contracts outside the B2C Venda contract year and business model
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › related contracts outside the B2C Venda contract year and business model
 
 - `should answer a SKU query by the id of a B2B Remessa contract with a rejection instead of not found`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › SKU paths read only the requested agreement year
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › SKU paths read only the requested agreement year
 
 - `should answer not found for an unknown agreement without reading the school contracts`
 
 - `should still reject a SKU query by the id of a Remessa contract as not a sales agreement id`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › merge violations
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › merge violations
 
 - `should fail a rejected agreement with 'Its agreement is invalid:' followed by every violation when listSkus is called`
 
 - `should fail a rejected agreement with 'Its agreement is invalid:' followed by every violation when getSku is called`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › SKU query by the id of a non-Venda contract
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › SKU query by the id of a non-Venda contract
 
 - `should answer a SKU query by the id 055502 of a B2B Bonificado or Remessa contract with a data-quality rejection when listSkus is called`
 
 - `should answer a SKU query by the id 055503 of a B2B Bonificado or Remessa contract with a data-quality rejection when getSku is called`
 
-- … e mais 2 casos do mesmo `it.each` (4 no total), [no spec](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L1009)
+- … e mais 2 casos do mesmo `it.each` (4 no total), [no spec](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L1009)
 
 - `should reject a SKU query by the own id 044412 of a B2C Remessa or Bonificado contract when listSkus is called`
 
 - `should reject a SKU query by the own id 044414 of a B2C Remessa or Bonificado contract when getSku is called`
 
-- … e mais 2 casos do mesmo `it.each` (4 no total), [no spec](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L1082)
+- … e mais 2 casos do mesmo `it.each` (4 no total), [no spec](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L1082)
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › contract read failures
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › rejections › contract read failures
 
 - `should return today's Protheus failure status when a Remessa contract read fails with TIMEOUT on a SKU path after its retries, when listSkus is called`
 
@@ -666,7 +666,7 @@ A leitura, o mapeamento e o merge por escopo são os mesmos da listagem, então 
 
 - `should return today's Protheus failure status when a Remessa contract read fails with OTHER on a SKU path after its retries, when listSkus is called`
 
-- … e mais 3 casos do mesmo `it.each` (6 no total), [no spec](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L1136)
+- … e mais 3 casos do mesmo `it.each` (6 no total), [no spec](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts#L1136)
 
 - `should answer a SKU query by a Remessa contract id with the related-read failure of its Venda contract`
 
@@ -679,7 +679,7 @@ A leitura, o mapeamento e o merge por escopo são os mesmos da listagem, então 
 
 - Uma rejeição gera um aviso com os seus códigos e nenhuma linha de servido. Uma falha de leitura gera um aviso com o CNPJ e o `agreementId`.
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › logging
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › logging
 
 - `should log one info line carrying the cnpj and the requested agreementId when listSkus is called`
 
@@ -697,8 +697,8 @@ flowchart TD
   caller(("Chamador futuro<br/>nenhum neste PR")):::ioIn
   gs["getSku<br/>(agreementId, schoolDocNumber, skuId, options) → Sku<br/><br/>Devolve um SKU do acordo: lista os SKUs e acha o pedido<br/><br/>⚠️ getSku: L150 sem teste"]
   ls["listSkus<br/>(agreementId, schoolDocNumber, options) → Sku[]<br/><br/>Devolve os SKUs mesclados de um acordo, ou lança"]
-  fy["SAS · findAgreementYear<br/>({schoolDocNumber, agreementId}) → string | undefined<br/><br/>Descobre o ano do acordo lendo o seu contrato no SAS"]
-  sas{{"Protheus SAS API « HTTP GET »<br/><br/>findSalesAgreement por numeroContrato"}}
+  fy["Omicron · findAgreementYear<br/>({schoolDocNumber, agreementId}) → string | undefined<br/><br/>Descobre o ano do acordo lendo o seu contrato no Omicron"]
+  omicron{{"Protheus Omicron API « HTTP GET »<br/><br/>findSalesAgreement por numeroContrato"}}
   ma["mergeAgreements<br/>(query: ContractQuery) → MergeResult<br/><br/>Mesma leitura e merge por escopo da listagem, só do ano do acordo, e pede também os filhos de cada kit"]
   nm["toAgreementNotMergedError<br/>(MergeResult, agreementId, schoolDocNumber) → Error<br/><br/>Escolhe o erro a lançar quando o acordo pedido não fundiu, nesta ordem: 1 falha de leitura do próprio acordo (ContractReadFailedError 500, a mensagem volta à fila), 2 SalesAgreementRejectedError 422 (mensagem descartada), 3 fetchFailures[0], 4 SalesAgreementNotFoundError"]
   err(("Erro<br/>lançado")):::ioOut
@@ -708,7 +708,7 @@ flowchart TD
   caller -->|"1b. listSkus: todos os SKUs"| ls
   gs -->|"2. listSkus(agreementId, schoolDocNumber, options)"| ls
   ls -->|"3. {schoolDocNumber, agreementId}"| fy
-  fy -->|"3a. GET"| sas
+  fy -->|"3a. GET"| omicron
   fy -.->|"sem ano: SalesAgreementNotFoundError"| err
   ls -->|"4. ContractQuery com yearCollection (o ano do acordo)"| ma
   ma -->|"5a. acordo pedido não fundiu: MergeResult"| nm
@@ -732,7 +732,7 @@ flowchart TD
 
 - Com a flag de bonificação desligada, um SKU vendido a preço zero é servido.
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › SKU output
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › SKU output
 
 - `should omit isSupplementary from every B2B SKU while the flag is off, even when Protheus sent a value, when listSkus is called`
 
@@ -744,21 +744,21 @@ flowchart TD
 
 - `should output the value Protheus sent on a B2B SKU while the flag is on, when getSku is called`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › kits
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › kits
 
 - `should keep kits on listSkus when neither the unpacking feature flag nor forceProductUnpacking is on`
 
 - `should keep kits on getSku when neither the unpacking feature flag nor forceProductUnpacking is on`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED
 
 - `should serve a sold SKU priced at zero on listSkus while the flag is off`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › product unpacking
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › product unpacking
 
 - `should unpack kits when the brand's own unpacking feature flag is on`
 
-- `should unpack a non-shrinked SAS kit into its child SKUs carrying the child product data on listSkus`
+- `should unpack a non-shrinked Omicron kit into its child SKUs carrying the child product data on listSkus`
 
 
 </details>
@@ -771,11 +771,11 @@ flowchart TD
 
 - Com o desempacotamento desligado, os filhos aninhados são ignorados e o kit sai inteiro.
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › product unpacking
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › product unpacking
 
 - `should keep kits whole when only another brand's unpacking feature flag is on`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › nested kit child without a price
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › nested kit child without a price
 
 - `should not use the product data of a nested child Protheus sent without storePrice, extracting it with the kit product data, and warn with the kit and child codes`
 
@@ -790,7 +790,7 @@ flowchart TD
 
 - Filho de kit sem shrinkStatus reprova o desempacotamento, seja ligado pela flag da marca ou por `forceProductUnpacking`, no `listSkus` e no `getSku`.
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › kits
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › kits
 
 - `should unpack kits when the brand's unpacking feature flag is on and listSkus is called`
 
@@ -800,11 +800,11 @@ flowchart TD
 
 - `should unpack kits when forceProductUnpacking is on and getSku is called`
 
-📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED
+📄 [`base-protheus-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts) › FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED
 
 - `should reject a sold SKU priced at zero on listSkus while the flag is on`
 
-📄 [`protheus-sas-merged-agreement.use-case.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-sas-merged-agreement.use-case.spec.ts) › kit children
+📄 [`protheus-omicron-merged-agreement.use-case.spec.ts`](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/test/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.spec.ts) › kit children
 
 - `should reject the unpacking when Protheus sends a kit child without its shrink status`
 

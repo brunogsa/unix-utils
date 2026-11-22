@@ -569,7 +569,7 @@ class TestRepoClassSplit(unittest.TestCase):
     """
 
     TOOLING_CWD = "/Users/brunoagostini/unix-utils/configs/ai-docs/claude"
-    WORK_CWD = "/Users/brunoagostini/workspace/code/isaac/contract-validation"
+    WORK_CWD = "/Users/brunoagostini/workspace/code/acme/contract-validation"
 
     def test_spend_in_a_personal_environment_repo_bills_to_the_tooling_half(self):
         day = "2026-07-20"
@@ -822,7 +822,7 @@ class TestSkillsPerRepoClass(unittest.TestCase):
     """
 
     TOOLING_CWD = "/Users/brunoagostini/unix-utils/configs/ai-docs/claude"
-    WORK_CWD = "/Users/brunoagostini/workspace/code/isaac/contract-validation"
+    WORK_CWD = "/Users/brunoagostini/workspace/code/acme/contract-validation"
 
     def test_a_skills_spend_and_loads_land_in_the_half_its_session_ran_in(self):
         day = "2026-07-20"

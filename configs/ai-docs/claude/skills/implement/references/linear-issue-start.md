@@ -6,7 +6,7 @@ One caller loads this: §3.4, as a task becomes active, only when `~/.claude/scr
 
 - The `**Linear**:` field of the `### PR-N.` entry whose `**Tasks**:` lists the task - `sdd-to-linear` writes one issue per PR.
 
-- Take the issue key from the backtick-wrapped URL: `linear.app/<workspace>/issue/ITGD-123/<slug>` → `ITGD-123`. A value with no such key is a `failed: unparseable field` outcome.
+- Take the issue key from the backtick-wrapped URL: `linear.app/<workspace>/issue/ACME-123/<slug>` → `ACME-123`. A value with no such key is a `failed: unparseable field` outcome.
 
 - A task listed under no PR - a `Single PR.` plan, or a `[Clarify]` task - has no issue to claim. Skip it without a note.
 

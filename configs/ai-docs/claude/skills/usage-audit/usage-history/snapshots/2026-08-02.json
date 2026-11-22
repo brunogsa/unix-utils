@@ -170,7 +170,7 @@
   },
   "top_sessions": [
     {
-      "path": "/Users/brunoagostini/.claude/projects/-Users-brunoagostini-workspace-code-team-engineering-arco2-error-monitor/a5063804-4884-4e1e-8507-4061c7f5932a.jsonl",
+      "path": "/Users/brunoagostini/.claude/projects/-Users-brunoagostini-workspace-code-team-engineering-acme-monitor/a5063804-4884-4e1e-8507-4061c7f5932a.jsonl",
       "title": "",
       "cost": 4.35,
       "subagent_cost": 12.3,
@@ -193,7 +193,7 @@
       }
     },
     {
-      "path": "/Users/brunoagostini/.claude/projects/-Users-brunoagostini-workspace-code-team-engineering-arco2-integrator/a1e63f9f-cee5-4be2-824e-f3df65b4fef4.jsonl",
+      "path": "/Users/brunoagostini/.claude/projects/-Users-brunoagostini-workspace-code-team-engineering-acme-repo/a1e63f9f-cee5-4be2-824e-f3df65b4fef4.jsonl",
       "title": "",
       "cost": 0.14,
       "subagent_cost": 0.0,

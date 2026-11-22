@@ -11,17 +11,17 @@ lines-budget: 1024
 
 ## Link do Jira
 
-- [ITGD-2947](https://arco-educacao.atlassian.net/browse/ITGD-2947)
+- [ACME-2947](https://acme.atlassian.net/browse/ACME-2947)
 
 ## Contexto do PR
 
-PIC Arco 1.9 é a fonte da verdade dos Acordos, mas os ERPs 1.0 ainda operam faturamento e expedição.
+PIC Acme 1.9 é a fonte da verdade dos Acordos, mas os ERPs 1.0 ainda operam faturamento e expedição.
 Enquanto o estrangulamento não termina, todo Acordo aprovado no PIC precisa ser refletido no ERP 1.0 correto.
 
-Este PR adiciona o tradutor do **SGE** - marcas PSD: Positivo, Conquista, Maralto (PIÁ) e PES.
+Este PR adiciona o tradutor do **SGE** - marcas ASD: Alfa, Beta, Gama (Delta) e Epsilon.
 Ele recebe **apenas** Acordos B2C (`tipoContrato = "Loja Virtual"`).
 É irmão do tradutor Oracle EBS (já mergeado), ambos sobre a mesma Foundation.
-Sem ele, Acordos B2C PSD não chegam ao SGE: escola sem contrato e read-back do 2.0 vazio.
+Sem ele, Acordos B2C ASD não chegam ao SGE: escola sem contrato e read-back do 2.0 vazio.
 
 A ordem `school → header → itens` das requests não é escolha nossa: o SGE referencia o endereço por CNPJ, então a escola precisa existir antes do contrato.
 
@@ -31,7 +31,7 @@ A ordem `school → header → itens` das requests não é escolha nossa: o SGE 
 
 - Acordo B2C aprovado no PIC vira contrato de terceiro no SGE: escola, header e itens.
 - Escola é sincronizada por upsert antes do contrato, com campos fiscais lidos do CRM.
-- Marca PSD (Positivo/Conquista/Maralto/PES) passa a resolver o campo `sistema` do contrato.
+- Marca ASD (Alfa/Beta/Gama/Epsilon) passa a resolver o campo `sistema` do contrato.
 - Coleções e kits viram itens achatados, com rateio por bimestre em 2 casas decimais.
 - `4XX` encerra a mensagem, `5XX`/`429`/`408` voltam para a DLQ, e sucesso parcial vira erro.
 
@@ -71,7 +71,7 @@ A ordem `school → header → itens` das requests não é escolha nossa: o SGE 
 
 ```mermaid
 flowchart LR
-    PIC["PIC Arco 1.9<br/>source of truth<br/>for B2C PSD Agreements"]:::src
+    PIC["PIC Acme 1.9<br/>source of truth<br/>for B2C ASD Agreements"]:::src
 
     subgraph INT["Integrator"]
       ORCH["Orchestrator PIC to ERPs 1.0<br/>(Foundation: queue, retry/DLQ,<br/>callback, lock) - inherited"]:::found
@@ -79,7 +79,7 @@ flowchart LR
     end
 
     CRM["CRM Salesforce<br/>school's fiscal fields"]:::ext
-    SGE["SGE - ERP 1.0 B2C PSD<br/>school upsert (hub-mode endpoint)<br/>+ contratos-terceiro + items"]:::ext
+    SGE["SGE - ERP 1.0 B2C ASD<br/>school upsert (hub-mode endpoint)<br/>+ contratos-terceiro + items"]:::ext
 
     PIC -->|"event: B2C Agreement approved"| ORCH
     ORCH -->|"reads school's fiscal fields (read-only)"| CRM
@@ -137,10 +137,10 @@ Comparei os 3 corpos enviados com o contrato da LLD, campo a campo, e confirmei 
 
 O sandbox não está disponível no CI, então este cenário é a única prova possível deste caminho.
 
-Rodado em `2026-07-14T15:32:07-03:00`, contra `http://172.21.48.31:8099` (sandbox, VPN-only).
+Rodado em `2026-07-14T15:32:07-03:00`, contra `http://10.0.0.10:8099` (sandbox, VPN-only).
 
 ```bash
-curl -X POST 'http://172.21.48.31:8099/api/contratos-terceiro' \
+curl -X POST 'http://10.0.0.10:8099/api/contratos-terceiro' \
   -H 'Content-Type: application/json' \
   -H 'x-api-key: <redacted>' \
   -d '{
@@ -181,7 +181,7 @@ Content-Type: application/json
 ```
 
 ```bash
-curl -X POST 'http://172.21.48.31:8099/api/contratos-terceiro/SGE-2024-0098231/itens' \
+curl -X POST 'http://10.0.0.10:8099/api/contratos-terceiro/SGE-2024-0098231/itens' \
   -H 'Content-Type: application/json' \
   -H 'x-api-key: <redacted>' \
   -d '{
@@ -218,9 +218,9 @@ Catálogo completo, opcional - o diff e a descrição já bastam para revisar.
 <details>
 <summary><strong>Referências</strong> - LLDs, HLD e ticket</summary>
 
-- **Component LLD** (fonte durável, mapeamento campo-a-campo + Open Questions): [SGE Translator LLD](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/docs/designs/sync-agreements_sge-translator_lld.md)
-- **Epic HLD** (racional de negócio, roteamento, taxonomia de erro): [Sync of Agreements PIC Arco → ERPs 1.0](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/docs/designs/sync-agreements-pic1.9_hld.md)
-- **Parent LLD** (Foundation herdada - Orchestrator, retry/DLQ, callback, lock, state machine): [PIC Arco 1.9 → ERPs 1.0: Foundation](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/docs/designs/Fundacao-PIC-ERPs.md)
+- **Component LLD** (fonte durável, mapeamento campo-a-campo + Open Questions): [SGE Translator LLD](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/docs/designs/sync-agreements_sge-translator_lld.md)
+- **Epic HLD** (racional de negócio, roteamento, taxonomia de erro): [Sync of Agreements PIC Acme → ERPs 1.0](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/docs/designs/sync-agreements-pic1.9_hld.md)
+- **Parent LLD** (Foundation herdada - Orchestrator, retry/DLQ, callback, lock, state machine): [PIC Acme 1.9 → ERPs 1.0: Foundation](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/docs/designs/Fundacao-PIC-ERPs.md)
 
 </details>
 
@@ -244,10 +244,10 @@ Catálogo completo, opcional - o diff e a descrição já bastam para revisar.
    - log with trace context; `warn` on expected fallback (e.g.: **unrecognized** `TaxPayerType` - value outside `CONTRIBUINTE`/`NÃO CONTRIBUINTE`).
    - Logging PII is acceptable for now - we prioritize debuggability and time-to-market over privacy (temporary decision, to be revisited).
 
-6. **B2C-only:** the translator only processes Agreements `tipoContrato = "Loja Virtual"`; the B2B side of the PSD brands belongs to a different component.
+6. **B2C-only:** the translator only processes Agreements `tipoContrato = "Loja Virtual"`; the B2B side of the ASD brands belongs to a different component.
 
 7. **Config & secrets (SGE endpoint):** `SGE_API_BASE_URL` (non-secret host) → committed `terraform/{qa,stage,prod}.params`; `SGE_API_KEY` (secret) → AWS Secrets Manager via gitignored `terraform/{env}.secrets`, key `integrator-core/SGE_API_KEY`.
-   - Stage/HML resolved (`http://172.21.48.31:8099`, VPN-only, HTTP); **prod host + api-key is an open BLOCKER** (sge-duvidas Q20/Q21).
+   - Stage/HML resolved (`http://10.0.0.10:8099`, VPN-only, HTTP); **prod host + api-key is an open BLOCKER** (sge-duvidas Q20/Q21).
 
 ---
 ### Testable Acceptance Criteria
@@ -269,21 +269,21 @@ The criteria below carry the field-by-field mapping (source → destination → 
 - **And** each step only fires after a 2XX response from the previous one
 - **And** `publish` returns `idContratoERP` as a `string` - the `chaveContrato` read from the header response
 
-> Covered by [manual tests](#scenario-1) and [`index.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
+> Covered by [manual tests](#scenario-1) and [`index.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
 
 ##### Create when `idContratoERP` is absent
 - **Given** `pic.idContratoERP` absent/`null`
 - **When** building the header
 - **Then** sends via `POST /api/contratos-terceiro` (create)
 
-> Covered by [`index.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts) and [`client.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/lib/src/sge-client/src/test/client.spec.ts).
+> Covered by [`index.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts) and [`client.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/lib/src/sge-client/src/test/client.spec.ts).
 
 ##### Update when `idContratoERP` is present
 - **Given** `pic.idContratoERP` present (`number`)
 - **When** building the header
 - **Then** sends via `PUT /api/contratos-terceiro/{chaveContrato}`, with the value normalized to `string` and used as `chaveContrato`
 
-> Covered by [`index.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts) and [`client.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/lib/src/sge-client/src/test/client.spec.ts).
+> Covered by [`index.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts) and [`client.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/lib/src/sge-client/src/test/client.spec.ts).
 
 ##### School upsert always `PUT` (read-then-PUT from the CRM)
 - **When** performing the school upsert
@@ -298,7 +298,7 @@ The criteria below carry the field-by-field mapping (source → destination → 
 - **And** billing ← `pic.escola.enderecoPrincipal` and delivery ← `pic.entrega.endereco` - PIC's addresses override the CRM's
 - **And** each address renames the PIC fields: `logradouro`→`street`, `numero`→`number` (accepts `"S/N"`), `cep`→`postalCode`, `bairro`→`neighborhood`, `municipio`→`city`, `uf`→`state`, `complemento`→`complement`
 
-> Covered by [`school-upsert.mapper.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/school-upsert.mapper.spec.ts) and [`client.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/lib/src/sge-client/src/test/client.spec.ts).
+> Covered by [`school-upsert.mapper.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/school-upsert.mapper.spec.ts) and [`client.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/lib/src/sge-client/src/test/client.spec.ts).
 
 ##### `isTaxPayerType` derived from the `TaxPayerType` enum
 - **Given** the (enriched) CRM record carries `TaxPayerType`
@@ -306,12 +306,12 @@ The criteria below carry the field-by-field mapping (source → destination → 
 - **Then** `isTaxPayerType` = `true` if `CONTRIBUINTE`; `false` for `NÃO CONTRIBUINTE` or any other value
 - **And** only an **unrecognized** value (outside `CONTRIBUINTE`/`NÃO CONTRIBUINTE`) generates a `warn` log; `NÃO CONTRIBUINTE` does not generate a warn
 
-> Covered by [`crm-schools.repository.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/schools/shared/repositories/crm-schools.repository.spec.ts).
+> Covered by [`crm-schools.repository.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/schools/shared/repositories/crm-schools.repository.spec.ts).
 
 ##### Header - derived fields
 - **When** building the header
-- **Then** `sistema` derives from the brand via the 4-key SGE enum: `Positivo`→`SPE`, `Conquista`→`CONQUISTA`, `PES`→`PES`, `Maralto`/`PIÁ`→`MARALTO`
-- **And** a brand outside the PSD group has no SGE B2C store - the translator must not emit an SGE contract for it
+- **Then** `sistema` derives from the brand via the 4-key SGE enum: `Alfa`→`SPE`, `Beta`→`BETA`, `Epsilon`→`EPSILON`, `Gama`/`Delta`→`GAMA`
+- **And** a brand outside the ASD group has no SGE B2C store - the translator must not emit an SGE contract for it
 - **And** `tipoVenda` = `LNE` if single-brand, `ESK` if multi-brand (`distinct(pic.materiais[].marca)`)
 - **And** term: `anoInicial`=`anoVigencia`; `anoFinal`=`anoVigencia`+`duracao`−1; `dataInicioVigencia`=01/03 of `anoInicial`; `dataFimVigencia`=31/12 of `anoFinal`, as pure `YYYY-MM-DD` strings
 - **And** `valorContrato` = Σ(`precoFinalLoja` × `quantidadeVenda`) over `pic.materiais[]`; ignores `quantidadeBonificada` and vouchers
@@ -332,7 +332,7 @@ The criteria below carry the field-by-field mapping (source → destination → 
 - **And** `urlLojaNaEscola`=`null` (optional; decided not to send)
 - **And** does **not** send (no destination in SGE, best-effort discard): `pic.pedidoMinimo`/`pic.pedidoMaximo` (order %), `pic.devolucaoMaxima` (return %), `pic.pagamento` (B2B only), and `pic.frete` (B2C doesn't pay shipping)
 
-> Covered by [`header.mapper.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/header.mapper.spec.ts).
+> Covered by [`header.mapper.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/header.mapper.spec.ts).
 
 ##### Items - collection/kit flattening
 - **When** building the items
@@ -350,7 +350,7 @@ The criteria below carry the field-by-field mapping (source → destination → 
 - **And** fixed constants: `produtoServico`=`false`, `disponivelEcommerce`=`true`, `avulso`=`false`
 - **And** omits from the payload (no source in PIC): `pesoBruto`, `pesoBrutoTotal` - SGE reads weights from the product master; `produtoGraficasCompulsoriosVinculados` is **no longer** omitted (carries the suplementares)
 
-> Covered by [`items.mapper.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/items.mapper.spec.ts) and [`series.mapper.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/series.mapper.spec.ts).
+> Covered by [`items.mapper.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/items.mapper.spec.ts) and [`series.mapper.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/series.mapper.spec.ts).
 
 ##### Items - prices on the B2C side
 - **When** calculating item values
@@ -362,7 +362,7 @@ The criteria below carry the field-by-field mapping (source → destination → 
 
 - **And** also does **not** send: `rateiov1..v4` (only an input to the kit apportionment), `listaPreco`/`tipo`/`status`/`digital`/`descricaoAmigavel` (no field in SGE), and `pic.composicao[].suplemento` (S/N flag, no destination)
 
-> Covered by [`items.mapper.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/items.mapper.spec.ts).
+> Covered by [`items.mapper.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/items.mapper.spec.ts).
 
 #### Corner cases
 
@@ -386,21 +386,21 @@ The criteria below carry the field-by-field mapping (source → destination → 
 - **When** deriving `tipoVenda`
 - **Then** single-brand→`LNE`, multi-brand→`ESK`
 
-> Covered by [`header.mapper.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/header.mapper.spec.ts).
+> Covered by [`header.mapper.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/header.mapper.spec.ts).
 
 ##### Minimum-duration term (`duracao`=1)
 - **Given** `pic.duracao` = 1
 - **When** calculating the term
 - **Then** `anoFinal`=`anoInicial`; `dataFimVigencia`=31/12 of the same year
 
-> Covered by [`header.mapper.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/header.mapper.spec.ts).
+> Covered by [`header.mapper.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/header.mapper.spec.ts).
 
 ##### Kit apportionment with residual (2-decimal reconciliation)
 - **Given** the collection price doesn't divide evenly among the bimester's kits
 - **When** apportioning
 - **Then** rounds to 2 decimal places and allocates the residual to one item, so that Σ(`precoTotal` of the kits) = the collection price
 
-> Covered by [`reconcile-rounded-shares.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/lib/src/shared/src/math/reconcile-rounded-shares.spec.ts) and [`items.mapper.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/items.mapper.spec.ts).
+> Covered by [`reconcile-rounded-shares.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/lib/src/shared/src/math/reconcile-rounded-shares.spec.ts) and [`items.mapper.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/items.mapper.spec.ts).
 
 #### Failure modes
 
@@ -430,14 +430,14 @@ The criteria below carry the field-by-field mapping (source → destination → 
 - **When** `translate` runs
 - **Then** throws `SgeAgreementDeliveryNotToSchoolError` **terminal** (`shouldDeleteMessage: true`), **without** calling SGE
 
-> Covered by [`index.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
+> Covered by [`index.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
 
 ##### Unregistered SKU → terminal (data quality)
 - **Given** a `produtoGrafica` (`skuColecao`/`skuKIT`) not registered in SGE's product master
 - **When** sending the items
 - **Then** the items call returns 4XX; `publish` reclassifies that raw `SgeRequestError` via `checkIfDataQualityError` as a data-quality error → **terminal** (`shouldDeleteMessage: true`) - Agreement data quality, type 1 in the HLD
 
-> Covered by [`errors.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/errors/errors.spec.ts) and [`index.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
+> Covered by [`errors.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/errors/errors.spec.ts) and [`index.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
 
 ##### Irreconcilable kit apportionment → retryable/DLQ
 - **Given** Σ(`precoTotal` of the kits) ≠ collection price **even after** residual reconciliation.
@@ -447,7 +447,7 @@ The criteria below carry the field-by-field mapping (source → destination → 
 
 - **And** it's a deterministic technical error (the price is derived by our own division), not bad data; the DLQ preserves visibility and allows redrive
 
-> Covered by [`items.mapper.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/items.mapper.spec.ts), [`errors.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/errors/errors.spec.ts), and [`index.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
+> Covered by [`items.mapper.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/items.mapper.spec.ts), [`errors.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/errors/errors.spec.ts), and [`index.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
 
 ##### Bad bimestre rateios (rateiov1..v4 ≠ 100%) → terminal
 - **Given** a material's `rateiov1..v4` for the bimesters that actually have kits do **not** sum to 100% (raw shares under- or over-allocate the collection price, checked **before** reconciliation)
@@ -457,7 +457,7 @@ The criteria below carry the field-by-field mapping (source → destination → 
 - **And** it's bad Agreement data (a malformed static payload a retry can't fix), so the base error-callback notifies PIC to fix and resend.
   - Distinct from the post-check `SgeKitPriceIrreconcilableError`, which is our own reconciliation regressing (retryable)
 
-> Covered by [`items.mapper.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/items.mapper.spec.ts) and [`index.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
+> Covered by [`items.mapper.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/shared/mappers/items.mapper.spec.ts) and [`index.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
 
 ##### HTTP classification of the 3 calls
 - **Given** one of the 3 calls (school, header, or items) responds with an error
@@ -466,7 +466,7 @@ The criteria below carry the field-by-field mapping (source → destination → 
 - **And** any unmapped exception is treated as retryable (`false`) - types 2 and 3 in the HLD, treated the same
 - **And** reprocessing (backoff/`Retry-After`) is the Foundation's responsibility, outside the Translator; reading the CRM is the Orchestrator's responsibility (not classified here)
 
-> Covered by [`errors.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/errors/errors.spec.ts) and [`index.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
+> Covered by [`errors.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/errors/errors.spec.ts) and [`index.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
 
 ##### Partial success (header created, items fail) → not swallowed
 - **Given** the header was created (2XX) but the items call fails
@@ -474,7 +474,7 @@ The criteria below carry the field-by-field mapping (source → destination → 
 - **Then** throws the error (classified by the HTTP rule), does **not** return partial success
 - **And** a 2XX header without a parseable `chaveContrato`/`idContratoERP` (likely the `ContratoTerceiro` column, pending) in the response → retryable technical error (without an id there's no items step or callback)
 
-> Covered by [`index.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
+> Covered by [`index.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
 
 ##### Redrive of a partially processed event
 - **Given** a partially processed event is reprocessed (redrive); the message carries the original payload, with `pic.idContratoERP` still absent (no success callback occurred)
@@ -487,7 +487,7 @@ The criteria below carry the field-by-field mapping (source → destination → 
 
 - **And** the exact duplicate message (and whether the response returns the `chaveContrato` for the items) is pending SGE confirmation; the `/duplica/i` guard is the agreed interim stopgap (see Open Questions)
 
-> Covered by [`index.spec.ts`](https://github.com/arco-cv/arco2-integrator/blob/feat/itgd-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
+> Covered by [`index.spec.ts`](https://github.com/acme-org/acme-repo/blob/feat/acme-2947_sge-translator/core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/index.spec.ts).
 
 ---
 ### Functional Decisions
@@ -509,7 +509,7 @@ Chronological log. Editable during refinement; after approval and an execution s
 - **DECISION:** __Chose__ to move the pure apportionment functions to `lib/src/shared/src/math/`, __because__ it eliminates `orders`↔`sge` coupling and the drift from duplicated logic.
     - __Discarded__ **importing from the `orders` module**: couples the modules.
 
-- **DECISION:** __Chose__ an SGE-specific error distinct from `orders`' `KitPriceIrreconcilableError`, __because__ the purpose and context are distinct (SGE collection→kits vs SAS kit→standalone items), even though both are retryable.
+- **DECISION:** __Chose__ an SGE-specific error distinct from `orders`' `KitPriceIrreconcilableError`, __because__ the purpose and context are distinct (SGE collection→kits vs Omicron kit→standalone items), even though both are retryable.
 
 - **DECISION:** __Chose__ to accept the assumptions in [`sge-duvidas.md`](./sge-duvidas.md) as fact.
     - Includes: term 01/03-31/12, `tipoEndereco` 3/1, `situacaoContrato`=1 (kept for now), the 4-key `sistema` mapping, séries de/para, quantities as ignored attrs, pre-registered SKUs, redrive idempotency.
@@ -638,8 +638,8 @@ describe("SchoolUpsertMapper", () => {
 
 // core/test/.../sync-sales-agreement-pic-sge/shared/mappers/header.mapper.spec.ts
 describe("SgeAgreementHeaderMapper", () => {
-  it("derives sistema MARALTO/SPE/CONQUISTA/PES from the commercial marca");
-  it("throws terminal when the commercial marca is outside the PSD group");
+  it("derives sistema GAMA/SPE/BETA/EPSILON from the commercial marca");
+  it("throws terminal when the commercial marca is outside the ASD group");
   it("sets tipoVenda to ESK when the Agreement has more than one marca");
   it("sets tipoVenda to LNE when the Agreement is single-marca");
   it("calculates anoFinal as anoVigencia + duracao - 1");
@@ -710,7 +710,7 @@ Chronological log. Editable while planning; after approval and the execution sig
 
 - **DECISION (sge-duvidas adjustments, 2026-07-13):** __Chose__ to apply the SGE owner's answers (`sge-duvidas.md`) as field-level refinements over the shipped code, in LLD→spec→plan→test→code order.
   __Because__ the answers correct concrete payload assumptions against the SGE swagger + de/para spreadsheet, which the owner named as the source of truth.
-    - `sistema` keys are `MARALTO/SPE/CONQUISTA/PES` (not `CQT`/`LIVROS`); a brand outside the PSD group gets no SGE contract.
+    - `sistema` keys are `GAMA/SPE/BETA/EPSILON` (not `CQT`/`LIVROS`); a brand outside the ASD group gets no SGE contract.
     - Vigência: `dataInicioVigencia=01/03`, `dataFimVigencia=31/12`, both pure `YYYY-MM-DD` strings (no timezone).
     - `tipoEndereco`: 3 = faturamento/cobrança, 1 = entrega (per the real payloads; the doc was corrected).
     - Dropped from the item payload: `percentualDescontoProduto`, `modular`, `voucher`, `pesoBruto`, `pesoBrutoTotal` - the ERP computes the discount and reads weights from the product master.

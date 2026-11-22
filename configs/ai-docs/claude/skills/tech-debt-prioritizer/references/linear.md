@@ -4,7 +4,7 @@ Exact calls for each workflow step in `../SKILL.md`, using the Linear MCP plugin
 
 ## Read the issue (step 1)
 
-- `get_issue` with the issue id (like `CDPI-399`).
+- `get_issue` with the issue id (like `ABC-399`).
 - `list_comments` for the same issue, so the rationale accounts for what was already discussed.
 
 ## Priority mapping (steps 3-4)

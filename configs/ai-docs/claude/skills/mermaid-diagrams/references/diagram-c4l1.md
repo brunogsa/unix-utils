@@ -6,10 +6,10 @@ Shows the system under design and its external actors. Keep it high-level - no i
 flowchart TD
   user(["End User"]):::start
   api["Integrator API"]
-  arco["Arco SAS<br/>external"]
+  acme["Acme Omicron<br/>external"]
 
   user -->|"1. HTTP requests"| api
-  api -->|"2. fetches pricing"| arco
+  api -->|"2. fetches pricing"| acme
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ```
@@ -42,11 +42,11 @@ Annotate it inside the Hub's node label if context-critical.
 
 Bespoke labels per entity force the reader to read each label and *infer* the shared role.
 
-[Example] Four ERPs (Protheus SAS/SAE/IS + SAP1 NSE) all play the "1.0 ERP" role.
+[Example] Four ERPs (Protheus Omicron/Sigma/Rho + SAP1 NSB) all play the "1.0 ERP" role.
 
 Uniform skeleton: `Integrator --> <ERP>: reads Acordos and Produtos; syncs Escolas and Produtos`.
 
-Append per-brand deltas only where they apply (SAS adds `+ envia Pedidos e dispara NFs`; NSE adds `+ envia Devoluções`).
+Append per-brand deltas only where they apply (Omicron adds `+ envia Pedidos e dispara NFs`; NSB adds `+ envia Devoluções`).
 
 ## Worked example lives in a sibling file
 

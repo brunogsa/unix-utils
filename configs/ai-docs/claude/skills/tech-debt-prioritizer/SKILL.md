@@ -120,7 +120,7 @@ place a reviewer will disagree.
 
 ## Choosing the platform
 
-Decide by evidence, never by key shape: `ITGD-3160` (Jira) and `CDPI-399` (Linear) look the same.
+Decide by evidence, never by key shape: `ACME-3160` (Jira) and `ABC-399` (Linear) look the same.
 
 - A `linear.app` URL, or the user naming Linear → Linear.
 - An `*.atlassian.net` URL, or the user naming Jira → Jira.

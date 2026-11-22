@@ -183,9 +183,9 @@ Mitigamos com o re-check imediatamente antes do PUT no ERP e com o lease dimensi
 
 ## Referências
 
-1. [HLD - Sync de Acordos PIC Arco → ERPs 1.0 (Fase 1)](../designs/sync-agreements-pic1.9_hld.md)
+1. [HLD - Sync de Acordos PIC Acme → ERPs 1.0 (Fase 1)](../designs/sync-agreements-pic1.9_hld.md)
 2. [Idempotent consumer pattern - microservices.io](https://microservices.io/post/microservices/patterns/2020/10/16/idempotent-consumer.html)
 3. [Optimistic locking with version number - Amazon DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/BestPractices_OptimisticLocking.html)
 4. [Idempotency - Powertools for AWS Lambda](https://docs.aws.amazon.com/powertools/typescript/latest/features/idempotency/)
 5. [FIFO queue delivery logic - Amazon SQS](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-understanding-logic.html)
-6. [ITGD-2930 - Sync de Acordos PIC Arco → ERPs 1.0](https://arco-educacao.atlassian.net/browse/ITGD-2930)
+6. [ACME-2930 - Sync de Acordos PIC Acme → ERPs 1.0](https://acme.atlassian.net/browse/ACME-2930)

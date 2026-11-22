@@ -272,7 +272,7 @@ def _write_transcript(root, name, records):
     return path
 
 
-def _pull_request(branch, number=2256, repo="arco-cv/arco2-integrator",
+def _pull_request(branch, number=2256, repo="acme-org/acme-repo",
                   merged="2026-07-16T15:00:00.000Z"):
     return {"repo": repo, "number": number, "branch": branch,
             "title": f"fix: something on {branch}",
@@ -331,24 +331,24 @@ class TestBranchActivity(unittest.TestCase):
 
     def test_finds_a_branch_worked_in_a_checkout_named_after_the_ticket(self):
         _write_transcript(self.root, "session-a", [
-            _record("test/itgd-3311", "2026-07-14T09:00:00.000Z"),
-            _record("test/itgd-3311", "2026-07-14T09:05:00.000Z"),
+            _record("test/acme-3311", "2026-07-14T09:00:00.000Z"),
+            _record("test/acme-3311", "2026-07-14T09:05:00.000Z"),
         ])
 
-        found = ledger.branch_activity({"test/itgd-3311"}, root=self.root)
+        found = ledger.branch_activity({"test/acme-3311"}, root=self.root)
         self.assertEqual(
-            len(found["test/itgd-3311"]), 2,
-            msg="the checkout is integrator-3311, never arco2-integrator, so "
+            len(found["test/acme-3311"]), 2,
+            msg="the checkout is integrator-3311, never acme-repo, so "
                 "any join through the repository name reads a real branch "
                 "as untouched")
 
     def test_ignores_a_branch_nobody_shipped_a_pull_request_from(self):
         _write_transcript(self.root, "session-a", [
-            _record("test/itgd-3311", "2026-07-14T09:00:00.000Z"),
+            _record("test/acme-3311", "2026-07-14T09:00:00.000Z"),
             _record("master", "2026-07-14T10:00:00.000Z"),
         ])
 
-        found = ledger.branch_activity({"test/itgd-3311"}, root=self.root)
+        found = ledger.branch_activity({"test/acme-3311"}, root=self.root)
         self.assertNotIn(
             "master", found,
             msg="scanning every branch would collect a gigabyte of time no "
@@ -369,14 +369,14 @@ class TestBranchActivity(unittest.TestCase):
 
     def test_ignores_a_transcript_line_left_half_written_by_a_killed_session(self):
         path = _write_transcript(self.root, "session-a", [
-            _record("test/itgd-3311", "2026-07-14T09:00:00.000Z"),
+            _record("test/acme-3311", "2026-07-14T09:00:00.000Z"),
         ])
         with open(path, "a") as handle:
-            handle.write('{"gitBranch": "test/itgd-3311", "cwd": "/Users')
+            handle.write('{"gitBranch": "test/acme-3311", "cwd": "/Users')
 
-        found = ledger.branch_activity({"test/itgd-3311"}, root=self.root)
+        found = ledger.branch_activity({"test/acme-3311"}, root=self.root)
         self.assertEqual(
-            len(found["test/itgd-3311"]), 1,
+            len(found["test/acme-3311"]), 1,
             msg="a session killed mid-write leaves a truncated last line, and "
                 "every scan after that day would crash on the same byte")
 
@@ -391,8 +391,8 @@ class TestAttributeWorkTime(unittest.TestCase):
 
     def test_reports_the_hours_spent_on_the_branch_a_pull_request_was_merged_from(self):
         rows, _ = ledger.attribute_work_time(
-            [_pull_request("test/itgd-3311")],
-            self._activity("test/itgd-3311", "09:00:00", "09:05:00",
+            [_pull_request("test/acme-3311")],
+            self._activity("test/acme-3311", "09:00:00", "09:05:00",
                            "09:12:00", "09:20:00"))
 
         self.assertEqual(
@@ -401,7 +401,7 @@ class TestAttributeWorkTime(unittest.TestCase):
                 "must be the summed attention, not the calendar span")
 
     def test_splits_a_branch_between_the_two_pull_requests_it_shipped(self):
-        branch = "test/itgd-3280"
+        branch = "test/acme-3280"
         rows, _ = ledger.attribute_work_time(
             [_pull_request(branch, number=2256),
              _pull_request(branch, number=2250)],
@@ -427,9 +427,9 @@ class TestAttributeWorkTime(unittest.TestCase):
         branch = "fix/timeout"
         rows, warnings = ledger.attribute_work_time(
             [_pull_request(branch, number=2256,
-                           repo="arco-cv/arco2-integrator"),
+                           repo="acme-org/acme-repo"),
              _pull_request(branch, number=41,
-                           repo="arco-cv/arco2-error-monitor")],
+                           repo="acme-org/acme-monitor")],
             self._activity(branch, "09:00:00", "09:20:00"))
 
         self.assertEqual([row["work_minutes"] for row in rows], [0.0, 0.0])
@@ -441,9 +441,9 @@ class TestAttributeWorkTime(unittest.TestCase):
 
     def test_measures_lead_time_from_the_first_recorded_touch_to_the_merge(self):
         rows, _ = ledger.attribute_work_time(
-            [_pull_request("test/itgd-3311",
+            [_pull_request("test/acme-3311",
                            merged="2026-07-16T15:00:00.000Z")],
-            self._activity("test/itgd-3311", "09:00:00", "09:20:00"))
+            self._activity("test/acme-3311", "09:00:00", "09:20:00"))
 
         self.assertEqual(
             rows[0]["lead_hours"], 54.0,

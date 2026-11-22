@@ -33,8 +33,8 @@ def test_jira_browse_url_yields_a_jira_reference():
 
 
 def test_linear_url_with_trailing_slug_yields_a_linear_reference():
-    text = "See https://linear.app/acme/issue/CMSBQ-2117/fix-login-redirect"
-    assert _lines(_run(text)) == ["linear CMSBQ-2117"]
+    text = "See https://linear.app/acme/issue/ACME-2117/fix-login-redirect"
+    assert _lines(_run(text)) == ["linear ACME-2117"]
 
 
 def test_bare_key_yields_an_unknown_tracker_reference():
@@ -62,11 +62,11 @@ def test_bare_keys_keep_first_appearance_order_within_their_group():
 def test_url_backed_references_are_listed_before_bare_keys_so_the_cap_keeps_them():
     text = (
         "Encoding UTF-8, hashing SHA-256, dates ISO-8601, COVID-19, CVE-2024.\n"
-        "See https://linear.app/isaac/issue/CMSBQ-2117/x\n"
+        "See https://linear.app/acme/issue/ACME-2117/x\n"
         "Closes PROJ-123\n"
     )
     lines = _lines(_run(text))
-    assert lines[0] == "linear CMSBQ-2117"
+    assert lines[0] == "linear ACME-2117"
     assert "unknown PROJ-123" not in lines
     assert len(lines) == 5
 
@@ -127,8 +127,8 @@ def test_key_followed_by_more_digits_than_allowed_is_not_a_key():
 
 
 def test_linear_url_with_a_lowercase_key_is_emitted_uppercased():
-    text = "https://linear.app/acme/issue/cmsbq-2117/some-slug"
-    assert _lines(_run(text)) == ["linear CMSBQ-2117"]
+    text = "https://linear.app/acme/issue/acme-2117/some-slug"
+    assert _lines(_run(text)) == ["linear ACME-2117"]
 
 
 def test_empty_stdin_gives_empty_stdout_and_exit_zero():

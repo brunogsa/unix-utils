@@ -18,8 +18,8 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "fetch-issue-context.py"
 
-LINEAR_KEY = "CMSBQ-2117"
-LINEAR_BLOCK = "# CMSBQ-2117: Fix login redirect\n\nUsers land on a blank page."
+LINEAR_KEY = "ACME-2117"
+LINEAR_BLOCK = "# ACME-2117: Fix login redirect\n\nUsers land on a blank page."
 JIRA_KEY = "PAY-482"
 JIRA_BLOCK = "## Jira Card: PAY-482 - Retry failed charges\n\nCharges retry twice."
 UNKNOWN_KEY = "NOPE-1"

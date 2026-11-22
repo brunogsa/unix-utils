@@ -100,14 +100,14 @@ class TestScoutsExported:
     ):
         tasks_root = tmp_path / "tasks"
         _write_task(tasks_root, "7", " 7. [#7][Task] Add the scout leg")
-        _write_task(tasks_root, "8", _scout_subject("8", "Flaky NSE spec"))
+        _write_task(tasks_root, "8", _scout_subject("8", "Flaky NSB spec"))
         out_path = tmp_path / "open-scouts.md"
 
         completed = _run(tasks_root, out_path)
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == "1\n"
-        assert _section_headings(out_path) == ["## #8 [Scout] Flaky NSE spec"]
+        assert _section_headings(out_path) == ["## #8 [Scout] Flaky NSB spec"]
 
     def test_should_order_scouts_by_numeric_task_id_so_task_10_follows_task_9(
         self, tmp_path
@@ -134,7 +134,7 @@ class TestScoutsExported:
         _write_task(
             tasks_root,
             "43",
-            " 43. [#43][Scout] Flaky: NSE skip-list spec throws on a random SKU",
+            " 43. [#43][Scout] Flaky: NSB skip-list spec throws on a random SKU",
             description="Failed once in a 3864-test run. Prior: fix - pin the fixture.",
         )
         out_path = tmp_path / "open-scouts.md"
@@ -143,7 +143,7 @@ class TestScoutsExported:
 
         assert completed.returncode == 0, completed.stderr
         assert out_path.read_text(encoding="utf-8") == (
-            "## #43 [Scout] Flaky: NSE skip-list spec throws on a random SKU\n"
+            "## #43 [Scout] Flaky: NSB skip-list spec throws on a random SKU\n"
             "\n"
             "Failed once in a 3864-test run. Prior: fix - pin the fixture.\n"
         )

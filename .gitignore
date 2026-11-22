@@ -3,6 +3,7 @@
 .aider*
 configs/copyq/copyq_tab_*.dat
 configs/copyq/copyq.lock
+configs/copyq/copyq/copyq.lock
 configs/copyq/copyq_no_session.ini
 configs/copyq/copyq_geometry.ini
 configs/copyq/copyq_geometry.ini.lock

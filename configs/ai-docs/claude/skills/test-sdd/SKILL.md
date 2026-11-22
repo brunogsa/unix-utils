@@ -31,8 +31,8 @@ Fixing what it finds is a separate step, run by hand or by `/quality-gate`, whic
 Examples:
 
 - `/test-sdd` - every task of the one plan in CWD.
-- `/test-sdd plan_itgd-3374.md` - every task of that plan.
-- `/test-sdd plan_itgd-3374.md 1, 4` - only tasks 1 and 4.
+- `/test-sdd plan_acme-3374.md` - every task of that plan.
+- `/test-sdd plan_acme-3374.md 1, 4` - only tasks 1 and 4.
 
 ## When to invoke
 

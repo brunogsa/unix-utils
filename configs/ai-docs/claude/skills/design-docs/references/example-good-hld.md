@@ -6,16 +6,16 @@ words-budget: 16384
 lines-budget: 1024
 ---
 
-# HLD - Sync de Acordos: PIC Arco → ERPs 1.0 (Fase 1)
+# HLD - Sync de Acordos: PIC Acme → ERPs 1.0 (Fase 1)
 
-Issue raiz: [ITGD-2930](https://arco-educacao.atlassian.net/browse/ITGD-2930).  
+Issue raiz: [ACME-2930](https://acme.atlassian.net/browse/ACME-2930).  
 Prazo Fase 1: 06/Jul/2026
 
 ---
 
 ## 0. Sobre este documento
 
-**Objetivo**: HLD (High Level Design) do Sync de Acordos PIC Arco → ERPs 1.0 (Fase 1).
+**Objetivo**: HLD (High Level Design) do Sync de Acordos PIC Acme → ERPs 1.0 (Fase 1).
 
 Captura contexto, escopo, premissas, decisões (ADRs) e riscos.
 
@@ -29,15 +29,15 @@ Não substitui o LLD (Low Level Design) por ERP 1.0 - cada um terá o seu, detal
 
 ## 1. Contexto
 
-O Programa de Integração de Contratos (PIC) Arco é o sistema interno para cadastro/atualização de Acordos de Vendas (contrato comercial entre Arco e Escola).
+O Programa de Integração de Contratos (PIC) Acme é o sistema interno para cadastro/atualização de Acordos de Vendas (contrato comercial entre Acme e Escola).
 
 É a versão evoluída do PIC 1.0 (sistema original), também chamada de PIC 1.9.
 
 Tem UI mais amigável e validações que reduzem erro humano.
 
-Hoje, integra **diretamente e de forma síncrona** com 3 ERPs 1.0: Protheus SAS, SAE, IS.
+Hoje, integra **diretamente e de forma síncrona** com 3 ERPs 1.0: Protheus Omicron, Sigma, Rho.
 
-As outras marcas (PSD B2B/B2C, COC, PGS, Gênio, Pleno, EI, Mestre, Nave à vela / Geekie) usam outros ERPs 1.0 legados: SGE, Oracle EBS, SAPB1, Raízes.
+As outras marcas (ASD B2B/B2C, Zeta, Eta, Theta, Iota, Kappa, Lambda, Mu / Nu) usam outros ERPs 1.0 legados: SGE, Oracle EBS, SAPB1, Raízes.
 
 Nesses, Acordos são cadastrados manualmente em UIs com uma UX confusa (SAPB1 é o pior exemplo).
 
@@ -51,7 +51,7 @@ Quando o rePIC lançar, **a maior parte do esforço feito aqui é reaproveitáve
 
 ### 1.1. O Integrador como ponte 1.0 ↔ 2.0 (e por que isso molda este Sync)
 
-O Integrador é o **facade strangler-fig** e a **camada anticorrupção** entre o ecossistema 1.0 (ERPs legados) e o 2.0 (CRM, rePIC, OMS, Loja Meu Arco etc).
+O Integrador é o **facade strangler-fig** e a **camada anticorrupção** entre o ecossistema 1.0 (ERPs legados) e o 2.0 (CRM, rePIC, OMS, Loja Meu Acme etc).
 
 Para a migração acontecer de forma faseada, ele sincroniza dados nos **dois sentidos**, em diferentes fluxos.
 
@@ -59,7 +59,7 @@ Escreve 2.0 → 1.0 para manter o legado funcionando, e lê 1.0 → 2.0 o dado q
 
 ```mermaid
 flowchart LR
-  PIC["PIC Arco<br/>(fonte da verdade: Acordo)"]
+  PIC["PIC Acme<br/>(fonte da verdade: Acordo)"]
   CRM["CRM 2.0<br/>(fonte da verdade: Escola)"]
   INT["Integrador<br/>(anticorrupção 1.0↔2.0)"]
   ERP[("ERPs 1.0<br/>SGE / EBS / SAPB1 / Raízes")]
@@ -74,8 +74,8 @@ flowchart LR
 
 **Dois fluxos de escrita** nos ERPs 1.0 fazem upsert no mesmo registro de Escola/Acordo:
 
-- **Sync de Acordos** (PIC Arco → ERPs 1.0) - escopo deste HLD.
-- **Sync de Escolas** (CRM 2.0 → ERPs 1.0) - épico separado, já em produção (Protheus SAS/IS/SAE + SAPB1).
+- **Sync de Acordos** (PIC Acme → ERPs 1.0) - escopo deste HLD.
+- **Sync de Escolas** (CRM 2.0 → ERPs 1.0) - épico separado, já em produção (Protheus Omicron/Rho/Sigma + SAPB1).
 
 Esses fluxos **compartilham campos** no ERP 1.0 - em especial os **endereços (faturamento e entrega)**, escritos por ambos.
 
@@ -100,15 +100,15 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
 
 **Em escopo (Fase 1):**
 
-1. [MUST] Sync de **criação e atualização** de Acordos do PIC Arco → 4 ERPs 1.0: **SGE, Oracle EBS, SAPB1, Raízes**.
+1. [MUST] Sync de **criação e atualização** de Acordos do PIC Acme → 4 ERPs 1.0: **SGE, Oracle EBS, SAPB1, Raízes**.
 2. [MUST] Quebra de Acordo multimarca em 1 POST por marca (feito pelo PIC).
 
 3. [MUST] Roteamento no Integrador por `(brandSlug, tipoContrato)` → ERP
   - 1 use case por ERP atendendo N marcas.
-  - Marcas PSD (SPE, Conquista, Maralto, PES) roteiam para SGE quando B2C e para Oracle EBS quando B2B; mapeamento completo no apêndice.
+  - Marcas ASD (SPE, Beta, Gama, Epsilon) roteiam para SGE quando B2C e para Oracle EBS quando B2B; mapeamento completo no apêndice.
 
 4. [MUST] Tradução de/para por ERP (modo ativo - Integrador entende ativamente o que ERP tem disponível para tradução).
-5. [MUST] Callback HTTP do Integrador → PIC Arco com status (sucesso/erro + mensagem) para refletir na UI do operador.
+5. [MUST] Callback HTTP do Integrador → PIC Acme com status (sucesso/erro + mensagem) para refletir na UI do operador.
 6. [MUST] Persistência do **Institution ID** (ID da Escola no CGI - futuro sistema fonte da verdade para Escolas/Instituições) no ERP 1.0 junto com o Acordo.
 
 7. [MUST] Suporte a retry manual pelo operador via UI do PIC (para erros de negócio).
@@ -143,13 +143,13 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
 
 **Fora de escopo:**
 
-1. Sync de Acordos PIC Arco → 3 Protheus (SAS, SAE, IS) - Fase 2.
+1. Sync de Acordos PIC Acme → 3 Protheus (Omicron, Sigma, Rho) - Fase 2.
 
-2. Sync de Escolas CRM 2.0 → PIC Arco
+2. Sync de Escolas CRM 2.0 → PIC Acme
   - Incluindo Inscrição Estadual (`stateTaxId`), Nome Fantasia (`tradeName`), Marca (`brandSlug`), ID CGI (`institutionId`)
   - Outra tarefa da Fase 1.
 
-3. Sync de "Endereço de Entrega" PIC Arco → CRM 2.0.
+3. Sync de "Endereço de Entrega" PIC Acme → CRM 2.0.
 4. Sync de Pré-clientes (para amostra) - Será priorizado depois, isoladamente.
 5. **Inativação, exclusão e expiração** de Acordos via Integrador. Negócios confirmou que não realiza essas operações.
 
@@ -163,14 +163,14 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
   - [MUST] Comportamento bem definido para falhas de DB, ERP 1.0 ou callback do PIC.
   - [MUST] Controle de vazão ao PIC e ERPs 1.0 (evitar DoS/overload).
 
-  - [SHOULD] Retry com backoff exponencial + jitter ao chamar ERPs 1.0 e PIC Arco, em caso de intermitências.
+  - [SHOULD] Retry com backoff exponencial + jitter ao chamar ERPs 1.0 e PIC Acme, em caso de intermitências.
   - Métrica de Sucesso: Error Rate no Sync de Acordos < 1% por ERP.
 
 2. **Observabilidade**:
   - [MUST] Logs estruturados (level, timestamp, transactionId | traceId) com IDs de correlação propagados ao PIC e ERPs 1.0 quando possível.
 
   - [MUST] Métricas por ERP 1.0:
-    - Número de PIC Arco POSTs recebidos (por CNPJ, marca) > 1
+    - Número de PIC Acme POSTs recebidos (por CNPJ, marca) > 1
     - Número de upserts em ERP 1.0 com sucesso (por CNPJ, marca) > 1
     - Itens na DLQ (por ERP 1.0) ≤ 0
 
@@ -251,7 +251,7 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
   - *Hoje*: cadastro manual no ERP legado. Sem PIC. Alta margem de erro.
 
 - **UC-ASIS-4** - Time de Integração mantém Sync de Escolas CRM 2.0 → ERPs 1.0.
-  - *Hoje*: Online no Protheus SAS/SAE/IS + SAPB1.
+  - *Hoje*: Online no Protheus Omicron/Sigma/Rho + SAPB1.
   - Faltam SGE/EBS/Raízes. Modo hub disponível (ERP exporta endpoint padronizado, Integrador apenas roteia)
 
 ---
@@ -260,7 +260,7 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
 
 1. **PIC 2.0 (rePIC) substitui PIC 1.9** (horizonte: pós-Agosto/2027).
 
-2. **Fase 2** migra os 3 Protheus (SAS/SAE/IS) do sync direto PIC→Protheus para PIC→Integrador→Protheus.
+2. **Fase 2** migra os 3 Protheus (Omicron/Sigma/Rho) do sync direto PIC→Protheus para PIC→Integrador→Protheus.
   - Habilita 100% de reuso no PIC 2.0
   - Unifica o fluxo entre todos os ERPs.
   - Ganha robustez: async, controle de vazão, retry, observabilidade etc.
@@ -301,7 +301,7 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 
 #### P-02 - No PIC 1.9, qualquer alteração no Acordo incrementa `versaoId`.
 
-- **Cai no futuro** por dois vetores: (a) Andre Isaac - updates sem nova assinatura não incrementam versão; (b) rePIC - updates sem nova versão por design.
+- **Cai no futuro** por dois vetores: (a) Fulano - updates sem nova assinatura não incrementam versão; (b) rePIC - updates sem nova versão por design.
 
 - Em ambos, o evento chega com mesmo `versaoId` e `dataAlteracao` mais recente.
 
@@ -323,9 +323,9 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 
 #### P-06 - `tipoContrato` ∈ `{Venda Padrão, Loja Virtual, Comercializador}` (PIC contract enum).
 
-- **Venda Padrão** = B2B direto (Acordo entre Arco e a Escola).
-- **Loja Virtual** = B2C (Acordo entre Arco e consumidor final via loja online).
-- **Comercializador** = B2B via Intermediador (a.k.a. Interveniente) - Acordo entre Arco e uma entidade que contrata material em nome de N escolas. Sempre B2B; não existe Intermediador no modelo B2C.
+- **Venda Padrão** = B2B direto (Acordo entre Acme e a Escola).
+- **Loja Virtual** = B2C (Acordo entre Acme e consumidor final via loja online).
+- **Comercializador** = B2B via Intermediador (a.k.a. Interveniente) - Acordo entre Acme e uma entidade que contrata material em nome de N escolas. Sempre B2B; não existe Intermediador no modelo B2C.
 
 - Implicação para roteamento `(brandSlug, tipoContrato)`: Comercializador é variante de B2B, então mapeia para o **mesmo ERP destino** do `Venda Padrão` da marca.
 
@@ -352,8 +352,8 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 - **`status = "Rascunho" em Acordos`**: aceito pelo schema (enum válido), mas descartado pelo Integrador - não sincroniza ao ERP, sem callback.
   - Premissa: PIC não emite Rascunho ao Integrador; se emitir, será descartado ou gerará 400 (Bad Request).
 
-- **Marcas Positivo e PIÁ**: Positivo é alias de SPE (mesmo destino de roteamento); PIÁ é selo de literatura dentro do Maralto (idem).
-- Os dois resolvem para um Tradutor existente; não há Tradutor dedicado. SPE = Positivo, PIÁ = Maralto.
+- **Marcas Alfa e Delta**: Alfa é alias de SPE (mesmo destino de roteamento); Delta é selo de literatura dentro do Gama (idem).
+- Os dois resolvem para um Tradutor existente; não há Tradutor dedicado. SPE = Alfa, Delta = Gama.
 - **`materiais[].suplementar`**: quando preenchido, segue o **mesmo schema de um item de `materiais`** (estrutura recursiva).
 - **`Kit.bimestre`**: integer `1..4` (1º a 4º bimestre).
 
@@ -402,7 +402,7 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 
 #### D-01 - Fluxo Async com Callback (ao invés de Sync HTTP)
 
-**Decisão**: Async + Callback HTTP do Integrador → PIC Arco.
+**Decisão**: Async + Callback HTTP do Integrador → PIC Acme.
 
 **Por quê**:
 - Disponibilidade exige que o sync aconteça apesar de indisponibilidade dos ERPs 1.0. Síncrono falha quando o ERP está fora; async + retry resolve.
@@ -421,7 +421,7 @@ Apesar do Integrador gerar um timestamp próprio no API Gateway ao receber o eve
 
 
 **Por quê**:
-- **`versaoId` sozinho não basta no futuro**: Andre Isaac citou cenários e rePIC podem gerar eventos legítimos com mesmo `versaoId` e `dataAlteracao` mais recente.
+- **`versaoId` sozinho não basta no futuro**: Fulano citou cenários e rePIC podem gerar eventos legítimos com mesmo `versaoId` e `dataAlteracao` mais recente.
   - Comparar os dois já cobre esse caso desde o início.
 
 - **`dataAlteracao` representa "quando a versão foi alterada no PIC"**, não "quando o operador clicou em Sync na UI do PIC".
@@ -434,7 +434,7 @@ Apesar do Integrador gerar um timestamp próprio no API Gateway ao receber o eve
 
 **Descartado**:
 
-- **Comparar só `versaoId`**: frágil ao cenário Andre Isaac/rePIC.
+- **Comparar só `versaoId`**: frágil ao cenário Fulano/rePIC.
 
 - **Comparar pelo receipt timestamp do Integrador**: não distingue updates anteriores reenviados manualmente pelo operador.
 
@@ -447,7 +447,7 @@ Antes de chamar o ERP 1.0, o use case lê 1× (query, não scan) e compara o eve
 1. Se `event.versaoId > stored.versaoId` → **aceita** (versão nova).
 2. Se `event.versaoId < stored.versaoId` → **descarta** (versão antiga, independentemente do `dataAlteracao`).
 3. Se `event.versaoId == stored.versaoId` → **tiebreaker por `dataAlteracao`**: aceita se mais recente, descarta se ≤.
-  - Cobre o cenário Andre Isaac/rePIC - updates sem nova assinatura/versão, onde dois eventos compartilham `versaoId` legitimamente.
+  - Cobre o cenário Fulano/rePIC - updates sem nova assinatura/versão, onde dois eventos compartilham `versaoId` legitimamente.
 
 Após sucesso no ERP, atualiza ambos os campos no DB, então notifica o PIC.
 
@@ -461,7 +461,7 @@ O dedup é reavaliado a cada consumo de fila (ingestão por ERP).
 **Descartado**:
 - **Dedup por timestamp interno do Integrador** (receipt-time): operador pode clicar Sync horas depois da edição; receipt-time não diferencia "qual a versão mais nova", mas sim qual foi sincronizada mais recentemente.
 
-- **Dedup só por `versaoId`** (sem tiebreaker): frágil ao cenário Andre Isaac/rePIC (updates sem nova versão; dois eventos legítimos compartilham `versaoId`).
+- **Dedup só por `versaoId`** (sem tiebreaker): frágil ao cenário Fulano/rePIC (updates sem nova versão; dois eventos legítimos compartilham `versaoId`).
   - O tiebreaker custa um campo a mais no item e nada no caminho feliz.
 
 - **Tabela relacional**: mais lenta, sem benefício no caso.
@@ -523,7 +523,7 @@ A **tabela** `errors_callbacks` é usada para persistir erros do fluxo e produti
 
 **Decisão**: O `institutionId` (ID da Escola no CGI) é tratado de duas formas distintas:
 
-- **Sync de Acordos (PIC Arco → Integrador → ERPs 1.0)**: campo **mandatório** no payload do webhook.
+- **Sync de Acordos (PIC Acme → Integrador → ERPs 1.0)**: campo **mandatório** no payload do webhook.
   - Integrador valida na entrada; payload sem `institutionId` é rejeitado.
 
 - **Sync de Escolas (CRM 2.0 → EventBridge → Integrador → ERPs 1.0)**: campo introduzido atrás de **feature flag**, desligada por padrão.
@@ -769,12 +769,12 @@ sequenceDiagram
 
   Note over PIC,MW: Acordo multimarca: o PIC quebra em N POSTs (1 por marca). Sem splitting no Integrador (P-04).
   PIC->>MW: POST /sync-agreements (marca=SPE, Venda Padrão)
-  PIC->>MW: POST /sync-agreements (marca=Gênio)
+  PIC->>MW: POST /sync-agreements (marca=Theta)
   Note right of PIC: N POSTs em paralelo - cada um responde 202 Accepted em < 500ms
   MW-->>PIC: 202 Accepted (apenas valida schema + enfileira)
   MW->>ROT: publica na fila de ingestão (1 msg por marca)
   ROT->>ROT: roteia por (brandSlug, tipoContrato) p/ a fila do ERP alvo
-  Note over ROT,ERP: SPE Venda Padrão → fila Oracle EBS - Gênio → fila SAP B1. A seguir, o pipeline de 1 marca - cada marca roda igual, em paralelo, na fila do seu ERP.
+  Note over ROT,ERP: SPE Venda Padrão → fila Oracle EBS - Theta → fila SAP B1. A seguir, o pipeline de 1 marca - cada marca roda igual, em paralelo, na fila do seu ERP.
   ROT->>ORQ: entrega evento (consumido da fila do ERP)
   ORQ->>DDB: adquire lease-lock (cnpj#brand#agreementId, TTL)
   DDB-->>ORQ: lock adquirido
@@ -942,7 +942,7 @@ sequenceDiagram
 
 #### R-02 - Overwrite do Endereço (faturamento e entrega) vindo do Sync de Escolas pode corromper Acordos sincados.
 
-- *Mitigação*: fonte da verdade é o Acordo; CRM bloqueia edição; trava (PATCH/read-before-write) implementada no épico de Escolas - [ITGD-2957](https://arco-educacao.atlassian.net/browse/ITGD-2957).
+- *Mitigação*: fonte da verdade é o Acordo; CRM bloqueia edição; trava (PATCH/read-before-write) implementada no épico de Escolas - [ACME-2957](https://acme.atlassian.net/browse/ACME-2957).
 
 #### R-03 - Callback ao PIC indisponível; operador não é notificado.
 
@@ -998,38 +998,38 @@ sequenceDiagram
 
 ### 6.1. Terminologia
 
-- **PIC** - Programa de Integração de Contratos. Sistema interno da Arco para cadastro/atualização de Acordos.
-- **PIC Arco / PIC 1.9** - Evolução do PIC 1.0 para cobrir as marcas não-Protheus. Ainda é um sistema 1.0 da ótica de arquitetura.
+- **PIC** - Programa de Integração de Contratos. Sistema interno da Acme para cadastro/atualização de Acordos.
+- **PIC Acme / PIC 1.9** - Evolução do PIC 1.0 para cobrir as marcas não-Protheus. Ainda é um sistema 1.0 da ótica de arquitetura.
 - **PIC 2.0 / rePIC** - Sistema 2.0 final para Acordos. Em construção; não estará pronto para o V1 Excelente (Ago/2027).
-- **V1 Excelente** - Iniciativa cross-time da Arco para entregar uma versão 1 de qualidade alta dos sistemas alvo até Ago/2027.
-- **ERPs 1.0** - Sistemas legados: SGE, Oracle EBS, SAPB1, Raízes, Protheus (SAS, SAE, IS).
+- **V1 Excelente** - Iniciativa cross-time da Acme para entregar uma versão 1 de qualidade alta dos sistemas alvo até Ago/2027.
+- **ERPs 1.0** - Sistemas legados: SGE, Oracle EBS, SAPB1, Raízes, Protheus (Omicron, Sigma, Rho).
 - **Siglas de marca** (Slack, 16/Jun, Mariana N.T.M.):
-  - **PSD** - Positivo Soluções Didáticas. Grupo trazido pela Arco quando comprou a Positivo. Engloba SPE, Conquista, PES, Maralto.
-  - **SPE** - Sistema Positivo de Ensino (core do PSD). É o que aparece na operação como "Positivo".
-  - **Conquista** (a.k.a. CQT internamente) - core do PSD.
-  - **PES** - PES English (plus do PSD).
-  - **Maralto** - Literatura (plus do PSD). **PIÁ** é selo de literatura interno ao Maralto.
-  - **COC** - Sistema COC (core, de ensino). Quando a Arco comprou o COC, trouxe junto o **PGS**.
-  - **PGS** - Pearson Global School (bilíngue, plus do grupo COC).
-  - **Gênio** - sistema de ensino do portfólio Arco; slug no payload: `Gênio` (acentuado).
-  - **Pleno** - Programa Pleno; programa de competências socioemocionais.
-  - **EI** - Escola da Inteligência; programa socioemocional baseado na Teoria da Inteligência Multifocal (Augusto Cury); adquirido pela Arco em 2021.
-  - **Mestre** - sistema de ensino do portfólio Arco.
-  - **Geekie** - plataforma adaptativa de IA para escolas; adquirida pela Arco.
-  - **Nave à vela** - programa de cultura maker e inovação curricular; adquirido pela Arco.
-  - **Positivo** - alias operacional de SPE (mesmo destino de roteamento; ver SPE).
+  - **ASD** - Alfa Soluções Didáticas. Grupo trazido pela Acme quando comprou a Alfa. Engloba SPE, Beta, Epsilon, Gama.
+  - **SPE** - Sistema Alfa de Ensino (core do ASD). É o que aparece na operação como "Alfa".
+  - **Beta** (a.k.a. CQT internamente) - core do ASD.
+  - **Epsilon** - Epsilon English (plus do ASD).
+  - **Gama** - Literatura (plus do ASD). **Delta** é selo de literatura interno ao Gama.
+  - **Zeta** - Sistema Zeta (core, de ensino). Quando a Acme comprou o Zeta, trouxe junto o **Eta**.
+  - **Eta** - Pearson Global School (bilíngue, plus do grupo Zeta).
+  - **Theta** - sistema de ensino do portfólio Acme; slug no payload: `Theta` (acentuado).
+  - **Iota** - Programa Iota; programa de competências socioemocionais.
+  - **Kappa** - Escola Kappa; programa socioemocional; adquirido pela Acme.
+  - **Lambda** - sistema de ensino do portfólio Acme.
+  - **Nu** - plataforma adaptativa de IA para escolas; adquirida pela Acme.
+  - **Mu** - programa de cultura maker e inovação curricular; adquirido pela Acme.
+  - **Alfa** - alias operacional de SPE (mesmo destino de roteamento; ver SPE).
 
-- **Integrador** - Serviço middleware da Arco que orquestra integrações entre sistemas 2.0 (CRM, PIC, 4MDG) e 1.0 (ERPs legados).
+- **Integrador** - Serviço middleware da Acme que orquestra integrações entre sistemas 2.0 (CRM, PIC, MDG) e 1.0 (ERPs legados).
 - **Modo Hub** - Padrão do Integrador onde o ERP exporta endpoint padronizado e o Integrador apenas roteia.
 - **Modo Ativo** - Padrão do Integrador onde cada ERP tem contrato próprio e o Integrador implementa o de/para.
-- **Acordo / Sales Agreement** - Contrato de venda entre Arco e Escola. Entidade central deste sync.
+- **Acordo / Sales Agreement** - Contrato de venda entre Acme e Escola. Entidade central deste sync.
 - **Acordo Multimarca** - Acordo que cobre >1 marca. O PIC quebra em N POSTs (1 por marca) ao Integrador.
 - **De/Para** - Mapeamento de campos entre o formato 2.0 (PIC/CRM) e o formato 1.0 (ERP legado).
 - **Intermediador (a.k.a. Interveniente)** - Entidade que pode ter N endereços de entrega (1 por escola que atende).
   - Representado como conta nos ERPs 1.0, mesmo padrão das Escolas. Em alguns ERPs admite múltiplos registros.
 
-- **4MDG** - Sistema interno de Master Data Governance (catálogo de Produtos). Fonte da verdade de produtos consumida pelo Integrador e propagada aos ERPs 1.0.
-- **CGI** - Sistema novo (ainda não pronto) que será a futura fonte da verdade para Escolas/Instituições da Arco.
+- **MDG** - Sistema interno de Master Data Governance (catálogo de Produtos). Fonte da verdade de produtos consumida pelo Integrador e propagada aos ERPs 1.0.
+- **CGI** - Sistema novo (ainda não pronto) que será a futura fonte da verdade para Escolas/Instituições da Acme.
 - **Institution ID** - ID da Escola/Instituição no CGI. Carregado no payload de Acordo (mandatório) e no evento de Escola (atrás de FF).
 
 ### 6.2. Mapeamento `(brandSlug, tipoContrato)` → ERP 1.0
@@ -1038,19 +1038,19 @@ Tabela canônica de roteamento da Fundação. Adicionar novo ERP = nova linha + 
 
 | Marcas | `tipoContrato` | ERP destino |
 |---|---|---|
-| SPE, Conquista, Maralto, PES, Positivo, PIÁ | `Loja Virtual` (B2C) | **SGE** |
-| SPE, Conquista, Maralto, PES, Positivo, PIÁ | `Venda Padrão` ou `Comercializador` (B2B) | **Oracle EBS** |
-| COC, PGS | qualquer | **Oracle EBS** |
-| Gênio, Pleno, EI, Mestre | qualquer | **SAP B1** |
-| Nave à vela, Geekie | qualquer | **Raízes** |
-| SAS, SAE, IS | qualquer | **Protheus** (fora do escopo da Fase 1; sync direto PIC→Protheus permanece) |
+| SPE, Beta, Gama, Epsilon, Alfa, Delta | `Loja Virtual` (B2C) | **SGE** |
+| SPE, Beta, Gama, Epsilon, Alfa, Delta | `Venda Padrão` ou `Comercializador` (B2B) | **Oracle EBS** |
+| Zeta, Eta | qualquer | **Oracle EBS** |
+| Theta, Iota, Kappa, Lambda | qualquer | **SAP B1** |
+| Mu, Nu | qualquer | **Raízes** |
+| Omicron, Sigma, Rho | qualquer | **Protheus** (fora do escopo da Fase 1; sync direto PIC→Protheus permanece) |
 
 Notas:
-- Positivo resolve para o mesmo Tradutor de SPE; PIÁ resolve para o mesmo Tradutor de Maralto (aliases comerciais, sem Tradutor dedicado).
+- Alfa resolve para o mesmo Tradutor de SPE; Delta resolve para o mesmo Tradutor de Gama (aliases comerciais, sem Tradutor dedicado).
 - Comercializador (B2B via Intermediador) sempre mapeia para o mesmo ERP do `Venda Padrão` da marca.
 - Marca/tipoContrato fora dessa tabela → erro de roteamento (Data Quality, callback de erro imediato ao PIC, sem retry).
 
-### 6.3. PIC Arco - Payload de referência
+### 6.3. PIC Acme - Payload de referência
 
 Exemplo único com **todos** os campos preenchidos (obrigatórios + opcionais) e comentários inline indicando `tipo | required/optional | enum ou faixa | descrição`.
 
@@ -1060,7 +1060,7 @@ Security baseline (caracteres bloqueados por default no middleware): `; , . * \ 
 
 `_` não é bloqueado; campos com hífen/ponto/etc. legítimos declaram `allowed_chars` no contrato.
 
-#### 6.3.1. Webhook inbound - `POST {integrador_base}/v1/webhooks/cross/picarco/sync-agreements`
+#### 6.3.1. Webhook inbound - `POST {integrador_base}/v1/webhooks/cross/picacme/sync-agreements`
 
 Disparado pelo PIC ao consolidar um Acordo. Acordo multimarca = 1 POST por marca. **Auth**: header `X-API-Key: $STATIC_TOKEN`. 401 se ausente/inválido.
 
@@ -1104,10 +1104,10 @@ Disparado pelo PIC ao consolidar um Acordo. Acordo multimarca = 1 POST por marca
   // tipoContrato)
   "tipoContrato": "Venda Padrão",
 
-  // string | required | enum [SAS, SAE, IS, SPE, PES, Maralto, Conquista,
-  // Mestre, Gênio, EI, Pleno, COC, PGS, Positivo, Geekie, Nave à vela, PIÁ] |
-  // Multimarca = N POSTs (1/marca); Positivo roteia como SPE, PIÁ como Maralto;
-  // SAS/SAE/IS fora do escopo Fase 1
+  // string | required | enum [Omicron, Sigma, Rho, SPE, Epsilon, Gama, Beta,
+  // Lambda, Theta, Kappa, Iota, Zeta, Eta, Alfa, Nu, Mu, Delta] |
+  // Multimarca = N POSTs (1/marca); Alfa roteia como SPE, Delta como Gama;
+  // Omicron/Sigma/Rho fora do escopo Fase 1
   "marca": "SPE",
 
   // string | required | ID da Escola no CGI; persistido no ERP 1.0 junto com o
@@ -1155,7 +1155,7 @@ Disparado pelo PIC ao consolidar um Acordo. Acordo multimarca = 1 POST por marca
 
   "frete": {  // object | required
 
-    // string | required | enum [E=pago pela Escola, S=pago pela Arco, T=Tabela]
+    // string | required | enum [E=pago pela Escola, S=pago pela Acme, T=Tabela]
     "tipoNormal": "S",
 
     "tipoComplementar": "S",  // string | required | mesmo enum de tipoNormal

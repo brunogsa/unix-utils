@@ -53,12 +53,12 @@ write_md() {
   printf '%s' "$path"
 }
 
-# Shaped after a real repo template (arco2-integrator's
+# Shaped after a real repo template (acme-repo's
 # .github/PULL_REQUEST_TEMPLATE.md): it mixes ### and ####
 # headings and carries HTML-comment placeholders.
 TEMPLATE='### Link do Linear
 
-- [CDPI-XXX](https://linear.app/isaac/issue/CDPI-XXX/)
+- [ACME-XXX](https://linear.app/acme/issue/ACME-XXX/)
 
 ### Contexto do PR
 
@@ -83,7 +83,7 @@ it_should_pass_a_body_holding_every_template_heading_in_order_with_extra_heading
   template=$(write_md "template" "$TEMPLATE")
   body=$(write_md "body-in-order" '### Link do Linear
 
-- [CDPI-1042](https://linear.app/isaac/issue/CDPI-1042/)
+- [ACME-1042](https://linear.app/acme/issue/ACME-1042/)
 
 ### Contexto do PR
 

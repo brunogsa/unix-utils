@@ -301,7 +301,7 @@ def branch_activity(branches, root=TRANSCRIPTS_ROOT):
 
     Keyed on the branch name ALONE, and deliberately so. Each
     ticket is worked in its own checkout (`integrator-3280`,
-    not `arco2-integrator`) which is deleted once the PR
+    not `acme-repo`) which is deleted once the PR
     merges, so neither the directory name nor its git remote
     can name the repo by the time this runs. The branch name
     is the only join key that outlives the work.

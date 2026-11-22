@@ -6,7 +6,7 @@ The resolved ID prefixes the PR title as `[<ID>] <Title>` (`pr-finalizer`) and f
 
 ## Candidates
 
-- An ID the caller passed, an ID stated in this session, a key in the branch name (`feat/itgd-2947_x` → `ITGD-2947`), or a key/URL in any globbed spec/plan.
+- An ID the caller passed, an ID stated in this session, a key in the branch name (`feat/acme-2947_x` → `ACME-2947`), or a key/URL in any globbed spec/plan.
 
 - Grep the spec/plan for keys and URLs (`atlassian.net/browse/KEY-N`, `linear.app/.../issue/KEY-N`); never read them in full, since step 2's agent does.
 
