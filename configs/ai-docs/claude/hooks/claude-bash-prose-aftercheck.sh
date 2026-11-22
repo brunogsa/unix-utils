@@ -29,6 +29,13 @@
 # - Writes into another repo are not checked: only the cwd's
 #   work tree is listed.
 #
+# - Another process writing the work tree during the command
+#   (a parallel Claude session, an editor) is reported as if
+#   this command wrote it: a stamp cannot tell who wrote.
+#
+#   A flagged file the command never touched is someone
+#   else's write - leave it to its owner.
+#
 # - A file inside a directory moved in whole keeps both its
 #   stamps; the write guard blocks a directory copy it sees.
 #
