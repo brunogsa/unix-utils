@@ -313,6 +313,9 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **Pick the pin per task** -- haiku when the dispatch prompt carries the exact content to place (trivial transform), sonnet when the subagent must compose or restructure under conventions.
   - [Why] Tier follows judgment required, not habit - haiku suffices when nothing is left to decide, at ~3x less than sonnet.
 
+- [Instruction] Pick only a model the agent's frontmatter allows: omit `model` for a pinned agent or name one its `allowedModelOverrides:` lists; an unpinned type must name one outside its `deniedModels:`.
+  - [Why] `~/.claude/hooks/subagent-model-guard.py` denies other dispatches; update its docstring first, then this line.
+
 ### Note-taking discipline
 
 - [Instruction] Within your system prompt's scratchpad directory, keep two files with two contracts: `notes.md` for terse, continuous working notes, and `<skill>-brief.md` for a zero-context hand-off.
