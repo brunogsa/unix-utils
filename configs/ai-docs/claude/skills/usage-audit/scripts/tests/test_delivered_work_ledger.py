@@ -464,6 +464,10 @@ DEVELOPER_LOGIN = "dev-login"
 # code under test.
 WORK_PLACEHOLDER = "work-b478b615"
 
+# The first 8 hex of sha256("brag"), computed outside the code
+# under test.
+OTHER_OWNER_BRAG_PLACEHOLDER = "work-beeb9625"
+
 
 def _merged_pr(repo, title="docs: describe the retry budget",
                branch="docs/retry-budget", number=17,
@@ -601,6 +605,27 @@ class TestPseudonymizeWorkRepositories(unittest.TestCase):
             msg="a commit_repos key is the checkout's path under home, so "
                 "its team directory names the employer as surely as the "
                 "repo name does")
+
+    def test_names_a_personal_checkout_by_its_repository_name_rather_than_its_path(self):
+        self._checkout("git@github.com:dev-login/brag.git",
+                       "nested", "dir", "brag")
+        written = self._written([])
+
+        self.assertEqual(
+            written["commit_repos"], {"brag": 1},
+            msg="the directories a personal checkout sits under can name "
+                "the employer, while the repo name is public already")
+
+    def test_hides_a_repository_another_owner_holds_under_a_personal_repository_name(self):
+        self._checkout("git@github.com:other-org/brag.git", "workspace", "brag")
+        written = self._written([_merged_pr("other-org/brag")])
+
+        self.assertEqual(
+            (written["commit_repos"], written["pr_repos"]),
+            ({OTHER_OWNER_BRAG_PLACEHOLDER: 1},
+             {OTHER_OWNER_BRAG_PLACEHOLDER: 1}),
+            msg="a personal repo name proves nothing once the repo's owner "
+                "is known to be someone other than the developer")
 
 
 class TestOnlyTheWrittenLedgerIsPseudonymized(unittest.TestCase):

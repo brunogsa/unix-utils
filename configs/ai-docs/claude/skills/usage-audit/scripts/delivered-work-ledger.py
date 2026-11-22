@@ -174,10 +174,15 @@ def is_personal_repo(owner, name, login):
     An empty login fails closed: with no login, no repo can
     be proven the developer's own, so every repo reads as
     work.
+
+    A PERSONAL_REPOS name counts only for a checkout with no
+    origin remote, since a known owner other than the login
+    means someone else's repo that merely shares the name.
     """
     if not login:
         return False
-    return owner.lower() == login.lower() or name in PERSONAL_REPOS
+    is_owned = owner.lower() == login.lower()
+    return is_owned or (not owner and name in PERSONAL_REPOS)
 
 
 def work_placeholder(name):
@@ -202,9 +207,14 @@ class WorkNames:
 
     def checkout(self, path, owner, name):
         """The name a checkout's commit count is written
-        under."""
+        under.
+
+        A personal checkout is written by its repo name, never
+        its path, because the directories above it can name
+        the employer.
+        """
         if is_personal_repo(owner, name, self.login):
-            return path
+            return name
         placeholder = work_placeholder(name)
         self.replacements[path] = placeholder
         return placeholder

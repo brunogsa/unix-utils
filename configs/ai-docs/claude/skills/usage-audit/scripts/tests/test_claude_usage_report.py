@@ -1776,8 +1776,8 @@ class TestSpawnAttribution(unittest.TestCase):
 
 class TestSnapshotHidesSessionNames(unittest.TestCase):
     """A snapshot is committed to a public repo, so it carries
-    no session title at all, and a session that spent in a work
-    repo loses its project directory too.
+    no session title at all, and only a session whose project
+    directory is a personal repo keeps that directory.
 
     Every name here is fictional: a real employer name in a
     fixture would leak the value the test guards.
@@ -1792,6 +1792,17 @@ class TestSnapshotHidesSessionNames(unittest.TestCase):
     WORK_CWD = "/Users/dev/workspace/code/other-team/real-repo"
     TOOLING_PROJECT = "-Users-dev-unix-utils"
     TOOLING_CWD = "/Users/dev/unix-utils"
+
+    # A personal repo outside the tooling set, whose spend
+    # counts as work.
+    PERSONAL_PROJECT = "-Users-dev-brag"
+    PERSONAL_CWD = "/Users/dev/brag"
+
+    # A directory that ends in no personal repo's name, with
+    # the first 8 hex of its sha256, computed outside the code
+    # under test.
+    UNKNOWN_PROJECT = "-Users-dev-other-thing"
+    UNKNOWN_PLACEHOLDER = "work-205c8513"
     TOOLING_TITLE = "Tighten the git guard"
     SESSION_FILE = "5d0c9a2e-7b41-4c8e-9f3a-2e6b1d8c4a70.jsonl"
 
@@ -1826,21 +1837,52 @@ class TestSnapshotHidesSessionNames(unittest.TestCase):
             msg="the encoded project directory spells the work repo out, "
                 "while the session file name is what the viewer shows")
 
-    def test_hides_the_project_of_a_session_that_spent_mostly_on_tooling_but_also_touched_a_work_repo(self):
+    def test_hides_the_project_of_a_work_checkout_whose_only_work_turn_cost_nothing(self):
         since, _ = cur.day_bounds(self.DAY)
-        costlier_tooling_turn = _assistant_record(
+        free_work_turn = _assistant_record(
             "msg_two", "req_two", since + 3700,
-            input_tokens=90000, output_tokens=20000, cwd=self.TOOLING_CWD)
+            input_tokens=0, output_tokens=0, cwd=self.WORK_CWD)
         session, tmp = self._top_session(
-            self.WORK_PROJECT, self.WORK_CWD, "TICK-12 fix sync timeout",
-            extra_records=[costlier_tooling_turn])
+            self.WORK_PROJECT, self.TOOLING_CWD, "TICK-12 fix sync timeout",
+            extra_records=[free_work_turn])
 
         self.assertEqual(
             session["path"],
             os.path.join(tmp, self.WORK_PLACEHOLDER, self.SESSION_FILE),
-            msg="any work spend means the project may be a work "
-                "checkout, so only a session that never touched work "
-                "keeps its directory")
+            msg="the written directory names the work repo whatever the "
+                "session spent there, so its spend cannot decide the "
+                "redaction")
+
+    def test_hides_the_project_of_a_work_checkout_whose_turns_all_ran_from_a_tooling_repo(self):
+        session, tmp = self._top_session(
+            self.WORK_PROJECT, self.TOOLING_CWD, "TICK-12 fix sync timeout")
+
+        self.assertEqual(
+            session["path"],
+            os.path.join(tmp, self.WORK_PLACEHOLDER, self.SESSION_FILE),
+            msg="a session opened in a work checkout keeps that checkout "
+                "as its project directory even when every turn ran from "
+                "a tooling cwd")
+
+    def test_keeps_the_project_of_a_personal_repo_whose_spend_counts_as_work(self):
+        session, tmp = self._top_session(
+            self.PERSONAL_PROJECT, self.PERSONAL_CWD, self.TOOLING_TITLE)
+
+        self.assertEqual(
+            session["path"],
+            os.path.join(tmp, self.PERSONAL_PROJECT, self.SESSION_FILE),
+            msg="a personal repo's name is public already, even though "
+                "its spend counts as delivery rather than tooling")
+
+    def test_hides_a_project_directory_that_ends_in_no_personal_repo_name(self):
+        session, tmp = self._top_session(
+            self.UNKNOWN_PROJECT, self.TOOLING_CWD, self.TOOLING_TITLE)
+
+        self.assertEqual(
+            session["path"],
+            os.path.join(tmp, self.UNKNOWN_PLACEHOLDER, self.SESSION_FILE),
+            msg="any directory not proven personal may name the employer, "
+                "so it fails closed")
 
     def test_keeps_the_project_of_a_tooling_session(self):
         session, tmp = self._top_session(

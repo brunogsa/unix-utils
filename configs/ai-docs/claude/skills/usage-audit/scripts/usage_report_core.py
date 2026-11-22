@@ -50,6 +50,7 @@ PERSONAL_ENV = _LEDGER.PERSONAL_ENV
 # Reused so both committed files hide a work name the same
 # way, rather than two hash schemes drifting apart.
 work_placeholder = _LEDGER.work_placeholder
+PERSONAL_REPOS = _LEDGER.PERSONAL_REPOS
 
 REPO_CLASSES = ("work", "tooling")
 
