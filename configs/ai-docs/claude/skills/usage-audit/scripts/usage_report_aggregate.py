@@ -527,9 +527,26 @@ def payload_top_sessions(result, top_n):
 # How each personal repo's checkout ends once Claude Code
 # encodes its path into a project directory name, where `/`
 # and `.` both become `-`.
-PERSONAL_PROJECT_SUFFIXES = tuple(
-    "-" + name.replace("/", "-").replace(".", "-")
-    for name in PERSONAL_REPOS)
+PERSONAL_REPO_BY_PROJECT_SUFFIX = {
+    "-" + name.replace("/", "-").replace(".", "-"): name
+    for name in PERSONAL_REPOS}
+
+
+def snapshot_project_name(project):
+    """The name a committed snapshot writes for an encoded
+    project directory.
+
+    - A directory ending in a personal repo's name becomes
+      that bare name. The encoded name joins every path
+      segment with `-`, so the parent segments may still
+      name the employer, as in `-Users-dev-other-org-tmux`.
+    - Any other directory may spell out a work repo, so it
+      becomes a stable placeholder.
+    """
+    for suffix, name in PERSONAL_REPO_BY_PROJECT_SUFFIX.items():
+        if project.endswith(suffix):
+            return name
+    return work_placeholder(project)
 
 
 def snapshot_session_row(row):
@@ -539,22 +556,16 @@ def snapshot_session_row(row):
     repo, so no snapshot row keeps one; the viewer falls back
     to the session id.
 
-    The encoded project directory is kept only when it ends
-    in a personal repo's name, since any other one may spell
-    out a work repo, whatever the session spent there.
-
-    A personal repo's worktree has a longer name and gets the
-    placeholder too, which hides more than needed but never
-    leaks. The session file name stays, since the viewer
-    reads the id from it.
+    The project directory is renamed whatever the session
+    spent there. A personal repo's worktree has a longer name
+    and gets the placeholder, which hides more than needed
+    but never leaks. The session file name stays, since the
+    viewer reads the id from it.
     """
-    hidden = dict(row, title="")
     project_dir, session_file = os.path.split(row["path"])
     root, project = os.path.split(project_dir)
-    if not project.endswith(PERSONAL_PROJECT_SUFFIXES):
-        hidden["path"] = os.path.join(root, work_placeholder(project),
-                                      session_file)
-    return hidden
+    path = os.path.join(root, snapshot_project_name(project), session_file)
+    return dict(row, title="", path=path)
 
 
 def snapshot_top_sessions(result, top_n):

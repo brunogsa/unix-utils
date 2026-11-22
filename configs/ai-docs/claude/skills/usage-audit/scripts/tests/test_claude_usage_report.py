@@ -1777,7 +1777,7 @@ class TestSpawnAttribution(unittest.TestCase):
 class TestSnapshotHidesSessionNames(unittest.TestCase):
     """A snapshot is committed to a public repo, so it carries
     no session title at all, and only a session whose project
-    directory is a personal repo keeps that directory.
+    directory is a personal repo keeps that repo's bare name.
 
     Every name here is fictional: a real employer name in a
     fixture would leak the value the test guards.
@@ -1792,11 +1792,18 @@ class TestSnapshotHidesSessionNames(unittest.TestCase):
     WORK_CWD = "/Users/dev/workspace/code/other-team/real-repo"
     TOOLING_PROJECT = "-Users-dev-unix-utils"
     TOOLING_CWD = "/Users/dev/unix-utils"
+    TOOLING_REPO = "unix-utils"
 
     # A personal repo outside the tooling set, whose spend
     # counts as work.
     PERSONAL_PROJECT = "-Users-dev-brag"
     PERSONAL_CWD = "/Users/dev/brag"
+    PERSONAL_REPO = "brag"
+
+    # A work checkout whose last path segment shares a tooling
+    # repo's name.
+    SHARED_NAME_PROJECT = "-Users-dev-other-org-tmux"
+    SHARED_NAME_CWD = "/Users/dev/other-org/tmux"
 
     # A directory that ends in no personal repo's name, with
     # the first 8 hex of its sha256, computed outside the code
@@ -1870,9 +1877,26 @@ class TestSnapshotHidesSessionNames(unittest.TestCase):
 
         self.assertEqual(
             session["path"],
-            os.path.join(tmp, self.PERSONAL_PROJECT, self.SESSION_FILE),
+            os.path.join(tmp, self.PERSONAL_REPO, self.SESSION_FILE),
             msg="a personal repo's name is public already, even though "
-                "its spend counts as delivery rather than tooling")
+                "its spend counts as delivery rather than tooling, while "
+                "the parent directories in the encoded name are not")
+
+    def test_writes_only_the_personal_repo_name_for_a_work_checkout_that_shares_it(self):
+        session, tmp = self._top_session(
+            self.SHARED_NAME_PROJECT, self.SHARED_NAME_CWD,
+            self.TOOLING_TITLE)
+        written = os.path.relpath(session["path"], tmp)
+
+        self.assertEqual(
+            written, os.path.join("tmux", self.SESSION_FILE),
+            msg="the encoded name joins path segments with `-`, so a "
+                "work checkout named like a personal repo still ends "
+                "in that repo's name")
+        self.assertNotIn("other-org", written,
+                         msg="the parent directory can name the employer")
+        self.assertNotIn("Users", written,
+                         msg="the home directory names the developer")
 
     def test_hides_a_project_directory_that_ends_in_no_personal_repo_name(self):
         session, tmp = self._top_session(
@@ -1890,7 +1914,7 @@ class TestSnapshotHidesSessionNames(unittest.TestCase):
 
         self.assertEqual(
             session["path"],
-            os.path.join(tmp, self.TOOLING_PROJECT, self.SESSION_FILE),
+            os.path.join(tmp, self.TOOLING_REPO, self.SESSION_FILE),
             msg="the tooling repos are public already, so hiding them "
                 "would only make the snapshot harder to read")
 
