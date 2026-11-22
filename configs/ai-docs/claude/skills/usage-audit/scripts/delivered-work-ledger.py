@@ -440,14 +440,14 @@ def attribute_work_time(prs, activity):
     return rows, warnings
 
 
-def build(since_day, until_day, root=HOME):
-    """The whole ledger: per-day counts, the repos behind
-    them, and caveats.
+def count_shipped_commits(since_day, until_day, root):
+    """Shipped commits per repo and per day, plus each
+    checkout's last fetch day.
+
+    Returns `(commits_by_day, per_repo, fetched_by_repo)`.
     """
     commits_by_day = Counter()
-    prs_by_day = Counter()
     per_repo = {}
-    warnings = []
 
     # Keyed by the checkout's own directory name, which is
     # what the PR half's "owner/repo" can be matched on.
@@ -466,21 +466,23 @@ def build(since_day, until_day, root=HOME):
             continue
         per_repo[name] = len(rows)
         commits_by_day.update(day for day, _ in rows)
+    return commits_by_day, per_repo, fetched_by_repo
 
-    pr_rows, pr_warning = merged_pull_requests(since_day, until_day)
-    if pr_warning:
-        warnings.append(pr_warning)
-    prs_by_day.update(day for day, _, _ in pr_rows)
-    pr_repos = Counter(repo for _, repo, _ in pr_rows)
 
-    # A merged PR proves work landed on the default branch,
-    # so finding none of its commits means this clone never
-    # pulled them.
-    #
-    # Checked against the PR half rather than against each
-    # repo's fetch date, because most checkouts here are
-    # dormant and would warn every run about work that does
-    # not exist.
+def missing_commit_warnings(per_repo, pr_repos, fetched_by_repo):
+    """One warning per PR repo that has merged PRs but no
+    shipped commits.
+
+    A merged PR proves work landed on the default branch,
+    so finding none of its commits means this clone never
+    pulled them.
+
+    Checked against the PR half rather than against each
+    repo's fetch date, because most checkouts here are
+    dormant and would warn every run about work that does
+    not exist.
+    """
+    warnings = []
     counted = {os.path.basename(name) for name in per_repo}
     for full, count in pr_repos.items():
         short = full.split("/")[-1]
@@ -491,15 +493,12 @@ def build(since_day, until_day, root=HOME):
                  else "no local checkout found")
         warnings.append(
             f"{full}: {count} merged PR(s) but no shipped commits - {where}")
+    return warnings
 
-    branch_rows, branch_warning = pull_request_branches(
-        sorted(pr_repos), since_day, until_day)
-    if branch_warning:
-        warnings.append(branch_warning)
-    activity = branch_activity({row["branch"] for row in branch_rows})
-    pull_requests, time_warnings = attribute_work_time(branch_rows, activity)
-    warnings.extend(time_warnings)
 
+def daily_rows(commits_by_day, prs_by_day, pull_requests):
+    """The per-day counts: shipped commits, merged PRs and
+    the work minutes of the PRs that landed that day."""
     minutes_by_day = Counter()
     for row in pull_requests:
         minutes_by_day[row["merged_day"]] += row["work_minutes"]
@@ -509,6 +508,34 @@ def build(since_day, until_day, root=HOME):
         days[day] = {"shipped_commits": commits_by_day[day],
                      "merged_prs": prs_by_day[day],
                      "pr_work_minutes": round(minutes_by_day[day], 1)}
+    return days
+
+
+def build(since_day, until_day, root=HOME):
+    """The whole ledger: per-day counts, the repos behind
+    them, and caveats.
+    """
+    warnings = []
+    commits_by_day, per_repo, fetched_by_repo = count_shipped_commits(
+        since_day, until_day, root)
+
+    pr_rows, pr_warning = merged_pull_requests(since_day, until_day)
+    if pr_warning:
+        warnings.append(pr_warning)
+    prs_by_day = Counter(day for day, _, _ in pr_rows)
+    pr_repos = Counter(repo for _, repo, _ in pr_rows)
+    warnings.extend(
+        missing_commit_warnings(per_repo, pr_repos, fetched_by_repo))
+
+    branch_rows, branch_warning = pull_request_branches(
+        sorted(pr_repos), since_day, until_day)
+    if branch_warning:
+        warnings.append(branch_warning)
+    activity = branch_activity({row["branch"] for row in branch_rows})
+    pull_requests, time_warnings = attribute_work_time(branch_rows, activity)
+    warnings.extend(time_warnings)
+
+    days = daily_rows(commits_by_day, prs_by_day, pull_requests)
 
     attributed = [row for row in pull_requests if row["records"]]
     work_hours = sum(row["work_minutes"] for row in attributed) / 60
