@@ -88,7 +88,7 @@ Render the prompt like:
 ```
 Found multiple spec/plan files in CWD. Which should feed the review?
 
-  1. spec_dbma-877.md
+  1. spec_xyz-877.md
   2. spec_watchable-scenarios.md
   3. plan_integrator.md
   4. plan_partial-success-no-fanout.md

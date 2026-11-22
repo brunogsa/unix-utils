@@ -33,13 +33,13 @@ Char/word measurement strips `(https://…)` URL portions and remaining `[`/`]` 
 Bad - 470 chars / 60 words in one breath (under the 512/64 prose cap, but still unreadable - density is about scannability, not just the cap):
 
 ```markdown
-DBMA-841 (BFF) introduces a new procedure `getSchoolsAgreementsAndSkus` (sibling of `errorCallbacks.*`) that returns the active agreements per school (one per brand via `getMostRecentContractPerBrand`) and their SKUs, allowing the front-end to filter agreements and SKUs through `errorCallbacks.{list,summary}` in passthrough mode (still accepts CNPJ as a parameter for backward compatibility), and adds a guard preventing multi-entity passthrough on the same request.
+XYZ-841 (BFF) introduces a new procedure `getSchoolsAgreementsAndSkus` (sibling of `errorCallbacks.*`) that returns the active agreements per school (one per brand via `getMostRecentContractPerBrand`) and their SKUs, allowing the front-end to filter agreements and SKUs through `errorCallbacks.{list,summary}` in passthrough mode (still accepts CNPJ as a parameter for backward compatibility), and adds a guard preventing multi-entity passthrough on the same request.
 ```
 
 Good - same information, scannable:
 
 ```markdown
-- **DBMA-841 (BFF)** - new procedure + passthrough on the read endpoints.
+- **XYZ-841 (BFF)** - new procedure + passthrough on the read endpoints.
   - **`contractValidation.getSchoolsAgreementsAndSkus`** (NEW, sibling of `errorCallbacks.*`).
     - Returns active agreements per school (one per brand via `getMostRecentContractPerBrand`) and their SKUs.
   - **`errorCallbacks.{list,summary}` passthrough mode** - accept `salesAgreementId[]` / `sku[]` directly, forward to Integrator.

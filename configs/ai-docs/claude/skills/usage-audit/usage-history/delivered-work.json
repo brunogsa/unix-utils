@@ -131,13 +131,13 @@
   },
   "pull_requests": [
     {
-      "branch": "feat/dbma-841-842",
+      "branch": "feat/xyz-841-842",
       "lead_hours": 0.0,
       "merged_day": "2026-06-17",
       "number": 219,
       "records": 0,
       "repo": "acme-org/b2b-store-front",
-      "title": "[DBMA-841][DBMA-842] Erros de Sync: aba abre direto \u00e0 tabela de erros, com filtro de escola opcional",
+      "title": "[XYZ-841][XYZ-842] Erros de Sync: aba abre direto \u00e0 tabela de erros, com filtro de escola opcional",
       "work_minutes": 0.0
     },
     {
