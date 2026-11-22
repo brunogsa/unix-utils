@@ -632,6 +632,44 @@ def test_still_allows_near_misses(repo, command):
     assert_allowed(run_hook(command, repo))
 
 
+# A redirect target is a file name, never a command name
+
+REAL_WORLD_SPEC_CHECK = (
+    "s=/a/spec.md; sp=/tmp/x; ~/.claude/skills/x/check.sh --spec-only \"$s\" > \"$sp/gates.txt\" 2>&1;"
+    " rc=$?; echo \"exit: $rc\"; grep -c '^### AC-' \"$s\"; wc -l < \"$s\";"
+    " grep -nE 'push or not|declined' \"$s\" | head; cp \"$s\" \"$sp/spec_after_round3.md\"; exit $rc"
+)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param('wc -l < "$s"; grep -n "push or not" f.md', id="input read from a variable-named file"),
+        pytest.param('x.sh > "$sp/g.txt"; grep -n "push or not" f.md', id="output written to a variable-named file"),
+        pytest.param('x.sh >> "$sp/g.txt"; grep -n "push or not" f.md', id="output appended to a variable-named file"),
+        pytest.param('x.sh 2> "$sp/err.txt"; grep -n "push or not" f.md', id="errors written to a variable-named file"),
+        pytest.param('x.sh &> "$sp/all.txt"; grep -n "push or not" f.md', id="all output written to a variable-named file"),
+        pytest.param(REAL_WORLD_SPEC_CHECK, id="spec check saving its output under a variable-named scratchpad"),
+    ],
+)
+def test_allows_a_redirect_to_a_variable_named_file_beside_a_quoted_guarded_word(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("X=git; $X push", id="variable command name"),
+        pytest.param('x.sh > "$sp/g"; $X push', id="variable command name after an earlier redirect"),
+        pytest.param('> "$f" $X push', id="variable command name after a redirect in the same command"),
+        pytest.param('$X > "$f" push', id="variable command name before a redirect in the same command"),
+        pytest.param('hub > "$f" push', id="another command whose argument follows a redirect"),
+    ],
+)
+def test_blocks_a_guarded_word_whose_command_a_redirect_splits_from_it(repo, command):
+    assert_blocked(run_hook(command, repo))
+
+
 # Staged comment format, and a guard installed without its libs
 
 LONG_COMMENT = "# this standalone comment line runs well past the sixty-four character cap\n"

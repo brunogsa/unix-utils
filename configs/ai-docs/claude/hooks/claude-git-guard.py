@@ -478,13 +478,37 @@ def check_git_words(tokens):
               " rename a guarded subcommand; leave git config alone", None)
 
 
-def check_command_words(segments, text):
+def is_redirect(token):
+    """True for <, >, >>, &>, >&, <<< and the like; false
+    for <( and >(, which start a command, not a file name."""
+    return is_operator(token) and bool(set(token) & set("<>")) and not set(token) & set("()")
+
+
+def get_commands_without_redirects(tokens):
+    """Return each command's words, with every redirect and
+    its target file dropped, so `a > "$f" b` reads as `a b`."""
+    commands, current, is_target_next = [], [], False
+    for token in tokens:
+        if is_redirect(token):
+            is_target_next = True
+        elif is_operator(token):
+            commands.append(current)
+            current, is_target_next = [], False
+        elif is_target_next:
+            is_target_next = False
+        else:
+            current.append(token)
+    return [*commands, current]
+
+
+def check_command_words(tokens, text):
     """Blocks a guarded word that a literal git may not be
     the one to run: after any other command, or beside a
-    command name the shell rewrites."""
+    command name the shell rewrites. A redirect's target is
+    a file name, never a command name."""
     names_guarded = GUARDED_WORD.search(text)
-    for segment in segments:
-        words = list(dropwhile(ASSIGNMENT.match, segment))
+    for command in get_commands_without_redirects(tokens):
+        words = list(dropwhile(ASSIGNMENT.match, command))
         if not words:
             continue
         if names_guarded and any(char in words[0] for char in REWRITTEN_CHARS):
@@ -547,7 +571,7 @@ def check_tokens(tokens, segments, text, strip_heredoc_bodies):
     if any(token == "aigitcommit" or token.endswith("/aigitcommit") for token in tokens):
         block("aigitcommit is never allowed; run git commit directly")
     check_wrappers(segments, strip_heredoc_bodies)
-    check_command_words(segments, text)
+    check_command_words(tokens, text)
     check_git_words(tokens)
 
 
