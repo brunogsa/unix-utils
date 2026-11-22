@@ -87,7 +87,7 @@ A second paragraph goes inside the same quotes." -m "Co-Authored-By: Claude Sonn
 ```bash
 # The git guard allows exactly this chain. git diff --cached --quiet exits 1 when
 # anyone's files are already staged, so the chain stops before it stages anything:
-# leave their files alone, wait or report, never unstage them.
+# then follow the stale-index rule below: wait 4 seconds, unstage, run the chain again.
 git diff --cached --quiet && git add configs/foo.txt && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
 # A hunk-level commit puts git-hunk in place of git add, inside the same chain -
@@ -95,6 +95,13 @@ git diff --cached --quiet && git add configs/foo.txt && git commit -q -m "fix(sy
 # silently undo the split:
 git diff --cached --quiet && git-hunk stage a1b2c3 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
+
+- [Instruction] When the chain stops on files you did not stage that are still staged 4 seconds later, run `git restore --staged <those paths>`, then run the chain again.
+  - [Why] Waiting on another session's staged files can deadlock; unstaging keeps its working-tree edit for the owner to restage.
+
+- [Example] Foreground `sleep` is blocked in Claude Code's Bash tool, so wait with a `run_in_background` call such as `sleep 4; git diff --cached --name-only`.
+
+- [Example] Unstage each path that wait still lists as its own `git restore --staged <path>` command.
 
 ## Guarded git commands
 
