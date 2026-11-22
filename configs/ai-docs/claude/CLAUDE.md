@@ -393,8 +393,11 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Close a `[Harness]` task within the session that surfaced it, never in a later batch.
   - [Why] Deferred harness work never outranks feature work, so the gap keeps charging every future session.
 
-- [Instruction] Execute every `[Harness]` task through the `tdd-coder` agent dispatched with `model=opus`, the override its file declares above the sonnet default.
+- [Instruction] Execute every `[Harness]` task that changes code through the `tdd-coder` agent dispatched with `model=opus`, the override its file declares above the sonnet default.
   - [Why] A rule must fire on cases nobody has written yet: opus judgment, plus a RED proof that blocks a wrong-but-green check.
+
+- [Instruction] Execute a `[Harness]` task that changes only prose (a skill, agent, reference or CLAUDE.md `.md`) through the `direct-coder` agent dispatched with `model=opus`, passing that file's checker command.
+  - [Why] A prose rule must also fire on unwritten cases, so it keeps opus judgment, but it has no RED to write and TDD on prose is barred.
 
 - [Instruction] On this machine's Bash tool (zsh, not bash), never rely on an unquoted `$VAR` to split a space-separated path list - use an array or literal paths instead.
   - [Why] zsh has word-splitting off by default, so an unquoted multi-path variable collapses to one argument.
