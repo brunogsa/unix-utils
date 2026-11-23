@@ -46,6 +46,10 @@ DOCS_PATH = "docs/widgets/caching.md"
 # (skills/address-pr-comments/references/reply-patterns.md).
 SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments`)_"
 
+# The line every --auto-solve reply ends with
+# (skills/address-pr-comments/references/auto-solve-judge.md).
+AUTO_SOLVE_SIGNATURE = "_via Claude Code (`address-pr-comments --auto-solve`, juiz automático)_"
+
 
 def _comment(author, body="Should this retry on a timeout?", created_at=BOT_REVIEW_TIME,
              path=CART_PATH):
@@ -69,12 +73,12 @@ def _thread(thread_id, comments=None, is_resolved=False):
     }
 
 
-def _skill_replied_thread():
+def _skill_replied_thread(signature=SKILL_SIGNATURE):
     # The bot spoke after the signed reply, so "latest is mine"
     # cannot be what leaves the thread out.
     return [
         _comment(BOT),
-        _comment(ME, body=f"Retries once on a timeout now.\n\n{SKILL_SIGNATURE}",
+        _comment(ME, body=f"Retries once on a timeout now.\n\n{signature}",
                  created_at=ME_REPLY_TIME),
         _comment(BOT, body="Thanks, looks right.", created_at=BOT_FOLLOW_UP_TIME),
     ]
@@ -253,6 +257,16 @@ class TestResolvedThreads:
         threads = [
             *_four_bot_threads()[:3],
             _thread(STATUS_THREAD, _skill_replied_thread(), is_resolved=True),
+        ]
+
+        completed = _run(tmp_path, threads, FOUR_BOT_THREADS[:3])
+
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+
+    def test_should_leave_out_a_resolved_thread_holding_an_auto_solve_reply(self, tmp_path):
+        threads = [
+            *_four_bot_threads()[:3],
+            _thread(STATUS_THREAD, _skill_replied_thread(AUTO_SOLVE_SIGNATURE), is_resolved=True),
         ]
 
         completed = _run(tmp_path, threads, FOUR_BOT_THREADS[:3])

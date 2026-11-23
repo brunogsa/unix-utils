@@ -32,11 +32,14 @@ from typing import NoReturn
 # AI! or AI?, or with AI: (the colon required on the alias).
 MARKER_LINE = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?ai[!?:]", re.IGNORECASE | re.MULTILINE)
 
-# The line every address-pr-comments reply ends with, as
-# reply-patterns.md defines it. It is the only proof that a
-# resolved thread was handled, since a reviewer may resolve a
-# thread before the skill ever replied to it.
-SKILL_REPLY_SIGNATURE = "_via Claude Code (`address-pr-comments`)_"
+# The start shared by both address-pr-comments reply signatures:
+# the plain one in reply-patterns.md and the --auto-solve one in
+# auto-solve-judge.md.
+#
+# A signed reply is the only proof that a resolved thread was
+# handled, since a reviewer may resolve it before the skill
+# replied.
+SKILL_REPLY_SIGNATURE_PREFIX = "_via Claude Code (`address-pr-comments"
 
 
 def fail(message) -> NoReturn:
@@ -91,7 +94,7 @@ def is_kept_by_filters(first_comment, by_logins, in_paths):
 
 
 def has_skill_reply(comments):
-    return any(SKILL_REPLY_SIGNATURE in (comment.get("body") or "") for comment in comments)
+    return any(SKILL_REPLY_SIGNATURE_PREFIX in (comment.get("body") or "") for comment in comments)
 
 
 def is_candidate(thread, me, by_logins, in_paths):

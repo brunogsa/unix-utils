@@ -5,7 +5,7 @@ Step 3d of the fetch in `fetch-cluster-propose.md`: always applied, before user 
 A candidate item - inline thread, top-level comment, or review-summary body - proceeds only if ALL hold:
 
 - **Not resolved, or resolved with no reply of this skill's.** An inline thread passes when `isResolved == false`, or when it is resolved and no comment holds this skill's reply signature.
-  - That signature is `_via Claude Code (`address-pr-comments`)_`, from `reply-patterns.md`.
+  - That signature is `_via Claude Code (`address-pr-comments`)_`, from `reply-patterns.md`, or its `--auto-solve` form from `auto-solve-judge.md`.
 
   - Why: a reviewer, or the user, may resolve a thread before the skill addressed its note, and only the skill's own signed reply proves a resolved thread was handled.
 
