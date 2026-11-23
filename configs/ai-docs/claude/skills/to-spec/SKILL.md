@@ -75,6 +75,10 @@ Check the file on disk, never the agent's "done" message alone.
 
 Read the spec's `## Open Questions` section. When it is empty, skip this step.
 
+Never interview, answer, or offer to answer an entry under its `### Deferred to brainstorm-how` subsection - leave every such entry as written.
+
+Why: those are how-questions `brainstorm-how` owns, and settling one here decides the design before its owning stage runs.
+
 Interview the user on every entry before any review runs, with `AskUserQuestion`: recommended answer first, each question self-contained - why it exists, what changes per option, and the thing decided quoted rather than named by id or line.
 
 Cluster every question open at the same moment into one call, at most 4 per call, and use more calls when there are more.

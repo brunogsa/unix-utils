@@ -45,6 +45,7 @@ Why: `sdd-grill-tech` hard-requires an Acme-pipeline `domains/**/<initiative>/pr
 Read [`../brainstorm-why/references/interview-engine.md`](../brainstorm-why/references/interview-engine.md) and run it, never restating its discipline here. The engine lives under `brainstorm-why/` so that one directory owns it.
 
 - Seed: the approved spec when one exists, otherwise the settled-problem sources (conversation and user-pointed investigation docs, tickets, threads), plus your own codebase read of where the change lands.
+- Agenda: every `**HOW:**` entry under the spec's `### Deferred to brainstorm-how` subsection, each one a how-question earlier stages left for this interview to settle.
 - Notes: `<scratchpad>/notes.md` throughout, in the scratchpad directory named in this session's system prompt.
 - Brief: `<scratchpad>/brainstorm-how-brief.md`, composed once when the engine's close criterion is met.
 

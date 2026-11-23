@@ -57,6 +57,11 @@ Compose under those conventions rather than reconstructing them from memory. Nev
 
 3. Fold the brief's `## Decisions` into the Functional Decisions section: the chosen approach as one marker, discarded alternatives as sub-bullets naming why they lost.
 4. A gap the brief doesn't cover never withholds the spec - write around it and record a `**QUESTION:**` under Open Questions, stating what's missing. Never invent to fill it.
+   - Route a gap about HOW (solution, design, layout, tool choice) as a `**HOW:**` entry under `### Deferred to brainstorm-how` instead.
+
+   - Only a WHAT gap (behaviour, scope, success) becomes a `**QUESTION:**`.
+
+   - Why: `to-spec` interviews the user on every `**QUESTION:**`, so a how-question there gets offered for an answer before `brainstorm-how`, the stage that owns it, ever runs.
 
 5. Write in English regardless of the brief's language, per source 1's Guidelines.
 

@@ -58,6 +58,10 @@
 ## Open Questions
 - **QUESTION:**
 
+### Deferred to brainstorm-how (do not answer in to-spec, spec review, or to-plan)
+These are how-questions (solution, design, layout, tool choice) owned by `brainstorm-how`; no earlier stage may offer to answer them.
+- **HOW:**
+
 ---
 # Appendix
 
