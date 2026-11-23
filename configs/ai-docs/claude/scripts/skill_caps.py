@@ -19,20 +19,20 @@ from pathlib import Path
 CLAUDE_DIR = Path(__file__).resolve().parent.parent
 
 USD_CAP_KEY = "cap-usd"
-CAP_KEYS = (USD_CAP_KEY, "cap-developer-minutes", "cap-harness-minutes")
+MINUTES_CAP_KEYS = ("cap-developer-minutes", "cap-harness-minutes")
+RUNS_SUFFIX = "-runs"
 
 MINUTES_FORMAT = re.compile(r"\d+")
 USD_FORMAT = re.compile(r"\d+(\.\d{1,2})?")
-KEY_FORMAT = {
-    USD_CAP_KEY: USD_FORMAT,
-    "cap-developer-minutes": MINUTES_FORMAT,
-    "cap-harness-minutes": MINUTES_FORMAT,
-}
+KEY_FORMAT = {USD_CAP_KEY: USD_FORMAT}
 EXPECTED_FORMAT = {
-    USD_CAP_KEY: "a number with at most 2 decimals and no unit sign",
-    "cap-developer-minutes": "whole minutes with no unit sign",
-    "cap-harness-minutes": "whole minutes with no unit sign",
+    USD_CAP_KEY: "a positive number with at most 2 decimals and no unit sign",
 }
+for _minutes_key in MINUTES_CAP_KEYS:
+    KEY_FORMAT[_minutes_key] = MINUTES_FORMAT
+    KEY_FORMAT[_minutes_key + RUNS_SUFFIX] = MINUTES_FORMAT
+    EXPECTED_FORMAT[_minutes_key] = "positive whole minutes with no unit sign"
+    EXPECTED_FORMAT[_minutes_key + RUNS_SUFFIX] = "a positive whole number of runs"
 
 FRONTMATTER_FENCE = "---"
 KEY_VALUE_LINE = re.compile(r"^([A-Za-z0-9_-]+):\s*(.*?)\s*$")
@@ -62,20 +62,41 @@ def format_error(path, key, value):
     return f"{path}: {key} must be {EXPECTED_FORMAT[key]}; got {value!r}"
 
 
+def read_positive_value(path, pairs, key, valid, errors):
+    # Record the key's value in valid when it is a positive
+    # number in the key's format, else add an error.
+    value = pairs[key]
+    if KEY_FORMAT[key].fullmatch(value) and parse_number(value) > 0:
+        valid[key] = parse_number(value)
+    else:
+        errors.append(format_error(path, key, value))
+
+
+def read_minutes_cap(path, pairs, minutes_key, caps, errors):
+    # A minutes cap and its runs key count only as a valid pair.
+    runs_key = minutes_key + RUNS_SUFFIX
+    declared = [key for key in (minutes_key, runs_key) if key in pairs]
+    valid = {}
+    for key in declared:
+        read_positive_value(path, pairs, key, valid, errors)
+    if len(declared) == 1:
+        other = runs_key if declared[0] == minutes_key else minutes_key
+        errors.append(f"{path}: {declared[0]} needs {other} beside it")
+    elif len(valid) == 2:
+        caps.update(valid)
+
+
 def read_caps(path):
     # Return the caps and errors one skill or agent declares.
-    # A malformed cap becomes an error, never an exception, so
+    # An invalid cap becomes an error, never an exception, so
     # a caller can go on with the other skills.
     pairs = read_frontmatter(path)
     caps = {}
     errors = []
-    for key in CAP_KEYS:
-        if key not in pairs:
-            continue
-        if KEY_FORMAT[key].fullmatch(pairs[key]):
-            caps[key] = parse_number(pairs[key])
-        else:
-            errors.append(format_error(path, key, pairs[key]))
+    if USD_CAP_KEY in pairs:
+        read_positive_value(path, pairs, USD_CAP_KEY, caps, errors)
+    for minutes_key in MINUTES_CAP_KEYS:
+        read_minutes_cap(path, pairs, minutes_key, caps, errors)
     return {"path": str(path), "caps": caps, "errors": errors}
 
 

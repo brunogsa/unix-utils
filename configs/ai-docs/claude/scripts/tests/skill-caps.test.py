@@ -20,6 +20,7 @@ SCRIPT = Path(__file__).resolve().parent.parent / "skill_caps.py"
 
 def load_reader():
     spec = importlib.util.spec_from_file_location("skill_caps", SCRIPT)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -101,3 +102,24 @@ def test_the_command_line_prints_a_bad_caps_error_and_still_prints_the_other_ski
     assert json.loads(result.stdout)["auto-review"]["caps"] == {"cap-usd": 8}
     assert str(bad_path) in result.stderr
     assert "cap-usd" in result.stderr
+
+
+def test_a_zero_or_negative_cap_is_reported_invalid_and_compared_against_nothing(tmp_path):
+    zero_dollars = write_skill(tmp_path, "zero-dollars", ["cap-usd: 0"])
+    negative_dollars = write_skill(tmp_path, "negative-dollars", ["cap-usd: -1"])
+    zero_minutes = write_skill(
+        tmp_path,
+        "zero-minutes",
+        ["cap-harness-minutes: 0", "cap-harness-minutes-runs: 10"],
+    )
+    reader = load_reader()
+
+    caps = reader.collect_caps([tmp_path])
+
+    assert str(zero_dollars) in caps["zero-dollars"]["errors"][0]
+    assert "cap-usd" in caps["zero-dollars"]["errors"][0]
+    assert str(negative_dollars) in caps["negative-dollars"]["errors"][0]
+    assert str(zero_minutes) in caps["zero-minutes"]["errors"][0]
+    assert "cap-harness-minutes" in caps["zero-minutes"]["errors"][0]
+    for name in ("zero-dollars", "negative-dollars", "zero-minutes"):
+        assert caps[name]["caps"] == {}
