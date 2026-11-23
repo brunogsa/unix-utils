@@ -1,6 +1,6 @@
 ---
 name: to-plan
-description: "Turn already-held context into plan_<slug>.md by dispatching plan-writer, then self-review it. USE when the user says 'write the plan' or 'to-plan', or brainstorm-how offers it. Interviews only to settle open questions; a spec is optional."
+description: "Turn already-held context into plan_[slug].md by dispatching plan-writer, then self-review it. USE when the user says 'write the plan' or 'to-plan', or brainstorm-how offers it. Interviews only to settle open questions; a spec is optional."
 ---
 
 # To Plan

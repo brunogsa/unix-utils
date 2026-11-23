@@ -1,6 +1,6 @@
 ---
 name: create-pr
-description: "Create or update a GitHub PR with a rich description. Auto-detects spec_<slug>.md/plan_<slug>.md for context. Optional parent arg stacks it on another PR (base = parent's branch)."
+description: "Create or update a GitHub PR with a rich description. Auto-detects spec_[slug].md/plan_[slug].md for context. Optional parent arg stacks it on another PR (base = parent's branch)."
 ---
 
 # Create Pull Request

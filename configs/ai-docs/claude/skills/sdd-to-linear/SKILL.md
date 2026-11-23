@@ -1,6 +1,6 @@
 ---
 name: sdd-to-linear
-description: "Export an approved plan_<slug>.md to Linear, one issue per plan PR, writing the Linear MCP directly. USE when the user says 'export to Linear' or 'sdd-to-linear', or to-plan offers it. One direction only; never reads Linear back into the plan."
+description: "Export an approved plan_[slug].md to Linear, one issue per plan PR, writing the Linear MCP directly. USE when the user says 'export to Linear' or 'sdd-to-linear', or to-plan offers it. One direction only; never reads Linear back into the plan."
 ---
 
 # SDD To Linear

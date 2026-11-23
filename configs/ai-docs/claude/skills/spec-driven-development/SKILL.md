@@ -1,6 +1,6 @@
 ---
 name: spec-driven-development
-description: "Self-review gates and living-doc conventions for spec_<slug>.md/plan_<slug>.md, run before a human reviews the plan. Read by path from to-spec, to-plan, design-docs, plan-writing; run /brainstorm-why to produce them."
+description: "Self-review gates and living-doc conventions for spec_[slug].md/plan_[slug].md, run before a human reviews the plan. Read by path from to-spec, to-plan, design-docs, plan-writing; run /brainstorm-why to produce them."
 ---
 
 # Spec-Driven Development

@@ -6,7 +6,7 @@ description: >-
   (design doc, HLD, RFC, README, spec, notes) into Google Docs - phrases like
   "publish this markdown to Google Docs", "turn this .md into a gdoc", "paste the HLD
   into the google doc with the diagrams rendered", "export this design doc to Docs",
-  or "fill this google doc with the content of <file>.md". Triggers even when the
+  or "fill this google doc with the content of [file].md". Triggers even when the
   user doesn't say "Mermaid" - it handles plain Markdown too, and renders any
   ```mermaid``` blocks and relative image references it finds. The output is a native
   Google Doc (headings, bold, lists, tables, code blocks) with every diagram as a real
