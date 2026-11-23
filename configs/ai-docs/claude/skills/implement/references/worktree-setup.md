@@ -1,8 +1,8 @@
-# Worktree setup - the per-unit worktree §1.2 asked for
+# Worktree setup - the per-unit worktree the developer asked for
 
-One caller loads this: §1.2's **per-unit** worktree, when the interview answered **yes** to "Run in a git worktree?".
+One caller loads this: §1.2's **per-unit** worktree, when the developer explicitly asked for a worktree - §1.2's default is no.
 
-A run that answered no never loads this file, however much it parallelizes - the `parallel-worktrees` skill authors its own creation and stocking, so a per-task worktree never comes through here.
+A run without that request never loads this file, however much it parallelizes - the `parallel-worktrees` skill authors its own creation and stocking, so a per-task worktree never comes through here.
 
 ## Creating the per-unit worktree
 

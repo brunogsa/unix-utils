@@ -1,14 +1,14 @@
 # Stacked-by-task delivery - one PR per task
 
-Read this only once §1.2's stacked question came back `yes` - never on a default run, which never needs a word of it.
+Read this only when the developer explicitly asked for stacked delivery - never on a default run, which never needs a word of it.
 
-It owns the two gates that can still overrule that yes, the layer order, and everything the yes branch changes.
+It owns the two gates that can still overrule that request, the layer order, and everything the stacked branch changes.
 
 The mechanics of a stack once it exists - propagation, bottom-up merge, retarget, the native rulebook - stay in [`stacked-prs.md`](stacked-prs.md). This file only says how a unit becomes one.
 
 ## The two delivery shapes
 
-The plan never decides this. Its Task Breakdown and PR Breakdown read identically either way; only §1.2's answer differs.
+The plan never decides this. Its Task Breakdown and PR Breakdown read identically either way; only §1.2's stacked choice differs.
 
 | | What one PR is | What one task is |
 |---|---|---|
@@ -21,13 +21,15 @@ A plan whose PR Breakdown reads `Single PR.` with four tasks delivers **one** st
 
 A plan with `PR-1` and `PR-2` delivers **two** stacks, each registered separately, with the `PR-1 → PR-2` dependency additionally spelled out in `PR-2`'s first-layer body.
 
-## §1.2's question, and the two gates that can overrule it
+## §1.2's stacked choice, and the two gates that can overrule it
 
-Ask it as an opt-in - **"Deliver each task as its own stacked PR?" (yes/no, default no)**.
+§1.2 never asks it: the default is not stacked, and only an explicit developer request ("stack it", "one PR per task") turns it on.
 
 It is opt-in because a stacked unit runs strictly sequentially ("Stacked mode is strictly sequential" below), and no run should pay that wall-clock unless the user asked for the stack.
 
-Run both gates the moment the yes arrives, **before** composing the follow-up `AskUserQuestion` call - their outcome is what decides whether that call asks about the layer order at all.
+Run both gates the moment §1.2 reads the request, **before** composing the follow-up `AskUserQuestion` call - their outcome is what decides whether that call asks about the layer order at all.
+
+This call may still ask, since it runs only on the developer's opt-in.
 
 When either fires the unit is not stacked: report which one fired and confirm the forced downgrade in that follow-up call.
 
@@ -104,7 +106,7 @@ Each layer's branch is cut from the previous layer's tip, so a task cannot start
 
 Two tasks running in parallel worktrees have no single tip to stack the next layer on.
 
-This serialization is why §1.2 asks the question as an opt-in: a unit whose independent tasks could have run side by side gives that up for the whole run.
+This serialization is why §1.2 keeps stacking an explicit opt-in: a unit whose independent tasks could have run side by side gives that up for the whole run.
 
 ## Batch end
 

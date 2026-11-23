@@ -72,45 +72,56 @@ Glob in CWD (top-level only):
 ls -1 plan_*.md spec_*.md 2>/dev/null
 ```
 
-Resolve candidates with this decision tree - it never prompts; ambiguity becomes the interview's plan-pick question (§1.2):
+Resolve candidates with this decision tree - it never prompts; ambiguity becomes §1.2's plan-pick question, the one pre-flight question with no default:
 
 - **Exactly one plan and one spec** → use both; print the resolved paths.
 - **Multiple plans (or multiple specs)** → the plan-pick question lists the matches numbered; pair each plan with the spec sharing its `<slug>`.
-- **No plan found** → the interview asks for the path; if none provided, **hard-stop** with nothing executed, naming `to-plan` as how to produce one.
+- **No plan found** → §1.2 asks for the path; if none provided, **hard-stop** with nothing executed, naming `to-plan` as how to produce one.
 - **Plan but no spec** → proceed plan-only, spec is optional context.
 
 A plan present means proceed, the plan file its only input, through the user's own `tdd-coder`, `quality-gate`, `create-pr` and `address-pr-comments`.
 
 `implement`'s one Linear write is §3.4's: when a task starts, assign its PR's issue to the user and set it In Progress. Every other Linear write belongs to `sdd-to-linear`, and `implement` runs no drift detection. It has no module opt-in to offer on any machine, so it never asks one - §3.4's claim runs whenever the Linear module is enabled.
 
-### 1.2. One up-front interview
+### 1.2. Pre-flight defaults, stated - never asked
 
-Ask everything at once, before any dispatch - the run's only round of questions (two or three `AskUserQuestion` calls; each caps at 4 questions and 4 options).
+Take a default for every run option below, then state the chosen values in chat as assumptions, in one block, before the first dispatch.
+
+The developer said to skip the pre-flight round, and each default matches what the run would pick anyway, so asking only delays the dispatch.
+
+The stated block keeps every assumption visible and correctable.
+
+A choice the developer already wrote in the invocation or conversation overrides its default - read it, never ask it.
+
+Examples of such a choice: "no PRs", "stack it", "skip quality-gate".
 
 Mid-run `.env` needs are self-served (copied from the original checkout), never asked.
 
-- **Plan pick**, only when §1.1 found multiple candidates.
-- **Plan path**, only when §1.1 found no plan - if still not provided, stop (§1.1).
-- **Run in a git worktree?** (yes/no) - on yes, §1.4 creates it from HEAD and symlinks files in.
-- **Open a draft PR at batch end?** (yes/no) - decides the PR only.
-  - On `yes`, resolve the ticket ID per [`ticket-id.md`](../create-pr/references/ticket-id.md), asking (D) in the follow-up call only when left open.
+- **Worktree**: no - an explicit request turns it on, and §1.4 creates it from HEAD and symlinks files in.
+- **Draft PR at batch end**: yes - decides the PR only.
+  - No when the repo's own CLAUDE.md says to commit directly to the default branch with no PR, as a sole-maintainer repo does.
+  - Resolve the ticket ID per [`ticket-id.md`](../create-pr/references/ticket-id.md) without asking; when it stays open, use none and say so in the block.
 
-- **Deliver each task as its own stacked PR?** (yes/no, default no) - see "Two delivery shapes" above.
-  - On `yes` only, load [`references/stacked-by-task.md`](references/stacked-by-task.md): it owns two gates that can overrule the yes and the layer order.
-  - Both run in a **follow-up** `AskUserQuestion` call; a `no` loads nothing.
+- **Stacked delivery, each task its own PR**: no - see "Two delivery shapes" above.
+  - Only an explicit developer request loads [`references/stacked-by-task.md`](references/stacked-by-task.md): it owns two gates that can overrule the request, and the layer order.
+  - A default run loads nothing from it.
 
-- **Run the quality-gate batch-end tail?** (yes/no, default yes) - decides whether §8.2 runs `/quality-gate`.
-  - On yes, a follow-up `AskUserQuestion`: **Auto-fix review findings?** (yes/no, default yes).
-    - Yes passes `--auto-solve`: a fresh judge rules each finding Fix or Skip, every Fix applies, then one fix review reports on the commits.
-    - No passes `--report-only`: only `test-sdd` findings apply and the rest wait for you.
+- **Quality-gate batch-end tail**: yes, with auto-fix yes - decides whether §8.2 runs `/quality-gate`, and with which flag.
+  - Auto-fix yes passes `--auto-solve`: a fresh judge rules each finding Fix or Skip, every Fix applies, then one fix review reports on the commits.
+  - Auto-fix no passes `--report-only`: only `test-sdd` findings apply and the rest wait for you.
 
-- **Run the repo-green gate at batch end?** (yes/no, default yes, independent of the quality-gate toggle).
+- **Repo-green gate at batch end**: yes, independent of the quality-gate choice.
   - Yes runs BOTH §1.6's baseline capture and §8.3's batch-end gate; no runs NEITHER.
   - The gate classifies pre-existing red only by diffing against a baseline, so a gate with none never terminates.
 
-- **Base-branch confirmation** - show `~/.claude/scripts/resolve-base-ref.sh`'s output as the default for confirm-or-override.
+- **Base branch**: `~/.claude/scripts/resolve-base-ref.sh`'s output.
 
-Record all answers - §2.3 persists them to the state file.
+Ask only what has no default, in one `AskUserQuestion` call:
+
+- **Plan pick**, only when §1.1 found multiple candidates.
+- **Plan path**, only when §1.1 found no plan - if still not provided, stop (§1.1).
+
+Record all chosen values - §2.3 persists them to the state file.
 
 ### 1.3. Re-validate all three dependency checks - once, before any execution
 
@@ -136,7 +147,7 @@ The plan stays hand-editable - a later edit can reintroduce a cycle, dangling de
 
 A non-zero exit stops the run: surface the stderr diagnostic and fix the plan before re-invoking.
 
-### 1.4. Worktree setup (only when §1.2 answered yes)
+### 1.4. Worktree setup (only when the developer explicitly asked for a worktree, §1.2)
 
 Creation and file-symlink mechanics live in [`references/worktree-setup.md`](references/worktree-setup.md). On a no, the batch-end package omits the merge-back reminder.
 
@@ -146,7 +157,7 @@ Resolve every `PR-N` in the arg to its task-id list, before §2 seeds anything.
 
 Resolution and per-PR branch creation live in [`references/pr-awareness.md`](references/pr-awareness.md), loaded here.
 
-### 1.6. Capture the full-suite baseline (only when §1.2's repo-green gate toggle answered yes)
+### 1.6. Capture the full-suite baseline (only when §1.2's repo-green gate is on)
 
 Commands, ordering, and result handling live in [`references/full-suite-baseline.md`](references/full-suite-baseline.md), loaded here.
 
@@ -176,7 +187,7 @@ After a batch's task entries, seed a **separate** `[Reminder]` entry per CLAUDE.
 
 Never one shared chain: one `completed` flag per task would hide step-level skips and failures.
 
-**A step the interview toggled off gets no entry at all** - not seeded, not seeded-then-skipped:
+**A step §1.2 turned off gets no entry at all** - not seeded, not seeded-then-skipped:
 
 ```
 §8.1 (push, record, open draft PR) - always seed
@@ -194,7 +205,7 @@ Prefix each with the owning `PR-N ·` on a PR-label run.
 
 Flip each to `in_progress` when its step starts and `completed` when it lands. The push reminder completes as skipped only when get-push-route.py prints by-hand.
 
-A toggled-off step's skip is recorded only in the batch-end package (§8.4), never as a TaskList entry.
+A turned-off step's skip is recorded only in the batch-end package (§8.4), never as a TaskList entry.
 
 Keep the subjects free of run-specific values like `BATCH_BASE_SHA` - a subject needing them couldn't be seeded upfront.
 
@@ -452,10 +463,10 @@ Run the batch-end flow over `<BATCH_BASE_SHA>..HEAD`, then present the batch for
 
 - **§8.1 - push the branch, record it, open the draft PR via the pr-creator agent.** The push is unconditional unless `~/.claude/skills/implement/scripts/get-push-route.py` prints `by-hand` (main/master); only the PR is opt-in.
 
-- **§8.2 - the quality-gate tail.** One `/quality-gate` run scoped to this unit's task-ids, with §1.2's auto-fix flag. Skipped entirely when §1.2's toggle said no.
+- **§8.2 - the quality-gate tail.** One `/quality-gate` run scoped to this unit's task-ids, with §1.2's auto-fix flag. Skipped entirely when §1.2 turned it off.
   - Findings it leaves unapplied are the human's, via `/address-verdicts`.
 
-- **§8.3 - repo-green gate.** Full lint + full test suite, repo-wide, fixed in a loop until green. Skipped entirely when §1.2's gate toggle said no.
+- **§8.3 - repo-green gate.** Full lint + full test suite, repo-wide, fixed in a loop until green. Skipped entirely when §1.2 turned it off.
 
 - **§8.4 - re-push, refresh the PR description, package & finalize.** Both refreshes are skipped when §8.2 and §8.3 landed no commits.
 

@@ -29,29 +29,30 @@ def implement(arg):
     # A plan with no spec is a supported mode, not a missing input: a plan-only
     # run works unchanged, and the spec is simply passed nowhere.
 
-    # 4 · §1.2 - ONE up-front interview, the only round until the review package:
-    #     plan pick · plan path, if none found (§1.1) · worktree · draft PR
-    #     · quality-gate tail (default yes; on yes, a follow-up call asks
-    #       'Auto-fix review findings?', default yes) · repo-green
-    #     gate (default yes, runs BOTH the full-suite baseline AND the
-    #     batch-end gate, or neither) · confirm base branch
-    #     · PLUS 'Deliver each task as its own stacked PR?' - default NO.
-    #     · On a draft-PR yes, the ticket ID resolves by create-pr's step 1
-    #       rule; only when left open is its question (D) asked, in a
-    #       follow-up call (shared with 9's when the stacked gates run).
-    #       pr-creator cannot ask, so 37b3's dispatch passes the ID or "none".
-    answers = ask_everything_at_once()                      # 4
+    # 4 · §1.2 - pre-flight DEFAULTS, stated in chat as one assumptions block
+    #     before the first dispatch, never asked: worktree no · stacked no
+    #     · quality-gate tail yes, auto-fix yes · repo-green gate yes (runs
+    #     BOTH the full-suite baseline AND the batch-end gate, or neither)
+    #     · base branch = resolve-base-ref.sh · draft PR yes, unless the
+    #     repo's CLAUDE.md says commit straight to the default branch.
+    #     · An explicit developer choice in the invocation or conversation
+    #       overrides its default - read, never asked.
+    #     · Ticket ID resolves by create-pr's ticket-id rule without asking;
+    #       left open → "none", said in the block. pr-creator cannot ask,
+    #       so 37b3's dispatch passes the ID or "none".
+    #     · Only plan pick / plan path (§1.1) are asked - no default exists.
+    answers = state_defaults_and_overrides()                # 4
 
     # 5-9 · §1.2 - stacked delivery (one PR per task, layered) is OPT-IN: it
-    #      turns the whole unit strictly sequential, so only a run that asked
-    #      for the stack pays that. On the default 'no' nothing below runs and
-    #      the reference is never loaded.
+    #      turns the whole unit strictly sequential, so only a run whose
+    #      developer explicitly asked for the stack pays that. On the default
+    #      'no' nothing below runs and the reference is never loaded.
     if not answers.stacked:                                 # 5
         stack_choice = not_stacked()                        # 5a · the unit ships as
                                                               #      ONE PR, its tasks
                                                               #      commits inside it
     else:
-        load("references/stacked-by-task.md")               # 6 · only on a 'yes'
+        load("references/stacked-by-task.md")               # 6 · only on a request
         if not gh("stack", "--help"):                       # 7 · exits non-zero:
             stack_choice = forced_non_stacked(              # 7a   extension missing
                 reason="gh-stack extension not installed")
@@ -69,11 +70,11 @@ def implement(arg):
             else:
                 stack_choice = stacked(layer_order=verdict.stdout)
 
-        # 9 · §1.2 - a SECOND AskUserQuestion call, still before any dispatch:
-        #     confirm or reorder the topological layer order (ties lowest-id-
-        #     first; only another DAG-valid order is accepted), or - when 7a/8a
-        #     fired - confirm the forced non-stacked run, naming which gate did
-        #     it. Neither gate is overridable by the 'yes' already given.
+        # 9 · §1.2 - an AskUserQuestion call, only on this opt-in, still before
+        #     any dispatch: confirm or reorder the topological layer order (ties
+        #     lowest-id-first; only another DAG-valid order is accepted), or -
+        #     when 7a/8a fired - confirm the forced non-stacked run, naming which
+        #     gate did it. Neither gate is overridable by the stacked request.
         stack_choice = confirm_in_follow_up_call(stack_choice)   # 9
 
     # 10 · §1.3 - re-validate ALL THREE checks ONCE, before any execution.
@@ -98,7 +99,7 @@ def implement(arg):
         units = [Unit(arg.task_ids)]                        # the whole batch is one unit
 
     # 14 · §1.6 - capture a full-suite green baseline, only when §1.2's
-    #     repo-green gate toggle said yes; runs once worktree (12b) and
+    #     repo-green gate is on; runs once worktree (12b) and
     #     PR-label resolution (13b) have settled.
     if answers.repo_green_gate:                             # 14
         load("references/full-suite-baseline.md")           # 14a
@@ -308,7 +309,7 @@ def run_unit(unit):
         #     already fresh-context reviewers, and its commits need a permission
         #     prompt only main can render. The spec argument goes in only when
         #     §1.1 resolved one - the skill matches paths by spec_/plan_ prefix.
-        #     §1.2's auto-fix answer picks the flag: yes → --auto-solve,
+        #     §1.2's auto-fix choice picks the flag: yes → --auto-solve,
         #     no → --report-only. One of the two is ALWAYS passed -
         #     omitting both drops into /quality-gate's own interview,
         #     stalling on a prompt nobody is watching.
@@ -477,8 +478,8 @@ def run_parallel_wave(wave):
     # Everything a worktree is for lives in the parallel-worktrees skill: the two
     # file predicates, the cap, the branch layout, the in_progress-before-spawn
     # guard, the merge order, the cleanup. Parallelism is still derived from the
-    # plan's DAG rather than asked, which is why §1.2's interview never grew a
-    # question for it. This function only supplies inputs and judges reports.
+    # plan's DAG rather than asked, which is why §1.2 never grew a
+    # choice for it. This function only supplies inputs and judges reports.
     # NEVER entered for a stacked unit - 21 routes those away before this call.
 
     # 22a · §4.0 - partition BEFORE any dispatch: run the lane extractor on
@@ -548,16 +549,16 @@ flowchart TD
   n2["2. Step 1.1 · Locate plan_&lt;slug&gt;.md (+ the spec when one<br/>exists - a plan-only run is a supported mode)"]
   n3{"3. Plan found?"}
   n3a(["3a. Stop: no plan given"])
-  n4["4. Step 1.2 · ONE up-front interview, one call:<br/><br/>- Plan pick, if multiple candidates<br/>- Plan path, if none found (§1.1)<br/>- Run in a git worktree?<br/>- Open a draft PR at batch end?<br/>- Quality-gate tail? (default yes)<br/>- On yes, a follow-up call: Auto-fix review<br/>findings? (default yes)<br/>- Repo-green gate? (default yes,<br/>runs both the full-suite baseline<br/>and the batch-end gate, or neither)<br/>- Confirm the base branch<br/>- Deliver each task as its own stacked PR?<br/>(yes/no, default NO)<br/>- On a draft-PR yes: the ticket ID, asked<br/>in a follow-up call only when not obvious<br/>(passed to pr-creator, which cannot ask)"]:::gate
-  n5{"5. Step 1.2 · Stacked answered yes? Stacked is<br/>OPT-IN because it turns the whole unit strictly<br/>sequential - no parallel dispatch for the run"}
+  n4["4. Step 1.2 · Pre-flight DEFAULTS, stated in chat<br/>as one assumptions block, never asked:<br/><br/>- Worktree: no<br/>- Stacked PR per task: no<br/>- Quality-gate tail: yes, auto-fix yes<br/>- Repo-green gate: yes (runs both the full-suite<br/>baseline and the batch-end gate, or neither)<br/>- Base branch: resolve-base-ref.sh's output<br/>- Draft PR: yes, unless the repo's CLAUDE.md<br/>says commit straight to the default branch<br/>- Ticket ID: resolved without asking, else none<br/>(passed to pr-creator, which cannot ask)<br/>- An explicit developer choice overrides a default<br/><br/>Asked only when no default exists:<br/>plan pick (multiple candidates) or<br/>plan path (none found, §1.1)"]:::gate
+  n5{"5. Step 1.2 · Developer explicitly asked for stacked? Stacked is<br/>OPT-IN because it turns the whole unit strictly<br/>sequential - no parallel dispatch for the run"}
   n5a["5a. Default 'no': the unit ships as ONE PR,<br/>its tasks commits inside it - nothing else in<br/>step 1.2 runs, and stacked-by-task.md is<br/>never loaded"]
-  n6["6. Step 1.2 · Load references/stacked-by-task.md<br/>- only on a 'yes', before its two gates below"]:::skill
+  n6["6. Step 1.2 · Load references/stacked-by-task.md<br/>- only on that request, before its two gates below"]:::skill
   n7{"7. Step 1.2 · Gate 1 · Does 'gh stack --help'<br/>exit 0? (gh-stack extension installed -<br/>without it a stack can be built but never registered)"}:::hook
   n7a["7a. Gate 1 fired: gh-stack extension not installed"]
   n8{"8. Step 1.2 · Gate 2 (checked only once Gate 1<br/>passes) · resolve-task-order.sh &lt;plan-file&gt; &lt;task-ids&gt;<br/>- exit code?"}:::hook
   n8a["8a. Gate 2 fired (exit 1): a task in scope has<br/>2+ in-scope parents (a true join) - surface every<br/>offending task + its parents verbatim"]
   n8b(["8b. Stop (exit 2): usage/parse error -<br/>fix the plan/args and re-invoke, like any<br/>other pre-flight failure"])
-  n9["9. Step 1.2 · A SECOND AskUserQuestion call,<br/>still before any dispatch: confirm or reorder<br/>resolve-task-order.sh's topological layer order<br/>(ties lowest-id-first; an order putting a task<br/>before an in-scope parent is rejected) - or, when<br/>7a / 8a fired, confirm the forced non-stacked run<br/>naming that gate, which the 'yes' cannot override"]:::gate
+  n9["9. Step 1.2 · An AskUserQuestion call, only on<br/>this opt-in, still before any dispatch: confirm or reorder<br/>resolve-task-order.sh's topological layer order<br/>(ties lowest-id-first; an order putting a task<br/>before an in-scope parent is rejected) - or, when<br/>7a / 8a fired, confirm the forced non-stacked run<br/>naming that gate, which the request cannot override"]:::gate
   n10["10. Step 1.3 · Re-validate ALL THREE checks ONCE,<br/>before any execution: check-tasks-dag.sh +<br/>check-pr-dag.sh + check-pr-task-projection.py"]:::hook
   n11{"11. All three checks valid?"}
   n11a(["11a. Stop: surface the script's stderr;<br/>fix the plan, re-invoke"])
@@ -568,7 +569,7 @@ flowchart TD
   n13a["13a. Load references/pr-awareness.md"]:::skill
   n13b["13b. Step 1.5 · Resolve EVERY PR-N to its<br/>task-id list (get-pr-tasks.sh),<br/>before any seeding"]
   n13c["13c. Step 1.5 · Decide the CROSS-UNIT stack mode<br/>ONCE - between PR-N units, independent of 5-9's<br/>per-task stack choice within one unit: diamond<br/>(a PR with 2+ parents) -&gt; merge; linear AND<br/>gh-stack extension installed -&gt; native; else merge.<br/>Record a Mode: line under the plan's PR Breakdown<br/>heading - sticky for the stack's whole life"]:::state
-  n14{"14. §1.2's repo-green gate toggle answered yes?"}
+  n14{"14. §1.2's repo-green gate on?"}
   n14a["14a. Load references/full-suite-baseline.md"]:::skill
   n14b["14b. Step 1.6 · Capture the baseline: full lint +<br/>full test suite, once worktree (12b) and<br/>PR-label resolution (13b) have settled;<br/>save the log PATH + failing signatures into<br/>state.baseline (never the log content)"]:::state
   n15["15. Step 2.1 · TaskList: one entry per task,<br/>ALL PRs upfront in execution order<br/>(subjects prefixed 'PR-2 &middot;');<br/>1st in_progress, rest pending;<br/>status only"]:::state

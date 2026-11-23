@@ -36,7 +36,7 @@ It covers resolving `<pr_branch>`, the existing-branch check for a branch alread
 
 - Branch doesn't exist yet (first time through) → count `PR-N`'s parents from its PR Breakdown entry's `Depends on:` field (already open from §1.1):
 
-  - **Zero parents** (a second independent root reached after an earlier PR's batch already ran) → branch explicitly from the confirmed base branch (§1.2): `git checkout -b <pr_branch> <base-branch>`.
+  - **Zero parents** (a second independent root reached after an earlier PR's batch already ran) → branch explicitly from §1.2's base branch: `git checkout -b <pr_branch> <base-branch>`.
 
     - Never from current HEAD - HEAD may sit at an unrelated PR's tip.
 

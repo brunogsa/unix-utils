@@ -1,6 +1,6 @@
 # Batch-end - open the PR
 
-Read this only when the interview opted into a PR.
+Read this only when §1.2's draft-PR choice is on.
 On a PR-label run, the branch-record and PR-level status-marker edits live in [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md) instead, reached from that same §8.1 step whether or not a PR is also opened.
 
 **Dispatched from inside §8.1, right after its always-run push** (`batch-end-review.md`'s §8.1 step 2), before either gate runs.
@@ -49,7 +49,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
 
     - State this in the dispatch prompt explicitly: left unsaid, the agent pushes by default, since its own skill covers the whole flow.
 
-    - **`<base-branch>` is the parent PR's branch for a dependent PR; §1.2's confirmed base, with a leading `origin/` stripped, for a zero-parent PR or a plain `<task-ids>` run.**
+    - **`<base-branch>` is the parent PR's branch for a dependent PR; §1.2's base branch, with a leading `origin/` stripped, for a zero-parent PR or a plain `<task-ids>` run.**
       Read the parent's branch from its PR Breakdown entry's `Branch:` field - the fail-fast stop predicate guarantees the parent's batch-end push already wrote it.
 
       - Targeting the confirmed base instead shows the parent's commits inside this PR's diff until the parent merges.

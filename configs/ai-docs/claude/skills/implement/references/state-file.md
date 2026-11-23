@@ -32,8 +32,8 @@ Each state file has exactly this shape:
 - `start_sha` is `git rev-parse HEAD`, identical in every unit's file - the run's anchor.
 - `batch_base_sha` stays `""` until that unit starts (§3.2) - a dependent PR branches off its parent, so its base doesn't exist yet.
 - One `tasks[]` entry per task-id that unit resolved, flipped to `"in_progress"` at dispatch.
-  - `branch` / `worktree_path` are set only for a per-task worktree; `worktree`, `pr`, `repo_green_gate.wanted`, and `quality_gate.wanted` come from §1.2's answers.
-  - `quality_gate.auto_fix` is §1.2's auto-fix answer, default true, read only when `wanted` is true.
+  - `branch` / `worktree_path` are set only for a per-task worktree; `worktree`, `pr`, `repo_green_gate.wanted`, and `quality_gate.wanted` come from §1.2's chosen values.
+  - `quality_gate.auto_fix` is §1.2's auto-fix choice, default true, read only when `wanted` is true.
 
 - Populate `depends_on` from the plan's `**Depends on**:` clause `check-tasks-dag.sh` validated (§1.3), as bare id strings (`["3", "5"]`; `none` → `[]`).
   - `implement-loop-state.py` reads it to pick a DAG-eligible next task; unset, it degrades to lowest-id-first - seed it here.
@@ -41,9 +41,9 @@ Each state file has exactly this shape:
   - An id absent from this unit's `tasks[]` counts as satisfied: it belongs to an earlier PR that `pr-awareness.md`'s stop predicate requires `[Done]`.
 
 - `stack.order` is this unit's confirmed layer order (§1.2), which §3.4 advances through when `stack.wanted` is true, overriding the script's DAG-only ordering.
-  - Keeps its default until §1.2 answers `yes`.
+  - Keeps its default unless the developer explicitly asked for stacked delivery (§1.2).
 
-- `stack.refused` names the gate that forced `wanted: false` against a `yes` (`""` if none did), so batch-end can explain why.
+- `stack.refused` names the gate that forced `wanted: false` against a stacked request (`""` if none did), so batch-end can explain why.
 
 - `pr_label` is `""` on a plain run, else the `PR-N` that file belongs to.
 - §5.2/§5.4 append `attempts[]` entries as `{ "task", "n", "result", "signature", "at" }`.

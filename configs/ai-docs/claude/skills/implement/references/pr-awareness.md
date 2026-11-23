@@ -83,7 +83,7 @@ Label resolution and the checkout decision above run fresh per PR; the DAG re-ch
 
 **Stop predicate, checked after each PR's own §8 completes:** Proceed to the next PR only if every one of its tasks reached `[Done]` (none terminal-without-`[Done]`) and its whole batch end completed.
 
-Both opt-in gates count as "completed" only when the interview turned them on - a declined gate never ran, so requiring it to have passed would block every PR after the first.
+Both batch-end gates count as "completed" only when §1.2 left them on - a gate turned off never ran, so requiring it to have passed would block every PR after the first.
 
 Otherwise stop: create no next PR's branch, dispatch none of its tasks, and report the batch as it stands - the remaining PRs stay untouched.
 

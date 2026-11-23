@@ -3,7 +3,7 @@ words-budget: 1024
 ---
 # Full-suite baseline (§1.6)
 
-Detail for /implement's optional pre-flight baseline capture. Load when §1.2's single repo-green gate toggle answered yes - the same answer that also enables §8.3's batch-end gate.
+Detail for /implement's optional pre-flight baseline capture. Load when §1.2's single repo-green gate choice is on - the same choice that also enables §8.3's batch-end gate.
 
 Run once, after worktree setup (§1.4) settles - the tree being measured needs `node_modules` installed, or the baseline measures the wrong tree.
 
@@ -34,7 +34,7 @@ Fixing red here would erase the very signatures that evidence is made of.
 
 ## When skipped
 
-When §1.2's repo-green gate toggle answered no, skip this step entirely - `baseline.log_path`, `baseline.failures`, and `baseline.inventory` stay empty.
+When §1.2's repo-green gate choice is off, skip this step entirely - `baseline.log_path`, `baseline.failures`, and `baseline.inventory` stay empty.
 
 A dispatch that halts or times out leaves all three keys empty too, so treat it the same way from there.
 
