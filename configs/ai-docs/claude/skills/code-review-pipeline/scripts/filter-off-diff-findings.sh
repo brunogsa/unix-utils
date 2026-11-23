@@ -12,6 +12,10 @@
 # dropped ones go to stderr as `path:start-end - <first 80
 # chars of body>`, the shape Wave 6's drop log prints.
 #
+# A null or absent `start_line` with a non-null `line` reads as
+# `line..line` and is emitted with `start_line` set, because LLM
+# producers write null for single-line findings.
+#
 # Examples:
 #   filter-off-diff-findings "$work_dir/wave3-findings.json" \
 #     "$work_dir/commentable-lines.txt" \
@@ -49,7 +53,8 @@ partitioned=$(jq -n \
   --rawfile lines "$lines_file" '
   ($lines | split("\n") | map(select(length > 0)) | INDEX(.)) as $ok
   | ($findings[0] // [])
-  | map(. as $f
+  | map(if .start_line == null and .line != null then .start_line = .line else . end
+      | . as $f
       | .__keep = (
           ($f.start_line != null and $f.line != null)
           and all(range($f.start_line; $f.line + 1); $ok["\($f.path):\(.)"] != null)
