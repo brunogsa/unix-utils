@@ -23,6 +23,15 @@ skill-name/
     └── assets/     - files used in output (templates, icons, fonts)
 ```
 
+## Optional cap keys
+
+- [Instruction] Declare a cap only where it can be measured reliably, in the optional keys `cap-usd`, `cap-developer-minutes` and `cap-harness-minutes`, each a positive number with no unit sign.
+  - [Why] `scripts/check-skill-caps.py` fails on a cap that breaks its key's format, so no audit compares against a malformed value.
+
+  - [Example] `cap-usd` takes at most 2 decimals, and each minutes cap takes whole minutes.
+
+  - [Example] Each minutes cap sits beside `cap-developer-minutes-runs` or `cap-harness-minutes-runs`, a positive integer: the run count the cap was picked from.
+
 ## Progressive disclosure
 
 Each layer is paid on a different cadence - metadata every session, body every trigger, references only on demand - so each gets its own budget.

@@ -91,6 +91,13 @@ slice of subagent spend in usage telemetry and had no native turn cap.
   - [Why] A carve-out is a narrower permission than an outright block, so anything ambiguous about it defaults to deny.
   - [Example] The guard denies an absent `subagent_type`, a missing `tool_input.subagent_type`, an empty list, or an unparseable value -- the same posture as malformed `disallowedTools:`.
 
+- [Instruction] Declare a cap only where it can be measured reliably, in the optional keys `cap-usd`, `cap-developer-minutes` and `cap-harness-minutes`, each a positive number with no unit sign.
+  - [Why] `scripts/check-skill-caps.py` fails on a cap that breaks its key's format, so no audit compares against a malformed value.
+
+  - [Example] `cap-usd` takes at most 2 decimals, and each minutes cap takes whole minutes.
+
+  - [Example] Each minutes cap sits beside `cap-developer-minutes-runs` or `cap-harness-minutes-runs`, a positive integer: the run count the cap was picked from.
+
 `scripts/check-agent-contract.sh` extends the same fail-closed intent to build time.
 It flags an empty `allowedSubagents:` list, and flags `allowedSubagents:` declared alongside a `disallowedTools:` that still contains `Agent` -- a contradiction where the carve-out can never fire because `Agent` itself is already blocked.
 The Stop-hook coverage described above applies here too; no separate instruction to run it.
