@@ -76,9 +76,11 @@ The literal H1 `# Appendix` line is required in both docs - a boundary, not a `#
 A caller may write the plan alone - `to-plan` with no spec does exactly that.
 
 Such a plan writes `N/A - plan-only run` on its `Spec:` line, carrying each task's acceptance criteria inline in its own `## Task Details` entry.
+
 In place of the Test Design section's AC → test coverage list it writes `N/A - no spec`.
 
 It runs neither `check-ac-coverage.sh` nor `check-coverage-checklists.sh`, which each need a spec.
+
 So the semantic half of "Every AC has a test" judges the per-task fields above in place of the absent coverage list.
 
 Why the spec is droppable: every downstream consumer degrades gracefully to "no spec", while `/implement` - the one that writes code - refuses to run without a plan.
@@ -86,6 +88,7 @@ Why the spec is droppable: every downstream consumer degrades gracefully to "no 
 ### spec_<slug>.md (why / what)
 
 Captures background, goals, requirements, testable acceptance criteria and functional decisions.
+
 Owned by the user, refined collaboratively.
 
 Read `./assets/spec-template.md` when starting the spec phase, and populate it.
@@ -97,10 +100,13 @@ Technical approach and task breakdown. Generated from spec_<slug>.md (or directl
 Read `./assets/plan-template.md` when starting the plan phase, and populate it.
 
 The Task Breakdown section is populated from the artifact the `task-breakdown` skill emits.
+
 That skill owns task ordering (unblockers first, riskiest with a proof of concept next), thin contract-task extraction, and sub-step splitting.
+
 The PR Breakdown mirrors the same priority order one level up.
 
 Uses BDD/TDD by default: load the `test-driven-development` skill once per task, before implementing it.
+
 Opt out per task with `**Tests (planned)**: N/A - <reason>` inside the task - the one opt-out with a runner, which `scripts/extract-planned-tests-for-task.sh` short-circuits on.
 
 ## Self-review gates
@@ -114,12 +120,15 @@ The judged bucket routes by artifact - `spec-reviewer` over a spec, `plan-review
 Run the deterministic bucket first with `scripts/check-deterministic-gates.sh <plan> [<spec>]`, as often as needed; the judged bucket runs as few times as the caller accepts.
 
 **Read [`references/self-review-checks.md`](references/self-review-checks.md) when you run these.**
+
 It carries bucket membership, dispatch tiers, the qualitative-pass checklist, the artifact fixers, and what each check blocks.
 
 Three toggles the caller resolves *before* the plan exists and persists to `<scratchpad>/sdd_<session_id>.json`.
+
 Read the answers from that file when you reach the checks - never ask them here.
 
 A caller may also resolve none of them and run the deterministic bucket plus the two always-on judged checks.
+
 Treat all three as off in that case, and pass the runner no spec.
 
 Name the three fields exactly `traces_to_ac`, `right_sized`, and `qualitative_pass`, so writer and reader never have to guess the same key.
@@ -147,6 +156,7 @@ The formal checks run in sequence:
 | Right-sized plan | `plan-reviewer` | scope vs. request, simplest design | Toggle |
 
 No toggle removes an always-on check or the Test Design authoring requirement, including the two judged ones - "How would this break?" and the semantic half of "Every AC has a test".
+
 A no-toggle run keeps both: it drops the qualitative pass and the two toggled checks, and runs those two over whatever the plan alone carries.
 
 A toggled-off check or pass is omitted; self-review's output states what was skipped, by request or by mode, so the reviewer never wonders why.
