@@ -125,7 +125,6 @@ For an inline-thread filter on author "alice":
 ```bash
 jq --arg author "alice" '
   [.data.repository.pullRequest.reviewThreads.nodes[]
-    | select(.isResolved == false)
     | select(.comments.nodes[0].author.login == $author)
   ]' inline.json
 ```

@@ -1,6 +1,6 @@
 ---
 name: address-pr-comments
-description: "Address unresolved PR review comments end-to-end: fetch (filter by author/file) → semantic cluster → TaskList → Q&A debate → subagent plan → commit-per-cluster → batch push → AI-signed inline replies."
+description: "Address PR review comments in unresolved threads, or resolved ones it never replied to, end-to-end: fetch (filter by author/file) → semantic cluster → TaskList → Q&A debate → subagent plan → commit-per-cluster → batch push → AI-signed inline replies."
 ---
 
 # Address PR Comments
@@ -9,7 +9,9 @@ description: "Address unresolved PR review comments end-to-end: fetch (filter by
 
 `/address-pr-comments <PR#> [filters] [--auto-solve]`
 
-**`--auto-solve`:** a judge reads the PR branch's code and rules each unresolved thread you did not reply to last (`AI!` act, `none` reply with evidence, `AI?` ask you); the run addresses its rulings with no approval and aborts when your checkout is not the PR's head commit. Load [`references/auto-solve-judge.md`](references/auto-solve-judge.md) at skill start; its overrides win.
+**`--auto-solve`:** a judge reads the PR branch's code and rules each thread you did not reply to last (`AI!` act, `none` reply with evidence, `AI?` ask you). It covers unresolved threads, and resolved threads with no reply of this skill's in them.
+
+The run addresses its rulings with no approval and aborts when your checkout is not the PR's head commit. Load [`references/auto-solve-judge.md`](references/auto-solve-judge.md) at skill start; its overrides win.
 
 `<PR#>` is required. Filters are freeform; parse semantically. Recognised forms:
 
@@ -21,7 +23,11 @@ description: "Address unresolved PR review comments end-to-end: fetch (filter by
 
 **Ownership** (what `by` matches) is the author of an inline thread's **first comment** (replies never transfer it), of a top-level comment, or of a review for its summary body. Rationale: `references/reply-patterns.md`.
 
-**Self-AI gate (always applied, not a passed filter):** an item is a candidate only if unresolved, not answered by a later reply of yours, AND you (`ME`) left a marked note in it. `AI!: <msg>` is a command and `AI?: <msg>` is a question; a bare legacy `AI:` is an alias of `AI!`.
+**Self-AI gate (always applied, not a passed filter):** an item is a candidate only if it is unresolved or resolved with no reply of this skill's in it, not answered by a later reply of yours, AND you (`ME`) left a marked note in it.
+
+`AI!: <msg>` is a command and `AI?: <msg>` is a question; a bare legacy `AI:` is an alias of `AI!`.
+
+A resolved thread still counts because a reviewer, or you, may resolve it before the skill addressed its note, and only the skill's own signed reply proves it was handled. The skill still never resolves or reopens a thread.
 
 Humans read the marker as a note to your AI, and untriaged comments never get a reply. Full rule: `references/self-ai-gate.md`.
 

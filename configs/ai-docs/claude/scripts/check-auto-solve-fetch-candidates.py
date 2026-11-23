@@ -32,6 +32,12 @@ from typing import NoReturn
 # AI! or AI?, or with AI: (the colon required on the alias).
 MARKER_LINE = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?ai[!?:]", re.IGNORECASE | re.MULTILINE)
 
+# The line every address-pr-comments reply ends with, as
+# reply-patterns.md defines it. It is the only proof that a
+# resolved thread was handled, since a reviewer may resolve a
+# thread before the skill ever replied to it.
+SKILL_REPLY_SIGNATURE = "_via Claude Code (`address-pr-comments`)_"
+
 
 def fail(message) -> NoReturn:
     print(f"check-auto-solve-fetch-candidates: {message}", file=sys.stderr)
@@ -84,9 +90,15 @@ def is_kept_by_filters(first_comment, by_logins, in_paths):
     return is_owned and is_under_path
 
 
+def has_skill_reply(comments):
+    return any(SKILL_REPLY_SIGNATURE in (comment.get("body") or "") for comment in comments)
+
+
 def is_candidate(thread, me, by_logins, in_paths):
     comments = thread["comments"]["nodes"]
-    if thread["isResolved"] or not comments:
+    if not comments:
+        return False
+    if thread["isResolved"] and has_skill_reply(comments):
         return False
     if not is_kept_by_filters(comments[0], by_logins, in_paths):
         return False
@@ -109,8 +121,9 @@ def list_problems(expected_ids, candidate_ids):
 def main():
     parser = argparse.ArgumentParser(
         description="Check that the auto-solve fetch pass listed in candidates.json every "
-        "unresolved review thread not last answered by --me and holding no marked note of "
-        "--me's, after the by and in filters, and no other thread.",
+        "review thread that is unresolved, or resolved with no address-pr-comments reply in "
+        "it, not last answered by --me and holding no marked note of --me's, after the by and "
+        "in filters, and no other thread.",
     )
     parser.add_argument("--threads", required=True, type=Path,
                         help="raw gh api graphql response of the review-threads query")

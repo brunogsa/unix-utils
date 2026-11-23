@@ -42,6 +42,10 @@ CART_PATH = "src/widgets/cart.py"
 CLIENT_PATH = "src/widgets/client.py"
 DOCS_PATH = "docs/widgets/caching.md"
 
+# The line every address-pr-comments reply ends with
+# (skills/address-pr-comments/references/reply-patterns.md).
+SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments`)_"
+
 
 def _comment(author, body="Should this retry on a timeout?", created_at=BOT_REVIEW_TIME,
              path=CART_PATH):
@@ -63,6 +67,17 @@ def _thread(thread_id, comments=None, is_resolved=False):
         "isResolved": is_resolved,
         "comments": {"nodes": [_comment(BOT)] if comments is None else comments},
     }
+
+
+def _skill_replied_thread():
+    # The bot spoke after the signed reply, so "latest is mine"
+    # cannot be what leaves the thread out.
+    return [
+        _comment(BOT),
+        _comment(ME, body=f"Retries once on a timeout now.\n\n{SKILL_SIGNATURE}",
+                 created_at=ME_REPLY_TIME),
+        _comment(BOT, body="Thanks, looks right.", created_at=BOT_FOLLOW_UP_TIME),
+    ]
 
 
 def _four_bot_threads():
@@ -113,7 +128,8 @@ class TestFetchPassReport:
         assert completed.stdout == ""
 
     def test_should_fail_naming_a_candidate_the_rules_leave_out(self, tmp_path):
-        threads = [*_four_bot_threads()[:3], _thread(STATUS_THREAD, is_resolved=True)]
+        threads = [*_four_bot_threads()[:3], _thread(STATUS_THREAD, _skill_replied_thread(),
+                                                     is_resolved=True)]
 
         completed = _run(tmp_path, threads, FOUR_BOT_THREADS)
 
@@ -216,6 +232,35 @@ class TestThreadsLeftOut:
                 _comment(None, body="Agreed.", created_at=ME_REPLY_TIME),
             ]),
         ]
+
+        completed = _run(tmp_path, threads, FOUR_BOT_THREADS)
+
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+class TestResolvedThreads:
+    # A thread resolved before the skill replied still owes a
+    # ruling; only the skill's own signed reply proves a
+    # resolved thread was handled.
+    def test_should_keep_a_resolved_thread_the_skill_never_replied_to(self, tmp_path):
+        threads = [*_four_bot_threads()[:3], _thread(STATUS_THREAD, is_resolved=True)]
+
+        completed = _run(tmp_path, threads, FOUR_BOT_THREADS)
+
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+
+    def test_should_leave_out_a_resolved_thread_holding_a_skill_reply(self, tmp_path):
+        threads = [
+            *_four_bot_threads()[:3],
+            _thread(STATUS_THREAD, _skill_replied_thread(), is_resolved=True),
+        ]
+
+        completed = _run(tmp_path, threads, FOUR_BOT_THREADS[:3])
+
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+
+    def test_should_keep_an_unresolved_thread_holding_a_skill_reply(self, tmp_path):
+        threads = [*_four_bot_threads()[:3], _thread(STATUS_THREAD, _skill_replied_thread())]
 
         completed = _run(tmp_path, threads, FOUR_BOT_THREADS)
 

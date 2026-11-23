@@ -12,7 +12,7 @@ Query: `references/queries.graphql`. Invoke via:
 gh api graphql -f query='...' -F owner="$OWNER" -F repo="$REPO" -F n=<n>
 ```
 
-Keep only threads where `isResolved == false`. Flatten the comments inside.
+Keep every thread, resolved ones included, with all its comments and its `isResolved` value, so 3d can check a resolved thread for this skill's signed reply. Flatten the comments inside.
 
 ### 3b. Top-level conversation comments via REST (no resolved concept)
 
@@ -32,7 +32,7 @@ Include each review's `body` (when non-empty) plus its `state` - `state` feeds t
 
 ### 3d. Self-AI gate (always applied, before user filters)
 
-Read `~/.claude/skills/address-pr-comments/references/self-ai-gate.md` and apply its gate before 3e. It drops items that are resolved, not self-flagged, or already answered, and tags each kept marker `command` or `question`.
+Read `~/.claude/skills/address-pr-comments/references/self-ai-gate.md` and apply its gate before 3e. It drops items that are resolved with a signed reply of this skill's in them, not self-flagged, or already answered, and tags each kept marker `command` or `question`.
 
 ### 3e. Apply user filters
 

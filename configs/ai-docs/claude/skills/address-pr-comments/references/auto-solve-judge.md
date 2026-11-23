@@ -51,7 +51,7 @@ Create the run dir with `mktemp -d /tmp/address-pr-comments.XXXXXX` and persist 
 
    Then run `~/.claude/scripts/check-auto-solve-fetch-candidates.py --threads <run>/gql.json --candidates <run>/candidates.json --me <ME>`, plus the parsed `--by`/`--in` filters, and handle a non-zero exit as pass 3 does.
 
-2. **Judge.** Skip to pass 4 when `<run>/candidates.json` is `[]`. Otherwise dispatch `agent(subAgent=code-reviewer, title=Rule each unresolved PR review thread)` in the foreground, with no `model=` (it is pinned):
+2. **Judge.** Skip to pass 4 when `<run>/candidates.json` is `[]`. Otherwise dispatch `agent(subAgent=code-reviewer, title=Rule each open or unreplied PR review thread)` in the foreground, with no `model=` (it is pinned):
 
    ```
    Read ~/.claude/skills/address-pr-comments/references/auto-solve-judge.md
@@ -79,7 +79,7 @@ Create the run dir with `mktemp -d /tmp/address-pr-comments.XXXXXX` and persist 
 
 - `<run>/pr.diff` holds the output of `gh pr diff <n>`.
 
-- `<run>/candidates.json` holds a JSON list, one object per unresolved inline thread that 3e's filters keep.
+- `<run>/candidates.json` holds a JSON list, one object per inline thread that 3e's filters keep and that is unresolved, or resolved with no comment holding this skill's reply signature (`reply-patterns.md`).
   - Leave out a thread whose latest comment is by `ME`.
   - Leave out a thread holding a marked note of `ME`'s, since the user's marker wins over the judge.
 
