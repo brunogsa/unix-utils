@@ -16,7 +16,7 @@ Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comm
 
 The user is asked questions only up to step 5's debate close, which approves every commit, the push and every reply. After it, every fork is decided by a rule in the steps, so the run can finish while the user is away.
 
-With `--auto-solve` the user is asked nothing at all: a judge rules the unresolved threads, and the flag itself is the approval that step 5's close gives otherwise. The run never resolves a thread, with or without the flag.
+With `--auto-solve` the user is asked nothing at all: a judge rules the unresolved threads and the resolved ones holding no reply of this skill's, and the flag itself is the approval that step 5's close gives otherwise. The run never resolves a thread, with or without the flag.
 
 ## Pseudo-code
 
@@ -90,8 +90,9 @@ def address_pr_comments(pr, filters, auto_solve):
     if auto_solve:                                         # 10a · Step 3 under the flag
         run = mktemp_dir("/tmp/address-pr-comments.XXXXXX")  # 10a1 · persisted
         # 10a2 · fetch pass, foreground: 3a-3e, then writes items.json,
-        #        pr.diff and candidates.json (unresolved inline threads whose
-        #        latest comment is not ME's and that hold no ME marker).
+        #        pr.diff and candidates.json (inline threads, unresolved or
+        #        resolved with no signed reply of this skill's, whose latest
+        #        comment is not ME's and that hold no ME marker).
         dispatch("general-purpose · sonnet · high", pass_="fetch", run=run)
         # 10a2a · recompute the candidates from gql.json with --me and the
         #         by/in filters; name each thread missing or extra.
@@ -114,8 +115,8 @@ def address_pr_comments(pr, filters, auto_solve):
         clusters = dispatch("general-purpose · sonnet · high", pass_="cluster", run=run)
     else:
         # 11 · Step 3 - ONE subagent, general-purpose · sonnet · high, background.
-        #      Fetch, filter, cluster, rank, propose. Self-AI gate: only unresolved,
-        #      not-yet-answered items where ME left an AI!/AI?/AI: note. Per AI! it
+        #      Fetch, filter, cluster, rank, propose. Self-AI gate: only unresolved (or
+        #      resolved with no signed reply of this skill's), not-yet-answered items where ME left an AI!/AI?/AI: note. Per AI! it
         #      generalizes the note into a PR-wide Rule and sweeps every added line
         #      for Sites; per AI? it returns a Draft answer. Items dropped as already
         #      answered are listed (url + note preview), and step 5 lets the user
@@ -348,7 +349,7 @@ flowchart TD
   n10["10. Step 2: Resolve owner/repo<br/>and own gh login"]
   n10a{"10a. Step 3 &middot; --auto-solve passed?"}
   n10a1["10a1. mktemp -d /tmp/address-pr-comments.XXXXXX<br/>persist the run dir"]:::state
-  n10a2["10a2. Fetch pass: step-3 subagent, foreground<br/>3a-3e, then writes items.json, pr.diff, candidates.json<br/>(unresolved inline threads not last answered by ME, holding no ME marker)"]:::dispatch
+  n10a2["10a2. Fetch pass: step-3 subagent, foreground<br/>3a-3e, then writes items.json, pr.diff, candidates.json<br/>(inline threads unresolved, or resolved with no signed skill reply,<br/>not last answered by ME, holding no ME marker)"]:::dispatch
   n10a2a{"10a2a. check-auto-solve-fetch-candidates.py<br/>exit 0?"}
   n10a2b{"10a2b. Fetch pass already<br/>re-dispatched once?"}
   n10a2c["10a2c. Stop with the checker output<br/>nothing committed or posted"]
@@ -360,7 +361,7 @@ flowchart TD
   n10a5a1["10a5a1. Stop with the checker output<br/>nothing committed or posted"]
   n10a5b["10a5b. Re-dispatch the judge once<br/>with the checker output"]:::dispatch
   n10a6["10a6. Cluster pass: step-3 subagent, foreground<br/>each AI! ruling counts as a ME marker, tagged (judge);<br/>none and AI? threads stay out; returns the proposal block"]:::dispatch
-  n11["11. Step 3: Dispatch subagent<br/>general-purpose &middot; sonnet &middot; high<br/>background<br/><br/>Fetch, filter, cluster, rank, propose<br/>Self-AI gate: unresolved, not yet answered by a later ME reply, where ME left an AI!/AI?/AI: note<br/><br/>AI! cluster: generalizes the note into a PR-wide Rule,<br/>sweeps every added line, returns Sites (before -&gt; after previews)<br/>AI? cluster: returns a Draft answer<br/>Lists items dropped as already answered (url + note preview)<br/>Returns only the proposal block"]:::dispatch
+  n11["11. Step 3: Dispatch subagent<br/>general-purpose &middot; sonnet &middot; high<br/>background<br/><br/>Fetch, filter, cluster, rank, propose<br/>Self-AI gate: unresolved, or resolved with no signed skill reply,<br/>not yet answered by a later ME reply, where ME left an AI!/AI?/AI: note<br/><br/>AI! cluster: generalizes the note into a PR-wide Rule,<br/>sweeps every added line, returns Sites (before -&gt; after previews)<br/>AI? cluster: returns a Draft answer<br/>Lists items dropped as already answered (url + note preview)<br/>Returns only the proposal block"]:::dispatch
   n12{"12. Subagent found zero<br/>candidate comments?"}
   n12a{"12a. --auto-solve with<br/>a none ruling?"}
   n12a1["12a1. Skip steps 4-8: post the none replies (as 25d1),<br/>then print the step-10 summary"]
