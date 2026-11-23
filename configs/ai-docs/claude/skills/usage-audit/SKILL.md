@@ -214,11 +214,15 @@ Steps 2, 5, and 6 quote figures; these rules bind every one.
 
 Everything durable lives in `./usage-history/`: the per-day series in `snapshots/`, live experiments in `experiments.md`, settled ones in `experiments-archive.md`, the shipped-work denominator in `delivered-work.json`.
 
-Per-skill-invocation cost ceilings live in `targets.md`, in the same directory.
+Per-skill-invocation dollar caps live in each skill's or agent's frontmatter as `cap-usd`, and `~/.claude/scripts/skill_caps.py` is the one reader that returns them.
 
-- **Compare `by_skill`/`by_skill_marginal` cost-per-load against `targets.md` during Step 5** - a skill meaningfully over target is grounds for a new `## Proposed` entry, like any other cost signal.
+- **Compare `by_skill`/`by_skill_marginal` cost-per-load against the `cap-usd` that `skill_caps.py` returns during Step 5** - a skill over its cap is grounds for a new `## Proposed` entry, like any other cost signal.
 
-  - `audit-session` reads the same `targets.md` for its own per-session comparison - edit the targets there, never duplicate a number into this skill.
+  - A skill with no `cap-usd` has no cap, so compare nothing for it.
+
+  - A skill whose `errors` list is not empty has an invalid cap: print each error, compare nothing for that skill, and go on with the others.
+
+  - `audit-session` reads caps through the same reader - change a cap in the skill's frontmatter, never duplicate a number into this skill.
 
 There is no single baseline file: the day series is the baseline, and any two closed days compare directly.
 
