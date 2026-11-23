@@ -16,6 +16,23 @@ Run `~/.claude/scripts/check-stack-merged-forward.py <n> --repo <owner/repo> --j
 - Exit 1: walk `merge_order`, which lists every pair to merge, top of the stack first.
   - It holds every unmerged pair plus every pair below one, since each merge moves the next pair's parent.
 
+## How far to walk - layer by layer
+
+Before the first merge, find the first child in `merge_order` with fixes pending, and walk only up to and including it.
+
+- A fix is pending on a branch when any of these holds:
+  - A pending TaskList task (Scout, Task, Harness) lands its fix on that branch.
+
+  - This run's own scope still has a pending fix for the PR itself - then merge nothing yet.
+
+  - The user said more fixes are coming on that branch.
+
+- Merge up to and including that child, then end the walk; report every later pair as deferred, naming that child.
+
+- With no fix pending anywhere in the walk, merge every pair.
+
+Each pair re-validates its child (about 6 minutes on the integrator repo), so cascading after each layer's fixes pays every later pair once per layer; fixing a layer, then merging into its direct child, pays each pair once.
+
 ## Seed the TaskList
 
 Before the first merge, create one task per `merge_order` entry, in that order: `Merge forward <parent> into <child> (#<child_pr>)`.
@@ -56,5 +73,5 @@ The first of these stops the whole walk: a held worktree with local changes, a d
 Step 10's `Stack merged forward:` line becomes one line per `merge_order` pair:
 
 ```
-<parent> -> <child> (#<child_pr>) - pushed <sha> | STOPPED at <step>: <cause> [conflicts: <files>] (tree <path>) | skipped
+<parent> -> <child> (#<child_pr>) - pushed <sha> | STOPPED at <step>: <cause> [conflicts: <files>] (tree <path>) | skipped | deferred - fixes pending on <child>
 ```

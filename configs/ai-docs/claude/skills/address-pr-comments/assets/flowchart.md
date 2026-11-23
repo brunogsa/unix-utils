@@ -298,6 +298,9 @@ def address_pr_comments(pr, filters, auto_solve):
     if stack.exit == 1:                                    # 26b
         seed_tasks(stack.merge_order)                      # 26c · one task per pair
         for pair in stack.merge_order:                     # 26d · top of the stack first
+            if pending_fixes_before(pair.child):           # 26f · layer by layer
+                defer_rest(pair)                           # 26f · reported "deferred - fixes pending on <child>"
+                break
             # 26d · per stack-merge-forward.md: fetch, child's clean
             #       worktree or a temp one, merge --no-edit, validate,
             #       push (never --force), mark the pair's task done.
@@ -417,6 +420,8 @@ flowchart TD
   n26b{"26b. Step 9c &middot; check-stack-merged-forward.py<br/>--json exit code?"}
   n26c["26c. One task per merge_order pair<br/>top of the stack first"]:::state
   n26d{"26d. Next pair in<br/>merge_order?"}
+  n26f{"26f. Fix pending on the PR itself or<br/>an earlier pair's child?<br/>(TaskList task on that branch, own scope,<br/>or user said more fixes come)"}
+  n26f1["26f1. End the walk there<br/>report later pairs deferred -<br/>fixes pending on &lt;child&gt;"]:::state
   n26e{"26e. Merged, validated and pushed?<br/>per stack-merge-forward.md<br/>child's clean worktree or a temp one<br/>merge --no-edit, never --force / rebase"}:::gate
   n27["27. Step 10: Print final summary<br/>applied / sites skipped / answered / dropped /<br/>no reply (per plan) / drift commits /<br/>fix verification counts (solved / fixed after review / fix failed) /<br/>reply failures (target URL + unposted text) / open-threads link<br/>+ repo-green verdict (if it ran)<br/>+ tails report paths and top findings (if they ran)<br/>+ stack merged forward: pushed SHA / STOPPED / skipped per pair<br/>--auto-solve: (judge) tags, ruling counts, none replies posted;<br/>no thread is ever resolved"]
 
@@ -542,7 +547,10 @@ flowchart TD
   n26b -->|"exit 1"| n26c
   n26b -->|"exit 0 / 2"| n27
   n26c --> n26d
-  n26d -->|"next pair"| n26e
+  n26d -->|"next pair"| n26f
+  n26f -->|"no"| n26e
+  n26f -->|"yes"| n26f1
+  n26f1 --> n27
   n26e -->|"yes"| n26d
   n26e -->|"no"| n27
   n26d -->|"none left"| n27
