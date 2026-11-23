@@ -83,7 +83,7 @@ The `Batch-end` reminder §2.2 seeded (only when `quality_gate.wanted`) tracks t
 
 Dispatch ONE fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)`, handing it `mode: gate`, the repo's full lint + full test commands repo-wide, and the state file's `baseline.failures` + `baseline.log_path` + `baseline.inventory`.
 
-Same contract as §4 - background, its 1-hour `Monitor` cap, its `TaskStop`-on-expiry timeout path - with model omitted so the agent file's own pin applies.
+Same contract as §4 - background, its 30-minute `Monitor` cap, its `TaskStop`-on-expiry timeout path - with model omitted so the agent file's own pin applies.
 
 That dispatch increments `gate_dispatches`, never `attempts[]` - those entries are task-keyed, and a repo-green failure has no task id.
 

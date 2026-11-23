@@ -13,7 +13,7 @@ Every per-PR branch is created later, at §3.1, so this always measures the pre-
 
 Spawn one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)`, handing it `mode: baseline` plus the repo's full lint + full test commands, repo-wide - the same commands §8.3's gate runs at batch end.
 
-Same dispatch contract as §4: in the background, model omitted so the agent file's own pin applies, capped by a 1-hour `Monitor` timeout, and `TaskStop` plus §5.2's timeout path on expiry.
+Same dispatch contract as §4: in the background, model omitted so the agent file's own pin applies, capped by a 30-minute `Monitor` timeout, and `TaskStop` plus §5.2's timeout path on expiry.
 
 The runner fixes nothing in `baseline` mode - this run exists only to give §8.3's gate evidence to diff against.
 

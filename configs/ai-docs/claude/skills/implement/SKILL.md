@@ -287,7 +287,7 @@ Spawn one fresh-context `agent(subAgent=<lane>, title=Implement task <N>: <task 
 
 Model is omitted: each agent file pins its own model and the subagent-model-guard hook enforces it.
 
-Cap the dispatch with a 1-hour `Monitor` timeout (`timeout_ms: 3600000` - the tool's documented maximum).
+Cap the dispatch with a 30-minute `Monitor` timeout (`timeout_ms: 1800000` - the tool's maximum).
 
 On expiry, call `TaskStop` on the subagent - the dispatch resolves as a `timeout`, which §5.2 records and obeys like a `fail`.
 
