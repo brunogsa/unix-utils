@@ -7,6 +7,11 @@
 ## Goals and Success Metrics / KPIs
 
 ---
+## Glossary
+
+Define, one bullet each, every term a diagram or later section names that a newcomer may not know: what it is, why it exists, and where it lives. Write "None." when this spec adds no new term.
+
+---
 ## Context Diagram
 
 ---

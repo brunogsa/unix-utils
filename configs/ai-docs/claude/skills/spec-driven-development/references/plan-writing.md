@@ -78,6 +78,11 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 
 - Test Design: for a pure refactor, config edit, or similar no-behavior-change work, mark "N/A" with a short reason.
 
+## Glossary
+
+- Write the Glossary before any diagram, and define in it each term the diagrams name.
+  - Why: the developer learns the solution's abstractions from the glossary, and a diagram of undefined boxes ("pointers file", "task claims") makes them ask what each box is.
+
 ## Diagram conventions
 
 Follow `mermaid-diagrams`; lead Technical Approach and General Flow each with a diagram - faster to scan than prose.

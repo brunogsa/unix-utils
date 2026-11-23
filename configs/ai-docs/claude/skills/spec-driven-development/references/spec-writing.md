@@ -28,6 +28,11 @@ Why this change is needed - business context, pain point, or opportunity.
 
 What we want to achieve (outcomes, not implementation).
 
+## Glossary
+
+- Write the Glossary before any diagram, and define in it each term the diagrams name.
+  - Why: the developer learns the solution's abstractions from the glossary, and a diagram of undefined boxes ("pointers file", "task claims") makes them ask what each box is.
+
 ## User Stories
 
 Pattern: `As a <role>, I want <capability> so that <benefit>.` - one per bullet.
