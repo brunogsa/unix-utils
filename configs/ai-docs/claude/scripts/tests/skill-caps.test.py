@@ -10,6 +10,9 @@ Usage:
 """
 
 import importlib.util
+import json
+import subprocess
+import sys
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "skill_caps.py"
@@ -41,3 +44,23 @@ def test_usage_audit_gets_the_dollar_cap_from_the_skill_frontmatter(tmp_path):
     assert caps["auto-review"]["caps"] == {"cap-usd": 8}
     assert 9.20 > caps["auto-review"]["caps"]["cap-usd"]
     assert caps["brainstorm-why"]["caps"] == {}
+
+
+def test_audit_session_gets_the_dollar_cap_by_skill_name_from_the_command_line(tmp_path):
+    write_skill(tmp_path, "pr-review", ["cap-usd: 8"])
+    write_skill(tmp_path, "auto-review", ["cap-usd: 5"])
+
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(tmp_path), "pr-review"],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {
+        "pr-review": {
+            "path": str(tmp_path / "pr-review" / "SKILL.md"),
+            "caps": {"cap-usd": 8},
+            "errors": [],
+        }
+    }

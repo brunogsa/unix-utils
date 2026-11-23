@@ -10,6 +10,8 @@
 #   holding the file path, the caps and the errors
 # exit: 0 on success, 2 on bad input
 
+import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -65,3 +67,37 @@ def collect_caps(roots):
         for name, path in cap_files(Path(root)):
             found[name] = read_caps(path)
     return found
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(
+        description="Print each skill's and agent's caps as JSON."
+    )
+    parser.add_argument(
+        "--root",
+        action="append",
+        type=Path,
+        help="directory holding skills and agents (default: the"
+        " skills and agents directories beside this script)",
+    )
+    parser.add_argument(
+        "names", nargs="*", help="limit the output to these names"
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv):
+    args = parse_args(argv)
+    roots = args.root or [CLAUDE_DIR / "skills", CLAUDE_DIR / "agents"]
+    found = collect_caps(roots)
+    missing = [name for name in args.names if name not in found]
+    if missing:
+        print(f"unknown skill or agent: {', '.join(missing)}", file=sys.stderr)
+        return 2
+    shown = {name: found[name] for name in args.names} if args.names else found
+    print(json.dumps(shown, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
