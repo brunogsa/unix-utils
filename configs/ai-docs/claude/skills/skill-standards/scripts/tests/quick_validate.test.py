@@ -42,6 +42,34 @@ def test_accepts_disable_model_invocation_key_that_claude_code_supports(tmp_path
     assert "Skill is valid!" in result.stdout
 
 
+def test_accepts_user_invocable_key_that_claude_code_supports(tmp_path):
+    result = _validate(tmp_path, "user-invocable: false")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Skill is valid!" in result.stdout
+
+
+def test_accepts_argument_hint_key_that_claude_code_supports(tmp_path):
+    result = _validate(tmp_path, "argument-hint: [issue-number]")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Skill is valid!" in result.stdout
+
+
+def test_accepts_words_budget_override_that_check_sh_reads(tmp_path):
+    result = _validate(tmp_path, "words-budget: 2048")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Skill is valid!" in result.stdout
+
+
+def test_accepts_instructions_budget_override_that_check_sh_reads(tmp_path):
+    result = _validate(tmp_path, "instructions-budget: 64")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Skill is valid!" in result.stdout
+
+
 def test_still_rejects_an_unknown_frontmatter_key(tmp_path):
     result = _validate(tmp_path, "bogus-key: 1")
 
