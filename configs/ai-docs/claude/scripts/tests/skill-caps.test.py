@@ -64,3 +64,40 @@ def test_audit_session_gets_the_dollar_cap_by_skill_name_from_the_command_line(t
             "errors": [],
         }
     }
+
+
+def test_a_cap_in_the_wrong_format_is_reported_with_its_path_and_key_while_other_skills_still_read(tmp_path):
+    word_path = write_skill(tmp_path, "word-cap", ["cap-usd: eight"])
+    sign_path = write_skill(tmp_path, "sign-cap", ["cap-usd: $8"])
+    write_skill(tmp_path, "fractional-minutes", ["cap-developer-minutes: 30.5"])
+    write_skill(tmp_path, "thin-cents", ["cap-usd: 8.005"])
+    write_skill(tmp_path, "good-cents", ["cap-usd: 8.01"])
+    reader = load_reader()
+
+    caps = reader.collect_caps([tmp_path])
+
+    assert len(caps["word-cap"]["errors"]) == 1
+    assert str(word_path) in caps["word-cap"]["errors"][0]
+    assert "cap-usd" in caps["word-cap"]["errors"][0]
+    assert str(sign_path) in caps["sign-cap"]["errors"][0]
+    assert "cap-developer-minutes" in caps["fractional-minutes"]["errors"][0]
+    assert "cap-usd" in caps["thin-cents"]["errors"][0]
+    assert caps["word-cap"]["caps"] == {}
+    assert caps["good-cents"]["errors"] == []
+    assert caps["good-cents"]["caps"] == {"cap-usd": 8.01}
+
+
+def test_the_command_line_prints_a_bad_caps_error_and_still_prints_the_other_skills(tmp_path):
+    bad_path = write_skill(tmp_path, "word-cap", ["cap-usd: eight"])
+    write_skill(tmp_path, "auto-review", ["cap-usd: 8"])
+
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(tmp_path)],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["auto-review"]["caps"] == {"cap-usd": 8}
+    assert str(bad_path) in result.stderr
+    assert "cap-usd" in result.stderr

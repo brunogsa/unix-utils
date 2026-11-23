@@ -21,6 +21,19 @@ CLAUDE_DIR = Path(__file__).resolve().parent.parent
 USD_CAP_KEY = "cap-usd"
 CAP_KEYS = (USD_CAP_KEY, "cap-developer-minutes", "cap-harness-minutes")
 
+MINUTES_FORMAT = re.compile(r"\d+")
+USD_FORMAT = re.compile(r"\d+(\.\d{1,2})?")
+KEY_FORMAT = {
+    USD_CAP_KEY: USD_FORMAT,
+    "cap-developer-minutes": MINUTES_FORMAT,
+    "cap-harness-minutes": MINUTES_FORMAT,
+}
+EXPECTED_FORMAT = {
+    USD_CAP_KEY: "a number with at most 2 decimals and no unit sign",
+    "cap-developer-minutes": "whole minutes with no unit sign",
+    "cap-harness-minutes": "whole minutes with no unit sign",
+}
+
 FRONTMATTER_FENCE = "---"
 KEY_VALUE_LINE = re.compile(r"^([A-Za-z0-9_-]+):\s*(.*?)\s*$")
 
@@ -45,11 +58,25 @@ def parse_number(text):
     return int(number) if number.is_integer() else number
 
 
+def format_error(path, key, value):
+    return f"{path}: {key} must be {EXPECTED_FORMAT[key]}; got {value!r}"
+
+
 def read_caps(path):
     # Return the caps and errors one skill or agent declares.
+    # A malformed cap becomes an error, never an exception, so
+    # a caller can go on with the other skills.
     pairs = read_frontmatter(path)
-    caps = {key: parse_number(pairs[key]) for key in CAP_KEYS if key in pairs}
-    return {"path": str(path), "caps": caps, "errors": []}
+    caps = {}
+    errors = []
+    for key in CAP_KEYS:
+        if key not in pairs:
+            continue
+        if KEY_FORMAT[key].fullmatch(pairs[key]):
+            caps[key] = parse_number(pairs[key])
+        else:
+            errors.append(format_error(path, key, pairs[key]))
+    return {"path": str(path), "caps": caps, "errors": errors}
 
 
 def cap_files(root):
@@ -95,6 +122,9 @@ def main(argv):
         print(f"unknown skill or agent: {', '.join(missing)}", file=sys.stderr)
         return 2
     shown = {name: found[name] for name in args.names} if args.names else found
+    for entry in shown.values():
+        for error in entry["errors"]:
+            print(error, file=sys.stderr)
     print(json.dumps(shown, indent=2))
     return 0
 
