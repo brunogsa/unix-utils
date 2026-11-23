@@ -297,6 +297,10 @@ fi
 # Node packages
 npm install -g json-schema-generator
 curl -fsSL https://claude.ai/install.sh | bash
+
+# Codex CLI via npm, not the Homebrew cask:
+# npm works on macOS and Linux alike
+npm install -g @openai/codex
 npm install -g @google/gemini-cli
 npm install -g opencode-ai
 npm install -g trash-cli
