@@ -1,6 +1,6 @@
 ---
 name: plan-status-markers
-description: "Status-marker convention for a plan_<slug>.md task heading - [Doing]/[Done]/[Blocked]/[Deferred]/[Dropped]. Trigger: marking a plan task's progress, or asking what a marker means, in spec-driven-development, /implement, address-verdicts, or test-sdd"
+description: "Status-marker convention for a plan_[slug].md task heading - [Doing]/[Done]/[Blocked]/[Deferred]/[Dropped]. Trigger: marking a plan task's progress, or asking what a marker means, in spec-driven-development, /implement, address-verdicts, or test-sdd"
 user-invocable: true
 ---
 

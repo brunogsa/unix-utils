@@ -1,6 +1,6 @@
 ---
 name: implement
-description: "Execute plan_<slug>.md tasks end-to-end as fresh-context subagents, fully async. Trigger: /implement <id(s)> or natural language (\"let's implement that\", \"implement this plan\") when a plan_<slug>.md exists."
+description: "Execute plan_[slug].md tasks end-to-end as fresh-context subagents, fully async. Trigger: /implement [id(s)] or natural language (\"let's implement that\", \"implement this plan\") when a plan_[slug].md exists."
 words-budget: 4096
 ---
 

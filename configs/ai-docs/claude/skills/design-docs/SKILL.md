@@ -1,6 +1,6 @@
 ---
 name: design-docs
-description: "USE PROACTIVELY when authoring an ADR, HLD, LLD, RFC, design doc, tech design, spec_<slug>.md, plan_<slug>.md, or payload schema - routes to templates, rules, and worked examples."
+description: "USE PROACTIVELY when authoring an ADR, HLD, LLD, RFC, design doc, tech design, spec_[slug].md, plan_[slug].md, or payload schema - routes to templates, rules, and worked examples."
 user-invocable: false
 ---
 

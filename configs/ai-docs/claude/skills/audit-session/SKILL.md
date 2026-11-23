@@ -1,6 +1,6 @@
 ---
 name: audit-session
-description: "Audit one Claude Code session's time, money, work done, and status, and render a self-contained audit_session-<sid>.html. Defaults to the current session; takes an optional [sid] to audit a different, e.g. finished, session."
+description: "Audit one Claude Code session's time, money, work done, and status, and render a self-contained audit_session-[sid].html. Defaults to the current session; takes an optional [sid] to audit a different, e.g. finished, session."
 user-invocable: true
 ---
 
