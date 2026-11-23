@@ -1,7 +1,6 @@
 ---
 name: refactor
 description: "USE for an end-of-branch refactoring sweep over unpushed/uncommitted changes - dispatches the code-reviewer agent to write a report the user applies later. Triggers: 'refactor this', 'clean up', /refactor, or another skill's dispatch."
-disable-model-invocation: false
 ---
 
 # Simplify Unpushed & Uncommitted Code

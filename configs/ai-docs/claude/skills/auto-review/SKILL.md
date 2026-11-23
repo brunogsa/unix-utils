@@ -1,7 +1,6 @@
 ---
 name: auto-review
 description: "USE for code review on a local branch (no PR URL - use /pr-review). Triggers: 'review this branch' / 'audit my changes' / /auto-review."
-disable-model-invocation: false
 ---
 
 # Auto Review

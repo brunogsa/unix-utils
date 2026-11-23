@@ -1,7 +1,6 @@
 ---
 name: improve-from-user
 description: "Mine current session, a PR's comments, AI!/AI?/AI: comments you left in files, your [AI!] picks and notes in verdict files, or a feedback file address-ai-comments wrote, for CLAUDE.md / skill updates."
-disable-model-invocation: false
 ---
 
 # Improve from User

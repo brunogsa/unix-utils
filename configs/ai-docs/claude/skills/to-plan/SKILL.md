@@ -15,7 +15,7 @@ Why: the skill that produced a finding owns persisting it, so a `to-plan` that h
 
 The document conventions - naming, template, self-review gates - live in the `spec-driven-development` library.
 
-Read it by path (`~/.claude/skills/spec-driven-development/SKILL.md`), never via the Skill tool; its `disable-model-invocation: true` keeps it out of the skill listing.
+Read it by path (`~/.claude/skills/spec-driven-development/SKILL.md`); it is a library with no procedure to run, so the Skill tool adds nothing over reading the file.
 
 ## Usage
 

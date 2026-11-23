@@ -1,7 +1,6 @@
 ---
 name: brainstorm-why
 description: "Interview the user on the why/what (business and product framing, never the how), then offer to-spec. USE when user says 'brainstorm', or asks to scope, frame, or define what to build. Writes no documents. Never for code, bug fixes, or review."
-disable-model-invocation: false
 ---
 
 # Brainstorm Why

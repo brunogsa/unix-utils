@@ -1,7 +1,6 @@
 ---
 name: task-breakdown
 description: "Break a body of work into a prioritized, dependency-aware task breakdown, emitted as a .md artifact in the loader's scratchpad. USE when breaking work into tasks/subtasks, prioritizing or sequencing a backlog, or planning parallel work."
-disable-model-invocation: false
 ---
 
 # Task Breakdown

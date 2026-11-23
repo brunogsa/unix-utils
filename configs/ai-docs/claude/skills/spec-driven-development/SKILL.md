@@ -1,7 +1,6 @@
 ---
 name: spec-driven-development
-description: "Self-review gates and living-doc conventions for spec_<slug>.md/plan_<slug>.md, run before a human reviews the plan. Read by path from to-spec, to-plan, design-docs, plan-writing - never model-invoked; run /brainstorm-why to produce them."
-disable-model-invocation: true
+description: "Self-review gates and living-doc conventions for spec_<slug>.md/plan_<slug>.md, run before a human reviews the plan. Read by path from to-spec, to-plan, design-docs, plan-writing; run /brainstorm-why to produce them."
 ---
 
 # Spec-Driven Development
@@ -17,9 +16,6 @@ The procedure producing them - interview, spec, plan, self-review, handoff - liv
 Why the split: `/implement`, `/auto-review`, `/create-pr` consume these docs without authoring one, so the authoring flow is dead weight in their context.
 
 **Callers reach this file by path, not by the Skill tool** - `Read ~/.claude/skills/spec-driven-development/SKILL.md`.
-
-`disable-model-invocation: true` keeps a library nothing auto-triggers off the model's skill listing.
-
 ## Documents
 
 Two living documents in CWD. Templates live in `assets/`, populated from the user's input.

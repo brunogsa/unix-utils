@@ -1,7 +1,6 @@
 ---
 name: address-verdicts
 description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place; no args applies [AI!]-marked ones. Triggers: /address-verdicts, 'address the verdicts', 'apply the [AI!] findings', 'apply the review findings', 'work through the refactor verdict'."
-disable-model-invocation: false
 ---
 
 ## Usage

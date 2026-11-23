@@ -1,7 +1,6 @@
 ---
 name: brainstorm-how
 description: "Interview the user on the how (architecture, approach, alternatives, risks) for a settled problem, before a plan. USE on 'brainstorm how', 'brainstorm the HOW', 'how should we fix/build this'. Then offer to-plan. Not for why/what, code, review."
-disable-model-invocation: false
 ---
 
 # Brainstorm How

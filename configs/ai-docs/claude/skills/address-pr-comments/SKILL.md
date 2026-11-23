@@ -1,7 +1,6 @@
 ---
 name: address-pr-comments
 description: "Address unresolved PR review comments end-to-end: fetch (filter by author/file) → semantic cluster → TaskList → Q&A debate → subagent plan → commit-per-cluster → batch push → AI-signed inline replies."
-disable-model-invocation: false
 ---
 
 # Address PR Comments

@@ -2,7 +2,6 @@
 name: gh-answer-claude-mentions
 description: "Answer PR review comments addressed to Claude. Drafts replies to unresolved @claude mentions on a PR."
 user-invocable: true
-disable-model-invocation: true
 ---
 
 # Answer PR Comments as Claude
