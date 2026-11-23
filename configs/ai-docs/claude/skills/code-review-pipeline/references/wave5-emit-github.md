@@ -83,7 +83,20 @@ Read this only in **github mode**; local mode uses [`wave5-emit-local.md`](wave5
 
    - A submitted review can't be put back to pending via the API (only its individual comments can be deleted, one by one, via `DELETE /repos/{owner}/{repo}/pulls/comments/{comment_id}`).
 
-   - Also re-fetch `.../reviews/"$review_id"/comments` and confirm the comment count and line numbers match `review-payload.json` exactly - an unexpected extra comment or mismatched count is the same signal as an unexpected state.
+   - Also re-fetch `.../reviews/"$review_id"/comments` and confirm its comment count equals the length of `comments[]` in `review-payload.json`.
+
+  - Confirm the sorted `(path, body)` pairs match the payload exactly; an extra, missing or altered comment is the same signal as an unexpected state:
+
+  ```bash
+  url=repos/"$repo"/pulls/"$pr_number"/reviews/"$review_id"/comments
+  want=$(jq -c '[.comments[] | [.path, .body]] | sort' review-payload.json)
+  got=$(gh api "$url" --paginate --jq '.[] | [.path, .body]' | jq -sc 'sort')
+  [ "$want" = "$got" ] && echo match || echo MISMATCH
+  ```
+
+  - Why not lines: GitHub returns `line`, `original_line` and `start_line` as `null` for a pending review's comments, so they cannot be compared before submit.
+
+  - A wrong anchor would already have failed the POST with a 422.
 
    - **If either check comes back wrong, stop: don't declare success** - report the actual state (or the mismatch) to the user.
      - Never call anything that submits a review (no `event` field on the POST, no follow-up call to `.../reviews/{id}/events`, no `gh pr review --comment/--approve/--request-changes`).
