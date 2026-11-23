@@ -39,7 +39,7 @@ TEMPLATE LEGEND - drop every HTML comment, this one included. Keep headings and 
 
 Snapshot gerado sobre o commit [`{SHORT_SHA}`]({COMMIT_URL}).
 
-<!-- STACK BLOCK: only when the base branch is not the default branch. Omit it otherwise. Keep one goal line, chosen as for the business goal. -->
+<!-- STACK BLOCK: include it whenever the caller passes a `stack.md`, since a PR is stacked when it has a parent or a child PR, whatever its base. Omit it when the caller says "not stacked". Keep one goal line, chosen as for the business goal. -->
 
 **Pilha de PRs.** {STACK_GOAL} ([fonte]({STACK_GOAL_URL}))
 
