@@ -14,6 +14,7 @@ import importlib
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -200,7 +201,67 @@ def test_should_keep_the_number_of_records_with_no_duplicate_pr_record_when_the_
     assert counts_after == counts_before
 
 
-PUBLIC_REPO_NAMES = ("example-repo", "example-api", "example-web")
+SLOW_CAPTURE_RUN = """
+import sys, time
+from pathlib import Path
+sys.path.insert(0, {scripts_dir!r})
+import learning_store
+pr_url, folder, secret, slow_flag = sys.argv[1:5]
+learning_store.SECRET_PATH = Path(secret)
+if slow_flag != "-":
+    real_replace = learning_store.replace_whole_file
+    def slow_replace(path, text):
+        Path(slow_flag).write_text("inside")
+        time.sleep(2)
+        real_replace(path, text)
+    learning_store.replace_whole_file = slow_replace
+ran = learning_store.capture(
+    folder=folder, prs=[{{"pr_url": pr_url, "counts": {{"escapes": 1}}}}])
+print("ran" if ran else "skipped")
+"""
+FIRST_PR_URL = "https://github.com/example-org/example-repo/pull/101"
+SECOND_PR_URL = "https://github.com/example-org/example-repo/pull/102"
+WAIT_FOR_FLAG_SECONDS = 30
+
+
+def start_capture(pr_url, folder, secret_path, slow_flag):
+    code = SLOW_CAPTURE_RUN.format(scripts_dir=str(SCRIPTS_DIR))
+    return subprocess.Popen(
+        [sys.executable, "-c", code, pr_url, str(folder), str(secret_path), str(slow_flag)],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+
+
+def wait_for_file(path):
+    for _ in range(WAIT_FOR_FLAG_SECONDS * 20):
+        if path.exists():
+            return
+        time.sleep(0.05)
+    raise AssertionError(f"{path} never appeared")
+
+
+def test_should_make_one_run_the_other_exit_without_doing_anything_and_every_id_in_the_counts_file_resolve_in_the_pointers_file_when_two_captures_start_at_once(
+    tmp_path, id_secret
+):
+    store = tmp_path / "store"
+    store.mkdir()
+    slow_flag = tmp_path / "inside.flag"
+    first = start_capture(FIRST_PR_URL, store, id_secret, slow_flag)
+    wait_for_file(slow_flag)
+
+    second = start_capture(SECOND_PR_URL, store, id_secret, "-")
+
+    assert second.communicate(timeout=60)[0].strip() == "skipped"
+    assert first.communicate(timeout=60)[0].strip() == "ran"
+    first_id = learning_store.id_for_pr(FIRST_PR_URL, id_secret.read_bytes())
+    counts = json.loads((store / "counts.json").read_text())
+    pointers = learning_store.read_pointers(store / "pointers.jsonl")
+    assert set(counts) == {first_id}
+    assert set(counts) <= set(pointers)
+
+
+PUBLIC_REPO_NAMES =("example-repo", "example-api", "example-web")
 PUBLIC_PR_NUMBER_LIMIT = 3000
 
 

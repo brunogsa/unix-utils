@@ -41,11 +41,18 @@ class StoreError(Exception):
 
 
 @contextmanager
-def locked(folder):
-    """Hold an exclusive flock on the folder's lock file."""
+def locked(folder, *, wait=True):
+    """Hold an exclusive flock on the folder's lock file and
+    yield True. When wait is False and another run holds the
+    lock, yield False at once without holding it."""
+    mode = fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB
     with open(Path(folder) / LOCK_FILE_NAME, "a") as lock_file:
-        fcntl.flock(lock_file, fcntl.LOCK_EX)
-        yield
+        try:
+            fcntl.flock(lock_file, mode)
+        except BlockingIOError:
+            yield False
+            return
+        yield True
 
 
 def replace_whole_file(path, text):
@@ -165,25 +172,42 @@ def capture(*, folder, prs):
     folder = Path(folder)
     counts_path = folder / COUNTS_FILE_NAME
     pointers_path = folder / POINTERS_FILE_NAME
-    counts = read_counts(counts_path)
-    pointers = read_pointers(pointers_path)
-    secret = read_or_create_secret(SECRET_PATH)
-    for pr in prs:
-        pr_id = id_for_pr(pr["pr_url"], secret)
-        counts.setdefault(pr_id, pr["counts"])
-        pointers[pr_id] = {"id": pr_id, "pr_url": pr["pr_url"]}
-    check_counts(counts_path, counts)
-    replace_locked(
-        pointers_path=pointers_path,
-        pointers_text="".join(json.dumps(pointers[key]) + "\n" for key in sorted(pointers)),
-        counts_path=counts_path,
-        counts_text=json.dumps(counts, sort_keys=True) + "\n",
-    )
+    with locked(folder, wait=False) as is_lock_held:
+        if not is_lock_held:
+            return False
+        counts = read_counts(counts_path)
+        pointers = read_pointers(pointers_path)
+        secret = read_or_create_secret(SECRET_PATH)
+        for pr in prs:
+            pr_id = id_for_pr(pr["pr_url"], secret)
+            counts.setdefault(pr_id, pr["counts"])
+            pointers[pr_id] = {"id": pr_id, "pr_url": pr["pr_url"]}
+        check_counts(counts_path, counts)
+        replace_files(
+            pointers_path=pointers_path,
+            pointers_text="".join(
+                json.dumps(pointers[key]) + "\n" for key in sorted(pointers)
+            ),
+            counts_path=counts_path,
+            counts_text=json.dumps(counts, sort_keys=True) + "\n",
+        )
+    return True
+
+
+def replace_files(*, pointers_path, pointers_text, counts_path, counts_text):
+    """Replace the pointers file, then the counts file; the
+    caller holds the store lock."""
+    replace_whole_file(pointers_path, pointers_text)
+    replace_whole_file(counts_path, counts_text)
 
 
 def replace_locked(*, pointers_path, pointers_text, counts_path, counts_text):
     """Replace the pointers file, then the counts file, under
-    the store lock."""
+    the store lock, waiting for it when another run holds it."""
     with locked(Path(pointers_path).parent):
-        replace_whole_file(pointers_path, pointers_text)
-        replace_whole_file(counts_path, counts_text)
+        replace_files(
+            pointers_path=pointers_path,
+            pointers_text=pointers_text,
+            counts_path=counts_path,
+            counts_text=counts_text,
+        )
