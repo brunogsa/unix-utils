@@ -347,6 +347,15 @@
         ]
       },
       {
+        "matcher": "startup|clear|resume|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/claude-capture-staleness-hook.py"
+          }
+        ]
+      },
+      {
         "matcher": "compact",
         "hooks": [
           {
