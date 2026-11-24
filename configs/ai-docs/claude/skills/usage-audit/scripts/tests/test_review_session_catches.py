@@ -43,9 +43,9 @@ def reviewed_run():
         parse_ts("2026-11-10T13:00:00Z"), REVIEW_DONE_AT, True, REVIEW_DONE_AT)
 
 
-def catch(changes_behavior, names_stated_requirement=False):
+def catch(changes_behavior, names_stated_requirement=False, at=CATCH_AT):
     return {
-        "at": CATCH_AT,
+        "at": at,
         "changes_behavior": changes_behavior,
         "names_stated_requirement": names_stated_requirement,
     }
@@ -71,6 +71,17 @@ class ReviewSessionCatchesTest(unittest.TestCase):
 
         self.assertEqual(counts["escapes"], 0)
         self.assertEqual(counts["style_suggestions"], 1)
+
+    def test_should_not_count_it_as_an_escape_if_a_correction_happens_before_the_ai_review_said_done_or_after_the_merge(self):
+        while_review_ran = parse_ts("2026-11-10T13:30:00Z")
+        after_merge = parse_ts("2026-11-10T17:00:00Z")
+
+        counts = review_session_catches.count_catches(
+            [catch(changes_behavior=True, at=while_review_ran),
+             catch(changes_behavior=True, at=after_merge)],
+            [reviewed_run()], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 0)
 
 
 if __name__ == "__main__":
