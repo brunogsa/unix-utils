@@ -208,3 +208,22 @@ def test_prunes_every_folder_passed_to_prune_runtime_py(tmp_path):
     assert not stale_watch_state.exists()
     assert not stale_review_lock.exists()
     assert fresh_review_lock.exists()
+
+
+def test_exits_0_from_prune_runtime_py_and_names_the_file_on_stderr_when_a_delete_fails(tmp_path):
+    state_folder = tmp_path / "watch-pr" / "state"
+    stuck_state = write_file_aged(state_folder, "pr-101.json", days_old=60)
+    state_folder.chmod(0o500)
+
+    try:
+        result = subprocess.run(
+            [sys.executable, str(PRUNE_RUNTIME_PATH), str(state_folder)],
+            capture_output=True,
+            text=True,
+        )
+    finally:
+        state_folder.chmod(0o700)
+
+    assert result.returncode == 0
+    assert str(stuck_state) in result.stderr
+    assert stuck_state.exists()
