@@ -905,12 +905,12 @@ def run_capture(*, repos, stores, readers, now=None):
         github_source(repo) for repo in repos
         if github_source(repo) in failed_sources
         and github_source(repo) not in last_success]
-    write_last_success(
-        stores.pointers_folder,
-        {**dict.fromkeys(never_read_sources), **last_success,
-         **dict.fromkeys(
-            [source for source in read_sources
-             if source not in unread_sources], now)})
+    newly_read_sources = [
+        source for source in read_sources if source not in unread_sources]
+    updated_success = dict.fromkeys(never_read_sources)
+    updated_success.update(last_success)
+    updated_success.update(dict.fromkeys(newly_read_sources, now))
+    write_last_success(stores.pointers_folder, updated_success)
     result = CaptureResult(failures=failures, warnings=capture_warnings)
     if failures or capture_warnings:
         append_capture_log(learning_folder, result.message, now)
