@@ -368,5 +368,38 @@ class InvalidMarkerTest(unittest.TestCase):
         self.assertIn("invalid suggestions 0", self._block(text, "pr-later03"))
 
 
+class BackfilledReviewTest(unittest.TestCase):
+    SUBMITTED_AT = "2026-09-10T14:00:00Z"
+
+    def test_should_show_its_minutes_and_money_as_unavailable_and_key_its_period_on_the_submit_time_when_a_backfilled_pr_review_review_has_no_transcript(self):
+        run = report.SkillRun(
+            skill="pr-review",
+            developer_minutes=None,
+            harness_minutes=None,
+            money_usd=None,
+            submitted_at=self.SUBMITTED_AT,
+        )
+        record = _record(
+            [run],
+            escapes=1,
+            skill_escapes={"pr-review": [self.SUBMITTED_AT]},
+        )
+
+        text = report.render_report(
+            [record], CAPS, change_date="2026-09-15"
+        )
+
+        block = text.split(f"PR {PR_ID}")[1].split("\nescape rate")[0]
+        self.assertIn("pr-review: developer minutes unavailable", block)
+        self.assertIn("harness minutes unavailable", block)
+        self.assertIn("money unavailable", block)
+        self.assertIn(
+            "pr-review before 2026-09-15: escape rate 1/1 (100%)", text
+        )
+        self.assertIn(
+            "pr-review on or after 2026-09-15: escape rate 0/0 (n/a)", text
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

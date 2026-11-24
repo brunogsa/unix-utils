@@ -17,7 +17,9 @@ Record shape (any field may be None, and None renders as
   escape]}, one entry per escape. None renders the rates
   as "unavailable".
 - SkillRun: skill, developer_minutes, harness_minutes,
-  money_usd, ended_at. Minutes are floats (seconds as a
+  money_usd, ended_at, submitted_at (the GitHub submit time of
+  a backfilled review with no transcript; it stands in for
+  ended_at as the period key). Minutes are floats (seconds as a
   fraction), so a run of 30:01 is 30 + 1/60.
 - ended_at and the change date are ISO strings or datetimes,
   read as UTC (a naive value is UTC).
@@ -71,8 +73,9 @@ SkillRun = namedtuple(
         "harness_minutes",
         "money_usd",
         "ended_at",
+        "submitted_at",
     ],
-    defaults=[None],
+    defaults=[None, None],
 )
 
 Gaps = namedtuple(
@@ -262,7 +265,9 @@ def _rate_line(skill, records):
 
 
 def _run_end(run):
-    return None if run.ended_at is None else _utc(run.ended_at)
+    """A transcript-less run has only its GitHub submit time."""
+    end = run.ended_at or run.submitted_at
+    return None if end is None else _utc(end)
 
 
 def _period_runs(records, skill, in_period):
