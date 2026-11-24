@@ -11,6 +11,7 @@ Usage:
 import importlib.util
 import unittest
 from pathlib import Path
+from typing import Any
 
 SCRIPTS = Path(__file__).parent.parent
 
@@ -37,7 +38,7 @@ CAPS = {
 
 
 def _record(runs, **overrides):
-    fields = dict(
+    fields: dict[str, Any] = dict(
         pr_id=PR_ID,
         merged_at=MERGED_AT,
         escapes=2,
@@ -241,6 +242,25 @@ class ChangeDateSplitTest(unittest.TestCase):
         )
         self.assertIn(
             "auto-review on or after 2026-12-01: escape rate 0/0 (n/a)", text
+        )
+
+    def test_should_count_the_pr_in_both_periods_denominators_when_a_pr_has_runs_of_one_skill_ending_in_both_periods(self):
+        record = _record(
+            [
+                _run(ended_at="2026-11-29T12:00:00Z"),
+                _run(ended_at="2026-12-02T12:00:00Z"),
+            ],
+            escapes=0,
+            skill_escapes={"auto-review": []},
+        )
+
+        text = report.render_report([record], CAPS, change_date=CHANGE_DATE)
+
+        self.assertIn(
+            "auto-review before 2026-12-01: escape rate 0/1 (0%)", text
+        )
+        self.assertIn(
+            "auto-review on or after 2026-12-01: escape rate 0/1 (0%)", text
         )
 
 
