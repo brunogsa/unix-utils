@@ -210,6 +210,30 @@ Steps 2, 5, and 6 quote figures; these rules bind every one.
 
   - Subscription coverage and corporate rates change absolute dollars, not proportions.
 
+## Review-skill measures report
+
+A separate report on the review skills' escape counts, outside the run order above. It adds no step; Steps 0-7 stay as they are.
+
+```bash
+$S/claude-usage-report.py --review-measures [--change-date YYYY-MM-DD] > <scratchpad>/review-measures.txt 2>&1; echo "exit: $?"; tail -60 <scratchpad>/review-measures.txt
+```
+
+- `--change-date` is a UTC date; with it, each skill's rates and percentiles also read before and after that date.
+
+- **The mode runs the capture first**, so every read starts from current stores.
+
+  - A non-zero exit after a printed report means a source could not be read. The capture message at the top names which PRs were not read.
+
+- **Read `unavailable` as "the stores do not hold this measure", never as zero.**
+
+  - The counts file carries only escapes, no-review-run catches, merge date, lost flag and repo.
+
+  - So these all print `unavailable`: style suggestions, invalid suggestions, unreviewed-code bugs, in-session-correction escapes, per-skill escape rates, money and unlinked runs.
+
+- **On a fresh clone there is no pointers file**, so PRs show as opaque ids and carry no runs.
+
+  - With no runs attached, no cap breach can show for those PRs.
+
 ## Context: the history and the repertoire
 
 Everything durable lives in `./usage-history/`: the per-day series in `snapshots/`, live experiments in `experiments.md`, settled ones in `experiments-archive.md`, the shipped-work denominator in `delivered-work.json`.

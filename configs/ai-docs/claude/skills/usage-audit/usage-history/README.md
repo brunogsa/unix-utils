@@ -33,6 +33,12 @@ Committed, durable record of Claude Code usage - the memory the `usage-audit` sk
 
   - The window is what distinguishes *nothing shipped* from *nothing was looked at*. Reading coverage from the last delivering day would call every quiet weekend a stale file.
 
+- `review-counts.json` - the per-PR counts file written by `../scripts/capture-review-measures.py` and read by `../scripts/claude-usage-report.py --review-measures`.
+
+  - It keeps no PR URL or title, only opaque ids. The gitignored `../review-pointers/` folder maps them back to PRs on this machine.
+
+  - The counts are committed because they outlive the transcripts Claude Code prunes, while the pointers stay local because they name work repos.
+
 - `viewer.html` - **generated and gitignored**. Build it with `../scripts/build-usage-viewer.py --open`.
 
   - An interactive chart of the series across 21 metrics. Click a day to drill in, a second to compare; config commits are marked on the day they landed.
