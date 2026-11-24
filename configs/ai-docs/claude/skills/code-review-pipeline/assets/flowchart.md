@@ -35,8 +35,13 @@ def code_review_pipeline(arg):   # runs inside the code-reviewer orchestrator
     mode, target, language = parse_input_header(arg)          # 3
     load_skill("review-principles.md", "review-checklists.md")   # 4 · grounds every wave
 
-    if mode == "github" and (pr_closed_or_merged() or prior_review_found()):   # 5 · Wave 0
-        return abort("PR closed/merged, or a prior review exists")             # 5a
+    if mode == "github" and pr_closed_or_merged():                             # 5 · Wave 0
+        return abort("PR closed/merged")                                       # 5a
+    if mode == "github" and prior_review_found():                              # 5 · Wave 0
+        if caller == "pr-review":
+            print("prior review detected, running a re-review")                # 5b · goes on
+        else:
+            return abort("prior review detected")                              # 5a
 
     # 6 · Wave 1 · context prep: mode decides the path
     work_dir = create_work_dir()   # an existing dir is moved aside, never rm -rf'd
@@ -175,7 +180,8 @@ flowchart TD
   n4["4. Load review-principles.md<br/>+ review-checklists.md<br/>(grounds every wave)"]:::skill
 
   n5{"5. Wave 0 (github-only): PR closed/merged,<br/>or prior review detected?"}
-  n5a(["5a. Abort: PR closed/merged<br/>or prior review found"])
+  n5a(["5a. Abort: PR closed/merged,<br/>or prior review found (non-pr-review caller)"])
+  n5b["5b. /pr-review caller, prior review:<br/>print notice, go on as a re-review"]
 
   n6{"6. Wave 1: context prep -- Mode?<br/>(an existing work dir is moved aside)"}
 
@@ -242,7 +248,9 @@ flowchart TD
   n3 --> n4
   n4 --> n5
 
-  n5 -->|"yes (github)"| n5a
+  n5 -->|"closed/merged, or prior review (other caller)"| n5a
+  n5 -->|"prior review, /pr-review caller"| n5b
+  n5b --> n6
   n5 -->|"no (github) / no-op (local)"| n6
 
   n6 -->|"github"| n6a

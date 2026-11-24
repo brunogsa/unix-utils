@@ -11,7 +11,11 @@ Both guards below are github-only; `Mode: local` never reads this file (Wave 0 i
     --jq '[.[] | select(.body | test("gerado por IA, revisado pelo usuário|comentário gerado automaticamente por IA"))] | length')
   ```
 
-  If `prior_count > 0`, print `abort: prior review detected` and stop.
+  If `prior_count > 0`, the caller decides:
+
+  - `/pr-review` prints `prior review detected, running a re-review` and goes on; its re-review rules in `pr-review/SKILL.md` keep the run from duplicating comments.
+
+  - Any other caller prints `abort: prior review detected` and stops.
 
   - Every inline comment this pipeline posts carries the Wave 5 signature, so any match means a run already reviewed this PR.
   - The pattern matches the prior signature text too, catching PRs reviewed before that text changed.
