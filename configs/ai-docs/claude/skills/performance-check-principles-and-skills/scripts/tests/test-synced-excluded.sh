@@ -123,9 +123,39 @@ it_should_exclude_the_synced_skill_md_from_the_density_total() {
     rm -rf "$d"
 }
 
+# The synced fixture plus two git-ignored folders: a whole
+# skill dir, and a runtime folder inside the authored skill.
+# Each holds files that would be counted (a SKILL.md, an
+# over-cap reference, a line over the density cap).
+new_ignored_fixture() {
+    local d
+    d=$(new_fixture)
+    local long_line; long_line=$(printf 'x%.0s' $(seq 1 260))
+    mkdir -p "$d/skills/ignored-skill/references" "$d/skills/real-skill/learning-store/references"
+    printf -- '---\nname: ignored-skill\ndescription: "Ignored."\n---\n\n- [Instruction] %s\n' "$long_line" \
+        > "$d/skills/ignored-skill/SKILL.md"
+    { printf 'word %.0s' $(seq 1 1100); printf '\n'; } > "$d/skills/ignored-skill/references/huge.md"
+    { printf 'word %.0s' $(seq 1 1100); printf '\n'; } > "$d/skills/real-skill/learning-store/references/huge.md"
+    printf 'skills/ignored-skill/\nskills/real-skill/learning-store/\n' > "$d/.gitignore"
+    git -C "$d" init -q
+    echo "$d"
+}
+
+it_should_never_measure_a_file_inside_a_gitignored_folder_under_skills() {
+    echo "it_should_never_measure_a_file_inside_a_gitignored_folder_under_skills"
+    local d; d=$(new_ignored_fixture)
+    local row; row=$(run_skill_count_row "$d")
+    assert_eq "skill count is 1 (the ignored skill dir is not counted)" "1" "$(echo "$row" | awk -F'|' '{gsub(/ /,"",$3); print $3}')"
+    row=$(run_bundled_row "$d")
+    assert_eq "bundled denominator holds only the tracked reference" "0 of 1" "$(echo "$row" | awk -F'|' '{gsub(/^ +| +$/,"",$3); print $3}')"
+    assert_eq "density total is 0 once ignored folders are skipped" "Total violations: 0 (OK)" "$(run_density_total "$d")"
+    rm -rf "$d"
+}
+
 it_should_count_only_the_authored_skill_not_the_synced_bucket
 it_should_drop_the_synced_file_from_the_bundled_denominator
 it_should_exclude_the_synced_skill_md_from_the_density_total
+it_should_never_measure_a_file_inside_a_gitignored_folder_under_skills
 
 echo
 echo "$passed passed, $failed failed"

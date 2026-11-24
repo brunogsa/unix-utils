@@ -190,6 +190,11 @@ fi
 # mode (this repo's own skills/ tree) prunes it too.
 SYNCED_DIR="$SKILLS_DIR/synced"
 
+# Reads paths on stdin, prints those outside any gitignored
+# folder: no file inside a gitignored folder under skills/
+# (learning store, run values, watch clones) is measured.
+IGNORED_PATH_FILTER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../scripts/filter-git-ignored.py"
+
 # The agent-contract row always targets the canonical
 # installed agents dir, never $1 or the no-arg default
 # above - the contract is about this config repo, not
@@ -439,7 +444,7 @@ fi
 # directory itself at maxdepth 1 - a "/*" glob here would
 # no-op, since synced/ is the entry being listed, not a
 # descendant of one.
-skill_count=$(find -L "$SKILLS_DIR" -maxdepth 1 -mindepth 1 -type d ! -path "$SYNCED_DIR" ! -name .trash | wc -l | tr -d ' ')
+skill_count=$(find -L "$SKILLS_DIR" -maxdepth 1 -mindepth 1 -type d ! -path "$SYNCED_DIR" ! -name .trash | python3 "$IGNORED_PATH_FILTER" | wc -l | tr -d ' ')
 
 skill_overages=""
 skill_size_over=0
@@ -472,7 +477,7 @@ excluded_standards_rows=""
 # Any skill, not just *-standards.
 skill_instr_overages=""
 skill_instr_over=0
-for f in "$SKILLS_DIR"/*/SKILL.md; do
+while IFS= read -r f; do
     [ -f "$f" ] || continue
     name=$(basename "$(dirname "$f")")
     lines=$(grep -c '\S' "$f" || true)
@@ -594,7 +599,7 @@ for f in "$SKILLS_DIR"/*/SKILL.md; do
             fi
             ;;
     esac
-done
+done < <(printf '%s\n' "$SKILLS_DIR"/*/SKILL.md | python3 "$IGNORED_PATH_FILTER")
 
 # Bundled resources (references/ + assets/) - same fixed
 # pair of budgets per file.
@@ -650,7 +655,7 @@ while IFS= read -r bf; do
         bundled_overages+=$'\n'"- $rel:$b_issues"
         bundled_over=$((bundled_over + 1))
     fi
-done < <(find -L "$SKILLS_DIR" -type f ! -path "$SYNCED_DIR/*" ! -path "*/.trash/*" \( -path "*/references/*.md" -o -path "*/assets/*.md" \) | sort)
+done < <(find -L "$SKILLS_DIR" -type f ! -path "$SYNCED_DIR/*" ! -path "*/.trash/*" \( -path "*/references/*.md" -o -path "*/assets/*.md" \) | python3 "$IGNORED_PATH_FILTER" | sort)
 
 # Agent-contract measurement - always the canonical dir
 # resolved above, never $SKILLS_DIR or $1.
@@ -845,7 +850,7 @@ if [ -x "$density_script" ]; then
     density_targets=()
     [ "$has_claude_md" -eq 1 ] && density_targets+=("$CLAUDE_MD")
     while IFS= read -r f; do density_targets+=("$f"); done < <(
-        find -L "$SKILLS_DIR" -type f ! -path "$SYNCED_DIR/*" ! -path "*/.trash/*" \( -name "SKILL.md" -o -path "*/references/*.md" -o -path "*/assets/*.md" \) | sort
+        find -L "$SKILLS_DIR" -type f ! -path "$SYNCED_DIR/*" ! -path "*/.trash/*" \( -name "SKILL.md" -o -path "*/references/*.md" -o -path "*/assets/*.md" \) | python3 "$IGNORED_PATH_FILTER" | sort
     )
     while IFS= read -r f; do density_targets+=("$f"); done < <(
         find "$CANONICAL_AGENTS_DIR" -maxdepth 1 -type f -name '*.md' | sort
