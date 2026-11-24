@@ -12,11 +12,19 @@ from usage_report_core import (
 
 IDLE_GAP_MINUTES = 30
 SECONDS_PER_MINUTE = 60
+BACKGROUND_NOTICE_PREFIX = "<task-notification"
 RUN_VALUES_FILE_NAME = "run-values.json"
 STORE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 
 Minutes = namedtuple("Minutes", "developer harness")
 Run = namedtuple("Run", "start end done_marker_found catch_end", defaults=(None,))
+
+
+def is_background_notice(content):
+    """A background agent's notice: it arrives as a user record
+    but is no message the developer typed."""
+    return any(text.lstrip().startswith(BACKGROUND_NOTICE_PREFIX)
+               for text in iter_text_payloads(content))
 
 
 def turn_gaps(path, start, end):
@@ -29,6 +37,8 @@ def turn_gaps(path, start, end):
         if epoch is None or not start <= epoch <= end:
             continue
         content = (record.get("message") or {}).get("content")
+        if is_background_notice(content):
+            continue
         if record.get("type") == "assistant":
             last_turn_end = epoch
         elif record.get("type") == "user" and is_human_message(record, content):

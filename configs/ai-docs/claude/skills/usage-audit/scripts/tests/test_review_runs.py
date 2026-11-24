@@ -173,5 +173,27 @@ class ReviewRunTimeOffsetTest(unittest.TestCase):
         self.assertEqual(10, minutes.developer)
 
 
+def background_notice(clock):
+    return user_message(
+        clock, "<task-notification>\n<status>completed</status>\n</task-notification>")
+
+
+class BackgroundNoticeGapTest(unittest.TestCase):
+    def test_should_measure_the_gap_to_the_typed_message_when_a_background_agent_notice_that_starts_no_claude_turn_arrives_between_a_turn_end_and_the_developers_next_typed_message(self):
+        compaction_summary = user_message("10:23", "summary of the session")
+        compaction_summary["isCompactSummary"] = True
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("09:50", "/pr-review"),
+                assistant_message("10:00", "handed off to a background agent"),
+                background_notice("10:22"),
+                compaction_summary,
+                user_message("10:25", "what did it find"),
+            ])
+            minutes = review_runs.run_minutes(
+                path, parse_ts(at("09:50")), parse_ts(at("10:25")))
+        self.assertEqual(25, minutes.developer)
+
+
 if __name__ == "__main__":
     unittest.main()
