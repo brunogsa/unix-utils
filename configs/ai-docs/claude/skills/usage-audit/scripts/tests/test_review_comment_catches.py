@@ -115,6 +115,24 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(invalid_by_skill, {"auto-review": 1})
         self.assertEqual(counts["escapes"], 0)
 
+    def test_should_count_it_as_a_catch_against_pr_review_when_the_developer_adds_a_comment_without_the_footer_to_pr_review_s_pending_review_and_submits_it(self):
+        pending_review_posted_at_0845_submitted_at_nine = review_runs.Run(
+            parse_ts("2026-11-10T08:30:00Z"), parse_ts("2026-11-10T08:45:00Z"),
+            True, parse_ts("2026-11-10T09:00:00Z"))
+        retry_resends_accepted_order = comment(
+            "https://github.com/example/repo/pull/5#discussion_r7",
+            "2026-11-10T08:55:00Z", author_kind="developer",
+            code_pushed_at=parse_ts("2026-11-10T08:00:00Z"),
+            matches_ai_finding=False, in_pending_review=True)
+
+        counts = review_comment_catches.count_comment_catches(
+            [retry_resends_accepted_order],
+            [pending_review_posted_at_0845_submitted_at_nine], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(
+            counts["pointers"], [retry_resends_accepted_order["url"]])
+
 
 if __name__ == "__main__":
     unittest.main()

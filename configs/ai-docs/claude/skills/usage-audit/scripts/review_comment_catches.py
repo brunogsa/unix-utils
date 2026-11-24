@@ -11,10 +11,19 @@ def is_human_comment(comment):
     return comment["author_kind"] != AI_AUTHOR_KIND
 
 
+def runs_judging(comment, runs):
+    """A comment added to pr-review's pending review is judged
+    against the run's own end: the review's submit time, the
+    run's catch_end, comes after the comment was written."""
+    if not comment.get("in_pending_review", False):
+        return runs
+    return [run._replace(catch_end=run.end) for run in runs]
+
+
 def is_escaping_comment(comment, runs, merged_at):
     return (is_human_comment(comment)
             and review_session_catches.is_caught_after_review(
-                comment, runs, merged_at)
+                comment, runs_judging(comment, runs), merged_at)
             and not review_session_catches.is_undecided(comment)
             and review_session_catches.is_escape(comment))
 
