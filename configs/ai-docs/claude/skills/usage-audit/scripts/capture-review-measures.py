@@ -122,19 +122,34 @@ def machine_has_headroom():
 
 
 # The injected readers, each called with keyword arguments.
-# The first five take (repo, since), (pr), (pr), (since) and
-# (path), in the order the fields are named; is_headroom_go
-# takes nothing.
+# The first four take (repo, since), (pr), (since) and (path),
+# in the order the fields are named; is_headroom_go takes
+# nothing.
+#
+# runs_for_pr takes (pr) and returns the PR's review runs; None
+# reads them from the run values store (default_runs_for_pr).
 #
 # classify_comments takes (pr, pages) and returns the pages with
 # the judged fields filled; None means no classifier is
 # configured, and every GitHub source fails.
 Readers = namedtuple(
     "Readers",
-    "search_prs fetch_comment_pages runs_for_pr "
-    "changed_transcripts runs_in_transcript is_headroom_go "
-    "classify_comments",
-    defaults=(machine_has_headroom, None))
+    "search_prs fetch_comment_pages changed_transcripts "
+    "runs_in_transcript runs_for_pr is_headroom_go classify_comments",
+    defaults=(None, machine_has_headroom, None))
+
+
+def default_runs_for_pr(run_values_folder):
+    """The runs_for_pr reader over the run values the capture
+    saved, as review_runs.Run values. A run saved before the
+    store kept start has a start of None."""
+    def runs_for_pr(*, pr):
+        return [
+            review_runs.Run(
+                saved.get("start"), saved["end"],
+                not saved["no_done_marker"], saved["end"])
+            for saved in review_runs.pr_record(run_values_folder, pr["url"])]
+    return runs_for_pr
 
 
 def github_get(*, runner, path, sleep=time.sleep):
@@ -483,6 +498,9 @@ def run_capture(*, repos, stores, readers, now=None):
     if not readers.is_headroom_go():
         return CaptureResult(failures=[])
     now = now or datetime.now(timezone.utc)
+    if readers.runs_for_pr is None:
+        readers = readers._replace(
+            runs_for_pr=default_runs_for_pr(stores.run_values_folder))
     learning_folder = learning_folder_of(stores)
     prune_warnings = prune_learning_folder(learning_folder, now)
     last_success = read_last_success(stores.pointers_folder)

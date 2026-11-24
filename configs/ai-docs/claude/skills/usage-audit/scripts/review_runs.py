@@ -205,6 +205,7 @@ def capture_run_values(folder, pr_url, runs):
         minutes = run_minutes(transcript, run["start"], end)
         pr_runs[f"{transcript.name}:{run['skill']}"] = {
             "skill": run["skill"],
+            "start": run["start"],
             "end": end,
             "no_done_marker": not marked_run.done_marker_found,
             "developer_minutes": minutes.developer,

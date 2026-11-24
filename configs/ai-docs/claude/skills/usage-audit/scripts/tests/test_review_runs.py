@@ -274,6 +274,20 @@ class LegMarkerBeforeOwnerMarkerTest(unittest.TestCase):
         self.assertEqual(parse_ts(at("11:00")), run.end)
 
 
+class ReviewRunStartTest(unittest.TestCase):
+    def test_should_keep_the_runs_start_in_the_prs_record_so_a_later_reader_can_rebuild_the_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/auto-review"),
+                assistant_message("09:30", "report\n" + DONE_MARKER),
+            ])
+            review_runs.capture_run_values(folder, PR_URL, [{
+                "transcript": str(transcript), "skill": "auto-review",
+                "start": parse_ts(at("09:00")), "end": parse_ts(at("09:30"))}])
+            [saved_run] = review_runs.pr_record(folder, PR_URL)
+        self.assertEqual(parse_ts(at("09:00")), saved_run["start"])
+
+
 class JudgedEndReplacedByMarkerTest(unittest.TestCase):
     def test_should_replace_the_judged_end_with_the_marker_when_a_run_saved_with_a_judged_end_later_shows_its_done_marker(self):
         with tempfile.TemporaryDirectory() as folder:

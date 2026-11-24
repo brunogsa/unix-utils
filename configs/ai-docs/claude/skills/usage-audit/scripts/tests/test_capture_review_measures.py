@@ -1002,6 +1002,26 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual(1, pr_counts["escapes"])
 
 
+    def test_should_judge_a_comment_against_the_run_values_saved_in_the_stores_when_no_runs_for_pr_reader_is_injected(self):
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT, 9: RECENT},
+            comments_by_number={7: 1, 9: 1})
+        marked = self.write_marked_transcript("marked.jsonl")
+
+        self.run_capture(github, {marked: RECENT}, runs_for_pr=None)
+
+        # The transcript's run belongs to PR 7 only, so PR 9's
+        # comment follows no run and escapes nothing.
+        secret = learning_store.read_secret(self.secret_path)
+        escapes_by_id = {
+            pr_id: record["escapes"]
+            for pr_id, record in learning_store.read_counts(self.counts_path).items()}
+        self.assertEqual(
+            {learning_store.id_for_pr(pr_url(7), secret): 1,
+             learning_store.id_for_pr(pr_url(9), secret): 0},
+            escapes_by_id)
+
+
 DEVELOPER_LOGIN = "dev-login"
 HEAD_BRANCH = "feature/retry-queue"
 MERGED_AT_TEXT = "2026-11-23T16:00:00Z"
