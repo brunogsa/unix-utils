@@ -7,7 +7,9 @@
 #       [--head <ref>]
 #
 # stdin: unused
-# stdout: one "change-coupling: ..." status line per finding
+# stdout: one "change-coupling: ..." line per finding, else one
+#         "no findings" or "no usable git history" line.
+#
 # stderr: a usage message or the failing git error
 # exit: 0 checked, 2 bad input or git failure, 3 no history
 
