@@ -23,6 +23,7 @@ from collections import namedtuple
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Callable, NamedTuple
 from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -141,34 +142,42 @@ def machine_has_headroom():
         return False
 
 
-# The injected readers, each called with keyword arguments.
-# The first four take (repo, since), (pr), (since) and
-# (path, prs), in the order the fields are named; is_headroom_go
-# takes nothing. prs are the PRs the capture's searches found.
-#
-# changed_transcripts and runs_in_transcript default to None,
-# which reads the real projects folder (transcript_readers).
-#
-# runs_for_pr takes (pr) and returns the PR's review runs; None
-# reads them from the run values store (default_runs_for_pr).
-#
-# classify_comments takes (pr, pages) and returns the pages with
-# the judged fields filled; None means no classifier is
-# configured, and every GitHub source fails.
-#
-# fetch_review_submit takes (pr, run) and returns the epoch the
-# run's pr-review review was submitted, or None; None reads
-# every run as never submitted.
-#
-# is_counted_pr takes (pr) and returns whether the PR's comments
-# are counted; None counts every found PR. A PR that is not
-# counted still takes the review runs linked to it.
-Readers = namedtuple(
-    "Readers",
-    "search_prs fetch_comment_pages changed_transcripts "
-    "runs_in_transcript runs_for_pr is_headroom_go classify_comments "
-    "fetch_review_submit is_counted_pr",
-    defaults=(None, None, None, machine_has_headroom, None, None, None))
+class Readers(NamedTuple):
+    """The injected readers, each called with keyword arguments.
+    prs are the PRs the capture's searches found.
+
+    search_prs takes (repo, since); fetch_comment_pages takes
+    (pr); is_headroom_go takes nothing.
+
+    changed_transcripts takes (since) and runs_in_transcript
+    takes (path, prs); None for either reads the real projects
+    folder (transcript_readers).
+
+    runs_for_pr takes (pr) and returns the PR's review runs;
+    None reads them from the run values store
+    (default_runs_for_pr).
+
+    classify_comments takes (pr, pages) and returns the pages
+    with the judged fields filled; None means no classifier is
+    configured, and every GitHub source fails.
+
+    fetch_review_submit takes (pr, run) and returns the epoch
+    the run's pr-review review was submitted, or None; None
+    reads every run as never submitted.
+
+    is_counted_pr takes (pr) and returns whether the PR's
+    comments are counted; None counts every found PR. A PR that
+    is not counted still takes the review runs linked to it."""
+
+    search_prs: Callable
+    fetch_comment_pages: Callable
+    changed_transcripts: Callable | None = None
+    runs_in_transcript: Callable | None = None
+    runs_for_pr: Callable | None = None
+    is_headroom_go: Callable = machine_has_headroom
+    classify_comments: Callable | None = None
+    fetch_review_submit: Callable | None = None
+    is_counted_pr: Callable | None = None
 
 
 def default_runs_for_pr(run_values_folder):
