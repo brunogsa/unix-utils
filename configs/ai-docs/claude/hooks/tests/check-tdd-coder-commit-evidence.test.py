@@ -944,8 +944,8 @@ class TestColonJoinedEnvironmentWord:
     # never run the env command or the export builtin.
     @pytest.mark.parametrize(
         "command",
-        ["yarn workspace integrator-core setup:env", "yarn setup:env"],
-        ids=["workspace-script", "root-script"],
+        ["yarn workspace integrator-core setup:env", "yarn setup:env", "yarn env:check", "npm run export:data"],
+        ids=["workspace-script", "root-script", "script-starting-with-env", "script-starting-with-export"],
     )
     def test_should_let_a_package_script_named_after_env_through(self, tmp_path, command):
         assert check_commit(tmp_path, command=command, cwd=str(git_repo(tmp_path))) is None
