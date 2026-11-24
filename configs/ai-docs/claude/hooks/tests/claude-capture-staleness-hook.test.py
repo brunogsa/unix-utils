@@ -80,6 +80,21 @@ class CaptureStalenessHookTest(unittest.TestCase):
         self.assertEqual(0, result.returncode)
         self.assertEqual("", result.stdout)
 
+    def test_should_run_the_real_capture_module_instead_of_skipping_the_check_when_started_from_a_folder_outside_the_scripts_folder(self):
+        env = {
+            key: value for key, value in os.environ.items()
+            if key != "PYTHONPATH"}
+        env["CAPTURE_STALENESS_NOW"] = stamp(NOW)
+        env["CAPTURE_STALENESS_POINTERS_FOLDER"] = str(self.pointers_folder)
+        with tempfile.TemporaryDirectory() as elsewhere:
+            result = subprocess.run(
+                [sys.executable, "-I", str(HOOK)], input="{}",
+                capture_output=True, text=True, timeout=30, env=env,
+                cwd=elsewhere)
+
+        self.assertEqual(0, result.returncode)
+        self.assertNotIn("capture staleness check skipped", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
