@@ -49,10 +49,16 @@ def records_once(paths):
 
 def turn_gaps(path, start, end):
     """Seconds from each turn end to the developer's next typed
-    message, for messages typed inside [start, end]."""
+    message, for messages typed inside [start, end].
+
+    A subagent's entries (isSidechain) are no turn of the
+    developer's conversation, and a transcript writes them out
+    of time order, so they are skipped."""
     gaps = []
     last_turn_end = None
     for record in records_once(path):
+        if record.get("isSidechain"):
+            continue
         epoch = parse_ts(record.get("timestamp"))
         if epoch is None or not start <= epoch <= end:
             continue

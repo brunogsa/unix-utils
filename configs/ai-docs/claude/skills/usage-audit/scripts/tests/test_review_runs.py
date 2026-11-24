@@ -239,6 +239,27 @@ class UnparseableLastLineTest(unittest.TestCase):
                 self.assertEqual(12, minutes.developer)
 
 
+class InterleavedSubagentEntriesTest(unittest.TestCase):
+    def test_should_leave_the_developer_minutes_unchanged_when_subagent_entries_interleave_out_of_order_in_a_transcript(self):
+        subagent_turn = assistant_message("10:05", "subagent work")
+        subagent_turn["isSidechain"] = True
+        subagent_prompt = user_message("10:07", "review the diff")
+        subagent_prompt["isSidechain"] = True
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("09:50", "/auto-review"),
+                assistant_message("10:00", "first pass"),
+                user_message("10:14", "continue"),
+                assistant_message("10:20", "second pass"),
+                subagent_turn,
+                subagent_prompt,
+                user_message("10:25", "looks fine"),
+            ])
+            minutes = review_runs.run_minutes(
+                path, parse_ts(at("09:50")), parse_ts(at("10:25")))
+        self.assertEqual(19, minutes.developer)
+
+
 class LegMarkerBeforeOwnerMarkerTest(unittest.TestCase):
     def test_should_not_end_the_run_at_the_legs_marker_when_a_leg_skills_done_marker_comes_before_the_owning_skills_marker(self):
         with tempfile.TemporaryDirectory() as folder:
