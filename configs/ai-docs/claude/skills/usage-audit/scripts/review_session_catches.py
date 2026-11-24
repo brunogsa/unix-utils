@@ -20,15 +20,21 @@ def count_catches(catches, runs, merged_at):
     """Escapes and style suggestions among a PR's catches.
 
     Each catch carries the classification an agent judged
-    elsewhere: changes_behavior, names_stated_requirement.
+    elsewhere: changes_behavior, names_stated_requirement,
+    and is_fixed_only_in_later_pr (absent reads as False).
     Only a catch made after a run said done and before the
-    merge counts at all."""
+    merge counts at all. An escape fixed only in a later PR
+    is also counted as unfixed."""
     counted = [
         catch for catch in catches
         if is_caught_after_review(catch, runs, merged_at)]
     escapes = [catch for catch in counted if is_escape(catch)]
+    unfixed_escapes = [
+        catch for catch in escapes
+        if catch.get("is_fixed_only_in_later_pr", False)]
     return {
         "escapes": len(escapes),
+        "unfixed_escapes": len(unfixed_escapes),
         "style_suggestions": len(counted) - len(escapes),
     }
 

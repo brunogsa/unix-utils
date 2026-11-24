@@ -48,11 +48,12 @@ def done_run(start, end):
 
 
 def catch(changes_behavior, names_stated_requirement=False, at=CATCH_AT,
-          asks_new_requirement=False):
+          asks_new_requirement=False, is_fixed_only_in_later_pr=False):
     return {
         "at": at,
         "asks_new_requirement": asks_new_requirement,
         "changes_behavior": changes_behavior,
+        "is_fixed_only_in_later_pr": is_fixed_only_in_later_pr,
         "names_stated_requirement": names_stated_requirement,
     }
 
@@ -117,6 +118,20 @@ class ReviewSessionCatchesTest(unittest.TestCase):
 
         self.assertEqual(counts["escapes"], 0)
         self.assertEqual(counts["style_suggestions"], 0)
+
+    def test_should_count_each_as_an_escape_on_the_reviewed_pr_flagged_unfixed_when_a_real_defect_reported_in_session_or_in_a_pr_comment_whose_finding_is_deferred_is_fixed_only_in_a_later_pr(self):
+        null_due_date_crash = catch(
+            changes_behavior=True, is_fixed_only_in_later_pr=True)
+        deferred_retry_resend = catch(
+            changes_behavior=True, is_fixed_only_in_later_pr=True)
+        fixed_in_this_pr = catch(changes_behavior=True)
+
+        counts = review_session_catches.count_catches(
+            [null_due_date_crash, deferred_retry_resend, fixed_in_this_pr],
+            [reviewed_run()], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 3)
+        self.assertEqual(counts["unfixed_escapes"], 2)
 
 
 if __name__ == "__main__":
