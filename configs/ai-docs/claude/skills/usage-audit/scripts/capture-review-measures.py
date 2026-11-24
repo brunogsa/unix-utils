@@ -118,6 +118,17 @@ SKILLS_RELATIVE_FOLDER = Path("configs/ai-docs/claude/skills")
 REPO_ROOT = Path(__file__).resolve().parents[5]
 
 
+def utc_text(moment):
+    """The moment as UTC text in UTC_TIME_FORMAT."""
+    return moment.astimezone(timezone.utc).strftime(UTC_TIME_FORMAT)
+
+
+def parse_utc_text(text):
+    """The UTC datetime a UTC_TIME_FORMAT text names."""
+    return datetime.strptime(text, UTC_TIME_FORMAT).replace(
+        tzinfo=timezone.utc)
+
+
 def default_stores(repo_root=REPO_ROOT):
     """The store paths inside repo_root: the committed counts
     file, and three folders the repo's .gitignore lists."""
@@ -259,8 +270,7 @@ def search_prs(*, repo, since, runner, login):
     read per hit for what the search does not carry."""
     qualifiers = [f"repo:{repo}", "is:pr", f"involves:{login}"]
     if since is not None:
-        updated_since = since.astimezone(timezone.utc).strftime(UTC_TIME_FORMAT)
-        qualifiers.append(f"updated:>={updated_since}")
+        qualifiers.append(f"updated:>={utc_text(since)}")
     def items_within_cap(body):
         if body["total_count"] > GITHUB_SEARCH_RESULT_CAP:
             raise SourceUnreadable(
@@ -385,8 +395,7 @@ def read_last_success(pointers_folder):
     text = review_runs.learning_store().read_text_or_empty(path)
     saved = json.loads(text) if text else {}
     return {
-        source: None if read_at is None else datetime.strptime(
-            read_at, UTC_TIME_FORMAT).replace(tzinfo=timezone.utc)
+        source: None if read_at is None else parse_utc_text(read_at)
         for source, read_at in saved.items()}
 
 
@@ -395,8 +404,7 @@ def write_last_success(pointers_folder, last_success):
     source with no success yet is saved as null."""
     path = Path(pointers_folder) / LAST_SUCCESS_FILE_NAME
     saved = {
-        source: None if read_at is None else read_at.astimezone(
-            timezone.utc).strftime(UTC_TIME_FORMAT)
+        source: None if read_at is None else utc_text(read_at)
         for source, read_at in last_success.items()}
     review_runs.learning_store().replace_whole_file(
         path, json.dumps(saved, sort_keys=True) + "\n")
@@ -410,8 +418,7 @@ def read_transcript_gaps(pointers_folder):
     text = review_runs.learning_store().read_text_or_empty(path)
     saved = json.loads(text) if text else []
     return [
-        tuple(datetime.strptime(saved_gap[edge], UTC_TIME_FORMAT).replace(
-            tzinfo=timezone.utc) for edge in ("start", "end"))
+        tuple(parse_utc_text(saved_gap[edge]) for edge in ("start", "end"))
         for saved_gap in saved]
 
 
@@ -427,7 +434,7 @@ def record_transcript_gap(*, pointers_folder, last_read_at, now):
         return
     gaps = read_transcript_gaps(pointers_folder) + [(last_read_at, gap_end)]
     saved = [
-        {edge: moment.astimezone(timezone.utc).strftime(UTC_TIME_FORMAT)
+        {edge: utc_text(moment)
          for edge, moment in zip(("start", "end"), gap)}
         for gap in gaps]
     review_runs.learning_store().replace_whole_file(
@@ -740,7 +747,7 @@ def append_capture_log(learning_folder, message, now):
     log_path = Path(learning_folder) / f"capture-{day:%Y-%m-%d}.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     stamped_lines = "".join(
-        f"{day.strftime(UTC_TIME_FORMAT)} {line}\n"
+        f"{utc_text(day)} {line}\n"
         for line in message.splitlines())
     with open(log_path, "a", encoding="utf-8") as log_file:
         log_file.write(stamped_lines)
