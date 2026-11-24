@@ -142,11 +142,7 @@ case "$risk_tier" in
     *) fail_usage "--risk takes Low, Medium or High, got: $risk_tier" ;;
 esac
 
-if [[ -z "$file" ]]; then
-    echo "error: missing <file> argument" >&2
-    usage >&2
-    exit 1
-fi
+[[ -n "$file" ]] || fail_usage "missing <file> argument"
 if [[ ! -f "$file" ]]; then
     echo "error: file not found: $file" >&2
     exit 1
