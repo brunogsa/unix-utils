@@ -81,8 +81,13 @@ SkillRun = namedtuple(
 
 Gaps = namedtuple(
     "Gaps",
-    ["unlinked_runs", "oldest_transcript", "invalid_ship_date"],
-    defaults=[None, None, None],
+    [
+        "unlinked_runs",
+        "oldest_transcript",
+        "invalid_ship_date",
+        "last_success",
+    ],
+    defaults=[None, None, None, None],
 )
 
 UNAVAILABLE = "unavailable"
@@ -383,6 +388,18 @@ def _lost_records_line(records, pointers):
     return "lost records: " + (", ".join(labels) if labels else "none")
 
 
+def _last_success_line(last_success):
+    """Each source's last success date; None never succeeded."""
+    if last_success is None:
+        return f"last success: {UNAVAILABLE}"
+    shown = ", ".join(
+        f"{source} "
+        + (UNAVAILABLE if read_at is None else _utc(read_at).strftime("%Y-%m-%d"))
+        for source, read_at in sorted(last_success.items())
+    )
+    return f"last success: {shown or UNAVAILABLE}"
+
+
 def _predates_transcripts(record, oldest_transcript):
     if oldest_transcript is None or record.min_author_date is None:
         return False
@@ -404,7 +421,11 @@ def render_report(
     on-or-after line, split by the end of the run that decides
     each catch's side.
 
-    gaps (a Gaps) holds what the PR records cannot place.
+    gaps (a Gaps) holds what the PR records cannot place; its
+    last_success is {source: UTC datetime, or None when every
+    read of that source failed}, as the capture's
+    read_last_success returns it, shown on the "last success"
+    line (None for the whole map reads "unavailable").
     Unlinked runs are counted only, never shown in a PR block
     or a rate; None renders as "unavailable". A record whose
     min_author_date is before oldest_transcript may hold a run
@@ -457,4 +478,5 @@ def render_report(
     lines.extend(
         _breach_lines(gaps.unlinked_runs or [], caps, "unlinked runs")
     )
+    lines.append(_last_success_line(gaps.last_success))
     return "\n".join(lines) + "\n"

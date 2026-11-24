@@ -10,6 +10,7 @@ Usage:
 
 import importlib.util
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -305,6 +306,30 @@ class UnlinkedRunsTest(unittest.TestCase):
         self.assertIn("developer minutes 31 exceeds cap 30", breach_line)
         self.assertEqual(breached.count("PR "), 1)
         self.assertNotIn("BREACH unlinked runs", within)
+
+
+class LastSuccessTest(unittest.TestCase):
+    def test_should_show_each_sources_last_success_date_and_unavailable_for_a_source_that_never_succeeded(self):
+        record = _record([_run()], escapes=0, skill_escapes={"auto-review": []})
+        last_success = {
+            "transcripts": datetime(2026, 11, 23, 10, 0, tzinfo=timezone.utc),
+            "github:owner/repo": None,
+        }
+
+        text = report.render_report(
+            [record], CAPS, gaps=report.Gaps(last_success=last_success)
+        )
+        unmapped = report.render_report([record], CAPS)
+
+        line = next(
+            (l for l in text.splitlines() if l.startswith("last success")), ""
+        )
+        self.assertIn("transcripts 2026-11-23", line)
+        self.assertIn("github:owner/repo unavailable", line)
+        unmapped_line = next(
+            (l for l in unmapped.splitlines() if l.startswith("last success")), ""
+        )
+        self.assertEqual(unmapped_line, "last success: unavailable")
 
 
 class PreTranscriptTest(unittest.TestCase):
