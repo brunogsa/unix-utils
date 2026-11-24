@@ -82,10 +82,10 @@ def count_catches(catches, runs, merged_at):
     """Escapes, style suggestions and unclassified catches
     among a PR's catches.
 
-    Each catch carries the classification an agent judged
-    elsewhere: changes_behavior, names_stated_requirement,
-    asks_new_requirement, and is_fixed_only_in_later_pr
-    (absent reads as False).
+    Each catch carries the fields an agent judged elsewhere:
+    changes_behavior, names_stated_requirement,
+    asks_new_requirement and matches_ai_finding. Only
+    is_fixed_only_in_later_pr may be absent (reads False).
     A judged field left None is undecided: that catch is
     unclassified, never an escape or a style suggestion.
     Only a catch made after a run said done and before the
