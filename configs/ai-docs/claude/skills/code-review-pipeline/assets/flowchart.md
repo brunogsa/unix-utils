@@ -19,17 +19,17 @@ Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comm
 Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
 
 ```python
-# 1 · Entry: /auto-review (local) or /pr-review (github) resolves its input header.
+# 1 · Entry: /auto-review (local) resolves its input header. (/pr-review never
+#     dispatches this pipeline: it reaches it through /quality-gate's auto-review
+#     leg and runs the Wave 0 guards itself.)
 def caller(arg):
     # 2 · one code-reviewer orchestrator runs the WHOLE pipeline, serial, in the
     #     background -- agent-pinned (model/effort live in agents/code-reviewer.md).
-    #     Both callers dispatch the same way: /auto-review needs the fresh context
-    #     for bias, and both need the diff/rubric reads out of their own window.
+    #     /auto-review needs the fresh context for bias and the diff/rubric reads
+    #     out of its own window.
     report = dispatch("code-reviewer", arg, background=True)
     print(report)                                              # 21 · caller prints URL/path, counts, Wave 6 summary
     # 22 · pending review (github) or verdict file (local) awaits a human read/submit.
-    #      (/pr-review then runs the code-review-guide skill in its own session;
-    #      that is the caller's flow, outside this pipeline.)
 
 def code_review_pipeline(arg):   # runs inside the code-reviewer orchestrator
     mode, target, language = parse_input_header(arg)          # 3
@@ -38,10 +38,7 @@ def code_review_pipeline(arg):   # runs inside the code-reviewer orchestrator
     if mode == "github" and pr_closed_or_merged():                             # 5 · Wave 0
         return abort("PR closed/merged")                                       # 5a
     if mode == "github" and prior_review_found():                              # 5 · Wave 0
-        if caller == "pr-review":
-            print("prior review detected, running a re-review")                # 5b · goes on
-        else:
-            return abort("prior review detected")                              # 5a
+        return abort("prior review detected")                                  # 5a
 
     # 6 · Wave 1 · context prep: mode decides the path
     work_dir = create_work_dir()   # an existing dir is moved aside, never rm -rf'd
@@ -174,14 +171,13 @@ def code_review_pipeline(arg):   # runs inside the code-reviewer orchestrator
 
 ```mermaid
 flowchart TD
-  n1(["1. Invoke /auto-review (local) or /pr-review (github);<br/>caller resolves the input header"]):::start
-  n2["2. Dispatch code-reviewer orchestrator<br/>(agent-pinned · background · serial) --<br/>one instance runs the whole pipeline;<br/>same dispatch for both callers"]:::dispatch
+  n1(["1. Invoke /auto-review (local);<br/>caller resolves the input header"]):::start
+  n2["2. Dispatch code-reviewer orchestrator<br/>(agent-pinned · background · serial) --<br/>one instance runs the whole pipeline"]:::dispatch
   n3["3. Parse input header<br/>(mode, PR/branch, language)"]
   n4["4. Load review-principles.md<br/>+ review-checklists.md<br/>(grounds every wave)"]:::skill
 
   n5{"5. Wave 0 (github-only): PR closed/merged,<br/>or prior review detected?"}
-  n5a(["5a. Abort: PR closed/merged,<br/>or prior review found (non-pr-review caller)"])
-  n5b["5b. /pr-review caller, prior review:<br/>print notice, go on as a re-review"]
+  n5a(["5a. Abort: PR closed/merged,<br/>or prior review found"])
 
   n6{"6. Wave 1: context prep -- Mode?<br/>(an existing work dir is moved aside)"}
 
@@ -248,9 +244,7 @@ flowchart TD
   n3 --> n4
   n4 --> n5
 
-  n5 -->|"closed/merged, or prior review (other caller)"| n5a
-  n5 -->|"prior review, /pr-review caller"| n5b
-  n5b --> n6
+  n5 -->|"closed/merged, or prior review"| n5a
   n5 -->|"no (github) / no-op (local)"| n6
 
   n6 -->|"github"| n6a
