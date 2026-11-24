@@ -573,17 +573,9 @@ def crash_mid_append_leaving_a_partial_line(folder, store):
     (store / "2026-11-21.jsonl").write_text('{"proof_key": ["gh:example-org/exa')
 
 
-@pytest.mark.parametrize(
-    "crash",
-    [crash_after_appending_the_learning_record, crash_mid_append_leaving_a_partial_line],
-    ids=["after appending, before replacing the counts file", "mid-append"],
-)
-def test_should_re_capture_the_pr_and_the_escape_should_count_once_if_a_capture_crashes_mid_append_or_after_appending_an_escapes_learning_record_but_before_replacing_the_counts_file(
-    tmp_path, id_secret, crash
-):
-    store = tmp_path / "learning"
-    crash(tmp_path, store)
-
+def capture_the_escape_again(tmp_path, store):
+    """Re-run the capture a crash interrupted; return the counts
+    it wrote and the lines of the learning day file."""
     learning_store.capture(
         counts_path=tmp_path / "counts.json",
         pointers_folder=tmp_path,
@@ -591,19 +583,37 @@ def test_should_re_capture_the_pr_and_the_escape_should_count_once_if_a_capture_
         prs=[ESCAPE_PR],
         now=utc("2026-11-21T10:05:00"),
     )
-
     counts = json.loads((tmp_path / "counts.json").read_text())
+    return counts, (store / "2026-11-21.jsonl").read_text().splitlines()
+
+
+def test_should_count_the_escape_once_and_keep_both_records_if_a_capture_crashes_after_appending(
+    tmp_path, id_secret
+):
+    store = tmp_path / "learning"
+    crash_after_appending_the_learning_record(tmp_path, store)
+
+    counts, day_lines = capture_the_escape_again(tmp_path, store)
+
+    assert list(counts.values()) == [{"escapes": 1}]
+    assert [json.loads(line) for line in day_lines] == [ESCAPE_LEARNING] * 2
+
+
+def test_should_count_the_escape_once_and_leave_the_partial_line_unreadable_if_a_capture_crashes_mid_append(
+    tmp_path, id_secret
+):
+    store = tmp_path / "learning"
+    crash_mid_append_leaving_a_partial_line(tmp_path, store)
+
+    counts, day_lines = capture_the_escape_again(tmp_path, store)
+
     day_file = store / "2026-11-21.jsonl"
-    day_lines = day_file.read_text().splitlines()
     assert list(counts.values()) == [{"escapes": 1}]
     assert json.loads(day_lines[-1]) == ESCAPE_LEARNING
-    if crash is crash_after_appending_the_learning_record:
-        assert [json.loads(line) for line in day_lines] == [ESCAPE_LEARNING] * 2
-    else:
-        with pytest.raises(learning_store.StoreError) as failure:
-            learning_store.read_learning_records(day_file)
-        assert f"{day_file}: line 1" in str(failure.value)
-        assert len(day_lines) == 2
+    assert len(day_lines) == 2
+    with pytest.raises(learning_store.StoreError) as failure:
+        learning_store.read_learning_records(day_file)
+    assert f"{day_file}: line 1" in str(failure.value)
 
 
 def test_should_still_write_the_escape_s_count_warn_naming_its_opaque_id_and_append_nothing_on_a_second_capture_when_the_learning_store_append_fails(
