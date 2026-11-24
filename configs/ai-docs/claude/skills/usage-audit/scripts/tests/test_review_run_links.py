@@ -84,6 +84,18 @@ class LinkLocalReviewRunsToPrs(unittest.TestCase):
 
         self.assertEqual(linked["number"], 140)
 
+    # Corner cases
+    def test_should_link_the_run_only_to_the_pr_whose_head_branch_is_exactly_equal_when_a_local_review_runs_branch_name_holds_a_slash(self):
+        prs = [
+            pull_request(31, "feat-abc-sync", "2026-11-01"),
+            pull_request(30, "feat/feat-abc-sync", "2026-11-01"),
+        ]
+
+        linked = review_run_links.link_run(
+            review_run("feat/feat-abc-sync", "2026-11-12"), prs)
+
+        self.assertEqual(linked["number"], 30)
+
 
 if __name__ == "__main__":
     unittest.main()
