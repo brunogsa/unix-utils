@@ -137,6 +137,10 @@ class TestAssertionIntrospection(unittest.TestCase):
             conftest = REPO_ROOT / "conftest.py"
             if conftest.is_file():
                 (tmp_path / "conftest.py").write_text(conftest.read_text())
+                helper = REPO_ROOT / "configs/ai-docs/claude/scripts/git_ignored.py"
+                helper_copy = tmp_path / "configs/ai-docs/claude/scripts/git_ignored.py"
+                helper_copy.parent.mkdir(parents=True)
+                helper_copy.write_text(helper.read_text())
             (tmp_path / "sample-check.test.py").write_text(
                 "def test_mismatch():\n"
                 "    expected_total = 1058\n"
