@@ -178,6 +178,11 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 
   - Never pass the `refactor` and `auto-review` legs a `--metrics` flag: this leg already measures, so a second measurement would duplicate it.
 
+- Run `../code-review-pipeline/scripts/find-change-coupling.py --repo . --base <BASE_REF>` in this session, in parallel with the other legs; it is the change-coupling leg and needs no agent.
+  - Each `change-coupling:` line names a file that usually changes with a changed file but is missing here.
+
+  - Its findings are report-only, since a coupling signal is not a code fix.
+
 **Each leg performs its skill's reviewer role itself and never spawns a nested reviewer.** Carve-out: the auto-review leg's `code-review-pipeline` run may spawn its own lens agents (`agents/code-reviewer.md`).
 
 Tell each leg this, since its skill describes dispatching a reviewer. The rationale for this, the multi-match rule in §2 and why main assembles in §4.1 is in [`references/dispatch-and-apply-rationale.md`](references/dispatch-and-apply-rationale.md).

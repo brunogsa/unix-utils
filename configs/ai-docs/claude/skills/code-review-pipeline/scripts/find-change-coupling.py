@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+# find-change-coupling.py - List files that usually change with
+# a changed file but are missing from this change.
+#
+# Usage:
+#   find-change-coupling.py --repo <path> --base <ref>
+#       [--head <ref>]
+#
+# stdin: unused
+# stdout: one "change-coupling: ..." status line per finding
+# stderr: a usage message or the failing git error
+# exit: 0 checked, 2 bad input or git failure
+
+import argparse
+import subprocess
+import sys
+from collections import Counter
+
+# "Most past commits" means more than half of the commits that
+# touched either file of the pair also touched the other.
+MIN_SHARED_COMMIT_SHARE = 0.5
+
+# One shared commit is a coincidence, and a history with fewer
+# commits than this cannot show a pair changing together twice.
+MIN_SHARED_COMMITS = 2
+
+EXIT_BAD_INPUT = 2
+
+# Separates commits in `git log --name-only` output, since file
+# names never contain it.
+COMMIT_SEPARATOR = "\x1e"
+
+
+def _build_parser():
+    parser = argparse.ArgumentParser(
+        prog="find-change-coupling.py",
+        description="List files that usually change with a changed "
+        "file but are missing from this change.",
+    )
+    parser.add_argument("--repo", required=True, help="repository path")
+    parser.add_argument("--base", required=True, help="ref before the change")
+    parser.add_argument("--head", default="HEAD", help="ref after the change")
+    return parser
+
+
+def _git(repo, *args):
+    result = subprocess.run(
+        ["git", "-C", repo, "-c", "core.quotepath=off", *args],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        sys.stderr.write(result.stderr)
+        sys.exit(EXIT_BAD_INPUT)
+    return result.stdout
+
+
+def _changed_files(repo, base, head):
+    output = _git(repo, "diff", "--name-only", base, head)
+    return set(output.splitlines())
+
+
+def _non_blank_lines(chunk):
+    return {line for line in chunk.splitlines() if line}
+
+
+def _files_per_past_commit(repo, base):
+    output = _git(repo, "log", "--name-only", "--format=%x1e", base)
+    chunks = output.split(COMMIT_SEPARATOR)[1:]
+    return [_non_blank_lines(chunk) for chunk in chunks]
+
+
+def _left_out_files(past_commits, changed):
+    """Return (left_out, changed, shared, either) tuples."""
+    touches = Counter()
+    shared = Counter()
+    for files in past_commits:
+        touches.update(files)
+        for changed_file in files & changed:
+            for other in files - changed:
+                shared[(changed_file, other)] += 1
+
+    findings = []
+    for (changed_file, other), shared_count in sorted(shared.items()):
+        touching_either = touches[changed_file] + touches[other] - shared_count
+        is_habit = (
+            shared_count >= MIN_SHARED_COMMITS
+            and shared_count / touching_either > MIN_SHARED_COMMIT_SHARE
+        )
+        if is_habit:
+            findings.append((other, changed_file, shared_count, touching_either))
+    return findings
+
+
+def main():
+    args = _build_parser().parse_args()
+    past_commits = _files_per_past_commit(args.repo, args.base)
+    changed = _changed_files(args.repo, args.base, args.head)
+    findings = _left_out_files(past_commits, changed)
+    for other, changed_file, shared_count, touching_either in findings:
+        print(
+            f"change-coupling: {other} changed with {changed_file} in "
+            f"{shared_count} of {touching_either} past commits touching "
+            "either, but is not in this change"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

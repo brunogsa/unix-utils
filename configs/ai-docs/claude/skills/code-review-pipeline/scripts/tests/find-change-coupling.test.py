@@ -1,0 +1,91 @@
+"""Blackbox CLI tests for find-change-coupling.py.
+
+Every case builds a throwaway git repo under tmp_path with fixed
+author, committer and dates, then reads stdout and the exit code
+back, so nothing touches the real repo's history or any real git
+config.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT = Path(__file__).parent.parent / "find-change-coupling.py"
+
+PRICES = "src/prices.ts"
+PRICES_SCHEMA = "src/prices-schema.json"
+README = "README.md"
+
+GIT_ENV = {
+    **os.environ,
+    "GIT_AUTHOR_NAME": "Test Author",
+    "GIT_AUTHOR_EMAIL": "author@example.com",
+    "GIT_COMMITTER_NAME": "Test Committer",
+    "GIT_COMMITTER_EMAIL": "committer@example.com",
+    "GIT_AUTHOR_DATE": "2026-01-15T10:00:00+0000",
+    "GIT_COMMITTER_DATE": "2026-01-15T10:00:00+0000",
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+}
+
+
+def _git(repo, *args):
+    result = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        env=GIT_ENV, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip()
+
+
+def _commit(repo, paths, revision):
+    for path in paths:
+        target = Path(repo) / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(f"{path} revision {revision}\n")
+    _git(repo, "add", "--", *paths)
+    _git(repo, "commit", "-q", "-m", f"change {', '.join(paths)} (r{revision})")
+
+
+def _init_repo(path):
+    path.mkdir()
+    _git(path, "init", "-q", "-b", "main")
+    return path
+
+
+def _repo_with_co_changed_pair(tmp_path):
+    """Pair co-changed in 3 of the 4 commits touching it."""
+    repo = _init_repo(tmp_path / "repo")
+    _commit(repo, [PRICES, PRICES_SCHEMA, README], 1)
+    _commit(repo, [PRICES, PRICES_SCHEMA], 2)
+    _commit(repo, [PRICES], 3)
+    _commit(repo, [PRICES, PRICES_SCHEMA], 4)
+    return repo
+
+
+def _run(repo, base, head="HEAD"):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT),
+         "--repo", str(repo), "--base", base, "--head", head],
+        capture_output=True, text=True,
+    )
+
+
+def test_should_raise_a_finding_when_only_one_file_of_a_historically_co_changed_pair_changes(tmp_path):
+    repo = _repo_with_co_changed_pair(tmp_path)
+    base = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, [PRICES], 5)
+
+    result = _run(repo, base)
+
+    assert result.returncode == 0, result.stderr
+    finding_lines = [
+        line for line in result.stdout.splitlines()
+        if PRICES_SCHEMA in line
+    ]
+    assert len(finding_lines) == 1
+    assert PRICES in finding_lines[0]
