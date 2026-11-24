@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Tests for review_measures_report.py - the measures report.
+
+Fixtures: synthetic in-memory per-PR records and caps; nothing
+here reads a file, the clock, GitHub or ~/.claude.
+
+Usage:
+  python3 scripts/tests/test_review_measures_report.py
+"""
+
+import importlib.util
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).parent.parent
+
+
+def _load_report():
+    spec = importlib.util.spec_from_file_location(
+        "review_measures_report", SCRIPTS / "review_measures_report.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+report = _load_report()
+
+PR_ID = "pr-3f9a1c"
+MERGED_AT = "2026-03-02T15:00:00Z"
+CAPS = {
+    "auto-review": {"developer_minutes": 30, "harness_minutes": 60, "money_usd": 8},
+}
+
+
+def _record(runs, **overrides):
+    fields = dict(
+        pr_id=PR_ID,
+        merged_at=MERGED_AT,
+        escapes=2,
+        style_suggestions=1,
+        invalid_suggestions=1,
+        unreviewed_code_bugs=1,
+        runs=runs,
+    )
+    fields.update(overrides)
+    return report.PrRecord(**fields)
+
+
+def _run(skill="auto-review", developer_minutes=18, harness_minutes=41, money_usd=6.10):
+    return report.SkillRun(
+        skill=skill,
+        developer_minutes=developer_minutes,
+        harness_minutes=harness_minutes,
+        money_usd=money_usd,
+    )
+
+
+class PerPrRowTest(unittest.TestCase):
+    def test_should_show_per_merged_pr_every_measure_with_each_capped_measure_beside_its_cap(self):
+        text = report.render_report([_record([_run()])], CAPS)
+
+        self.assertIn(PR_ID, text)
+        self.assertIn("escapes 2", text)
+        self.assertIn("style suggestions 1", text)
+        self.assertIn("invalid suggestions 1", text)
+        self.assertIn("unreviewed-code bugs 1", text)
+        self.assertIn("developer minutes 18 of 30", text)
+        self.assertIn("harness minutes 41 of 60", text)
+        self.assertIn("money $6.10 of $8", text)
+        self.assertNotIn("BREACH", text)
+
+        # The uncapped counts carry no cap and no warning.
+        self.assertNotIn("style suggestions 1 of", text)
+        self.assertNotIn("invalid suggestions 1 of", text)
+        self.assertNotIn("unreviewed-code bugs 1 of", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
