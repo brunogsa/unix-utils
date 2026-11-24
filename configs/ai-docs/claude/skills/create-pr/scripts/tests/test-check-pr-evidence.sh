@@ -199,6 +199,83 @@ it_should_exit_1_when_called_with_no_argument() {
   assert_eq "should exit 1 when called with no argument" "1" "$VERDICT_EXIT"
 }
 
+# stderr_hits - counts the lines of the last run's stderr that
+# hold the given text, so a usage-error test proves the exit 1
+# came from the guard it targets and not from another one.
+stderr_hits() {
+  grep -c -- "$1" "$work_dir/stderr.txt"
+}
+
+it_should_exit_1_when_risk_is_given_with_no_tier() {
+  local fixture
+  fixture=$(write_body "usage-risk-no-value" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.")
+  run_script "$fixture" --risk
+  assert_eq "should exit 1 when --risk is the last argument with no tier (exit code)" "1" "$VERDICT_EXIT"
+  assert_eq "should name the missing tier on stderr" "1" "$(stderr_hits '^error: --risk needs a tier')"
+}
+
+it_should_exit_1_when_evidence_file_is_given_with_no_path() {
+  local fixture
+  fixture=$(write_body "usage-evidence-file-no-value" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.")
+  run_script "$fixture" --evidence-file
+  assert_eq "should exit 1 when --evidence-file is the last argument with no path (exit code)" "1" "$VERDICT_EXIT"
+  assert_eq "should name the missing path on stderr" "1" "$(stderr_hits '^error: --evidence-file needs a path')"
+}
+
+it_should_exit_1_when_flow_order_is_given_with_no_flow_list() {
+  local fixture
+  fixture=$(write_body "usage-flow-order-no-value" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.")
+  run_script "$fixture" --flow-order
+  assert_eq "should exit 1 when --flow-order is the last argument with no list (exit code)" "1" "$VERDICT_EXIT"
+  assert_eq "should name the missing flow list on stderr" "1" "$(stderr_hits '^error: --flow-order needs a comma-separated flow list')"
+}
+
+it_should_exit_1_when_ci_badges_is_given_with_no_path() {
+  local fixture
+  fixture=$(write_body "usage-ci-badges-no-value" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.")
+  run_script "$fixture" --ci-badges
+  assert_eq "should exit 1 when --ci-badges is the last argument with no path (exit code)" "1" "$VERDICT_EXIT"
+  assert_eq "should name the missing path on stderr" "1" "$(stderr_hits '^error: --ci-badges needs a path')"
+}
+
+it_should_exit_1_when_the_evidence_file_does_not_exist() {
+  local fixture
+  fixture=$(write_body "usage-evidence-file-missing" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.")
+  run_script --evidence-file "$work_dir/no-such-evidence.md" "$fixture"
+  assert_eq "should exit 1 when the evidence file does not exist (exit code)" "1" "$VERDICT_EXIT"
+  assert_eq "should say the evidence file was not found on stderr" "1" "$(stderr_hits '^error: evidence file not found')"
+}
+
+it_should_exit_1_when_the_ci_badges_file_does_not_exist() {
+  local fixture
+  fixture=$(write_body "usage-ci-badges-missing" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.")
+  run_script --ci-badges "$work_dir/no-such-badges.txt" "$fixture"
+  assert_eq "should exit 1 when the CI badges file does not exist (exit code)" "1" "$VERDICT_EXIT"
+  assert_eq "should say the CI badges file was not found on stderr" "1" "$(stderr_hits '^error: CI badges file not found')"
+}
+
+it_should_exit_1_when_the_risk_tier_is_not_low_medium_or_high() {
+  local fixture
+  fixture=$(write_body "usage-risk-bogus" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.")
+  run_script --risk Bogus "$fixture"
+  assert_eq "should exit 1 when --risk names a tier other than Low, Medium or High (exit code)" "1" "$VERDICT_EXIT"
+  assert_eq "should name the rejected tier on stderr" "1" "$(stderr_hits '^error: --risk takes Low, Medium or High, got: Bogus')"
+}
+
 # risk_block - a collapsed risk section: tier on the summary,
 # one reason line inside.
 risk_block() {
@@ -551,6 +628,13 @@ it_should_fail_a_scenario_link_that_points_at_no_anchor
 it_should_warn_when_a_scenario_carries_an_artifact_but_no_date
 it_should_exit_1_when_the_file_does_not_exist
 it_should_exit_1_when_called_with_no_argument
+it_should_exit_1_when_risk_is_given_with_no_tier
+it_should_exit_1_when_evidence_file_is_given_with_no_path
+it_should_exit_1_when_flow_order_is_given_with_no_flow_list
+it_should_exit_1_when_ci_badges_is_given_with_no_path
+it_should_exit_1_when_the_evidence_file_does_not_exist
+it_should_exit_1_when_the_ci_badges_file_does_not_exist
+it_should_exit_1_when_the_risk_tier_is_not_low_medium_or_high
 it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description
 it_should_require_the_verification_evidence_collapsed_under_evidences_when_create_pr_copies_it_into_the_pr_description
 it_should_fail_an_evidence_block_whose_first_line_matches_only_the_tail_of_a_pasted_line
