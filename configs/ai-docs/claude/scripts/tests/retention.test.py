@@ -124,3 +124,13 @@ def test_deletes_a_watch_clone_whole_when_its_newest_file_was_written_60_days_ag
     retention.prune_older_than(clones_folder, now=NOW)
 
     assert not stale_clone.exists()
+
+
+def test_keeps_a_clone_directory_last_written_50_days_ago_that_holds_a_file_written_yesterday(tmp_path):
+    retention = load_retention()
+    clones_folder = tmp_path / "watch-pr" / "clones"
+    active_clone = write_clone_aged(clones_folder, "pr-100-clone", days_old=50, newest_file_days_old=1)
+
+    retention.prune_older_than(clones_folder, now=NOW)
+
+    assert (active_clone / "README.md").exists()
