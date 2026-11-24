@@ -101,3 +101,19 @@ def test_should_raise_no_finding_for_that_pair_when_both_files_of_a_historically
     assert result.returncode == 0, result.stderr
     assert PRICES_SCHEMA not in result.stdout
     assert "no findings" in result.stdout
+
+
+def test_should_say_so_in_its_output_and_never_pass_silently_if_the_repo_has_no_usable_git_history(tmp_path):
+    source = _repo_with_co_changed_pair(tmp_path)
+    clone = tmp_path / "shallow-clone"
+    subprocess.run(
+        ["git", "clone", "-q", "--depth", "1", f"file://{source}", str(clone)],
+        env=GIT_ENV, check=True, capture_output=True,
+    )
+    base = _git(clone, "rev-parse", "HEAD")
+    _commit(clone, [PRICES], 5)
+
+    result = _run(clone, base)
+
+    assert result.returncode == 3
+    assert "no usable git history" in result.stdout

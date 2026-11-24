@@ -9,7 +9,7 @@
 # stdin: unused
 # stdout: one "change-coupling: ..." status line per finding
 # stderr: a usage message or the failing git error
-# exit: 0 checked, 2 bad input or git failure
+# exit: 0 checked, 2 bad input or git failure, 3 no history
 
 import argparse
 import subprocess
@@ -25,6 +25,7 @@ MIN_SHARED_COMMIT_SHARE = 0.5
 MIN_SHARED_COMMITS = 2
 
 EXIT_BAD_INPUT = 2
+EXIT_NO_HISTORY = 3
 
 # Separates commits in `git log --name-only` output, since file
 # names never contain it.
@@ -94,6 +95,14 @@ def _left_out_files(past_commits, changed):
 def main():
     args = _build_parser().parse_args()
     past_commits = _files_per_past_commit(args.repo, args.base)
+    if len(past_commits) < MIN_SHARED_COMMITS:
+        print(
+            "change-coupling: no usable git history before "
+            f"{args.base} ({len(past_commits)} commit); "
+            "co-changed files were not checked"
+        )
+        return EXIT_NO_HISTORY
+
     changed = _changed_files(args.repo, args.base, args.head)
     findings = _left_out_files(past_commits, changed)
     for other, changed_file, shared_count, touching_either in findings:
