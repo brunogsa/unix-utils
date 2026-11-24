@@ -37,7 +37,7 @@ A bare finding id in the closing report forces the human to open the verdict fil
 The heading `[Done]` prefix and the body `APPLIED`/`SKIPPED` line do different jobs.
 
 - The heading marker is machine-checkable, so a re-run skips what landed and `grep` counts it, but it cannot say why a finding was skipped.
-- The body line carries the outcome and evidence, and `^SKIPPED \(` greps it, holding a skip out of every later run.
+- The body line carries the outcome and evidence, and `^SKIPPED \(` and `^INVALID \(` grep it, holding a skip or an invalid finding out of every later run.
 
 Together they are the on-disk ledger of fixed versus deferred.
 

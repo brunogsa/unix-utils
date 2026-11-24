@@ -224,6 +224,8 @@ After every other step, including §6's report, print this as the last line of y
 
 - The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
 
+- Print it only when this skill owns the run (the developer invoked it directly); when another skill invoked it in-session, print no marker and hand back to that skill.
+
 ## Flowchart (human-facing)
 
 [`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.

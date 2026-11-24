@@ -13,6 +13,15 @@ description: "Address PR review comments in unresolved threads, or resolved ones
 
 The run addresses its rulings with no approval and aborts when your checkout is not the PR's head commit. Load [`references/auto-solve-judge.md`](references/auto-solve-judge.md) at skill start; its overrides win.
 
+Under `--auto-solve`, a comment a review run raised wrong gets an `INVALID` record:
+
+- When the judge rules it `none` with an `Incorreto` case, main writes `INVALID (<why>)` to the run-state file, with the judge's `evidence` directly below it.
+  - Use an Edit or Write call, so the line lands in the run's transcript.
+
+- Without `--auto-solve` no `INVALID` is written: the developer decides, and a declined comment is never invalid.
+
+- A comment a human wrote is never marked `INVALID`, written or counted.
+
 `<PR#>` is required. Filters are freeform; parse semantically. Recognised forms:
 
 | Form | Effect |
