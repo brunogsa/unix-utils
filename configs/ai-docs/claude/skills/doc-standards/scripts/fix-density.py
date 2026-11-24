@@ -117,6 +117,7 @@ Exit codes:
      the file
 """
 
+import importlib.util
 import re
 import subprocess
 import sys
@@ -124,10 +125,17 @@ from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-# A missing loader exits 2: the hook reads exit 1 as findings.
+# Loaded by path, not imported: python3 -I keeps this
+# directory off sys.path. A missing loader exits 2: the hook
+# reads exit 1 as findings.
 try:
-    from sibling_module_loader import load_sibling_module
-except ImportError as error:
+    loader_spec = importlib.util.spec_from_file_location(
+        "sibling_module_loader", SCRIPT_DIR / "sibling_module_loader.py"
+    )
+    sibling_loader = importlib.util.module_from_spec(loader_spec)
+    loader_spec.loader.exec_module(sibling_loader)
+    load_sibling_module = sibling_loader.load_sibling_module
+except Exception as error:
     print(
         f"fix-density.py: cannot load sibling_module_loader.py "
         f"from {SCRIPT_DIR}: {error}",

@@ -3,9 +3,9 @@
 Not a checker: the name avoids the check-* and fix-* globs that
 tests/checker-failure-contract.test.py uses to find checkers.
 
-A checker imports this normally: running a script puts its own
-directory first on sys.path, symlinked directory included.
-Hyphenated siblings cannot be imported by name, so they load by
+A checker loads this file by path, never by import: python3 -I
+keeps the script's own directory off sys.path. Hyphenated
+siblings cannot be imported by name either, so they load by
 path here.
 """
 
