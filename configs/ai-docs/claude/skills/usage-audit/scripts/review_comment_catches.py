@@ -55,9 +55,14 @@ def runs_judging(comment, runs):
     return [run._replace(catch_end=run.end) for run in runs]
 
 
-def is_escaping_comment(comment, runs, merged_at):
+def is_human_only_comment(comment):
+    """A human comment that repeats no AI finding."""
     return (is_human_comment(comment)
-            and not comment.get("matches_ai_finding", False)
+            and not comment.get("matches_ai_finding", False))
+
+
+def is_escaping_comment(comment, runs, merged_at):
+    return (is_human_only_comment(comment)
             and review_session_catches.is_caught_after_review(
                 comment, runs_judging(comment, runs), merged_at)
             and not review_session_catches.is_undecided(comment)
@@ -150,8 +155,7 @@ def held_or_unreviewed_comments(comments, pr_review_run, other_runs, merged_at):
     pr-review run started that no other run said done before."""
     after_run_started = [
         comment for comment in comments
-        if is_human_comment(comment)
-        and not comment.get("matches_ai_finding", False)
+        if is_human_only_comment(comment)
         and comment["at"] >= pr_review_run.start]
     return [
         comment for comment in after_run_started
@@ -343,7 +347,6 @@ def count_comment_pages(pages, runs, merged_at):
     if not runs:
         counted["no_review_run"] = review_session_catches.count_no_review_run(
             [comment for comment in comments
-             if is_human_comment(comment)
-             and not comment.get("matches_ai_finding", False)],
+             if is_human_only_comment(comment)],
             runs, merged_at)
     return counted
