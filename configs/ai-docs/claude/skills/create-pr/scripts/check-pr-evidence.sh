@@ -84,6 +84,7 @@ fail_usage() {
 
 risk_tier=""
 evidence_file=""
+flow_order=""
 file=""
 while (($# > 0)); do
     case "$1" in
@@ -99,6 +100,11 @@ while (($# > 0)); do
         --evidence-file)
             (($# >= 2)) || fail_usage "--evidence-file needs a path"
             evidence_file="$2"
+            shift 2
+            ;;
+        --flow-order)
+            (($# >= 2)) || fail_usage "--flow-order needs a comma-separated flow list"
+            flow_order="$2"
             shift 2
             ;;
         *)
@@ -302,6 +308,49 @@ check_evidence_copy() {
 }
 
 if [[ -n "$evidence_file" ]]; then add_failures "$(check_evidence_copy)"; fi
+
+# Scenario summaries read `Scenario N - <flow>: <check>`.
+# The coverage line is any text outside a <details> and
+# before the first scenario anchor.
+check_scenario_flows() {
+    awk -v order="$flow_order" '
+    BEGIN {
+        flow_count = split(order, flows, ",")
+        for (i = 1; i <= flow_count; i++) rank[flows[i]] = i
+    }
+    /^[ \t]*<details/ { depth++; next }
+    /^[ \t]*<\/details>/ { depth--; next }
+    /<a id="scenario-[0-9]+"><\/a>/ {
+        if (!has_coverage_line && !scenario_seen) print "SCENARIO BEFORE THE AUTOMATED-COVERAGE LINE - the counted-tests line must come first"
+        scenario_seen = 1
+        next
+    }
+    depth == 0 && $0 !~ /^[ \t]*$/ && $0 !~ /^#/ && !scenario_seen { has_coverage_line = 1 }
+    /<summary>Scenario [0-9]+ - .*<\/summary>/ {
+        title = $0
+        sub(/.*<summary>Scenario [0-9]+ - /, "", title)
+        sub(/<\/summary>.*/, "", title)
+        flow = ""
+        check = title
+        if (index(title, ": ") > 0) {
+            flow = substr(title, 1, index(title, ": ") - 1)
+            check = substr(title, index(title, ": ") + 2)
+        }
+        if (check in shown) printf "CHECK SHOWN TWICE - \"%s\"\n", check
+        shown[check] = 1
+        if (!(flow in rank)) { printf "FLOW NOT IN THE ORDER GIVEN - \"%s\"\n", flow; next }
+        if (flow != previous_flow) {
+            if (flow in finished) printf "FLOW SCATTERED - \"%s\" entries are split by another flow\n", flow
+            if (previous_flow != "") finished[previous_flow] = 1
+            if (rank[flow] < previous_rank) printf "FLOW OUT OF ORDER - \"%s\" is riskier than \"%s\" and must come first\n", flow, previous_flow
+            previous_flow = flow
+            previous_rank = rank[flow]
+        }
+    }
+    ' "$file"
+}
+
+if [[ -n "$flow_order" ]]; then add_failures "$(check_scenario_flows)"; fi
 
 if ((scenario_count == 1)); then
     noun="manual scenario"

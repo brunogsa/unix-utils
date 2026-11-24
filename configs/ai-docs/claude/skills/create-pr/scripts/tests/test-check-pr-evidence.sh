@@ -326,6 +326,75 @@ stored_total -> 1058.34
   assert_eq "should fail when the run sits outside the Evidences section (exit code)" "3" "$VERDICT_EXIT"
 }
 
+# scenario_block - one collapsed manual scenario with a dated,
+# pasted artifact. The summary carries `<flow>: <check>`.
+scenario_block() {
+  local number="$1" flow="$2" check="$3"
+  printf '<a id="scenario-%s"></a>\n<details>\n<summary>Scenario %s - %s: %s</summary>\n\n2026-11-20T10:0%s:00-03:00, stage.erp.example.com\n\n```text\n%s -> ok\n```\n\n</details>\n\n' \
+    "$number" "$number" "$flow" "$check" "$number" "$check"
+}
+
+it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences_from_stage_1_on() {
+  local invoice_group csv_group fixture
+  invoice_group="$(scenario_block 1 'Invoice rounding' 'seed an invoice')$(scenario_block 2 'Invoice rounding' 'round its total')$(scenario_block 3 'Invoice rounding' 'read the stored total')"
+  csv_group="$(scenario_block 4 'CSV export' 'export the CSV')$(scenario_block 5 'CSV export' 'read the CSV header')"
+
+  fixture=$(write_body "grouped-riskiest-first" "## Evidences
+
+$(risk_block 'Risk: High')
+
+12 tests added, covering 5 acceptance criteria.
+
+$invoice_group$csv_group")
+  run_script --risk High --flow-order 'Invoice rounding,CSV export' "$fixture"
+  assert_eq "should pass 5 collapsed scenarios, past the old cap of 3, grouped riskiest flow first (exit code)" "0" "$VERDICT_EXIT"
+  assert_eq "should count all 5 scenarios (verdict)" "1" "$(printf '%s\n' "$VERDICT_OUT" | grep -c '5 manual scenarios')"
+
+  for tier in Low Medium; do
+    fixture=$(write_body "grouped-tier-$tier" "## Evidences
+
+$(risk_block "Risk: $tier")
+
+12 tests added, covering 5 acceptance criteria.
+
+$invoice_group$csv_group")
+    run_script --risk "$tier" --flow-order 'Invoice rounding,CSV export' "$fixture"
+    assert_eq "should show the same 5 scenarios when the PR rates $tier (exit code)" "0" "$VERDICT_EXIT"
+  done
+
+  fixture=$(write_body "grouped-lowest-first" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.
+
+$(scenario_block 1 'CSV export' 'export the CSV')$(scenario_block 2 'CSV export' 'read the CSV header')$(scenario_block 3 'Invoice rounding' 'seed an invoice')$(scenario_block 4 'Invoice rounding' 'round its total')$(scenario_block 5 'Invoice rounding' 'read the stored total')")
+  run_script --flow-order 'Invoice rounding,CSV export' "$fixture"
+  assert_eq "should fail when the lower-risk flow's group comes before the higher-risk one (exit code)" "3" "$VERDICT_EXIT"
+  assert_eq "should name the out-of-order flow (breakdown)" "1" "$(printf '%s\n' "$VERDICT_OUT" | grep -c 'OUT OF ORDER')"
+
+  fixture=$(write_body "scattered-flow" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.
+
+$(scenario_block 1 'Invoice rounding' 'seed an invoice')$(scenario_block 2 'CSV export' 'export the CSV')$(scenario_block 3 'Invoice rounding' 'round its total')")
+  run_script --flow-order 'Invoice rounding,CSV export' "$fixture"
+  assert_eq "should fail when a flow's entries are split by another flow's (exit code)" "3" "$VERDICT_EXIT"
+
+  fixture=$(write_body "repeated-check" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.
+
+$(scenario_block 1 'Invoice rounding' 'round its total')$(scenario_block 2 'Invoice rounding' 'round its total')")
+  run_script --flow-order 'Invoice rounding' "$fixture"
+  assert_eq "should fail when the same check is shown twice (exit code)" "3" "$VERDICT_EXIT"
+
+  fixture=$(write_body "group-before-coverage-line" "## Evidences
+
+$(scenario_block 1 'Invoice rounding' 'seed an invoice')
+12 tests added, covering 5 acceptance criteria.")
+  run_script --flow-order 'Invoice rounding' "$fixture"
+  assert_eq "should fail when a group comes before the automated-coverage line (exit code)" "3" "$VERDICT_EXIT"
+}
+
 it_should_pass_a_scenario_whose_block_pastes_a_fenced_response_body
 it_should_pass_a_scenario_whose_only_artifact_is_a_screenshot
 it_should_pass_a_fully_automated_body_with_no_scenario_anchors
@@ -337,6 +406,7 @@ it_should_exit_1_when_the_file_does_not_exist
 it_should_exit_1_when_called_with_no_argument
 it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description_from_stage_3_on
 it_should_put_it_collapsed_under_evidences_when_create_pr_copies_the_verification_evidence_into_the_pr_description_from_stage_3_on
+it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences_from_stage_1_on
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]

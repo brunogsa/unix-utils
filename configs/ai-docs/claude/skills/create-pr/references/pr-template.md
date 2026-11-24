@@ -97,7 +97,7 @@ Diagrams are the fastest thing in the PR to review, so they must not start colla
 ## Evidences
 [Budget: 8 lines - this heading, the collapsed risk block, the counted-tests line, and one line per collapsed manual scenario.
 
-Open with the collapsed risk block; [`risk-and-evidence-rendering.md`](risk-and-evidence-rendering.md) holds its shape and the stored-tier rule.
+Open with the collapsed risk block; [`risk-and-evidence-rendering.md`](risk-and-evidence-rendering.md) holds its shape and the stored-tier rule, and how the scenarios group by flow with no cap.
 
 Prove the change was tested, in the fewest words that still convince. Two parts, in this order: automated coverage, then manual evidence.
 

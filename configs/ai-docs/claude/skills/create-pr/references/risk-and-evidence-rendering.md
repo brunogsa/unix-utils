@@ -32,3 +32,22 @@ Shape:
   - [`manual-evidence.md`](manual-evidence.md) is canonical on what the pasted artifact holds.
 
 - **Check it with `check-pr-evidence.sh --evidence-file <path>`** -- it fails when a fenced block of the evidence file is missing from a collapsed block under Evidences.
+
+## Manual scenarios: all of them, once each, grouped by flow
+
+- **List every manual scenario, with no cap** -- each is one collapsed `<details>` costing 1 line, so a 6th scenario is never cut; the page-budget cut order recuts another section instead.
+
+- **Show each check once** -- a run that proves a scenario is that scenario's collapsed block, never a second entry beside it.
+
+- **Group the entries by the flow they check, riskiest flow first** -- the summary reads `Scenario N - <flow>: <check>`.
+  - The flow name is the group label, so a group costs no extra line.
+  - Entries of one flow sit together, in the order a reader would redo them: seed, act, then read back.
+  - The flow that changes money values, security boundaries or stored data comes before one that changes a display; the evidence file's own order never decides it.
+
+- **The counted-tests line stays before every group.**
+
+- **The same scenarios show whether the PR rates Low, Medium or High** -- the tier changes the risk block, never which scenarios are listed.
+
+- **Check it with `check-pr-evidence.sh --flow-order "<riskiest flow>,<next flow>,..."`** -- it fails on a repeated check or a flow split by another.
+  - It also fails on flows out of the given order, and on a scenario before the counted-tests line.
+  - The order inside a group is a judgment the script does not check.
