@@ -225,6 +225,8 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr):
     pages = fetch_comment_pages(pr=pr)
     counted = review_comment_catches.count_comment_pages(
         pages, runs_for_pr(pr=pr), pr["merged_at"])
+    if counted is None:
+        raise SourceUnreadable(f"a comment page of {pr['url']} failed")
     return {
         "pr_url": pr["url"], "counts": {"escapes": counted["escapes"]},
         "learnings": escape_learnings(

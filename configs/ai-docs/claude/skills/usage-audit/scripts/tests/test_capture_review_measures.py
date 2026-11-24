@@ -261,6 +261,34 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual(2, counts[unreadable_id]["escapes"])
         self.assertEqual(NOW, capture.read_last_success(self.pointers_folder)[github_source])
 
+    def test_should_name_a_PR_whose_comment_page_failed_as_not_read_with_no_count_and_no_learning_while_the_other_PRs_still_count(self):
+        github_source = capture.github_source(REPO)
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT, 23: RECENT},
+            comments_by_number={7: 2, 23: 1})
+
+        def fetch_comment_pages(pr):
+            if pr["number"] == 7:
+                return [[human_comment(f"{pr['url']}#comment-0")], None]
+            return github.fetch_comment_pages(pr)
+
+        failed_run = self.run_capture(
+            github, {}, fetch_comment_pages=fetch_comment_pages)
+
+        self.assertEqual(
+            [capture.SourceFailure(source=github_source, pr_urls=[pr_url(7)])],
+            failed_run.failures)
+        secret = learning_store.read_secret(self.secret_path)
+        self.assertEqual(
+            {learning_store.id_for_pr(pr_url(23), secret): 1},
+            {pr_id: record["escapes"]
+             for pr_id, record in learning_store.read_counts(self.counts_path).items()})
+        records = learning_store.read_learning_records(
+            self.learning_folder / "2026-11-24.jsonl")
+        [record] = records
+        self.assertIn(pr_url(23), record.values())
+        self.assertNotIn(pr_url(7), record.values())
+
     def test_should_leave_each_PR_s_counts_unchanged_when_the_capture_runs_again_over_the_same_PRs(self):
         github = FakeGitHub(
             updated_at_by_number={7: RECENT},
