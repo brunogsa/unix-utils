@@ -75,6 +75,23 @@ class ReviewRunMinutesTest(unittest.TestCase):
         self.assertEqual(21, minutes.harness)
 
 
+class DeveloperGapBoundaryTest(unittest.TestCase):
+    def test_should_keep_it_when_a_developer_minutes_gap_is_exactly_30_minutes(self):
+        def developer_minutes(next_message_clock):
+            with tempfile.TemporaryDirectory() as folder:
+                next_message = user_message("10:30", "continue")
+                next_message["timestamp"] = f"{DAY}T{next_message_clock}Z"
+                path = write_transcript(folder, "session.jsonl", [
+                    user_message("09:50", "/auto-review"),
+                    assistant_message("10:00", "first pass"),
+                    next_message,
+                ])
+                return review_runs.run_minutes(
+                    path, parse_ts(at("09:50")), parse_ts(at("10:40"))).developer
+        self.assertEqual(30, developer_minutes("10:30:00"))
+        self.assertEqual(0, developer_minutes("10:30:01"))
+
+
 class ReviewRunStoreTest(unittest.TestCase):
     def test_should_make_the_prs_record_keep_the_runs_transcript_derived_values_when_a_review_runs_pr_merges_after_the_runs_transcript_expired(self):
         with tempfile.TemporaryDirectory() as folder:
