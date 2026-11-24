@@ -433,7 +433,10 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counts["escapes"], 0)
         self.assertEqual(counts["pointers"], [])
 
-    def test_should_drop_the_comment_on_a_close_hold_it_again_on_a_reopen_and_keep_it_in_no_review_run_after_a_submit_that_follows_the_merge_when_a_PR_holding_a_comment_after_an_unsubmitted_pr_review_run_closes_reopens_or_merges(self):
+    def settle_retry_resend_after_unsubmitted_review(self, pr):
+        """The settled counts of one developer comment posted
+        after a pr-review run whose review was never submitted,
+        and that comment's URL."""
         unsubmitted_review = review_runs.Run(
             parse_ts("2026-11-12T09:00:00Z"), parse_ts("2026-11-12T09:20:00Z"),
             True, parse_ts("2026-11-12T09:20:00Z"))
@@ -441,34 +444,39 @@ class ReviewCommentCatchesTest(unittest.TestCase):
             "https://github.com/example/repo/pull/160#issuecomment-60",
             "2026-11-12T11:00:00Z", author_kind="developer",
             matches_ai_finding=False)
-        settle = review_comment_catches.settle_unsubmitted_run_comments
+        settled = review_comment_catches.settle_unsubmitted_run_comments(
+            [retry_resends_accepted_order], unsubmitted_review, [], pr)
+        return settled, retry_resends_accepted_order["url"]
 
-        closed_at_1400 = settle(
-            [retry_resends_accepted_order], unsubmitted_review, [],
+    def test_should_drop_a_comment_after_an_unsubmitted_pr_review_run_when_the_PR_closes(self):
+        settled, _ = self.settle_retry_resend_after_unsubmitted_review(
             {"state": "closed"})
-        reopened_at_1530 = settle(
-            [retry_resends_accepted_order], unsubmitted_review, [],
+
+        self.assertEqual(settled["held"], [])
+        self.assertEqual(settled["no_review_run"], 0)
+        self.assertEqual(settled["escapes"], 0)
+
+    def test_should_hold_a_comment_after_an_unsubmitted_pr_review_run_while_the_PR_is_open(self):
+        settled, url = self.settle_retry_resend_after_unsubmitted_review(
             {"state": "open"})
-        merged_at_1600 = settle(
-            [retry_resends_accepted_order], unsubmitted_review, [],
-            {"state": "merged",
-             "merged_at": parse_ts("2026-11-12T16:00:00Z")})
-        merged_at_1500_submitted_at_1700 = settle(
-            [retry_resends_accepted_order], unsubmitted_review, [],
-            {"state": "merged",
-             "merged_at": parse_ts("2026-11-12T15:00:00Z"),
+
+        self.assertEqual(settled["held"], [url])
+        self.assertEqual(settled["no_review_run"], 0)
+
+    def test_should_count_a_comment_after_an_unsubmitted_pr_review_run_in_no_review_run_when_the_PR_merges(self):
+        settled, _ = self.settle_retry_resend_after_unsubmitted_review(
+            {"state": "merged", "merged_at": parse_ts("2026-11-12T16:00:00Z")})
+
+        self.assertEqual(settled["held"], [])
+        self.assertEqual(settled["no_review_run"], 1)
+        self.assertEqual(settled["escapes"], 0)
+
+    def test_should_keep_a_comment_after_an_unsubmitted_pr_review_run_in_no_review_run_when_the_review_is_submitted_after_the_merge(self):
+        settled, _ = self.settle_retry_resend_after_unsubmitted_review(
+            {"state": "merged", "merged_at": parse_ts("2026-11-12T15:00:00Z"),
              "submitted_at": parse_ts("2026-11-12T17:00:00Z")})
 
-        self.assertEqual(closed_at_1400["held"], [])
-        self.assertEqual(closed_at_1400["no_review_run"], 0)
-        self.assertEqual(closed_at_1400["escapes"], 0)
-        self.assertEqual(
-            reopened_at_1530["held"], [retry_resends_accepted_order["url"]])
-        self.assertEqual(reopened_at_1530["no_review_run"], 0)
-        self.assertEqual(merged_at_1600["held"], [])
-        self.assertEqual(merged_at_1600["no_review_run"], 1)
-        self.assertEqual(merged_at_1600["escapes"], 0)
-        self.assertEqual(merged_at_1500_submitted_at_1700["no_review_run"], 1)
+        self.assertEqual(settled["no_review_run"], 1)
 
     def test_should_judge_the_submit_status_as_of_the_merge_when_the_first_capture_after_a_PR_s_merge_also_sees_a_later_submit_of_its_pr_review_review(self):
         review_with_done_marker_at_0920 = review_runs.Run(
