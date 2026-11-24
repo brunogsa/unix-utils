@@ -81,11 +81,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
     - **Updating an existing PR's body: use the REST API, never `gh pr edit --body-file`** - the command and its mandatory read-back live in the `gh-cli-usage` skill.
       - Name the skill in the dispatch prompt; never paste the command.
 
-  - On a refresh of an existing PR, keep the `Reviewed commit:` line in `## Unreviewed commits` as the gate's review wrote it.
-    - List every commit after that SHA (`git log --format='%h %s' <SHA>..HEAD`) under it.
-    - Why: the gate's fix commits landed after the commit it reviewed, and only a review run may move the stamp.
-
-    - Name the one-command re-review beside the list: `/quality-gate` on the branch again, with no new flag.
+  - On a refresh of an existing PR, refresh `## Unreviewed commits` as `create-pr/references/post-push-changes.md` defines it.
 
   - Put completed Scout / repo-green fix-loop (§8.3) commits under an **"Unexpected extras"** section in the PR body.
   - Pass §1.2's ticket ID or "none" ([`ticket-id.md`](../../create-pr/references/ticket-id.md)); the subagent cannot ask.
