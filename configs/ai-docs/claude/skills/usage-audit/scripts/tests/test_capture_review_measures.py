@@ -491,6 +491,59 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual([], skipped_run.failures)
         self.assertEqual(0, skipped_run.exit_code)
 
+    def test_should_fail_that_source_alone_like_a_5xx_if_GitHub_keeps_answering_429_until_the_retries_give_up(self):
+        other_repo = "example/other"
+        limited_source = capture.github_source(REPO)
+        other_source = capture.github_source(other_repo)
+        four_days_ago = NOW - timedelta(days=4)
+        capture.write_last_success(self.pointers_folder, {
+            limited_source: four_days_ago, other_source: four_days_ago,
+            capture.TRANSCRIPTS_SOURCE: four_days_ago})
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+        changed = self.write_transcript("changed.jsonl")
+        pr_numbers_by_repo = {REPO: 7, other_repo: 9}
+        asked_paths = []
+
+        def search_prs(repo, since):
+            return [{"url": pr_url(pr_numbers_by_repo[repo]),
+                     "number": pr_numbers_by_repo[repo], "merged_at": MERGED_AT}]
+
+        def runner(path):
+            asked_paths.append(path)
+            if "/issues/7/" in path:
+                return 429, None
+            return 200, [human_comment(f"{pr_url(9)}#comment-0")]
+
+        def fetch_comment_pages(pr):
+            return [capture.github_get(
+                runner=runner, path=f"repos/{REPO}/issues/{pr['number']}/comments",
+                sleep=lambda seconds: None)]
+
+        capture_run = self.run_capture(
+            github, {changed: RECENT}, repos=(REPO, other_repo),
+            search_prs=search_prs, fetch_comment_pages=fetch_comment_pages)
+
+        self.assertEqual(
+            capture.GITHUB_RATE_LIMIT_RETRIES + 1,
+            asked_paths.count(f"repos/{REPO}/issues/7/comments"))
+        self.assertEqual(1, capture_run.exit_code)
+        self.assertEqual(
+            [capture.SourceFailure(source=limited_source, pr_urls=[pr_url(7)])],
+            capture_run.failures)
+        self.assertIn(limited_source, capture_run.message)
+        self.assertIn(pr_url(7), capture_run.message)
+        secret = learning_store.read_secret(self.secret_path)
+        escapes_by_id = {
+            pr_id: record["escapes"]
+            for pr_id, record in learning_store.read_counts(self.counts_path).items()}
+        self.assertEqual(
+            {learning_store.id_for_pr(pr_url(9), secret): 1}, escapes_by_id)
+        self.assertEqual([changed], self.transcript_reads)
+        self.assertEqual(
+            {limited_source: four_days_ago, other_source: NOW,
+             capture.TRANSCRIPTS_SOURCE: NOW},
+            capture.read_last_success(self.pointers_folder))
+
 
 if __name__ == "__main__":
     unittest.main()
