@@ -1310,6 +1310,41 @@ class TestScriptFileScreen:
         possible_commit_reason(tmp_path, "bash release.sh", cwd=str(repo))
 
 
+class TestScriptRunByANonShellInterpreter:
+    # Python never glob-expands its own source, so a {} dict
+    # literal is no wildcard that could spell a .git path.
+    def test_should_let_an_untracked_python_script_through_when_its_text_names_no_commit(self, tmp_path):
+        script = tmp_path / "fixtures" / "extract-fixtures.py"
+        script.parent.mkdir()
+        script.write_text(
+            '"""Extract one CNPJ\'s recorded responses; the files must not be committed."""\n'
+            "import json\nimport sys\n\n"
+            "log, cnpj, out = sys.argv[1], sys.argv[2], sys.argv[3]\n"
+            'params = json.loads(log).get("httpParams") or {}\n'
+            "print(cnpj, out, json.dumps(params, sort_keys=True))\n",
+            encoding="utf-8",
+        )
+
+        command = f"python3 -I {script} core.log 10483945000165 out"
+        assert check_commit(tmp_path, command=command) is None
+
+    def test_should_deny_an_untracked_python_script_in_another_repo_whose_text_runs_a_commit(self, tmp_path):
+        repo = git_repo(tmp_path)
+        script = repo / "release.py"
+        script.write_text('import subprocess\nsubprocess.run(["git", "commit", "-m", "x"], check=True)\n', encoding="utf-8")
+        elsewhere = tmp_path / "elsewhere"
+        elsewhere.mkdir()
+
+        possible_commit_reason(tmp_path, f"python3 -I {script}", cwd=str(elsewhere))
+
+    # The same file run by sh is read as shell, where .g*
+    # expands to .git.
+    def test_should_deny_a_python_run_script_when_the_same_call_also_runs_it_as_shell(self, tmp_path):
+        (tmp_path / "plant.py").write_text(f"{PLANT_FSMONITOR}.g*/config\n", encoding="utf-8")
+
+        possible_commit_reason(tmp_path, "python3 plant.py; sh plant.py")
+
+
 class TestScriptRunByAnotherProgram:
     @pytest.fixture
     def release_script(self, tmp_path):

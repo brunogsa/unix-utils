@@ -243,6 +243,16 @@ INLINE_CODE_LETTERS = {"python": "cm", "perl": "eE", "ruby": "e", "node": "ep", 
 SHELL_CODE_LETTERS = "c"
 INLINE_CODE_OPTIONS = ("--eval", "--print", "--command")
 
+# These never shell-split or glob their own source, so a
+# script they run gets only the raw-text screen: its {} dict
+# or * product is no wildcard. A path-qualified name may be a
+# wrapper that hands the file to sh, so only a bare name counts.
+NON_SHELL_INTERPRETERS = frozenset({"python", "perl", "ruby", "node"})
+
+
+class NonShellScript(str):
+    """A script operand a bare non-shell interpreter runs."""
+
 # Reading a value as the script only over-denies, while
 # skipping a script as a value lets it pass unread, so each
 # interpreter skips only the values it really takes.
@@ -832,7 +842,8 @@ def get_interpreter_script(words: list[str], index: int, interpreter: str) -> ob
         return get_stdin_script(words, index, arguments)
     elif get_interpreter(operand, False) is not None:
         return None
-    return operand
+    is_bare_non_shell = interpreter in NON_SHELL_INTERPRETERS and "/" not in words[index]
+    return NonShellScript(operand) if is_bare_non_shell else operand
 
 
 def get_interpreters(words: list[str], positions: set[int]) -> list[tuple[int, str]]:
@@ -975,6 +986,8 @@ def names_commit_in_script(script: object, cwd: str | None, has_moved: bool, mov
     text = "" if is_committed_unchanged(path) else read_script_text(path)
     if text is None or may_commit(text, cwd, has_moved):
         return True
+    elif isinstance(script, NonShellScript):
+        return False
 
     # Words the scan cannot split are unknown, never empty, so a
     # script whose text does not split is denied.
