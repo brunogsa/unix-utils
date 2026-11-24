@@ -120,9 +120,11 @@ def quality_gate(arg):
                             else f"scout leg: not run (no task directory for session {session_id})")
 
     # 11b · before starting each leg, retry or checker run: check-machine-headroom.sh
-    #       must exit 0 (GO); re-run it until it does. One GO covers every leg
-    #       spawned in the same turn.
-    wait_until(lambda: sh_rc("~/.claude/scripts/check-machine-headroom.sh")[0] == 0)
+    #       must exit 0 (GO); wait 60 seconds between re-runs, up to 30 minutes,
+    #       then count the held leg or run as one failed run. One GO covers
+    #       every leg spawned in the same turn.
+    wait_until(lambda: sh_rc("~/.claude/scripts/check-machine-headroom.sh")[0] == 0,
+               every=60, up_to=30 * 60)
 
     # Independent report-only passes, no ordering between them. Each leg IS
     # the fresh-context reviewer, so none of them spawns a nested one.
@@ -349,7 +351,7 @@ flowchart TD
   n11{"11. Count is 0?"}
   n11a["11a. Do not dispatch the scout leg; the report reads<br/>scout leg: not run (no pending scout), or not run (no task directory<br/>for session id) when ~/.claude/tasks/id/ does not exist"]
 
-  n11b{"11b. check-machine-headroom.sh exits 0 (GO)?<br/>Re-run until it does; one GO covers every leg<br/>spawned in the same turn"}:::gate
+  n11b{"11b. check-machine-headroom.sh exits 0 (GO)?<br/>Wait 60 seconds, re-run, up to 30 minutes, then count<br/>the held leg or run as one failed run;<br/>one GO covers every leg spawned in the same turn"}:::gate
 
   subgraph legs["12. Step 3 · Dispatch every leg in the SAME turn - independent report-only passes, no ordering between them. Each leg IS the fresh-context reviewer, so none spawns a nested one."]
     direction TB

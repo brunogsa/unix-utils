@@ -153,7 +153,9 @@ With no git, skip the export. Settle each outcome per [`scout-leg.md`](reference
 
 Before starting each leg, retry or checker run, run `~/.claude/scripts/check-machine-headroom.sh`.
 
-- Start nothing while it does not exit 0 (GO); re-run it until it does, then start the held leg or run.
+- Start nothing while it does not exit 0 (GO); wait 60 seconds and re-run it, up to 30 minutes, then start the held leg or run.
+  - Still not GO after 30 minutes: count the held leg or run as one failed run, so §4 records it.
+
   - Why: this runs on the developer's daily-driver machine, and a leg started on a saturated one stalls their work and the run alike.
 
 - A GO covers every leg spawned in the same turn.
