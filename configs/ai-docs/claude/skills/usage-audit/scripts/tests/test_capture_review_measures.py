@@ -12,7 +12,6 @@ Usage:
 """
 
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -28,6 +27,9 @@ from urllib.parse import parse_qs, urlparse
 SCRIPTS = Path(__file__).parent.parent
 REPO_ROOT = SCRIPTS.parents[5]
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).parent))
+
+load_script = __import__("script_loader").load_script
 
 review_runs = __import__("review_runs")
 review_session_catches = __import__("review_session_catches")
@@ -36,17 +38,7 @@ learning_store = review_runs.learning_store()
 RETENTION_DAYS = __import__("retention").RETENTION_DAYS
 
 
-def _load_capture_review_measures():
-    """Import the dash-named runner by file path."""
-    spec = importlib.util.spec_from_file_location(
-        "capture_review_measures", SCRIPTS / "capture-review-measures.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-capture = _load_capture_review_measures()
+capture = load_script("capture_review_measures", "capture-review-measures.py")
 
 NOW = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
 REPO = "example/repo"

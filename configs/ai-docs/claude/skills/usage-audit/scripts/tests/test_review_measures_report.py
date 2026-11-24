@@ -8,28 +8,19 @@ Usage:
   python3 scripts/tests/test_review_measures_report.py
 """
 
-import importlib.util
 import json
+import sys
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-SCRIPTS = Path(__file__).parent.parent
+sys.path.insert(0, str(Path(__file__).parent))
 
+load_script = __import__("script_loader").load_script
 
-def _load_report():
-    spec = importlib.util.spec_from_file_location(
-        "review_measures_report", SCRIPTS / "review_measures_report.py"
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-report = _load_report()
+report = load_script("review_measures_report", "review_measures_report.py")
 
 PR_ID = "pr-3f9a1c"
 MERGED_AT = "2026-03-02T15:00:00Z"
@@ -517,13 +508,7 @@ class LostRecordTest(unittest.TestCase):
 
 
 def _load_capture():
-    spec = importlib.util.spec_from_file_location(
-        "capture_review_measures", SCRIPTS / "capture-review-measures.py"
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return load_script("capture_review_measures", "capture-review-measures.py")
 
 
 class StoreReaderTest(unittest.TestCase):
