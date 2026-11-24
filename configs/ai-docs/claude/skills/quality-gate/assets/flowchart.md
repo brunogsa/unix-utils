@@ -19,17 +19,13 @@ Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comm
 Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
 
 ```python
-# 1 · Entry (the §3 legs target 30 minutes or less; the clock
-#     script records each phase's start and end as it happens):
-#     /quality-gate <spec> <plan> --tasks <ids>
-#     --base-ref <ref> --issue <ref> --runs <n>
-#     --auto-solve | --report-only, or
-#     another skill's batch-end dispatch.
+# 1 · Entry (the §3 legs target 30 minutes or less; the clock script records each phase's start and end as it happens):
+#     /quality-gate <spec> <plan> --tasks <ids> --base-ref <ref> --issue <ref> --runs <n>
+#     --auto-solve | --report-only, or another skill's batch-end dispatch.
 def quality_gate(arg):
     if arg.auto_solve and arg.report_only:                  # 2 · both flags passed?
         halt("--auto-solve and --report-only are a contradiction")  # 2a · STOP - not a precedence puzzle
         return
-
     # A flag on the command line means this run was dispatched by another
     # skill, so nobody is standing by to answer a prompt (used at 5a and 8a).
     flag_passed = arg.auto_solve or arg.report_only
@@ -42,7 +38,6 @@ def quality_gate(arg):
         #      metrics and scout lenses ONLY - test-sdd is outside it,
         #      applied on every run that dispatches that leg (§5.1).
         mode = ask("report only, or auto-solve (default)?")
-
     # 4 · Step 2 - arg paths by their spec_/plan_ prefix, else glob the CWD.
     specs, plans = resolve_spec_and_plan(arg)
     if len(specs) > 1 or len(plans) > 1:                     # 5 · multi-match?
@@ -53,7 +48,6 @@ def quality_gate(arg):
             specs, plans = drop_multi_matched_kind(specs, plans)
         else:
             specs, plans = ask_numbered_list(specs, plans)   # 5c · §1 already asked, so a human stands by
-
     in_git = inside_git_repo()                               # 6 · a git repo encloses CWD?
     if not in_git:
         # 6a · skip base-ref resolution and NEVER stop; only the metrics
@@ -70,7 +64,6 @@ def quality_gate(arg):
                 halt("base ref detection failed")            # 8b · no safe default the way a missing spec has
                 return
             BASE_REF = ask("which branch to diff against?")  # 8c · ask which branch
-
     # ---- Step 3 - mint the run directory FIRST, export the pending scouts,
     #      then dispatch every leg in the SAME turn. ----
     run_dir = sh("mktemp -d <scratchpad>/quality-gate.XXXXXX")       # 9 · minted before any dispatch; step 4.1 reuses it
@@ -119,20 +112,17 @@ def quality_gate(arg):
             #       reported apart, so a wrong session id never reads as "no pending scout"
             scout_report = ("scout leg: not run (no pending scout)" if exists(f"~/.claude/tasks/{session_id}/")
                             else f"scout leg: not run (no task directory for session {session_id})")
-
     # 11b · before starting each leg, retry or checker run: check-machine-headroom.sh
     #       must exit 0 (GO); wait 60 seconds between re-runs, up to 30 minutes,
     #       then count the held leg or run as one failed run. One GO covers
     #       every leg spawned in the same turn.
     wait_until(lambda: sh_rc("~/.claude/scripts/check-machine-headroom.sh")[0] == 0,
                every=60, up_to=30 * 60)
-
     # 11c · review-risk rates the branch diff (tier Low/Medium/High, written to stamp.md as
     #       "Tier:"); the tier sets N, the run count of the defect-hunting legs inside the
     #       auto-review leg (--runs overrides it), and the evidence depth of leg 12k.
     #       Legs that run once start without waiting.
     tier = review_risk(branch_diff)
-
     # Independent report-only passes, no ordering between them. Each leg IS
     # the fresh-context reviewer, so none of them spawns a nested one.
     legs = dispatch_parallel(background=True, legs=[
@@ -166,7 +156,6 @@ def quality_gate(arg):
     #            non-cli CLAUDE_CODE_ENTRYPOINT changes nothing), and resumes
     #            the leg only after the fixed tool runs; defer only when the
     #            user explicitly said so.
-
     for leg in legs:                                         # 13 · Step 4
         for run in leg.runs:
             # 13a · a failed run (error, rate limit, turn cap, no output for 30
@@ -182,7 +171,6 @@ def quality_gate(arg):
             #       reviewed; a failed metrics leg reads "FAIL - leg failed"
             flag_important(leg)
         # 13a · never report from a capped return message - always from the file
-
     # ---- 14 · Step 4.1 - merge the legs' files into ONE verdict.
     #      Runs on report-only and auto-solve alike, and over a single
     #      surviving file too, so the shape and lens tags are uniform. ----
@@ -230,7 +218,6 @@ def quality_gate(arg):
         else:
             move(merged_path, run_dir)                       # 14g · fallback: every source file goes back to CWD
             # 14g · as this run's output, no scout task is deleted, and the report says so.
-
     # ---- Step 4.2 - the Fix-or-Skip judge, auto-solve only ----
     if mode == "auto-solve":                                 # 15 · auto-solve?
         if not merged:                                       # 15a · did the merge pass?
@@ -250,7 +237,6 @@ def quality_gate(arg):
                 if not judge_checks_pass(merged):            # 15f · still failing?
                     restore(merged, f"{run_dir}/pre-judge.md")    # 15g · apply test-sdd only; no
                     judge_report = "judge: FAIL (<reason>)"       #       fallback apply of the other lenses
-
     # ---- 16 · Step 5 - assemble the apply list. Compose the whole list
     #      before invoking or printing anything; two groups enter on
     #      different terms. ----
@@ -277,13 +263,11 @@ def quality_gate(arg):
         #       §1, and its absence is an answer.
         pass
     print(apply_list)                                        # 16e · the whole list, one line per finding, before applying
-
     if not apply_list:                                       # 17 · apply list empty?
         # a run with nothing to apply skips §6 entirely and
         # closes straight from what this run resolved (19a still runs).
         list_unreviewed_and_refresh(reviewed)                # 19a
         return report(ledger=None)
-
     # ---- 18 · Step 6 - hand the WHOLE apply list to /address-verdicts in
     #      ONE invocation, never one call per lens. APPLYING IS NOT THIS
     #      SKILL'S JOB - that skill is the one apply step for every
@@ -302,12 +286,10 @@ def quality_gate(arg):
     #       gate run exports it, and the scout leg never re-runs in this run.
     # 18g · it owns the TaskList seeding, the lens routing, the per-finding
     #       verify, the commit, and the [Done] / APPLIED / SKIPPED annotation.
-
     # 19 · Step 6.1 - the fix review over every applied commit is DISABLED
     #      since 2026-11-17 (the user is finding out what makes a run slow).
     #      Skipped; the report says "fix review: disabled". The step's text
     #      stays in SKILL.md until the user re-enables it.
-
     # 19a · Step 6.2 - with a recorded reviewed commit: append "## Unreviewed
     #       commits" to the verdict (git log reviewed..HEAD, or "none") through
     #       write-atomically.py; refresh the PR description only when the
@@ -315,7 +297,6 @@ def quality_gate(arg):
     #       included, writes none), an open PR exists and they confirm; skip it
     #       when the description already holds a later stamp.
     list_unreviewed_and_refresh(reviewed)
-
     # 20 · Step 7 - close with a report that OPENS with the clock script's
     #      timing report (phase, start, end, minutes; last row = total vs
     #      the 30-minute §3 legs target, slowest phase named), pasted verbatim.
@@ -351,7 +332,6 @@ flowchart TD
   n8a{"8a. Either flag passed on the<br/>command line? (nobody standing by)"}
   n8b(["8b. STOP the run and print what failed -<br/>no safe default the way a missing spec has"])
   n8c["8c. Ask which branch to diff against"]:::gate
-
   n9["9. Step 3 · Mint RUN_DIR (mktemp -d scratchpad/quality-gate.XXXXXX)<br/>BEFORE any dispatch; step 4.1 reuses it"]:::state
   n9a{"9a. Step 3 · Git repo? Record REVIEWED (git rev-parse HEAD, full SHA)<br/>before any leg or fix can move HEAD.<br/>No git: no stamp and no step 6.2"}
   n9b{"9b. references/re-review.md §1 · Stamp found (description's<br/>Unreviewed commits, else newest complete verdict)<br/>and is it usable (commit exists, ancestor of REVIEWED)?"}
@@ -364,10 +344,8 @@ flowchart TD
   n10b["10b. Do not dispatch the scout leg;<br/>the report reads scout leg: FAIL (export exited rc: its stderr)"]
   n11{"11. Count is 0?"}
   n11a["11a. Do not dispatch the scout leg; the report reads<br/>scout leg: not run (no pending scout), or not run (no task directory<br/>for session id) when ~/.claude/tasks/id/ does not exist"]
-
   n11b{"11b. check-machine-headroom.sh exits 0 (GO)?<br/>Wait 60 seconds, re-run, up to 30 minutes, then count<br/>the held leg or run as one failed run;<br/>one GO covers every leg spawned in the same turn"}:::gate
   n11c["11c. review-risk rates the branch diff: Tier Low, Medium or High, written to stamp.md.<br/>The tier sets N, how many times the defect-hunting legs run<br/>inside the auto-review leg (--runs overrides it), and the evidence depth of 12k;<br/>legs that run once start without waiting"]:::skill
-
   subgraph legs["12. Step 3 · Dispatch every leg in the SAME turn - independent report-only passes, no ordering between them. Each leg IS the fresh-context reviewer, so none spawns a nested one."]
     direction TB
     n12a["12a. code-reviewer · reads refactor/SKILL.md (no --metrics)<br/>(agent-pinned, background, ∥)<br/>→ verdict_refactor_&lt;ts&gt;.md"]:::dispatch
@@ -379,7 +357,6 @@ flowchart TD
     n12j["12j. code-reviewer · follows claude-md-compliance-leg.md<br/>(agent-pinned, background, ∥)<br/>→ RUN_DIR/claude-md-compliance_&lt;ts&gt;.md; applied like the other legs,<br/>except Pre-Existing findings"]:::dispatch
     n12k["12k. code-reviewer · follows verification-evidence-leg.md, waits for the 11c rating<br/>(agent-pinned, background, ∥) → RUN_DIR/verification-evidence_&lt;ts&gt;.md<br/>+ evidence-section_&lt;ts&gt;.md; report-only, main copies the section into the CWD"]:::dispatch
   end
-
   n12f["12f. Hook: check-reviewer-writes.<br/>Each leg is told /tmp is writable, or it skips<br/>the $work_dir persistence its compaction-resume needs"]:::hook
   n12g{"12g. Does a leg report a tooling ask?<br/>MAIN fixes the tool, never the subagent"}
   n12h["12h. Main fixes the tool without asking, in every mode.<br/>The leg resumes only after the fixed tool runs;<br/>a failed fix is investigated again;<br/>defer only when the user explicitly said so"]:::gate
@@ -388,7 +365,6 @@ flowchart TD
   n13b{"13b. Retry finished?"}
   n13c["13c. Retry failed too: write the leg, run number and reason<br/>to RUN_DIR/leg-failures.md; the leg merges its finished runs<br/>and found-by counts only those"]:::gate
   n13d["13d. A leg with no finished run: an Important finding names<br/>the leg and says its checks were not reviewed;<br/>a failed metrics leg reads FAIL - leg failed"]:::gate
-
   subgraph merge["14. Step 4.1 · Merge the legs' files into ONE verdict_quality-gate_&lt;branch&gt;_&lt;ts&gt;.md (or ..._no-git_&lt;ts&gt;.md) - on report-only and auto-solve runs alike."]
     direction TB
     n14{"14. Did any leg produce a file?"}
@@ -451,7 +427,6 @@ flowchart TD
   n19["19. Step 6.1 · Fix review over every applied commit:<br/>DISABLED since 2026-11-17 while the user finds out what<br/>makes a run slow. Skip it; the report says<br/>fix review: disabled"]:::gate
   n19a["19a. Step 6.2 · With a recorded REVIEWED: append ## Unreviewed commits<br/>(git log REVIEWED..HEAD, or none) to the verdict via write-atomically.py.<br/>Refresh the PR description only when the developer ran /quality-gate<br/>themselves (a skill caller, /pr-review included, writes none), an open PR<br/>exists and they confirm; leave it alone when it holds a later stamp"]:::state
   n20(["20. Step 7 · Close with a report that opens with the clock script's report<br/>(phase, start, end, minutes; §3 legs row vs the 30-minute<br/>target, slowest phase named). Then read references/final-report.md<br/>and report each item it lists: verdict paths, metrics results,<br/>applied findings with SHAs, judge Skips, never-judged findings on a<br/>report-only run, judge and fix-review status, QUESTION findings,<br/>the unplanned-tests finding for the human to mark Done,<br/>what /address-verdicts skipped or failed, and the scout leg:<br/>deleted, completed and kept in-goal ids, off-goal ids left in<br/>the TaskList (ids only), a merge fallback, or not run (no pending scout)"])
-
   n1 --> n2
   n2 -->|"yes"| n2a
   n2 -->|"no"| n3
