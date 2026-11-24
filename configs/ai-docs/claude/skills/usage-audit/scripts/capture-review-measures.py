@@ -12,6 +12,7 @@ exit: not a command yet; run_capture returns a CaptureResult
 import json
 import sys
 from collections import namedtuple
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,7 +25,31 @@ LAST_SUCCESS_FILE_NAME = "last-success.json"
 TRANSCRIPTS_SOURCE = "transcripts"
 UTC_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
-CaptureResult = namedtuple("CaptureResult", "failures")
+SourceFailure = namedtuple("SourceFailure", "source pr_urls")
+
+
+class SourceUnreadable(Exception):
+    """An injected reader raises this when its source still
+    cannot be read after the reader's own retries."""
+
+
+@dataclass(frozen=True)
+class CaptureResult:
+    """failures holds one SourceFailure per source not read."""
+
+    failures: list
+
+    @property
+    def exit_code(self):
+        return 1 if self.failures else 0
+
+    @property
+    def message(self):
+        return "\n".join(
+            f"{failure.source} could not be read; PRs not read: "
+            + ", ".join(failure.pr_urls)
+            for failure in self.failures)
+
 
 # Where the capture writes: the committed counts file, the
 # gitignored pointers folder (it also holds the timestamp
@@ -76,6 +101,23 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr):
     return {"pr_url": pr["url"], "counts": {"escapes": counted["escapes"]}}
 
 
+def count_repo_prs(*, repo, since, readers):
+    """The repo's PRs updated since, counted, and the URLs of
+    those whose comments could not be read. An unreadable PR is
+    left out of the counted PRs, so it carries no count at all,
+    never a 0."""
+    counted_prs = []
+    unreadable_urls = []
+    for pr in readers.search_prs(repo=repo, since=since):
+        try:
+            counted_prs.append(count_pr_escapes(
+                pr=pr, fetch_comment_pages=readers.fetch_comment_pages,
+                runs_for_pr=readers.runs_for_pr))
+        except SourceUnreadable:
+            unreadable_urls.append(pr["url"])
+    return counted_prs, unreadable_urls
+
+
 def save_transcript_runs(*, path, run_values_folder, runs_in_transcript):
     """Save the values of every review run the transcript holds,
     under the PR each run belongs to."""
@@ -94,12 +136,14 @@ def run_capture(*, repos, stores, readers, now=None):
     now = now or datetime.now(timezone.utc)
     last_success = read_last_success(stores.pointers_folder)
     counted_prs = []
+    failures = []
     for repo in repos:
-        since = last_success.get(github_source(repo))
-        for pr in readers.search_prs(repo=repo, since=since):
-            counted_prs.append(count_pr_escapes(
-                pr=pr, fetch_comment_pages=readers.fetch_comment_pages,
-                runs_for_pr=readers.runs_for_pr))
+        source = github_source(repo)
+        repo_prs, unreadable_urls = count_repo_prs(
+            repo=repo, since=last_success.get(source), readers=readers)
+        counted_prs.extend(repo_prs)
+        if unreadable_urls:
+            failures.append(SourceFailure(source, unreadable_urls))
     changed = readers.changed_transcripts(
         since=last_success.get(TRANSCRIPTS_SOURCE))
     for path in changed:
@@ -110,9 +154,12 @@ def run_capture(*, repos, stores, readers, now=None):
         counts_path=stores.counts_path,
         pointers_folder=stores.pointers_folder,
         prs=counted_prs, now=now)
+    failed_sources = {failure.source for failure in failures}
     read_sources = [github_source(repo) for repo in repos]
     read_sources.append(TRANSCRIPTS_SOURCE)
     write_last_success(
         stores.pointers_folder,
-        {**last_success, **dict.fromkeys(read_sources, now)})
-    return CaptureResult(failures=[])
+        {**last_success, **dict.fromkeys(
+            [source for source in read_sources
+             if source not in failed_sources], now)})
+    return CaptureResult(failures=failures)

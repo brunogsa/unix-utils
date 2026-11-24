@@ -83,9 +83,11 @@ class FakeGitHub:
     since, and records every search and every PR whose comments
     it served."""
 
-    def __init__(self, updated_at_by_number, comments_by_number):
+    def __init__(self, updated_at_by_number, comments_by_number,
+                 unreadable_numbers=()):
         self.updated_at_by_number = updated_at_by_number
         self.comments_by_number = comments_by_number
+        self.unreadable_numbers = set(unreadable_numbers)
         self.searches = []
         self.comment_reads = []
 
@@ -98,6 +100,8 @@ class FakeGitHub:
 
     def fetch_comment_pages(self, pr):
         self.comment_reads.append(pr["url"])
+        if pr["number"] in self.unreadable_numbers:
+            raise capture.SourceUnreadable("GitHub answered 502")
         return [[human_comment(f"{pr['url']}#comment-{index}")
                  for index in range(self.comments_by_number[pr["number"]])]]
 
@@ -190,6 +194,48 @@ class CaptureRunnerTest(unittest.TestCase):
         }, escapes_by_id)
         self.assertEqual({github_source: NOW, capture.TRANSCRIPTS_SOURCE: NOW},
                          capture.read_last_success(self.pointers_folder))
+
+    def test_should_fail_naming_that_source_and_the_affected_PRs_and_record_no_0_in_their_place_if_a_source_cannot_be_read(self):
+        github_source = capture.github_source(REPO)
+        four_days_ago = NOW - timedelta(days=4)
+        two_days_ago = NOW - timedelta(days=2)
+        capture.write_last_success(self.pointers_folder, {
+            github_source: four_days_ago, capture.TRANSCRIPTS_SOURCE: two_days_ago})
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT, 12: LONG_AGO, 23: RECENT},
+            comments_by_number={7: 2, 12: 1, 23: 1},
+            unreadable_numbers={7})
+        changed = self.write_transcript("changed.jsonl")
+        transcripts_updated_at = {changed: RECENT}
+
+        failed_run = self.run_capture(github, transcripts_updated_at)
+
+        self.assertNotEqual(0, failed_run.exit_code)
+        self.assertEqual(
+            [capture.SourceFailure(source=github_source, pr_urls=[pr_url(7)])],
+            failed_run.failures)
+        self.assertIn(github_source, failed_run.message)
+        self.assertIn(pr_url(7), failed_run.message)
+        secret = learning_store.read_secret(self.secret_path)
+        unreadable_id = learning_store.id_for_pr(pr_url(7), secret)
+        readable_id = learning_store.id_for_pr(pr_url(23), secret)
+        self.assertEqual(
+            {readable_id: 1},
+            {pr_id: record["escapes"]
+             for pr_id, record in learning_store.read_counts(self.counts_path).items()})
+        self.assertEqual([changed], self.transcript_reads)
+        [saved_run] = review_runs.pr_record(self.run_values_folder, pr_url(7))
+        self.assertEqual(18, saved_run["developer_minutes"])
+        self.assertEqual({github_source: four_days_ago, capture.TRANSCRIPTS_SOURCE: NOW},
+                         capture.read_last_success(self.pointers_folder))
+
+        github.unreadable_numbers.clear()
+        retried_run = self.run_capture(github, transcripts_updated_at)
+
+        self.assertEqual(0, retried_run.exit_code)
+        counts = learning_store.read_counts(self.counts_path)
+        self.assertEqual(2, counts[unreadable_id]["escapes"])
+        self.assertEqual(NOW, capture.read_last_success(self.pointers_folder)[github_source])
 
 
 if __name__ == "__main__":
