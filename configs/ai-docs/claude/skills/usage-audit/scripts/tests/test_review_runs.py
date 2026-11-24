@@ -122,6 +122,18 @@ class ReviewRunEndTest(unittest.TestCase):
         self.assertEqual(submit_time, run.catch_end)
         self.assertEqual(20, minutes.harness)
 
+    def test_should_treat_it_as_that_review_skills_own_run_ended_at_its_own_done_marker_when_a_non_review_skill_runs_a_review_skill(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("10:00", "/implement"),
+                assistant_message("10:05", "batch-end review: /quality-gate"),
+                assistant_message("10:50", "gate report\n<!-- claude-done: quality-gate -->"),
+                assistant_message("11:20", "implement final turn"),
+            ])
+            run = review_runs.find_run(path, "quality-gate")
+        self.assertEqual(parse_ts(at("10:05")), run.start)
+        self.assertEqual(parse_ts(at("10:50")), run.end)
+
 
 if __name__ == "__main__":
     unittest.main()
