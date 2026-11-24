@@ -24,6 +24,7 @@ parse_ts = importlib.import_module("usage_report_core").parse_ts
 
 def _load_review_runs():
     spec = importlib.util.spec_from_file_location("review_runs", SCRIPTS / "review_runs.py")
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -106,6 +107,20 @@ class ReviewRunEndTest(unittest.TestCase):
         self.assertEqual(parse_ts(at("09:00")), run.start)
         self.assertEqual(parse_ts(at("10:00")), run.end)
         self.assertTrue(run.done_marker_found)
+
+    def test_should_end_the_run_at_the_marker_for_minutes_and_at_the_submit_time_for_catches_when_a_pr_review_run_is_submitted_later_than_its_done_marker(self):
+        submit_time = parse_ts(at("15:00"))
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/pr-review"),
+                assistant_message("09:20", "review\n<!-- claude-done: pr-review -->"),
+                assistant_message("09:25", "session end"),
+            ])
+            run = review_runs.find_run(path, "pr-review", submitted_at=submit_time)
+            minutes = review_runs.run_minutes(path, run.start, run.end)
+        self.assertEqual(parse_ts(at("09:20")), run.end)
+        self.assertEqual(submit_time, run.catch_end)
+        self.assertEqual(20, minutes.harness)
 
 
 if __name__ == "__main__":

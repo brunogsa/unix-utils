@@ -16,7 +16,7 @@ RUN_VALUES_FILE_NAME = "run-values.json"
 STORE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 
 Minutes = namedtuple("Minutes", "developer harness")
-Run = namedtuple("Run", "start end done_marker_found")
+Run = namedtuple("Run", "start end done_marker_found catch_end", defaults=(None,))
 
 
 def turn_gaps(path, start, end):
@@ -58,10 +58,13 @@ def done_marker_pattern(skill):
         re.MULTILINE)
 
 
-def find_run(path, skill):
+def find_run(path, skill, submitted_at=None):
     """The run of skill in a transcript: it starts at the record
     that invokes it and ends at the record carrying its done
-    marker."""
+    marker.
+
+    Minutes stop at that end. Catches stop at catch_end: the
+    time the review was submitted when given, else the end."""
     marker = done_marker_pattern(skill)
     start = None
     for record in iter_records(path):
@@ -72,7 +75,8 @@ def find_run(path, skill):
             if any(f"/{skill}" in text for text in texts):
                 start = epoch
         elif any(marker.search(text) for text in texts):
-            return Run(start, epoch, True)
+            catch_end = epoch if submitted_at is None else submitted_at
+            return Run(start, epoch, True, catch_end)
     return Run(start, None, False)
 
 
