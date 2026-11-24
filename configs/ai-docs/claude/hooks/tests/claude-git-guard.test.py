@@ -770,3 +770,30 @@ def test_allows_a_comment_format_violation_when_the_format_gate_is_not_installed
         [sys.executable, str(hook)], input=json.dumps(payload), capture_output=True, text=True, timeout=60
     )
     assert_allowed(result)
+
+
+# Gitignored runtime folders
+
+
+@pytest.mark.parametrize(
+    "staged_path",
+    [
+        pytest.param(
+            "configs/ai-docs/claude/skills/improve-from-user/learning-store/2026-11-23.jsonl",
+            id="a day file inside the learning store",
+        ),
+        pytest.param(
+            "configs/ai-docs/claude/skills/improve-from-user/run-values/pr-101.json",
+            id="a saved run value inside run-values",
+        ),
+        pytest.param(
+            "./configs/ai-docs/claude/skills/improve-from-user/learning-store/../learning-store/2026-11-23.jsonl",
+            id="a learning store path spelled with dot segments",
+        ),
+    ],
+)
+def test_should_refuse_a_claude_commit_that_stages_a_path_inside_the_learning_store_folder_or_run_values(repo, staged_path):
+    command = f"{DIFF_CHECK} && git add {staged_path} && {COMMIT}"
+    result = run_hook(command, repo)
+    assert_blocked(result)
+    assert "gitignored" in result.stderr

@@ -44,3 +44,8 @@ configs/ai-docs/claude/skills/synced/
 # skills/ tree - each entry a timestamped copy nobody authored here. Left
 # unignored, the comment-format gate scans those copies as repo files.
 configs/ai-docs/claude/skills/.trash/
+# Raw review records and saved run values carry work-repo data, so
+# a public repo never holds them; claude-git-guard.py refuses these
+# two folders too.
+configs/ai-docs/claude/skills/improve-from-user/learning-store/
+configs/ai-docs/claude/skills/improve-from-user/run-values/

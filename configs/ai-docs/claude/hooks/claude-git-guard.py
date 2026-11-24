@@ -61,6 +61,11 @@ LINE_SELECTION_OPTIONS = {"-l", "--include-matching", "--exclude-matching"}
 ATTRIBUTION_RULE = ("git commit needs Co-Authored-By: Claude ... as its own last -m,"
                     " or as the last paragraph of the -F file")
 
+# Gitignored folders holding work-repo data; a public commit
+# must never carry them.
+GITIGNORED_FOLDERS = ("/skills/improve-from-user/learning-store",
+                      "/skills/improve-from-user/run-values")
+
 FORMS = {
     "commit": ['git commit [-q] -m "<subject>" [-m "<body>"] -m "Co-Authored-By: Claude ..."',
                "git commit [-q] -F <file>   (--message/--message=/--file also work; no other option)",
@@ -365,7 +370,17 @@ def check_chain(segments, operators, cwd):
                   " or git-hunk stage <id> -l <lines>, never . or another option")
     if not staged or any(arg.startswith("-") for arg in staged) or len({diff_dir, stage_dir, commit_dir}) != 1:
         block("the chain stages named paths or hunks, and every git step uses the same -C <dir>")
-    check_form("commit", commit_args, os.path.normpath(os.path.join(cwd, commit_dir or ".")))
+    chain_dir = os.path.normpath(os.path.join(cwd, commit_dir or "."))
+    check_staged_paths_are_not_gitignored(staged, chain_dir)
+    check_form("commit", commit_args, chain_dir)
+
+
+def check_staged_paths_are_not_gitignored(staged, base_dir):
+    for operand in staged:
+        full_path = os.path.normpath(os.path.join(base_dir, operand)) + "/"
+        if any(folder + "/" in full_path for folder in GITIGNORED_FOLDERS):
+            block(f"{operand} is inside a gitignored runtime folder"
+                  " that holds work-repo data; never stage it")
 
 
 def run_lib(args, cwd):
