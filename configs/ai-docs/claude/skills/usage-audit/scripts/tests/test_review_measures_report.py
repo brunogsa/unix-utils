@@ -225,6 +225,24 @@ class ChangeDateSplitTest(unittest.TestCase):
             "auto-review on or after 2026-12-01: escape rate 0/0 (n/a)", text
         )
 
+    def test_should_put_the_pr_in_the_before_period_when_a_prs_review_run_ends_before_a_reviewer_change_date_and_the_pr_merges_after_it(self):
+        run_end = "2026-11-29T12:00:00Z"
+        record = _record(
+            [_run(ended_at=run_end)],
+            merged_at="2026-12-03T12:00:00Z",
+            escapes=1,
+            skill_escapes={"auto-review": [run_end]},
+        )
+
+        text = report.render_report([record], CAPS, change_date=CHANGE_DATE)
+
+        self.assertIn(
+            "auto-review before 2026-12-01: escape rate 1/1 (100%)", text
+        )
+        self.assertIn(
+            "auto-review on or after 2026-12-01: escape rate 0/0 (n/a)", text
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
