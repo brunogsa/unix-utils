@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Tests for review_runs.py - review run bounds and minutes
+read from Claude Code transcripts.
+
+Fixtures: synthetic transcript JSONL files written into
+tempfile directories; nothing here reads ~/.claude/projects.
+
+Usage:
+  python3 scripts/tests/test_review_runs.py
+"""
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).parent.parent
+sys.path.insert(0, str(SCRIPTS))
+
+parse_ts = importlib.import_module("usage_report_core").parse_ts
+
+
+def _load_review_runs():
+    spec = importlib.util.spec_from_file_location("review_runs", SCRIPTS / "review_runs.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+review_runs = _load_review_runs()
+
+DAY = "2026-03-02"
+
+
+def at(clock):
+    return f"{DAY}T{clock}:00Z"
+
+
+def user_message(clock, text):
+    return {"type": "user", "timestamp": at(clock),
+            "message": {"role": "user", "content": text}}
+
+
+def assistant_message(clock, text):
+    return {"type": "assistant", "timestamp": at(clock),
+            "message": {"role": "assistant",
+                        "content": [{"type": "text", "text": text}]}}
+
+
+def write_transcript(folder, name, records):
+    path = Path(folder) / name
+    path.write_text("".join(json.dumps(record) + "\n" for record in records))
+    return path
+
+
+class ReviewRunMinutesTest(unittest.TestCase):
+    def test_should_sum_each_turn_end_to_next_message_gap_as_developer_minutes_treat_every_gap_over_30_minutes_as_idle_and_subtract_every_gap_from_harness_minutes_when_a_runs_minutes_are_computed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("09:50", "/auto-review"),
+                assistant_message("10:00", "first pass"),
+                user_message("10:04", "continue"),
+                assistant_message("10:10", "second pass"),
+                user_message("10:55", "looks fine"),
+                assistant_message("11:00", "done"),
+            ])
+            minutes = review_runs.run_minutes(
+                path, parse_ts(at("09:50")), parse_ts(at("11:00")))
+        self.assertEqual(4, minutes.developer)
+        self.assertEqual(21, minutes.harness)
+
+
+if __name__ == "__main__":
+    unittest.main()
