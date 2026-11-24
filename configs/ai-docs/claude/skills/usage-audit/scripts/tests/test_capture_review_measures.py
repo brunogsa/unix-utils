@@ -257,6 +257,39 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual(record_after_first, record)
         self.assertEqual(18, record[0]["developer_minutes"])
 
+    def stored_files(self):
+        """Each file a capture may write, as {path: bytes}."""
+        paths = [self.counts_path]
+        for folder in (self.pointers_folder, self.run_values_folder):
+            paths.extend(path for path in folder.rglob("*") if path.is_file())
+        return {path: path.read_bytes() for path in paths if path.exists()}
+
+    def test_should_exit_without_doing_anything_leaving_the_timestamp_file_run_values_counts_and_pointers_unchanged_when_a_capture_starts_while_another_capture_holds_the_store_lock(self):
+        github_source = capture.github_source(REPO)
+        four_days_ago = NOW - timedelta(days=4)
+        two_days_ago = NOW - timedelta(days=2)
+        capture.write_last_success(self.pointers_folder, {
+            github_source: four_days_ago, capture.TRANSCRIPTS_SOURCE: two_days_ago})
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT},
+            comments_by_number={7: 2})
+        changed = self.write_transcript("changed.jsonl")
+
+        with learning_store.locked(self.pointers_folder, wait=False) as is_lock_held:
+            self.assertTrue(is_lock_held)
+            files_before = self.stored_files()
+
+            overlapping_run = self.run_capture(github, {changed: RECENT})
+
+            files_after = self.stored_files()
+
+        self.assertEqual(files_before, files_after)
+        self.assertEqual(
+            {github_source: four_days_ago, capture.TRANSCRIPTS_SOURCE: two_days_ago},
+            capture.read_last_success(self.pointers_folder))
+        self.assertEqual([], overlapping_run.failures)
+        self.assertEqual(0, overlapping_run.exit_code)
+
 
 if __name__ == "__main__":
     unittest.main()

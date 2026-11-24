@@ -146,14 +146,18 @@ def run_capture(*, repos, stores, readers, now=None):
             failures.append(SourceFailure(source, unreadable_urls))
     changed = readers.changed_transcripts(
         since=last_success.get(TRANSCRIPTS_SOURCE))
+    is_stored = review_runs.learning_store().capture(
+        counts_path=stores.counts_path,
+        pointers_folder=stores.pointers_folder,
+        prs=counted_prs, now=now)
+    if not is_stored:
+        # Another capture holds the store lock and reads these
+        # PRs and transcripts itself, so no checkpoint moves.
+        return CaptureResult(failures=[])
     for path in changed:
         save_transcript_runs(
             path=path, run_values_folder=stores.run_values_folder,
             runs_in_transcript=readers.runs_in_transcript)
-    review_runs.learning_store().capture(
-        counts_path=stores.counts_path,
-        pointers_folder=stores.pointers_folder,
-        prs=counted_prs, now=now)
     failed_sources = {failure.source for failure in failures}
     read_sources = [github_source(repo) for repo in repos]
     read_sources.append(TRANSCRIPTS_SOURCE)
