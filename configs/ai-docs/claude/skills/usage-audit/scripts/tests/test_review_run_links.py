@@ -105,6 +105,14 @@ class LinkLocalReviewRunsToPrs(unittest.TestCase):
 
         self.assertIsNone(linked)
 
+    def test_should_keep_the_run_in_unlinked_runs_if_a_branch_is_rebased_between_a_local_review_run_and_its_prs_opening(self):
+        prs = [pull_request(170, "feat-c", "2026-11-10", commits=["c2"])]
+
+        linked = review_run_links.link_run(
+            review_run("feat-c", "2026-11-08", reviewed_commit="c1"), prs)
+
+        self.assertIsNone(linked)
+
 
 if __name__ == "__main__":
     unittest.main()
