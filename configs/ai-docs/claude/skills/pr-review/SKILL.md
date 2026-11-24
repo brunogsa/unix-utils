@@ -17,18 +17,39 @@ Examples:
 - `/pr-review https://github.com/owner/repo/pull/1597`
 - `/pr-review https://github.com/owner/repo/pull/1597 --issue https://linear.app/acme/issue/ABC-123` - when the PR title and body carry no issue link; a Jira URL or a bare key such as `PROJ-123` works too.
 
-Without `--issue`, Wave 1 extracts every Jira and Linear reference from the PR title and body and fetches each one, so a PR that already links its issue needs no flag.
+Without `--issue`, the pipeline's Wave 1 extracts every Jira and Linear reference from the PR title and body and fetches each one, so a PR that already links its issue needs no flag.
 
 ## Execution
 
-Check out the PR's branch, then run `/quality-gate --report-only` in this session, with the PR's `--issue` ref when given.
+Run the two guards, prepare the clone, then run `/quality-gate --report-only` in this session.
+
+- Run both guards in `~/.claude/skills/code-review-pipeline/references/wave0-github-guards.md` first, before starting quality-gate or the guide: the closed/merged guard, then the prior-review guard.
+  - Stop on either one's stop condition, printing the message that file names (`abort: PR <state>` or `abort: prior review detected`), and start nothing else.
+
+  - Why: without them a closed PR, or one a run already reviewed, gets a second full review and duplicate comments.
+
+- Prepare the PR's clone as the github mode of `~/.claude/skills/code-review-pipeline/references/wave1-context-prep.md` does.
+  - That gives the work dir `/tmp/pr-review-<pr number>/` with its `pr.json` and `commentable-lines.txt`, and the clone at `<work dir>/repo` on the PR's head commit.
+
+  - Never check out the PR in the developer's own working tree, which holds their uncommitted work; the git guard also restricts `checkout`.
+
+  - Why: the clone is in `/tmp`, so the review never touches the developer's tree or branch.
+
+- Run `/quality-gate --report-only` with the clone as CWD, `--base-ref` set to the PR's `baseRefName` from `pr.json`, and `--issue <ref>` when given.
+  - The verdict file lands in the clone, `<work dir>/repo/verdict_quality-gate_<branch>_<ts>.md`; print its path.
+
+  - Why: quality-gate writes its verdict to CWD, and the clone is the CWD that keeps the developer's tree clean.
 
 - `--report-only` means that run applies nothing: no fix commits, no `test-sdd` writes, no evidence file and no interview.
   - Why: the findings are for the PR's author to judge, and a review run that edits the branch changes what it reviews.
 
-- The run writes its verdict file to CWD, exactly as when `/quality-gate` runs on its own.
+- Post that verdict's findings, and only those, as inline comments in one PENDING review, following every step of `~/.claude/skills/code-review-pipeline/references/wave5-emit-github.md`.
+  - Write the verdict's findings to `<work dir>/wave4-findings.json` as the JSON array that file's step 2 checks, so `check-finding-bodies.py` runs and any flagged body is rewritten before posting.
 
-- Post that verdict's findings, and only those, as inline comments in one PENDING review, in the batch shape of `~/.claude/skills/code-review-pipeline/references/wave5-emit-github.md`.
+  - Keep the comment bodies in Portuguese (Brazil), the language the review's readers use.
+
+  - Keep that file's contract: the signature footer on every inline comment, the empty top-level `body`, one batch POST with a single 422 retry, and never submitting the review.
+
   - Why: the verdict is the one record of what the run found, so the comments and the verdict never disagree.
 
 - Take a per-PR lock before the first GitHub write, by creating the directory `/tmp/pr-review-lock-<owner>-<repo>-<pr number>.d` with `mkdir`, and remove it after the last write.
@@ -52,7 +73,7 @@ Start `/code-review-guide <pr-url>` in this session, with no `--metrics`, in the
 
 It posts its own collapsed PT-BR guide as a new PR comment, one snapshot per head commit, and prints that comment's URL.
 
-- Skip it when the PR is closed, merged or already reviewed.
+- Skip it when either guard in "Execution" stopped the run, since the PR is then closed, merged or already reviewed.
   - A repeat would only add a second snapshot of the same commit.
 
 - Run it here, never inside the engine's legs: the skill dispatches its own writer and verifier subagents and needs this session's clone of the PR's repo.
