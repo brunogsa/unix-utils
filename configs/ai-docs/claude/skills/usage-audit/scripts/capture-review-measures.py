@@ -188,9 +188,10 @@ def default_runs_for_pr(run_values_folder):
     def runs_for_pr(*, pr):
         return [
             review_runs.Run(
-                saved.get("start"), saved["end"],
-                not saved["no_done_marker"], saved["end"],
-                saved.get("skill"), saved.get("review_id"))
+                start=saved.get("start"), end=saved["end"],
+                done_marker_found=not saved["no_done_marker"],
+                catch_end=saved["end"], skill=saved.get("skill"),
+                review_id=saved.get("review_id"))
             for saved in review_runs.pr_record(run_values_folder, pr["url"])]
     return runs_for_pr
 
