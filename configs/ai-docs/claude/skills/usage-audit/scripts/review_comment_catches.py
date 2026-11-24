@@ -1,14 +1,28 @@
 """Count a PR's human comments as escapes of its review runs."""
 
+import unicodedata
+
 import review_session_catches
 
 
 AI_AUTHOR_KIND = "ai"
 INVALID_OUTCOME = "INVALID"
+PR_REVIEW_FOOTER = "gerado por IA, revisado pelo usuário"
+
+
+def carries_ai_mark(comment):
+    """True when the comment's body holds a mark an AI skill
+    appends, whoever posted it.
+
+    The body is NFC-normalized first, so a footer whose accented
+    letter arrives decomposed still matches."""
+    body = unicodedata.normalize("NFC", comment.get("body", ""))
+    return PR_REVIEW_FOOTER in body
 
 
 def is_human_comment(comment):
-    return comment["author_kind"] != AI_AUTHOR_KIND
+    return (comment["author_kind"] != AI_AUTHOR_KIND
+            and not carries_ai_mark(comment))
 
 
 def runs_judging(comment, runs):

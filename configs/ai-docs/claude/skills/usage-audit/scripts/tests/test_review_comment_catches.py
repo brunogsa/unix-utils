@@ -11,6 +11,7 @@ Usage:
 """
 
 import sys
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -169,6 +170,32 @@ class ReviewCommentCatchesTest(unittest.TestCase):
             skipped_out_of_scope])
 
         self.assertEqual(invalid_by_skill, {})
+
+    def test_should_treat_it_as_AI_output_never_as_a_human_catch_if_a_comment_carries_pr_review_s_footer_gerado_por_IA_revisado_pelo_usuario(self):
+        footer = "gerado por IA, revisado pelo usuário"
+        footed_comment = comment(
+            "https://github.com/example/repo/pull/8#discussion_r13",
+            "2026-11-10T14:20:00Z", code_pushed_at=parse_ts(
+                "2026-11-10T12:00:00Z"),
+            body=f"A null id drops the record.\n\n{footer}")
+        footed_comment_with_decomposed_a = comment(
+            "https://github.com/example/repo/pull/8#discussion_r14",
+            "2026-11-10T14:25:00Z", code_pushed_at=parse_ts(
+                "2026-11-10T12:00:00Z"),
+            body="A null id drops the record.\n\n"
+                 + unicodedata.normalize("NFD", footer))
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+
+        counts = review_comment_catches.count_comment_catches(
+            [footed_comment, footed_comment_with_decomposed_a],
+            [review_said_done], MERGED_AT)
+
+        self.assertEqual(
+            unicodedata.normalize("NFD", footer) == footer, False)
+        self.assertEqual(counts["escapes"], 0)
+        self.assertEqual(counts["pointers"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
