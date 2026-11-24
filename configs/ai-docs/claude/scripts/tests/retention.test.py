@@ -58,7 +58,7 @@ def test_deletes_a_watch_state_file_and_a_task_review_lock_last_written_46_days_
     assert fresh_watch_clone_marker.exists()
 
 
-def test_keeps_the_pointers_file_the_timestamp_file_and_the_secret_id_material_each_last_written_60_days_ago(tmp_path):
+def test_pruning_the_watch_folder_leaves_the_review_pointers_folder_untouched_even_with_files_60_days_old(tmp_path):
     retention = load_retention()
     pointers_folder = tmp_path / "usage-audit" / "review-pointers"
     watch_folder = tmp_path / "watch-pr" / "state"
@@ -75,7 +75,7 @@ def test_keeps_the_pointers_file_the_timestamp_file_and_the_secret_id_material_e
     assert secret_id_material.exists()
 
 
-def test_keeps_the_saved_run_values_of_a_pr_open_for_60_days_until_that_prs_merge_record_is_written(tmp_path):
+def test_pruning_the_review_locks_folder_leaves_the_run_values_folder_untouched_even_with_a_file_60_days_old(tmp_path):
     retention = load_retention()
     run_values_folder = tmp_path / "improve-from-user" / "run-values"
     review_folder = tmp_path / "review" / "locks"
