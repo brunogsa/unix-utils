@@ -764,6 +764,30 @@ class CaptureRunnerTest(unittest.TestCase):
             capture.read_last_success(self.pointers_folder)[other_source])
         self.assertEqual(sixty_days_ago, run_values.stat().st_mtime)
 
+    def test_should_report_a_learning_store_file_the_capture_cannot_delete_in_its_warnings_and_still_finish_the_capture(self):
+        self.learning_folder.mkdir()
+        stuck_day_file = self.write_file_last_written(
+            self.learning_folder / "2026-10-09.jsonl", 46)
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+        real_remove = os.remove
+
+        def remove_except_stuck(path, *args, **kwargs):
+            if Path(path) == stuck_day_file:
+                raise PermissionError(13, "Permission denied", str(path))
+            return real_remove(path, *args, **kwargs)
+
+        with mock.patch.object(os, "remove", side_effect=remove_except_stuck):
+            result = self.run_capture(github, {})
+
+        self.assertEqual(0, result.exit_code)
+        self.assertEqual(1, len(result.warnings))
+        self.assertIn(str(stuck_day_file), result.warnings[0])
+        self.assertIn("Permission denied", result.warnings[0])
+        self.assertEqual(NOW, capture.read_last_success(self.pointers_folder)[
+            capture.TRANSCRIPTS_SOURCE])
+        [log_file] = self.learning_folder.glob("capture-*.log")
+        self.assertIn(str(stuck_day_file), log_file.read_text())
+
     def git(self, root, *args):
         return subprocess.run(
             ["git", "-C", str(root), "-c", "user.name=Example Dev",
