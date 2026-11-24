@@ -347,6 +347,31 @@ round_total(1058.335) -> 1058.34
   assert_eq "should say the evidence file holds no run to copy (breakdown)" "1" "$(printf '%s\n' "$VERDICT_OUT" | grep -c 'HOLDS NO FENCED RUN')"
 }
 
+it_should_fail_an_evidence_block_whose_first_line_matches_only_the_tail_of_a_pasted_line() {
+  local evidence_file="$work_dir/evidence_edited-first-line.md"
+  printf '%s\n' '# Evidence
+
+```text
+stored_total -> 1058.34
+round_total(1058.335) -> 1058.34
+```' > "$evidence_file"
+
+  local fixture
+  fixture=$(write_body "evidence-first-line-edited" '## Evidences
+
+<details>
+<summary>Verification run - round its total</summary>
+
+```text
+old stored_total -> 1058.34
+round_total(1058.335) -> 1058.34
+```
+
+</details>')
+  run_script --evidence-file "$evidence_file" "$fixture"
+  assert_eq "should fail when the block's first line is only the tail of an edited pasted line (exit code)" "3" "$VERDICT_EXIT"
+}
+
 # scenario_block - one collapsed manual scenario with a dated,
 # pasted artifact. The summary carries `<flow>: <check>`.
 scenario_block() {
@@ -504,6 +529,7 @@ it_should_exit_1_when_the_file_does_not_exist
 it_should_exit_1_when_called_with_no_argument
 it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description_from_stage_3_on
 it_should_put_it_collapsed_under_evidences_when_create_pr_copies_the_verification_evidence_into_the_pr_description_from_stage_3_on
+it_should_fail_an_evidence_block_whose_first_line_matches_only_the_tail_of_a_pasted_line
 it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences_from_stage_1_on
 it_should_make_the_next_refresh_of_evidences_drop_that_checkers_pasted_output_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
 

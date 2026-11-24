@@ -323,7 +323,7 @@ check_evidence_copy() {
     END {
         if (block_count == 0) { print "EVIDENCE FILE HOLDS NO FENCED RUN - nothing to copy"; exit }
         for (i = 1; i <= block_count; i++)
-            if (!index(collapsed, blocks[i] "\n"))
+            if (!index("\n" collapsed, "\n" blocks[i] "\n"))
                 printf "EVIDENCE RUN %d NOT PASTED VERBATIM - its output is not inside a collapsed <details> under Evidences\n", i
     }
     ' "$evidence_file" "$file"
