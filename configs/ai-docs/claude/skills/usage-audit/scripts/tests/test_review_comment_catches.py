@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Tests for review_comment_catches.py - how human PR comments
+count as escapes against a PR's review runs.
+
+Fixtures: plain dicts and Run tuples with fixed timestamps; each
+comment carries the judgment an agent made outside this module.
+Nothing here calls the network.
+
+Usage:
+  ./run-tests.py <path to this file>
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).parent.parent
+sys.path.insert(0, str(SCRIPTS))
+
+review_runs = __import__("review_runs")
+review_comment_catches = __import__("review_comment_catches")
+parse_ts = __import__("usage_report_core").parse_ts
+
+MERGED_AT = parse_ts("2026-11-10T16:00:00Z")
+
+
+def done_run(start, end):
+    return review_runs.Run(parse_ts(start), parse_ts(end), True, parse_ts(end))
+
+
+def comment(url, at, **overrides):
+    """A PR comment as the agent judged it; overrides may set
+    author_kind, code_pushed_at, finding_outcome and the judged
+    fields."""
+    return {
+        "url": url,
+        "at": parse_ts(at),
+        "author_kind": "teammate",
+        "code_pushed_at": None,
+        "changes_behavior": True,
+        "names_stated_requirement": False,
+        "asks_new_requirement": False,
+        "finding_outcome": None,
+        **overrides,
+    }
+
+
+class ReviewCommentCatchesTest(unittest.TestCase):
+    def test_should_count_one_escape_for_that_pr_when_a_teammate_s_comment_on_the_developer_s_PR_reports_a_behavior_bug_after_the_AI_review_said_done_and_its_finding_ends_APPLIED(self):
+        retry_resends_order = comment(
+            "https://github.com/example/repo/pull/1#discussion_r1",
+            "2026-11-10T14:20:00Z", finding_outcome="APPLIED")
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+
+        counts = review_comment_catches.count_comment_catches(
+            [retry_resends_order], [review_said_done], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(counts["pointers"], [retry_resends_order["url"]])
+
+
+if __name__ == "__main__":
+    unittest.main()
