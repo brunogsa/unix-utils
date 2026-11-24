@@ -38,30 +38,47 @@ def is_caught_after_review(catch, runs, merged_at):
             and not catch["asks_new_requirement"])
 
 
+JUDGED_FIELDS = (
+    "changes_behavior", "names_stated_requirement",
+    "asks_new_requirement", "matches_ai_finding")
+
+
+def is_undecided(catch):
+    """A judged field set to None means the agent could not
+    decide it. An absent field reads as decided."""
+    return any(catch.get(field, False) is None for field in JUDGED_FIELDS)
+
+
 def is_escape(catch):
     return catch["changes_behavior"] or catch["names_stated_requirement"]
 
 
 def count_catches(catches, runs, merged_at):
-    """Escapes and style suggestions among a PR's catches.
+    """Escapes, style suggestions and unclassified catches
+    among a PR's catches.
 
     Each catch carries the classification an agent judged
     elsewhere: changes_behavior, names_stated_requirement,
     and is_fixed_only_in_later_pr (absent reads as False).
+    A judged field left None is undecided: that catch is
+    unclassified, never an escape or a style suggestion.
     Only a catch made after a run said done and before the
     merge counts at all. An escape fixed only in a later PR
     is also counted as unfixed."""
     counted = [
         catch for catch in catches
         if is_caught_after_review(catch, runs, merged_at)]
-    escapes = [catch for catch in counted if is_escape(catch)]
+    unclassified = [catch for catch in counted if is_undecided(catch)]
+    decided = [catch for catch in counted if not is_undecided(catch)]
+    escapes = [catch for catch in decided if is_escape(catch)]
     unfixed_escapes = [
         catch for catch in escapes
         if catch.get("is_fixed_only_in_later_pr", False)]
     return {
         "escapes": len(escapes),
         "unfixed_escapes": len(unfixed_escapes),
-        "style_suggestions": len(counted) - len(escapes),
+        "style_suggestions": len(decided) - len(escapes),
+        "unclassified": len(unclassified),
     }
 
 

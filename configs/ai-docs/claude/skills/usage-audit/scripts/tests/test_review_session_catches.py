@@ -304,6 +304,25 @@ class ReviewSessionCatchesTest(unittest.TestCase):
         self.assertEqual(charges["escapes"], 2)
         self.assertEqual(charges["unreviewed_code_bugs"], 0)
 
+    def test_should_record_it_as_unclassified_never_as_a_non_escape_if_the_behavior_change_test_cannot_classify_a_correction_or_a_catchs_match_against_the_ai_findings_cannot_be_decided(self):
+        timed_out_behavior_test = catch(changes_behavior=None)
+        undecided_finding_match = catch(
+            changes_behavior=True, matches_ai_finding=None)
+        decided_escape = catch(changes_behavior=True)
+        catches = [
+            timed_out_behavior_test, undecided_finding_match, decided_escape]
+        runs_by_skill = {"auto-review": [reviewed_run()]}
+
+        counts = review_session_catches.count_catches(
+            catches, [reviewed_run()], MERGED_AT)
+        counts_by_skill = review_session_catches.count_catches_by_skill(
+            catches, runs_by_skill, MERGED_AT)
+
+        self.assertEqual(counts["unclassified"], 2)
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(counts["style_suggestions"], 0)
+        self.assertEqual(counts_by_skill["auto-review"], counts)
+
 
 if __name__ == "__main__":
     unittest.main()
