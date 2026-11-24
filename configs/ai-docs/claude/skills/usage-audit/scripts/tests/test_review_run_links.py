@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Tests for review_run_links.py - which PR a local review run
+belongs to.
+
+Fixtures: plain dicts shaped like the PR data a gh call returns;
+nothing here calls gh or the network.
+
+Usage:
+  python3 scripts/tests/test_review_run_links.py
+"""
+
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).parent.parent
+sys.path.insert(0, str(SCRIPTS))
+
+parse_ts = importlib.import_module("usage_report_core").parse_ts
+
+
+def _load_review_run_links():
+    spec = importlib.util.spec_from_file_location(
+        "review_run_links", SCRIPTS / "review_run_links.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+review_run_links = _load_review_run_links()
+
+REPO = "example/repo"
+OTHER_REPO = "example/other"
+
+
+def day(date):
+    return parse_ts(f"{date}T09:00:00Z")
+
+
+def pull_request(number, head_branch, opened, closed=None, commits=()):
+    return {
+        "number": number,
+        "repo": REPO,
+        "head_branch": head_branch,
+        "opened_at": day(opened),
+        "closed_at": None if closed is None else day(closed),
+        "commits": list(commits),
+    }
+
+
+def review_run(branch, ended, reviewed_commit="c1"):
+    return {
+        "repo": REPO,
+        "branch": branch,
+        "end": day(ended),
+        "reviewed_commit": reviewed_commit,
+    }
+
+
+class LinkLocalReviewRunsToPrs(unittest.TestCase):
+
+    # Happy cases
+    def test_should_link_the_run_to_the_pr_open_on_that_branch_in_that_repo_at_the_runs_end_when_a_local_review_runs_branch_name_was_reused(self):
+        prs = [
+            pull_request(101, "feat-a", "2026-10-28", closed="2026-11-02"),
+            pull_request(140, "feat-a", "2026-11-10"),
+            {**pull_request(7, "feat-a", "2026-11-05"), "repo": OTHER_REPO},
+        ]
+
+        linked = review_run_links.link_run(review_run("feat-a", "2026-11-12"), prs)
+
+        self.assertEqual(linked["number"], 140)
+
+
+if __name__ == "__main__":
+    unittest.main()
