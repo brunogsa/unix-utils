@@ -73,6 +73,22 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counts["escapes"], 1)
         self.assertEqual(counts["pointers"], [retry_resends_order["url"]])
 
+    def test_should_count_one_escape_for_that_pr_when_the_developer_s_own_PR_comment_on_their_own_PR_reports_a_behavior_bug_after_the_AI_review_said_done(self):
+        auto_review_done_at_eleven = done_run(
+            "2026-11-10T10:30:00Z", "2026-11-10T11:00:00Z")
+        null_due_date_crashes_sync = comment(
+            "https://github.com/example/repo/pull/3#issuecomment-3",
+            "2026-11-10T11:30:00Z", author_kind="developer",
+            code_pushed_at=parse_ts("2026-11-10T10:00:00Z"))
+
+        counts = review_comment_catches.count_comment_catches(
+            [null_due_date_crashes_sync], [auto_review_done_at_eleven],
+            MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(
+            counts["pointers"], [null_due_date_crashes_sync["url"]])
+
 
 if __name__ == "__main__":
     unittest.main()
