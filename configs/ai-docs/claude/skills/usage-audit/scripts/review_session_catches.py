@@ -49,6 +49,12 @@ def is_undecided(catch):
     return any(catch.get(field, False) is None for field in JUDGED_FIELDS)
 
 
+def decided_catches(catches):
+    """Every count but the unclassified one reads only these, so
+    an undecided catch is never read as a non-escape."""
+    return [catch for catch in catches if not is_undecided(catch)]
+
+
 def is_escape(catch):
     return catch["changes_behavior"] or catch["names_stated_requirement"]
 
@@ -93,7 +99,7 @@ def count_no_review_run(catches, runs, merged_at):
     runs holds every review run of the PR, whatever its
     skill."""
     return sum(
-        1 for catch in catches
+        1 for catch in decided_catches(catches)
         if catch["changes_behavior"]
         and not catch["asks_new_requirement"]
         and (merged_at is None or catch["at"] < merged_at)
@@ -109,7 +115,7 @@ def count_unreviewed_code_bugs(catches, runs, merged_at):
     code, so the defect is no escape of any run. This is one
     count for the PR, never one per skill."""
     return sum(
-        1 for catch in catches
+        1 for catch in decided_catches(catches)
         if is_escape(catch)
         and not catch["asks_new_requirement"]
         and is_before_merge(catch, merged_at)
@@ -153,10 +159,17 @@ def charge_catches_to_runs(catches, runs, run_scopes, merged_at):
     run_scopes is parallel to runs: None for a full run, or the
     set of files a diff-only re-review touched. An escape no run
     held, though one said done before it, is an unreviewed-code
-    bug of the PR."""
+    bug of the PR. A catch left undecided is charged to no run
+    and counted as unclassified, once a run said done before
+    it and before the merge."""
     per_run = [0] * len(runs)
     unreviewed_code_bugs = 0
-    for catch in catches:
+    unclassified = sum(
+        1 for catch in catches
+        if is_undecided(catch)
+        and is_before_merge(catch, merged_at)
+        and said_done_before(runs, catch["at"]))
+    for catch in decided_catches(catches):
         if not (is_escape(catch) and not catch["asks_new_requirement"]
                 and is_before_merge(catch, merged_at)):
             continue
@@ -169,4 +182,5 @@ def charge_catches_to_runs(catches, runs, run_scopes, merged_at):
         "per_run": per_run,
         "escapes": sum(per_run),
         "unreviewed_code_bugs": unreviewed_code_bugs,
+        "unclassified": unclassified,
     }

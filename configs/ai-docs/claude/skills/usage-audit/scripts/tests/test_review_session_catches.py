@@ -323,6 +323,28 @@ class ReviewSessionCatchesTest(unittest.TestCase):
         self.assertEqual(counts["style_suggestions"], 0)
         self.assertEqual(counts_by_skill["auto-review"], counts)
 
+        undecided = [timed_out_behavior_test, undecided_finding_match]
+        later_code = parse_ts("2026-11-10T14:10:00Z")
+        pushed_after_review = [
+            {**undecided_finding_match, "code_pushed_at": later_code}]
+        no_run_catch = catch(changes_behavior=None)
+        self.assertEqual(
+            review_session_catches.count_no_review_run(
+                [no_run_catch, catch(changes_behavior=True,
+                                     matches_ai_finding=None)],
+                [], MERGED_AT),
+            0)
+        self.assertEqual(
+            review_session_catches.count_unreviewed_code_bugs(
+                pushed_after_review, [reviewed_run()], MERGED_AT),
+            0)
+        charges = review_session_catches.charge_catches_to_runs(
+            undecided, [reviewed_run()], [None], MERGED_AT)
+        self.assertEqual(charges["per_run"], [0])
+        self.assertEqual(charges["escapes"], 0)
+        self.assertEqual(charges["unreviewed_code_bugs"], 0)
+        self.assertEqual(charges["unclassified"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()
