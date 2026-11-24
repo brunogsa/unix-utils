@@ -12,7 +12,7 @@ def is_caught_after_review(catch, runs, merged_at):
 
 
 def is_escape(catch):
-    return catch["changes_behavior"]
+    return catch["changes_behavior"] or catch["names_stated_requirement"]
 
 
 def count_catches(catches, runs, merged_at):

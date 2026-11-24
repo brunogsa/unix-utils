@@ -58,6 +58,13 @@ class ReviewSessionCatchesTest(unittest.TestCase):
 
         self.assertEqual(counts["escapes"], 1)
 
+    def test_should_count_one_escape_when_a_catch_after_the_ai_review_said_done_names_a_requirement_the_prs_spec_states_and_the_code_misses(self):
+        counts = review_session_catches.count_catches(
+            [catch(changes_behavior=False, names_stated_requirement=True)],
+            [reviewed_run()], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
