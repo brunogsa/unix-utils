@@ -63,28 +63,33 @@ def format_error(path, key, value):
     return f"{path}: {key} must be {EXPECTED_FORMAT[key]}; got {value!r}"
 
 
-def read_positive_value(path, pairs, key, valid, errors):
-    # Record the key's value in valid when it is a positive
-    # number in the key's format, else add an error.
+def read_positive_value(*, path, pairs, key):
+    # Return (value, None) when the key's value is a positive
+    # number in the key's format, else (None, error).
     value = pairs[key]
     if KEY_FORMAT[key].fullmatch(value) and parse_number(value) > 0:
-        valid[key] = parse_number(value)
-    else:
-        errors.append(format_error(path, key, value))
+        return parse_number(value), None
+    return None, format_error(path, key, value)
 
 
-def read_minutes_cap(path, pairs, minutes_key, caps, errors):
-    # A minutes cap and its runs key count only as a valid pair.
+def read_minutes_cap(*, path, pairs, minutes_key):
+    # Return (caps, errors) for a minutes cap and its runs key,
+    # which count only as a valid pair.
     runs_key = minutes_key + RUNS_SUFFIX
     declared = [key for key in (minutes_key, runs_key) if key in pairs]
     valid = {}
+    errors = []
     for key in declared:
-        read_positive_value(path, pairs, key, valid, errors)
+        value, error = read_positive_value(path=path, pairs=pairs, key=key)
+        if error is None:
+            valid[key] = value
+        else:
+            errors.append(error)
     if len(declared) == 1:
         other = runs_key if declared[0] == minutes_key else minutes_key
         errors.append(f"{path}: {declared[0]} needs {other} beside it")
-    elif len(valid) == 2:
-        caps.update(valid)
+    caps = valid if len(declared) == 2 and len(valid) == 2 else {}
+    return caps, errors
 
 
 def read_caps(path):
@@ -95,9 +100,19 @@ def read_caps(path):
     caps = {}
     errors = []
     if USD_CAP_KEY in pairs:
-        read_positive_value(path, pairs, USD_CAP_KEY, caps, errors)
+        value, error = read_positive_value(
+            path=path, pairs=pairs, key=USD_CAP_KEY
+        )
+        if error is None:
+            caps[USD_CAP_KEY] = value
+        else:
+            errors.append(error)
     for minutes_key in MINUTES_CAP_KEYS:
-        read_minutes_cap(path, pairs, minutes_key, caps, errors)
+        minutes_caps, minutes_errors = read_minutes_cap(
+            path=path, pairs=pairs, minutes_key=minutes_key
+        )
+        caps.update(minutes_caps)
+        errors.extend(minutes_errors)
     return {"path": str(path), "caps": caps, "errors": errors}
 
 
