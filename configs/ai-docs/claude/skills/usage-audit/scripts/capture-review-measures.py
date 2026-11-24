@@ -54,7 +54,9 @@ class CaptureResult:
 # Where the capture writes: the committed counts file, the
 # gitignored pointers folder (it also holds the timestamp
 # file), and the run values folder.
-Stores = namedtuple("Stores", "counts_path pointers_folder run_values_folder")
+Stores = namedtuple(
+    "Stores", "counts_path pointers_folder run_values_folder learning_folder",
+    defaults=(None,))
 
 # The injected readers, each called with keyword arguments.
 # They take (repo, since), (pr), (pr), (since) and (path), in
@@ -135,6 +137,20 @@ def save_transcript_runs(*, path, run_values_folder, runs_in_transcript):
         review_runs.capture_run_values(run_values_folder, pr_url, runs)
 
 
+def append_capture_log(learning_folder, message, now):
+    """Append the failure message to the capture log of the
+    UTC day of now, one file per day so the store's prune
+    covers it."""
+    day = now.astimezone(timezone.utc)
+    log_path = Path(learning_folder) / f"capture-{day:%Y-%m-%d}.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    stamped_lines = "".join(
+        f"{day.strftime(UTC_TIME_FORMAT)} {line}\n"
+        for line in message.splitlines())
+    with open(log_path, "a", encoding="utf-8") as log_file:
+        log_file.write(stamped_lines)
+
+
 def run_capture(*, repos, stores, readers, now=None):
     """Read each source's activity since its last success, store
     the counts, then advance every source that was read.
@@ -153,11 +169,19 @@ def run_capture(*, repos, stores, readers, now=None):
             failures.append(SourceFailure(source, []))
         elif unreadable_urls:
             failures.append(SourceFailure(source, unreadable_urls))
-    changed = readers.changed_transcripts(
-        since=last_success.get(TRANSCRIPTS_SOURCE))
+    try:
+        changed = readers.changed_transcripts(
+            since=last_success.get(TRANSCRIPTS_SOURCE))
+    except SourceUnreadable:
+        changed = []
+        failures.append(SourceFailure(TRANSCRIPTS_SOURCE, []))
+    learning_folder = stores.learning_folder or (
+        Path(stores.pointers_folder)
+        / review_runs.learning_store().LEARNING_FOLDER_NAME)
     is_stored = review_runs.learning_store().capture(
         counts_path=stores.counts_path,
         pointers_folder=stores.pointers_folder,
+        learning_folder=learning_folder,
         prs=counted_prs, now=now)
     if not is_stored:
         # Another capture holds the store lock and reads these
@@ -175,4 +199,7 @@ def run_capture(*, repos, stores, readers, now=None):
         {**last_success, **dict.fromkeys(
             [source for source in read_sources
              if source not in failed_sources], now)})
-    return CaptureResult(failures=failures)
+    result = CaptureResult(failures=failures)
+    if failures:
+        append_capture_log(learning_folder, result.message, now)
+    return result

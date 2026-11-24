@@ -119,6 +119,7 @@ class CaptureRunnerTest(unittest.TestCase):
         self.run_values_folder = root / "run-values"
         for made in (self.pointers_folder, self.run_values_folder):
             made.mkdir()
+        self.learning_folder = root / learning_store.LEARNING_FOLDER_NAME
         self.transcripts_folder = root / "transcripts"
         self.transcripts_folder.mkdir()
         secret_path = self.pointers_folder / "hmac-secret"
@@ -138,12 +139,15 @@ class CaptureRunnerTest(unittest.TestCase):
         path.write_text("".join(json.dumps(record) + "\n" for record in records))
         return path
 
-    def run_capture(self, github, transcripts_updated_at):
+    def run_capture(self, github, transcripts_updated_at,
+                    is_transcripts_unreadable=False):
         """Run the capture over the fakes; the dict maps each
         transcript to when it last changed."""
         self.transcript_reads = []
 
         def changed_transcripts(since):
+            if is_transcripts_unreadable:
+                raise capture.SourceUnreadable("transcripts folder unreadable")
             return [path for path, updated_at in transcripts_updated_at.items()
                     if since is None or updated_at > since]
 
@@ -159,7 +163,8 @@ class CaptureRunnerTest(unittest.TestCase):
             stores=capture.Stores(
                 counts_path=self.counts_path,
                 pointers_folder=self.pointers_folder,
-                run_values_folder=self.run_values_folder),
+                run_values_folder=self.run_values_folder,
+                learning_folder=self.learning_folder),
             readers=capture.Readers(
                 search_prs=github.search_prs,
                 fetch_comment_pages=github.fetch_comment_pages,
@@ -281,6 +286,37 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual([changed], self.transcript_reads)
         [saved_run] = review_runs.pr_record(self.run_values_folder, pr_url(7))
         self.assertEqual(18, saved_run["developer_minutes"])
+
+    def test_should_log_the_failure_leave_each_failed_source_s_last_success_unchanged_and_the_report_should_show_each_source_s_last_success_date_if_a_capture_run_fails(self):
+        github_source = capture.github_source(REPO)
+        seventeenth = datetime(2026, 11, 17, 9, 0, tzinfo=timezone.utc)
+        capture.write_last_success(self.pointers_folder, {
+            github_source: seventeenth, capture.TRANSCRIPTS_SOURCE: seventeenth})
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT},
+            comments_by_number={7: 2},
+            is_authentication_failing=True)
+        changed = self.write_transcript("changed.jsonl")
+        transcripts_updated_at = {changed: RECENT}
+
+        failed_run = self.run_capture(
+            github, transcripts_updated_at, is_transcripts_unreadable=True)
+
+        self.assertEqual(1, failed_run.exit_code)
+        [log_file] = self.learning_folder.glob("capture-*.log")
+        self.assertEqual("capture-2026-11-24.log", log_file.name)
+        log_text = log_file.read_text()
+        self.assertIn(github_source, log_text)
+        self.assertIn(capture.TRANSCRIPTS_SOURCE, log_text)
+        self.assertEqual(
+            {github_source: seventeenth, capture.TRANSCRIPTS_SOURCE: seventeenth},
+            capture.read_last_success(self.pointers_folder))
+
+        retried_run = self.run_capture(github, transcripts_updated_at)
+
+        self.assertEqual([(REPO, seventeenth), (REPO, seventeenth)], github.searches)
+        self.assertEqual([changed], self.transcript_reads)
+        self.assertEqual(1, retried_run.exit_code)
 
     def stored_files(self):
         """Each file a capture may write, as {path: bytes}."""
