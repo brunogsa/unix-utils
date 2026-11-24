@@ -250,6 +250,82 @@ $(risk_block 'Risk: Low')")
   assert_eq "should fail when the risk section gives no reason (exit code)" "3" "$VERDICT_EXIT"
 }
 
+it_should_put_it_collapsed_under_evidences_when_create_pr_copies_the_verification_evidence_into_the_pr_description_from_stage_3_on() {
+  local evidence_file="$work_dir/evidence_invoice-rounding.md"
+  printf '%s\n' '# Evidence
+
+2026-11-20T10:00:00-03:00, stage.erp.example.com
+
+```text
+round_total(1058.335) -> 1058.34
+stored_total -> 1058.34
+```' > "$evidence_file"
+
+  local fixture
+  fixture=$(write_body "evidence-collapsed" '## Evidences
+
+12 tests added, covering 5 acceptance criteria.
+
+<details>
+<summary>Verification run - round its total</summary>
+
+2026-11-20T10:00:00-03:00, stage.erp.example.com
+
+```text
+round_total(1058.335) -> 1058.34
+stored_total -> 1058.34
+```
+
+</details>')
+  run_script --evidence-file "$evidence_file" "$fixture"
+  assert_eq "should pass when the run's verbatim output sits in a collapsed block under Evidences (exit code)" "0" "$VERDICT_EXIT"
+
+  fixture=$(write_body "evidence-expanded" '## Evidences
+
+<details open>
+<summary>Verification run - round its total</summary>
+
+```text
+round_total(1058.335) -> 1058.34
+stored_total -> 1058.34
+```
+
+</details>')
+  run_script --evidence-file "$evidence_file" "$fixture"
+  assert_eq "should fail when the run's output sits in an expanded block (exit code)" "3" "$VERDICT_EXIT"
+
+  fixture=$(write_body "evidence-paraphrased" '## Evidences
+
+<details>
+<summary>Verification run - round its total</summary>
+
+```text
+rounded to 1058.34
+```
+
+</details>')
+  run_script --evidence-file "$evidence_file" "$fixture"
+  assert_eq "should fail when the block paraphrases the run instead of pasting its output (exit code)" "3" "$VERDICT_EXIT"
+
+  fixture=$(write_body "evidence-outside-evidences" '## Context
+
+<details>
+<summary>Verification run - round its total</summary>
+
+```text
+round_total(1058.335) -> 1058.34
+stored_total -> 1058.34
+```
+
+</details>
+
+## Evidences
+
+12 tests added, covering 5 acceptance criteria.')
+  run_script --evidence-file "$evidence_file" "$fixture"
+  assert_eq "should fail when the run sits outside the Evidences section (exit code)" "3" "$VERDICT_EXIT"
+}
+
 it_should_pass_a_scenario_whose_block_pastes_a_fenced_response_body
 it_should_pass_a_scenario_whose_only_artifact_is_a_screenshot
 it_should_pass_a_fully_automated_body_with_no_scenario_anchors
@@ -260,6 +336,7 @@ it_should_warn_when_a_scenario_carries_an_artifact_but_no_date
 it_should_exit_1_when_the_file_does_not_exist
 it_should_exit_1_when_called_with_no_argument
 it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description_from_stage_3_on
+it_should_put_it_collapsed_under_evidences_when_create_pr_copies_the_verification_evidence_into_the_pr_description_from_stage_3_on
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]

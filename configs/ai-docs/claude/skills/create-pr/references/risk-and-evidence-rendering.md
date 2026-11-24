@@ -22,3 +22,13 @@ Shape:
     Stored invoice totals are rewritten with a new rounding rule, so a wrong round changes money values.
 
     </details>
+
+## Verification evidence
+
+- **A real run of the changed path, kept in the CWD `evidence_<branch-slug>.md`, is copied under `## Evidences` inside a collapsed `<details>`** -- never expanded, never outside the section.
+  - Expanded or loose, the run spends page lines that a collapsed block gets for 1.
+
+- **Paste each run's fenced output verbatim** -- a paraphrase such as "rounded to 1058.34" is a claim, not the run.
+  - [`manual-evidence.md`](manual-evidence.md) is canonical on what the pasted artifact holds.
+
+- **Check it with `check-pr-evidence.sh --evidence-file <path>`** -- it fails when a fenced block of the evidence file is missing from a collapsed block under Evidences.

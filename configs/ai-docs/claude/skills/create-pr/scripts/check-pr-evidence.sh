@@ -83,6 +83,7 @@ fail_usage() {
 }
 
 risk_tier=""
+evidence_file=""
 file=""
 while (($# > 0)); do
     case "$1" in
@@ -95,12 +96,21 @@ while (($# > 0)); do
             risk_tier="$2"
             shift 2
             ;;
+        --evidence-file)
+            (($# >= 2)) || fail_usage "--evidence-file needs a path"
+            evidence_file="$2"
+            shift 2
+            ;;
         *)
             file="$1"
             shift
             ;;
     esac
 done
+
+if [[ -n "$evidence_file" && ! -f "$evidence_file" ]]; then
+    fail_usage "evidence file not found: $evidence_file"
+fi
 
 case "$risk_tier" in
     "" | Low | Medium | High) ;;
@@ -249,6 +259,49 @@ check_risk_section() {
 }
 
 if [[ -n "$risk_tier" ]]; then add_failures "$(check_risk_section)"; fi
+
+# Reads the evidence file first (FNR == NR), then the body.
+# Text counts as collapsed only inside a <details> that has
+# no `open` and sits in no open one, under an Evidences
+# heading (`## Evid...`, so `## Evidências` matches too).
+check_evidence_copy() {
+    awk '
+    FNR == NR {
+        if ($0 ~ /^[ \t]*```/) {
+            if (in_fence) { blocks[++block_count] = current; in_fence = 0; current = ""; next }
+            in_fence = 1
+            skip_block = (tolower($0) ~ /mermaid/)
+            current = ""
+            next
+        }
+        if (in_fence && !skip_block) current = (current == "" ? $0 : current "\n" $0)
+        next
+    }
+    /^## / { in_evidences = ($0 ~ /^## Evid/) }
+    in_evidences {
+        opens = gsub(/<details[ \t>]/, "&")
+        is_open_attr = ($0 ~ /<details[ \t]+open/)
+        closes = gsub(/<\/details>/, "&")
+        if (opens > 0) {
+            depth += opens
+            if (is_open_attr && expanded_depth == 0) expanded_depth = depth
+        }
+        if (depth > 0 && expanded_depth == 0 && opens == 0) collapsed = collapsed $0 "\n"
+        if (closes > 0) {
+            if (expanded_depth > 0 && depth <= expanded_depth) expanded_depth = 0
+            depth -= closes
+        }
+    }
+    END {
+        if (block_count == 0) { print "EVIDENCE FILE HOLDS NO FENCED RUN - nothing to copy"; exit }
+        for (i = 1; i <= block_count; i++)
+            if (!index(collapsed, blocks[i] "\n"))
+                printf "EVIDENCE RUN %d NOT PASTED VERBATIM - its output is not inside a collapsed <details> under Evidences\n", i
+    }
+    ' "$evidence_file" "$file"
+}
+
+if [[ -n "$evidence_file" ]]; then add_failures "$(check_evidence_copy)"; fi
 
 if ((scenario_count == 1)); then
     noun="manual scenario"
