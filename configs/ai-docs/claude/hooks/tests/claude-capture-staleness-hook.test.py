@@ -58,6 +58,15 @@ class CaptureStalenessHookTest(unittest.TestCase):
         [warning] = result.stdout.splitlines()
         self.assertIn(WORK_REPO_SOURCE, warning)
 
+    def test_should_not_warn_when_the_work_repo_s_GitHub_source_last_succeeded_exactly_3_days_ago(self):
+        last_success = NOW - timedelta(days=STALE_DAYS)
+        self.write_last_success({WORK_REPO_SOURCE: stamp(last_success)})
+
+        result = self.run_hook()
+
+        self.assertEqual(0, result.returncode)
+        self.assertEqual("", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
