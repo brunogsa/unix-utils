@@ -198,11 +198,21 @@ def escape_learnings(*, pr, pages, escape_urls):
     """One learning record per escaping comment: its exact
     words, the PR link and the PR's merged commit SHA."""
     escape_url_set = set(escape_urls)
-    return [
-        {"proof_key": [comment["url"]], "comment": comment["body"],
-         "pr_url": pr["url"], "merged_sha": pr["merged_sha"]}
-        for page in pages for comment in page
-        if comment["url"] in escape_url_set]
+    owner_and_repo = "/".join(pr["url"].split("/")[3:5])
+    catches_by_thread = {}
+    learnings = []
+    for page in pages:
+        for comment in page:
+            if comment["url"] not in escape_url_set:
+                continue
+            thread_root_id = comment.get("in_reply_to_id") or comment["id"]
+            position = catches_by_thread.get(thread_root_id, 0) + 1
+            catches_by_thread[thread_root_id] = position
+            learnings.append({
+                "proof_key": [f"gh:{owner_and_repo}:{thread_root_id}", position],
+                "comment": comment["body"],
+                "pr_url": pr["url"], "merged_sha": pr["merged_sha"]})
+    return learnings
 
 
 def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr):

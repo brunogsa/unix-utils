@@ -62,10 +62,13 @@ def done_run():
         True, parse_ts("2026-11-22T09:30:00Z"))
 
 
-def human_comment(url):
+def human_comment(url, comment_id=2001):
     """A teammate's comment, judged an escape, posted after the
-    review run said done and before the merge."""
+    review run said done and before the merge. comment_id is
+    GitHub's id field, and a comment with no in_reply_to_id
+    starts its thread."""
     return {
+        "id": comment_id,
         "url": url,
         "body": "The retry never stops when the queue is empty.",
         "at": parse_ts("2026-11-22T10:00:00Z"),
@@ -623,6 +626,26 @@ class CaptureRunnerTest(unittest.TestCase):
 
         self.assertEqual(counts, learning_store.read_counts(self.counts_path))
         self.assertEqual([record], learning_store.read_learning_records(day_file))
+
+    def test_should_give_each_escape_s_learning_record_the_proof_key_of_its_repo_and_thread_root_comment_id_and_catch_position_1_for_a_thread_root_comment_holding_one_bug(self):
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+        changed = self.write_transcript("changed.jsonl")
+
+        def search_prs(repo, since):
+            return [{"url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
+                     "merged_sha": MERGED_SHA}]
+
+        def fetch_comment_pages(pr):
+            return [[human_comment(
+                f"{pr['url']}#discussion_r2001", comment_id=2001)]]
+
+        self.run_capture(
+            github, {changed: RECENT},
+            search_prs=search_prs, fetch_comment_pages=fetch_comment_pages)
+
+        [record] = learning_store.read_learning_records(
+            self.learning_folder / "2026-11-24.jsonl")
+        self.assertEqual(["gh:example/repo:2001", 1], record["proof_key"])
 
     def test_should_still_count_the_escape_and_write_the_opaque_id_of_the_escape_whose_learning_record_could_not_be_appended_to_the_capture_log_when_the_learning_store_append_fails(self):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
