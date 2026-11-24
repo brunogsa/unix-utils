@@ -206,7 +206,7 @@ risk_block() {
   printf '<details>\n<summary>%s</summary>\n\nThe change rewrites how stored invoice totals are rounded.\n\n</details>\n' "$summary"
 }
 
-it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description_from_stage_3_on() {
+it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description() {
   local fixture
   fixture=$(write_body "risk-collapsed" "## Evidences
 
@@ -274,7 +274,7 @@ $(risk_block 'Risk: Medium')")
   assert_eq "should fail when the coverage line comes before the risk block under Evidences (exit code)" "3" "$VERDICT_EXIT"
 }
 
-it_should_put_it_collapsed_under_evidences_when_create_pr_copies_the_verification_evidence_into_the_pr_description_from_stage_3_on() {
+it_should_require_the_verification_evidence_collapsed_under_evidences_when_create_pr_copies_it_into_the_pr_description() {
   local evidence_file="$work_dir/evidence_invoice-rounding.md"
   printf '%s\n' '# Evidence
 
@@ -404,7 +404,7 @@ scenario_block() {
     "$number" "$number" "$flow" "$check" "$number" "$check"
 }
 
-it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences_from_stage_1_on() {
+it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences() {
   local invoice_group csv_group fixture
   invoice_group="$(scenario_block 1 'Invoice rounding' 'seed an invoice')$(scenario_block 2 'Invoice rounding' 'round its total')$(scenario_block 3 'Invoice rounding' 'read the stored total')"
   csv_group="$(scenario_block 4 'CSV export' 'export the CSV')$(scenario_block 5 'CSV export' 'read the CSV header')"
@@ -551,12 +551,12 @@ it_should_fail_a_scenario_link_that_points_at_no_anchor
 it_should_warn_when_a_scenario_carries_an_artifact_but_no_date
 it_should_exit_1_when_the_file_does_not_exist
 it_should_exit_1_when_called_with_no_argument
-it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description_from_stage_3_on
-it_should_put_it_collapsed_under_evidences_when_create_pr_copies_the_verification_evidence_into_the_pr_description_from_stage_3_on
+it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description
+it_should_require_the_verification_evidence_collapsed_under_evidences_when_create_pr_copies_it_into_the_pr_description
 it_should_fail_an_evidence_block_whose_first_line_matches_only_the_tail_of_a_pasted_line
 it_should_fail_a_risk_block_placed_under_context
 it_should_fail_a_risk_block_that_is_not_the_first_block_under_evidences
-it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences_from_stage_1_on
+it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences
 it_should_make_the_next_refresh_of_evidences_drop_that_checkers_pasted_output_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
