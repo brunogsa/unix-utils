@@ -107,7 +107,8 @@ class CaptureResult:
 
 # Where the capture writes: the committed counts file, the
 # gitignored pointers folder (it also holds the timestamp
-# file), and the run values folder.
+# file), the run values folder, and the learning records
+# folder (default: inside the pointers folder).
 Stores = namedtuple(
     "Stores", "counts_path pointers_folder run_values_folder learning_folder",
     defaults=(None,))
