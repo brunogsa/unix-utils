@@ -787,6 +787,10 @@ def test_allows_a_comment_format_violation_when_the_format_gate_is_not_installed
             id="a saved run value inside run-values",
         ),
         pytest.param(
+            "configs/ai-docs/claude/skills/usage-audit/review-pointers/hmac-secret",
+            id="the id secret inside review-pointers",
+        ),
+        pytest.param(
             "./configs/ai-docs/claude/skills/improve-from-user/learning-store/../learning-store/2026-11-23.jsonl",
             id="a learning store path spelled with dot segments",
         ),

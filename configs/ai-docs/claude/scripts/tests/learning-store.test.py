@@ -9,6 +9,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import hashlib
 import importlib
 import json
 import subprocess
@@ -21,6 +22,16 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 learning_store = importlib.import_module("learning_store")
 RECORD_COUNT = 400
+
+
+@pytest.fixture(autouse=True)
+def id_secret(tmp_path_factory, monkeypatch):
+    """Point the id secret at a throwaway file, so no test
+    writes the real one."""
+    secret_path = tmp_path_factory.mktemp("secret") / "hmac-secret"
+    secret_path.write_text("fixed-test-secret\n")
+    monkeypatch.setattr(learning_store, "SECRET_PATH", secret_path)
+    return secret_path
 
 REPLACE_RUN = """
 import json, sys
@@ -187,5 +198,44 @@ def test_should_keep_the_number_of_records_with_no_duplicate_pr_record_when_the_
     counts_after = json.loads((tmp_path / "counts.json").read_text())
     assert len(counts_before) == PR_RECORD_COUNT
     assert counts_after == counts_before
+
+
+PUBLIC_REPO_NAMES = ("example-repo", "example-api", "example-web")
+PUBLIC_PR_NUMBER_LIMIT = 3000
+
+
+def public_id_guesses():
+    """Every id someone computes from the public code alone: an
+    unkeyed SHA-256 prefix of a repo and PR number spelled the
+    ways the code or a URL spells them."""
+    for repo in PUBLIC_REPO_NAMES:
+        for number in range(1, PUBLIC_PR_NUMBER_LIMIT + 1):
+            spellings = (
+                f"https://github.com/example-org/{repo}/pull/{number}",
+                f"example-org/{repo}#{number}",
+                f"{repo}#{number}",
+                f"{repo}/{number}",
+                f"{repo}{number}",
+            )
+            for spelling in spellings:
+                yield hashlib.sha256(spelling.encode("utf-8")).hexdigest()[:12]
+
+
+def test_should_write_opaque_ids_that_cannot_be_enumerated_back_to_a_repo_or_a_pr_number(
+    tmp_path,
+):
+    prs = [
+        {
+            "pr_url": f"https://github.com/example-org/example-repo/pull/{number}",
+            "counts": {"escapes": number % 3},
+        }
+        for number in (7, 101, 1450, 2999)
+    ]
+
+    learning_store.capture(folder=tmp_path, prs=prs)
+
+    stored_ids = set(json.loads((tmp_path / "counts.json").read_text()))
+    assert len(stored_ids) == len(prs)
+    assert stored_ids.isdisjoint(set(public_id_guesses()))
 
 

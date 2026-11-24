@@ -9,9 +9,11 @@ whole file in place.
 
 import fcntl
 import hashlib
+import hmac
 import json
 import os
 import re
+import secrets
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -19,6 +21,11 @@ from pathlib import Path
 LOCK_FILE_NAME = ".store.lock"
 COUNTS_FILE_NAME = "counts.json"
 POINTERS_FILE_NAME = "pointers.jsonl"
+SECRET_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "skills/usage-audit/review-pointers/hmac-secret"
+)
+SECRET_BYTES = 32
 COUNT_KEYS = frozenset({"escapes", "merged_at", "lost", "repo"})
 OPAQUE_ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 UTC_TIME_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z")
@@ -124,10 +131,31 @@ def check_counts(path, counts):
                 )
 
 
-def id_for_pr(pr_url):
-    """Stand-in id: 12 hex characters of an unkeyed URL hash."""
-    digest = hashlib.sha256(pr_url.encode("utf-8")).hexdigest()
-    return digest[:12]
+def read_or_create_secret(path):
+    """Return the secret id material, creating a random one
+    when none exists yet."""
+    path = Path(path)
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        raise StoreError(path, f"cannot read: {error}") from error
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(descriptor, "wb") as secret_file:
+            secret_file.write(secrets.token_bytes(SECRET_BYTES))
+    except OSError as error:
+        raise StoreError(path, f"cannot write: {error}") from error
+    return path.read_bytes()
+
+
+def id_for_pr(pr_url, secret):
+    """12 hex characters of an HMAC-SHA256 of the URL, keyed by
+    the secret id material."""
+    digest = hmac.new(secret, pr_url.encode("utf-8"), hashlib.sha256)
+    return digest.hexdigest()[:12]
 
 
 def capture(*, folder, prs):
@@ -139,8 +167,9 @@ def capture(*, folder, prs):
     pointers_path = folder / POINTERS_FILE_NAME
     counts = read_counts(counts_path)
     pointers = read_pointers(pointers_path)
+    secret = read_or_create_secret(SECRET_PATH)
     for pr in prs:
-        pr_id = id_for_pr(pr["pr_url"])
+        pr_id = id_for_pr(pr["pr_url"], secret)
         counts.setdefault(pr_id, pr["counts"])
         pointers[pr_id] = {"id": pr_id, "pr_url": pr["pr_url"]}
     check_counts(counts_path, counts)

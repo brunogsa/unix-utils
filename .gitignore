@@ -49,3 +49,6 @@ configs/ai-docs/claude/skills/.trash/
 # two folders too.
 configs/ai-docs/claude/skills/improve-from-user/learning-store/
 configs/ai-docs/claude/skills/improve-from-user/run-values/
+# The id secret and the pointers file sit here; the guard refuses
+# this folder as well.
+configs/ai-docs/claude/skills/usage-audit/review-pointers/

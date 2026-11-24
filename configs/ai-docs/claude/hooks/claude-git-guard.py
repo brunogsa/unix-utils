@@ -64,7 +64,8 @@ ATTRIBUTION_RULE = ("git commit needs Co-Authored-By: Claude ... as its own last
 # Gitignored folders holding work-repo data; a public commit
 # must never carry them.
 GITIGNORED_FOLDERS = ("/skills/improve-from-user/learning-store",
-                      "/skills/improve-from-user/run-values")
+                      "/skills/improve-from-user/run-values",
+                      "/skills/usage-audit/review-pointers")
 
 FORMS = {
     "commit": ['git commit [-q] -m "<subject>" [-m "<body>"] -m "Co-Authored-By: Claude ..."',
