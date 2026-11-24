@@ -171,9 +171,12 @@ def find_run(path, skill, submitted_at=None):
     return Run(start, None, False, None, skill)
 
 
+sys.path.insert(0, str(STORE_SCRIPTS))
+learning_store_module = importlib.import_module("learning_store")
+
+
 def learning_store():
-    sys.path.insert(0, str(STORE_SCRIPTS))
-    return importlib.import_module("learning_store")
+    return learning_store_module
 
 
 def read_run_values(path):
