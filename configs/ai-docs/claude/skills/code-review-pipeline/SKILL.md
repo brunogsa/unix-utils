@@ -45,6 +45,8 @@ It also needs the pipeline's reads - diff, rubrics, standards - kept out of its 
 - `Language`: `Portuguese (Brazil)` (github) or `English` (local)
 - `Session id` (optional): the calling main session's id; Wave 1's metrics run passes it as `--session-id`, and absent means run without it.
 - `Focus` (optional): concern text steering every lens; absent means no focus. State in the Wave 6 summary whether any changed file matched it.
+  - A file matches by the rule in `code-review-guide/references/read-list.md` under "Concern text".
+
 - No run count.
   - `/quality-gate` repeats this pipeline itself, each run a separate invocation.
 

@@ -16,7 +16,9 @@ The block lives only in the posted guide comment. Neither the local verdict file
 
 The caps are the "Files `code-review-guide` lists" column of the tier table in "Run count by tier" in the `quality-gate` skill: Low none, Medium at most 2, High at most 4.
 
-- Rank the changed hunks by risk, riskiest first, and list files in the order of their highest-ranked hunk.
+- Rank each changed hunk by the `review-risk` tier it alone would get, High first, then Medium, then Low, with ties in diff order.
+
+- List files in the order of their highest-ranked hunk.
 
 - Stop at the tier's file cap. A Low PR lists no file.
 
@@ -40,7 +42,9 @@ The caps are the "Files `code-review-guide` lists" column of the tier table in "
 
 ## Concern text
 
-- With concern text, list first the files it touches, then fill the rest riskiest first, still within both caps.
+- A changed file matches the concern text when the file's path or any of its changed lines contains a word of the concern text, ignoring case.
+
+- With concern text, list first the files that match it, then fill the rest riskiest first, still within both caps.
 
 - Concern text that matches no changed file leaves the riskiest-first order unchanged; say in the block that no changed file matched it.
 
