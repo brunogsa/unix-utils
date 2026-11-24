@@ -237,6 +237,26 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual(2, counts[unreadable_id]["escapes"])
         self.assertEqual(NOW, capture.read_last_success(self.pointers_folder)[github_source])
 
+    def test_should_leave_each_PR_s_counts_unchanged_when_the_capture_runs_again_over_the_same_PRs(self):
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT},
+            comments_by_number={7: 2})
+        changed = self.write_transcript("changed.jsonl")
+        transcripts_updated_at = {changed: RECENT}
+        self.run_capture(github, transcripts_updated_at)
+        counts_after_first = learning_store.read_counts(self.counts_path)
+        record_after_first = review_runs.pr_record(self.run_values_folder, pr_url(7))
+
+        self.run_capture(github, transcripts_updated_at)
+
+        counts = learning_store.read_counts(self.counts_path)
+        self.assertEqual(counts_after_first, counts)
+        [pr_counts] = counts.values()
+        self.assertEqual(2, pr_counts["escapes"])
+        record = review_runs.pr_record(self.run_values_folder, pr_url(7))
+        self.assertEqual(record_after_first, record)
+        self.assertEqual(18, record[0]["developer_minutes"])
+
 
 if __name__ == "__main__":
     unittest.main()
