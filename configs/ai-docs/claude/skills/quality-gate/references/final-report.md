@@ -62,3 +62,13 @@ Report the outcome that happened, and every bucket of ids that had members. Read
   - The in-goal ids completed as already fixed, with their evidence, never reported as dropped by the merge.
   - The ids kept because the merge dropped them or they failed the id check, each with its reason.
   - The off-goal ids left in the TaskList for the human, ids only, with no finding text.
+
+## Done marker rules
+
+Read this in §8, with the marker's own line from `SKILL.md`.
+
+- Add `scope=<base>..<head>` when the reviewed commit range is known; otherwise leave it out.
+
+- The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
+
+- It names this skill, never a leg's: a run ends only at the marker of the skill that owns it.

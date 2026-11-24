@@ -54,6 +54,10 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
 - A finding whose fix cannot clear its record, or a rejected exception, stays open and is reported first.
 
+## Prose-target planned tests
+
+One exception to the planned-test rule: a planned test whose target is prose is never written, because CLAUDE.md forbids tests over non-code artifacts. It still enters the list, and `/address-verdicts` §4 annotates it `SKIPPED`.
+
 ## 3. Main's checks after the judge
 
 None of these reads the merged file into main.

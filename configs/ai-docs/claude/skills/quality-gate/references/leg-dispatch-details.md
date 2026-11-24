@@ -1,0 +1,58 @@
+# Leg dispatch details
+
+Read this in §3, before spawning the legs: the machine-headroom wait, the change-coupling, CLAUDE.md compliance and verification-evidence legs, and the shell-portability rule.
+
+## Machine headroom before each leg
+
+Before starting each leg, retry or checker run, run `~/.claude/scripts/check-machine-headroom.sh`.
+
+- Start nothing while it does not exit 0 (GO); wait 60 seconds and re-run it, up to 30 minutes, then start the held leg or run.
+  - Still not GO after 30 minutes: count the held leg or run as one failed run, so §4 records it.
+
+  - Why: this runs on the developer's daily-driver machine, and a leg started on a saturated one stalls their work and the run alike.
+
+- A GO covers every leg spawned in the same turn.
+
+## Change-coupling, compliance and evidence legs
+
+- Run `../code-review-pipeline/scripts/find-change-coupling.py --repo . --base <BASE_REF>` in this session, in parallel with the other legs; it is the change-coupling leg and needs no agent.
+  - Each `change-coupling:` line names a file that usually changes with a changed file but is missing here.
+
+  - Its findings are report-only, since a coupling signal is not a code fix.
+
+  - Exit 3 means the repo has no usable git history. Report it as `change-coupling leg: no usable git history`, never as a clean pass.
+
+  - Exit 2, or any exit other than 0 and 3, is a failed leg: report `change-coupling leg: FAIL (<stderr>)`, never as a clean pass.
+
+- `agent(subAgent=code-reviewer, title=CLAUDE.md compliance check)` - follows [`claude-md-compliance-leg.md`](../../code-review-pipeline/references/claude-md-compliance-leg.md), with `<RUN_DIR>` and `<BASE_REF>` pushed in.
+  - Its findings are judged and applied like the other legs' findings.
+
+- `agent(subAgent=code-reviewer, title=Verification-evidence check)` - follows [`verification-evidence-leg.md`](../../code-review-pipeline/references/verification-evidence-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the branch name and the risk tier pushed in.
+  - Its findings are report-only, since a missing run or a red checker is not a code fix.
+
+  - The leg writes its evidence section to `<RUN_DIR>/evidence-section_<ts>.md`, because the `code-reviewer` agent cannot write the CWD.
+    - Main then writes that section into the CWD `evidence_<branch-slug>.md`, where `<branch-slug>` is the branch name with each `/` turned into `-`.
+
+    - Main writes only the leg's own section, naming the commit the leg ran at, replacing it on each run and keeping every other section, such as manual scenarios.
+
+    - A run with `--report-only` that a `/pr-review` caller started writes no evidence file: the evidence stays in the verdict.
+
+- A `[Pre-Existing]` finding from any leg never enters the apply list, whatever the run's auto-solve setting.
+
+## Scope the test-sdd leg
+
+**Scope the test-sdd leg** (plan resolved, no `--tasks`): main runs `git branch --show-current` as its own call, then `~/.claude/scripts/get-plan-tasks-for-branch.py <plan> <branch>` with the branch name written literally.
+- **Non-empty output** → pass it as the leg's `--tasks`.
+- **Empty output, exit 0** → no `--tasks`; §7 reads `test-sdd: every plan task (no PR entry names <branch>)`.
+- **Non-zero exit** → dispatch no test-sdd leg; §7 reads `test-sdd leg: FAIL (task scoping exited <rc>: <its stderr>)`, a failing outcome, never a clean one.
+
+## What to tell each leg about writes
+
+The `check-reviewer-writes.sh` hook backs report-only; its terms are in [`code-reviewer-tail-pair.md`](../../code-review-pipeline/references/code-reviewer-tail-pair.md).
+
+Tell each leg the `/tmp` half too: a leg that believes only `verdict_*` is writable skips the `$work_dir` persistence its compaction-resume needs.
+
+## Shell portability
+
+Run only shell commands whose flags exist in both the BSD (macOS) and GNU (Linux) versions, and none that only one OS ships.
+- Why: the run must finish and write its verdict on both, and a GNU-only flag such as `date -d` or `readlink -f` fails on macOS.
