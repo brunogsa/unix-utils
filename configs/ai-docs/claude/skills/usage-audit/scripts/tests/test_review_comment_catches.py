@@ -59,6 +59,20 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counts["escapes"], 1)
         self.assertEqual(counts["pointers"], [retry_resends_order["url"]])
 
+    def test_should_count_one_escape_when_the_developer_s_PR_comment_on_a_teammate_s_PR_posted_after_pr_review_s_review_was_submitted_reports_a_behavior_bug_no_finding_in_that_review_names(self):
+        review_submitted_at_nine = done_run(
+            "2026-11-10T08:30:00Z", "2026-11-10T09:00:00Z")
+        retry_resends_order = comment(
+            "https://github.com/example/repo/pull/2#issuecomment-2",
+            "2026-11-10T09:40:00Z", author_kind="developer",
+            matches_ai_finding=False)
+
+        counts = review_comment_catches.count_comment_catches(
+            [retry_resends_order], [review_submitted_at_nine], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(counts["pointers"], [retry_resends_order["url"]])
+
 
 if __name__ == "__main__":
     unittest.main()
