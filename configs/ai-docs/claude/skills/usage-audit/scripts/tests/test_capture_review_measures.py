@@ -369,6 +369,23 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual(
             {learning_store.id_for_pr(pr_url(7), secret): 2}, escapes_by_id)
 
+    def test_should_leave_the_GitHub_source_s_last_success_unchanged_if_GitHub_authentication_fails(self):
+        github_source = capture.github_source(REPO)
+        three_days_two_hours_ago = NOW - timedelta(days=3, hours=2)
+        capture.write_last_success(self.pointers_folder, {
+            github_source: three_days_two_hours_ago,
+            capture.TRANSCRIPTS_SOURCE: RECENT})
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT},
+            comments_by_number={7: 2},
+            is_authentication_failing=True)
+        changed = self.write_transcript("changed.jsonl")
+
+        self.run_capture(github, {changed: NOW - timedelta(hours=1)})
+
+        last_success = capture.read_last_success(self.pointers_folder)
+        self.assertEqual(three_days_two_hours_ago, last_success[github_source])
+
     def stored_files(self):
         """Each file a capture may write, as {path: bytes}."""
         paths = [self.counts_path]
