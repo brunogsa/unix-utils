@@ -24,7 +24,8 @@ def pr_review(pr_url, issue_ref=None):                        # 1
     #     the developer's own working tree is never touched
     clone = prepare_clone(pr_url)
 
-    # 4 · both start in the same turn and run in parallel
+    # 4 · when the stamp shows the head already reviewed, neither starts;
+    #     otherwise both start in the same turn and run in parallel
     gate = start("/quality-gate --report-only",                # 4a
                  cwd=clone, base_ref=clone.base_ref_name,
                  issue=issue_ref)    # verdict lands in the clone; its path is printed

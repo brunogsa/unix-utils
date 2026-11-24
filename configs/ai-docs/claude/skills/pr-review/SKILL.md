@@ -102,7 +102,9 @@ After the posts, the review is PENDING on GitHub. Open `<pr-url>/files` to filte
 
 ## Review guide
 
-Start `/code-review-guide <pr-url>` in this session, with no `--metrics`, in the same turn that starts `/quality-gate`, so the two run in parallel.
+Check the stamp first, per `~/.claude/skills/quality-gate/references/re-review.md` section 2. When the head is already reviewed, start neither the guide nor `/quality-gate`.
+
+Otherwise start `/code-review-guide <pr-url>` in this session, with no `--metrics`, in the same turn that starts `/quality-gate`, so the two run in parallel.
 
 It posts its own collapsed PT-BR guide as a new PR comment, one snapshot per head commit, and prints that comment's URL.
 
