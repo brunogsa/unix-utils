@@ -655,6 +655,31 @@ class ReviewCommentCatchesTest(unittest.TestCase):
             counts["pointers"],
             [null_id_drops_record["url"], retry_resends_order["url"]])
 
+    def test_should_count_each_comment_by_the_traced_reply_that_names_it_when_an_inline_thread_holds_a_later_comment_with_its_own_finding(self):
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+        null_id_drops_record = comment(
+            "https://github.com/example/repo/pull/165#discussion_r111",
+            "2026-11-10T14:20:00Z", matches_ai_finding=False,
+            thread="thread-null-id")
+        timeout_is_too_short = comment(
+            "https://github.com/example/repo/pull/165#discussion_r112",
+            "2026-11-10T14:40:00Z", matches_ai_finding=False,
+            thread="thread-null-id")
+        replies = [
+            traced_reply(null_id_drops_record,
+                         "2026-11-10T14:30:00Z", "APPLIED"),
+            traced_reply(timeout_is_too_short,
+                         "2026-11-10T14:50:00Z", "INVALID"),
+        ]
+
+        counts = review_comment_catches.count_own_pr_comment_catches(
+            [null_id_drops_record, timeout_is_too_short],
+            replies, [review_said_done], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(counts["pointers"], [null_id_drops_record["url"]])
+
 
 if __name__ == "__main__":
     unittest.main()
