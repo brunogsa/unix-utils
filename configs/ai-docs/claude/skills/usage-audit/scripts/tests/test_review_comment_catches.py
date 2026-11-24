@@ -561,6 +561,30 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counted_by_review["style_suggestions"], 0)
         self.assertEqual(counted_with_no_run, 1)
 
+    def test_should_count_it_by_its_latest_outcome_only_when_a_PR_comment_s_finding_has_no_outcome_or_a_later_outcome_replaces_it(self):
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+        null_id_drops_record = comment(
+            "https://github.com/example/repo/pull/162#discussion_r81",
+            "2026-11-10T14:20:00Z", matches_ai_finding=False)
+        retry_resends_accepted_order = comment(
+            "https://github.com/example/repo/pull/162#discussion_r82",
+            "2026-11-10T14:25:00Z", matches_ai_finding=False)
+        replies = [
+            traced_reply(retry_resends_accepted_order,
+                         "2026-11-10T15:00:00Z", "SKIPPED"),
+            traced_reply(retry_resends_accepted_order,
+                         "2026-11-10T15:30:00Z", "APPLIED"),
+        ]
+
+        counts = review_comment_catches.count_own_pr_comment_catches(
+            [null_id_drops_record, retry_resends_accepted_order],
+            replies, [review_said_done], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(
+            counts["pointers"], [retry_resends_accepted_order["url"]])
+
 
 if __name__ == "__main__":
     unittest.main()
