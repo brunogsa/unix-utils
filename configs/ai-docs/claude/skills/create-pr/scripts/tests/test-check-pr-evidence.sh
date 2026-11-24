@@ -324,6 +324,27 @@ stored_total -> 1058.34
 12 tests added, covering 5 acceptance criteria.')
   run_script --evidence-file "$evidence_file" "$fixture"
   assert_eq "should fail when the run sits outside the Evidences section (exit code)" "3" "$VERDICT_EXIT"
+
+  printf '%s\n' '# Evidence
+
+```mermaid
+graph TD; A-->B
+```' > "$evidence_file"
+  fixture=$(write_body "evidence-diagram-only" '## Evidences
+
+12 tests added, covering 5 acceptance criteria.
+
+<details>
+<summary>Verification run - round its total</summary>
+
+```text
+round_total(1058.335) -> 1058.34
+```
+
+</details>')
+  run_script --evidence-file "$evidence_file" "$fixture"
+  assert_eq "should fail an evidence file holding only a diagram, with no run to copy (exit code)" "3" "$VERDICT_EXIT"
+  assert_eq "should say the evidence file holds no run to copy (breakdown)" "1" "$(printf '%s\n' "$VERDICT_OUT" | grep -c 'HOLDS NO FENCED RUN')"
 }
 
 # scenario_block - one collapsed manual scenario with a dated,

@@ -293,7 +293,10 @@ check_evidence_copy() {
     awk '
     FNR == NR {
         if ($0 ~ /^[ \t]*```/) {
-            if (in_fence) { blocks[++block_count] = current; in_fence = 0; current = ""; next }
+            if (in_fence) {
+                if (!skip_block) blocks[++block_count] = current
+                in_fence = 0; current = ""; next
+            }
             in_fence = 1
             skip_block = (tolower($0) ~ /mermaid/)
             current = ""
