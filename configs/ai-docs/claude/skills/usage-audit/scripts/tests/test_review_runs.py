@@ -195,5 +195,28 @@ class BackgroundNoticeGapTest(unittest.TestCase):
         self.assertEqual(25, minutes.developer)
 
 
+class CopiedRecordsTest(unittest.TestCase):
+    def test_should_count_each_copied_record_once_when_a_resumed_or_forked_session_copies_its_parents_records(self):
+        def with_ids(records, first_id):
+            for offset, record in enumerate(records):
+                record["uuid"] = f"record-{first_id + offset}"
+            return records
+        parent_records = with_ids([
+            user_message("09:50", "/auto-review"),
+            assistant_message("10:00", "first pass"),
+            user_message("10:10", "continue"),
+        ], 1)
+        child_records = [dict(record) for record in parent_records] + with_ids([
+            assistant_message("10:20", "second pass"),
+            user_message("10:25", "looks fine"),
+        ], 4)
+        with tempfile.TemporaryDirectory() as folder:
+            parent = write_transcript(folder, "parent.jsonl", parent_records)
+            child = write_transcript(folder, "child.jsonl", child_records)
+            minutes = review_runs.run_minutes(
+                [parent, child], parse_ts(at("09:50")), parse_ts(at("10:25")))
+        self.assertEqual(15, minutes.developer)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -27,12 +27,32 @@ def is_background_notice(content):
                for text in iter_text_payloads(content))
 
 
+def records_once(paths):
+    """The records of a transcript path or a list of them, each
+    uuid read once.
+
+    A resumed or forked session copies its parent's records,
+    uuid and all, into its own file. A record with no uuid is
+    always kept."""
+    if isinstance(paths, (str, Path)):
+        paths = [paths]
+    seen_uuids = set()
+    for path in paths:
+        for record in iter_records(path):
+            uuid = record.get("uuid")
+            if uuid in seen_uuids:
+                continue
+            if uuid is not None:
+                seen_uuids.add(uuid)
+            yield record
+
+
 def turn_gaps(path, start, end):
     """Seconds from each turn end to the developer's next typed
     message, for messages typed inside [start, end]."""
     gaps = []
     last_turn_end = None
-    for record in iter_records(path):
+    for record in records_once(path):
         epoch = parse_ts(record.get("timestamp"))
         if epoch is None or not start <= epoch <= end:
             continue
