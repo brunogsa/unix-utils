@@ -68,7 +68,7 @@ def main(argv=None, *, stores=None, readers=None, repos_path=None,
     exit_code = capture.main(
         [], stores=stores, repos_path=repos_path, now=now,
         readers=read_every_transcript(readers, transcript_reads))
-    if transcript_reads:
+    if exit_code == 0 and transcript_reads:
         run_values = review_runs.read_run_values(
             Path(stores.run_values_folder) / review_runs.RUN_VALUES_FILE_NAME)
         review_baseline.write_baseline(

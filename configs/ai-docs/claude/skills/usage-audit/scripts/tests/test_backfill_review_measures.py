@@ -153,6 +153,24 @@ class BackfillTest(BackfillFixture):
             {"p90_developer_minutes": None, "p90_harness_minutes": None,
              "direct_runs": 0}, second["skills"]["metrics-review"])
 
+    def test_should_not_write_the_baseline_file_when_a_source_of_the_backfill_s_capture_failed(self):
+        self.repos_path.write_text(f"{REPO}\n")
+        transcript = self.write_transcript("only.jsonl", "2026-10-01T08:00:00Z")
+        self.save_runs({"auto-review": [10]})
+        no_classifier = self.readers([transcript], classify_comments=None)
+
+        exit_code, output = self.run_backfill(no_classifier)
+        written_when_absent = self.baseline_path.exists()
+        self.baseline_path.write_text('{"oldest_transcript_date": "2026-08-01"}\n')
+        before = self.baseline_path.read_bytes()
+        self.run_backfill(no_classifier)
+
+        self.assertEqual(1, exit_code)
+        self.assertIn(f"github:{REPO}", output.replace(" ", ""))
+        self.assertIn("could not be read", output)
+        self.assertFalse(written_when_absent)
+        self.assertEqual(before, self.baseline_path.read_bytes())
+
 
 if __name__ == "__main__":
     unittest.main()
