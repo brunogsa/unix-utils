@@ -61,6 +61,11 @@ def pr_url(number):
     return f"{PR_URL_PREFIX}{number}"
 
 
+def search_merged_pr_7(repo, since):
+    return [{"url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
+             "merged_sha": MERGED_SHA}]
+
+
 def done_run():
     return review_runs.Run(
         parse_ts("2026-11-22T09:00:00Z"), parse_ts("2026-11-22T09:30:00Z"),
@@ -759,17 +764,14 @@ class CaptureRunnerTest(unittest.TestCase):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
         changed = self.write_transcript("changed.jsonl")
 
-        def search_prs(repo, since):
-            return [{"url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
-                     "merged_sha": MERGED_SHA}]
-
         def fetch_comment_pages(pr):
             return [[{**human_comment(f"{pr['url']}#comment-0"), "body": exact_words}]]
 
         def capture_again():
             return self.run_capture(
                 github, {changed: RECENT},
-                search_prs=search_prs, fetch_comment_pages=fetch_comment_pages)
+                search_prs=search_merged_pr_7,
+                fetch_comment_pages=fetch_comment_pages)
 
         capture_again()
 
@@ -798,16 +800,13 @@ class CaptureRunnerTest(unittest.TestCase):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
         changed = self.write_transcript("changed.jsonl")
 
-        def search_prs(repo, since):
-            return [{"url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
-                     "merged_sha": MERGED_SHA}]
-
         def fetch_comment_pages(pr):
             return [[human_comment(f"{pr['url']}#comment-0")]]
 
         self.run_capture(
             github, {changed: RECENT},
-            search_prs=search_prs, fetch_comment_pages=fetch_comment_pages)
+            search_prs=search_merged_pr_7,
+            fetch_comment_pages=fetch_comment_pages)
 
         saved = json.loads(self.counts_path.read_text())
         self.assertTrue(saved)
@@ -863,17 +862,14 @@ class CaptureRunnerTest(unittest.TestCase):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
         changed = self.write_transcript("changed.jsonl")
 
-        def search_prs(repo, since):
-            return [{"url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
-                     "merged_sha": MERGED_SHA}]
-
         def fetch_comment_pages(pr):
             return [[human_comment(
                 f"{pr['url']}#discussion_r2001", comment_id=2001)]]
 
         self.run_capture(
             github, {changed: RECENT},
-            search_prs=search_prs, fetch_comment_pages=fetch_comment_pages)
+            search_prs=search_merged_pr_7,
+            fetch_comment_pages=fetch_comment_pages)
 
         [record] = learning_store.read_learning_records(
             self.learning_folder / "2026-11-24.jsonl")
@@ -883,10 +879,6 @@ class CaptureRunnerTest(unittest.TestCase):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
         changed = self.write_transcript("changed.jsonl")
 
-        def search_prs(repo, since):
-            return [{"url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
-                     "merged_sha": MERGED_SHA}]
-
         def fetch_comment_pages(pr):
             return [[human_comment(f"{pr['url']}#comment-0")]]
 
@@ -895,7 +887,8 @@ class CaptureRunnerTest(unittest.TestCase):
                 side_effect=learning_store.StoreError(self.learning_folder, "disk full")):
             result = self.run_capture(
                 github, {changed: RECENT},
-                search_prs=search_prs, fetch_comment_pages=fetch_comment_pages)
+                search_prs=search_merged_pr_7,
+                fetch_comment_pages=fetch_comment_pages)
 
         secret = learning_store.read_secret(self.secret_path)
         escape_id = learning_store.id_for_pr(pr_url(7), secret)
