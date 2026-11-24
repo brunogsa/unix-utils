@@ -272,7 +272,7 @@ Write `<RUN_DIR>/stamp.md` first, as the one line `Reviewed commit: <REVIEWED>` 
 
 - Why: a finding read next to a later head must show which commit it judged.
 
-Read the PR description's stamp before the legs start, when an open PR exists (`gh pr view --json body`), and add the line `Unreviewed before this run: <short SHA> <subject>` to `stamp.md` for each commit `git log --format='%h %s' <description stamp>..<REVIEWED>` prints.
+Read the PR description's stamp before the legs start, when an open PR exists (`gh pr view --json body`), and add the line `Unreviewed before this run: <short SHA> <subject>` to `stamp.md` for each commit `git log --format='%h %s' <description stamp>..<REVIEWED>` prints. Accept the stamp only when it is exactly 40 lowercase hex characters; any other value counts as a missing stamp.
 - A full review re-reviews those commits, such as a crashed run's fix commits, and a re-review's new diff holds them.
 
 - A stamp that is missing lists nothing; one that is not an ancestor of `<REVIEWED>` is handled by `re-review.md`, never silently overwritten.
