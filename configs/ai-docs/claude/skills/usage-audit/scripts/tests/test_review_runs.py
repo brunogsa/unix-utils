@@ -152,5 +152,26 @@ class ReviewRunEndTest(unittest.TestCase):
         self.assertEqual(parse_ts(at("10:50")), run.end)
 
 
+class ReviewRunTimeOffsetTest(unittest.TestCase):
+    def test_should_compare_them_in_utc_when_transcript_and_github_timestamps_carry_different_offsets(self):
+        run_end = "2026-11-03T14:00:00Z"
+        comment_stamp = "2026-11-03T11:30:00-03:00"
+        late_run_end = "2026-11-04T01:00:00Z"
+        late_comment_stamp = "2026-11-03T23:30:00-03:00"
+        self.assertGreater(parse_ts(comment_stamp), parse_ts(run_end))
+        self.assertGreater(parse_ts(late_comment_stamp), parse_ts(late_run_end))
+        with tempfile.TemporaryDirectory() as folder:
+            assistant_turn = assistant_message("11:00", "first pass")
+            assistant_turn["timestamp"] = f"{DAY}T11:00:00-03:00"
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("13:50", "/auto-review"),
+                assistant_turn,
+                user_message("14:10", "continue"),
+            ])
+            minutes = review_runs.run_minutes(
+                path, parse_ts(at("13:50")), parse_ts(at("14:10")))
+        self.assertEqual(10, minutes.developer)
+
+
 if __name__ == "__main__":
     unittest.main()
