@@ -60,6 +60,11 @@ def _changed_files(repo, base, head):
     return set(output.splitlines())
 
 
+def _files_at_head(repo, head):
+    output = _git(repo, "ls-tree", "-r", "--name-only", head)
+    return set(output.splitlines())
+
+
 def _non_blank_lines(chunk):
     return {line for line in chunk.splitlines() if line}
 
@@ -70,14 +75,14 @@ def _files_per_past_commit(repo, base):
     return [_non_blank_lines(chunk) for chunk in chunks]
 
 
-def _left_out_files(past_commits, changed):
+def _left_out_files(past_commits, changed, files_at_head):
     """Return (left_out, changed, shared, either) tuples."""
     touches = Counter()
     shared = Counter()
     for files in past_commits:
         touches.update(files)
         for changed_file in files & changed:
-            for other in files - changed:
+            for other in (files - changed) & files_at_head:
                 shared[(changed_file, other)] += 1
 
     findings = []
@@ -104,7 +109,8 @@ def main():
         return EXIT_NO_HISTORY
 
     changed = _changed_files(args.repo, args.base, args.head)
-    findings = _left_out_files(past_commits, changed)
+    files_at_head = _files_at_head(args.repo, args.head)
+    findings = _left_out_files(past_commits, changed, files_at_head)
     for other, changed_file, shared_count, touching_either in findings:
         print(
             f"change-coupling: {other} changed with {changed_file} in "

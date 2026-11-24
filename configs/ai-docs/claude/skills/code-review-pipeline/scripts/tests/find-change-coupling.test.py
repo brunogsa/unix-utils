@@ -135,3 +135,17 @@ def test_should_raise_a_finding_for_a_partner_the_base_branch_changed_after_this
     ]
     assert len(finding_lines) == 1
     assert PRICES in finding_lines[0]
+
+
+def test_should_raise_no_finding_for_a_partner_that_was_deleted_before_the_base(tmp_path):
+    repo = _repo_with_co_changed_pair(tmp_path)
+    _git(repo, "rm", "-q", "--", PRICES_SCHEMA)
+    _git(repo, "commit", "-q", "-m", "delete the prices schema")
+    base = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, [PRICES], 5)
+
+    result = _run(repo, base)
+
+    assert result.returncode == 0, result.stderr
+    assert PRICES_SCHEMA not in result.stdout
+    assert "no findings" in result.stdout
