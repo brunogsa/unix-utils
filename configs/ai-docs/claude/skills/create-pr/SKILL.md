@@ -75,13 +75,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
   - It is this skill's durable record, not a separate scratchpad -- it survives a mid-flow compaction that would drop the answers.
 
-- **Derive the appendix's section list - never ask the user for it** -- it is the resolved spec/plan minus every section the body already renders.
-  - Which sections are excluded, which are included, and the altitude rule behind the split: [`references/pr-page-budget.md`](references/pr-page-budget.md), a mandatory read already.
-  - `### References` joins them there as authored content, so the appendix survives even when no spec/plan resolved.
-
-- **CRITICAL: Both halves of a spec/plan reach the PR by script, never by re-authoring** -- the main session derives the list, and step 2's agent runs the extractors.
-  - Sections come from `scripts/extract-md-sections.sh`; diagrams from `scripts/extract-mermaid-blocks.sh`, whose every fenced `mermaid` block becomes the Architecture section and leaves the appendix.
-  - A re-summarized section or a re-drawn diagram diverges from what the spec/plan was reviewed against, and nothing downstream catches the divergence.
+- **Derive the appendix's section list and route spec/plan content by script** -- [`references/appendix-derivation.md`](references/appendix-derivation.md) holds both rules; read it before step 2.
 
 - **Collect the `changes-gatherer` digest as this step's last act** -- step 2 cannot start without it, so wait here if it is still running.
 
