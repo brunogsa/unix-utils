@@ -47,6 +47,10 @@ Define, one bullet each, every term a diagram or later section names that a newc
 
 **Depends on**:
 
+**Revert steps**:
+
+**Flag or smaller first step**:
+
 **Branch**:
 
 **Linear**:
@@ -56,6 +60,10 @@ Define, one bullet each, every term a diagram or later section names that a newc
 **Tasks**:
 
 **Depends on**:
+
+**Revert steps**:
+
+**Flag or smaller first step**:
 
 **Branch**:
 

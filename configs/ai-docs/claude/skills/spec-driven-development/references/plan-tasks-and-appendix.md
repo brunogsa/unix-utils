@@ -158,6 +158,23 @@ PR slicing (set by the user on 2026-11-06; replaces the earlier "prefer independ
 - [Instruction] Run each gate before the PR it guards merges or deploys.
   - [Why] A gate that runs after the merge can no longer stop the behavior it was meant to check.
 
+Revert and flag rules, which `plan-reviewer` also checks:
+
+- [Instruction] Give every PR entry a `**Revert steps**:` field naming how to undo the PR once merged, including any step the revert commit alone cannot do, such as a data migration.
+  - [Why] Review judges a merge's risk by how it is undone, and a plan with no revert path leaves that open until the PR is already in review.
+
+- [Instruction] Give every PR entry a `**Flag or smaller first step**:` field holding the flag it ships behind, the smaller first step it could ship as, or why neither fits.
+  - [Why] Review poses this question for a Medium or High PR, so the answer written at planning time spares a finding later.
+
+- [Instruction] Accept a PR that is not usable until a later PR only when it defines an integration contract between teams, so each team can code over mocks.
+  - [Why] Each team can start on the contract at once, so holding it back until a consumer exists would serialize the teams.
+
+- [Instruction] Accept a PR that ships foundation code with no caller yet only when 2 or more other deliverables use that code.
+  - [Why] Shipping it inside the first user would make every later user depend on that PR's review, while 2 users justify the shared PR.
+
+- [Instruction] Name an accepted exception on an `**Exception**:` line in the PR entry, with the reason, so review reads it from the plan.
+  - [Why] Review raises a self-contained finding for any PR without a named exception, and a named one that does not fit gets a finding saying so.
+
 One `### PR-N.` heading per PR, one level above Task Breakdown's `### N.`.
 
 Only the orchestrating agent writes two inline fields, absent until then:
