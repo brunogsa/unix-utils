@@ -155,8 +155,8 @@ def held_or_unreviewed_comments(comments, pr_review_run, other_runs, merged_at):
         and comment["at"] >= pr_review_run.start]
     return [
         comment for comment in after_run_started
-        if review_session_catches.count_no_review_run(
-            [comment], other_runs, merged_at) == 1]
+        if review_session_catches.is_no_review_run_catch(
+            comment, other_runs, merged_at)]
 
 
 def settle_unsubmitted_run_comments(comments, pr_review_run, other_runs, pr):
