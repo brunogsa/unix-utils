@@ -796,7 +796,7 @@ def test_allows_a_comment_format_violation_when_the_format_gate_is_not_installed
         ),
     ],
 )
-def test_should_refuse_a_claude_commit_that_stages_a_path_inside_the_learning_store_folder_or_run_values(repo, staged_path):
+def test_should_refuse_a_claude_commit_that_stages_a_path_inside_any_gitignored_runtime_folder(repo, staged_path):
     command = f"{DIFF_CHECK} && git add {staged_path} && {COMMIT}"
     result = run_hook(command, repo)
     assert_blocked(result)
