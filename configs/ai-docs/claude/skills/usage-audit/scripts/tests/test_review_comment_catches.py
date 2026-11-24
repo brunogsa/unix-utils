@@ -270,6 +270,26 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(
             counts["pointers"], [teammate_reports_null_id["url"]])
 
+    def test_should_count_it_and_flag_it_no_evidence_never_drop_it_if_an_INVALID_record_has_no_evidence_below_it(self):
+        invalid_with_path_line = comment(
+            "https://github.com/example/repo/pull/13#discussion_r22",
+            "2026-11-10T14:20:00Z", author_kind="ai",
+            run_skill="auto-review", finding_outcome="INVALID",
+            evidence="src/sync/record.ts:18")
+        invalid_with_nothing_below = comment(
+            "https://github.com/example/repo/pull/13#discussion_r23",
+            "2026-11-10T14:21:00Z", author_kind="ai",
+            run_skill="auto-review", finding_outcome="INVALID",
+            evidence=None)
+
+        findings = [invalid_with_path_line, invalid_with_nothing_below]
+        invalid_by_skill = review_comment_catches.count_invalid_suggestions(
+            findings)
+        flagged = review_comment_catches.invalid_without_evidence(findings)
+
+        self.assertEqual(invalid_by_skill, {"auto-review": 2})
+        self.assertEqual(flagged, [invalid_with_nothing_below["url"]])
+
 
 if __name__ == "__main__":
     unittest.main()

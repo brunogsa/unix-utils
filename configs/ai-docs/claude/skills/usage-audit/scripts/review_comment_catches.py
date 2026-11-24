@@ -49,6 +49,14 @@ def is_escaping_comment(comment, runs, merged_at):
             and review_session_catches.is_escape(comment))
 
 
+def invalid_ai_findings(findings):
+    """The AI findings an address skill's judge ended
+    INVALID."""
+    return [finding for finding in findings
+            if not is_human_comment(finding)
+            and finding["finding_outcome"] == INVALID_OUTCOME]
+
+
 def count_invalid_suggestions(findings):
     """Invalid suggestions per review skill on a PR.
 
@@ -56,14 +64,20 @@ def count_invalid_suggestions(findings):
     skill that owns the run that raised it. Only an AI finding
     an address skill's judge ended INVALID counts: a human
     comment's INVALID record, or a finding with no outcome,
-    counts nowhere."""
+    counts nowhere. A record with no evidence below it still
+    counts."""
     invalid_by_skill = {}
-    for finding in findings:
-        if (not is_human_comment(finding)
-                and finding["finding_outcome"] == INVALID_OUTCOME):
-            skill = finding["run_skill"]
-            invalid_by_skill[skill] = invalid_by_skill.get(skill, 0) + 1
+    for finding in invalid_ai_findings(findings):
+        skill = finding["run_skill"]
+        invalid_by_skill[skill] = invalid_by_skill.get(skill, 0) + 1
     return invalid_by_skill
+
+
+def invalid_without_evidence(findings):
+    """The url of each counted INVALID record with no evidence
+    below it, so the report flags it "no evidence"."""
+    return [finding["url"] for finding in invalid_ai_findings(findings)
+            if not finding.get("evidence")]
 
 
 def one_per_bug(escaping):
