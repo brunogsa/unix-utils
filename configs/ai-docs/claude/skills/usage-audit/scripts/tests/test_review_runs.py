@@ -397,5 +397,24 @@ class JudgedEndFlaggedTest(unittest.TestCase):
         self.assertEqual(35, saved_run["harness_minutes"])
 
 
+class JudgedEndWithinLegTest(unittest.TestCase):
+    def test_should_judge_its_end_within_that_leg_never_past_the_invoking_skills_next_step_if_a_review_skill_run_by_a_non_review_skill_lacks_the_done_marker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = write_transcript(folder, "session.jsonl", [
+                user_message("09:50", "/implement"),
+                assistant_message("10:00", "batch end: running quality-gate"),
+                assistant_message("10:30", "quality-gate returned to implement"),
+                assistant_message("11:20", "implement's next step finished"),
+            ])
+            review_runs.capture_run_values(folder, PR_URL, [{
+                "transcript": str(transcript), "skill": "quality-gate",
+                "start": parse_ts(at("10:00")), "end": parse_ts(at("11:20")),
+                "leg_end": parse_ts(at("10:30"))}])
+            [saved_run] = review_runs.pr_record(folder, PR_URL)
+        self.assertTrue(saved_run["no_done_marker"])
+        self.assertEqual(parse_ts(at("10:30")), saved_run["end"])
+        self.assertEqual(30, saved_run["harness_minutes"])
+
+
 if __name__ == "__main__":
     unittest.main()
