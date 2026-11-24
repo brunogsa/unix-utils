@@ -12,30 +12,44 @@ exit: 0 when every source was read, 1 when one was not
 
 import argparse
 import importlib
-import itertools
 import json
 import re
 import subprocess
 import sys
-import time
 import warnings
 from collections import namedtuple
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, NamedTuple
-from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-review_baseline = importlib.import_module("review_baseline")
-review_session_catches = importlib.import_module("review_session_catches")
 review_run_links = importlib.import_module("review_run_links")
 usage_report_core = importlib.import_module("usage_report_core")
 parse_ts = usage_report_core.parse_ts
 
+github_reader = importlib.import_module("github_reader")
+
 import review_comment_catches  # noqa: E402
 import review_runs  # noqa: E402
+
+# The GitHub readers live in github_reader.py; these names
+# stay reachable here for the scripts and tests that reach
+# them through this module.
+SourceUnreadable = github_reader.SourceUnreadable
+UTC_TIME_FORMAT = github_reader.UTC_TIME_FORMAT
+GITHUB_RATE_LIMIT_RETRIES = github_reader.GITHUB_RATE_LIMIT_RETRIES
+GITHUB_SEARCH_RESULT_CAP = github_reader.GITHUB_SEARCH_RESULT_CAP
+utc_text = github_reader.utc_text
+parse_utc_text = github_reader.parse_utc_text
+github_get = github_reader.github_get
+gh_runner = github_reader.gh_runner
+read_github_pages = github_reader.read_github_pages
+comment_as_read = github_reader.comment_as_read
+owner_and_repo_of = github_reader.owner_and_repo_of
+fetch_review_submit = github_reader.fetch_review_submit
+github_readers = github_reader.github_readers
 
 sys.path.insert(0, str(review_runs.STORE_SCRIPTS))
 
@@ -49,16 +63,6 @@ TRANSCRIPT_GAPS_FILE_NAME = "transcript-gaps.json"
 UNLINKED_RUNS_FILE_NAME = "unlinked-runs.json"
 
 TRANSCRIPTS_SOURCE = "transcripts"
-UTC_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-HTTP_OK = 200
-HTTP_RATE_LIMITED = 429
-GITHUB_RATE_LIMIT_RETRIES = 3
-GITHUB_RETRY_DELAY_SECONDS = 2
-HTTP_HEAD_END = "\r\n\r\n"
-GITHUB_PAGE_SIZE = 100
-GITHUB_SEARCH_RESULT_CAP = 1000
-GITHUB_BOT_USER_TYPE = "Bot"
-TEAMMATE_AUTHOR_KIND = "teammate"
 HEADROOM_SCRIPT_NAME = "check-machine-headroom.sh"
 REPO_LIST_FILE_NAME = "review-repos.txt"
 DEFAULT_PROJECTS_FOLDER = Path.home() / ".claude" / "projects"
@@ -75,11 +79,6 @@ NO_CLASSIFIER_REASON = "no comment classifier is configured"
 # pr_urls name the PRs whose comments could not be read.
 SourceFailure = namedtuple(
     "SourceFailure", "source pr_urls reason", defaults=(None,))
-
-
-class SourceUnreadable(Exception):
-    """An injected reader raises this when its source still
-    cannot be read after the reader's own retries."""
 
 
 @dataclass(frozen=True)
@@ -116,17 +115,6 @@ Stores = namedtuple(
 
 SKILLS_RELATIVE_FOLDER = Path("configs/ai-docs/claude/skills")
 REPO_ROOT = Path(__file__).resolve().parents[5]
-
-
-def utc_text(moment):
-    """The moment as UTC text in UTC_TIME_FORMAT."""
-    return moment.astimezone(timezone.utc).strftime(UTC_TIME_FORMAT)
-
-
-def parse_utc_text(text):
-    """The UTC datetime a UTC_TIME_FORMAT text names."""
-    return datetime.strptime(text, UTC_TIME_FORMAT).replace(
-        tzinfo=timezone.utc)
 
 
 def default_stores(repo_root=REPO_ROOT):
@@ -205,181 +193,6 @@ def default_runs_for_pr(run_values_folder):
                 review_id=saved.get("review_id"))
             for saved in review_runs.pr_record(run_values_folder, pr["url"])]
     return runs_for_pr
-
-
-def github_get(*, runner, path, sleep=time.sleep):
-    """The body GitHub answers for path. runner(path) returns
-    (HTTP status, parsed body) and is the only code that talks
-    to GitHub, so a test drives any status with a fake runner.
-
-    A 429 is asked again up to GITHUB_RATE_LIMIT_RETRIES more
-    times; any other status but 200, or a 429 that never
-    clears, raises SourceUnreadable like a 5xx."""
-    for attempt in range(GITHUB_RATE_LIMIT_RETRIES + 1):
-        status, body = runner(path)
-        if status == HTTP_OK:
-            return body
-        if status != HTTP_RATE_LIMITED:
-            break
-        if attempt < GITHUB_RATE_LIMIT_RETRIES:
-            sleep(GITHUB_RETRY_DELAY_SECONDS)
-    raise SourceUnreadable(f"GitHub answered {status} for {path}")
-
-
-def gh_runner(path, *, run=subprocess.run):
-    """The real GitHub runner: (HTTP status, parsed body) of
-    path, read through the gh CLI. A missing gh binary, or
-    output that is not an HTTP response with a JSON body,
-    raises SourceUnreadable. gh exits non-zero for a non-2xx
-    answer but still prints it, so only the output is read."""
-    try:
-        completed = run(
-            ["gh", "api", "--include", path],
-            capture_output=True, text=True, check=False)
-    except OSError as error:
-        raise SourceUnreadable(f"gh could not run: {error}") from error
-    head, separator, body_text = completed.stdout.partition(HTTP_HEAD_END)
-    try:
-        if not separator:
-            raise ValueError("no HTTP head")
-        return int(head.split()[1]), json.loads(body_text)
-    except (ValueError, IndexError) as error:
-        raise SourceUnreadable(
-            f"gh printed no readable response for {path}") from error
-
-
-def read_github_pages(*, runner, path, params, items_of=lambda body: body,
-                      max_pages=None):
-    """One list of items per page read, following pages until
-    one returns fewer than GITHUB_PAGE_SIZE items or max_pages
-    is reached."""
-    pages = []
-    page_numbers = itertools.count(1) if max_pages is None else range(1, max_pages + 1)
-    for page_number in page_numbers:
-        query = urlencode(
-            {**params, "per_page": GITHUB_PAGE_SIZE, "page": page_number})
-        pages.append(items_of(github_get(runner=runner, path=f"{path}?{query}")))
-        if len(pages[-1]) < GITHUB_PAGE_SIZE:
-            break
-    return pages
-
-
-def search_prs(*, repo, since, runner, login):
-    """The repo's PRs the developer is involved in, updated
-    since the checkpoint, from one paged search plus one pull
-    read per hit for what the search does not carry."""
-    qualifiers = [f"repo:{repo}", "is:pr", f"involves:{login}"]
-    if since is not None:
-        qualifiers.append(f"updated:>={utc_text(since)}")
-    def items_within_cap(body):
-        if body["total_count"] > GITHUB_SEARCH_RESULT_CAP:
-            raise SourceUnreadable(
-                f"search for {repo} matches {body['total_count']} PRs,"
-                f" more than the {GITHUB_SEARCH_RESULT_CAP} a search"
-                " returns")
-        return body["items"]
-
-    pages = read_github_pages(
-        runner=runner, path="search/issues", params={"q": " ".join(qualifiers)},
-        items_of=items_within_cap,
-        max_pages=GITHUB_SEARCH_RESULT_CAP // GITHUB_PAGE_SIZE)
-    found_prs = []
-    for item in (item for page in pages for item in page):
-        pull = github_get(runner=runner, path=f"repos/{repo}/pulls/{item['number']}")
-        merged_text = pull["merged_at"]
-        try:
-            min_author_at = review_baseline.min_author_epoch(read_github_pages(
-                runner=runner, path=f"repos/{repo}/pulls/{item['number']}/commits",
-                params={}))
-        except SourceUnreadable:
-            min_author_at = None
-        found_prs.append({
-            "min_author_at": min_author_at,
-            "url": item["html_url"], "number": item["number"],
-            "merged_at": parse_ts(merged_text),
-            "merged_sha": None if merged_text is None else pull["merge_commit_sha"],
-            "state": pull["state"], "head_branch": pull["head"]["ref"],
-            "repo": repo, "opened_at": parse_ts(pull["created_at"]),
-            "closed_at": parse_ts(pull["closed_at"])})
-    return found_prs
-
-
-def comment_as_read(comment, *, is_review_comment):
-    """A GitHub comment in the shape the counters read. Every
-    judged field is None, which reads as undecided until a
-    classifier fills them. A capture with no classifier fails
-    its GitHub sources instead of counting these comments, so
-    an undecided comment never reaches the store as a 0."""
-    author_kind = (review_comment_catches.BOT_AUTHOR_KIND
-                   if comment["user"]["type"] == GITHUB_BOT_USER_TYPE
-                   else TEAMMATE_AUTHOR_KIND)
-    judged = {name: None for name in (
-        *review_session_catches.JUDGED_FIELDS, "code_pushed_at", "finding_outcome")}
-    return {
-        "id": comment["id"], "url": comment["html_url"], "body": comment["body"],
-        "at": parse_ts(comment["created_at"]),
-        "in_reply_to_id": comment.get("in_reply_to_id") if is_review_comment else None,
-        "author_login": comment["user"]["login"], "author_kind": author_kind,
-        **judged}
-
-
-def owner_and_repo_of(pr):
-    return "/".join(pr["url"].split("/")[3:5])
-
-
-def fetch_comment_pages(*, pr, runner):
-    """One list of comments per page read, review comments
-    first and conversation comments after. A page GitHub cannot
-    answer raises SourceUnreadable for the PR."""
-    owner_and_repo = owner_and_repo_of(pr)
-    endpoints = (
-        (f"repos/{owner_and_repo}/pulls/{pr['number']}/comments", True),
-        (f"repos/{owner_and_repo}/issues/{pr['number']}/comments", False))
-    return [
-        [comment_as_read(comment, is_review_comment=is_review_comment)
-         for comment in page]
-        for path, is_review_comment in endpoints
-        for page in read_github_pages(runner=runner, path=path, params={})]
-
-
-def fetch_review_submit(*, pr, review_id, runner):
-    """The epoch GitHub gives as submitted_at for the PR's
-    review with review_id, or None when GitHub lists no such
-    review or it is still PENDING (a pending review has no
-    submitted_at)."""
-    pages = read_github_pages(
-        runner=runner, path=f"repos/{owner_and_repo_of(pr)}"
-        f"/pulls/{pr['number']}/reviews", params={})
-    for review in (review for page in pages for review in page):
-        if str(review["id"]) == str(review_id):
-            return parse_ts(review["submitted_at"])
-    return None
-
-
-GitHubReaders = namedtuple(
-    "GitHubReaders", "search_prs fetch_comment_pages fetch_review_submit")
-
-
-def github_readers(*, runner=gh_runner, login=None):
-    """The real search_prs, fetch_comment_pages and
-    fetch_review_submit, all reading through runner. A login
-    of None is looked up through runner on the first search,
-    so no developer's login is committed."""
-    looked_up = []
-
-    def developer_login():
-        if login is not None:
-            return login
-        if not looked_up:
-            looked_up.append(github_get(runner=runner, path="user")["login"])
-        return looked_up[0]
-
-    return GitHubReaders(
-        search_prs=lambda repo, since: search_prs(
-            repo=repo, since=since, runner=runner, login=developer_login()),
-        fetch_comment_pages=lambda pr: fetch_comment_pages(pr=pr, runner=runner),
-        fetch_review_submit=lambda pr, run: None if run.review_id is None
-        else fetch_review_submit(pr=pr, review_id=run.review_id, runner=runner))
 
 
 def github_source(repo):
