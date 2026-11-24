@@ -1,0 +1,53 @@
+"""Tests for the shared retention rule, scripts/retention.py.
+
+A runtime file last written more than RETENTION_DAYS ago is
+deleted when its owning skill prunes its folder. Fixtures are
+throwaway folders under tmp_path laid out like the skills
+tree; no live folder is read.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import importlib.util
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+RETENTION_PATH = Path(__file__).resolve().parent.parent / "retention.py"
+
+NOW = datetime(2026, 11, 23, 12, 0, 0, tzinfo=timezone.utc)
+SECONDS_PER_DAY = 86400
+
+
+def load_retention():
+    spec = importlib.util.spec_from_file_location("retention", RETENTION_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def write_file_aged(folder, name, days_old):
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
+    path.write_text("runtime data\n")
+    written_at = NOW.timestamp() - days_old * SECONDS_PER_DAY
+    os.utime(path, (written_at, written_at))
+    return path
+
+
+def test_deletes_a_watch_state_file_and_a_task_review_lock_last_written_46_days_ago_when_their_owning_skills_run(tmp_path):
+    retention = load_retention()
+    watch_folder = tmp_path / "watch-pr" / "state"
+    review_folder = tmp_path / "review" / "locks"
+    stale_watch_state = write_file_aged(watch_folder, "pr-2720.json", days_old=46)
+    stale_review_lock = write_file_aged(review_folder, "task-15.lock", days_old=46)
+    fresh_watch_clone_marker = write_file_aged(watch_folder, "pr-2719-clone.json", days_old=45)
+
+    retention.prune_older_than(watch_folder, now=NOW)
+    retention.prune_older_than(review_folder, now=NOW)
+
+    assert not stale_watch_state.exists()
+    assert not stale_review_lock.exists()
+    assert fresh_watch_clone_marker.exists()
