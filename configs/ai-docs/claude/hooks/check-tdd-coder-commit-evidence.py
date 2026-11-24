@@ -259,6 +259,22 @@ SCRIPT_FROM_STDIN = object()
 NO_SCRIPT = object()
 BINARY_PROBE_BYTES = 8192
 
+# find runs the word after these actions as a program, xargs
+# its first operand, and rg the value of RG_PROGRAM_OPTION.
+# The -dir actions run it in each found dir, so a relative
+# path there resolves nowhere the screen can read.
+FIND_PROGRAM_ACTIONS = frozenset({"-exec", "-ok", "-execdir", "-okdir"})
+FIND_DIR_ACTIONS = frozenset({"-execdir", "-okdir"})
+UNRESOLVED_PROGRAM = object()
+
+# Skipping a word that is the program lets it pass unread, so
+# only options that always take a value skip one: never GNU's
+# -e, -i or -l, whose value can only be attached.
+XARGS_VALUE_LETTERS = "EIJLnPRSsad"
+XARGS_LONG_OPTIONS_TAKING_A_VALUE = frozenset(
+    {"--arg-file", "--delimiter", "--max-args", "--max-chars", "--max-lines", "--max-procs", "--process-slot-var"}
+)
+
 SCREEN_GUIDANCE = (
     "This hook screens every Bash call: one whose text names the word commit outside one plain "
     "grep or rg, runs git with "
@@ -809,10 +825,68 @@ def get_interpreter_scripts(words: list[str], positions: set[int]) -> list[objec
     return [script for script in scripts if script is not None]
 
 
+def get_find_program(words: list[str], index: int) -> object:
+    following = words[index + 1 : index + 2]
+    if not following or is_command_end(following[0]):
+        return UNRESOLVED_PROGRAM
+    program = following[0]
+    is_unplaced = words[index] in FIND_DIR_ACTIONS and "/" in program and not program.startswith("/")
+    return UNRESOLVED_PROGRAM if is_unplaced else program
+
+
+def get_rg_program(words: list[str], index: int) -> object:
+    word = words[index]
+    if "=" in word:
+        return word.split("=", 1)[1]
+    following = words[index + 1 : index + 2]
+    return following[0] if following and not is_command_end(following[0]) else UNRESOLVED_PROGRAM
+
+
+def get_xargs_option_width(word: str) -> int:
+    # A value letter takes the rest of its word, or the next
+    # word when it ends the cluster, as in -tn 1.
+    if word in XARGS_LONG_OPTIONS_TAKING_A_VALUE:
+        return 2
+    elif word.startswith("--"):
+        return 1
+    value_position = next((position for position, letter in enumerate(word[1:], start=1) if letter in XARGS_VALUE_LETTERS), None)
+    return 2 if value_position == len(word) - 1 else 1
+
+
+def get_xargs_program(arguments: list[str]) -> str | None:
+    index = 0
+    while index < len(arguments):
+        word = arguments[index]
+        if is_redirect(word):
+            index += 2
+        elif word.startswith("-"):
+            index += get_xargs_option_width(word)
+        else:
+            return word
+    return None
+
+
+def get_option_program(words: list[str], index: int) -> object:
+    word = words[index]
+    if word in FIND_PROGRAM_ACTIONS:
+        return get_find_program(words, index)
+    elif RG_PROGRAM_OPTION.match(word):
+        return get_rg_program(words, index)
+    elif word.rsplit("/", 1)[-1] == "xargs":
+        return get_xargs_program(get_arguments(words, index))
+    return None
+
+
+def get_option_program_scripts(words: list[str]) -> list[object]:
+    # A bare name is looked up on PATH, as in command position.
+    programs = [get_option_program(words, index) for index in range(len(words))]
+    return [program for program in programs if program is UNRESOLVED_PROGRAM or "/" in str(program or "")]
+
+
 def get_scripts(words: list[str]) -> list[object]:
     positions = get_command_positions(words)
     path_scripts: list[object] = [words[index] for index in sorted(positions) if "/" in words[index]]
-    return path_scripts + get_interpreter_scripts(words, positions)
+    return path_scripts + get_interpreter_scripts(words, positions) + get_option_program_scripts(words)
 
 
 def is_committed_unchanged(path: Path) -> bool:
@@ -841,7 +915,7 @@ def names_commit_in_script(script: object, cwd: str | None, has_moved: bool, mov
     # where no check looked.
     script_path = Path(str(script)).expanduser()
     is_unplaced = has_moved and moved_to is None and not script_path.is_absolute()
-    if script is SCRIPT_FROM_STDIN or is_unplaced:
+    if script is SCRIPT_FROM_STDIN or script is UNRESOLVED_PROGRAM or is_unplaced:
         return True
 
     # Joining an absolute path keeps it as it is.

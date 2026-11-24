@@ -1310,6 +1310,89 @@ class TestScriptFileScreen:
         possible_commit_reason(tmp_path, "bash release.sh", cwd=str(repo))
 
 
+class TestScriptRunByAnotherProgram:
+    @pytest.fixture
+    def release_script(self, tmp_path):
+        script = tmp_path / "release.sh"
+        script.write_text("#!/bin/sh\ngit commit -m x\n", encoding="utf-8")
+        script.chmod(0o755)
+        return script
+
+    # A {} word is denied by another screen on its own, so these
+    # commands leave it out to reach the script screen.
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "find . -exec ./release.sh \\;",
+            "find . -ok ./release.sh \\;",
+            "ls | xargs ./release.sh",
+            "ls | xargs -I% ./release.sh %",
+            "ls | xargs -tn 1 ./release.sh",
+            "ls | xargs -n1 -P 2 ./release.sh",
+            "xargs -a ./list.txt ./release.sh",
+            "ls | xargs --max-args 1 ./release.sh",
+            "rg --pre ./release.sh pattern src",
+            "rg --pre=./release.sh pattern src",
+            "rg --hostname-bin ./release.sh pattern src",
+            "git -c core.pager=./release.sh log",
+        ],
+        ids=[
+            "find-exec",
+            "find-ok",
+            "xargs",
+            "xargs-replace-string",
+            "xargs-value-option-in-a-cluster",
+            "xargs-attached-and-separate-values",
+            "xargs-input-file",
+            "xargs-long-value-option",
+            "rg-preprocessor",
+            "rg-preprocessor-attached",
+            "rg-hostname-program",
+            "git-pager-config",
+        ],
+    )
+    def test_should_deny_a_program_that_runs_a_script_whose_text_names_commit(self, tmp_path, release_script, command):
+        (tmp_path / "list.txt").write_text("src/app.ts\n", encoding="utf-8")
+
+        possible_commit_reason(tmp_path, command)
+
+    @pytest.mark.parametrize("action", ["-execdir", "-okdir"])
+    def test_should_deny_find_running_a_relative_script_in_each_found_dir_whatever_the_cwd_copy_holds(
+        self, tmp_path, action
+    ):
+        (tmp_path / "run.sh").write_text("#!/bin/sh\necho done\n", encoding="utf-8")
+        (tmp_path / "src").mkdir()
+        (tmp_path / "src" / "run.sh").write_text("#!/bin/sh\ngit commit -m x\n", encoding="utf-8")
+
+        possible_commit_reason(tmp_path, f"find . -name run.sh {action} ./run.sh \\;")
+
+    @pytest.mark.parametrize(
+        "command",
+        ["find . -exec ./missing.sh \\;", "ls | xargs ./missing.sh", "rg --pre ./missing.sh pattern src"],
+        ids=["find-exec", "xargs", "rg-preprocessor"],
+    )
+    def test_should_deny_a_program_that_runs_an_unreadable_script(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command)
+
+    @pytest.mark.parametrize(
+        "command",
+        ["find . -name '*.ts' -exec", "rg pattern src --pre"],
+        ids=["find-exec", "rg-preprocessor"],
+    )
+    def test_should_deny_a_program_option_missing_the_program_it_runs(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command)
+
+    @pytest.mark.parametrize(
+        "command",
+        ["find . -exec ./lint.sh \\;", "ls | xargs ./lint.sh", "rg --pre ./lint.sh pattern src"],
+        ids=["find-exec", "xargs", "rg-preprocessor"],
+    )
+    def test_should_let_a_program_through_when_the_script_it_runs_names_no_commit(self, tmp_path, command):
+        (tmp_path / "lint.sh").write_text("#!/bin/sh\necho done\n", encoding="utf-8")
+
+        assert check_commit(tmp_path, command=command) is None
+
+
 class TestHookCrash:
     def test_should_deny_a_commit_when_the_hook_crashes(self, tmp_path):
         result = run_hook(json.dumps(payload(COMMIT, "/", cwd=str(tmp_path))))
