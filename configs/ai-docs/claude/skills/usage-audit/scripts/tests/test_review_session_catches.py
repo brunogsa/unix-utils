@@ -282,6 +282,28 @@ class ReviewSessionCatchesTest(unittest.TestCase):
                 both_runs["auto-review"], MERGED_AT),
             0)
 
+    def test_should_charge_each_catch_to_the_latest_run_that_said_done_whose_reviewed_scope_held_the_caught_code_when_a_diff_only_re_review_follows_a_full_run(self):
+        full_run = done_run("2026-11-10T10:00:00Z", "2026-11-10T10:20:00Z")
+        diff_only_run = done_run(
+            "2026-11-10T14:00:00Z", "2026-11-10T14:10:00Z")
+        full_scope = None
+        diff_scope = {"src/b.py"}
+        older_code_bug = catch(
+            changes_behavior=True, at=parse_ts("2026-11-10T15:00:00Z"),
+            file="src/a.py")
+        diff_code_bug = catch(
+            changes_behavior=True, at=parse_ts("2026-11-10T15:00:00Z"),
+            file="src/b.py",
+            code_pushed_at=parse_ts("2026-11-10T13:00:00Z"))
+
+        charges = review_session_catches.charge_catches_to_runs(
+            [older_code_bug, diff_code_bug], [full_run, diff_only_run],
+            [full_scope, diff_scope], MERGED_AT)
+
+        self.assertEqual(charges["per_run"], [1, 1])
+        self.assertEqual(charges["escapes"], 2)
+        self.assertEqual(charges["unreviewed_code_bugs"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -109,3 +109,47 @@ def count_catches_by_skill(catches, runs_by_skill, merged_at):
     return {
         skill: count_catches(catches, runs, merged_at)
         for skill, runs in runs_by_skill.items()}
+
+
+def holds_caught_code(scope, catch):
+    """A run's scope is None for a full run, or the set of files
+    its diff touched for a diff-only re-review. A catch carries
+    the optional file its code lives in."""
+    return scope is None or catch.get("file") in scope
+
+
+def latest_run_holding_code(catch, runs, run_scopes):
+    """Index of the latest run that said done before the catch
+    and whose reviewed scope held the caught code, else None."""
+    holding = [
+        index for index, run in enumerate(runs)
+        if run.done_marker_found and run.catch_end < catch["at"]
+        and is_code_reviewed_by(run, catch)
+        and holds_caught_code(run_scopes[index], catch)]
+    return max(holding, key=lambda index: runs[index].catch_end,
+               default=None)
+
+
+def charge_catches_to_runs(catches, runs, run_scopes, merged_at):
+    """Charge each escape to the latest run whose scope held it.
+
+    run_scopes is parallel to runs: None for a full run, or the
+    set of files a diff-only re-review touched. An escape no run
+    held, though one said done before it, is an unreviewed-code
+    bug of the PR."""
+    per_run = [0] * len(runs)
+    unreviewed_code_bugs = 0
+    for catch in catches:
+        if not (is_escape(catch) and not catch["asks_new_requirement"]
+                and is_before_merge(catch, merged_at)):
+            continue
+        index = latest_run_holding_code(catch, runs, run_scopes)
+        if index is not None:
+            per_run[index] += 1
+        elif said_done_before(runs, catch["at"]):
+            unreviewed_code_bugs += 1
+    return {
+        "per_run": per_run,
+        "escapes": sum(per_run),
+        "unreviewed_code_bugs": unreviewed_code_bugs,
+    }
