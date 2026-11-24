@@ -557,7 +557,11 @@ def _saved_runs(run_values, pr_url):
             developer_minutes=saved.get("developer_minutes"),
             harness_minutes=saved.get("harness_minutes"),
             money_usd=None,
-            ended_at=saved.get("end"),
+            ended_at=(
+                None
+                if saved.get("end") is None
+                else datetime.fromtimestamp(saved["end"], timezone.utc)
+            ),
         )
         for saved in run_values.get(pr_url, {}).values()
     ]

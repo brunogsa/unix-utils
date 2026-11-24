@@ -554,7 +554,8 @@ class BaselineReportTest(BackfillFixture):
             "".join(json.dumps({"id": pr_id, "pr_url": url}) + "\n"
                     for pr_id, url in ((early_id, early_url), (on_date_id, on_date_url))))
         run = {"skill": "auto-review", "start": "2026-10-22T09:00:00Z",
-               "end": "2026-10-22T10:00:00Z", "developer_minutes": 12,
+               "end": capture.parse_ts("2026-10-22T10:00:00Z"),
+               "developer_minutes": 12,
                "harness_minutes": HARNESS_MINUTES}
         (self.stores.run_values_folder / review_runs.RUN_VALUES_FILE_NAME).write_text(
             json.dumps({url: {"session-1.jsonl:auto-review": run}

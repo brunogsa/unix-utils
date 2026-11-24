@@ -557,7 +557,9 @@ class StoreReaderTest(unittest.TestCase):
                         "session-1.jsonl:auto-review": {
                             "skill": "auto-review",
                             "start": "2026-03-02T09:00:00Z",
-                            "end": RUN_END,
+                            "end": datetime(
+                                2026, 3, 2, 10, 0, tzinfo=timezone.utc
+                            ).timestamp(),
                             "developer_minutes": 12,
                             "harness_minutes": 41,
                         }
@@ -582,6 +584,22 @@ class StoreReaderTest(unittest.TestCase):
         return report.render_report(
             inputs.records, inputs.caps, inputs.pointers, gaps=inputs.gaps
         )
+
+    def test_should_place_a_saved_run_in_the_period_before_the_change_date_when_its_end_is_stored_as_epoch_seconds(self):
+        with tempfile.TemporaryDirectory() as folder:
+            stores = self._write_stores(Path(folder))
+            inputs = report.read_stores(stores, [Path(folder) / "skills"])
+
+            text = report.render_report(
+                inputs.records, inputs.caps, inputs.pointers,
+                change_date=CHANGE_DATE, gaps=inputs.gaps,
+            )
+
+        before_line = next(
+            line for line in text.splitlines()
+            if line.startswith("auto-review before 2026-12-01")
+        )
+        self.assertIn("developer minutes p50 12", before_line)
 
     def test_should_keep_that_prs_captured_counts_when_a_transcript_is_deleted_after_its_capture(self):
         with tempfile.TemporaryDirectory() as folder:
