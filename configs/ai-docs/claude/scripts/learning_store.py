@@ -204,7 +204,9 @@ def id_for_pr(pr_url, secret):
 def capture(*, folder, prs):
     """Record each PR's counts under its id in the counts file
     and its URL in the pointers file; a PR already counted keeps
-    its stored record."""
+    its stored record, and a PR already pointed at keeps its
+    pointer entry, so a re-capture after a crash between the two
+    file replacements loses nothing the first run saved."""
     folder = Path(folder)
     counts_path = folder / COUNTS_FILE_NAME
     pointers_path = folder / POINTERS_FILE_NAME
@@ -217,7 +219,7 @@ def capture(*, folder, prs):
         for pr in prs:
             pr_id = id_for_pr(pr["pr_url"], secret)
             counts.setdefault(pr_id, pr["counts"])
-            pointers[pr_id] = {"id": pr_id, "pr_url": pr["pr_url"]}
+            pointers.setdefault(pr_id, {"id": pr_id, "pr_url": pr["pr_url"]})
         check_counts(counts_path, counts)
         replace_files(
             pointers_path=pointers_path,

@@ -335,6 +335,33 @@ def test_should_make_every_counted_id_still_resolve_in_the_pointers_file_if_the_
     assert sorted(pointer_ids) == sorted(counts)
 
 
+def test_should_re_capture_it_and_never_list_it_as_lost_if_a_crash_leaves_a_pointer_with_no_counts_record_for_a_pr_that_can_still_be_re_captured(
+    tmp_path, id_secret
+):
+    secret = id_secret.read_bytes()
+    orphans = [
+        {"pr_url": FIRST_PR_URL, "counts": {"escapes": 1, "merged_at": "2026-11-20T14:05:09Z"}},
+        {"pr_url": SECOND_PR_URL, "counts": {"escapes": 0}},
+    ]
+    pointer_entries = [
+        {"id": learning_store.id_for_pr(orphans[0]["pr_url"], secret),
+         "pr_url": orphans[0]["pr_url"], "had_transcript": True},
+        {"id": learning_store.id_for_pr(orphans[1]["pr_url"], secret),
+         "pr_url": orphans[1]["pr_url"], "had_transcript": False},
+    ]
+    (tmp_path / "pointers.jsonl").write_text(
+        "".join(json.dumps(entry) + "\n" for entry in pointer_entries)
+    )
+
+    learning_store.capture(folder=tmp_path, prs=orphans)
+
+    counts = json.loads((tmp_path / "counts.json").read_text())
+    pointers = learning_store.read_pointers(tmp_path / "pointers.jsonl")
+    assert set(counts) == {entry["id"] for entry in pointer_entries}
+    assert all("lost" not in record for record in counts.values())
+    assert pointers == {entry["id"]: entry for entry in pointer_entries}
+
+
 def test_should_fail_loudly_and_start_no_new_id_space_if_the_material_that_derives_ids_is_missing_while_records_already_exist(
     tmp_path, id_secret
 ):
