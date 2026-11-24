@@ -22,7 +22,8 @@ Python-shaped for readability only; nothing here runs, and the function names st
 # 1 · Entry (the §3 legs target 30 minutes or less; the clock
 #     script records each phase's start and end as it happens):
 #     /quality-gate <spec> <plan> --tasks <ids>
-#     --base-ref <ref> --auto-solve | --report-only, or
+#     --base-ref <ref> --issue <ref> --runs <n>
+#     --auto-solve | --report-only, or
 #     another skill's batch-end dispatch.
 def quality_gate(arg):
     if arg.auto_solve and arg.report_only:                  # 2 · both flags passed?
@@ -126,6 +127,12 @@ def quality_gate(arg):
     wait_until(lambda: sh_rc("~/.claude/scripts/check-machine-headroom.sh")[0] == 0,
                every=60, up_to=30 * 60)
 
+    # 11c · review-risk rates the branch diff (tier Low/Medium/High, written to stamp.md as
+    #       "Tier:"); the tier sets N, the run count of the defect-hunting legs inside the
+    #       auto-review leg (--runs overrides it), and the evidence depth of leg 12k.
+    #       Legs that run once start without waiting.
+    tier = review_risk(branch_diff)
+
     # Independent report-only passes, no ordering between them. Each leg IS
     # the fresh-context reviewer, so none of them spawns a nested one.
     legs = dispatch_parallel(background=True, legs=[
@@ -145,6 +152,12 @@ def quality_gate(arg):
         #       Then main runs check-metrics-judge-coverage.py on the judge file;
         #       a non-zero exit after one re-dispatch fails the leg.
         ("code-reviewer", "metrics",     "metrics-review",       f"{run_dir}/verdict_metrics_{ts}.md + metrics-judge_{ts}.md"),
+        # 12i · change-coupling: MAIN runs find-change-coupling.py, no agent; report-only.
+        ("main",          "change-coupling", "code-review-pipeline/scripts/find-change-coupling.py", "stdout"),
+        # 12j · applied like the other legs, except [Pre-Existing] findings.
+        ("code-reviewer", "claude-md-compliance", "code-review-pipeline/references/claude-md-compliance-leg.md", f"{run_dir}/claude-md-compliance_{ts}.md"),
+        # 12k · report-only; waits for the 11c rating; also writes the evidence section main copies into the CWD.
+        ("code-reviewer", "verification-evidence", "code-review-pipeline/references/verification-evidence-leg.md", f"{run_dir}/verification-evidence_{ts}.md + evidence-section_{ts}.md"),
     ] if in_git else [metrics_leg_only])
     # 12f · hook: check-reviewer-writes. Each leg is told /tmp is writable,
     #      or it skips the $work_dir persistence its compaction-resume needs.
@@ -321,7 +334,7 @@ def quality_gate(arg):
 
 ```mermaid
 flowchart TD
-  n1(["1. The §3 legs target 30 minutes or less; the clock script<br/>records each phase's start and end as it happens<br/><br/>/quality-gate &lt;spec&gt; &lt;plan&gt;<br/>--tasks &lt;ids&gt; --base-ref &lt;ref&gt;<br/>--auto-solve | --report-only<br/><br/>or another skill's batch-end dispatch"]):::start
+  n1(["1. The §3 legs target 30 minutes or less; the clock script<br/>records each phase's start and end as it happens<br/><br/>/quality-gate &lt;spec&gt; &lt;plan&gt;<br/>--tasks &lt;ids&gt; --base-ref &lt;ref&gt;<br/>--issue &lt;ref&gt; --runs &lt;n&gt;<br/>--auto-solve | --report-only<br/><br/>or another skill's batch-end dispatch"]):::start
   n2{"2. Both --auto-solve and<br/>--report-only passed?"}
   n2a(["2a. STOP - contradiction, not a<br/>precedence puzzle. Print and halt."])
   n3{"3. Either --auto-solve or<br/>--report-only passed?"}
@@ -353,6 +366,7 @@ flowchart TD
   n11a["11a. Do not dispatch the scout leg; the report reads<br/>scout leg: not run (no pending scout), or not run (no task directory<br/>for session id) when ~/.claude/tasks/id/ does not exist"]
 
   n11b{"11b. check-machine-headroom.sh exits 0 (GO)?<br/>Wait 60 seconds, re-run, up to 30 minutes, then count<br/>the held leg or run as one failed run;<br/>one GO covers every leg spawned in the same turn"}:::gate
+  n11c["11c. review-risk rates the branch diff: Tier Low, Medium or High, written to stamp.md.<br/>The tier sets N, how many times the defect-hunting legs run<br/>inside the auto-review leg (--runs overrides it), and the evidence depth of 12k;<br/>legs that run once start without waiting"]:::skill
 
   subgraph legs["12. Step 3 · Dispatch every leg in the SAME turn - independent report-only passes, no ordering between them. Each leg IS the fresh-context reviewer, so none spawns a nested one."]
     direction TB
@@ -361,6 +375,9 @@ flowchart TD
     n12c["12c. test-reviewer · reads test-sdd/SKILL.md,<br/>scoped by --tasks (omitted: main derives it with<br/>get-plan-tasks-for-branch.py; non-zero exit = no leg, FAIL),<br/>passed --out-dir RUN_DIR<br/>(agent-pinned, background, ∥)<br/>→ RUN_DIR/verdict_test-sdd_&lt;ts&gt;.md<br/>ONLY when a plan resolved"]:::dispatch
     n12d["12d. code-reviewer · follows references/scout-leg.md<br/>(agent-pinned, background, ∥): classifies each pending scout<br/>in-goal or off-goal (in doubt, off-goal), verifies in-goal ones<br/>against the code, report-only<br/>→ RUN_DIR/scout-leg_&lt;ts&gt;.md + scout-classification.md<br/>ONLY when the export count is above 0"]:::dispatch
     n12e["12e. Main runs the metrics-review skill (no-git or not, plan or no plan),<br/>which dispatches the read-only metrics-tool-inspector (Explore) only when the<br/>per-session tool map has no entry for this repo, then a code-reviewer<br/>following metrics-lens.md (script run with --mutation) with RUN_DIR, BASE_REF, HEAD<br/>(background, ∥) → RUN_DIR/verdict_metrics_&lt;ts&gt;.md + metrics-judge_&lt;ts&gt;.md.<br/>Main runs check-metrics-judge-coverage.py on the judge file;<br/>non-zero after one re-dispatch fails the leg.<br/>Main double-checks the inspector's report and commits any detector edit"]:::dispatch
+    n12i["12i. Main runs find-change-coupling.py (change-coupling leg, no agent, ∥)<br/>→ stdout; report-only"]:::dispatch
+    n12j["12j. code-reviewer · follows claude-md-compliance-leg.md<br/>(agent-pinned, background, ∥)<br/>→ RUN_DIR/claude-md-compliance_&lt;ts&gt;.md; applied like the other legs,<br/>except Pre-Existing findings"]:::dispatch
+    n12k["12k. code-reviewer · follows verification-evidence-leg.md, waits for the 11c rating<br/>(agent-pinned, background, ∥) → RUN_DIR/verification-evidence_&lt;ts&gt;.md<br/>+ evidence-section_&lt;ts&gt;.md; report-only, main copies the section into the CWD"]:::dispatch
   end
 
   n12f["12f. Hook: check-reviewer-writes.<br/>Each leg is told /tmp is writable, or it skips<br/>the $work_dir persistence its compaction-resume needs"]:::hook
@@ -470,7 +487,11 @@ flowchart TD
   n11 -->|"no"| n11b
   n11a --> n11b
   n11b --> n12a
-  n11b --> n12b
+  n11b --> n11c
+  n11c --> n12b
+  n11c --> n12k
+  n11b --> n12i
+  n11b --> n12j
   n11b --> n12c
   n11b --> n12e
   n11b -->|"count above 0"| n12d
@@ -486,6 +507,9 @@ flowchart TD
   n12b --> n13
   n12c --> n13
   n12d --> n13
+  n12i --> n13
+  n12j --> n13
+  n12k --> n13
   n13 -->|"yes"| n14
   n13 -->|"no"| n13a --> n13b
   n13b -->|"yes"| n14
