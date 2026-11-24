@@ -617,6 +617,44 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counts["escapes"], 1)
         self.assertEqual(counts["pointers"], [null_id_drops_record["url"]])
 
+    def test_should_count_an_own_PR_comment_with_no_traced_reply_as_APPLIED_when_its_signed_reply_after_any_re_prefix_is_today_s_Apply_reply_whatever_the_PR_s_merge_date(self):
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+        pr_url = "https://github.com/example/repo/pull/164"
+        signature = "_via Claude Code (`address-pr-comments`)_"
+        null_id_drops_record = comment(
+            f"{pr_url}#discussion_r101", "2026-11-10T14:20:00Z",
+            matches_ai_finding=False, thread="thread-null-id")
+        retry_resends_order = comment(
+            f"{pr_url}#issuecomment-102", "2026-11-10T14:25:00Z",
+            matches_ai_finding=False, author_login="bob")
+        cache_never_expires = comment(
+            f"{pr_url}#discussion_r103", "2026-11-10T14:30:00Z",
+            matches_ai_finding=False, thread="thread-cache")
+        replies = [
+            {"at": parse_ts("2026-11-10T15:00:00Z"),
+             "thread": "thread-null-id",
+             "body": f"Good catch, fixed it {pr_url}/commits/abc123"
+                     f"\n\n{signature}"},
+            {"at": parse_ts("2026-11-10T15:05:00Z"),
+             "body": f"@bob re: {retry_resends_order['url']} - "
+                     f"{pr_url}/commits/def456\n\n{signature}"},
+            {"at": parse_ts("2026-11-10T15:10:00Z"),
+             "thread": "thread-cache",
+             "body": f"Good catch, fixed it, thanks {pr_url}/commits/"
+                     f"fed789\n\n{signature}"},
+        ]
+
+        counts = review_comment_catches.count_own_pr_comment_catches(
+            [null_id_drops_record, retry_resends_order,
+             cache_never_expires],
+            replies, [review_said_done], MERGED_AT, pr_url=pr_url)
+
+        self.assertEqual(counts["escapes"], 2)
+        self.assertEqual(
+            counts["pointers"],
+            [null_id_drops_record["url"], retry_resends_order["url"]])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,6 @@
 """Count a PR's human comments as escapes of its review runs."""
 
+import re
 import unicodedata
 
 import review_run_links
@@ -16,6 +17,7 @@ MAX_ACK_WORDS = 4
 PR_REVIEW_FOOTER = "gerado por IA, revisado pelo usuário"
 ADDRESS_SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments"
 AI_MARKS = (PR_REVIEW_FOOTER, ADDRESS_SKILL_SIGNATURE)
+RE_PREFIX = re.compile(r"^@\S+ re: \S+ - ")
 
 
 def carries_ai_mark(comment):
@@ -222,22 +224,34 @@ def first_signed_reply_after(comment, replies):
     """The first signed address-pr-comments reply posted after
     the comment on its inline thread.
 
-    A comment with no thread has none. A reply here is a dict
-    with thread, at and body."""
-    if comment.get("thread") is None:
-        return None
+    A comment with no thread (a review body or conversation
+    comment) has instead the signed reply whose body starts
+    `@<author_login> re: <comment url> - `; author_login is a
+    key of that comment. A reply here is a dict with at and
+    body, plus thread when it answers an inline thread."""
     signed_after = [
         reply for reply in replies
-        if reply.get("thread") == comment["thread"]
+        if answers_comment(reply, comment)
         and reply["at"] > comment["at"]
         and ADDRESS_SKILL_SIGNATURE in reply["body"]]
     return min(signed_after, key=lambda reply: reply["at"], default=None)
 
 
+def answers_comment(reply, comment):
+    """True when the reply sits on the comment's inline
+    thread; for a comment with no thread, when it starts
+    with that comment's re: prefix."""
+    if comment.get("thread") is not None:
+        return reply.get("thread") == comment["thread"]
+    prefix = f"@{comment.get('author_login')} re: {comment['url']} - "
+    return reply.get("body", "").startswith(prefix)
+
+
 def opens_with_commit_url(reply, pr_url):
     """True when the reply opens with a commit URL of the PR,
-    after an ack of at most four words."""
-    words = reply["body"].split()
+    after an ack of at most four words, reading the text after
+    a leading `@<author> re: <comment url> - ` prefix."""
+    words = RE_PREFIX.sub("", reply["body"]).split()
     url_positions = [position for position, word in enumerate(words)
                      if word.startswith("http")]
     return (bool(url_positions)
