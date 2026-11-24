@@ -119,9 +119,31 @@ it_should_fail_when_a_skill_md_points_at_a_missing_flowchart_file() {
     rm -rf "$d"
 }
 
+it_should_never_collect_a_skill_md_or_flowchart_inside_a_gitignored_folder_under_skills() {
+    echo "it_should_never_collect_a_skill_md_or_flowchart_inside_a_gitignored_folder_under_skills"
+    local d out rc
+    d=$(mktemp -d)
+    write_compliant_skill "$d"
+
+    mkdir -p "$d/ignored-orphan/assets" "$d/ignored-dangling"
+    printf -- '---\nname: ignored-orphan\n---\n\nDo the thing.\n' > "$d/ignored-orphan/SKILL.md"
+    printf 'flowchart TD\n  start --> finish\n' > "$d/ignored-orphan/assets/flowchart.md"
+    printf -- '---\nname: ignored-dangling\n---\n\nSee [flowchart]%s.\n' \
+        "$POINTER" > "$d/ignored-dangling/SKILL.md"
+    printf 'ignored-orphan/\nignored-dangling/\n' > "$d/.gitignore"
+    git -C "$d" init -q
+
+    out=$(bash "$CHECK" "$d" 2>&1)
+    rc=$?
+    assert_eq "exits 0 when only git-ignored skill folders are broken" "0" "$rc"
+    assert_eq "reports nothing for the ignored folders" "" "$out"
+    rm -rf "$d"
+}
+
 it_should_find_every_flowchart_bidirectionally_linked_in_this_repos_skills_tree
 it_should_fail_when_a_flowchart_file_has_no_pointer_in_its_skill_md
 it_should_fail_when_a_skill_md_points_at_a_missing_flowchart_file
+it_should_never_collect_a_skill_md_or_flowchart_inside_a_gitignored_folder_under_skills
 
 echo
 echo "$passed passed, $failed failed"

@@ -39,6 +39,10 @@ fi
 
 root=$1
 
+# Reads paths on stdin, prints those outside any gitignored
+# folder: a skill folder git ignores has no flowchart to check.
+IGNORED_PATH_FILTER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../scripts/filter-git-ignored.py"
+
 if [ ! -d "$root" ]; then
     echo "ERROR: not a directory: $root" >&2
     exit 2
@@ -48,7 +52,7 @@ broken=0
 
 # Direction 1, no orphan file: a flowchart nothing links to is
 # undiscoverable, which is the orphan artifact rule.
-for flowchart in "$root"/*/assets/flowchart.md; do
+while IFS= read -r flowchart; do
     [ -f "$flowchart" ] || continue
     skill_dir=${flowchart%/assets/flowchart.md}
     skill=${skill_dir##*/}
@@ -57,11 +61,11 @@ for flowchart in "$root"/*/assets/flowchart.md; do
         echo "$skill: assets/flowchart.md exists, SKILL.md does not link it"
         broken=$((broken + 1))
     fi
-done
+done < <(printf '%s\n' "$root"/*/assets/flowchart.md | python3 "$IGNORED_PATH_FILTER")
 
 # Direction 2, no dangling pointer: a link to a file that is
 # not there sends the human reader nowhere.
-for skill_md in "$root"/*/SKILL.md; do
+while IFS= read -r skill_md; do
     [ -f "$skill_md" ] || continue
     grep -qF -- "$POINTER" "$skill_md" || continue
     skill_dir=${skill_md%/SKILL.md}
@@ -71,6 +75,6 @@ for skill_md in "$root"/*/SKILL.md; do
         echo "$skill: SKILL.md links assets/flowchart.md, file is missing"
         broken=$((broken + 1))
     fi
-done
+done < <(printf '%s\n' "$root"/*/SKILL.md | python3 "$IGNORED_PATH_FILTER")
 
 [ "$broken" -eq 0 ]
