@@ -602,6 +602,42 @@ def test_should_re_capture_the_pr_and_the_escape_should_count_once_if_a_capture_
         assert len(day_lines) == 2
 
 
+def test_should_still_write_the_escape_s_count_warn_naming_its_opaque_id_and_append_nothing_on_a_second_capture_when_the_learning_store_append_fails(
+    tmp_path, id_secret, recwarn
+):
+    blocked_store = tmp_path / "learning-is-a-file"
+    blocked_store.write_text("not a folder")
+
+    learning_store.capture(
+        counts_path=tmp_path / "counts.json",
+        pointers_folder=tmp_path,
+        learning_folder=blocked_store,
+        prs=[ESCAPE_PR],
+        now=utc("2026-11-21T10:00:00"),
+    )
+
+    escape_id = learning_store.id_for_pr(
+        ESCAPE_PR_URL, learning_store.read_secret(id_secret)
+    )
+    assert list(json.loads((tmp_path / "counts.json").read_text()).values()) == [
+        {"escapes": 1}
+    ]
+    assert [escape_id in str(warning.message) for warning in recwarn.list] == [True]
+    assert ESCAPE_PR_URL not in str(recwarn.list[0].message)
+
+    working_store = tmp_path / "learning"
+    learning_store.capture(
+        counts_path=tmp_path / "counts.json",
+        pointers_folder=tmp_path,
+        learning_folder=working_store,
+        prs=[ESCAPE_PR],
+        now=utc("2026-11-21T10:05:00"),
+    )
+
+    assert not working_store.exists()
+    assert len(recwarn.list) == 1
+
+
 def test_should_write_the_counts_file_at_its_given_committed_path_and_the_pointers_file_in_its_given_gitignored_folder_when_a_capture_runs_with_the_two_locations_apart(
     tmp_path,
 ):

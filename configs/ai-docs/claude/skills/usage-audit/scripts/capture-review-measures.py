@@ -14,8 +14,9 @@ import json
 import subprocess
 import sys
 import time
+import warnings
 from collections import namedtuple
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -48,9 +49,12 @@ class SourceUnreadable(Exception):
 
 @dataclass(frozen=True)
 class CaptureResult:
-    """failures holds one SourceFailure per source not read."""
+    """failures holds one SourceFailure per source not read.
+    warnings holds one line per problem the capture absorbed,
+    so the exit code stays 0 for them."""
 
     failures: list
+    warnings: list = field(default_factory=list)
 
     @property
     def exit_code(self):
@@ -58,10 +62,11 @@ class CaptureResult:
 
     @property
     def message(self):
-        return "\n".join(
+        failure_lines = [
             f"{failure.source} could not be read; PRs not read: "
             + ", ".join(failure.pr_urls)
-            for failure in self.failures)
+            for failure in self.failures]
+        return "\n".join(failure_lines + self.warnings)
 
 
 # Where the capture writes: the committed counts file, the
@@ -292,11 +297,14 @@ def run_capture(*, repos, stores, readers, now=None):
     learning_folder = stores.learning_folder or (
         Path(stores.pointers_folder)
         / review_runs.learning_store().LEARNING_FOLDER_NAME)
-    is_stored = review_runs.learning_store().capture(
-        counts_path=stores.counts_path,
-        pointers_folder=stores.pointers_folder,
-        learning_folder=learning_folder,
-        prs=counted_prs, now=now)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        is_stored = review_runs.learning_store().capture(
+            counts_path=stores.counts_path,
+            pointers_folder=stores.pointers_folder,
+            learning_folder=learning_folder,
+            prs=counted_prs, now=now)
+    capture_warnings = [str(warning.message) for warning in caught]
     if not is_stored:
         # Another capture holds the store lock and reads these
         # PRs and transcripts itself, so no checkpoint moves.
@@ -317,7 +325,7 @@ def run_capture(*, repos, stores, readers, now=None):
         {**last_success, **dict.fromkeys(
             [source for source in read_sources
              if source not in failed_sources], now)})
-    result = CaptureResult(failures=failures)
-    if failures:
+    result = CaptureResult(failures=failures, warnings=capture_warnings)
+    if failures or capture_warnings:
         append_capture_log(learning_folder, result.message, now)
     return result

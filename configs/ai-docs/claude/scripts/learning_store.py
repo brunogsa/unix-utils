@@ -15,6 +15,7 @@ import os
 import re
 import secrets
 import tempfile
+import warnings
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -204,6 +205,18 @@ def id_for_pr(pr_url, secret):
     return digest.hexdigest()[:12]
 
 
+def append_or_warn(pr, pr_id, learning_folder, now):
+    """Append the PR's learning records; when that fails, warn
+    with the PR's opaque id and carry on."""
+    try:
+        append_learning_records(pr, learning_folder, now=now)
+    except StoreError as error:
+        warnings.warn(
+            f"learning record of escape {pr_id} not appended "
+            f"and never retried: {error}",
+            RuntimeWarning, stacklevel=2)
+
+
 def capture(*, counts_path, pointers_folder, prs, learning_folder=None, now=None):
     """Record each PR's counts under its id in the counts file
     at counts_path (committed) and its URL in the pointers file
@@ -217,7 +230,12 @@ def capture(*, counts_path, pointers_folder, prs, learning_folder=None, now=None
     A PR not yet counted also has each of its learning records
     appended to the day files in learning_folder, so a crash
     before the counts file is replaced re-appends them on the
-    next capture, and equal proof keys count as one learning."""
+    next capture, and equal proof keys count as one learning.
+
+    An append that raises StoreError does not stop the capture:
+    the PR's counts are still written, so no later capture
+    retries the append, and a RuntimeWarning names the PR's
+    opaque id."""
     counts_path = Path(counts_path)
     pointers_folder = Path(pointers_folder)
     learning_folder = learning_folder or pointers_folder / LEARNING_FOLDER_NAME
@@ -231,7 +249,7 @@ def capture(*, counts_path, pointers_folder, prs, learning_folder=None, now=None
         for pr in prs:
             pr_id = id_for_pr(pr["pr_url"], secret)
             if pr_id not in counts:
-                append_learning_records(pr, learning_folder, now=now)
+                append_or_warn(pr, pr_id, learning_folder, now)
             counts.setdefault(pr_id, pr["counts"])
             pointers.setdefault(pr_id, {"id": pr_id, "pr_url": pr["pr_url"]})
         check_counts(counts_path, counts)

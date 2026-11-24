@@ -624,6 +624,35 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual(counts, learning_store.read_counts(self.counts_path))
         self.assertEqual([record], learning_store.read_learning_records(day_file))
 
+    def test_should_still_count_the_escape_and_write_the_opaque_id_of_the_escape_whose_learning_record_could_not_be_appended_to_the_capture_log_when_the_learning_store_append_fails(self):
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+        changed = self.write_transcript("changed.jsonl")
+
+        def search_prs(repo, since):
+            return [{"url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
+                     "merged_sha": MERGED_SHA}]
+
+        def fetch_comment_pages(pr):
+            return [[human_comment(f"{pr['url']}#comment-0")]]
+
+        with mock.patch.object(
+                learning_store, "append_record",
+                side_effect=learning_store.StoreError(self.learning_folder, "disk full")):
+            result = self.run_capture(
+                github, {changed: RECENT},
+                search_prs=search_prs, fetch_comment_pages=fetch_comment_pages)
+
+        secret = learning_store.read_secret(self.secret_path)
+        escape_id = learning_store.id_for_pr(pr_url(7), secret)
+        self.assertEqual(
+            {escape_id: 1},
+            {pr_id: record["escapes"]
+             for pr_id, record in learning_store.read_counts(self.counts_path).items()})
+        self.assertIn(escape_id, result.message)
+        self.assertEqual(0, result.exit_code)
+        [log_file] = self.learning_folder.glob("capture-*.log")
+        self.assertIn(escape_id, log_file.read_text())
+
     def git(self, root, *args):
         return subprocess.run(
             ["git", "-C", str(root), "-c", "user.name=Example Dev",
