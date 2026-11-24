@@ -341,10 +341,10 @@ GitHubReaders = namedtuple(
 
 
 def github_readers(*, runner=gh_runner, login=None):
-    """The real search_prs and fetch_comment_pages, both
-    reading through runner. A login of None is looked up
-    through runner on the first search, so no developer's
-    login is committed."""
+    """The real search_prs, fetch_comment_pages and
+    fetch_review_submit, all reading through runner. A login
+    of None is looked up through runner on the first search,
+    so no developer's login is committed."""
     looked_up = []
 
     def developer_login():
