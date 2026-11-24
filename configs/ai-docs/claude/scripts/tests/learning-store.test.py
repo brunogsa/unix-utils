@@ -484,20 +484,13 @@ def survivors_after_pruning(folder, day_names, now):
     return sorted(path.stem for path in folder.iterdir())
 
 
-def test_should_keep_one_jsonl_file_per_utc_day_of_capture_time_keep_every_record_whole_under_concurrent_appends_and_delete_a_day_file_older_than_45_days(
-    tmp_path,
-):
+def test_should_write_a_record_to_the_file_of_its_utc_capture_day(tmp_path):
     learning_store.append_record(
         tmp_path, {"run": "capture", "number": 0}, now=utc("2026-11-20T23:59:59")
     )
     learning_store.append_record(
         tmp_path, {"run": "capture", "number": 1}, now=utc("2026-11-21T00:00:01")
     )
-    runs = [
-        start_run(APPEND_RUN, name, tmp_path, "2026-11-21T00:00:01+00:00")
-        for name in ("capture", "address-skill")
-    ]
-    assert [run.wait(timeout=120) for run in runs] == [0, 0]
 
     assert sorted(path.name for path in tmp_path.iterdir()) == [
         "2026-11-20.jsonl",
@@ -505,11 +498,24 @@ def test_should_keep_one_jsonl_file_per_utc_day_of_capture_time_keep_every_recor
     ]
     first_day = (tmp_path / "2026-11-20.jsonl").read_text().splitlines()
     second_day = (tmp_path / "2026-11-21.jsonl").read_text().splitlines()
-    second_day_records = [json.loads(line) for line in second_day]
     assert [json.loads(line)["number"] for line in first_day] == [0]
-    assert len(second_day_records) == 1 + 2 * RECORD_COUNT
-    assert all(record["text"] == "x" * 6000 for record in second_day_records[1:])
+    assert [json.loads(line)["number"] for line in second_day] == [1]
 
+
+def test_should_keep_every_record_whole_under_concurrent_appends(tmp_path):
+    runs = [
+        start_run(APPEND_RUN, name, tmp_path, "2026-11-21T00:00:01+00:00")
+        for name in ("capture", "address-skill")
+    ]
+    assert [run.wait(timeout=120) for run in runs] == [0, 0]
+
+    day_lines = (tmp_path / "2026-11-21.jsonl").read_text().splitlines()
+    day_records = [json.loads(line) for line in day_lines]
+    assert len(day_records) == 2 * RECORD_COUNT
+    assert all(record["text"] == "x" * 6000 for record in day_records)
+
+
+def test_should_delete_a_day_file_older_than_45_days(tmp_path):
     assert survivors_after_pruning(
         tmp_path / "november", ["2026-10-01", "2026-10-06", "2026-10-07", "2026-10-10"],
         "2026-11-21T00:00:00",
