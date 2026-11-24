@@ -13,6 +13,7 @@ Usage:
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -728,6 +729,40 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual(0, result.exit_code)
         [log_file] = self.learning_folder.glob("capture-*.log")
         self.assertIn(escape_id, log_file.read_text())
+
+    def write_file_last_written(self, path, days_before_now):
+        path.write_text("{}\n")
+        written_at = (NOW - timedelta(days=days_before_now)).timestamp()
+        os.utime(path, (written_at, written_at))
+        return path
+
+    def test_should_delete_a_learning_store_day_file_and_a_capture_log_last_written_46_days_ago_at_the_start_of_a_capture_and_keep_the_timestamp_file_and_saved_run_values_last_written_60_days_ago(self):
+        self.learning_folder.mkdir()
+        old_day_file = self.write_file_last_written(
+            self.learning_folder / "2026-10-09.jsonl", 46)
+        old_capture_log = self.write_file_last_written(
+            self.learning_folder / "capture-2026-10-09.log", 46)
+        recent_day_file = self.write_file_last_written(
+            self.learning_folder / "2026-11-23.jsonl", 1)
+        other_source = capture.github_source("example-org/other-repo")
+        capture.write_last_success(
+            self.pointers_folder, {other_source: NOW - timedelta(days=60)})
+        old_timestamp_file = self.pointers_folder / capture.LAST_SUCCESS_FILE_NAME
+        sixty_days_ago = (NOW - timedelta(days=60)).timestamp()
+        os.utime(old_timestamp_file, (sixty_days_ago, sixty_days_ago))
+        run_values = self.write_file_last_written(
+            self.run_values_folder / review_runs.RUN_VALUES_FILE_NAME, 60)
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+
+        self.run_capture(github, {})
+
+        self.assertFalse(old_day_file.exists())
+        self.assertFalse(old_capture_log.exists())
+        self.assertTrue(recent_day_file.exists())
+        self.assertEqual(
+            NOW - timedelta(days=60),
+            capture.read_last_success(self.pointers_folder)[other_source])
+        self.assertEqual(sixty_days_ago, run_values.stat().st_mtime)
 
     def git(self, root, *args):
         return subprocess.run(

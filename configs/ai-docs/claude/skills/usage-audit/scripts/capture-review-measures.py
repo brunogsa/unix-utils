@@ -279,6 +279,26 @@ def append_capture_log(learning_folder, message, now):
         log_file.write(stamped_lines)
 
 
+def learning_folder_of(stores):
+    return stores.learning_folder or (
+        Path(stores.pointers_folder)
+        / review_runs.learning_store().LEARNING_FOLDER_NAME)
+
+
+def prune_learning_folder(learning_folder, now):
+    """Delete the day files and capture logs in the learning
+    folder last written over RETENTION_DAYS before now.
+
+    Returns one warning line per file that could not be deleted.
+    A folder not yet made holds nothing to prune."""
+    if not Path(learning_folder).is_dir():
+        return []
+    failed_deletes = review_runs.learning_store().prune_day_files(
+        learning_folder, now=now)
+    return [f"{path} could not be deleted: {error}"
+            for path, error in failed_deletes]
+
+
 def run_capture(*, repos, stores, readers, now=None):
     """Read each source's activity since its last success, store
     the counts, then advance every source that was read.
@@ -289,6 +309,8 @@ def run_capture(*, repos, stores, readers, now=None):
     if not readers.is_headroom_go():
         return CaptureResult(failures=[])
     now = now or datetime.now(timezone.utc)
+    learning_folder = learning_folder_of(stores)
+    prune_warnings = prune_learning_folder(learning_folder, now)
     last_success = read_last_success(stores.pointers_folder)
     counted_prs = []
     failures = []
@@ -307,9 +329,6 @@ def run_capture(*, repos, stores, readers, now=None):
     except SourceUnreadable:
         changed = []
         failures.append(SourceFailure(TRANSCRIPTS_SOURCE, []))
-    learning_folder = stores.learning_folder or (
-        Path(stores.pointers_folder)
-        / review_runs.learning_store().LEARNING_FOLDER_NAME)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         is_stored = review_runs.learning_store().capture(
@@ -317,7 +336,8 @@ def run_capture(*, repos, stores, readers, now=None):
             pointers_folder=stores.pointers_folder,
             learning_folder=learning_folder,
             prs=counted_prs, now=now)
-    capture_warnings = [str(warning.message) for warning in caught]
+    capture_warnings = prune_warnings + [
+        str(warning.message) for warning in caught]
     if not is_stored:
         # Another capture holds the store lock and reads these
         # PRs and transcripts itself, so no checkpoint moves.
