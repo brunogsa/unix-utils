@@ -367,8 +367,8 @@ def drop_ignored_paths(paths):
     # No repo tool may collect a suite inside an ignored
     # folder, so the shared filter script drops those.
     #
-    # A failed filter keeps every path: a run outside a
-    # work tree reads every suite, as it did before.
+    # A crashed filter keeps every path, so a broken filter
+    # never hides a suite.
     if not paths:
         return paths
     result = subprocess.run(
@@ -378,6 +378,10 @@ def drop_ignored_paths(paths):
         text=True,
     )
     if result.returncode != 0:
+        print(
+            f"ignored-path filter failed, keeping every suite: {result.stderr.strip()}",
+            file=sys.stderr,
+        )
         return paths
     return result.stdout.splitlines()
 

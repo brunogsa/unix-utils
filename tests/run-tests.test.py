@@ -643,6 +643,29 @@ class TestSuitesInGitignoredFolders:
         assert (result.sandbox / "body-runs.log").read_text() == "ran\n"
 
 
+BROKEN_IGNORED_PATH_FILTER = "import sys\nsys.stderr.write('filter crashed: bad index\\n')\nsys.exit(3)\n"
+
+
+def run_with_a_crashing_ignored_path_filter(tmp_path_factory, shared_stub, suite):
+    root = tmp_path_factory.mktemp("sandbox")
+    build_sandbox(root, shared_stub, path_tools=GITIGNORE_PATH_TOOLS, bash_suites={suite: 0})
+    (root / GIT_IGNORED_FILTER_CLI).write_text(BROKEN_IGNORED_PATH_FILTER)
+    return run_runner(root)
+
+
+class TestIgnoredPathFilterCrash:
+    SUITE = "configs/ai-docs/claude/skills/fake-skill/scripts/tests/test-kept.sh"
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def result(cls, tmp_path_factory, shared_stub):
+        return run_with_a_crashing_ignored_path_filter(tmp_path_factory, shared_stub, cls.SUITE)
+
+    def test_should_still_run_every_suite_when_the_ignored_path_filter_crashes(self, result):
+        assert f"PASS  {self.SUITE}" in result.output
+        assert result.status == 0
+
+
 class TestPytestStep:
     class TestFailingSuite:
         @pytest.fixture(scope="class")
@@ -888,6 +911,18 @@ class TestPathArguments:
 
 
 WAIT_BOUND_SECONDS = 10
+
+
+class TestIgnoredPathFilterCrashReport:
+    SUITE = "configs/ai-docs/claude/skills/fake-skill/scripts/tests/test-kept.sh"
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def result(cls, tmp_path_factory, shared_stub):
+        return run_with_a_crashing_ignored_path_filter(tmp_path_factory, shared_stub, cls.SUITE)
+
+    def test_should_print_the_filter_s_own_error_when_it_crashes_and_every_suite_is_kept(self, result):
+        assert "ignored-path filter failed, keeping every suite: filter crashed: bad index" in result.output
 
 
 def bash_wait_until(condition):
