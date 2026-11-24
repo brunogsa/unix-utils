@@ -132,18 +132,25 @@ def break_counts_by_writing(folder, monkeypatch):
     monkeypatch.setattr(learning_store.os, "replace", refuse_counts_file)
 
 
+COUNTS_PATH_IS_A_FOLDER = "<counts.json is a folder>"
+
+
+def stored_counts(counts_path):
+    return COUNTS_PATH_IS_A_FOLDER if counts_path.is_dir() else counts_path.read_text()
+
+
 @pytest.mark.parametrize(
-    "broken_file, break_store",
+    "broken_file, break_store, expected_counts",
     [
-        ("counts.json", break_counts_by_parsing),
-        ("counts.json", break_counts_by_reading),
-        ("pointers.jsonl", break_pointers_by_parsing),
-        ("counts.json", break_counts_by_writing),
+        ("counts.json", break_counts_by_parsing, UNPARSEABLE_TEXT),
+        ("counts.json", break_counts_by_reading, COUNTS_PATH_IS_A_FOLDER),
+        ("pointers.jsonl", break_pointers_by_parsing, PREVIOUS_COUNTS),
+        ("counts.json", break_counts_by_writing, PREVIOUS_COUNTS),
     ],
     ids=["counts unparseable", "counts unreadable", "pointers unparseable", "counts unwritable"],
 )
 def test_should_fail_naming_its_path_and_change_no_stored_count_if_a_store_file_cant_be_read_parsed_or_written(
-    tmp_path, id_secret, monkeypatch, broken_file, break_store
+    tmp_path, id_secret, monkeypatch, broken_file, break_store, expected_counts
 ):
     seed_store(tmp_path)
     break_store(tmp_path, monkeypatch)
@@ -152,9 +159,7 @@ def test_should_fail_naming_its_path_and_change_no_stored_count_if_a_store_file_
         learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=[NEW_PR])
 
     assert str(tmp_path / broken_file) in str(failure.value)
-    counts_path = tmp_path / "counts.json"
-    if counts_path.is_file():
-        assert counts_path.read_text() in (PREVIOUS_COUNTS, UNPARSEABLE_TEXT)
+    assert stored_counts(tmp_path / "counts.json") == expected_counts
 
 
 @pytest.mark.parametrize(
