@@ -91,3 +91,36 @@ def test_holds_settings_cleanup_period_days_equal_to_the_retention_period():
     settings = json.loads(SETTINGS_PATH.read_text())
 
     assert settings["cleanupPeriodDays"] == retention.RETENTION_DAYS
+
+
+def write_clone_aged(folder, name, days_old, newest_file_days_old=None):
+    """A clone is a directory holding one file. The directory
+    gets days_old; the file gets newest_file_days_old, or
+    days_old when that is not given."""
+    clone = folder / name
+    file_days_old = days_old if newest_file_days_old is None else newest_file_days_old
+    write_file_aged(clone, "README.md", file_days_old)
+    written_at = NOW.timestamp() - days_old * SECONDS_PER_DAY
+    os.utime(clone, (written_at, written_at))
+    return clone
+
+
+def test_keeps_a_watch_clone_last_written_45_days_ago_when_watch_pr_runs(tmp_path):
+    retention = load_retention()
+    clones_folder = tmp_path / "watch-pr" / "clones"
+    watch_clone = write_clone_aged(clones_folder, "pr-100-clone", days_old=45)
+
+    retention.prune_older_than(clones_folder, now=NOW)
+
+    assert watch_clone.is_dir()
+    assert (watch_clone / "README.md").exists()
+
+
+def test_deletes_a_watch_clone_whole_when_its_newest_file_was_written_60_days_ago(tmp_path):
+    retention = load_retention()
+    clones_folder = tmp_path / "watch-pr" / "clones"
+    stale_clone = write_clone_aged(clones_folder, "pr-101-clone", days_old=60)
+
+    retention.prune_older_than(clones_folder, now=NOW)
+
+    assert not stale_clone.exists()
