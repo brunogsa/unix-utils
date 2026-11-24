@@ -45,8 +45,6 @@ Write the evidence section to `<RUN_DIR>/evidence-section_<ts>.md`. This agent c
 - A checker missing or unable to run at the base commit leaves every failure plain Important, with no `[Pre-Existing]` tag.
   - Why: a failure is never called pre-existing without evidence from the base run.
 
-- Never apply a fix for a `[Pre-Existing]` finding, whatever the run's auto-solve setting.
-
 ## 3. Do the real run the tier requires
 
 - Low: no real run. CI's badges count for the checkers CI runs, and every other checker's output is pasted verbatim.
