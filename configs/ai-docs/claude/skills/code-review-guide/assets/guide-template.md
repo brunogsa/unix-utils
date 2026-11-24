@@ -98,7 +98,7 @@ Snapshot gerado sobre o commit [`{SHORT_SHA}`]({COMMIT_URL}).
 
 - {READ_FROM} ([{FILE}:{LINE}]({BLOB}/{PATH}#L{LINE})).
 
-<!-- READ LIST: built per references/read-list.md; omit it on a Low PR with nothing to mark unread. READ_NOTE: the unread remainder, or that no changed file matched the concern text. -->
+<!-- READ LIST: built per references/read-list.md; it says when to omit the block. READ_NOTE: the unread remainder, or that no changed file matched the concern text. -->
 
 **Leitura recomendada.** {READ_NOTE}
 

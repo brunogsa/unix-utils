@@ -62,7 +62,7 @@ For the writer subagent: the rules the template and the example do not show.
 
 ## Leitura recomendada
 
-- Build the block from `read-list.md`, next to this file, with the tier and concern text the orchestrator passed. Omit it on a Low PR with no Human attention entry.
+- Build the block from `read-list.md`, next to this file, with the tier and concern text the orchestrator passed, omission included.
 
 - Write one bullet per listed file, as a `{file}:{line}` link, with a one-sentence PT-BR reason.
 

@@ -22,6 +22,8 @@ The caps are the "Files `code-review-guide` lists" column of the tier table in "
 
 - Stop at the tier's file cap. A Low PR lists no file.
 
+- On a Low PR with no Human attention entry, omit the block.
+
 ## Line cap
 
 - Keep the listed hunks within 1024 changed lines in total, taking the riskiest hunks first.
