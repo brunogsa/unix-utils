@@ -360,6 +360,38 @@ class ReviewSessionCatchesTest(unittest.TestCase):
         self.assertEqual(
             counts["unclassified_catches"], [skipped_records_comment])
 
+    def test_should_reuse_its_classifications_and_never_ask_the_agent_again_when_a_merged_prs_record_is_already_stored(self):
+        stored_pr_id = "a1b2c3d4e5f6"
+        other_pr_id = "0f9e8d7c6b5a"
+        stored_escapes = [catch(changes_behavior=True) for _ in range(2)]
+        learning_store = review_runs.learning_store()
+        with tempfile.TemporaryDirectory() as folder:
+            learning_store.append_record(folder, {
+                "kind": "catch_classifications", "pr_id": stored_pr_id,
+                "classifier_version": 3, "catches": stored_escapes})
+            learning_store.append_record(folder, {
+                "kind": "catch_classifications", "pr_id": other_pr_id,
+                "classifier_version": 3,
+                "catches": [catch(changes_behavior=True)]})
+            asked_about = []
+
+            def agent_classifier(raw_catches):
+                asked_about.append(raw_catches)
+                return []
+
+            result = review_session_catches.classify_pr_catches(
+                pr_id=stored_pr_id, raw_catches=[{"at": CATCH_AT}],
+                classifier=agent_classifier, classifier_version=4,
+                learning_folder=folder)
+
+        counts = review_session_catches.count_catches(
+            result["catches"], [reviewed_run()], MERGED_AT)
+        self.assertEqual(asked_about, [])
+        self.assertEqual(counts["escapes"], 2)
+        self.assertEqual(result["classifier_version"], 3)
+        self.assertEqual(
+            result["classifier_version_change"], {"from": 3, "to": 4})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,11 @@
 """Count a PR's in-session catches against its review runs."""
 
+from pathlib import Path
+
+import review_runs
+
+CLASSIFICATIONS_KIND = "catch_classifications"
+
 
 def said_done_before(runs, moment):
     return any(
@@ -197,4 +203,44 @@ def charge_catches_to_runs(catches, runs, run_scopes, merged_at):
         "escapes": sum(per_run),
         "unreviewed_code_bugs": unreviewed_code_bugs,
         "unclassified": unclassified,
+    }
+
+
+def find_stored_classification(pr_id, learning_folder):
+    """The stored catch_classifications record of a PR, read
+    through the learning store's own reader, else None."""
+    learning_store = review_runs.learning_store()
+    for day_file in sorted(Path(learning_folder).glob("*.jsonl")):
+        for record in learning_store.read_learning_records(day_file):
+            if (record.get("kind") == CLASSIFICATIONS_KIND
+                    and record.get("pr_id") == pr_id):
+                return record
+    return None
+
+
+def classify_pr_catches(*, pr_id, raw_catches, classifier,
+                        classifier_version, learning_folder):
+    """A merged PR's classified catches.
+
+    A PR whose record is stored keeps the classifications
+    it was stored with, whatever classifier_version runs now,
+    and the classifier (the agent) is never asked about it.
+    The result names the version that judged them and, when
+    it differs from classifier_version, the change from it
+    to the new one."""
+    stored = find_stored_classification(pr_id, learning_folder)
+    if stored is None:
+        return {
+            "catches": classifier(raw_catches),
+            "classifier_version": classifier_version,
+            "classifier_version_change": None,
+        }
+    judged_by = stored["classifier_version"]
+    version_change = None
+    if judged_by != classifier_version:
+        version_change = {"from": judged_by, "to": classifier_version}
+    return {
+        "catches": stored["catches"],
+        "classifier_version": judged_by,
+        "classifier_version_change": version_change,
     }
