@@ -357,7 +357,6 @@ def discover_suites(patterns):
     # a shell sorts. The isfile guard drops an unmatched
     # glob's literal text, so zero matches is an empty
     # leg, not a failure.
-    #
     for pattern in patterns:
         matches = [match for match in sorted(glob.glob(pattern)) if os.path.isfile(match)]
         yield from drop_ignored_paths(matches)
