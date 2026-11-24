@@ -88,6 +88,11 @@ def quality_gate(arg):
             scout_report = ("scout leg: not run (no pending scout)" if exists(f"~/.claude/tasks/{session_id}/")
                             else f"scout leg: not run (no task directory for session {session_id})")
 
+    # 11b · before starting each leg, retry or checker run: check-machine-headroom.sh
+    #       must exit 0 (GO); re-run it until it does. One GO covers every leg
+    #       spawned in the same turn.
+    wait_until(lambda: sh_rc("~/.claude/scripts/check-machine-headroom.sh")[0] == 0)
+
     # Independent report-only passes, no ordering between them. Each leg IS
     # the fresh-context reviewer, so none of them spawns a nested one.
     legs = dispatch_parallel(background=True, legs=[
@@ -117,10 +122,19 @@ def quality_gate(arg):
     #            user explicitly said so.
 
     for leg in legs:                                         # 13 · Step 4
-        if not present_and_non_empty(leg.verdict_path):
-            redispatch_once(leg)                             # 13a
-            if still_missing(leg):
-                flag(leg)   # 13a · the other legs still stand; a failed metrics leg reads "FAIL - leg failed"
+        for run in leg.runs:
+            # 13a · a failed run (error, rate limit, turn cap, no output for 30
+            #       minutes) or a missing or empty file: re-dispatch THAT run once,
+            #       alone, after a headroom GO. No finished leg reruns.
+            if run.failed or not present_and_non_empty(run.verdict_path):
+                redispatch_once(run)
+                if run.failed or still_missing(run):
+                    # 13b · the other runs still merge; found-by counts only finished runs
+                    append(f"{run_dir}/leg-failures.md", f"{leg} run {run.n}: {run.reason}")
+        if not any_finished_run(leg):
+            # 13c · an Important finding names the leg and says its checks were not
+            #       reviewed; a failed metrics leg reads "FAIL - leg failed"
+            flag_important(leg)
         # 13a · never report from a capped return message - always from the file
 
     # ---- 14 · Step 4.1 - merge the legs' files into ONE verdict.
@@ -148,7 +162,9 @@ def quality_gate(arg):
         input_counts = {s: count_findings_fence_aware(s) for s in sources}
         dispatch_foreground("code-reviewer", sources, k, f"{run_dir}/merged-findings.md", "merge-review-verdicts.md")
         # 14c · main assembles; a killed write leaves no partial verdict.
-        sh(f"cat {tooling} {run_dir}/merged-findings.md | write-atomically.py {merged_path}")
+        #       leg-failures.md joins the cat only when a run failed; a failed write
+        #       exits non-zero and prints merged-findings.md to stdout.
+        sh(f"cat {tooling} {run_dir}/leg-failures.md {run_dir}/merged-findings.md | write-atomically.py {merged_path}")
         if merge_verified(merged_path, sources, k):          # 14d · main checks, without reading the file
             # 14d · non-empty, body checker and the 3 prose checkers exit 0
             #       on merged-findings.md alone (a prose hit re-dispatches the
@@ -287,6 +303,8 @@ flowchart TD
   n11{"11. Count is 0?"}
   n11a["11a. Do not dispatch the scout leg; the report reads<br/>scout leg: not run (no pending scout), or not run (no task directory<br/>for session id) when ~/.claude/tasks/id/ does not exist"]
 
+  n11b{"11b. check-machine-headroom.sh exits 0 (GO)?<br/>Re-run until it does; one GO covers every leg<br/>spawned in the same turn"}:::gate
+
   subgraph legs["12. Step 3 · Dispatch every leg in the SAME turn - independent report-only passes, no ordering between them. Each leg IS the fresh-context reviewer, so none spawns a nested one."]
     direction TB
     n12a["12a. code-reviewer · reads refactor/SKILL.md (no --metrics)<br/>(agent-pinned, background, ∥)<br/>→ verdict_refactor_&lt;ts&gt;.md"]:::dispatch
@@ -299,15 +317,18 @@ flowchart TD
   n12f["12f. Hook: check-reviewer-writes.<br/>Each leg is told /tmp is writable, or it skips<br/>the $work_dir persistence its compaction-resume needs"]:::hook
   n12g{"12g. Does a leg report a tooling ask?<br/>MAIN fixes the tool, never the subagent"}
   n12h["12h. Main fixes the tool without asking, in every mode.<br/>The leg resumes only after the fixed tool runs;<br/>a failed fix is investigated again;<br/>defer only when the user explicitly said so"]:::gate
-  n13{"13. Step 4 · Each leg's verdict file<br/>present and non-empty?"}
-  n13a["13a. Re-dispatch that leg ONCE; still missing,<br/>flag it and let the others stand.<br/>Never report from a capped return message"]:::dispatch
+  n13{"13. Step 4 · Each leg run finished: no error, rate limit,<br/>turn cap or 30 minutes of silence, and its file<br/>present and non-empty?"}
+  n13a["13a. Re-dispatch THAT run ONCE, alone, after a headroom GO -<br/>no finished leg reruns. Never report from a capped return message"]:::dispatch
+  n13b{"13b. Retry finished?"}
+  n13c["13c. Retry failed too: write the leg, run number and reason<br/>to RUN_DIR/leg-failures.md; the leg merges its finished runs<br/>and found-by counts only those"]:::gate
+  n13d["13d. A leg with no finished run: an Important finding names<br/>the leg and says its checks were not reviewed;<br/>a failed metrics leg reads FAIL - leg failed"]:::gate
 
   subgraph merge["14. Step 4.1 · Merge the legs' files into ONE verdict_quality-gate_&lt;branch&gt;_&lt;ts&gt;.md (or ..._no-git_&lt;ts&gt;.md) - on report-only and auto-solve runs alike."]
     direction TB
     n14{"14. Did any leg produce a file?"}
     n14a["14a. None did - skip the merge.<br/>A failed metrics leg is reported as<br/>metrics: FAIL - leg failed (reason), never clean"]
     n14b["14b. Record the source paths (refactor, auto-review, test-sdd,<br/>scout-leg, judge file, detector-edits); k = main's fence-aware<br/>count of the tooling_metrics file's numbered deferred,<br/>tooling-ask and exception entries (0 with none).<br/>Main counts each source's findings itself.<br/>Dispatch ONE code-reviewer (fresh context, foreground) with<br/>exactly those paths - never a glob - k and<br/>references/merge-review-verdicts.md. It merges reports only<br/>and writes ONLY RUN_DIR/merged-findings.md, numbered from k+1;<br/>a scout absorbed into another finding hands over its Scout task line"]:::dispatch
-    n14c["14c. Main assembles: cat tooling merged-findings.md<br/>| write-atomically.py merged path. Only the non-zero tooling<br/>problems go verbatim and FIRST, the full render stays in<br/>RUN_DIR; a killed write leaves no partial verdict"]:::state
+    n14c["14c. Main assembles: cat tooling leg-failures.md merged-findings.md<br/>| write-atomically.py merged path (leg-failures.md only when a run failed).<br/>Only the non-zero tooling problems go verbatim and FIRST, the full render stays in<br/>RUN_DIR; a killed write leaves no partial verdict.<br/>A failed write exits non-zero and prints merged-findings.md to stdout"]:::state
     n14d{"14d. Main verifies without reading the file:<br/>non-empty, body and 3 prose checkers exit 0<br/>on merged-findings.md alone (a prose hit<br/>re-dispatches the merge agent ONCE first),<br/>count == k + input counts minus absorbed,<br/>no heading without exactly one of<br/>auto-review, refactor, test-sdd, metrics, scout (fence-aware)?"}
     n14e["14e. Pass - MOVE (never delete) the refactor and auto-review<br/>files into RUN_DIR so address-verdicts cannot apply<br/>a finding from the merge and its source.<br/>Record the moved paths for the report"]:::state
     n14f["14f. Delete each in-goal scout task named by a<br/>Scout task line in the merged file (TaskUpdate status deleted).<br/>An in-goal id with no such line stays in the TaskList<br/>and the report names it"]:::state
@@ -383,16 +404,15 @@ flowchart TD
   n9 --> n10 --> n10a
   n10a -->|"yes"| n10b
   n10a -->|"no"| n11
-  n10b --> n12a
-  n10b --> n12b
-  n10b --> n12c
-  n10b --> n12e
+  n10b --> n11b
   n11 -->|"yes"| n11a
-  n11 -->|"no"| n12d
-  n11a --> n12a
-  n11a --> n12b
-  n11a --> n12c
-  n11a --> n12e
+  n11 -->|"no"| n11b
+  n11a --> n11b
+  n11b --> n12a
+  n11b --> n12b
+  n11b --> n12c
+  n11b --> n12e
+  n11b -->|"count above 0"| n12d
   n12d -.->|"guards"| n12f
   n12a -.->|"guards"| n12f
   n12b -.->|"guards"| n12f
@@ -406,7 +426,9 @@ flowchart TD
   n12c --> n13
   n12d --> n13
   n13 -->|"yes"| n14
-  n13 -->|"no"| n13a --> n14
+  n13 -->|"no"| n13a --> n13b
+  n13b -->|"yes"| n14
+  n13b -->|"no"| n13c --> n13d --> n14
   n14a --> n15
   n14f --> n15
   n14g --> n15
