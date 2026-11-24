@@ -53,15 +53,12 @@ def baseline_path(counts_path):
     return Path(counts_path).parent / BASELINE_FILE_NAME
 
 
-def direct_runs(runs):
-    """The runs that count toward a cap. The saved run values
-    carry no inner-leg mark, so every saved run is direct."""
-    return list(runs)
-
-
 def skill_baseline(runs, p90_of):
-    """p90_of(field, values) is the percentile to store."""
-    runs = direct_runs(runs)
+    """p90_of(field, values) is the percentile to store.
+
+    The saved run values carry no inner-leg mark, so every
+    run is direct."""
+    runs = list(runs)
     baseline = {"direct_runs": len(runs)}
     for field, key, _ in MINUTE_MEASURES:
         values = [run[field] for run in runs if run.get(field) is not None]
