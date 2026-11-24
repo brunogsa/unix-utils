@@ -302,5 +302,22 @@ class JudgedEndReplacedByMarkerTest(unittest.TestCase):
         self.assertEqual(25, saved_run["developer_minutes"])
 
 
+class NoticeStartsClaudeTurnTest(unittest.TestCase):
+    def test_should_measure_the_gap_from_that_later_turn_end_when_a_notice_starts_a_claude_turn_between_a_turn_end_and_the_developers_next_typed_message(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("09:40", "/auto-review"),
+                assistant_message("10:00", "handed off to a background agent"),
+                background_notice("10:22"),
+                assistant_message("10:24", "the background agent finished"),
+                user_message("10:25", "what did it find"),
+                assistant_message("10:40", "report\n" + DONE_MARKER),
+            ])
+            run = review_runs.find_run(path, "auto-review")
+            minutes = review_runs.run_minutes(path, run.start, run.end)
+        self.assertEqual(1, minutes.developer)
+        self.assertEqual(59, minutes.harness)
+
+
 if __name__ == "__main__":
     unittest.main()
