@@ -204,6 +204,32 @@ class ReviewSessionCatchesTest(unittest.TestCase):
                 MERGED_AT),
             1)
 
+    def test_should_count_an_escape_for_that_skill_alone_when_only_a_later_review_skills_run_reviewed_the_code_a_catch_lands_on(self):
+        runs_by_skill = {
+            "auto-review": [
+                done_run("2026-11-10T09:30:00Z", "2026-11-10T10:00:00Z")],
+            "quality-gate": [
+                done_run("2026-11-10T11:30:00Z", "2026-11-10T12:00:00Z")],
+        }
+        all_runs = [
+            run for runs in runs_by_skill.values() for run in runs]
+        new_code_bug = catch(
+            changes_behavior=True, at=parse_ts("2026-11-10T13:00:00Z"),
+            code_pushed_at=parse_ts("2026-11-10T11:00:00Z"))
+
+        counts_by_skill = review_session_catches.count_catches_by_skill(
+            [new_code_bug], runs_by_skill, MERGED_AT)
+        pr_counts = review_session_catches.count_catches(
+            [new_code_bug], all_runs, MERGED_AT)
+        unreviewed_code_bugs = (
+            review_session_catches.count_unreviewed_code_bugs(
+                [new_code_bug], all_runs, MERGED_AT))
+
+        self.assertEqual(counts_by_skill["quality-gate"]["escapes"], 1)
+        self.assertEqual(counts_by_skill["auto-review"]["escapes"], 0)
+        self.assertEqual(pr_counts["escapes"], 1)
+        self.assertEqual(unreviewed_code_bugs, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
