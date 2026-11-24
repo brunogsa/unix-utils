@@ -61,6 +61,7 @@ def github_get(*, runner, path, sleep=time.sleep):
     A 429 is asked again up to GITHUB_RATE_LIMIT_RETRIES more
     times; any other status but 200, or a 429 that never
     clears, raises SourceUnreadable like a 5xx."""
+    status = None
     for attempt in range(GITHUB_RATE_LIMIT_RETRIES + 1):
         status, body = runner(path)
         if status == HTTP_OK:
