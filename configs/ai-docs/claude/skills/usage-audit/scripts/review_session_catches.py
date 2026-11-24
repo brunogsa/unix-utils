@@ -30,3 +30,14 @@ def count_catches(catches, runs, merged_at):
         "escapes": len(escapes),
         "style_suggestions": len(counted) - len(escapes),
     }
+
+
+def count_catches_by_skill(catches, runs_by_skill, merged_at):
+    """The same counts, once per review skill.
+
+    runs_by_skill maps a skill name to that skill's runs, so a
+    catch counts against every skill with a run that said done
+    before it."""
+    return {
+        skill: count_catches(catches, runs, merged_at)
+        for skill, runs in runs_by_skill.items()}

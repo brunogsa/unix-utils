@@ -43,6 +43,10 @@ def reviewed_run():
         parse_ts("2026-11-10T13:00:00Z"), REVIEW_DONE_AT, True, REVIEW_DONE_AT)
 
 
+def done_run(start, end):
+    return review_runs.Run(parse_ts(start), parse_ts(end), True, parse_ts(end))
+
+
 def catch(changes_behavior, names_stated_requirement=False, at=CATCH_AT):
     return {
         "at": at,
@@ -82,6 +86,27 @@ class ReviewSessionCatchesTest(unittest.TestCase):
             [reviewed_run()], MERGED_AT)
 
         self.assertEqual(counts["escapes"], 0)
+
+    def test_should_count_each_catch_against_every_review_skill_with_a_run_that_said_done_before_it_once_per_skill_when_a_pr_has_several_review_runs(self):
+        runs_by_skill = {
+            "auto-review": [
+                done_run("2026-11-10T08:30:00Z", "2026-11-10T09:00:00Z"),
+                done_run("2026-11-10T09:30:00Z", "2026-11-10T10:00:00Z"),
+            ],
+            "quality-gate": [
+                done_run("2026-11-10T11:30:00Z", "2026-11-10T12:00:00Z"),
+            ],
+        }
+        catches = [
+            catch(changes_behavior=True, at=parse_ts("2026-11-10T11:00:00Z")),
+            catch(changes_behavior=True, at=parse_ts("2026-11-10T13:00:00Z")),
+        ]
+
+        counts = review_session_catches.count_catches_by_skill(
+            catches, runs_by_skill, MERGED_AT)
+
+        self.assertEqual(counts["auto-review"]["escapes"], 2)
+        self.assertEqual(counts["quality-gate"]["escapes"], 1)
 
 
 if __name__ == "__main__":
