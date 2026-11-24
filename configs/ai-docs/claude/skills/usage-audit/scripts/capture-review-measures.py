@@ -158,12 +158,16 @@ def machine_has_headroom():
 # fetch_review_submit takes (pr, run) and returns the epoch the
 # run's pr-review review was submitted, or None; None reads
 # every run as never submitted.
+#
+# is_counted_pr takes (pr) and returns whether the PR's comments
+# are counted; None counts every found PR. A PR that is not
+# counted still takes the review runs linked to it.
 Readers = namedtuple(
     "Readers",
     "search_prs fetch_comment_pages changed_transcripts "
     "runs_in_transcript runs_for_pr is_headroom_go classify_comments "
-    "fetch_review_submit",
-    defaults=(None, None, None, machine_has_headroom, None, None))
+    "fetch_review_submit is_counted_pr",
+    defaults=(None, None, None, machine_has_headroom, None, None, None))
 
 
 def default_runs_for_pr(run_values_folder):
@@ -505,6 +509,8 @@ def count_found_prs(*, found_prs, readers):
     counted_prs = []
     unreadable_urls = []
     for pr in found_prs:
+        if readers.is_counted_pr is not None and not readers.is_counted_pr(pr):
+            continue
         try:
             counted_prs.append(count_pr_escapes(
                 pr=pr, fetch_comment_pages=readers.fetch_comment_pages,

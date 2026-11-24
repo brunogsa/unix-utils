@@ -206,6 +206,35 @@ class BackfillTest(BackfillFixture):
         self.assertEqual(
             {learning_store.id_for_pr(f"https://github.com/{REPO}/pull/21", secret)}, counted)
 
+    def test_should_link_a_review_run_to_a_PR_still_open_at_backfill_time_though_it_counts_only_merged_PRs(self):
+        self.repos_path.write_text(f"{REPO}\n")
+        open_url = f"https://github.com/{REPO}/pull/31"
+        merged_url = f"https://github.com/{REPO}/pull/32"
+        found = [
+            {"url": open_url, "number": 31, "merged_at": None,
+             "merged_sha": None, "state": "open"},
+            {"url": merged_url, "number": 32,
+             "merged_at": datetime(2026, 11, 10, 9, 0, tzinfo=timezone.utc).timestamp(),
+             "merged_sha": "9f2c4e7a" * 5, "state": "closed"}]
+        linkable_urls = []
+
+        def runs_in_transcript(path, prs):
+            linkable_urls.extend(pr["url"] for pr in prs)
+            return []
+
+        transcript = self.write_transcript("session-1.jsonl", "2026-11-01T09:00:00Z")
+        readers = self.readers([transcript])._replace(
+            search_prs=lambda repo, since: found,
+            runs_in_transcript=runs_in_transcript)
+
+        self.run_backfill(readers)
+
+        secret = learning_store.read_secret(self.stores.pointers_folder / "hmac-secret")
+        self.assertEqual([open_url, merged_url], linkable_urls)
+        self.assertEqual(
+            {learning_store.id_for_pr(merged_url, secret)},
+            set(learning_store.read_counts(self.stores.counts_path)))
+
 
 PR_REVIEW_FOOTER = "gerado por IA, revisado pelo usuário"
 ADDRESS_SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments`) -_"

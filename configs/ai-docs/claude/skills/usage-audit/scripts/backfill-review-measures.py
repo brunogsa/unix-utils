@@ -58,20 +58,22 @@ def read_every_transcript(readers, transcript_reads):
 
 def read_recent_merges(readers, now):
     """readers whose search_prs searches since the floor and
-    keeps only the PRs merged on or after the floor's UTC date.
-    The search's updated qualifier alone would let in an older
-    merge updated recently, and an unmerged PR has no merge
-    date to place in the window."""
+    whose is_counted_pr counts only the PRs merged on or after
+    the floor's UTC date. The search's updated qualifier alone
+    would let in an older merge updated recently, and an
+    unmerged PR has no merge date to place in the window. Every
+    found PR still takes the review runs linked to it, so a run
+    on a PR still open is not lost."""
     floor = now - timedelta(days=BACKFILL_DAYS)
 
-    def recent_merges(repo, since):
-        found_prs = readers.search_prs(repo=repo, since=floor)
-        return [
-            pr for pr in found_prs if pr["merged_at"] is not None
-            and datetime.fromtimestamp(pr["merged_at"], timezone.utc).date()
-            >= floor.date()]
+    def is_merged_since_floor(pr):
+        return (pr["merged_at"] is not None
+                and datetime.fromtimestamp(pr["merged_at"], timezone.utc).date()
+                >= floor.date())
 
-    return readers._replace(search_prs=recent_merges)
+    return readers._replace(
+        search_prs=lambda repo, since: readers.search_prs(repo=repo, since=floor),
+        is_counted_pr=is_merged_since_floor)
 
 
 def footed_review_runs(*, pr, runner, known_review_ids):
