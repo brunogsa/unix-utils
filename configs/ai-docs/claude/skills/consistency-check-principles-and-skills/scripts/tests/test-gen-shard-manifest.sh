@@ -571,9 +571,56 @@ EOF
     rm -rf "$d"
 }
 
+# Turn a fixture into a git repo whose .gitignore holds the
+# given lines, so the script under test can ask git what is
+# ignored.
+ignore_in_fixture() {
+    local dir=$1; shift
+    printf '%s\n' "$@" > "$dir/.gitignore"
+    git -C "$dir" init -q
+}
+
+it_should_never_collect_a_test_file_inside_a_gitignored_folder_under_skills() {
+    echo "it_should_never_collect_a_test_file_inside_a_gitignored_folder_under_skills"
+    local d; d=$(new_fixture)
+    local root; root=$(claude_root "$d")
+    local skills=configs/ai-docs/claude/skills
+    ignore_in_fixture "$d" "$skills/demo-skill/learning-store/" "$skills/runtime-only/clones/"
+    write_skill_file "$d" "demo-skill" "SKILL.md" <<'EOF'
+Demo skill body.
+EOF
+    write_skill_file "$d" "demo-skill" "learning-store/x.test.py" <<'EOF'
+def test_x(): pass
+EOF
+    write_skill_file "$d" "runtime-only" "clones/x.test.py" <<'EOF'
+def test_x(): pass
+EOF
+    local output; output=$(run_gen "$d")
+    assert_eq "demo-skill shard lists only the file git does not ignore" \
+        "$root/skills/demo-skill/SKILL.md" \
+        "$(shard_files "$output" "demo-skill" | grep -v CLAUDE.md)"
+    assert_eq "a skill dir holding only ignored files gets no shard" "0" \
+        "$(printf '%s\n' "$output" | grep -c '^\[SHARD\] runtime-only$')"
+    rm -rf "$d"
+}
+
+it_should_never_count_a_skill_directory_that_git_ignores_as_a_skill() {
+    echo "it_should_never_count_a_skill_directory_that_git_ignores_as_a_skill"
+    local d; d=$(new_fixture)
+    ignore_in_fixture "$d" "configs/ai-docs/claude/skills/ignored-skill/"
+    write_skill_file "$d" "ignored-skill" "SKILL.md" <<'EOF'
+Ignored skill body.
+EOF
+    bash "$GEN" "$d/configs/ai-docs/claude" >/dev/null 2>&1
+    assert_status "exits non-zero once the only skill dir is ignored" "1" "$?"
+    rm -rf "$d"
+}
+
 it_should_emit_one_shard_per_skill_directory_including_every_file_in_it
 it_should_include_agent_files_a_skill_dispatches_by_name_in_its_shard
 it_should_include_cross_referenced_paths_outside_the_skill_dir_in_its_shard
+it_should_never_collect_a_test_file_inside_a_gitignored_folder_under_skills
+it_should_never_count_a_skill_directory_that_git_ignores_as_a_skill
 it_should_not_pull_in_a_cross_reference_shown_only_inside_a_fenced_code_block
 it_should_still_pull_in_a_cross_reference_that_appears_outside_a_fenced_code_block_in_the_same_file
 it_should_exclude_files_under_a_node_modules_directory_from_a_skills_own_file_list

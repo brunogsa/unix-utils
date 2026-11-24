@@ -52,6 +52,11 @@ if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
     exit 0
 fi
 
+# Reads paths on stdin, prints those outside any gitignored
+# folder: no file inside a gitignored folder under skills/
+# (learning store, run values, watch clones) is audited.
+IGNORED_PATH_FILTER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../scripts/filter-git-ignored.py"
+
 # Resolve targets - mirrors check.sh's nested-then-sibling
 # resolution exactly, so a path arg behaves identically for both
 # scripts.
@@ -104,7 +109,7 @@ fi
 # (see the line-321 comment for why), so a skills dir
 # holding only synced/ now hard-fails too - zero auditable
 # skills, same as truly empty.
-skill_dir_count=$(find -L "$SKILLS_DIR" -maxdepth 1 -mindepth 1 -type d ! -name synced | wc -l | tr -d ' ')
+skill_dir_count=$(find -L "$SKILLS_DIR" -maxdepth 1 -mindepth 1 -type d ! -name synced | python3 "$IGNORED_PATH_FILTER" | wc -l | tr -d ' ')
 if [ "$skill_dir_count" -eq 0 ]; then
     echo "ERROR: no skill directories found under $SKILLS_DIR" >&2
     exit 1
@@ -232,7 +237,7 @@ resolve_candidate() {
 # A single multi-megabyte minified file yielded thousands of
 # them.
 list_skill_files() {
-    find -L "$1" \( \( -name node_modules -o -name __pycache__ \) -type d -prune \) -o -type f -print | LC_ALL=C sort
+    find -L "$1" \( \( -name node_modules -o -name __pycache__ \) -type d -prune \) -o -type f -print | python3 "$IGNORED_PATH_FILTER" | LC_ALL=C sort
 }
 
 # Every file a skill dispatches by `agent(subAgent=<name>...`
@@ -362,6 +367,6 @@ EOF
     all_files+=("$CLAUDE_MD")
 
     emit_shard "$slug" "${all_files[@]}"
-done < <(find -L "$SKILLS_DIR" -maxdepth 1 -mindepth 1 -type d ! -name synced | LC_ALL=C sort)
+done < <(find -L "$SKILLS_DIR" -maxdepth 1 -mindepth 1 -type d ! -name synced | python3 "$IGNORED_PATH_FILTER" | LC_ALL=C sort)
 
 emit_shard "claude-md" "$CLAUDE_MD"
