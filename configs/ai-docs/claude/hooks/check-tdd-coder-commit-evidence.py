@@ -108,7 +108,7 @@ GIT_WORD = re.compile(r"(?<![\w.-])git(?![\w./-])", re.IGNORECASE)
 # plain search only while the variable is unset.
 RG_CONFIG_VARIABLE = "RIPGREP_CONFIG_PATH"
 RG_COMMANDS = frozenset() if RG_CONFIG_VARIABLE in os.environ else frozenset({"rg"})
-GREP_COMMANDS = frozenset({"grep", "egrep", "fgrep"}) | RG_COMMANDS
+PLAIN_SEARCH_COMMANDS = frozenset({"grep", "egrep", "fgrep"}) | RG_COMMANDS
 
 # rg runs the program these options name: --pre on every file
 # it searches, --hostname-bin to read the host name.
@@ -404,10 +404,10 @@ def runs_other_git_subcommand(text: str, cwd: str | None) -> bool:
     # subcommand - an option, a quote, nothing - may commit.
     git_ends = (match.end() for match in GIT_WORD.finditer(text))
     has_other_call = not all(is_no_commit_call(text, end, cwd) for end in git_ends)
-    return (has_other_call and not is_plain_grep(text)) or sets_git_environment(text)
+    return (has_other_call and not is_plain_search(text)) or sets_git_environment(text)
 
 
-def is_plain_grep(text: str) -> bool:
+def is_plain_search(text: str) -> bool:
     # grep, and rg without a program option, runs no program,
     # so a git word in its arguments is data.
     #
@@ -418,7 +418,7 @@ def is_plain_grep(text: str) -> bool:
     # The raw text is read, since the words drop a comment and
     # its newline; a quoted # or ; in a pattern is denied.
     words = get_command_words(text)
-    if not words or words[0] not in GREP_COMMANDS:
+    if not words or words[0] not in PLAIN_SEARCH_COMMANDS:
         return False
     elif any(RG_PROGRAM_OPTION.match(word) for word in words):
         return False
@@ -495,7 +495,7 @@ def runs_configured_program(cwd: str | None) -> bool:
 def may_commit(text: str, cwd: str | None, has_moved: bool = False) -> bool:
     if names_commit(text, cwd) or GIT_CONFIG_FILE.search(text):
         return True
-    elif GIT_WORD.search(text) is None or is_plain_grep(text):
+    elif GIT_WORD.search(text) is None or is_plain_search(text):
         return False
     has_changed_directory = has_moved or DIRECTORY_CHANGE.search(text) is not None
     runs_in_unsafe_cwd = runs_git_in_cwd(text) and not has_dot_git_dir(cwd)
@@ -880,12 +880,12 @@ def is_possible_commit(command: str, cwd: str | None) -> bool:
     # The raw text includes heredoc bodies and quoted code, so
     # a script fed to any interpreter is screened with it.
     words = get_command_words(command)
-    if may_commit(hide_grep_data_words(command), cwd) or words is None or writes_program_input(words):
+    if may_commit(hide_search_data_words(command), cwd) or words is None or writes_program_input(words):
         return True
 
     # The words are the text after quote removal, so gi""t
     # com""mit reads as the git commit the shell runs.
-    if may_commit(hide_grep_data_words(" ".join(words)), cwd):
+    if may_commit(hide_search_data_words(" ".join(words)), cwd):
         return True
     has_moved = changes_directory(command, " ".join(words))
     moved_to = get_literal_cd_target(command, words) if has_moved else None
@@ -895,11 +895,11 @@ def is_possible_commit(command: str, cwd: str | None) -> bool:
     return any(names_commit_in_script(script, cwd, has_moved, place) for script, place in placements)
 
 
-def hide_grep_data_words(command: str) -> str:
+def hide_search_data_words(command: str) -> str:
     # A plain grep runs no program, so commit, env or export in
     # its words is data. Script text never gets this: perl reads
     # grep as code that can run anything.
-    return GREP_DATA_WORD.sub(" ", command) if is_plain_grep(command) else command
+    return GREP_DATA_WORD.sub(" ", command) if is_plain_search(command) else command
 
 
 def get_literal_cd_target(command: str, words: list[str]) -> str | None:

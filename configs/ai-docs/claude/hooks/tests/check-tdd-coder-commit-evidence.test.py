@@ -1199,9 +1199,9 @@ class TestGrepForTheWordCommit:
     @pytest.mark.parametrize("is_plain", [True, False], ids=["plain-grep", "not-plain-grep"])
     def test_should_hide_the_word_commit_only_when_the_text_reads_as_one_plain_grep(self, monkeypatch, is_plain):
         hook = load_hook_module()
-        monkeypatch.setattr(hook, "is_plain_grep", lambda text: is_plain)
+        monkeypatch.setattr(hook, "is_plain_search", lambda text: is_plain)
 
-        assert ("commit" in hook.hide_grep_data_words("git commit -m x")) is not is_plain
+        assert ("commit" in hook.hide_search_data_words("git commit -m x")) is not is_plain
 
     def test_should_deny_a_script_whose_text_is_one_grep_line_naming_commit(self, tmp_path):
         (tmp_path / "x.pl").write_text('grep { system "git commit -m x" } 1', encoding="utf-8")
