@@ -627,6 +627,33 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual(counts, learning_store.read_counts(self.counts_path))
         self.assertEqual([record], learning_store.read_learning_records(day_file))
 
+    def test_should_write_only_the_counts_file_s_fixed_keys_each_value_a_number_an_ISO_8601_UTC_time_or_an_opaque_id(self):
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+        changed = self.write_transcript("changed.jsonl")
+
+        def search_prs(repo, since):
+            return [{"url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
+                     "merged_sha": MERGED_SHA}]
+
+        def fetch_comment_pages(pr):
+            return [[human_comment(f"{pr['url']}#comment-0")]]
+
+        self.run_capture(
+            github, {changed: RECENT},
+            search_prs=search_prs, fetch_comment_pages=fetch_comment_pages)
+
+        saved = json.loads(self.counts_path.read_text())
+        self.assertTrue(saved)
+        for pr_id, record_counts in saved.items():
+            self.assertRegex(pr_id, learning_store.OPAQUE_ID_PATTERN)
+            self.assertLessEqual(set(record_counts), learning_store.COUNT_KEYS)
+            for value in record_counts.values():
+                is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+                is_time_or_id = isinstance(value, str) and (
+                    learning_store.UTC_TIME_PATTERN.fullmatch(value)
+                    or learning_store.OPAQUE_ID_PATTERN.fullmatch(value))
+                self.assertTrue(is_number or is_time_or_id, f"{value!r} is none of the allowed kinds")
+
     def test_should_give_each_escape_s_learning_record_the_proof_key_of_its_repo_and_thread_root_comment_id_and_catch_position_1_for_a_thread_root_comment_holding_one_bug(self):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
         changed = self.write_transcript("changed.jsonl")
