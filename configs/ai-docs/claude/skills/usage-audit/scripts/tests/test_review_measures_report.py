@@ -84,6 +84,14 @@ class PerPrRowTest(unittest.TestCase):
         self.assertIn("money $11.37 (no cap)", text)
         self.assertNotIn("BREACH", text)
 
+    def test_should_flag_a_breach_on_that_runs_pr_naming_the_skill_measure_value_and_cap(self):
+        text = report.render_report([_record([_run(developer_minutes=42)])], CAPS)
+
+        self.assertIn(
+            f"BREACH {PR_ID}: auto-review developer minutes 42 exceeds cap 30", text
+        )
+        self.assertNotIn("harness minutes 41 exceeds", text)
+
 
 if __name__ == "__main__":
     unittest.main()

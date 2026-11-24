@@ -82,6 +82,21 @@ def _run_line(run, run_caps):
     return f"  {run.skill}: " + ", ".join(parts)
 
 
+def _breach_lines(record, caps):
+    lines = []
+    for run in record.runs:
+        run_caps = caps.get(run.skill, {})
+        for field, label, _, _ in CAPPED_MEASURES:
+            value = getattr(run, field)
+            cap = run_caps.get(field)
+            if value is not None and cap is not None and value > cap:
+                lines.append(
+                    f"BREACH {record.pr_id}: {run.skill} {label}"
+                    f" {value:g} exceeds cap {cap:g}"
+                )
+    return lines
+
+
 def _pr_lines(record, caps):
     counts = ", ".join(
         _count_text(label, getattr(record, field))
@@ -91,7 +106,7 @@ def _pr_lines(record, caps):
     lines = [f"PR {record.pr_id} merged {merged_at}: {counts}"]
     for run in record.runs:
         lines.append(_run_line(run, caps.get(run.skill, {})))
-    return lines
+    return lines + _breach_lines(record, caps)
 
 
 def render_report(records, caps):
