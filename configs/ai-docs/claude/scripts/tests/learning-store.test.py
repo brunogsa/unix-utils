@@ -143,3 +143,27 @@ def test_should_fail_naming_its_path_and_change_no_stored_count_if_a_store_file_
         assert counts_path.read_text() in (PREVIOUS_COUNTS, UNPARSEABLE_TEXT)
 
 
+@pytest.mark.parametrize(
+    "counts",
+    [
+        {"repo": "https://github.com/org/example-repo/pull/101"},
+        {"repo": "feat-abc-sync"},
+        {"pr_number": 101},
+        {"comment": "please rename this variable"},
+        {"escapes": "2"},
+    ],
+    ids=["url value", "branch value", "pr number key", "comment text key", "string count"],
+)
+def test_should_fail_and_leave_the_counts_file_unchanged_if_the_committed_counts_file_would_hold_a_key_outside_its_fixed_set_or_a_value_that_is_not_a_number_an_iso_8601_utc_time_or_an_opaque_id(
+    tmp_path, counts
+):
+    seed_store(tmp_path)
+
+    with pytest.raises(learning_store.StoreError):
+        learning_store.capture(
+            folder=tmp_path, prs=[{"pr_url": NEW_PR["pr_url"], "counts": counts}]
+        )
+
+    assert (tmp_path / "counts.json").read_text() == PREVIOUS_COUNTS
+
+

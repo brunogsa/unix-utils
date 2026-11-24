@@ -11,6 +11,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -18,6 +19,9 @@ from pathlib import Path
 LOCK_FILE_NAME = ".store.lock"
 COUNTS_FILE_NAME = "counts.json"
 POINTERS_FILE_NAME = "pointers.jsonl"
+COUNT_KEYS = frozenset({"escapes", "merged_at", "lost", "repo"})
+OPAQUE_ID_PATTERN = re.compile(r"[0-9a-f]{12}")
+UTC_TIME_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z")
 
 
 class StoreError(Exception):
@@ -94,6 +98,32 @@ def read_pointers(path):
     return pointers
 
 
+def is_allowed_count_value(value):
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return True
+    return isinstance(value, str) and bool(
+        UTC_TIME_PATTERN.fullmatch(value) or OPAQUE_ID_PATTERN.fullmatch(value)
+    )
+
+
+def check_counts(path, counts):
+    """Fail unless every id is opaque and every record holds
+    only fixed keys with a number, UTC time or opaque id."""
+    for pr_id, record in counts.items():
+        if not OPAQUE_ID_PATTERN.fullmatch(pr_id) or not isinstance(record, dict):
+            raise StoreError(path, f"record {pr_id!r} is not an opaque id with a record")
+        for key, value in record.items():
+            if key not in COUNT_KEYS:
+                raise StoreError(path, f"key {key!r} is outside the fixed set")
+            if not is_allowed_count_value(value):
+                raise StoreError(
+                    path,
+                    f"value of {key!r} is not a number, an ISO-8601 UTC time or an opaque id",
+                )
+
+
 def id_for_pr(pr_url):
     """Stand-in id: 12 hex characters of an unkeyed URL hash."""
     digest = hashlib.sha256(pr_url.encode("utf-8")).hexdigest()
@@ -113,6 +143,7 @@ def capture(*, folder, prs):
         pr_id = id_for_pr(pr["pr_url"])
         counts.setdefault(pr_id, pr["counts"])
         pointers[pr_id] = {"id": pr_id, "pr_url": pr["pr_url"]}
+    check_counts(counts_path, counts)
     replace_locked(
         pointers_path=pointers_path,
         pointers_text="".join(json.dumps(pointers[key]) + "\n" for key in sorted(pointers)),
