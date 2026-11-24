@@ -585,6 +585,38 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(
             counts["pointers"], [retry_resends_accepted_order["url"]])
 
+    def test_should_count_a_backfilled_comment_on_a_PR_merged_before_the_outcome_naming_trace_shipped_as_APPLIED_only_when_its_signed_reply_opens_with_a_commit_URL_of_that_PR(self):
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+        pr_url = "https://github.com/example/repo/pull/163"
+        signature = "_via Claude Code (`address-pr-comments`)_"
+        null_id_drops_record = comment(
+            f"{pr_url}#discussion_r91", "2026-11-10T14:20:00Z",
+            matches_ai_finding=False, thread="thread-null-id")
+        retry_should_back_off = comment(
+            f"{pr_url}#discussion_r92", "2026-11-10T14:25:00Z",
+            matches_ai_finding=False, thread="thread-retry")
+        cache_never_expires = comment(
+            f"{pr_url}#discussion_r93", "2026-11-10T15:10:00Z",
+            matches_ai_finding=False, thread="thread-null-id")
+        replies = [
+            {"at": parse_ts("2026-11-10T15:00:00Z"),
+             "thread": "thread-null-id",
+             "body": f"Feito {pr_url}/commits/abc123\n\n{signature}"},
+            {"at": parse_ts("2026-11-10T15:05:00Z"),
+             "thread": "thread-retry",
+             "body": "A backoff already exists: the client retries "
+                     f"through {pr_url}/commits/def456\n\n{signature}"},
+        ]
+
+        counts = review_comment_catches.count_own_pr_comment_catches(
+            [null_id_drops_record, retry_should_back_off,
+             cache_never_expires],
+            replies, [review_said_done], MERGED_AT, pr_url=pr_url)
+
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(counts["pointers"], [null_id_drops_record["url"]])
+
 
 if __name__ == "__main__":
     unittest.main()

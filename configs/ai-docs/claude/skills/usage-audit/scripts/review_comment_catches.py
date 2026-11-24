@@ -12,6 +12,7 @@ NON_HUMAN_AUTHOR_KINDS = (AI_AUTHOR_KIND, BOT_AUTHOR_KIND)
 INVALID_OUTCOME = "INVALID"
 APPLIED_OUTCOME = "APPLIED"
 SKIPPED_OUTCOME = "SKIPPED"
+MAX_ACK_WORDS = 4
 PR_REVIEW_FOOTER = "gerado por IA, revisado pelo usuário"
 ADDRESS_SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments"
 AI_MARKS = (PR_REVIEW_FOOTER, ADDRESS_SKILL_SIGNATURE)
@@ -217,24 +218,60 @@ def is_counting_outcome(reply):
                 and reply.get("deferral", False)))
 
 
-def comments_with_counting_outcome(comments, replies):
+def first_signed_reply_after(comment, replies):
+    """The first signed address-pr-comments reply posted after
+    the comment on its inline thread.
+
+    A comment with no thread has none. A reply here is a dict
+    with thread, at and body."""
+    if comment.get("thread") is None:
+        return None
+    signed_after = [
+        reply for reply in replies
+        if reply.get("thread") == comment["thread"]
+        and reply["at"] > comment["at"]
+        and ADDRESS_SKILL_SIGNATURE in reply["body"]]
+    return min(signed_after, key=lambda reply: reply["at"], default=None)
+
+
+def opens_with_commit_url(reply, pr_url):
+    """True when the reply opens with a commit URL of the PR,
+    after an ack of at most four words."""
+    words = reply["body"].split()
+    url_positions = [position for position, word in enumerate(words)
+                     if word.startswith("http")]
+    return (bool(url_positions)
+            and url_positions[0] <= MAX_ACK_WORDS
+            and words[url_positions[0]].startswith(f"{pr_url}/commits/"))
+
+
+def counts_by_outcome(comment, replies, pr_url):
+    """A comment with a traced reply counts by that reply's
+    outcome. One with none is APPLIED only when the commit-URL
+    rule holds, which needs pr_url."""
+    traced = latest_traced_reply(comment, replies)
+    if traced is not None:
+        return is_counting_outcome(traced)
+    signed = first_signed_reply_after(comment, replies)
+    return (pr_url is not None and signed is not None
+            and opens_with_commit_url(signed, pr_url))
+
+
+def comments_with_counting_outcome(comments, replies, pr_url=None):
     """The own-PR comments whose finding ends in a counting
-    outcome, read from the latest reply whose trace names
-    each one."""
-    counted = []
-    for comment in comments:
-        reply = latest_traced_reply(comment, replies)
-        if reply is not None and is_counting_outcome(reply):
-            counted.append(comment)
-    return counted
+    outcome, read from the latest reply whose trace names each
+    one, else from the commit-URL rule."""
+    return [comment for comment in comments
+            if counts_by_outcome(comment, replies, pr_url)]
 
 
-def count_own_pr_comment_catches(comments, replies, runs, merged_at):
+def count_own_pr_comment_catches(comments, replies, runs, merged_at,
+                                 pr_url=None):
     """count_comment_catches over the developer's own PR,
     where a comment counts only once its finding's outcome
     does."""
     return count_comment_catches(
-        comments_with_counting_outcome(comments, replies),
+        comments_with_counting_outcome(comments, replies, pr_url),
         runs, merged_at)
 
 
