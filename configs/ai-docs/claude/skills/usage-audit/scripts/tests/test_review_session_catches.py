@@ -149,14 +149,18 @@ class ReviewSessionCatchesTest(unittest.TestCase):
                 + "\n" for at, text in records))
             outer_run = review_runs.find_run(transcript, "quality-gate")
 
+        outer_run_catches = [
+            catch(changes_behavior=True,
+                  at=parse_ts("2026-11-10T10:50:00Z")),
+            catch(changes_behavior=True,
+                  at=parse_ts("2026-11-10T11:30:00Z"))]
         counts = review_session_catches.count_catches(
-            [catch(changes_behavior=True,
-                   at=parse_ts("2026-11-10T10:50:00Z")),
-             catch(changes_behavior=True,
-                   at=parse_ts("2026-11-10T11:30:00Z"))],
-            [outer_run], MERGED_AT)
+            outer_run_catches, [outer_run], MERGED_AT)
+        no_review_run = review_session_catches.count_no_review_run(
+            outer_run_catches, [outer_run], MERGED_AT)
 
         self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(no_review_run, 0)
 
     def test_should_put_it_in_the_no_review_run_bucket_and_out_of_every_escape_rate_when_a_behavior_changing_catch_has_no_linked_review_run_that_said_done_before_it_on_its_pr(self):
         retry_resends_order = [catch(changes_behavior=True)]
