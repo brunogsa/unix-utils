@@ -8,6 +8,14 @@ Three entry points: a change the user asks for after the push, step 4 finding th
 - **Load the `doc-standards` skill before editing** -- this is the only prose the main session writes, so density cap, BLUF ordering, and collapse rules apply.
   - Steps 1-4 never need it: `pr-writer` and `pr-finalizer` each load it and own their own gates; step 4 only checks the artifact exists.
 
+- **Refresh the body's `## Unreviewed commits` section when it carries a `Reviewed commit:` line** -- keep that line's SHA as it is.
+  - List each commit `git log --format='%h %s' <that SHA>..HEAD` prints under it.
+  - Why: the push added commits no review has seen, and only a review run may move the stamp; a stamp you advance would mark them reviewed.
+
+  - A body with no such line gets no section, and a push never blocks the merge.
+
+  - Tell the guide step the same stamp and list, so the guide names the commit reviewed and lists the rest.
+
 - **Edit `pr_<slug>_pr<N>.final.md` only** -- the `.ideal.md` is deliberately left to drift once the PR exists.
   - Re-deriving the final body from it would discard the user's own edits, and nobody reads the ideal description after the push.
 
