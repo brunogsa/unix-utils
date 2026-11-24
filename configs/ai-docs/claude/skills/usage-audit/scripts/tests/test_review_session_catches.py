@@ -345,6 +345,21 @@ class ReviewSessionCatchesTest(unittest.TestCase):
         self.assertEqual(charges["unreviewed_code_bugs"], 0)
         self.assertEqual(charges["unclassified"], 2)
 
+    def test_should_record_a_missed_requirement_catch_as_unclassified_if_a_pr_has_no_spec_no_plan_and_no_source_stating_the_requirement(self):
+        skipped_records_comment = catch(
+            changes_behavior=False, has_requirement_source=False)
+        decided_escape = catch(changes_behavior=True)
+
+        counts = review_session_catches.count_catches(
+            [skipped_records_comment, decided_escape],
+            [reviewed_run()], MERGED_AT)
+
+        self.assertEqual(counts["unclassified"], 1)
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(counts["style_suggestions"], 0)
+        self.assertEqual(
+            counts["unclassified_catches"], [skipped_records_comment])
+
 
 if __name__ == "__main__":
     unittest.main()

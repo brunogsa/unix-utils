@@ -43,10 +43,23 @@ JUDGED_FIELDS = (
     "asks_new_requirement", "matches_ai_finding")
 
 
+def lacks_requirement_source(catch):
+    """A PR with no spec, no plan and no source stating its
+    requirements sets has_requirement_source False on its
+    catches (absent reads True). Such a catch that changes
+    no behavior can only be a missed requirement, which no
+    source can confirm or refute."""
+    return (not catch.get("has_requirement_source", True)
+            and not catch["changes_behavior"]
+            and not catch.get("asks_new_requirement", False))
+
+
 def is_undecided(catch):
     """A judged field set to None means the agent could not
-    decide it. An absent field reads as decided."""
-    return any(catch.get(field, False) is None for field in JUDGED_FIELDS)
+    decide it. An absent field reads as decided. A missed
+    requirement with no source stating it is also undecided."""
+    return (any(catch.get(field, False) is None for field in JUDGED_FIELDS)
+            or lacks_requirement_source(catch))
 
 
 def decided_catches(catches):
@@ -85,6 +98,7 @@ def count_catches(catches, runs, merged_at):
         "unfixed_escapes": len(unfixed_escapes),
         "style_suggestions": len(decided) - len(escapes),
         "unclassified": len(unclassified),
+        "unclassified_catches": unclassified,
     }
 
 
