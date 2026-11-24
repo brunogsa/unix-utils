@@ -134,3 +134,33 @@ def test_keeps_a_clone_directory_last_written_50_days_ago_that_holds_a_file_writ
     retention.prune_older_than(clones_folder, now=NOW)
 
     assert (active_clone / "README.md").exists()
+
+
+def age(path, days_old):
+    written_at = NOW.timestamp() - days_old * SECONDS_PER_DAY
+    os.utime(path, (written_at, written_at), follow_symlinks=False)
+
+
+def test_never_deletes_the_target_of_a_symlink_inside_a_pruned_folder_that_points_outside_it(tmp_path):
+    retention = load_retention()
+    clones_folder = tmp_path / "watch-pr" / "clones"
+    outside_file = write_file_aged(tmp_path / "outside", "keep-me.json", days_old=90)
+    outside_dir = outside_file.parent
+    age(outside_dir, 90)
+    stale_clone = write_clone_aged(clones_folder, "pr-101-clone", days_old=60)
+    folder_link = clones_folder / "link-to-outside-dir"
+    folder_link.symlink_to(outside_dir, target_is_directory=True)
+    age(folder_link, 90)
+    nested_dir_link = stale_clone / "nested-link-to-dir"
+    nested_file_link = stale_clone / "nested-link-to-file"
+    nested_dir_link.symlink_to(outside_dir, target_is_directory=True)
+    nested_file_link.symlink_to(outside_file)
+    age(nested_dir_link, 60)
+    age(nested_file_link, 60)
+    age(stale_clone, 60)
+
+    retention.prune_older_than(clones_folder, now=NOW)
+
+    assert not stale_clone.exists()
+    assert folder_link.is_symlink()
+    assert outside_file.read_text() == "runtime data\n"
