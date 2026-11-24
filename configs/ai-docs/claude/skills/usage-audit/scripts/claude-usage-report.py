@@ -21,6 +21,11 @@
 #   claude-usage-report.py --session SID --json
 #     One session id (never snapshots).
 #
+#   claude-usage-report.py --review-measures
+#       [--change-date YYYY-MM-DD]
+#     Run the review-measure capture, then print the review
+#     measures report from its stores (never snapshots).
+#
 # Reads every transcript under ~/.claude/projects and prices
 # each API response at Anthropic LIST prices (MODEL_PRICES
 # in usage_report_core.py).
@@ -79,6 +84,8 @@
 
 import argparse
 import glob
+import importlib
+import importlib.util
 import json
 import os
 import re
@@ -115,6 +122,12 @@ from usage_report_aggregate import (
     skill_halves)
 
 TRANSCRIPTS_ROOT = os.path.expanduser("~/.claude/projects")
+
+# The skills and agents folders whose frontmatter declares the
+# review caps.
+CLAUDE_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, "..", "..", ".."))
+REVIEW_CAPS_ROOTS = [
+    os.path.join(CLAUDE_DIR, "skills"), os.path.join(CLAUDE_DIR, "agents")]
 
 # realpath resolves the ~/.claude symlink so snapshots land in
 # the repo checkout.
@@ -696,6 +709,35 @@ def run_backfill(args, last_closed_day):
               f"figures as unverified until the cause is found.", file=sys.stderr)
 
 
+def load_capture_module():
+    """The capture runner, loaded by its dashed file path."""
+    spec = importlib.util.spec_from_file_location(
+        "capture_review_measures",
+        os.path.join(SCRIPT_DIR, "capture-review-measures.py"))
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load capture runner in {SCRIPT_DIR}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def run_review_measures(change_date, capture_module):
+    """Run the capture, then print the report from its stores.
+
+    A capture that could not read a source still gets its
+    report; the capture's exit code is returned for the caller.
+    """
+    report = importlib.import_module("review_measures_report")
+    stores = capture_module.default_stores()
+    exit_code = capture_module.main([], stores=stores)
+    inputs = report.read_stores(stores, REVIEW_CAPS_ROOTS)
+    change_day = None if change_date is None else change_date.isoformat()
+    print(report.render_report(
+        inputs.records, inputs.caps, inputs.pointers, change_day,
+        inputs.gaps), end="")
+    return exit_code
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Estimate Claude Code token spend from ~/.claude/projects transcripts "
@@ -716,7 +758,16 @@ def main():
                         help="aggregate one session id (its main transcript plus its "
                              "subagent runs), found under any ~/.claude/projects/*/ "
                              "directory; always emits JSON; never snapshots")
+    parser.add_argument("--review-measures", action="store_true",
+                        help="run the review-measure capture, then print the "
+                             "review-measures report; never snapshots")
+    parser.add_argument("--change-date", type=date.fromisoformat, metavar="YYYY-MM-DD",
+                        help="with --review-measures, also split rates and "
+                             "percentiles before and after this UTC date")
     args = parser.parse_args()
+
+    if args.review_measures:
+        sys.exit(run_review_measures(args.change_date, load_capture_module()))
 
     if not os.path.isdir(TRANSCRIPTS_ROOT):
         print(f"transcripts dir not found: {TRANSCRIPTS_ROOT}", file=sys.stderr)

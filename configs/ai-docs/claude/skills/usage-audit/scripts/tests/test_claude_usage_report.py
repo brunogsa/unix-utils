@@ -34,6 +34,7 @@ import time
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 SCRIPTS = Path(__file__).parent.parent
@@ -1939,6 +1940,70 @@ class TestSnapshotHidesSessionNames(unittest.TestCase):
             ("", self.TOOLING_TITLE),
             msg="a title is free text that can name the employer from "
                 "any repo, while ad-hoc output is never committed")
+
+
+class TestReviewMeasuresMode(unittest.TestCase):
+    """--review-measures runs the capture, then renders.
+
+    The capture is a fake handed in through load_capture_module,
+    so no test runs a real capture, reads ~/.claude or calls
+    GitHub.
+    """
+
+    STORED_ID = "3f9a1c2b4d5e"
+    CAPTURE_MESSAGE = "github:owner/repo could not be read; PRs not read: 41"
+
+    def test_should_run_the_capture_first_then_render_the_review_measures_report_from_the_stores(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stores = SimpleNamespace(
+                counts_path=Path(tmp) / "review-counts.json",
+                pointers_folder=Path(tmp) / "pointers",
+                run_values_folder=Path(tmp) / "run-values",
+            )
+            stores.pointers_folder.mkdir()
+            stores.run_values_folder.mkdir()
+            capture_argvs = []
+
+            def fake_capture_main(argv=None, *, stores):
+                # The capture creates the counts file, so a
+                # report rendered before it shows no PR.
+                capture_argvs.append(argv)
+                stores.counts_path.write_text(json.dumps({
+                    self.STORED_ID: {
+                        "escapes": 1,
+                        "no_review_run": 0,
+                        "merged_at": "2026-03-02T15:00:00Z",
+                        "lost": False,
+                        "repo": "owner/repo",
+                    }}))
+                print(self.CAPTURE_MESSAGE)
+                return 1
+
+            capture = SimpleNamespace(
+                default_stores=lambda: stores, main=fake_capture_main)
+            output = io.StringIO()
+            argv = ["claude-usage-report.py", "--review-measures"]
+            with mock.patch.object(cur, "load_capture_module", return_value=capture), \
+                 mock.patch.object(sys, "argv", argv), \
+                 contextlib.redirect_stdout(output):
+                with self.assertRaises(SystemExit) as ctx:
+                    cur.main()
+
+        printed = output.getvalue()
+        self.assertIn(f"PR {self.STORED_ID} merged 2026-03-02T15:00:00Z", printed)
+        self.assertIn("escapes 1,", printed)
+        self.assertLess(
+            printed.index(self.CAPTURE_MESSAGE),
+            printed.index(f"PR {self.STORED_ID}"),
+            msg="the capture's message prints before the report")
+        self.assertEqual(
+            capture_argvs, [[]],
+            msg="the capture parses its own empty argv, never this "
+                "script's flags")
+        self.assertEqual(
+            ctx.exception.code, 1,
+            msg="a capture failure still renders the report, then exits "
+                "with the capture's non-zero code")
 
 
 if __name__ == "__main__":
