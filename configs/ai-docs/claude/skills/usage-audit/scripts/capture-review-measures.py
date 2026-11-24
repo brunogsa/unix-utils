@@ -31,8 +31,8 @@ parse_ts = usage_report_core.parse_ts
 
 github_reader = importlib.import_module("github_reader")
 
-import review_comment_catches  # noqa: E402
-import review_runs  # noqa: E402
+review_comment_catches = importlib.import_module("review_comment_catches")
+review_runs = importlib.import_module("review_runs")
 
 # The GitHub readers live in github_reader.py; these names
 # stay reachable here for the scripts and tests that reach
