@@ -290,6 +290,24 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(invalid_by_skill, {"auto-review": 2})
         self.assertEqual(flagged, [invalid_with_nothing_below["url"]])
 
+    def test_should_count_two_escapes_when_one_comment_reports_two_bugs(self):
+        one_comment_url = "https://github.com/example/repo/pull/14#discussion_r24"
+        null_id_drops_the_record = comment(
+            one_comment_url, "2026-11-10T14:20:00Z",
+            finding_id="finding-2", catch_position=1)
+        retry_resends_accepted_order = comment(
+            one_comment_url, "2026-11-10T14:20:00Z",
+            finding_id="finding-2", catch_position=2)
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+
+        counts = review_comment_catches.count_comment_catches(
+            [null_id_drops_the_record, retry_resends_accepted_order],
+            [review_said_done], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 2)
+        self.assertEqual(counts["pointers"], [one_comment_url] * 2)
+
 
 if __name__ == "__main__":
     unittest.main()
