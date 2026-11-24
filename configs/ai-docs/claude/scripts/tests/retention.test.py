@@ -41,9 +41,9 @@ def test_deletes_a_watch_state_file_and_a_task_review_lock_last_written_46_days_
     retention = load_retention()
     watch_folder = tmp_path / "watch-pr" / "state"
     review_folder = tmp_path / "review" / "locks"
-    stale_watch_state = write_file_aged(watch_folder, "pr-2720.json", days_old=46)
-    stale_review_lock = write_file_aged(review_folder, "task-15.lock", days_old=46)
-    fresh_watch_clone_marker = write_file_aged(watch_folder, "pr-2719-clone.json", days_old=45)
+    stale_watch_state = write_file_aged(watch_folder, "pr-101.json", days_old=46)
+    stale_review_lock = write_file_aged(review_folder, "task-7.lock", days_old=46)
+    fresh_watch_clone_marker = write_file_aged(watch_folder, "pr-100-clone.json", days_old=45)
 
     retention.prune_older_than(watch_folder, now=NOW)
     retention.prune_older_than(review_folder, now=NOW)
@@ -60,7 +60,7 @@ def test_keeps_the_pointers_file_the_timestamp_file_and_the_secret_id_material_e
     pointers_file = write_file_aged(pointers_folder, "pointers.jsonl", days_old=60)
     timestamp_file = write_file_aged(pointers_folder, "last-success.json", days_old=60)
     secret_id_material = write_file_aged(pointers_folder, "hmac-secret", days_old=60)
-    stale_watch_state = write_file_aged(watch_folder, "pr-2720.json", days_old=60)
+    stale_watch_state = write_file_aged(watch_folder, "pr-101.json", days_old=60)
 
     retention.prune_older_than(watch_folder, now=NOW)
 
@@ -74,8 +74,8 @@ def test_keeps_the_saved_run_values_of_a_pr_open_for_60_days_until_that_prs_merg
     retention = load_retention()
     run_values_folder = tmp_path / "improve-from-user" / "run-values"
     review_folder = tmp_path / "review" / "locks"
-    open_pr_run_values = write_file_aged(run_values_folder, "pr-2720.json", days_old=60)
-    stale_review_lock = write_file_aged(review_folder, "task-15.lock", days_old=60)
+    open_pr_run_values = write_file_aged(run_values_folder, "pr-101.json", days_old=60)
+    stale_review_lock = write_file_aged(review_folder, "task-7.lock", days_old=60)
 
     retention.prune_older_than(review_folder, now=NOW)
 
