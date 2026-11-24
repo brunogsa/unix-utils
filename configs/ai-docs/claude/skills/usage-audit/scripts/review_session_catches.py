@@ -88,8 +88,11 @@ def count_catches(catches, runs, merged_at):
 
     Each catch carries the fields an agent judged elsewhere:
     changes_behavior, names_stated_requirement,
-    asks_new_requirement and matches_ai_finding. Only
-    is_fixed_only_in_later_pr may be absent (reads False).
+    asks_new_requirement and matches_ai_finding. Four may
+    be absent: matches_ai_finding (reads decided),
+    is_fixed_only_in_later_pr (reads False),
+    has_requirement_source (reads True) and code_pushed_at
+    (reads as code that predates every run).
     A judged field left None is undecided: that catch is
     unclassified, never an escape or a style suggestion.
     Only a catch made after a run said done and before the
