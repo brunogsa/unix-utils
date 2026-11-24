@@ -1,10 +1,9 @@
-"""The one write path every learning-store writer uses.
+"""The learning store's readers and writers.
 
-replace_locked swaps the pointers file, then the counts file,
-as one run's whole output. A lock keeps two runs from
-interleaving, and each file goes to a temp file beside it,
-is fsynced, then renamed, so a crash leaves the previous
-whole file in place.
+capture records each PR's counts and pointer under the store
+lock. Each file goes to a temp file beside it, is fsynced,
+then renamed, so a crash leaves the previous whole file in
+place.
 """
 
 import fcntl
