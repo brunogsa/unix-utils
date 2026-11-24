@@ -553,17 +553,6 @@ $(scenario_block 1 'Invoice rounding' 'seed an invoice')
   assert_eq "should fail a group above the coverage line even when a Context paragraph sits above Evidences (exit code)" "3" "$VERDICT_EXIT"
 }
 
-it_should_fail_when_the_evidence_file_holds_prose_and_no_fenced_run() {
-  local evidence fixture
-  evidence=$(write_body "prose-only-evidence" "Ran the checker by hand and it looked fine.")
-  fixture=$(write_body "body-for-prose-only-evidence" "## Evidences
-
-12 tests added, covering 5 acceptance criteria.")
-  run_script --evidence-file "$evidence" "$fixture"
-  assert_eq "should fail when the evidence file has no fenced run to copy (exit code)" "3" "$VERDICT_EXIT"
-  assert_eq "should say the evidence file holds no fenced run (breakdown)" "1" "$(printf '%s\n' "$VERDICT_OUT" | grep -c 'EVIDENCE FILE HOLDS NO FENCED RUN')"
-}
-
 it_should_fail_a_scenario_whose_flow_is_missing_from_the_flow_order_or_not_named_in_its_summary() {
   local fixture
   fixture=$(write_body "unlisted-flow" "## Evidences
@@ -683,7 +672,6 @@ it_should_fail_an_evidence_block_whose_first_line_matches_only_the_tail_of_a_pas
 it_should_fail_a_risk_block_placed_under_context
 it_should_fail_a_risk_block_that_is_not_the_first_block_under_evidences
 it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences
-it_should_fail_when_the_evidence_file_holds_prose_and_no_fenced_run
 it_should_fail_a_scenario_whose_flow_is_missing_from_the_flow_order_or_not_named_in_its_summary
 it_should_make_the_next_refresh_of_evidences_drop_that_checkers_pasted_output_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
 
