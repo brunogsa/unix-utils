@@ -38,7 +38,10 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
 
   - Why: the clone is in `/tmp`, so the review never touches the developer's tree or branch.
 
-- Run `/quality-gate --report-only` with the clone as CWD, `--base-ref` set to the PR's `baseRefName` from `pr.json`, and `--issue <ref>` when given.
+- Run `git -C <work dir>/repo fetch --unshallow origin "+refs/heads/<baseRefName>:refs/remotes/origin/<baseRefName>"`, with `<baseRefName>` from `pr.json`, before starting `/quality-gate`.
+  - Why: the shallow clone is single-branch, so a PR against a non-default branch has no base ref, and depth 50 can hide the merge base of an older branch.
+
+- Run `/quality-gate --report-only` with the clone as CWD, `--base-ref` set to `origin/<baseRefName>`, and `--issue <ref>` when given.
   - The verdict file lands in the clone, `<work dir>/repo/verdict_quality-gate_<branch>_<ts>.md`; print its path.
 
   - Why: quality-gate writes its verdict to CWD, and the clone is the CWD that keeps the developer's tree clean.
