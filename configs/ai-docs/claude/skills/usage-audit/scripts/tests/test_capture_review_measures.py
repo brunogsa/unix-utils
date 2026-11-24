@@ -84,6 +84,20 @@ def human_comment(url, comment_id=2001):
     }
 
 
+def identity_classifier(*, pr, pages):
+    """The classifier for fixtures whose comments are already
+    judged: it returns the pages as they are."""
+    return pages
+
+
+def undecided(comment):
+    """The comment as GitHub reads it before any classifier
+    ran: every judged field None."""
+    return {**comment, "code_pushed_at": None, "changes_behavior": None,
+            "names_stated_requirement": None, "asks_new_requirement": None,
+            "finding_outcome": None}
+
+
 def transcript_record(role, clock, content):
     return {"type": role, "timestamp": f"2026-11-22T{clock}:00Z",
             "message": {"role": role, "content": content}}
@@ -157,8 +171,9 @@ class CaptureRunnerTest(unittest.TestCase):
         """Run the capture over the fakes; the dict maps each
         transcript to when it last changed. overrides may hold
         repos, now, is_headroom_go, runs_for_pr, or
-        fetch_comment_pages and search_prs to replace the fake
-        GitHub's readers."""
+        fetch_comment_pages, search_prs and classify_comments to
+        replace the fake GitHub's readers; classify_comments
+        defaults to identity_classifier."""
         self.transcript_reads = []
 
         def changed_transcripts(since):
@@ -188,7 +203,9 @@ class CaptureRunnerTest(unittest.TestCase):
                 runs_for_pr=overrides.get("runs_for_pr", lambda pr: [done_run()]),
                 changed_transcripts=changed_transcripts,
                 runs_in_transcript=runs_in_transcript,
-                is_headroom_go=overrides.get("is_headroom_go", lambda: True)),
+                is_headroom_go=overrides.get("is_headroom_go", lambda: True),
+                classify_comments=overrides.get(
+                    "classify_comments", identity_classifier)),
             now=overrides.get("now", NOW))
 
     def test_should_read_only_the_activity_since_each_source_s_last_success_count_every_event_in_it_and_never_hold_up_a_session_start_whatever_starts_a_capture(self):
@@ -904,6 +921,57 @@ class CaptureRunnerTest(unittest.TestCase):
             input="".join(f"{path}\n" for path in checked_paths),
             capture_output=True, text=True, check=False)
         self.assertEqual(checked_paths, sorted(check_ignore.stdout.splitlines()))
+
+
+    def test_should_fail_every_GitHub_repo_source_with_no_PR_count_and_an_unchanged_last_success_but_still_read_the_transcripts_when_no_comment_classifier_is_configured(self):
+        github_source = capture.github_source(REPO)
+        four_days_ago = NOW - timedelta(days=4)
+        capture.write_last_success(self.pointers_folder, {
+            github_source: four_days_ago, capture.TRANSCRIPTS_SOURCE: four_days_ago})
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT}, comments_by_number={7: 2})
+        changed = self.write_transcript("changed.jsonl")
+
+        unclassified_run = self.run_capture(
+            github, {changed: RECENT}, classify_comments=None)
+
+        self.assertEqual(1, unclassified_run.exit_code)
+        self.assertEqual(
+            [capture.SourceFailure(source=github_source, pr_urls=[],
+                                   reason="no comment classifier is configured")],
+            unclassified_run.failures)
+        self.assertIn("no comment classifier is configured", unclassified_run.message)
+        self.assertEqual({}, learning_store.read_counts(self.counts_path))
+        self.assertEqual(
+            {github_source: four_days_ago, capture.TRANSCRIPTS_SOURCE: NOW},
+            capture.read_last_success(self.pointers_folder))
+        self.assertEqual([changed], self.transcript_reads)
+        [saved_run] = review_runs.pr_record(self.run_values_folder, pr_url(7))
+        self.assertEqual(18, saved_run["developer_minutes"])
+
+    def test_should_count_the_escapes_among_the_comments_the_classifier_judged_when_GitHub_returned_every_comment_undecided(self):
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT}, comments_by_number={7: 2})
+        classified_pr_urls = []
+
+        def fetch_undecided_pages(pr):
+            return [[undecided(comment) for comment in page]
+                    for page in github.fetch_comment_pages(pr)]
+
+        def classify_every_comment_as_a_behavior_bug(*, pr, pages):
+            classified_pr_urls.append(pr["url"])
+            return [[{**comment, "changes_behavior": True,
+                      "names_stated_requirement": False,
+                      "asks_new_requirement": False}
+                     for comment in page] for page in pages]
+
+        self.run_capture(
+            github, {}, fetch_comment_pages=fetch_undecided_pages,
+            classify_comments=classify_every_comment_as_a_behavior_bug)
+
+        self.assertEqual([pr_url(7)], classified_pr_urls)
+        [pr_counts] = learning_store.read_counts(self.counts_path).values()
+        self.assertEqual(2, pr_counts["escapes"])
 
 
 DEVELOPER_LOGIN = "dev-login"

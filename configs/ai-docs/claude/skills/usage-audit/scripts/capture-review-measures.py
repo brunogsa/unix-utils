@@ -49,7 +49,12 @@ GITHUB_BOT_USER_TYPE = "Bot"
 TEAMMATE_AUTHOR_KIND = "teammate"
 HEADROOM_SCRIPT_NAME = "check-machine-headroom.sh"
 
-SourceFailure = namedtuple("SourceFailure", "source pr_urls")
+NO_CLASSIFIER_REASON = "no comment classifier is configured"
+
+# reason is None unless the source failed for a cause other than
+# an unreadable read, such as a missing classifier.
+SourceFailure = namedtuple(
+    "SourceFailure", "source pr_urls reason", defaults=(None,))
 
 
 class SourceUnreadable(Exception):
@@ -73,6 +78,8 @@ class CaptureResult:
     @property
     def message(self):
         failure_lines = [
+            f"{failure.source} could not be read: {failure.reason}"
+            if failure.reason else
             f"{failure.source} could not be read; PRs not read: "
             + ", ".join(failure.pr_urls)
             for failure in self.failures]
@@ -118,11 +125,16 @@ def machine_has_headroom():
 # The first five take (repo, since), (pr), (pr), (since) and
 # (path), in the order the fields are named; is_headroom_go
 # takes nothing.
+#
+# classify_comments takes (pr, pages) and returns the pages with
+# the judged fields filled; None means no classifier is
+# configured, and every GitHub source fails.
 Readers = namedtuple(
     "Readers",
     "search_prs fetch_comment_pages runs_for_pr "
-    "changed_transcripts runs_in_transcript is_headroom_go",
-    defaults=(machine_has_headroom,))
+    "changed_transcripts runs_in_transcript is_headroom_go "
+    "classify_comments",
+    defaults=(machine_has_headroom, None))
 
 
 def github_get(*, runner, path, sleep=time.sleep):
@@ -208,9 +220,10 @@ def search_prs(*, repo, since, runner, login):
 
 def comment_as_read(comment, *, is_review_comment):
     """A GitHub comment in the shape the counters read. Every
-    judged field is None, which reads as undecided: no agent
-    classifier exists yet, so a comment counts as unclassified,
-    never as an escape and never as a 0."""
+    judged field is None, which reads as undecided until a
+    classifier fills them. A capture with no classifier fails
+    its GitHub sources instead of counting these comments, so
+    an undecided comment never reaches the store as a 0."""
     author_kind = (review_comment_catches.BOT_AUTHOR_KIND
                    if comment["user"]["type"] == GITHUB_BOT_USER_TYPE
                    else TEAMMATE_AUTHOR_KIND)
@@ -346,11 +359,12 @@ def escape_learnings(*, pr, pages, escape_urls):
     return learnings
 
 
-def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr):
+def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
+                     classify_comments):
     """The PR as the store records it: its human-comment
-    escapes, counted over every page of its comments, and the
-    learning record of each."""
-    pages = fetch_comment_pages(pr=pr)
+    escapes, counted over every page of its comments once the
+    classifier judged them, and the learning record of each."""
+    pages = classify_comments(pr=pr, pages=fetch_comment_pages(pr=pr))
     counted = review_comment_catches.count_comment_pages(
         pages, runs_for_pr(pr=pr), pr["merged_at"])
     if counted is None:
@@ -379,7 +393,8 @@ def count_repo_prs(*, repo, since, readers):
         try:
             counted_prs.append(count_pr_escapes(
                 pr=pr, fetch_comment_pages=readers.fetch_comment_pages,
-                runs_for_pr=readers.runs_for_pr))
+                runs_for_pr=readers.runs_for_pr,
+                classify_comments=readers.classify_comments))
         except SourceUnreadable:
             unreadable_urls.append(pr["url"])
     return counted_prs, unreadable_urls
@@ -446,6 +461,9 @@ def run_capture(*, repos, stores, readers, now=None):
     failures = []
     for repo in repos:
         source = github_source(repo)
+        if readers.classify_comments is None:
+            failures.append(SourceFailure(source, [], NO_CLASSIFIER_REASON))
+            continue
         repo_prs, unreadable_urls = count_repo_prs(
             repo=repo, since=last_success.get(source), readers=readers)
         counted_prs.extend(repo_prs)
