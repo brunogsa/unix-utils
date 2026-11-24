@@ -378,5 +378,24 @@ class AskUserQuestionWaitTest(unittest.TestCase):
         self.assertEqual(33, minutes.harness)
 
 
+class JudgedEndFlaggedTest(unittest.TestCase):
+    def test_should_have_the_agent_judge_the_runs_final_turn_and_flag_the_run_no_done_marker_if_a_review_runs_transcript_lacks_the_done_marker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = write_transcript(folder, "session.jsonl", [
+                user_message("10:00", "/quality-gate"),
+                assistant_message("10:10", "first pass"),
+                user_message("10:15", "check the retry path too"),
+                assistant_message("10:40", "gate report, no marker"),
+            ])
+            review_runs.capture_run_values(folder, PR_URL, [{
+                "transcript": str(transcript), "skill": "quality-gate",
+                "start": parse_ts(at("10:00")), "end": parse_ts(at("10:40"))}])
+            [saved_run] = review_runs.pr_record(folder, PR_URL)
+        self.assertTrue(saved_run["no_done_marker"])
+        self.assertEqual(parse_ts(at("10:40")), saved_run["end"])
+        self.assertEqual(5, saved_run["developer_minutes"])
+        self.assertEqual(35, saved_run["harness_minutes"])
+
+
 if __name__ == "__main__":
     unittest.main()
