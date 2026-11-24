@@ -574,9 +574,11 @@ def read_stores(stores, caps_roots):
     and renders "unavailable". The saved run values carry no
     money, so money is "unavailable" too.
 
-    No store holds the unlinked runs, the oldest transcript date
-    or the INVALID ship date, so they stay None: unlinked runs
-    render "unavailable" and the two date rules do not apply.
+    Each record's min_author_date is its counts value
+    min_author_at, and the oldest transcript date is the
+    baseline file's. No store holds the unlinked runs or the
+    INVALID ship date, so they stay None: unlinked runs render
+    "unavailable" and the INVALID date rule does not apply.
     """
     counts = learning_store.read_counts(stores.counts_path)
     pointers = _read_pointers_or_none(stores.pointers_folder)
@@ -597,19 +599,22 @@ def read_stores(stores, caps_roots):
                 no_review_run=stored.get("no_review_run"),
                 runs=_saved_runs(run_values, pr_url),
                 lost=stored.get("lost"),
+                min_author_date=stored.get("min_author_at"),
             )
         )
     last_success = _capture_module().read_last_success(stores.pointers_folder)
     collected_caps = skill_caps.collect_caps(caps_roots)
+    baseline = review_baseline.read_baseline(
+        review_baseline.baseline_path(stores.counts_path)
+    )
     return StoreInputs(
         records,
         _read_report_caps(collected_caps),
         pointers,
         Gaps(
+            oldest_transcript=(baseline or {}).get(review_baseline.DATE_KEY),
             last_success=last_success,
-            baseline=review_baseline.read_baseline(
-                review_baseline.baseline_path(stores.counts_path)
-            ),
+            baseline=baseline,
             cap_runs=review_baseline.cap_run_counts(
                 collected_caps, CAP_KEY_FIELDS
             ),

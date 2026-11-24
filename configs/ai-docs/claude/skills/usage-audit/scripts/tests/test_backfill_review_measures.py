@@ -25,6 +25,7 @@ from unittest import mock
 SCRIPTS = Path(__file__).parent.parent
 sys.path.insert(0, str(SCRIPTS))
 
+review_baseline = __import__("review_baseline")
 review_runs = __import__("review_runs")
 learning_store = review_runs.learning_store()
 
@@ -240,6 +241,39 @@ class BaselineReportTest(BackfillFixture):
             "harness minutes p90 20 (no cap)",
             self.baseline_line(after_cap, "auto-review"))
         self.assertNotIn("BREACH", after_cap)
+
+    def test_should_fill_each_PR_record_s_min_author_date_and_the_oldest_transcript_s_date_from_the_stores(self):
+        early_url = f"https://github.com/{REPO}/pull/31"
+        on_date_url = f"https://github.com/{REPO}/pull/32"
+        early_id, on_date_id = "3f9a1c2b4d5e", "7b8c9d0e1f2a"
+        counts = {
+            early_id: {"escapes": 0, "merged_at": "2026-10-30T12:00:00Z",
+                       "min_author_at": "2026-10-17T08:00:00Z"},
+            on_date_id: {"escapes": 0, "merged_at": "2026-10-30T12:00:00Z",
+                         "min_author_at": "2026-10-20T00:00:00Z"}}
+        self.stores.counts_path.write_text(json.dumps(counts))
+        (self.stores.pointers_folder / "pointers.jsonl").write_text(
+            "".join(json.dumps({"id": pr_id, "pr_url": url}) + "\n"
+                    for pr_id, url in ((early_id, early_url), (on_date_id, on_date_url))))
+        run = {"skill": "auto-review", "start": "2026-10-22T09:00:00Z",
+               "end": "2026-10-22T10:00:00Z", "developer_minutes": 12,
+               "harness_minutes": HARNESS_MINUTES}
+        (self.stores.run_values_folder / review_runs.RUN_VALUES_FILE_NAME).write_text(
+            json.dumps({url: {"session-1.jsonl:auto-review": run}
+                        for url in (early_url, on_date_url)}))
+        review_baseline.write_baseline(
+            self.baseline_path, oldest_date="2026-10-20",
+            skills=review_baseline.skill_baselines({}, capture.REVIEW_SKILLS, backfill.p90_minutes))
+
+        inputs, text = self.render()
+
+        early_block = text.split(f"PR {early_url}")[1].split("\nPR ")[0]
+        on_date_block = text.split(f"PR {on_date_url}")[1].split("\nPR ")[0]
+        self.assertEqual("2026-10-20", inputs.gaps.oldest_transcript)
+        for measure in ("developer minutes", "harness minutes", "money"):
+            self.assertIn(f"{measure} unavailable", early_block)
+        self.assertIn("developer minutes 12", on_date_block)
+        self.assertIn(f"harness minutes {HARNESS_MINUTES}", on_date_block)
 
 
 if __name__ == "__main__":
