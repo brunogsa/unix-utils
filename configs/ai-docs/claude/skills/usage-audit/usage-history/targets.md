@@ -38,6 +38,37 @@ This is the composite ceiling for one PR that runs the full spec-through-review 
 
 A task that skips brainstorm (already scoped) or skips review (no PR yet) targets a smaller subset of the table above, not a fraction of $54.
 
+## Minutes caps for the review skills
+
+The real 90-day backfill has not run yet, so no cap value exists to record. The caps land in each review skill's frontmatter, not in this file, because this file keeps only the rationale and the PR roll-up.
+
+Run the backfill once:
+
+```bash
+configs/ai-docs/claude/skills/usage-audit/scripts/backfill-review-measures.py
+```
+
+- It exits 0 only when every source was read.
+  - It then writes `usage-history/review-baseline.json`: the oldest transcript's date (written once, then kept) and, per review skill, the 90th-percentile developer minutes, the 90th-percentile harness minutes and the direct-run count.
+
+- A non-zero exit writes no baseline: fix the source it names and run it again.
+
+Then read the baseline lines with `claude-usage-report.py --review-measures`, the same command `usage-audit`'s `SKILL.md` uses.
+
+Pick each cap by hand from those lines:
+
+- Pick a whole number of minutes from the skill's 90th percentile.
+
+- Commit it as `cap-developer-minutes` or `cap-harness-minutes` in that skill's frontmatter, with the run count it was picked from in `cap-developer-minutes-runs` or `cap-harness-minutes-runs`.
+
+- A skill with 0 direct runs in the backfill declares no minutes cap.
+
+- With fewer than 10 direct runs, the report shows the run count beside the percentile; a cap picked from so few runs is weaker evidence.
+
+- Until a cap is committed, the report shows "no cap".
+
+Every saved run currently counts as a direct run, because no inner-leg mark exists yet.
+
 ## Who reads this
 
 - **`usage-audit`** compares a day's `by_skill`/`by_skill_marginal` cost-per-load against the matching row here, during Step 5.
