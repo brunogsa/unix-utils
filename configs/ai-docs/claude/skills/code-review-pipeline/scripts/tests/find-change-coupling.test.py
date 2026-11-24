@@ -149,3 +149,13 @@ def test_should_raise_no_finding_for_a_partner_that_was_deleted_before_the_base(
     assert result.returncode == 0, result.stderr
     assert PRICES_SCHEMA not in result.stdout
     assert "no findings" in result.stdout
+
+
+def test_should_fail_with_the_git_error_when_the_base_ref_does_not_exist(tmp_path):
+    repo = _repo_with_co_changed_pair(tmp_path)
+
+    result = _run(repo, "no-such-ref")
+
+    assert result.returncode == 2
+    assert "no-such-ref" in result.stderr
+    assert result.stdout == ""
