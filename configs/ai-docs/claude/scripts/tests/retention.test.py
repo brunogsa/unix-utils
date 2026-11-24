@@ -51,3 +51,20 @@ def test_deletes_a_watch_state_file_and_a_task_review_lock_last_written_46_days_
     assert not stale_watch_state.exists()
     assert not stale_review_lock.exists()
     assert fresh_watch_clone_marker.exists()
+
+
+def test_keeps_the_pointers_file_the_timestamp_file_and_the_secret_id_material_each_last_written_60_days_ago(tmp_path):
+    retention = load_retention()
+    pointers_folder = tmp_path / "usage-audit" / "review-pointers"
+    watch_folder = tmp_path / "watch-pr" / "state"
+    pointers_file = write_file_aged(pointers_folder, "pointers.jsonl", days_old=60)
+    timestamp_file = write_file_aged(pointers_folder, "last-success.json", days_old=60)
+    secret_id_material = write_file_aged(pointers_folder, "hmac-secret", days_old=60)
+    stale_watch_state = write_file_aged(watch_folder, "pr-2720.json", days_old=60)
+
+    retention.prune_older_than(watch_folder, now=NOW)
+
+    assert not stale_watch_state.exists()
+    assert pointers_file.exists()
+    assert timestamp_file.exists()
+    assert secret_id_material.exists()
