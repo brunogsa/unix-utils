@@ -58,6 +58,19 @@ class CaptureStalenessHookTest(unittest.TestCase):
         [warning] = result.stdout.splitlines()
         self.assertIn(WORK_REPO_SOURCE, warning)
 
+    def test_should_warn_at_session_start_naming_a_second_repo_s_GitHub_source_that_has_never_been_read_successfully_while_a_recent_source_gets_no_warning(self):
+        second_repo_source = "github:example-org/second-repo"
+        self.write_last_success({
+            second_repo_source: None,
+            WORK_REPO_SOURCE: stamp(NOW - timedelta(hours=1))})
+
+        result = self.run_hook()
+
+        self.assertEqual(0, result.returncode)
+        [warning] = result.stdout.splitlines()
+        self.assertIn(second_repo_source, warning)
+        self.assertIn("never", warning)
+
     def test_should_not_warn_when_the_work_repo_s_GitHub_source_last_succeeded_exactly_3_days_ago(self):
         last_success = NOW - timedelta(days=STALE_DAYS)
         self.write_last_success({WORK_REPO_SOURCE: stamp(last_success)})

@@ -50,10 +50,17 @@ def stale_warnings(capture):
     now = current_time(capture)
     last_success = capture.read_last_success(pointers_folder)
     return [
-        f"Capture source {source} is stale: last successful read "
-        f"{read_at:%Y-%m-%d %H:%M}Z is over {STALE_AFTER.days} days old"
+        stale_warning(source, read_at)
         for source, read_at in sorted(last_success.items())
-        if now - read_at > STALE_AFTER]
+        if read_at is None or now - read_at > STALE_AFTER]
+
+
+def stale_warning(source, read_at):
+    if read_at is None:
+        return (f"Capture source {source} has never been read "
+                "successfully since its first capture")
+    return (f"Capture source {source} is stale: last successful read "
+            f"{read_at:%Y-%m-%d %H:%M}Z is over {STALE_AFTER.days} days old")
 
 
 def main():

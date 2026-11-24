@@ -141,21 +141,24 @@ def github_source(repo):
 
 def read_last_success(pointers_folder):
     """Each source's last successful read, as {source: UTC
-    datetime}. A source never read has no entry."""
+    datetime}. A source whose reads have all failed maps to
+    None; a source the capture never tried has no entry."""
     path = Path(pointers_folder) / LAST_SUCCESS_FILE_NAME
     text = review_runs.learning_store().read_text_or_empty(path)
     saved = json.loads(text) if text else {}
     return {
-        source: datetime.strptime(read_at, UTC_TIME_FORMAT).replace(
-            tzinfo=timezone.utc)
+        source: None if read_at is None else datetime.strptime(
+            read_at, UTC_TIME_FORMAT).replace(tzinfo=timezone.utc)
         for source, read_at in saved.items()}
 
 
 def write_last_success(pointers_folder, last_success):
-    """Replace the timestamp file with {source: UTC time}."""
+    """Replace the timestamp file with {source: UTC time}; a
+    source with no success yet is saved as null."""
     path = Path(pointers_folder) / LAST_SUCCESS_FILE_NAME
     saved = {
-        source: read_at.astimezone(timezone.utc).strftime(UTC_TIME_FORMAT)
+        source: None if read_at is None else read_at.astimezone(
+            timezone.utc).strftime(UTC_TIME_FORMAT)
         for source, read_at in last_success.items()}
     review_runs.learning_store().replace_whole_file(
         path, json.dumps(saved, sort_keys=True) + "\n")
@@ -330,9 +333,14 @@ def run_capture(*, repos, stores, readers, now=None):
             last_read_at=last_success.get(TRANSCRIPTS_SOURCE), now=now)
     read_sources = [github_source(repo) for repo in repos]
     read_sources.append(TRANSCRIPTS_SOURCE)
+    never_read_sources = [
+        github_source(repo) for repo in repos
+        if github_source(repo) in failed_sources
+        and github_source(repo) not in last_success]
     write_last_success(
         stores.pointers_folder,
-        {**last_success, **dict.fromkeys(
+        {**dict.fromkeys(never_read_sources), **last_success,
+         **dict.fromkeys(
             [source for source in read_sources
              if source not in failed_sources], now)})
     result = CaptureResult(failures=failures, warnings=capture_warnings)

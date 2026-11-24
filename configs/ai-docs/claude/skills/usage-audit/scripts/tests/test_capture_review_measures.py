@@ -399,6 +399,32 @@ class CaptureRunnerTest(unittest.TestCase):
         last_success = capture.read_last_success(self.pointers_folder)
         self.assertEqual(three_days_two_hours_ago, last_success[github_source])
 
+    def test_should_record_a_second_repo_s_GitHub_source_that_failed_since_its_first_capture_as_never_read_while_keeping_the_other_sources_last_success(self):
+        second_repo = "example-org/second-repo"
+        second_source = capture.github_source(second_repo)
+        first_source = capture.github_source(REPO)
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT},
+            comments_by_number={7: 2})
+        changed = self.write_transcript("changed.jsonl")
+
+        def search_prs(repo, since):
+            if repo == second_repo:
+                raise capture.SourceUnreadable("GitHub authentication failed")
+            return github.search_prs(repo=repo, since=since)
+
+        self.run_capture(
+            github, {changed: RECENT}, repos=(REPO, second_repo),
+            search_prs=search_prs)
+
+        saved = json.loads(
+            (self.pointers_folder / "last-success.json").read_text())
+        self.assertIsNone(saved[second_source])
+        self.assertEqual(
+            {second_source: None, first_source: NOW,
+             capture.TRANSCRIPTS_SOURCE: NOW},
+            capture.read_last_success(self.pointers_folder))
+
     def test_should_count_it_as_unreadable_and_still_capture_the_other_repos_if_one_repo_returns_a_GitHub_404(self):
         archived_repo = "example/archived"
         archived_source = capture.github_source(archived_repo)
