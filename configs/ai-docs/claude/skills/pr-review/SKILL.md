@@ -113,7 +113,8 @@ It posts its own collapsed PT-BR guide as a new PR comment, one snapshot per hea
 
 - Run it here, never inside the engine's legs: the skill dispatches its own writer and verifier subagents and needs this session's clone of the PR's repo.
 
-- No `--metrics`: the guide picks up the fresh `verdict_quality-gate_*.md` in CWD on its own, and the engine's `metrics` leg already measured.
+- No `--metrics`: the engine's `metrics` leg already measured, and the guide starts before the verdict exists, so it reads no verdict file from this run.
+  - Why: the verdict lands in the clone, not this session's CWD, where the guide would otherwise pick up an older verdict left in the developer's tree.
 
 Print the guide comment's URL after the review URL.
 
