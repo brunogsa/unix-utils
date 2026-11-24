@@ -308,6 +308,24 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counts["escapes"], 2)
         self.assertEqual(counts["pointers"], [one_comment_url] * 2)
 
+    def test_should_still_count_the_invalid_suggestion_for_the_run_that_raised_it_when_address_ai_comments_marks_a_finding_INVALID_and_then_strips_its_markers(self):
+        review_finding_marked_invalid = comment(
+            "https://github.com/example/repo/pull/15#discussion_r25",
+            "2026-11-10T14:20:00Z", author_kind="ai",
+            run_skill="auto-review", finding_outcome="INVALID",
+            evidence="src/sync/record.ts:18", marker_stripped=True)
+        developer_instruction_marked_invalid = comment(
+            "https://github.com/example/repo/pull/15#discussion_r26",
+            "2026-11-10T14:21:00Z", author_kind="developer",
+            run_skill=None, finding_outcome="INVALID",
+            evidence="src/sync/record.ts:18", marker_stripped=True)
+
+        invalid_by_skill = review_comment_catches.count_invalid_suggestions([
+            review_finding_marked_invalid,
+            developer_instruction_marked_invalid])
+
+        self.assertEqual(invalid_by_skill, {"auto-review": 1})
+
 
 if __name__ == "__main__":
     unittest.main()
