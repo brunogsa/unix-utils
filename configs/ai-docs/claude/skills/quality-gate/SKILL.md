@@ -166,6 +166,7 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 
 - `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the `--issue` ref when given, the intent sources' text, and `<SESSION_ID>` pushed in.
   - Spawn it N times per "Run count by tier", once the rating has set N, each run its own agent.
+  - Only the first run gathers Wave 1's repo-wide checks; later runs reuse its output files, the way `Metrics: off` already skips a second metrics run.
 
 - **Scope the test-sdd leg** (plan resolved, no `--tasks`): main runs `git branch --show-current` as its own call, then `~/.claude/scripts/get-plan-tasks-for-branch.py <plan> <branch>` with the branch name written literally.
   - **Non-empty output** → pass it as the leg's `--tasks`.
