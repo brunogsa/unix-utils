@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # check-pr-evidence - Check that every manual-evidence
 # scenario in a PR body pastes an artifact rather than a
-# claim about one.
+# claim about one, and that any option asked for finds its
+# structure in the Evidences section.
 #
 # A narrated scenario ("ran four collection shapes against
 # the ERP and read back each response") asserts an outcome
 # no reviewer can check. A pasted request/response, log
 # tail or screenshot can be checked; this is that gate.
 #
-# Why it keys off the anchors, not the section heading:
-# this skill writes PR bodies in the team's primary
-# language, so `## Evidences` is often `## Evidências`.
+# Why the base scenario check keys off the anchors, not the
+# section heading: this skill writes PR bodies in the team's
+# primary language, so `## Evidences` is often
+# `## Evidências`.
+#
+# The option checks do read the Evidences section, matching
+# its heading by the `## Evid` prefix.
 #
 # The `<a id="scenario-N"></a>` anchor is mandated verbatim
 # by references/pr-template.md, and is the same in every
@@ -72,8 +77,10 @@
 #
 # - 0, every scenario carries a dated artifact.
 # - 1, bad usage / file not found (message on stderr).
+#
 # - 2, every artifact present, one or more dates missing.
-# - 3, a scenario has no artifact, or a link dangles.
+# - 3, a scenario has no artifact, a link dangles, or an
+#   option's structure check failed (BAD STRUCTURE).
 #
 # Examples:
 #   check-pr-evidence.sh pr_<slug>_pr<N>.ideal.md
