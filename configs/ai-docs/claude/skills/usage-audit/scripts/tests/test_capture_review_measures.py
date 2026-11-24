@@ -11,7 +11,9 @@ Usage:
   ./run-tests.py <path to this file>
 """
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -1116,6 +1118,67 @@ class CaptureRunnerTest(unittest.TestCase):
         # PR 11: a failed comment page leaves no count at all.
         failed_id = learning_store.id_for_pr(pr_url(11), secret)
         self.assertNotIn(failed_id, counts)
+
+    def read_repo_names(self, repos_text):
+        """Run main over a repo list holding repos_text and
+        fake stores and readers; returns (exit code, stdout,
+        the repos searched, the transcripts read)."""
+        repos_path = self.pointers_folder / "review-repos.txt"
+        repos_path.write_text(repos_text)
+        return self.run_main(repos_path)
+
+    def run_main(self, repos_path):
+        searched = []
+        transcripts_read = []
+        transcript = self.write_transcript("main.jsonl")
+
+        def search_prs(repo, since):
+            searched.append(repo)
+            if repo == "example/unreadable":
+                raise capture.SourceUnreadable("GitHub answered 502")
+            return []
+
+        def changed_transcripts(since):
+            transcripts_read.append(transcript)
+            return [transcript]
+
+        readers = capture.Readers(
+            search_prs=search_prs, fetch_comment_pages=lambda pr: [],
+            changed_transcripts=changed_transcripts,
+            runs_in_transcript=lambda path, prs: [],
+            is_headroom_go=lambda: True, classify_comments=identity_classifier)
+        stores = capture.Stores(
+            counts_path=self.counts_path, pointers_folder=self.pointers_folder,
+            run_values_folder=self.run_values_folder,
+            learning_folder=self.learning_folder)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = capture.main(
+                [], stores=stores, readers=readers, repos_path=repos_path, now=NOW)
+        return exit_code, stdout.getvalue(), searched, transcripts_read
+
+    def test_should_run_the_capture_from_the_command_line_over_the_repos_listed_in_review_pointers_review_repos_txt(self):
+        exit_code, output, searched, _ = self.read_repo_names(
+            "# repos to read\n\nexample/repo\n   \nexample/unreadable\n")
+
+        self.assertEqual(["example/repo", "example/unreadable"], searched)
+        self.assertEqual(1, exit_code)
+        self.assertIn("github:example/unreadable could not be read", output)
+        self.assertNotIn("github:example/repo could not be read", output)
+
+        exit_code, output, _, _ = self.read_repo_names("example/repo\n")
+
+        self.assertEqual((0, ""), (exit_code, output))
+
+    def test_should_warn_naming_the_path_and_still_read_transcripts_with_zero_repos_when_the_repo_list_is_missing(self):
+        missing_path = self.pointers_folder / "review-repos.txt"
+
+        exit_code, output, searched, transcripts_read = self.run_main(missing_path)
+
+        self.assertEqual(0, exit_code)
+        self.assertEqual([], searched)
+        self.assertEqual(1, len(transcripts_read))
+        self.assertIn(str(missing_path), output)
 
 
 DEVELOPER_LOGIN = "dev-login"

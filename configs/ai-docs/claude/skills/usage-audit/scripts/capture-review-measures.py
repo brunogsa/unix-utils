@@ -2,13 +2,15 @@
 capture-review-measures.py - the review-measure capture runner.
 
 Usage:
-  run_capture(repos=..., counts_path=..., pointers_folder=...)
+  capture-review-measures.py
+  capture-review-measures.py --help
 
 stdin: none
-stdout: none
-exit: not a command yet; run_capture returns a CaptureResult
+stdout: one line per source not read or problem absorbed
+exit: 0 when every source was read, 1 when one was not
 """
 
+import argparse
 import importlib
 import itertools
 import json
@@ -51,6 +53,7 @@ GITHUB_SEARCH_RESULT_CAP = 1000
 GITHUB_BOT_USER_TYPE = "Bot"
 TEAMMATE_AUTHOR_KIND = "teammate"
 HEADROOM_SCRIPT_NAME = "check-machine-headroom.sh"
+REPO_LIST_FILE_NAME = "review-repos.txt"
 DEFAULT_PROJECTS_FOLDER = Path.home() / ".claude" / "projects"
 REVIEW_SKILLS = (
     "auto-review", "pr-review", "code-review-pipeline", "quality-gate",
@@ -777,3 +780,54 @@ def run_capture(*, repos, stores, readers, now=None):
     if failures or capture_warnings:
         append_capture_log(learning_folder, result.message, now)
     return result
+
+
+def read_repo_list(path):
+    """The owner/name lines of the repo list at path, skipping
+    blank and # lines; None when the file is missing."""
+    try:
+        lines = Path(path).read_text().splitlines()
+    except FileNotFoundError:
+        return None
+    stripped = [line.strip() for line in lines]
+    return [line for line in stripped
+            if line and not line.startswith("#")]
+
+
+def default_readers():
+    """The real GitHub readers, with no comment classifier."""
+    github = github_readers()
+    return Readers(
+        search_prs=github.search_prs,
+        fetch_comment_pages=github.fetch_comment_pages,
+        fetch_review_submit=github.fetch_review_submit)
+
+
+def main(argv=None, *, stores=None, readers=None, repos_path=None,
+         now=None):
+    """Run the capture over the repos the repo list names and
+    print what could not be read; returns the exit code. The
+    keyword arguments are for tests; each defaults to the real
+    store, readers, list and clock."""
+    argparse.ArgumentParser(description=__doc__).parse_args(argv)
+    stores = stores or default_stores()
+    repos_path = repos_path or (
+        Path(stores.pointers_folder) / REPO_LIST_FILE_NAME)
+    repos = read_repo_list(repos_path)
+    lines = []
+    if repos is None:
+        lines.append(f"warning: no repo list at {repos_path}; "
+                     "reading transcripts only")
+        repos = []
+    result = run_capture(
+        repos=repos, stores=stores, readers=readers or default_readers(),
+        now=now)
+    lines.append(result.message)
+    output = "\n".join(line for line in lines if line)
+    if output:
+        print(output)
+    return result.exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
