@@ -146,6 +146,8 @@ Its prompt names these, all by absolute path or literal value:
 
   - Why: a reader of the guide must see which commits no review has covered.
 
+- the stored tier and the trimmed concern text or "no concern text", for the read list built per [`references/read-list.md`](references/read-list.md); read it now;
+
 - `<work_dir>/stack.md`, or "not stacked";
 
 - the metrics path, or "no metrics";

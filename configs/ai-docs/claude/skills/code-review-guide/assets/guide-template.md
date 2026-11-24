@@ -98,6 +98,14 @@ Snapshot gerado sobre o commit [`{SHORT_SHA}`]({COMMIT_URL}).
 
 - {READ_FROM} ([{FILE}:{LINE}]({BLOB}/{PATH}#L{LINE})).
 
+<!-- READ LIST: built per references/read-list.md; omit it on a Low PR with nothing to mark unread. READ_NOTE: the unread remainder, or that no changed file matched the concern text. -->
+
+**Leitura recomendada.** {READ_NOTE}
+
+- [{FILE}:{LINE}]({BLOB}/{PATH}#L{LINE}): {READ_REASON}
+
+<!-- END READ LIST -->
+
 ## ⏱ Camada 2 · fluxos: comportamento pelos testes, depois o diagrama {EST2}
 
 <!-- FEATURE FLAGS BLOCK: only when the changed code reads a flag; one bullet per flag. -->

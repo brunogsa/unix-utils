@@ -60,6 +60,12 @@ For the writer subagent: the rules the template and the example do not show.
 - **Entrypoints.** Name the real entry points: controller route, consumer, cron, CLI.
   - When the PR adds none, say so and name the class and methods to start reading from.
 
+## Leitura recomendada
+
+- Build the block from `read-list.md`, next to this file, with the tier and concern text the orchestrator passed. Omit it on a Low PR with no Human attention entry.
+
+- Write one bullet per listed file, as a `{file}:{line}` link, with a one-sentence PT-BR reason.
+
 ## Camada 2: tests
 
 - List each test once, in the first flow that runs it. A later flow reusing that code gets the template's back-reference sentence.
