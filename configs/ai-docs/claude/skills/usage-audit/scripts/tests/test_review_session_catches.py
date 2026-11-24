@@ -254,6 +254,34 @@ class ReviewSessionCatchesTest(unittest.TestCase):
         self.assertEqual(pr_counts["escapes"], 1)
         self.assertEqual(no_review_run, 0)
 
+    def test_should_judge_it_only_against_that_skills_runs_that_said_done_before_it_when_a_catch_comes_while_a_later_run_of_the_same_skill_is_in_progress(self):
+        first_run = done_run("2026-11-10T09:30:00Z", "2026-11-10T10:00:00Z")
+        second_run_in_progress = done_run(
+            "2026-11-10T11:00:00Z", "2026-11-10T11:30:00Z")
+        bug_in_code_pushed_after_run_1 = catch(
+            changes_behavior=True, at=parse_ts("2026-11-10T11:15:00Z"),
+            code_pushed_at=parse_ts("2026-11-10T10:30:00Z"))
+        both_runs = {"auto-review": [first_run, second_run_in_progress]}
+        run_1_alone = {"auto-review": [first_run]}
+
+        counts_with_run_2 = review_session_catches.count_catches_by_skill(
+            [bug_in_code_pushed_after_run_1], both_runs, MERGED_AT)
+        counts_without_run_2 = review_session_catches.count_catches_by_skill(
+            [bug_in_code_pushed_after_run_1], run_1_alone, MERGED_AT)
+
+        self.assertEqual(counts_with_run_2, counts_without_run_2)
+        self.assertEqual(counts_with_run_2["auto-review"]["escapes"], 0)
+        self.assertEqual(
+            review_session_catches.count_unreviewed_code_bugs(
+                [bug_in_code_pushed_after_run_1],
+                both_runs["auto-review"], MERGED_AT),
+            1)
+        self.assertEqual(
+            review_session_catches.count_no_review_run(
+                [bug_in_code_pushed_after_run_1],
+                both_runs["auto-review"], MERGED_AT),
+            0)
+
 
 if __name__ == "__main__":
     unittest.main()
