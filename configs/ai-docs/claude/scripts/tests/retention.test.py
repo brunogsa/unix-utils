@@ -164,3 +164,24 @@ def test_never_deletes_the_target_of_a_symlink_inside_a_pruned_folder_that_point
     assert not stale_clone.exists()
     assert folder_link.is_symlink()
     assert outside_file.read_text() == "runtime data\n"
+
+
+def test_reports_a_file_it_cannot_delete_and_still_finishes_the_owning_skills_run(tmp_path, monkeypatch):
+    retention = load_retention()
+    state_folder = tmp_path / "watch-pr" / "state"
+    stuck_state = write_file_aged(state_folder, "pr-101.json", days_old=60)
+    later_state = write_file_aged(state_folder, "pr-102.json", days_old=60)
+    real_remove = os.remove
+
+    def remove_failing_for_pr_101(path, *args, **kwargs):
+        if os.path.basename(path) == "pr-101.json":
+            raise PermissionError(13, "Permission denied", path)
+        real_remove(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "remove", remove_failing_for_pr_101)
+
+    failures = retention.prune_older_than(state_folder, now=NOW)
+
+    assert [path for path, _error in failures] == [str(stuck_state)]
+    assert stuck_state.exists()
+    assert not later_state.exists()

@@ -30,19 +30,28 @@ def prune_older_than(folder, now=None):
     written more than RETENTION_DAYS before now (default: the
     current time). A directory's last write is the newest write
     anywhere inside it, and it is deleted whole. Never follows a
-    symlink.
+    symlink. A delete that raises OSError is collected, not
+    raised, so one stuck entry never stops the run; returns the
+    list of (path, OSError) for the deletes that failed.
     """
     now = now or datetime.now(timezone.utc)
     cutoff = (now - timedelta(days=RETENTION_DAYS)).timestamp()
+    failures = []
     with os.scandir(folder) as entries:
         for entry in entries:
-            if entry.is_dir(follow_symlinks=False):
-                is_stale = newest_write_inside(entry.path) < cutoff
-                delete = shutil.rmtree
-            elif entry.is_file(follow_symlinks=False):
-                is_stale = entry.stat(follow_symlinks=False).st_mtime < cutoff
-                delete = os.remove
-            else:
-                continue
-            if is_stale:
-                delete(entry.path)
+            try:
+                delete_if_stale(entry, cutoff)
+            except OSError as error:
+                failures.append((entry.path, error))
+    return failures
+
+
+def delete_if_stale(entry, cutoff):
+    """Delete one folder entry when its last write is before the
+    cutoff timestamp. A symlink is skipped, never followed."""
+    if entry.is_dir(follow_symlinks=False):
+        if newest_write_inside(entry.path) < cutoff:
+            shutil.rmtree(entry.path)
+    elif entry.is_file(follow_symlinks=False):
+        if entry.stat(follow_symlinks=False).st_mtime < cutoff:
+            os.remove(entry.path)
