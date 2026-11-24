@@ -30,7 +30,7 @@ The marks outlive the session, so the user can see where time goes across runs.
 ## Usage
 
 ```
-/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--auto-solve | --report-only]
+/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--runs <n>] [--auto-solve | --report-only]
 ```
 
 - `spec` / `plan` - paths in either order, recognised by their `spec_`/`plan_` filename prefix. Omit either to discover it in CWD.
@@ -39,6 +39,22 @@ The marks outlive the session, so the user can see where time goes across runs.
   - Omitted, §3 derives the ids from the plan's PR entry for the current branch.
 
 - `--base-ref <ref>` - review from this ref instead of `origin/HEAD` (branch, tag, or SHA).
+
+- `--runs <n>` - how many times the defect-hunting legs run, instead of the tier default in "Run count by tier".
+  - `<n>` is an integer from 1 to 3, never clamped.
+    - Anything else (`-1`, `0`, `4`, `2.5`, `two`) exits non-zero with an error naming the allowed range 1-3.
+
+    - It does so before any leg starts.
+
+  - The developer's own command may go below the tier default.
+
+  - An unattended caller's value below the tier default is rejected once the rating sets the default, before any defect-hunting run starts.
+    - The legs already running stop, with no retry and no leg-failure finding.
+
+    - The run exits non-zero with a verdict naming the passed count and the tier default.
+
+- Any flag this list does not name exits non-zero with an error before any leg starts.
+  - A flag the skill does not know is never dropped silently, since the developer would believe it took effect.
 
 - `--auto-solve` - skip the interview; a judge rules each `refactor`, `auto-review`, `metrics` and `scout` finding Fix or Skip, and every Fix applies.
 
@@ -50,6 +66,25 @@ The marks outlive the session, so the user can see where time goes across runs.
 See [`references/more-examples.md`](references/more-examples.md) for example invocations, only when the flags above leave a case unclear.
 
 The branch's risk tier comes from the `review-risk` skill, the one tier source. Rate with it over the whole branch diff and any concern text the developer passed, and store the tier with the reviewed commit's stamp. Never invent a tier here.
+
+## Run count by tier
+
+The defect-hunting legs are the eight lens legs (correctness and security among them) plus bug hunt, all run by the `auto-review` leg. They run N times, and every other leg runs once per review.
+
+The `--runs` flag sets N; without it the tier sets N and the depth below:
+
+| Tier | N | Evidence the review requires | Files `code-review-guide` lists |
+|---|---|---|---|
+| Low | 1 | CI's badges count for the checkers CI runs; any other checker is pasted verbatim | none |
+| Medium | 2 | one real run of the changed path, pasted verbatim | at most 2 |
+| High | 3 | a prod-like E2E run of every scenario, external services mocked | at most 4 |
+
+- The defect-hunting legs wait for the rating, since it sets N. The legs that run once start without waiting.
+
+- Each run is its own fresh invocation of the pipeline. The run count never reaches `code-review-pipeline`.
+
+- A branch with no PR still gets the verdict: it holds the findings and no read list, and that is not a failure and raises no finding.
+  - The read list belongs to `code-review-guide`, which needs a PR number.
 
 ## 1. Ask about auto-solve - first, before anything else
 
@@ -105,6 +140,7 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 - `agent(subAgent=code-reviewer, title=Refactor-lens review)` - invokes and executes the `refactor` skill with `<BASE_REF>` as its `--base-ref`.
 
 - `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths and `<SESSION_ID>` pushed in.
+  - Spawn it N times per "Run count by tier", once the rating has set N, each run its own agent.
 
 - **Scope the test-sdd leg** (plan resolved, no `--tasks`): main runs `git branch --show-current` as its own call, then `~/.claude/scripts/get-plan-tasks-for-branch.py <plan> <branch>` with the branch name written literally.
   - **Non-empty output** → pass it as the leg's `--tasks`.
@@ -145,7 +181,14 @@ Record the source paths and the merged path in CWD. Run `git branch --show-curre
 Count findings fence-aware, since a finding may quote a `### 1.` line in a fence: ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^### [0-9]+\. /' <file> | wc -l``.
 - Run it on each source, and on `<tooling>` for k (0 with none): the `tooling_metrics_*.md` beside the rendered verdict, numbered as it numbers its deferred, tooling-ask and exception entries.
 
-Dispatch ONE `code-reviewer` (fresh context, foreground) with exactly those source paths (never a glob), k, `<RUN_DIR>/merged-findings.md`, and [`references/merge-review-verdicts.md`](references/merge-review-verdicts.md). It writes only that file, numbered from k+1.
+Dispatch ONE `code-reviewer` (fresh context, foreground) with exactly those source paths (never a glob), k, N, `<RUN_DIR>/merged-findings.md`, and [`references/merge-review-verdicts.md`](references/merge-review-verdicts.md). It writes only that file, numbered from k+1.
+
+When N is above 1, each run's `auto-review` file is a source, and the merge agent also gets this rule:
+- It matches defect-hunting findings across runs by defect, never by line or wording, so one bug reported at two lines is one finding and two defects at one line stay two.
+
+- It records on each such finding `found by <m> of <N> runs`, where m is how many runs found it,, in the verdict and the inline comments.
+
+- It shows no count for a finding from a leg that runs once, such as `metrics`, and none when N is 1.
 
 Then assemble: `cat <tooling> <RUN_DIR>/merged-findings.md | ~/.claude/scripts/write-atomically.py <merged path>`, so the human reads only tooling problems above `## Findings`.
 
