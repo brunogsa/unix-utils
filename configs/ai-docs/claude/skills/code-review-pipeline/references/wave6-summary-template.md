@@ -24,6 +24,8 @@ Dropped findings (one line each, for validation):
 
 Totals: <y> false positives, <z> off-diff dropped.
 
+Focus matched: yes|no|none
+
 Resolved (one line per removed over-limit function, local mode with measured metrics):
   resolved: <function> (<path>), last <metric> <value>
 
@@ -33,6 +35,8 @@ Skipped files (not reviewed):
 
 Open <pr-url>/files to filter and submit.
 ```
+
+`Focus matched` is `none` when no focus was given, `yes` when a changed file matched it, and `no` otherwise.
 
 Both drop lists are read from disk, not from memory: `$work_dir/wave3-drop-log.txt`
 and `$work_dir/wave4-drop-log.txt`. A compaction between Wave 3 and here costs

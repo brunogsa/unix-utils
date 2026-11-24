@@ -9,6 +9,8 @@ Dispatch, in one message, in the background, one `agent(subAgent=code-reviewer, 
 - the resolved preamble placeholders: `diff_path`, `changed_files_path`, `commentable_lines_path`, `repo_root`, `mode`.
   - The `pr_context` file paths: `pr.json`, `commit-messages.txt`, `issue-context.md` when non-empty; the spec and plan paths in local mode.
 
+- the `Focus` concern text, or `none` when no focus was given, as the preamble's `focus` placeholder.
+
 - the single rubric path `references/specialists/<name>.md`, with the instruction to read `references/common-preamble.md` first, invoke `code-standards`, and honor the preamble's lazy triggers;
 - the output path `$work_dir/wave2-lens-<name>.json`, holding the JSON array (an empty array when the lens finds nothing);
 - the return contract: one line - output path and finding count - never the findings themselves.

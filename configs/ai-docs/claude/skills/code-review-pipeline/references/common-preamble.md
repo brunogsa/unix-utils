@@ -28,6 +28,7 @@ from the diff; pull full files only when you need broader context to decide.
   under {repo_root}. Don't read files preemptively - only when you need more.
 - **Commentable-line set**: {commentable_lines_path} (format: `path:line`
   per `+` line).
+- **Focus**: {focus} - concern text from the developer; `none` means no focus. Weigh changed code it touches first, without lowering the confidence gate.
 - **Commit messages**: branch-level commit messages describing intent.
 - **PR/branch context**: {pr_context}
   (GH: PR title+body + optional issue-tracker snippet from Jira or Linear. LOCAL: the spec + the plan.)
