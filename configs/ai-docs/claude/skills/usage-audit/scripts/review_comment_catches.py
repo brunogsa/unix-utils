@@ -3,11 +3,37 @@
 import review_session_catches
 
 
+AI_AUTHOR_KIND = "ai"
+INVALID_OUTCOME = "INVALID"
+
+
+def is_human_comment(comment):
+    return comment["author_kind"] != AI_AUTHOR_KIND
+
+
 def is_escaping_comment(comment, runs, merged_at):
-    return (review_session_catches.is_caught_after_review(
+    return (is_human_comment(comment)
+            and review_session_catches.is_caught_after_review(
                 comment, runs, merged_at)
             and not review_session_catches.is_undecided(comment)
             and review_session_catches.is_escape(comment))
+
+
+def count_invalid_suggestions(findings):
+    """Invalid suggestions per review skill on a PR.
+
+    Each finding is a comment dict plus run_skill, the review
+    skill that owns the run that raised it. Only an AI finding
+    an address skill's judge ended INVALID counts: a human
+    comment's INVALID record, or a finding with no outcome,
+    counts nowhere."""
+    invalid_by_skill = {}
+    for finding in findings:
+        if (not is_human_comment(finding)
+                and finding["finding_outcome"] == INVALID_OUTCOME):
+            skill = finding["run_skill"]
+            invalid_by_skill[skill] = invalid_by_skill.get(skill, 0) + 1
+    return invalid_by_skill
 
 
 def count_comment_catches(comments, runs, merged_at):

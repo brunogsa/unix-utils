@@ -89,6 +89,32 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(
             counts["pointers"], [null_due_date_crashes_sync["url"]])
 
+    def test_should_count_one_invalid_suggestion_for_the_review_skill_that_owns_the_run_on_that_PR_when_an_address_skill_s_LLM_judge_marks_an_AI_finding_INVALID_why_with_evidence_below_it(self):
+        retry_loop_never_ends = comment(
+            "https://github.com/example/repo/pull/4#discussion_r4",
+            "2026-11-10T14:20:00Z", author_kind="ai",
+            run_skill="auto-review", finding_outcome="INVALID",
+            evidence="src/sync/retry.ts:42")
+        teammate_comment_judged_invalid = comment(
+            "https://github.com/example/repo/pull/4#discussion_r5",
+            "2026-11-10T14:30:00Z", run_skill="auto-review",
+            finding_outcome="INVALID")
+        footed_comment_declined_without_auto_solve = comment(
+            "https://github.com/example/repo/pull/4#discussion_r6",
+            "2026-11-10T14:40:00Z", author_kind="ai",
+            run_skill="pr-review", finding_outcome=None)
+        auto_review_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+
+        invalid_by_skill = review_comment_catches.count_invalid_suggestions([
+            retry_loop_never_ends, teammate_comment_judged_invalid,
+            footed_comment_declined_without_auto_solve])
+        counts = review_comment_catches.count_comment_catches(
+            [retry_loop_never_ends], [auto_review_done], MERGED_AT)
+
+        self.assertEqual(invalid_by_skill, {"auto-review": 1})
+        self.assertEqual(counts["escapes"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
