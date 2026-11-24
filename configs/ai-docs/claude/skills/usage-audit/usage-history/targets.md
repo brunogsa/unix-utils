@@ -1,6 +1,6 @@
 # Per-Skill Cost Targets
 
-The one place a per-skill-invocation dollar ceiling is recorded. `usage-audit` and `audit-session` both read this file rather than each keeping their own copy - see "Who reads this" below.
+The rationale behind each per-skill-invocation dollar ceiling. This table is rationale only: `usage-audit` and `audit-session` read each ceiling as `cap-usd` from the skill's frontmatter through `skill_caps.py`, so editing a row here changes no check - see "Who reads this" below.
 
 ## Where these numbers come from
 
@@ -40,7 +40,7 @@ A task that skips brainstorm (already scoped) or skips review (no PR yet) target
 
 ## Minutes caps for the review skills
 
-The real 90-day backfill has not run yet, so no cap value exists to record. The caps land in each review skill's frontmatter, not in this file, because this file keeps only the rationale and the PR roll-up.
+The caps land in each review skill's frontmatter, not in this file, because this file keeps only the rationale and the PR roll-up.
 
 Run the backfill once:
 
@@ -67,13 +67,15 @@ Pick each cap by hand from those lines:
 
 - Until a cap is committed, the report shows "no cap".
 
-Every saved run currently counts as a direct run, because no inner-leg mark exists yet.
+A saved run with no inner-leg mark counts as a direct run.
 
 ## Who reads this
 
-- **`usage-audit`** compares a day's `by_skill`/`by_skill_marginal` cost-per-load against the matching row here, during Step 5.
-  - It can open a new experiment when a skill's actual cost per load diverges from its target.
+This file is rationale only: no money check reads a dollar row here. Both skills read `cap-usd` from skill frontmatter through `skill_caps.py`.
 
-- **`audit-session`**'s S2 (money) shard compares the audited session's per-skill-invocation spend against these targets, and S5 (recommendations) can flag a specific invocation that ran over.
+- **`usage-audit`** compares a day's `by_skill`/`by_skill_marginal` cost-per-load against the `cap-usd` that `skill_caps.py` returns, during Step 5.
+  - It can open a new experiment when a skill's actual cost per load diverges from its cap.
 
-Neither skill copies these numbers inline - both read this file directly, so a target changes in exactly one place.
+- **`audit-session`**'s S2 (money) shard does the same for the audited session's per-skill-invocation spend, and S5 (recommendations) can flag a specific invocation that ran over.
+
+A cap changes in the skill's frontmatter; a row here changes only the rationale.
