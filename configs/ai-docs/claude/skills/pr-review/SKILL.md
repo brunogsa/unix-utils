@@ -24,9 +24,12 @@ Without `--issue`, the pipeline's Wave 1 extracts every Jira and Linear referenc
 Run the two guards, prepare the clone, then run `/quality-gate --report-only` in this session.
 
 - Run both guards in `~/.claude/skills/code-review-pipeline/references/wave0-github-guards.md` first, before starting quality-gate or the guide: the closed/merged guard, then the prior-review guard.
-  - Stop on either one's stop condition, printing the message that file names (`abort: PR <state>` or `abort: prior review detected`), and start nothing else.
+  - Stop on the closed/merged guard's stop condition, printing its `abort: PR <state>` message, and start nothing else.
 
-  - Why: without them a closed PR, or one a run already reviewed, gets a second full review and duplicate comments.
+  - A prior review is no longer a stop: the prior-review guard's match means this run is a re-review, so print `prior review detected, running a re-review` and go on.
+    - Why: a PR gets new commits after its first review, and aborting would leave them unreviewed.
+
+  - Why: without the closed/merged guard a closed PR gets a full review, and the re-review rules below keep a reviewed PR from getting duplicate comments.
 
 - Prepare the PR's clone as the github mode of `~/.claude/skills/code-review-pipeline/references/wave1-context-prep.md` does.
   - That gives the work dir `/tmp/pr-review-<pr number>/` with its `pr.json` and `commentable-lines.txt`, and the clone at `<work dir>/repo` on the PR's head commit.
@@ -39,6 +42,13 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
   - The verdict file lands in the clone, `<work dir>/repo/verdict_quality-gate_<branch>_<ts>.md`; print its path.
 
   - Why: quality-gate writes its verdict to CWD, and the clone is the CWD that keeps the developer's tree clean.
+
+- On a re-review, `/quality-gate` reviews only the diff since the previous stamp, per its `references/re-review.md`.
+  - The stamp comes from the previous verdict file in the clone, and the PR description is never written by this skill.
+
+  - Every inline comment and the guide name the new head as the reviewed commit.
+
+  - When `/quality-gate` prints that the head is already reviewed, post no comment and no second guide, and stop after printing that line.
 
 - `--report-only` means that run applies nothing: no fix commits, no `test-sdd` writes, no evidence file and no interview.
   - Why: the findings are for the PR's author to judge, and a review run that edits the branch changes what it reviews.
@@ -63,6 +73,16 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
 - Inside the lock, fetch the PR's existing review comments and skip each finding whose comment is already there.
   - Why: a second concurrent run, or a rerun after a dropped network, would otherwise post the same comment twice.
 
+- When a prior review of this pipeline is still PENDING, add this run's comments to that pending review instead of creating a second one, and never delete it.
+  - Why: GitHub keeps one pending review per author, so a second create fails and drops this batch, while a delete would drop the first one.
+
+- Record in the verdict, per finding, whether its comment was posted.
+  - A finding the previous verdict records as posted is never posted again, even when the developer deleted its comment.
+
+  - A finding recorded as not posted is posted by this run when its line is in `commentable-lines.txt`, and otherwise stays in the verdict.
+
+  - Why: a deleted comment is the developer's decision, while an unposted finding was never theirs to judge.
+
 - When a GitHub write fails (403, network drop, unauthenticated `gh`), still write the verdict, and add one Important finding naming each failed write.
   - The run then exits non-zero, and the verdict records per finding whether its inline comment was posted.
 
@@ -76,7 +96,7 @@ Start `/code-review-guide <pr-url>` in this session, with no `--metrics`, in the
 
 It posts its own collapsed PT-BR guide as a new PR comment, one snapshot per head commit, and prints that comment's URL.
 
-- Skip it when either guard in "Execution" stopped the run, since the PR is then closed, merged or already reviewed.
+- Skip it when the closed/merged guard in "Execution" stopped the run, or a re-review found the head already reviewed.
   - A repeat would only add a second snapshot of the same commit.
 
 - Run it here, never inside the engine's legs: the skill dispatches its own writer and verifier subagents and needs this session's clone of the PR's repo.
