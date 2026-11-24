@@ -239,5 +239,18 @@ class UnparseableLastLineTest(unittest.TestCase):
                 self.assertEqual(12, minutes.developer)
 
 
+class LegMarkerBeforeOwnerMarkerTest(unittest.TestCase):
+    def test_should_not_end_the_run_at_the_legs_marker_when_a_leg_skills_done_marker_comes_before_the_owning_skills_marker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("10:00", "/quality-gate"),
+                assistant_message("10:30", "leg report\n<!-- claude-done: metrics-review -->"),
+                assistant_message("11:00", "gate report\n<!-- claude-done: quality-gate -->"),
+            ])
+            run = review_runs.find_run(path, "quality-gate")
+        self.assertEqual(parse_ts(at("10:00")), run.start)
+        self.assertEqual(parse_ts(at("11:00")), run.end)
+
+
 if __name__ == "__main__":
     unittest.main()
