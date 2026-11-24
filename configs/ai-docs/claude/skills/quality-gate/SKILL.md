@@ -185,6 +185,16 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 
   - Exit 3 means the repo has no usable git history. Report it as `change-coupling leg: no usable git history`, never as a clean pass.
 
+- `agent(subAgent=code-reviewer, title=CLAUDE.md compliance check)` - follows [`claude-md-compliance-leg.md`](../code-review-pipeline/references/claude-md-compliance-leg.md), with `<RUN_DIR>` and `<BASE_REF>` pushed in.
+  - Its findings are report-only.
+
+  - A `[Pre-Existing]` finding never enters the apply list.
+
+- `agent(subAgent=code-reviewer, title=Verification-evidence check)` - follows [`verification-evidence-leg.md`](../code-review-pipeline/references/verification-evidence-leg.md), with `<RUN_DIR>`, `<BASE_REF>` and the branch name pushed in.
+  - Its findings are report-only.
+
+  - A `[Pre-Existing]` finding never enters the apply list.
+
 **Each leg performs its skill's reviewer role itself and never spawns a nested reviewer.** Carve-out: the auto-review leg's `code-review-pipeline` run may spawn its own lens agents (`agents/code-reviewer.md`).
 
 Tell each leg this, since its skill describes dispatching a reviewer. The rationale for this, the multi-match rule in §2 and why main assembles in §4.1 is in [`references/dispatch-and-apply-rationale.md`](references/dispatch-and-apply-rationale.md).
