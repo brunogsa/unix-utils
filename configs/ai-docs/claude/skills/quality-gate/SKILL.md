@@ -30,7 +30,7 @@ The marks outlive the session, so the user can see where time goes across runs.
 ## Usage
 
 ```
-/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--runs <n>] [--auto-solve | --report-only]
+/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--issue <ref>] [--runs <n>] [--auto-solve | --report-only]
 ```
 
 - `spec` / `plan` - paths in either order, recognised by their `spec_`/`plan_` filename prefix. Omit either to discover it in CWD.
@@ -39,6 +39,9 @@ The marks outlive the session, so the user can see where time goes across runs.
   - Omitted, §3 derives the ids from the plan's PR entry for the current branch.
 
 - `--base-ref <ref>` - review from this ref instead of `origin/HEAD` (branch, tag, or SHA).
+
+- `--issue <ref>` - a Jira or Linear URL or key, forwarded to every `auto-review` leg run as the pipeline's `Issue ref` input, replacing the automatic extraction of issue references.
+  - Why: a caller whose PR text lacks the issue link, such as `/pr-review --issue`, points the review at the right issue.
 
 - `--runs <n>` - how many times the defect-hunting legs run, instead of the tier default in "Run count by tier".
   - `<n>` is an integer from 1 to 3, never clamped.
@@ -146,7 +149,7 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 
 - `agent(subAgent=code-reviewer, title=Refactor-lens review)` - invokes and executes the `refactor` skill with `<BASE_REF>` as its `--base-ref`.
 
-- `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths and `<SESSION_ID>` pushed in.
+- `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the `--issue` ref when given, and `<SESSION_ID>` pushed in.
   - Spawn it N times per "Run count by tier", once the rating has set N, each run its own agent.
 
 - **Scope the test-sdd leg** (plan resolved, no `--tasks`): main runs `git branch --show-current` as its own call, then `~/.claude/scripts/get-plan-tasks-for-branch.py <plan> <branch>` with the branch name written literally.
