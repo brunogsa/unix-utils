@@ -148,6 +148,27 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counts["escapes"], 0)
         self.assertEqual(counts["pointers"], [])
 
+    def test_should_not_count_it_as_an_invalid_suggestion_if_a_finding_ends_SKIPPED_whether_the_developer_did_not_apply_it_or_for_any_other_reason(self):
+        skipped_with_the_developer_s_note = comment(
+            "https://github.com/example/repo/pull/7#discussion_r10",
+            "2026-11-10T14:20:00Z", author_kind="ai",
+            run_skill="auto-review", finding_outcome="SKIPPED",
+            developer_note="the caller already retries")
+        skipped_with_no_note = comment(
+            "https://github.com/example/repo/pull/7#discussion_r11",
+            "2026-11-10T14:21:00Z", author_kind="ai",
+            run_skill="auto-review", finding_outcome="SKIPPED")
+        skipped_out_of_scope = comment(
+            "https://github.com/example/repo/pull/7#discussion_r12",
+            "2026-11-10T14:22:00Z", author_kind="ai",
+            run_skill="auto-review",
+            finding_outcome="SKIPPED (out of scope)")
+
+        invalid_by_skill = review_comment_catches.count_invalid_suggestions([
+            skipped_with_the_developer_s_note, skipped_with_no_note,
+            skipped_out_of_scope])
+
+        self.assertEqual(invalid_by_skill, {})
 
 if __name__ == "__main__":
     unittest.main()
