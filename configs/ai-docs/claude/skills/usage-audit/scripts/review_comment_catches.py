@@ -120,6 +120,63 @@ def one_per_bug(escaping):
     return kept
 
 
+def is_submitted_as_of_merge(pr):
+    """True when the pr-review review was submitted by the
+    merge. A submit after the merge, even one the first capture
+    after the merge already sees, does not count."""
+    submitted_at = pr.get("submitted_at")
+    merged_at = pr.get("merged_at")
+    return submitted_at is not None and (
+        merged_at is None or submitted_at <= merged_at)
+
+
+def held_or_unreviewed_comments(comments, pr_review_run, other_runs, merged_at):
+    """Human behavior comments posted after the unsubmitted
+    pr-review run started that no other run said done before."""
+    after_run_started = [
+        comment for comment in comments
+        if is_human_comment(comment)
+        and not comment.get("matches_ai_finding", False)
+        and comment["at"] >= pr_review_run.start]
+    return [
+        comment for comment in after_run_started
+        if review_session_catches.count_no_review_run(
+            [comment], other_runs, merged_at) == 1]
+
+
+def settle_unsubmitted_run_comments(comments, pr_review_run, other_runs, pr):
+    """Settle a PR's comments against its pr-review run by the
+    PR's state: pr is a dict with state ("open", "closed" or
+    "merged"), merged_at and submitted_at (both optional).
+
+    A review submitted by the merge, or by now on an open PR,
+    makes the run in progress until that submit, so the usual
+    escape count applies. Otherwise the run is no known run:
+    a closed PR enters no count, an open one holds such a
+    comment (held, in no count), a merged one counts it in
+    no_review_run. pr_review_in_denominator says whether the
+    PR enters pr-review's escape rate."""
+    merged_at = pr.get("merged_at")
+    settled = {"held": [], "no_review_run": 0, "escapes": 0,
+               "pointers": [], "pr_review_in_denominator": False}
+    if pr["state"] == "closed":
+        return settled
+    if is_submitted_as_of_merge(pr):
+        submitted_run = pr_review_run._replace(
+            catch_end=pr["submitted_at"])
+        runs = [submitted_run, *other_runs]
+        settled.update(count_comment_catches(comments, runs, merged_at))
+        settled["pr_review_in_denominator"] = True
+        return settled
+    unreviewed = held_or_unreviewed_comments(
+        comments, pr_review_run, other_runs, merged_at)
+    if pr["state"] == "open":
+        settled["held"] = [comment["url"] for comment in unreviewed]
+    else:
+        settled["no_review_run"] = len(unreviewed)
+    return settled
+
+
 def count_comment_catches(comments, runs, merged_at):
     """Escapes among a PR's human comments, with each one's URL.
 
