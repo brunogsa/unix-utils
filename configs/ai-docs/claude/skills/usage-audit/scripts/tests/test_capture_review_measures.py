@@ -13,6 +13,7 @@ Usage:
 
 import importlib.util
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -21,6 +22,7 @@ from pathlib import Path
 from unittest import mock
 
 SCRIPTS = Path(__file__).parent.parent
+REPO_ROOT = SCRIPTS.parents[5]
 sys.path.insert(0, str(SCRIPTS))
 
 review_runs = __import__("review_runs")
@@ -168,11 +170,11 @@ class CaptureRunnerTest(unittest.TestCase):
 
         return capture.run_capture(
             repos=list(overrides.get("repos", (REPO,))),
-            stores=capture.Stores(
+            stores=overrides.get("stores", capture.Stores(
                 counts_path=self.counts_path,
                 pointers_folder=self.pointers_folder,
                 run_values_folder=self.run_values_folder,
-                learning_folder=self.learning_folder),
+                learning_folder=self.learning_folder)),
             readers=capture.Readers(
                 search_prs=overrides.get("search_prs", github.search_prs),
                 fetch_comment_pages=overrides.get(
@@ -621,6 +623,53 @@ class CaptureRunnerTest(unittest.TestCase):
 
         self.assertEqual(counts, learning_store.read_counts(self.counts_path))
         self.assertEqual([record], learning_store.read_learning_records(day_file))
+
+    def git(self, root, *args):
+        return subprocess.run(
+            ["git", "-C", str(root), "-c", "user.name=Example Dev",
+             "-c", "user.email=dev@example.com", *args],
+            check=True, capture_output=True, text=True).stdout
+
+    def capture_into_scratch_git_repo(self):
+        """Run one capture over one escaping PR into the default
+        store paths of a scratch git repo that carries the real
+        repo's ignore lines for the three gitignored folders.
+        Returns the repo root and the stores."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        real_stores = capture.default_stores(REPO_ROOT)
+        ignored_lines = [
+            f"{Path(ignored).relative_to(REPO_ROOT)}/"
+            for ignored in (real_stores.pointers_folder,
+                            real_stores.run_values_folder,
+                            real_stores.learning_folder)]
+        real_lines = (REPO_ROOT / ".gitignore").read_text().splitlines()
+        self.assertEqual(ignored_lines, [line for line in ignored_lines if line in real_lines])
+        self.git(root, "init", "-q")
+        (root / ".gitignore").write_text("".join(f"{line}\n" for line in ignored_lines))
+        self.git(root, "add", ".gitignore")
+        self.git(root, "commit", "-q", "-m", "init")
+        stores = capture.default_stores(root)
+        for made in (Path(stores.counts_path).parent, stores.pointers_folder,
+                     stores.run_values_folder, stores.learning_folder):
+            Path(made).mkdir(parents=True)
+        patched_secret = mock.patch.object(
+            learning_store, "SECRET_PATH", Path(stores.pointers_folder) / "hmac-secret")
+        patched_secret.start()
+        self.addCleanup(patched_secret.stop)
+        github = FakeGitHub(updated_at_by_number={7: RECENT}, comments_by_number={7: 1})
+        changed = self.write_transcript("changed.jsonl")
+        self.run_capture(github, {changed: RECENT}, stores=stores)
+        return root, stores
+
+    def test_should_leave_the_counts_file_as_the_only_new_or_changed_file_that_git_status_shows_in_unix_utils(self):
+        root, stores = self.capture_into_scratch_git_repo()
+
+        status = self.git(root, "status", "--porcelain", "--untracked-files=all")
+
+        counts_relative = Path(stores.counts_path).relative_to(root)
+        self.assertEqual(f"?? {counts_relative}\n", status)
 
 
 if __name__ == "__main__":

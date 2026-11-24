@@ -71,6 +71,21 @@ Stores = namedtuple(
     "Stores", "counts_path pointers_folder run_values_folder learning_folder",
     defaults=(None,))
 
+SKILLS_RELATIVE_FOLDER = Path("configs/ai-docs/claude/skills")
+REPO_ROOT = Path(__file__).resolve().parents[5]
+
+
+def default_stores(repo_root=REPO_ROOT):
+    """The store paths inside repo_root: the committed counts
+    file, and three folders the repo's .gitignore lists."""
+    skills = Path(repo_root) / SKILLS_RELATIVE_FOLDER
+    return Stores(
+        counts_path=skills / "usage-audit/usage-history/review-counts.json",
+        pointers_folder=skills / "usage-audit/review-pointers",
+        run_values_folder=skills / "improve-from-user/run-values",
+        learning_folder=skills / "improve-from-user/learning-store")
+
+
 def machine_has_headroom():
     """True only when the headroom script answers GO (exit 0).
     A NO-GO, an UNKNOWN (exit 2) or a script that cannot run
