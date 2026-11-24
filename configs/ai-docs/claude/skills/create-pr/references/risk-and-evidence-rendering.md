@@ -1,8 +1,8 @@
 # Risk section and evidence rendering
 
-Read before writing the risk block or `## Evidences`. Checked by `scripts/check-pr-evidence.sh`, whose `--risk` flag is the gate for this file's first section.
+Read before writing the risk block or `## Evidences`. Checked by `scripts/check-pr-evidence.sh`: each section names the flag that gates it.
 
-## The risk block
+## The risk block, checked with `--risk <tier>`
 
 - **CRITICAL: Read the tier stored with the reviewed commit's stamp; never rate it again** -- the `review-risk` skill owns the rating and says where the stamp holds it.
   - Two raters on one commit can disagree, which is the failure that skill exists to prevent.
