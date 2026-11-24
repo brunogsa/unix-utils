@@ -116,16 +116,20 @@ class CapBoundaryTest(unittest.TestCase):
 
         self.assertNotIn("BREACH", report.render_report([at_cap], CAPS))
 
-    def test_should_flag_a_breach_naming_the_measure_when_a_runs_minutes_or_money_is_above_its_cap(self):
+    def test_should_flag_a_breach_naming_the_measure_when_a_runs_minutes_is_above_its_cap(self):
         above_minutes = _record([_run(developer_minutes=30 + 1 / 60, money_usd=1.0)])
-        above_money = _record([_run(developer_minutes=1, money_usd=8.01)])
 
         minutes_text = report.render_report([above_minutes], CAPS)
+
         self.assertIn("developer minutes 31 of 30", minutes_text)
         self.assertIn("BREACH", minutes_text)
         self.assertIn("developer minutes", minutes_text.split("BREACH", 1)[1])
 
+    def test_should_flag_a_breach_naming_the_measure_when_a_runs_money_is_above_its_cap(self):
+        above_money = _record([_run(developer_minutes=1, money_usd=8.01)])
+
         money_text = report.render_report([above_money], CAPS)
+
         self.assertIn("BREACH", money_text)
         self.assertIn("money", money_text.split("BREACH", 1)[1])
 
@@ -138,12 +142,14 @@ class PointersTest(unittest.TestCase):
         record = _record([_run()], pr_id=self.OPAQUE_ID, escapes=1)
         return report.render_report([record], CAPS, pointers)
 
-    def test_should_show_that_pr_by_its_opaque_id_where_the_gitignored_pointers_file_is_missing_or_holds_no_entry_for_a_prs_id(self):
+    def test_should_show_that_pr_by_its_url_where_the_pointers_file_holds_an_entry_for_a_prs_id(self):
         with_entry = self._text(
             {self.OPAQUE_ID: {"id": self.OPAQUE_ID, "pr_url": self.URL}}
         )
+
         self.assertIn(self.URL, with_entry)
 
+    def test_should_show_that_pr_by_its_opaque_id_where_the_gitignored_pointers_file_is_missing_or_holds_no_entry_for_a_prs_id(self):
         other = {"ffffffffffff": {"id": "ffffffffffff", "pr_url": self.URL}}
         for pointers in (None, other):
             text = self._text(pointers)
@@ -160,9 +166,10 @@ class EscapeRateTest(unittest.TestCase):
         ]
         return report.render_report(records, CAPS)
 
-    def test_should_round_it_half_up_to_an_integer_when_a_rates_percent_is_not_whole(self):
+    def test_should_round_it_to_an_integer_when_a_rates_percent_is_not_whole(self):
         self.assertIn("2/3 (67%)", self._rate_text([1, 1, 0]))
 
+    def test_should_round_it_half_up_when_a_rates_percent_ends_in_one_half(self):
         # 12.5 rounds to 13; Python's round() would give 12.
         self.assertIn("1/8 (13%)", self._rate_text([1, 0, 0, 0, 0, 0, 0, 0]))
 

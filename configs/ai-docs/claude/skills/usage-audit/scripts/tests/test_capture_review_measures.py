@@ -1495,31 +1495,45 @@ class ReviewSubmitReaderTest(unittest.TestCase):
         return capture.fetch_review_submit(
             pr=pr, review_id=review_id, runner=api)
 
-    def test_should_read_a_pr_review_runs_submit_time_as_the_submitted_at_github_gives_the_review_its_done_marker_names(self):
-        api = self.reviews_api([
+    def three_reviews_api(self):
+        return self.reviews_api([
             {"id": 4999, "submitted_at": "2026-11-22T08:00:00Z"},
             {"id": 5001, "submitted_at": "2026-11-22T09:31:00Z"},
             {"id": 5002, "submitted_at": None}])
 
+    def test_should_read_a_pr_review_runs_submit_time_as_the_submitted_at_github_gives_the_review_its_done_marker_names(self):
+        api = self.three_reviews_api()
+
         self.assertEqual(
             parse_ts("2026-11-22T09:31:00Z"), self.submit_of(api, "5001"))
 
-        # A PENDING review has no submitted_at.
+    def test_should_read_no_submit_time_for_a_pending_review_because_it_has_no_submitted_at(self):
+        api = self.three_reviews_api()
+
         self.assertIsNone(self.submit_of(api, "5002"))
 
-        # A review GitHub does not list is no submit.
+    def test_should_read_no_submit_time_for_a_review_github_does_not_list(self):
+        api = self.three_reviews_api()
+
         self.assertIsNone(self.submit_of(api, "6000"))
 
+    def test_should_read_the_submit_time_of_the_review_a_run_names_through_the_readers(self):
+        api = self.three_reviews_api()
         readers = capture.github_readers(runner=api, login=DEVELOPER_LOGIN)
         run = review_runs.Run(None, None, True, None, "pr-review", "5001")
         pr = {"url": pr_url(7), "number": 7}
+
         self.assertEqual(
             parse_ts("2026-11-22T09:31:00Z"),
             readers.fetch_review_submit(pr=pr, run=run))
 
-        # No review id reads as never submitted.
-        api.paths.clear()
-        no_id_run = run._replace(review_id=None)
+    def test_should_read_a_run_with_no_review_id_as_never_submitted_without_asking_github(self):
+        api = self.three_reviews_api()
+        readers = capture.github_readers(runner=api, login=DEVELOPER_LOGIN)
+        no_id_run = review_runs.Run(
+            None, None, True, None, "pr-review", None)
+        pr = {"url": pr_url(7), "number": 7}
+
         self.assertIsNone(readers.fetch_review_submit(pr=pr, run=no_id_run))
         self.assertEqual([], api.paths)
 

@@ -323,23 +323,35 @@ class ReviewSessionCatchesTest(unittest.TestCase):
         self.assertEqual(counts["style_suggestions"], 0)
         self.assertEqual(counts_by_skill["auto-review"], counts)
 
-        undecided = [timed_out_behavior_test, undecided_finding_match]
+    def test_should_count_no_no_review_run_catch_if_a_catch_is_unclassified_or_its_finding_match_is_undecided(self):
+        no_run_catch = catch(changes_behavior=None)
+
+        no_review_run_count = review_session_catches.count_no_review_run(
+            [no_run_catch, catch(changes_behavior=True,
+                                 matches_ai_finding=None)],
+            [], MERGED_AT)
+
+        self.assertEqual(no_review_run_count, 0)
+
+    def test_should_count_no_unreviewed_code_bug_if_the_catchs_finding_match_is_undecided(self):
         later_code = parse_ts("2026-11-10T14:10:00Z")
         pushed_after_review = [
-            {**undecided_finding_match, "code_pushed_at": later_code}]
-        no_run_catch = catch(changes_behavior=None)
-        self.assertEqual(
-            review_session_catches.count_no_review_run(
-                [no_run_catch, catch(changes_behavior=True,
-                                     matches_ai_finding=None)],
-                [], MERGED_AT),
-            0)
-        self.assertEqual(
-            review_session_catches.count_unreviewed_code_bugs(
-                pushed_after_review, [reviewed_run()], MERGED_AT),
-            0)
+            {**catch(changes_behavior=True, matches_ai_finding=None),
+             "code_pushed_at": later_code}]
+
+        unreviewed_code_bugs = review_session_catches.count_unreviewed_code_bugs(
+            pushed_after_review, [reviewed_run()], MERGED_AT)
+
+        self.assertEqual(unreviewed_code_bugs, 0)
+
+    def test_should_charge_each_undecided_catch_as_unclassified_never_as_an_escape_if_the_behavior_test_or_finding_match_is_undecided(self):
+        undecided = [
+            catch(changes_behavior=None),
+            catch(changes_behavior=True, matches_ai_finding=None)]
+
         charges = review_session_catches.charge_catches_to_runs(
             undecided, [reviewed_run()], [None], MERGED_AT)
+
         self.assertEqual(charges["per_run"], [0])
         self.assertEqual(charges["escapes"], 0)
         self.assertEqual(charges["unreviewed_code_bugs"], 0)
