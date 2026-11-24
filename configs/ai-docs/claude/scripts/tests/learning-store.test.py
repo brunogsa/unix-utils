@@ -286,6 +286,55 @@ def pr_batch(count):
     ]
 
 
+CRASH_BEFORE_COUNTS_RUN = """
+import os, sys
+from pathlib import Path
+sys.path.insert(0, {scripts_dir!r})
+import learning_store
+folder, secret, pr_url = sys.argv[1:4]
+learning_store.SECRET_PATH = Path(secret)
+real_replace = os.replace
+def die_before_counts(source, destination):
+    if Path(destination).name == "counts.json":
+        os._exit(9)
+    real_replace(source, destination)
+learning_store.os.replace = die_before_counts
+learning_store.capture(
+    folder=folder, prs=[{{"pr_url": pr_url, "counts": {{"escapes": 1}}}}])
+"""
+CRASH_PR_URL = "https://github.com/example-org/example-repo/pull/41"
+
+
+def crash_capture_before_counts_replace(folder, secret_path):
+    code = CRASH_BEFORE_COUNTS_RUN.format(scripts_dir=str(SCRIPTS_DIR))
+    crashed = subprocess.run(
+        [sys.executable, "-c", code, str(folder), str(secret_path), CRASH_PR_URL], timeout=60
+    )
+    assert crashed.returncode == 9
+
+
+def test_should_make_every_counted_id_still_resolve_in_the_pointers_file_if_the_capture_crashes_between_replacing_the_pointers_file_and_replacing_the_counts_file(
+    tmp_path, id_secret
+):
+    learning_store.capture(folder=tmp_path, prs=pr_batch(PR_RECORD_COUNT))
+
+    crash_capture_before_counts_replace(tmp_path, id_secret)
+
+    counts = json.loads((tmp_path / "counts.json").read_text())
+    pointers = learning_store.read_pointers(tmp_path / "pointers.jsonl")
+    assert len(counts) == PR_RECORD_COUNT
+    assert set(counts) <= set(pointers)
+    assert len(set(pointers) - set(counts)) == 1
+
+    learning_store.capture(folder=tmp_path, prs=pr_batch(PR_RECORD_COUNT + 1))
+
+    counts = json.loads((tmp_path / "counts.json").read_text())
+    pointer_lines = (tmp_path / "pointers.jsonl").read_text().splitlines()
+    pointer_ids = [json.loads(line)["id"] for line in pointer_lines]
+    assert len(counts) == PR_RECORD_COUNT + 1
+    assert sorted(pointer_ids) == sorted(counts)
+
+
 def test_should_fail_loudly_and_start_no_new_id_space_if_the_material_that_derives_ids_is_missing_while_records_already_exist(
     tmp_path, id_secret
 ):
