@@ -47,11 +47,7 @@ Write the evidence section to `<RUN_DIR>/evidence-section_<ts>.md`. This agent c
 
 ## 3. Do the real run the tier requires
 
-- Low: no real run. CI's badges count for the checkers CI runs, and every other checker's output is pasted verbatim.
-
-- Medium: one real run of the changed path at the reviewed commit.
-
-- High: a prod-like E2E run of every scenario at the reviewed commit, with external services mocked.
+- Do the run the "Evidence the review requires" column of quality-gate's "Run count by tier" table names for the pushed-in tier, at the reviewed commit.
 
 - A run is possible when an E2E harness and an environment exist. Write its verbatim output to the evidence section.
 
