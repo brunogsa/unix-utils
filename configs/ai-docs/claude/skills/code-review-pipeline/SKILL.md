@@ -1,6 +1,6 @@
 ---
 name: code-review-pipeline
-description: "Shared 7-wave reviewer pipeline behind /auto-review (local) and /pr-review (GitHub). /auto-review spawns one code-reviewer orchestrator to run it, and /pr-review reaches it through quality-gate; Wave 2 fans out per lens only past the size gate. USE only via those callers - not directly."
+description: "Shared 7-wave reviewer pipeline behind /auto-review (local) and /pr-review (GitHub, via quality-gate); Wave 2 fans out per lens only past the size gate. USE only via those callers - not directly."
 user-invocable: false
 ---
 

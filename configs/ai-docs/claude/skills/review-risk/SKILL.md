@@ -1,6 +1,6 @@
 ---
 name: review-risk
-description: "Rate a branch's risk tier (Low, Medium or High) from its whole diff and optional concern text, the one tier quality-gate, code-review-guide and create-pr read. Triggers: 'risk tier', 'rate the risk', 'concern text', quality-gate or the guide needing a tier."
+description: "Rate a branch's risk tier (Low, Medium or High) from its whole diff and optional concern text; quality-gate, code-review-guide and create-pr read that tier. Triggers: 'risk tier', 'rate the risk', 'concern text'."
 ---
 
 # Review Risk
@@ -43,7 +43,7 @@ Concern text is optional text the developer passes when running a review, such a
   - [Why] A stray space must not count as a new concern and trigger a re-rating.
 
 - [Instruction] Compare concern text after trimming leading and trailing whitespace.
-  - [Why] " touches invoice totals " and "touches invoice totals" are the same concern, so a re-run with either keeps the stored tier.
+  - [Why] " touches invoice totals " and "touches invoice totals" are one concern, so either keeps the stored tier.
 
 - [Instruction] Keep non-ASCII concern text exactly as typed, rate with it, and hand it on unchanged to whoever stamps it.
   - [Why] "não mexer no cálculo" loses its meaning if an accent is dropped or replaced, and the stamp is read back later.
@@ -54,7 +54,7 @@ Concern text is optional text the developer passes when running a review, such a
   - [Why] create-pr and code-review-guide then show the stored tier without paying for a second rating.
 
 - [Instruction] Re-rate when quality-gate runs again on a reviewed commit with different concern text, and let the new tier replace the stored one.
-  - [Why] The concern text is an input, so a changed input can change the answer, and stale tiers would mislead the guide and the PR page.
+  - [Why] A changed input can change the answer, and a stale tier would mislead the guide and the PR page.
 
 - [Instruction] Never re-rate from create-pr or code-review-guide; they read the stored tier only.
   - [Why] Two raters on one commit can disagree, which is the failure this skill exists to prevent.
@@ -65,7 +65,7 @@ Concern text is optional text the developer passes when running a review, such a
   - [Why] The rating never depended on such a config, so its absence is the normal case.
 
 - [Instruction] Treat the PR as High when the rating is missing, failed, or returns nothing for 30 minutes.
-  - [Why] An unrated change must get the most review, because defaulting to Low would skip review on exactly the runs where the rater broke.
+  - [Why] Defaulting to Low would skip review on exactly the runs where the rater broke.
 
 - [Instruction] Treat a rating outside Low, Medium and High, such as "Critical" or the PT-BR "Médio", as failed, so the PR is treated as High.
   - [Why] The rater returns the English scale word only, and a near-match guessed into a tier hides a broken rater.
