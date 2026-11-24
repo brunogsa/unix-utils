@@ -68,7 +68,7 @@ A legacy verdict written with `HIGH`/`MEDIUM`/`LOW` still reads as `Important`/`
 
 A `[QUESTION]` finding is always selected and reported to the human, never dispatched: it names no fix.
 
-A finding whose body carries a `SKIPPED (` line is never selected, by any selection: named, floor, all or marked. Deleting the line reopens it.
+A finding whose body carries a `SKIPPED (` or `INVALID (` line is never selected, by any selection: named, floor, all or marked. Deleting the line reopens it.
 
 An auto-review-lens finding also needs a test command, for RED-then-GREEN (§4). Infer it (a `package.json` script, a Makefile target, the repo's CLAUDE.md); ask only when it can't be inferred, bundled into §2's question if one fires.
 
@@ -157,6 +157,10 @@ Why the cap, and why code refactor findings keep their own agent: [`references/d
 
 - `direct-coder` commits its own work under `commit-standards`, so a `refactor`-lens finding routed to it needs no commit from main.
 
+**A dispatched agent that judges its finding wrong does not apply it.** It commits nothing and returns an invalid ruling: why, plus brief evidence a human can verify (a `path:line`, command output or doc link).
+
+Main writes `INVALID (<why>)` into the finding's body with an Edit call, evidence directly below it, so the line lands in the transcript. The finding is never scored failed.
+
 Verify each subagent's result against the artifacts (diff, test run) before trusting its "done". A finding whose apply failed or was reverted is recorded as failed, never done, with no commit.
 
 **Score a partial batch per finding, never per lens.** A dispatch landing 6 of 9 findings records 6 applied and 3 failed.
@@ -170,6 +174,7 @@ Write all of that lens's outcomes in place, next to each finding - never held ba
 - **In the finding's body**, the outcome and evidence, blank-line separated:
   - `APPLIED (<sha>)` - the fix commit's SHA, pairs with a `[Done]` heading.
   - `SKIPPED (<reason>)` - why not applied; final - no later run selects it until the human deletes the line.
+  - `INVALID (<why>)` - the agent judged the finding wrong, with its evidence directly below; held out of every later run exactly like `SKIPPED`, so no later run writes a second one.
 
 **An `[AI!]` tag is the human's selection mark, in the same slot `[Done]` takes.**
 
@@ -177,6 +182,8 @@ Write all of that lens's outcomes in place, next to each finding - never held ba
   - For `[AI!: <message>]` or `[AI! <message>]`, keep the message in the body line: `APPLIED (<sha>) - per the note: <message>`.
 
 - Failed (apply broke; no body line): keep the tag, message included, so the next marked run retries it; the human deletes the tag to drop it.
+
+- Invalid: the `[AI!]` tag stays in place, and the `INVALID` line holds the finding out of every later run.
 
 - Skipped: the tag stays as the human's record of the choice, and the `SKIPPED` line holds the finding out of every later run.
   - A `[QUESTION]` finding whose tag carries no answer stays marked, with `SKIPPED (needs an answer: <the question>)`; the human answers in the tag, then deletes the `SKIPPED` line to reopen it.
@@ -195,6 +202,7 @@ One line per finding - never a bare id, count, or SHA alone: `<lens>#N (<file>:<
 
 - **Applied** - outcome is `APPLIED (<sha>)`.
 - **Skipped** - outcome is `SKIPPED (<reason>)`.
+- **Invalid** - outcome is `INVALID (<why>)`, never counted as failed.
 - **Failed to apply** - outcome names exactly what it needs to retry.
 
 State plainly, every time:
@@ -205,6 +213,16 @@ State plainly, every time:
 In marked mode, also report one line per tree branch and stopped subtree, per [`references/stack-mode.md`](references/stack-mode.md).
 
 Invoked by a skill, hand that same list and the full-suite result back to the caller, which composes the human's closing report.
+
+## 7. Done marker
+
+After every other step, including §6's report, print this as the last line of your main-session output, alone on its own line:
+
+`<!-- claude-done: address-verdicts[ scope=<base>..<head>] -->`
+
+- Add `scope=<base>..<head>` when the commit range this run applied is known.
+
+- The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
 
 ## Flowchart (human-facing)
 

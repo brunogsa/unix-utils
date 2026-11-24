@@ -185,6 +185,14 @@ Post the review to GitHub (pending) or write local review artifact. Implementati
 
 Print a terminal summary using `references/wave6-summary-template.md`. Both modes share the structure; only the output path / review URL differ.
 
+When the pipeline owns the run (a direct run, not the leg of `pr-review` or `auto-review`), print this as the last line of the main-session output, alone on its own line, with nothing after it:
+
+`<!-- claude-done: code-review-pipeline[ scope=<base>..<head>] -->`
+
+Add `scope` when the reviewed range is known. The line shows as one visible line in the terminal.
+
+A leg prints no marker, since a run ends only at the marker of the skill that owns it.
+
 ---
 
 ## Error handling

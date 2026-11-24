@@ -73,6 +73,9 @@ What this skill does with the result:
 - Never file a finding it left unapplied as a `[Scout]` - it stays in its verdict file, which the package names by path.
   - The human reviews the verdict files directly, so a `[Scout]` per finding only copies them into the TaskList, and one 11-PR series once filed 85 such copies.
 
+- Treat the `claude-done: quality-gate` line it prints last as the end of its own run only, never of this skill's run: carry on with the next step.
+  - A run ends only at the marker naming its owning skill, and this skill prints no marker of its own.
+
 With the tail behind it, set `phase: "tails"` - the Stop hook blocks on `tails` too, so the run cannot end before Finalize.
 
 The `Batch-end` reminder §2.2 seeded (only when `quality_gate.wanted`) tracks this step - flip that one entry. `/quality-gate` seeds its own per-finding entries underneath; don't duplicate them.

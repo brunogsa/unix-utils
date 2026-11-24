@@ -50,6 +50,20 @@ It posts its own collapsed PT-BR guide as a new PR comment, one snapshot per hea
 
 Print the guide comment's URL after the review URL.
 
+## Done marker
+
+After every other step, including the review guide, print this as the last line of your main-session output, alone on its own line:
+
+`<!-- claude-done: pr-review[ scope=<base>..<head>] review=<id> -->`
+
+- `<id>` is the pending review's id, so the capture recognises the review even when the developer deletes every finding.
+
+- Add `scope=<base>..<head>` when the reviewed commit range is known.
+
+- The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
+
+- This marker ends the run for minutes and money, even though the catch cut-off is the later moment the developer submits the review on GitHub.
+
 ## Flowchart (human-facing)
 
 [`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.

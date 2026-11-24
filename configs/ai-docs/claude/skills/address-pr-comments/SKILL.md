@@ -262,6 +262,16 @@ PR <n> address summary
 
 When step 7's repo-green gate ran, append its verdict (`GREEN` / `GREEN-WITH-EXCEPTIONS` + Scout/Unclassifiable lists / `HALT` + surviving red). When step 9b ran, append its two report paths and top findings.
 
+## Done marker
+
+After every other step, including step 10's report, print this as the last line of your main-session output, alone on its own line:
+
+`<!-- claude-done: address-pr-comments[ scope=<base>..<head>] -->`
+
+- Add `scope=<base>..<head>` when the commit range this run applied is known.
+
+- The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
+
 ## Flowchart (human-facing)
 
 [`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative; regenerate it whenever the flow changes.

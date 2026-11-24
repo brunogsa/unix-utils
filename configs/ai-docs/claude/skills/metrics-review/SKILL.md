@@ -47,6 +47,18 @@ Print both verdict paths, the open-violation and finding counts per severity (`I
 
 Applying is not this skill's job. `/address-verdicts` applies the findings, and `/quality-gate` merges them with its other legs.
 
+## Done marker
+
+After every other step, print this as the last line of your main-session output, alone on its own line:
+
+`<!-- claude-done: metrics-review[ scope=<base>..<head>] -->`
+
+- Add `scope=<base>..<head>` when the reviewed commit range is known.
+
+- The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
+
+- Print it only when this skill owns the run; a leg of another skill ends nothing.
+
 ## Flowchart (human-facing)
 
 [`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.

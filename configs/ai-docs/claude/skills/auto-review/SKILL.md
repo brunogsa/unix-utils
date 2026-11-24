@@ -161,6 +161,18 @@ That is a test gate a reader sent to a generic "ask the AI to apply a subset" fl
 
 Acting on findings is a separate, explicit step the user initiates - it is not part of this flow.
 
+## Done marker
+
+After every other step, print this as the last line of your main-session output, alone on its own line:
+
+`<!-- claude-done: auto-review[ scope=<base>..<head>] -->`
+
+- Add `scope=<base>..<head>` when the reviewed commit range is known.
+
+- The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
+
+- Print it only when this skill owns the run; a leg of another skill ends nothing.
+
 ## Flowchart (human-facing)
 
 [`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.

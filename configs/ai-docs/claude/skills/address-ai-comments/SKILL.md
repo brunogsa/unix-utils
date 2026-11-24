@@ -96,6 +96,13 @@ See "When a subagent might still help" below for the one case worth revisiting.
      This flow is inline in the main session by design, so there is nothing to parallelize.
      A task isn't done until its marker comment is gone from the source; strip each `AI!` marker the moment its change lands.
    - Treat the file like a burn-down list, not an archive of resolved notes, in both passes.
+   - **When you judge an `AI!` marker's request wrong, do not apply it.**
+     - Write `INVALID (<why>)` as a comment line directly above the marker, with evidence directly below it (a `path:line`, command output or doc link).
+
+     - Use an Edit call, so the line lands in the transcript.
+
+     - Write it before stripping anything: the strip removes the marker, never the `INVALID` record.
+     - A marker already followed by an `INVALID (` line is never selected again, and gets no second `INVALID`.
 
 5. **Optional refactor + auto-review tails (only when step 1's toggle is on).** Dispatch the shared code-reviewer tail pair - [`code-review-pipeline/references/code-reviewer-tail-pair.md`](../code-review-pipeline/references/code-reviewer-tail-pair.md).
    - Set `<BASE_REF>` = `BATCH_BASE_SHA`, diffing against the working tree since this batch may be uncommitted.
@@ -106,6 +113,14 @@ See "When a subagent might still help" below for the one case worth revisiting.
 6. **Report back compactly.** Reply with the tasks created/executed and their file:line references, not a full transcript of every file region you read.
    - Report once, after all clusters are resolved - never an incremental report per cluster.
    - When step 5 ran, append its two report paths, top findings, and the tail pair's apply-offer to this report.
+
+7. **Print the done marker.** After every other step, print this as the last line of your main-session output, alone on its own line:
+
+   `<!-- claude-done: address-ai-comments[ scope=<base>..<head>] -->`
+
+   - Add `scope=<base>..<head>` when the commit range this run applied is known.
+
+   - The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
 
 ## When a subagent might still help
 
