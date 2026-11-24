@@ -159,3 +159,30 @@ def test_should_fail_with_the_git_error_when_the_base_ref_does_not_exist(tmp_pat
     assert result.returncode == 2
     assert "no-such-ref" in result.stderr
     assert result.stdout == ""
+
+
+def test_should_raise_no_finding_when_a_pair_changed_together_in_exactly_half_of_the_commits_touching_either(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    commits = [[PRICES, PRICES_SCHEMA], [PRICES, PRICES_SCHEMA], [PRICES], [PRICES_SCHEMA]]
+    for revision, paths in enumerate(commits, 1):
+        _commit(repo, paths, revision)
+    base = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, [PRICES], 5)
+
+    result = _run(repo, base)
+
+    assert result.returncode == 0, result.stderr
+    assert "no findings" in result.stdout
+
+
+def test_should_raise_no_finding_when_a_pair_changed_together_only_once(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    _commit(repo, [PRICES, PRICES_SCHEMA], 1)
+    _commit(repo, [README], 2)
+    base = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, [PRICES], 3)
+
+    result = _run(repo, base)
+
+    assert result.returncode == 0, result.stderr
+    assert "no findings" in result.stdout
