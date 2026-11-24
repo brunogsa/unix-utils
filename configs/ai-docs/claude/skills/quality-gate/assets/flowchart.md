@@ -73,6 +73,28 @@ def quality_gate(arg):
     # ---- Step 3 - mint the run directory FIRST, export the pending scouts,
     #      then dispatch every leg in the SAME turn. ----
     run_dir = sh("mktemp -d <scratchpad>/quality-gate.XXXXXX")       # 9 · minted before any dispatch; step 4.1 reuses it
+
+    # 9a · with git, record the reviewed commit before any leg or fix moves HEAD;
+    #      with no git there is no stamp and no §6.2
+    reviewed = sh("git rev-parse HEAD") if in_git else None  # full SHA
+    review_input = "all"                                     # the code the legs review
+    if reviewed:
+        stamp = find_stamp()                                 # 9b · description's Unreviewed commits, else newest complete verdict
+        if stamp is None:
+            pass                                             # 9b · first review, nothing said about a stamp
+        elif is_usable(stamp, reviewed):                     # 9b · commit exists and is an ancestor of reviewed
+            if reviewed == stamp and nothing_pending() and intent_unchanged():   # 9c
+                print(f"head {short(reviewed)} already reviewed")                # 9e · no leg, no second guide
+                return
+            if reviewed == stamp and nothing_pending():
+                pass                                         # 9d · the run's goal changed: full review, same commit
+            else:
+                # 9f · re-review: only the new diff, base-merge commits dropped
+                review_input = sh(f"git log -p --cc --reverse {stamp}..{reviewed} --not {base_ref}")   # rereview.diff
+                # an empty diff runs no leg; the verdict says so and the stamp still moves
+        else:
+            pass          # 9d · commit missing, left the history, or verdict missing:
+                          #      full review; the verdict names the cause; posted findings are never raised again
     # 10 · export-open-scouts.py <SESSION_ID> run_dir/open-scouts.md prints
     #      the count of pending [Scout] tasks.
     rc, out, err = sh_rc(f"~/.claude/scripts/export-open-scouts.py {session_id} {run_dir}/open-scouts.md")
@@ -164,7 +186,7 @@ def quality_gate(arg):
         # 14c · main assembles; a killed write leaves no partial verdict.
         #       leg-failures.md joins the cat only when a run failed; a failed write
         #       exits non-zero and prints merged-findings.md to stdout.
-        sh(f"cat {tooling} {run_dir}/leg-failures.md {run_dir}/merged-findings.md | write-atomically.py {merged_path}")
+        sh(f"cat {run_dir}/stamp.md {tooling} {run_dir}/leg-failures.md {run_dir}/merged-findings.md | write-atomically.py {merged_path}")
         if merge_verified(merged_path, sources, k):          # 14d · main checks, without reading the file
             # 14d · non-empty, body checker and the 3 prose checkers exit 0
             #       on merged-findings.md alone (a prose hit re-dispatches the
@@ -233,7 +255,8 @@ def quality_gate(arg):
 
     if not apply_list:                                       # 17 · apply list empty?
         # a run with nothing to apply skips §6 entirely and
-        # closes straight from what this run resolved.
+        # closes straight from what this run resolved (19a still runs).
+        list_unreviewed_and_refresh(reviewed)                # 19a
         return report(ledger=None)
 
     # ---- 18 · Step 6 - hand the WHOLE apply list to /address-verdicts in
@@ -259,6 +282,14 @@ def quality_gate(arg):
     #      since 2026-11-17 (the user is finding out what makes a run slow).
     #      Skipped; the report says "fix review: disabled". The step's text
     #      stays in SKILL.md until the user re-enables it.
+
+    # 19a · Step 6.2 - with a recorded reviewed commit: append "## Unreviewed
+    #       commits" to the verdict (git log reviewed..HEAD, or "none") through
+    #       write-atomically.py; refresh the PR description only when the
+    #       developer ran /quality-gate themselves (a skill caller, /pr-review
+    #       included, writes none), an open PR exists and they confirm; skip it
+    #       when the description already holds a later stamp.
+    list_unreviewed_and_refresh(reviewed)
 
     # 20 · Step 7 - close with a report that OPENS with the clock script's
     #      timing report (phase, start, end, minutes; last row = total vs
@@ -297,6 +328,12 @@ flowchart TD
   n8c["8c. Ask which branch to diff against"]:::gate
 
   n9["9. Step 3 · Mint RUN_DIR (mktemp -d scratchpad/quality-gate.XXXXXX)<br/>BEFORE any dispatch; step 4.1 reuses it"]:::state
+  n9a{"9a. Step 3 · Git repo? Record REVIEWED (git rev-parse HEAD, full SHA)<br/>before any leg or fix can move HEAD.<br/>No git: no stamp and no step 6.2"}
+  n9b{"9b. references/re-review.md §1 · Stamp found (description's<br/>Unreviewed commits, else newest complete verdict)<br/>and is it usable (commit exists, ancestor of REVIEWED)?"}
+  n9c{"9c. REVIEWED equals the stamp, no write pending?"}
+  n9d["9d. Full first review. The verdict names the cause: reviewed commit missing,<br/>stamp left the history (whole branch listed unreviewed),<br/>verdict file missing, or the run's goal (intent digest) changed.<br/>Posted findings are never raised again"]:::state
+  n9e(["9e. Intent unchanged: print head SHA already reviewed.<br/>Run no leg, post no second guide, and stop"]):::gate
+  n9f["9f. Re-review: write RUN_DIR/rereview.diff<br/>(git log -p --cc --reverse stamp..REVIEWED --not BASE_REF).<br/>Legs review only that diff: any finding inside it, an Important bug<br/>outside it marked outside the new diff, no Recommended or Nit outside.<br/>Findings already in the previous verdict or posted are not raised again;<br/>a still-present one is reported once as not fixed.<br/>An empty diff runs no leg, and the stamp still moves"]:::state
   n10["10. Run export-open-scouts.py with the session id and<br/>RUN_DIR/open-scouts.md; it prints the count of<br/>pending Scout tasks in the TaskList"]:::hook
   n10a{"10a. Export exited non-zero?"}
   n10b["10b. Do not dispatch the scout leg;<br/>the report reads scout leg: FAIL (export exited rc: its stderr)"]
@@ -328,7 +365,7 @@ flowchart TD
     n14{"14. Did any leg produce a file?"}
     n14a["14a. None did - skip the merge.<br/>A failed metrics leg is reported as<br/>metrics: FAIL - leg failed (reason), never clean"]
     n14b["14b. Record the source paths (refactor, auto-review, test-sdd,<br/>scout-leg, judge file, detector-edits); k = main's fence-aware<br/>count of the tooling_metrics file's numbered deferred,<br/>tooling-ask and exception entries (0 with none).<br/>Main counts each source's findings itself.<br/>Dispatch ONE code-reviewer (fresh context, foreground) with<br/>exactly those paths - never a glob - k and<br/>references/merge-review-verdicts.md. It merges reports only<br/>and writes ONLY RUN_DIR/merged-findings.md, numbered from k+1;<br/>a scout absorbed into another finding hands over its Scout task line"]:::dispatch
-    n14c["14c. Main assembles: cat tooling leg-failures.md merged-findings.md<br/>| write-atomically.py merged path (leg-failures.md only when a run failed).<br/>Only the non-zero tooling problems go verbatim and FIRST, the full render stays in<br/>RUN_DIR; a killed write leaves no partial verdict.<br/>A failed write exits non-zero and prints merged-findings.md to stdout"]:::state
+    n14c["14c. Main assembles: cat stamp.md tooling leg-failures.md merged-findings.md<br/>| write-atomically.py merged path (leg-failures.md only when a run failed).<br/>stamp.md holds Reviewed commit, any Unreviewed before this run lines and the Intent digest.<br/>Only the non-zero tooling problems go verbatim and FIRST, the full render stays in<br/>RUN_DIR; a killed write leaves no partial verdict.<br/>A failed write exits non-zero and prints merged-findings.md to stdout"]:::state
     n14d{"14d. Main verifies without reading the file:<br/>non-empty, body and 3 prose checkers exit 0<br/>on merged-findings.md alone (a prose hit<br/>re-dispatches the merge agent ONCE first),<br/>count == k + input counts minus absorbed,<br/>no heading without exactly one of<br/>auto-review, refactor, test-sdd, metrics, scout (fence-aware)?"}
     n14e["14e. Pass - MOVE (never delete) the refactor and auto-review<br/>files into RUN_DIR so address-verdicts cannot apply<br/>a finding from the merge and its source.<br/>Record the moved paths for the report"]:::state
     n14f["14f. Delete each in-goal scout task named by a<br/>Scout task line in the merged file (TaskUpdate status deleted).<br/>An in-goal id with no such line stays in the TaskList<br/>and the report names it"]:::state
@@ -383,6 +420,7 @@ flowchart TD
   end
 
   n19["19. Step 6.1 · Fix review over every applied commit:<br/>DISABLED since 2026-11-17 while the user finds out what<br/>makes a run slow. Skip it; the report says<br/>fix review: disabled"]:::gate
+  n19a["19a. Step 6.2 · With a recorded REVIEWED: append ## Unreviewed commits<br/>(git log REVIEWED..HEAD, or none) to the verdict via write-atomically.py.<br/>Refresh the PR description only when the developer ran /quality-gate<br/>themselves (a skill caller, /pr-review included, writes none), an open PR<br/>exists and they confirm; leave it alone when it holds a later stamp"]:::state
   n20(["20. Step 7 · Close with a report that opens with the clock script's report<br/>(phase, start, end, minutes; §3 legs row vs the 30-minute<br/>target, slowest phase named). Then read references/final-report.md<br/>and report each item it lists: verdict paths, metrics results,<br/>applied findings with SHAs, judge Skips, never-judged findings on a<br/>report-only run, judge and fix-review status, QUESTION findings,<br/>the unplanned-tests finding for the human to mark Done,<br/>what /address-verdicts skipped or failed, and the scout leg:<br/>deleted, completed and kept in-goal ids, off-goal ids left in<br/>the TaskList (ids only), a merge fallback, or not run (no pending scout)"])
 
   n1 --> n2
@@ -401,7 +439,18 @@ flowchart TD
   n8 -->|"yes"| n8a
   n8a -->|"yes"| n8b
   n8a -->|"no"| n8c --> n9
-  n9 --> n10 --> n10a
+  n9 --> n9a
+  n9a -->|"no git"| n10
+  n9a -->|"git"| n9b
+  n9b -->|"no stamp: first review"| n10
+  n9b -->|"not usable"| n9d
+  n9b -->|"usable"| n9c
+  n9c -->|"yes, intent unchanged"| n9e
+  n9c -->|"yes, intent changed"| n9d
+  n9c -->|"no: new commits or pending write"| n9f
+  n9d --> n10
+  n9f --> n10
+  n10 --> n10a
   n10a -->|"yes"| n10b
   n10a -->|"no"| n11
   n10b --> n11b
@@ -438,9 +487,9 @@ flowchart TD
   n15f -->|"yes"| n16a
   n15g --> n16a
   n16e --> n17
-  n17 -->|"yes"| n20
+  n17 -->|"yes"| n19a
   n17 -->|"no"| n18a
-  n18g --> n19 --> n20
+  n18g --> n19 --> n19a --> n20
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
