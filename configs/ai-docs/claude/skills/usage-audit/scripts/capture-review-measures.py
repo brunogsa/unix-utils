@@ -587,8 +587,8 @@ def repo_and_branch_of(invocation, repo_of_cwd):
 
 def pr_url_on_branch(*, repo, branch, run_end, prs):
     """The URL of the PR open on the repo's branch at run_end,
-    or None. Link rule 2 (by reviewed commit) is not wired yet,
-    so no commit is passed."""
+    or None. No reviewed commit is passed, so the by-commit
+    link rule never matches here."""
     linked = review_run_links.link_run(
         {"repo": repo, "branch": branch, "end": run_end,
          "reviewed_commit": None, "commits": []},
