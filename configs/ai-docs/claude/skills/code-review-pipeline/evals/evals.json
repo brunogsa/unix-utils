@@ -16,7 +16,7 @@
       "id": 2,
       "name": "gh-already-reviewed-early-exit",
       "mode": "github",
-      "prompt": "/pr-review <PR_URL_THAT_ALREADY_HAS_A_CLAUDE_REVIEW>",
+      "prompt": "Run the code-review-pipeline in github mode on <PR_URL_THAT_ALREADY_HAS_A_CLAUDE_REVIEW>",
       "setup": "Run the pipeline directly (not through /pr-review) on a PR that already carries the 'gerado por IA, revisado pelo usuário' signature from a prior pending review. Wave 0 should abort before Wave 2 runs. Through /pr-review the same PR gets a re-review instead of the abort.",
       "expected_output": "Skill prints 'abort: prior review detected'. No review pass runs at all.",
       "assertions": [],
