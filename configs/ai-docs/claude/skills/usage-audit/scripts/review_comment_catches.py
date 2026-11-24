@@ -10,6 +10,8 @@ AI_AUTHOR_KIND = "ai"
 BOT_AUTHOR_KIND = "bot"
 NON_HUMAN_AUTHOR_KINDS = (AI_AUTHOR_KIND, BOT_AUTHOR_KIND)
 INVALID_OUTCOME = "INVALID"
+APPLIED_OUTCOME = "APPLIED"
+SKIPPED_OUTCOME = "SKIPPED"
 PR_REVIEW_FOOTER = "gerado por IA, revisado pelo usuário"
 ADDRESS_SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments"
 AI_MARKS = (PR_REVIEW_FOOTER, ADDRESS_SKILL_SIGNATURE)
@@ -192,6 +194,48 @@ def count_comment_catches(comments, runs, merged_at):
         "escapes": len(escaping),
         "pointers": [comment["url"] for comment in escaping],
     }
+
+
+def latest_traced_reply(comment, replies):
+    """The latest reply whose trace names this comment, or None.
+
+    A reply is a dict with names (the url of the comment its
+    address-pr-comments trace answers), at, outcome (APPLIED,
+    SKIPPED or INVALID) and deferral (True for a SKIPPED that
+    is a deferral; absent reads False). A reply naming another
+    comment gives this one nothing."""
+    naming = [reply for reply in replies
+              if reply.get("names") == comment["url"]]
+    return max(naming, key=lambda reply: reply["at"], default=None)
+
+
+def is_counting_outcome(reply):
+    """APPLIED and a deferral count; INVALID and any other
+    SKIPPED count nowhere."""
+    return (reply["outcome"] == APPLIED_OUTCOME
+            or (reply["outcome"] == SKIPPED_OUTCOME
+                and reply.get("deferral", False)))
+
+
+def comments_with_counting_outcome(comments, replies):
+    """The own-PR comments whose finding ends in a counting
+    outcome, read from the latest reply whose trace names
+    each one."""
+    counted = []
+    for comment in comments:
+        reply = latest_traced_reply(comment, replies)
+        if reply is not None and is_counting_outcome(reply):
+            counted.append(comment)
+    return counted
+
+
+def count_own_pr_comment_catches(comments, replies, runs, merged_at):
+    """count_comment_catches over the developer's own PR,
+    where a comment counts only once its finding's outcome
+    does."""
+    return count_comment_catches(
+        comments_with_counting_outcome(comments, replies),
+        runs, merged_at)
 
 
 def count_comment_pages(pages, runs, merged_at):

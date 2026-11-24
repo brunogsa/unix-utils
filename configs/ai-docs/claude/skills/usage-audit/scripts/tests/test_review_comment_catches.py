@@ -21,6 +21,7 @@ SCRIPTS = Path(__file__).parent.parent
 sys.path.insert(0, str(SCRIPTS))
 
 review_runs = __import__("review_runs")
+review_session_catches = __import__("review_session_catches")
 review_comment_catches = __import__("review_comment_catches")
 parse_ts = __import__("usage_report_core").parse_ts
 
@@ -46,6 +47,14 @@ def comment(url, at, **overrides):
         "finding_outcome": None,
         **overrides,
     }
+
+
+def traced_reply(answered, at, outcome, deferral=False):
+    """An address-pr-comments reply whose trace names the
+    comment it answers (names) and the outcome kind. deferral
+    marks a SKIPPED that is a deferral."""
+    return {"names": answered["url"], "at": parse_ts(at),
+            "outcome": outcome, "deferral": deferral}
 
 
 def transcript_record(at, role, text):
@@ -510,6 +519,47 @@ class ReviewCommentCatchesTest(unittest.TestCase):
             every_page_loaded["pointers"],
             [retry_resends_accepted_order["url"]])
         self.assertIsNone(second_page_failed_after_its_retries)
+
+    def test_should_count_only_the_APPLIED_one_when_the_address_skill_outcome_of_a_PR_comment_s_finding_is_APPLIED_a_SKIPPED_that_is_no_deferral_or_INVALID(self):
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+        null_id_drops_record = comment(
+            "https://github.com/example/repo/pull/161#discussion_r71",
+            "2026-11-10T14:20:00Z", matches_ai_finding=False)
+        retry_resends_accepted_order = comment(
+            "https://github.com/example/repo/pull/161#pullrequestreview-72",
+            "2026-11-10T14:25:00Z", matches_ai_finding=False)
+        timeout_is_too_short = comment(
+            "https://github.com/example/repo/pull/161#issuecomment-73",
+            "2026-11-10T14:30:00Z", matches_ai_finding=False)
+        comments = [null_id_drops_record, retry_resends_accepted_order,
+                    timeout_is_too_short]
+        replies = [
+            traced_reply(null_id_drops_record, "2026-11-10T15:00:00Z",
+                         "INVALID"),
+            traced_reply(retry_resends_accepted_order,
+                         "2026-11-10T15:01:00Z", "APPLIED"),
+            traced_reply(timeout_is_too_short, "2026-11-10T15:02:00Z",
+                         "SKIPPED"),
+        ]
+
+        counts = review_comment_catches.count_own_pr_comment_catches(
+            comments, replies, [review_said_done], MERGED_AT)
+        counted = review_comment_catches.comments_with_counting_outcome(
+            comments, replies)
+        counted_by_review = review_session_catches.count_catches(
+            counted, [review_said_done], MERGED_AT)
+        counted_with_no_run = review_session_catches.count_no_review_run(
+            counted, [], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(
+            counts["pointers"], [retry_resends_accepted_order["url"]])
+        self.assertEqual(
+            [kept["url"] for kept in counted],
+            [retry_resends_accepted_order["url"]])
+        self.assertEqual(counted_by_review["style_suggestions"], 0)
+        self.assertEqual(counted_with_no_run, 1)
 
 
 if __name__ == "__main__":
