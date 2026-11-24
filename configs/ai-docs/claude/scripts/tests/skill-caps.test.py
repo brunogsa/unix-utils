@@ -35,6 +35,18 @@ def write_skill(root, name, frontmatter_lines):
     return path
 
 
+def test_never_reads_a_skill_md_inside_a_gitignored_folder_under_skills(tmp_path):
+    write_skill(tmp_path, "auto-review", ["cap-usd: 8"])
+    write_skill(tmp_path, "ignored-skill", ["cap-usd: 3"])
+    (tmp_path / ".gitignore").write_text("ignored-skill/\n")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    reader = load_reader()
+
+    caps = reader.collect_caps([tmp_path])
+
+    assert list(caps) == ["auto-review"]
+
+
 def test_usage_audit_gets_the_dollar_cap_from_the_skill_frontmatter(tmp_path):
     write_skill(tmp_path, "auto-review", ["cap-usd: 8"])
     write_skill(tmp_path, "brainstorm-why", ['description: "no cap here"'])

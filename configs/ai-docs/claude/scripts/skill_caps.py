@@ -16,7 +16,8 @@ import re
 import sys
 from pathlib import Path
 
-CLAUDE_DIR = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
+CLAUDE_DIR = SCRIPTS_DIR.parent
 
 USD_CAP_KEY = "cap-usd"
 MINUTES_CAP_KEYS = ("cap-developer-minutes", "cap-harness-minutes")
@@ -102,7 +103,12 @@ def read_caps(path):
 
 def cap_files(root):
     # Yield (name, file) per skill directory and agent file.
-    for skill_file in sorted(root.glob("*/SKILL.md")):
+    # A skill folder git ignores is no skill to read.
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+    from git_ignored import drop_ignored
+
+    for skill_file in drop_ignored(sorted(root.glob("*/SKILL.md"))):
         yield skill_file.parent.name, skill_file
     for agent_file in sorted(root.glob("*.md")):
         yield agent_file.stem, agent_file
