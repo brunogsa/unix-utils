@@ -3,7 +3,7 @@
 # This file merges what used to be two references plus SKILL.md's own §8
 # condensed bullets, read as one sequence on every run - only §8.2's
 # quality-gate tail and §8.3's repo-green gate are conditional, each on its
-# own §1.2 toggle. Splitting would still fragment that shared sequence.
+# own §1.2 gate choice. Splitting would still fragment that shared sequence.
 # Doubled from the 1024w bundled default.
 words-budget: 2048
 ---
@@ -94,9 +94,9 @@ That dispatch increments `gate_dispatches`, never `attempts[]` - those entries a
 
 Never hand-fix a failure the runner handed back.
 
-**A gate run needs §1.6's baseline.** §1.2's single toggle makes a gate-without-baseline unreachable by construction - yes runs both, no runs neither.
+**A gate run needs §1.6's baseline.** §1.2's single repo-green gate choice makes a gate-without-baseline unreachable by construction - yes runs both, no runs neither.
 
-This still guards a baseline dispatch that halted or timed out, leaving both keys empty despite a yes toggle.
+This still guards a baseline dispatch that halted or timed out, leaving both keys empty despite a yes gate choice.
 
 **What this section does with the verdict it gets back:**
 
@@ -142,7 +142,7 @@ A unit only reaches this package with every task `[Done]` - anything unfinished 
 
   - When §8.3 was skipped, state plainly that no repo-green pass ran this batch.
 
-- **Worktree merge-back reminder** - only when a worktree exists (read its path + branch from the state file); omit when the interview declined it.
+- **Worktree merge-back reminder** - only when a worktree exists (read its path + branch from the state file); omit when no worktree was requested.
   - Its path, its branch, and "nothing was merged or deleted - merge back and remove it yourself".
 
 - **Linear issues** - only when `notes.md` records a Linear outcome: each issue's URL and outcome, per [`linear-issue-start.md`](linear-issue-start.md)'s "Reporting".
