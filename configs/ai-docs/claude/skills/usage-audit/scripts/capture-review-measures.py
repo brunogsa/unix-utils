@@ -11,6 +11,7 @@ exit: not a command yet; run_capture returns a CaptureResult
 
 import json
 import sys
+import time
 from collections import namedtuple
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -24,6 +25,10 @@ import review_runs  # noqa: E402
 LAST_SUCCESS_FILE_NAME = "last-success.json"
 TRANSCRIPTS_SOURCE = "transcripts"
 UTC_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+HTTP_OK = 200
+HTTP_RATE_LIMITED = 429
+GITHUB_RATE_LIMIT_RETRIES = 3
+GITHUB_RETRY_DELAY_SECONDS = 2
 
 SourceFailure = namedtuple("SourceFailure", "source pr_urls")
 
@@ -65,6 +70,25 @@ Readers = namedtuple(
     "Readers",
     "search_prs fetch_comment_pages runs_for_pr "
     "changed_transcripts runs_in_transcript")
+
+
+def github_get(*, runner, path, sleep=time.sleep):
+    """The body GitHub answers for path. runner(path) returns
+    (HTTP status, parsed body) and is the only code that talks
+    to GitHub, so a test drives any status with a fake runner.
+
+    A 429 is asked again up to GITHUB_RATE_LIMIT_RETRIES more
+    times; any other status but 200, or a 429 that never
+    clears, raises SourceUnreadable like a 5xx."""
+    for attempt in range(GITHUB_RATE_LIMIT_RETRIES + 1):
+        status, body = runner(path)
+        if status == HTTP_OK:
+            return body
+        if status != HTTP_RATE_LIMITED:
+            break
+        if attempt < GITHUB_RATE_LIMIT_RETRIES:
+            sleep(GITHUB_RETRY_DELAY_SECONDS)
+    raise SourceUnreadable(f"GitHub answered {status} for {path}")
 
 
 def github_source(repo):

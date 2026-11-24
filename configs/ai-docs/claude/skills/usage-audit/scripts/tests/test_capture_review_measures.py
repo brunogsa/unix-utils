@@ -140,9 +140,11 @@ class CaptureRunnerTest(unittest.TestCase):
         return path
 
     def run_capture(self, github, transcripts_updated_at,
-                    is_transcripts_unreadable=False):
+                    is_transcripts_unreadable=False,
+                    fetch_comment_pages=None):
         """Run the capture over the fakes; the dict maps each
-        transcript to when it last changed."""
+        transcript to when it last changed. fetch_comment_pages
+        replaces the fake GitHub's comment reader when given."""
         self.transcript_reads = []
 
         def changed_transcripts(since):
@@ -167,7 +169,7 @@ class CaptureRunnerTest(unittest.TestCase):
                 learning_folder=self.learning_folder),
             readers=capture.Readers(
                 search_prs=github.search_prs,
-                fetch_comment_pages=github.fetch_comment_pages,
+                fetch_comment_pages=fetch_comment_pages or github.fetch_comment_pages,
                 runs_for_pr=lambda pr: [done_run()],
                 changed_transcripts=changed_transcripts,
                 runs_in_transcript=runs_in_transcript),
@@ -333,6 +335,39 @@ class CaptureRunnerTest(unittest.TestCase):
 
         last_success = capture.read_last_success(self.pointers_folder)
         self.assertEqual(NOW, last_success[capture.TRANSCRIPTS_SOURCE])
+
+    def test_should_record_no_failure_if_GitHub_answers_a_429_and_the_retry_succeeds(self):
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT},
+            comments_by_number={7: 2})
+        changed = self.write_transcript("changed.jsonl")
+        comments_path = f"repos/{REPO}/issues/7/comments"
+        answers = [(429, None), (200, [human_comment(f"{pr_url(7)}#comment-{index}")
+                                       for index in range(2)])]
+        asked_paths = []
+
+        def runner(path):
+            asked_paths.append(path)
+            return answers.pop(0)
+
+        def fetch_comment_pages(pr):
+            return [capture.github_get(
+                runner=runner, path=f"repos/{REPO}/issues/{pr['number']}/comments",
+                sleep=lambda seconds: None)]
+
+        capture_run = self.run_capture(
+            github, {changed: RECENT}, fetch_comment_pages=fetch_comment_pages)
+
+        self.assertEqual([comments_path, comments_path], asked_paths)
+        self.assertEqual(0, capture_run.exit_code)
+        self.assertEqual([], capture_run.failures)
+        self.assertEqual([], list(self.learning_folder.glob("capture-*.log")))
+        secret = learning_store.read_secret(self.secret_path)
+        escapes_by_id = {
+            pr_id: record["escapes"]
+            for pr_id, record in learning_store.read_counts(self.counts_path).items()}
+        self.assertEqual(
+            {learning_store.id_for_pr(pr_url(7), secret): 2}, escapes_by_id)
 
     def stored_files(self):
         """Each file a capture may write, as {path: bytes}."""
