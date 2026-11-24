@@ -22,6 +22,7 @@ def runs_judging(comment, runs):
 
 def is_escaping_comment(comment, runs, merged_at):
     return (is_human_comment(comment)
+            and not comment.get("matches_ai_finding", False)
             and review_session_catches.is_caught_after_review(
                 comment, runs_judging(comment, runs), merged_at)
             and not review_session_catches.is_undecided(comment)

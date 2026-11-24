@@ -133,6 +133,21 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(
             counts["pointers"], [retry_resends_accepted_order["url"]])
 
+    def test_should_not_count_it_as_an_escape_if_the_developer_s_PR_comment_on_a_teammate_s_PR_matches_a_finding_in_pr_review_s_submitted_review(self):
+        review_submitted_at_nine = done_run(
+            "2026-11-10T08:30:00Z", "2026-11-10T09:00:00Z")
+        null_id_drops_the_record = comment(
+            "https://github.com/example/repo/pull/6#issuecomment-8",
+            "2026-11-10T09:40:00Z", author_kind="developer",
+            matches_ai_finding=True)
+
+        counts = review_comment_catches.count_comment_catches(
+            [null_id_drops_the_record], [review_submitted_at_nine],
+            MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 0)
+        self.assertEqual(counts["pointers"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
