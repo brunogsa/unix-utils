@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Tests for capture-review-measures.py - the runner that
+every report read and every batch /improve-from-user run
+calls.
+
+Fixtures: synthetic PRs, comments and transcripts in a temp dir.
+GitHub, the transcripts folder and the clock are injected fakes,
+so nothing here calls the network or a real gh.
+
+Usage:
+  ./run-tests.py <path to this file>
+"""
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).parent.parent
+sys.path.insert(0, str(SCRIPTS))
+
+review_runs = __import__("review_runs")
+parse_ts = __import__("usage_report_core").parse_ts
+learning_store = review_runs.learning_store()
+
+
+def _load_capture_review_measures():
+    """Import the dash-named runner by file path."""
+    spec = importlib.util.spec_from_file_location(
+        "capture_review_measures", SCRIPTS / "capture-review-measures.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+capture = _load_capture_review_measures()
+
+NOW = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
+REPO = "example/repo"
+PR_URL_PREFIX = f"https://github.com/{REPO}/pull/"
+MERGED_AT = parse_ts("2026-11-23T16:00:00Z")
+RECENT = NOW - timedelta(days=1)
+LONG_AGO = NOW - timedelta(days=10)
+
+
+def pr_url(number):
+    return f"{PR_URL_PREFIX}{number}"
+
+
+def done_run():
+    return review_runs.Run(
+        parse_ts("2026-11-22T09:00:00Z"), parse_ts("2026-11-22T09:30:00Z"),
+        True, parse_ts("2026-11-22T09:30:00Z"))
+
+
+def human_comment(url):
+    """A teammate's comment, judged an escape, posted after the
+    review run said done and before the merge."""
+    return {
+        "url": url,
+        "at": parse_ts("2026-11-22T10:00:00Z"),
+        "author_kind": "teammate",
+        "code_pushed_at": None,
+        "changes_behavior": True,
+        "names_stated_requirement": False,
+        "asks_new_requirement": False,
+        "finding_outcome": None,
+    }
+
+
+def transcript_record(role, clock, content):
+    return {"type": role, "timestamp": f"2026-11-22T{clock}:00Z",
+            "message": {"role": role, "content": content}}
+
+
+class FakeGitHub:
+    """Answers a PR search only with the PRs updated after
+    since, and records every search and every PR whose comments
+    it served."""
+
+    def __init__(self, updated_at_by_number, comments_by_number):
+        self.updated_at_by_number = updated_at_by_number
+        self.comments_by_number = comments_by_number
+        self.searches = []
+        self.comment_reads = []
+
+    def search_prs(self, repo, since):
+        self.searches.append((repo, since))
+        return [
+            {"url": pr_url(number), "number": number, "merged_at": MERGED_AT}
+            for number, updated_at in self.updated_at_by_number.items()
+            if since is None or updated_at > since]
+
+    def fetch_comment_pages(self, pr):
+        self.comment_reads.append(pr["url"])
+        return [[human_comment(f"{pr['url']}#comment-{index}")
+                 for index in range(self.comments_by_number[pr["number"]])]]
+
+
+class CaptureRunnerTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        self.counts_path = root / "counts.json"
+        self.pointers_folder = root / "review-pointers"
+        self.run_values_folder = root / "run-values"
+        for made in (self.pointers_folder, self.run_values_folder):
+            made.mkdir()
+        self.transcripts_folder = root / "transcripts"
+        self.transcripts_folder.mkdir()
+        secret_path = self.pointers_folder / "hmac-secret"
+        patched_secret = mock.patch.object(learning_store, "SECRET_PATH", secret_path)
+        patched_secret.start()
+        self.addCleanup(patched_secret.stop)
+        self.secret_path = secret_path
+
+    def write_transcript(self, name):
+        path = self.transcripts_folder / name
+        records = [
+            transcript_record("user", "09:00", "/auto-review"),
+            transcript_record("assistant", "09:10", [{"type": "text", "text": "first pass"}]),
+            transcript_record("user", "09:28", "continue"),
+            transcript_record("assistant", "09:30", [{"type": "text", "text": "done"}]),
+        ]
+        path.write_text("".join(json.dumps(record) + "\n" for record in records))
+        return path
+
+    def run_capture(self, github, transcripts_updated_at):
+        """Run the capture over the fakes; the dict maps each
+        transcript to when it last changed."""
+        self.transcript_reads = []
+
+        def changed_transcripts(since):
+            return [path for path, updated_at in transcripts_updated_at.items()
+                    if since is None or updated_at > since]
+
+        def runs_in_transcript(path):
+            self.transcript_reads.append(path)
+            return [{"pr_url": pr_url(7), "transcript": str(path),
+                     "skill": "auto-review",
+                     "start": parse_ts("2026-11-22T09:00:00Z"),
+                     "end": parse_ts("2026-11-22T09:30:00Z")}]
+
+        return capture.run_capture(
+            repos=[REPO],
+            stores=capture.Stores(
+                counts_path=self.counts_path,
+                pointers_folder=self.pointers_folder,
+                run_values_folder=self.run_values_folder),
+            readers=capture.Readers(
+                search_prs=github.search_prs,
+                fetch_comment_pages=github.fetch_comment_pages,
+                runs_for_pr=lambda pr: [done_run()],
+                changed_transcripts=changed_transcripts,
+                runs_in_transcript=runs_in_transcript),
+            now=NOW)
+
+    def test_should_read_only_the_activity_since_each_source_s_last_success_count_every_event_in_it_and_never_hold_up_a_session_start_whatever_starts_a_capture(self):
+        github_source = capture.github_source(REPO)
+        four_days_ago = NOW - timedelta(days=4)
+        two_days_ago = NOW - timedelta(days=2)
+        capture.write_last_success(self.pointers_folder, {
+            github_source: four_days_ago, capture.TRANSCRIPTS_SOURCE: two_days_ago})
+        github = FakeGitHub(
+            updated_at_by_number={
+                number: RECENT if number in (7, 23) else LONG_AGO
+                for number in range(1, 41)},
+            comments_by_number={number: 2 if number == 7 else 1 for number in range(1, 41)})
+        changed = self.write_transcript("changed.jsonl")
+        unchanged = [self.write_transcript("older-1.jsonl"), self.write_transcript("older-2.jsonl")]
+        transcripts_updated_at = {changed: RECENT, unchanged[0]: LONG_AGO, unchanged[1]: LONG_AGO}
+
+        self.run_capture(github, transcripts_updated_at)
+
+        self.assertEqual([(REPO, four_days_ago)], github.searches)
+        self.assertEqual([pr_url(7), pr_url(23)], github.comment_reads)
+        self.assertEqual([changed], self.transcript_reads)
+        secret = learning_store.read_secret(self.secret_path)
+        counts = learning_store.read_counts(self.counts_path)
+        escapes_by_id = {pr_id: record["escapes"] for pr_id, record in counts.items()}
+        self.assertEqual({
+            learning_store.id_for_pr(pr_url(7), secret): 2,
+            learning_store.id_for_pr(pr_url(23), secret): 1,
+        }, escapes_by_id)
+        self.assertEqual({github_source: NOW, capture.TRANSCRIPTS_SOURCE: NOW},
+                         capture.read_last_success(self.pointers_folder))
+
+
+if __name__ == "__main__":
+    unittest.main()

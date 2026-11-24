@@ -1,0 +1,118 @@
+"""
+capture-review-measures.py - the review-measure capture runner.
+
+Usage:
+  run_capture(repos=..., counts_path=..., pointers_folder=...)
+
+stdin: none
+stdout: none
+exit: not a command yet; run_capture returns a CaptureResult
+"""
+
+import json
+import sys
+from collections import namedtuple
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import review_comment_catches  # noqa: E402
+import review_runs  # noqa: E402
+
+LAST_SUCCESS_FILE_NAME = "last-success.json"
+TRANSCRIPTS_SOURCE = "transcripts"
+UTC_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+
+CaptureResult = namedtuple("CaptureResult", "failures")
+
+# Where the capture writes: the committed counts file, the
+# gitignored pointers folder (it also holds the timestamp
+# file), and the run values folder.
+Stores = namedtuple("Stores", "counts_path pointers_folder run_values_folder")
+
+# The injected readers, each called with keyword arguments.
+# They take (repo, since), (pr), (pr), (since) and (path), in
+# the order the fields are named.
+Readers = namedtuple(
+    "Readers",
+    "search_prs fetch_comment_pages runs_for_pr "
+    "changed_transcripts runs_in_transcript")
+
+
+def github_source(repo):
+    """The name of a repo's GitHub event source."""
+    return f"github:{repo}"
+
+
+def read_last_success(pointers_folder):
+    """Each source's last successful read, as {source: UTC
+    datetime}. A source never read has no entry."""
+    path = Path(pointers_folder) / LAST_SUCCESS_FILE_NAME
+    text = review_runs.learning_store().read_text_or_empty(path)
+    saved = json.loads(text) if text else {}
+    return {
+        source: datetime.strptime(read_at, UTC_TIME_FORMAT).replace(
+            tzinfo=timezone.utc)
+        for source, read_at in saved.items()}
+
+
+def write_last_success(pointers_folder, last_success):
+    """Replace the timestamp file with {source: UTC time}."""
+    path = Path(pointers_folder) / LAST_SUCCESS_FILE_NAME
+    saved = {
+        source: read_at.astimezone(timezone.utc).strftime(UTC_TIME_FORMAT)
+        for source, read_at in last_success.items()}
+    review_runs.learning_store().replace_whole_file(
+        path, json.dumps(saved, sort_keys=True) + "\n")
+
+
+def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr):
+    """The PR as the store records it: its human-comment
+    escapes, counted over every page of its comments."""
+    pages = fetch_comment_pages(pr=pr)
+    counted = review_comment_catches.count_comment_pages(
+        pages, runs_for_pr(pr=pr), pr["merged_at"])
+    return {"pr_url": pr["url"], "counts": {"escapes": counted["escapes"]}}
+
+
+def save_transcript_runs(*, path, run_values_folder, runs_in_transcript):
+    """Save the values of every review run the transcript holds,
+    under the PR each run belongs to."""
+    runs_by_pr = {}
+    for run in runs_in_transcript(path=path):
+        runs_by_pr.setdefault(run["pr_url"], []).append(run)
+    for pr_url, runs in runs_by_pr.items():
+        review_runs.capture_run_values(run_values_folder, pr_url, runs)
+
+
+def run_capture(*, repos, stores, readers, now=None):
+    """Read each source's activity since its last success, store
+    the counts, then advance every source that was read.
+
+    since is None for a source never read."""
+    now = now or datetime.now(timezone.utc)
+    last_success = read_last_success(stores.pointers_folder)
+    counted_prs = []
+    for repo in repos:
+        since = last_success.get(github_source(repo))
+        for pr in readers.search_prs(repo=repo, since=since):
+            counted_prs.append(count_pr_escapes(
+                pr=pr, fetch_comment_pages=readers.fetch_comment_pages,
+                runs_for_pr=readers.runs_for_pr))
+    changed = readers.changed_transcripts(
+        since=last_success.get(TRANSCRIPTS_SOURCE))
+    for path in changed:
+        save_transcript_runs(
+            path=path, run_values_folder=stores.run_values_folder,
+            runs_in_transcript=readers.runs_in_transcript)
+    review_runs.learning_store().capture(
+        counts_path=stores.counts_path,
+        pointers_folder=stores.pointers_folder,
+        prs=counted_prs, now=now)
+    read_sources = [github_source(repo) for repo in repos]
+    read_sources.append(TRANSCRIPTS_SOURCE)
+    write_last_success(
+        stores.pointers_folder,
+        {**last_success, **dict.fromkeys(read_sources, now)})
+    return CaptureResult(failures=[])
