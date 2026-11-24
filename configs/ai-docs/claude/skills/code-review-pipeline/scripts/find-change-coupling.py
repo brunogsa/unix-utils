@@ -102,6 +102,8 @@ def main():
             f"{shared_count} of {touching_either} past commits touching "
             "either, but is not in this change"
         )
+    if not findings:
+        print("change-coupling: no findings")
     return 0
 
 

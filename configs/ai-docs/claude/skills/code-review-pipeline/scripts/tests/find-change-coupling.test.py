@@ -89,3 +89,15 @@ def test_should_raise_a_finding_when_only_one_file_of_a_historically_co_changed_
     ]
     assert len(finding_lines) == 1
     assert PRICES in finding_lines[0]
+
+
+def test_should_raise_no_finding_for_that_pair_when_both_files_of_a_historically_co_changed_pair_change(tmp_path):
+    repo = _repo_with_co_changed_pair(tmp_path)
+    base = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, [PRICES, PRICES_SCHEMA], 5)
+
+    result = _run(repo, base)
+
+    assert result.returncode == 0, result.stderr
+    assert PRICES_SCHEMA not in result.stdout
+    assert "no findings" in result.stdout
