@@ -139,6 +139,9 @@ Record the reviewed commit now, before any leg or fix can move HEAD: `REVIEWED=$
 
 - With no git, there is no commit to record: skip the stamp and §6.2.
 
+Then follow [`references/re-review.md`](references/re-review.md) to find the previous stamp and choose a full review or a diff-only re-review before any leg starts.
+- Why: a branch reviewed once needs only its new commits reviewed, and a stamp outside the branch's history needs a full review instead.
+
 Then export the pending scouts: `~/.claude/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`. It prints the count of pending `[Scout]` tasks.
 
 With no git, skip the export. Settle each outcome per [`scout-leg.md`](references/scout-leg.md) "Export outcomes".
@@ -237,10 +240,12 @@ Write `<RUN_DIR>/stamp.md` first, as the one line `Reviewed commit: <REVIEWED>` 
 - Why: a finding read next to a later head must show which commit it judged.
 
 Read the PR description's stamp before the legs start, when an open PR exists (`gh pr view --json body`), and add the line `Unreviewed before this run: <short SHA> <subject>` to `stamp.md` for each commit `git log --format='%h %s' <description stamp>..<REVIEWED>` prints.
-- This run reviews the whole branch, so those commits, such as a crashed run's fix commits, are re-reviewed here.
+- A full review re-reviews those commits, such as a crashed run's fix commits, and a re-review's new diff holds them.
 
-- A stamp that is missing, or not an ancestor of `<REVIEWED>`, lists nothing.
-  - Why: a stamp outside the branch's ancestry has no range to list.
+- A stamp that is missing lists nothing; one that is not an ancestor of `<REVIEWED>` is handled by `re-review.md`, never silently overwritten.
+
+When an open PR exists, add the line `Intent: <digest>` to `stamp.md`, the `shasum -a 256` of the PR title and the description's `## Context` section.
+- Why: the next run compares it to see whether the run's goal changed since this stamp.
 
 When that write fails, exit non-zero and print `<RUN_DIR>/merged-findings.md` to stdout.
 - Why: the findings are the run's whole product, so a CWD that rejects the verdict must not lose them or end the run with a success code.
@@ -324,12 +329,17 @@ The unreviewed commits are the ones `git log --format='%h %s' <REVIEWED>..HEAD` 
 Append `## Unreviewed commits` with that list to the verdict, rewriting it through `~/.claude/scripts/write-atomically.py`.
 
 Refresh the PR description only when all three hold: the developer started this run with their own `/quality-gate` command, not a skill caller, `/pr-review` runs included; an open PR exists for the branch (`gh pr view --json number,body`); and the developer confirms the write when asked.
-- The refresh rewrites one section, `## Unreviewed commits`: its first line `Reviewed commit: <REVIEWED>`, then the list. Every other section stays as it is.
+- The refresh rewrites `## Unreviewed commits`: its first line `Reviewed commit: <REVIEWED>`, then the list. Every other section stays as it is, except the evidence rewrite below.
 
 - Write it after the verdict file, never before, and take the REST command and read-back from the `gh-cli-usage` skill.
   - Why: a crash before the description write then leaves the old stamp, so the next run lists the crashed run's commits as unreviewed instead of trusting a review that never finished.
 
+- The refresh also rewrites the leg output inside `## Evidences`: this run's own block, and each proof attached to a manual scenario.
+  - Never touch create-pr's automated-coverage line or a manual scenario's own text, and leave the revert steps as create-pr wrote them.
+
 - Re-read the description's stamp right before writing. When it differs from `<REVIEWED>` and `git merge-base --is-ancestor <REVIEWED> <stamp>` succeeds, a newer run stamped a later commit: leave the description untouched.
+  - That covers the stamp, the unreviewed list, the evidence and the risk section alike, so they all stay as the newer run wrote them.
+
   - Why: an older run that finishes last would otherwise move the stamp back onto a commit the newer run already reviewed past.
 
 - A skill caller's run, an absent PR or a declined confirmation writes no description, exits as it would anyway, and the verdict lists the pending refresh.
