@@ -174,7 +174,8 @@ class CaptureRunnerTest(unittest.TestCase):
                     "fetch_comment_pages", github.fetch_comment_pages),
                 runs_for_pr=lambda pr: [done_run()],
                 changed_transcripts=changed_transcripts,
-                runs_in_transcript=runs_in_transcript),
+                runs_in_transcript=runs_in_transcript,
+                is_headroom_go=overrides.get("is_headroom_go", lambda: True)),
             now=NOW)
 
     def test_should_read_only_the_activity_since_each_source_s_last_success_count_every_event_in_it_and_never_hold_up_a_session_start_whatever_starts_a_capture(self):
@@ -463,6 +464,32 @@ class CaptureRunnerTest(unittest.TestCase):
             capture.read_last_success(self.pointers_folder))
         self.assertEqual([], overlapping_run.failures)
         self.assertEqual(0, overlapping_run.exit_code)
+
+    def test_should_skip_without_failing_and_leave_the_timestamp_file_unchanged_if_the_headroom_check_is_not_GO(self):
+        github_source = capture.github_source(REPO)
+        four_days_ago = NOW - timedelta(days=4)
+        two_days_ago = NOW - timedelta(days=2)
+        capture.write_last_success(self.pointers_folder, {
+            github_source: four_days_ago, capture.TRANSCRIPTS_SOURCE: two_days_ago})
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT},
+            comments_by_number={7: 2})
+        changed = self.write_transcript("changed.jsonl")
+        files_before = self.stored_files()
+
+        skipped_run = self.run_capture(
+            github, {changed: RECENT}, is_headroom_go=lambda: False)
+
+        self.assertEqual([], github.searches)
+        self.assertEqual([], github.comment_reads)
+        self.assertEqual([], self.transcript_reads)
+        self.assertEqual(files_before, self.stored_files())
+        self.assertEqual(
+            {github_source: four_days_ago, capture.TRANSCRIPTS_SOURCE: two_days_ago},
+            capture.read_last_success(self.pointers_folder))
+        self.assertEqual([], list(self.learning_folder.glob("capture-*.log")))
+        self.assertEqual([], skipped_run.failures)
+        self.assertEqual(0, skipped_run.exit_code)
 
 
 if __name__ == "__main__":

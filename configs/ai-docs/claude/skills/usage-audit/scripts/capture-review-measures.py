@@ -10,6 +10,7 @@ exit: not a command yet; run_capture returns a CaptureResult
 """
 
 import json
+import subprocess
 import sys
 import time
 from collections import namedtuple
@@ -29,6 +30,7 @@ HTTP_OK = 200
 HTTP_RATE_LIMITED = 429
 GITHUB_RATE_LIMIT_RETRIES = 3
 GITHUB_RETRY_DELAY_SECONDS = 2
+HEADROOM_SCRIPT_NAME = "check-machine-headroom.sh"
 
 SourceFailure = namedtuple("SourceFailure", "source pr_urls")
 
@@ -63,13 +65,28 @@ Stores = namedtuple(
     "Stores", "counts_path pointers_folder run_values_folder learning_folder",
     defaults=(None,))
 
+def machine_has_headroom():
+    """True only when the headroom script answers GO (exit 0).
+    A NO-GO, an UNKNOWN (exit 2) or a script that cannot run
+    all read as no headroom, so a capture never starts on a
+    machine it could not measure."""
+    script = review_runs.STORE_SCRIPTS / HEADROOM_SCRIPT_NAME
+    try:
+        return subprocess.run(
+            [str(script)], capture_output=True, check=False).returncode == 0
+    except OSError:
+        return False
+
+
 # The injected readers, each called with keyword arguments.
-# They take (repo, since), (pr), (pr), (since) and (path), in
-# the order the fields are named.
+# The first five take (repo, since), (pr), (pr), (since) and
+# (path), in the order the fields are named; is_headroom_go
+# takes nothing.
 Readers = namedtuple(
     "Readers",
     "search_prs fetch_comment_pages runs_for_pr "
-    "changed_transcripts runs_in_transcript")
+    "changed_transcripts runs_in_transcript is_headroom_go",
+    defaults=(machine_has_headroom,))
 
 
 def github_get(*, runner, path, sleep=time.sleep):
@@ -179,7 +196,11 @@ def run_capture(*, repos, stores, readers, now=None):
     """Read each source's activity since its last success, store
     the counts, then advance every source that was read.
 
-    since is None for a source never read."""
+    since is None for a source never read. With no headroom on
+    the machine it reads nothing, logs nothing and moves no
+    last success: the next capture reads the same activity."""
+    if not readers.is_headroom_go():
+        return CaptureResult(failures=[])
     now = now or datetime.now(timezone.utc)
     last_success = read_last_success(stores.pointers_folder)
     counted_prs = []
