@@ -393,6 +393,17 @@ $(scenario_block 1 'Invoice rounding' 'seed an invoice')
 12 tests added, covering 5 acceptance criteria.")
   run_script --flow-order 'Invoice rounding' "$fixture"
   assert_eq "should fail when a group comes before the automated-coverage line (exit code)" "3" "$VERDICT_EXIT"
+
+  fixture=$(write_body "context-paragraph-before-evidences" "## Context
+
+Rounds invoice totals half-up before storing them.
+
+## Evidences
+
+$(scenario_block 1 'Invoice rounding' 'seed an invoice')
+12 tests added, covering 5 acceptance criteria.")
+  run_script --flow-order 'Invoice rounding' "$fixture"
+  assert_eq "should fail a group above the coverage line even when a Context paragraph sits above Evidences (exit code)" "3" "$VERDICT_EXIT"
 }
 
 it_should_make_the_next_refresh_of_evidences_drop_that_checkers_pasted_output_when_a_ci_badge_appears_after_a_checkers_output_was_pasted() {

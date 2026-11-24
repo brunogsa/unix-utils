@@ -337,6 +337,7 @@ check_scenario_flows() {
         flow_count = split(order, flows, ",")
         for (i = 1; i <= flow_count; i++) rank[flows[i]] = i
     }
+    /^## / { in_evidences = ($0 ~ /^## Evid/) }
     /^[ \t]*<details/ { depth++; next }
     /^[ \t]*<\/details>/ { depth--; next }
     /<a id="scenario-[0-9]+"><\/a>/ {
@@ -344,7 +345,7 @@ check_scenario_flows() {
         scenario_seen = 1
         next
     }
-    depth == 0 && $0 !~ /^[ \t]*$/ && $0 !~ /^#/ && !scenario_seen { has_coverage_line = 1 }
+    in_evidences && depth == 0 && $0 !~ /^[ \t]*$/ && $0 !~ /^#/ && !scenario_seen { has_coverage_line = 1 }
     /<summary>Scenario [0-9]+ - .*<\/summary>/ {
         title = $0
         sub(/.*<summary>Scenario [0-9]+ - /, "", title)
