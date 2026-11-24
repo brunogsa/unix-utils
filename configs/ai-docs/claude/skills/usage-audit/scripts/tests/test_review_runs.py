@@ -14,6 +14,7 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 SCRIPTS = Path(__file__).parent.parent
@@ -317,6 +318,32 @@ class NoticeStartsClaudeTurnTest(unittest.TestCase):
             minutes = review_runs.run_minutes(path, run.start, run.end)
         self.assertEqual(1, minutes.developer)
         self.assertEqual(59, minutes.harness)
+
+
+def on_pr_review_day(record):
+    record["timestamp"] = record["timestamp"].replace(DAY, "2026-11-12")
+    return record
+
+
+class UnsubmittedPrReviewRunTest(unittest.TestCase):
+    def test_should_count_its_minutes_and_money_toward_its_caps_in_its_done_markers_period_keep_the_run_out_of_every_escape_rate_denominator_and_put_a_later_behavior_changing_comment_in_no_review_run_only_once_the_pr_merges_when_a_pr_review_run_is_never_submitted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                on_pr_review_day(user_message("09:00", "/pr-review")),
+                on_pr_review_day(assistant_message(
+                    "09:20", "review\n<!-- claude-done: pr-review -->")),
+                on_pr_review_day(user_message("11:00", "a retry resends an order")),
+            ])
+            run = review_runs.find_run(path, "pr-review")
+            review_runs.capture_run_values(folder, PR_URL, [{
+                "transcript": str(path), "skill": "pr-review",
+                "start": run.start, "end": run.end}])
+            [saved_run] = review_runs.pr_record(folder, PR_URL)
+        self.assertEqual(run.end, run.catch_end)
+        self.assertEqual(20, saved_run["harness_minutes"])
+        self.assertEqual(
+            "2026-11-12",
+            datetime.fromtimestamp(saved_run["end"], timezone.utc).strftime("%Y-%m-%d"))
 
 
 if __name__ == "__main__":
