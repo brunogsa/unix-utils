@@ -41,13 +41,13 @@ Read before drafting a PR body. `pr-writer` and `pr-finalizer` load this; `SKILL
   - Jira/Linear and related-PR links: **4**.
   - Context: **17** - the heading plus at most 4 paragraphs of at most 4 lines each.
   - Changes: **10** - the heading plus 9 flat bullets, counting the two group labels.
-  - Decisions: **18** - 3 headings plus 8 bullets for Functional and 7 for Technical.
+  - Decisions: **15** - 3 headings plus 6 bullets for Functional and 6 for Technical.
   - Architecture: **5** - the heading plus at most 4 diagrams, every one left expanded.
-  - Evidences: **5** - the heading, the counted-tests line, and up to 3 collapsed manual scenarios.
+  - Evidences: **8** - the heading, the collapsed risk block, the counted-tests line, and one line per collapsed manual scenario.
   - Appendix: **5** - the heading, at most 1 line of intro, and one collapsed block per subsection.
   - The seven entries sum to exactly 64.
 
-- **Unused Functional allowance transfers to Technical decisions, and back** -- 3 functional decisions free 5 more lines for technical ones.
+- **Unused Functional allowance transfers to Technical decisions, and back** -- 3 functional decisions free 3 more lines for technical ones.
   - No other pair transfers -- only these two sections' split swings with the PR's product/implementation mix.
 
 - **Only rendered text counts** -- images, diagrams, blank lines, empty anchors, and collapsed content are free.

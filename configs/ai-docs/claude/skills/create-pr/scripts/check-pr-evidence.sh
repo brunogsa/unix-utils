@@ -17,10 +17,34 @@
 # language.
 #
 # Usage:
-#   check-pr-evidence.sh <file>
+#   check-pr-evidence.sh [options] <file>
 #
 #   <file>  Markdown file to check, e.g.
 #           pr_<slug>_pr<N>.ideal.md.
+#
+# Each option adds checks that exit 3 on a miss.
+#
+#   --risk <Low|Medium|High>
+#       A collapsed `<details>` whose summary reads
+#       `Risk: <tier>`, in the English or PT-BR label of
+#       the tier stored with the reviewed commit.
+#
+#       Its body gives a reason.
+#
+#   --evidence-file <path>
+#       Every fenced block of that evidence_<slug>.md is
+#       pasted verbatim inside a collapsed `<details>`
+#       under the Evidences heading.
+#
+#   --flow-order <flow,flow,...>
+#       Highest-risk flow first. Scenario summaries read
+#       `Scenario N - <flow>: <check>`.
+#
+#       Entries of one flow sit together, flows follow
+#       this order, and no check repeats.
+#
+#       A text line, the automated-coverage line, comes
+#       before the first scenario.
 #
 # Checks, in order:
 # - A fenced non-mermaid block, or an image, per scenario.
@@ -52,14 +76,36 @@ set -euo pipefail
 # editing the header can never desync the help.
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; }
 
-case "${1:-}" in
-    -h | --help)
-        usage
-        exit 0
-        ;;
-esac
+fail_usage() {
+    echo "error: $1" >&2
+    usage >&2
+    exit 1
+}
 
-file="${1:-}"
+risk_tier=""
+file=""
+while (($# > 0)); do
+    case "$1" in
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        --risk)
+            (($# >= 2)) || fail_usage "--risk needs a tier"
+            risk_tier="$2"
+            shift 2
+            ;;
+        *)
+            file="$1"
+            shift
+            ;;
+    esac
+done
+
+case "$risk_tier" in
+    "" | Low | Medium | High) ;;
+    *) fail_usage "--risk takes Low, Medium or High, got: $risk_tier" ;;
+esac
 
 if [[ -z "$file" ]]; then
     echo "error: missing <file> argument" >&2
@@ -153,13 +199,69 @@ print_breakdown() {
     }'
 }
 
+# One line per broken structure rule an option asked for;
+# empty when every such rule holds.
+structure_failures=""
+add_failures() {
+    if [[ -n "$1" ]]; then structure_failures+="$1"$'\n'; fi
+}
+
+# The summary shows the tier in English or in PT-BR, the
+# language of the guide that reads the same stored tier.
+check_risk_section() {
+    awk -v tier="$risk_tier" '
+    BEGIN {
+        labels["Low"] = "Low|Baixo"
+        labels["Medium"] = "Medium|Médio"
+        labels["High"] = "High|Alto"
+    }
+    function shows_tier(shown,    parts, n, i) {
+        n = split(labels[tier], parts, "|")
+        for (i = 1; i <= n; i++) if (parts[i] == shown) return 1
+        return 0
+    }
+    /<summary>Risk: .*<\/summary>/ {
+        found = 1
+        shown = $0
+        sub(/.*<summary>Risk: /, "", shown)
+        sub(/<\/summary>.*/, "", shown)
+        is_collapsed = (previous ~ /^[ \t]*<details>[ \t]*$/)
+        in_risk = 1
+        next
+    }
+    {
+        if (in_risk) {
+            if ($0 ~ /^[ \t]*<\/details>/) in_risk = 0
+            else if ($0 !~ /^[ \t]*$/) has_reason = 1
+        }
+        if ($0 !~ /^[ \t]*$/) previous = $0
+    }
+    END {
+        if (!found) {
+            print "NO RISK SECTION - no collapsed <details> with a \"Risk: " tier "\" summary"
+            exit
+        }
+        if (!is_collapsed) print "RISK SECTION EXPANDED - its <details> must start collapsed"
+        if (!shows_tier(shown)) print "RISK TIER MISMATCH - the summary shows \"" shown "\", the stored tier is " tier
+        if (!has_reason) print "RISK SECTION WITHOUT A REASON - nothing between its summary and </details>"
+    }
+    ' "$file"
+}
+
+if [[ -n "$risk_tier" ]]; then add_failures "$(check_risk_section)"; fi
+
 if ((scenario_count == 1)); then
     noun="manual scenario"
 else
     noun="manual scenarios"
 fi
 
-if ((missing_artifact > 0 || dangling_count > 0)); then
+if [[ -n "$structure_failures" ]]; then
+    echo "BAD STRUCTURE: the description breaks a rule the options asked for."
+    printf '%s' "$structure_failures" | sed 's/^/  /'
+    print_breakdown
+    exit 3
+elif ((missing_artifact > 0 || dangling_count > 0)); then
     echo "MISSING EVIDENCE: $missing_artifact of $scenario_count $noun with no pasted artifact, $dangling_count dangling link(s)."
     print_breakdown
     exit 3

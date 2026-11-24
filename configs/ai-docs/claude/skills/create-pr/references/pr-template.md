@@ -56,7 +56,7 @@ Without the plan: derive the bullets from the diff and commit messages.
 The revert steps close this section in one collapsed `<details>` whose summary is a single bullet counted toward the 9, per `references/revert-and-stack.md`.]
 
 ## Decisions
-[Budget: 18 lines - 3 headings plus 8 bullets for Functional and 7 for Technical, with either subsection free to spend the other's unused allowance.
+[Budget: 15 lines - 3 headings plus 6 bullets for Functional and 6 for Technical, with either subsection free to spend the other's unused allowance.
 
 Decisions come BEFORE Architecture: the reviewer learns what was chosen, then sees it rendered in the diagrams.
 
@@ -95,7 +95,9 @@ Each diagram sits in its own `<details open><summary>One-line caption</summary> 
 Diagrams are the fastest thing in the PR to review, so they must not start collapsed.]
 
 ## Evidences
-[Budget: 5 lines - this heading, the counted-tests line, and up to 3 collapsed manual scenarios.
+[Budget: 8 lines - this heading, the collapsed risk block, the counted-tests line, and one line per collapsed manual scenario.
+
+Open with the collapsed risk block; [`risk-and-evidence-rendering.md`](risk-and-evidence-rendering.md) holds its shape and the stored-tier rule.
 
 Prove the change was tested, in the fewest words that still convince. Two parts, in this order: automated coverage, then manual evidence.
 

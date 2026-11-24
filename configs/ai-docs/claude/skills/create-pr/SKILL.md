@@ -43,6 +43,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
 - **Discover a manual-evidence artifact in cwd by glob `evidence_*.md` (top-level)** -- a persisted file is the only path a manual scenario reaches the PR through.
   - The session's own recollection is never a source; that gap is what let narrated, unbacked bullets ship.
+  - How the risk block and `## Evidences` render: [`references/risk-and-evidence-rendering.md`](references/risk-and-evidence-rendering.md).
   - One found → use it. None → "none", and Evidences carries automated coverage only. Several → open question **(C) Evidence artifact**, listed numbered.
 
 - **Resolve the output filename's `<slug>` and `<N>` (used in step 2)**: `<slug>` is the shared filename slug from the resolved spec/plan filenames.

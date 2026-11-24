@@ -199,6 +199,57 @@ it_should_exit_1_when_called_with_no_argument() {
   assert_eq "should exit 1 when called with no argument" "1" "$VERDICT_EXIT"
 }
 
+# risk_block - a collapsed risk section: tier on the summary,
+# one reason line inside.
+risk_block() {
+  local summary="$1"
+  printf '<details>\n<summary>%s</summary>\n\nThe change rewrites how stored invoice totals are rounded.\n\n</details>\n' "$summary"
+}
+
+it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description_from_stage_3_on() {
+  local fixture
+  fixture=$(write_body "risk-collapsed" "## Evidences
+
+$(risk_block 'Risk: Medium')
+
+12 tests added, covering 5 acceptance criteria.")
+  run_script --risk Medium "$fixture"
+  assert_eq "should pass a collapsed risk block whose summary shows the stored tier (exit code)" "0" "$VERDICT_EXIT"
+
+  fixture=$(write_body "risk-pt-br-label" "## Evidences
+
+$(risk_block 'Risk: Médio')")
+  run_script --risk Medium "$fixture"
+  assert_eq "should accept the PT-BR label of the stored tier (exit code)" "0" "$VERDICT_EXIT"
+
+  fixture=$(write_body "risk-missing" '## Evidences
+
+12 tests added, covering 5 acceptance criteria.')
+  run_script --risk Medium "$fixture"
+  assert_eq "should fail when the description has no risk section (exit code)" "3" "$VERDICT_EXIT"
+
+  fixture=$(write_body "risk-expanded" "## Evidences
+
+$(risk_block 'Risk: Medium' | sed 's/^<details>/<details open>/')")
+  run_script --risk Medium "$fixture"
+  assert_eq "should fail when the risk section starts expanded (exit code)" "3" "$VERDICT_EXIT"
+
+  fixture=$(write_body "risk-other-tier" "## Evidences
+
+$(risk_block 'Risk: Low')")
+  run_script --risk Medium "$fixture"
+  assert_eq "should fail when the risk section shows a tier other than the stored one (exit code)" "3" "$VERDICT_EXIT"
+
+  fixture=$(write_body "risk-no-reasons" '## Evidences
+
+<details>
+<summary>Risk: Medium</summary>
+
+</details>')
+  run_script --risk Medium "$fixture"
+  assert_eq "should fail when the risk section gives no reason (exit code)" "3" "$VERDICT_EXIT"
+}
+
 it_should_pass_a_scenario_whose_block_pastes_a_fenced_response_body
 it_should_pass_a_scenario_whose_only_artifact_is_a_screenshot
 it_should_pass_a_fully_automated_body_with_no_scenario_anchors
@@ -208,6 +259,7 @@ it_should_fail_a_scenario_link_that_points_at_no_anchor
 it_should_warn_when_a_scenario_carries_an_artifact_but_no_date
 it_should_exit_1_when_the_file_does_not_exist
 it_should_exit_1_when_called_with_no_argument
+it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description_from_stage_3_on
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]
