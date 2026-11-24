@@ -59,7 +59,7 @@ def skill_baseline(runs, p90_of):
     The saved run values carry no inner-leg mark, so every
     run is direct."""
     runs = list(runs)
-    baseline = {"direct_runs": len(runs)}
+    baseline: dict[str, int | None] = {"direct_runs": len(runs)}
     for field, key, _ in MINUTE_MEASURES:
         values = [run[field] for run in runs if run.get(field) is not None]
         baseline[key] = p90_of(field, values) if values else None
