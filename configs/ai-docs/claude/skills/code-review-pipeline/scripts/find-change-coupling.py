@@ -17,6 +17,7 @@ import argparse
 import subprocess
 import sys
 from collections import Counter
+from typing import NamedTuple
 
 # "Most past commits" means more than half of the commits that
 # touched either file of the pair also touched the other.
@@ -79,8 +80,14 @@ def _files_per_past_commit(repo, base):
     return [_non_blank_lines(chunk) for chunk in chunks]
 
 
+class LeftOutFile(NamedTuple):
+    left_out: str
+    changed: str
+    shared_commits: int
+    commits_touching_either: int
+
+
 def _left_out_files(past_commits, changed, files_at_head):
-    """Return (left_out, changed, shared, either) tuples."""
     touches = Counter()
     shared = Counter()
     for files in past_commits:
@@ -97,7 +104,9 @@ def _left_out_files(past_commits, changed, files_at_head):
             and shared_count / touching_either > MIN_SHARED_COMMIT_SHARE
         )
         if is_habit:
-            findings.append((other, changed_file, shared_count, touching_either))
+            findings.append(
+                LeftOutFile(other, changed_file, shared_count, touching_either)
+            )
     return findings
 
 
@@ -115,10 +124,11 @@ def main():
     changed = _changed_files(args.repo, args.base, args.head)
     files_at_head = _files_at_head(args.repo, args.head)
     findings = _left_out_files(past_commits, changed, files_at_head)
-    for other, changed_file, shared_count, touching_either in findings:
+    for finding in findings:
         print(
-            f"change-coupling: {other} changed with {changed_file} in "
-            f"{shared_count} of {touching_either} past commits touching "
+            f"change-coupling: {finding.left_out} changed with "
+            f"{finding.changed} in {finding.shared_commits} of "
+            f"{finding.commits_touching_either} past commits touching "
             "either, but is not in this change"
         )
     if not findings:
