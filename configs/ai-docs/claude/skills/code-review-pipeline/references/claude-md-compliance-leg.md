@@ -39,4 +39,3 @@ Write the findings to `<RUN_DIR>/claude-md-compliance_<ts>.md`, one file per run
 
 - Give each finding its rule's file path, the quoted line, and its kind.
 
-- Never apply a fix for a `[Pre-Existing]` finding, whatever the run's auto-solve setting. Every other finding is judged and applied like the other legs' findings.

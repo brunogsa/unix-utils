@@ -193,9 +193,7 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
   - Exit 2, or any exit other than 0 and 3, is a failed leg: report `change-coupling leg: FAIL (<stderr>)`, never as a clean pass.
 
 - `agent(subAgent=code-reviewer, title=CLAUDE.md compliance check)` - follows [`claude-md-compliance-leg.md`](../code-review-pipeline/references/claude-md-compliance-leg.md), with `<RUN_DIR>` and `<BASE_REF>` pushed in.
-  - Its findings are judged and applied like the other legs' findings, except `[Pre-Existing]` ones.
-
-  - A `[Pre-Existing]` finding never enters the apply list.
+  - Its findings are judged and applied like the other legs' findings.
 
 - `agent(subAgent=code-reviewer, title=Verification-evidence check)` - follows [`verification-evidence-leg.md`](../code-review-pipeline/references/verification-evidence-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the branch name and the risk tier pushed in.
   - Its findings are report-only, since a missing run or a red checker is not a code fix.
@@ -206,6 +204,8 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
     - Main writes only the leg's own section, naming the commit the leg ran at, replacing it on each run and keeping every other section, such as manual scenarios.
 
     - A run with `--report-only` that a `/pr-review` caller started writes no evidence file: the evidence stays in the verdict.
+
+- A `[Pre-Existing]` finding from any leg never enters the apply list, whatever the run's auto-solve setting.
 
 **Each leg performs its skill's reviewer role itself and never spawns a nested reviewer.** Carve-out: the auto-review leg's `code-review-pipeline` run may spawn its own lens agents (`agents/code-reviewer.md`).
 
