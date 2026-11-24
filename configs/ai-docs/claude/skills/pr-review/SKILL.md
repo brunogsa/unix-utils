@@ -45,7 +45,10 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
   - The clone's code is unreviewed, so on a pr-review run no leg executes it: the verification-evidence leg reads only the PR's CI results, and the auto-review leg skips its repo-wide checks.
     - Why: the PR's author may be anyone, and running their lint config, package scripts or tests would run their code on the reviewer's machine with the reviewer's credentials in reach.
 
-  - The verdict file lands in the clone, `<work dir>/repo/verdict_quality-gate_<branch>_<ts>.md`; print its path.
+  - Before starting it, run `git -C /tmp/pr-review-<pr number>/repo checkout -b pr-<pr number> FETCH_HEAD`, written with the literal path.
+    - Why: the clone's detached HEAD has no branch name, so the verdict would be named with an empty branch.
+
+  - The verdict file lands in the clone, `<work dir>/repo/verdict_quality-gate_pr-<pr number>_<ts>.md`; print its path.
 
   - Why: quality-gate writes its verdict to CWD, and the clone is the CWD that keeps the developer's tree clean.
 
