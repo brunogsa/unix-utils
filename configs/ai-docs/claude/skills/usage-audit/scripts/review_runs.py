@@ -18,7 +18,9 @@ RUN_VALUES_FILE_NAME = "run-values.json"
 STORE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 
 Minutes = namedtuple("Minutes", "developer harness")
-Run = namedtuple("Run", "start end done_marker_found catch_end", defaults=(None,))
+Run = namedtuple(
+    "Run", "start end done_marker_found catch_end skill review_id",
+    defaults=(None, None, None))
 
 
 def is_background_notice(content):
@@ -160,10 +162,13 @@ def find_run(path, skill, submitted_at=None):
         if start is None:
             if any(f"/{skill}" in text for text in texts):
                 start = epoch
-        elif any(marker.search(text) for text in texts):
+        elif matches := [match for text in texts
+                         if (match := marker.search(text))]:
             catch_end = epoch if submitted_at is None else submitted_at
-            return Run(start, epoch, True, catch_end)
-    return Run(start, None, False)
+            review_key = matches[0].group(3)
+            review_id = review_key.split("=", 1)[1] if review_key else None
+            return Run(start, epoch, True, catch_end, skill, review_id)
+    return Run(start, None, False, None, skill)
 
 
 def learning_store():

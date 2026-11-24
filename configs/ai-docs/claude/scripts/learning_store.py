@@ -30,7 +30,8 @@ SECRET_PATH = (
     / "skills/usage-audit/review-pointers/hmac-secret"
 )
 SECRET_BYTES = 32
-COUNT_KEYS = frozenset({"escapes", "merged_at", "lost", "repo"})
+COUNT_KEYS = frozenset(
+    {"escapes", "no_review_run", "merged_at", "lost", "repo"})
 OPAQUE_ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 UTC_TIME_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z")
 

@@ -219,7 +219,8 @@ class CaptureRunnerTest(unittest.TestCase):
                     "runs_in_transcript", runs_in_transcript),
                 is_headroom_go=overrides.get("is_headroom_go", lambda: True),
                 classify_comments=overrides.get(
-                    "classify_comments", identity_classifier)),
+                    "classify_comments", identity_classifier),
+                fetch_review_submit=overrides.get("fetch_review_submit")),
             now=overrides.get("now", NOW))
 
     def test_should_read_only_the_activity_since_each_source_s_last_success_count_every_event_in_it_and_never_hold_up_a_session_start_whatever_starts_a_capture(self):
@@ -1060,6 +1061,61 @@ class CaptureRunnerTest(unittest.TestCase):
             {learning_store.id_for_pr(pr_url(7), secret): 1,
              learning_store.id_for_pr(pr_url(9), secret): 0},
             escapes_by_id)
+
+    def test_should_settle_a_pr_whose_saved_runs_include_a_pr_review_run_through_settle_unsubmitted_run_comments(self):
+        pr_review_run = review_runs.Run(
+            parse_ts("2026-11-22T09:00:00Z"), parse_ts("2026-11-22T09:30:00Z"),
+            True, parse_ts("2026-11-22T09:30:00Z"), "pr-review", "5001")
+        auto_review_run = done_run()._replace(skill="auto-review")
+        runs_by_number = {
+            7: [pr_review_run], 8: [pr_review_run], 9: [pr_review_run],
+            10: [auto_review_run], 11: [pr_review_run]}
+        submitted_by_number = {9: parse_ts("2026-11-22T09:30:00Z")}
+
+        def search_prs(repo, since):
+            return [
+                {"url": pr_url(number), "number": number,
+                 "merged_at": None if number == 8 else MERGED_AT,
+                 "merged_sha": MERGED_SHA,
+                 "state": "open" if number == 8 else "closed"}
+                for number in runs_by_number]
+
+        def fetch_comment_pages(pr):
+            comment = human_comment(f"{pr['url']}#comment-0")
+            return [[comment], None] if pr["number"] == 11 else [[comment]]
+
+        self.run_capture(
+            FakeGitHub({}, {}), {}, search_prs=search_prs,
+            fetch_comment_pages=fetch_comment_pages,
+            runs_for_pr=lambda pr: runs_by_number[pr["number"]],
+            fetch_review_submit=lambda pr, run: submitted_by_number.get(pr["number"]))
+
+        secret = learning_store.read_secret(self.secret_path)
+        counts = learning_store.read_counts(self.counts_path)
+
+        def counted(number):
+            return counts[learning_store.id_for_pr(pr_url(number), secret)]
+
+        def buckets(number):
+            record = counted(number)
+            return record["escapes"], record["no_review_run"]
+
+        # PR 7: never submitted, merged: no review run.
+        self.assertEqual((0, 1), buckets(7))
+
+        # PR 8: never submitted, still open: the comment held.
+        self.assertEqual((0, 0), buckets(8))
+
+        # PR 9: submitted at 09:30, so the 10:00 one escaped.
+        self.assertEqual((1, 0), buckets(9))
+
+        # PR 10: no pr-review run, so today's count.
+        self.assertNotIn("no_review_run", counted(10))
+        self.assertEqual(1, counted(10)["escapes"])
+
+        # PR 11: a failed comment page leaves no count at all.
+        failed_id = learning_store.id_for_pr(pr_url(11), secret)
+        self.assertNotIn(failed_id, counts)
 
 
 DEVELOPER_LOGIN = "dev-login"

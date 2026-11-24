@@ -144,22 +144,29 @@ def machine_has_headroom():
 # classify_comments takes (pr, pages) and returns the pages with
 # the judged fields filled; None means no classifier is
 # configured, and every GitHub source fails.
+#
+# fetch_review_submit takes (pr, run) and returns the epoch the
+# run's pr-review review was submitted, or None; None reads
+# every run as never submitted.
 Readers = namedtuple(
     "Readers",
     "search_prs fetch_comment_pages changed_transcripts "
-    "runs_in_transcript runs_for_pr is_headroom_go classify_comments",
-    defaults=(None, None, None, machine_has_headroom, None))
+    "runs_in_transcript runs_for_pr is_headroom_go classify_comments "
+    "fetch_review_submit",
+    defaults=(None, None, None, machine_has_headroom, None, None))
 
 
 def default_runs_for_pr(run_values_folder):
     """The runs_for_pr reader over the run values the capture
     saved, as review_runs.Run values. A run saved before the
-    store kept start has a start of None."""
+    store kept start has a start of None, and one saved before
+    it kept the review id has a review id of None."""
     def runs_for_pr(*, pr):
         return [
             review_runs.Run(
                 saved.get("start"), saved["end"],
-                not saved["no_done_marker"], saved["end"])
+                not saved["no_done_marker"], saved["end"],
+                saved.get("skill"), saved.get("review_id"))
             for saved in review_runs.pr_record(run_values_folder, pr["url"])]
     return runs_for_pr
 
@@ -388,18 +395,44 @@ def escape_learnings(*, pr, pages, escape_urls):
     return learnings
 
 
+def count_comments(*, pr, pages, runs, fetch_review_submit):
+    """The comment counts of one PR, or None when a comment
+    page failed. A PR with a pr-review run settles its comments
+    by whether GitHub shows that run's review as submitted; any
+    other PR counts every page against the runs."""
+    pr_review_runs = [run for run in runs if run.skill == PR_REVIEW_SKILL]
+    if not pr_review_runs or any(page is None for page in pages):
+        return review_comment_catches.count_comment_pages(
+            pages, runs, pr["merged_at"])
+    pr_review_run = max(pr_review_runs, key=lambda run: run.start)
+    other_runs = [run for run in runs if run is not pr_review_run]
+    comments = [comment for page in pages for comment in page]
+    is_merged = pr["merged_at"] is not None
+    return review_comment_catches.settle_unsubmitted_run_comments(
+        comments, pr_review_run, other_runs, {
+            "state": "merged" if is_merged else pr["state"],
+            "merged_at": pr["merged_at"],
+            "submitted_at": fetch_review_submit(pr=pr, run=pr_review_run)})
+
+
 def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
-                     classify_comments):
+                     classify_comments, fetch_review_submit=None):
     """The PR as the store records it: its human-comment
     escapes, counted over every page of its comments once the
-    classifier judged them, and the learning record of each."""
+    classifier judged them, and the learning record of each.
+    A PR settled through its pr-review run also records its
+    no-review-run count."""
     pages = classify_comments(pr=pr, pages=fetch_comment_pages(pr=pr))
-    counted = review_comment_catches.count_comment_pages(
-        pages, runs_for_pr(pr=pr), pr["merged_at"])
+    counted = count_comments(
+        pr=pr, pages=pages, runs=runs_for_pr(pr=pr),
+        fetch_review_submit=fetch_review_submit or (lambda pr, run: None))
     if counted is None:
         raise SourceUnreadable(f"a comment page of {pr['url']} failed")
+    counts = {"escapes": counted["escapes"]}
+    if "no_review_run" in counted:
+        counts["no_review_run"] = counted["no_review_run"]
     return {
-        "pr_url": pr["url"], "counts": {"escapes": counted["escapes"]},
+        "pr_url": pr["url"], "counts": counts,
         "learnings": escape_learnings(
             pr=pr, pages=pages, escape_urls=counted["pointers"])}
 
@@ -424,7 +457,8 @@ def count_found_prs(*, found_prs, readers):
             counted_prs.append(count_pr_escapes(
                 pr=pr, fetch_comment_pages=readers.fetch_comment_pages,
                 runs_for_pr=readers.runs_for_pr,
-                classify_comments=readers.classify_comments))
+                classify_comments=readers.classify_comments,
+                fetch_review_submit=readers.fetch_review_submit))
         except SourceUnreadable:
             unreadable_urls.append(pr["url"])
     return counted_prs, unreadable_urls
