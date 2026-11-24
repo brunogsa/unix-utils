@@ -99,8 +99,9 @@ def footed_review_runs(*, pr, runner, known_review_ids):
             if str(review["id"]) in footed_review_ids:
                 moment = capture.parse_ts(review["submitted_at"])
                 runs.append(review_runs.Run(
-                    moment, moment, True, moment, "pr-review",
-                    str(review["id"])))
+                    start=moment, end=moment, done_marker_found=True,
+                    catch_end=moment, skill=capture.PR_REVIEW_SKILL,
+                    review_id=str(review["id"])))
     return runs
 
 
