@@ -702,15 +702,15 @@ def search_repos_and_save_runs(*, stores, repos, last_success, changed,
     run is keyed by its transcript and skill.
 
     Returns the found PRs by repo (the repo's SourceFailure for
-    a repo whose search failed). A capture with no classifier
-    searches no repo, as its GitHub sources fail anyway.
-    Returns None, searching and saving nothing, when another
-    capture holds the lock."""
+    a repo whose search failed). Every repo is searched, even
+    with no classifier, because linking a run needs the PRs
+    but not their comment counts. Returns None, searching and
+    saving nothing, when another capture holds the lock."""
     with review_runs.learning_store().locked(
             stores.pointers_folder, wait=False) as is_lock_held:
         if not is_lock_held:
             return None
-        found_by_repo = {} if readers.classify_comments is None else {
+        found_by_repo = {
             repo: search_repo_prs(
                 repo=repo, since=last_success.get(github_source(repo)),
                 readers=readers)
@@ -797,7 +797,14 @@ def run_capture(*, repos, stores, readers, now=None):
         # values were saved, and reads these PRs itself.
         return CaptureResult(failures=[])
     failed_sources = {failure.source for failure in failures}
-    if TRANSCRIPTS_SOURCE not in failed_sources:
+
+    # A failed repo search leaves the runs read meanwhile with
+    # no PR to link to, so those transcripts are read again.
+    unread_sources = failed_sources | (
+        {TRANSCRIPTS_SOURCE} if any(
+            isinstance(found, SourceFailure)
+            for found in found_by_repo.values()) else set())
+    if TRANSCRIPTS_SOURCE not in unread_sources:
         record_transcript_gap(
             pointers_folder=stores.pointers_folder,
             last_read_at=last_success.get(TRANSCRIPTS_SOURCE), now=now)
@@ -812,7 +819,7 @@ def run_capture(*, repos, stores, readers, now=None):
         {**dict.fromkeys(never_read_sources), **last_success,
          **dict.fromkeys(
             [source for source in read_sources
-             if source not in failed_sources], now)})
+             if source not in unread_sources], now)})
     result = CaptureResult(failures=failures, warnings=capture_warnings)
     if failures or capture_warnings:
         append_capture_log(learning_folder, result.message, now)

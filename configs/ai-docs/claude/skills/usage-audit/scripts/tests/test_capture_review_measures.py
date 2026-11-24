@@ -410,11 +410,12 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual([changed], self.transcript_reads)
         self.assertEqual(1, retried_run.exit_code)
 
-    def test_should_advance_the_transcripts_last_success_if_GitHub_authentication_fails(self):
+    def test_should_leave_the_transcripts_last_success_unchanged_and_record_no_gap_if_a_repo_search_fails_because_the_runs_read_meanwhile_could_not_link(self):
         github_source = capture.github_source(REPO)
+        sixty_days_ago = NOW - timedelta(days=60)
         capture.write_last_success(self.pointers_folder, {
             github_source: NOW - timedelta(days=3, hours=2),
-            capture.TRANSCRIPTS_SOURCE: RECENT})
+            capture.TRANSCRIPTS_SOURCE: sixty_days_ago})
         github = FakeGitHub(
             updated_at_by_number={7: RECENT},
             comments_by_number={7: 2},
@@ -424,7 +425,8 @@ class CaptureRunnerTest(unittest.TestCase):
         self.run_capture(github, {changed: NOW - timedelta(hours=1)})
 
         last_success = capture.read_last_success(self.pointers_folder)
-        self.assertEqual(NOW, last_success[capture.TRANSCRIPTS_SOURCE])
+        self.assertEqual(sixty_days_ago, last_success[capture.TRANSCRIPTS_SOURCE])
+        self.assertEqual([], capture.read_transcript_gaps(self.pointers_folder))
 
     def test_should_record_no_failure_if_GitHub_answers_a_429_and_the_retry_succeeds(self):
         github = FakeGitHub(
@@ -498,8 +500,7 @@ class CaptureRunnerTest(unittest.TestCase):
             (self.pointers_folder / "last-success.json").read_text())
         self.assertIsNone(saved[second_source])
         self.assertEqual(
-            {second_source: None, first_source: NOW,
-             capture.TRANSCRIPTS_SOURCE: NOW},
+            {second_source: None, first_source: NOW},
             capture.read_last_success(self.pointers_folder))
 
     def test_should_count_it_as_unreadable_and_still_capture_the_other_repos_if_one_repo_returns_a_GitHub_404(self):
@@ -544,7 +545,7 @@ class CaptureRunnerTest(unittest.TestCase):
             {learning_store.id_for_pr(pr_url(7), secret): 2}, escapes_by_id)
         self.assertEqual(
             {archived_source: four_days_ago, other_source: NOW,
-             capture.TRANSCRIPTS_SOURCE: NOW},
+             capture.TRANSCRIPTS_SOURCE: four_days_ago},
             capture.read_last_success(self.pointers_folder))
 
     def test_should_search_every_repo_before_saving_transcript_runs_so_a_run_links_to_a_PR_found_in_the_same_capture(self):
@@ -1054,6 +1055,9 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual([changed], self.transcript_reads)
         [saved_run] = review_runs.pr_record(self.run_values_folder, pr_url(7))
         self.assertEqual(18, saved_run["developer_minutes"])
+        self.assertEqual([(REPO, four_days_ago)], github.searches)
+        self.assertEqual(
+            [[pr_url(7)]], [[pr["url"] for pr in prs] for prs in self.transcript_prs])
 
     def test_should_count_the_escapes_among_the_comments_the_classifier_judged_when_GitHub_returned_every_comment_undecided(self):
         github = FakeGitHub(
