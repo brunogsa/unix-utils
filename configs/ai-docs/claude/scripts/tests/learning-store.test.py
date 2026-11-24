@@ -9,12 +9,17 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS_DIR))
+learning_store = importlib.import_module("learning_store")
 RECORD_COUNT = 400
 
 REPLACE_RUN = """
@@ -71,3 +76,70 @@ def test_should_keep_its_previous_whole_files_until_a_rerun_replaces_them_if_the
     rerun = start_run(REPLACE_RUN, "run-c", tmp_path)
     assert rerun.wait(timeout=60) == 0
     assert json.loads((tmp_path / "counts.json").read_text())["run"] == "run-c"
+
+
+PREVIOUS_COUNTS = '{"a1b2c3d4e5f6": {"escapes": 2}}\n'
+PREVIOUS_POINTERS = (
+    '{"id": "a1b2c3d4e5f6", "pr_url": "https://github.com/example-org/example-repo/pull/7"}\n'
+)
+NEW_PR = {
+    "pr_url": "https://github.com/example-org/example-repo/pull/8",
+    "counts": {"escapes": 1},
+}
+UNPARSEABLE_TEXT = "{not json"
+
+
+def seed_store(folder):
+    (folder / "pointers.jsonl").write_text(PREVIOUS_POINTERS)
+    (folder / "counts.json").write_text(PREVIOUS_COUNTS)
+
+
+def break_counts_by_parsing(folder, monkeypatch):
+    (folder / "counts.json").write_text(UNPARSEABLE_TEXT)
+
+
+def break_counts_by_reading(folder, monkeypatch):
+    (folder / "counts.json").unlink()
+    (folder / "counts.json").mkdir()
+
+
+def break_pointers_by_parsing(folder, monkeypatch):
+    (folder / "pointers.jsonl").write_text(UNPARSEABLE_TEXT + "\n")
+
+
+def break_counts_by_writing(folder, monkeypatch):
+    real_replace = learning_store.os.replace
+
+    def refuse_counts_file(source, destination):
+        if Path(destination).name == "counts.json":
+            raise PermissionError(13, "Permission denied")
+        real_replace(source, destination)
+
+    monkeypatch.setattr(learning_store.os, "replace", refuse_counts_file)
+
+
+@pytest.mark.parametrize(
+    "broken_file, break_store",
+    [
+        ("counts.json", break_counts_by_parsing),
+        ("counts.json", break_counts_by_reading),
+        ("pointers.jsonl", break_pointers_by_parsing),
+        ("counts.json", break_counts_by_writing),
+    ],
+    ids=["counts unparseable", "counts unreadable", "pointers unparseable", "counts unwritable"],
+)
+def test_should_fail_naming_its_path_and_change_no_stored_count_if_a_store_file_cant_be_read_parsed_or_written(
+    tmp_path, monkeypatch, broken_file, break_store
+):
+    seed_store(tmp_path)
+    break_store(tmp_path, monkeypatch)
+
+    with pytest.raises(learning_store.StoreError) as failure:
+        learning_store.capture(folder=tmp_path, prs=[NEW_PR])
+
+    assert str(tmp_path / broken_file) in str(failure.value)
+    counts_path = tmp_path / "counts.json"
+    if counts_path.is_file():
+        assert counts_path.read_text() in (PREVIOUS_COUNTS, UNPARSEABLE_TEXT)
+
+

@@ -8,12 +8,25 @@ whole file in place.
 """
 
 import fcntl
+import hashlib
+import json
 import os
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
 LOCK_FILE_NAME = ".store.lock"
+COUNTS_FILE_NAME = "counts.json"
+POINTERS_FILE_NAME = "pointers.jsonl"
+
+
+class StoreError(Exception):
+    """A store file that can't be read, parsed, written or
+    committed; the message names its path."""
+
+    def __init__(self, path, reason):
+        super().__init__(f"{path}: {reason}")
+        self.path = str(path)
 
 
 @contextmanager
@@ -37,9 +50,75 @@ def replace_whole_file(path, text):
             temp_file.flush()
             os.fsync(temp_file.fileno())
         os.replace(temp_name, path)
-    except BaseException:
+    except BaseException as error:
         Path(temp_name).unlink(missing_ok=True)
+        if isinstance(error, OSError):
+            raise StoreError(path, f"cannot write: {error}") from error
         raise
+
+
+def read_text_or_empty(path):
+    """Return the file's text, or "" when it does not exist."""
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ""
+    except OSError as error:
+        raise StoreError(path, f"cannot read: {error}") from error
+
+
+def parse_json(path, text):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as error:
+        raise StoreError(path, f"cannot parse: {error}") from error
+
+
+def read_counts(path):
+    """Return the counts file as {id: {count key: value}}."""
+    text = read_text_or_empty(path)
+    counts = parse_json(path, text) if text else {}
+    if not isinstance(counts, dict):
+        raise StoreError(path, "cannot parse: expected a JSON object")
+    return counts
+
+
+def read_pointers(path):
+    """Return the pointers file as {id: pointer entry}."""
+    pointers = {}
+    for line in read_text_or_empty(path).splitlines():
+        entry = parse_json(path, line)
+        if not isinstance(entry, dict) or "id" not in entry:
+            raise StoreError(path, "cannot parse: expected an object with an id")
+        pointers[entry["id"]] = entry
+    return pointers
+
+
+def id_for_pr(pr_url):
+    """Stand-in id: 12 hex characters of an unkeyed URL hash."""
+    digest = hashlib.sha256(pr_url.encode("utf-8")).hexdigest()
+    return digest[:12]
+
+
+def capture(*, folder, prs):
+    """Record each PR's counts under its id in the counts file
+    and its URL in the pointers file; a PR already counted keeps
+    its stored record."""
+    folder = Path(folder)
+    counts_path = folder / COUNTS_FILE_NAME
+    pointers_path = folder / POINTERS_FILE_NAME
+    counts = read_counts(counts_path)
+    pointers = read_pointers(pointers_path)
+    for pr in prs:
+        pr_id = id_for_pr(pr["pr_url"])
+        counts.setdefault(pr_id, pr["counts"])
+        pointers[pr_id] = {"id": pr_id, "pr_url": pr["pr_url"]}
+    replace_locked(
+        pointers_path=pointers_path,
+        pointers_text="".join(json.dumps(pointers[key]) + "\n" for key in sorted(pointers)),
+        counts_path=counts_path,
+        counts_text=json.dumps(counts, sort_keys=True) + "\n",
+    )
 
 
 def replace_locked(*, pointers_path, pointers_text, counts_path, counts_text):
