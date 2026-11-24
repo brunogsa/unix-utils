@@ -248,6 +248,10 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Persist a manual verification to `evidence_<slug>.md` in CWD only when the check is multi-step, environment-dependent, or irreversible.
   - [Why] Anything else is cheaper to re-run than read back, and `create-pr` reads only `evidence_*.md` into Evidences.
 
+- [Instruction] **CRITICAL: Leave an automated test behind every manual check against prod or stage whose captured real data can feed one.**
+  - [Why] A manual check proves the code once; a test fed the same real data guards that behavior on every later change.
+  - [Example] Bad: 9 CNPJs checked by hand against prod Protheus, nothing kept. Good: the Protheus responses the debug logs recorded, replayed through nock, with LocalStack for the rest.
+
 ## Tool Use
 
 ### Skills & standards loading
