@@ -261,6 +261,21 @@ def test_should_make_one_run_the_other_exit_without_doing_anything_and_every_id_
     assert set(counts) <= set(pointers)
 
 
+def test_should_make_only_one_run_when_4_captures_start_at_once(tmp_path, id_secret):
+    store = tmp_path / "store"
+    store.mkdir()
+    slow_flag = tmp_path / "inside.flag"
+    pr_urls = [
+        f"https://github.com/example-org/example-repo/pull/{number}" for number in range(101, 105)
+    ]
+
+    runs = [start_capture(pr_url, store, id_secret, slow_flag) for pr_url in pr_urls]
+    outcomes = sorted(run.communicate(timeout=60)[0].strip() for run in runs)
+
+    assert outcomes == ["ran", "skipped", "skipped", "skipped"]
+    assert len(json.loads((store / "counts.json").read_text())) == 1
+
+
 def pr_batch(count):
     return [
         {
