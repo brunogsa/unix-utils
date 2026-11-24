@@ -14,6 +14,7 @@ This finder matches the last dotted part of the module name
 and hands that file to pytest's own rewrite hook.
 """
 
+import functools
 import importlib.util
 import sys
 from pathlib import Path
@@ -57,3 +58,28 @@ class DottedTestStemFinder:
 
 
 sys.meta_path.append(DottedTestStemFinder())
+
+SHARED_SCRIPTS_DIR = Path(__file__).resolve().parent / "configs/ai-docs/claude/scripts"
+
+
+@functools.lru_cache(maxsize=None)
+def find_rootdir_worktree(rootdir, find_worktree_root):
+    """The git work tree holding the rootdir, asked once per
+    run, not once per folder."""
+    return find_worktree_root(rootdir)
+
+
+def pytest_ignore_collect(collection_path, config):
+    """Skip a folder git ignores, so no test file inside it is
+    collected. A file in a kept folder is never ignored by
+    its folder, so only folders are asked."""
+    if not collection_path.is_dir():
+        return None
+    if str(SHARED_SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SHARED_SCRIPTS_DIR))
+    from git_ignored import drop_ignored, find_worktree_root
+
+    worktree = find_rootdir_worktree(config.rootpath, find_worktree_root)
+    if worktree is None:
+        return None
+    return True if not drop_ignored([collection_path], worktree) else None

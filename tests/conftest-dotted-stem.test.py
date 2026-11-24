@@ -18,13 +18,15 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REAL_PYTEST = Path.home() / ".local" / "bin" / "pytest"
+GIT_IGNORED_HELPER = "configs/ai-docs/claude/scripts/git_ignored.py"
 OPERAND_DIFF_LINE = "At index 0 diff"
+PASSING_TEST_BODY = "def test_should_pass():\n    assert True\n"
 FAILING_TEST_BODY = (
     "def test_should_show_the_operand_diff():\n    assert [1] == [2]\n"
 )
 
 
-def run_pytest_on(rootdir, relative_test_path):
+def run_pytest_on(rootdir, relative_test_path, *extra_args):
     return subprocess.run(
         [
             str(REAL_PYTEST),
@@ -32,6 +34,7 @@ def run_pytest_on(rootdir, relative_test_path):
             "0",
             "-p",
             "no:cacheprovider",
+            *extra_args,
             relative_test_path,
         ],
         cwd=rootdir,
@@ -45,7 +48,8 @@ def run_pytest_on(rootdir, relative_test_path):
 
 @pytest.fixture
 def rootdir(tmp_path):
-    for name in ("conftest.py", "pytest.ini"):
+    for name in ("conftest.py", "pytest.ini", GIT_IGNORED_HELPER):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / name, tmp_path / name)
     return tmp_path
 
@@ -76,3 +80,20 @@ class TestDottedTestFileAssertDiff:
         output = run_pytest_on(rootdir, relative_path)
 
         assert OPERAND_DIFF_LINE in output
+
+
+class TestGitignoredFolders:
+    def test_should_never_let_the_pytest_leg_collect_an_x_test_py_inside_a_gitignored_folder(
+        self, rootdir
+    ):
+        (rootdir / ".gitignore").write_text("ignored-folder/\n")
+        subprocess.run(["git", "init", "-q"], cwd=rootdir, check=True)
+        for relative_path in ("ignored-folder/x.test.py", "kept-folder/y.test.py"):
+            test_file = rootdir / relative_path
+            test_file.parent.mkdir(parents=True, exist_ok=True)
+            test_file.write_text(PASSING_TEST_BODY)
+
+        output = run_pytest_on(rootdir, ".", "--collect-only", "-q")
+
+        assert "kept-folder/y.test.py::test_should_pass" in output
+        assert "ignored-folder" not in output
