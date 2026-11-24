@@ -484,6 +484,33 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertFalse(
             first_capture_after_the_merge["pr_review_in_denominator"])
 
+    def test_should_count_catches_from_every_page_when_a_PR_s_comments_span_more_than_one_page_of_GitHub_s_API_results(self):
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+        base_url = "https://github.com/example/repo/pull/20#issuecomment-"
+        acknowledgements = [
+            comment(f"{base_url}{number}", "2026-11-10T14:30:00Z",
+                    changes_behavior=False, matches_ai_finding=False)
+            for number in range(1, 151)]
+        retry_resends_accepted_order = comment(
+            f"{base_url}120", "2026-11-10T14:30:00Z",
+            matches_ai_finding=False)
+        acknowledgements[119] = retry_resends_accepted_order
+        first_page = acknowledgements[:100]
+        second_page = acknowledgements[100:]
+
+        every_page_loaded = review_comment_catches.count_comment_pages(
+            [first_page, second_page], [review_said_done], MERGED_AT)
+        second_page_failed_after_its_retries = (
+            review_comment_catches.count_comment_pages(
+                [first_page, None], [review_said_done], MERGED_AT))
+
+        self.assertEqual(every_page_loaded["escapes"], 1)
+        self.assertEqual(
+            every_page_loaded["pointers"],
+            [retry_resends_accepted_order["url"]])
+        self.assertIsNone(second_page_failed_after_its_retries)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -192,3 +192,17 @@ def count_comment_catches(comments, runs, merged_at):
         "escapes": len(escaping),
         "pointers": [comment["url"] for comment in escaping],
     }
+
+
+def count_comment_pages(pages, runs, merged_at):
+    """Count a PR's catches across every page of its comments.
+
+    pages holds one list of comments per page of GitHub's API
+    results, in order; a page that still failed after its
+    retries is None. Such a PR carries no comment count, so
+    this returns None, never a count from the pages that
+    loaded."""
+    if any(page is None for page in pages):
+        return None
+    comments = [comment for page in pages for comment in page]
+    return count_comment_catches(comments, runs, merged_at)
