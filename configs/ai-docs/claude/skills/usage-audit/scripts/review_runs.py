@@ -13,6 +13,7 @@ from usage_report_core import (
 IDLE_GAP_MINUTES = 30
 SECONDS_PER_MINUTE = 60
 BACKGROUND_NOTICE_PREFIX = "<task-notification"
+ASK_USER_QUESTION_TOOL = "AskUserQuestion"
 RUN_VALUES_FILE_NAME = "run-values.json"
 STORE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 
@@ -47,31 +48,74 @@ def records_once(paths):
             yield record
 
 
+def tool_block_ids(content, block_type, id_key, tool_name=None):
+    """The ids of the content blocks of one type, for one tool
+    name when given."""
+    if not isinstance(content, list):
+        return []
+    return [block[id_key] for block in content
+            if isinstance(block, dict) and block.get("type") == block_type
+            and (tool_name is None or block.get("name") == tool_name)]
+
+
 def turn_gaps(path, start, end):
     """Seconds from each turn end to the developer's next typed
     message, for messages typed inside [start, end].
+
+    An AskUserQuestion wait counts the same way: from the
+    question's tool call to the tool result carrying the answer.
 
     A subagent's entries (isSidechain) are no turn of the
     developer's conversation, and a transcript writes them out
     of time order, so they are skipped."""
     gaps = []
     last_turn_end = None
+    asked_at = {}
     for record in records_once(path):
-        if record.get("isSidechain"):
-            continue
-        epoch = parse_ts(record.get("timestamp"))
-        if epoch is None or not start <= epoch <= end:
+        epoch = conversation_epoch(record, start, end)
+        if epoch is None:
             continue
         content = (record.get("message") or {}).get("content")
-        if is_background_notice(content):
-            continue
         if record.get("type") == "assistant":
             last_turn_end = epoch
-        elif record.get("type") == "user" and is_human_message(record, content):
+            asked_at.update(question_calls(content, epoch))
+        elif record.get("type") != "user":
+            continue
+        elif is_human_message(record, content):
             if last_turn_end is not None:
                 gaps.append(epoch - last_turn_end)
             last_turn_end = None
+        else:
+            gaps.extend(answered_waits(content, epoch, asked_at))
     return gaps
+
+
+def conversation_epoch(record, start, end):
+    """The record's time when it belongs to the developer's
+    conversation inside [start, end], else None."""
+    if record.get("isSidechain"):
+        return None
+    epoch = parse_ts(record.get("timestamp"))
+    if epoch is None or not start <= epoch <= end:
+        return None
+    content = (record.get("message") or {}).get("content")
+    return None if is_background_notice(content) else epoch
+
+
+def question_calls(content, epoch):
+    """The AskUserQuestion tool calls of an assistant record,
+    each id mapped to the time it was asked."""
+    return {question_id: epoch for question_id in tool_block_ids(
+        content, "tool_use", "id", ASK_USER_QUESTION_TOOL)}
+
+
+def answered_waits(content, epoch, asked_at):
+    """Seconds each question in this tool-result record waited,
+    forgetting the questions it answers."""
+    return [epoch - asked_at.pop(answered_id)
+            for answered_id in tool_block_ids(
+                content, "tool_result", "tool_use_id")
+            if answered_id in asked_at]
 
 
 def run_minutes(path, start, end):

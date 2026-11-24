@@ -346,5 +346,37 @@ class UnsubmittedPrReviewRunTest(unittest.TestCase):
             datetime.fromtimestamp(saved_run["end"], timezone.utc).strftime("%Y-%m-%d"))
 
 
+def question_asked(clock, tool_use_id):
+    return {"type": "assistant", "timestamp": at(clock),
+            "message": {"role": "assistant", "content": [
+                {"type": "tool_use", "id": tool_use_id,
+                 "name": "AskUserQuestion", "input": {}}]}}
+
+
+def question_answered(clock, tool_use_id):
+    return {"type": "user", "timestamp": at(clock),
+            "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": tool_use_id,
+                 "content": "Answer: yes"}]}}
+
+
+class AskUserQuestionWaitTest(unittest.TestCase):
+    def test_should_treat_the_wait_as_a_developer_message_gap_from_the_questions_tool_call_to_the_answer_when_a_run_waits_on_an_askuserquestion_answer(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/auto-review"),
+                question_asked("09:10", "toolu_first"),
+                question_answered("09:22", "toolu_first"),
+                assistant_message("09:30", "continuing the review"),
+                question_asked("09:40", "toolu_second"),
+                question_answered("10:25", "toolu_second"),
+                assistant_message("10:30", "report\n" + DONE_MARKER),
+            ])
+            run = review_runs.find_run(path, "auto-review")
+            minutes = review_runs.run_minutes(path, run.start, run.end)
+        self.assertEqual(12, minutes.developer)
+        self.assertEqual(33, minutes.harness)
+
+
 if __name__ == "__main__":
     unittest.main()
