@@ -52,3 +52,6 @@ configs/ai-docs/claude/skills/improve-from-user/run-values/
 # The id secret and the pointers file sit here; the guard refuses
 # this folder as well.
 configs/ai-docs/claude/skills/usage-audit/review-pointers/
+# The store writes the counts file through a temp file beside it;
+# a crash mid-write leaves that temp file behind, never committed.
+configs/ai-docs/claude/skills/usage-audit/usage-history/review-counts.json.tmp-*

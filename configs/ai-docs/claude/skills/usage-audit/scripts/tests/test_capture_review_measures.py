@@ -630,11 +630,12 @@ class CaptureRunnerTest(unittest.TestCase):
              "-c", "user.email=dev@example.com", *args],
             check=True, capture_output=True, text=True).stdout
 
-    def capture_into_scratch_git_repo(self):
+    def capture_into_scratch_git_repo(self, **overrides):
         """Run one capture over one escaping PR into the default
         store paths of a scratch git repo that carries the real
-        repo's ignore lines for the three gitignored folders.
-        Returns the repo root and the stores."""
+        repo's ignore lines for the store's gitignored paths;
+        overrides go to run_capture. Returns the repo root and
+        the stores."""
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         root = Path(folder.name)
@@ -644,6 +645,7 @@ class CaptureRunnerTest(unittest.TestCase):
             for ignored in (real_stores.pointers_folder,
                             real_stores.run_values_folder,
                             real_stores.learning_folder)]
+        ignored_lines.append(f"{Path(real_stores.counts_path).relative_to(REPO_ROOT)}.tmp-*")
         real_lines = (REPO_ROOT / ".gitignore").read_text().splitlines()
         self.assertEqual(ignored_lines, [line for line in ignored_lines if line in real_lines])
         self.git(root, "init", "-q")
@@ -660,7 +662,7 @@ class CaptureRunnerTest(unittest.TestCase):
         self.addCleanup(patched_secret.stop)
         github = FakeGitHub(updated_at_by_number={7: RECENT}, comments_by_number={7: 1})
         changed = self.write_transcript("changed.jsonl")
-        self.run_capture(github, {changed: RECENT}, stores=stores)
+        self.run_capture(github, {changed: RECENT}, stores=stores, **overrides)
         return root, stores
 
     def test_should_leave_the_counts_file_as_the_only_new_or_changed_file_that_git_status_shows_in_unix_utils(self):
@@ -670,6 +672,44 @@ class CaptureRunnerTest(unittest.TestCase):
 
         counts_relative = Path(stores.counts_path).relative_to(root)
         self.assertEqual(f"?? {counts_relative}\n", status)
+
+    def test_should_write_the_pointers_file_the_timestamp_file_the_capture_log_the_run_values_kept_until_merge_and_the_store_s_temporary_files_only_to_paths_git_check_ignore_matches(self):
+        other_repo = "example/other"
+        written_temp_files = []
+        real_replace = learning_store.os.replace
+
+        def record_temp_file(source, target):
+            written_temp_files.append(Path(source))
+            real_replace(source, target)
+
+        def search_prs(repo, since):
+            if repo == other_repo:
+                raise capture.SourceUnreadable("GitHub authentication failed")
+            return [{"url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
+                     "merged_sha": MERGED_SHA}]
+
+        with mock.patch.object(learning_store.os, "replace", record_temp_file):
+            root, stores = self.capture_into_scratch_git_repo(
+                repos=(REPO, other_repo), search_prs=search_prs)
+
+        counts_path = Path(stores.counts_path)
+        written_files = [
+            path for path in root.rglob("*")
+            if path.is_file() and ".git" not in path.relative_to(root).parts[:1]
+            and path.name != ".gitignore" and path != counts_path]
+        written_names = {path.name for path in written_files}
+        for expected in (learning_store.POINTERS_FILE_NAME, capture.LAST_SUCCESS_FILE_NAME,
+                         "capture-2026-11-24.log", review_runs.RUN_VALUES_FILE_NAME,
+                         "2026-11-24.jsonl"):
+            self.assertIn(expected, written_names)
+        self.assertTrue(written_temp_files)
+        checked_paths = sorted(
+            str(path.relative_to(root)) for path in written_files + written_temp_files)
+        check_ignore = subprocess.run(
+            ["git", "-C", str(root), "check-ignore", "--no-index", "--stdin"],
+            input="".join(f"{path}\n" for path in checked_paths),
+            capture_output=True, text=True, check=False)
+        self.assertEqual(checked_paths, sorted(check_ignore.stdout.splitlines()))
 
 
 if __name__ == "__main__":
