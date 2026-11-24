@@ -592,6 +592,34 @@ class CaptureRunnerTest(unittest.TestCase):
             paths.extend(path for path in folder.rglob("*") if path.is_file())
         return {path: path.read_bytes() for path in paths if path.exists()}
 
+    def test_should_keep_a_run_no_PR_claims_out_of_the_run_values_and_link_it_when_a_later_capture_finds_the_PR_open_on_its_branch_at_the_run_s_end(self):
+        changed = self.write_transcript("changed.jsonl")
+        unlinked_run = {
+            "pr_url": None, "transcript": str(changed), "skill": "auto-review",
+            "start": parse_ts("2026-11-22T09:00:00Z"),
+            "end": parse_ts("2026-11-22T09:30:00Z"),
+            "repo": REPO, "branch": HEAD_BRANCH}
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={7: 1})
+        branch_pr = {
+            "url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
+            "merged_sha": MERGED_SHA, **open_pr(7)}
+
+        self.run_capture(
+            github, {changed: RECENT}, search_prs=lambda repo, since: [],
+            runs_in_transcript=lambda path, prs: [unlinked_run])
+
+        self.assertEqual([], review_runs.pr_record(self.run_values_folder, pr_url(7)))
+        self.assertEqual({}, review_runs.read_run_values(
+            self.run_values_folder / review_runs.RUN_VALUES_FILE_NAME))
+
+        self.run_capture(
+            github, {changed: RECENT}, search_prs=lambda repo, since: [branch_pr],
+            runs_in_transcript=lambda path, prs: [])
+
+        [saved_run] = review_runs.pr_record(self.run_values_folder, pr_url(7))
+        self.assertEqual(18, saved_run["developer_minutes"])
+        self.assertEqual("auto-review", saved_run["skill"])
+
     def test_should_exit_without_doing_anything_leaving_the_timestamp_file_run_values_counts_and_pointers_unchanged_when_a_capture_starts_while_another_capture_holds_the_store_lock(self):
         github_source = capture.github_source(REPO)
         four_days_ago = NOW - timedelta(days=4)
@@ -1631,19 +1659,28 @@ class RunsInTranscriptReaderTest(unittest.TestCase):
             "pr_url": pr_url(7), "transcript": str(self.transcript),
             "skill": "auto-review", "start": RUN_START, "end": RUN_END}], runs)
 
-    def test_should_leave_a_run_unlinked_when_the_PR_on_its_branch_belongs_to_another_repo(self):
+    def unlinked_run(self):
+        """The run as the reader returns it when no PR claims
+        it: no PR URL, and the repo and branch a later capture
+        links it by."""
+        return {
+            "pr_url": None, "transcript": str(self.transcript),
+            "skill": "auto-review", "start": RUN_START, "end": RUN_END,
+            "repo": REPO, "branch": HEAD_BRANCH}
+
+    def test_should_return_a_run_unlinked_with_its_repo_and_branch_when_the_PR_on_its_branch_belongs_to_another_repo(self):
         self.write_run("/auto-review")
 
         runs = self.runs_for([open_pr(repo="example/other")])
 
-        self.assertEqual([], runs)
+        self.assertEqual([self.unlinked_run()], runs)
 
-    def test_should_leave_a_run_unlinked_when_the_PR_on_its_branch_was_closed_before_the_run_ended(self):
+    def test_should_return_a_run_unlinked_with_its_repo_and_branch_when_the_PR_on_its_branch_was_closed_before_the_run_ended(self):
         self.write_run("/auto-review")
 
         runs = self.runs_for([open_pr(closed_at=parse_ts("2026-11-22T09:10:00Z"))])
 
-        self.assertEqual([], runs)
+        self.assertEqual([self.unlinked_run()], runs)
 
     def test_should_leave_a_run_unlinked_when_its_folder_has_no_origin_remote(self):
         self.write_run("/auto-review")

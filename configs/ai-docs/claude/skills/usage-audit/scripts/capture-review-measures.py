@@ -42,6 +42,11 @@ RETENTION_DAYS = importlib.import_module("retention").RETENTION_DAYS
 
 LAST_SUCCESS_FILE_NAME = "last-success.json"
 TRANSCRIPT_GAPS_FILE_NAME = "transcript-gaps.json"
+
+# Kept beside run-values.json but never inside it, because every
+# reader of that file takes its top-level keys for PR URLs.
+UNLINKED_RUNS_FILE_NAME = "unlinked-runs.json"
+
 TRANSCRIPTS_SOURCE = "transcripts"
 UTC_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 HTTP_OK = 200
@@ -565,29 +570,41 @@ def last_record_time(path):
     return max((moment for moment in times if moment is not None), default=None)
 
 
-def linked_pr_url(*, skill, invocation, run_end, prs, repo_of_cwd):
-    """The URL of the PR a review run belongs to, or None.
-
-    A pr-review run links by the PR URL passed to it. Any other
-    run links by branch, qualified by the repo of the folder it
-    ran in, to the PR open on that branch at the run's end. Link
-    rule 2 (by reviewed commit) is not wired yet, so no commit
-    is passed."""
-    if skill == PR_REVIEW_SKILL:
-        passed_urls = [match.group(0) for text in record_texts(invocation)
-                       if (match := PR_URL_PATTERN.search(text))]
-        if passed_urls:
-            return passed_urls[0]
-    branch = invocation.get("gitBranch")
+def repo_and_branch_of(invocation, repo_of_cwd):
+    """The repo of the folder a run was invoked in and the
+    branch it ran on; either is None when unknown."""
     cwd = invocation.get("cwd")
     repo = repo_of_cwd(cwd) if cwd else None
-    if not branch or repo is None:
-        return None
+    return repo, invocation.get("gitBranch") or None
+
+
+def pr_url_on_branch(*, repo, branch, run_end, prs):
+    """The URL of the PR open on the repo's branch at run_end,
+    or None. Link rule 2 (by reviewed commit) is not wired yet,
+    so no commit is passed."""
     linked = review_run_links.link_run(
         {"repo": repo, "branch": branch, "end": run_end,
          "reviewed_commit": None, "commits": []},
         [{**pr, "commits": []} for pr in prs])
     return None if linked is None else linked["url"]
+
+
+def linked_pr_url(*, skill, invocation, run_end, prs, repo_of_cwd):
+    """The URL of the PR a review run belongs to, or None.
+
+    A pr-review run links by the PR URL passed to it. Any other
+    run links by branch, qualified by the repo of the folder it
+    ran in, to the PR open on that branch at the run's end."""
+    if skill == PR_REVIEW_SKILL:
+        passed_urls = [match.group(0) for text in record_texts(invocation)
+                       if (match := PR_URL_PATTERN.search(text))]
+        if passed_urls:
+            return passed_urls[0]
+    repo, branch = repo_and_branch_of(invocation, repo_of_cwd)
+    if not branch or repo is None:
+        return None
+    return pr_url_on_branch(
+        repo=repo, branch=branch, run_end=run_end, prs=prs)
 
 
 def skills_invoked(path):
@@ -603,9 +620,13 @@ def skills_invoked(path):
 
 
 def runs_in_transcript(*, path, prs, repo_of_cwd):
-    """The linked review runs the transcript holds, as the dicts
-    review_runs.capture_run_values saves. A run no PR claims is
-    left out, so it enters no denominator."""
+    """The review runs the transcript holds, as the dicts
+    review_runs.capture_run_values saves.
+
+    A run no PR claims yet has pr_url None and carries its repo
+    and branch, so a later capture can link it once its PR is
+    found. A run with no known repo or branch is left out: no
+    PR could ever claim it."""
     runs = []
     invoked = skills_invoked(path)
     for skill in (skill for skill in REVIEW_SKILLS if skill in invoked):
@@ -613,13 +634,20 @@ def runs_in_transcript(*, path, prs, repo_of_cwd):
         if found.start is None:
             continue
         run_end = found.end if found.end is not None else last_record_time(path)
-        pr_url = None if run_end is None else linked_pr_url(
-            skill=skill, invocation=invocation_of(path, skill),
-            run_end=run_end, prs=prs, repo_of_cwd=repo_of_cwd)
-        if pr_url is not None:
-            runs.append({
-                "pr_url": pr_url, "transcript": str(path), "skill": skill,
-                "start": found.start, "end": run_end})
+        if run_end is None:
+            continue
+        invocation = invocation_of(path, skill)
+        run = {
+            "pr_url": linked_pr_url(
+                skill=skill, invocation=invocation, run_end=run_end,
+                prs=prs, repo_of_cwd=repo_of_cwd),
+            "transcript": str(path), "skill": skill,
+            "start": found.start, "end": run_end}
+        repo, branch = repo_and_branch_of(invocation, repo_of_cwd)
+        if run["pr_url"] is not None:
+            runs.append(run)
+        elif repo is not None and branch:
+            runs.append({**run, "repo": repo, "branch": branch})
     return runs
 
 
@@ -639,14 +667,52 @@ def transcript_readers(*, projects_folder=DEFAULT_PROJECTS_FOLDER,
             path=path, prs=prs, repo_of_cwd=repo_of_cwd))
 
 
+def read_unlinked_runs(run_values_folder):
+    """The runs no PR claims yet, by transcript and skill."""
+    text = review_runs.learning_store().read_text_or_empty(
+        Path(run_values_folder) / UNLINKED_RUNS_FILE_NAME)
+    return json.loads(text) if text else {}
+
+
+def write_unlinked_runs(run_values_folder, unlinked_runs):
+    review_runs.learning_store().replace_whole_file(
+        Path(run_values_folder) / UNLINKED_RUNS_FILE_NAME,
+        json.dumps(unlinked_runs, sort_keys=True) + "\n")
+
+
+def link_kept_runs(run_values_folder, prs):
+    """Save the values of every kept run a found PR now claims,
+    under that PR, and stop keeping it; the rest stay kept."""
+    kept_runs = read_unlinked_runs(run_values_folder)
+    still_unlinked = {}
+    for key, run in kept_runs.items():
+        pr_url = pr_url_on_branch(
+            repo=run["repo"], branch=run["branch"],
+            run_end=run["end"], prs=prs)
+        if pr_url is None:
+            still_unlinked[key] = run
+        else:
+            review_runs.capture_run_values(run_values_folder, pr_url, [run])
+    if still_unlinked != kept_runs:
+        write_unlinked_runs(run_values_folder, still_unlinked)
+
+
 def save_transcript_runs(*, path, run_values_folder, runs_in_transcript, prs):
-    """Save the values of every review run the transcript holds,
-    under the PR each run belongs to."""
+    """Save the values of every review run the transcript holds
+    under the PR each run belongs to, and keep each run no PR
+    claims yet, so a later capture can link it."""
     runs_by_pr = {}
+    unlinked_runs = {}
     for run in runs_in_transcript(path=path, prs=prs):
-        runs_by_pr.setdefault(run["pr_url"], []).append(run)
+        if run["pr_url"] is None:
+            unlinked_runs[f"{run['transcript']}:{run['skill']}"] = run
+        else:
+            runs_by_pr.setdefault(run["pr_url"], []).append(run)
     for pr_url, runs in runs_by_pr.items():
         review_runs.capture_run_values(run_values_folder, pr_url, runs)
+    if unlinked_runs:
+        write_unlinked_runs(run_values_folder, {
+            **read_unlinked_runs(run_values_folder), **unlinked_runs})
 
 
 def append_capture_log(learning_folder, message, now):
@@ -721,6 +787,7 @@ def search_repos_and_save_runs(*, stores, repos, last_success, changed,
             save_transcript_runs(
                 path=path, run_values_folder=stores.run_values_folder,
                 runs_in_transcript=readers.runs_in_transcript, prs=found_prs)
+        link_kept_runs(stores.run_values_folder, found_prs)
     return found_by_repo
 
 
