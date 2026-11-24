@@ -65,6 +65,13 @@ class ReviewSessionCatchesTest(unittest.TestCase):
 
         self.assertEqual(counts["escapes"], 1)
 
+    def test_should_count_it_as_a_style_suggestion_never_as_an_escape_if_a_correction_after_the_ai_review_changes_no_behavior(self):
+        counts = review_session_catches.count_catches(
+            [catch(changes_behavior=False)], [reviewed_run()], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 0)
+        self.assertEqual(counts["style_suggestions"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

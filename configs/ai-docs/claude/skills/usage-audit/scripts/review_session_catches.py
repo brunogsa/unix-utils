@@ -26,4 +26,7 @@ def count_catches(catches, runs, merged_at):
         catch for catch in catches
         if is_caught_after_review(catch, runs, merged_at)]
     escapes = [catch for catch in counted if is_escape(catch)]
-    return {"escapes": len(escapes)}
+    return {
+        "escapes": len(escapes),
+        "style_suggestions": len(counted) - len(escapes),
+    }
