@@ -1221,7 +1221,7 @@ class TestGrepForAnEnvironmentWord:
             "env FOO=1 git status",
             "export GIT_DIR=x",
             "X=1; export X",
-            "grep -n export f && export GIT_DIR=x",
+            "grep -n export f && export X=1",
         ],
         ids=["env-before-git", "export-of-a-git-name", "export-after-a-semicolon", "grep-chained-to-a-real-export"],
     )
