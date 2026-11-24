@@ -80,6 +80,15 @@ class CaptureStalenessHookTest(unittest.TestCase):
         self.assertEqual(0, result.returncode)
         self.assertEqual("", result.stdout)
 
+    def test_should_print_a_skip_line_on_stderr_and_exit_0_when_the_last_success_file_is_not_valid_json(self):
+        (self.pointers_folder / "last-success.json").write_text("{not json")
+
+        result = self.run_hook()
+
+        self.assertEqual(0, result.returncode)
+        self.assertEqual("", result.stdout)
+        self.assertIn("capture staleness check skipped", result.stderr)
+
     def test_should_run_the_real_capture_module_instead_of_skipping_the_check_when_started_from_a_folder_outside_the_scripts_folder(self):
         env = {
             key: value for key, value in os.environ.items()
