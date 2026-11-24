@@ -116,6 +116,36 @@ def test_the_command_line_prints_a_bad_caps_error_and_still_prints_the_other_ski
     assert "cap-usd" in result.stderr
 
 
+def test_a_paired_minutes_cap_is_read_with_its_runs_count(tmp_path):
+    write_skill(
+        tmp_path,
+        "paired",
+        ["cap-harness-minutes: 20", "cap-harness-minutes-runs: 12"],
+    )
+    reader = load_reader()
+
+    caps = reader.collect_caps([tmp_path])
+
+    assert caps["paired"]["caps"] == {
+        "cap-harness-minutes": 20,
+        "cap-harness-minutes-runs": 12,
+    }
+
+
+def test_the_command_line_exits_2_naming_a_skill_that_does_not_exist(tmp_path):
+    write_skill(tmp_path, "pr-review", ["cap-usd: 8"])
+
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(tmp_path), "no-such-skill"],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 2
+    assert "unknown skill or agent: no-such-skill" in result.stderr
+    assert result.stdout == ""
+
+
 def test_a_zero_or_negative_cap_is_reported_invalid_and_compared_against_nothing(tmp_path):
     zero_dollars = write_skill(tmp_path, "zero-dollars", ["cap-usd: 0"])
     negative_dollars = write_skill(tmp_path, "negative-dollars", ["cap-usd: -1"])
