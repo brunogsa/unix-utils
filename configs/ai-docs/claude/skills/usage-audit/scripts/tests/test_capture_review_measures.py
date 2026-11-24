@@ -361,11 +361,23 @@ class CaptureRunnerTest(unittest.TestCase):
 
         self.assertEqual(1, failed_run.exit_code)
         self.assertEqual(
-            [capture.SourceFailure(source=github_source, pr_urls=[])],
+            [capture.SourceFailure(source=github_source, pr_urls=[],
+                                   reason="GitHub authentication failed")],
             failed_run.failures)
         self.assertEqual([changed], self.transcript_reads)
         [saved_run] = review_runs.pr_record(self.run_values_folder, pr_url(7))
         self.assertEqual(18, saved_run["developer_minutes"])
+
+    def test_should_name_the_cause_in_the_failure_when_the_transcripts_cannot_be_read(self):
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+
+        failed_run = self.run_capture(github, {}, is_transcripts_unreadable=True)
+
+        self.assertEqual(
+            [capture.SourceFailure(source=capture.TRANSCRIPTS_SOURCE, pr_urls=[],
+                                   reason="transcripts folder unreadable")],
+            failed_run.failures)
+        self.assertIn("transcripts folder unreadable", failed_run.message)
 
     def test_should_log_the_failure_leave_each_failed_source_s_last_success_unchanged_and_the_report_should_show_each_source_s_last_success_date_if_a_capture_run_fails(self):
         github_source = capture.github_source(REPO)
@@ -517,7 +529,9 @@ class CaptureRunnerTest(unittest.TestCase):
 
         self.assertEqual(1, capture_run.exit_code)
         self.assertEqual(
-            [capture.SourceFailure(source=archived_source, pr_urls=[])],
+            [capture.SourceFailure(
+                source=archived_source, pr_urls=[],
+                reason=f"GitHub answered 404 for search/issues?repo={archived_repo}")],
             capture_run.failures)
         self.assertIn(archived_source, capture_run.message)
         self.assertIn("could not be read", capture_run.message)

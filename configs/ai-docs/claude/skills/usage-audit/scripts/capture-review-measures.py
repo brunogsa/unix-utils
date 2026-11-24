@@ -64,8 +64,9 @@ PR_URL_PATTERN = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/pull/\d+")
 
 NO_CLASSIFIER_REASON = "no comment classifier is configured"
 
-# reason is None unless the source failed for a cause other than
-# an unreadable read, such as a missing classifier.
+# reason is the cause of a failure that names no PR (the text of
+# the unreadable read, or a missing classifier); it is None when
+# pr_urls name the PRs whose comments could not be read.
 SourceFailure = namedtuple(
     "SourceFailure", "source pr_urls reason", defaults=(None,))
 
@@ -475,12 +476,13 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
 
 
 def search_repo_prs(*, repo, since, readers):
-    """The repo's PRs updated since, or None when the search
-    cannot be read (GitHub authentication failing, say)."""
+    """The repo's PRs updated since, or the repo's SourceFailure
+    when the search cannot be read (GitHub authentication
+    failing, say)."""
     try:
         return readers.search_prs(repo=repo, since=since)
-    except SourceUnreadable:
-        return None
+    except SourceUnreadable as error:
+        return SourceFailure(github_source(repo), [], str(error))
 
 
 def count_found_prs(*, found_prs, readers):
@@ -666,8 +668,8 @@ def read_changed_transcripts(readers, last_success):
     try:
         return readers.changed_transcripts(
             since=last_success.get(TRANSCRIPTS_SOURCE)), []
-    except SourceUnreadable:
-        return [], [SourceFailure(TRANSCRIPTS_SOURCE, [])]
+    except SourceUnreadable as error:
+        return [], [SourceFailure(TRANSCRIPTS_SOURCE, [], str(error))]
 
 
 def search_repos_and_save_runs(*, stores, repos, last_success, changed,
@@ -678,10 +680,11 @@ def search_repos_and_save_runs(*, stores, repos, last_success, changed,
     afterwards sees them. Saving again is idempotent: each
     run is keyed by its transcript and skill.
 
-    Returns the found PRs by repo (None for a repo whose search
-    failed). A capture with no classifier searches no repo, as
-    its GitHub sources fail anyway. Returns None, searching and
-    saving nothing, when another capture holds the lock."""
+    Returns the found PRs by repo (the repo's SourceFailure for
+    a repo whose search failed). A capture with no classifier
+    searches no repo, as its GitHub sources fail anyway.
+    Returns None, searching and saving nothing, when another
+    capture holds the lock."""
     with review_runs.learning_store().locked(
             stores.pointers_folder, wait=False) as is_lock_held:
         if not is_lock_held:
@@ -692,7 +695,7 @@ def search_repos_and_save_runs(*, stores, repos, last_success, changed,
                 readers=readers)
             for repo in repos}
         found_prs = [pr for found in found_by_repo.values()
-                     for pr in found or []]
+                     if not isinstance(found, SourceFailure) for pr in found]
         for path in changed:
             save_transcript_runs(
                 path=path, run_values_folder=stores.run_values_folder,
@@ -709,8 +712,8 @@ def count_searched_repos(*, repos, found_by_repo, readers):
         source = github_source(repo)
         if readers.classify_comments is None:
             failures.append(SourceFailure(source, [], NO_CLASSIFIER_REASON))
-        elif found_by_repo[repo] is None:
-            failures.append(SourceFailure(source, []))
+        elif isinstance(found_by_repo[repo], SourceFailure):
+            failures.append(found_by_repo[repo])
         else:
             repo_prs, unreadable_urls = count_found_prs(
                 found_prs=found_by_repo[repo], readers=readers)
