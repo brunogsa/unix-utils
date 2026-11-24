@@ -22,10 +22,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
-import review_session_catches
-from usage_report_core import parse_ts
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+review_session_catches = importlib.import_module("review_session_catches")
+parse_ts = importlib.import_module("usage_report_core").parse_ts
 
 import review_comment_catches  # noqa: E402
 import review_runs  # noqa: E402

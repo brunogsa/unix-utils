@@ -1260,5 +1260,22 @@ class GhRunnerTest(unittest.TestCase):
             capture.gh_runner("user", run=run)
 
 
+class CaptureModuleLoadTest(unittest.TestCase):
+    def test_should_load_by_file_path_from_a_folder_outside_its_own_with_an_isolated_interpreter(self):
+        loader = (
+            "import importlib.util, sys\n"
+            "spec = importlib.util.spec_from_file_location(\n"
+            "    'capture_review_measures', sys.argv[1])\n"
+            "module = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(module)\n")
+        with tempfile.TemporaryDirectory() as elsewhere:
+            result = subprocess.run(
+                [sys.executable, "-I", "-c", loader,
+                 str(SCRIPTS / "capture-review-measures.py")],
+                cwd=elsewhere, capture_output=True, text=True, timeout=60)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
