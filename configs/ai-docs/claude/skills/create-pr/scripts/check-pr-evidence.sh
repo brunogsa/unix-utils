@@ -255,8 +255,12 @@ check_risk_section() {
         for (i = 1; i <= n; i++) if (parts[i] == shown) return 1
         return 0
     }
+    /^## / { in_evidences = ($0 ~ /^## Evid/); lines_in_evidences = 0 }
     /<summary>Risk: .*<\/summary>/ {
         found = 1
+        # The block opens Evidences: its <details> line is the
+        # only non-blank line before this summary.
+        is_first = (in_evidences && lines_in_evidences <= 1)
         shown = $0
         sub(/.*<summary>Risk: /, "", shown)
         sub(/<\/summary>.*/, "", shown)
@@ -270,12 +274,14 @@ check_risk_section() {
             else if ($0 !~ /^[ \t]*$/) has_reason = 1
         }
         if ($0 !~ /^[ \t]*$/) previous = $0
+        if (in_evidences && $0 !~ /^[ \t]*$/ && $0 !~ /^## /) lines_in_evidences++
     }
     END {
         if (!found) {
             print "NO RISK SECTION - no collapsed <details> with a \"Risk: " tier "\" summary"
             exit
         }
+        if (!is_first) print "RISK SECTION NOT FIRST - the risk block must open ## Evidences"
         if (!is_collapsed) print "RISK SECTION EXPANDED - its <details> must start collapsed"
         if (!shows_tier(shown)) print "RISK TIER MISMATCH - the summary shows \"" shown "\", the stored tier is " tier
         if (!has_reason) print "RISK SECTION WITHOUT A REASON - nothing between its summary and </details>"

@@ -250,6 +250,30 @@ $(risk_block 'Risk: Low')")
   assert_eq "should fail when the risk section gives no reason (exit code)" "3" "$VERDICT_EXIT"
 }
 
+it_should_fail_a_risk_block_placed_under_context() {
+  local fixture
+  fixture=$(write_body "risk-under-context" "## Context
+
+$(risk_block 'Risk: Medium')
+
+## Evidences
+
+12 tests added, covering 5 acceptance criteria.")
+  run_script --risk Medium "$fixture"
+  assert_eq "should fail when the risk block sits under Context and Evidences holds only the coverage line (exit code)" "3" "$VERDICT_EXIT"
+}
+
+it_should_fail_a_risk_block_that_is_not_the_first_block_under_evidences() {
+  local fixture
+  fixture=$(write_body "risk-after-coverage-line" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.
+
+$(risk_block 'Risk: Medium')")
+  run_script --risk Medium "$fixture"
+  assert_eq "should fail when the coverage line comes before the risk block under Evidences (exit code)" "3" "$VERDICT_EXIT"
+}
+
 it_should_put_it_collapsed_under_evidences_when_create_pr_copies_the_verification_evidence_into_the_pr_description_from_stage_3_on() {
   local evidence_file="$work_dir/evidence_invoice-rounding.md"
   printf '%s\n' '# Evidence
@@ -530,6 +554,8 @@ it_should_exit_1_when_called_with_no_argument
 it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description_from_stage_3_on
 it_should_put_it_collapsed_under_evidences_when_create_pr_copies_the_verification_evidence_into_the_pr_description_from_stage_3_on
 it_should_fail_an_evidence_block_whose_first_line_matches_only_the_tail_of_a_pasted_line
+it_should_fail_a_risk_block_placed_under_context
+it_should_fail_a_risk_block_that_is_not_the_first_block_under_evidences
 it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences_from_stage_1_on
 it_should_make_the_next_refresh_of_evidences_drop_that_checkers_pasted_output_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
 
