@@ -48,7 +48,12 @@ def _record(runs, **overrides):
     return report.PrRecord(**fields)
 
 
-def _run(skill="auto-review", developer_minutes=18, harness_minutes=41, money_usd=6.10):
+def _run(
+    skill: str = "auto-review",
+    developer_minutes: float = 18,
+    harness_minutes: float = 41,
+    money_usd: float = 6.10,
+):
     return report.SkillRun(
         skill=skill,
         developer_minutes=developer_minutes,
@@ -142,6 +147,24 @@ class PointersTest(unittest.TestCase):
             self.assertIn(f"PR {self.OPAQUE_ID} merged", text)
             self.assertIn("escapes 1", text)
             self.assertNotIn(self.URL, text)
+
+
+class EscapeRateTest(unittest.TestCase):
+    def _rate_text(self, escapes_per_pr):
+        records = [
+            _record([_run()], pr_id=f"pr-{i}", escapes=escapes)
+            for i, escapes in enumerate(escapes_per_pr)
+        ]
+        return report.render_report(records, CAPS)
+
+    def test_should_round_it_half_up_to_an_integer_when_a_rates_percent_is_not_whole(self):
+        self.assertIn("2/3 (67%)", self._rate_text([1, 1, 0]))
+
+        # 12.5 rounds to 13; Python's round() would give 12.
+        self.assertIn("1/8 (13%)", self._rate_text([1, 0, 0, 0, 0, 0, 0, 0]))
+
+    def test_should_show_n_a_when_no_pr_is_linked_to_a_run_of_the_skill(self):
+        self.assertIn("auto-review: 0/0 (n/a)", self._rate_text([]))
 
 
 if __name__ == "__main__":

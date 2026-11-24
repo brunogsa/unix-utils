@@ -155,9 +155,42 @@ def _pr_lines(record, caps, pointers):
     return lines + _breach_lines(record, caps, pr_label)
 
 
+def _rate_text(escapes, pr_count):
+    """Show escapes over PRs with a half-up whole percent."""
+    if pr_count == 0:
+        return "0/0 (n/a)"
+
+    # Integer math: round() would round 12.5 down to 12.
+    percent = (200 * escapes + pr_count) // (2 * pr_count)
+    return f"{escapes}/{pr_count} ({percent}%)"
+
+
+def _review_skills(records, caps):
+    skills = list(caps)
+    for record in records:
+        for run in record.runs:
+            if run.skill not in skills:
+                skills.append(run.skill)
+    return skills
+
+
+def _rate_line(skill, records):
+    linked = [
+        record
+        for record in records
+        if any(run.skill == skill for run in record.runs)
+    ]
+    escapes = _sum_or_none([record.escapes for record in linked])
+    if escapes is None:
+        return f"escape rate {skill}: {UNAVAILABLE}"
+    return f"escape rate {skill}: {_rate_text(escapes, len(linked))}"
+
+
 def render_report(records, caps, pointers=None):
-    """Return the report text, one block of lines per PR."""
+    """Return the report text: one block per PR, then rates."""
     lines = []
     for record in records:
         lines.extend(_pr_lines(record, caps, pointers))
+    for skill in _review_skills(records, caps):
+        lines.append(_rate_line(skill, records))
     return "\n".join(lines) + "\n"
