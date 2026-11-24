@@ -1,8 +1,10 @@
-"""Review-skill measures report: a pure renderer.
+"""Review-skill measures report: a renderer and a store reader.
 
-It takes per-PR records built by the caller, plus the caps, and
-returns the report text. It reads no file, no clock and no
-GitHub, and it spawns nothing.
+render_report takes per-PR records built by the caller, plus the
+caps, and returns the report text. It reads no file, no clock
+and no GitHub, and it spawns nothing. read_stores is the one
+function that reads files: it builds those inputs from the
+stores.
 
 Record shape (any field may be None, and None renders as
 "unavailable", never 0):
@@ -42,9 +44,34 @@ no escape rate's denominator. A breach by an unlinked run is
 flagged as a "BREACH unlinked runs" line after the count.
 """
 
+import importlib
+import importlib.util
 import math
+import sys
 from collections import namedtuple
 from datetime import datetime, timezone
+from pathlib import Path
+
+# A caller that loads this file by path has no sibling folder on
+# sys.path, so add it before the sibling imports.
+SCRIPTS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS_DIR))
+
+review_runs = importlib.import_module("review_runs")
+
+sys.path.insert(0, str(review_runs.STORE_SCRIPTS))
+
+learning_store = importlib.import_module("learning_store")
+skill_caps = importlib.import_module("skill_caps")
+
+CAPTURE_SCRIPT_NAME = "capture-review-measures.py"
+
+# Frontmatter cap key -> the renderer's caps key.
+CAP_KEY_FIELDS = {
+    skill_caps.USD_CAP_KEY: "money_usd",
+    "cap-developer-minutes": "developer_minutes",
+    "cap-harness-minutes": "harness_minutes",
+}
 
 PrRecord = namedtuple(
     "PrRecord",
@@ -89,6 +116,8 @@ Gaps = namedtuple(
     ],
     defaults=[None, None, None, None],
 )
+
+StoreInputs = namedtuple("StoreInputs", ["records", "caps", "pointers", "gaps"])
 
 UNAVAILABLE = "unavailable"
 
@@ -480,3 +509,92 @@ def render_report(
     )
     lines.append(_last_success_line(gaps.last_success))
     return "\n".join(lines) + "\n"
+
+
+def _capture_module():
+    spec = importlib.util.spec_from_file_location(
+        "capture_review_measures", SCRIPTS_DIR / CAPTURE_SCRIPT_NAME
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _read_report_caps(caps_roots):
+    """Caps by renderer key; a skill with none is left out."""
+    caps = {}
+    for name, entry in skill_caps.collect_caps(caps_roots).items():
+        declared = {
+            CAP_KEY_FIELDS[key]: value
+            for key, value in entry["caps"].items()
+            if key in CAP_KEY_FIELDS
+        }
+        if declared:
+            caps[name] = declared
+    return caps
+
+
+def _saved_runs(run_values, pr_url):
+    """The PR's saved runs; the saved values carry no money."""
+    return [
+        SkillRun(
+            skill=saved["skill"],
+            developer_minutes=saved.get("developer_minutes"),
+            harness_minutes=saved.get("harness_minutes"),
+            money_usd=None,
+            ended_at=saved.get("end"),
+        )
+        for saved in run_values.get(pr_url, {}).values()
+    ]
+
+
+def _read_pointers_or_none(pointers_folder):
+    """None for a missing pointers file, so ids show opaque."""
+    path = Path(pointers_folder) / learning_store.POINTERS_FILE_NAME
+    return learning_store.read_pointers(path) if path.exists() else None
+
+
+def read_stores(stores, caps_roots):
+    """Read the stores into the renderer's inputs.
+
+    stores is a capture-review-measures Stores value. Only what
+    the stores hold is read, so a deleted transcript changes
+    nothing. A measure the counts file does not carry (style
+    suggestions, invalid suggestions, unreviewed-code bugs,
+    in-session-correction escapes, per-skill escapes) stays None
+    and renders "unavailable". The saved run values carry no
+    money, so money is "unavailable" too.
+
+    No store holds the unlinked runs, the oldest transcript date
+    or the INVALID ship date, so they stay None: unlinked runs
+    render "unavailable" and the two date rules do not apply.
+    """
+    counts = learning_store.read_counts(stores.counts_path)
+    pointers = _read_pointers_or_none(stores.pointers_folder)
+    run_values = review_runs.read_run_values(
+        Path(stores.run_values_folder) / review_runs.RUN_VALUES_FILE_NAME
+    )
+    records = []
+    for pr_id, stored in counts.items():
+        pr_url = (pointers or {}).get(pr_id, {}).get("pr_url")
+        records.append(
+            PrRecord(
+                pr_id=pr_id,
+                merged_at=stored.get("merged_at"),
+                escapes=stored.get("escapes"),
+                style_suggestions=None,
+                invalid_suggestions=None,
+                unreviewed_code_bugs=None,
+                no_review_run=stored.get("no_review_run"),
+                runs=_saved_runs(run_values, pr_url),
+                lost=stored.get("lost"),
+            )
+        )
+    last_success = _capture_module().read_last_success(stores.pointers_folder)
+    return StoreInputs(
+        records,
+        _read_report_caps(caps_roots),
+        pointers,
+        Gaps(last_success=last_success),
+    )

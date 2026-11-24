@@ -9,6 +9,8 @@ Usage:
 """
 
 import importlib.util
+import json
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -510,6 +512,93 @@ class LostRecordTest(unittest.TestCase):
         )
         self.assertIn(self.LOST_ID, lost_line)
         self.assertNotIn("0a1b2c3d4e5f", lost_line)
+
+
+def _load_capture():
+    spec = importlib.util.spec_from_file_location(
+        "capture_review_measures", SCRIPTS / "capture-review-measures.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class StoreReaderTest(unittest.TestCase):
+    PR_URL = "https://github.com/owner/repo/pull/41"
+    STORED_ID = "3f9a1c2b4d5e"
+
+    def _write_stores(self, folder: Path):
+        counts_path = folder / "review-counts.json"
+        pointers_folder = folder / "pointers"
+        run_values_folder = folder / "run-values"
+        for made in (pointers_folder, run_values_folder):
+            made.mkdir()
+        counts_path.write_text(
+            json.dumps(
+                {
+                    self.STORED_ID: {
+                        "escapes": 1,
+                        "no_review_run": 0,
+                        "merged_at": MERGED_AT,
+                        "lost": False,
+                        "repo": "owner/repo",
+                    }
+                }
+            )
+        )
+        (pointers_folder / "pointers.jsonl").write_text(
+            json.dumps({"id": self.STORED_ID, "pr_url": self.PR_URL}) + "\n"
+        )
+        (run_values_folder / "run-values.json").write_text(
+            json.dumps(
+                {
+                    self.PR_URL: {
+                        "session-1.jsonl:auto-review": {
+                            "skill": "auto-review",
+                            "start": "2026-03-02T09:00:00Z",
+                            "end": RUN_END,
+                            "developer_minutes": 12,
+                            "harness_minutes": 41,
+                        }
+                    }
+                }
+            )
+        )
+        skills = folder / "skills" / "auto-review"
+        skills.mkdir(parents=True)
+        (skills / "SKILL.md").write_text(
+            "---\nname: auto-review\ncap-developer-minutes: 30\n"
+            "cap-developer-minutes-runs: 1\n---\n"
+        )
+        return _load_capture().Stores(
+            counts_path=counts_path,
+            pointers_folder=pointers_folder,
+            run_values_folder=run_values_folder,
+        )
+
+    def _render(self, stores, caps_root):
+        inputs = report.read_stores(stores, [caps_root])
+        return report.render_report(
+            inputs.records, inputs.caps, inputs.pointers, gaps=inputs.gaps
+        )
+
+    def test_should_keep_that_prs_captured_counts_when_a_transcript_is_deleted_after_its_capture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = Path(folder) / "session-1.jsonl"
+            transcript.write_text("{}\n")
+            stores = self._write_stores(Path(folder))
+            caps_root = Path(folder) / "skills"
+
+            before = self._render(stores, caps_root)
+            transcript.unlink()
+            after = self._render(stores, caps_root)
+
+        self.assertEqual(before, after)
+        self.assertIn(f"PR {self.PR_URL} merged {MERGED_AT}", after)
+        self.assertIn("escapes 1,", after)
+        self.assertIn("developer minutes 12 of 30", after)
+        self.assertIn("money unavailable", after)
 
 
 if __name__ == "__main__":
