@@ -810,7 +810,7 @@ class CaptureRunnerTest(unittest.TestCase):
 
     def test_should_record_each_PR_s_minimum_commit_author_date_in_the_counts_file_as_min_author_at(self):
         counts = self.counted_through_github_api({
-            ("/search/issues", 1): (200, {"items": [search_item(7)]}),
+            ("/search/issues", 1): (200, search_body([search_item(7)])),
             (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7)),
             (f"/repos/{REPO}/pulls/7/commits", 1): (200, [
                 commit_authored("2026-10-17T08:00:00Z"),
@@ -823,7 +823,7 @@ class CaptureRunnerTest(unittest.TestCase):
 
     def test_should_leave_a_PR_with_no_count_instead_of_guessing_a_minimum_author_date_when_its_commits_page_cannot_be_read_while_the_other_PRs_still_count(self):
         counts = self.counted_through_github_api({
-            ("/search/issues", 1): (200, {"items": [search_item(7), search_item(8)]}),
+            ("/search/issues", 1): (200, search_body([search_item(7), search_item(8)])),
             (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7)),
             (f"/repos/{REPO}/pulls/7/commits", 1): (502, {"message": "Bad Gateway"}),
             (f"/repos/{REPO}/pulls/8", 1): (200, merged_pull(8)),
@@ -1275,6 +1275,13 @@ def search_item(number):
     return {"number": number, "html_url": pr_url(number)}
 
 
+def search_body(items, total_count=None):
+    """A search page body; total_count is the number of PRs the
+    whole search matched, the length of items unless given."""
+    return {"items": items,
+            "total_count": len(items) if total_count is None else total_count}
+
+
 class GitHubSearchReaderTest(unittest.TestCase):
     def readers_over(self, answers):
         """Readers over a fake runner. A pull with no commits
@@ -1289,7 +1296,7 @@ class GitHubSearchReaderTest(unittest.TestCase):
 
     def test_should_search_once_per_repo_for_PRs_the_developer_is_involved_in_updated_since_the_checkpoint(self):
         api, readers = self.readers_over({
-            ("/search/issues", 1): (200, {"items": [search_item(7)]}),
+            ("/search/issues", 1): (200, search_body([search_item(7)])),
             (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7))})
 
         found = readers.search_prs(repo=REPO, since=NOW - timedelta(days=4))
@@ -1302,7 +1309,7 @@ class GitHubSearchReaderTest(unittest.TestCase):
         self.assertEqual([pr_url(7)], [pr["url"] for pr in found])
 
     def test_should_leave_out_the_updated_qualifier_when_the_source_has_no_checkpoint(self):
-        api, readers = self.readers_over({("/search/issues", 1): (200, {"items": []})})
+        api, readers = self.readers_over({("/search/issues", 1): (200, search_body([]))})
 
         readers.search_prs(repo=REPO, since=None)
 
@@ -1314,8 +1321,10 @@ class GitHubSearchReaderTest(unittest.TestCase):
         last_page = [search_item(number)
                      for number in range(GITHUB_PAGE_SIZE + 1, GITHUB_PAGE_SIZE + 4)]
         answers = {
-            ("/search/issues", 1): (200, {"items": full_page}),
-            ("/search/issues", 2): (200, {"items": last_page})}
+            ("/search/issues", 1): (
+                200, search_body(full_page, GITHUB_PAGE_SIZE + 3)),
+            ("/search/issues", 2): (
+                200, search_body(last_page, GITHUB_PAGE_SIZE + 3))}
         for number in range(1, GITHUB_PAGE_SIZE + 4):
             answers[(f"/repos/{REPO}/pulls/{number}", 1)] = (200, merged_pull(number))
         api, readers = self.readers_over(answers)
@@ -1328,7 +1337,7 @@ class GitHubSearchReaderTest(unittest.TestCase):
 
     def test_should_read_a_merged_PR_s_merge_time_merge_commit_state_and_head_branch_from_its_pull(self):
         _, readers = self.readers_over({
-            ("/search/issues", 1): (200, {"items": [search_item(7)]}),
+            ("/search/issues", 1): (200, search_body([search_item(7)])),
             (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7))})
 
         [pr] = readers.search_prs(repo=REPO, since=None)
@@ -1345,7 +1354,7 @@ class GitHubSearchReaderTest(unittest.TestCase):
                      "state": "open", "head": {"ref": HEAD_BRANCH},
                      "created_at": OPENED_AT_TEXT, "closed_at": None}
         _, readers = self.readers_over({
-            ("/search/issues", 1): (200, {"items": [search_item(9)]}),
+            ("/search/issues", 1): (200, search_body([search_item(9)])),
             (f"/repos/{REPO}/pulls/9", 1): (200, open_pull)})
 
         [pr] = readers.search_prs(repo=REPO, since=None)
@@ -1354,6 +1363,19 @@ class GitHubSearchReaderTest(unittest.TestCase):
         self.assertIsNone(pr["merged_sha"])
         self.assertEqual("open", pr["state"])
         self.assertIsNone(pr["closed_at"])
+
+    def test_should_fail_the_search_naming_the_repo_and_the_match_count_when_it_matches_more_PRs_than_the_search_can_return(self):
+        over_cap = capture.GITHUB_SEARCH_RESULT_CAP + 1
+        full_page = [search_item(number) for number in range(1, GITHUB_PAGE_SIZE + 1)]
+        api, readers = self.readers_over({
+            ("/search/issues", 1): (200, search_body(full_page, over_cap))})
+
+        with self.assertRaises(capture.SourceUnreadable) as raised:
+            readers.search_prs(repo=REPO, since=None)
+
+        self.assertIn(REPO, str(raised.exception))
+        self.assertIn(str(over_cap), str(raised.exception))
+        self.assertEqual([], [path for path in api.paths if "/pulls/" in path])
 
     def test_should_fail_the_search_when_GitHub_answers_401_because_authentication_is_failing(self):
         _, readers = self.readers_over({
@@ -1365,7 +1387,7 @@ class GitHubSearchReaderTest(unittest.TestCase):
     def test_should_look_up_the_developer_login_at_run_time_when_none_is_given(self):
         api = FakeGitHubApi({
             ("/user", 1): (200, {"login": DEVELOPER_LOGIN}),
-            ("/search/issues", 1): (200, {"items": []})})
+            ("/search/issues", 1): (200, search_body([]))})
         readers = capture.github_readers(runner=api)
 
         readers.search_prs(repo=REPO, since=None)

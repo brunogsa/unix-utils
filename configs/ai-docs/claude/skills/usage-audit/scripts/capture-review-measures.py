@@ -241,9 +241,17 @@ def search_prs(*, repo, since, runner, login):
     if since is not None:
         updated_since = since.astimezone(timezone.utc).strftime(UTC_TIME_FORMAT)
         qualifiers.append(f"updated:>={updated_since}")
+    def items_within_cap(body):
+        if body["total_count"] > GITHUB_SEARCH_RESULT_CAP:
+            raise SourceUnreadable(
+                f"search for {repo} matches {body['total_count']} PRs,"
+                f" more than the {GITHUB_SEARCH_RESULT_CAP} a search"
+                " returns")
+        return body["items"]
+
     pages = read_github_pages(
         runner=runner, path="search/issues", params={"q": " ".join(qualifiers)},
-        items_of=lambda body: body["items"],
+        items_of=items_within_cap,
         max_pages=GITHUB_SEARCH_RESULT_CAP // GITHUB_PAGE_SIZE)
     found_prs = []
     for item in (item for page in pages for item in page):
