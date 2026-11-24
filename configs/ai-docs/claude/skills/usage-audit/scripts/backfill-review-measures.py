@@ -92,7 +92,7 @@ def footed_review_runs(*, pr, runner, known_review_ids):
         if review_comment_catches.carries_pr_review_footer(comment)}
     runs = []
     for page in capture.read_github_pages(
-            runner=runner, path=f"{pull_path}/reviews", params={}):
+            runner=runner, path=capture.pr_reviews_path(pr), params={}):
         for review in page:
             if review["submitted_at"] is None or str(review["id"]) in known_review_ids:
                 continue

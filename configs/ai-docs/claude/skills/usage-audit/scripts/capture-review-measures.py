@@ -48,6 +48,7 @@ gh_runner = github_reader.gh_runner
 read_github_pages = github_reader.read_github_pages
 comment_as_read = github_reader.comment_as_read
 owner_and_repo_of = github_reader.owner_and_repo_of
+pr_reviews_path = github_reader.pr_reviews_path
 fetch_review_submit = github_reader.fetch_review_submit
 github_readers = github_reader.github_readers
 

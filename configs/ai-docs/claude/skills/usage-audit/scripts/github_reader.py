@@ -188,14 +188,17 @@ def fetch_comment_pages(*, pr, runner):
         for page in read_github_pages(runner=runner, path=path, params={})]
 
 
+def pr_reviews_path(pr):
+    return f"repos/{owner_and_repo_of(pr)}/pulls/{pr['number']}/reviews"
+
+
 def fetch_review_submit(*, pr, review_id, runner):
     """The epoch GitHub gives as submitted_at for the PR's
     review with review_id, or None when GitHub lists no such
     review or it is still PENDING (a pending review has no
     submitted_at)."""
     pages = read_github_pages(
-        runner=runner, path=f"repos/{owner_and_repo_of(pr)}"
-        f"/pulls/{pr['number']}/reviews", params={})
+        runner=runner, path=pr_reviews_path(pr), params={})
     for review in (review for page in pages for review in page):
         if str(review["id"]) == str(review_id):
             return parse_ts(review["submitted_at"])
