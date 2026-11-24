@@ -13,6 +13,7 @@ import argparse
 import importlib
 import importlib.util
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -23,6 +24,7 @@ review_runs = importlib.import_module("review_runs")
 review_measures_report = importlib.import_module("review_measures_report")
 
 CAPTURE_SCRIPT_NAME = "capture-review-measures.py"
+BACKFILL_DAYS = 90
 
 
 def load_capture_module():
@@ -53,6 +55,24 @@ def read_every_transcript(readers, transcript_reads):
     return readers._replace(changed_transcripts=every_transcript)
 
 
+def read_recent_merges(readers, now):
+    """readers whose search_prs searches since the floor and
+    keeps only the PRs merged on or after the floor's UTC date.
+    The search's updated qualifier alone would let in an older
+    merge updated recently, and an unmerged PR has no merge
+    date to place in the window."""
+    floor = now - timedelta(days=BACKFILL_DAYS)
+
+    def recent_merges(repo, since):
+        found_prs = readers.search_prs(repo=repo, since=floor)
+        return [
+            pr for pr in found_prs if pr["merged_at"] is not None
+            and datetime.fromtimestamp(pr["merged_at"], timezone.utc).date()
+            >= floor.date()]
+
+    return readers._replace(search_prs=recent_merges)
+
+
 def main(argv=None, *, stores=None, readers=None, repos_path=None,
          now=None):
     """Run the capture over every transcript, then write the
@@ -62,12 +82,14 @@ def main(argv=None, *, stores=None, readers=None, repos_path=None,
     argparse.ArgumentParser(description=__doc__).parse_args(argv)
     capture = load_capture_module()
     stores = stores or capture.default_stores()
+    now = now or datetime.now(timezone.utc)
     readers = capture.with_default_readers(
         readers or capture.default_readers(), stores.run_values_folder)
     transcript_reads = []
     exit_code = capture.main(
         [], stores=stores, repos_path=repos_path, now=now,
-        readers=read_every_transcript(readers, transcript_reads))
+        readers=read_recent_merges(
+            read_every_transcript(readers, transcript_reads), now))
     if exit_code == 0 and transcript_reads:
         run_values = review_runs.read_run_values(
             Path(stores.run_values_folder) / review_runs.RUN_VALUES_FILE_NAME)

@@ -172,6 +172,37 @@ class BackfillTest(BackfillFixture):
         self.assertFalse(written_when_absent)
         self.assertEqual(before, self.baseline_path.read_bytes())
 
+    def test_should_search_only_PRs_merged_on_or_after_90_days_before_now_when_the_backfill_runs(self):
+        self.repos_path.write_text(f"{REPO}\n")
+        searches = []
+        found = [
+            ("kept", 21, datetime(2026, 8, 20, 9, 0, tzinfo=timezone.utc)),
+            ("dropped", 22, datetime(2026, 8, 19, 23, 0, tzinfo=timezone.utc)),
+            ("still open", 23, None)]
+
+        def search_prs(repo, since):
+            searches.append((repo, since))
+            return [
+                {"url": f"https://github.com/{REPO}/pull/{number}", "number": number,
+                 "merged_at": None if merged_at is None else merged_at.timestamp(),
+                 "merged_sha": None if merged_at is None else "9f2c4e7a" * 5,
+                 "state": "closed" if merged_at else "open"}
+                for _, number, merged_at in found]
+
+        readers = self.readers([])._replace(search_prs=search_prs)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            backfill.main(
+                [], stores=self.stores, readers=readers,
+                repos_path=self.repos_path, now=datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc))
+
+        secret = learning_store.read_secret(self.stores.pointers_folder / "hmac-secret")
+        counted = set(learning_store.read_counts(self.stores.counts_path))
+        self.assertEqual(
+            [(REPO, datetime(2026, 8, 20, 12, 0, tzinfo=timezone.utc))], searches)
+        self.assertEqual(
+            {learning_store.id_for_pr(f"https://github.com/{REPO}/pull/21", secret)}, counted)
+
 
 class BaselineReportTest(BackfillFixture):
     def write_caps(self, frontmatter):
