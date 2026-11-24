@@ -218,5 +218,26 @@ class CopiedRecordsTest(unittest.TestCase):
         self.assertEqual(15, minutes.developer)
 
 
+class UnparseableLastLineTest(unittest.TestCase):
+    def test_should_skip_that_line_and_not_fail_if_the_last_line_of_a_transcript_cannot_be_parsed_whether_the_transcript_is_still_being_written_or_was_cut_off_by_a_crash(self):
+        records = [
+            user_message("09:50", "/auto-review"),
+            assistant_message("10:00", "first pass"),
+            user_message("10:12", "continue"),
+        ]
+        cut_line = json.dumps(assistant_message("10:20", "second pass"))[:40]
+        with tempfile.TemporaryDirectory() as folder:
+            live = write_transcript(folder, "live.jsonl", records)
+            with open(live, "a") as handle:
+                handle.write(cut_line)
+            crashed = write_transcript(folder, "crashed.jsonl", records)
+            with open(crashed, "a") as handle:
+                handle.write(cut_line + "\n")
+            for path in (live, crashed):
+                minutes = review_runs.run_minutes(
+                    path, parse_ts(at("09:50")), parse_ts(at("10:30")))
+                self.assertEqual(12, minutes.developer)
+
+
 if __name__ == "__main__":
     unittest.main()
