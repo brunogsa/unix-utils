@@ -1,6 +1,6 @@
 ---
 name: code-review-pipeline
-description: "Shared 7-wave reviewer pipeline behind /auto-review (local) and /pr-review (GitHub). Each caller spawns one code-reviewer orchestrator to run it; Wave 2 fans out per lens only past the size gate. USE only via those callers - not directly."
+description: "Shared 7-wave reviewer pipeline behind /auto-review (local) and /pr-review (GitHub). /auto-review spawns one code-reviewer orchestrator to run it, and /pr-review reaches it through quality-gate; Wave 2 fans out per lens only past the size gate. USE only via those callers - not directly."
 user-invocable: false
 ---
 
@@ -22,13 +22,15 @@ Never Read a `tool-results/*.txt` file the post-compaction reminder names as too
 
 ## How callers dispatch
 
-`/auto-review` (local) and `/pr-review` (github) each resolve their own input header, then spawn one `agent(subAgent=code-reviewer, title=Run code-review pipeline)` in the background, with the header in its prompt body.
+`/auto-review` (local) resolves its own input header, then spawns one `agent(subAgent=code-reviewer, title=Run code-review pipeline)` in the background, with the header in its prompt body.
+
+`/pr-review` (github) reaches the pipeline through `/quality-gate`'s `auto-review` leg, and uses the Wave 0, Wave 1 github and Wave 5 github references directly, so it never dispatches the pipeline itself.
 
 Tell it to read this SKILL.md and orchestrate every wave (0-6) from there, then wait for its completion notification; the caller prints only what the orchestrator reports back.
 
-One path for both modes, on purpose: `/auto-review` runs in the session that produced the diff, so CLAUDE.md's fresh-context-subagent rule requires the isolation.
+`/auto-review` runs in the session that produced the diff, so CLAUDE.md's fresh-context-subagent rule requires the isolation.
 
-Both callers also need the pipeline's reads - diff, rubrics, standards - kept out of their own window, which is where the compaction loop on a large PR started.
+It also needs the pipeline's reads - diff, rubrics, standards - kept out of its own window, which is where the compaction loop on a large PR started.
 
 `code-reviewer` pins `model: opus` / `effort: high` in its frontmatter, so no dispatch names a model - review judgment is the product here.
 
@@ -136,7 +138,7 @@ Dedup is **not** done at the merge - Wave 3 resolves overlaps with the full merg
 
 Resolve placeholders in each reference file against Wave 1 paths and values.
 
-Artifact at the end of Wave 2: **one flat findings list**. The PR's review guide is not written here: `/pr-review` runs the `code-review-guide` skill in the main session after this pipeline reports back.
+Artifact at the end of Wave 2: **one flat findings list**. The PR's review guide is not written here: `/pr-review` runs the `code-review-guide` skill in the main session, in parallel with the quality-gate run that holds this pipeline.
 
 ---
 

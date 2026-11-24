@@ -9,6 +9,11 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
 
 - **A failed metrics leg reads `metrics: FAIL - leg failed (<reason>)`, never as clean.**
 
+- **Each line of `<RUN_DIR>/leg-failures.md` reads `<leg> run <n>: FAIL (<reason>)`, never as clean.**
+  - With no such file it reads `leg failures: none`.
+
+- **A verdict file write that failed reads `verdict file: FAIL (write failed: <reason>)`, with the findings printed to stdout and the run's exit code non-zero, never as clean.**
+
 - Any deferred tooling ask, with its reading: `pessimistic, tooling deferred` or `not measured: no language entry`, each reported as a failing score, never a neutral one.
 
 - Metrics apply outcomes: each `[metrics]` judge finding fixed with its SHA, and each record still open, including rejected exceptions.
