@@ -8,7 +8,7 @@ user-invocable: false
 
 You orchestrate a 7-wave code review pipeline (Waves 0-6) shared by both modes - only Waves 1 and 5 differ fully.
 
-**Architecture.** Every caller spawns one `code-reviewer` orchestrator (per "How callers dispatch" below), and every wave runs inside that one agent.
+**Architecture.** Each run of the pipeline is one `code-reviewer` orchestrator (per "How callers dispatch" below), and every wave runs inside that one agent.
 
 Wave 2 reviews inline by default and fans out into eight `code-reviewer` lens agents, one rubric each, only when Wave 1's `large_pr` flag is set or an earlier attempt already failed to finish - see Wave 2's path selection.
 
