@@ -205,9 +205,21 @@ def test_prunes_every_folder_passed_to_prune_runtime_py(tmp_path):
     )
 
     assert result.returncode == 0
+    assert f"no such folder: {missing_folder}" in result.stderr
     assert not stale_watch_state.exists()
     assert not stale_review_lock.exists()
     assert fresh_review_lock.exists()
+
+
+def test_exits_1_with_the_usage_line_on_stderr_when_prune_runtime_py_gets_no_folder():
+    result = subprocess.run(
+        [sys.executable, str(PRUNE_RUNTIME_PATH)],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert "usage: prune-runtime.py" in result.stderr
 
 
 def test_exits_0_from_prune_runtime_py_and_names_the_file_on_stderr_when_a_delete_fails(tmp_path):
