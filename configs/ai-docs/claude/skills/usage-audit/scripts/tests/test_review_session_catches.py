@@ -49,14 +49,17 @@ def done_run(start, end):
     return review_runs.Run(parse_ts(start), parse_ts(end), True, parse_ts(end))
 
 
-def catch(changes_behavior, names_stated_requirement=False, at=CATCH_AT,
-          asks_new_requirement=False, is_fixed_only_in_later_pr=False):
+def catch(changes_behavior, names_stated_requirement=False, **overrides):
+    """A catch; overrides may set at, asks_new_requirement,
+    is_fixed_only_in_later_pr and code_pushed_at."""
     return {
-        "at": at,
-        "asks_new_requirement": asks_new_requirement,
+        "at": CATCH_AT,
+        "code_pushed_at": None,
+        "asks_new_requirement": False,
         "changes_behavior": changes_behavior,
-        "is_fixed_only_in_later_pr": is_fixed_only_in_later_pr,
+        "is_fixed_only_in_later_pr": False,
         "names_stated_requirement": names_stated_requirement,
+        **overrides,
     }
 
 
@@ -176,6 +179,30 @@ class ReviewSessionCatchesTest(unittest.TestCase):
         self.assertEqual(no_review_run, 1)
         self.assertEqual(counts["escapes"], 0)
         self.assertEqual(counts_by_skill, {})
+
+    def test_should_count_one_unreviewed_code_bug_never_an_escape_when_a_defect_is_found_in_code_pushed_after_every_earlier_review_run(self):
+        quality_gate_runs = {
+            "quality-gate": [
+                done_run("2026-11-10T09:30:00Z", "2026-11-10T10:00:00Z")],
+        }
+        feature_defect = catch(
+            changes_behavior=True, at=parse_ts("2026-11-10T13:00:00Z"),
+            code_pushed_at=parse_ts("2026-11-10T12:00:00Z"))
+
+        counts = review_session_catches.count_catches(
+            [feature_defect], quality_gate_runs["quality-gate"], MERGED_AT)
+        counts_by_skill = review_session_catches.count_catches_by_skill(
+            [feature_defect], quality_gate_runs, MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 0)
+        self.assertEqual(counts_by_skill["quality-gate"]["escapes"], 0)
+        self.assertNotIn(
+            "unreviewed_code_bugs", counts_by_skill["quality-gate"])
+        self.assertEqual(
+            review_session_catches.count_unreviewed_code_bugs(
+                [feature_defect], quality_gate_runs["quality-gate"],
+                MERGED_AT),
+            1)
 
 
 if __name__ == "__main__":

@@ -12,9 +12,29 @@ def is_inside_run(runs, moment):
         for run in runs)
 
 
+def is_code_reviewed_by(run, catch):
+    """A catch's optional code_pushed_at says when the code it
+    lands on was pushed; a run reviewed that code only if it
+    started after the push. Absent means the code predates
+    every run."""
+    code_pushed_at = catch.get("code_pushed_at")
+    return code_pushed_at is None or code_pushed_at <= run.start
+
+
+def said_done_after_reviewing_code(runs, catch):
+    return any(
+        run.done_marker_found and run.catch_end < catch["at"]
+        and is_code_reviewed_by(run, catch)
+        for run in runs)
+
+
+def is_before_merge(catch, merged_at):
+    return merged_at is None or catch["at"] < merged_at
+
+
 def is_caught_after_review(catch, runs, merged_at):
-    is_before_merge = merged_at is None or catch["at"] < merged_at
-    return (is_before_merge and said_done_before(runs, catch["at"])
+    return (is_before_merge(catch, merged_at)
+            and said_done_after_reviewing_code(runs, catch)
             and not catch["asks_new_requirement"])
 
 
@@ -62,6 +82,22 @@ def count_no_review_run(catches, runs, merged_at):
         and (merged_at is None or catch["at"] < merged_at)
         and not said_done_before(runs, catch["at"])
         and not is_inside_run(runs, catch["at"]))
+
+
+def count_unreviewed_code_bugs(catches, runs, merged_at):
+    """Defects found in code pushed after every earlier run
+    started.
+
+    A run said done before the catch, yet none reviewed the
+    code, so the defect is no escape of any run. This is one
+    count for the PR, never one per skill."""
+    return sum(
+        1 for catch in catches
+        if is_escape(catch)
+        and not catch["asks_new_requirement"]
+        and is_before_merge(catch, merged_at)
+        and said_done_before(runs, catch["at"])
+        and not said_done_after_reviewing_code(runs, catch))
 
 
 def count_catches_by_skill(catches, runs_by_skill, merged_at):
