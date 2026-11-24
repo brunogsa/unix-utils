@@ -1,0 +1,29 @@
+"""Count a PR's in-session catches against its review runs."""
+
+
+def said_done_before(runs, moment):
+    return any(
+        run.done_marker_found and run.catch_end < moment for run in runs)
+
+
+def is_caught_after_review(catch, runs, merged_at):
+    is_before_merge = merged_at is None or catch["at"] < merged_at
+    return is_before_merge and said_done_before(runs, catch["at"])
+
+
+def is_escape(catch):
+    return catch["changes_behavior"]
+
+
+def count_catches(catches, runs, merged_at):
+    """Escapes and style suggestions among a PR's catches.
+
+    Each catch carries the classification an agent judged
+    elsewhere: changes_behavior, names_stated_requirement.
+    Only a catch made after a run said done and before the
+    merge counts at all."""
+    counted = [
+        catch for catch in catches
+        if is_caught_after_review(catch, runs, merged_at)]
+    escapes = [catch for catch in counted if is_escape(catch)]
+    return {"escapes": len(escapes)}
