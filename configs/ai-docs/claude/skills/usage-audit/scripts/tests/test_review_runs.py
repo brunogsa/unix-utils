@@ -365,7 +365,7 @@ def on_pr_review_day(record):
 
 
 class UnsubmittedPrReviewRunTest(unittest.TestCase):
-    def test_should_count_its_minutes_and_money_toward_its_caps_in_its_done_markers_period_keep_the_run_out_of_every_escape_rate_denominator_and_put_a_later_behavior_changing_comment_in_no_review_run_only_once_the_pr_merges_when_a_pr_review_run_is_never_submitted(self):
+    def test_should_save_the_done_marker_as_the_end_of_a_never_submitted_pr_review_run_and_count_its_harness_minutes(self):
         with tempfile.TemporaryDirectory() as folder:
             path = write_transcript(folder, "session.jsonl", [
                 on_pr_review_day(user_message("09:00", "/pr-review")),
