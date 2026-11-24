@@ -41,8 +41,8 @@ def pr_review(pr_url, issue_ref=None):                        # 1
     with per_pr_lock(pr_url):                                  # 6 · mkdir lock, stale after 30 minutes
         # 7 · wave5-emit-github.md in full: finding-body check, PT-BR bodies,
         #     signature footer, empty top-level body, one batch POST,
-        #     one 422 retry, never submitted; each comment ends with
-        #     "Reviewed commit: <sha>" (the new head); a still-PENDING earlier
+        #     one 422 retry, never submitted; each comment carries
+        #     "Reviewed commit: <sha>" (the new head) right before the footer; a still-PENDING earlier
         #     review gets the comments added, never deleted; a finding the
         #     previous verdict records as posted is never posted again
         post_pending_review(verdict.findings, skip_already_posted=True)
@@ -68,7 +68,7 @@ flowchart TD
   n5["5. Wait for the quality-gate verdict"]
   n5a(["5a. quality-gate printed that the head is already reviewed:<br/>post no comment and no second guide, and stop"]):::gate
   n6["6. Take the per-PR lock: mkdir /tmp/pr-review-lock-...d<br/>(a lock over 30 minutes old is stale)"]:::gate
-  n7["7. Post the verdict's findings as inline comments in one PENDING review,<br/>following wave5-emit-github.md in full: skip comments already there,<br/>body check, PT-BR bodies, footer, empty top-level body,<br/>one batch POST, one 422 retry, never submitted.<br/>Each comment ends with Reviewed commit: the new head; a still-PENDING<br/>earlier review gets the comments added, never deleted;<br/>a finding the previous verdict records as posted is never posted again.<br/>A failed write still writes the verdict plus an Important finding"]
+  n7["7. Post the verdict's findings as inline comments in one PENDING review,<br/>following wave5-emit-github.md in full: skip comments already there,<br/>body check, PT-BR bodies, footer, empty top-level body,<br/>one batch POST, one 422 retry, never submitted.<br/>Each comment carries Reviewed commit: the new head right before the footer; a still-PENDING<br/>earlier review gets the comments added, never deleted;<br/>a finding the previous verdict records as posted is never posted again.<br/>A failed write still writes the verdict plus an Important finding"]
   n8["8. Remove the lock; print the review URL, per-severity counts,<br/>skipped files and the guide comment's URL"]
   n9(["9. Human opens &lt;pr-url&gt;/files to filter,<br/>edit, delete or submit --<br/>the review stays PENDING until then"]):::gate
 

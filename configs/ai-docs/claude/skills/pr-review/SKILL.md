@@ -68,7 +68,9 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
 
   - Keep the comment bodies in Portuguese (Brazil), the language the review's readers use.
 
-  - End every inline comment body with the line `Reviewed commit: <sha>`, the PR's head commit from `pr.json` that the verdict's own `Reviewed commit:` line names.
+  - Add the line `Reviewed commit: <sha>` right before the signature footer, so the footer stays last.
+    - The sha is the PR's head commit from `pr.json` that the verdict's own `Reviewed commit:` line names.
+
     - Why: a comment read after a later push must show which commit it judged.
 
   - Keep that file's contract: the signature footer on every inline comment, the empty top-level `body`, one batch POST with a single 422 retry, and never submitting the review.
