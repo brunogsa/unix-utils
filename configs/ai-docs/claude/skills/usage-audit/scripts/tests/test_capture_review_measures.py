@@ -141,10 +141,11 @@ class CaptureRunnerTest(unittest.TestCase):
 
     def run_capture(self, github, transcripts_updated_at,
                     is_transcripts_unreadable=False,
-                    fetch_comment_pages=None):
+                    **overrides):
         """Run the capture over the fakes; the dict maps each
-        transcript to when it last changed. fetch_comment_pages
-        replaces the fake GitHub's comment reader when given."""
+        transcript to when it last changed. overrides may hold
+        repos, or fetch_comment_pages and search_prs to replace
+        the fake GitHub's readers."""
         self.transcript_reads = []
 
         def changed_transcripts(since):
@@ -161,15 +162,16 @@ class CaptureRunnerTest(unittest.TestCase):
                      "end": parse_ts("2026-11-22T09:30:00Z")}]
 
         return capture.run_capture(
-            repos=[REPO],
+            repos=list(overrides.get("repos", (REPO,))),
             stores=capture.Stores(
                 counts_path=self.counts_path,
                 pointers_folder=self.pointers_folder,
                 run_values_folder=self.run_values_folder,
                 learning_folder=self.learning_folder),
             readers=capture.Readers(
-                search_prs=github.search_prs,
-                fetch_comment_pages=fetch_comment_pages or github.fetch_comment_pages,
+                search_prs=overrides.get("search_prs", github.search_prs),
+                fetch_comment_pages=overrides.get(
+                    "fetch_comment_pages", github.fetch_comment_pages),
                 runs_for_pr=lambda pr: [done_run()],
                 changed_transcripts=changed_transcripts,
                 runs_in_transcript=runs_in_transcript),
@@ -385,6 +387,49 @@ class CaptureRunnerTest(unittest.TestCase):
 
         last_success = capture.read_last_success(self.pointers_folder)
         self.assertEqual(three_days_two_hours_ago, last_success[github_source])
+
+    def test_should_count_it_as_unreadable_and_still_capture_the_other_repos_if_one_repo_returns_a_GitHub_404(self):
+        archived_repo = "example/archived"
+        archived_source = capture.github_source(archived_repo)
+        other_source = capture.github_source(REPO)
+        four_days_ago = NOW - timedelta(days=4)
+        capture.write_last_success(self.pointers_folder, {
+            archived_source: four_days_ago, other_source: four_days_ago,
+            capture.TRANSCRIPTS_SOURCE: four_days_ago})
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT},
+            comments_by_number={7: 2})
+        changed = self.write_transcript("changed.jsonl")
+        github_answers = {f"search/issues?repo={archived_repo}": (404, None)}
+
+        def search_prs(repo, since):
+            if repo != archived_repo:
+                return github.search_prs(repo=repo, since=since)
+            return capture.github_get(
+                runner=lambda path: github_answers[path],
+                path=f"search/issues?repo={repo}")
+
+        capture_run = self.run_capture(
+            github, {changed: RECENT}, repos=(archived_repo, REPO),
+            search_prs=search_prs)
+
+        self.assertEqual(1, capture_run.exit_code)
+        self.assertEqual(
+            [capture.SourceFailure(source=archived_source, pr_urls=[])],
+            capture_run.failures)
+        self.assertIn(archived_source, capture_run.message)
+        self.assertIn("could not be read", capture_run.message)
+        self.assertNotIn("gone", capture_run.message)
+        secret = learning_store.read_secret(self.secret_path)
+        escapes_by_id = {
+            pr_id: record["escapes"]
+            for pr_id, record in learning_store.read_counts(self.counts_path).items()}
+        self.assertEqual(
+            {learning_store.id_for_pr(pr_url(7), secret): 2}, escapes_by_id)
+        self.assertEqual(
+            {archived_source: four_days_ago, other_source: NOW,
+             capture.TRANSCRIPTS_SOURCE: NOW},
+            capture.read_last_success(self.pointers_folder))
 
     def stored_files(self):
         """Each file a capture may write, as {path: bytes}."""
