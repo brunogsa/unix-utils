@@ -22,7 +22,6 @@ from pathlib import Path
 import retention
 
 LOCK_FILE_NAME = ".store.lock"
-COUNTS_FILE_NAME = "counts.json"
 POINTERS_FILE_NAME = "pointers.jsonl"
 LEARNING_FOLDER_NAME = "learning"
 SECRET_PATH = (
@@ -205,22 +204,25 @@ def id_for_pr(pr_url, secret):
     return digest.hexdigest()[:12]
 
 
-def capture(*, folder, prs, learning_folder=None, now=None):
+def capture(*, counts_path, pointers_folder, prs, learning_folder=None, now=None):
     """Record each PR's counts under its id in the counts file
-    and its URL in the pointers file; a PR already counted keeps
-    its stored record, and a PR already pointed at keeps its
-    pointer entry, so a re-capture after a crash between the two
-    file replacements loses nothing the first run saved.
+    at counts_path (committed) and its URL in the pointers file
+    in pointers_folder (gitignored, holds the store lock too).
+
+    A PR already counted keeps its stored record, and a PR
+    already pointed at keeps its pointer entry, so a re-capture
+    after a crash between the two file replacements loses
+    nothing the first run saved.
 
     A PR not yet counted also has each of its learning records
     appended to the day files in learning_folder, so a crash
     before the counts file is replaced re-appends them on the
     next capture, and equal proof keys count as one learning."""
-    folder = Path(folder)
-    learning_folder = learning_folder or folder / LEARNING_FOLDER_NAME
-    counts_path = folder / COUNTS_FILE_NAME
-    pointers_path = folder / POINTERS_FILE_NAME
-    with locked(folder, wait=False) as is_lock_held:
+    counts_path = Path(counts_path)
+    pointers_folder = Path(pointers_folder)
+    learning_folder = learning_folder or pointers_folder / LEARNING_FOLDER_NAME
+    pointers_path = pointers_folder / POINTERS_FILE_NAME
+    with locked(pointers_folder, wait=False) as is_lock_held:
         if not is_lock_held:
             return False
         counts = read_counts(counts_path)

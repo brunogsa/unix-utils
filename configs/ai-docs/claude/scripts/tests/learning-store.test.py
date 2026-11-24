@@ -150,7 +150,7 @@ def test_should_fail_naming_its_path_and_change_no_stored_count_if_a_store_file_
     break_store(tmp_path, monkeypatch)
 
     with pytest.raises(learning_store.StoreError) as failure:
-        learning_store.capture(folder=tmp_path, prs=[NEW_PR])
+        learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=[NEW_PR])
 
     assert str(tmp_path / broken_file) in str(failure.value)
     counts_path = tmp_path / "counts.json"
@@ -176,7 +176,9 @@ def test_should_fail_and_leave_the_counts_file_unchanged_if_the_committed_counts
 
     with pytest.raises(learning_store.StoreError):
         learning_store.capture(
-            folder=tmp_path, prs=[{"pr_url": NEW_PR["pr_url"], "counts": counts}]
+            counts_path=tmp_path / "counts.json",
+            pointers_folder=tmp_path,
+            prs=[{"pr_url": NEW_PR["pr_url"], "counts": counts}],
         )
 
     assert (tmp_path / "counts.json").read_text() == PREVIOUS_COUNTS
@@ -192,11 +194,11 @@ def test_should_keep_the_number_of_records_with_no_duplicate_pr_record_when_the_
         }
         for number in range(1, PR_RECORD_COUNT + 1)
     ]
-    learning_store.capture(folder=tmp_path, prs=prs)
+    learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=prs)
     counts_before = json.loads((tmp_path / "counts.json").read_text())
     (tmp_path / "pointers.jsonl").unlink()
 
-    learning_store.capture(folder=tmp_path, prs=prs)
+    learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=prs)
 
     counts_after = json.loads((tmp_path / "counts.json").read_text())
     assert len(counts_before) == PR_RECORD_COUNT
@@ -218,7 +220,7 @@ if slow_flag != "-":
         real_replace(path, text)
     learning_store.replace_whole_file = slow_replace
 ran = learning_store.capture(
-    folder=folder, prs=[{{"pr_url": pr_url, "counts": {{"escapes": 1}}}}])
+    counts_path=Path(folder) / "counts.json", pointers_folder=folder, prs=[{{"pr_url": pr_url, "counts": {{"escapes": 1}}}}])
 print("ran" if ran else "skipped")
 """
 FIRST_PR_URL = "https://github.com/example-org/example-repo/pull/101"
@@ -302,7 +304,8 @@ def die_before_counts(source, destination):
     real_replace(source, destination)
 learning_store.os.replace = die_before_counts
 learning_store.capture(
-    folder=folder, prs=[{{"pr_url": pr_url, "counts": {{"escapes": 1}}}}])
+    counts_path=Path(folder) / "counts.json", pointers_folder=folder,
+    prs=[{{"pr_url": pr_url, "counts": {{"escapes": 1}}}}])
 """
 CRASH_PR_URL = "https://github.com/example-org/example-repo/pull/41"
 
@@ -318,7 +321,7 @@ def crash_capture_before_counts_replace(folder, secret_path):
 def test_should_make_every_counted_id_still_resolve_in_the_pointers_file_if_the_capture_crashes_between_replacing_the_pointers_file_and_replacing_the_counts_file(
     tmp_path, id_secret
 ):
-    learning_store.capture(folder=tmp_path, prs=pr_batch(PR_RECORD_COUNT))
+    learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=pr_batch(PR_RECORD_COUNT))
 
     crash_capture_before_counts_replace(tmp_path, id_secret)
 
@@ -328,7 +331,7 @@ def test_should_make_every_counted_id_still_resolve_in_the_pointers_file_if_the_
     assert set(counts) <= set(pointers)
     assert len(set(pointers) - set(counts)) == 1
 
-    learning_store.capture(folder=tmp_path, prs=pr_batch(PR_RECORD_COUNT + 1))
+    learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=pr_batch(PR_RECORD_COUNT + 1))
 
     counts = json.loads((tmp_path / "counts.json").read_text())
     pointer_lines = (tmp_path / "pointers.jsonl").read_text().splitlines()
@@ -355,7 +358,7 @@ def test_should_re_capture_it_and_never_list_it_as_lost_if_a_crash_leaves_a_poin
         "".join(json.dumps(entry) + "\n" for entry in pointer_entries)
     )
 
-    learning_store.capture(folder=tmp_path, prs=orphans)
+    learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=orphans)
 
     counts = json.loads((tmp_path / "counts.json").read_text())
     pointers = learning_store.read_pointers(tmp_path / "pointers.jsonl")
@@ -367,12 +370,12 @@ def test_should_re_capture_it_and_never_list_it_as_lost_if_a_crash_leaves_a_poin
 def test_should_fail_loudly_and_start_no_new_id_space_if_the_material_that_derives_ids_is_missing_while_records_already_exist(
     tmp_path, id_secret
 ):
-    learning_store.capture(folder=tmp_path, prs=pr_batch(PR_RECORD_COUNT))
+    learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=pr_batch(PR_RECORD_COUNT))
     counts_before = (tmp_path / "counts.json").read_text()
     id_secret.unlink()
 
     with pytest.raises(learning_store.StoreError) as failure:
-        learning_store.capture(folder=tmp_path, prs=[NEW_PR])
+        learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=[NEW_PR])
 
     assert str(id_secret) in str(failure.value)
     assert (tmp_path / "counts.json").read_text() == counts_before
@@ -389,7 +392,7 @@ def test_should_fail_naming_the_secret_file_and_never_use_it_as_the_key_if_it_ho
     id_secret.write_bytes(short_secret)
 
     with pytest.raises(learning_store.StoreError) as failure:
-        learning_store.capture(folder=tmp_path, prs=[NEW_PR])
+        learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=[NEW_PR])
 
     assert str(id_secret) in str(failure.value)
     assert not (tmp_path / "counts.json").exists()
@@ -407,7 +410,7 @@ def test_should_leave_no_secret_file_behind_if_the_capture_stops_before_the_new_
     monkeypatch.setattr(learning_store.os, "link", stop_before_publishing)
 
     with pytest.raises(KeyboardInterrupt):
-        learning_store.capture(folder=tmp_path, prs=[NEW_PR])
+        learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=[NEW_PR])
 
     assert not id_secret.exists()
 
@@ -444,7 +447,7 @@ def test_should_write_opaque_ids_that_cannot_be_enumerated_back_to_a_repo_or_a_p
         for number in (7, 101, 1450, 2999)
     ]
 
-    learning_store.capture(folder=tmp_path, prs=prs)
+    learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=prs)
 
     stored_ids = set(json.loads((tmp_path / "counts.json").read_text()))
     assert len(stored_ids) == len(prs)
@@ -543,7 +546,8 @@ def die_before_counts(source, destination):
     real_replace(source, destination)
 learning_store.os.replace = die_before_counts
 learning_store.capture(
-    folder=folder, learning_folder=store, prs=[json.loads(pr)],
+    counts_path=Path(folder) / "counts.json", pointers_folder=folder,
+    learning_folder=store, prs=[json.loads(pr)],
     now=datetime.fromisoformat({when!r}))
 """
 
@@ -577,7 +581,11 @@ def test_should_re_capture_the_pr_and_the_escape_should_count_once_if_a_capture_
     crash(tmp_path, store, id_secret)
 
     learning_store.capture(
-        folder=tmp_path, learning_folder=store, prs=[ESCAPE_PR], now=utc("2026-11-21T10:05:00")
+        counts_path=tmp_path / "counts.json",
+        pointers_folder=tmp_path,
+        learning_folder=store,
+        prs=[ESCAPE_PR],
+        now=utc("2026-11-21T10:05:00"),
     )
 
     counts = json.loads((tmp_path / "counts.json").read_text())
@@ -592,5 +600,28 @@ def test_should_re_capture_the_pr_and_the_escape_should_count_once_if_a_capture_
             learning_store.read_learning_records(day_file)
         assert f"{day_file}: line 1" in str(failure.value)
         assert len(day_lines) == 2
+
+
+def test_should_write_the_counts_file_at_its_given_committed_path_and_the_pointers_file_in_its_given_gitignored_folder_when_a_capture_runs_with_the_two_locations_apart(
+    tmp_path,
+):
+    committed = tmp_path / "usage-history"
+    gitignored = tmp_path / "review-pointers"
+    committed.mkdir()
+    gitignored.mkdir()
+    counts_path = committed / "review-counts.json"
+
+    ran = learning_store.capture(
+        counts_path=counts_path, pointers_folder=gitignored, prs=[NEW_PR]
+    )
+
+    assert ran is True
+    assert sorted(path.name for path in committed.iterdir()) == ["review-counts.json"]
+    assert sorted(path.name for path in gitignored.iterdir()) == [
+        ".store.lock",
+        "pointers.jsonl",
+    ]
+    assert NEW_PR["pr_url"] in (gitignored / "pointers.jsonl").read_text()
+    assert NEW_PR["pr_url"] not in counts_path.read_text()
 
 
