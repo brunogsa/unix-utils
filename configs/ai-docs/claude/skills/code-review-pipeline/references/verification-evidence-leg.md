@@ -26,7 +26,7 @@ Write the evidence section to `<RUN_DIR>/evidence-section_<ts>.md`. This agent c
 
 - A checker is red when the leg's own run fails, or when its CI badge on the PR is red.
 
-- Compute the base commit once: `BASE_SHA=$(git merge-base HEAD <BASE_REF>)`. `<BASE_REF>` is the tip of the base branch, not the commit the PR forked from.
+- Compute the base commit once: `BASE_SHA=$(git merge-base HEAD <BASE_REF>)`, the commit the PR forked from; `<BASE_REF>` itself is the base branch's tip.
 
 - Check out `$BASE_SHA` into a separate worktree under the scratchpad, never into the working tree, and run each red checker there.
 

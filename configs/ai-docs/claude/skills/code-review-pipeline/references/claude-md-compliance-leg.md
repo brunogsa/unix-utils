@@ -6,7 +6,7 @@ Write the findings to `<RUN_DIR>/claude-md-compliance_<ts>.md`, one file per run
 
 ## 1. Read the rules at the base commit
 
-- Compute the base commit once: `BASE_SHA=$(git merge-base HEAD <BASE_REF>)`. `<BASE_REF>` is the tip of the base branch, so the merge base is the commit the PR forked from.
+- Compute the base commit once: `BASE_SHA=$(git merge-base HEAD <BASE_REF>)`, the commit the PR forked from; `<BASE_REF>` itself is the base branch's tip.
 
 - List the `CLAUDE.md` and `AGENTS.md` files from the base commit itself, with `git ls-tree -r --name-only $BASE_SHA`, never from the working tree.
   - Keep every one on the path of a changed file, from the repo root down to the file's directory, and read it with `git show $BASE_SHA:<path>`.
