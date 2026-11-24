@@ -63,6 +63,7 @@ sys.path.insert(0, str(review_runs.STORE_SCRIPTS))
 
 learning_store = importlib.import_module("learning_store")
 skill_caps = importlib.import_module("skill_caps")
+review_baseline = importlib.import_module("review_baseline")
 
 CAPTURE_SCRIPT_NAME = "capture-review-measures.py"
 
@@ -113,8 +114,10 @@ Gaps = namedtuple(
         "oldest_transcript",
         "invalid_ship_date",
         "last_success",
+        "baseline",
+        "cap_runs",
     ],
-    defaults=[None, None, None, None],
+    defaults=[None, None, None, None, None, None],
 )
 
 StoreInputs = namedtuple("StoreInputs", ["records", "caps", "pointers", "gaps"])
@@ -507,6 +510,11 @@ def render_report(
     lines.extend(
         _breach_lines(gaps.unlinked_runs or [], caps, "unlinked runs")
     )
+    lines.extend(
+        review_baseline.baseline_lines(
+            gaps.baseline, caps, gaps.cap_runs or {}
+        )
+    )
     lines.append(_last_success_line(gaps.last_success))
     return "\n".join(lines) + "\n"
 
@@ -521,10 +529,10 @@ def _capture_module():
     return module
 
 
-def _read_report_caps(caps_roots):
+def _read_report_caps(collected_caps):
     """Caps by renderer key; a skill with none is left out."""
     caps = {}
-    for name, entry in skill_caps.collect_caps(caps_roots).items():
+    for name, entry in collected_caps.items():
         declared = {
             CAP_KEY_FIELDS[key]: value
             for key, value in entry["caps"].items()
@@ -592,9 +600,18 @@ def read_stores(stores, caps_roots):
             )
         )
     last_success = _capture_module().read_last_success(stores.pointers_folder)
+    collected_caps = skill_caps.collect_caps(caps_roots)
     return StoreInputs(
         records,
-        _read_report_caps(caps_roots),
+        _read_report_caps(collected_caps),
         pointers,
-        Gaps(last_success=last_success),
+        Gaps(
+            last_success=last_success,
+            baseline=review_baseline.read_baseline(
+                review_baseline.baseline_path(stores.counts_path)
+            ),
+            cap_runs=review_baseline.cap_run_counts(
+                collected_caps, CAP_KEY_FIELDS
+            ),
+        ),
     )

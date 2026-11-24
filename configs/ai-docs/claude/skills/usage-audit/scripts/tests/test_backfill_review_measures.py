@@ -172,5 +172,75 @@ class BackfillTest(BackfillFixture):
         self.assertEqual(before, self.baseline_path.read_bytes())
 
 
+class BaselineReportTest(BackfillFixture):
+    def write_caps(self, frontmatter):
+        skill = self.root / "skills" / "auto-review"
+        skill.mkdir(parents=True, exist_ok=True)
+        (skill / "SKILL.md").write_text(f"---\nname: auto-review\n{frontmatter}---\n")
+
+    def render(self):
+        inputs = report.read_stores(self.stores, [self.root / "skills"])
+        text = report.render_report(
+            inputs.records, inputs.caps, inputs.pointers, gaps=inputs.gaps)
+        return inputs, text
+
+    def baseline_line(self, text, skill):
+        prefix = f"backfill baseline {skill}:"
+        (line,) = [line for line in text.splitlines() if line.startswith(prefix)]
+        return line
+
+    def test_should_flag_a_breach_only_for_a_minutes_cap_s_value_and_never_for_the_run_count_beside_it(self):
+        self.write_caps("cap-developer-minutes: 30\ncap-developer-minutes-runs: 5\n")
+        inputs, _ = self.render()
+        record = report.PrRecord(
+            pr_id="pr-3f9a1c", merged_at="2026-11-02T15:00:00Z", escapes=0,
+            style_suggestions=0, invalid_suggestions=0, unreviewed_code_bugs=0,
+            runs=[report.SkillRun(
+                "auto-review", 100, 20, None, "2026-11-01T10:00:00Z")],
+            skill_escapes={"auto-review": []})
+
+        text = report.render_report([record], inputs.caps)
+
+        self.assertEqual({"auto-review": {"developer_minutes": 30}}, inputs.caps)
+        self.assertEqual(
+            ["BREACH pr-3f9a1c: auto-review developer minutes 100 exceeds cap 30"],
+            [line for line in text.splitlines() if "BREACH" in line])
+
+    def test_should_compute_each_review_skill_s_90th_percentile_direct_run_for_developer_minutes_and_harness_minutes_and_the_report_should_show_it_beside_no_cap_until_a_cap_is_committed_when_the_backfill_runs(self):
+        self.save_runs({
+            "auto-review": [10] * 8 + [40] * 2,
+            "pr-review": [10] * 9,
+            "quality-gate": [15] * 4})
+        self.run_backfill(self.readers([]))
+
+        _, before_cap = self.render()
+        self.write_caps("cap-developer-minutes: 40\ncap-developer-minutes-runs: 10\n")
+        _, after_cap = self.render()
+
+        self.assertEqual(
+            "backfill baseline auto-review: developer minutes p90 40 (no cap), "
+            "harness minutes p90 20 (no cap)",
+            self.baseline_line(before_cap, "auto-review"))
+        self.assertEqual(
+            "backfill baseline pr-review: developer minutes p90 10, 9 runs (no cap), "
+            "harness minutes p90 20, 9 runs (no cap)",
+            self.baseline_line(before_cap, "pr-review"))
+        self.assertEqual(
+            "backfill baseline quality-gate: developer minutes p90 15, 4 runs (no cap), "
+            "harness minutes p90 20, 4 runs (no cap)",
+            self.baseline_line(before_cap, "quality-gate"))
+        for empty_skill in ("code-review-pipeline", "metrics-review"):
+            self.assertEqual(
+                f"backfill baseline {empty_skill}: "
+                "no cap - 0 direct runs in the backfill",
+                self.baseline_line(before_cap, empty_skill))
+        self.assertNotIn("BREACH", before_cap)
+        self.assertEqual(
+            "backfill baseline auto-review: developer minutes p90 40 (cap 40, 10 runs), "
+            "harness minutes p90 20 (no cap)",
+            self.baseline_line(after_cap, "auto-review"))
+        self.assertNotIn("BREACH", after_cap)
+
+
 if __name__ == "__main__":
     unittest.main()

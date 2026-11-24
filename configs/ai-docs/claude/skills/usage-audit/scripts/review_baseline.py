@@ -22,9 +22,17 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 review_runs = importlib.import_module("review_runs")
 usage_report_core = importlib.import_module("usage_report_core")
 
+sys.path.insert(0, str(review_runs.STORE_SCRIPTS))
+
+skill_caps = importlib.import_module("skill_caps")
+
 BASELINE_FILE_NAME = "review-baseline.json"
 DATE_KEY = "oldest_transcript_date"
 PERCENTILE = 90
+
+# A skill with fewer direct runs than this shows its run count
+# beside the 90th percentile.
+RUN_COUNT_SHOWN_BELOW = 10
 
 # (renderer field, baseline key, report label)
 MINUTE_MEASURES = (
@@ -99,3 +107,66 @@ def write_baseline(path, *, oldest_date, skills):
     baseline = {DATE_KEY: stored.get(DATE_KEY) or oldest_date, "skills": skills}
     text = json.dumps(baseline, sort_keys=True, indent=2) + "\n"
     review_runs.learning_store().replace_whole_file(path, text)
+
+
+def cap_run_counts(collected_caps, key_fields):
+    """{skill: {renderer field: run count}} from the collected
+    caps. key_fields maps a cap key to its renderer field.
+
+    A run count is never a cap: it stays out of the caps the
+    report compares runs with."""
+    counts = {}
+    for name, entry in collected_caps.items():
+        declared = {
+            key_fields[key.removesuffix(skill_caps.RUNS_SUFFIX)]: value
+            for key, value in entry["caps"].items()
+            if key.endswith(skill_caps.RUNS_SUFFIX)
+        }
+        if declared:
+            counts[name] = declared
+    return counts
+
+
+def _plural_runs(count):
+    return f"{count} run" + ("" if count == 1 else "s")
+
+
+def _measure_text(label, p90, direct_runs_count, cap, cap_runs):
+    if p90 is None:
+        return f"{label} unavailable"
+    text = f"{label} p90 {p90:g}"
+    if direct_runs_count < RUN_COUNT_SHOWN_BELOW:
+        text += f", {_plural_runs(direct_runs_count)}"
+    if cap is None:
+        return f"{text} (no cap)"
+    cap_text = f"cap {cap:g}"
+    if cap_runs is not None:
+        cap_text += f", {_plural_runs(cap_runs)}"
+    return f"{text} ({cap_text})"
+
+
+def baseline_lines(baseline, caps, cap_runs):
+    """One line per skill in the baseline, apart from the live
+    per-period percentile lines. caps and cap_runs are keyed by
+    skill, then by renderer field; None for baseline reads
+    "unavailable"."""
+    if baseline is None:
+        return ["backfill baseline: unavailable"]
+    lines = []
+    for skill, entry in baseline["skills"].items():
+        prefix = f"backfill baseline {skill}:"
+        if entry["direct_runs"] == 0:
+            lines.append(f"{prefix} no cap - 0 direct runs in the backfill")
+            continue
+        parts = [
+            _measure_text(
+                label,
+                entry[key],
+                entry["direct_runs"],
+                caps.get(skill, {}).get(field),
+                cap_runs.get(skill, {}).get(field),
+            )
+            for field, key, label in MINUTE_MEASURES
+        ]
+        lines.append(f"{prefix} " + ", ".join(parts))
+    return lines
