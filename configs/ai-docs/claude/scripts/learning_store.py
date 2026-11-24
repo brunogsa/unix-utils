@@ -24,6 +24,7 @@ import retention
 LOCK_FILE_NAME = ".store.lock"
 COUNTS_FILE_NAME = "counts.json"
 POINTERS_FILE_NAME = "pointers.jsonl"
+LEARNING_FOLDER_NAME = "learning"
 SECRET_PATH = (
     Path(__file__).resolve().parent.parent
     / "skills/usage-audit/review-pointers/hmac-secret"
@@ -204,13 +205,19 @@ def id_for_pr(pr_url, secret):
     return digest.hexdigest()[:12]
 
 
-def capture(*, folder, prs):
+def capture(*, folder, prs, learning_folder=None, now=None):
     """Record each PR's counts under its id in the counts file
     and its URL in the pointers file; a PR already counted keeps
     its stored record, and a PR already pointed at keeps its
     pointer entry, so a re-capture after a crash between the two
-    file replacements loses nothing the first run saved."""
+    file replacements loses nothing the first run saved.
+
+    A PR not yet counted also has each of its learning records
+    appended to the day files in learning_folder, so a crash
+    before the counts file is replaced re-appends them on the
+    next capture, and equal proof keys count as one learning."""
     folder = Path(folder)
+    learning_folder = learning_folder or folder / LEARNING_FOLDER_NAME
     counts_path = folder / COUNTS_FILE_NAME
     pointers_path = folder / POINTERS_FILE_NAME
     with locked(folder, wait=False) as is_lock_held:
@@ -221,6 +228,8 @@ def capture(*, folder, prs):
         secret = secret_for_store(SECRET_PATH, has_records=bool(counts or pointers))
         for pr in prs:
             pr_id = id_for_pr(pr["pr_url"], secret)
+            if pr_id not in counts:
+                append_learning_records(pr, learning_folder, now=now)
             counts.setdefault(pr_id, pr["counts"])
             pointers.setdefault(pr_id, {"id": pr_id, "pr_url": pr["pr_url"]})
         check_counts(counts_path, counts)
@@ -238,19 +247,52 @@ def capture(*, folder, prs):
 def append_record(folder, record, *, now=None):
     """Append record as one JSON line to the day file named for
     the UTC day of now (default: the current time). An exclusive
-    flock on the day file keeps concurrent appends whole."""
+    flock on the day file keeps concurrent appends whole. A
+    line a crash left without its newline is ended first, so
+    the new record starts its own line."""
     now = now or datetime.now(timezone.utc)
     day_file = Path(folder) / f"{now.astimezone(timezone.utc):%Y-%m-%d}.jsonl"
     line = (json.dumps(record) + "\n").encode("utf-8")
     try:
         day_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(day_file, "ab") as store_file:
+        with open(day_file, "a+b") as store_file:
             fcntl.flock(store_file, fcntl.LOCK_EX)
+            if ends_mid_line(store_file):
+                line = b"\n" + line
             store_file.write(line)
             store_file.flush()
             os.fsync(store_file.fileno())
     except OSError as error:
         raise StoreError(day_file, f"cannot write: {error}") from error
+
+
+def ends_mid_line(store_file):
+    """True when the open file is non-empty and its last byte
+    is not a newline."""
+    size = store_file.seek(0, os.SEEK_END)
+    if size == 0:
+        return False
+    store_file.seek(size - 1)
+    return store_file.read(1) != b"\n"
+
+
+def read_learning_records(path):
+    """Return the day file's records; a line that is not one
+    JSON record is an error naming the file path and line."""
+    records = []
+    for number, line in enumerate(read_text_or_empty(path).splitlines(), 1):
+        try:
+            records.append(json.loads(line))
+        except json.JSONDecodeError as error:
+            raise StoreError(path, f"line {number}: cannot parse: {error}") from error
+    return records
+
+
+def append_learning_records(pr, learning_folder, *, now):
+    """Append each learning record the PR carries to the day
+    file of now."""
+    for record in pr.get("learnings", []):
+        append_record(learning_folder, record, now=now)
 
 
 def prune_day_files(folder, *, now=None):

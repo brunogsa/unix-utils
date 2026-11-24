@@ -516,3 +516,81 @@ def test_should_keep_one_jsonl_file_per_utc_day_of_capture_time_keep_every_recor
     ) == ["2026-12-01"]
 
 
+ESCAPE_PR_URL = "https://github.com/example-org/example-repo/pull/55"
+ESCAPE_LEARNING = {
+    "proof_key": ["gh:example-org/example-repo:2001", 1],
+    "comment": "The retry loop never stops when the queue is empty.",
+}
+ESCAPE_PR = {
+    "pr_url": ESCAPE_PR_URL,
+    "counts": {"escapes": 1},
+    "learnings": [ESCAPE_LEARNING],
+}
+CAPTURE_TIME = "2026-11-21T10:00:00+00:00"
+
+CRASH_AFTER_APPEND_RUN = """
+import json, os, sys
+from datetime import datetime
+from pathlib import Path
+sys.path.insert(0, {scripts_dir!r})
+import learning_store
+folder, secret, store, pr = sys.argv[1:5]
+learning_store.SECRET_PATH = Path(secret)
+real_replace = os.replace
+def die_before_counts(source, destination):
+    if Path(destination).name == "counts.json":
+        os._exit(9)
+    real_replace(source, destination)
+learning_store.os.replace = die_before_counts
+learning_store.capture(
+    folder=folder, learning_folder=store, prs=[json.loads(pr)],
+    now=datetime.fromisoformat({when!r}))
+"""
+
+
+def crash_after_appending_the_learning_record(folder, store, secret_path):
+    code = CRASH_AFTER_APPEND_RUN.format(
+        scripts_dir=str(SCRIPTS_DIR), when=CAPTURE_TIME
+    )
+    crashed = subprocess.run(
+        [sys.executable, "-c", code, str(folder), str(secret_path), str(store),
+         json.dumps(ESCAPE_PR)],
+        timeout=60,
+    )
+    assert crashed.returncode == 9
+
+
+def crash_mid_append_leaving_a_partial_line(folder, store, secret_path):
+    store.mkdir()
+    (store / "2026-11-21.jsonl").write_text('{"proof_key": ["gh:example-org/exa')
+
+
+@pytest.mark.parametrize(
+    "crash",
+    [crash_after_appending_the_learning_record, crash_mid_append_leaving_a_partial_line],
+    ids=["after appending, before replacing the counts file", "mid-append"],
+)
+def test_should_re_capture_the_pr_and_the_escape_should_count_once_if_a_capture_crashes_mid_append_or_after_appending_an_escapes_learning_record_but_before_replacing_the_counts_file(
+    tmp_path, id_secret, crash
+):
+    store = tmp_path / "learning"
+    crash(tmp_path, store, id_secret)
+
+    learning_store.capture(
+        folder=tmp_path, learning_folder=store, prs=[ESCAPE_PR], now=utc("2026-11-21T10:05:00")
+    )
+
+    counts = json.loads((tmp_path / "counts.json").read_text())
+    day_file = store / "2026-11-21.jsonl"
+    day_lines = day_file.read_text().splitlines()
+    assert list(counts.values()) == [{"escapes": 1}]
+    assert json.loads(day_lines[-1]) == ESCAPE_LEARNING
+    if crash is crash_after_appending_the_learning_record:
+        assert [json.loads(line) for line in day_lines] == [ESCAPE_LEARNING] * 2
+    else:
+        with pytest.raises(learning_store.StoreError) as failure:
+            learning_store.read_learning_records(day_file)
+        assert f"{day_file}: line 1" in str(failure.value)
+        assert len(day_lines) == 2
+
+
