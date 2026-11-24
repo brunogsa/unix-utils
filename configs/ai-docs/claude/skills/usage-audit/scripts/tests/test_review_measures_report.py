@@ -273,13 +273,55 @@ class UnlinkedRunsTest(unittest.TestCase):
         ]
 
         text = report.render_report(
-            [linked], CAPS, unlinked_runs=unlinked, change_date=CHANGE_DATE
+            [linked],
+            CAPS,
+            gaps=report.Gaps(unlinked_runs=unlinked),
+            change_date=CHANGE_DATE,
         )
 
         self.assertIn("unlinked runs 2", text)
         self.assertEqual(text.count("PR "), 1)
         self.assertNotIn("quality-gate", text.replace("unlinked runs 2", ""))
         self.assertIn("escape rate auto-review: 0/1 (0%)", text)
+
+
+class PreTranscriptTest(unittest.TestCase):
+    OLDEST_TRANSCRIPT = "2026-10-20"
+
+    def _pre_transcript_record(self, pr_id, min_author_date):
+        return _record(
+            [_run(ended_at="2026-10-15T09:00:00Z")],
+            pr_id=pr_id,
+            merged_at="2026-10-25T12:00:00Z",
+            escapes=0,
+            style_suggestions=2,
+            no_review_run=3,
+            session_escapes=1,
+            skill_escapes={"auto-review": []},
+            min_author_date=min_author_date,
+        )
+
+    def test_should_show_its_transcript_derived_values_as_unavailable_never_as_0_when_the_minimum_author_date_among_a_prs_commits_predates_the_oldest_transcript_the_backfill_read(self):
+        records = [
+            self._pre_transcript_record("pr-aaaa01", "2026-09-08"),
+            self._pre_transcript_record("pr-bbbb02", "2026-10-14"),
+        ]
+
+        text = report.render_report(
+            records,
+            CAPS,
+            gaps=report.Gaps(oldest_transcript=self.OLDEST_TRANSCRIPT),
+        )
+
+        for pr_id in ("pr-aaaa01", "pr-bbbb02"):
+            block = text.split(f"PR {pr_id}")[1].split("\nPR ")[0]
+            self.assertIn("in-session-correction escapes unavailable", block)
+            self.assertIn("developer minutes unavailable", block)
+            self.assertIn("harness minutes unavailable", block)
+            self.assertIn("money unavailable", block)
+            self.assertIn("no review run 3", block)
+            self.assertIn("style suggestions 2", block)
+        self.assertIn("escape rate auto-review: 0/2 (0%)", text)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,11 @@ Record shape (any field may be None, and None renders as
 "unavailable", never 0):
 - PrRecord: pr_id (opaque id), merged_at, escapes,
   style_suggestions, invalid_suggestions, unreviewed_code_bugs,
-  runs (a list of SkillRun), skill_escapes.
+  runs (a list of SkillRun), skill_escapes, no_review_run,
+  session_escapes (the in-session-correction share of the
+  escapes, which only a transcript can tell from PR-comment
+  ones), min_author_date (earliest author date among the PR's
+  commits).
 - skill_escapes: {skill: [end of the run that decides each
   escape]}, one entry per escape. None renders the rates
   as "unavailable".
@@ -51,8 +55,11 @@ PrRecord = namedtuple(
         "unreviewed_code_bugs",
         "runs",
         "skill_escapes",
+        "no_review_run",
+        "session_escapes",
+        "min_author_date",
     ],
-    defaults=[None],
+    defaults=[None, None, None, None],
 )
 
 SkillRun = namedtuple(
@@ -65,6 +72,10 @@ SkillRun = namedtuple(
         "ended_at",
     ],
     defaults=[None],
+)
+
+Gaps = namedtuple(
+    "Gaps", ["unlinked_runs", "oldest_transcript"], defaults=[None, None]
 )
 
 UNAVAILABLE = "unavailable"
@@ -92,6 +103,7 @@ COUNT_MEASURES = [
     ("style_suggestions", "style suggestions"),
     ("invalid_suggestions", "invalid suggestions"),
     ("unreviewed_code_bugs", "unreviewed-code bugs"),
+    ("no_review_run", "no review run"),
 ]
 
 
@@ -180,6 +192,10 @@ def _pr_lines(record, caps, pointers):
         _count_text(label, getattr(record, field))
         for field, label in COUNT_MEASURES
     )
+    if record.session_escapes is not None:
+        counts += ", " + _count_text(
+            "in-session-correction escapes", record.session_escapes
+        )
     merged_at = record.merged_at or UNAVAILABLE
     lines = [f"PR {pr_label} merged {merged_at}: {counts}"]
     for skill, runs in _runs_by_skill(record.runs).items():
@@ -317,17 +333,49 @@ def _period_lines(skill, records, run_caps, change_date):
     ]
 
 
+def _without_transcript_values(record):
+    """Blank what only a transcript tells; keep the runs."""
+    return record._replace(
+        session_escapes=UNAVAILABLE,
+        runs=[
+            run._replace(
+                developer_minutes=None, harness_minutes=None, money_usd=None
+            )
+            for run in record.runs
+        ],
+    )
+
+
+def _predates_transcripts(record, oldest_transcript):
+    if oldest_transcript is None or record.min_author_date is None:
+        return False
+    return _utc(record.min_author_date) < _utc(oldest_transcript)
+
+
 def render_report(
-    records, caps, pointers=None, change_date=None, unlinked_runs=None
+    records, caps, pointers=None, change_date=None, gaps=None
 ):
     """Return the report text: one block per PR, then rates.
 
     With a change_date, each skill also gets a before and an
     on-or-after line, split by the end of the run that decides
-    each catch's side. unlinked_runs is the list of SkillRun
-    that link to no PR; they are counted only, never shown in
-    a PR block or a rate. None renders as "unavailable".
+    each catch's side.
+
+    gaps (a Gaps) holds what the PR records cannot place.
+    Unlinked runs are counted only, never shown in a PR block
+    or a rate; None renders as "unavailable". A record whose
+    min_author_date is before oldest_transcript may hold a run
+    no transcript shows, so its minutes, money and
+    in-session-correction escapes read "unavailable". It stays
+    in its known runs' skills' denominators.
     """
+    gaps = gaps or Gaps()
+    records = [
+        _without_transcript_values(record)
+        if _predates_transcripts(record, gaps.oldest_transcript)
+        else record
+        for record in records
+    ]
     lines = []
     for record in records:
         lines.extend(_pr_lines(record, caps, pointers))
@@ -337,5 +385,7 @@ def render_report(
             lines.extend(
                 _period_lines(skill, records, caps.get(skill, {}), change_date)
             )
-    lines.append(_count_text("unlinked runs", _length_or_none(unlinked_runs)))
+    lines.append(
+        _count_text("unlinked runs", _length_or_none(gaps.unlinked_runs))
+    )
     return "\n".join(lines) + "\n"
