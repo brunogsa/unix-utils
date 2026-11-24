@@ -236,8 +236,14 @@ resolve_candidate() {
 #
 # A single multi-megabyte minified file yielded thousands of
 # them.
+#
+# The whole tree is listed and git-ignore filtered once, since
+# a per-skill filter run spawns a python and git process each
+# time.
+KEPT_SKILL_FILES="$(find -L "$SKILLS_DIR" \( \( -name node_modules -o -name __pycache__ \) -type d -prune \) -o -type f -print | python3 "$IGNORED_PATH_FILTER" | LC_ALL=C sort)"
+
 list_skill_files() {
-    find -L "$1" \( \( -name node_modules -o -name __pycache__ \) -type d -prune \) -o -type f -print | python3 "$IGNORED_PATH_FILTER" | LC_ALL=C sort
+    awk -v dir="$1/" 'index($0, dir) == 1' <<<"$KEPT_SKILL_FILES"
 }
 
 # Every file a skill dispatches by `agent(subAgent=<name>...`
