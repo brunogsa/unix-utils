@@ -44,7 +44,8 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
   - Why: quality-gate writes its verdict to CWD, and the clone is the CWD that keeps the developer's tree clean.
 
 - On a re-review, `/quality-gate` reviews only the diff since the previous stamp, per its `references/re-review.md`.
-  - The stamp comes from the previous verdict file in the clone, and the PR description is never written by this skill.
+  - Before running `/quality-gate`, copy the newest `verdict_quality-gate_*.md` from `/tmp/pr-review-<pr number>.prev-*/repo/` into the new clone, so its stamp is found there. The PR description is never written by this skill.
+    - Why: the clone step moves the old work dir to a `.prev-<ts>` name before cloning, so the previous verdict is not in the new clone.
 
   - Every inline comment and the guide name the new head as the reviewed commit.
 
