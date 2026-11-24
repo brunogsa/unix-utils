@@ -227,6 +227,29 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counts["escapes"], 0)
         self.assertEqual(counts["pointers"], [])
 
+    def test_should_not_count_it_as_a_catch_if_a_reply_only_acknowledges(self):
+        null_id_drops_the_record = comment(
+            "https://github.com/example/repo/pull/11#discussion_r17",
+            "2026-11-10T14:20:00Z")
+        reply_done = comment(
+            "https://github.com/example/repo/pull/11#discussion_r18",
+            "2026-11-10T14:30:00Z", author_kind="developer",
+            changes_behavior=False, body="done")
+        reply_fixed_in_commit = comment(
+            "https://github.com/example/repo/pull/11#discussion_r19",
+            "2026-11-10T14:40:00Z", author_kind="developer",
+            changes_behavior=False, body="fixed in abc123")
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+
+        counts = review_comment_catches.count_comment_catches(
+            [null_id_drops_the_record, reply_done, reply_fixed_in_commit],
+            [review_said_done], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(
+            counts["pointers"], [null_id_drops_the_record["url"]])
+
 
 if __name__ == "__main__":
     unittest.main()
