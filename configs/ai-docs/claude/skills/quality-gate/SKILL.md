@@ -134,6 +134,11 @@ First mint the run directory: `RUN_DIR=$(mktemp -d <scratchpad>/quality-gate.XXX
 
 `<SESSION_ID>` is the path segment just above `scratchpad` in the main session's scratchpad path.
 
+Record the reviewed commit now, before any leg or fix can move HEAD: `REVIEWED=$(git rev-parse HEAD)`, the full SHA. §4.1 stamps it and §6.2 reads it.
+- Why: every fix commit §6 lands moves HEAD, so a SHA read later would stamp a commit the legs never saw.
+
+- With no git, there is no commit to record: skip the stamp and §6.2.
+
 Then export the pending scouts: `~/.claude/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`. It prints the count of pending `[Scout]` tasks.
 
 With no git, skip the export. Settle each outcome per [`scout-leg.md`](references/scout-leg.md) "Export outcomes".
@@ -224,7 +229,18 @@ When N is above 1, each run's `auto-review` file is a source, and the merge agen
 Give the merge agent each leg §4 found with no finished run too: it writes one Important finding for each, naming the leg and saying its checks were not reviewed, tagged with that leg's tag.
 - Why: the merge agent alone writes numbered findings, and the tag check below needs each one tagged.
 
-Then assemble: `cat <tooling> <RUN_DIR>/leg-failures.md <RUN_DIR>/merged-findings.md | ~/.claude/scripts/write-atomically.py <merged path>`, so the human reads only tooling problems and failed runs above `## Findings`. Leave `leg-failures.md` out of the `cat` when no run failed.
+Then assemble: `cat <RUN_DIR>/stamp.md <tooling> <RUN_DIR>/leg-failures.md <RUN_DIR>/merged-findings.md | ~/.claude/scripts/write-atomically.py <merged path>`, so the human reads only the stamp, tooling problems and failed runs above `## Findings`. Leave `leg-failures.md` out of the `cat` when no run failed.
+
+Write `<RUN_DIR>/stamp.md` first, as the one line `Reviewed commit: <REVIEWED>` followed by a blank line.
+- The line sits above every finding, so each finding in the file was reviewed at that commit.
+
+- Why: a finding read next to a later head must show which commit it judged.
+
+Read the PR description's stamp before the legs start, when an open PR exists (`gh pr view --json body`), and add the line `Unreviewed before this run: <short SHA> <subject>` to `stamp.md` for each commit `git log --format='%h %s' <description stamp>..<REVIEWED>` prints.
+- This run reviews the whole branch, so those commits, such as a crashed run's fix commits, are re-reviewed here.
+
+- A stamp that is missing, or not an ancestor of `<REVIEWED>`, lists nothing.
+  - Why: a stamp outside the branch's ancestry has no range to list.
 
 When that write fails, exit non-zero and print `<RUN_DIR>/merged-findings.md` to stdout.
 - Why: the findings are the run's whole product, so a CWD that rejects the verdict must not lose them or end the run with a success code.
@@ -297,6 +313,28 @@ Resolve the repo's test command first, then invoke, **in this session**:
 **Disabled since 2026-11-17: skip this step, and §7 reports `fix review: disabled`.** It is off while the user finds what slows a run. Delete this notice once the user has reviewed §7's per-phase timings and turns the review back on.
 
 Once re-enabled, follow [`references/fix-judge.md`](references/fix-judge.md) §4 for when to skip, the dispatch, and the checks.
+
+### 6.2. List the fix commits as unreviewed and refresh the description
+
+Runs after §6, or after §4.2 when §6 had nothing to apply, and only with a recorded `<REVIEWED>`.
+
+The unreviewed commits are the ones `git log --format='%h %s' <REVIEWED>..HEAD` prints, which are this run's own fix commits; with none, the list reads `none`.
+- Why: the legs reviewed `<REVIEWED>`, so a commit landed after it has no review yet.
+
+Append `## Unreviewed commits` with that list to the verdict, rewriting it through `~/.claude/scripts/write-atomically.py`.
+
+Refresh the PR description only when all three hold: the developer started this run with their own `/quality-gate` command, not a skill caller, `/pr-review` runs included; an open PR exists for the branch (`gh pr view --json number,body`); and the developer confirms the write when asked.
+- The refresh rewrites one section, `## Unreviewed commits`: its first line `Reviewed commit: <REVIEWED>`, then the list. Every other section stays as it is.
+
+- Write it after the verdict file, never before, and take the REST command and read-back from the `gh-cli-usage` skill.
+  - Why: a crash before the description write then leaves the old stamp, so the next run lists the crashed run's commits as unreviewed instead of trusting a review that never finished.
+
+- Re-read the description's stamp right before writing. When it differs from `<REVIEWED>` and `git merge-base --is-ancestor <REVIEWED> <stamp>` succeeds, a newer run stamped a later commit: leave the description untouched.
+  - Why: an older run that finishes last would otherwise move the stamp back onto a commit the newer run already reviewed past.
+
+- A skill caller's run, an absent PR or a declined confirmation writes no description, exits as it would anyway, and the verdict lists the pending refresh.
+
+- A push by hand runs none of this, so the description's stamp keeps the old SHA and the PR head differing from it shows the stale state.
 
 ## 7. Close with a report
 
