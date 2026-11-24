@@ -12,6 +12,9 @@ Record shape (any field may be None, and None renders as
 - SkillRun: skill, developer_minutes, harness_minutes,
   money_usd. Minutes are floats (seconds as a fraction), so
   a run of 30:01 is 30 + 1/60.
+- pointers: {id: {"id": ..., "pr_url": ...}} as read by
+  learning_store.read_pointers, or None for a missing file. The
+  record carries no comment link, so none is rendered.
 
 Caps: {skill: {"developer_minutes": n, "harness_minutes": n,
 "money_usd": x}}; a missing key means "no cap".
@@ -116,7 +119,7 @@ def _runs_by_skill(runs):
     return grouped
 
 
-def _breach_lines(record, caps):
+def _breach_lines(record, caps, pr_label):
     lines = []
     for run in record.runs:
         run_caps = caps.get(run.skill, {})
@@ -126,27 +129,35 @@ def _breach_lines(record, caps):
             if value is not None and cap is not None and value > cap:
                 shown = _shown_value(field, value)
                 lines.append(
-                    f"BREACH {record.pr_id}: {run.skill} {label}"
+                    f"BREACH {pr_label}: {run.skill} {label}"
                     f" {shown:g} exceeds cap {cap:g}"
                 )
     return lines
 
 
-def _pr_lines(record, caps):
+def _pr_label(record, pointers):
+    entry = (pointers or {}).get(record.pr_id)
+    if entry and entry.get("pr_url"):
+        return entry["pr_url"]
+    return record.pr_id
+
+
+def _pr_lines(record, caps, pointers):
+    pr_label = _pr_label(record, pointers)
     counts = ", ".join(
         _count_text(label, getattr(record, field))
         for field, label in COUNT_MEASURES
     )
     merged_at = record.merged_at or UNAVAILABLE
-    lines = [f"PR {record.pr_id} merged {merged_at}: {counts}"]
+    lines = [f"PR {pr_label} merged {merged_at}: {counts}"]
     for skill, runs in _runs_by_skill(record.runs).items():
         lines.append(_skill_line(skill, runs, caps.get(skill, {})))
-    return lines + _breach_lines(record, caps)
+    return lines + _breach_lines(record, caps, pr_label)
 
 
-def render_report(records, caps):
+def render_report(records, caps, pointers=None):
     """Return the report text, one block of lines per PR."""
     lines = []
     for record in records:
-        lines.extend(_pr_lines(record, caps))
+        lines.extend(_pr_lines(record, caps, pointers))
     return "\n".join(lines) + "\n"

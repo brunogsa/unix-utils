@@ -122,5 +122,27 @@ class CapBoundaryTest(unittest.TestCase):
         self.assertIn("money", money_text.split("BREACH", 1)[1])
 
 
+class PointersTest(unittest.TestCase):
+    OPAQUE_ID = "a1b2c3d4e5f6"
+    URL = "https://github.com/example-owner/example-repo/pull/412"
+
+    def _text(self, pointers):
+        record = _record([_run()], pr_id=self.OPAQUE_ID, escapes=1)
+        return report.render_report([record], CAPS, pointers)
+
+    def test_should_show_that_pr_by_its_opaque_id_where_the_gitignored_pointers_file_is_missing_or_holds_no_entry_for_a_prs_id(self):
+        with_entry = self._text(
+            {self.OPAQUE_ID: {"id": self.OPAQUE_ID, "pr_url": self.URL}}
+        )
+        self.assertIn(self.URL, with_entry)
+
+        other = {"ffffffffffff": {"id": "ffffffffffff", "pr_url": self.URL}}
+        for pointers in (None, other):
+            text = self._text(pointers)
+            self.assertIn(f"PR {self.OPAQUE_ID} merged", text)
+            self.assertIn("escapes 1", text)
+            self.assertNotIn(self.URL, text)
+
+
 if __name__ == "__main__":
     unittest.main()
