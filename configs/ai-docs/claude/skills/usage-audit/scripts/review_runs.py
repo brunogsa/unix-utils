@@ -212,6 +212,7 @@ def capture_run_values(folder, pr_url, runs):
             "skill": run["skill"],
             "start": run["start"],
             "end": end,
+            "review_id": marked_run.review_id,
             "no_done_marker": not marked_run.done_marker_found,
             "developer_minutes": minutes.developer,
             "harness_minutes": minutes.harness,

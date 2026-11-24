@@ -273,11 +273,15 @@ def comment_as_read(comment, *, is_review_comment):
         **judged}
 
 
+def owner_and_repo_of(pr):
+    return "/".join(pr["url"].split("/")[3:5])
+
+
 def fetch_comment_pages(*, pr, runner):
     """One list of comments per page read, review comments
     first and conversation comments after. A page GitHub cannot
     answer raises SourceUnreadable for the PR."""
-    owner_and_repo = "/".join(pr["url"].split("/")[3:5])
+    owner_and_repo = owner_and_repo_of(pr)
     endpoints = (
         (f"repos/{owner_and_repo}/pulls/{pr['number']}/comments", True),
         (f"repos/{owner_and_repo}/issues/{pr['number']}/comments", False))
@@ -288,7 +292,22 @@ def fetch_comment_pages(*, pr, runner):
         for page in read_github_pages(runner=runner, path=path, params={})]
 
 
-GitHubReaders = namedtuple("GitHubReaders", "search_prs fetch_comment_pages")
+def fetch_review_submit(*, pr, review_id, runner):
+    """The epoch GitHub gives as submitted_at for the PR's
+    review with review_id, or None when GitHub lists no such
+    review or it is still PENDING (a pending review has no
+    submitted_at)."""
+    pages = read_github_pages(
+        runner=runner, path=f"repos/{owner_and_repo_of(pr)}"
+        f"/pulls/{pr['number']}/reviews", params={})
+    for review in (review for page in pages for review in page):
+        if str(review["id"]) == str(review_id):
+            return parse_ts(review["submitted_at"])
+    return None
+
+
+GitHubReaders = namedtuple(
+    "GitHubReaders", "search_prs fetch_comment_pages fetch_review_submit")
 
 
 def github_readers(*, runner=gh_runner, login=None):
@@ -308,7 +327,9 @@ def github_readers(*, runner=gh_runner, login=None):
     return GitHubReaders(
         search_prs=lambda repo, since: search_prs(
             repo=repo, since=since, runner=runner, login=developer_login()),
-        fetch_comment_pages=lambda pr: fetch_comment_pages(pr=pr, runner=runner))
+        fetch_comment_pages=lambda pr: fetch_comment_pages(pr=pr, runner=runner),
+        fetch_review_submit=lambda pr, run: None if run.review_id is None
+        else fetch_review_submit(pr=pr, review_id=run.review_id, runner=runner))
 
 
 def github_source(repo):
@@ -378,7 +399,7 @@ def escape_learnings(*, pr, pages, escape_urls):
     """One learning record per escaping comment: its exact
     words, the PR link and the PR's merged commit SHA."""
     escape_url_set = set(escape_urls)
-    owner_and_repo = "/".join(pr["url"].split("/")[3:5])
+    owner_and_repo = owner_and_repo_of(pr)
     catches_by_thread = {}
     learnings = []
     for page in pages:

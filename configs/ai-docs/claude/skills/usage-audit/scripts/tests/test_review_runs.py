@@ -288,6 +288,31 @@ class ReviewRunStartTest(unittest.TestCase):
         self.assertEqual(parse_ts(at("09:00")), saved_run["start"])
 
 
+class SavedReviewIdTest(unittest.TestCase):
+    def saved_runs_of(self, marker):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/pr-review"),
+                assistant_message("09:20", f"review\n{marker}"),
+            ])
+            run = review_runs.find_run(path, "pr-review")
+            review_runs.capture_run_values(folder, PR_URL, [{
+                "transcript": str(path), "skill": "pr-review",
+                "start": run.start, "end": run.end}])
+            return run, review_runs.pr_record(folder, PR_URL)
+
+    def test_should_save_the_review_id_the_done_marker_names_with_the_runs_values_and_none_when_it_names_none(self):
+        run, [saved] = self.saved_runs_of(
+            "<!-- claude-done: pr-review review=5001 -->")
+        self.assertEqual("5001", run.review_id)
+        self.assertEqual("pr-review", run.skill)
+        self.assertEqual("5001", saved["review_id"])
+
+        _, [unmarked] = self.saved_runs_of(
+            "<!-- claude-done: pr-review -->")
+        self.assertIsNone(unmarked["review_id"])
+
+
 class JudgedEndReplacedByMarkerTest(unittest.TestCase):
     def test_should_replace_the_judged_end_with_the_marker_when_a_run_saved_with_a_judged_end_later_shows_its_done_marker(self):
         with tempfile.TemporaryDirectory() as folder:

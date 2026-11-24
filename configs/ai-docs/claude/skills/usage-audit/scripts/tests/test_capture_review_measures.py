@@ -1327,6 +1327,46 @@ class GitHubCommentReaderTest(unittest.TestCase):
             readers.fetch_comment_pages(pr=self.PR)
 
 
+class ReviewSubmitReaderTest(unittest.TestCase):
+    REVIEWS_PATH = f"/repos/{REPO}/pulls/7/reviews"
+
+    def reviews_api(self, reviews):
+        return FakeGitHubApi({(self.REVIEWS_PATH, 1): (200, reviews)})
+
+    def submit_of(self, api, review_id):
+        pr = {"url": pr_url(7), "number": 7}
+        return capture.fetch_review_submit(
+            pr=pr, review_id=review_id, runner=api)
+
+    def test_should_read_a_pr_review_runs_submit_time_as_the_submitted_at_github_gives_the_review_its_done_marker_names(self):
+        api = self.reviews_api([
+            {"id": 4999, "submitted_at": "2026-11-22T08:00:00Z"},
+            {"id": 5001, "submitted_at": "2026-11-22T09:31:00Z"},
+            {"id": 5002, "submitted_at": None}])
+
+        self.assertEqual(
+            parse_ts("2026-11-22T09:31:00Z"), self.submit_of(api, "5001"))
+
+        # A PENDING review has no submitted_at.
+        self.assertIsNone(self.submit_of(api, "5002"))
+
+        # A review GitHub does not list is no submit.
+        self.assertIsNone(self.submit_of(api, "6000"))
+
+        readers = capture.github_readers(runner=api, login=DEVELOPER_LOGIN)
+        run = review_runs.Run(None, None, True, None, "pr-review", "5001")
+        pr = {"url": pr_url(7), "number": 7}
+        self.assertEqual(
+            parse_ts("2026-11-22T09:31:00Z"),
+            readers.fetch_review_submit(pr=pr, run=run))
+
+        # No review id reads as never submitted.
+        api.paths.clear()
+        no_id_run = run._replace(review_id=None)
+        self.assertIsNone(readers.fetch_review_submit(pr=pr, run=no_id_run))
+        self.assertEqual([], api.paths)
+
+
 class GhRunnerTest(unittest.TestCase):
     def answer(self, stdout, returncode=0):
         calls = []
