@@ -46,6 +46,15 @@
 #       A text line, the automated-coverage line, comes
 #       before the first scenario.
 #
+#   --ci-badges <path>
+#       One `<checker> <conclusion>` line per CI badge.
+#
+#       A checker whose badge finished (`success` or
+#       `failure`) has no `<details>` under Evidences
+#       whose summary reads `<checker> output`.
+#
+#       Any other conclusion keeps the pasted output.
+#
 # Checks, in order:
 # - A fenced non-mermaid block, or an image, per scenario.
 # - An anchor for every `#scenario-N` link in the file.
@@ -85,6 +94,7 @@ fail_usage() {
 risk_tier=""
 evidence_file=""
 flow_order=""
+ci_badges=""
 file=""
 while (($# > 0)); do
     case "$1" in
@@ -107,6 +117,11 @@ while (($# > 0)); do
             flow_order="$2"
             shift 2
             ;;
+        --ci-badges)
+            (($# >= 2)) || fail_usage "--ci-badges needs a path"
+            ci_badges="$2"
+            shift 2
+            ;;
         *)
             file="$1"
             shift
@@ -116,6 +131,10 @@ done
 
 if [[ -n "$evidence_file" && ! -f "$evidence_file" ]]; then
     fail_usage "evidence file not found: $evidence_file"
+fi
+
+if [[ -n "$ci_badges" && ! -f "$ci_badges" ]]; then
+    fail_usage "CI badges file not found: $ci_badges"
 fi
 
 case "$risk_tier" in
@@ -351,6 +370,28 @@ check_scenario_flows() {
 }
 
 if [[ -n "$flow_order" ]]; then add_failures "$(check_scenario_flows)"; fi
+
+# Reads the badges first (FNR == NR), then the body. Only a
+# finished badge replaces pasted output: skipped, cancelled,
+# timed_out and neutral say nothing about the checker.
+check_pasted_checker_output() {
+    awk '
+    FNR == NR {
+        if ($2 == "success" || $2 == "failure") finished[$1] = 1
+        next
+    }
+    /^## / { in_evidences = ($0 ~ /^## Evid/) }
+    in_evidences && /<summary>.* output<\/summary>/ {
+        checker = $0
+        sub(/.*<summary>/, "", checker)
+        sub(/ output<\/summary>.*/, "", checker)
+        if (checker in finished)
+            printf "PASTED OUTPUT KEPT AFTER CI BADGE - drop the %s output, the badge is its evidence\n", checker
+    }
+    ' "$ci_badges" "$file"
+}
+
+if [[ -n "$ci_badges" ]]; then add_failures "$(check_pasted_checker_output)"; fi
 
 if ((scenario_count == 1)); then
     noun="manual scenario"

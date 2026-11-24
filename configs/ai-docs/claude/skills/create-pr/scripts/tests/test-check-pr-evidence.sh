@@ -395,6 +395,56 @@ $(scenario_block 1 'Invoice rounding' 'seed an invoice')
   assert_eq "should fail when a group comes before the automated-coverage line (exit code)" "3" "$VERDICT_EXIT"
 }
 
+it_should_make_the_next_refresh_of_evidences_drop_that_checkers_pasted_output_when_a_ci_badge_appears_after_a_checkers_output_was_pasted() {
+  local fixture badges lint_block
+  lint_block='<details>
+<summary>lint output</summary>
+
+```text
+eslint . -> 0 problems
+```
+
+</details>'
+  fixture=$(write_body "pasted-lint-output" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.
+
+$lint_block")
+
+  badges="$work_dir/badges.txt"
+  printf 'lint success\n' > "$badges"
+  run_script --ci-badges "$badges" "$fixture"
+  assert_eq "should fail a finished lint badge whose pasted output is still in Evidences (exit code)" "3" "$VERDICT_EXIT"
+  assert_eq "should name the checker whose output must be dropped (breakdown)" "1" "$(printf '%s\n' "$VERDICT_OUT" | grep -c 'PASTED OUTPUT KEPT AFTER CI BADGE - drop the lint output')"
+
+  printf 'lint failure\n' > "$badges"
+  run_script --ci-badges "$badges" "$fixture"
+  assert_eq "should treat a failure badge as finished too (exit code)" "3" "$VERDICT_EXIT"
+
+  local conclusion
+  for conclusion in skipped cancelled timed_out neutral; do
+    printf 'lint %s\n' "$conclusion" > "$badges"
+    run_script --ci-badges "$badges" "$fixture"
+    assert_eq "should keep the pasted output when the badge ended $conclusion (exit code)" "0" "$VERDICT_EXIT"
+  done
+
+  printf 'lint success\n' > "$badges"
+  fixture=$(write_body "dropped-lint-output" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.")
+  run_script --ci-badges "$badges" "$fixture"
+  assert_eq "should pass once the refresh dropped the output the badge replaces (exit code)" "0" "$VERDICT_EXIT"
+
+  printf 'build success\n' > "$badges"
+  fixture=$(write_body "other-checker-kept" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.
+
+$lint_block")
+  run_script --ci-badges "$badges" "$fixture"
+  assert_eq "should keep another checker's pasted output when only a different badge finished (exit code)" "0" "$VERDICT_EXIT"
+}
+
 it_should_pass_a_scenario_whose_block_pastes_a_fenced_response_body
 it_should_pass_a_scenario_whose_only_artifact_is_a_screenshot
 it_should_pass_a_fully_automated_body_with_no_scenario_anchors
@@ -407,6 +457,7 @@ it_should_exit_1_when_called_with_no_argument
 it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description_from_stage_3_on
 it_should_put_it_collapsed_under_evidences_when_create_pr_copies_the_verification_evidence_into_the_pr_description_from_stage_3_on
 it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences_from_stage_1_on
+it_should_make_the_next_refresh_of_evidences_drop_that_checkers_pasted_output_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]

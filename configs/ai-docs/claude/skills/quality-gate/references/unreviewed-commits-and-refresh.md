@@ -20,6 +20,8 @@ Refresh the PR description only when all three hold: the developer started this 
 - The refresh also rewrites the leg output inside `## Evidences`: this run's own block, and each proof attached to a manual scenario.
   - Never touch create-pr's automated-coverage line or a manual scenario's own text, and leave the revert steps as create-pr wrote them.
 
+- The evidence rewrite also drops a checker's pasted output once CI's badge for it finished, per `create-pr/references/risk-and-evidence-rendering.md`.
+
 - Re-read the description's stamp right before writing. When it differs from `<REVIEWED>` and `git merge-base --is-ancestor <REVIEWED> <stamp>` succeeds, a newer run stamped a later commit: leave the description untouched.
   - That covers the stamp, the unreviewed list, the evidence and the risk section alike, so they all stay as the newer run wrote them.
 

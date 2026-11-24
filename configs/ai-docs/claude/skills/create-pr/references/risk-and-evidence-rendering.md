@@ -33,6 +33,19 @@ Shape:
 
 - **Check it with `check-pr-evidence.sh --evidence-file <path>`** -- it fails when a fenced block of the evidence file is missing from a collapsed block under Evidences.
 
+## Refresh: a finished CI badge replaces that checker's pasted output
+
+- **Drop a checker's pasted output from `## Evidences` on the next refresh once CI's badge for that checker ended `success` or `failure`** -- the badge is then that checker's evidence.
+  - The output was pasted while the badge was pending; keeping it spends page lines on a run the checks tab now shows.
+
+- **Keep the pasted output when the badge ended `skipped`, `cancelled`, `timed_out` or `neutral`** -- none of those proves the checker ran to a verdict.
+
+- **Pasted checker output sits in a collapsed `<details>` whose summary reads `<checker> output`** -- the form the check below finds.
+
+- **Every refresh applies this rule, whoever runs it** -- create-pr step 5, `implement`'s batch-end refresh through `pr-creator`, and `quality-gate`'s own-branch refresh.
+
+- **Check it with `check-pr-evidence.sh --ci-badges <path>`** -- the file holds one `<checker> <conclusion>` line per badge, and the check fails on a finished badge whose `<checker> output` block is still there.
+
 ## Manual scenarios: all of them, once each, grouped by flow
 
 - **List every manual scenario, with no cap** -- each is one collapsed `<details>` costing 1 line, so a 6th scenario is never cut; the page-budget cut order recuts another section instead.
