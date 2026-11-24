@@ -26,6 +26,7 @@ sys.path.insert(0, str(SCRIPTS))
 review_runs = __import__("review_runs")
 parse_ts = __import__("usage_report_core").parse_ts
 learning_store = review_runs.learning_store()
+RETENTION_DAYS = __import__("retention").RETENTION_DAYS
 
 
 def _load_capture_review_measures():
@@ -144,8 +145,9 @@ class CaptureRunnerTest(unittest.TestCase):
                     **overrides):
         """Run the capture over the fakes; the dict maps each
         transcript to when it last changed. overrides may hold
-        repos, or fetch_comment_pages and search_prs to replace
-        the fake GitHub's readers."""
+        repos, now, is_headroom_go, runs_for_pr, or
+        fetch_comment_pages and search_prs to replace the fake
+        GitHub's readers."""
         self.transcript_reads = []
 
         def changed_transcripts(since):
@@ -172,11 +174,11 @@ class CaptureRunnerTest(unittest.TestCase):
                 search_prs=overrides.get("search_prs", github.search_prs),
                 fetch_comment_pages=overrides.get(
                     "fetch_comment_pages", github.fetch_comment_pages),
-                runs_for_pr=lambda pr: [done_run()],
+                runs_for_pr=overrides.get("runs_for_pr", lambda pr: [done_run()]),
                 changed_transcripts=changed_transcripts,
                 runs_in_transcript=runs_in_transcript,
                 is_headroom_go=overrides.get("is_headroom_go", lambda: True)),
-            now=NOW)
+            now=overrides.get("now", NOW))
 
     def test_should_read_only_the_activity_since_each_source_s_last_success_count_every_event_in_it_and_never_hold_up_a_session_start_whatever_starts_a_capture(self):
         github_source = capture.github_source(REPO)
@@ -543,6 +545,38 @@ class CaptureRunnerTest(unittest.TestCase):
             {limited_source: four_days_ago, other_source: NOW,
              capture.TRANSCRIPTS_SOURCE: NOW},
             capture.read_last_success(self.pointers_folder))
+
+    def test_should_make_every_PR_whose_life_overlaps_the_gap_from_that_success_to_45_days_before_the_read_show_its_transcript_derived_values_as_unavailable_never_as_0_if_a_repo_s_transcript_source_last_succeeded_more_than_45_days_before_a_capture_s_read_starts(self):
+        last_transcripts_success = datetime(2026, 9, 1, 9, 0, tzinfo=timezone.utc)
+        read_starts_at = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
+        capture.write_last_success(self.pointers_folder, {
+            capture.TRANSCRIPTS_SOURCE: last_transcripts_success})
+        no_run_number, run_kept_number = 3, 7
+        github = FakeGitHub(
+            updated_at_by_number={no_run_number: RECENT, run_kept_number: RECENT},
+            comments_by_number={no_run_number: 1, run_kept_number: 1})
+        changed = self.write_transcript("still-kept.jsonl")
+
+        capture_run = self.run_capture(
+            github, {changed: read_starts_at - timedelta(days=1)},
+            now=read_starts_at,
+            runs_for_pr=lambda pr: [] if pr["number"] == no_run_number else [done_run()])
+
+        self.assertEqual(0, capture_run.exit_code)
+        self.assertEqual(
+            [(last_transcripts_success, read_starts_at - timedelta(days=RETENTION_DAYS))],
+            capture.read_transcript_gaps(self.pointers_folder))
+        self.assertEqual([], review_runs.pr_record(self.run_values_folder, pr_url(no_run_number)))
+        [kept_run] = review_runs.pr_record(self.run_values_folder, pr_url(run_kept_number))
+        self.assertEqual(18, kept_run["developer_minutes"])
+        secret = learning_store.read_secret(self.secret_path)
+        escapes_by_id = {
+            pr_id: record["escapes"]
+            for pr_id, record in learning_store.read_counts(self.counts_path).items()}
+        self.assertEqual({
+            learning_store.id_for_pr(pr_url(no_run_number), secret): 0,
+            learning_store.id_for_pr(pr_url(run_kept_number), secret): 1,
+        }, escapes_by_id)
 
 
 if __name__ == "__main__":

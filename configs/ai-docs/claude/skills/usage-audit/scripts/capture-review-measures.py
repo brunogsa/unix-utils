@@ -9,13 +9,14 @@ stdout: none
 exit: not a command yet; run_capture returns a CaptureResult
 """
 
+import importlib
 import json
 import subprocess
 import sys
 import time
 from collections import namedtuple
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -23,7 +24,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import review_comment_catches  # noqa: E402
 import review_runs  # noqa: E402
 
+sys.path.insert(0, str(review_runs.STORE_SCRIPTS))
+
+RETENTION_DAYS = importlib.import_module("retention").RETENTION_DAYS
+
 LAST_SUCCESS_FILE_NAME = "last-success.json"
+TRANSCRIPT_GAPS_FILE_NAME = "transcript-gaps.json"
 TRANSCRIPTS_SOURCE = "transcripts"
 UTC_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 HTTP_OK = 200
@@ -135,6 +141,39 @@ def write_last_success(pointers_folder, last_success):
         path, json.dumps(saved, sort_keys=True) + "\n")
 
 
+def read_transcript_gaps(pointers_folder):
+    """Each stretch of time whose transcripts the capture came
+    too late to read, as (start, end) UTC datetimes, oldest
+    first."""
+    path = Path(pointers_folder) / TRANSCRIPT_GAPS_FILE_NAME
+    text = review_runs.learning_store().read_text_or_empty(path)
+    saved = json.loads(text) if text else []
+    return [
+        tuple(datetime.strptime(saved_gap[edge], UTC_TIME_FORMAT).replace(
+            tzinfo=timezone.utc) for edge in ("start", "end"))
+        for saved_gap in saved]
+
+
+def record_transcript_gap(*, pointers_folder, last_read_at, now):
+    """Keep the stretch from the transcripts' last success to
+    RETENTION_DAYS before now, when that last success is older
+    than the retention period: the transcripts of that stretch
+    are already pruned. The report needs it after this capture
+    moves the last success to now, so it can show the values of
+    every PR living in that stretch as unavailable, never 0."""
+    gap_end = now - timedelta(days=RETENTION_DAYS)
+    if last_read_at is None or last_read_at >= gap_end:
+        return
+    gaps = read_transcript_gaps(pointers_folder) + [(last_read_at, gap_end)]
+    saved = [
+        {edge: moment.astimezone(timezone.utc).strftime(UTC_TIME_FORMAT)
+         for edge, moment in zip(("start", "end"), gap)}
+        for gap in gaps]
+    review_runs.learning_store().replace_whole_file(
+        Path(pointers_folder) / TRANSCRIPT_GAPS_FILE_NAME,
+        json.dumps(saved) + "\n")
+
+
 def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr):
     """The PR as the store records it: its human-comment
     escapes, counted over every page of its comments."""
@@ -237,6 +276,10 @@ def run_capture(*, repos, stores, readers, now=None):
             path=path, run_values_folder=stores.run_values_folder,
             runs_in_transcript=readers.runs_in_transcript)
     failed_sources = {failure.source for failure in failures}
+    if TRANSCRIPTS_SOURCE not in failed_sources:
+        record_transcript_gap(
+            pointers_folder=stores.pointers_folder,
+            last_read_at=last_success.get(TRANSCRIPTS_SOURCE), now=now)
     read_sources = [github_source(repo) for repo in repos]
     read_sources.append(TRANSCRIPTS_SOURCE)
     write_last_success(
