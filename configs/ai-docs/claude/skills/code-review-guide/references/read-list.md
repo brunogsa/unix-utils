@@ -25,6 +25,8 @@ The caps are the "Files `code-review-guide` lists" column of the tier table in "
 ## Line cap
 
 - Keep the listed hunks within 1024 changed lines in total, taking the riskiest hunks first.
+  - Why: a reviewer's attention is limited, so the list stops at the lines one read can cover.
+
   - A file whose own hunks exceed 1024 lines is listed with only its highest-ranked hunks, up to 1024 lines.
 
   - A file with 1025 changed lines lists at most 1024 of them.
@@ -40,6 +42,7 @@ The caps are the "Files `code-review-guide` lists" column of the tier table in "
   - Why: a reader's limited attention goes to the code under test, not its test.
 
 - Keep an end-to-end or integration test eligible. The file counts as one when its name matches the rule in `configs/ai-docs/claude/scripts/quality_metrics/related_e2e_specs.py`, the same rule `get-excluded-specs-for-range.py` applies.
+  - Why: a workspace test script often leaves these specs out of a plain run, so a changed source may be exercised only by them.
 
 ## Concern text
 
