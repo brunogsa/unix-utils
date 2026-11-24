@@ -251,15 +251,21 @@ PR_REVIEW_FOOTER = "gerado por IA, revisado pelo usuário"
 ADDRESS_SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments`) -_"
 
 
-def github_runner(reviews_by_pr_number, inline_comments_by_review_id):
-    """A GitHub runner answering the PR reviews list and each
-    review's inline comments; any other path answers 404."""
+def github_runner(reviews_by_pr_number, inline_comments_by_review_id, read_paths=None):
+    """A GitHub runner answering the PR reviews list, the PR's
+    inline comments (each naming its review); any other path
+    answers 404. Every path read is appended to read_paths."""
     def runner(path):
         route = path.split("?")[0].split("/")
+        if read_paths is not None:
+            read_paths.append("/".join(route))
         if route[-1] == "reviews":
             return 200, reviews_by_pr_number.get(int(route[-2]), [])
-        if route[-1] == "comments" and route[-3] == "reviews":
-            return 200, inline_comments_by_review_id.get(int(route[-2]), [])
+        if route[-1] == "comments" and route[-3] == "pulls":
+            return 200, [
+                {**comment, "pull_request_review_id": review["id"]}
+                for review in reviews_by_pr_number.get(int(route[-2]), [])
+                for comment in inline_comments_by_review_id.get(review["id"], [])]
         return 404, {"message": "Not Found"}
     return runner
 
@@ -292,8 +298,9 @@ class FootedReviewRunsTest(BackfillFixture):
             capture.parse_ts("2026-09-12T10:30:00Z"), "pr-review", "7006")
         readers = self.readers([])._replace(runs_for_pr=lambda pr: [transcript_run])
 
+        read_paths = []
         wrapped = backfill.read_footed_review_runs(
-            readers, github_runner(reviews, inline))
+            readers, github_runner(reviews, inline, read_paths))
         runs = wrapped.runs_for_pr(pr=pr)
 
         def submitted_run(review_id):
@@ -303,6 +310,9 @@ class FootedReviewRunsTest(BackfillFixture):
 
         self.assertEqual(
             [transcript_run, submitted_run(7001), submitted_run(7005)], runs)
+        self.assertCountEqual(
+            [f"repos/{REPO}/pulls/51/reviews", f"repos/{REPO}/pulls/51/comments"],
+            read_paths)
 
 
 AC7_NOW = datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc)

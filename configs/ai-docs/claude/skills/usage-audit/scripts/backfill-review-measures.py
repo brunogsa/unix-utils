@@ -83,18 +83,20 @@ def footed_review_runs(*, pr, runner, known_review_ids):
     transcript, so it starts and ends when the review was
     submitted."""
     capture = load_capture_module()
-    reviews_path = f"repos/{capture.owner_and_repo_of(pr)}/pulls/{pr['number']}/reviews"
+    pull_path = f"repos/{capture.owner_and_repo_of(pr)}/pulls/{pr['number']}"
+    comment_pages = capture.read_github_pages(
+        runner=runner, path=f"{pull_path}/comments", params={})
+    footed_review_ids = {
+        str(comment["pull_request_review_id"])
+        for comments in comment_pages for comment in comments
+        if review_comment_catches.carries_pr_review_footer(comment)}
     runs = []
     for page in capture.read_github_pages(
-            runner=runner, path=reviews_path, params={}):
+            runner=runner, path=f"{pull_path}/reviews", params={}):
         for review in page:
             if review["submitted_at"] is None or str(review["id"]) in known_review_ids:
                 continue
-            comment_pages = capture.read_github_pages(
-                runner=runner, path=f"{reviews_path}/{review['id']}/comments",
-                params={})
-            if any(review_comment_catches.carries_pr_review_footer(comment)
-                   for comments in comment_pages for comment in comments):
+            if str(review["id"]) in footed_review_ids:
                 moment = capture.parse_ts(review["submitted_at"])
                 runs.append(review_runs.Run(
                     moment, moment, True, moment, "pr-review",
