@@ -680,6 +680,71 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counts["escapes"], 1)
         self.assertEqual(counts["pointers"], [null_id_drops_record["url"]])
 
+    def test_should_count_its_comment_by_a_later_Apply_reply_until_someone_else_comments_when_the_developer_re_runs_a_teammate_s_inline_thread_before_the_outcome_naming_trace_shipped(self):
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+        pr_url = "https://github.com/example/repo/pull/166"
+        signature = "_via Claude Code (`address-pr-comments`)_"
+
+        def reply(at, thread, body, author="developer"):
+            """A thread entry after its opening comment: author
+            is developer for a note, and a signed reply's body
+            ends with the signature."""
+            return {"at": parse_ts(at), "thread": thread,
+                    "author": author, "body": body}
+
+        def signed(at, thread, body):
+            return reply(at, thread, f"{body}\n\n{signature}")
+
+        null_id_drops_record = comment(
+            f"{pr_url}#discussion_r121", "2026-11-10T14:20:00Z",
+            matches_ai_finding=False, thread="thread-null-id")
+        timeout_is_too_short = comment(
+            f"{pr_url}#discussion_r122", "2026-11-10T14:50:00Z",
+            matches_ai_finding=False, thread="thread-timeout")
+        retry_should_back_off = comment(
+            f"{pr_url}#discussion_r123", "2026-11-10T15:05:00Z",
+            matches_ai_finding=False, thread="thread-timeout")
+        blank_name_crashes = comment(
+            f"{pr_url}#discussion_r124", "2026-11-10T15:20:00Z",
+            author_kind="developer", matches_ai_finding=False,
+            thread="thread-blank-name")
+        log_level_is_wrong = comment(
+            f"{pr_url}#discussion_r125", "2026-11-10T15:30:00Z",
+            author_kind="developer", matches_ai_finding=False,
+            thread="thread-blank-name")
+        replies = [
+            reply("2026-11-10T14:25:00Z", "thread-null-id",
+                  "AI?: is this a bug?"),
+            signed("2026-11-10T14:30:00Z", "thread-null-id",
+                   "A null id makes the sync drop the record."),
+            reply("2026-11-10T14:40:00Z", "thread-null-id", "AI!: apply"),
+            signed("2026-11-10T14:45:00Z", "thread-null-id",
+                   f"{pr_url}/commits/aaa111"),
+            reply("2026-11-10T14:55:00Z", "thread-timeout", "AI!: apply"),
+            signed("2026-11-10T15:00:00Z", "thread-timeout",
+                   "The timeout matches the upstream limit."),
+            reply("2026-11-10T15:10:00Z", "thread-timeout", "AI!: apply"),
+            signed("2026-11-10T15:15:00Z", "thread-timeout",
+                   f"{pr_url}/commits/bbb222"),
+            signed("2026-11-10T15:25:00Z", "thread-blank-name",
+                   "A blank name is rejected before it reaches here."),
+            signed("2026-11-10T15:35:00Z", "thread-blank-name",
+                   f"{pr_url}/commits/ccc333"),
+        ]
+
+        counts = review_comment_catches.count_own_pr_comment_catches(
+            [null_id_drops_record, timeout_is_too_short,
+             retry_should_back_off, blank_name_crashes,
+             log_level_is_wrong],
+            replies, [review_said_done], MERGED_AT, pr_url=pr_url)
+
+        self.assertEqual(counts["escapes"], 3)
+        self.assertEqual(
+            counts["pointers"],
+            [null_id_drops_record["url"], retry_should_back_off["url"],
+             log_level_is_wrong["url"]])
+
 
 if __name__ == "__main__":
     unittest.main()

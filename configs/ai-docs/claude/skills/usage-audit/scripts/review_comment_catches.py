@@ -220,21 +220,49 @@ def is_counting_outcome(reply):
                 and reply.get("deferral", False)))
 
 
-def first_signed_reply_after(comment, replies):
-    """The first signed address-pr-comments reply posted after
-    the comment on its inline thread.
+def apply_reply_candidates(comment, replies, comments=()):
+    """The signed address-pr-comments replies that may be the
+    comment's Apply reply, earliest first.
 
-    A comment with no thread (a review body or conversation
-    comment) has instead the signed reply whose body starts
-    `@<author_login> re: <comment url> - `; author_login is a
-    key of that comment. A reply here is a dict with at and
-    body, plus thread when it answers an inline thread."""
-    signed_after = [
-        reply for reply in replies
-        if answers_comment(reply, comment)
-        and reply["at"] > comment["at"]
-        and ADDRESS_SKILL_SIGNATURE in reply["body"]]
-    return min(signed_after, key=lambda reply: reply["at"], default=None)
+    The first signed reply posted after the comment on its
+    inline thread always qualifies. In a thread someone else
+    opened, each later signed reply qualifies too, until a
+    comment by anyone but the developer follows the first one;
+    a thread the developer opened keeps the first reply alone.
+
+    A comment is a dict whose author_kind is developer for the
+    developer's own and thread names its inline thread; the
+    thread's opener is its earliest comment in comments, and a
+    thread with no comments listed counts as opened by the
+    comment itself. A comment with no thread (a review body or
+    conversation comment) has instead the signed reply whose
+    body starts `@<author_login> re: <comment url> - `;
+    author_login is a key of that comment. A reply is a dict
+    with at and body, plus thread when it answers an inline
+    thread; a developer's note carries no signature, so no
+    reply here."""
+    signed_after = sorted(
+        (reply for reply in replies
+         if answers_comment(reply, comment)
+         and reply["at"] > comment["at"]
+         and ADDRESS_SKILL_SIGNATURE in reply["body"]),
+        key=lambda reply: reply["at"])
+    if not signed_after or comment.get("thread") is None:
+        return signed_after[:1]
+    thread_comments = [
+        other for other in [comment, *comments]
+        if other.get("thread") == comment["thread"]]
+    opener = min(thread_comments, key=lambda other: other["at"])
+    if opener["author_kind"] == "developer":
+        return signed_after[:1]
+    first_reply_at = signed_after[0]["at"]
+    stops_at = min(
+        (other["at"] for other in thread_comments
+         if other["author_kind"] != "developer"
+         and other["at"] > first_reply_at),
+        default=None)
+    return [reply for reply in signed_after
+            if stops_at is None or reply["at"] < stops_at]
 
 
 def answers_comment(reply, comment):
@@ -259,16 +287,17 @@ def opens_with_commit_url(reply, pr_url):
             and words[url_positions[0]].startswith(f"{pr_url}/commits/"))
 
 
-def counts_by_outcome(comment, replies, pr_url):
+def counts_by_outcome(comment, replies, pr_url, comments=()):
     """A comment with a traced reply counts by that reply's
     outcome. One with none is APPLIED only when the commit-URL
-    rule holds, which needs pr_url."""
+    rule holds for one of its Apply reply candidates, which
+    needs pr_url; comments are the PR's, for thread openers."""
     traced = latest_traced_reply(comment, replies)
     if traced is not None:
         return is_counting_outcome(traced)
-    signed = first_signed_reply_after(comment, replies)
-    return (pr_url is not None and signed is not None
-            and opens_with_commit_url(signed, pr_url))
+    return pr_url is not None and any(
+        opens_with_commit_url(reply, pr_url)
+        for reply in apply_reply_candidates(comment, replies, comments))
 
 
 def comments_with_counting_outcome(comments, replies, pr_url=None):
@@ -276,7 +305,7 @@ def comments_with_counting_outcome(comments, replies, pr_url=None):
     outcome, read from the latest reply whose trace names each
     one, else from the commit-URL rule."""
     return [comment for comment in comments
-            if counts_by_outcome(comment, replies, pr_url)]
+            if counts_by_outcome(comment, replies, pr_url, comments)]
 
 
 def count_own_pr_comment_catches(comments, replies, runs, merged_at,
