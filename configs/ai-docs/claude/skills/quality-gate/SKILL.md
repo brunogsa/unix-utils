@@ -70,7 +70,7 @@ The marks outlive the session, so the user can see where time goes across runs.
 
 See [`references/more-examples.md`](references/more-examples.md) for example invocations, only when the flags above leave a case unclear.
 
-The branch's risk tier comes from the `review-risk` skill, the one tier source. Rate with it over the whole branch diff and any concern text the developer passed, and store the tier with the reviewed commit's stamp. Never invent a tier here.
+The branch's risk tier comes from the `review-risk` skill, the one tier source. Rate with it over the whole branch diff and any concern text the developer passed, and add the line `Tier: <Low|Medium|High>` to `stamp.md`, the rating `review-risk` returned for `<REVIEWED>`, and write it in the §6.2 description refresh too. Never invent a tier here.
 
 ## Run count by tier
 
