@@ -324,5 +324,49 @@ class PreTranscriptTest(unittest.TestCase):
         self.assertIn("escape rate auto-review: 0/2 (0%)", text)
 
 
+class InvalidMarkerTest(unittest.TestCase):
+    SHIP_DATE = "2026-12-01"
+
+    def _block(self, text, pr_id):
+        return text.split(f"PR {pr_id}")[1].split("\nPR ")[0]
+
+    def test_should_show_its_invalid_suggestions_as_unavailable_never_as_0_while_a_pr_has_an_ai_finding_handled_before_s1s_invalid_marker_shipped(self):
+        records = [
+            _record(
+                [_run()],
+                pr_id="pr-early01",
+                merged_at="2026-11-25T12:00:00Z",
+                invalid_suggestions=0,
+                first_handled_date="2026-11-24",
+            ),
+            _record(
+                [_run()],
+                pr_id="pr-cross02",
+                merged_at="2026-12-05T12:00:00Z",
+                invalid_suggestions=0,
+                first_handled_date="2026-11-28",
+            ),
+            _record(
+                [_run()],
+                pr_id="pr-later03",
+                merged_at="2026-12-05T12:00:00Z",
+                invalid_suggestions=0,
+                first_handled_date="2026-12-03",
+            ),
+        ]
+
+        text = report.render_report(
+            records, CAPS, gaps=report.Gaps(invalid_ship_date=self.SHIP_DATE)
+        )
+
+        self.assertIn(
+            "invalid suggestions unavailable", self._block(text, "pr-early01")
+        )
+        self.assertIn(
+            "invalid suggestions unavailable", self._block(text, "pr-cross02")
+        )
+        self.assertIn("invalid suggestions 0", self._block(text, "pr-later03"))
+
+
 if __name__ == "__main__":
     unittest.main()

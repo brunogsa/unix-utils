@@ -58,8 +58,9 @@ PrRecord = namedtuple(
         "no_review_run",
         "session_escapes",
         "min_author_date",
+        "first_handled_date",
     ],
-    defaults=[None, None, None, None],
+    defaults=[None, None, None, None, None],
 )
 
 SkillRun = namedtuple(
@@ -75,7 +76,9 @@ SkillRun = namedtuple(
 )
 
 Gaps = namedtuple(
-    "Gaps", ["unlinked_runs", "oldest_transcript"], defaults=[None, None]
+    "Gaps",
+    ["unlinked_runs", "oldest_transcript", "invalid_ship_date"],
+    defaults=[None, None, None],
 )
 
 UNAVAILABLE = "unavailable"
@@ -192,10 +195,9 @@ def _pr_lines(record, caps, pointers):
         _count_text(label, getattr(record, field))
         for field, label in COUNT_MEASURES
     )
-    if record.session_escapes is not None:
-        counts += ", " + _count_text(
-            "in-session-correction escapes", record.session_escapes
-        )
+    counts += ", " + _count_text(
+        "in-session-correction escapes", record.session_escapes
+    )
     merged_at = record.merged_at or UNAVAILABLE
     lines = [f"PR {pr_label} merged {merged_at}: {counts}"]
     for skill, runs in _runs_by_skill(record.runs).items():
@@ -336,7 +338,7 @@ def _period_lines(skill, records, run_caps, change_date):
 def _without_transcript_values(record):
     """Blank what only a transcript tells; keep the runs."""
     return record._replace(
-        session_escapes=UNAVAILABLE,
+        session_escapes=None,
         runs=[
             run._replace(
                 developer_minutes=None, harness_minutes=None, money_usd=None
@@ -350,6 +352,12 @@ def _predates_transcripts(record, oldest_transcript):
     if oldest_transcript is None or record.min_author_date is None:
         return False
     return _utc(record.min_author_date) < _utc(oldest_transcript)
+
+
+def _handled_before_invalid_marker(record, invalid_ship_date):
+    if invalid_ship_date is None or record.first_handled_date is None:
+        return False
+    return _utc(record.first_handled_date) < _utc(invalid_ship_date)
 
 
 def render_report(
@@ -368,11 +376,23 @@ def render_report(
     no transcript shows, so its minutes, money and
     in-session-correction escapes read "unavailable". It stays
     in its known runs' skills' denominators.
+
+    A record whose first_handled_date (earliest date an
+    address-skill run handled one of its AI findings) is before
+    invalid_ship_date, the day the INVALID marker shipped, reads
+    invalid suggestions "unavailable": the marker did not exist
+    to record them.
     """
     gaps = gaps or Gaps()
     records = [
         _without_transcript_values(record)
         if _predates_transcripts(record, gaps.oldest_transcript)
+        else record
+        for record in records
+    ]
+    records = [
+        record._replace(invalid_suggestions=None)
+        if _handled_before_invalid_marker(record, gaps.invalid_ship_date)
         else record
         for record in records
     ]
