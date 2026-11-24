@@ -44,6 +44,9 @@ Read before drafting a PR body. `pr-writer` and `pr-finalizer` load this; `SKILL
   - Decisions: **15** - 3 headings plus 6 bullets for Functional and 6 for Technical.
   - Architecture: **5** - the heading plus at most 4 diagrams, every one left expanded.
   - Evidences: **8** - the heading, the collapsed risk block, the counted-tests line, and one line per collapsed manual scenario.
+
+    - Each verification-evidence block and each collapsed `<checker> output` block costs one more line, like a scenario.
+
   - Appendix: **5** - the heading, at most 1 line of intro, and one collapsed block per subsection.
   - The seven entries sum to exactly 64.
 

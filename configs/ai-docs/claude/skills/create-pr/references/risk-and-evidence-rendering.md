@@ -51,7 +51,7 @@ Shape:
 
 ## Manual scenarios: all of them, once each, grouped by flow
 
-- **List every manual scenario, with no cap** -- each is one collapsed `<details>` costing 1 line, so a 6th scenario is never cut; the page-budget cut order recuts another section instead.
+- **List every manual scenario the evidence file holds** -- each is one collapsed `<details>` costing 1 line, counted against the Evidences budget in [`pr-page-budget.md`](pr-page-budget.md), which owns how many fit.
 
 - **Show each check once** -- a run that proves a scenario is that scenario's collapsed block, never a second entry beside it.
 
