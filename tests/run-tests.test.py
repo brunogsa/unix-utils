@@ -43,8 +43,18 @@ RUNNER_ARGV_PREFIX = [sys.executable]
 # The runner shells out to `bash` for bash suites. Resolved
 # here so the sandbox PATH offers exactly the tools a scenario
 # wants.
-REAL_TOOL_PATHS = {"bash": shutil.which("bash"), "sleep": shutil.which("sleep")}
+REAL_TOOL_PATHS = {
+    "bash": shutil.which("bash"),
+    "sleep": shutil.which("sleep"),
+    "git": shutil.which("git"),
+}
 DEFAULT_PATH_TOOLS = ("bash",)
+GITIGNORE_PATH_TOOLS = ("bash", "git")
+
+# The runner imports this sibling helper to skip suites that
+# sit in a gitignored folder, so a sandbox must carry it.
+GIT_IGNORED_HELPER = "configs/ai-docs/claude/scripts/git_ignored.py"
+GIT_IGNORED_FILTER_CLI = "configs/ai-docs/claude/scripts/filter-git-ignored.py"
 WAITING_SUITE_PATH_TOOLS = ("bash", "sleep")
 
 GATE_RELATIVE_PATH = "configs/ai-docs/claude/scripts/check-machine-headroom.sh"
@@ -175,32 +185,42 @@ def write_node_suite(sandbox, relative_path):
     suite.write_text("// the fake node never reads this file\n")
 
 
-def build_sandbox(
-    root,
-    shared_stub,
-    *,
-    gate: FakeTool | None = GO_GATE,
-    node=PASSING_NODE,
-    pytest_tool: FakeTool | None = PASSING_PYTEST,
-    path_tools=DEFAULT_PATH_TOOLS,
-    bash_suites=None,
-    bash_suite_bodies=None,
-    node_suites=(),
-):
-    """Build a sandbox repo root; a None gate, node or pytest is
-    left absent.
+@dataclass(frozen=True)
+class SandboxOptions:
+    """What a sandbox holds; a None gate, node or pytest is left
+    absent.
 
     bash_suites maps a suite path to the exit code of a suite
     that only logs that it ran; bash_suite_bodies maps a suite
     path to its full script text.
     """
+
+    gate: FakeTool | None = GO_GATE
+    node: FakeTool | None = PASSING_NODE
+    pytest_tool: FakeTool | None = PASSING_PYTEST
+    path_tools: tuple = DEFAULT_PATH_TOOLS
+    bash_suites: dict | None = None
+    bash_suite_bodies: dict | None = None
+    node_suites: tuple = ()
+
+
+def build_sandbox(root, shared_stub, **sandbox_options):
+    """Build a sandbox repo root from SandboxOptions fields."""
+    options = SandboxOptions(**sandbox_options)
+    gate, node = options.gate, options.node
+    pytest_tool = options.pytest_tool
+    bash_suites = options.bash_suites
+    bash_suite_bodies = options.bash_suite_bodies
     for tree in SUITE_TREES:
         (root / tree).mkdir(parents=True, exist_ok=True)
     shutil.copy(REPO_ROOT / RUNNER_NAME, root / RUNNER_NAME)
+    (root / GIT_IGNORED_HELPER).parent.mkdir(parents=True, exist_ok=True)
+    for helper in (GIT_IGNORED_HELPER, GIT_IGNORED_FILTER_CLI):
+        shutil.copy(REPO_ROOT / helper, root / helper)
 
     bin_dir = root / "bin"
     bin_dir.mkdir()
-    for tool in path_tools:
+    for tool in options.path_tools:
         (bin_dir / tool).symlink_to(REAL_TOOL_PATHS[tool])
     if gate is not None:
         link_fake_tool(shared_stub, root / GATE_RELATIVE_PATH, gate)
@@ -213,7 +233,7 @@ def build_sandbox(
         write_bash_suite(root, relative_path, exit_code)
     for relative_path, body in (bash_suite_bodies or {}).items():
         write_bash_suite_body(root, relative_path, body)
-    for relative_path in node_suites:
+    for relative_path in options.node_suites:
         write_node_suite(root, relative_path)
     return root
 
@@ -586,6 +606,41 @@ class TestNodeSuites:
             self, result
         ):
             assert "2 passed, 1 failed" in result.output
+
+
+class TestSuitesInGitignoredFolders:
+    SKILLS_TREE = "configs/ai-docs/claude/skills"
+    KEPT_BASH_SUITE = f"{SKILLS_TREE}/fake-skill/scripts/tests/test-kept.sh"
+    KEPT_NODE_SUITE = f"{SKILLS_TREE}/fake-skill/scripts/tests/kept.test.js"
+    IGNORED_BASH_SUITE = f"{SKILLS_TREE}/ignored-skill/scripts/tests/test-ignored.sh"
+    IGNORED_NODE_SUITE = f"{SKILLS_TREE}/ignored-skill/scripts/tests/ignored.test.js"
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def result(cls, tmp_path_factory, shared_stub):
+        root = tmp_path_factory.mktemp("sandbox")
+        build_sandbox(
+            root,
+            shared_stub,
+            path_tools=GITIGNORE_PATH_TOOLS,
+            bash_suites={cls.KEPT_BASH_SUITE: 0, cls.IGNORED_BASH_SUITE: 0},
+            node_suites=(cls.KEPT_NODE_SUITE, cls.IGNORED_NODE_SUITE),
+        )
+        (root / ".gitignore").write_text(f"{cls.SKILLS_TREE}/ignored-skill/\n")
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        return run_runner(root)
+
+    def test_should_run_the_suites_of_a_skill_folder_that_git_does_not_ignore(
+        self, result
+    ):
+        assert f"PASS  {self.KEPT_BASH_SUITE}" in result.output
+        assert f"PASS  {self.KEPT_NODE_SUITE}" in result.output
+
+    def test_should_never_run_a_bash_or_node_suite_inside_a_gitignored_folder_under_skills(
+        self, result
+    ):
+        assert "ignored-skill" not in result.output
+        assert (result.sandbox / "body-runs.log").read_text() == "ran\n"
 
 
 class TestPytestStep:

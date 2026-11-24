@@ -51,6 +51,11 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 
+IGNORED_PATH_FILTER = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "configs/ai-docs/claude/scripts/filter-git-ignored.py",
+)
+
 BASH_SUITE_GLOBS = (
     "configs/ai-docs/claude/tests/test-*.sh",
     "configs/ai-docs/claude/scripts/tests/test-*.sh",
@@ -352,10 +357,29 @@ def discover_suites(patterns):
     # a shell sorts. The isfile guard drops an unmatched
     # glob's literal text, so zero matches is an empty
     # leg, not a failure.
+    #
     for pattern in patterns:
-        for match in sorted(glob.glob(pattern)):
-            if os.path.isfile(match):
-                yield match
+        matches = [match for match in sorted(glob.glob(pattern)) if os.path.isfile(match)]
+        yield from drop_ignored_paths(matches)
+
+
+def drop_ignored_paths(paths):
+    # No repo tool may collect a suite inside an ignored
+    # folder, so the shared filter script drops those.
+    #
+    # A failed filter keeps every path: a run outside a
+    # work tree reads every suite, as it did before.
+    if not paths:
+        return paths
+    result = subprocess.run(
+        [sys.executable, IGNORED_PATH_FILTER],
+        input="\n".join(paths),
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return paths
+    return result.stdout.splitlines()
 
 
 def get_unusable_path_reason(path):
