@@ -87,7 +87,7 @@ A plan present means proceed, the plan file its only input, through the user's o
 
 Take a default for every run option below, then state the chosen values in chat as assumptions, in one block, before the first dispatch.
 
-The developer said to skip the pre-flight round, and each default matches what the run would pick anyway, so asking only delays the dispatch.
+Each default matches what the run would pick anyway, so asking only delays the dispatch.
 
 The stated block keeps every assumption visible and correctable.
 
