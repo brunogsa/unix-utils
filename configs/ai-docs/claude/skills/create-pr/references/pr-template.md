@@ -117,7 +117,7 @@ Then the exact command and its verbatim response - [`manual-evidence.md`](manual
 
 GitHub does NOT auto-generate anchors from `<details><summary>` text - only from headings - which is why the explicit anchor is mandatory.
 
-Drop lint, generic build, and security scans: the checks tab already renders those as badges. Screenshots only when UI actually changed.
+Drop lint, generic build, and security scans once their badge finished; while one is pending, follow the "Refresh" section of [`risk-and-evidence-rendering.md`](risk-and-evidence-rendering.md). Screenshots only when UI actually changed.
 
 Manual-scenario layout:
 
