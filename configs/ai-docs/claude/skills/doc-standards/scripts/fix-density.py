@@ -132,6 +132,8 @@ try:
     loader_spec = importlib.util.spec_from_file_location(
         "sibling_module_loader", SCRIPT_DIR / "sibling_module_loader.py"
     )
+    if loader_spec is None or loader_spec.loader is None:
+        raise ImportError("no loader for sibling_module_loader.py")
     sibling_loader = importlib.util.module_from_spec(loader_spec)
     loader_spec.loader.exec_module(sibling_loader)
     load_sibling_module = sibling_loader.load_sibling_module
