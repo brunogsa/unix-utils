@@ -174,13 +174,28 @@ def record_transcript_gap(*, pointers_folder, last_read_at, now):
         json.dumps(saved) + "\n")
 
 
+def escape_learnings(*, pr, pages, escape_urls):
+    """One learning record per escaping comment: its exact
+    words, the PR link and the PR's merged commit SHA."""
+    escape_url_set = set(escape_urls)
+    return [
+        {"proof_key": [comment["url"]], "comment": comment["body"],
+         "pr_url": pr["url"], "merged_sha": pr["merged_sha"]}
+        for page in pages for comment in page
+        if comment["url"] in escape_url_set]
+
+
 def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr):
     """The PR as the store records it: its human-comment
-    escapes, counted over every page of its comments."""
+    escapes, counted over every page of its comments, and the
+    learning record of each."""
     pages = fetch_comment_pages(pr=pr)
     counted = review_comment_catches.count_comment_pages(
         pages, runs_for_pr(pr=pr), pr["merged_at"])
-    return {"pr_url": pr["url"], "counts": {"escapes": counted["escapes"]}}
+    return {
+        "pr_url": pr["url"], "counts": {"escapes": counted["escapes"]},
+        "learnings": escape_learnings(
+            pr=pr, pages=pages, escape_urls=counted["pointers"])}
 
 
 def count_repo_prs(*, repo, since, readers):

@@ -45,6 +45,7 @@ NOW = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
 REPO = "example/repo"
 PR_URL_PREFIX = f"https://github.com/{REPO}/pull/"
 MERGED_AT = parse_ts("2026-11-23T16:00:00Z")
+MERGED_SHA = "9f2c4e7a1b3d5f60718293a4b5c6d7e8f9012345"
 RECENT = NOW - timedelta(days=1)
 LONG_AGO = NOW - timedelta(days=10)
 
@@ -64,6 +65,7 @@ def human_comment(url):
     review run said done and before the merge."""
     return {
         "url": url,
+        "body": "The retry never stops when the queue is empty.",
         "at": parse_ts("2026-11-22T10:00:00Z"),
         "author_kind": "teammate",
         "code_pushed_at": None,
@@ -98,7 +100,8 @@ class FakeGitHub:
         if self.is_authentication_failing:
             raise capture.SourceUnreadable("GitHub authentication failed")
         return [
-            {"url": pr_url(number), "number": number, "merged_at": MERGED_AT}
+            {"url": pr_url(number), "number": number, "merged_at": MERGED_AT,
+             "merged_sha": MERGED_SHA}
             for number, updated_at in self.updated_at_by_number.items()
             if since is None or updated_at > since]
 
@@ -508,7 +511,8 @@ class CaptureRunnerTest(unittest.TestCase):
 
         def search_prs(repo, since):
             return [{"url": pr_url(pr_numbers_by_repo[repo]),
-                     "number": pr_numbers_by_repo[repo], "merged_at": MERGED_AT}]
+                     "number": pr_numbers_by_repo[repo], "merged_at": MERGED_AT,
+                     "merged_sha": MERGED_SHA}]
 
         def runner(path):
             asked_paths.append(path)
@@ -577,6 +581,46 @@ class CaptureRunnerTest(unittest.TestCase):
             learning_store.id_for_pr(pr_url(no_run_number), secret): 0,
             learning_store.id_for_pr(pr_url(run_kept_number), secret): 1,
         }, escapes_by_id)
+
+    def test_should_add_one_to_the_counts_file_and_append_one_learning_store_record_carrying_the_catch_s_exact_words_the_PR_link_and_the_merged_commit_SHA_when_the_capture_counts_an_escape(self):
+        exact_words = "This loop skips the last item, so the final row is never saved."
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+        changed = self.write_transcript("changed.jsonl")
+
+        def search_prs(repo, since):
+            return [{"url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
+                     "merged_sha": MERGED_SHA}]
+
+        def fetch_comment_pages(pr):
+            return [[{**human_comment(f"{pr['url']}#comment-0"), "body": exact_words}]]
+
+        def capture_again():
+            return self.run_capture(
+                github, {changed: RECENT},
+                search_prs=search_prs, fetch_comment_pages=fetch_comment_pages)
+
+        capture_again()
+
+        secret = learning_store.read_secret(self.secret_path)
+        counts = learning_store.read_counts(self.counts_path)
+        self.assertEqual(
+            {learning_store.id_for_pr(pr_url(7), secret): 1},
+            {pr_id: record["escapes"] for pr_id, record in counts.items()})
+        day_file = self.learning_folder / "2026-11-24.jsonl"
+        [record] = learning_store.read_learning_records(day_file)
+        self.assertIn(exact_words, record.values())
+        self.assertIn(pr_url(7), record.values())
+        self.assertIn(MERGED_SHA, record.values())
+        counts_text = self.counts_path.read_text()
+        for kept_out in (exact_words, pr_url(7), MERGED_SHA):
+            self.assertNotIn(kept_out, counts_text)
+        for record_counts in counts.values():
+            self.assertLessEqual(set(record_counts), learning_store.COUNT_KEYS)
+
+        capture_again()
+
+        self.assertEqual(counts, learning_store.read_counts(self.counts_path))
+        self.assertEqual([record], learning_store.read_learning_records(day_file))
 
 
 if __name__ == "__main__":
