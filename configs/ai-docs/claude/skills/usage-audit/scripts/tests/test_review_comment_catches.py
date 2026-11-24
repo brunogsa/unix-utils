@@ -10,7 +10,9 @@ Usage:
   ./run-tests.py <path to this file>
 """
 
+import json
 import sys
+import tempfile
 import unicodedata
 import unittest
 from pathlib import Path
@@ -44,6 +46,12 @@ def comment(url, at, **overrides):
         "finding_outcome": None,
         **overrides,
     }
+
+
+def transcript_record(at, role, text):
+    content = text if role == "user" else [{"type": "text", "text": text}]
+    return {"type": role, "timestamp": at,
+            "message": {"role": role, "content": content}}
 
 
 class ReviewCommentCatchesTest(unittest.TestCase):
@@ -325,6 +333,44 @@ class ReviewCommentCatchesTest(unittest.TestCase):
             developer_instruction_marked_invalid])
 
         self.assertEqual(invalid_by_skill, {"auto-review": 1})
+
+    def test_should_recognise_the_submitted_review_only_through_pr_review_s_own_mark_when_the_developer_deletes_every_finding_from_pr_review_s_pending_review_before_submitting_it(self):
+        merged_in_december = parse_ts("2026-12-10T16:00:00Z")
+        before_the_mark_shipped = comment(
+            "https://github.com/example/repo/pull/16#issuecomment-27",
+            "2026-09-12T10:00:00Z", author_kind="developer",
+            matches_ai_finding=False)
+        after_the_mark_shipped = comment(
+            "https://github.com/example/repo/pull/17#issuecomment-28",
+            "2026-12-03T10:30:00Z", author_kind="developer",
+            matches_ai_finding=False)
+        records = [
+            transcript_record(
+                "2026-12-03T09:00:00Z", "user", "/pr-review"),
+            transcript_record(
+                "2026-12-03T09:20:00Z", "assistant",
+                "review posted\n"
+                "<!-- claude-done: pr-review scope=main..feat/x "
+                "review=4242 -->"),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "session.jsonl"
+            path.write_text("".join(
+                json.dumps(record) + "\n" for record in records))
+            run_with_every_finding_deleted = review_runs.find_run(
+                path, "pr-review",
+                submitted_at=parse_ts("2026-12-03T10:00:00Z"))
+
+        self.assertTrue(run_with_every_finding_deleted.done_marker_found)
+        no_run_before_the_mark = review_comment_catches.count_comment_catches(
+            [before_the_mark_shipped], [], merged_in_december)
+        pr_review_run = review_comment_catches.count_comment_catches(
+            [after_the_mark_shipped], [run_with_every_finding_deleted],
+            merged_in_december)
+        self.assertEqual(no_run_before_the_mark["escapes"], 0)
+        self.assertEqual(pr_review_run["escapes"], 1)
+        self.assertEqual(
+            pr_review_run["pointers"], [after_the_mark_shipped["url"]])
 
 
 if __name__ == "__main__":

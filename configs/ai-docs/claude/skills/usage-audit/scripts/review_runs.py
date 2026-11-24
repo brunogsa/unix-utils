@@ -133,8 +133,14 @@ def run_minutes(path, start, end):
 
 
 def done_marker_pattern(skill):
+    """The done marker line of a skill: its name, then the
+    optional keys run=, scope= and review= in that order.
+
+    pr-review prints review=<id>, so a review whose every
+    finding the developer deleted is still recognised."""
     return re.compile(
-        rf"^<!-- claude-done: {re.escape(skill)}( scope=\S+)? -->$",
+        rf"^<!-- claude-done: {re.escape(skill)}"
+        r"( run=\S+)?( scope=\S+)?( review=\S+)? -->$",
         re.MULTILINE)
 
 
