@@ -68,3 +68,16 @@ def test_keeps_the_pointers_file_the_timestamp_file_and_the_secret_id_material_e
     assert pointers_file.exists()
     assert timestamp_file.exists()
     assert secret_id_material.exists()
+
+
+def test_keeps_the_saved_run_values_of_a_pr_open_for_60_days_until_that_prs_merge_record_is_written(tmp_path):
+    retention = load_retention()
+    run_values_folder = tmp_path / "improve-from-user" / "run-values"
+    review_folder = tmp_path / "review" / "locks"
+    open_pr_run_values = write_file_aged(run_values_folder, "pr-2720.json", days_old=60)
+    stale_review_lock = write_file_aged(review_folder, "task-15.lock", days_old=60)
+
+    retention.prune_older_than(review_folder, now=NOW)
+
+    assert not stale_review_lock.exists()
+    assert open_pr_run_values.exists()
