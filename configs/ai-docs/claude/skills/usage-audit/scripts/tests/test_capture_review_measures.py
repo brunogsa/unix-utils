@@ -1656,6 +1656,24 @@ class RunsInTranscriptReaderTest(unittest.TestCase):
         self.assertEqual(
             [pr_url(12)], [run["pr_url"] for run in runs])
 
+    def test_should_parse_a_transcript_that_invokes_no_review_skill_in_one_pass(self):
+        self.transcript.write_text(json.dumps(
+            transcript_record("user", "09:00", "fix the build")) + "\n")
+        parsed_paths = []
+        real_iter_records = review_runs.iter_records
+
+        def counting_iter_records(path):
+            parsed_paths.append(path)
+            return real_iter_records(path)
+
+        with mock.patch.object(
+                capture.usage_report_core, "iter_records", counting_iter_records), \
+                mock.patch.object(review_runs, "iter_records", counting_iter_records):
+            runs = self.runs_for([open_pr()])
+
+        self.assertEqual([], runs)
+        self.assertEqual([self.transcript], parsed_paths)
+
     def test_should_save_a_run_that_has_no_done_marker_ending_at_the_transcript_s_last_record(self):
         records = [
             {**transcript_record("user", "09:00", "/quality-gate"),

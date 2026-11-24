@@ -590,12 +590,25 @@ def linked_pr_url(*, skill, invocation, run_end, prs, repo_of_cwd):
     return None if linked is None else linked["url"]
 
 
+def skills_invoked(path):
+    """The review skills the transcript invokes, in one pass, so
+    a transcript that invokes none is parsed once, not once per
+    skill."""
+    invoked = set()
+    for record in usage_report_core.iter_records(path):
+        texts = list(record_texts(record))
+        invoked.update(skill for skill in REVIEW_SKILLS
+                       if any(f"/{skill}" in text for text in texts))
+    return invoked
+
+
 def runs_in_transcript(*, path, prs, repo_of_cwd):
     """The linked review runs the transcript holds, as the dicts
     review_runs.capture_run_values saves. A run no PR claims is
     left out, so it enters no denominator."""
     runs = []
-    for skill in REVIEW_SKILLS:
+    invoked = skills_invoked(path)
+    for skill in (skill for skill in REVIEW_SKILLS if skill in invoked):
         found = review_runs.find_run(path, skill)
         if found.start is None:
             continue
