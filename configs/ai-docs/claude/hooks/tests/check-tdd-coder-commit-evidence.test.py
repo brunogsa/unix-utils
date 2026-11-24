@@ -936,6 +936,26 @@ class TestEnvironmentWriteBeforeAnyProgram:
         assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
 
 
+class TestColonJoinedEnvironmentWord:
+    # A colon joins setup:env into one shell word, so it can
+    # never run the env command or the export builtin.
+    @pytest.mark.parametrize(
+        "command",
+        ["yarn workspace integrator-core setup:env", "yarn setup:env"],
+        ids=["workspace-script", "root-script"],
+    )
+    def test_should_let_a_package_script_named_after_env_through(self, tmp_path, command):
+        assert check_commit(tmp_path, command=command, cwd=str(git_repo(tmp_path))) is None
+
+    @pytest.mark.parametrize(
+        "command",
+        ["env FOO=1 git status", "export GIT_DIR=x", "X=1; export X"],
+        ids=["env-command", "export-assignment", "export-after-assignment"],
+    )
+    def test_should_still_deny_a_standalone_env_or_export_word(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command, cwd=str(git_repo(tmp_path)))
+
+
 class TestIncludesAndHooksLocation:
     @pytest.mark.parametrize("key", ["include.path", "includeIf.onbranch:feature.path"])
     def test_should_deny_git_in_a_repo_whose_config_includes_another_file(self, tmp_path, key):

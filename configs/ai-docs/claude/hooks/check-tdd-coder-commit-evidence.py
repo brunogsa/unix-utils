@@ -136,7 +136,7 @@ GIT_ENVIRONMENT_NAME = re.compile(
 # they write, so a planted LD_PRELOAD or PYTHONPATH reaches a
 # trusted script. zsh ignores case and _ in option names.
 ENVIRONMENT_EXPORTER = re.compile(
-    r"(?<![\w./-])(?:env|export)(?![\w./-])"
+    r"(?<![\w./:-])(?:env|export)(?![\w./:-])"
     r"|(?<![\w./-])(?:declare|typeset|local|readonly)[ \t][^;&|\n]*?(?<=[ \t])-\w*x"
     r"|(?<![\w./-])set[ \t]+-\w*a|allexport",
     re.IGNORECASE,
