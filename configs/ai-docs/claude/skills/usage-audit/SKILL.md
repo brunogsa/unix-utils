@@ -226,7 +226,7 @@ $S/claude-usage-report.py --review-measures [--change-date YYYY-MM-DD] > <scratc
 
 - **Read `unavailable` as "the stores do not hold this measure", never as zero.**
 
-  - The counts file carries only escapes, no-review-run catches, merge date, lost flag and repo.
+  - The counts file carries only escapes, no-review-run catches, merge date, minimum author date, lost flag and repo.
 
   - So these all print `unavailable`: style suggestions, invalid suggestions, unreviewed-code bugs, in-session-correction escapes, per-skill escape rates, money and unlinked runs.
 
