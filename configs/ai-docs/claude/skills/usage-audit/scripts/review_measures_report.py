@@ -29,6 +29,11 @@ of the sorted values, with no dependency.
 
 Caps: {skill: {"developer_minutes": n, "harness_minutes": n,
 "money_usd": x}}; a missing key means "no cap".
+
+Unlinked runs: SkillRun values that link to no PR. They are
+counted on one "unlinked runs" line and appear in no PR row and
+no escape rate's denominator. A breach by an unlinked run is not
+rendered yet.
 """
 
 import math
@@ -93,6 +98,10 @@ COUNT_MEASURES = [
 def _count_text(label, value):
     shown = UNAVAILABLE if value is None else str(value)
     return f"{label} {shown}"
+
+
+def _length_or_none(items):
+    return None if items is None else len(items)
 
 
 def _shown_value(field, value):
@@ -308,12 +317,16 @@ def _period_lines(skill, records, run_caps, change_date):
     ]
 
 
-def render_report(records, caps, pointers=None, change_date=None):
+def render_report(
+    records, caps, pointers=None, change_date=None, unlinked_runs=None
+):
     """Return the report text: one block per PR, then rates.
 
     With a change_date, each skill also gets a before and an
     on-or-after line, split by the end of the run that decides
-    each catch's side.
+    each catch's side. unlinked_runs is the list of SkillRun
+    that link to no PR; they are counted only, never shown in
+    a PR block or a rate. None renders as "unavailable".
     """
     lines = []
     for record in records:
@@ -324,4 +337,5 @@ def render_report(records, caps, pointers=None, change_date=None):
             lines.extend(
                 _period_lines(skill, records, caps.get(skill, {}), change_date)
             )
+    lines.append(_count_text("unlinked runs", _length_or_none(unlinked_runs)))
     return "\n".join(lines) + "\n"

@@ -264,5 +264,23 @@ class ChangeDateSplitTest(unittest.TestCase):
         )
 
 
+class UnlinkedRunsTest(unittest.TestCase):
+    def test_should_count_it_under_unlinked_runs_when_a_local_review_run_links_to_no_pr(self):
+        linked = _record([_run()], escapes=0, skill_escapes={"auto-review": []})
+        unlinked = [
+            _run(skill="quality-gate", ended_at="2026-03-05T09:00:00Z"),
+            _run(skill="auto-review", ended_at="2026-03-06T09:00:00Z"),
+        ]
+
+        text = report.render_report(
+            [linked], CAPS, unlinked_runs=unlinked, change_date=CHANGE_DATE
+        )
+
+        self.assertIn("unlinked runs 2", text)
+        self.assertEqual(text.count("PR "), 1)
+        self.assertNotIn("quality-gate", text.replace("unlinked runs 2", ""))
+        self.assertIn("escape rate auto-review: 0/1 (0%)", text)
+
+
 if __name__ == "__main__":
     unittest.main()
