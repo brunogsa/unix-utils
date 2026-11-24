@@ -12,10 +12,13 @@ Usage:
 import importlib.util
 import json
 import os
+import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 RETENTION_PATH = Path(__file__).resolve().parent.parent / "retention.py"
+PRUNE_RUNTIME_PATH = Path(__file__).resolve().parent.parent / "prune-runtime.py"
 SETTINGS_PATH = Path(__file__).resolve().parents[2] / "settings.json"
 
 NOW = datetime(2026, 11, 23, 12, 0, 0, tzinfo=timezone.utc)
@@ -185,3 +188,23 @@ def test_reports_a_file_it_cannot_delete_and_still_finishes_the_owning_skills_ru
     assert [path for path, _error in failures] == [str(stuck_state)]
     assert stuck_state.exists()
     assert not later_state.exists()
+
+
+def test_prunes_every_folder_passed_to_prune_runtime_py(tmp_path):
+    watch_folder = tmp_path / "watch-pr" / "state"
+    review_folder = tmp_path / "review" / "locks"
+    missing_folder = tmp_path / "never-created"
+    stale_watch_state = write_file_aged(watch_folder, "pr-101.json", days_old=60)
+    stale_review_lock = write_file_aged(review_folder, "task-7.lock", days_old=60)
+    fresh_review_lock = write_file_aged(review_folder, "task-8.lock", days_old=1)
+
+    result = subprocess.run(
+        [sys.executable, str(PRUNE_RUNTIME_PATH), str(watch_folder), str(missing_folder), str(review_folder)],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0
+    assert not stale_watch_state.exists()
+    assert not stale_review_lock.exists()
+    assert fresh_review_lock.exists()
