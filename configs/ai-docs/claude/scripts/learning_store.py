@@ -138,24 +138,60 @@ def check_counts(path, counts):
                 )
 
 
-def read_or_create_secret(path):
-    """Return the secret id material, creating a random one
-    when none exists yet."""
-    path = Path(path)
+def read_secret(path):
+    """Return the secret id material, or None when the file
+    does not exist. A file shorter than a whole secret is an
+    error, so a half-written secret never keys an id."""
     try:
-        return path.read_bytes()
+        secret = Path(path).read_bytes()
     except FileNotFoundError:
-        pass
+        return None
     except OSError as error:
         raise StoreError(path, f"cannot read: {error}") from error
+    if len(secret) < SECRET_BYTES:
+        raise StoreError(
+            path, f"secret holds {len(secret)} bytes, fewer than the {SECRET_BYTES} it needs"
+        )
+    return secret
+
+
+def create_secret(path):
+    """Write a random secret to a temp file beside path, fsync
+    it, then link it into place, so path never holds a partial
+    secret. When another run linked first, read that one."""
+    path = Path(path)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, "wb") as secret_file:
-            secret_file.write(secrets.token_bytes(SECRET_BYTES))
+        descriptor, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.tmp-")
     except OSError as error:
         raise StoreError(path, f"cannot write: {error}") from error
-    return path.read_bytes()
+    try:
+        with os.fdopen(descriptor, "wb") as temp_file:
+            temp_file.write(secrets.token_bytes(SECRET_BYTES))
+            temp_file.flush()
+            os.fsync(temp_file.fileno())
+        os.link(temp_name, path)
+    except FileExistsError:
+        pass
+    except OSError as error:
+        raise StoreError(path, f"cannot write: {error}") from error
+    finally:
+        Path(temp_name).unlink(missing_ok=True)
+    return read_secret(path)
+
+
+def secret_for_store(path, *, has_records):
+    """Return the secret id material. A missing secret is
+    created only for a store with no records, since a new one
+    would start a new id space beside the existing ids."""
+    secret = read_secret(path)
+    if secret is not None:
+        return secret
+    if has_records:
+        raise StoreError(
+            path, "secret id material is missing while records exist; restore it"
+        )
+    return create_secret(path)
 
 
 def id_for_pr(pr_url, secret):
@@ -177,7 +213,7 @@ def capture(*, folder, prs):
             return False
         counts = read_counts(counts_path)
         pointers = read_pointers(pointers_path)
-        secret = read_or_create_secret(SECRET_PATH)
+        secret = secret_for_store(SECRET_PATH, has_records=bool(counts or pointers))
         for pr in prs:
             pr_id = id_for_pr(pr["pr_url"], secret)
             counts.setdefault(pr_id, pr["counts"])

@@ -30,7 +30,7 @@ def id_secret(tmp_path_factory, monkeypatch):
     """Point the id secret at a throwaway file, so no test
     writes the real one."""
     secret_path = tmp_path_factory.mktemp("secret") / "hmac-secret"
-    secret_path.write_text("fixed-test-secret\n")
+    secret_path.write_bytes(b"fixed-test-secret-of-32-bytes-ok!")
     monkeypatch.setattr(learning_store, "SECRET_PATH", secret_path)
     return secret_path
 
@@ -261,7 +261,65 @@ def test_should_make_one_run_the_other_exit_without_doing_anything_and_every_id_
     assert set(counts) <= set(pointers)
 
 
-PUBLIC_REPO_NAMES =("example-repo", "example-api", "example-web")
+def pr_batch(count):
+    return [
+        {
+            "pr_url": f"https://github.com/example-org/example-repo/pull/{number}",
+            "counts": {"escapes": number % 3},
+        }
+        for number in range(1, count + 1)
+    ]
+
+
+def test_should_fail_loudly_and_start_no_new_id_space_if_the_material_that_derives_ids_is_missing_while_records_already_exist(
+    tmp_path, id_secret
+):
+    learning_store.capture(folder=tmp_path, prs=pr_batch(PR_RECORD_COUNT))
+    counts_before = (tmp_path / "counts.json").read_text()
+    id_secret.unlink()
+
+    with pytest.raises(learning_store.StoreError) as failure:
+        learning_store.capture(folder=tmp_path, prs=[NEW_PR])
+
+    assert str(id_secret) in str(failure.value)
+    assert (tmp_path / "counts.json").read_text() == counts_before
+    assert len(json.loads(counts_before)) == PR_RECORD_COUNT
+    assert not id_secret.exists()
+
+
+@pytest.mark.parametrize(
+    "short_secret", [b"", b"short"], ids=["empty secret file", "five byte secret file"]
+)
+def test_should_fail_naming_the_secret_file_and_never_use_it_as_the_key_if_it_holds_fewer_bytes_than_a_whole_secret(
+    tmp_path, id_secret, short_secret
+):
+    id_secret.write_bytes(short_secret)
+
+    with pytest.raises(learning_store.StoreError) as failure:
+        learning_store.capture(folder=tmp_path, prs=[NEW_PR])
+
+    assert str(id_secret) in str(failure.value)
+    assert not (tmp_path / "counts.json").exists()
+    assert id_secret.read_bytes() == short_secret
+
+
+def test_should_leave_no_secret_file_behind_if_the_capture_stops_before_the_new_secret_is_complete(
+    tmp_path, id_secret, monkeypatch
+):
+    id_secret.unlink()
+
+    def stop_before_publishing(source, destination):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(learning_store.os, "link", stop_before_publishing)
+
+    with pytest.raises(KeyboardInterrupt):
+        learning_store.capture(folder=tmp_path, prs=[NEW_PR])
+
+    assert not id_secret.exists()
+
+
+PUBLIC_REPO_NAMES = ("example-repo", "example-api", "example-web")
 PUBLIC_PR_NUMBER_LIMIT = 3000
 
 
