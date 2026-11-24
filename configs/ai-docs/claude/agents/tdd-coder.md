@@ -219,6 +219,10 @@ PHASE METRICS, after GREEN and before any commit:
 
 - Hold a unit's commit only when the JSON's `holds_commit` is true: fix the over-limit function-scope `violations` in that unit's files, or claim an exception, then re-run the check once.
 
+- Run Verification once more before PHASE COMMIT after any code edit made after GREEN, and never report that run as a Deviation.
+  - [Example] A metrics-forced split, or a lint autofix that rewrites a batch file.
+  - [Why] GREEN proved the code as it was; a commit of code changed after it ships an untested edit, and flagging the expected re-run as a Deviation buries the real deviations.
+
 - Claim an exception only when splitting the function reads worse than leaving it whole.
   - Write the split version's diff to CWD through `~/.claude/scripts/write-atomically.py <path>` with the diff on stdin, then restore the unsplit code.
   - Name the claim in the report and the commit body: file, function, metric, saved diff path, and the metric value after the split.
