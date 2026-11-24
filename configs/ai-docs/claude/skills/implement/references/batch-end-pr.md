@@ -85,6 +85,8 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
     - List every commit after that SHA (`git log --format='%h %s' <SHA>..HEAD`) under it.
     - Why: the gate's fix commits landed after the commit it reviewed, and only a review run may move the stamp.
 
+    - Name the one-command re-review beside the list: `/quality-gate` on the branch again, with no new flag.
+
   - Put completed Scout / repo-green fix-loop (§8.3) commits under an **"Unexpected extras"** section in the PR body.
   - Pass §1.2's ticket ID or "none" ([`ticket-id.md`](../../create-pr/references/ticket-id.md)); the subagent cannot ask.
 

@@ -14,6 +14,9 @@ Three entry points: a change the user asks for after the push, step 4 finding th
 
   - A body with no such line gets no section, and a push never blocks the merge.
 
+  - Name the diff-only re-review next to the list: run `/quality-gate` on the branch again, or `/pr-review <pr-url>`, with no new flag.
+    - Why: the reader of an unreviewed list needs the one command that reviews exactly those commits.
+
   - Tell the guide step the same stamp and list, so the guide names the commit reviewed and lists the rest.
 
 - **Edit `pr_<slug>_pr<N>.final.md` only** -- the `.ideal.md` is deliberately left to drift once the PR exists.
