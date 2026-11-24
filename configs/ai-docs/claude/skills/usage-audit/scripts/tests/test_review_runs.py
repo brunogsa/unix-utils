@@ -273,5 +273,34 @@ class LegMarkerBeforeOwnerMarkerTest(unittest.TestCase):
         self.assertEqual(parse_ts(at("11:00")), run.end)
 
 
+class JudgedEndReplacedByMarkerTest(unittest.TestCase):
+    def test_should_replace_the_judged_end_with_the_marker_when_a_run_saved_with_a_judged_end_later_shows_its_done_marker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/auto-review"),
+                assistant_message("09:55", "first pass"),
+            ])
+            runs = [{"transcript": str(transcript), "skill": "auto-review",
+                     "start": parse_ts(at("09:00")), "end": parse_ts(at("09:55"))}]
+            review_runs.capture_run_values(folder, PR_URL, runs)
+            [saved_run] = review_runs.pr_record(folder, PR_URL)
+            self.assertEqual(parse_ts(at("09:55")), saved_run["end"])
+            self.assertTrue(saved_run["no_done_marker"])
+            self.assertEqual(55, saved_run["harness_minutes"])
+            self.assertEqual(0, saved_run["developer_minutes"])
+            write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/auto-review"),
+                assistant_message("09:55", "first pass"),
+                user_message("10:20", "that is a behavior bug"),
+                assistant_message("10:40", "report\n" + DONE_MARKER),
+            ])
+            review_runs.capture_run_values(folder, PR_URL, runs)
+            [saved_run] = review_runs.pr_record(folder, PR_URL)
+        self.assertEqual(parse_ts(at("10:40")), saved_run["end"])
+        self.assertFalse(saved_run["no_done_marker"])
+        self.assertEqual(75, saved_run["harness_minutes"])
+        self.assertEqual(25, saved_run["developer_minutes"])
+
+
 if __name__ == "__main__":
     unittest.main()

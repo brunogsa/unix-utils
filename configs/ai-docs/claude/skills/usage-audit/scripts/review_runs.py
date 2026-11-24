@@ -127,7 +127,12 @@ def read_run_values(path):
 
 
 def capture_run_values(folder, pr_url, runs):
-    """Save the minutes of each run with a readable transcript.
+    """Save the end and minutes of each run with a readable
+    transcript.
+
+    A run ends at its done marker once the transcript carries
+    it, else at the judged end the caller passes, saved with
+    no_done_marker set.
 
     A run whose transcript is gone keeps its saved values."""
     path = Path(folder) / RUN_VALUES_FILE_NAME
@@ -137,9 +142,13 @@ def capture_run_values(folder, pr_url, runs):
         transcript = Path(run["transcript"])
         if not transcript.exists():
             continue
-        minutes = run_minutes(transcript, run["start"], run["end"])
+        marked_run = find_run(transcript, run["skill"])
+        end = marked_run.end if marked_run.done_marker_found else run["end"]
+        minutes = run_minutes(transcript, run["start"], end)
         pr_runs[f"{transcript.name}:{run['skill']}"] = {
             "skill": run["skill"],
+            "end": end,
+            "no_done_marker": not marked_run.done_marker_found,
             "developer_minutes": minutes.developer,
             "harness_minutes": minutes.harness,
         }
