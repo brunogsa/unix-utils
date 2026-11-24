@@ -483,10 +483,8 @@ def render_report(
         for record in records
     ]
     records = [
-        _without_transcript_values(record)
-        if _predates_transcripts(record, gaps.oldest_transcript)
-        else record
-        for record in records
+        _without_transcript_values(record) if predates else record
+        for record, predates in zip(records, predating)
     ]
     records = [
         _without_lost_values(record) if record.lost else record
