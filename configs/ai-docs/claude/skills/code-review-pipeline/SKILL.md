@@ -66,7 +66,7 @@ Wave 2 never hits GitHub or any external system - pre-built Wave 1 context only,
 
 Deterministic check, no subagent; aborts only on hard no-ops.
 
-- **github**: run the closed/merged guard and the prior-review guard from [`references/wave0-github-guards.md`](./references/wave0-github-guards.md) - abort per its stop conditions, except that `/pr-review` continues as a re-review on a prior review.
+- **github**: run the closed/merged guard and the prior-review guard from [`references/wave0-github-guards.md`](./references/wave0-github-guards.md) - abort per its stop conditions.
 
 - **local**: always proceed - Wave 0 is a no-op here (both guards are github-only).
 
