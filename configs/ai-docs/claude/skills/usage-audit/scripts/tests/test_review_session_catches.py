@@ -11,7 +11,9 @@ Usage:
 """
 
 import importlib.util
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -132,6 +134,44 @@ class ReviewSessionCatchesTest(unittest.TestCase):
 
         self.assertEqual(counts["escapes"], 3)
         self.assertEqual(counts["unfixed_escapes"], 2)
+
+    def test_should_count_catches_only_against_the_outer_runs_end_when_a_review_skill_runs_another_review_skill_as_a_leg(self):
+        records = [
+            ("2026-11-10T10:00:00Z", "/quality-gate"),
+            ("2026-11-10T10:30:00Z", "please also check the retry path"),
+            ("2026-11-10T10:40:00Z", "<!-- claude-done: auto-review -->"),
+            ("2026-11-10T11:00:00Z", "<!-- claude-done: quality-gate -->"),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = Path(folder) / "outer-run.jsonl"
+            transcript.write_text("".join(
+                json.dumps({"timestamp": at, "message": {"content": text}})
+                + "\n" for at, text in records))
+            outer_run = review_runs.find_run(transcript, "quality-gate")
+
+        counts = review_session_catches.count_catches(
+            [catch(changes_behavior=True,
+                   at=parse_ts("2026-11-10T10:50:00Z")),
+             catch(changes_behavior=True,
+                   at=parse_ts("2026-11-10T11:30:00Z"))],
+            [outer_run], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 1)
+
+    def test_should_put_it_in_the_no_review_run_bucket_and_out_of_every_escape_rate_when_a_behavior_changing_catch_has_no_linked_review_run_that_said_done_before_it_on_its_pr(self):
+        retry_resends_order = [catch(changes_behavior=True)]
+        no_runs = []
+
+        no_review_run = review_session_catches.count_no_review_run(
+            retry_resends_order, no_runs, MERGED_AT)
+        counts = review_session_catches.count_catches(
+            retry_resends_order, no_runs, MERGED_AT)
+        counts_by_skill = review_session_catches.count_catches_by_skill(
+            retry_resends_order, {}, MERGED_AT)
+
+        self.assertEqual(no_review_run, 1)
+        self.assertEqual(counts["escapes"], 0)
+        self.assertEqual(counts_by_skill, {})
 
 
 if __name__ == "__main__":

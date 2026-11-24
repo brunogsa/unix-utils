@@ -39,6 +39,21 @@ def count_catches(catches, runs, merged_at):
     }
 
 
+def count_no_review_run(catches, runs, merged_at):
+    """Behavior-changing catches with no run that said done
+    before them on the PR.
+
+    These sit outside every escape rate: count_catches counts
+    none of them as an escape. runs holds every review run of
+    the PR, whatever its skill."""
+    return sum(
+        1 for catch in catches
+        if catch["changes_behavior"]
+        and not catch["asks_new_requirement"]
+        and (merged_at is None or catch["at"] < merged_at)
+        and not said_done_before(runs, catch["at"]))
+
+
 def count_catches_by_skill(catches, runs_by_skill, merged_at):
     """The same counts, once per review skill.
 
