@@ -1,11 +1,17 @@
 """Review run bounds and minutes, read from transcripts."""
 
+import importlib
+import json
+import sys
 from collections import namedtuple
+from pathlib import Path
 
 from usage_report_core import is_human_message, iter_records, parse_ts
 
 IDLE_GAP_MINUTES = 30
 SECONDS_PER_MINUTE = 60
+RUN_VALUES_FILE_NAME = "run-values.json"
+STORE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 
 Minutes = namedtuple("Minutes", "developer harness")
 
@@ -41,3 +47,40 @@ def run_minutes(path, start, end):
     return Minutes(
         developer_seconds / SECONDS_PER_MINUTE,
         harness_seconds / SECONDS_PER_MINUTE)
+
+
+def learning_store():
+    sys.path.insert(0, str(STORE_SCRIPTS))
+    return importlib.import_module("learning_store")
+
+
+def read_run_values(path):
+    text = learning_store().read_text_or_empty(path)
+    return json.loads(text) if text else {}
+
+
+def capture_run_values(folder, pr_url, runs):
+    """Save the minutes of each run with a readable transcript.
+
+    A run whose transcript is gone keeps its saved values."""
+    path = Path(folder) / RUN_VALUES_FILE_NAME
+    saved = read_run_values(path)
+    pr_runs = saved.setdefault(pr_url, {})
+    for run in runs:
+        transcript = Path(run["transcript"])
+        if not transcript.exists():
+            continue
+        minutes = run_minutes(transcript, run["start"], run["end"])
+        pr_runs[f"{transcript.name}:{run['skill']}"] = {
+            "skill": run["skill"],
+            "developer_minutes": minutes.developer,
+            "harness_minutes": minutes.harness,
+        }
+    text = json.dumps(saved, sort_keys=True) + "\n"
+    learning_store().replace_whole_file(path, text)
+
+
+def pr_record(folder, pr_url):
+    """The saved run values of a PR, one entry per run."""
+    saved = read_run_values(Path(folder) / RUN_VALUES_FILE_NAME)
+    return list(saved.get(pr_url, {}).values())

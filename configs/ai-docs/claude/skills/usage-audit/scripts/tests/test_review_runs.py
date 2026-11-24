@@ -32,6 +32,7 @@ def _load_review_runs():
 review_runs = _load_review_runs()
 
 DAY = "2026-03-02"
+PR_URL = "https://github.com/example/repo/pull/101"
 
 
 def at(clock):
@@ -70,6 +71,24 @@ class ReviewRunMinutesTest(unittest.TestCase):
                 path, parse_ts(at("09:50")), parse_ts(at("11:00")))
         self.assertEqual(4, minutes.developer)
         self.assertEqual(21, minutes.harness)
+
+
+class ReviewRunStoreTest(unittest.TestCase):
+    def test_should_make_the_prs_record_keep_the_runs_transcript_derived_values_when_a_review_runs_pr_merges_after_the_runs_transcript_expired(self):
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/auto-review"),
+                assistant_message("09:10", "first pass"),
+                user_message("09:28", "continue"),
+                assistant_message("09:30", "done"),
+            ])
+            runs = [{"transcript": str(transcript), "skill": "auto-review",
+                     "start": parse_ts(at("09:00")), "end": parse_ts(at("09:30"))}]
+            review_runs.capture_run_values(folder, PR_URL, runs)
+            transcript.unlink()
+            review_runs.capture_run_values(folder, PR_URL, runs)
+            record = review_runs.pr_record(folder, PR_URL)
+        self.assertEqual([18], [run["developer_minutes"] for run in record])
 
 
 if __name__ == "__main__":
