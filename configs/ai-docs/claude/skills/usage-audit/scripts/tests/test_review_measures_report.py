@@ -104,5 +104,23 @@ class SeveralRunsTest(unittest.TestCase):
         self.assertNotIn("BREACH", text)
 
 
+class CapBoundaryTest(unittest.TestCase):
+    def test_should_flag_no_breach_and_it_should_flag_one_for_any_value_above_the_cap_when_a_runs_measure_equals_its_cap(self):
+        at_cap = _record([_run(developer_minutes=30.0, money_usd=8.00)])
+        above_minutes = _record([_run(developer_minutes=30 + 1 / 60, money_usd=1.0)])
+        above_money = _record([_run(developer_minutes=1, money_usd=8.01)])
+
+        self.assertNotIn("BREACH", report.render_report([at_cap], CAPS))
+
+        minutes_text = report.render_report([above_minutes], CAPS)
+        self.assertIn("developer minutes 31 of 30", minutes_text)
+        self.assertIn("BREACH", minutes_text)
+        self.assertIn("developer minutes", minutes_text.split("BREACH", 1)[1])
+
+        money_text = report.render_report([above_money], CAPS)
+        self.assertIn("BREACH", money_text)
+        self.assertIn("money", money_text.split("BREACH", 1)[1])
+
+
 if __name__ == "__main__":
     unittest.main()

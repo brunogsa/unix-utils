@@ -10,12 +10,14 @@ Record shape (any field may be None, and None renders as
   style_suggestions, invalid_suggestions, unreviewed_code_bugs,
   runs (a list of SkillRun).
 - SkillRun: skill, developer_minutes, harness_minutes,
-  money_usd.
+  money_usd. Minutes are floats (seconds as a fraction), so
+  a run of 30:01 is 30 + 1/60.
 
 Caps: {skill: {"developer_minutes": n, "harness_minutes": n,
 "money_usd": x}}; a missing key means "no cap".
 """
 
+import math
 from collections import namedtuple
 
 PrRecord = namedtuple(
@@ -46,6 +48,14 @@ CAPPED_MEASURES = [
     ("money_usd", "money", "${:.2f}", "${:g}"),
 ]
 
+# Minutes show rounded up to a whole minute, while the
+# breach test compares the unrounded value.
+MINUTE_FIELDS = {"developer_minutes", "harness_minutes"}
+
+# Minutes are rounded to this many decimals before the
+# ceiling, so float addition noise never adds a minute.
+FLOAT_NOISE_DIGITS = 6
+
 COUNT_MEASURES = [
     ("escapes", "escapes"),
     ("style_suggestions", "style suggestions"),
@@ -59,11 +69,17 @@ def _count_text(label, value):
     return f"{label} {shown}"
 
 
-def _capped_text(label, value, cap, formats):
+def _shown_value(field, value):
+    if field in MINUTE_FIELDS:
+        return math.ceil(round(value, FLOAT_NOISE_DIGITS))
+    return value
+
+
+def _capped_text(field, label, value, cap, formats):
     value_format, cap_format, show_cap = formats
     if value is None:
         return f"{label} {UNAVAILABLE}"
-    shown = value_format.format(value)
+    shown = value_format.format(_shown_value(field, value))
     if not show_cap:
         return f"{label} {shown}"
     if cap is None:
@@ -82,6 +98,7 @@ def _skill_line(skill, runs, run_caps):
     show_cap = len(runs) == 1
     parts = [
         _capped_text(
+            field,
             label,
             _sum_or_none([getattr(run, field) for run in runs]),
             run_caps.get(field),
@@ -107,9 +124,10 @@ def _breach_lines(record, caps):
             value = getattr(run, field)
             cap = run_caps.get(field)
             if value is not None and cap is not None and value > cap:
+                shown = _shown_value(field, value)
                 lines.append(
                     f"BREACH {record.pr_id}: {run.skill} {label}"
-                    f" {value:g} exceeds cap {cap:g}"
+                    f" {shown:g} exceeds cap {cap:g}"
                 )
     return lines
 
