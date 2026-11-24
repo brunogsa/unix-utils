@@ -8,16 +8,20 @@ import review_session_catches
 AI_AUTHOR_KIND = "ai"
 INVALID_OUTCOME = "INVALID"
 PR_REVIEW_FOOTER = "gerado por IA, revisado pelo usuário"
+ADDRESS_SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments"
+AI_MARKS = (PR_REVIEW_FOOTER, ADDRESS_SKILL_SIGNATURE)
 
 
 def carries_ai_mark(comment):
     """True when the comment's body holds a mark an AI skill
     appends, whoever posted it.
 
-    The body is NFC-normalized first, so a footer whose accented
-    letter arrives decomposed still matches."""
+    The signature is matched up to its skill name, so the plain
+    form and the --auto-solve form both match. The body is
+    NFC-normalized first, so a footer whose accented letter
+    arrives decomposed still matches."""
     body = unicodedata.normalize("NFC", comment.get("body", ""))
-    return PR_REVIEW_FOOTER in body
+    return any(mark in body for mark in AI_MARKS)
 
 
 def is_human_comment(comment):

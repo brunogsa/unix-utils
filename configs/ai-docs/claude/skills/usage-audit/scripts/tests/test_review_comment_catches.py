@@ -196,6 +196,23 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counts["escapes"], 0)
         self.assertEqual(counts["pointers"], [])
 
+    def test_should_treat_it_as_AI_output_though_it_is_posted_under_the_developer_s_login_if_a_reply_carries_the_AI_signature_of_address_pr_comments(self):
+        signed_reply_under_developer_login = comment(
+            "https://github.com/example/repo/pull/9#discussion_r15",
+            "2026-11-10T14:20:00Z", author_kind="developer",
+            code_pushed_at=parse_ts("2026-11-10T12:00:00Z"),
+            body="A null due date crashes the sync.\n\n"
+                 "_via Claude Code (`address-pr-comments`)_")
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+
+        counts = review_comment_catches.count_comment_catches(
+            [signed_reply_under_developer_login], [review_said_done],
+            MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 0)
+        self.assertEqual(counts["pointers"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
