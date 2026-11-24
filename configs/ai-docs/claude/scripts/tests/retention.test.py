@@ -10,11 +10,13 @@ Usage:
 """
 
 import importlib.util
+import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
 
 RETENTION_PATH = Path(__file__).resolve().parent.parent / "retention.py"
+SETTINGS_PATH = Path(__file__).resolve().parents[2] / "settings.json"
 
 NOW = datetime(2026, 11, 23, 12, 0, 0, tzinfo=timezone.utc)
 SECONDS_PER_DAY = 86400
@@ -81,3 +83,11 @@ def test_keeps_the_saved_run_values_of_a_pr_open_for_60_days_until_that_prs_merg
 
     assert not stale_review_lock.exists()
     assert open_pr_run_values.exists()
+
+
+def test_holds_settings_cleanup_period_days_equal_to_the_retention_period():
+    retention = load_retention()
+
+    settings = json.loads(SETTINGS_PATH.read_text())
+
+    assert settings["cleanupPeriodDays"] == retention.RETENTION_DAYS
