@@ -7,7 +7,7 @@ description: "Run the quality sweep over a branch - refactor, auto-review, plann
 
 Run every review lens this setup has over one branch, in parallel, then write the planned tests the plan is missing. By default, also apply what a judge rules Fix.
 
-Five legs, each a fresh-context reviewer; §4.1 merges them into one verdict in CWD, `verdict_quality-gate_<branch>_<ts>.md`:
+Seven legs, each a fresh-context reviewer; §4.1 merges them into one verdict in CWD, `verdict_quality-gate_<branch>_<ts>.md`:
 
 | Leg | Lens | Entries in the merged file |
 |---|---|---|
@@ -16,6 +16,8 @@ Five legs, each a fresh-context reviewer; §4.1 merges them into one verdict in 
 | `auto-review` | correctness, edge cases, contract and spec conformance | `[auto-review]` |
 | `test-sdd` | planned tests the plan declared but the repo lacks | `[test-sdd]` |
 | `scout` | pending `[Scout]` tasks that belong to this branch, judged fresh | `[scout]` |
+| `claude-md-compliance` | the diff against the repo's CLAUDE.md and AGENTS.md rules at the base commit | its own findings file |
+| `verification-evidence` | checkers and the tier's real run, run by the leg itself | its own findings file |
 
 The §3 legs target 30 minutes or less, never a reason to cut a gate short; judge, apply and total sit outside.
 
@@ -82,7 +84,7 @@ The `--runs` flag sets N; without it the tier sets N and the depth below:
 | Medium | 2 | one real run of the changed path, pasted verbatim | at most 2 |
 | High | 3 | a prod-like E2E run of every scenario, external services mocked | at most 4 |
 
-- The defect-hunting legs wait for the rating, since it sets N. The legs that run once start without waiting.
+- The defect-hunting legs and the verification-evidence leg wait for the rating, since it sets N and the evidence depth. The other legs that run once start without waiting.
 
 - Each run is its own fresh invocation of the pipeline. The run count never reaches `code-review-pipeline`.
 
@@ -186,14 +188,21 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
   - Exit 3 means the repo has no usable git history. Report it as `change-coupling leg: no usable git history`, never as a clean pass.
 
 - `agent(subAgent=code-reviewer, title=CLAUDE.md compliance check)` - follows [`claude-md-compliance-leg.md`](../code-review-pipeline/references/claude-md-compliance-leg.md), with `<RUN_DIR>` and `<BASE_REF>` pushed in.
-  - Its findings are report-only.
+  - Its findings are judged and applied like the other legs' findings, except `[Pre-Existing]` ones.
 
   - A `[Pre-Existing]` finding never enters the apply list.
 
-- `agent(subAgent=code-reviewer, title=Verification-evidence check)` - follows [`verification-evidence-leg.md`](../code-review-pipeline/references/verification-evidence-leg.md), with `<RUN_DIR>`, `<BASE_REF>` and the branch name pushed in.
-  - Its findings are report-only.
+- `agent(subAgent=code-reviewer, title=Verification-evidence check)` - follows [`verification-evidence-leg.md`](../code-review-pipeline/references/verification-evidence-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the branch name and the risk tier pushed in.
+  - Its findings are report-only, since a missing run or a red checker is not a code fix.
 
   - A `[Pre-Existing]` finding never enters the apply list.
+
+  - The leg writes its evidence section to `<RUN_DIR>/evidence-section_<ts>.md`, because the `code-reviewer` agent cannot write the CWD.
+    - Main then writes that section into the CWD `evidence_<branch-slug>.md`, where `<branch-slug>` is the branch name with each `/` turned into `-`.
+
+    - Main writes only the leg's own section, naming the commit the leg ran at, replacing it on each run and keeping every other section, such as manual scenarios.
+
+    - A run with `--report-only` that a `/pr-review` caller started writes no evidence file: the evidence stays in the verdict.
 
 **Each leg performs its skill's reviewer role itself and never spawns a nested reviewer.** Carve-out: the auto-review leg's `code-review-pipeline` run may spawn its own lens agents (`agents/code-reviewer.md`).
 
@@ -208,7 +217,7 @@ Run only shell commands whose flags exist in both the BSD (macOS) and GNU (Linux
 
 ## 4. Collect the reports
 
-When each leg returns, confirm its file exists and is non-empty: `refactor` and `auto-review` in CWD, `test-sdd`, `scout` (`scout-leg_<ts>.md` and `scout-classification.md`, each counting) and `metrics` in `<RUN_DIR>` (`verdict_{metrics,quality-gate_no-git}_*.md` plus `metrics-judge_*.md`).
+When each leg returns, confirm its file exists and is non-empty: `refactor` and `auto-review` in CWD, `test-sdd`, `scout` (`scout-leg_<ts>.md` and `scout-classification.md`, each counting), `claude-md-compliance` (`claude-md-compliance_<ts>.md`), `verification-evidence` (`verification-evidence_<ts>.md`) and `metrics` in `<RUN_DIR>` (`verdict_{metrics,quality-gate_no-git}_*.md` plus `metrics-judge_*.md`).
 - **A leg's file is missing or empty** → re-dispatch once; still missing → flag it in the summary and let the other legs stand.
 
 - A leg run that fails counts as one failed run: an error, a usage or API rate limit, the subagent turn cap, or no output for 30 minutes (never returned).
