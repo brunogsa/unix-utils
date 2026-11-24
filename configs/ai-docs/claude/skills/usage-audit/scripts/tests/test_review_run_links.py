@@ -96,6 +96,15 @@ class LinkLocalReviewRunsToPrs(unittest.TestCase):
 
         self.assertEqual(linked["number"], 30)
 
+    # Failure scenarios
+    def test_should_keep_the_run_in_unlinked_runs_when_a_later_unrelated_pr_reuses_a_local_review_runs_branch_without_the_commit_the_run_reviewed(self):
+        prs = [pull_request(150, "feat-b", "2026-12-01", commits=["c3", "c4"])]
+
+        linked = review_run_links.link_run(
+            review_run("feat-b", "2026-11-08", reviewed_commit="c1"), prs)
+
+        self.assertIsNone(linked)
+
 
 if __name__ == "__main__":
     unittest.main()
