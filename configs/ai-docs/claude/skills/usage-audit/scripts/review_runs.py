@@ -2,11 +2,13 @@
 
 import importlib
 import json
+import re
 import sys
 from collections import namedtuple
 from pathlib import Path
 
-from usage_report_core import is_human_message, iter_records, parse_ts
+from usage_report_core import (
+    is_human_message, iter_records, iter_text_payloads, parse_ts)
 
 IDLE_GAP_MINUTES = 30
 SECONDS_PER_MINUTE = 60
@@ -14,6 +16,7 @@ RUN_VALUES_FILE_NAME = "run-values.json"
 STORE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 
 Minutes = namedtuple("Minutes", "developer harness")
+Run = namedtuple("Run", "start end done_marker_found")
 
 
 def turn_gaps(path, start, end):
@@ -47,6 +50,30 @@ def run_minutes(path, start, end):
     return Minutes(
         developer_seconds / SECONDS_PER_MINUTE,
         harness_seconds / SECONDS_PER_MINUTE)
+
+
+def done_marker_pattern(skill):
+    return re.compile(
+        rf"^<!-- claude-done: {re.escape(skill)}( scope=\S+)? -->$",
+        re.MULTILINE)
+
+
+def find_run(path, skill):
+    """The run of skill in a transcript: it starts at the record
+    that invokes it and ends at the record carrying its done
+    marker."""
+    marker = done_marker_pattern(skill)
+    start = None
+    for record in iter_records(path):
+        epoch = parse_ts(record.get("timestamp"))
+        content = (record.get("message") or {}).get("content")
+        texts = list(iter_text_payloads(content))
+        if start is None:
+            if any(f"/{skill}" in text for text in texts):
+                start = epoch
+        elif any(marker.search(text) for text in texts):
+            return Run(start, epoch, True)
+    return Run(start, None, False)
 
 
 def learning_store():

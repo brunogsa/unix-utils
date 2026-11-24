@@ -33,6 +33,7 @@ review_runs = _load_review_runs()
 
 DAY = "2026-03-02"
 PR_URL = "https://github.com/example/repo/pull/101"
+DONE_MARKER = "<!-- claude-done: auto-review -->"
 
 
 def at(clock):
@@ -89,6 +90,22 @@ class ReviewRunStoreTest(unittest.TestCase):
             review_runs.capture_run_values(folder, PR_URL, runs)
             record = review_runs.pr_record(folder, PR_URL)
         self.assertEqual([18], [run["developer_minutes"] for run in record])
+
+
+class ReviewRunEndTest(unittest.TestCase):
+    def test_should_end_the_run_at_that_marker_when_a_review_runs_transcript_carries_the_done_marker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/auto-review"),
+                assistant_message("09:30", "findings"),
+                user_message("09:40", "go on"),
+                assistant_message("10:00", "report\n" + DONE_MARKER),
+                user_message("10:15", "that is a behavior bug"),
+            ])
+            run = review_runs.find_run(path, "auto-review")
+        self.assertEqual(parse_ts(at("09:00")), run.start)
+        self.assertEqual(parse_ts(at("10:00")), run.end)
+        self.assertTrue(run.done_marker_found)
 
 
 if __name__ == "__main__":
