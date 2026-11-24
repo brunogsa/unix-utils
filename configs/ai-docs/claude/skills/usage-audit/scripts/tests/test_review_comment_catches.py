@@ -402,6 +402,28 @@ class ReviewCommentCatchesTest(unittest.TestCase):
             review_comment_catches.count_invalid_suggestions(pr_findings),
             {"auto-review": 1})
 
+    def test_should_still_treat_the_comment_as_AI_output_if_a_comment_s_footer_line_carries_surrounding_spaces_or_a_trailing_r_n(self):
+        footer = "gerado por IA, revisado pelo usuário"
+        footer_with_spaces_and_crlf = comment(
+            "https://github.com/example/repo/pull/19#discussion_r30",
+            "2026-11-10T14:20:00Z",
+            code_pushed_at=parse_ts("2026-11-10T12:00:00Z"),
+            body=f"A null id drops the record.\r\n\r\n  {footer}  \r\n")
+        footer_followed_by_blank_line = comment(
+            "https://github.com/example/repo/pull/19#discussion_r31",
+            "2026-11-10T14:25:00Z",
+            code_pushed_at=parse_ts("2026-11-10T12:00:00Z"),
+            body=f"A null id drops the record.\n\n{footer}\n\n")
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+
+        counts = review_comment_catches.count_comment_catches(
+            [footer_with_spaces_and_crlf, footer_followed_by_blank_line],
+            [review_said_done], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 0)
+        self.assertEqual(counts["pointers"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
