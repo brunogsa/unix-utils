@@ -38,8 +38,8 @@ Caps: {skill: {"developer_minutes": n, "harness_minutes": n,
 
 Unlinked runs: SkillRun values that link to no PR. They are
 counted on one "unlinked runs" line and appear in no PR row and
-no escape rate's denominator. A breach by an unlinked run is not
-rendered yet.
+no escape rate's denominator. A breach by an unlinked run is
+flagged as a "BREACH unlinked runs" line after the count.
 """
 
 import math
@@ -174,17 +174,17 @@ def _runs_by_skill(runs):
     return grouped
 
 
-def _breach_lines(record, caps, pr_label):
+def _breach_lines(runs, caps, label):
     lines = []
-    for run in record.runs:
+    for run in runs:
         run_caps = caps.get(run.skill, {})
-        for field, label, _, _ in CAPPED_MEASURES:
+        for field, measure_label, _, _ in CAPPED_MEASURES:
             value = getattr(run, field)
             cap = run_caps.get(field)
             if value is not None and cap is not None and value > cap:
                 shown = _shown_value(field, value)
                 lines.append(
-                    f"BREACH {pr_label}: {run.skill} {label}"
+                    f"BREACH {label}: {run.skill} {measure_label}"
                     f" {shown:g} exceeds cap {cap:g}"
                 )
     return lines
@@ -210,7 +210,7 @@ def _pr_lines(record, caps, pointers):
     lines = [f"PR {pr_label} merged {merged_at}: {counts}"]
     for skill, runs in _runs_by_skill(record.runs).items():
         lines.append(_skill_line(skill, runs, caps.get(skill, {})))
-    return lines + _breach_lines(record, caps, pr_label)
+    return lines + _breach_lines(record.runs, caps, pr_label)
 
 
 def _rate_text(escapes, pr_count):
@@ -453,5 +453,8 @@ def render_report(
     lines.append(_lost_records_line(records, pointers))
     lines.append(
         _count_text("unlinked runs", _length_or_none(gaps.unlinked_runs))
+    )
+    lines.extend(
+        _breach_lines(gaps.unlinked_runs or [], caps, "unlinked runs")
     )
     return "\n".join(lines) + "\n"

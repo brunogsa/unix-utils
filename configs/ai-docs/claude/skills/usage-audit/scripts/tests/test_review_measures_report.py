@@ -284,6 +284,28 @@ class UnlinkedRunsTest(unittest.TestCase):
         self.assertNotIn("quality-gate", text.replace("unlinked runs 2", ""))
         self.assertIn("escape rate auto-review: 0/1 (0%)", text)
 
+    def test_should_flag_a_cap_breach_by_an_unlinked_run_under_unlinked_runs(self):
+        linked = _record([_run()], escapes=0, skill_escapes={"auto-review": []})
+        over_cap = _run(developer_minutes=31, ended_at="2026-03-06T09:00:00Z")
+        at_cap = _run(developer_minutes=30, ended_at="2026-03-06T09:00:00Z")
+
+        breached = report.render_report(
+            [linked], CAPS, gaps=report.Gaps(unlinked_runs=[over_cap])
+        )
+        within = report.render_report(
+            [linked], CAPS, gaps=report.Gaps(unlinked_runs=[at_cap])
+        )
+
+        breach_lines = [
+            line for line in breached.splitlines() if "BREACH unlinked runs" in line
+        ]
+        self.assertEqual(len(breach_lines), 1)
+        breach_line = breach_lines[0]
+        self.assertIn("auto-review", breach_line)
+        self.assertIn("developer minutes 31 exceeds cap 30", breach_line)
+        self.assertEqual(breached.count("PR "), 1)
+        self.assertNotIn("BREACH unlinked runs", within)
+
 
 class PreTranscriptTest(unittest.TestCase):
     OLDEST_TRANSCRIPT = "2026-10-20"
@@ -438,7 +460,7 @@ class LostRecordTest(unittest.TestCase):
             skill_escapes={"auto-review": [], "pr-review": []},
         )
 
-    def test_should_show_its_transcript_derived_values_as_unavailable_and_keep_it_under_lost_records_if_a_prs_record_in_the_counts_file_is_lost_after_its_transcripts_expired(self):
+    def test_should_show_its_transcript_derived_values_as_unavailable_and_keep_it_under_lost_records_after_the_refetch_if_a_prs_record_in_the_counts_file_is_lost_after_its_transcripts_expired(self):
         text = report.render_report(
             [self._lost_record(), self._intact_record()], CAPS
         )
