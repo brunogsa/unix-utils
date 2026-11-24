@@ -29,8 +29,6 @@ The caps are the "Files `code-review-guide` lists" column of the tier table in "
 
   - A file whose own hunks exceed 1024 lines is listed with only its highest-ranked hunks, up to 1024 lines.
 
-  - A file with 1025 changed lines lists at most 1024 of them.
-
 - State in the block that the rest of a partly listed file is unread.
 
 - A Human attention entry the cap leaves off is marked unread, never dropped. On a Low PR every Human attention entry is marked unread.
@@ -52,7 +50,7 @@ The caps are the "Files `code-review-guide` lists" column of the tier table in "
 
 - Concern text that matches no changed file leaves the riskiest-first order unchanged; say in the block that no changed file matched it.
 
-- Whitespace-only text is no concern text: keep the riskiest-first order and say nothing about a match.
+- For whitespace-only text, keep the riskiest-first order and say nothing about a match.
 
 ## Posting failure
 
