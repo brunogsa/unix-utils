@@ -73,7 +73,7 @@ def _run(
 
 
 class PerPrRowTest(unittest.TestCase):
-    def test_should_show_per_merged_pr_every_measure_with_each_capped_measure_beside_its_cap(self):
+    def test_should_show_per_merged_pr_the_escapes_style_suggestions_invalid_suggestions_unreviewed_code_bugs_developer_minutes_harness_minutes_and_money_each_capped_measure_beside_its_cap_when_the_report_runs(self):
         text = report.render_report([_record([_run()])], CAPS)
 
         self.assertIn(PR_ID, text)
@@ -91,7 +91,7 @@ class PerPrRowTest(unittest.TestCase):
         self.assertNotIn("invalid suggestions 1 of", text)
         self.assertNotIn("unreviewed-code bugs 1 of", text)
 
-    def test_should_show_that_measure_with_no_cap_and_flag_no_breach_where_a_skill_declares_no_cap(self):
+    def test_should_show_that_measures_value_with_no_cap_and_flag_no_breach_where_a_skill_declares_no_cap_for_a_measure(self):
         caps = {"auto-review": {"developer_minutes": 30, "harness_minutes": 60}}
 
         text = report.render_report([_record([_run(money_usd=11.37)])], caps)
@@ -99,7 +99,7 @@ class PerPrRowTest(unittest.TestCase):
         self.assertIn("money $11.37 (no cap)", text)
         self.assertNotIn("BREACH", text)
 
-    def test_should_flag_a_breach_on_that_runs_pr_naming_the_skill_measure_value_and_cap(self):
+    def test_should_flag_a_breach_on_that_runs_pr_naming_the_skill_the_measure_the_value_and_the_cap_if_a_skill_runs_measure_exceeds_its_cap(self):
         text = report.render_report([_record([_run(developer_minutes=42)])], CAPS)
 
         self.assertIn(
