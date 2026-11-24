@@ -2,6 +2,7 @@
 
 import unicodedata
 
+import review_run_links
 import review_session_catches
 
 
@@ -78,6 +79,26 @@ def invalid_without_evidence(findings):
     below it, so the report flags it "no evidence"."""
     return [finding["url"] for finding in invalid_ai_findings(findings)
             if not finding.get("evidence")]
+
+
+def link_invalid_records(findings, prs):
+    """Group each counted INVALID record under the PR its
+    raising run links to.
+
+    A finding's run dict (repo, branch, end, reviewed_commit)
+    goes through review_run_links.link_run. A record whose run
+    links to no PR yet stays in unlinked, as its url, and counts
+    in no rate; the next call, once a PR opens, links it.
+    linked maps a PR's url to its findings."""
+    linked = {}
+    unlinked = []
+    for finding in invalid_ai_findings(findings):
+        pr = review_run_links.link_run(finding["run"], prs)
+        if pr is None:
+            unlinked.append(finding["url"])
+        else:
+            linked.setdefault(pr["url"], []).append(finding)
+    return {"linked": linked, "unlinked": unlinked}
 
 
 def one_per_bug(escaping):
