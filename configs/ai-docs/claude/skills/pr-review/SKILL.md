@@ -42,6 +42,9 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
   - Why: the shallow clone is single-branch, so a PR against a non-default branch has no base ref, and depth 50 can hide the merge base of an older branch.
 
 - Run `/quality-gate --report-only` with the clone as CWD, `--base-ref` set to `origin/<baseRefName>`, and `--issue <ref>` when given.
+  - The clone's code is unreviewed, so on a pr-review run no leg executes it: the verification-evidence leg reads only the PR's CI results, and the auto-review leg skips its repo-wide checks.
+    - Why: the PR's author may be anyone, and running their lint config, package scripts or tests would run their code on the reviewer's machine with the reviewer's credentials in reach.
+
   - The verdict file lands in the clone, `<work dir>/repo/verdict_quality-gate_<branch>_<ts>.md`; print its path.
 
   - Why: quality-gate writes its verdict to CWD, and the clone is the CWD that keeps the developer's tree clean.
