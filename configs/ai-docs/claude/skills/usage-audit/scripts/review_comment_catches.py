@@ -20,15 +20,24 @@ AI_MARKS = (PR_REVIEW_FOOTER, ADDRESS_SKILL_SIGNATURE)
 RE_PREFIX = re.compile(r"^@\S+ re: \S+ - ")
 
 
+def nfc_body(comment):
+    return unicodedata.normalize("NFC", comment.get("body", ""))
+
+
+def carries_pr_review_footer(comment):
+    """True when the comment's body holds the footer pr-review
+    appends. The body is NFC-normalized first, so a footer whose
+    accented letter arrives decomposed still matches."""
+    return PR_REVIEW_FOOTER in nfc_body(comment)
+
+
 def carries_ai_mark(comment):
     """True when the comment's body holds a mark an AI skill
     appends, whoever posted it.
 
     The signature is matched up to its skill name, so the plain
-    form and the --auto-solve form both match. The body is
-    NFC-normalized first, so a footer whose accented letter
-    arrives decomposed still matches."""
-    body = unicodedata.normalize("NFC", comment.get("body", ""))
+    form and the --auto-solve form both match."""
+    body = nfc_body(comment)
     return any(mark in body for mark in AI_MARKS)
 
 

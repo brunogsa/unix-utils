@@ -20,6 +20,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 review_baseline = importlib.import_module("review_baseline")
+review_comment_catches = importlib.import_module("review_comment_catches")
 review_runs = importlib.import_module("review_runs")
 review_measures_report = importlib.import_module("review_measures_report")
 
@@ -73,23 +74,64 @@ def read_recent_merges(readers, now):
     return readers._replace(search_prs=recent_merges)
 
 
-def main(argv=None, *, stores=None, readers=None, repos_path=None,
-         now=None):
+def footed_review_runs(*, pr, runner, known_review_ids):
+    """One pr-review run per submitted review of the PR with an
+    inline comment carrying the pr-review footer, skipping the
+    reviews whose id is in known_review_ids. A run has no
+    transcript, so it starts and ends when the review was
+    submitted."""
+    capture = load_capture_module()
+    reviews_path = f"repos/{capture.owner_and_repo_of(pr)}/pulls/{pr['number']}/reviews"
+    runs = []
+    for page in capture.read_github_pages(
+            runner=runner, path=reviews_path, params={}):
+        for review in page:
+            if review["submitted_at"] is None or str(review["id"]) in known_review_ids:
+                continue
+            comment_pages = capture.read_github_pages(
+                runner=runner, path=f"{reviews_path}/{review['id']}/comments",
+                params={})
+            if any(review_comment_catches.carries_pr_review_footer(comment)
+                   for comments in comment_pages for comment in comments):
+                moment = capture.parse_ts(review["submitted_at"])
+                runs.append(review_runs.Run(
+                    moment, moment, True, moment, "pr-review",
+                    str(review["id"])))
+    return runs
+
+
+def read_footed_review_runs(readers, runner):
+    """readers whose runs_for_pr also answers a pr-review run
+    for each submitted review whose inline comment carries the
+    footer, which the transcripts never saw."""
+    def runs_with_footed_reviews(*, pr):
+        runs = readers.runs_for_pr(pr=pr)
+        known_review_ids = {run.review_id for run in runs}
+        return runs + footed_review_runs(
+            pr=pr, runner=runner, known_review_ids=known_review_ids)
+
+    return readers._replace(runs_for_pr=runs_with_footed_reviews)
+
+
+def main(*, stores=None, readers=None, repos_path=None,
+         now=None, runner=None):
     """Run the capture over every transcript, then write the
     baseline when every source was read; returns the exit
     code. The keyword arguments are for tests; each defaults to
-    the real store, readers, list and clock."""
-    argparse.ArgumentParser(description=__doc__).parse_args(argv)
+    the real store, readers, list, clock and GitHub runner."""
     capture = load_capture_module()
     stores = stores or capture.default_stores()
     now = now or datetime.now(timezone.utc)
+    runner = runner or capture.gh_runner
     readers = capture.with_default_readers(
         readers or capture.default_readers(), stores.run_values_folder)
     transcript_reads = []
     exit_code = capture.main(
         [], stores=stores, repos_path=repos_path, now=now,
-        readers=read_recent_merges(
-            read_every_transcript(readers, transcript_reads), now))
+        readers=read_footed_review_runs(
+            read_recent_merges(
+                read_every_transcript(readers, transcript_reads), now),
+            runner))
     if exit_code == 0 and transcript_reads:
         run_values = review_runs.read_run_values(
             Path(stores.run_values_folder) / review_runs.RUN_VALUES_FILE_NAME)
@@ -103,4 +145,5 @@ def main(argv=None, *, stores=None, readers=None, repos_path=None,
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
     sys.exit(main())

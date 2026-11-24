@@ -17,6 +17,7 @@ import io
 import json
 import sys
 import tempfile
+import unicodedata
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -120,8 +121,9 @@ class BackfillFixture(unittest.TestCase):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             exit_code = backfill.main(
-                [], stores=self.stores, readers=readers,
-                repos_path=self.repos_path, now=NOW)
+                stores=self.stores, readers=readers,
+                repos_path=self.repos_path, now=NOW,
+                runner=github_runner({}, {}))
         return exit_code, output.getvalue()
 
     def read_baseline(self):
@@ -193,8 +195,9 @@ class BackfillTest(BackfillFixture):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             backfill.main(
-                [], stores=self.stores, readers=readers,
-                repos_path=self.repos_path, now=datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc))
+                stores=self.stores, readers=readers,
+                repos_path=self.repos_path, runner=github_runner({}, {}),
+                now=datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc))
 
         secret = learning_store.read_secret(self.stores.pointers_folder / "hmac-secret")
         counted = set(learning_store.read_counts(self.stores.counts_path))
@@ -202,6 +205,64 @@ class BackfillTest(BackfillFixture):
             [(REPO, datetime(2026, 8, 20, 12, 0, tzinfo=timezone.utc))], searches)
         self.assertEqual(
             {learning_store.id_for_pr(f"https://github.com/{REPO}/pull/21", secret)}, counted)
+
+
+PR_REVIEW_FOOTER = "gerado por IA, revisado pelo usuário"
+ADDRESS_SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments`) -_"
+
+
+def github_runner(reviews_by_pr_number, inline_comments_by_review_id):
+    """A GitHub runner answering the PR reviews list and each
+    review's inline comments; any other path answers 404."""
+    def runner(path):
+        route = path.split("?")[0].split("/")
+        if route[-1] == "reviews":
+            return 200, reviews_by_pr_number.get(int(route[-2]), [])
+        if route[-1] == "comments" and route[-3] == "reviews":
+            return 200, inline_comments_by_review_id.get(int(route[-2]), [])
+        return 404, {"message": "Not Found"}
+    return runner
+
+
+def inline_comment(body):
+    return {"id": 9000, "body": body}
+
+
+class FootedReviewRunsTest(BackfillFixture):
+    def test_should_read_a_submitted_GitHub_review_with_a_footed_inline_comment_as_a_pr_review_run_when_the_backfill_runs(self):
+        pr = {"url": f"https://github.com/{REPO}/pull/51", "number": 51}
+        submitted = {
+            7001: "2026-09-10T09:00:00Z", 7002: "2026-09-10T09:05:00Z",
+            7003: None, 7004: "2026-09-10T09:15:00Z",
+            7005: "2026-09-11T10:00:00Z", 7006: "2026-09-12T11:00:00Z"}
+        reviews = {51: [{"id": review_id, "submitted_at": submitted_at}
+                        for review_id, submitted_at in submitted.items()]}
+        footed = inline_comment(f"Retry never stops.\n\n{PR_REVIEW_FOOTER}")
+        inline = {
+            7001: [inline_comment("A nit."), footed],
+            7002: [inline_comment("Rename this.")],
+            7003: [footed],
+            7004: [inline_comment(f"Fixed.\n\n{ADDRESS_SKILL_SIGNATURE}")],
+            7005: [inline_comment(unicodedata.normalize(
+                "NFD", f"Queue is empty.\n\n{PR_REVIEW_FOOTER}"))],
+            7006: [footed]}
+        transcript_run = review_runs.Run(
+            capture.parse_ts("2026-09-12T10:00:00Z"),
+            capture.parse_ts("2026-09-12T10:30:00Z"), True,
+            capture.parse_ts("2026-09-12T10:30:00Z"), "pr-review", "7006")
+        readers = self.readers([])._replace(runs_for_pr=lambda pr: [transcript_run])
+
+        wrapped = backfill.read_footed_review_runs(
+            readers, github_runner(reviews, inline))
+        runs = wrapped.runs_for_pr(pr=pr)
+
+        def submitted_run(review_id):
+            moment = capture.parse_ts(submitted[review_id])
+            return review_runs.Run(
+                moment, moment, True, moment, "pr-review", str(review_id))
+
+        self.assertEqual(
+            [transcript_run, submitted_run(7001), submitted_run(7005)], runs)
 
 
 class BaselineReportTest(BackfillFixture):
