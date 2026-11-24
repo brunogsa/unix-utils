@@ -91,7 +91,7 @@ def quality_gate(arg):
             else:
                 # 9f · re-review: only the new diff, base-merge commits dropped
                 review_input = sh(f"git log -p --cc --reverse {stamp}..{reviewed} --not {base_ref}")   # rereview.diff
-                # an empty diff runs no leg; the verdict says so and the stamp still moves
+                # a diff with no "diff --" line runs no leg; the verdict says so and the stamp still moves
         else:
             pass          # 9d · commit missing, left the history, or verdict missing:
                           #      full review; the verdict names the cause; posted findings are never raised again
@@ -344,7 +344,7 @@ flowchart TD
   n9c{"9c. REVIEWED equals the stamp, no write pending?"}
   n9d["9d. Full first review. The verdict names the cause: reviewed commit missing,<br/>stamp left the history (whole branch listed unreviewed),<br/>verdict file missing, or the run's goal (intent digest) changed.<br/>Posted findings are never raised again"]:::state
   n9e(["9e. Intent unchanged: print head SHA already reviewed.<br/>Run no leg, post no second guide, and stop"]):::gate
-  n9f["9f. Re-review: write RUN_DIR/rereview.diff<br/>(git log -p --cc --reverse stamp..REVIEWED --not BASE_REF).<br/>Legs review only that diff: any finding inside it, an Important bug<br/>outside it marked outside the new diff, no Recommended or Nit outside.<br/>Findings already in the previous verdict or posted are not raised again;<br/>a still-present one is reported once as not fixed.<br/>An empty diff runs no leg, and the stamp still moves"]:::state
+  n9f["9f. Re-review: write RUN_DIR/rereview.diff<br/>(git log -p --cc --reverse stamp..REVIEWED --not BASE_REF).<br/>Legs review only that diff: any finding inside it, an Important bug<br/>outside it marked outside the new diff, no Recommended or Nit outside.<br/>Findings already in the previous verdict or posted are not raised again;<br/>a still-present one is reported once as not fixed.<br/>A diff with no line starting "diff --" runs no leg, and the stamp still moves"]:::state
   n10["10. Run export-open-scouts.py with the session id and<br/>RUN_DIR/open-scouts.md; it prints the count of<br/>pending Scout tasks in the TaskList"]:::hook
   n10a{"10a. Export exited non-zero?"}
   n10b["10b. Do not dispatch the scout leg;<br/>the report reads scout leg: FAIL (export exited rc: its stderr)"]

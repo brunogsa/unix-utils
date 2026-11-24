@@ -49,7 +49,7 @@ The new diff is what `git log -p --cc --reverse <stamp>..<REVIEWED> --not <BASE_
 
   - So the diff holds the fix commits' changes and the conflict edits, never the base branch's own changes.
 
-- An empty `rereview.diff` means only base merges landed since the stamp.
+- A `rereview.diff` with no `diff --` line means only base merges landed since the stamp.
   - Run no leg, and write the verdict saying the new diff is empty.
 
   - Let §6.2 write the stamp with `<REVIEWED>` as its commit.
