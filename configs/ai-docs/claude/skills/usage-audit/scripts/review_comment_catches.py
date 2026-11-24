@@ -66,17 +66,36 @@ def count_invalid_suggestions(findings):
     return invalid_by_skill
 
 
+def one_per_bug(escaping):
+    """Keep the first escaping comment of each bug.
+
+    Two comments carrying an equal proof key (finding_id,
+    catch_position) report the same bug. A comment with no
+    finding_id names no bug, so it stays on its own."""
+    seen_keys = set()
+    kept = []
+    for comment in escaping:
+        if comment.get("finding_id") is None:
+            kept.append(comment)
+            continue
+        key = (comment["finding_id"], comment.get("catch_position"))
+        if key not in seen_keys:
+            seen_keys.add(key)
+            kept.append(comment)
+    return kept
+
+
 def count_comment_catches(comments, runs, merged_at):
     """Escapes among a PR's human comments, with each one's URL.
 
     Each comment is a catch dict (see review_session_catches)
     plus its url. An agent judges the fields; this function
     only counts a comment posted after a run said done and
-    before the merge. pointers lists the url of every escape,
-    in comment order."""
-    escaping = [
+    before the merge, once per bug. pointers lists the url of
+    every escape, in comment order."""
+    escaping = one_per_bug([
         comment for comment in comments
-        if is_escaping_comment(comment, runs, merged_at)]
+        if is_escaping_comment(comment, runs, merged_at)])
     return {
         "escapes": len(escaping),
         "pointers": [comment["url"] for comment in escaping],

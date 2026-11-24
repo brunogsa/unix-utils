@@ -250,6 +250,26 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(
             counts["pointers"], [null_id_drops_the_record["url"]])
 
+    def test_should_count_one_escape_when_two_comments_report_the_same_bug(self):
+        teammate_reports_null_id = comment(
+            "https://github.com/example/repo/pull/12#discussion_r20",
+            "2026-11-10T14:20:00Z", finding_id="finding-1",
+            catch_position=1)
+        developer_reports_null_id = comment(
+            "https://github.com/example/repo/pull/12#discussion_r21",
+            "2026-11-10T14:30:00Z", author_kind="developer",
+            finding_id="finding-1", catch_position=1)
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+
+        counts = review_comment_catches.count_comment_catches(
+            [teammate_reports_null_id, developer_reports_null_id],
+            [review_said_done], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 1)
+        self.assertEqual(
+            counts["pointers"], [teammate_reports_null_id["url"]])
+
 
 if __name__ == "__main__":
     unittest.main()
