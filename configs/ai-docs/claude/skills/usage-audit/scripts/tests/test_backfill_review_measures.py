@@ -294,7 +294,7 @@ class FootedReviewRunsTest(BackfillFixture):
 
         read_paths = []
         wrapped = backfill.read_footed_review_runs(
-            readers, github_runner(reviews, inline, read_paths))
+            readers, github_runner(reviews, inline, read_paths), capture)
         runs = wrapped.runs_for_pr(pr=pr)
 
         def submitted_run(review_id):

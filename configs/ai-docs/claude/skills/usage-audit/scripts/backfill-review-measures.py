@@ -76,13 +76,12 @@ def read_recent_merges(readers, now):
         is_counted_pr=is_merged_since_floor)
 
 
-def footed_review_runs(*, pr, runner, known_review_ids):
+def footed_review_runs(*, capture, pr, runner, known_review_ids):
     """One pr-review run per submitted review of the PR with an
     inline comment carrying the pr-review footer, skipping the
     reviews whose id is in known_review_ids. A run has no
     transcript, so it starts and ends when the review was
     submitted."""
-    capture = load_capture_module()
     pull_path = f"repos/{capture.owner_and_repo_of(pr)}/pulls/{pr['number']}"
     comment_pages = capture.read_github_pages(
         runner=runner, path=f"{pull_path}/comments", params={})
@@ -105,7 +104,7 @@ def footed_review_runs(*, pr, runner, known_review_ids):
     return runs
 
 
-def read_footed_review_runs(readers, runner):
+def read_footed_review_runs(readers, runner, capture):
     """readers whose runs_for_pr also answers a pr-review run
     for each submitted review whose inline comment carries the
     footer, which the transcripts never saw."""
@@ -113,7 +112,8 @@ def read_footed_review_runs(readers, runner):
         runs = readers.runs_for_pr(pr=pr)
         known_review_ids = {run.review_id for run in runs}
         return runs + footed_review_runs(
-            pr=pr, runner=runner, known_review_ids=known_review_ids)
+            capture=capture, pr=pr, runner=runner,
+            known_review_ids=known_review_ids)
 
     return readers._replace(runs_for_pr=runs_with_footed_reviews)
 
@@ -136,7 +136,7 @@ def main(*, stores=None, readers=None, repos_path=None,
         readers=read_footed_review_runs(
             read_recent_merges(
                 read_every_transcript(readers, transcript_reads), now),
-            runner))
+            runner, capture))
     if exit_code == 0 and transcript_reads:
         run_values = review_runs.read_run_values(
             Path(stores.run_values_folder) / review_runs.RUN_VALUES_FILE_NAME)
