@@ -56,7 +56,7 @@ def _git(repo, *args):
 
 
 def _changed_files(repo, base, head):
-    output = _git(repo, "diff", "--name-only", base, head)
+    output = _git(repo, "diff", "--name-only", f"{base}...{head}")
     return set(output.splitlines())
 
 

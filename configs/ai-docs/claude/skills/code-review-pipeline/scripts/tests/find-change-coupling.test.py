@@ -117,3 +117,21 @@ def test_should_say_so_in_its_output_and_never_pass_silently_if_the_repo_has_no_
 
     assert result.returncode == 3
     assert "no usable git history" in result.stdout
+
+
+def test_should_raise_a_finding_for_a_partner_the_base_branch_changed_after_this_branch_forked_from_it(tmp_path):
+    repo = _repo_with_co_changed_pair(tmp_path)
+    _git(repo, "checkout", "-q", "-b", "feature")
+    _commit(repo, [PRICES], 5)
+    _git(repo, "checkout", "-q", "main")
+    _commit(repo, [PRICES_SCHEMA], 6)
+
+    result = _run(repo, "main", "feature")
+
+    assert result.returncode == 0, result.stderr
+    finding_lines = [
+        line for line in result.stdout.splitlines()
+        if PRICES_SCHEMA in line
+    ]
+    assert len(finding_lines) == 1
+    assert PRICES in finding_lines[0]
