@@ -70,7 +70,9 @@ def _non_blank_lines(chunk):
 
 
 def _files_per_past_commit(repo, base):
-    output = _git(repo, "log", "--name-only", "--format=%x1e", base)
+    output = _git(
+        repo, "log", "--name-only", f"--format=tformat:{COMMIT_SEPARATOR}", base
+    )
     chunks = output.split(COMMIT_SEPARATOR)[1:]
     return [_non_blank_lines(chunk) for chunk in chunks]
 
