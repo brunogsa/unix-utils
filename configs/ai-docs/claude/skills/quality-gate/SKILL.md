@@ -187,6 +187,8 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 
   - Exit 3 means the repo has no usable git history. Report it as `change-coupling leg: no usable git history`, never as a clean pass.
 
+  - Exit 2, or any exit other than 0 and 3, is a failed leg: report `change-coupling leg: FAIL (<stderr>)`, never as a clean pass.
+
 - `agent(subAgent=code-reviewer, title=CLAUDE.md compliance check)` - follows [`claude-md-compliance-leg.md`](../code-review-pipeline/references/claude-md-compliance-leg.md), with `<RUN_DIR>` and `<BASE_REF>` pushed in.
   - Its findings are judged and applied like the other legs' findings, except `[Pre-Existing]` ones.
 
