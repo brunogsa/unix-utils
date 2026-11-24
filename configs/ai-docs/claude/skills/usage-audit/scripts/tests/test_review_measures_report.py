@@ -29,6 +29,8 @@ report = _load_report()
 
 PR_ID = "pr-3f9a1c"
 MERGED_AT = "2026-03-02T15:00:00Z"
+RUN_END = "2026-03-02T10:00:00Z"
+CHANGE_DATE = "2026-12-01"
 CAPS = {
     "auto-review": {"developer_minutes": 30, "harness_minutes": 60, "money_usd": 8},
 }
@@ -45,6 +47,8 @@ def _record(runs, **overrides):
         runs=runs,
     )
     fields.update(overrides)
+    if "skill_escapes" not in fields:
+        fields["skill_escapes"] = {"auto-review": [RUN_END] * fields["escapes"]}
     return report.PrRecord(**fields)
 
 
@@ -53,12 +57,14 @@ def _run(
     developer_minutes: float = 18,
     harness_minutes: float = 41,
     money_usd: float = 6.10,
+    ended_at: str = RUN_END,
 ):
     return report.SkillRun(
         skill=skill,
         developer_minutes=developer_minutes,
         harness_minutes=harness_minutes,
         money_usd=money_usd,
+        ended_at=ended_at,
     )
 
 
@@ -165,6 +171,59 @@ class EscapeRateTest(unittest.TestCase):
 
     def test_should_show_n_a_when_no_pr_is_linked_to_a_run_of_the_skill(self):
         self.assertIn("auto-review: 0/0 (n/a)", self._rate_text([]))
+
+
+class ChangeDateSplitTest(unittest.TestCase):
+    BEFORE_END = "2026-11-15T12:00:00Z"
+    AFTER_END = "2026-12-10T12:00:00Z"
+
+    # Ends at 01:00 UTC on 2026-12-01, so it is after.
+    OFFSET_END = "2026-11-30T22:00:00-03:00"
+
+    def _records(self, minutes_and_ends, escape_count):
+        records = []
+        for i, (minutes, ended_at) in enumerate(minutes_and_ends):
+            escaped = [ended_at] if i < escape_count else []
+            records.append(
+                _record(
+                    [_run(developer_minutes=minutes, ended_at=ended_at)],
+                    pr_id=f"pr-{ended_at}-{i}",
+                    escapes=len(escaped),
+                    skill_escapes={"auto-review": escaped},
+                )
+            )
+        return records
+
+    def test_should_split_each_review_skills_prs_by_the_end_date_of_the_run_that_decides_each_catchs_side_and_show_the_escape_rate_and_each_capped_measures_50th_and_90th_percentiles_before_and_after_that_date_when_the_report_is_given_a_reviewer_change_date(self):
+        before = [(10, self.BEFORE_END)] * 20 + [(25, self.BEFORE_END)] * 10
+        after = (
+            [(5, self.AFTER_END)] * 14
+            + [(5, self.OFFSET_END)]
+            + [(20, self.AFTER_END)] * 10
+        )
+        records = self._records(before, 10) + self._records(after, 3)
+
+        text = report.render_report(records, CAPS, change_date=CHANGE_DATE)
+
+        before_line = next(
+            line for line in text.splitlines() if "before 2026-12-01" in line
+        )
+        after_line = next(
+            line for line in text.splitlines() if "on or after 2026-12-01" in line
+        )
+        self.assertIn("escape rate 10/30 (33%)", before_line)
+        self.assertIn("developer minutes p50 10, p90 25 (cap 30)", before_line)
+        self.assertIn("escape rate 3/25 (12%)", after_line)
+        self.assertIn("developer minutes p50 5, p90 20 (cap 30)", after_line)
+
+    def test_should_show_n_a_for_a_period_with_no_pr_linked_to_a_run_of_the_skill(self):
+        records = self._records([(10, self.BEFORE_END)], 0)
+
+        text = report.render_report(records, CAPS, change_date=CHANGE_DATE)
+
+        self.assertIn(
+            "auto-review on or after 2026-12-01: escape rate 0/0 (n/a)", text
+        )
 
 
 if __name__ == "__main__":

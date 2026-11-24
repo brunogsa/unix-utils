@@ -8,10 +8,21 @@ Record shape (any field may be None, and None renders as
 "unavailable", never 0):
 - PrRecord: pr_id (opaque id), merged_at, escapes,
   style_suggestions, invalid_suggestions, unreviewed_code_bugs,
-  runs (a list of SkillRun).
+  runs (a list of SkillRun), skill_escapes.
+- skill_escapes: {skill: [end of the run that decides each
+  escape]}, one entry per escape. None renders the rates
+  as "unavailable".
 - SkillRun: skill, developer_minutes, harness_minutes,
-  money_usd. Minutes are floats (seconds as a fraction), so
-  a run of 30:01 is 30 + 1/60.
+  money_usd, ended_at. Minutes are floats (seconds as a
+  fraction), so a run of 30:01 is 30 + 1/60.
+- ended_at and the change date are ISO strings or datetimes,
+  read as UTC (a naive value is UTC).
+
+Escape rate: escapes over PRs with a linked run of the skill,
+a whole percent rounded half up. With a change date, a run's
+end picks the period, never the PR's merge date. Percentiles
+use the nearest-rank method: the value at rank ceil(p*n/100)
+of the sorted values, with no dependency.
 - pointers: {id: {"id": ..., "pr_url": ...}} as read by
   learning_store.read_pointers, or None for a missing file. The
   record carries no comment link, so none is rendered.
@@ -22,6 +33,7 @@ Caps: {skill: {"developer_minutes": n, "harness_minutes": n,
 
 import math
 from collections import namedtuple
+from datetime import datetime, timezone
 
 PrRecord = namedtuple(
     "PrRecord",
@@ -33,12 +45,21 @@ PrRecord = namedtuple(
         "invalid_suggestions",
         "unreviewed_code_bugs",
         "runs",
+        "skill_escapes",
     ],
+    defaults=[None],
 )
 
 SkillRun = namedtuple(
     "SkillRun",
-    ["skill", "developer_minutes", "harness_minutes", "money_usd"],
+    [
+        "skill",
+        "developer_minutes",
+        "harness_minutes",
+        "money_usd",
+        "ended_at",
+    ],
+    defaults=[None],
 )
 
 UNAVAILABLE = "unavailable"
@@ -58,6 +79,8 @@ MINUTE_FIELDS = {"developer_minutes", "harness_minutes"}
 # Minutes are rounded to this many decimals before the
 # ceiling, so float addition noise never adds a minute.
 FLOAT_NOISE_DIGITS = 6
+
+PERCENTILES = (50, 90)
 
 COUNT_MEASURES = [
     ("escapes", "escapes"),
@@ -174,23 +197,131 @@ def _review_skills(records, caps):
     return skills
 
 
-def _rate_line(skill, records):
-    linked = [
+def _utc(value):
+    """Read an ISO string or datetime as UTC (naive is UTC)."""
+    moment = (
+        datetime.fromisoformat(value) if isinstance(value, str) else value
+    )
+    if moment.tzinfo is None:
+        return moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
+def _escape_ends(records, skill):
+    """Deciding-run end per escape; None if one is absent."""
+    if any(record.skill_escapes is None for record in records):
+        return None
+    return [
+        _utc(end)
+        for record in records
+        for end in record.skill_escapes.get(skill, [])
+    ]
+
+
+def _linked_records(records, skill):
+    return [
         record
         for record in records
         if any(run.skill == skill for run in record.runs)
     ]
-    escapes = _sum_or_none([record.escapes for record in linked])
-    if escapes is None:
+
+
+def _rate_line(skill, records):
+    linked = _linked_records(records, skill)
+    ends = _escape_ends(linked, skill)
+    if ends is None:
         return f"escape rate {skill}: {UNAVAILABLE}"
-    return f"escape rate {skill}: {_rate_text(escapes, len(linked))}"
+    return f"escape rate {skill}: {_rate_text(len(ends), len(linked))}"
 
 
-def render_report(records, caps, pointers=None):
-    """Return the report text: one block per PR, then rates."""
+def _run_end(run):
+    return None if run.ended_at is None else _utc(run.ended_at)
+
+
+def _period_runs(records, skill, in_period):
+    return [
+        run
+        for record in records
+        for run in record.runs
+        if run.skill == skill
+        and _run_end(run) is not None
+        and in_period(_run_end(run))
+    ]
+
+
+def _percentile(values, percent):
+    """Nearest-rank percentile: value at rank ceil(p*n/100)."""
+    rank = -(-percent * len(values) // 100)
+    return sorted(values)[rank - 1]
+
+
+def _percentiles_text(measure, runs, cap):
+    field, label, value_format, cap_format = measure
+    values = [
+        getattr(run, field) for run in runs if getattr(run, field) is not None
+    ]
+    if not values:
+        return f"{label} {UNAVAILABLE}"
+    p50, p90 = (
+        value_format.format(_shown_value(field, _percentile(values, percent)))
+        for percent in PERCENTILES
+    )
+    cap_text = "no cap" if cap is None else f"cap {cap_format.format(cap)}"
+    return f"{label} p50 {p50}, p90 {p90} ({cap_text})"
+
+
+def _period_line(skill, name, records, run_caps, in_period):
+    runs = _period_runs(records, skill, in_period)
+
+    # A run's end picks the period, never the PR's merge date.
+    linked = [
+        record
+        for record in records
+        if _period_runs([record], skill, in_period)
+    ]
+    ends = _escape_ends(records, skill)
+    if ends is None:
+        rate = UNAVAILABLE
+    else:
+        rate = _rate_text(sum(in_period(end) for end in ends), len(linked))
+    parts = [f"escape rate {rate}"] + [
+        _percentiles_text(measure, runs, run_caps.get(measure[0]))
+        for measure in CAPPED_MEASURES
+    ]
+    return f"{skill} {name}: " + ", ".join(parts)
+
+
+def _period_lines(skill, records, run_caps, change_date):
+    boundary = _utc(change_date)
+    day = boundary.strftime("%Y-%m-%d")
+    return [
+        _period_line(
+            skill, f"before {day}", records, run_caps, lambda end: end < boundary
+        ),
+        _period_line(
+            skill,
+            f"on or after {day}",
+            records,
+            run_caps,
+            lambda end: end >= boundary,
+        ),
+    ]
+
+
+def render_report(records, caps, pointers=None, change_date=None):
+    """Return the report text: one block per PR, then rates.
+
+    With a change_date, each skill also gets a before and an
+    on-or-after line, split by the end of the run that decides
+    each catch's side.
+    """
     lines = []
     for record in records:
         lines.extend(_pr_lines(record, caps, pointers))
     for skill in _review_skills(records, caps):
         lines.append(_rate_line(skill, records))
+        if change_date is not None:
+            lines.extend(
+                _period_lines(skill, records, caps.get(skill, {}), change_date)
+            )
     return "\n".join(lines) + "\n"
