@@ -87,6 +87,8 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 - `agent(subAgent=pr-writer, title=Compose ideal PR description)` in the background, waiting for it - step 3 reads the file it writes.
   - Give it the changes digest, the resolved spec/plan paths, the manual-evidence path and ticket ID (each "none" when unresolved), the appendix section list, the output path `./pr_<slug>_pr<N>.ideal.md`, and any resolved `<parent>`.
 
+  - Also give it the stored risk tier, which the `--risk` gate checks.
+
   - It loads this skill and `doc-standards` itself, runs the extractors, and runs all four gates before returning - none of that belongs in the dispatch prompt.
 
 **All four gates belong to the agent - never re-run them here, and never hand-fix its prose.**

@@ -27,6 +27,8 @@ The caller gives you an INPUT naming the output path to write, plus:
 
   - None resolved → the Evidences section carries the automated-coverage line only. Your own recollection of a manual scenario is never a source; only that artifact is.
 
+- The stored risk tier, as Low, Medium or High, read as the `review-risk` skill defines; High when none is stored.
+
 - The resolved ticket ID, or "none".
 - The appendix section titles to extract.
 - The resolved `<parent>` on a stacked run.
@@ -78,13 +80,17 @@ The format has to stay stable, because the page-fit script can only hold a secti
    ```bash
    ~/.claude/skills/doc-standards/scripts/check-density.sh <file>
    ~/.claude/skills/create-pr/scripts/check-pr-page-fit.py <file>
-   ~/.claude/skills/create-pr/scripts/check-pr-evidence.sh <file>
+   ~/.claude/skills/create-pr/scripts/check-pr-evidence.sh --risk <stored tier> [--evidence-file <evidence path>] [--flow-order "<riskiest flow>,<next flow>,..."] <file>
    ~/.claude/skills/create-pr/scripts/check-pr-mermaid.sh <file>
    ```
 
+   Pass `--evidence-file` only when a manual-evidence artifact resolved, and `--flow-order` only when the body lists manual scenarios, riskiest flow first.
+
+   Never pass `--ci-badges`: no PR exists yet, so no CI badge does either.
+
    Mermaid exit 0 passes; exit 3 means a diagram does not render, with mmdc's parse error on stderr; exit 4 means `mmdc` is not installed - stop and return that as a blocking caveat, never skip the gate.
 
-   Evidence exit 0 passes; exit 2 means an artifact is present but a scenario lacks a date; exit 3 means a scenario has no artifact behind it, or a `#scenario-N` link dangles.
+   Evidence exit 0 passes; exit 2 means an artifact is present but a scenario lacks a date; exit 3 means a scenario has no artifact behind it, a `#scenario-N` link dangles, or an option check failed (the risk block, a pasted evidence block, or the flow order).
 
    Page-fit exit 0 and exit 2 both mean it fits - exit 2 only adds that under a fifth of the page is left. Exit 3 is the one failing outcome.
    Read the per-section breakdown on every outcome anyway and hold every section to its own budget.

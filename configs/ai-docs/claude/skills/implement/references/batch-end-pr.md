@@ -84,6 +84,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
   - On a refresh of an existing PR, refresh `## Unreviewed commits` as `create-pr/references/post-push-changes.md` defines it.
 
   - The same refresh drops a checker's pasted output once CI's badge for it finished, per `create-pr/references/risk-and-evidence-rendering.md`.
+    - Have it write the badges file from `gh pr checks` and run `check-pr-evidence.sh --ci-badges <that file>` on the refreshed body, as that file says.
 
   - Put completed Scout / repo-green fix-loop (§8.3) commits under an **"Unexpected extras"** section in the PR body.
   - Pass §1.2's ticket ID or "none" ([`ticket-id.md`](../../create-pr/references/ticket-id.md)); the subagent cannot ask.
