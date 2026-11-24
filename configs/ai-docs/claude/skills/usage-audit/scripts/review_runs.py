@@ -181,14 +181,6 @@ def read_run_values(path):
     return json.loads(text) if text else {}
 
 
-def judged_end(run):
-    """The judged end the caller passes, never past leg_end: the
-    time the invoking skill took over again, when a non-review
-    skill ran this review skill."""
-    leg_end = run.get("leg_end")
-    return run["end"] if leg_end is None else min(run["end"], leg_end)
-
-
 def capture_run_values(folder, pr_url, runs):
     """Save the end and minutes of each run with a readable
     transcript.
@@ -206,7 +198,7 @@ def capture_run_values(folder, pr_url, runs):
         if not transcript.exists():
             continue
         marked_run = find_run(transcript, run["skill"])
-        end = marked_run.end if marked_run.done_marker_found else judged_end(run)
+        end = marked_run.end if marked_run.done_marker_found else run["end"]
         minutes = run_minutes(transcript, run["start"], end)
         pr_runs[f"{transcript.name}:{run['skill']}"] = {
             "skill": run["skill"],

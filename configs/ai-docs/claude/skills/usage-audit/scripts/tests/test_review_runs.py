@@ -436,8 +436,8 @@ class JudgedEndFlaggedTest(unittest.TestCase):
         self.assertEqual(35, saved_run["harness_minutes"])
 
 
-class JudgedEndWithinLegTest(unittest.TestCase):
-    def test_should_judge_its_end_within_that_leg_never_past_the_invoking_skills_next_step_if_a_review_skill_run_by_a_non_review_skill_lacks_the_done_marker(self):
+class JudgedEndWithoutLegClampTest(unittest.TestCase):
+    def test_should_judge_its_end_at_the_end_the_caller_passes_even_if_the_run_carries_an_earlier_leg_end_when_a_review_skill_run_by_a_non_review_skill_lacks_the_done_marker(self):
         with tempfile.TemporaryDirectory() as folder:
             transcript = write_transcript(folder, "session.jsonl", [
                 user_message("09:50", "/implement"),
@@ -451,8 +451,8 @@ class JudgedEndWithinLegTest(unittest.TestCase):
                 "leg_end": parse_ts(at("10:30"))}])
             [saved_run] = review_runs.pr_record(folder, PR_URL)
         self.assertTrue(saved_run["no_done_marker"])
-        self.assertEqual(parse_ts(at("10:30")), saved_run["end"])
-        self.assertEqual(30, saved_run["harness_minutes"])
+        self.assertEqual(parse_ts(at("11:20")), saved_run["end"])
+        self.assertEqual(80, saved_run["harness_minutes"])
 
 
 if __name__ == "__main__":
