@@ -44,7 +44,8 @@ It also needs the pipeline's reads - diff, rubrics, standards - kept out of its 
 - `Base ref` (local only; a branch name, commit SHA, or `HEAD~N` - defaults to the repo's detected default branch)
 - `Language`: `Portuguese (Brazil)` (github) or `English` (local)
 - `Session id` (optional): the calling main session's id; Wave 1's metrics run passes it as `--session-id`, and absent means run without it.
-- No run count and no concern text.
+- `Focus` (optional): concern text steering every lens; absent means no focus. State in the Wave 6 summary whether any changed file matched it.
+- No run count.
   - `/quality-gate` repeats this pipeline itself, each run a separate invocation.
 
 - `Metrics` (local only, optional): `on` or `off`; absent reads as `off`. `on` makes Wave 1 run `measure-quality-metrics.py`.

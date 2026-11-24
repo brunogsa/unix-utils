@@ -27,6 +27,21 @@ Read this when `--issue` or `--runs` is passed, when a flag is not one `SKILL.md
 
 The branch's risk tier comes from the `review-risk` skill, the one tier source. Rate with it over the whole branch diff and any concern text the developer passed, and add the line `Tier: <Low|Medium|High>` to `stamp.md`, the rating `review-risk` returned for `<REVIEWED>`, and write it in the §6.2 description refresh too. Never invent a tier here.
 
+## Concern text
+
+The `review-risk` skill's "Concern text" section owns how concern text is trimmed and when it counts as none; apply it as written.
+
+- Push the trimmed concern text into every leg as its `Focus` input: `refactor`, each `auto-review` run, `test-sdd`, `scout`, `metrics`, `claude-md-compliance` and `verification-evidence`.
+  - A leg steered by it still reviews the whole diff; the focus decides what it looks at first, never what it skips.
+
+- With no concern text, push no `Focus` to any leg.
+  - Why: a blank focus would read to a leg as a concern to chase.
+
+- `auto-review` forwards `Focus` to `code-review-pipeline`, which hands it to every lens it runs.
+
+- When every `auto-review` run reports that no changed file matched the focus, add the line `Concern: no changed file matched` to `stamp.md`.
+  - The legs still ran with the focus, so a concern that matches nothing steers them all the same.
+
 ## Run count by tier
 
 The defect-hunting legs are the eight lens legs (correctness and security among them) plus bug hunt, all run by the `auto-review` leg. They run N times, and every other leg runs once per review.

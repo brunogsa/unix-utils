@@ -106,6 +106,8 @@ The code-review-pipeline expects these inputs:
 - **Session id:** your own session id, or the `<SESSION_ID>` a dispatch pushed into you.
   - Why: the metrics tool map is keyed by the main session's id, and the pipeline's subagent has another.
 
+- **Focus:** the `Focus` a dispatch pushed into you, passed on unchanged; none when absent.
+
 - **Metrics:** `on` when `--metrics` was passed, otherwise `off`.
 
 - **Spec/plan files for `{pr_context}`:** `<SPEC_PLAN_PATHS>` (resolved above)

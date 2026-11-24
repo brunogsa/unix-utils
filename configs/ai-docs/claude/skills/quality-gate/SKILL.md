@@ -118,6 +118,8 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 
 **Each leg performs its skill's reviewer role itself and never spawns a nested reviewer.** Carve-out: the auto-review leg's `code-review-pipeline` run may spawn its own lens agents (`agents/code-reviewer.md`).
 
+Push the developer's concern text into every leg as its focus, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Concern text".
+
 Tell each leg this, since its skill describes dispatching a reviewer. The rationale for this, the multi-match rule in §2 and why main assembles in §4.1 is in [`references/dispatch-and-apply-rationale.md`](references/dispatch-and-apply-rationale.md).
 
 What to tell each leg about writes, the report-only hook and the `/tmp` half: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "What to tell each leg about writes".
