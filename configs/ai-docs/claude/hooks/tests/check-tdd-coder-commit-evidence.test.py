@@ -1422,6 +1422,37 @@ class TestScriptRunByAnotherProgram:
 
         assert check_commit(tmp_path, command=command) is None
 
+    # The shell drops a redirect before running the command, so
+    # the word after its target is still the program.
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "ls | xargs 2>/dev/null ./release.sh",
+            "ls | xargs 2>&1 ./release.sh",
+            "ls | xargs > out ./release.sh",
+            "find . -exec 2>/dev/null ./release.sh \\;",
+            "rg --pre 2>/dev/null ./release.sh pattern src",
+            "rg --pre >/dev/null ./release.sh pattern src",
+        ],
+        ids=[
+            "xargs-fd-redirect",
+            "xargs-fd-duplication",
+            "xargs-stdout-redirect",
+            "find-exec-fd-redirect",
+            "rg-preprocessor-fd-redirect",
+            "rg-preprocessor-stdout-redirect",
+        ],
+    )
+    def test_should_deny_a_program_that_runs_a_committing_script_named_after_a_redirect(
+        self, tmp_path, release_script, command
+    ):
+        possible_commit_reason(tmp_path, command)
+
+    def test_should_let_xargs_through_after_a_redirect_when_the_script_names_no_commit(self, tmp_path):
+        (tmp_path / "lint.sh").write_text("#!/bin/sh\necho done\n", encoding="utf-8")
+
+        assert check_commit(tmp_path, command="ls | xargs 2>/dev/null ./lint.sh") is None
+
 
 class TestHookCrash:
     def test_should_deny_a_commit_when_the_hook_crashes(self, tmp_path):

@@ -845,11 +845,30 @@ def get_interpreter_scripts(words: list[str], positions: set[int]) -> list[objec
     return [script for script in scripts if script is not None]
 
 
+def get_redirect_width(words: list[str], index: int) -> int:
+    # The shell words split 2>/dev/null into 2, > and
+    # /dev/null, so a digits-only word right before a redirect
+    # is its fd. 0 marks a word that starts no redirect.
+    word = words[index]
+    if is_redirect(word):
+        return 2
+    is_fd = word.isdigit() and index + 1 < len(words) and is_redirect(words[index + 1])
+    return 3 if is_fd else 0
+
+
+def get_word_after_redirects(words: list[str], index: int) -> str | None:
+    # The shell drops redirects before the command runs, so the
+    # word after them is the one the command reads.
+    index += 1
+    while index < len(words) and (width := get_redirect_width(words, index)):
+        index += width
+    return words[index] if index < len(words) else None
+
+
 def get_find_program(words: list[str], index: int) -> object:
-    following = words[index + 1 : index + 2]
-    if not following or is_command_end(following[0]):
+    program = get_word_after_redirects(words, index)
+    if program is None or is_command_end(program):
         return UNRESOLVED_PROGRAM
-    program = following[0]
     is_unplaced = words[index] in FIND_DIR_ACTIONS and "/" in program and not program.startswith("/")
     return UNRESOLVED_PROGRAM if is_unplaced else program
 
@@ -858,8 +877,8 @@ def get_rg_program(words: list[str], index: int) -> object:
     word = words[index]
     if "=" in word:
         return word.split("=", 1)[1]
-    following = words[index + 1 : index + 2]
-    return following[0] if following and not is_command_end(following[0]) else UNRESOLVED_PROGRAM
+    program = get_word_after_redirects(words, index)
+    return program if program is not None and not is_command_end(program) else UNRESOLVED_PROGRAM
 
 
 def get_xargs_long_option_width(word: str) -> int | None:
@@ -887,8 +906,9 @@ def get_xargs_program(arguments: list[str]) -> object:
     while index < len(arguments):
         word = arguments[index]
         width = get_xargs_option_width(word) if word.startswith("-") else 0
-        if is_redirect(word):
-            index += 2
+        redirect_width = get_redirect_width(arguments, index)
+        if redirect_width:
+            index += redirect_width
         elif width is None:
             return UNRESOLVED_PROGRAM
         elif width:
