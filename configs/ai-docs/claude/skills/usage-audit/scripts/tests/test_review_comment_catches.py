@@ -461,6 +461,29 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(merged_at_1600["escapes"], 0)
         self.assertEqual(merged_at_1500_submitted_at_1700["no_review_run"], 1)
 
+    def test_should_judge_the_submit_status_as_of_the_merge_when_the_first_capture_after_a_PR_s_merge_also_sees_a_later_submit_of_its_pr_review_review(self):
+        review_with_done_marker_at_0920 = review_runs.Run(
+            parse_ts("2026-11-12T09:00:00Z"), parse_ts("2026-11-12T09:20:00Z"),
+            True, parse_ts("2026-11-12T09:20:00Z"))
+        retry_resends_accepted_order = comment(
+            "https://github.com/example/repo/pull/162#issuecomment-62",
+            "2026-11-12T11:00:00Z", author_kind="developer",
+            matches_ai_finding=False)
+
+        first_capture_after_the_merge = (
+            review_comment_catches.settle_unsubmitted_run_comments(
+                [retry_resends_accepted_order],
+                review_with_done_marker_at_0920, [],
+                {"state": "merged",
+                 "merged_at": parse_ts("2026-11-12T15:00:00Z"),
+                 "submitted_at": parse_ts("2026-11-12T17:00:00Z")}))
+
+        self.assertEqual(first_capture_after_the_merge["no_review_run"], 1)
+        self.assertEqual(first_capture_after_the_merge["escapes"], 0)
+        self.assertEqual(first_capture_after_the_merge["pointers"], [])
+        self.assertFalse(
+            first_capture_after_the_merge["pr_review_in_denominator"])
+
 
 if __name__ == "__main__":
     unittest.main()
