@@ -55,7 +55,6 @@ def test_usage_audit_gets_the_dollar_cap_from_the_skill_frontmatter(tmp_path):
     caps = reader.collect_caps([tmp_path])
 
     assert caps["auto-review"]["caps"] == {"cap-usd": 8}
-    assert 9.20 > caps["auto-review"]["caps"]["cap-usd"]
     assert caps["brainstorm-why"]["caps"] == {}
 
 
