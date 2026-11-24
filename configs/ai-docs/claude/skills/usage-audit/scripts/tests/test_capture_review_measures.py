@@ -21,6 +21,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
+from urllib.parse import parse_qs, urlparse
 
 SCRIPTS = Path(__file__).parent.parent
 REPO_ROOT = SCRIPTS.parents[5]
@@ -902,6 +903,165 @@ class CaptureRunnerTest(unittest.TestCase):
             input="".join(f"{path}\n" for path in checked_paths),
             capture_output=True, text=True, check=False)
         self.assertEqual(checked_paths, sorted(check_ignore.stdout.splitlines()))
+
+
+DEVELOPER_LOGIN = "dev-login"
+HEAD_BRANCH = "feature/retry-queue"
+MERGED_AT_TEXT = "2026-11-23T16:00:00Z"
+GITHUB_PAGE_SIZE = 100
+
+
+class FakeGitHubApi:
+    """The injected runner: answers each GitHub path from a
+    table keyed by (path without query, page number), and
+    records every path it was asked. A path with no table
+    entry answers 404."""
+
+    def __init__(self, answers):
+        self.answers = answers
+        self.paths = []
+
+    def __call__(self, path):
+        self.paths.append(path)
+        parsed = urlparse(path)
+        page = int(parse_qs(parsed.query).get("page", ["1"])[0])
+        key = (f"/{parsed.path.lstrip('/')}", page)
+        return self.answers.get(key, (404, {"message": "Not Found"}))
+
+    def query_of(self, index):
+        return parse_qs(urlparse(self.paths[index]).query)
+
+
+def merged_pull(number):
+    return {"number": number, "merged_at": MERGED_AT_TEXT, "merge_commit_sha": MERGED_SHA,
+            "state": "closed", "head": {"ref": HEAD_BRANCH}}
+
+
+def search_item(number):
+    return {"number": number, "html_url": pr_url(number)}
+
+
+class GitHubSearchReaderTest(unittest.TestCase):
+    def readers_over(self, answers):
+        api = FakeGitHubApi(answers)
+        return api, capture.github_readers(runner=api, login=DEVELOPER_LOGIN)
+
+    def test_should_search_once_per_repo_for_PRs_the_developer_is_involved_in_updated_since_the_checkpoint(self):
+        api, readers = self.readers_over({
+            ("/search/issues", 1): (200, {"items": [search_item(7)]}),
+            (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7))})
+
+        found = readers.search_prs(repo=REPO, since=NOW - timedelta(days=4))
+
+        self.assertEqual(1, len([path for path in api.paths if "search/issues" in path]))
+        self.assertEqual(
+            [f"repo:{REPO} is:pr involves:{DEVELOPER_LOGIN} updated:>=2026-11-20T12:00:00Z"],
+            api.query_of(0)["q"])
+        self.assertEqual([str(GITHUB_PAGE_SIZE)], api.query_of(0)["per_page"])
+        self.assertEqual([pr_url(7)], [pr["url"] for pr in found])
+
+    def test_should_leave_out_the_updated_qualifier_when_the_source_has_no_checkpoint(self):
+        api, readers = self.readers_over({("/search/issues", 1): (200, {"items": []})})
+
+        readers.search_prs(repo=REPO, since=None)
+
+        self.assertEqual(
+            [f"repo:{REPO} is:pr involves:{DEVELOPER_LOGIN}"], api.query_of(0)["q"])
+
+    def test_should_follow_search_pages_until_one_returns_fewer_than_100_items(self):
+        full_page = [search_item(number) for number in range(1, GITHUB_PAGE_SIZE + 1)]
+        last_page = [search_item(number)
+                     for number in range(GITHUB_PAGE_SIZE + 1, GITHUB_PAGE_SIZE + 4)]
+        answers = {
+            ("/search/issues", 1): (200, {"items": full_page}),
+            ("/search/issues", 2): (200, {"items": last_page})}
+        for number in range(1, GITHUB_PAGE_SIZE + 4):
+            answers[(f"/repos/{REPO}/pulls/{number}", 1)] = (200, merged_pull(number))
+        api, readers = self.readers_over(answers)
+
+        found = readers.search_prs(repo=REPO, since=None)
+
+        search_paths = [path for path in api.paths if "search/issues" in path]
+        self.assertEqual(2, len(search_paths))
+        self.assertEqual(GITHUB_PAGE_SIZE + 3, len(found))
+
+    def test_should_read_a_merged_PR_s_merge_time_merge_commit_state_and_head_branch_from_its_pull(self):
+        _, readers = self.readers_over({
+            ("/search/issues", 1): (200, {"items": [search_item(7)]}),
+            (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7))})
+
+        [pr] = readers.search_prs(repo=REPO, since=None)
+
+        self.assertEqual({
+            "url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
+            "merged_sha": MERGED_SHA, "state": "closed", "head_branch": HEAD_BRANCH}, pr)
+
+    def test_should_read_an_unmerged_PR_with_no_merge_time_and_no_merge_commit(self):
+        open_pull = {"number": 9, "merged_at": None,
+                     "merge_commit_sha": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
+                     "state": "open", "head": {"ref": HEAD_BRANCH}}
+        _, readers = self.readers_over({
+            ("/search/issues", 1): (200, {"items": [search_item(9)]}),
+            (f"/repos/{REPO}/pulls/9", 1): (200, open_pull)})
+
+        [pr] = readers.search_prs(repo=REPO, since=None)
+
+        self.assertIsNone(pr["merged_at"])
+        self.assertIsNone(pr["merged_sha"])
+        self.assertEqual("open", pr["state"])
+
+    def test_should_fail_the_search_when_GitHub_answers_401_because_authentication_is_failing(self):
+        _, readers = self.readers_over({
+            ("/search/issues", 1): (401, {"message": "Bad credentials"})})
+
+        with self.assertRaises(capture.SourceUnreadable):
+            readers.search_prs(repo=REPO, since=None)
+
+    def test_should_look_up_the_developer_login_at_run_time_when_none_is_given(self):
+        api = FakeGitHubApi({
+            ("/user", 1): (200, {"login": DEVELOPER_LOGIN}),
+            ("/search/issues", 1): (200, {"items": []})})
+        readers = capture.github_readers(runner=api)
+
+        readers.search_prs(repo=REPO, since=None)
+
+        search_path = next(path for path in api.paths if "search/issues" in path)
+        self.assertIn(f"involves:{DEVELOPER_LOGIN}", parse_qs(urlparse(search_path).query)["q"][0])
+
+
+class GhRunnerTest(unittest.TestCase):
+    def answer(self, stdout, returncode=0):
+        calls = []
+
+        def run(command, **kwargs):
+            calls.append(command)
+            return subprocess.CompletedProcess(command, returncode, stdout, "")
+
+        return calls, run
+
+    def test_should_return_the_HTTP_status_and_parsed_body_gh_prints_with_its_headers(self):
+        calls, run = self.answer(
+            'HTTP/2.0 404 Not Found\r\nContent-Type: application/json\r\n\r\n'
+            '{"message": "Not Found"}', returncode=1)
+
+        status, body = capture.gh_runner("repos/example/repo/pulls/7", run=run)
+
+        self.assertEqual((404, {"message": "Not Found"}), (status, body))
+        self.assertEqual(
+            [["gh", "api", "--include", "repos/example/repo/pulls/7"]], calls)
+
+    def test_should_fail_the_source_when_the_gh_binary_is_missing(self):
+        def run(command, **kwargs):
+            raise FileNotFoundError("gh")
+
+        with self.assertRaises(capture.SourceUnreadable):
+            capture.gh_runner("user", run=run)
+
+    def test_should_fail_the_source_when_gh_prints_output_that_is_not_a_response(self):
+        _, run = self.answer("not an HTTP response")
+
+        with self.assertRaises(capture.SourceUnreadable):
+            capture.gh_runner("user", run=run)
 
 
 if __name__ == "__main__":

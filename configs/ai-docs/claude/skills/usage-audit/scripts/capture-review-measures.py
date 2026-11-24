@@ -10,6 +10,7 @@ exit: not a command yet; run_capture returns a CaptureResult
 """
 
 import importlib
+import itertools
 import json
 import subprocess
 import sys
@@ -19,6 +20,9 @@ from collections import namedtuple
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlencode
+
+from usage_report_core import parse_ts
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -37,6 +41,9 @@ HTTP_OK = 200
 HTTP_RATE_LIMITED = 429
 GITHUB_RATE_LIMIT_RETRIES = 3
 GITHUB_RETRY_DELAY_SECONDS = 2
+HTTP_HEAD_END = "\r\n\r\n"
+GITHUB_PAGE_SIZE = 100
+GITHUB_SEARCH_RESULT_CAP = 1000
 HEADROOM_SCRIPT_NAME = "check-machine-headroom.sh"
 
 SourceFailure = namedtuple("SourceFailure", "source pr_urls")
@@ -132,6 +139,89 @@ def github_get(*, runner, path, sleep=time.sleep):
         if attempt < GITHUB_RATE_LIMIT_RETRIES:
             sleep(GITHUB_RETRY_DELAY_SECONDS)
     raise SourceUnreadable(f"GitHub answered {status} for {path}")
+
+
+def gh_runner(path, *, run=subprocess.run):
+    """The real GitHub runner: (HTTP status, parsed body) of
+    path, read through the gh CLI. A missing gh binary, or
+    output that is not an HTTP response with a JSON body,
+    raises SourceUnreadable. gh exits non-zero for a non-2xx
+    answer but still prints it, so only the output is read."""
+    try:
+        completed = run(
+            ["gh", "api", "--include", path],
+            capture_output=True, text=True, check=False)
+    except OSError as error:
+        raise SourceUnreadable(f"gh could not run: {error}") from error
+    head, separator, body_text = completed.stdout.partition(HTTP_HEAD_END)
+    try:
+        if not separator:
+            raise ValueError("no HTTP head")
+        return int(head.split()[1]), json.loads(body_text)
+    except (ValueError, IndexError) as error:
+        raise SourceUnreadable(
+            f"gh printed no readable response for {path}") from error
+
+
+def read_github_pages(*, runner, path, params, items_of=lambda body: body,
+                      max_pages=None):
+    """One list of items per page read, following pages until
+    one returns fewer than GITHUB_PAGE_SIZE items or max_pages
+    is reached."""
+    pages = []
+    page_numbers = itertools.count(1) if max_pages is None else range(1, max_pages + 1)
+    for page_number in page_numbers:
+        query = urlencode(
+            {**params, "per_page": GITHUB_PAGE_SIZE, "page": page_number})
+        pages.append(items_of(github_get(runner=runner, path=f"{path}?{query}")))
+        if len(pages[-1]) < GITHUB_PAGE_SIZE:
+            break
+    return pages
+
+
+def search_prs(*, repo, since, runner, login):
+    """The repo's PRs the developer is involved in, updated
+    since the checkpoint, from one paged search plus one pull
+    read per hit for what the search does not carry."""
+    qualifiers = [f"repo:{repo}", "is:pr", f"involves:{login}"]
+    if since is not None:
+        updated_since = since.astimezone(timezone.utc).strftime(UTC_TIME_FORMAT)
+        qualifiers.append(f"updated:>={updated_since}")
+    pages = read_github_pages(
+        runner=runner, path="search/issues", params={"q": " ".join(qualifiers)},
+        items_of=lambda body: body["items"],
+        max_pages=GITHUB_SEARCH_RESULT_CAP // GITHUB_PAGE_SIZE)
+    found_prs = []
+    for item in (item for page in pages for item in page):
+        pull = github_get(runner=runner, path=f"repos/{repo}/pulls/{item['number']}")
+        merged_text = pull["merged_at"]
+        found_prs.append({
+            "url": item["html_url"], "number": item["number"],
+            "merged_at": parse_ts(merged_text),
+            "merged_sha": None if merged_text is None else pull["merge_commit_sha"],
+            "state": pull["state"], "head_branch": pull["head"]["ref"]})
+    return found_prs
+
+
+GitHubReaders = namedtuple("GitHubReaders", "search_prs")
+
+
+def github_readers(*, runner=gh_runner, login=None):
+    """The real search_prs, reading through runner. A login of
+    None is looked up through runner on the first search, so
+    no developer's login is committed."""
+    looked_up = []
+
+    def developer_login():
+        if login is not None:
+            return login
+        if not looked_up:
+            looked_up.append(github_get(runner=runner, path="user")["login"])
+        return looked_up[0]
+
+    return GitHubReaders(
+        search_prs=lambda repo, since: search_prs(
+            repo=repo, since=since, runner=runner, login=developer_login()))
 
 
 def github_source(repo):
