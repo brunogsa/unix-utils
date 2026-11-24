@@ -29,6 +29,8 @@ Script-extracted spec/plan sections therefore demote to `###`, and each level ne
 ## Jira link
 [Budget: 4 lines. Bullet list of the ticket(s) this PR closes, plus any related PR - including the `Stacks on #<parent>` pointer on a stacked run, per `references/parent-arg.md`. The ticket is step 1's resolved ID.
 
+The PR's stack position is one more bullet here, per `references/revert-and-stack.md`.
+
 Omit only when the ticket resolved to "none" and the run is not stacked.]
 
 ## Context
@@ -49,7 +51,9 @@ Each bullet names the BEHAVIOR that changed, never the file that changed; GitHub
 
 Two groups, per the "Separate planned from incidental" rule in writing-style.md, which owns the group labels and what earns a bullet in each.
 
-Without the plan: derive the bullets from the diff and commit messages.]
+Without the plan: derive the bullets from the diff and commit messages.
+
+The revert steps close this section in one collapsed `<details>` whose summary is a single bullet counted toward the 9, per `references/revert-and-stack.md`.]
 
 ## Decisions
 [Budget: 18 lines - 3 headings plus 8 bullets for Functional and 7 for Technical, with either subsection free to spend the other's unused allowance.

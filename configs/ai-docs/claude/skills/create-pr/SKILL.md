@@ -108,6 +108,12 @@ Keep the file step 1 created -- never overwrite its resolved-answers comment.
 
 **Escape hatch**: if the digest is insufficient for a specific section, read that file's targeted diff (`git diff <base> -- <path>`); never fall back to the full diff.
 
+#### Revert steps and stack position
+
+Every description carries its revert steps and its place in its stack - from the plan entry when there is one, else derived from the diff and the open PRs.
+
+The rules, including the unknown-position and plan-disagreement cases: [`references/revert-and-stack.md`](references/revert-and-stack.md) - `pr-writer` loads it every dispatch.
+
 #### Default Template
 
 See `references/pr-template.md` for the full template.
