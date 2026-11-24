@@ -105,10 +105,17 @@ def count_repo_prs(*, repo, since, readers):
     """The repo's PRs updated since, counted, and the URLs of
     those whose comments could not be read. An unreadable PR is
     left out of the counted PRs, so it carries no count at all,
-    never a 0."""
+    never a 0. A search that cannot be read (GitHub
+    authentication failing, say) counts no PR and returns None
+    for the URLs, so the caller fails the repo's source with no
+    PR to name."""
     counted_prs = []
     unreadable_urls = []
-    for pr in readers.search_prs(repo=repo, since=since):
+    try:
+        found_prs = readers.search_prs(repo=repo, since=since)
+    except SourceUnreadable:
+        return counted_prs, None
+    for pr in found_prs:
         try:
             counted_prs.append(count_pr_escapes(
                 pr=pr, fetch_comment_pages=readers.fetch_comment_pages,
@@ -142,7 +149,9 @@ def run_capture(*, repos, stores, readers, now=None):
         repo_prs, unreadable_urls = count_repo_prs(
             repo=repo, since=last_success.get(source), readers=readers)
         counted_prs.extend(repo_prs)
-        if unreadable_urls:
+        if unreadable_urls is None:
+            failures.append(SourceFailure(source, []))
+        elif unreadable_urls:
             failures.append(SourceFailure(source, unreadable_urls))
     changed = readers.changed_transcripts(
         since=last_success.get(TRANSCRIPTS_SOURCE))

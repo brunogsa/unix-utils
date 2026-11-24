@@ -84,15 +84,18 @@ class FakeGitHub:
     it served."""
 
     def __init__(self, updated_at_by_number, comments_by_number,
-                 unreadable_numbers=()):
+                 unreadable_numbers=(), is_authentication_failing=False):
         self.updated_at_by_number = updated_at_by_number
         self.comments_by_number = comments_by_number
         self.unreadable_numbers = set(unreadable_numbers)
+        self.is_authentication_failing = is_authentication_failing
         self.searches = []
         self.comment_reads = []
 
     def search_prs(self, repo, since):
         self.searches.append((repo, since))
+        if self.is_authentication_failing:
+            raise capture.SourceUnreadable("GitHub authentication failed")
         return [
             {"url": pr_url(number), "number": number, "merged_at": MERGED_AT}
             for number, updated_at in self.updated_at_by_number.items()
@@ -256,6 +259,28 @@ class CaptureRunnerTest(unittest.TestCase):
         record = review_runs.pr_record(self.run_values_folder, pr_url(7))
         self.assertEqual(record_after_first, record)
         self.assertEqual(18, record[0]["developer_minutes"])
+
+    def test_should_still_save_the_transcript_extracts_if_GitHub_authentication_fails(self):
+        github_source = capture.github_source(REPO)
+        three_days_two_hours_ago = NOW - timedelta(days=3, hours=2)
+        capture.write_last_success(self.pointers_folder, {
+            github_source: three_days_two_hours_ago,
+            capture.TRANSCRIPTS_SOURCE: RECENT})
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT},
+            comments_by_number={7: 2},
+            is_authentication_failing=True)
+        changed = self.write_transcript("changed.jsonl")
+
+        failed_run = self.run_capture(github, {changed: NOW - timedelta(hours=1)})
+
+        self.assertEqual(1, failed_run.exit_code)
+        self.assertEqual(
+            [capture.SourceFailure(source=github_source, pr_urls=[])],
+            failed_run.failures)
+        self.assertEqual([changed], self.transcript_reads)
+        [saved_run] = review_runs.pr_record(self.run_values_folder, pr_url(7))
+        self.assertEqual(18, saved_run["developer_minutes"])
 
     def stored_files(self):
         """Each file a capture may write, as {path: bytes}."""
