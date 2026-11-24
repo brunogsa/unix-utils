@@ -265,6 +265,162 @@ class FootedReviewRunsTest(BackfillFixture):
             [transcript_run, submitted_run(7001), submitted_run(7005)], runs)
 
 
+AC7_NOW = datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc)
+FOOTED_COMMENT_BODY = f"The retry never stops.\n\n{PR_REVIEW_FOOTER}"
+
+
+def github_comment(comment_id, pr_number, created_at, body, login="teammate-dev"):
+    return {
+        "id": comment_id, "body": body, "created_at": created_at,
+        "html_url": f"https://github.com/{REPO}/pull/{pr_number}#discussion_r{comment_id}",
+        "user": {"login": login, "type": "User"}}
+
+
+def ac7_pr(number, merged_at, min_author_at):
+    return {
+        "url": f"https://github.com/{REPO}/pull/{number}", "number": number,
+        "merged_at": capture.parse_ts(merged_at), "merged_sha": "9f2c4e7a" * 5,
+        "state": "closed", "head_branch": f"feature-{number}", "repo": REPO,
+        "opened_at": capture.parse_ts(min_author_at), "closed_at": capture.parse_ts(merged_at),
+        "min_author_at": capture.parse_ts(min_author_at)}
+
+
+# Per PR number: merged at, then the minimum author date.
+AC7_PRS = {
+    41: ("2026-11-10T12:00:00Z", "2026-10-25T08:00:00Z"),
+    42: ("2026-11-02T12:00:00Z", "2026-10-17T08:00:00Z"),
+    43: ("2026-10-28T12:00:00Z", "2026-10-21T08:00:00Z"),
+    44: ("2026-10-25T12:00:00Z", "2026-10-14T08:00:00Z"),
+    45: ("2026-09-15T12:00:00Z", "2026-09-05T08:00:00Z")}
+
+AC7_COMMENTS = {
+    41: [github_comment(4101, 41, "2026-11-08T10:00:00Z", "The retry never stops.")],
+    42: [github_comment(4201, 42, "2026-10-30T10:00:00Z", "The retry never stops.")],
+    43: [github_comment(4301, 43, "2026-10-26T10:00:00Z", "The retry never stops."),
+         github_comment(4302, 43, "2026-10-26T10:05:00Z", "Rename this variable.")],
+    44: [github_comment(4401, 44, "2026-10-22T10:00:00Z", "The retry never stops.")],
+    45: [github_comment(4501, 45, "2026-09-10T08:55:00Z", FOOTED_COMMENT_BODY,
+                        login="developer"),
+         github_comment(4502, 45, "2026-09-12T10:00:00Z", "The retry never stops.")]}
+
+# The fake classifier's verdict per comment id.
+BEHAVIOR_CHANGING_COMMENT_IDS = {4101, 4201, 4301, 4401, 4502}
+
+
+def judging_classifier(*, pr, pages):
+    return [[{**comment,
+              "changes_behavior": comment["id"] in BEHAVIOR_CHANGING_COMMENT_IDS,
+              "names_stated_requirement": False, "asks_new_requirement": False,
+              "matches_ai_finding": False, "code_pushed_at": None}
+             for comment in page] for page in pages]
+
+
+class AcSevenBackfillTest(BackfillFixture):
+    def write_run_transcript(self, name, first_at, done_at):
+        """One auto-review run, first_at to done_at, with a
+        developer turn in the middle."""
+        def record(kind, at, text):
+            return {"type": kind, "timestamp": at, "message": {"role": kind, "content": text}}
+        middle = datetime.fromtimestamp(
+            (capture.parse_ts(first_at) + capture.parse_ts(done_at)) / 2, timezone.utc)
+        records = [
+            record("user", first_at, "/auto-review"),
+            record("assistant", first_at.replace("00:00Z", "02:00Z"), "Reviewing."),
+            record("user", middle.strftime("%Y-%m-%dT%H:%M:%SZ"), "Go on."),
+            record("assistant", done_at, "<!-- claude-done: auto-review -->")]
+        path = self.transcripts / name
+        path.write_text("".join(json.dumps(item) + "\n" for item in records))
+        return path
+
+    def render(self):
+        inputs = report.read_stores(self.stores, [self.root / "skills"])
+        return inputs, report.render_report(
+            inputs.records, inputs.caps, inputs.pointers, gaps=inputs.gaps)
+
+    def block_of(self, text, pr_number):
+        """The PR's header line and its indented lines."""
+        lines = text.splitlines()
+        (start,) = [index for index, line in enumerate(lines)
+                    if line.startswith(f"PR https://github.com/{REPO}/pull/{pr_number} ")]
+        block = [lines[start]]
+        for line in lines[start + 1:]:
+            if not line.startswith("  "):
+                break
+            block.append(line)
+        return "\n".join(block)
+
+    def stored_count(self, pr_number, key):
+        secret = learning_store.read_secret(self.stores.pointers_folder / "hmac-secret")
+        counts = learning_store.read_counts(self.stores.counts_path)
+        pr_id = learning_store.id_for_pr(f"https://github.com/{REPO}/pull/{pr_number}", secret)
+        return counts[pr_id].get(key)
+
+    def test_should_count_PR_comments_and_pr_review_s_escapes_back_90_days_and_the_local_review_skills_escapes_and_transcript_derived_values_only_back_to_the_oldest_transcript_when_the_backfill_runs_on_the_work_repo(self):
+        self.repos_path.write_text(f"{REPO}\n")
+        oldest = self.write_run_transcript("oldest.jsonl", "2026-10-20T08:00:00Z", "2026-10-20T08:30:00Z")
+        run_a = self.write_run_transcript("run-a.jsonl", "2026-11-05T09:00:00Z", "2026-11-05T09:20:00Z")
+        run_b = self.write_run_transcript("run-b.jsonl", "2026-10-22T09:00:00Z", "2026-10-22T09:30:00Z")
+        transcript_runs = {
+            "run-a.jsonl": (41, "2026-11-05T09:00:00Z", "2026-11-05T09:20:00Z"),
+            "run-b.jsonl": (42, "2026-10-22T09:00:00Z", "2026-10-22T09:30:00Z")}
+
+        def runs_in_transcript(path, prs):
+            if path.name not in transcript_runs:
+                return []
+            number, start, end = transcript_runs[path.name]
+            return [{"pr_url": f"https://github.com/{REPO}/pull/{number}",
+                     "transcript": str(path), "skill": "auto-review",
+                     "start": capture.parse_ts(start), "end": capture.parse_ts(end)}]
+
+        reviews = {
+            43: [{"id": 7201, "submitted_at": "2026-10-24T09:00:00Z"}],
+            45: [{"id": 7101, "submitted_at": "2026-09-10T09:00:00Z"}]}
+        inline = {7201: [inline_comment("Rename this.")],
+                  7101: [inline_comment(FOOTED_COMMENT_BODY)]}
+        runner = github_runner(reviews, inline)
+        readers = self.readers([oldest, run_a, run_b], classify_comments=judging_classifier)
+        readers = readers._replace(
+            search_prs=lambda repo, since: [
+                ac7_pr(number, *dates) for number, dates in AC7_PRS.items()],
+            fetch_comment_pages=lambda pr: [[
+                capture.comment_as_read(comment, is_review_comment=True)
+                for comment in AC7_COMMENTS[pr["number"]]]],
+            runs_in_transcript=runs_in_transcript, runs_for_pr=None,
+            fetch_review_submit=capture.github_readers(
+                runner=runner, login="developer").fetch_review_submit)
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            exit_code = backfill.main(
+                stores=self.stores, readers=readers, repos_path=self.repos_path,
+                now=AC7_NOW, runner=runner)
+        inputs, text = self.render()
+
+        self.assertEqual((0, ""), (exit_code, output.getvalue()))
+        self.assertEqual("2026-10-20", inputs.gaps.oldest_transcript)
+        block_a = self.block_of(text, 41)
+        self.assertIn("escapes 1", block_a)
+        self.assertRegex(block_a, r"auto-review: developer minutes \d+ \(no cap\), harness minutes \d+ \(no cap\)")
+        block_b = self.block_of(text, 42)
+        self.assertEqual("2026-10-17T08:00:00Z", self.stored_count(42, "min_author_at"))
+        self.assertIn("auto-review: developer minutes unavailable, "
+                      "harness minutes unavailable, money unavailable", block_b)
+        self.assertIn("escapes 1", block_b)
+        block_c = self.block_of(text, 43)
+        self.assertIn("escapes 0", block_c)
+        self.assertIn("no review run 1", block_c)
+        self.assertNotIn("  auto-review:", block_c)
+        self.assertNotIn("  pr-review:", block_c)
+        self.assertIn("style suggestions unavailable", block_c)
+        block_d = self.block_of(text, 44)
+        self.assertEqual("2026-10-14T08:00:00Z", self.stored_count(44, "min_author_at"))
+        for measure in ("developer minutes", "harness minutes", "money"):
+            self.assertIn(f"{measure} unavailable", block_d)
+        block_e = self.block_of(text, 45)
+        self.assertIn("escapes 1", block_e)
+        self.assertIn("no review run 0", block_e)
+
+
 class BaselineReportTest(BackfillFixture):
     def write_caps(self, frontmatter):
         skill = self.root / "skills" / "auto-review"

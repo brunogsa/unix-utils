@@ -478,6 +478,10 @@ def render_report(
     the capture's job; this renderer reads the flag only.
     """
     gaps = gaps or Gaps()
+    predating = [
+        _predates_transcripts(record, gaps.oldest_transcript)
+        for record in records
+    ]
     records = [
         _without_transcript_values(record)
         if _predates_transcripts(record, gaps.oldest_transcript)
@@ -495,8 +499,10 @@ def render_report(
         for record in records
     ]
     lines = []
-    for record in records:
+    for record, predates in zip(records, predating):
         lines.extend(_pr_lines(record, caps, pointers))
+        if predates and not record.runs:
+            lines.append(review_baseline.UNKNOWN_RUN_VALUES_LINE)
     for skill in _review_skills(records, caps):
         lines.append(_rate_line(skill, records))
         if change_date is not None:

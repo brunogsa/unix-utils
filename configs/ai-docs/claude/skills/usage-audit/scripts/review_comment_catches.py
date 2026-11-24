@@ -338,4 +338,11 @@ def count_comment_pages(pages, runs, merged_at):
     if any(page is None for page in pages):
         return None
     comments = [comment for page in pages for comment in page]
-    return count_comment_catches(comments, runs, merged_at)
+    counted = count_comment_catches(comments, runs, merged_at)
+    if not runs:
+        counted["no_review_run"] = review_session_catches.count_no_review_run(
+            [comment for comment in comments
+             if is_human_comment(comment)
+             and not comment.get("matches_ai_finding", False)],
+            runs, merged_at)
+    return counted

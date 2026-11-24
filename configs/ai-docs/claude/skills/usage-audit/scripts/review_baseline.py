@@ -41,6 +41,14 @@ MINUTE_MEASURES = (
 )
 
 
+# Under a PR that predates the oldest transcript with no known
+# run: a lost transcript may have held its runs.
+UNKNOWN_RUN_VALUES_LINE = (
+    "  developer minutes unavailable, harness minutes unavailable, "
+    "money unavailable"
+)
+
+
 def baseline_path(counts_path):
     return Path(counts_path).parent / BASELINE_FILE_NAME
 
