@@ -801,3 +801,32 @@ def test_should_refuse_a_claude_commit_that_stages_a_path_inside_the_learning_st
     result = run_hook(command, repo)
     assert_blocked(result)
     assert "gitignored" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "commit_command",
+    [
+        pytest.param(COMMIT, id="a plain commit with messages"),
+        pytest.param(ADD_CHAIN, id="the add chain staging another file"),
+    ],
+)
+def test_should_refuse_a_claude_commit_when_an_earlier_forced_add_left_a_review_pointers_path_in_the_index(
+    repo, commit_command
+):
+    secret = repo / "configs/ai-docs/claude/skills/usage-audit/review-pointers/hmac-secret"
+    secret.parent.mkdir(parents=True)
+    secret.write_text("0123456789abcdef\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "-f", str(secret)], check=True)
+
+    result = run_hook(commit_command, repo)
+
+    assert_blocked(result)
+    assert "gitignored" in result.stderr
+
+
+def test_should_allow_a_claude_commit_when_the_index_holds_only_paths_outside_the_gitignored_runtime_folders(repo):
+    subprocess.run(["git", "-C", str(repo), "add", "notes.txt"], check=True)
+
+    result = run_hook(COMMIT, repo)
+
+    assert_allowed(result)

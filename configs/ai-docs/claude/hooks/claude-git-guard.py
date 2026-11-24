@@ -176,7 +176,21 @@ def parse_args(args, flags: AbstractSet[str] = frozenset(), valued: AbstractSet[
     return options, positionals, None
 
 
-def check_commit(args, _base_dir):
+def get_staged_gitignored_path(base_dir):
+    """The first staged path inside a gitignored runtime
+    folder, or None. A failed git call (no repo here) leaves
+    nothing staged to read, and git commit fails there too."""
+    staged = subprocess.run(["git", "-C", base_dir, "diff", "--cached", "--name-only", "-z"],
+                            capture_output=True, text=True)
+    if staged.returncode != 0:
+        return None
+    for path in filter(None, staged.stdout.split("\0")):
+        if any(folder + "/" in f"/{path}/" for folder in GITIGNORED_FOLDERS):
+            return path
+    return None
+
+
+def check_commit(args, base_dir):
     args = [part for arg in args for part in (arg.split("=", 1) if arg.startswith("--message=") else [arg])]
     options, positionals, _ = parse_args(args, {"-q"}, {"-m", "--message", "-F", "--file"})
     has_message = any(option in ("-m", "--message") for option in options)
@@ -185,6 +199,10 @@ def check_commit(args, _base_dir):
         return "git commit takes no pathspecs; stage with git add in the chain"
     if has_message == has_file:
         return "git commit needs -m messages or one -F file, not both or neither"
+    gitignored_path = get_staged_gitignored_path(base_dir)
+    if gitignored_path:
+        return (f"{gitignored_path} is staged inside a gitignored runtime folder"
+                " that holds work-repo data; unstage it")
     return None
 
 
