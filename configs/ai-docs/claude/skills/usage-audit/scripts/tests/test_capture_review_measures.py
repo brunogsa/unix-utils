@@ -165,6 +165,17 @@ class CaptureRunnerTest(unittest.TestCase):
         path.write_text("".join(json.dumps(record) + "\n" for record in records))
         return path
 
+    def write_marked_transcript(self, name):
+        """A transcript whose run ends at its done marker."""
+        path = self.transcripts_folder / name
+        records = [
+            transcript_record("user", "09:00", "/auto-review"),
+            transcript_record("assistant", "09:30", [
+                {"type": "text", "text": "report\n<!-- claude-done: auto-review -->"}]),
+        ]
+        path.write_text("".join(json.dumps(record) + "\n" for record in records))
+        return path
+
     def run_capture(self, github, transcripts_updated_at,
                     is_transcripts_unreadable=False,
                     **overrides):
@@ -972,6 +983,23 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual([pr_url(7)], classified_pr_urls)
         [pr_counts] = learning_store.read_counts(self.counts_path).values()
         self.assertEqual(2, pr_counts["escapes"])
+
+
+    def test_should_count_a_comment_as_an_escape_when_the_run_it_follows_was_saved_from_a_transcript_in_the_same_capture(self):
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT}, comments_by_number={7: 1})
+        marked = self.write_marked_transcript("marked.jsonl")
+
+        def runs_from_saved_run_values(pr):
+            return [
+                review_runs.Run(parse_ts("2026-11-22T09:00:00Z"), saved["end"], True, saved["end"])
+                for saved in review_runs.pr_record(self.run_values_folder, pr["url"])]
+
+        self.run_capture(
+            github, {marked: RECENT}, runs_for_pr=runs_from_saved_run_values)
+
+        [pr_counts] = learning_store.read_counts(self.counts_path).values()
+        self.assertEqual(1, pr_counts["escapes"])
 
 
 DEVELOPER_LOGIN = "dev-login"

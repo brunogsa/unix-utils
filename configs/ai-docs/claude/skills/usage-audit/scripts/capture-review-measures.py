@@ -444,6 +444,35 @@ def prune_learning_folder(learning_folder, now):
             for path, error in failed_deletes]
 
 
+def read_changed_transcripts(readers, last_success):
+    """The transcripts changed since the transcripts source's
+    last success, and its failure when they cannot be read."""
+    try:
+        return readers.changed_transcripts(
+            since=last_success.get(TRANSCRIPTS_SOURCE)), []
+    except SourceUnreadable:
+        return [], [SourceFailure(TRANSCRIPTS_SOURCE, [])]
+
+
+def save_changed_transcript_runs(*, stores, changed, readers):
+    """Save the run values of every changed transcript while
+    holding the store lock, so a PR counted afterwards sees
+    them. Saving again is idempotent: each run is keyed by its
+    transcript and skill.
+
+    Returns False, saving nothing, when another capture holds
+    the lock."""
+    with review_runs.learning_store().locked(
+            stores.pointers_folder, wait=False) as is_lock_held:
+        if not is_lock_held:
+            return False
+        for path in changed:
+            save_transcript_runs(
+                path=path, run_values_folder=stores.run_values_folder,
+                runs_in_transcript=readers.runs_in_transcript)
+    return True
+
+
 def run_capture(*, repos, stores, readers, now=None):
     """Read each source's activity since its last success, store
     the counts, then advance every source that was read.
@@ -457,6 +486,14 @@ def run_capture(*, repos, stores, readers, now=None):
     learning_folder = learning_folder_of(stores)
     prune_warnings = prune_learning_folder(learning_folder, now)
     last_success = read_last_success(stores.pointers_folder)
+    changed, transcript_failures = read_changed_transcripts(
+        readers, last_success)
+    if not save_changed_transcript_runs(
+            stores=stores, changed=changed, readers=readers):
+        # Another capture holds the store lock and reads these
+        # PRs and transcripts itself, so nothing is saved and
+        # no checkpoint moves.
+        return CaptureResult(failures=[])
     counted_prs = []
     failures = []
     for repo in repos:
@@ -471,12 +508,7 @@ def run_capture(*, repos, stores, readers, now=None):
             failures.append(SourceFailure(source, []))
         elif unreadable_urls:
             failures.append(SourceFailure(source, unreadable_urls))
-    try:
-        changed = readers.changed_transcripts(
-            since=last_success.get(TRANSCRIPTS_SOURCE))
-    except SourceUnreadable:
-        changed = []
-        failures.append(SourceFailure(TRANSCRIPTS_SOURCE, []))
+    failures.extend(transcript_failures)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         is_stored = review_runs.learning_store().capture(
@@ -487,13 +519,9 @@ def run_capture(*, repos, stores, readers, now=None):
     capture_warnings = prune_warnings + [
         str(warning.message) for warning in caught]
     if not is_stored:
-        # Another capture holds the store lock and reads these
-        # PRs and transcripts itself, so no checkpoint moves.
+        # Another capture took the store lock after the run
+        # values were saved, and reads these PRs itself.
         return CaptureResult(failures=[])
-    for path in changed:
-        save_transcript_runs(
-            path=path, run_values_folder=stores.run_values_folder,
-            runs_in_transcript=readers.runs_in_transcript)
     failed_sources = {failure.source for failure in failures}
     if TRANSCRIPTS_SOURCE not in failed_sources:
         record_transcript_gap(
