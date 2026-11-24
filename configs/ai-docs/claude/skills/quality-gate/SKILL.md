@@ -142,6 +142,9 @@ Record the reviewed commit now, before any leg or fix can move HEAD: `REVIEWED=$
 Then follow [`references/re-review.md`](references/re-review.md) to find the previous stamp and choose a full review or a diff-only re-review before any leg starts.
 - Why: a branch reviewed once needs only its new commits reviewed, and a stamp outside the branch's history needs a full review instead.
 
+Then follow [`references/intent-sources.md`](references/intent-sources.md) to read every intent source the PR has and learn the plan rules the `auto-review` leg applies; a named ticket whose fetch fails stops the run before any leg starts.
+- Why: a verdict written without the ticket would judge the PR against an intent the run never read.
+
 Then export the pending scouts: `~/.claude/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`. It prints the count of pending `[Scout]` tasks.
 
 With no git, skip the export. Settle each outcome per [`scout-leg.md`](references/scout-leg.md) "Export outcomes".
@@ -157,7 +160,7 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 
 - `agent(subAgent=code-reviewer, title=Refactor-lens review)` - invokes and executes the `refactor` skill with `<BASE_REF>` as its `--base-ref`.
 
-- `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the `--issue` ref when given, and `<SESSION_ID>` pushed in.
+- `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the `--issue` ref when given, the intent sources' text, and `<SESSION_ID>` pushed in.
   - Spawn it N times per "Run count by tier", once the rating has set N, each run its own agent.
 
 - **Scope the test-sdd leg** (plan resolved, no `--tasks`): main runs `git branch --show-current` as its own call, then `~/.claude/scripts/get-plan-tasks-for-branch.py <plan> <branch>` with the branch name written literally.

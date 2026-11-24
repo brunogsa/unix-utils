@@ -95,6 +95,15 @@ def quality_gate(arg):
         else:
             pass          # 9d · commit missing, left the history, or verdict missing:
                           #      full review; the verdict names the cause; posted findings are never raised again
+    # 9g · read every intent source the PR has (references/intent-sources.md):
+    #      spec, plan entry, PR title, description Context, ticket, stack position.
+    #      No spec or plan: read the rest. No named ticket: skip that source.
+    intent = read_intent_sources()
+    if intent.ticket_fetch == "not found":
+        pass          # 9h · counts as no ticket; broken-reference finding, run continues
+    elif intent.ticket_fetch == "failed":                    # 9i · 401, 403, 5xx twice, other
+        halt("ticket fetch failed")                          # exit non-zero; no leg, no leg-failure finding, nothing posted
+        return
     # 10 · export-open-scouts.py <SESSION_ID> run_dir/open-scouts.md prints
     #      the count of pending [Scout] tasks.
     rc, out, err = sh_rc(f"~/.claude/scripts/export-open-scouts.py {session_id} {run_dir}/open-scouts.md")
