@@ -131,8 +131,11 @@ def payload(command, transcript_path, agent_type="tdd-coder", agent_id=AGENT_ID,
     return {key: value for key, value in fields.items() if value is not OMITTED}
 
 
-# The machine's own git config must not decide a test.
-GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+# The machine's own git config must not decide a test, and
+# rg's config file can add --pre, so a test sets that variable
+# only on purpose.
+GIT_ENV = {key: value for key, value in os.environ.items() if key != "RIPGREP_CONFIG_PATH"}
+GIT_ENV.update({"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"})
 
 
 def run_hook(stdin_text):
@@ -1228,9 +1231,14 @@ class TestGrepForAnEnvironmentWord:
     def test_should_deny_a_call_that_really_exports_a_variable(self, tmp_path, command):
         possible_commit_reason(tmp_path, command)
 
+    def test_should_deny_an_rg_search_for_an_environment_word_when_rg_has_a_config_file(self, tmp_path, monkeypatch):
+        monkeypatch.setitem(GIT_ENV, "RIPGREP_CONFIG_PATH", str(tmp_path / "ripgreprc"))
+
+        possible_commit_reason(tmp_path, "rg 'export const' core")
+
     @pytest.mark.parametrize(
         "command",
-        ["rg --pre ./x.sh 'export' core", "rg --hostname-bin=./x.sh 'export' core"],
+        ["rg --pre ./x.sh 'export' core","rg --hostname-bin=./x.sh 'export' core"],
         ids=["preprocessor", "hostname-program"],
     )
     def test_should_deny_an_rg_search_that_runs_a_program_of_its_own(self, tmp_path, command):
