@@ -147,5 +147,6 @@ def main(*, stores=None, readers=None, repos_path=None,
 
 
 if __name__ == "__main__":
-    argparse.ArgumentParser(description=__doc__).parse_args()
+    argparse.ArgumentParser(
+        description="Backfill the review measures.").parse_args()
     sys.exit(main())

@@ -15,6 +15,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unicodedata
@@ -205,6 +206,16 @@ class BackfillTest(BackfillFixture):
             [(REPO, datetime(2026, 8, 20, 12, 0, tzinfo=timezone.utc))], searches)
         self.assertEqual(
             {learning_store.id_for_pr(f"https://github.com/{REPO}/pull/21", secret)}, counted)
+
+    def test_should_describe_the_backfill_when_help_is_requested(self):
+        script = SCRIPTS / "backfill-review-measures.py"
+
+        result = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            capture_output=True, text=True, check=False)
+
+        self.assertEqual(0, result.returncode)
+        self.assertIn("Backfill the review measures", result.stdout)
 
     def test_should_link_a_review_run_to_a_PR_still_open_at_backfill_time_though_it_counts_only_merged_PRs(self):
         self.repos_path.write_text(f"{REPO}\n")
