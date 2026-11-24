@@ -102,7 +102,17 @@ GIT_TIMEOUT_SECONDS = 3
 # included, is a possible commit, as is any GIT_* variable.
 NO_COMMIT_GIT_SUBCOMMANDS = frozenset({"status", "diff", "log", "show", "restore", "checkout", "worktree"})
 GIT_WORD = re.compile(r"(?<![\w.-])git(?![\w./-])", re.IGNORECASE)
-GREP_COMMANDS = frozenset({"grep", "egrep", "fgrep"})
+
+# rg reads a config file only when RIPGREP_CONFIG_PATH names
+# one, and that file can add a program option, so rg is a
+# plain search only while the variable is unset.
+RG_CONFIG_VARIABLE = "RIPGREP_CONFIG_PATH"
+RG_COMMANDS = frozenset() if RG_CONFIG_VARIABLE in os.environ else frozenset({"rg"})
+GREP_COMMANDS = frozenset({"grep", "egrep", "fgrep"}) | RG_COMMANDS
+
+# rg runs the program these options name: --pre on every file
+# it searches, --hostname-bin to read the host name.
+RG_PROGRAM_OPTION = re.compile(r"--(?:pre|hostname-bin)(?![\w-])")
 
 # The name must end its shell word: a quote, backslash or $
 # after it splices on more, so diff"tool" runs difftool.
@@ -135,12 +145,16 @@ GIT_ENVIRONMENT_NAME = re.compile(
 # These export a value to every later program, whatever name
 # they write, so a planted LD_PRELOAD or PYTHONPATH reaches a
 # trusted script. zsh ignores case and _ in option names.
+EXPORTER_COMMAND_WORD = r"(?<![\w./:-])(?:env|export)(?![\w./:-])"
 ENVIRONMENT_EXPORTER = re.compile(
-    r"(?<![\w./:-])(?:env|export)(?![\w./:-])"
-    r"|(?<![\w./-])(?:declare|typeset|local|readonly)[ \t][^;&|\n]*?(?<=[ \t])-\w*x"
+    EXPORTER_COMMAND_WORD
+    + r"|(?<![\w./-])(?:declare|typeset|local|readonly)[ \t][^;&|\n]*?(?<=[ \t])-\w*x"
     r"|(?<![\w./-])set[ \t]+-\w*a|allexport",
     re.IGNORECASE,
 )
+
+# Words a plain grep reads as its pattern, never as a call.
+GREP_DATA_WORD = re.compile(rf"{COMMIT_WORD.pattern}|{EXPORTER_COMMAND_WORD}", re.IGNORECASE)
 
 # git-commit and git-commit-tree also run as dashed binaries
 # in git's exec path, so any name reaching for them counts.
@@ -247,13 +261,14 @@ BINARY_PROBE_BYTES = 8192
 
 SCREEN_GUIDANCE = (
     "This hook screens every Bash call: one whose text names the word commit outside one plain "
-    "grep, runs git with "
+    "grep or rg, runs git with "
     f"anything but `git <{'|'.join(sorted(NO_COMMIT_GIT_SUBCOMMANDS))}>` or `git -C <plain path> "
     "<status|diff|log>` in a repo whose config runs no program and has no such alias, runs git "
     "in a dir that is no repo or a bare one, names a GIT_*, IFS or already "
     "exported variable other than in a $NAME or ${NAME} read, exports any variable (NAME=value before "
     "a command, unless the name is LC_*, LANG, LANGUAGE, TZ, NO_COLOR or COLUMNS with a value of "
-    "letters, digits and . @ : + / - only; env, export, declare -x, set -a), "
+    "letters, digits and . @ : + / - only; env or export outside one plain grep or rg, declare -x, "
+    "set -a), "
     "runs git after cd/pushd/popd/chdir or a relative script anywhere but in the && or | chain right "
     "after one leading `cd /plain/absolute/path &&`, before any later ;, ||, & or newline (else call "
     "the script by its absolute path), names a .git, "
@@ -393,8 +408,10 @@ def runs_other_git_subcommand(text: str, cwd: str | None) -> bool:
 
 
 def is_plain_grep(text: str) -> bool:
-    # grep runs no program, so a git word in its arguments is
-    # data. One simple command only: no separator, redirect,
+    # grep, and rg without a program option, runs no program,
+    # so a git word in its arguments is data.
+    #
+    # One simple command only: no separator, redirect,
     # substitution, variable or comment that could start another
     # call.
     #
@@ -402,6 +419,8 @@ def is_plain_grep(text: str) -> bool:
     # its newline; a quoted # or ; in a pattern is denied.
     words = get_command_words(text)
     if not words or words[0] not in GREP_COMMANDS:
+        return False
+    elif any(RG_PROGRAM_OPTION.match(word) for word in words):
         return False
     return not any(character in SHELL_PUNCTUATION + "#$`" for character in text)
 
@@ -861,12 +880,12 @@ def is_possible_commit(command: str, cwd: str | None) -> bool:
     # The raw text includes heredoc bodies and quoted code, so
     # a script fed to any interpreter is screened with it.
     words = get_command_words(command)
-    if may_commit(hide_grep_commit_word(command), cwd) or words is None or writes_program_input(words):
+    if may_commit(hide_grep_data_words(command), cwd) or words is None or writes_program_input(words):
         return True
 
     # The words are the text after quote removal, so gi""t
     # com""mit reads as the git commit the shell runs.
-    if may_commit(hide_grep_commit_word(" ".join(words)), cwd):
+    if may_commit(hide_grep_data_words(" ".join(words)), cwd):
         return True
     has_moved = changes_directory(command, " ".join(words))
     moved_to = get_literal_cd_target(command, words) if has_moved else None
@@ -876,11 +895,11 @@ def is_possible_commit(command: str, cwd: str | None) -> bool:
     return any(names_commit_in_script(script, cwd, has_moved, place) for script, place in placements)
 
 
-def hide_grep_commit_word(command: str) -> str:
-    # A plain grep runs no program, so commit in its words is
-    # data. Script text never gets this: perl reads grep as
-    # code that can run anything.
-    return COMMIT_WORD.sub(" ", command) if is_plain_grep(command) else command
+def hide_grep_data_words(command: str) -> str:
+    # A plain grep runs no program, so commit, env or export in
+    # its words is data. Script text never gets this: perl reads
+    # grep as code that can run anything.
+    return GREP_DATA_WORD.sub(" ", command) if is_plain_grep(command) else command
 
 
 def get_literal_cd_target(command: str, words: list[str]) -> str | None:

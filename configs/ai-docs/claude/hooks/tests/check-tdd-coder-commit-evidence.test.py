@@ -1198,12 +1198,43 @@ class TestGrepForTheWordCommit:
         hook = load_hook_module()
         monkeypatch.setattr(hook, "is_plain_grep", lambda text: is_plain)
 
-        assert ("commit" in hook.hide_grep_commit_word("git commit -m x")) is not is_plain
+        assert ("commit" in hook.hide_grep_data_words("git commit -m x")) is not is_plain
 
     def test_should_deny_a_script_whose_text_is_one_grep_line_naming_commit(self, tmp_path):
         (tmp_path / "x.pl").write_text('grep { system "git commit -m x" } 1', encoding="utf-8")
 
         possible_commit_reason(tmp_path, "perl x.pl")
+
+
+class TestGrepForAnEnvironmentWord:
+    @pytest.mark.parametrize(
+        "command",
+        ["grep -n 'export' file.ts", 'grep -rn "env FOO" src', "rg 'export const' core"],
+        ids=["grep-for-export", "grep-for-env-with-a-space", "rg-for-export"],
+    )
+    def test_should_let_a_plain_search_for_an_environment_word_through(self, tmp_path, command):
+        assert check_commit(tmp_path, command=command) is None
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "env FOO=1 git status",
+            "export GIT_DIR=x",
+            "X=1; export X",
+            "grep -n export f && export GIT_DIR=x",
+        ],
+        ids=["env-before-git", "export-of-a-git-name", "export-after-a-semicolon", "grep-chained-to-a-real-export"],
+    )
+    def test_should_deny_a_call_that_really_exports_a_variable(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command)
+
+    @pytest.mark.parametrize(
+        "command",
+        ["rg --pre ./x.sh 'export' core", "rg --hostname-bin=./x.sh 'export' core"],
+        ids=["preprocessor", "hostname-program"],
+    )
+    def test_should_deny_an_rg_search_that_runs_a_program_of_its_own(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command)
 
 
 class TestScriptFileScreen:
