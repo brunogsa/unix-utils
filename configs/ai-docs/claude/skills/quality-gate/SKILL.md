@@ -135,6 +135,13 @@ Then export the pending scouts: `~/.claude/scripts/export-open-scouts.py <SESSIO
 
 With no git, skip the export. Settle each outcome per [`scout-leg.md`](references/scout-leg.md) "Export outcomes".
 
+Before starting each leg, retry or checker run, run `~/.claude/scripts/check-machine-headroom.sh`.
+
+- Start nothing while it does not exit 0 (GO); re-run it until it does, then start the held leg or run.
+  - Why: this runs on the developer's daily-driver machine, and a leg started on a saturated one stalls their work and the run alike.
+
+- A GO covers every leg spawned in the same turn.
+
 Spawn each leg as its own agent, all in the **same turn**, all in the background.
 
 - `agent(subAgent=code-reviewer, title=Refactor-lens review)` - invokes and executes the `refactor` skill with `<BASE_REF>` as its `--base-ref`.
@@ -165,10 +172,31 @@ The `check-reviewer-writes.sh` hook backs report-only; its terms are in [`code-r
 
 Tell each leg the `/tmp` half too: a leg that believes only `verdict_*` is writable skips the `$work_dir` persistence its compaction-resume needs.
 
+Run only shell commands whose flags exist in both the BSD (macOS) and GNU (Linux) versions, and none that only one OS ships.
+- Why: the run must finish and write its verdict on both, and a GNU-only flag such as `date -d` or `readlink -f` fails on macOS.
+
 ## 4. Collect the reports
 
 When each leg returns, confirm its file exists and is non-empty: `refactor` and `auto-review` in CWD, `test-sdd`, `scout` (`scout-leg_<ts>.md` and `scout-classification.md`, each counting) and `metrics` in `<RUN_DIR>` (`verdict_{metrics,quality-gate_no-git}_*.md` plus `metrics-judge_*.md`).
 - **A leg's file is missing or empty** → re-dispatch once; still missing → flag it in the summary and let the other legs stand.
+
+- A leg run that fails counts as one failed run: an error, a usage or API rate limit, the subagent turn cap, or no output for 30 minutes (never returned).
+  - Re-dispatch that run once, alone: no other leg and no other run reruns.
+    - Why: a rerun of the legs that finished spends time and tokens for findings already held.
+
+  - When the retry finishes, its file joins the leg's other runs, and §4.1 merges all N.
+
+- A defect-hunting leg whose retry fails too merges its finished runs, and `found by <m> of <N> runs` counts only those.
+  - Write the failed leg, its run number and why it failed into `<RUN_DIR>/leg-failures.md`, one line each.
+    - Why: the human must see which run was lost, since its findings are missing from the count.
+
+  - Every other defect-hunting leg still merges over all N runs.
+
+- A leg with no finished run, its retry included, is an Important finding in the verdict naming the leg and saying its checks were not reviewed.
+  - This is also the case at N=1 for a defect-hunting leg whose one run and retry both fail.
+    - Why: the leg's checks never ran, and a verdict without that finding would read as if they passed.
+
+  - Every other leg's findings still count, and the review does not fail while any leg finished.
 
 - **Never report from a leg's return message** - it truncates long lists.
 
@@ -186,18 +214,24 @@ Dispatch ONE `code-reviewer` (fresh context, foreground) with exactly those sour
 When N is above 1, each run's `auto-review` file is a source, and the merge agent also gets this rule:
 - It matches defect-hunting findings across runs by defect, never by line or wording, so one bug reported at two lines is one finding and two defects at one line stay two.
 
-- It records on each such finding `found by <m> of <N> runs`, where m is how many runs found it,, in the verdict and the inline comments.
+- It records on each such finding `found by <m> of <N> runs`, where m is how many runs found it, in the verdict and the inline comments.
 
 - It shows no count for a finding from a leg that runs once, such as `metrics`, and none when N is 1.
 
-Then assemble: `cat <tooling> <RUN_DIR>/merged-findings.md | ~/.claude/scripts/write-atomically.py <merged path>`, so the human reads only tooling problems above `## Findings`.
+Give the merge agent each leg §4 found with no finished run too: it writes one Important finding for each, naming the leg and saying its checks were not reviewed, tagged with that leg's tag.
+- Why: the merge agent alone writes numbered findings, and the tag check below needs each one tagged.
+
+Then assemble: `cat <tooling> <RUN_DIR>/leg-failures.md <RUN_DIR>/merged-findings.md | ~/.claude/scripts/write-atomically.py <merged path>`, so the human reads only tooling problems and failed runs above `## Findings`. Leave `leg-failures.md` out of the `cat` when no run failed.
+
+When that write fails, exit non-zero and print `<RUN_DIR>/merged-findings.md` to stdout.
+- Why: the findings are the run's whole product, so a CWD that rejects the verdict must not lose them or end the run with a success code.
 
 Verify without reading the merged file into main:
 
 - It exists and is non-empty, and `check-finding-bodies.py` and the [`merge-review-verdicts.md`](references/merge-review-verdicts.md) prose checkers exit 0 on `<RUN_DIR>/merged-findings.md` alone.
   - A prose hit first re-dispatches the merge agent once with that output.
 
-- The merged count, fence-aware, equals k plus the sources' summed findings minus those absorbed.
+- The merged count, fence-aware, equals k plus the sources' summed findings, plus one per leg with no finished run, minus those absorbed.
 
 - Every heading carries exactly one of `auto-review|refactor|test-sdd|metrics|scout`, so this prints 0: ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^### [0-9]+\. /{if(gsub(/\[(auto-review|refactor|test-sdd|metrics|scout)\]/,"&")!=1)b++} END{print b+0}' <merged path>``.
 

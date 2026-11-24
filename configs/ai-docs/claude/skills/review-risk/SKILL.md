@@ -14,7 +14,7 @@ The scale is adapted from the Low / Medium / High table in https://claude.dev/bl
 | Tier | Examples | Guide label | Effect |
 |---|---|---|---|
 | Low | Docs, copy, internal-only features, additive changes behind a flag | Baixo | 1 run; the developer reads the evidence and the risk section only |
-| Medium | Ordinary product changes, and changes to sensitive areas such as caching, the auto-updater or system prompts | Médio | between Low and High, per the review engine's run-count rule |
+| Medium | Ordinary product changes, and changes to sensitive areas such as caching, the auto-updater or system prompts | Médio | between Low and High, per the "Run count by tier" section of the `quality-gate` skill |
 | High | The highest-risk code: money, security boundaries, data loss (including migrations), shared infrastructure | Alto | 3 runs, a read list of at most 4 files, and the prod-like end-to-end requirement |
 
 ## Rating rules
