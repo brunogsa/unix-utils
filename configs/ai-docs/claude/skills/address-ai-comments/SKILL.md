@@ -83,17 +83,23 @@ See "When a subagent might still help" below for the one case worth revisiting.
    - Put the cluster's file:line references and each marker's original text in the task's `metadata` field, not the description.
    - The description stays a concise, human-readable summary of the cluster's theme - metadata carries the machine-checkable state.
    - Populate the full TaskList before investigating or executing any single cluster.
+
      A cluster that reads as quick to verify (a one-grep answer, an obvious fix) still tempts sliding straight into execution.
+
      File every cluster as a task first, so the list stays the complete, durable plan rather than a partial one reconstructed after the fact.
 
 4. **Batch order: answer every `AI?` first, across the whole run, THEN execute every `AI!` - never interleaved.**
    - This holds batch-wide, not per-cluster: even a cluster mixing both types splits across the two passes below, rather than resolving its question and action back-to-back.
 
    - **Q&A pass** - answer every `AI?` in one message, before touching any `AI!`: one line per question, with its cluster/file:line reference.
+
      Batching them lets the human read every answer together instead of finding them scattered between diffs.
+
      Strip each `AI?` marker the moment its answer is given.
    - **Action pass** - only once every question is answered, execute every `AI!`, looping over clusters strictly sequentially.
+
      This flow is inline in the main session by design, so there is nothing to parallelize.
+
      A task isn't done until its marker comment is gone from the source; strip each `AI!` marker the moment its change lands.
    - Treat the file like a burn-down list, not an archive of resolved notes, in both passes.
    - **When you judge an `AI!` marker's request wrong, do not apply it.**

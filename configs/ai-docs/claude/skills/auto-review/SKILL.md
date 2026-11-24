@@ -15,15 +15,13 @@ See "How callers dispatch" in `~/.claude/skills/code-review-pipeline/SKILL.md` f
 
 `/auto-review [base-ref] [--metrics]`
 
-- `base-ref` defaults to the repo's default branch (auto-detected; works
-  for `main`, `master`, or anything else).
+- `base-ref` defaults to the repo's default branch (auto-detected; works for `main`, `master`, or anything else).
 
 - `--metrics` - also measure size, nesting, complexity and duplication with `measure-quality-metrics.py`, so the design review cites measured values.
   - Off by default, because `/quality-gate` measures in its own `metrics` leg and a second run costs about 6 minutes.
   - It runs the measuring script only; the `metrics-review` skill's judge and verdict stay out of it.
 
-Every invocation runs isolated - there is no in-session mode left to opt
-into or out of.
+Every invocation runs isolated - there is no in-session mode left to opt into or out of.
 
 Examples:
 - `/auto-review` - current branch vs. the repo's default (auto-detected).
@@ -43,17 +41,16 @@ The base argument accepts any git ref (commit SHA, branch name, `HEAD~N`), so yo
 Resolve `<BASE_REF>`:
 
 - If the user passed an argument, use it as-is.
-- Else run `~/.claude/scripts/resolve-base-ref.sh` and use that. It falls
-  back from origin/HEAD to local main to local master.
-- If detection fails (none of the three resolve), ask the user which branch
-  to diff against rather than guessing.
+- Else run `~/.claude/scripts/resolve-base-ref.sh` and use that.
+
+  It falls back from origin/HEAD to local main to local master.
+- If detection fails (none of the three resolve), ask the user which branch to diff against rather than guessing.
 
 ### Resolve `<SPEC_PLAN_PATHS>` (local-mode `{pr_context}` source)
 
-The code-review-pipeline's local-mode `{pr_context}` is "spec + plan" content
-(see `code-review-pipeline/references/common-preamble.md`). In CWDs that hold
-multiple session-scoped specs/plans, the orchestrator must pick which
-files feed the review - guessing would silently drop intent.
+The code-review-pipeline's local-mode `{pr_context}` is "spec + plan" content (see `code-review-pipeline/references/common-preamble.md`).
+
+In CWDs that hold multiple session-scoped specs/plans, the orchestrator must pick which files feed the review - guessing would silently drop intent.
 
 Discover candidates in CWD (top-level only, not recursive):
 
@@ -95,9 +92,9 @@ Found multiple spec/plan files in CWD. Which should feed the review?
 Reply with: all | <numbers> | none | cancel
 ```
 
-Wait for the user's reply before proceeding. Resolve their selection into
-an absolute-path list and store it as `<SPEC_PLAN_PATHS>` (space-separated,
-or the literal string `<none>`).
+Wait for the user's reply before proceeding.
+
+Resolve their selection into an absolute-path list and store it as `<SPEC_PLAN_PATHS>` (space-separated, or the literal string `<none>`).
 
 ### Dispatch the reviewer pipeline
 
@@ -112,30 +109,22 @@ The code-review-pipeline expects these inputs:
 - **Metrics:** `on` when `--metrics` was passed, otherwise `off`.
 
 - **Spec/plan files for `{pr_context}`:** `<SPEC_PLAN_PATHS>` (resolved above)
-  - If `<none>`, no spec/plan is available - proceed with commit messages +
-    diff only.
-  - Otherwise, the listed absolute paths must be read verbatim and their
-    concatenated content used as `{pr_context}` for every specialist
-    (replacing the default lookup of the spec and the plan).
+  - If `<none>`, no spec/plan is available - proceed with commit messages + diff only.
+  - Otherwise, the listed absolute paths must be read verbatim and their concatenated content used as `{pr_context}` for every specialist (replacing the default lookup of the spec and the plan).
 
 With the inputs above resolved, spawn `agent(subAgent=code-reviewer, title=Run code-review pipeline)` in the background. Put the resolved inputs in its prompt body, tell it to read `~/.claude/skills/code-review-pipeline/SKILL.md` and orchestrate every wave (0 → 6) from there - per that file's "How callers dispatch" - and wait for its completion notification.
 
-After the pipeline finishes, the review is at
-`./verdict_auto-review_<branch>_<timestamp>.md` (Wave 6 summary contains the
-exact resolved path). It is always Markdown - `address-verdicts` re-reads and
-annotates it, which is exactly what the html-artifacts router's Gate 1 excludes
-from an interactive page.
-Print the file path, per-severity counts, skipped files, and the
-Wave 6 summary. Multiple runs accumulate as separate files - the branch
-segment keeps runs from different branches distinguishable, and the timestamp
-preserves order when the user runs several reviews on the same branch in one
-CWD.
+After the pipeline finishes, the review is at `./verdict_auto-review_<branch>_<timestamp>.md` (Wave 6 summary contains the exact resolved path).
+
+It is always Markdown - `address-verdicts` re-reads and annotates it, which is exactly what the html-artifacts router's Gate 1 excludes from an interactive page.
+
+Print the file path, per-severity counts, skipped files, and the Wave 6 summary.
+
+Multiple runs accumulate as separate files - the branch segment keeps runs from different branches distinguishable, and the timestamp preserves order when the user runs several reviews on the same branch in one CWD.
 
 List one scout per file in that summary's doc-standards-flags block in your report, naming the file, what is off standard and a fix-or-skip prior. The caller (main) files each as a `[Scout]` TaskList entry, since a `code-reviewer` leg has no task tools.
 
-The pipeline always runs isolated here, so its own TaskList write never
-reaches the user - this session is the first that can raise those flags, and
-repairing a flagged line stays the user's call.
+The pipeline always runs isolated here, so its own TaskList write never reaches the user - this session is the first that can raise those flags, and repairing a flagged line stays the user's call.
 
 ### Severity in the verdict headings
 
