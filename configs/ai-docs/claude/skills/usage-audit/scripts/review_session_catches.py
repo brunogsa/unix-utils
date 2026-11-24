@@ -109,23 +109,37 @@ def count_catches(catches, runs, merged_at):
     }
 
 
+def is_no_review_run_catch(catch, runs, merged_at):
+    """True for a decided, behavior-changing catch with no run
+    that said done before it on the PR.
+
+    A catch made while a run is still in progress (after its
+    start, before its done end) is no catch at all, so it is
+    not one here either."""
+    return (not is_undecided(catch)
+            and catch["changes_behavior"]
+            and not catch["asks_new_requirement"]
+            and is_before_merge(catch, merged_at)
+            and not said_done_before(runs, catch["at"])
+            and not is_inside_run(runs, catch["at"]))
+
+
 def count_no_review_run(catches, runs, merged_at):
     """Behavior-changing catches with no run that said done
     before them on the PR.
 
     These sit outside every escape rate: count_catches counts
-    none of them as an escape. A catch made while a run is
-    still in progress (after its start, before its done end)
-    is no catch at all, so it is not counted here either.
-    runs holds every review run of the PR, whatever its
-    skill."""
+    none of them as an escape. runs holds every review run of
+    the PR, whatever its skill."""
     return sum(
-        1 for catch in decided_catches(catches)
-        if catch["changes_behavior"]
-        and not catch["asks_new_requirement"]
-        and (merged_at is None or catch["at"] < merged_at)
-        and not said_done_before(runs, catch["at"])
-        and not is_inside_run(runs, catch["at"]))
+        1 for catch in catches
+        if is_no_review_run_catch(catch, runs, merged_at))
+
+
+def is_chargeable_escape(catch, merged_at):
+    return (is_escape(catch)
+            and not catch["asks_new_requirement"]
+            and is_before_merge(catch, merged_at))
 
 
 def count_unreviewed_code_bugs(catches, runs, merged_at):
@@ -137,9 +151,7 @@ def count_unreviewed_code_bugs(catches, runs, merged_at):
     count for the PR, never one per skill."""
     return sum(
         1 for catch in decided_catches(catches)
-        if is_escape(catch)
-        and not catch["asks_new_requirement"]
-        and is_before_merge(catch, merged_at)
+        if is_chargeable_escape(catch, merged_at)
         and said_done_before(runs, catch["at"])
         and not said_done_after_reviewing_code(runs, catch))
 
@@ -191,8 +203,7 @@ def charge_catches_to_runs(catches, runs, run_scopes, merged_at):
         and is_before_merge(catch, merged_at)
         and said_done_before(runs, catch["at"]))
     for catch in decided_catches(catches):
-        if not (is_escape(catch) and not catch["asks_new_requirement"]
-                and is_before_merge(catch, merged_at)):
+        if not is_chargeable_escape(catch, merged_at):
             continue
         index = latest_run_holding_code(catch, runs, run_scopes)
         if index is not None:
