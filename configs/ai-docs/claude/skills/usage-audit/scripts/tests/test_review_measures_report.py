@@ -401,5 +401,69 @@ class BackfilledReviewTest(unittest.TestCase):
         )
 
 
+class LostRecordTest(unittest.TestCase):
+    LOST_ID = "f6e5d4c3b2a1"
+    REVIEW_END = "2026-10-01T10:00:00Z"
+
+    def _lost_record(self):
+        return _record(
+            [
+                _run(skill="auto-review", ended_at=self.REVIEW_END),
+                _run(skill="pr-review", ended_at=self.REVIEW_END),
+            ],
+            pr_id=self.LOST_ID,
+            escapes=1,
+            style_suggestions=2,
+            invalid_suggestions=0,
+            unreviewed_code_bugs=0,
+            no_review_run=0,
+            session_escapes=0,
+            skill_escapes={
+                "auto-review": [],
+                "pr-review": [self.REVIEW_END],
+            },
+            lost=True,
+        )
+
+    def _intact_record(self):
+        return _record(
+            [
+                _run(skill="auto-review", ended_at=self.REVIEW_END),
+                _run(skill="pr-review", ended_at=self.REVIEW_END),
+            ],
+            pr_id="0a1b2c3d4e5f",
+            escapes=0,
+            session_escapes=0,
+            no_review_run=0,
+            skill_escapes={"auto-review": [], "pr-review": []},
+        )
+
+    def test_should_show_its_transcript_derived_values_as_unavailable_and_keep_it_under_lost_records_if_a_prs_record_in_the_counts_file_is_lost_after_its_transcripts_expired(self):
+        text = report.render_report(
+            [self._lost_record(), self._intact_record()], CAPS
+        )
+
+        lost_block = text.split(f"PR {self.LOST_ID}")[1].split("\nPR ")[0]
+        for measure in (
+            "developer minutes",
+            "harness minutes",
+            "money",
+            "in-session-correction escapes",
+            "invalid suggestions",
+            "unreviewed-code bugs",
+            "no review run",
+        ):
+            self.assertIn(f"{measure} unavailable", lost_block)
+        self.assertIn("escapes 1,", lost_block)
+        self.assertIn("style suggestions 2", lost_block)
+        self.assertIn("escape rate auto-review: unavailable", text)
+        self.assertIn("escape rate pr-review: 1/2 (50%)", text)
+        lost_line = next(
+            line for line in text.splitlines() if line.startswith("lost records")
+        )
+        self.assertIn(self.LOST_ID, lost_line)
+        self.assertNotIn("0a1b2c3d4e5f", lost_line)
+
+
 if __name__ == "__main__":
     unittest.main()

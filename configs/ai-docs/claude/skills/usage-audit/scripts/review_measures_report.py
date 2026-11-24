@@ -61,8 +61,9 @@ PrRecord = namedtuple(
         "session_escapes",
         "min_author_date",
         "first_handled_date",
+        "lost",
     ],
-    defaults=[None, None, None, None, None],
+    defaults=[None, None, None, None, None, None],
 )
 
 SkillRun = namedtuple(
@@ -85,6 +86,10 @@ Gaps = namedtuple(
 )
 
 UNAVAILABLE = "unavailable"
+
+# The only review skill whose escapes a lost record still holds:
+# they come from PR comments, which the capture refetches.
+COMMENT_ONLY_SKILL = "pr-review"
 
 # (SkillRun field and caps key, report label, value format,
 # cap format).
@@ -241,11 +246,10 @@ def _escape_ends(records, skill):
     """Deciding-run end per escape; None if one is absent."""
     if any(record.skill_escapes is None for record in records):
         return None
-    return [
-        _utc(end)
-        for record in records
-        for end in record.skill_escapes.get(skill, [])
-    ]
+    entries = [record.skill_escapes.get(skill, []) for record in records]
+    if any(entry is None for entry in entries):
+        return None
+    return [_utc(end) for entry in entries for end in entry]
 
 
 def _linked_records(records, skill):
@@ -340,17 +344,43 @@ def _period_lines(skill, records, run_caps, change_date):
     ]
 
 
+def _without_run_values(runs):
+    return [
+        run._replace(
+            developer_minutes=None, harness_minutes=None, money_usd=None
+        )
+        for run in runs
+    ]
+
+
 def _without_transcript_values(record):
     """Blank what only a transcript tells; keep the runs."""
     return record._replace(
-        session_escapes=None,
-        runs=[
-            run._replace(
-                developer_minutes=None, harness_minutes=None, money_usd=None
-            )
-            for run in record.runs
-        ],
+        session_escapes=None, runs=_without_run_values(record.runs)
     )
+
+
+def _without_lost_values(record):
+    """Keep only what PR comments refetch."""
+    skill_escapes = record.skill_escapes
+    if skill_escapes is not None:
+        skill_escapes = {
+            skill: ends if skill == COMMENT_ONLY_SKILL else None
+            for skill, ends in skill_escapes.items()
+        }
+    return _without_transcript_values(record)._replace(
+        invalid_suggestions=None,
+        unreviewed_code_bugs=None,
+        no_review_run=None,
+        skill_escapes=skill_escapes,
+    )
+
+
+def _lost_records_line(records, pointers):
+    labels = [
+        _pr_label(record, pointers) for record in records if record.lost
+    ]
+    return "lost records: " + (", ".join(labels) if labels else "none")
 
 
 def _predates_transcripts(record, oldest_transcript):
@@ -387,12 +417,22 @@ def render_report(
     invalid_ship_date, the day the INVALID marker shipped, reads
     invalid suggestions "unavailable": the marker did not exist
     to record them.
+
+    A record marked lost (its counts record was deleted after
+    its transcripts expired) is listed on the "lost records"
+    line. Only what PR comments refetch stays: escapes against
+    pr-review and the style-suggestion count. The refetch is
+    the capture's job; this renderer reads the flag only.
     """
     gaps = gaps or Gaps()
     records = [
         _without_transcript_values(record)
         if _predates_transcripts(record, gaps.oldest_transcript)
         else record
+        for record in records
+    ]
+    records = [
+        _without_lost_values(record) if record.lost else record
         for record in records
     ]
     records = [
@@ -410,6 +450,7 @@ def render_report(
             lines.extend(
                 _period_lines(skill, records, caps.get(skill, {}), change_date)
             )
+    lines.append(_lost_records_line(records, pointers))
     lines.append(
         _count_text("unlinked runs", _length_or_none(gaps.unlinked_runs))
     )
