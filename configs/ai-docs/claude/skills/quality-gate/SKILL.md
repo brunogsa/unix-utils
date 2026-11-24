@@ -360,7 +360,7 @@ The unreviewed commits are the ones `git log --format='%h %s' <REVIEWED>..HEAD` 
 
 Append `## Unreviewed commits` with that list to the verdict, rewriting it through `~/.claude/scripts/write-atomically.py`.
 
-Refresh the PR description only when all three hold: the developer started this run with their own `/quality-gate` command, not a skill caller, `/pr-review` runs included; an open PR exists for the branch (`gh pr view --json number,body`); and the developer confirms the write when asked.
+Refresh the PR description only when all three hold: the developer started this run with their own `/quality-gate` command, never through a skill caller such as `/pr-review`; an open PR exists for the branch (`gh pr view --json number,body`); and the developer confirms the write when asked.
 - The refresh rewrites `## Unreviewed commits`: its first line `Reviewed commit: <REVIEWED>`, then the list. Every other section stays as it is, except the evidence rewrite below.
 
 - Write it after the verdict file, never before, and take the REST command and read-back from the `gh-cli-usage` skill.
