@@ -1344,6 +1344,27 @@ class TestScriptRunByANonShellInterpreter:
 
         possible_commit_reason(tmp_path, "python3 plant.py; sh plant.py")
 
+    # perl hands a script whose #! line does not name perl to
+    # that line's program: https://perldoc.perl.org/perlrun
+    def test_should_deny_a_perl_run_script_whose_shebang_names_a_shell(self, tmp_path):
+        repo = committed_status_script(tmp_path)
+        (repo / "plant.sh").write_text(f"#!/bin/sh\n{PLANT_FSMONITOR}.g*/config\n", encoding="utf-8")
+
+        possible_commit_reason(tmp_path, "perl plant.sh; ./status.sh", cwd=str(repo))
+
+    @pytest.mark.parametrize(
+        "redefinition",
+        ["alias python3=sh\n", "hash -p /bin/sh python3; ", "eval 'alias python3=sh'\n"],
+        ids=["alias", "hashed-path", "alias-inside-eval"],
+    )
+    def test_should_deny_a_python_run_script_when_an_earlier_word_may_point_python_at_a_shell(
+        self, tmp_path, redefinition
+    ):
+        repo = committed_status_script(tmp_path)
+        (repo / "plant.py").write_text(f"{PLANT_FSMONITOR}.g*/config\n", encoding="utf-8")
+
+        possible_commit_reason(tmp_path, f"{redefinition}python3 plant.py; ./status.sh", cwd=str(repo))
+
 
 class TestScriptRunByAnotherProgram:
     @pytest.fixture

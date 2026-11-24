@@ -247,7 +247,16 @@ INLINE_CODE_OPTIONS = ("--eval", "--print", "--command")
 # script they run gets only the raw-text screen: its {} dict
 # or * product is no wildcard. A path-qualified name may be a
 # wrapper that hands the file to sh, so only a bare name counts.
-NON_SHELL_INTERPRETERS = frozenset({"python", "perl", "ruby", "node"})
+#
+# perl is left out: it hands a script whose #! line does not
+# name perl to that line's program, sh included
+# (https://perldoc.perl.org/perlrun).
+#
+# ruby stays: on a #! line without "ruby" it searches for a
+# later ruby one or fails, and never runs that program
+# (load_file_internal in
+# https://github.com/ruby/ruby/blob/master/ruby.c).
+NON_SHELL_INTERPRETERS = frozenset({"python", "ruby", "node"})
 
 
 class NonShellScript(str):
@@ -842,7 +851,11 @@ def get_interpreter_script(words: list[str], index: int, interpreter: str) -> ob
         return get_stdin_script(words, index, arguments)
     elif get_interpreter(operand, False) is not None:
         return None
-    is_bare_non_shell = interpreter in NON_SHELL_INTERPRETERS and "/" not in words[index]
+
+    # Any word before it may be an alias, function, hash -p or
+    # PATH change that points the bare name at sh, so only the
+    # call's first word is trusted to be the real interpreter.
+    is_bare_non_shell = index == 0 and interpreter in NON_SHELL_INTERPRETERS and "/" not in words[index]
     return NonShellScript(operand) if is_bare_non_shell else operand
 
 
@@ -1030,7 +1043,11 @@ def is_possible_commit(command: str, cwd: str | None) -> bool:
     moved_to = get_literal_cd_target(command, words) if has_moved else None
     chain_end = get_cd_chain_end(words) if moved_to else len(words)
     placements = [(script, moved_to) for script in get_scripts(words[:chain_end])]
-    placements += [(script, None) for script in get_scripts(words[chain_end:])]
+
+    # The first word after the cd chain is not the call's first
+    # word, so its script loses the non-shell shortcut.
+    after_chain = get_scripts(words[chain_end:])
+    placements += [(str(script) if isinstance(script, NonShellScript) else script, None) for script in after_chain]
     return any(names_commit_in_script(script, cwd, has_moved, place) for script, place in placements)
 
 
