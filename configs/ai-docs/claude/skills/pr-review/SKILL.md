@@ -56,7 +56,8 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
   - Before running `/quality-gate`, copy the newest `verdict_quality-gate_*.md` from `/tmp/pr-review-<pr number>.prev-*/repo/` into the new clone, so its stamp is found there. The PR description is never written by this skill.
     - Why: the clone step moves the old work dir to a `.prev-<ts>` name before cloning, so the previous verdict is not in the new clone.
 
-  - Every inline comment and the guide name the new head as the reviewed commit.
+  - Every inline comment names the new head as the reviewed commit.
+    - Why: the guide starts before the verdict exists and reads the stamp from the PR description, which this skill never writes, so it cannot name the head.
 
   - When `/quality-gate` prints that the head is already reviewed, post no comment and no second guide, and stop after printing that line.
 
