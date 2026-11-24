@@ -49,6 +49,8 @@ The marks outlive the session, so the user can see where time goes across runs.
 
 See [`references/more-examples.md`](references/more-examples.md) for example invocations, only when the flags above leave a case unclear.
 
+The branch's risk tier comes from the `review-risk` skill, the one tier source. Rate with it over the whole branch diff and any concern text the developer passed, and store the tier with the reviewed commit's stamp. Never invent a tier here.
+
 ## 1. Ask about auto-solve - first, before anything else
 
 **The question covers the `refactor`, `auto-review`, `metrics` and `scout` lenses.**

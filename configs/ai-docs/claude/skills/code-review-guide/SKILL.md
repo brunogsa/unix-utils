@@ -29,6 +29,8 @@ Seed the TaskList per CLAUDE.md's `[Reminder]` category with one entry per step 
 
 Each Bash call starts a fresh shell, so variables never carry over. Step 1 prints the values later steps need; from Step 2 on, write them as literals into every command and subagent prompt. A `<name>` below stands for that printed value.
 
+The risk tier the guide shows comes from the `review-risk` skill, the one tier source. Read the stored tier of the stamped commit and show it under its PT-BR label (Baixo, Médio or Alto); never re-rate. A missing stored tier, or a branch with no stamped commit, shows Alto and says why.
+
 ## Step 1 · Resolve the snapshot
 
 Read everything at the PR's head commit, never in the working tree, which may be on another branch.
