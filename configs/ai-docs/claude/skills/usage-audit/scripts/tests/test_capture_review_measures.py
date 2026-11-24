@@ -782,6 +782,44 @@ class CaptureRunnerTest(unittest.TestCase):
                     or learning_store.OPAQUE_ID_PATTERN.fullmatch(value))
                 self.assertTrue(is_number or is_time_or_id, f"{value!r} is none of the allowed kinds")
 
+    def counted_through_github_api(self, answers):
+        """Run the capture with the real GitHub readers over a
+        fake runner holding answers; returns the counts file."""
+        api = FakeGitHubApi(answers)
+        readers = capture.github_readers(runner=api, login=DEVELOPER_LOGIN)
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+        changed = self.write_transcript("changed.jsonl")
+        self.run_capture(
+            github, {changed: RECENT}, search_prs=readers.search_prs,
+            fetch_comment_pages=lambda pr: [[human_comment(f"{pr['url']}#comment-0")]])
+        return learning_store.read_counts(self.counts_path)
+
+    def test_should_record_each_PR_s_minimum_commit_author_date_in_the_counts_file_as_min_author_at(self):
+        counts = self.counted_through_github_api({
+            ("/search/issues", 1): (200, {"items": [search_item(7)]}),
+            (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7)),
+            (f"/repos/{REPO}/pulls/7/commits", 1): (200, [
+                commit_authored("2026-10-17T08:00:00Z"),
+                commit_authored("2026-10-14T07:30:00Z"),
+                commit_authored("2026-10-19T21:15:00Z")])})
+
+        secret = learning_store.read_secret(self.secret_path)
+        pr_id = learning_store.id_for_pr(pr_url(7), secret)
+        self.assertEqual("2026-10-14T07:30:00Z", counts[pr_id].get("min_author_at"))
+
+    def test_should_leave_a_PR_with_no_count_instead_of_guessing_a_minimum_author_date_when_its_commits_page_cannot_be_read_while_the_other_PRs_still_count(self):
+        counts = self.counted_through_github_api({
+            ("/search/issues", 1): (200, {"items": [search_item(7), search_item(8)]}),
+            (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7)),
+            (f"/repos/{REPO}/pulls/7/commits", 1): (502, {"message": "Bad Gateway"}),
+            (f"/repos/{REPO}/pulls/8", 1): (200, merged_pull(8)),
+            (f"/repos/{REPO}/pulls/8/commits", 1): (200, [
+                commit_authored("2026-10-18T10:00:00Z")])})
+
+        secret = learning_store.read_secret(self.secret_path)
+        self.assertEqual(
+            {learning_store.id_for_pr(pr_url(8), secret)}, set(counts))
+
     def test_should_give_each_escape_s_learning_record_the_proof_key_of_its_repo_and_thread_root_comment_id_and_catch_position_1_for_a_thread_root_comment_holding_one_bug(self):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
         changed = self.write_transcript("changed.jsonl")
@@ -1215,13 +1253,24 @@ def merged_pull(number):
             "created_at": OPENED_AT_TEXT, "closed_at": MERGED_AT_TEXT}
 
 
+def commit_authored(date_text):
+    return {"sha": "c0ffee" * 6 + "1234", "commit": {"author": {"date": date_text}}}
+
+
 def search_item(number):
     return {"number": number, "html_url": pr_url(number)}
 
 
 class GitHubSearchReaderTest(unittest.TestCase):
     def readers_over(self, answers):
-        api = FakeGitHubApi(answers)
+        """Readers over a fake runner. A pull with no commits
+        answer of its own gets one commit authored at
+        OPENED_AT_TEXT."""
+        pull_paths = [path for path, _ in answers if "/pulls/" in path]
+        default_commits = {
+            (f"{path}/commits", 1): (200, [commit_authored(OPENED_AT_TEXT)])
+            for path in pull_paths}
+        api = FakeGitHubApi({**default_commits, **answers})
         return api, capture.github_readers(runner=api, login=DEVELOPER_LOGIN)
 
     def test_should_search_once_per_repo_for_PRs_the_developer_is_involved_in_updated_since_the_checkpoint(self):
@@ -1274,7 +1323,7 @@ class GitHubSearchReaderTest(unittest.TestCase):
             "url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
             "merged_sha": MERGED_SHA, "state": "closed", "head_branch": HEAD_BRANCH,
             "repo": REPO, "opened_at": parse_ts(OPENED_AT_TEXT),
-            "closed_at": MERGED_AT}, pr)
+            "closed_at": MERGED_AT, "min_author_at": parse_ts(OPENED_AT_TEXT)}, pr)
 
     def test_should_read_an_unmerged_PR_with_no_merge_time_and_no_merge_commit(self):
         open_pull = {"number": 9, "merged_at": None,

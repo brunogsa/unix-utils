@@ -94,6 +94,16 @@ def oldest_transcript_date(paths):
     return oldest.strftime("%Y-%m-%d")
 
 
+def min_author_epoch(commit_pages):
+    """The earliest commit author date among the PR's commit
+    pages, as epoch seconds; None when no commit carries one."""
+    epochs = [
+        usage_report_core.parse_ts(commit["commit"]["author"]["date"])
+        for page in commit_pages for commit in page]
+    epochs = [epoch for epoch in epochs if epoch is not None]
+    return min(epochs) if epochs else None
+
+
 def read_baseline(path):
     """The baseline file's content; None when it is missing."""
     text = review_runs.learning_store().read_text_or_empty(path)

@@ -27,6 +27,7 @@ from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+review_baseline = importlib.import_module("review_baseline")
 review_session_catches = importlib.import_module("review_session_catches")
 review_run_links = importlib.import_module("review_run_links")
 usage_report_core = importlib.import_module("usage_report_core")
@@ -247,7 +248,14 @@ def search_prs(*, repo, since, runner, login):
     for item in (item for page in pages for item in page):
         pull = github_get(runner=runner, path=f"repos/{repo}/pulls/{item['number']}")
         merged_text = pull["merged_at"]
+        try:
+            min_author_at = review_baseline.min_author_epoch(read_github_pages(
+                runner=runner, path=f"repos/{repo}/pulls/{item['number']}/commits",
+                params={}))
+        except SourceUnreadable:
+            min_author_at = None
         found_prs.append({
+            "min_author_at": min_author_at,
             "url": item["html_url"], "number": item["number"],
             "merged_at": parse_ts(merged_text),
             "merged_sha": None if merged_text is None else pull["merge_commit_sha"],
@@ -453,6 +461,11 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
     if counted is None:
         raise SourceUnreadable(f"a comment page of {pr['url']} failed")
     counts = {"escapes": counted["escapes"]}
+    if "min_author_at" in pr:
+        if pr["min_author_at"] is None:
+            raise SourceUnreadable(f"the commits of {pr['url']} could not be read")
+        counts["min_author_at"] = datetime.fromtimestamp(
+            pr["min_author_at"], timezone.utc).strftime(UTC_TIME_FORMAT)
     if "no_review_run" in counted:
         counts["no_review_run"] = counted["no_review_run"]
     return {
