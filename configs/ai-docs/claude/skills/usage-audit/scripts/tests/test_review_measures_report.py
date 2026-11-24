@@ -76,6 +76,14 @@ class PerPrRowTest(unittest.TestCase):
         self.assertNotIn("invalid suggestions 1 of", text)
         self.assertNotIn("unreviewed-code bugs 1 of", text)
 
+    def test_should_show_that_measure_with_no_cap_and_flag_no_breach_where_a_skill_declares_no_cap(self):
+        caps = {"auto-review": {"developer_minutes": 30, "harness_minutes": 60}}
+
+        text = report.render_report([_record([_run(money_usd=11.37)])], caps)
+
+        self.assertIn("money $11.37 (no cap)", text)
+        self.assertNotIn("BREACH", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -64,7 +64,7 @@ def _capped_text(label, value, cap, value_format, cap_format):
         return f"{label} {UNAVAILABLE}"
     shown = value_format.format(value)
     if cap is None:
-        return f"{label} {shown}"
+        return f"{label} {shown} (no cap)"
     return f"{label} {shown} of {cap_format.format(cap)}"
 
 
