@@ -47,9 +47,11 @@ def done_run(start, end):
     return review_runs.Run(parse_ts(start), parse_ts(end), True, parse_ts(end))
 
 
-def catch(changes_behavior, names_stated_requirement=False, at=CATCH_AT):
+def catch(changes_behavior, names_stated_requirement=False, at=CATCH_AT,
+          asks_new_requirement=False):
     return {
         "at": at,
+        "asks_new_requirement": asks_new_requirement,
         "changes_behavior": changes_behavior,
         "names_stated_requirement": names_stated_requirement,
     }
@@ -107,6 +109,14 @@ class ReviewSessionCatchesTest(unittest.TestCase):
 
         self.assertEqual(counts["auto-review"]["escapes"], 2)
         self.assertEqual(counts["quality-gate"]["escapes"], 1)
+
+    def test_should_count_it_nowhere_neither_as_an_escape_nor_as_a_style_suggestion_if_a_catch_asks_for_a_new_requirement_that_no_spec_plan_or_source_stated(self):
+        counts = review_session_catches.count_catches(
+            [catch(changes_behavior=True, asks_new_requirement=True)],
+            [reviewed_run()], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 0)
+        self.assertEqual(counts["style_suggestions"], 0)
 
 
 if __name__ == "__main__":

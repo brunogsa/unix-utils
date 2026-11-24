@@ -8,7 +8,8 @@ def said_done_before(runs, moment):
 
 def is_caught_after_review(catch, runs, merged_at):
     is_before_merge = merged_at is None or catch["at"] < merged_at
-    return is_before_merge and said_done_before(runs, catch["at"])
+    return (is_before_merge and said_done_before(runs, catch["at"])
+            and not catch["asks_new_requirement"])
 
 
 def is_escape(catch):
