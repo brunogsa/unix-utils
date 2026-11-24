@@ -454,6 +454,22 @@ $lint_block")
 $lint_block")
   run_script --ci-badges "$badges" "$fixture"
   assert_eq "should keep another checker's pasted output when only a different badge finished (exit code)" "0" "$VERDICT_EXIT"
+
+  printf 'Unit tests success\n' > "$badges"
+  fixture=$(write_body "pasted-multi-word-output" "## Evidences
+
+12 tests added, covering 5 acceptance criteria.
+
+<details>
+<summary>Unit tests output</summary>
+
+\`\`\`text
+12 passed
+\`\`\`
+
+</details>")
+  run_script --ci-badges "$badges" "$fixture"
+  assert_eq "should fail a finished badge whose checker name holds a space when its output is still pasted (exit code)" "3" "$VERDICT_EXIT"
 }
 
 it_should_pass_a_scenario_whose_block_pastes_a_fenced_response_body

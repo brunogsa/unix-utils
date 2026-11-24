@@ -378,7 +378,10 @@ if [[ -n "$flow_order" ]]; then add_failures "$(check_scenario_flows)"; fi
 check_pasted_checker_output() {
     awk '
     FNR == NR {
-        if ($2 == "success" || $2 == "failure") finished[$1] = 1
+        conclusion = $NF
+        name = $0
+        sub(/[ \t]+[^ \t]+[ \t]*$/, "", name)
+        if (conclusion == "success" || conclusion == "failure") finished[name] = 1
         next
     }
     /^## / { in_evidences = ($0 ~ /^## Evid/) }
