@@ -271,9 +271,29 @@ UNRESOLVED_PROGRAM = object()
 # only options that always take a value skip one: never GNU's
 # -e, -i or -l, whose value can only be attached.
 XARGS_VALUE_LETTERS = "EIJLnPRSsad"
+
+# GNU xargs' longopts table: --eof, --replace and --max-lines
+# take a value only after =, like their short -e, -i and -l.
 XARGS_LONG_OPTIONS_TAKING_A_VALUE = frozenset(
-    {"--arg-file", "--delimiter", "--max-args", "--max-chars", "--max-lines", "--max-procs", "--process-slot-var"}
+    {"--arg-file", "--delimiter", "--max-args", "--max-chars", "--max-procs", "--process-slot-var"}
 )
+XARGS_LONG_OPTIONS_WITHOUT_A_SEPARATE_VALUE = frozenset(
+    {
+        "--null",
+        "--eof",
+        "--replace",
+        "--max-lines",
+        "--open-tty",
+        "--interactive",
+        "--no-run-if-empty",
+        "--verbose",
+        "--show-limits",
+        "--exit",
+        "--version",
+        "--help",
+    }
+)
+END_OF_OPTIONS = "--"
 
 SCREEN_GUIDANCE = (
     "This hook screens every Bash call: one whose text names the word commit outside one plain "
@@ -842,25 +862,37 @@ def get_rg_program(words: list[str], index: int) -> object:
     return following[0] if following and not is_command_end(following[0]) else UNRESOLVED_PROGRAM
 
 
-def get_xargs_option_width(word: str) -> int:
+def get_xargs_long_option_width(word: str) -> int | None:
+    # getopt_long takes any unambiguous prefix of a name as that
+    # option. None marks a word it rejects or finds ambiguous,
+    # whose program the screen cannot place.
+    if word == END_OF_OPTIONS or "=" in word:
+        return 1
+    known = XARGS_LONG_OPTIONS_TAKING_A_VALUE | XARGS_LONG_OPTIONS_WITHOUT_A_SEPARATE_VALUE
+    widths = {2 if option in XARGS_LONG_OPTIONS_TAKING_A_VALUE else 1 for option in known if option.startswith(word)}
+    return widths.pop() if len(widths) == 1 else None
+
+
+def get_xargs_option_width(word: str) -> int | None:
     # A value letter takes the rest of its word, or the next
     # word when it ends the cluster, as in -tn 1.
-    if word in XARGS_LONG_OPTIONS_TAKING_A_VALUE:
-        return 2
-    elif word.startswith("--"):
-        return 1
+    if word.startswith("--"):
+        return get_xargs_long_option_width(word)
     value_position = next((position for position, letter in enumerate(word[1:], start=1) if letter in XARGS_VALUE_LETTERS), None)
     return 2 if value_position == len(word) - 1 else 1
 
 
-def get_xargs_program(arguments: list[str]) -> str | None:
+def get_xargs_program(arguments: list[str]) -> object:
     index = 0
     while index < len(arguments):
         word = arguments[index]
+        width = get_xargs_option_width(word) if word.startswith("-") else 0
         if is_redirect(word):
             index += 2
-        elif word.startswith("-"):
-            index += get_xargs_option_width(word)
+        elif width is None:
+            return UNRESOLVED_PROGRAM
+        elif width:
+            index += width
         else:
             return word
     return None

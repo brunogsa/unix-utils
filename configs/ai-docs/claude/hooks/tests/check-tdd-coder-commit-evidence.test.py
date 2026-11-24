@@ -1392,6 +1392,36 @@ class TestScriptRunByAnotherProgram:
 
         assert check_commit(tmp_path, command=command) is None
 
+    # GNU xargs reads long options through getopt_long, which
+    # takes any unambiguous prefix of an option name as that
+    # option.
+    @pytest.mark.parametrize(
+        "command",
+        ["xargs --arg-fil ./list.txt ./release.sh", "ls | xargs --max-lines ./release.sh"],
+        ids=["prefix-of-a-value-option", "option-whose-value-must-be-attached"],
+    )
+    def test_should_deny_xargs_running_a_committing_script_after_a_long_option(
+        self, tmp_path, release_script, command
+    ):
+        (tmp_path / "list.txt").write_text("src/app.ts\n", encoding="utf-8")
+
+        possible_commit_reason(tmp_path, command)
+
+    def test_should_deny_xargs_when_a_long_option_before_the_program_is_none_xargs_knows(self, tmp_path):
+        (tmp_path / "lint.sh").write_text("#!/bin/sh\necho done\n", encoding="utf-8")
+
+        possible_commit_reason(tmp_path, "ls | xargs --bogus ./lint.sh")
+
+    @pytest.mark.parametrize(
+        "command",
+        ["ls | xargs --null ./lint.sh", "ls | xargs --verb ./lint.sh", "ls | xargs -- ./lint.sh"],
+        ids=["flag", "prefix-of-a-flag", "end-of-options"],
+    )
+    def test_should_let_xargs_through_after_a_long_flag_when_the_script_names_no_commit(self, tmp_path, command):
+        (tmp_path / "lint.sh").write_text("#!/bin/sh\necho done\n", encoding="utf-8")
+
+        assert check_commit(tmp_path, command=command) is None
+
 
 class TestHookCrash:
     def test_should_deny_a_commit_when_the_hook_crashes(self, tmp_path):
