@@ -86,6 +86,7 @@ NEW_PR = {
     "pr_url": "https://github.com/example-org/example-repo/pull/8",
     "counts": {"escapes": 1},
 }
+PR_RECORD_COUNT = 40
 UNPARSEABLE_TEXT = "{not json"
 
 
@@ -165,5 +166,26 @@ def test_should_fail_and_leave_the_counts_file_unchanged_if_the_committed_counts
         )
 
     assert (tmp_path / "counts.json").read_text() == PREVIOUS_COUNTS
+
+
+def test_should_keep_the_number_of_records_with_no_duplicate_pr_record_when_the_pointers_file_is_deleted_and_capture_runs_again(
+    tmp_path,
+):
+    prs = [
+        {
+            "pr_url": f"https://github.com/example-org/example-repo/pull/{number}",
+            "counts": {"escapes": number % 3, "merged_at": "2026-11-20T14:05:09Z"},
+        }
+        for number in range(1, PR_RECORD_COUNT + 1)
+    ]
+    learning_store.capture(folder=tmp_path, prs=prs)
+    counts_before = json.loads((tmp_path / "counts.json").read_text())
+    (tmp_path / "pointers.jsonl").unlink()
+
+    learning_store.capture(folder=tmp_path, prs=prs)
+
+    counts_after = json.loads((tmp_path / "counts.json").read_text())
+    assert len(counts_before) == PR_RECORD_COUNT
+    assert counts_after == counts_before
 
 
