@@ -27,11 +27,15 @@ def is_code_reviewed_by(run, catch):
     return code_pushed_at is None or code_pushed_at <= run.start
 
 
+def reviewed_before(run, catch):
+    """True when the run said done before the catch and
+    reviewed the code the catch lands on."""
+    return (run.done_marker_found and run.catch_end < catch["at"]
+            and is_code_reviewed_by(run, catch))
+
+
 def said_done_after_reviewing_code(runs, catch):
-    return any(
-        run.done_marker_found and run.catch_end < catch["at"]
-        and is_code_reviewed_by(run, catch)
-        for run in runs)
+    return any(reviewed_before(run, catch) for run in runs)
 
 
 def is_before_merge(catch, merged_at):
@@ -179,8 +183,7 @@ def latest_run_holding_code(catch, runs, run_scopes):
     and whose reviewed scope held the caught code, else None."""
     holding = [
         index for index, run in enumerate(runs)
-        if run.done_marker_found and run.catch_end < catch["at"]
-        and is_code_reviewed_by(run, catch)
+        if reviewed_before(run, catch)
         and holds_caught_code(run_scopes[index], catch)]
     return max(holding, key=lambda index: runs[index].catch_end,
                default=None)
