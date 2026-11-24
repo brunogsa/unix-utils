@@ -73,18 +73,17 @@ class LinkLocalReviewRunsToPrs(unittest.TestCase):
 
         self.assertEqual(linked["number"], 140)
 
-    def test_should_link_the_run_to_the_first_pr_opened_on_that_branch_in_that_repo_after_the_run_ended_whose_commits_include_the_commit_the_run_reviewed_when_a_local_review_run_ends_with_no_pr_open_on_its_branch(self):
+    # Corner cases
+    def test_should_keep_the_run_in_unlinked_runs_when_the_only_pr_on_its_branch_opened_after_the_run_ended_even_if_that_prs_commits_include_the_commit_the_run_reviewed(self):
         prs = [
             pull_request(101, "feat-a", "2026-10-28", closed="2026-11-02"),
-            pull_request(150, "feat-a", "2026-11-20", commits=["c1", "c3"]),
             pull_request(140, "feat-a", "2026-11-10", commits=["c1", "c2"]),
         ]
 
         linked = review_run_links.link_run(review_run("feat-a", "2026-11-08"), prs)
 
-        self.assertEqual(linked["number"], 140)
+        self.assertIsNone(linked)
 
-    # Corner cases
     def test_should_link_the_run_only_to_the_pr_whose_head_branch_is_exactly_equal_when_a_local_review_runs_branch_name_holds_a_slash(self):
         prs = [
             pull_request(31, "feat-abc-sync", "2026-11-01"),

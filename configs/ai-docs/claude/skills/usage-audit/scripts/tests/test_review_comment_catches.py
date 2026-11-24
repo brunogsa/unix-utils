@@ -390,23 +390,23 @@ class ReviewCommentCatchesTest(unittest.TestCase):
             run={"repo": "example/repo", "branch": "feat/x",
                  "end": parse_ts("2026-11-10T14:00:00Z"),
                  "reviewed_commit": "abc123"})
-        pr_opened_after_the_run = {
+        pr_open_when_the_run_ended = {
             "url": "https://github.com/example/repo/pull/18",
             "repo": "example/repo", "head_branch": "feat/x",
-            "opened_at": parse_ts("2026-11-11T09:00:00Z"),
+            "opened_at": parse_ts("2026-11-10T13:00:00Z"),
             "closed_at": None, "commits": ["abc123"]}
 
         before_any_pr_opens = review_comment_catches.link_invalid_records(
             [field_is_never_null], [])
         once_the_pr_opens = review_comment_catches.link_invalid_records(
-            [field_is_never_null], [pr_opened_after_the_run])
+            [field_is_never_null], [pr_open_when_the_run_ended])
 
         self.assertEqual(before_any_pr_opens["linked"], {})
         self.assertEqual(
             before_any_pr_opens["unlinked"], [field_is_never_null["url"]])
         self.assertEqual(once_the_pr_opens["unlinked"], [])
         pr_findings = once_the_pr_opens["linked"][
-            pr_opened_after_the_run["url"]]
+            pr_open_when_the_run_ended["url"]]
         self.assertEqual(
             review_comment_catches.count_invalid_suggestions(pr_findings),
             {"auto-review": 1})

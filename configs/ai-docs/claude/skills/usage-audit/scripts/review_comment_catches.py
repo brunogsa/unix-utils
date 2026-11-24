@@ -102,7 +102,8 @@ def link_invalid_records(findings, prs):
     A finding's run dict (repo, branch, end, reviewed_commit)
     goes through review_run_links.link_run. A record whose run
     links to no PR yet stays in unlinked, as its url, and counts
-    in no rate; the next call, once a PR opens, links it.
+    in no rate; the next call, once a PR is open on its branch
+    at the run's end, links it.
     linked maps a PR's url to its findings."""
     linked = {}
     unlinked = []
