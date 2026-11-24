@@ -28,6 +28,7 @@ REPO_ROOT = SCRIPTS.parents[5]
 sys.path.insert(0, str(SCRIPTS))
 
 review_runs = __import__("review_runs")
+review_session_catches = __import__("review_session_catches")
 parse_ts = __import__("usage_report_core").parse_ts
 learning_store = review_runs.learning_store()
 RETENTION_DAYS = __import__("retention").RETENTION_DAYS
@@ -1027,6 +1028,85 @@ class GitHubSearchReaderTest(unittest.TestCase):
 
         search_path = next(path for path in api.paths if "search/issues" in path)
         self.assertIn(f"involves:{DEVELOPER_LOGIN}", parse_qs(urlparse(search_path).query)["q"][0])
+
+
+def review_comment_json(comment_id, user_type="User", in_reply_to_id=None):
+    comment = {
+        "id": comment_id, "html_url": f"{pr_url(7)}#discussion_r{comment_id}",
+        "body": "The retry never stops when the queue is empty.",
+        "created_at": "2026-11-22T10:00:00Z",
+        "user": {"login": "teammate-login", "type": user_type}}
+    if in_reply_to_id is not None:
+        comment["in_reply_to_id"] = in_reply_to_id
+    return comment
+
+
+def issue_comment_json(comment_id):
+    return {
+        "id": comment_id, "html_url": f"{pr_url(7)}#issuecomment-{comment_id}",
+        "body": "Looks good overall.", "created_at": "2026-11-22T11:00:00Z",
+        "user": {"login": "teammate-login", "type": "User"}}
+
+
+class GitHubCommentReaderTest(unittest.TestCase):
+    PR = {"url": pr_url(7), "number": 7}
+    REVIEW_PATH = f"/repos/{REPO}/pulls/7/comments"
+    ISSUE_PATH = f"/repos/{REPO}/issues/7/comments"
+
+    def pages_over(self, answers):
+        api = FakeGitHubApi(answers)
+        readers = capture.github_readers(runner=api, login=DEVELOPER_LOGIN)
+        return api, readers.fetch_comment_pages(pr=self.PR)
+
+    def test_should_map_review_and_conversation_comments_to_the_fields_the_counters_read(self):
+        _, pages = self.pages_over({
+            (self.REVIEW_PATH, 1): (200, [
+                review_comment_json(501), review_comment_json(502, in_reply_to_id=501),
+                review_comment_json(503, user_type="Bot")]),
+            (self.ISSUE_PATH, 1): (200, [issue_comment_json(601)])})
+
+        [review_page, issue_page] = pages
+
+        self.assertEqual({
+            "id": 501, "url": f"{pr_url(7)}#discussion_r501",
+            "body": "The retry never stops when the queue is empty.",
+            "at": parse_ts("2026-11-22T10:00:00Z"), "in_reply_to_id": None,
+            "author_login": "teammate-login", "author_kind": "teammate",
+            "code_pushed_at": None, "finding_outcome": None,
+            **{judged: None for judged in review_session_catches.JUDGED_FIELDS}},
+            review_page[0])
+        self.assertEqual(501, review_page[1]["in_reply_to_id"])
+        self.assertEqual("bot", review_page[2]["author_kind"])
+        self.assertIsNone(issue_page[0]["in_reply_to_id"])
+        self.assertEqual(f"{pr_url(7)}#issuecomment-601", issue_page[0]["url"])
+
+    def test_should_count_a_real_comment_as_unclassified_never_as_an_escape_nor_a_0(self):
+        _, pages = self.pages_over({
+            (self.REVIEW_PATH, 1): (200, [review_comment_json(501)]),
+            (self.ISSUE_PATH, 1): (200, [])})
+        [comment] = [comment for page in pages for comment in page]
+
+        self.assertTrue(review_session_catches.is_undecided(comment))
+
+    def test_should_return_one_list_per_page_and_stop_each_endpoint_at_the_first_short_page(self):
+        full_page = [review_comment_json(number) for number in range(1, GITHUB_PAGE_SIZE + 1)]
+        api, pages = self.pages_over({
+            (self.REVIEW_PATH, 1): (200, full_page),
+            (self.REVIEW_PATH, 2): (200, [review_comment_json(900)]),
+            (self.ISSUE_PATH, 1): (200, [issue_comment_json(601)])})
+
+        self.assertEqual([GITHUB_PAGE_SIZE, 1, 1], [len(page) for page in pages])
+        self.assertEqual(3, len(api.paths))
+        self.assertEqual([str(GITHUB_PAGE_SIZE)], api.query_of(0)["per_page"])
+
+    def test_should_fail_the_PR_when_a_comment_page_cannot_be_read(self):
+        api = FakeGitHubApi({
+            (self.REVIEW_PATH, 1): (200, [review_comment_json(501)]),
+            (self.ISSUE_PATH, 1): (502, {"message": "Bad Gateway"})})
+        readers = capture.github_readers(runner=api, login=DEVELOPER_LOGIN)
+
+        with self.assertRaises(capture.SourceUnreadable):
+            readers.fetch_comment_pages(pr=self.PR)
 
 
 class GhRunnerTest(unittest.TestCase):

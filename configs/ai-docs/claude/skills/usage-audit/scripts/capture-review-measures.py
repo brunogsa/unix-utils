@@ -22,6 +22,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
+import review_session_catches
 from usage_report_core import parse_ts
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -44,6 +45,8 @@ GITHUB_RETRY_DELAY_SECONDS = 2
 HTTP_HEAD_END = "\r\n\r\n"
 GITHUB_PAGE_SIZE = 100
 GITHUB_SEARCH_RESULT_CAP = 1000
+GITHUB_BOT_USER_TYPE = "Bot"
+TEAMMATE_AUTHOR_KIND = "teammate"
 HEADROOM_SCRIPT_NAME = "check-machine-headroom.sh"
 
 SourceFailure = namedtuple("SourceFailure", "source pr_urls")
@@ -203,13 +206,47 @@ def search_prs(*, repo, since, runner, login):
     return found_prs
 
 
-GitHubReaders = namedtuple("GitHubReaders", "search_prs")
+def comment_as_read(comment, *, is_review_comment):
+    """A GitHub comment in the shape the counters read. Every
+    judged field is None, which reads as undecided: no agent
+    classifier exists yet, so a comment counts as unclassified,
+    never as an escape and never as a 0."""
+    author_kind = (review_comment_catches.BOT_AUTHOR_KIND
+                   if comment["user"]["type"] == GITHUB_BOT_USER_TYPE
+                   else TEAMMATE_AUTHOR_KIND)
+    judged = {name: None for name in (
+        *review_session_catches.JUDGED_FIELDS, "code_pushed_at", "finding_outcome")}
+    return {
+        "id": comment["id"], "url": comment["html_url"], "body": comment["body"],
+        "at": parse_ts(comment["created_at"]),
+        "in_reply_to_id": comment.get("in_reply_to_id") if is_review_comment else None,
+        "author_login": comment["user"]["login"], "author_kind": author_kind,
+        **judged}
+
+
+def fetch_comment_pages(*, pr, runner):
+    """One list of comments per page read, review comments
+    first and conversation comments after. A page GitHub cannot
+    answer raises SourceUnreadable for the PR."""
+    owner_and_repo = "/".join(pr["url"].split("/")[3:5])
+    endpoints = (
+        (f"repos/{owner_and_repo}/pulls/{pr['number']}/comments", True),
+        (f"repos/{owner_and_repo}/issues/{pr['number']}/comments", False))
+    return [
+        [comment_as_read(comment, is_review_comment=is_review_comment)
+         for comment in page]
+        for path, is_review_comment in endpoints
+        for page in read_github_pages(runner=runner, path=path, params={})]
+
+
+GitHubReaders = namedtuple("GitHubReaders", "search_prs fetch_comment_pages")
 
 
 def github_readers(*, runner=gh_runner, login=None):
-    """The real search_prs, reading through runner. A login of
-    None is looked up through runner on the first search, so
-    no developer's login is committed."""
+    """The real search_prs and fetch_comment_pages, both
+    reading through runner. A login of None is looked up
+    through runner on the first search, so no developer's
+    login is committed."""
     looked_up = []
 
     def developer_login():
@@ -221,7 +258,8 @@ def github_readers(*, runner=gh_runner, login=None):
 
     return GitHubReaders(
         search_prs=lambda repo, since: search_prs(
-            repo=repo, since=since, runner=runner, login=developer_login()))
+            repo=repo, since=since, runner=runner, login=developer_login()),
+        fetch_comment_pages=lambda pr: fetch_comment_pages(pr=pr, runner=runner))
 
 
 def github_source(repo):
