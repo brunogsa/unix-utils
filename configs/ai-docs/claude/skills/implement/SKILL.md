@@ -469,7 +469,8 @@ Run the batch-end flow over `<BATCH_BASE_SHA>..HEAD`, then present the batch for
 
 - **§8.3 - repo-green gate.** Full lint + full test suite, repo-wide, fixed in a loop until green. Skipped entirely when §1.2 turned it off.
 
-- **§8.4 - re-push, refresh the PR description, package & finalize.** Both refreshes are skipped when §8.2 and §8.3 landed no commits.
+- **§8.4 - re-push, refresh the PR description, package & finalize.** The re-push and the package refresh are skipped when §8.2 and §8.3 landed no commits.
+  - The description refresh through `pr-creator` still runs, so the stamp and the unreviewed list are current.
 
 §8.1 runs first because it opens a **draft** PR whose description §8.4 later refreshes against the final diff - [`references/batch-end-review.md`](references/batch-end-review.md) covers why.
 
