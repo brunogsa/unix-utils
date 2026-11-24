@@ -12,6 +12,7 @@ exit: not a command yet; run_capture returns a CaptureResult
 import importlib
 import itertools
 import json
+import re
 import subprocess
 import sys
 import time
@@ -25,7 +26,9 @@ from urllib.parse import urlencode
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 review_session_catches = importlib.import_module("review_session_catches")
-parse_ts = importlib.import_module("usage_report_core").parse_ts
+review_run_links = importlib.import_module("review_run_links")
+usage_report_core = importlib.import_module("usage_report_core")
+parse_ts = usage_report_core.parse_ts
 
 import review_comment_catches  # noqa: E402
 import review_runs  # noqa: E402
@@ -48,6 +51,12 @@ GITHUB_SEARCH_RESULT_CAP = 1000
 GITHUB_BOT_USER_TYPE = "Bot"
 TEAMMATE_AUTHOR_KIND = "teammate"
 HEADROOM_SCRIPT_NAME = "check-machine-headroom.sh"
+DEFAULT_PROJECTS_FOLDER = Path.home() / ".claude" / "projects"
+REVIEW_SKILLS = (
+    "auto-review", "pr-review", "code-review-pipeline", "quality-gate",
+    "metrics-review")
+PR_REVIEW_SKILL = "pr-review"
+PR_URL_PATTERN = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/pull/\d+")
 
 NO_CLASSIFIER_REASON = "no comment classifier is configured"
 
@@ -122,9 +131,12 @@ def machine_has_headroom():
 
 
 # The injected readers, each called with keyword arguments.
-# The first four take (repo, since), (pr), (since) and (path),
-# in the order the fields are named; is_headroom_go takes
-# nothing.
+# The first four take (repo, since), (pr), (since) and
+# (path, prs), in the order the fields are named; is_headroom_go
+# takes nothing. prs are the PRs the capture's searches found.
+#
+# changed_transcripts and runs_in_transcript default to None,
+# which reads the real projects folder (transcript_readers).
 #
 # runs_for_pr takes (pr) and returns the PR's review runs; None
 # reads them from the run values store (default_runs_for_pr).
@@ -136,7 +148,7 @@ Readers = namedtuple(
     "Readers",
     "search_prs fetch_comment_pages changed_transcripts "
     "runs_in_transcript runs_for_pr is_headroom_go classify_comments",
-    defaults=(None, machine_has_headroom, None))
+    defaults=(None, None, None, machine_has_headroom, None))
 
 
 def default_runs_for_pr(run_values_folder):
@@ -229,7 +241,9 @@ def search_prs(*, repo, since, runner, login):
             "url": item["html_url"], "number": item["number"],
             "merged_at": parse_ts(merged_text),
             "merged_sha": None if merged_text is None else pull["merge_commit_sha"],
-            "state": pull["state"], "head_branch": pull["head"]["ref"]})
+            "state": pull["state"], "head_branch": pull["head"]["ref"],
+            "repo": repo, "opened_at": parse_ts(pull["created_at"]),
+            "closed_at": parse_ts(pull["closed_at"])})
     return found_prs
 
 
@@ -390,20 +404,21 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
             pr=pr, pages=pages, escape_urls=counted["pointers"])}
 
 
-def count_repo_prs(*, repo, since, readers):
-    """The repo's PRs updated since, counted, and the URLs of
-    those whose comments could not be read. An unreadable PR is
-    left out of the counted PRs, so it carries no count at all,
-    never a 0. A search that cannot be read (GitHub
-    authentication failing, say) counts no PR and returns None
-    for the URLs, so the caller fails the repo's source with no
-    PR to name."""
+def search_repo_prs(*, repo, since, readers):
+    """The repo's PRs updated since, or None when the search
+    cannot be read (GitHub authentication failing, say)."""
+    try:
+        return readers.search_prs(repo=repo, since=since)
+    except SourceUnreadable:
+        return None
+
+
+def count_found_prs(*, found_prs, readers):
+    """The found PRs counted, and the URLs of those whose
+    comments could not be read. An unreadable PR is left out
+    of the counted PRs, so it has no count at all, never 0."""
     counted_prs = []
     unreadable_urls = []
-    try:
-        found_prs = readers.search_prs(repo=repo, since=since)
-    except SourceUnreadable:
-        return counted_prs, None
     for pr in found_prs:
         try:
             counted_prs.append(count_pr_escapes(
@@ -415,11 +430,126 @@ def count_repo_prs(*, repo, since, readers):
     return counted_prs, unreadable_urls
 
 
-def save_transcript_runs(*, path, run_values_folder, runs_in_transcript):
+def repo_of_cwd(cwd, *, run=subprocess.run):
+    """owner/name of the folder's origin remote, or None when
+    git cannot say, which leaves a run from that folder
+    unlinked."""
+    try:
+        completed = run(
+            ["git", "-C", str(cwd), "remote", "get-url", "origin"],
+            capture_output=True, text=True, check=False)
+    except OSError:
+        return None
+    if completed.returncode != 0:
+        return None
+    segments = re.split(r"[/:]", completed.stdout.strip().removesuffix(".git"))
+    owner_and_name = segments[-2:]
+    return "/".join(owner_and_name) if all(owner_and_name) and len(owner_and_name) == 2 else None
+
+
+def changed_transcripts(*, projects_folder, since):
+    """The transcript files under projects_folder modified
+    after since (all of them when since is None). A folder that
+    cannot be read raises SourceUnreadable."""
+    folder = Path(projects_folder)
+    if not folder.is_dir():
+        raise SourceUnreadable(f"{folder} is not a readable folder")
+    try:
+        return [
+            path for path in sorted(folder.rglob("*.jsonl"))
+            if since is None or datetime.fromtimestamp(
+                path.stat().st_mtime, timezone.utc) > since]
+    except OSError as error:
+        raise SourceUnreadable(f"{folder} could not be read: {error}") from error
+
+
+def record_texts(record):
+    content = (record.get("message") or {}).get("content")
+    return list(usage_report_core.iter_text_payloads(content))
+
+
+def invocation_of(path, skill):
+    """The transcript record that invokes skill, found the way
+    review_runs.find_run finds the run's start; None when the
+    skill never ran."""
+    for record in usage_report_core.iter_records(path):
+        if any(f"/{skill}" in text for text in record_texts(record)):
+            return record
+    return None
+
+
+def last_record_time(path):
+    times = [parse_ts(record.get("timestamp"))
+             for record in usage_report_core.iter_records(path)]
+    return max((moment for moment in times if moment is not None), default=None)
+
+
+def linked_pr_url(*, skill, invocation, run_end, prs, repo_of_cwd):
+    """The URL of the PR a review run belongs to, or None.
+
+    A pr-review run links by the PR URL passed to it. Any other
+    run links by branch, qualified by the repo of the folder it
+    ran in, to the PR open on that branch at the run's end. Link
+    rule 2 (by reviewed commit) is not wired yet, so no commit
+    is passed."""
+    if skill == PR_REVIEW_SKILL:
+        passed_urls = [match.group(0) for text in record_texts(invocation)
+                       if (match := PR_URL_PATTERN.search(text))]
+        if passed_urls:
+            return passed_urls[0]
+    branch = invocation.get("gitBranch")
+    cwd = invocation.get("cwd")
+    repo = repo_of_cwd(cwd) if cwd else None
+    if not branch or repo is None:
+        return None
+    linked = review_run_links.link_run(
+        {"repo": repo, "branch": branch, "end": run_end,
+         "reviewed_commit": None, "commits": []},
+        [{**pr, "commits": []} for pr in prs])
+    return None if linked is None else linked["url"]
+
+
+def runs_in_transcript(*, path, prs, repo_of_cwd):
+    """The linked review runs the transcript holds, as the dicts
+    review_runs.capture_run_values saves. A run no PR claims is
+    left out, so it enters no denominator."""
+    runs = []
+    for skill in REVIEW_SKILLS:
+        found = review_runs.find_run(path, skill)
+        if found.start is None:
+            continue
+        run_end = found.end if found.end is not None else last_record_time(path)
+        pr_url = None if run_end is None else linked_pr_url(
+            skill=skill, invocation=invocation_of(path, skill),
+            run_end=run_end, prs=prs, repo_of_cwd=repo_of_cwd)
+        if pr_url is not None:
+            runs.append({
+                "pr_url": pr_url, "transcript": str(path), "skill": skill,
+                "start": found.start, "end": run_end})
+    return runs
+
+
+TranscriptReaders = namedtuple(
+    "TranscriptReaders", "changed_transcripts runs_in_transcript")
+
+
+def transcript_readers(*, projects_folder=DEFAULT_PROJECTS_FOLDER,
+                       repo_of_cwd=repo_of_cwd):
+    """The real changed_transcripts and runs_in_transcript over
+    projects_folder; repo_of_cwd maps a transcript's folder to
+    its repo."""
+    return TranscriptReaders(
+        changed_transcripts=lambda since: changed_transcripts(
+            projects_folder=projects_folder, since=since),
+        runs_in_transcript=lambda path, prs: runs_in_transcript(
+            path=path, prs=prs, repo_of_cwd=repo_of_cwd))
+
+
+def save_transcript_runs(*, path, run_values_folder, runs_in_transcript, prs):
     """Save the values of every review run the transcript holds,
     under the PR each run belongs to."""
     runs_by_pr = {}
-    for run in runs_in_transcript(path=path):
+    for run in runs_in_transcript(path=path, prs=prs):
         runs_by_pr.setdefault(run["pr_url"], []).append(run)
     for pr_url, runs in runs_by_pr.items():
         review_runs.capture_run_values(run_values_folder, pr_url, runs)
@@ -469,23 +599,66 @@ def read_changed_transcripts(readers, last_success):
         return [], [SourceFailure(TRANSCRIPTS_SOURCE, [])]
 
 
-def save_changed_transcript_runs(*, stores, changed, readers):
-    """Save the run values of every changed transcript while
-    holding the store lock, so a PR counted afterwards sees
-    them. Saving again is idempotent: each run is keyed by its
-    transcript and skill.
+def search_repos_and_save_runs(*, stores, repos, last_success, changed,
+                               readers):
+    """Search every repo's PRs, then save the run values of
+    every changed transcript, linking each run to the PRs
+    found; all while holding the store lock, so a PR counted
+    afterwards sees them. Saving again is idempotent: each
+    run is keyed by its transcript and skill.
 
-    Returns False, saving nothing, when another capture holds
-    the lock."""
+    Returns the found PRs by repo (None for a repo whose search
+    failed). A capture with no classifier searches no repo, as
+    its GitHub sources fail anyway. Returns None, searching and
+    saving nothing, when another capture holds the lock."""
     with review_runs.learning_store().locked(
             stores.pointers_folder, wait=False) as is_lock_held:
         if not is_lock_held:
-            return False
+            return None
+        found_by_repo = {} if readers.classify_comments is None else {
+            repo: search_repo_prs(
+                repo=repo, since=last_success.get(github_source(repo)),
+                readers=readers)
+            for repo in repos}
+        found_prs = [pr for found in found_by_repo.values()
+                     for pr in found or []]
         for path in changed:
             save_transcript_runs(
                 path=path, run_values_folder=stores.run_values_folder,
-                runs_in_transcript=readers.runs_in_transcript)
-    return True
+                runs_in_transcript=readers.runs_in_transcript, prs=found_prs)
+    return found_by_repo
+
+
+def count_searched_repos(*, repos, found_by_repo, readers):
+    """The counted PRs of every searched repo, and one failure
+    per source that could not be read."""
+    counted_prs = []
+    failures = []
+    for repo in repos:
+        source = github_source(repo)
+        if readers.classify_comments is None:
+            failures.append(SourceFailure(source, [], NO_CLASSIFIER_REASON))
+        elif found_by_repo[repo] is None:
+            failures.append(SourceFailure(source, []))
+        else:
+            repo_prs, unreadable_urls = count_found_prs(
+                found_prs=found_by_repo[repo], readers=readers)
+            counted_prs.extend(repo_prs)
+            if unreadable_urls:
+                failures.append(SourceFailure(source, unreadable_urls))
+    return counted_prs, failures
+
+
+def with_default_readers(readers, run_values_folder):
+    """readers with each reader left None replaced by its real
+    default."""
+    transcripts = transcript_readers()
+    return readers._replace(
+        runs_for_pr=readers.runs_for_pr or default_runs_for_pr(run_values_folder),
+        changed_transcripts=(
+            readers.changed_transcripts or transcripts.changed_transcripts),
+        runs_in_transcript=(
+            readers.runs_in_transcript or transcripts.runs_in_transcript))
 
 
 def run_capture(*, repos, stores, readers, now=None):
@@ -498,34 +671,22 @@ def run_capture(*, repos, stores, readers, now=None):
     if not readers.is_headroom_go():
         return CaptureResult(failures=[])
     now = now or datetime.now(timezone.utc)
-    if readers.runs_for_pr is None:
-        readers = readers._replace(
-            runs_for_pr=default_runs_for_pr(stores.run_values_folder))
+    readers = with_default_readers(readers, stores.run_values_folder)
     learning_folder = learning_folder_of(stores)
     prune_warnings = prune_learning_folder(learning_folder, now)
     last_success = read_last_success(stores.pointers_folder)
     changed, transcript_failures = read_changed_transcripts(
         readers, last_success)
-    if not save_changed_transcript_runs(
-            stores=stores, changed=changed, readers=readers):
+    found_by_repo = search_repos_and_save_runs(
+        stores=stores, repos=repos, last_success=last_success,
+        changed=changed, readers=readers)
+    if found_by_repo is None:
         # Another capture holds the store lock and reads these
         # PRs and transcripts itself, so nothing is saved and
         # no checkpoint moves.
         return CaptureResult(failures=[])
-    counted_prs = []
-    failures = []
-    for repo in repos:
-        source = github_source(repo)
-        if readers.classify_comments is None:
-            failures.append(SourceFailure(source, [], NO_CLASSIFIER_REASON))
-            continue
-        repo_prs, unreadable_urls = count_repo_prs(
-            repo=repo, since=last_success.get(source), readers=readers)
-        counted_prs.extend(repo_prs)
-        if unreadable_urls is None:
-            failures.append(SourceFailure(source, []))
-        elif unreadable_urls:
-            failures.append(SourceFailure(source, unreadable_urls))
+    counted_prs, failures = count_searched_repos(
+        repos=repos, found_by_repo=found_by_repo, readers=readers)
     failures.extend(transcript_failures)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")

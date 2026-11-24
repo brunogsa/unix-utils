@@ -186,6 +186,7 @@ class CaptureRunnerTest(unittest.TestCase):
         replace the fake GitHub's readers; classify_comments
         defaults to identity_classifier."""
         self.transcript_reads = []
+        self.transcript_prs = []
 
         def changed_transcripts(since):
             if is_transcripts_unreadable:
@@ -193,8 +194,9 @@ class CaptureRunnerTest(unittest.TestCase):
             return [path for path, updated_at in transcripts_updated_at.items()
                     if since is None or updated_at > since]
 
-        def runs_in_transcript(path):
+        def runs_in_transcript(path, prs):
             self.transcript_reads.append(path)
+            self.transcript_prs.append(prs)
             return [{"pr_url": pr_url(7), "transcript": str(path),
                      "skill": "auto-review",
                      "start": parse_ts("2026-11-22T09:00:00Z"),
@@ -213,7 +215,8 @@ class CaptureRunnerTest(unittest.TestCase):
                     "fetch_comment_pages", github.fetch_comment_pages),
                 runs_for_pr=overrides.get("runs_for_pr", lambda pr: [done_run()]),
                 changed_transcripts=changed_transcripts,
-                runs_in_transcript=runs_in_transcript,
+                runs_in_transcript=overrides.get(
+                    "runs_in_transcript", runs_in_transcript),
                 is_headroom_go=overrides.get("is_headroom_go", lambda: True),
                 classify_comments=overrides.get(
                     "classify_comments", identity_classifier)),
@@ -526,6 +529,43 @@ class CaptureRunnerTest(unittest.TestCase):
             {archived_source: four_days_ago, other_source: NOW,
              capture.TRANSCRIPTS_SOURCE: NOW},
             capture.read_last_success(self.pointers_folder))
+
+    def test_should_search_every_repo_before_saving_transcript_runs_so_a_run_links_to_a_PR_found_in_the_same_capture(self):
+        found_pr = {
+            "url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
+            "merged_sha": MERGED_SHA, "state": "open", "head_branch": HEAD_BRANCH,
+            "repo": REPO, "opened_at": parse_ts("2026-11-22T08:00:00Z"),
+            "closed_at": None}
+        events = []
+
+        def search_prs(repo, since):
+            events.append("search")
+            return [found_pr]
+
+        real_readers = capture.transcript_readers(
+            projects_folder=self.transcripts_folder,
+            repo_of_cwd=lambda cwd: REPO)
+
+        def runs_in_transcript(path, prs):
+            events.append("read transcript")
+            return real_readers.runs_in_transcript(path=path, prs=prs)
+
+        changed = self.transcripts_folder / "branch-run.jsonl"
+        records = [
+            {**transcript_record("user", "09:00", "/auto-review"),
+             "gitBranch": HEAD_BRANCH, "cwd": "/work/retry"},
+            transcript_record("assistant", "09:30", [
+                {"type": "text", "text": "report\n<!-- claude-done: auto-review -->"}])]
+        changed.write_text("".join(json.dumps(record) + "\n" for record in records))
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={7: 1})
+
+        self.run_capture(
+            github, {changed: RECENT}, search_prs=search_prs,
+            runs_in_transcript=runs_in_transcript)
+
+        self.assertEqual(["search", "read transcript"], events)
+        [saved_run] = review_runs.pr_record(self.run_values_folder, pr_url(7))
+        self.assertEqual("auto-review", saved_run["skill"])
 
     def stored_files(self):
         """Each file a capture may write, as {path: bytes}."""
@@ -1025,6 +1065,7 @@ class CaptureRunnerTest(unittest.TestCase):
 DEVELOPER_LOGIN = "dev-login"
 HEAD_BRANCH = "feature/retry-queue"
 MERGED_AT_TEXT = "2026-11-23T16:00:00Z"
+OPENED_AT_TEXT = "2026-11-20T08:00:00Z"
 GITHUB_PAGE_SIZE = 100
 
 
@@ -1051,7 +1092,8 @@ class FakeGitHubApi:
 
 def merged_pull(number):
     return {"number": number, "merged_at": MERGED_AT_TEXT, "merge_commit_sha": MERGED_SHA,
-            "state": "closed", "head": {"ref": HEAD_BRANCH}}
+            "state": "closed", "head": {"ref": HEAD_BRANCH},
+            "created_at": OPENED_AT_TEXT, "closed_at": MERGED_AT_TEXT}
 
 
 def search_item(number):
@@ -1111,12 +1153,15 @@ class GitHubSearchReaderTest(unittest.TestCase):
 
         self.assertEqual({
             "url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
-            "merged_sha": MERGED_SHA, "state": "closed", "head_branch": HEAD_BRANCH}, pr)
+            "merged_sha": MERGED_SHA, "state": "closed", "head_branch": HEAD_BRANCH,
+            "repo": REPO, "opened_at": parse_ts(OPENED_AT_TEXT),
+            "closed_at": MERGED_AT}, pr)
 
     def test_should_read_an_unmerged_PR_with_no_merge_time_and_no_merge_commit(self):
         open_pull = {"number": 9, "merged_at": None,
                      "merge_commit_sha": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
-                     "state": "open", "head": {"ref": HEAD_BRANCH}}
+                     "state": "open", "head": {"ref": HEAD_BRANCH},
+                     "created_at": OPENED_AT_TEXT, "closed_at": None}
         _, readers = self.readers_over({
             ("/search/issues", 1): (200, {"items": [search_item(9)]}),
             (f"/repos/{REPO}/pulls/9", 1): (200, open_pull)})
@@ -1126,6 +1171,7 @@ class GitHubSearchReaderTest(unittest.TestCase):
         self.assertIsNone(pr["merged_at"])
         self.assertIsNone(pr["merged_sha"])
         self.assertEqual("open", pr["state"])
+        self.assertIsNone(pr["closed_at"])
 
     def test_should_fail_the_search_when_GitHub_answers_401_because_authentication_is_failing(self):
         _, readers = self.readers_over({
@@ -1258,6 +1304,141 @@ class GhRunnerTest(unittest.TestCase):
 
         with self.assertRaises(capture.SourceUnreadable):
             capture.gh_runner("user", run=run)
+
+
+def touch_at(path, moment):
+    """An empty file last modified at moment."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch()
+    os.utime(path, (moment.timestamp(), moment.timestamp()))
+    return path
+
+
+class ChangedTranscriptsReaderTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.projects_folder = Path(folder.name) / "projects"
+
+    def test_should_list_the_transcript_files_changed_since_the_transcripts_source_s_last_success_in_every_project_folder(self):
+        fresh = touch_at(self.projects_folder / "project-a/fresh.jsonl", RECENT)
+        nested = touch_at(self.projects_folder / "project-b/sub/nested.jsonl", RECENT)
+        touch_at(self.projects_folder / "project-a/stale.jsonl", LONG_AGO)
+        touch_at(self.projects_folder / "project-a/notes.txt", RECENT)
+        readers = capture.transcript_readers(projects_folder=self.projects_folder)
+
+        changed = readers.changed_transcripts(since=NOW - timedelta(days=3))
+
+        self.assertEqual({fresh, nested}, set(changed))
+
+    def test_should_list_every_transcript_when_the_source_has_no_last_success(self):
+        old = touch_at(self.projects_folder / "project-a/old.jsonl", LONG_AGO)
+        readers = capture.transcript_readers(projects_folder=self.projects_folder)
+
+        self.assertEqual([old], readers.changed_transcripts(since=None))
+
+    def test_should_fail_the_transcripts_source_when_the_projects_folder_cannot_be_read(self):
+        readers = capture.transcript_readers(projects_folder=self.projects_folder)
+
+        with self.assertRaises(capture.SourceUnreadable):
+            readers.changed_transcripts(since=None)
+
+
+RUN_START = parse_ts("2026-11-22T09:00:00Z")
+RUN_END = parse_ts("2026-11-22T09:30:00Z")
+
+
+def open_pr(number=7, repo=REPO, head_branch=HEAD_BRANCH, closed_at=None):
+    """A PR opened before the fixture run started."""
+    return {"url": pr_url(number), "repo": repo, "head_branch": head_branch,
+            "opened_at": parse_ts("2026-11-22T08:00:00Z"), "closed_at": closed_at}
+
+
+class RunsInTranscriptReaderTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.transcript = Path(folder.name) / "session.jsonl"
+
+    def write_run(self, invocation, skill="auto-review", branch=HEAD_BRANCH):
+        records = [
+            {**transcript_record("user", "09:00", invocation),
+             "gitBranch": branch, "cwd": "/work/retry"},
+            transcript_record("assistant", "09:30", [
+                {"type": "text", "text": f"report\n<!-- claude-done: {skill} -->"}])]
+        self.transcript.write_text(
+            "".join(json.dumps(record) + "\n" for record in records))
+
+    def runs_for(self, prs, repo_of_cwd=lambda cwd: REPO):
+        readers = capture.transcript_readers(
+            projects_folder=self.transcript.parent, repo_of_cwd=repo_of_cwd)
+        return readers.runs_in_transcript(path=self.transcript, prs=prs)
+
+    def test_should_link_a_local_review_run_to_the_PR_open_on_its_branch_in_its_repo_at_the_run_s_end(self):
+        self.write_run("/auto-review")
+
+        runs = self.runs_for([open_pr()])
+
+        self.assertEqual([{
+            "pr_url": pr_url(7), "transcript": str(self.transcript),
+            "skill": "auto-review", "start": RUN_START, "end": RUN_END}], runs)
+
+    def test_should_leave_a_run_unlinked_when_the_PR_on_its_branch_belongs_to_another_repo(self):
+        self.write_run("/auto-review")
+
+        runs = self.runs_for([open_pr(repo="example/other")])
+
+        self.assertEqual([], runs)
+
+    def test_should_leave_a_run_unlinked_when_the_PR_on_its_branch_was_closed_before_the_run_ended(self):
+        self.write_run("/auto-review")
+
+        runs = self.runs_for([open_pr(closed_at=parse_ts("2026-11-22T09:10:00Z"))])
+
+        self.assertEqual([], runs)
+
+    def test_should_leave_a_run_unlinked_when_its_folder_has_no_origin_remote(self):
+        self.write_run("/auto-review")
+
+        runs = self.runs_for([open_pr()], repo_of_cwd=lambda cwd: None)
+
+        self.assertEqual([], runs)
+
+    def test_should_link_a_pr_review_run_to_the_PR_URL_passed_to_it_whatever_the_branch(self):
+        self.write_run(f"/pr-review {pr_url(12)}", skill="pr-review", branch="main")
+
+        runs = self.runs_for([])
+
+        self.assertEqual(
+            [pr_url(12)], [run["pr_url"] for run in runs])
+
+    def test_should_save_a_run_that_has_no_done_marker_ending_at_the_transcript_s_last_record(self):
+        records = [
+            {**transcript_record("user", "09:00", "/quality-gate"),
+             "gitBranch": HEAD_BRANCH, "cwd": "/work/retry"},
+            transcript_record("assistant", "09:20", [{"type": "text", "text": "working"}])]
+        self.transcript.write_text(
+            "".join(json.dumps(record) + "\n" for record in records))
+
+        [run] = self.runs_for([open_pr()])
+
+        self.assertEqual(parse_ts("2026-11-22T09:20:00Z"), run["end"])
+
+
+class RepoOfFolderTest(unittest.TestCase):
+    def repo_for(self, remote_url, returncode=0):
+        def fake_run(command, **kwargs):
+            return subprocess.CompletedProcess(command, returncode, remote_url + "\n", "")
+        return capture.repo_of_cwd("/work/retry", run=fake_run)
+
+    def test_should_read_owner_and_name_from_an_https_origin(self):
+        self.assertEqual(REPO, self.repo_for(f"https://github.com/{REPO}.git"))
+
+    def test_should_read_owner_and_name_from_an_ssh_origin(self):
+        self.assertEqual(REPO, self.repo_for(f"git@github.com:{REPO}.git"))
+
+    def test_should_return_none_when_git_fails_in_that_folder(self):
+        self.assertIsNone(self.repo_for("", returncode=128))
 
 
 class CaptureModuleLoadTest(unittest.TestCase):
