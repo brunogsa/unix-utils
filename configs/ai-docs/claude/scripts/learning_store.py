@@ -16,7 +16,10 @@ import re
 import secrets
 import tempfile
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
+
+import retention
 
 LOCK_FILE_NAME = ".store.lock"
 COUNTS_FILE_NAME = "counts.json"
@@ -230,6 +233,31 @@ def capture(*, folder, prs):
             counts_text=json.dumps(counts, sort_keys=True) + "\n",
         )
     return True
+
+
+def append_record(folder, record, *, now=None):
+    """Append record as one JSON line to the day file named for
+    the UTC day of now (default: the current time). An exclusive
+    flock on the day file keeps concurrent appends whole."""
+    now = now or datetime.now(timezone.utc)
+    day_file = Path(folder) / f"{now.astimezone(timezone.utc):%Y-%m-%d}.jsonl"
+    line = (json.dumps(record) + "\n").encode("utf-8")
+    try:
+        day_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(day_file, "ab") as store_file:
+            fcntl.flock(store_file, fcntl.LOCK_EX)
+            store_file.write(line)
+            store_file.flush()
+            os.fsync(store_file.fileno())
+    except OSError as error:
+        raise StoreError(day_file, f"cannot write: {error}") from error
+
+
+def prune_day_files(folder, *, now=None):
+    """Delete each day file older than the retention period and
+    return the (path, OSError) of each delete that failed.
+    retention.prune_older_than does the deleting, by mtime."""
+    return retention.prune_older_than(folder, now=now)
 
 
 def replace_files(*, pointers_path, pointers_text, counts_path, counts_text):

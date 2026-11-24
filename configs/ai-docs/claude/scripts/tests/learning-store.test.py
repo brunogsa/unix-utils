@@ -12,9 +12,11 @@ Usage:
 import hashlib
 import importlib
 import json
+import os
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -447,5 +449,70 @@ def test_should_write_opaque_ids_that_cannot_be_enumerated_back_to_a_repo_or_a_p
     stored_ids = set(json.loads((tmp_path / "counts.json").read_text()))
     assert len(stored_ids) == len(prs)
     assert stored_ids.isdisjoint(set(public_id_guesses()))
+
+
+APPEND_RUN = """
+import sys
+from datetime import datetime
+sys.path.insert(0, {scripts_dir!r})
+import learning_store
+run_name, folder, when = sys.argv[1:4]
+for number in range({count}):
+    learning_store.append_record(
+        folder, {{"run": run_name, "number": number, "text": "x" * 6000}},
+        now=datetime.fromisoformat(when))
+"""
+
+
+def utc(timestamp):
+    return datetime.fromisoformat(timestamp + "+00:00")
+
+
+def survivors_after_pruning(folder, day_names, now):
+    """Create one day file per name, last written at the end of
+    its UTC day, prune as of now, and list the names left."""
+    folder.mkdir()
+    for day in day_names:
+        day_file = folder / f"{day}.jsonl"
+        day_file.write_text("{}\n")
+        last_write = utc(f"{day}T23:59:59").timestamp()
+        os.utime(day_file, (last_write, last_write))
+    learning_store.prune_day_files(folder, now=utc(now))
+    return sorted(path.stem for path in folder.iterdir())
+
+
+def test_should_keep_one_jsonl_file_per_utc_day_of_capture_time_keep_every_record_whole_under_concurrent_appends_and_delete_a_day_file_older_than_45_days(
+    tmp_path,
+):
+    learning_store.append_record(
+        tmp_path, {"run": "capture", "number": 0}, now=utc("2026-11-20T23:59:59")
+    )
+    learning_store.append_record(
+        tmp_path, {"run": "capture", "number": 1}, now=utc("2026-11-21T00:00:01")
+    )
+    runs = [
+        start_run(APPEND_RUN, name, tmp_path, "2026-11-21T00:00:01+00:00")
+        for name in ("capture", "address-skill")
+    ]
+    assert [run.wait(timeout=120) for run in runs] == [0, 0]
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "2026-11-20.jsonl",
+        "2026-11-21.jsonl",
+    ]
+    first_day = (tmp_path / "2026-11-20.jsonl").read_text().splitlines()
+    second_day = (tmp_path / "2026-11-21.jsonl").read_text().splitlines()
+    second_day_records = [json.loads(line) for line in second_day]
+    assert [json.loads(line)["number"] for line in first_day] == [0]
+    assert len(second_day_records) == 1 + 2 * RECORD_COUNT
+    assert all(record["text"] == "x" * 6000 for record in second_day_records[1:])
+
+    assert survivors_after_pruning(
+        tmp_path / "november", ["2026-10-01", "2026-10-06", "2026-10-07", "2026-10-10"],
+        "2026-11-21T00:00:00",
+    ) == ["2026-10-07", "2026-10-10"]
+    assert survivors_after_pruning(
+        tmp_path / "january", ["2026-11-30", "2026-12-01"], "2027-01-15T00:00:00"
+    ) == ["2026-12-01"]
 
 
