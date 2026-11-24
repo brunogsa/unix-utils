@@ -230,6 +230,30 @@ class ReviewSessionCatchesTest(unittest.TestCase):
         self.assertEqual(pr_counts["escapes"], 1)
         self.assertEqual(unreviewed_code_bugs, 0)
 
+    def test_should_count_it_only_against_the_run_that_said_done_when_a_catch_comes_after_one_review_run_said_done_and_while_another_run_on_its_pr_is_in_progress(self):
+        runs_by_skill = {
+            "auto-review": [
+                done_run("2026-11-10T09:30:00Z", "2026-11-10T10:00:00Z")],
+            "quality-gate": [
+                done_run("2026-11-10T10:30:00Z", "2026-11-10T11:30:00Z")],
+        }
+        all_runs = [
+            run for runs in runs_by_skill.values() for run in runs]
+        mid_run_bug = catch(
+            changes_behavior=True, at=parse_ts("2026-11-10T11:00:00Z"))
+
+        counts_by_skill = review_session_catches.count_catches_by_skill(
+            [mid_run_bug], runs_by_skill, MERGED_AT)
+        pr_counts = review_session_catches.count_catches(
+            [mid_run_bug], all_runs, MERGED_AT)
+        no_review_run = review_session_catches.count_no_review_run(
+            [mid_run_bug], all_runs, MERGED_AT)
+
+        self.assertEqual(counts_by_skill["auto-review"]["escapes"], 1)
+        self.assertEqual(counts_by_skill["quality-gate"]["escapes"], 0)
+        self.assertEqual(pr_counts["escapes"], 1)
+        self.assertEqual(no_review_run, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
