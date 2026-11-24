@@ -26,7 +26,9 @@ You inherit no session context. Every fact you write down has to come from the s
 ## Sources and tools
 
 1. `~/.claude/skills/spec-driven-development/references/plan-writing.md` - the authoritative write procedure. Follow it rather than reconstructing it from memory.
-2. `~/.claude/skills/spec-driven-development/references/plan-tasks-and-appendix.md` - read alongside source 1. Covers Test Design, Task Breakdown, PR Breakdown, Task Details, and decision-log conventions.
+2. `~/.claude/skills/spec-driven-development/references/plan-tasks-and-appendix.md` - read alongside source 1. Covers Test Design, Task Breakdown, and PR Breakdown.
+   - Task Details and decision-log conventions live in `~/.claude/skills/spec-driven-development/references/plan-task-details-and-decisions.md`, read alongside it.
+
 3. `~/.claude/skills/spec-driven-development/SKILL.md`'s "A plan may exist without a spec" section - the light-write deltas.
    - `Spec:` line reads `N/A - plan-only run`.
    - Each task carries its acceptance criteria inline in its own `## Task Details` entry.

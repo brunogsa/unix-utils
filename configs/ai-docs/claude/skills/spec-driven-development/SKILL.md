@@ -22,7 +22,9 @@ Two living documents in CWD. Templates live in `assets/`, populated from the use
 
 Each doc is a short human body, then a literal H1 `# Appendix` line, then AI-execution detail in collapsed `<details>` blocks. Reading stops at `# Appendix` - the body alone is the 1-6 page human read.
 
-Body guidance lives in `references/spec-writing.md` (spec) and `references/plan-writing.md` (plan). The spec's Testable Acceptance Criteria authoring (EARS titles, Given/When/Then, coverage checklists) lives in `references/spec-acceptance-criteria.md`, read alongside `spec-writing.md`. The plan's Test Design, Task Breakdown, PR Breakdown, Task Details/decision-log sections live in `references/plan-tasks-and-appendix.md`, read alongside `plan-writing.md`.
+Body guidance lives in `references/spec-writing.md` (spec) and `references/plan-writing.md` (plan). The spec's Testable Acceptance Criteria authoring (EARS titles, Given/When/Then, coverage checklists) lives in `references/spec-acceptance-criteria.md`, read alongside `spec-writing.md`. The plan's Test Design, Task Breakdown, and PR Breakdown sections live in `references/plan-tasks-and-appendix.md`.
+
+Its Task Details and decision logs live in `references/plan-task-details-and-decisions.md`. Read both alongside `plan-writing.md`.
 
 These throwaway docs feed from durable design docs (ADR / HLD / LLD).
 
