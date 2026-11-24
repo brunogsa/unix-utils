@@ -6,6 +6,8 @@ import review_session_catches
 
 
 AI_AUTHOR_KIND = "ai"
+BOT_AUTHOR_KIND = "bot"
+NON_HUMAN_AUTHOR_KINDS = (AI_AUTHOR_KIND, BOT_AUTHOR_KIND)
 INVALID_OUTCOME = "INVALID"
 PR_REVIEW_FOOTER = "gerado por IA, revisado pelo usuário"
 ADDRESS_SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments"
@@ -25,7 +27,7 @@ def carries_ai_mark(comment):
 
 
 def is_human_comment(comment):
-    return (comment["author_kind"] != AI_AUTHOR_KIND
+    return (comment["author_kind"] not in NON_HUMAN_AUTHOR_KINDS
             and not carries_ai_mark(comment))
 
 

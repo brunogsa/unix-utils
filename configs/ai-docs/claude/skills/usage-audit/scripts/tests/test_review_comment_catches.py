@@ -213,6 +213,20 @@ class ReviewCommentCatchesTest(unittest.TestCase):
         self.assertEqual(counts["escapes"], 0)
         self.assertEqual(counts["pointers"], [])
 
+    def test_should_never_count_it_as_a_human_catch_if_a_comment_comes_from_a_bot_account(self):
+        failing_null_check_from_bot = comment(
+            "https://github.com/example/repo/pull/10#issuecomment-16",
+            "2026-11-10T14:20:00Z", author_kind="bot",
+            code_pushed_at=parse_ts("2026-11-10T12:00:00Z"))
+        review_said_done = done_run(
+            "2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+
+        counts = review_comment_catches.count_comment_catches(
+            [failing_null_check_from_bot], [review_said_done], MERGED_AT)
+
+        self.assertEqual(counts["escapes"], 0)
+        self.assertEqual(counts["pointers"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
