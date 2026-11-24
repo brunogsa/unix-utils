@@ -93,5 +93,16 @@ class PerPrRowTest(unittest.TestCase):
         self.assertNotIn("harness minutes 41 exceeds", text)
 
 
+class SeveralRunsTest(unittest.TestCase):
+    def test_should_show_their_sum_and_flag_no_breach_when_several_runs_of_one_skill_on_a_pr_each_stay_under_its_cap(self):
+        runs = [_run(developer_minutes=m) for m in (28, 29, 27)]
+
+        text = report.render_report([_record(runs)], CAPS)
+
+        self.assertIn("developer minutes 84", text)
+        self.assertNotIn("developer minutes 84 of", text)
+        self.assertNotIn("BREACH", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -59,27 +59,44 @@ def _count_text(label, value):
     return f"{label} {shown}"
 
 
-def _capped_text(label, value, cap, value_format, cap_format):
+def _capped_text(label, value, cap, formats):
+    value_format, cap_format, show_cap = formats
     if value is None:
         return f"{label} {UNAVAILABLE}"
     shown = value_format.format(value)
+    if not show_cap:
+        return f"{label} {shown}"
     if cap is None:
         return f"{label} {shown} (no cap)"
     return f"{label} {shown} of {cap_format.format(cap)}"
 
 
-def _run_line(run, run_caps):
+def _sum_or_none(values):
+    if any(value is None for value in values):
+        return None
+    return sum(values)
+
+
+def _skill_line(skill, runs, run_caps):
+    # The cap is per run, so only a lone run shows "of <cap>".
+    show_cap = len(runs) == 1
     parts = [
         _capped_text(
             label,
-            getattr(run, field),
+            _sum_or_none([getattr(run, field) for run in runs]),
             run_caps.get(field),
-            value_format,
-            cap_format,
+            (value_format, cap_format, show_cap),
         )
         for field, label, value_format, cap_format in CAPPED_MEASURES
     ]
-    return f"  {run.skill}: " + ", ".join(parts)
+    return f"  {skill}: " + ", ".join(parts)
+
+
+def _runs_by_skill(runs):
+    grouped = {}
+    for run in runs:
+        grouped.setdefault(run.skill, []).append(run)
+    return grouped
 
 
 def _breach_lines(record, caps):
@@ -104,8 +121,8 @@ def _pr_lines(record, caps):
     )
     merged_at = record.merged_at or UNAVAILABLE
     lines = [f"PR {record.pr_id} merged {merged_at}: {counts}"]
-    for run in record.runs:
-        lines.append(_run_line(run, caps.get(run.skill, {})))
+    for skill, runs in _runs_by_skill(record.runs).items():
+        lines.append(_skill_line(skill, runs, caps.get(skill, {})))
     return lines + _breach_lines(record, caps)
 
 
