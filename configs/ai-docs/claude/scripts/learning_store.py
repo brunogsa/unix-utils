@@ -25,10 +25,7 @@ import retention
 LOCK_FILE_NAME = ".store.lock"
 POINTERS_FILE_NAME = "pointers.jsonl"
 LEARNING_FOLDER_NAME = "learning"
-SECRET_PATH = (
-    Path(__file__).resolve().parent.parent
-    / "skills/usage-audit/review-pointers/hmac-secret"
-)
+SECRET_FILE_NAME = "hmac-secret"
 SECRET_BYTES = 32
 COUNT_KEYS = frozenset(
     {"escapes", "no_review_run", "merged_at", "lost", "repo", "min_author_at"})
@@ -246,7 +243,8 @@ def capture(*, counts_path, pointers_folder, prs, learning_folder=None, now=None
             return False
         counts = read_counts(counts_path)
         pointers = read_pointers(pointers_path)
-        secret = secret_for_store(SECRET_PATH, has_records=bool(counts or pointers))
+        secret = secret_for_store(
+            pointers_folder / SECRET_FILE_NAME, has_records=bool(counts or pointers))
         for pr in prs:
             pr_id = id_for_pr(pr["pr_url"], secret)
             if pr_id not in counts:

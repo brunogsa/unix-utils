@@ -150,11 +150,7 @@ class CaptureRunnerTest(unittest.TestCase):
         self.learning_folder = root / learning_store.LEARNING_FOLDER_NAME
         self.transcripts_folder = root / "transcripts"
         self.transcripts_folder.mkdir()
-        secret_path = self.pointers_folder / "hmac-secret"
-        patched_secret = mock.patch.object(learning_store, "SECRET_PATH", secret_path)
-        patched_secret.start()
-        self.addCleanup(patched_secret.stop)
-        self.secret_path = secret_path
+        self.secret_path = self.pointers_folder / learning_store.SECRET_FILE_NAME
 
     def write_transcript(self, name):
         path = self.transcripts_folder / name
@@ -1002,10 +998,6 @@ class CaptureRunnerTest(unittest.TestCase):
         for made in (Path(stores.counts_path).parent, stores.pointers_folder,
                      stores.run_values_folder, stores.learning_folder):
             Path(made).mkdir(parents=True)
-        patched_secret = mock.patch.object(
-            learning_store, "SECRET_PATH", Path(stores.pointers_folder) / "hmac-secret")
-        patched_secret.start()
-        self.addCleanup(patched_secret.stop)
         github = FakeGitHub(updated_at_by_number={7: RECENT}, comments_by_number={7: 1})
         changed = self.write_transcript("changed.jsonl")
         self.run_capture(github, {changed: RECENT}, stores=stores, **overrides)

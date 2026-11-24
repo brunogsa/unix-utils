@@ -22,7 +22,6 @@ import unicodedata
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
-from unittest import mock
 
 SCRIPTS = Path(__file__).parent.parent
 sys.path.insert(0, str(SCRIPTS))
@@ -75,11 +74,6 @@ class BackfillFixture(unittest.TestCase):
         self.transcripts.mkdir()
         self.repos_path = self.root / "repos.txt"
         self.repos_path.write_text("")
-        patched_secret = mock.patch.object(
-            learning_store, "SECRET_PATH", self.stores.pointers_folder / "hmac-secret"
-        )
-        patched_secret.start()
-        self.addCleanup(patched_secret.stop)
 
     def write_transcript(self, name, first_timestamp):
         path = self.transcripts / name

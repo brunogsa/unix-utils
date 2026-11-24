@@ -27,13 +27,12 @@ learning_store = importlib.import_module("learning_store")
 RECORD_COUNT = 400
 
 
-@pytest.fixture(autouse=True)
-def id_secret(tmp_path_factory, monkeypatch):
-    """Point the id secret at a throwaway file, so no test
-    writes the real one."""
-    secret_path = tmp_path_factory.mktemp("secret") / "hmac-secret"
+@pytest.fixture
+def id_secret(tmp_path):
+    """Seed a fixed id secret in tmp_path, the folder the
+    tests capture into and the capture reads it from."""
+    secret_path = tmp_path / learning_store.SECRET_FILE_NAME
     secret_path.write_bytes(b"fixed-test-secret-of-32-bytes-ok!")
-    monkeypatch.setattr(learning_store, "SECRET_PATH", secret_path)
     return secret_path
 
 REPLACE_RUN = """
@@ -144,7 +143,7 @@ def break_counts_by_writing(folder, monkeypatch):
     ids=["counts unparseable", "counts unreadable", "pointers unparseable", "counts unwritable"],
 )
 def test_should_fail_naming_its_path_and_change_no_stored_count_if_a_store_file_cant_be_read_parsed_or_written(
-    tmp_path, monkeypatch, broken_file, break_store
+    tmp_path, id_secret, monkeypatch, broken_file, break_store
 ):
     seed_store(tmp_path)
     break_store(tmp_path, monkeypatch)
@@ -210,8 +209,7 @@ import sys, time
 from pathlib import Path
 sys.path.insert(0, {scripts_dir!r})
 import learning_store
-pr_url, folder, secret, slow_flag = sys.argv[1:5]
-learning_store.SECRET_PATH = Path(secret)
+pr_url, folder, slow_flag = sys.argv[1:4]
 if slow_flag != "-":
     real_replace = learning_store.replace_whole_file
     def slow_replace(path, text):
@@ -228,10 +226,10 @@ SECOND_PR_URL = "https://github.com/example-org/example-repo/pull/102"
 WAIT_FOR_FLAG_SECONDS = 30
 
 
-def start_capture(pr_url, folder, secret_path, slow_flag):
+def start_capture(pr_url, folder, slow_flag):
     code = SLOW_CAPTURE_RUN.format(scripts_dir=str(SCRIPTS_DIR))
     return subprocess.Popen(
-        [sys.executable, "-c", code, pr_url, str(folder), str(secret_path), str(slow_flag)],
+        [sys.executable, "-c", code, pr_url, str(folder), str(slow_flag)],
         stdout=subprocess.PIPE,
         text=True,
     )
@@ -248,13 +246,12 @@ def wait_for_file(path):
 def test_should_make_one_run_the_other_exit_without_doing_anything_and_every_id_in_the_counts_file_resolve_in_the_pointers_file_when_two_captures_start_at_once(
     tmp_path, id_secret
 ):
-    store = tmp_path / "store"
-    store.mkdir()
+    store = tmp_path
     slow_flag = tmp_path / "inside.flag"
-    first = start_capture(FIRST_PR_URL, store, id_secret, slow_flag)
+    first = start_capture(FIRST_PR_URL, store, slow_flag)
     wait_for_file(slow_flag)
 
-    second = start_capture(SECOND_PR_URL, store, id_secret, "-")
+    second = start_capture(SECOND_PR_URL, store, "-")
 
     assert second.communicate(timeout=60)[0].strip() == "skipped"
     assert first.communicate(timeout=60)[0].strip() == "ran"
@@ -266,14 +263,13 @@ def test_should_make_one_run_the_other_exit_without_doing_anything_and_every_id_
 
 
 def test_should_make_only_one_run_when_4_captures_start_at_once(tmp_path, id_secret):
-    store = tmp_path / "store"
-    store.mkdir()
+    store = tmp_path
     slow_flag = tmp_path / "inside.flag"
     pr_urls = [
         f"https://github.com/example-org/example-repo/pull/{number}" for number in range(101, 105)
     ]
 
-    runs = [start_capture(pr_url, store, id_secret, slow_flag) for pr_url in pr_urls]
+    runs = [start_capture(pr_url, store, slow_flag) for pr_url in pr_urls]
     outcomes = sorted(run.communicate(timeout=60)[0].strip() for run in runs)
 
     assert outcomes == ["ran", "skipped", "skipped", "skipped"]
@@ -295,8 +291,7 @@ import os, sys
 from pathlib import Path
 sys.path.insert(0, {scripts_dir!r})
 import learning_store
-folder, secret, pr_url = sys.argv[1:4]
-learning_store.SECRET_PATH = Path(secret)
+folder, pr_url = sys.argv[1:3]
 real_replace = os.replace
 def die_before_counts(source, destination):
     if Path(destination).name == "counts.json":
@@ -310,10 +305,10 @@ learning_store.capture(
 CRASH_PR_URL = "https://github.com/example-org/example-repo/pull/41"
 
 
-def crash_capture_before_counts_replace(folder, secret_path):
+def crash_capture_before_counts_replace(folder):
     code = CRASH_BEFORE_COUNTS_RUN.format(scripts_dir=str(SCRIPTS_DIR))
     crashed = subprocess.run(
-        [sys.executable, "-c", code, str(folder), str(secret_path), CRASH_PR_URL], timeout=60
+        [sys.executable, "-c", code, str(folder), CRASH_PR_URL], timeout=60
     )
     assert crashed.returncode == 9
 
@@ -323,7 +318,7 @@ def test_should_make_every_counted_id_still_resolve_in_the_pointers_file_if_the_
 ):
     learning_store.capture(counts_path=tmp_path / "counts.json", pointers_folder=tmp_path, prs=pr_batch(PR_RECORD_COUNT))
 
-    crash_capture_before_counts_replace(tmp_path, id_secret)
+    crash_capture_before_counts_replace(tmp_path)
 
     counts = json.loads((tmp_path / "counts.json").read_text())
     pointers = learning_store.read_pointers(tmp_path / "pointers.jsonl")
@@ -537,8 +532,7 @@ from datetime import datetime
 from pathlib import Path
 sys.path.insert(0, {scripts_dir!r})
 import learning_store
-folder, secret, store, pr = sys.argv[1:5]
-learning_store.SECRET_PATH = Path(secret)
+folder, store, pr = sys.argv[1:4]
 real_replace = os.replace
 def die_before_counts(source, destination):
     if Path(destination).name == "counts.json":
@@ -552,19 +546,18 @@ learning_store.capture(
 """
 
 
-def crash_after_appending_the_learning_record(folder, store, secret_path):
+def crash_after_appending_the_learning_record(folder, store):
     code = CRASH_AFTER_APPEND_RUN.format(
         scripts_dir=str(SCRIPTS_DIR), when=CAPTURE_TIME
     )
     crashed = subprocess.run(
-        [sys.executable, "-c", code, str(folder), str(secret_path), str(store),
-         json.dumps(ESCAPE_PR)],
+        [sys.executable, "-c", code, str(folder), str(store), json.dumps(ESCAPE_PR)],
         timeout=60,
     )
     assert crashed.returncode == 9
 
 
-def crash_mid_append_leaving_a_partial_line(folder, store, secret_path):
+def crash_mid_append_leaving_a_partial_line(folder, store):
     store.mkdir()
     (store / "2026-11-21.jsonl").write_text('{"proof_key": ["gh:example-org/exa')
 
@@ -578,7 +571,7 @@ def test_should_re_capture_the_pr_and_the_escape_should_count_once_if_a_capture_
     tmp_path, id_secret, crash
 ):
     store = tmp_path / "learning"
-    crash(tmp_path, store, id_secret)
+    crash(tmp_path, store)
 
     learning_store.capture(
         counts_path=tmp_path / "counts.json",
@@ -655,9 +648,25 @@ def test_should_write_the_counts_file_at_its_given_committed_path_and_the_pointe
     assert sorted(path.name for path in committed.iterdir()) == ["review-counts.json"]
     assert sorted(path.name for path in gitignored.iterdir()) == [
         ".store.lock",
+        "hmac-secret",
         "pointers.jsonl",
     ]
     assert NEW_PR["pr_url"] in (gitignored / "pointers.jsonl").read_text()
     assert NEW_PR["pr_url"] not in counts_path.read_text()
+
+
+def test_should_keep_the_id_secret_in_the_pointers_folder_the_capture_writes_into_never_at_another_path(
+    tmp_path,
+):
+    pointers_folder = tmp_path / "review-pointers"
+    pointers_folder.mkdir()
+
+    learning_store.capture(
+        counts_path=tmp_path / "counts.json", pointers_folder=pointers_folder, prs=[NEW_PR]
+    )
+
+    secret_path = pointers_folder / "hmac-secret"
+    assert secret_path.is_file()
+    assert len(secret_path.read_bytes()) == learning_store.SECRET_BYTES
 
 
