@@ -11,8 +11,8 @@
 # stdin: none.
 #
 # stdout: heading line of each finding to dispatch, verbatim,
-#   one per line in file order; SKIPPED findings are left out;
-#   empty when none qualify.
+#   one per line in file order; SKIPPED and INVALID findings
+#   are left out; empty when none qualify.
 # exit: 0 success, 1 unreadable verdict file
 import argparse
 import importlib.util
@@ -54,9 +54,9 @@ BRACKET_TAG = re.compile(r"\[([^\]]*)\]")
 FINDING_START = re.compile(r"^### \d+\. ")
 
 # A ruling /address-verdicts wrote into a finding body at
-# column 0; the finding is final, so it is never dispatched
-# again.
-SKIPPED_ANNOTATION = re.compile(r"^SKIPPED \(")
+# column 0 - SKIPPED ( or INVALID ( - makes the finding final,
+# so it is never dispatched again.
+RULING_ANNOTATION = re.compile(r"^(?:SKIPPED|INVALID) \(")
 
 
 def is_test_sdd_finding(heading):
@@ -113,11 +113,11 @@ def list_dispatchable_headings(verdict_text):
         if FINDING_START.match(line) or line.startswith("## "):
             current_finding = None
             if is_dispatchable_heading(line):
-                current_finding = {"heading": line, "is_skipped": False}
+                current_finding = {"heading": line, "is_ruled": False}
                 findings.append(current_finding)
-        elif current_finding and SKIPPED_ANNOTATION.match(line):
-            current_finding["is_skipped"] = True
-    return [f["heading"] for f in findings if not f["is_skipped"]]
+        elif current_finding and RULING_ANNOTATION.match(line):
+            current_finding["is_ruled"] = True
+    return [f["heading"] for f in findings if not f["is_ruled"]]
 
 
 def main():

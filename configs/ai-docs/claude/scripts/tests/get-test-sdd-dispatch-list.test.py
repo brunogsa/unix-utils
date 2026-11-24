@@ -222,6 +222,27 @@ class TestTestSddFindingsSentToTddCoder:
             '### 2. [Nit][test-sdd] Missing planned test - task 5: "open"',
         ]
 
+    def test_should_leave_a_test_sdd_finding_off_the_list_when_its_body_carries_an_invalid_line_at_column_zero_while_an_unannotated_sibling_stays_listed(
+        self, tmp_path
+    ):
+        verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
+        verdict.write_text(
+            "## Findings\n\n"
+            '### 1. [Important] Missing planned test - task 3: "judged wrong"\n\n'
+            "- **Task:** 3 - Parse quoted fields\n\n"
+            "INVALID (the plan task never asked for this test)\n\n"
+            '### 2. [Important] Missing planned test - task 4: "still open"\n\n'
+            "- **Task:** 4 - Sum a column\n",
+            encoding="utf-8",
+        )
+
+        completed = _run(verdict)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == [
+            '### 2. [Important] Missing planned test - task 4: "still open"',
+        ]
+
     def test_should_keep_listing_a_finding_whose_only_skipped_line_is_quoted_inside_a_fenced_code_block(
         self, tmp_path
     ):
