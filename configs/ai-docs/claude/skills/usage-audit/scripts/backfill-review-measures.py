@@ -39,9 +39,9 @@ def load_capture_module():
 
 def p90_minutes(field, values):
     """The report's percentile, rounded as it rounds minutes."""
-    percentile = review_measures_report._percentile(
+    percentile = review_measures_report.percentile(
         values, review_baseline.PERCENTILE)
-    return review_measures_report._shown_value(field, percentile)
+    return review_measures_report.shown_value(field, percentile)
 
 
 def read_every_transcript(readers, transcript_reads):

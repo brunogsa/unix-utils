@@ -164,7 +164,7 @@ def _length_or_none(items):
     return None if items is None else len(items)
 
 
-def _shown_value(field, value):
+def shown_value(field, value):
     if field in MINUTE_FIELDS:
         return math.ceil(round(value, FLOAT_NOISE_DIGITS))
     return value
@@ -174,7 +174,7 @@ def _capped_text(field, label, value, cap, formats):
     value_format, cap_format, show_cap = formats
     if value is None:
         return f"{label} {UNAVAILABLE}"
-    shown = value_format.format(_shown_value(field, value))
+    shown = value_format.format(shown_value(field, value))
     if not show_cap:
         return f"{label} {shown}"
     if cap is None:
@@ -219,7 +219,7 @@ def _breach_lines(runs, caps, label):
             value = getattr(run, field)
             cap = run_caps.get(field)
             if value is not None and cap is not None and value > cap:
-                shown = _shown_value(field, value)
+                shown = shown_value(field, value)
                 lines.append(
                     f"BREACH {label}: {run.skill} {measure_label}"
                     f" {shown:g} exceeds cap {cap:g}"
@@ -322,7 +322,7 @@ def _period_runs(records, skill, in_period):
     ]
 
 
-def _percentile(values, percent):
+def percentile(values, percent):
     """Nearest-rank percentile: value at rank ceil(p*n/100)."""
     rank = -(-percent * len(values) // 100)
     return sorted(values)[rank - 1]
@@ -336,7 +336,7 @@ def _percentiles_text(measure, runs, cap):
     if not values:
         return f"{label} {UNAVAILABLE}"
     p50, p90 = (
-        value_format.format(_shown_value(field, _percentile(values, percent)))
+        value_format.format(shown_value(field, percentile(values, percent)))
         for percent in PERCENTILES
     )
     cap_text = "no cap" if cap is None else f"cap {cap_format.format(cap)}"
