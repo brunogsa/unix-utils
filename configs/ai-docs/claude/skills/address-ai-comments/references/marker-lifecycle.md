@@ -1,0 +1,50 @@
+# Marker lifecycle
+
+Each code-file marker becomes one finding in a verdict file, and the marker leaves the code file only after that finding's record exists. The marks are in `../../address-verdicts/references/mark-grammar.md` and the record is in `../../address-verdicts/references/outcome-record.md`; this file adds the order of writes.
+
+## The verdict file
+
+- Mint the path once per run: `date "+verdict_address-ai-comments_<branch-slug>_%Y-%m-%d_%H:%M.md"`, with `<branch-slug>` the branch name with each `/` replaced by `-`.
+  - Why: it joins the `verdict_*` family, so `/address-verdicts` and the skip rule in SKILL.md already treat it as a verdict file.
+
+- Write one finding per marker, raised by `developer`, carrying the marker's mark and text and stamped with the `git rev-parse --short HEAD` taken when the run started.
+  - Why: the stamp tells a later reader which code the developer wrote the marker against.
+
+- When you see evidence the marker is likely wrong while writing its finding, write that evidence into the finding and do not apply it in this run.
+  - Why: the developer decides a marker the AI doubts, and the finding is where the developer reads the doubt.
+
+## Order of writes
+
+1. Write the finding.
+2. Apply it, when it is applied this run. Commit that change alone, never with another marker's change, and record `APPLIED (<sha>)` naming that commit.
+3. Append the finding's record.
+4. Only then strip the marker line from the working tree.
+
+- Never strip a marker before its record exists.
+  - Why: a run killed between the two steps then leaves the marker in the file, and the next run still finds the work.
+
+- Strip only the marker lines this run handled and touch nothing else in the file.
+  - Why: the developer may have other uncommitted edits in the same file.
+
+- Stage a strip with `git-hunk stage <id> --include-matching <pattern>`, where the pattern matches only marker lines, and re-run `git-hunk list` after every partial stage.
+  - Why: hunk ids change after each stage, so an old id can name a different hunk.
+
+## Run end
+
+- Commit every marker stripped this run in one commit after the last apply commit, so no apply commit holds a marker line.
+  - Why: each apply commit then holds only its own change, which keeps it revertable alone.
+
+
+- Make no strip commit for a marker that was never committed.
+  - Why: a marker written since HEAD is simply gone from the tree, and no commit has it.
+
+## Run start: finish a killed run's leftovers
+
+Before reading new markers, check what an earlier run left behind and finish it, in this order:
+
+1. Apply commit exists, record missing: write the `APPLIED (<sha>)` record and strip the marker. Make no new commit for the change.
+
+2. Record exists, strip uncommitted: strip if still needed, and commit the removals as the run's first commit.
+
+- Never apply a finding again once its record exists.
+  - Why: the record is the proof the work is done, and a second apply would duplicate the change.

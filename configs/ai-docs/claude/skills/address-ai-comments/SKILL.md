@@ -18,9 +18,9 @@ Also triggers on natural phrasing: "raise/gather/check/find/see the AI? / AI! co
 ## Marker semantics
 
 - `AI!` - an action. Do it yourself; no back-and-forth needed unless the action itself turns out ambiguous once you read it.
-- `AI?` - a question. Answer it in chat, never by writing the answer back into the file.
+- `AI?` - a question. Answer it in the verdict file's finding, never by writing the answer back into the code file.
 
-This skill reads only `AI!` and `AI?` in code files and has no verdict file, so an `AI?` answer stays in chat; it ignores `AI:`. The shared mark grammar, for the skills that read verdict findings: `../address-verdicts/references/mark-grammar.md`. The outcome record is `../address-verdicts/references/outcome-record.md`.
+This skill reads `AI!`, `AI?` and `AI:` in code files, each as a finding in a verdict file. The order of writes, commits and strips is in [`references/marker-lifecycle.md`](references/marker-lifecycle.md); read it before step 2. The shared mark grammar, for the skills that read verdict findings: `../address-verdicts/references/mark-grammar.md`. The outcome record is `../address-verdicts/references/outcome-record.md`.
 
 `TODO`/`XXX` comments are a different, unrelated convention - don't sweep them into this flow, even when they sit next to an `AI?`/`AI!` marker.
 
