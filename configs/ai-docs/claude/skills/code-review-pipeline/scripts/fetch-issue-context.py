@@ -538,32 +538,45 @@ def run_intent_step(
     return failures
 
 
-def _recorded(job, role, ref, failures, is_tolerated):
-    """Wrap a fetch so its failure is recorded with its role.
+class _RecordedFetch:
+    """A fetch whose failure is recorded with its role.
 
-    A tolerated failure returns None instead of raising. The
-    wrapper's record_stall() records the fetch as unfinished at
-    the deadline and returns whether that is tolerated."""
-    def record(error):
-        failures.append({"role": role, "ref": ref, "error": error})
+    Calling it runs the fetch. A tolerated failure returns None
+    instead of raising. record_stall() records the fetch as
+    unfinished at the deadline and returns whether that is
+    tolerated."""
 
-    def run():
+    def __init__(self, job, role, ref, failures, is_tolerated):
+        self._job = job
+        self._role = role
+        self._ref = ref
+        self._failures = failures
+        self._is_tolerated = is_tolerated
+
+    def _record(self, error):
+        self._failures.append(
+            {"role": self._role, "ref": self._ref, "error": error}
+        )
+
+    def __call__(self):
         try:
-            return job()
+            return self._job()
         except IntentFetchAborted:
             raise
         except IntentFetchError as error:
-            record(str(error))
-            if not is_tolerated:
+            self._record(str(error))
+            if not self._is_tolerated:
                 raise
             return None
 
-    def record_stall():
-        record(DEADLINE_ERROR)
-        return is_tolerated
+    def record_stall(self):
+        self._record(DEADLINE_ERROR)
+        return self._is_tolerated
 
-    run.record_stall = record_stall
-    return run
+
+def _recorded(job, role, ref, failures, is_tolerated):
+    """Wrap a fetch so its failure is recorded with its role."""
+    return _RecordedFetch(job, role, ref, failures, is_tolerated)
 
 
 def _replace_failed_sources(intent_dir, failures):
