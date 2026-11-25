@@ -45,8 +45,7 @@ from quality_metrics.touched import Target
 #   ran. With no spec to run it writes no report.
 #
 # - An e2e or integration spec fails when E2E_FAILS is set,
-#   writing jest's `--json` result to `--outputFile`, and hangs
-#   when E2E_HANGS is set.
+#   writing jest's `--json` result to `--outputFile`.
 #
 JEST_STUB = r"""#!/bin/bash
 printf '%s\t' "$@" >> "$CALLS_LOG"; echo >> "$CALLS_LOG"
@@ -79,7 +78,6 @@ for path in "${paths[@]}"; do
     unit_ran=yes
   fi
 done
-if [ "$e2e_ran" = yes ] && [ -n "$E2E_HANGS" ]; then sleep 5; fi
 : > "$report_dir/lcov.info.part"
 if [ "$unit_ran" = yes ]; then cat "$UNIT_LCOV" >> "$report_dir/lcov.info.part"; fi
 if [ "$e2e_ran" = yes ]; then cat "$E2E_LCOV" >> "$report_dir/lcov.info.part"; fi
@@ -147,10 +145,9 @@ class JestCalls:
 @pytest.fixture
 def jest_stub(tmp_path, monkeypatch):
     """Installs the stub as jest, returning its call log reader;
-    `e2e_fails` and `e2e_hangs` make each e2e spec fail or
-    hang."""
+    `e2e_fails` makes each e2e spec fail."""
 
-    def install(e2e_fails=False, e2e_hangs=False):
+    def install(e2e_fails=False):
         calls_log = tmp_path / "calls.log"
         calls_log.touch()
         unit_lcov, e2e_lcov = tmp_path / "unit.lcov", tmp_path / "e2e.lcov"
@@ -161,8 +158,6 @@ def jest_stub(tmp_path, monkeypatch):
         monkeypatch.setenv("E2E_LCOV", str(e2e_lcov))
         if e2e_fails:
             monkeypatch.setenv("E2E_FAILS", "1")
-        if e2e_hangs:
-            monkeypatch.setenv("E2E_HANGS", "1")
         install_stub_tool(tmp_path, monkeypatch, "jest", JEST_STUB)
         return lambda: JestCalls(calls_log)
 
@@ -237,12 +232,16 @@ class TestE2eSpecsThatFailOrCannotRun:
         }]
 
     def test_should_keep_the_unit_spec_coverage_and_name_every_e2e_spec_when_the_e2e_run_times_out(
-        self, tmp_path, jest_stub
+        self, tmp_path, monkeypatch, jest_stub
     ):
         repo = make_repo(tmp_path, fees_workspace("pkg/"))
-        jest_stub(e2e_hangs=True)
+        jest_stub()
 
-        run = run_repo_jest(repo, timeout_seconds=2, changed_paths=["pkg/src/fees.js"])
+        # Only the e2e run times out, raised by the stub
+        # itself, so setup calls never race a short limit.
+        timed_e2e_runs(monkeypatch, spec_that_hangs="checkout.e2e.spec.js")
+
+        run = run_repo_jest(repo, timeout_seconds=E2E_RUN_BUDGET_SECONDS, changed_paths=["pkg/src/fees.js"])
 
         assert run["hits_by_file"]["pkg/src/fees.js"] == UNIT_HITS
         (failed,) = run["failed_related_specs"]
