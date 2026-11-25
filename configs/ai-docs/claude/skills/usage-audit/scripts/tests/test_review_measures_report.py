@@ -622,19 +622,20 @@ class StageKeepVerdictTest(unittest.TestCase):
         "code-review-guide": {"harness_minutes": 60},
     }
 
+    AS_OF = "2026-12-31T12:00:00Z"
+
     def _records(self, skill, after_harness_minutes):
-        runs = [
-            (self.BEFORE_END, 40),
-            (self.AFTER_END, after_harness_minutes),
-        ]
+        runs = [(self.BEFORE_END, 40)] + [
+            (self.AFTER_END, after_harness_minutes)
+        ] * 20
         return [
             _record(
                 [_run(skill, harness_minutes=minutes, ended_at=ended_at)],
-                pr_id=f"pr-{skill}-{ended_at}",
+                pr_id=f"pr-{skill}-{number}",
                 escapes=0,
                 skill_escapes={skill: []},
             )
-            for ended_at, minutes in runs
+            for number, (ended_at, minutes) in enumerate(runs)
         ]
 
     def test_should_print_the_keep_verdict_from_the_keep_rule_for_each_shipped_review_stage_when_the_report_runs(self):
@@ -647,11 +648,57 @@ class StageKeepVerdictTest(unittest.TestCase):
         ]
 
         text = report.render_report(
-            records, self.STAGE_CAPS, gaps=report.Gaps(stages=stages)
+            records,
+            self.STAGE_CAPS,
+            gaps=report.Gaps(stages=stages, as_of=self.AS_OF),
         )
 
         self.assertIn("stage one keep verdict: kept", text)
         self.assertIn("stage two keep verdict: reverted", text)
+
+
+class StageWindowGrowthTest(unittest.TestCase):
+    SHIP_DATE = "2026-12-01"
+    BEFORE_END = "2026-11-20T12:00:00Z"
+    CAPS = {"auto-review": {"harness_minutes": 60}}
+
+    def _records(self, after_ends):
+        ends = [self.BEFORE_END] + after_ends
+        return [
+            _record(
+                [_run(harness_minutes=40, ended_at=ended_at)],
+                pr_id=f"pr-{number}",
+                escapes=0,
+                skill_escapes={"auto-review": []},
+            )
+            for number, ended_at in enumerate(ends)
+        ]
+
+    def _verdict_line(self, after_ends, read_at):
+        stage = keep_rule.Stage("one", self.SHIP_DATE, ["auto-review"])
+        text = report.render_report(
+            self._records(after_ends),
+            self.CAPS,
+            gaps=report.Gaps(stages=[stage], as_of=read_at),
+        )
+        return next(
+            line for line in text.splitlines() if line.startswith("stage one")
+        )
+
+    def test_should_make_the_window_keep_growing_one_day_at_a_time_and_the_stage_not_be_judged_yet_while_a_stages_window_holds_fewer_than_20_reviewed_prs(self):
+        in_first_month = ["2026-12-05T12:00:00Z"] * 19
+        twentieth_on_day_31 = in_first_month + ["2026-12-31T06:00:00Z"]
+        day_30 = "2026-12-31T00:00:00Z"
+        day_31 = "2027-01-01T00:00:00Z"
+        day_32 = "2027-01-02T00:00:00Z"
+        not_judged = "stage one keep verdict: not judged yet"
+
+        self.assertEqual(self._verdict_line(in_first_month, day_30), not_judged)
+        self.assertEqual(self._verdict_line(in_first_month, day_32), not_judged)
+        self.assertEqual(
+            self._verdict_line(twentieth_on_day_31, day_31),
+            "stage one keep verdict: kept",
+        )
 
 
 if __name__ == "__main__":

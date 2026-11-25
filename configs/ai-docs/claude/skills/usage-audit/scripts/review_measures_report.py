@@ -49,7 +49,7 @@ import importlib.util
 import math
 import sys
 from collections import namedtuple
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # A caller that loads this file by path has no sibling folder on
@@ -118,8 +118,9 @@ Gaps = namedtuple(
         "baseline",
         "cap_runs",
         "stages",
+        "as_of",
     ],
-    defaults=[None, None, None, None, None, None, None],
+    defaults=[None, None, None, None, None, None, None, None],
 )
 
 StoreInputs = namedtuple("StoreInputs", ["records", "caps", "pointers", "gaps"])
@@ -407,18 +408,56 @@ def _skill_window(skill, records, in_period):
     return review_stage_keep_rule.SkillWindow(escapes, len(linked), p90)
 
 
-def _stage_verdict_line(stage, records, caps):
+def _reviewed_prs_in(records, skills, in_window):
+    """PRs with a run of any of the skills inside the window."""
+    return sum(
+        any(_period_runs([record], skill, in_window) for skill in skills)
+        for record in records
+    )
+
+
+def _after_window_end(stage, records, as_of):
+    """End of the stage's after-window, or None until it holds
+    enough reviewed PRs.
+
+    The window starts at the ship date and is 30 days at the
+    least. It grows one day at a time, never past the day the
+    report is read, until it holds 20 reviewed PRs.
+    """
+    if as_of is None:
+        return None
     boundary = _utc(stage.ship_date)
+    read_at = _utc(as_of)
+    days = review_stage_keep_rule.WINDOW_DAYS
+    while boundary + timedelta(days=days) <= read_at:
+        end = boundary + timedelta(days=days)
+        reviewed = _reviewed_prs_in(
+            records, stage.skills, lambda run_end: boundary <= run_end < end
+        )
+        if reviewed >= review_stage_keep_rule.MIN_REVIEWED_PRS:
+            return end
+        days += 1
+    return None
+
+
+def _stage_verdict_line(stage, records, caps, as_of):
+    prefix = f"stage {stage.name} keep verdict: "
+    boundary = _utc(stage.ship_date)
+    window_end = _after_window_end(stage, records, as_of)
+    if window_end is None:
+        return prefix + review_stage_keep_rule.NOT_JUDGED_YET
     before = {
         skill: _skill_window(skill, records, lambda end: end < boundary)
         for skill in stage.skills
     }
     after = {
-        skill: _skill_window(skill, records, lambda end: end >= boundary)
+        skill: _skill_window(
+            skill, records, lambda end: boundary <= end < window_end
+        )
         for skill in stage.skills
     }
     verdict = review_stage_keep_rule.judge_stage(before, after, caps)
-    return f"stage {stage.name} keep verdict: {verdict}"
+    return prefix + verdict
 
 
 def _without_run_values(runs):
@@ -504,6 +543,11 @@ def render_report(
     reverted, judged by review_stage_keep_rule over the runs
     before and after the stage's ship date.
 
+    A stage's after-window is 30 days at the least and grows one
+    day at a time, up to gaps.as_of (when the report is read),
+    until it holds 20 reviewed PRs. Until then, and when as_of
+    is None, its line reads "not judged yet".
+
     Unlinked runs are counted only, never shown in a PR block
     or a rate; None renders as "unavailable". A record whose
     min_author_date is before oldest_transcript may hold a run
@@ -554,7 +598,9 @@ def render_report(
                 _period_lines(skill, records, caps.get(skill, {}), change_date)
             )
     for stage in gaps.stages or []:
-        lines.append(_stage_verdict_line(stage, records, caps))
+        lines.append(
+            _stage_verdict_line(stage, records, caps, gaps.as_of)
+        )
     lines.append(_lost_records_line(records, pointers))
     lines.append(
         _count_text("unlinked runs", _length_or_none(gaps.unlinked_runs))

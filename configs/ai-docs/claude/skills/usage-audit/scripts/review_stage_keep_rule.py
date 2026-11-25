@@ -24,6 +24,12 @@ from collections import namedtuple
 
 KEPT = "kept"
 REVERTED = "reverted"
+NOT_JUDGED_YET = "not judged yet"
+
+# A stage is judged over month-long windows that grow one day at
+# a time until they hold this many reviewed PRs.
+WINDOW_DAYS = 30
+MIN_REVIEWED_PRS = 20
 
 Stage = namedtuple("Stage", ["name", "ship_date", "skills"])
 
