@@ -6,8 +6,11 @@ Loaded by `/pr-review` right after the clone is prepared. It covers what the sha
 
 Run the intent-fetch step exactly as the github mode of `~/.claude/skills/code-review-pipeline/references/wave1-context-prep.md` documents it, with `--commentable-lines "<work dir>/commentable-lines.txt"`.
 
-- Fetch every ticket the PR links, even when the PR body already states the business need.
+- Fetch every ticket the PR links and every stack parent's ticket, even when the PR body already states the business need.
   - Why: the ticket's own criteria feed the review and the guide, and a body that states the need says nothing about the ticket.
+
+- Fetch no Linear project, Jira epic or Jira parent in that first pass. Run the second pass only when the need judgment below finds no stated need.
+  - Why: those fetches exist only to look for the need, so a PR text or ticket that already states it makes them wasted tracker calls and extra failures.
 
 - Never fetch a ticket a second time. The engine's legs and `code-review-guide` read the files in `<work dir>/intent/` in the slot a local run fills with the spec and plan.
   - Why: one fetch per source keeps the tracker calls, and the failures to handle, at one set per run.
@@ -18,22 +21,34 @@ Run the intent-fetch step exactly as the github mode of `~/.claude/skills/code-r
 
 Stop before any leg, the guide or any GitHub write when one of these happens. Post nothing, create no pending review, and print the work dir path with the failure.
 
-- `fetch-issue-context.py` exits 3 (a harness failure), or exits 2 (a bad manifest or flag).
+- `fetch-issue-context.py` exits 3 (a harness failure), or exits 2 (a bad manifest or flag, or a second pass with no first pass).
   - Print the ticket and the error it wrote on stderr, naming each failed ticket, Linear project, Jira epic or Jira parent.
 
   - A failed fetch is never a not-found: only a tracker's authenticated "not found" answer for a ref the PR links becomes a `broken-refs.md` entry.
 
   - Stop even when the PR body states the business need.
 
+- The first pass exits 4: only stack-parent tickets failed, and `<work dir>/intent/failed-sources.json` lists each with its error.
+  - Judge the need from the sources that loaded, as below.
+
+  - When one states it, go on with no context finding, and name each failed stack parent and its error in the run report.
+
+  - When none states it, stop as for exit 3, naming the failed stack parent.
+
+- The second pass (`--follow-ups-only`) exits 3 or 2. Stop as for exit 3, because the need check needed the project or epic it could not fetch.
+
 - A `gh` read of the PR or of a stack parent's PR fails, its one retry included.
   - Print the failed read and its error. Stop even when the sources that loaded state the business need.
 
 ## Judge the need
 
-When the fetch succeeded, read every file in `<work dir>/intent/` except `broken-refs.md`: the PR text (`pr.md`), each stack parent (`parent-<n>.md`), each ticket, and each project or epic file.
+When the first pass succeeded, or exited 4, read every file in `<work dir>/intent/` except `broken-refs.md` and `failed-sources.json`: the PR text (`pr.md`), each stack parent (`parent-<n>.md`) and each ticket.
 
 - The business need is stated when some file says why the change is needed and what done looks like, in the author's own words.
   - A body that holds only the PR template's headings, or only a technical task, states no need.
+
+- When no file states it, run the second pass: `fetch-issue-context.py --intent-dir "<work dir>/intent" --follow-ups-only`. It saves each project or epic file, and you judge those files the same way.
+  - When the PR text or a ticket already states the need, run no second pass.
 
 - Record the verdict and one quoted sentence of the file that states it (or "none"), for the run report.
 

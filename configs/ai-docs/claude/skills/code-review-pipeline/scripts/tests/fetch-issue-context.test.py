@@ -448,6 +448,8 @@ def test_intent_step_saves_pr_parent_tickets_project_and_epic_as_md_files_and_fe
     env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
     result, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
     assert result.returncode == 0, result.stderr
+    follow_ups = _run("", env, "--intent-dir", str(intent_dir), "--follow-ups-only")
+    assert follow_ups.returncode == 0, follow_ups.stderr
     text = _all_intent_text(intent_dir)
     for expected in (
         "Shorten checkout", f"Closes #9. See {LINEAR_TICKET}.", "feat/short-checkout",
@@ -679,7 +681,11 @@ def test_intent_step_refuses_an_epic_that_is_not_a_plain_issue_key_so_no_file_la
     env = _make_intent_stubs(tmp_path, tickets)
     result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["jira", JIRA_PARENT_TICKET]]))
     assert result.returncode == 0, result.stderr
-    assert sorted(p.name for p in intent_dir.iterdir()) == ["pr.md", f"ticket-{JIRA_PARENT_TICKET}.md"]
+    assert sorted(p.name for p in intent_dir.iterdir()) == [
+        "fetched-tickets.json", "pr.md", f"ticket-{JIRA_PARENT_TICKET}.md",
+    ]
+    follow_ups = _run("", env, "--intent-dir", str(intent_dir), "--follow-ups-only")
+    assert follow_ups.returncode == 0, follow_ups.stderr
     assert sorted(p.name for p in intent_dir.parent.iterdir()) == ["intent"]
     assert _logged_keys(tmp_path, "jira-called.log") == [JIRA_PARENT_TICKET]
 
@@ -718,5 +724,115 @@ def test_intent_step_exits_three_naming_the_unfinished_tickets_when_the_self_dea
     assert "ABC-2" in result.stderr
     assert "ABC-1" not in result.stderr
     assert elapsed < 8, elapsed
+
+
+# --- Failed sources and the two fetch passes ------------------
+
+FAILED_SOURCES = "failed-sources.json"
+STACK_PARENT_EXIT = 4
+
+
+def _failed_sources(intent_dir):
+    return json.loads((Path(intent_dir) / FAILED_SOURCES).read_text(encoding="utf-8"))
+
+
+def _stack_parent_manifest(linked_key, parent_key, parent_tracker="jira"):
+    manifest = _manifest_of([["linear", linked_key]])
+    manifest["parents"] = [{"title": "Add card form", "body": "Parent.", "tickets": [[parent_tracker, parent_key]]}]
+    return manifest
+
+
+def test_intent_step_exits_four_and_records_the_stack_parent_when_only_its_ticket_fetch_fails(tmp_path):
+    tickets = {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET)}
+    env = _make_intent_stubs(tmp_path, tickets, jira_errors={JIRA_PARENT_TICKET: "HTTP 503 Service Unavailable"})
+    result, intent_dir = _intent_run(tmp_path, env, _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET))
+    assert result.returncode == STACK_PARENT_EXIT, result.stderr
+    assert JIRA_PARENT_TICKET in result.stderr
+    assert (intent_dir / f"ticket-{LINEAR_TICKET}.md").exists()
+    assert (intent_dir / "pr.md").exists()
+    [failure] = _failed_sources(intent_dir)
+    assert failure["role"] == "stack parent"
+    assert failure["ref"] == JIRA_PARENT_TICKET
+    assert "503" in failure["error"]
+
+
+def test_intent_step_exits_three_and_records_the_linked_ticket_when_its_fetch_fails(tmp_path):
+    tickets = {JIRA_PARENT_TICKET: {"tracker": "jira", "text": f"## Jira Card: {JIRA_PARENT_TICKET} - Card form"}}
+    env = _make_intent_stubs(tmp_path, tickets, errors={LINEAR_TICKET: "HTTP 503 Service Unavailable"})
+    manifest = _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET)
+    result, intent_dir = _intent_run(tmp_path, env, manifest)
+    assert result.returncode == 3, result.stderr
+    [failure] = _failed_sources(intent_dir)
+    assert failure["role"] == "linked ticket"
+    assert failure["ref"] == LINEAR_TICKET
+    assert "503" in failure["error"]
+
+
+def test_intent_step_writes_no_failed_sources_file_when_every_fetch_succeeds(tmp_path):
+    env = _make_intent_stubs(tmp_path, {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET)})
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", LINEAR_TICKET]]))
+    assert result.returncode == 0, result.stderr
+    assert not (intent_dir / FAILED_SOURCES).exists()
+
+
+def _follow_ups_run(env, intent_dir):
+    return _run("", env, "--intent-dir", str(intent_dir), "--follow-ups-only")
+
+
+def test_first_pass_fetches_tickets_and_stack_parents_but_no_linear_project_or_jira_epic(tmp_path):
+    env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
+    result, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
+    assert result.returncode == 0, result.stderr
+    names = sorted(p.name for p in intent_dir.glob("*.md"))
+    assert f"ticket-{LINEAR_TICKET}.md" in names
+    assert f"ticket-{JIRA_PARENT_TICKET}.md" in names
+    assert not [n for n in names if n.startswith(("project-", "epic-"))]
+    assert not any("--json" in line for line in (tmp_path / "linear-called.log").read_text().splitlines())
+    assert _logged_keys(tmp_path, "jira-called.log") == [JIRA_PARENT_TICKET]
+
+
+def test_follow_ups_pass_fetches_only_the_project_and_epic_of_the_tickets_already_in_the_intent_dir(tmp_path):
+    env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
+    _, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
+    before = {p.name: p.read_text() for p in intent_dir.glob("ticket-*.md")}
+    (tmp_path / "linear-called.log").unlink()
+    (tmp_path / "jira-called.log").unlink()
+    result = _follow_ups_run(env, intent_dir)
+    assert result.returncode == 0, result.stderr
+    text = _all_intent_text(intent_dir)
+    for expected in (LINEAR_PROJECT, "Make checkout shorter.", "Payments overhaul", "Replace the old gateway."):
+        assert expected in text, expected
+    assert _logged_keys(tmp_path, "jira-called.log") == [JIRA_EPIC]
+    assert _logged_keys(tmp_path, "linear-called.log") == [LINEAR_TICKET]
+    assert before == {p.name: p.read_text() for p in intent_dir.glob("ticket-*.md")}
+
+
+def test_follow_ups_pass_exits_three_naming_the_ticket_and_records_the_follow_up_when_the_project_fetch_fails(tmp_path):
+    env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
+    _, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
+    (tmp_path / "data" / f"{LINEAR_TICKET}.err").write_text("HTTP 503 Service Unavailable", encoding="utf-8")
+    result = _follow_ups_run(env, intent_dir)
+    assert result.returncode == 3
+    assert LINEAR_TICKET in result.stderr
+    [failure] = _failed_sources(intent_dir)
+    assert failure["role"] == "follow-up"
+    assert LINEAR_TICKET in failure["ref"]
+    assert "503" in failure["error"]
+
+
+def test_follow_ups_pass_keeps_the_stack_parent_failure_the_first_pass_recorded(tmp_path):
+    tickets = {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET)}
+    env = _make_intent_stubs(tmp_path, tickets, jira_errors={JIRA_PARENT_TICKET: "HTTP 503 Service Unavailable"})
+    _, intent_dir = _intent_run(tmp_path, env, _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET))
+    result = _follow_ups_run(env, intent_dir)
+    assert result.returncode == 0, result.stderr
+    assert [f["ref"] for f in _failed_sources(intent_dir)] == [JIRA_PARENT_TICKET]
+
+
+def test_follow_ups_pass_exits_two_when_the_intent_dir_holds_no_first_pass(tmp_path):
+    env = _make_intent_stubs(tmp_path, {})
+    result = _follow_ups_run(env, tmp_path / "work" / "intent")
+    assert result.returncode == 2
+    assert "first pass" in result.stderr
 
 

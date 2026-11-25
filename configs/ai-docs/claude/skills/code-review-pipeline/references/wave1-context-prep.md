@@ -47,13 +47,23 @@ bash ~/.claude/skills/code-review-pipeline/scripts/extract-skipped-files.sh \
 # with pr {title, body, branch}, tickets [[tracker, KEY]] (from
 # extract-issue-refs.py --known-prefixes-only over the PR title and body, or the explicit Issue ref
 # from the input header) and parents [{title, body, tickets}] for each stack
-# parent. A harness failure stops the run: no `|| true`.
+# parent. A harness failure stops the run: no `|| true`. Exit 4 is not one,
+# see below.
 ~/.claude/skills/code-review-pipeline/scripts/fetch-issue-context.py \
   --intent-dir "$work_dir/intent" --manifest "$work_dir/intent-manifest.json" \
   --commentable-lines "$work_dir/commentable-lines.txt"
 ```
 
-The step writes `pr.md`, `parent-<n>.md`, `ticket-<KEY>.md`, plus `project-<name>.md` (Linear project) and `epic-<KEY>.md` (Jira epic or parent) for each ticket that has one. It never fetches a GitHub issue.
+The first pass writes `pr.md`, `parent-<n>.md` and `ticket-<KEY>.md`. It never fetches a Linear project, a Jira epic or a Jira parent, and never a GitHub issue.
+
+The second pass, run only when the caller's need judgment over the first pass found no stated need, fetches those for the tickets the first pass saved.
+
+```bash
+~/.claude/skills/code-review-pipeline/scripts/fetch-issue-context.py \
+  --intent-dir "$work_dir/intent" --follow-ups-only
+```
+
+It writes `project-<name>.md` (Linear project) and `epic-<KEY>.md` (Jira epic or parent) for each ticket that has one. A caller that skips it reads no project or epic file, and the step never fetches one on its own.
 
 It takes any work dir, so a skill run outside `/pr-review` (such as `code-review-guide` from `create-pr`) runs the same step into its own work dir and reads the same files.
 
@@ -66,6 +76,14 @@ A ref the PR itself links (a manifest `tickets` entry) that every tracker asked 
 Post each entry as a finding on that anchor. A not-found epic, Linear project, Jira parent or stack-parent ticket gets no entry.
 
 A harness failure exits 3 naming the ticket and the error: a tracker call that timed out after its one retry, an unreadable tracker answer, or an intent file that could not be written. Stop before any leg runs and post nothing; print the work dir path.
+
+Every failed fetch is also recorded in `intent/failed-sources.json`, a list of `{role, ref, error}` entries whose role is `linked ticket`, `stack parent` or `follow-up`. The file is not a `.md`, so a reader of the intent files skips it. The second pass appends its entries to the first pass's.
+
+The first pass exits 4 when the only failures are stack-parent tickets. It still wrote every other source, so the caller judges the need from those.
+
+When they state the need, the caller goes on and names each failed stack parent and its error in the run report. When they do not, it stops as on exit 3.
+
+A linked-ticket failure always exits 3. The second pass exits 3 on any failure, and exits 2 when `intent/` holds no first pass.
 
 ```bash
 # Clone the PR head

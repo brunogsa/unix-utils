@@ -3,19 +3,31 @@
 # Jira or Linear issue reference and print it as markdown.
 #
 # Usage:
-#   fetch-issue-context.py [--timeout SECONDS]
 #   extract-issue-refs.py < text | fetch-issue-context.py
-#   fetch-issue-context.py --intent-dir DIR --manifest FILE
+#   fetch-issue-context.py --intent-dir DIR \
+#     (--manifest FILE | --follow-ups-only)
 #
 # stdin: "<jira|linear|unknown> <KEY>" lines
 # stdout: the fetched markdown, in input order
 # stderr: one "issue-context: ..." outcome line per reference
-# exit: 0 all fetched or no input, 1 any miss, 2 bad input/flag
+# exit: 0 all fetched or no input, 1 any miss, 2 bad input/flag.
 #
 # --intent-dir reads no stdin and prints no markdown; it writes
 # .md files under DIR on a 4-thread pool and exits 3 on a
 # timeout, a transient tracker error that repeats, a write
 # failure or the --deadline passing.
+#
+# A failed fetch is recorded in DIR/failed-sources.json as
+# {role, ref, error}, role being "linked ticket", "stack
+# parent" or "follow-up". When only stack-parent tickets failed,
+# the other sources are still written and the exit is 4.
+#
+# The first pass fetches the PR text, the tickets and the stack
+# parents' tickets, never a Linear project or Jira epic.
+#
+# --follow-ups-only is the second pass. It fetches those for the
+# tickets the first pass saved, appends a failure to
+# failed-sources.json and exits 3, or 2 with no first pass.
 
 import argparse
 import json
@@ -37,6 +49,13 @@ DEFAULT_DEADLINE_SECONDS = 540
 POOL_WORKERS = 4
 INTENT_ATTEMPTS = 2
 EXIT_HARNESS_FAILURE = 3
+EXIT_STACK_PARENT_FAILURE = 4
+
+FAILED_SOURCES_FILE = "failed-sources.json"
+FETCHED_TICKETS_FILE = "fetched-tickets.json"
+ROLE_LINKED_TICKET = "linked ticket"
+ROLE_STACK_PARENT = "stack parent"
+ROLE_FOLLOW_UP = "follow-up"
 
 # A fetcher's stderr that names one of these is a transient
 # tracker error, not an answer that the ticket does not exist.
@@ -130,6 +149,11 @@ def _build_parser():
         "--manifest", metavar="FILE",
         help="JSON with pr {title, body, branch}, tickets "
         "[[tracker, KEY]] and parents [{title, body, tickets}]",
+    )
+    parser.add_argument(
+        "--follow-ups-only", action="store_true",
+        help="second pass: with --intent-dir, fetch only the Linear "
+        "project and Jira epic of the tickets the first pass saved",
     )
     parser.add_argument(
         "--commentable-lines", metavar="FILE",
@@ -257,6 +281,11 @@ class IntentFetchError(Exception):
     the trackers simply do not know is no such failure."""
 
 
+class IntentFetchAborted(IntentFetchError):
+    """A fetch stopped because another one already failed, so it
+    is no failure of its own."""
+
+
 def _run_with_one_retry(command, key, timeout_seconds):
     """Return stdout or None on a miss; a timeout or a transient
     tracker error is retried once and then raised naming the
@@ -267,7 +296,7 @@ def _run_with_one_retry(command, key, timeout_seconds):
             command, timeout_seconds
         )
         if _ABORT.is_set():
-            raise IntentFetchError(f"{key} fetch aborted")
+            raise IntentFetchAborted(f"{key} fetch aborted")
         if did_time_out:
             failure = f"timed out after {timeout_seconds:g}s"
         elif stdout is None and TRANSIENT_ERROR.search(stderr):
@@ -470,8 +499,57 @@ def run_intent_step(
 
     Every ticket is fetched on one pool, then every project and
     epic on another. A ref the PR itself links that no tracker
-    knows also gets a broken-refs.md finding."""
+    knows also gets a broken-refs.md finding.
+
+    Returns the failures it tolerated: a stack-parent ticket
+    whose fetch failed. Any other failure raises
+    IntentFetchError, and every failure lands in
+    failed-sources.json first."""
+    failures = []
     deadline_at = time.monotonic() + deadline_seconds
+    try:
+        broken_keys = _fetch_sources(
+            intent_dir, manifest, timeout_seconds, deadline_at, failures
+        )
+    finally:
+        _replace_failed_sources(intent_dir, failures)
+    _write_broken_refs(intent_dir, broken_keys, commentable_lines)
+    return failures
+
+
+def _recorded(job, role, ref, failures, is_tolerated):
+    """Wrap a fetch so its failure is recorded with its role.
+
+    A tolerated failure returns None instead of raising."""
+    def run():
+        try:
+            return job()
+        except IntentFetchAborted:
+            raise
+        except IntentFetchError as error:
+            failures.append({"role": role, "ref": ref, "error": str(error)})
+            if not is_tolerated:
+                raise
+            return None
+    return run
+
+
+def _replace_failed_sources(intent_dir, failures):
+    path = Path(intent_dir) / FAILED_SOURCES_FILE
+    if failures:
+        _write_intent_file(
+            intent_dir, FAILED_SOURCES_FILE,
+            json.dumps(failures, indent=2) + "\n",
+        )
+    elif path.exists():
+        path.unlink()
+
+
+def _fetch_sources(
+    intent_dir, manifest, timeout_seconds, deadline_at, failures
+):
+    """Save the PR text and tickets; return the linked keys no
+    tracker knows."""
     _write_intent_file(
         intent_dir, "pr.md", _pr_markdown(manifest["pr"], "PR title")
     )
@@ -482,16 +560,21 @@ def run_intent_step(
             _pr_markdown(parent, "Parent PR title"),
         )
         tickets += [tuple(t) for t in parent.get("tickets", [])]
+    linked_keys = {key for _, key in _merge_refs(manifest.get("tickets", []))}
     ticket_jobs = {
-        key: partial(_fetch_ticket, tracker, key, timeout_seconds)
+        key: _recorded(
+            partial(_fetch_ticket, tracker, key, timeout_seconds),
+            ROLE_LINKED_TICKET if key in linked_keys else ROLE_STACK_PARENT,
+            key, failures, key not in linked_keys,
+        )
         for tracker, key in _merge_refs(tickets)
     }
-    linked_keys = {key for _, key in _merge_refs(manifest.get("tickets", []))}
     broken_keys = []
-    follow_up_jobs = {}
-    for key, (snippet, resolved) in _run_phase(
-        ticket_jobs, deadline_at
-    ).items():
+    trackers_by_key = {}
+    for key, fetched in _run_phase(ticket_jobs, deadline_at).items():
+        if fetched is None:
+            continue
+        snippet, resolved = fetched
         if snippet is None:
             print(f"{LOG_PREFIX} {key} not found, no intent file",
                   file=sys.stderr)
@@ -499,19 +582,61 @@ def run_intent_step(
                 broken_keys.append(key)
             continue
         _write_intent_file(intent_dir, f"ticket-{key}.md", snippet)
-        if resolved == TRACKER_LINEAR:
-            follow_up_jobs[f"project of {key}"] = partial(
-                _project_file, key, timeout_seconds
+        trackers_by_key[key] = resolved
+    _write_intent_file(
+        intent_dir, FETCHED_TICKETS_FILE, json.dumps(trackers_by_key)
+    )
+    return broken_keys
+
+
+def run_follow_ups_step(intent_dir, timeout_seconds, deadline_seconds):
+    """Write the Linear project and Jira epic of each ticket.
+
+    Reads the tickets the first pass saved in intent_dir. Any
+    failure raises IntentFetchError, after it is appended to
+    failed-sources.json with the role follow-up."""
+    deadline_at = time.monotonic() + deadline_seconds
+    trackers_by_key = _read_fetched_tickets(intent_dir)
+    failures = _read_failed_sources(intent_dir)
+    jobs = {}
+    for key, tracker in trackers_by_key.items():
+        if tracker == TRACKER_LINEAR:
+            label = f"project of {key}"
+            job = partial(_project_file, key, timeout_seconds)
+        else:
+            snippet = (Path(intent_dir) / f"ticket-{key}.md").read_text(
+                encoding="utf-8"
             )
-        elif _jira_epic_key(snippet) is not None:
             epic_key = _jira_epic_key(snippet)
-            follow_up_jobs[f"epic {epic_key}"] = partial(
-                _epic_file, epic_key, timeout_seconds
-            )
-    for written in _run_phase(follow_up_jobs, deadline_at).values():
-        if written is not None:
-            _write_intent_file(intent_dir, *written)
-    _write_broken_refs(intent_dir, broken_keys, commentable_lines)
+            if epic_key is None:
+                continue
+            label = f"epic {epic_key}"
+            job = partial(_epic_file, epic_key, timeout_seconds)
+        jobs[label] = _recorded(job, ROLE_FOLLOW_UP, label, failures, False)
+    try:
+        written_files = _run_phase(jobs, deadline_at).values()
+        for written in written_files:
+            if written is not None:
+                _write_intent_file(intent_dir, *written)
+    finally:
+        _replace_failed_sources(intent_dir, failures)
+
+
+def _read_fetched_tickets(intent_dir):
+    path = Path(intent_dir) / FETCHED_TICKETS_FILE
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError(
+            f"no first pass in {intent_dir}: cannot read {path}: {error}"
+        ) from error
+
+
+def _read_failed_sources(intent_dir):
+    path = Path(intent_dir) / FAILED_SOURCES_FILE
+    if not path.exists():
+        return []
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _load_manifest(path):
@@ -534,7 +659,22 @@ def _check_manifest_keys(manifest):
             raise ValueError(f"not a plain issue key: {key!r}")
 
 
+def _main_follow_ups(args):
+    try:
+        run_follow_ups_step(args.intent_dir, args.timeout, args.deadline)
+    except ValueError as error:
+        print(f"fetch-issue-context.py: {error}", file=sys.stderr)
+        sys.exit(2)
+    except IntentFetchError as error:
+        print(f"fetch-issue-context.py: intent-fetch failed: {error}",
+              file=sys.stderr)
+        sys.exit(EXIT_HARNESS_FAILURE)
+    sys.exit(0)
+
+
 def _main_intent(args):
+    if args.follow_ups_only:
+        _main_follow_ups(args)
     if not args.manifest:
         print("fetch-issue-context.py: --intent-dir needs --manifest",
               file=sys.stderr)
@@ -545,7 +685,7 @@ def _main_intent(args):
         print(f"fetch-issue-context.py: {error}", file=sys.stderr)
         sys.exit(2)
     try:
-        run_intent_step(
+        tolerated = run_intent_step(
             args.intent_dir, manifest, args.timeout, args.deadline,
             args.commentable_lines,
         )
@@ -553,7 +693,11 @@ def _main_intent(args):
         print(f"fetch-issue-context.py: intent-fetch failed: {error}",
               file=sys.stderr)
         sys.exit(EXIT_HARNESS_FAILURE)
-    sys.exit(0)
+    for failure in tolerated:
+        print(f"fetch-issue-context.py: {failure['role']} "
+              f"{failure['ref']} failed: {failure['error']}",
+              file=sys.stderr)
+    sys.exit(EXIT_STACK_PARENT_FAILURE if tolerated else 0)
 
 
 def main():
