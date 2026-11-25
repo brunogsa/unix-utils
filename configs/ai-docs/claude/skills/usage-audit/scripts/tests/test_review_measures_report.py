@@ -701,5 +701,45 @@ class StageWindowGrowthTest(unittest.TestCase):
         )
 
 
+class DefaultBranchRepoTest(unittest.TestCase):
+    def test_should_make_s2_not_measure_its_commits_when_a_repo_commits_straight_to_its_default_branch(self):
+        # Runs in a repo with no PRs link to none, so they reach
+        # the report only as unlinked runs, far over the cap.
+        stage = keep_rule.Stage("one", "2026-12-01", ["auto-review"])
+        before = _record(
+            [_run(harness_minutes=40, ended_at="2026-11-20T12:00:00Z")],
+            pr_id="pr-before",
+            escapes=0,
+            skill_escapes={"auto-review": []},
+        )
+        after = [
+            _record(
+                [_run(harness_minutes=40, ended_at="2026-12-10T12:00:00Z")],
+                pr_id=f"pr-after-{number}",
+                escapes=0,
+                skill_escapes={"auto-review": []},
+            )
+            for number in range(20)
+        ]
+        straight_to_default = [
+            _run(harness_minutes=500, ended_at="2026-12-12T12:00:00Z"),
+            _run(harness_minutes=500, ended_at="2026-12-13T12:00:00Z"),
+        ]
+
+        text = report.render_report(
+            [before] + after,
+            {"auto-review": {"harness_minutes": 60}},
+            gaps=report.Gaps(
+                stages=[stage],
+                unlinked_runs=straight_to_default,
+                as_of="2027-01-05T00:00:00Z",
+            ),
+        )
+
+        self.assertIn("stage one keep verdict: kept", text)
+        self.assertIn("unlinked runs 2", text)
+        self.assertIn("escape rate auto-review: 0/21 (0%)", text)
+
+
 if __name__ == "__main__":
     unittest.main()
