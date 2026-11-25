@@ -180,12 +180,36 @@ while IFS= read -r _; do n=$((n + 1)); done <"$d/sleep.log"
 IFS= read -r dst <"$d/after-sleep-$n.dst"
 while IFS= read -r line; do printf "%s\n" "$line"; done <"$d/after-sleep-$n.src" >"$dst"'
 
+# The date stub's clock starts at 12:30:00 (epoch 45000) and
+# moves on by every length in sleep.log, so --wait's wall-clock
+# lines are fixed.
+#
+# It answers `+%s` with that clock and formats `-d @N` (GNU)
+# or `-r N` (BSD) as HH:MM:SS; a date.bsd marker makes `-d`
+# fail, the way BSD date does.
+IFS= read -r -d '' date_stub_body <<'EOF'
+d="${0%/*}"
+[ -f "$d/date.bsd" ] && [ "$1" = "-d" ] && exit 1
+now=45000
+if [ -f "$d/sleep.log" ]; then
+  while IFS= read -r s; do now=$((now + s)); done <"$d/sleep.log"
+fi
+case "$1" in
+  +%s) printf "%s\n" "$now"; exit 0 ;;
+  -d) t="${2#@}" ;;
+  -r) t="$2" ;;
+  *) exit 1 ;;
+esac
+printf "%02d:%02d:%02d\n" $((t % 86400 / 3600)) $((t % 3600 / 60)) $((t % 60))
+EOF
+write_shared_stub date "$date_stub_body"
+
 warm_dir="$(mktemp -d "${TMPDIR:-/tmp}/check-machine-headroom-warm.XXXXXX")"
 printf '1\n' >"$warm_dir/df.fixture"
 printf '1\n1\n' >"$warm_dir/sysctl.fixture"
 printf '1\n1\n1\n1\n' >"$warm_dir/vm_stat.fixture"
 printf '1 1 1 x\n' >"$warm_dir/ps.fixture"
-for stub in df sysctl vm_stat top sleep ps; do
+for stub in df sysctl vm_stat top sleep ps date; do
   ln -sf "$shared_dir/$stub" "$warm_dir/$stub"
   env -i "$warm_dir/$stub" -n hw.pagesize >/dev/null 2>&1
 done
@@ -705,6 +729,148 @@ it_should_keep_stderr_empty_on_a_go_verdict() {
   rm -rf "$proc" "$bin"
 }
 
+# cpu_counters - a "cpu " line $1 busy samples and $2 ample
+# samples past CPU_BEFORE: each busy step reads 4.4% free and
+# each ample step 49.0% free, so --wait's re-checks see the
+# counters advance.
+cpu_counters() {
+  local busy="$1" ample="$2"
+  printf 'cpu  %s 20 %s %s %s %s %s 0 0 0\n' \
+    $((1000 + 900 * busy + 421 * ample)) $((1000 + 361 * busy + 288 * ample)) \
+    $((8000 + 50 * busy + 650 * ample)) $((50 + 8 * busy + 37 * ample)) \
+    $((10 + 3 * ample)) $((5 + 2 * ample))
+}
+
+# after_sleep - makes the $2-th sleep replace $proc/stat with
+# the counters line $3.
+after_sleep() {
+  local bin="$1" n="$2" line="$3" proc="$4"
+  printf '%s\n' "$proc/stat" >"$bin/after-sleep-$n.dst"
+  printf '%s\ncpu0 1 2 3 4 5 6 7 8 0 0\n' "$line" >"$bin/after-sleep-$n.src"
+}
+
+# run_wait - runs the script with the VAR=value assignments
+# before "--" as env and the args after it; stdout lands in
+# $bin/out, stderr in $bin/err, and the exit status is echoed.
+run_wait() {
+  local proc_root="$1" bindir="$2" envs=()
+  shift 2
+  while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+    envs+=("$1")
+    shift
+  done
+  shift
+  env -i PATH="$bindir" HEADROOM_PROC_ROOT="$proc_root" ${envs[@]+"${envs[@]}"} \
+    "$real_bash" "$SCRIPT_UNDER_TEST" "$@" >"$bindir/out" 2>"$bindir/err"
+  echo $?
+}
+
+# sleep_log - sleep.log's lengths on one space-separated line.
+sleep_log() {
+  local line all=""
+  while IFS= read -r line; do all="${all:+$all }$line"; done <"$1/sleep.log"
+  printf '%s\n' "$all"
+}
+
+# wait_fixture - a Linux fixture whose CPU stays busy for
+# $1 checks, then turns ample; RAM and disk stay ample, and
+# the date stub is linked.
+wait_fixture() {
+  local busy_checks="$1" proc bin n=1 busy=1 ample=0 check
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_BUSY" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
+  link_shared_stub "$bin" date
+  for check in 2 3 4 5 6 7 8; do
+    n=$((n + 2))
+    if [ "$check" -le "$busy_checks" ]; then busy=$((busy + 1)); else ample=$((ample + 1)); fi
+    after_sleep "$bin" "$n" "$(cpu_counters "$busy" "$ample")" "$proc"
+  done
+  printf '%s %s\n' "$proc" "$bin"
+}
+
+it_should_wait_8s_then_back_off_with_jitter_until_go() {
+  local proc bin status expected
+  read -r proc bin <<<"$(wait_fixture 2)"
+  status="$(run_wait "$proc" "$bin" HEADROOM_JITTER_FRACTION=0.5 -- --wait)"
+  expected="$(
+    printf 'headroom: attempt 1 NO-GO (CPU 4.4%% free, need >= 16%%) - waiting 8s, from 12:30:01 until 12:30:09 - waited 1s of 540s so far\n'
+    printf 'headroom: attempt 2 NO-GO (CPU 4.4%% free, need >= 16%%) - waiting 12s, from 12:30:10 until 12:30:22 - waited 10s of 540s so far\n'
+    printf 'headroom: GO on attempt 3 after 23s'
+  )"
+  assert_eq \
+    "CheckMachineHeadroom > --wait > should wait 8s first, then half the doubled backoff plus its jittered half, and say GO when it comes" \
+    "$expected|1 8 1 12 1|0|2" \
+    "$(grep '^headroom:' "$bin/err")|$(sleep_log "$bin")|$status|$(grep -c '^CPU ' "$bin/err")"
+  assert_eq \
+    "CheckMachineHeadroom > --wait > should print only the final verdict line on stdout" \
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0" \
+    "$(cut -d' ' -f1-3 "$bin/out")"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_clip_waits_to_the_budget_and_give_up_when_it_is_spent() {
+  local proc bin status expected
+  read -r proc bin <<<"$(wait_fixture 9)"
+  : >"$bin/date.bsd"
+  status="$(run_wait "$proc" "$bin" HEADROOM_JITTER_FRACTION=0 -- --wait 20)"
+  expected="$(
+    printf 'headroom: attempt 1 NO-GO (CPU 4.4%% free, need >= 16%%) - waiting 8s, from 12:30:01 until 12:30:09 - waited 1s of 20s so far\n'
+    printf 'headroom: attempt 2 NO-GO (CPU 4.4%% free, need >= 16%%) - waiting 8s, from 12:30:10 until 12:30:18 - waited 10s of 20s so far\n'
+    printf 'headroom: attempt 3 NO-GO (CPU 4.4%% free, need >= 16%%) - waiting 1s, from 12:30:19 until 12:30:20 - waited 19s of 20s so far\n'
+    printf 'headroom: still NO-GO after 21s and 4 attempts - giving up'
+  )"
+  assert_eq \
+    "CheckMachineHeadroom > --wait > should clip the last wait to the budget left, give up once it is spent, and format times with BSD date -r" \
+    "$expected|1 8 1 8 1 1 1|1|HEADROOM=NO-GO" \
+    "$(grep '^headroom:' "$bin/err")|$(sleep_log "$bin")|$status|$(cut -d' ' -f1 "$bin/out")"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_exit_at_once_when_go_or_unknown_under_wait() {
+  local proc bin go_status unknown_status
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
+  link_shared_stub "$bin" date
+  go_status="$(run_wait "$proc" "$bin" -- --wait)"
+  assert_eq \
+    "CheckMachineHeadroom > --wait > should exit 0 with an empty stderr when the first check is GO" \
+    "0||1" \
+    "$go_status|$(<"$bin/err")|$(sleep_log "$bin")"
+  rm -rf "$proc" "$bin"
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "" "$DISK_AMPLE_KB")"
+  link_shared_stub "$bin" date
+  unknown_status="$(run_wait "$proc" "$bin" -- --wait)"
+  assert_eq \
+    "CheckMachineHeadroom > --wait > should exit 2 at once on UNKNOWN, since waiting cannot fix an unmeasurable gate" \
+    "2|1" \
+    "$unknown_status|$(sleep_log "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_reject_bad_arguments_and_bad_jitter_with_exit_2() {
+  local proc bin usage got=""
+  usage='HEADROOM=UNKNOWN reason="usage: check-machine-headroom.sh [--wait [MAX_SECONDS]]"'
+  read -r proc bin <<<"$(wait_fixture 2)"
+  got="$got$(run_wait "$proc" "$bin" -- --wait abc):$(<"$bin/out")"$'\n'
+  got="$got$(run_wait "$proc" "$bin" -- --bogus):$(<"$bin/out")"$'\n'
+  got="$got$(run_wait "$proc" "$bin" -- --wait 5 extra):$(<"$bin/out")"$'\n'
+  got="$got$(run_wait "$proc" "$bin" HEADROOM_JITTER_FRACTION=1.5 -- --wait):$(<"$bin/out")"
+  assert_eq \
+    "CheckMachineHeadroom > --wait > should exit 2 with the usage for a bad argument, and name a jitter fraction outside 0..1" \
+    "$(printf '2:%s\n2:%s\n2:%s\n2:%s' "$usage" "$usage" "$usage" 'HEADROOM=UNKNOWN reason="HEADROOM_JITTER_FRACTION must be a number from 0 to 1, got 1.5"')|no sleeps" \
+    "$got|$([ -f "$bin/sleep.log" ] && echo slept || echo no sleeps)"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_be_unknown_under_wait_when_date_is_missing() {
+  local proc bin status
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_BUSY" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
+  status="$(run_wait "$proc" "$bin" -- --wait)"
+  assert_eq \
+    "CheckMachineHeadroom > --wait > should exit 2 naming date when the clock cannot be read" \
+    '2|HEADROOM=UNKNOWN reason="date +%s printed no epoch; cannot time the wait"' \
+    "$status|$(<"$bin/out")"
+  rm -rf "$proc" "$bin"
+}
+
 it_should_print_exactly_one_stdout_line_for_a_go_verdict() {
   local proc bin out
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
@@ -758,6 +924,11 @@ it_should_print_a_readable_block_with_top_offenders_on_linux_no_go
 it_should_label_macos_swap_offenders_as_compressed_memory
 it_should_say_unavailable_and_keep_the_verdict_when_ps_is_missing
 it_should_keep_stderr_empty_on_a_go_verdict
+it_should_wait_8s_then_back_off_with_jitter_until_go
+it_should_clip_waits_to_the_budget_and_give_up_when_it_is_spent
+it_should_exit_at_once_when_go_or_unknown_under_wait
+it_should_reject_bad_arguments_and_bad_jitter_with_exit_2
+it_should_be_unknown_under_wait_when_date_is_missing
 it_should_print_exactly_one_stdout_line_for_a_go_verdict
 it_should_mutate_nothing_when_run_twice_against_the_same_fixtures
 

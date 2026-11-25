@@ -6,11 +6,37 @@
 # laptop.
 
 # Usage:
-#   check-machine-headroom.sh
+#   check-machine-headroom.sh                 # check once
+#   check-machine-headroom.sh --wait [MAX]    # retry until GO
 #
-#   if check-machine-headroom.sh; then
-#     ./run-heavy-command.sh
-#   fi
+#   check-machine-headroom.sh --wait && ./run-heavy-command.sh
+
+# --wait re-checks on NO-GO until GO, UNKNOWN, or MAX seconds
+# (default 540) of wall clock pass; 540 keeps a caller inside
+# the Bash tool's 600s foreground cap.
+
+# The first wait is 8s. Wait n >= 2 uses equal jitter: half
+# of backoff = min(120, 8 * 2^(n-1)), plus a random share of
+# the other half. Each wait is clipped to the budget left.
+
+# Why equal jitter: full jitter can draw ~0s and re-check at
+# once, spending a CPU sample on the same load; equal jitter
+# keeps half the backoff as a floor and still spreads agents
+# that hit NO-GO together.
+#
+# Why a 120s cap: load that clears is noticed within 2 minutes.
+# Equal jitter is defined in AWS's "Exponential Backoff And
+# Jitter": aws.amazon.com/blogs/architecture/
+# exponential-backoff-and-jitter/
+
+# Each NO-GO under --wait prints on stderr the readable block,
+# then one line with the attempt number, the failing gates,
+# the wait's length, start and end as clock times, and the
+# seconds waited so far; exact lines are pinned in the tests.
+#
+# A spent budget exits 1 after a "giving up" line; UNKNOWN
+# exits 2 at once, since waiting cannot fix an unmeasurable
+# gate.
 
 # Exit codes:
 # - 0: GO, every gate passes.
@@ -64,6 +90,9 @@
 #
 # - HEADROOM_MIN_FREE_DISK_MB: default 5120 (free disk, MiB).
 # - HEADROOM_CPU_SAMPLE_SECONDS: default 1 (CPU sample window).
+# - HEADROOM_JITTER_FRACTION: unset draws from $RANDOM; a
+#   number from 0 to 1 pins the jitter, for tests.
+#
 
 # HEADROOM_PROC_ROOT overrides the /proc mount point, so tests
 # can point the Linux code path at a fixture directory without
@@ -513,8 +542,104 @@ check_once() {
   return 1
 }
 
+# ----------------------------------------------------------
+# --wait: re-check with backoff until GO or the budget is spent
+# ----------------------------------------------------------
+
+# clock_time - epoch $1 as local HH:MM:SS: GNU `date -d @N`
+# first, then BSD `date -r N`.
+#
+# GNU goes first because GNU `-r` reads its argument as a file
+# name, while BSD `-d` fails cleanly.
+clock_time() {
+  date -d "@$1" +%H:%M:%S 2>/dev/null || date -r "$1" +%H:%M:%S 2>/dev/null
+}
+
+# wait_seconds - the length of wait $1, given jitter fraction
+# $2 in [0, 1]: wait 1 is 8s, and wait n >= 2 draws from
+# [backoff/2, backoff] with backoff = min(120, 8 * 2^(n-1)).
+wait_seconds() {
+  awk -v n="$1" -v f="$2" 'BEGIN {
+    if (n == 1) { print 8; exit }
+    b = 8 * 2 ^ (n - 1)
+    if (b > 120) b = 120
+    printf "%d\n", b / 2 + f * b / 2 + 0.5
+  }'
+}
+
+# jitter_fraction - HEADROOM_JITTER_FRACTION when set (tests
+# pin it), else a fresh draw from $RANDOM.
+jitter_fraction() {
+  if [ -n "${HEADROOM_JITTER_FRACTION:-}" ]; then
+    printf '%s\n' "$HEADROOM_JITTER_FRACTION"
+  else
+    awk -v r="$RANDOM" 'BEGIN { printf "%.4f\n", r / 32768 }'
+  fi
+}
+
+# unknown_exit - prints an UNKNOWN line with reason $1, exits 2.
+unknown_exit() {
+  printf 'HEADROOM=UNKNOWN reason="%s"\n' "$1"
+  exit 2
+}
+
+# wait_main - re-checks until GO, UNKNOWN, or $1 seconds of
+# wall clock have passed since the first check began.
+#
+# Each NO-GO prints the readable block, then one line saying
+# the attempt, the wait's length, start and end, and the time
+# waited so far. stdout carries only the final verdict line.
+wait_main() {
+  local max="$1" start now elapsed remaining pause attempt=1 status
+  if [ -n "${HEADROOM_JITTER_FRACTION:-}" ] &&
+    { ! is_number "$HEADROOM_JITTER_FRACTION" || ! at_least 1 "$HEADROOM_JITTER_FRACTION"; }; then
+    unknown_exit "HEADROOM_JITTER_FRACTION must be a number from 0 to 1, got $HEADROOM_JITTER_FRACTION"
+  fi
+  start="$(date +%s 2>/dev/null)"
+  is_number "$start" || unknown_exit "date +%s printed no epoch; cannot time the wait"
+
+  while :; do
+    check_once
+    status=$?
+    now="$(date +%s 2>/dev/null)"
+    elapsed=$((now - start))
+    if [ "$status" -ne 1 ]; then
+      printf '%s\n' "$verdict_line"
+      if [ "$status" -eq 0 ] && [ "$attempt" -gt 1 ]; then
+        printf 'headroom: GO on attempt %s after %ss\n' "$attempt" "$elapsed" >&2
+      fi
+      exit "$status"
+    fi
+    print_no_go_block
+    remaining=$((max - elapsed))
+    if [ "$remaining" -le 0 ]; then
+      printf '%s\n' "$verdict_line"
+      printf 'headroom: still NO-GO after %ss and %s attempts - giving up\n' "$elapsed" "$attempt" >&2
+      exit 1
+    fi
+    pause="$(wait_seconds "$attempt" "$(jitter_fraction)")"
+    [ "$pause" -gt "$remaining" ] && pause="$remaining"
+    printf 'headroom: attempt %s NO-GO (%s) - waiting %ss, from %s until %s - waited %ss of %ss so far\n' \
+      "$attempt" "$fail_reason" "$pause" "$(clock_time "$now")" "$(clock_time $((now + pause)))" \
+      "$elapsed" "$max" >&2
+    sleep "$pause"
+    attempt=$((attempt + 1))
+  done
+}
+
 main() {
-  local status
+  local status usage="usage: check-machine-headroom.sh [--wait [MAX_SECONDS]]"
+  case "$#:${1:-}" in
+    0:) ;;
+    1:--wait) wait_main 540 ;;
+    2:--wait)
+      case "$2" in
+        '' | *[!0-9]*) unknown_exit "$usage" ;;
+      esac
+      wait_main "$2"
+      ;;
+    *) unknown_exit "$usage" ;;
+  esac
   check_once
   status=$?
   printf '%s\n' "$verdict_line"
