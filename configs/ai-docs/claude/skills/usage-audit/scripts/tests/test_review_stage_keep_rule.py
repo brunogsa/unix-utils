@@ -220,5 +220,21 @@ class ExemptSkillTest(unittest.TestCase):
         )
 
 
+class UnjudgeableAfterWindowTest(unittest.TestCase):
+    def test_should_make_the_stage_be_reverted_when_the_after_window_has_no_prs_or_no_escape_count_or_no_90th_percentile_for_a_declared_cap(self):
+        # Every other guard passes: only the missing
+        # after-window data can revert the stage.
+        before = _window(3, 100, harness_minutes=50)
+        cases = {
+            "no PRs": _window(0, 0, harness_minutes=50),
+            "no escape count": _window(None, 100, harness_minutes=50),
+            "no 90th percentile for a declared cap": _window(3, 100),
+        }
+
+        for name, after in cases.items():
+            with self.subTest(name):
+                self.assertEqual(_judge(before, after), keep_rule.REVERTED)
+
+
 if __name__ == "__main__":
     unittest.main()
