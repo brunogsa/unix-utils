@@ -28,7 +28,7 @@ def pr_review(pr_url, issue_ref=None):                        # 1
     #     otherwise both start in the same turn and run in parallel
     gate = start("/quality-gate --report-only",                # 4a
                  cwd=clone, base_ref=clone.base_ref_name,
-                 issue=issue_ref)    # verdict lands in the clone; its path is printed
+                 intent_dir=clone.work_dir + "/intent")    # verdict lands in the clone; its path is printed
     guide = start("/code-review-guide", pr_url)                # 4b · no --metrics; posts its own PT-BR comment
     # 4a · on a re-review, quality-gate reviews only the diff since the previous
     #      stamp (quality-gate/references/re-review.md); the PR description is
@@ -63,7 +63,7 @@ flowchart TD
   n2a(["2a. PR closed or merged: print abort: PR state, and stop.<br/>Neither quality-gate nor the guide starts"]):::gate
   n2b["2b. Prior review: print prior review detected,<br/>running a re-review, and go on"]:::state
   n3["3. Prepare the clone (wave1-context-prep.md github mode):<br/>/tmp work dir, pr.json, commentable-lines.txt,<br/>clone of the PR head. The developer's tree is never touched"]:::state
-  n4a["4a. /quality-gate --report-only, CWD the clone,<br/>--base-ref origin/ plus the PR's baseRefName (fetched unshallow first), --issue when given.<br/>The verdict lands in the clone; print its path.<br/>On a re-review it reviews only the diff since the previous stamp<br/>(quality-gate re-review.md); the PR description is never written"]:::skill
+  n4a["4a. /quality-gate --report-only, CWD the clone,<br/>--base-ref origin/ plus the PR's baseRefName (fetched unshallow first), --intent-dir &lt;work dir&gt;/intent.<br/>The verdict lands in the clone; print its path.<br/>On a re-review it reviews only the diff since the previous stamp<br/>(quality-gate re-review.md); the PR description is never written"]:::skill
   n4b["4b. /code-review-guide &lt;pr-url&gt; (no --metrics):<br/>posts its own collapsed PT-BR guide comment"]:::skill
   n5["5. Wait for the quality-gate verdict"]
   n5a(["5a. quality-gate printed that the head is already reviewed:<br/>post no comment and no second guide, and stop"]):::gate
