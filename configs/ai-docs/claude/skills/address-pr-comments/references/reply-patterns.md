@@ -73,7 +73,7 @@ Ack is optional - bare URL works.
 
 ## Answer replies - signed only when Claude drafted them
 
-Observed: user stripped the AI signature on cluster C3 of PR #2030 for an `answer` reply they wrote themselves.
+Observed: the user stripped the AI signature from an `answer` reply they wrote themselves.
 
 Tagging a user-written answer as AI-assisted dilutes ownership; the reviewer discounts it. That's why text the user dictated verbatim omits the signature.
 
