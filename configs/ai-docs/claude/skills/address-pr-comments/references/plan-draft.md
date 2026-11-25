@@ -10,7 +10,7 @@ You cannot write files, so compose the plan as your reply: one entry per cluster
 
 - For `apply`: its Rule and Sites exactly as the file holds them, adding or dropping none.
 
-- A one-line preview of each reply, per `reply-patterns.md`. Every cluster whose marker kinds include `question` (an `AI?`) gets a reply preview, or "no reply - <reason>".
+- A one-line preview of each reply, per `reply-patterns.md`. Every cluster holding a finding the developer marked `AI?` gets a reply preview, or "no reply - <reason>".
 
 The user settled every decision in the file during the debate, so never reopen one: main checks your plan against the file and replaces any departure with the file's value.
 

@@ -64,11 +64,11 @@ After step 5's debate the run asks nothing (the user may be away); a rule below 
 
 At skill start, create `<scratchpad>/address-pr-comments_<session_id>_<ts>.json` as this run's working-state file (`<ts>` = `date +%Y%m%d-%H%M%S`).
 
-Persist as produced, never at the end: pre-flight answers, then each cluster's title, action, marker kinds, planned change, Rule and Sites as the debate leaves them (apply), drop reason, reply text, step 6's checked plan, and every commit SHA of the cluster. Step 6's subagent takes every decision from this file alone, so one missing here is missing from the plan.
+Persist as produced, never at the end: pre-flight answers, then each cluster's title, action, marks, planned change, Rule and Sites as the debate leaves them (apply), drop reason, reply text, step 6's checked plan, and every commit SHA of the cluster. Step 6's subagent takes every decision from this file alone, so one missing here is missing from the plan.
 
 When the repo-green gate is on, also persist its baseline and final verdict - never log content - per `references/opt-in-gates.md`.
 
-Put machine-checkable state (`action`, `commit_sha`, `status`, `kind`) in each step 4 task's `metadata`; keep narrative rationale in the run-state file.
+Put machine-checkable state (`action`, `commit_sha`, `status`, `mark`) in each step 4 task's `metadata`; keep narrative rationale in the run-state file.
 
 ## Step 0: Pre-flight interview (main - before any other step)
 
@@ -137,16 +137,19 @@ On 1+ candidates, launch `/improve-from-user PR <OWNER_REPO>#<n>` per `~/.claude
 The subagent returns per-cluster data in `references/fetch-cluster-propose.md`'s 3g format - main never relays it raw. Right after it returns, before any chat or edit, create the TaskList so the ledger survives compaction.
 
 - One parent `[Task]` per cluster, titled with the cluster's short title.
-- Under it, one `[Sub-Step]` per marker, with `metadata.kind` = `command` or `question` from the proposal's `[kind: ...]` tag.
+- Under it, one `[Sub-Step]` per finding the developer marked, with `metadata.mark` = `AI!`, `AI` or `AI?`.
+
+- An unmarked finding gets no sub-step, and step 9 posts it no reply.
+
 - Put the cluster's `comment_ids` (`databaseId`), `thread_ids` (the deduped `Threads` line) and `urls` in the parent's `metadata`: `thread_ids` drives the reply step, `comment_ids`/`urls` feed the commit body and top-level reply prefix.
 
 A parent with no commit of its own (an answer-only cluster) still gets a `[Task]`: it is the one handle the reply and the final report hang on.
 
-This step ends only once every marker has its sub-step.
+This step ends only once every marked finding has its sub-step.
 
 ## Step 5: Q&A + debate (main, in chat)
 
-Send one message (the order `address-ai-comments` step 4 uses) that answers **every** `AI?` first, from its `Draft answer`, then challenges each `AI!` you disagree with, seeded by its `Concern:`. Tie each item to its `path:line`. List the proposal's `Dropped as already answered` items; one the user names by number or URL is a candidate again.
+Send one message (the order `address-ai-comments` step 4 uses) that answers **every** finding the developer marked `AI?` first, from its `Draft answer`, then challenges each one marked `AI!` that you disagree with, seeded by its `Concern:`. Tie each item to its `path:line`. List the proposal's `Dropped as already answered` items; one the user names by number or URL is a candidate again.
 
 It also lists every `apply` cluster's Rule and Sites, contested or not, and ends by saying that closing the debate approves every commit, the push and every reply.
 
@@ -239,11 +242,13 @@ It runs once, with and without `--auto-solve`. It never loops: no second verific
 
 After all `apply` clusters are committed, run a single `git push origin <CUR_BRANCH>` (the branch name written literally) - no confirmation prompt. Step 5's debate close covered the push.
 
-If the push is rejected (remote moved), abort and surface it - the commits stand. Never auto-rebase: the user resolves the divergence manually, then only the push is re-attempted, skipping step 7.
+If the push is rejected or fails (remote moved), abort and surface it - the commits and records stand, and step 9 posts no reply. Step 10 names the push outcome, and every reply stays pending (`references/reply-patterns.md`, "Pending replies"). Never auto-rebase: the user resolves the divergence manually, then only the push is re-attempted, skipping step 7.
 
 ## Step 9: Post replies (main)
 
 Before the first reply, load [`references/reply-patterns.md`](references/reply-patterns.md) - step 6's subagent read never reached main - and reload it if a compaction dropped it.
+
+Replies post after step 8's last push, with no prompt under `--auto-solve` too, and resolve no thread. Each carries a trace naming the outcome kind and the comment it answers, and a finding the developer left unmarked gets none. Posting failures and the pending replies a later run posts: `references/reply-patterns.md`, "Traces" and "Pending replies".
 
 ### 9b. Optional refactor + auto-review tails (main, when step 1d's toggle is on)
 
@@ -264,6 +269,10 @@ PR <n> address summary
 - Answered: <count> clusters → <count> replies
 - Dropped:  <count> clusters → <count> replies
 - No reply (per plan): <count> clusters
+- Unmarked findings, no reply (recorded `SKIPPED (user skipped it)`): <finding list, or none>
+- Push outcome: <pushed, rejected or failed, with the reason - replies stay pending when not pushed>
+- Replies pending: <finding + target URL, or none>
+- Replies undeliverable: <finding + target URL + status, or none>
 - Drift commits: <SHA list, or none>
 - Fix verification: <n> threads checked -> <n> solved, <n> fixed after review (<SHA list>), <n> fix failed (<thread URL list>)
 - Reply failures: <target URL + unposted reply text, or none>
