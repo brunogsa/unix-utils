@@ -359,14 +359,14 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
   - [Example] Bad: `<slow-cmd>; tail -<N> <scratchpad>/out.txt; echo "exit: $?"` - reports tail's `0`, not the command's. Also don't pipe straight to `grep`/`head` - a wrong filter discards output, forcing a rerun.
 
-- [Instruction] Leave me CPU, RAM and disk to work with - run one heavy command at a time, and start a second only after `check-machine-headroom.sh` reports room.
+- [Instruction] Leave me CPU, RAM and disk to work with - run one heavy command at a time, and start a second only after `check-machine-headroom.py` reports room.
   - [Why] This is my daily driver, not a build box - a saturated machine stalls my work, not just yours.
 
-  - [Example] Run it as `check-machine-headroom.sh --wait && <heavy cmd>`, never with `;`: a `;` still starts the heavy command on a NO-GO, which agents did twice.
+  - [Example] Run it as `check-machine-headroom.py --wait && <heavy cmd>`, never with `;`: a `;` still starts the heavy command on a NO-GO, which agents did twice.
 
   - [Example] A worker count, heap limit or concurrency in the project's declared config holds; the same value as a CLI flag protects one invocation and is gone the next run.
 
-- [Instruction] Show me the stderr retry lines of every `check-machine-headroom.sh --wait` in chat, a subagent's carried back in its report.
+- [Instruction] Show me the stderr retry lines of every `check-machine-headroom.py --wait` in chat, a subagent's carried back in its report.
   - [Why] I cannot see a subagent's Bash output, so a wait it ran stays invisible unless its lines reach the chat.
 
 - [Instruction] Treat a command slower than expected, or an unexpected timeout, as a symptom - check whether the machine is saturated before retrying or raising the timeout.

@@ -82,7 +82,7 @@ GENUINE_TIMEOUTS_ALLOWED = 2
 MAX_ATTEMPTS = 3
 ASK_CHOICES = ("fix now", "defer")
 
-HEADROOM_SCRIPT = Path(__file__).resolve().parent.parent / "check-machine-headroom.sh"
+HEADROOM_SCRIPT = Path(__file__).resolve().parent.parent / "check-machine-headroom.py"
 
 
 class ToolTimedOutTwice(ToolError):
@@ -94,7 +94,7 @@ class RunNeverStarted(ToolError):
 
 
 def machine_has_headroom():
-    """True when check-machine-headroom.sh exits 0 (GO).
+    """True when check-machine-headroom.py exits 0 (GO).
 
     NO-GO (1) and UNKNOWN (2) both read as no headroom: the
     script says an unmeasurable gate is treated as NO-GO.
@@ -104,7 +104,7 @@ def machine_has_headroom():
 
 def wait_for_headroom_script(budget_seconds):
     """`(went_go, seconds_waited)` after running
-    `check-machine-headroom.sh --wait` for up to
+    `check-machine-headroom.py --wait` for up to
     `budget_seconds`.
 
     stderr is inherited so the script's retry lines reach the

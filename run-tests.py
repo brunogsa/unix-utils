@@ -101,7 +101,7 @@ PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors"]
 LAUNCH_PRIORITY = {"pytest": 0, "node": 1}
 LAUNCH_PRIORITY_DEFAULT = 2
 
-HEADROOM_GATE_RELATIVE_PATH ="configs/ai-docs/claude/scripts/check-machine-headroom.sh"
+HEADROOM_GATE_RELATIVE_PATH = "configs/ai-docs/claude/scripts/check-machine-headroom.py"
 HEADROOM_WAIT_SECONDS = 300
 
 # The gate itself failed to run, not a verdict it reported.
@@ -522,7 +522,7 @@ def main():
     # addresses that without serializing every run behind a
     # lock two callers might not need at all.
     #
-    # Known gap: check-machine-headroom.sh samples CPU busy
+    # Known gap: check-machine-headroom.py samples CPU busy
     # percent over 1 second, plus RAM free percent. Two runs
     # launched in the same instant can both read GO before
     # either has loaded the machine.

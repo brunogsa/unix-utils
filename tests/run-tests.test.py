@@ -57,7 +57,7 @@ GIT_IGNORED_HELPER = "configs/ai-docs/claude/scripts/git_ignored.py"
 GIT_IGNORED_FILTER_CLI = "configs/ai-docs/claude/scripts/filter-git-ignored.py"
 WAITING_SUITE_PATH_TOOLS = ("bash", "sleep")
 
-GATE_RELATIVE_PATH = "configs/ai-docs/claude/scripts/check-machine-headroom.sh"
+GATE_RELATIVE_PATH = "configs/ai-docs/claude/scripts/check-machine-headroom.py"
 BODY_PROBE_SUITE = "configs/ai-docs/claude/tests/test-gate-body-probe.sh"
 FAKE_BASH_SUITE = "configs/ai-docs/claude/tests/test-fake-bash-suite.sh"
 SUITE_TREES = (

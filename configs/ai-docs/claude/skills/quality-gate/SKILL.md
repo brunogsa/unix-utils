@@ -91,7 +91,7 @@ Then export the pending scouts: `~/.claude/scripts/export-open-scouts.py <SESSIO
 
 With no git, skip the export. Settle each outcome per [`scout-leg.md`](references/scout-leg.md) "Export outcomes".
 
-Before starting each leg, retry or checker run, wait for a GO from `~/.claude/scripts/check-machine-headroom.sh --wait` per [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Machine headroom"; read that file now for it and for the three legs listed after the metrics leg below.
+Before starting each leg, retry or checker run, wait for a GO from `~/.claude/scripts/check-machine-headroom.py --wait` per [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Machine headroom"; read that file now for it and for the three legs listed after the metrics leg below.
 
 Spawn each leg as its own agent, all in the **same turn**, all in the background.
 

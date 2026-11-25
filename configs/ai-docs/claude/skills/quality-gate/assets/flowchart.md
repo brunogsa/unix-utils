@@ -103,10 +103,10 @@ def quality_gate(arg):
             # 11a · the scout leg is not dispatched; a missing task directory is reported apart
             scout_report = ("scout leg: not run (no pending scout)" if exists(f"~/.claude/tasks/{session_id}/")
                             else f"scout leg: not run (no task directory for session {session_id})")
-    # 11b · before each leg, retry or checker run: check-machine-headroom.sh must
+    # 11b · before each leg, retry or checker run: check-machine-headroom.py must
     #       exit 0 (GO); --wait blocks with backoff, re-run it up to 3 calls (30 minutes),
     #       then count one failed run.
-    wait_until(lambda: sh_rc("~/.claude/scripts/check-machine-headroom.sh --wait")[0] == 0,
+    wait_until(lambda: sh_rc("~/.claude/scripts/check-machine-headroom.py --wait")[0] == 0,
                calls=3)
     # 11c · review-risk rates the branch diff (tier Low/Medium/High);
     #       the tier sets N, the legs' run count (--runs overrides), and leg 12k's evidence depth.
@@ -289,7 +289,7 @@ flowchart TD
   n10b["10b. Do not dispatch the scout leg;<br/>the report reads scout leg: FAIL (export exited rc)"]
   n11{"11. Count is 0?"}
   n11a["11a. Do not dispatch the scout leg; the report reads<br/>scout leg: not run (no pending scout), or (no task directory for session id)"]
-  n11b{"11b. check-machine-headroom.sh exits 0 (GO)?<br/>Run it with --wait (backoff), up to 3 calls (30 minutes),<br/>then count the held leg or run as one failed run"}:::gate
+  n11b{"11b. check-machine-headroom.py exits 0 (GO)?<br/>Run it with --wait (backoff), up to 3 calls (30 minutes),<br/>then count the held leg or run as one failed run"}:::gate
   n11c["11c. review-risk rates the branch diff: Tier Low, Medium or High, written to stamp.md.<br/>The tier sets N, the run count of the defect-hunting legs (--runs overrides it),<br/>and the evidence depth of 12k"]:::skill
   subgraph legs["12. Step 3 · Dispatch every leg in the SAME turn - independent report-only passes. Each leg IS the fresh-context reviewer, so none spawns a nested one."]
     direction TB

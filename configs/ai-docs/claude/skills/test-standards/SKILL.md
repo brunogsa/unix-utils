@@ -94,7 +94,7 @@ it('should filter by assignee', ...);
 
   - [Example] Full suite: every tier the change could reach - unit, integration/contract, e2e - workspace-wide, never the diff-scoped subset.
 
-  - [Example] Outruns the loop: wall-clock exceeds your edit-test cycle. Saturated: `check-machine-headroom.sh` reports NO-GO.
+  - [Example] Outruns the loop: wall-clock exceeds your edit-test cycle. Saturated: `check-machine-headroom.py` reports NO-GO.
 
   - [Example] In a work repo with a slow suite, open the draft PR and fix from its CI logs instead of running the suite locally.
 

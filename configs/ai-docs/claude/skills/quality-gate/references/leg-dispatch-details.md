@@ -4,7 +4,7 @@ Read this in §3, before spawning the legs: the machine-headroom wait, the chang
 
 ## Machine headroom before each leg
 
-Before starting each leg, retry or checker run, run `~/.claude/scripts/check-machine-headroom.sh --wait && <start the leg>`.
+Before starting each leg, retry or checker run, run `~/.claude/scripts/check-machine-headroom.py --wait && <start the leg>`.
 
 - Start nothing while it does not exit 0 (GO); `--wait` blocks with backoff, so re-run it up to 3 consecutive times (30 minutes total), then start the held leg or run.
   - One foreground Bash call is killed at 10 minutes, so a single `--wait` (default 540 seconds) cannot cover the 30 minutes.

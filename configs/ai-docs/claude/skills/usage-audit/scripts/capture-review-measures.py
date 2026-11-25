@@ -64,7 +64,7 @@ TRANSCRIPT_GAPS_FILE_NAME = "transcript-gaps.json"
 UNLINKED_RUNS_FILE_NAME = "unlinked-runs.json"
 
 TRANSCRIPTS_SOURCE = "transcripts"
-HEADROOM_SCRIPT_NAME = "check-machine-headroom.sh"
+HEADROOM_SCRIPT_NAME = "check-machine-headroom.py"
 REPO_LIST_FILE_NAME = "review-repos.txt"
 DEFAULT_PROJECTS_FOLDER = Path.home() / ".claude" / "projects"
 REVIEW_SKILLS = (
