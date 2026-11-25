@@ -10,16 +10,22 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS_DIR))
+
+learning_store = importlib.import_module("learning_store")
+
 SCRIPT = SCRIPTS_DIR / "append-learning-record.py"
 LEARNING_STORE_IGNORE_RULE = (
     "configs/ai-docs/claude/skills/improve-from-user/learning-store/")
@@ -159,3 +165,24 @@ def test_should_make_the_learning_queue_still_hold_every_record_that_file_produc
     assert [run.returncode for run in runs] == [0, 0, 0]
     assert [record["finding_id"] for record in read_queue(learning_folder)] == finding_ids
     assert {record["commit_stamp"] for record in read_queue(learning_folder)} == {VERDICT_STAMP}
+
+
+def test_should_make_the_findings_record_still_be_readable_in_the_learning_queue_while_its_day_file_is_45_days_old_or_less_when_a_findings_pr_merges_after_its_marker_was_stripped(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+    recorded_at = datetime(2026, 11, 22, 14, 3, tzinfo=timezone.utc)
+    record = {**applied_record("finding-marker"), "sha": "4f9e2c1"}
+    result = run_script(repo, learning_folder, record)
+    assert result.returncode == 0, result.stderr
+    [written_file] = learning_folder.glob("*.jsonl")
+    day_file = learning_folder / "2026-11-22.jsonl"
+    written_file.rename(day_file)
+    os.utime(day_file, (recorded_at.timestamp(), recorded_at.timestamp()))
+    (repo / "retry.py").write_text("attempts = 3\n")
+
+    learning_store.prune_day_files(
+        learning_folder, now=datetime(2026, 12, 3, tzinfo=timezone.utc))
+
+    [kept] = learning_store.read_learning_records(day_file)
+    assert (kept["finding_id"], kept["outcome"], kept["sha"]) == (
+        "finding-marker", "APPLIED", "4f9e2c1")
