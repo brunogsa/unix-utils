@@ -606,13 +606,16 @@ def test_says_unavailable_for_ram_and_none_for_cpu_and_swap_when_ps_is_missing_o
     session = Session(headroom)
     monkeypatch.setitem(sys.modules, "psutil", fake_psutil(busy=95.6, memory_mb=(16000, 6000)))
     machine = system_machine(headroom, session, proc_root=str(tmp_path))
-    session.run([], machine)
+    status = session.run([], machine)
     top_lines = [line.strip() for line in session.err_text.splitlines() if "top:" in line]
-    assert top_lines == [
-        "top: none",
-        "top: unavailable",
-        "top: none",
-    ]
+    assert (status, top_lines) == (
+        1,
+        [
+            "top: none",
+            "top: unavailable",
+            "top: none",
+        ],
+    )
 
 
 def test_says_unavailable_for_every_offender_list_when_ps_and_top_are_missing_on_macos(headroom, monkeypatch):
