@@ -115,7 +115,7 @@ Stores = namedtuple(
     defaults=(None,))
 
 SKILLS_RELATIVE_FOLDER = Path("configs/ai-docs/claude/skills")
-REPO_ROOT = Path(__file__).resolve().parents[5]
+REPO_ROOT = Path(__file__).resolve().parents[6]
 
 
 def default_stores(repo_root=REPO_ROOT):
@@ -126,7 +126,8 @@ def default_stores(repo_root=REPO_ROOT):
         counts_path=skills / "usage-audit/usage-history/review-counts.json",
         pointers_folder=skills / "usage-audit/review-pointers",
         run_values_folder=skills / "improve-from-user/run-values",
-        learning_folder=skills / "improve-from-user/learning-store")
+        learning_folder=skills
+        / review_runs.learning_store().DEFAULT_STORE_SUBFOLDER)
 
 
 def machine_has_headroom():

@@ -24,6 +24,12 @@ import retention
 LOCK_FILE_NAME = ".store.lock"
 POINTERS_FILE_NAME = "pointers.jsonl"
 LEARNING_FOLDER_NAME = "learning"
+
+# The queue folder both writers default to, relative to the
+# skills folder and absolute; the repo's .gitignore lists it.
+DEFAULT_STORE_SUBFOLDER = Path("improve-from-user") / "learning-store"
+DEFAULT_STORE_FOLDER = (
+    Path(__file__).resolve().parent.parent / "skills" / DEFAULT_STORE_SUBFOLDER)
 SECRET_FILE_NAME = "hmac-secret"
 SECRET_BYTES = 32
 COUNT_KEYS = frozenset(

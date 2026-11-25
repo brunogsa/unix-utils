@@ -11,6 +11,7 @@ Usage:
 """
 
 import importlib
+import importlib.util
 import json
 import os
 import subprocess
@@ -31,7 +32,18 @@ LEARNING_STORE_IGNORE_RULE = (
     "configs/ai-docs/claude/skills/improve-from-user/learning-store/")
 LEARNING_SUBFOLDER = (
     "configs/ai-docs/claude/skills/improve-from-user/learning-store/learning")
+CAPTURE_SCRIPT = (SCRIPTS_DIR.parent / "skills" / "usage-audit" / "scripts"
+                  / "capture-review-measures.py")
 VERDICT_STAMP = "b7c8d9e"
+
+
+def load_script_module(path, name):
+    """Import a script whose hyphenated file name import_module
+    cannot reach."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def git(repo, *args):
@@ -111,6 +123,14 @@ def test_should_make_each_record_mark_the_stamp_repo_and_branch_absent_and_carry
     assert record["repo"] is None
     assert record["branch"] is None
     assert record["cwd"] == str(no_repo.resolve())
+
+
+def test_should_make_the_append_script_and_the_review_capture_write_to_the_same_default_queue_folder_when_neither_is_given_a_folder():
+    append_script = load_script_module(SCRIPT, "append_learning_record")
+    capture = load_script_module(CAPTURE_SCRIPT, "capture_review_measures")
+
+    assert append_script.DEFAULT_LEARNING_FOLDER == Path(
+        capture.default_stores().learning_folder)
 
 
 def test_should_keep_the_learning_queue_out_of_git_so_git_status_lists_no_queue_file_after_a_run(

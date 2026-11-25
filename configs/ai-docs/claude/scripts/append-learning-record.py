@@ -19,10 +19,7 @@ from typing import NoReturn
 
 import learning_store
 
-DEFAULT_LEARNING_FOLDER = (
-    Path(__file__).resolve().parent.parent / "skills"
-    / "improve-from-user" / "learning-store"
-    / learning_store.LEARNING_FOLDER_NAME)
+DEFAULT_LEARNING_FOLDER = learning_store.DEFAULT_STORE_FOLDER
 SHORT_STAMP_LENGTH = 7
 BAD_INPUT_EXIT_CODE = 2
 
