@@ -45,6 +45,12 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
   - Append `INVALID (<why>)` with that evidence directly below it, and apply nothing.
 
+  - INVALID replaces the Fix or Skip ruling, so it takes no `**Standards check**` line and "No ruling at all counts as Fix" does not cover it.
+
+  - Both `get-fix-apply-list.py` and `/address-verdicts` skip an `INVALID (` line, so it is never applied.
+
+  - Put a blank line before it, as for `**Standards check**`.
+
   - Its record is decided by the AI judge and carries `written_by: quality-gate`, per [the shared outcome record](../../address-verdicts/references/outcome-record.md).
 
 - Only append: never edit, reorder or delete an existing line. One line per ruling.

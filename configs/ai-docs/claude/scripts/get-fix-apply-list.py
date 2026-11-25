@@ -11,7 +11,9 @@
 # stdin: none.
 #
 # stdout: default - the number of each in-scope entry the judge
-#   did not skip, one per line in file order, empty when none.
+#   did not skip or rule INVALID, one per line in file order,
+#   empty when none.
+#
 #   --check - one "<N>: <reason>" line per entry whose ruling
 #   is malformed, nothing when every ruling is valid.
 #
@@ -37,6 +39,7 @@ JUDGED_FINDING_TAGS = {"metrics", "refactor", "auto-review", "scout"}
 EXCLUDED_TAGS = {"Done", "QUESTION"}
 
 SKIPPED_ANNOTATION = re.compile(r"^SKIPPED \(")
+INVALID_ANNOTATION = re.compile(r"^INVALID \(")
 SKIPPED_RULING_LINE = "SKIPPED (judge ruled Skip)"
 RULING_PREFIX = "**Standards check**"
 FIX_RULING = "**Standards check**: Fix"
@@ -115,8 +118,11 @@ def list_in_scope_entries(verdict_text):
     return entries
 
 
-def has_skipped_line(entry):
-    return any(SKIPPED_ANNOTATION.match(line) for line in entry["lines"])
+def has_unapplied_annotation(entry):
+    return any(
+        SKIPPED_ANNOTATION.match(line) or INVALID_ANNOTATION.match(line)
+        for line in entry["lines"]
+    )
 
 
 def list_ruling_problems(entry, checks):
@@ -175,7 +181,7 @@ def main():
                 print(f"{entry['number']}: {'; '.join(problems)}")
         sys.exit(1 if has_bad_ruling else 0)
     for entry in entries:
-        if not has_skipped_line(entry):
+        if not has_unapplied_annotation(entry):
             print(entry["number"])
 
 

@@ -148,6 +148,25 @@ class TestEntriesTheFixStepApplies:
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == ["1"]
 
+    def test_should_leave_off_an_entry_the_judge_ruled_invalid_and_still_pass_its_ruling_check(
+        self, tmp_path
+    ):
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n"
+            "### 1. [Recommended][auto-review] Null dereference in the parser\n\n"
+            "INVALID (the parser guards the null at billing/parse.py:20)\n\n"
+            "### 2. [Important][refactor] Split the parser\n\n"
+            f"{FIX_RULING}",
+        )
+
+        listed = _run(verdict)
+        checked = _run(verdict, "--check")
+
+        assert listed.returncode == 0, listed.stderr
+        assert listed.stdout.splitlines() == ["2"]
+        assert checked.returncode == 0, checked.stdout
+
     def test_should_exit_1_naming_the_file_when_the_verdict_is_unreadable(
         self, tmp_path
     ):
