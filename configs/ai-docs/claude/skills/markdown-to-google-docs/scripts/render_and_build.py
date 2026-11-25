@@ -65,7 +65,7 @@ def rewrite_image_refs(text, rendered_pngs, src_dir, width_attr):
     def repl_img(m):
         alt, target = m.group(1), m.group(2).strip()
         attr = m.group(3) or width_attr
-        if target.startswith(("http://", "https://", "/")) or target.startswith("/tmp/"):
+        if target.startswith(("http://", "https://", "/")):
             # already absolute or remote: just ensure width attr
             return f"![{alt}]({target}){attr}"
         resolved = (src_dir / target).resolve()
