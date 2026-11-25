@@ -329,7 +329,7 @@ JIRA_PARENT_TICKET = "PAY-7"
 JIRA_EPIC = "PAY-1"
 
 
-def _make_intent_stubs(tmp_path, tickets, slow_keys=()):
+def _make_intent_stubs(tmp_path, tickets, slow_keys=(), delays=None, errors=None):
     """Fake `linear`, `gh` and Jira helper under tmp_path.
 
     tickets maps a key to {"tracker": "linear"|"jira",
@@ -337,6 +337,11 @@ def _make_intent_stubs(tmp_path, tickets, slow_keys=()):
     The project applies to linear only.
 
     A key in slow_keys stalls 30 s so the per-ref timeout fires.
+    delays maps a key to the seconds its fetch stalls.
+    errors maps a key to the stderr text its fetch fails with,
+    on both trackers.
+    The fakes append each call's args to linear-called.log and
+    jira-called.log.
     gh only records its call in gh-called.log, so a test can
     assert no GitHub issue was fetched. Returns the env."""
     home = tmp_path / "home"
@@ -348,14 +353,20 @@ def _make_intent_stubs(tmp_path, tickets, slow_keys=()):
             payload = {"identifier": key, "project": ticket.get("project")}
             (data / f"{key}.json").write_text(json.dumps(payload), encoding="utf-8")
     for key in slow_keys:
-        (data / f"{key}.slow").write_text("", encoding="utf-8")
+        (data / f"{key}.slow").write_text("30", encoding="utf-8")
+    for key, seconds in (delays or {}).items():
+        (data / f"{key}.slow").write_text(str(seconds), encoding="utf-8")
+    for key, message in (errors or {}).items():
+        (data / f"{key}.err").write_text(message, encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     linear = bin_dir / "linear"
     linear.write_text(
         "#!/bin/bash\n"
         'key="$3"\n'
-        f'[ -e "{data}/$key.slow" ] && sleep 30\n'
+        f'echo "$@" >> "{tmp_path}/linear-called.log"\n'
+        f'[ -e "{data}/$key.slow" ] && sleep "$(cat "{data}/$key.slow")"\n'
+        f'[ -e "{data}/$key.err" ] && {{ cat "{data}/$key.err" >&2; exit 1; }}\n'
         'ext=md; for a in "$@"; do [ "$a" = "--json" ] && ext=json; done\n'
         f'[ -e "{data}/$key.$ext" ] || exit 1\n'
         f'cat "{data}/$key.$ext"\n',
@@ -369,7 +380,9 @@ def _make_intent_stubs(tmp_path, tickets, slow_keys=()):
     helper.parent.mkdir(parents=True, exist_ok=True)
     helper.write_text(
         "fetch-jira-review-context() {\n"
-        f'  [ -e "{data}/$1.slow" ] && sleep 30\n'
+        f'  echo "$1" >> "{tmp_path}/jira-called.log"\n'
+        f'  [ -e "{data}/$1.slow" ] && sleep "$(cat "{data}/$1.slow")"\n'
+        f'  [ -e "{data}/$1.err" ] && {{ cat "{data}/$1.err" >&2; return 1; }}\n'
         f'  [ -e "{data}/$1.md" ] || return 1\n'
         f'  cat "{data}/$1.md"\n'
         "}\n",
@@ -489,5 +502,76 @@ def test_intent_step_treats_a_ticket_with_no_project_epic_or_parent_as_no_failur
     assert f"ticket-{LINEAR_TICKET}.md" in names
     assert "ticket-PAY-9.md" in names
     assert not [n for n in names if n.startswith(("project-", "epic-"))]
+
+
+def _linear_ticket(key):
+    return {"tracker": "linear", "text": f"# {key}: Task {key}\n\nBody of {key}.", "project": None}
+
+
+def _manifest_of(tickets):
+    return {"pr": {"title": "T", "body": "B", "branch": "br"}, "tickets": tickets, "parents": []}
+
+
+def _logged_keys(tmp_path, name, skip_json=False):
+    log = tmp_path / name
+    if not log.exists():
+        return []
+    lines = [line.split() for line in log.read_text().splitlines()]
+    return [parts[2] if name.startswith("linear") else parts[0] for parts in lines if not (skip_json and "--json" in parts)]
+
+
+def test_intent_step_fetches_each_distinct_source_once_when_one_jira_ticket_is_named_by_url_and_by_bare_key(tmp_path):
+    linear_keys = [f"ABC-{n}" for n in range(1, 6)]
+    tickets = {key: _linear_ticket(key) for key in linear_keys}
+    tickets["PAY-7"] = {"tracker": "jira", "text": "## Jira Card: PAY-7 - Card form\n\nBody."}
+    env = _make_intent_stubs(tmp_path, tickets)
+    refs = [["jira", "PAY-7"], *[["linear", key] for key in linear_keys], ["unknown", "PAY-7"]]
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of(refs))
+    assert result.returncode == 0, result.stderr
+    assert _logged_keys(tmp_path, "jira-called.log") == ["PAY-7"]
+    assert sorted(_logged_keys(tmp_path, "linear-called.log", skip_json=True)) == linear_keys
+    assert len(list(intent_dir.glob("ticket-*.md"))) == 6
+
+
+def test_intent_step_fetches_all_forty_tickets_of_a_release_pr_with_no_cap(tmp_path):
+    keys = [f"REL-{n}" for n in range(1, 41)]
+    env = _make_intent_stubs(tmp_path, {key: _linear_ticket(key) for key in keys})
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", key] for key in keys]))
+    assert result.returncode == 0, result.stderr
+    assert sorted(p.name for p in intent_dir.glob("ticket-*.md")) == sorted(f"ticket-{key}.md" for key in keys)
+
+
+def test_intent_step_runs_four_fetches_at_a_time(tmp_path):
+    keys = [f"ABC-{n}" for n in range(1, 9)]
+    tickets = {key: _linear_ticket(key) for key in keys}
+    env = _make_intent_stubs(tmp_path, tickets, delays={key: 1 for key in keys})
+    started = time.monotonic()
+    result, _ = _intent_run(tmp_path, env, _manifest_of([["linear", key] for key in keys]))
+    elapsed = time.monotonic() - started
+    assert result.returncode == 0, result.stderr
+    assert elapsed < 9, elapsed
+
+
+def test_intent_step_stops_with_exit_three_naming_the_ticket_when_a_429_repeats_on_its_one_retry(tmp_path):
+    tickets = {"ABC-1": _linear_ticket("ABC-1")}
+    env = _make_intent_stubs(tmp_path, tickets, errors={"ABC-1": "HTTP 429 Too Many Requests"})
+    result, _ = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-1"]]))
+    assert result.returncode == 3
+    assert "ABC-1" in result.stderr
+    assert "429" in result.stderr
+    assert _logged_keys(tmp_path, "linear-called.log") == ["ABC-1", "ABC-1"]
+
+
+def test_intent_step_exits_three_naming_the_unfinished_tickets_when_the_self_deadline_passes(tmp_path):
+    tickets = {"ABC-1": _linear_ticket("ABC-1"), "ABC-2": _linear_ticket("ABC-2")}
+    env = _make_intent_stubs(tmp_path, tickets, slow_keys=["ABC-2"])
+    started = time.monotonic()
+    result, _ = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]]), None, "--deadline", "1.5")
+    elapsed = time.monotonic() - started
+    assert result.returncode == 3
+    assert "deadline" in result.stderr
+    assert "ABC-2" in result.stderr
+    assert "ABC-1" not in result.stderr
+    assert elapsed < 8, elapsed
 
 

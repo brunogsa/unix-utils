@@ -3,7 +3,7 @@
 # references found in free text (a PR title, then its body).
 #
 # Usage:
-#   extract-issue-refs.py [--max N]
+#   extract-issue-refs.py
 #   printf '%s\n%s\n' "$title" "$body" | extract-issue-refs.py
 #
 # stdin: free text
@@ -14,8 +14,6 @@
 import argparse
 import re
 import sys
-
-DEFAULT_MAX_REFS = 5
 
 # 2-10 characters of project prefix, then 1-7 issue digits.
 KEY_BODY = r"[A-Z][A-Z0-9]{1,9}-[0-9]{1,7}"
@@ -49,24 +47,11 @@ TRACKER_LINEAR = "linear"
 TRACKER_UNKNOWN = "unknown"
 
 
-def _non_negative_int(raw):
-    value = int(raw)
-    if value < 0:
-        raise argparse.ArgumentTypeError("must be 0 or greater")
-    return value
-
-
 def _build_parser():
-    parser = argparse.ArgumentParser(
+    return argparse.ArgumentParser(
         prog="extract-issue-refs.py",
         description="List Jira and Linear issue references in stdin text.",
     )
-    parser.add_argument(
-        "--max", type=_non_negative_int, default=DEFAULT_MAX_REFS,
-        dest="max_refs",
-        help=f"keep the first N distinct references (default {DEFAULT_MAX_REFS})",
-    )
-    return parser
 
 
 def _find_matches(text):
@@ -100,9 +85,9 @@ def extract_refs(text):
 
 
 def main():
-    args = _build_parser().parse_args()
+    _build_parser().parse_args()
     refs = extract_refs(sys.stdin.read())
-    for tracker, key in refs[: args.max_refs]:
+    for tracker, key in refs:
         print(f"{tracker} {key}")
 
 

@@ -59,7 +59,7 @@ def test_bare_keys_keep_first_appearance_order_within_their_group():
     assert _lines(_run(text)) == ["unknown ZED-9", "unknown ABC-1"]
 
 
-def test_url_backed_references_are_listed_before_bare_keys_so_the_cap_keeps_them():
+def test_url_backed_reference_is_listed_before_a_bare_key_that_appears_earlier():
     text = (
         "Encoding UTF-8, hashing SHA-256, dates ISO-8601, COVID-19, CVE-2024.\n"
         "See https://linear.app/acme/issue/ACME-2117/x\n"
@@ -67,8 +67,8 @@ def test_url_backed_references_are_listed_before_bare_keys_so_the_cap_keeps_them
     )
     lines = _lines(_run(text))
     assert lines[0] == "linear ACME-2117"
-    assert "unknown PROJ-123" not in lines
-    assert len(lines) == 5
+    assert "unknown PROJ-123" in lines
+    assert lines.index("unknown PROJ-123") > 0
 
 
 def test_two_url_references_precede_two_bare_keys_each_group_in_appearance_order():
@@ -81,17 +81,9 @@ def test_two_url_references_precede_two_bare_keys_each_group_in_appearance_order
     ]
 
 
-def test_default_cap_keeps_five_of_six_keys():
-    text = "AAA-1 BBB-2 CCC-3 DDD-4 EEE-5 FFF-6"
-    assert _lines(_run(text)) == [
-        "unknown AAA-1", "unknown BBB-2", "unknown CCC-3",
-        "unknown DDD-4", "unknown EEE-5",
-    ]
-
-
-def test_max_flag_keeps_only_the_first_n_keys():
-    text = "AAA-1 BBB-2 CCC-3 DDD-4"
-    assert _lines(_run(text, "--max", "2")) == ["unknown AAA-1", "unknown BBB-2"]
+def test_every_key_is_listed_with_no_cap_on_how_many_a_text_names():
+    keys = [f"REL-{n}" for n in range(1, 41)]
+    assert _lines(_run(" ".join(keys))) == [f"unknown {key}" for key in keys]
 
 
 def test_key_inside_a_branch_name_is_found():
@@ -149,7 +141,7 @@ def test_unknown_flag_exits_two_with_a_message_on_stderr():
     assert result.stderr != ""
 
 
-def test_max_zero_prints_nothing_and_exits_zero():
-    result = _run("AAA-1 BBB-2", "--max", "0")
-    assert result.returncode == 0, result.stderr
+def test_a_cap_flag_is_rejected_because_no_cap_exists():
+    result = _run("AAA-1 BBB-2", "--max", "1")
+    assert result.returncode == 2
     assert result.stdout == ""

@@ -13,7 +13,9 @@
 # exit: 0 all fetched or no input, 1 any miss, 2 bad input/flag
 #
 # --intent-dir reads no stdin and prints no markdown; it writes
-# .md files under DIR and exits 3 on a timeout or write failure.
+# .md files under DIR on a 4-thread pool and exits 3 on a
+# timeout, a transient tracker error that repeats, a write
+# failure or the --deadline passing.
 
 import argparse
 import json
@@ -23,11 +25,33 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
+import time
+from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor
+from concurrent.futures import wait as futures_wait
+from functools import partial
 from pathlib import Path
 
 DEFAULT_TIMEOUT_SECONDS = 30
+DEFAULT_DEADLINE_SECONDS = 540
+POOL_WORKERS = 4
 INTENT_ATTEMPTS = 2
 EXIT_HARNESS_FAILURE = 3
+
+# A fetcher's stderr that names one of these is a transient
+# tracker error, not an answer that the ticket does not exist.
+# A status code must not be part of a ticket key like ABC-503.
+TRANSIENT_ERROR = re.compile(
+    r"(?<![-\w])(429|401|403|5\d\d)(?![-\w])|rate.?limit|"
+    r"timed? ?out|connection|unauthori[sz]ed|forbidden",
+    re.IGNORECASE,
+)
+
+# Fetchers running now, so a failed or overdue phase can stop
+# them all.
+_ACTIVE_PROCESSES = set()
+_ACTIVE_LOCK = threading.Lock()
+_ABORT = threading.Event()
 
 # The Jira helper prints the ticket's parent as this line.
 EPIC_LINE = re.compile(r"^\*\*Epic\*\*: (\S+)", re.MULTILINE)
@@ -78,6 +102,12 @@ def _build_parser():
         f"(default {DEFAULT_TIMEOUT_SECONDS})",
     )
     parser.add_argument(
+        "--deadline", type=_positive_float,
+        default=DEFAULT_DEADLINE_SECONDS,
+        help="seconds the whole --intent-dir step may run "
+        f"(default {DEFAULT_DEADLINE_SECONDS})",
+    )
+    parser.add_argument(
         "--intent-dir", metavar="DIR",
         help="write the PR's intent sources as .md files in DIR "
         "instead of printing snippets; needs --manifest",
@@ -106,25 +136,53 @@ def _parse_references(text):
     return references
 
 
-def _run_fetcher(command, timeout_seconds):
-    """Return (stdout, did_time_out). stdout is None on a miss.
+def _run_fetcher_full(command, timeout_seconds):
+    """Return (stdout, did_time_out, stderr).
+
+    stdout is None on a miss or an error.
 
     The fetcher gets its own process group so a timeout kills
     its children too; otherwise one would hold the pipe open.
     """
+    if _ABORT.is_set():
+        return None, False, "aborted"
     process = subprocess.Popen(
         command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL, text=True, start_new_session=True,
+        stderr=subprocess.PIPE, text=True, start_new_session=True,
     )
+    with _ACTIVE_LOCK:
+        _ACTIVE_PROCESSES.add(process)
     try:
-        stdout, _ = process.communicate(timeout=timeout_seconds)
+        stdout, stderr = process.communicate(timeout=timeout_seconds)
     except subprocess.TimeoutExpired:
         os.killpg(process.pid, signal.SIGKILL)
         process.communicate()
-        return None, True
+        return None, True, ""
+    finally:
+        with _ACTIVE_LOCK:
+            _ACTIVE_PROCESSES.discard(process)
     if process.returncode != 0 or not stdout.strip():
-        return None, False
-    return stdout, False
+        return None, False, stderr
+    return stdout, False, stderr
+
+
+def _run_fetcher(command, timeout_seconds):
+    """Return (stdout or None on a miss, did_time_out)."""
+    stdout, did_time_out, _ = _run_fetcher_full(command, timeout_seconds)
+    return stdout, did_time_out
+
+
+def _kill_active_fetchers():
+    """Stop every running fetcher and keep new ones from
+    starting."""
+    _ABORT.set()
+    with _ACTIVE_LOCK:
+        running = list(_ACTIVE_PROCESSES)
+    for process in running:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
 
 
 def _skip_reason(tracker):
@@ -181,15 +239,24 @@ class IntentFetchError(Exception):
 
 
 def _run_with_one_retry(command, key, timeout_seconds):
-    """Return stdout or None on a miss; a timeout is retried
-    once and then raised naming the ticket."""
+    """Return stdout or None on a miss; a timeout or a transient
+    tracker error is retried once and then raised naming the
+    ticket."""
+    failure = ""
     for _ in range(INTENT_ATTEMPTS):
-        stdout, did_time_out = _run_fetcher(command, timeout_seconds)
-        if not did_time_out:
+        stdout, did_time_out, stderr = _run_fetcher_full(
+            command, timeout_seconds
+        )
+        if _ABORT.is_set():
+            raise IntentFetchError(f"{key} fetch aborted")
+        if did_time_out:
+            failure = f"timed out after {timeout_seconds:g}s"
+        elif stdout is None and TRANSIENT_ERROR.search(stderr):
+            failure = f"answered: {stderr.strip().splitlines()[-1]}"
+        else:
             return stdout
     raise IntentFetchError(
-        f"{key} timed out after {timeout_seconds:g}s "
-        f"({INTENT_ATTEMPTS} attempts)"
+        f"{key} {failure} ({INTENT_ATTEMPTS} attempts)"
     )
 
 
@@ -264,29 +331,66 @@ def _pr_markdown(pr, heading):
     return "\n".join(lines) + "\n"
 
 
-def _write_ticket_intent(intent_dir, tracker, key, timeout_seconds):
-    snippet, resolved = _fetch_ticket(tracker, key, timeout_seconds)
-    if snippet is None:
-        print(f"{LOG_PREFIX} {key} not found, no intent file",
-              file=sys.stderr)
-        return
-    _write_intent_file(intent_dir, f"ticket-{key}.md", snippet)
-    if resolved == TRACKER_LINEAR:
-        name, text = _linear_project(key, timeout_seconds)
-        if name is not None:
-            _write_intent_file(
-                intent_dir, f"project-{_slug(name)}.md", text
+def _project_file(key, timeout_seconds):
+    """Return (file name, markdown) of the ticket's Linear
+    project, or None when it has none."""
+    name, text = _linear_project(key, timeout_seconds)
+    return None if name is None else (f"project-{_slug(name)}.md", text)
+
+
+def _epic_file(epic_key, timeout_seconds):
+    """Return (file name, markdown) of a Jira epic, or None when
+    Jira does not know it."""
+    epic, _ = _fetch_ticket(TRACKER_JIRA, epic_key, timeout_seconds)
+    return None if epic is None else (f"epic-{epic_key}.md", epic)
+
+
+def _merge_refs(refs):
+    """Return [(tracker, key)] with one entry per key, where a
+    named tracker wins over an unknown one."""
+    trackers_by_key = {}
+    for tracker, key in refs:
+        known = trackers_by_key.get(key)
+        if known is None or (
+            known == TRACKER_UNKNOWN and tracker != TRACKER_UNKNOWN
+        ):
+            trackers_by_key[key] = tracker
+    return [(tracker, key) for key, tracker in trackers_by_key.items()]
+
+
+def _run_phase(jobs, deadline_at):
+    """Run {label: callable} on the pool and return {label:
+    result}. The first failure, or the deadline passing, stops
+    every running fetch and raises IntentFetchError."""
+    executor = ThreadPoolExecutor(max_workers=POOL_WORKERS)
+    futures = {executor.submit(job): label for label, job in jobs.items()}
+    try:
+        done, pending = futures_wait(
+            futures, timeout=max(deadline_at - time.monotonic(), 0),
+            return_when=FIRST_EXCEPTION,
+        )
+        for future in done:
+            if future.exception() is not None:
+                raise future.exception()
+        if pending:
+            unfinished = ", ".join(sorted(futures[f] for f in pending))
+            raise IntentFetchError(
+                f"deadline passed before these refs finished: {unfinished}"
             )
-        return
-    epic_key = _jira_epic_key(snippet)
-    if epic_key is not None:
-        epic, _ = _fetch_ticket(TRACKER_JIRA, epic_key, timeout_seconds)
-        if epic is not None:
-            _write_intent_file(intent_dir, f"epic-{epic_key}.md", epic)
+    except BaseException:
+        _kill_active_fetchers()
+        executor.shutdown(wait=False, cancel_futures=True)
+        raise
+    executor.shutdown()
+    return {futures[future]: future.result() for future in done}
 
 
-def run_intent_step(intent_dir, manifest, timeout_seconds):
-    """Write the PR's intent sources as .md files there."""
+def run_intent_step(intent_dir, manifest, timeout_seconds, deadline_seconds):
+    """Write the PR's intent sources as .md files there.
+
+    Every ticket is fetched on one pool, then every project and
+    epic on another."""
+    deadline_at = time.monotonic() + deadline_seconds
     _write_intent_file(
         intent_dir, "pr.md", _pr_markdown(manifest["pr"], "PR title")
     )
@@ -297,8 +401,31 @@ def run_intent_step(intent_dir, manifest, timeout_seconds):
             _pr_markdown(parent, "Parent PR title"),
         )
         tickets += [tuple(t) for t in parent.get("tickets", [])]
-    for tracker, key in dict.fromkeys(tickets):
-        _write_ticket_intent(intent_dir, tracker, key, timeout_seconds)
+    ticket_jobs = {
+        key: partial(_fetch_ticket, tracker, key, timeout_seconds)
+        for tracker, key in _merge_refs(tickets)
+    }
+    follow_up_jobs = {}
+    for key, (snippet, resolved) in _run_phase(
+        ticket_jobs, deadline_at
+    ).items():
+        if snippet is None:
+            print(f"{LOG_PREFIX} {key} not found, no intent file",
+                  file=sys.stderr)
+            continue
+        _write_intent_file(intent_dir, f"ticket-{key}.md", snippet)
+        if resolved == TRACKER_LINEAR:
+            follow_up_jobs[f"project of {key}"] = partial(
+                _project_file, key, timeout_seconds
+            )
+        elif _jira_epic_key(snippet) is not None:
+            epic_key = _jira_epic_key(snippet)
+            follow_up_jobs[f"epic {epic_key}"] = partial(
+                _epic_file, epic_key, timeout_seconds
+            )
+    for written in _run_phase(follow_up_jobs, deadline_at).values():
+        if written is not None:
+            _write_intent_file(intent_dir, *written)
 
 
 def _load_manifest(path):
@@ -321,7 +448,9 @@ def _main_intent(args):
         print(f"fetch-issue-context.py: {error}", file=sys.stderr)
         sys.exit(2)
     try:
-        run_intent_step(args.intent_dir, manifest, args.timeout)
+        run_intent_step(
+            args.intent_dir, manifest, args.timeout, args.deadline
+        )
     except IntentFetchError as error:
         print(f"fetch-issue-context.py: intent-fetch failed: {error}",
               file=sys.stderr)
