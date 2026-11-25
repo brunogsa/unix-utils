@@ -9,6 +9,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import json
 import os
 import signal
 import subprocess
@@ -318,3 +319,134 @@ def test_timeout_also_kills_the_children_the_linear_cli_spawned(tmp_path):
         os.kill(child_pid, signal.SIGKILL)
     assert not survived
     assert not marker.exists()
+
+
+# --- Shared intent-fetch step ---------------------------------
+
+LINEAR_TICKET = "ABC-12"
+LINEAR_PROJECT = "Checkout revamp"
+JIRA_PARENT_TICKET = "PAY-7"
+JIRA_EPIC = "PAY-1"
+
+
+def _make_intent_stubs(tmp_path, tickets, slow_keys=()):
+    """Fake `linear`, `gh` and Jira helper under tmp_path.
+
+    tickets maps a key to {"tracker": "linear"|"jira",
+    "text": markdown, "project": {name, description} or None}.
+    The project applies to linear only.
+
+    A key in slow_keys stalls 30 s so the per-ref timeout fires.
+    gh only records its call in gh-called.log, so a test can
+    assert no GitHub issue was fetched. Returns the env."""
+    home = tmp_path / "home"
+    data = tmp_path / "data"
+    data.mkdir(exist_ok=True)
+    for key, ticket in tickets.items():
+        (data / f"{key}.md").write_text(ticket["text"], encoding="utf-8")
+        if ticket["tracker"] == "linear":
+            payload = {"identifier": key, "project": ticket.get("project")}
+            (data / f"{key}.json").write_text(json.dumps(payload), encoding="utf-8")
+    for key in slow_keys:
+        (data / f"{key}.slow").write_text("", encoding="utf-8")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    linear = bin_dir / "linear"
+    linear.write_text(
+        "#!/bin/bash\n"
+        'key="$3"\n'
+        f'[ -e "{data}/$key.slow" ] && sleep 30\n'
+        'ext=md; for a in "$@"; do [ "$a" = "--json" ] && ext=json; done\n'
+        f'[ -e "{data}/$key.$ext" ] || exit 1\n'
+        f'cat "{data}/$key.$ext"\n',
+        encoding="utf-8",
+    )
+    linear.chmod(0o755)
+    gh = bin_dir / "gh"
+    gh.write_text(f'#!/bin/bash\necho "$@" >> "{tmp_path}/gh-called.log"\nexit 1\n', encoding="utf-8")
+    gh.chmod(0o755)
+    helper = home / ".claude/skills/jira-cli/scripts/fetch-jira-review-context.sh"
+    helper.parent.mkdir(parents=True, exist_ok=True)
+    helper.write_text(
+        "fetch-jira-review-context() {\n"
+        f'  [ -e "{data}/$1.slow" ] && sleep 30\n'
+        f'  [ -e "{data}/$1.md" ] || return 1\n'
+        f'  cat "{data}/$1.md"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    env = dict(os.environ)
+    env["HOME"] = str(home)
+    env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+    env["JIRA_URL"] = "https://acme.atlassian.net"
+    return env
+
+
+def _write_manifest(tmp_path, manifest):
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return path
+
+
+def _intent_run(tmp_path, env, manifest, intent_dir=None, *extra):
+    intent_dir = intent_dir or tmp_path / "work" / "intent"
+    manifest_path = _write_manifest(tmp_path, manifest)
+    result = _run("", env, "--intent-dir", str(intent_dir), "--manifest", str(manifest_path), *extra)
+    return result, intent_dir
+
+
+def _all_intent_text(intent_dir):
+    return "\n".join(p.read_text() for p in sorted(Path(intent_dir).glob("*.md")))
+
+
+STACKED_TICKETS = {
+    LINEAR_TICKET: {
+        "tracker": "linear",
+        "text": f"# {LINEAR_TICKET}: Faster checkout\n\nCut a step.",
+        "project": {"name": LINEAR_PROJECT, "description": "Make checkout shorter."},
+    },
+    JIRA_PARENT_TICKET: {
+        "tracker": "jira",
+        "text": f"## Jira Card: {JIRA_PARENT_TICKET} - Card form\n\n**Epic**: {JIRA_EPIC} - Payments overhaul",
+    },
+    JIRA_EPIC: {
+        "tracker": "jira",
+        "text": f"## Jira Card: {JIRA_EPIC} - Payments overhaul\n\nReplace the old gateway.",
+    },
+}
+
+STACKED_MANIFEST = {
+    "pr": {"title": "Shorten checkout", "body": f"Closes #9. See {LINEAR_TICKET}.", "branch": "feat/short-checkout"},
+    "tickets": [["linear", LINEAR_TICKET]],
+    "parents": [
+        {"title": "Add card form", "body": "Parent body text.", "tickets": [["jira", JIRA_PARENT_TICKET]]}
+    ],
+}
+
+
+def test_intent_step_saves_pr_parent_tickets_project_and_epic_as_md_files_and_fetches_no_github_issue(tmp_path):
+    env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
+    result, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
+    assert result.returncode == 0, result.stderr
+    text = _all_intent_text(intent_dir)
+    for expected in (
+        "Shorten checkout", f"Closes #9. See {LINEAR_TICKET}.", "feat/short-checkout",
+        "Add card form", "Parent body text.",
+        "Faster checkout", "Card form",
+        LINEAR_PROJECT, "Make checkout shorter.",
+        "Payments overhaul", "Replace the old gateway.",
+    ):
+        assert expected in text, expected
+    assert not (tmp_path / "gh-called.log").exists()
+
+
+def test_intent_step_exits_nonzero_naming_the_file_when_an_intent_write_fails(tmp_path):
+    env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
+    blocker = tmp_path / "work"
+    blocker.write_text("a file where the work dir should be", encoding="utf-8")
+    result, _ = _intent_run(tmp_path, env, STACKED_MANIFEST, intent_dir=blocker / "intent")
+    assert result.returncode != 0
+    assert "intent" in result.stderr
+    assert "intent-fetch failed" in result.stderr
+
+
