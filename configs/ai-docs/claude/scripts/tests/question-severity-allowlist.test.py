@@ -84,6 +84,7 @@ def _search_repo_hits():
 def _load_fix_apply_list_module():
     path = CLAUDE_DIR / "scripts" / "get-fix-apply-list.py"
     spec = importlib.util.spec_from_file_location("get_fix_apply_list", path)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

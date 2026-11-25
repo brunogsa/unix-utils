@@ -99,6 +99,7 @@ LEGACY_QUESTION_VERDICT = """## Findings
 
 def _entry_numbers(verdict_text, today):
     spec = importlib.util.spec_from_file_location("get_fix_apply_list", SCRIPT)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     entries = module.list_in_scope_entries(verdict_text, today=today)
