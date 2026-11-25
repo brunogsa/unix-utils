@@ -40,7 +40,7 @@ Include each review's `body` (when non-empty) plus its `state` - `state` feeds t
 
 ### 3d. Self-AI gate (always applied, before user filters)
 
-Read `~/.claude/skills/address-pr-comments/references/self-ai-gate.md` and apply its gate before 3e. It drops items that are resolved with a signed reply of this skill's in them, already answered, or pr-review's guide comment, and tags each kept marker `command` or `question`.
+Read `~/.claude/skills/address-pr-comments/references/self-ai-gate.md` and apply its gate before 3e. It drops items that are resolved with a signed reply of this skill's in them, already answered, or pr-review's guide comment. It sets no marker: a comment's own AI mark leaves its finding unmarked.
 
 ### 3e. Apply user filters
 
@@ -64,24 +64,24 @@ If nothing remains after filtering, report and stop.
 
 Load `code-review-pipeline/references/review-principles.md` first - it governs severity, drop framing, and actionable calls.
 
-Comment fields: id, author, body, path, line, diffHunk, url, source (`"inline"`/`"top-level"`/`"review-summary"`), state (review-summary only), is_self.
+Comment fields: id, author, body, path, line, diffHunk, url, source (`"inline"`/`"top-level"`/`"review-summary"`), state (review-summary only), is_self, original_commit (inline only, the comment's `originalCommit.oid`).
 
 Inline comments carry one more: `thread_id`, the thread's `PRRT_...` node id from 3a, repeated on each comment of that thread.
 
 - Semantic-cluster: group comments addressing one logical change. Same-file is a hint; cross-file comments can share a cluster.
 - Rank: severity (CHANGES_REQUESTED > general > nit) → cluster size → file recency (most recent first).
 - Default action per cluster:
-  - `apply` if it holds at least one `command` marker.
-  - `answer` otherwise.
+  - `apply` if the developer's `[AI!]` mark in the verdict file covers one of its findings.
+  - `answer` otherwise: no comment's own text makes a cluster `apply`.
   - Never default to `drop` - a drop only comes out of the debate in SKILL.md.
 
-- For `apply` clusters, synthesize a one-line **Planned change** - the concrete edit that resolves the self-flagged `AI!` note. Paraphrase or quote that note's own wording; don't invent scope it didn't state.
+- For `apply` clusters, synthesize a one-line **Planned change** - the concrete edit that resolves the developer's `[AI!]` mark. Paraphrase or quote that mark's own wording; don't invent scope it didn't state.
 
 #### PR-wide sweep (`apply` clusters)
 
-An `AI!` note is a rule for the whole PR, not a fix for the one line it sits on. So per `apply` cluster:
+An `AI!` mark is a rule for the whole PR, not a fix for the one line it sits on. So per `apply` cluster:
 
-1. Write the note's general rule as a one-line `Rule:` - the class of problem, not this one line.
+1. Write the mark's general rule as a one-line `Rule:` - the class of problem, not this one line.
 
    The user corrects an over- or under-reaching rule in the debate, before any edit.
 
@@ -119,12 +119,12 @@ Return this block as your final message - one `### Cluster N` section per cluste
 - Comments:
   - [c12345] (alice) src/auth/login.ts:42 - "the rate limit should also..."
     <url>
-  - [c12389] (yours) [kind: command] src/auth/login.ts:44 - "AI!: <what you promised to fix>"
+  - [c12389] (yours) src/auth/login.ts:44 - "AI!: <what you wrote>"
     <url>
-    Concern: <optional - why this command looks wrong, e.g. rate-limit lives in the gateway, not the app>
-  - [c12401] (yours) [kind: question] src/auth/login.ts:60 - "AI?: <what you asked>"
+    Concern: <optional - why the developer's `[AI!]` mark looks wrong, e.g. rate-limit lives in the gateway, not the app>
+  - [c12401] (yours) src/auth/login.ts:60 - "AI?: <what you asked>"
     <url>
-    Draft answer: <answer to the user, in English, with path:line evidence>
+    Draft answer: <answer to the user's `[AI?]` mark, in English, with path:line evidence>
 
 ### Dropped as already answered
 N. <html_url> - "<first ~60 chars of ME's latest marked note>"
@@ -132,15 +132,17 @@ N. <html_url> - "<first ~60 chars of ME's latest marked note>"
 
 Omit the `Dropped as already answered` section when the gate dropped nothing as already answered.
 
-Each `question` marker carries a `Draft answer` - never a GitHub reply, which is composed later.
+A comment's own `AI!:`/`AI?:`/`AI:` start sets no kind and makes no `apply` cluster; only the developer's mark in the verdict file does (`../../address-verdicts/references/mark-grammar.md`).
 
-A `command` marker that looks wrong or over-reaching carries a `Concern:` naming the evidence, which seeds SKILL.md's step 5 challenge; omit it otherwise.
+An `[AI?]` mark carries a `Draft answer` - never a GitHub reply, which is composed later.
+
+An `[AI!]` mark that looks wrong or over-reaching carries a `Concern:` naming the evidence, which seeds SKILL.md's step 5 challenge; omit it otherwise.
 
 Top-level comments use `(top-level)` in `Files`; self-authored ones are labeled `(yours)`.
 
 `Threads` lists each distinct `thread_id` in the cluster **once**, as the reply-target list. Omit the line for a cluster with no inline comments.
 
-`Planned change`, `Rule`, and `Sites` appear only on `apply` clusters, built from `command` markers alone - an `answer` cluster has none, and a `question` marker is never swept.
+`Planned change`, `Rule`, and `Sites` appear only on `apply` clusters, built from `[AI!]` marks alone - an `answer` cluster has none, and an `[AI?]` mark is never swept.
 
 ### 3h. Write the verdict file
 
@@ -152,6 +154,23 @@ Once 3f has grouped the items 3d kept, write one verdict file of findings, in th
 - Each finding names its raiser: the first comment's author login, or `pr-review` when the comment carries pr-review's footer `gerado por IA, revisado pelo usuário`.
   - Why: pr-review posts under the developer's own login, so the login alone would name the developer.
 
+  - The developer's own comment with no such footer makes a developer-raised finding, named by the developer's login (`ME`).
+
 - Each finding lists its source threads: the `thread_id` of every inline thread grouped into it, and the `html_url` of every top-level comment grouped into it.
+
+- A finding carries no mark, whatever its comment says.
+  - A comment that starts with `AI!:`, `AI?:` or `AI:` keeps its full text in the finding, mark included.
+
+  - Why: only the developer marks a finding, in this verdict file, so a mark found in a comment would decide for the developer.
+
+- A thread the developer replied on, opened by someone else, keeps each developer reply as context in that thread's finding.
+  - Quote every such reply in its thread order.
+
+- A comment too thin to make a good finding (`why?`, `?`, `hmm`) gets what you learned from the code it sits on.
+  - Read the code at the comment's `path` and `line` at HEAD, and write what that code does and what the comment questions.
+
+  - Write no mark, assessment or suggested outcome beside it.
+
+  - When the code is gone at HEAD (file deleted, or the line no longer there), say so in the finding and name the comment's `originalCommit.oid`.
 
 The marks the findings may carry and the outcome record are in `../../address-verdicts/references/mark-grammar.md` and `../../address-verdicts/references/outcome-record.md`.

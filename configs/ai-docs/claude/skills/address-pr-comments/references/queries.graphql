@@ -20,6 +20,7 @@ query($owner: String!, $repo: String!, $n: Int!, $after: String) {
               line
               url
               diffHunk
+              originalCommit { oid }
             }
           }
         }
@@ -44,6 +45,7 @@ query($thread: ID!, $after: String) {
           line
           url
           diffHunk
+          originalCommit { oid }
         }
       }
     }

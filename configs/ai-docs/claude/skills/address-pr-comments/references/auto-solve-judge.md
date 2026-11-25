@@ -82,7 +82,6 @@ Create the run dir with `mktemp -d /tmp/address-pr-comments.XXXXXX` and persist 
 - `<run>/candidates.json` holds a JSON list, one object per inline thread that 3e's filters keep and that is unresolved, or resolved with no comment holding this skill's reply signature.
   - Either signature counts: the plain one in `reply-patterns.md`, or the auto-solve one under "Replies and report".
   - Leave out a thread whose latest comment is by `ME`.
-  - Leave out a thread holding a marked note of `ME`'s, since the user's marker wins over the judge.
 
 ```json
 [

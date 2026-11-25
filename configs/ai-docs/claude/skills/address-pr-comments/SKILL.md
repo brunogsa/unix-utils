@@ -32,7 +32,7 @@ Under `--auto-solve`, a comment a review run raised wrong gets an `INVALID` reco
 
 **Ownership** (what `by` matches) is the author of an inline thread's **first comment** (replies never transfer it), of a top-level comment, or of a review for its summary body. Rationale: `references/reply-patterns.md`.
 
-**Self-AI gate (always applied, not a passed filter):** an item is a candidate only if it is unresolved or resolved with no reply of this skill's in it, not already answered, and not pr-review's guide comment. A marked note of yours sets the item's marker kind and is no longer required.
+**Self-AI gate (always applied, not a passed filter):** an item is a candidate only if it is unresolved or resolved with no reply of this skill's in it, not already answered, and not pr-review's guide comment. A comment's own `AI!:`/`AI?:`/`AI:` start marks nothing: its finding is unmarked and keeps the comment's text.
 
 A fetch that fails or returns a partial page stops the run with an error naming the PR (`references/fetch-cluster-propose.md` 3a).
 
@@ -40,9 +40,9 @@ The mark forms (`AI!:`, `AI:`, `AI?:`), and what each leads to: `../address-verd
 
 A resolved thread still counts because a reviewer, or you, may resolve it before the skill addressed its note, and only the skill's own signed reply proves it was handled. The skill still never resolves or reopens a thread.
 
-Humans read the marker as a note to your AI, and untriaged comments never get a reply. Full rule: `references/self-ai-gate.md`.
+Only the developer's mark in the verdict file marks a finding, and untriaged comments never get a reply. Full rule: `references/self-ai-gate.md`.
 
-**CRITICAL - an `AI!` note is a PR-wide rule.** You leave it once, on one spot, and it binds every line this PR adds or changes - never just the thread it sits in.
+**CRITICAL - an `[AI!]` mark is a PR-wide rule.** The developer writes it once, on one finding, and it binds every line this PR adds or changes - never just the thread it came from.
 
 Applying a cluster fixes every site with the same problem: step 3's subagent finds them (`references/fetch-cluster-propose.md#pr-wide-sweep-apply-clusters`), step 7 edits them all. An `AI?` is answered, never swept.
 
