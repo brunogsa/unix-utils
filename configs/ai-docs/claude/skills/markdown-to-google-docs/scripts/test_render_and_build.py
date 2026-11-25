@@ -77,6 +77,17 @@ class RewriteImageRefsTest(unittest.TestCase):
     def test_relative_image_with_its_own_width_still_resolves_to_absolute(self):
         self.assertIn(f"![Chart]({self.src_dir / 'chart.png'}){{width=3in}}\n", self.output)
 
+    def rewrite(self, text):
+        return rewrite_image_refs(text=text, rendered_pngs=[],
+                                  src_dir=self.src_dir, width_attr=WIDTH_ATTR)
+
+    def test_image_syntax_inside_code_is_left_exactly_as_written(self):
+        for code in ("Use `![Logo](x.png)` here.\n",
+                     "Use `` ![Logo](x.png) `` here.\n",
+                     "```\n![Logo](x.png)\n```\n"):
+            with self.subTest(code=code):
+                self.assertEqual(self.rewrite(code), code)
+
 
 # A valid 1x1 PNG, so pandoc embeds a real image instead of
 # falling back to alt text.
@@ -119,6 +130,12 @@ class BuildDocxTest(unittest.TestCase):
         for fence in ("```", "~~~"):
             with self.subTest(fence=fence):
                 self.build(f"Exemplo:\n\n{fence}\n![x](nope.png)\n{fence}\n")
+                self.assertIn("image refs: 0; embedded media in docx: 0", self.stderr)
+
+    def test_image_syntax_inside_an_inline_code_span_is_not_counted_as_an_image(self):
+        for span in ("`![x](nope.png)`", "`` ![x](nope.png) ``"):
+            with self.subTest(span=span):
+                self.build(f"Exemplo: {span} no texto.\n")
                 self.assertIn("image refs: 0; embedded media in docx: 0", self.stderr)
 
     def test_two_different_paths_to_identical_image_bytes_embed_two_images(self):

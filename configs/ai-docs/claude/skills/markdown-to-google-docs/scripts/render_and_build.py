@@ -43,10 +43,19 @@ MERMAID_RE = re.compile(r"```mermaid\n(.*?)\n```", re.DOTALL)
 # instead of a second block being appended after it.
 IMAGE_REF_RE = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)(\{[^}]*\})?")
 
-# A fence closes on a line holding the same fence string
-# it opened with.
-FENCED_CODE_RE = re.compile(r"^(`{3,}|~{3,})[^\n]*\n.*?^\1[ \t]*$",
-                            re.DOTALL | re.MULTILINE)
+# Code pandoc shows verbatim, so image syntax in it embeds
+# nothing.
+#
+# - a fenced block closes on a line holding the same fence
+#   string it opened with;
+#
+# - an inline code span closes on a backtick run of the same
+#   length as its opener, within one paragraph.
+#
+CODE_RE = re.compile(
+    r"^(?P<fence>`{3,}|~{3,})[^\n]*\n.*?^(?P=fence)[ \t]*$"
+    r"|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)(?P=ticks)(?!`)",
+    re.DOTALL | re.MULTILINE)
 
 # The house style used when no --reference-doc or --lua-filter
 # is given. Paths resolve from this file, so any home works.
@@ -54,6 +63,22 @@ ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 BUNDLED_REFERENCE_DOC = ASSETS_DIR / "reference.docx"
 BUNDLED_LUA_FILTERS = [ASSETS_DIR / "tablecell.lua",
                        ASSETS_DIR / "listend.lua"]
+
+
+def sub_image_refs_outside_code(text, repl):
+    """Return text with repl applied to each image ref
+    outside code.
+
+    Code is left exactly as written, since pandoc shows it
+    verbatim.
+    """
+    pieces, start = [], 0
+    for code in CODE_RE.finditer(text):
+        pieces.append(IMAGE_REF_RE.sub(repl, text[start:code.start()]))
+        pieces.append(code.group(0))
+        start = code.end()
+    pieces.append(IMAGE_REF_RE.sub(repl, text[start:]))
+    return "".join(pieces)
 
 
 def rewrite_image_refs(text, rendered_pngs, src_dir, width_attr):
@@ -85,7 +110,7 @@ def rewrite_image_refs(text, rendered_pngs, src_dir, width_attr):
         if resolved.exists():
             return f"![{alt}]({resolved}){attr}"
         return m.group(0)  # unknown ref, leave untouched
-    return IMAGE_REF_RE.sub(repl_img, text)
+    return sub_image_refs_outside_code(text=text, repl=repl_img)
 
 
 def parse_args():
@@ -172,12 +197,12 @@ def build_docx(out_md, out_docx, style_args):
 def get_image_targets_outside_code(text):
     """Return the set of distinct image targets in text.
 
-    Image syntax inside a ``` or ~~~ fenced code block is code,
-    so pandoc embeds nothing for it.
+    Image syntax inside a fenced code block or an inline code
+    span is code, so pandoc embeds nothing for it.
     Pandoc embeds one media part per distinct path,
     so a path shown twice counts once.
     """
-    text_outside_code = FENCED_CODE_RE.sub("", text)
+    text_outside_code = CODE_RE.sub("", text)
     return {m.group(2).strip() for m in IMAGE_REF_RE.finditer(text_outside_code)}
 
 
