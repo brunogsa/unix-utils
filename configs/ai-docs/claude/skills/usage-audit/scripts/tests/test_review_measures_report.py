@@ -30,6 +30,7 @@ CHANGE_DATE = "2026-12-01"
 CAPS = {
     "auto-review": {"developer_minutes": 30, "harness_minutes": 60, "money_usd": 8},
 }
+STAGE_SKILL_CAPS = {"developer_minutes": 30, "harness_minutes": 60}
 
 
 def _record(runs, **overrides):
@@ -46,6 +47,15 @@ def _record(runs, **overrides):
     if "skill_escapes" not in fields:
         fields["skill_escapes"] = {"auto-review": [RUN_END] * fields["escapes"]}
     return report.PrRecord(**fields)
+
+
+def _clean_record(ended_at, pr_id, skill="auto-review", harness_minutes=40):
+    return _record(
+        [_run(skill, harness_minutes=harness_minutes, ended_at=ended_at)],
+        pr_id=pr_id,
+        escapes=0,
+        skill_escapes={skill: []},
+    )
 
 
 def _run(
@@ -84,7 +94,7 @@ class PerPrRowTest(unittest.TestCase):
         self.assertNotIn("unreviewed-code bugs 1 of", text)
 
     def test_should_show_that_measures_value_with_no_cap_and_flag_no_breach_where_a_skill_declares_no_cap_for_a_measure(self):
-        caps = {"auto-review": {"developer_minutes": 30, "harness_minutes": 60}}
+        caps = {"auto-review": STAGE_SKILL_CAPS}
 
         text = report.render_report([_record([_run(money_usd=11.37)])], caps)
 
@@ -667,8 +677,8 @@ class StageKeepVerdictTest(unittest.TestCase):
     BEFORE_END = "2026-11-15T12:00:00Z"
     AFTER_END = "2026-12-10T12:00:00Z"
     STAGE_CAPS = {
-        "auto-review": {"developer_minutes": 30, "harness_minutes": 60},
-        "code-review-guide": {"developer_minutes": 30, "harness_minutes": 60},
+        "auto-review": STAGE_SKILL_CAPS,
+        "code-review-guide": STAGE_SKILL_CAPS,
     }
 
     AS_OF = "2026-12-31T12:00:00Z"
@@ -678,11 +688,11 @@ class StageKeepVerdictTest(unittest.TestCase):
             (self.AFTER_END, after_harness_minutes)
         ] * 20
         return [
-            _record(
-                [_run(skill, harness_minutes=minutes, ended_at=ended_at)],
-                pr_id=f"pr-{skill}-{number}",
-                escapes=0,
-                skill_escapes={skill: []},
+            _clean_record(
+                ended_at,
+                f"pr-{skill}-{number}",
+                skill=skill,
+                harness_minutes=minutes,
             )
             for number, (ended_at, minutes) in enumerate(runs)
         ]
@@ -777,7 +787,7 @@ class LostRecordOutsideWindowsTest(unittest.TestCase):
 
         text = report.render_report(
             records,
-            {"auto-review": {"developer_minutes": 30, "harness_minutes": 60}},
+            {"auto-review": STAGE_SKILL_CAPS},
             gaps=report.Gaps(stages=[stage], as_of=self.AS_OF),
         )
 
@@ -839,17 +849,12 @@ class ExemptSkillWiringTest(unittest.TestCase):
 class StageWindowGrowthTest(unittest.TestCase):
     SHIP_DATE = "2026-12-01"
     BEFORE_END = "2026-11-20T12:00:00Z"
-    CAPS = {"auto-review": {"developer_minutes": 30, "harness_minutes": 60}}
+    CAPS = {"auto-review": STAGE_SKILL_CAPS}
 
     def _records(self, after_ends):
         ends = [self.BEFORE_END] + after_ends
         return [
-            _record(
-                [_run(harness_minutes=40, ended_at=ended_at)],
-                pr_id=f"pr-{number}",
-                escapes=0,
-                skill_escapes={"auto-review": []},
-            )
+            _clean_record(ended_at, f"pr-{number}")
             for number, ended_at in enumerate(ends)
         ]
 
@@ -893,19 +898,9 @@ class DefaultBranchRepoTest(unittest.TestCase):
         # Runs in a repo with no PRs link to none, so they reach
         # the report only as unlinked runs, far over the cap.
         stage = keep_rule.Stage("one", "2026-12-01", ["auto-review"])
-        before = _record(
-            [_run(harness_minutes=40, ended_at="2026-11-20T12:00:00Z")],
-            pr_id="pr-before",
-            escapes=0,
-            skill_escapes={"auto-review": []},
-        )
+        before = _clean_record("2026-11-20T12:00:00Z", "pr-before")
         after = [
-            _record(
-                [_run(harness_minutes=40, ended_at="2026-12-10T12:00:00Z")],
-                pr_id=f"pr-after-{number}",
-                escapes=0,
-                skill_escapes={"auto-review": []},
-            )
+            _clean_record("2026-12-10T12:00:00Z", f"pr-after-{number}")
             for number in range(20)
         ]
         straight_to_default = [
@@ -915,7 +910,7 @@ class DefaultBranchRepoTest(unittest.TestCase):
 
         text = report.render_report(
             [before] + after,
-            {"auto-review": {"developer_minutes": 30, "harness_minutes": 60}},
+            {"auto-review": STAGE_SKILL_CAPS},
             gaps=report.Gaps(
                 stages=[stage],
                 unlinked_runs=straight_to_default,
@@ -932,7 +927,7 @@ class StageBeforeWindowTest(unittest.TestCase):
     PREVIOUS_SHIP = "2026-11-01"
     SHIP_DATE = "2026-12-01"
     AS_OF = "2026-12-31T12:00:00Z"
-    CAPS = {"auto-review": {"developer_minutes": 30, "harness_minutes": 60}}
+    CAPS = {"auto-review": STAGE_SKILL_CAPS}
 
     def _pr(self, name, ended_at, escapes=0):
         return _record(
@@ -988,20 +983,13 @@ class StageCapRaiseTest(unittest.TestCase):
     TODAYS_CAPS = {
         "auto-review": {"developer_minutes": 30, "harness_minutes": 90}
     }
-    SHIPPED_CAPS = {
-        "auto-review": {"developer_minutes": 30, "harness_minutes": 60}
-    }
+    SHIPPED_CAPS = {"auto-review": STAGE_SKILL_CAPS}
 
     def _records(self):
         ends = ["2026-11-20T12:00:00Z"] + ["2026-12-10T12:00:00Z"] * 20
         minutes = [40] + [75] * 20
         return [
-            _record(
-                [_run(harness_minutes=value, ended_at=ended_at)],
-                pr_id=f"pr-{number}",
-                escapes=0,
-                skill_escapes={"auto-review": []},
-            )
+            _clean_record(ended_at, f"pr-{number}", harness_minutes=value)
             for number, (ended_at, value) in enumerate(zip(ends, minutes))
         ]
 
