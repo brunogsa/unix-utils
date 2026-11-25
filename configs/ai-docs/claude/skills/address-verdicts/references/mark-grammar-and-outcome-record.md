@@ -6,6 +6,8 @@
 
 A mark is `AI!`, `AI` or `AI?`, a colon, then free text. An optional severity tag may lead it: `[Important] AI!: <message>`.
 
+A legacy mark is still read: a verdict heading tag `[AI!]` or `[AI! <message>]` reads as `AI!:`, and a code-file `AI!` or `AI?` with no colon reads as `AI!:` or `AI?:`.
+
 | Mark | Reads as | The address skill |
 |---|---|---|
 | `AI!: <message>` | An instruction for the fix | Applies the finding the way the message says |
