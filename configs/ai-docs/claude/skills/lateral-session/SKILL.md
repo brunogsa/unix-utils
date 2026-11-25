@@ -13,9 +13,15 @@ Only when the user explicitly asks for a new session, a new window, or tmux, for
 
 Without that ask, off-goal items go to a subagent as usual.
 
-One narrow exception: a skill step may launch a session by design, via `improve-from-user/references/lateral-learn.md`.
+Two narrow exceptions launch a session by design:
 
-- Why: the user asked for that launch once, as a standing rule (2026-11-03), so each run needs no fresh ask.
+- A skill step may launch one via `improve-from-user/references/lateral-learn.md`.
+
+  - Why: the user asked for that launch once, as a standing rule (2026-11-03), so each run needs no fresh ask.
+
+- `reboot-session` launches one to carry the main goal, not a side item.
+
+  - Why: invoking it is the user's ask for a new session, and it hands over the whole goal because the old session's context has rotted.
 
 ## Before launching
 
