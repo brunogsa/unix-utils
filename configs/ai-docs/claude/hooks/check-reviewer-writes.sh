@@ -13,7 +13,8 @@
 #
 # Its write affordances are exactly three:
 #   1. persisting a verdict to a verdict file, in the working
-#      directory or at the git repo root,
+#      directory or at the top level of a git worktree of its
+#      repo,
 #
 #   2. persisting an inferred layer map to a
 #      layers_inferred_*.yaml file, and
@@ -79,24 +80,33 @@ is_in_cwd_top_level() {
   [[ "$path" != *..* && ( "$path" != */* || "${path%/*}" == "$CWD" ) ]]
 }
 
-# A verdict file may also sit at the top level of the git
-# work tree holding the working directory.
+# A verdict file may also sit at the top level of any git
+# worktree of the repo holding the working directory.
 #
 # A reviewer started from a subdirectory is told to save its
 # verdict "in the repo path", and a .md written into that
 # subdirectory can break the checks that audit it.
 #
+# Sibling worktrees count because a quality-gate run reviews
+# a branch checked out in one, and its judge must annotate
+# the verdict at that worktree's top level.
+#
 # Fails closed: outside a git repo only the working directory
 # counts.
 #
-# The directory is compared by its physical path, since git
-# prints the root with symlinks resolved (macOS /tmp, /var).
+# Directories are compared by physical path, since git may
+# print a worktree with symlinks resolved (macOS /tmp, /var).
 is_in_repo_root_top_level() {
-  local path="$1" root dir
+  local path="$1" dir line top
   [[ "$path" == /* && "$path" != *..* ]] || return 1
-  root=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null) || return 1
+  git -C "$CWD" rev-parse --show-toplevel >/dev/null 2>&1 || return 1
   dir=$(cd "${path%/*}" 2>/dev/null && pwd -P) || return 1
-  [ -n "$root" ] && [ "$dir" = "$root" ]
+  while IFS= read -r line; do
+    [[ "$line" == "worktree "* ]] || continue
+    top=$(cd "${line#worktree }" 2>/dev/null && pwd -P) || continue
+    [ "$dir" = "$top" ] && return 0
+  done < <(git -C "$CWD" worktree list --porcelain 2>/dev/null)
+  return 1
 }
 
 # Prints the allow reason for a write target, or nothing when
@@ -459,5 +469,5 @@ fi
 
 # Any other write target is a repo-source/artifact mutation -
 # deny it outright.
-echo "Blocked: this reviewer may write only verdict_*.md or verdict_*.html at the git repo root, verdict_*.md, verdict_*.html or layers_inferred_*.yaml in the working directory, or scratch under /tmp (attempted: ${FILE_PATH:-<no path>})" >&2
+echo "Blocked: this reviewer may write only verdict_*.md or verdict_*.html at the top level of a git worktree of this repo, verdict_*.md, verdict_*.html or layers_inferred_*.yaml in the working directory, or scratch under /tmp (attempted: ${FILE_PATH:-<no path>})" >&2
 exit 2

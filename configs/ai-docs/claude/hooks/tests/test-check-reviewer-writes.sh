@@ -99,7 +99,9 @@ trap 'rm -rf "$repo_root"' EXIT
 git -C "$repo_root" init -q
 mkdir -p "$repo_root/sub/dir" "$repo_root/other"
 non_repo_root="$(mktemp -d)"
-trap 'rm -rf "$repo_root" "$non_repo_root"' EXIT
+worktree_parent="$(mktemp -d)"
+unrelated_repo_root="$(mktemp -d)"
+trap 'rm -rf "$repo_root" "$non_repo_root" "$worktree_parent" "$unrelated_repo_root"' EXIT
 mkdir -p "$non_repo_root/sub"
 
 assert_eq "allows a verdict file at the repo root when the working directory is a subdirectory" \
@@ -122,6 +124,43 @@ assert_eq "blocks a non-verdict file at the repo root when the working directory
 
 assert_eq "blocks a verdict file one level up when the working directory is outside any git repo" \
   "2 no-allow" "$(run_hook "$non_repo_root/verdict_x.md" "$non_repo_root/sub")"
+
+# A quality-gate run reviews a branch checked out in a sibling
+# worktree of the session's repo, and its judge annotates the
+# verdict at that worktree's top level.
+#
+# The worktree sits under its own mktemp dir, whose unresolved
+# /var path checks that the hook compares directories
+# physically.
+git -C "$repo_root" -c user.name=fixture -c user.email=fixture@example.com \
+  -c commit.gpgsign=false commit -q --allow-empty -m "fixture base"
+git -C "$repo_root" worktree add -q "$worktree_parent/sibling"
+mkdir -p "$worktree_parent/sibling/core"
+git -C "$unrelated_repo_root" init -q
+
+assert_eq "allows a verdict file at the top level of a sibling worktree of the working directory's repo" \
+  "0 allow" "$(run_hook "$worktree_parent/sibling/verdict_x.md" "$repo_root")"
+
+assert_eq "allows an html verdict file at the top level of a sibling worktree of the working directory's repo" \
+  "0 allow" "$(run_hook "$worktree_parent/sibling/verdict_x.html" "$repo_root")"
+
+assert_eq "allows a verdict file at the main checkout's top level when the working directory is a linked worktree" \
+  "0 allow" "$(run_hook "$repo_root/verdict_x.md" "$worktree_parent/sibling")"
+
+assert_eq "blocks a verdict file in a subdirectory of a sibling worktree" \
+  "2 no-allow" "$(run_hook "$worktree_parent/sibling/core/verdict_x.md" "$repo_root")"
+
+assert_eq "blocks a sibling-worktree verdict file reached through a parent-directory hop" \
+  "2 no-allow" "$(run_hook "$worktree_parent/sibling/core/../verdict_x.md" "$repo_root")"
+
+assert_eq "blocks a verdict file at the top level of a git repo unrelated to the working directory's repo" \
+  "2 no-allow" "$(run_hook "$unrelated_repo_root/verdict_x.md" "$repo_root")"
+
+assert_eq "blocks a non-verdict file at the top level of a sibling worktree" \
+  "2 no-allow" "$(run_hook "$worktree_parent/sibling/config.md" "$repo_root")"
+
+assert_eq "blocks an inferred layer map at the top level of a sibling worktree" \
+  "2 no-allow" "$(run_hook "$worktree_parent/sibling/layers_inferred_x.yaml" "$repo_root")"
 
 # run_bash- feeds a Bash payload with one command and the
 # session cwd; prints the exit code.
