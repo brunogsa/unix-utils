@@ -104,3 +104,18 @@ def test_should_make_each_record_mark_the_stamp_repo_and_branch_absent_and_carry
     assert record["repo"] is None
     assert record["branch"] is None
     assert record["cwd"] == str(no_repo.resolve())
+
+
+def test_should_keep_the_learning_queue_out_of_git_so_git_status_lists_no_queue_file_after_a_run(
+        repo):
+    (repo / ".gitignore").write_text(LEARNING_STORE_IGNORE_RULE + "\n")
+    git(repo, "add", ".gitignore")
+    git(repo, "commit", "-q", "-m", "ignore the learning store")
+    learning_folder = repo / LEARNING_SUBFOLDER
+
+    runs = [run_script(repo, learning_folder, applied_record(finding_id))
+            for finding_id in ("finding-one", "finding-two")]
+
+    assert [run.returncode for run in runs] == [0, 0], runs[0].stderr + runs[1].stderr
+    assert len(read_queue(learning_folder)) == 2
+    assert git(repo, "status", "--porcelain") == ""
