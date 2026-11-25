@@ -95,6 +95,8 @@ class FakeMachine:
     def offenders(self):
         if self.offenders_value is None:
             raise AssertionError("offenders were read for a verdict that needs none")
+        if isinstance(self.offenders_value, Exception):
+            raise self.offenders_value
         return self.offenders_value
 
 
@@ -438,6 +440,15 @@ def test_is_unknown_naming_the_setting_and_its_1_second_minimum_when_the_cpu_sam
         2,
         0,
     )
+
+
+def test_prints_only_the_unknown_verdict_when_listing_offenders_fails_after_a_one_shot_no_go(headroom):
+    session = Session(headroom)
+    busy = reading(headroom, cpu_free_pct=4.397)
+    machine = session.fake_machine([busy], offenders=ValueError("ps crashed"))
+    status = session.run([], machine)
+    assert (session.out, status) == (['HEADROOM=UNKNOWN reason="unexpected ValueError: ps crashed"'], 2)
+
 
 def test_prints_usage_and_exits_0_for_help(headroom):
     session = Session(headroom)

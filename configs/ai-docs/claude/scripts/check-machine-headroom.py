@@ -538,9 +538,13 @@ def run_wait(*, max_seconds: int, settings: Settings, env: Mapping[str, str], ru
 
 def run_once(*, settings: Settings, runtime: Runtime) -> int:
     check = check_once(machine=runtime.machine, settings=settings)
+
+    # Offenders are listed before the verdict prints, so a
+    # failure there leaves only the UNKNOWN line on stdout.
+    block = render_block(check, runtime.machine.offenders()) if check.status == 1 else ""
     runtime.out(check.verdict_line)
-    if check.status == 1:
-        runtime.err(render_block(check, runtime.machine.offenders()))
+    if block:
+        runtime.err(block)
     return check.status
 
 
