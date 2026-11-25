@@ -49,7 +49,7 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 
    - `TaskGet` each `in_progress` task, for where it stands and its next action.
 
-   - Read each task's `metadata`. The offload carries only the subject, blockers and description, so any metadata a resumed step needs goes into the prompt's in-flight section.
+   - Read each task's `metadata`. The offload carries only the subject, status, blockers and description, so any metadata a resumed step needs goes into the prompt's in-flight section.
 
    - Note every step-shaped skill still mid-run and the step it reached, so the new session can reload it.
 
@@ -94,6 +94,10 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 8. **After the launch, hand over and stop.**
 
    - Tell the user `lateral-session`'s one line about the window closing at once.
+
+   - The user reports the window closed at once: the start failed, and the batch still waits in `reboot-tasklist.md`.
+
+     - Relaunch with the same prompt file, or, if the user would rather stay, run `/import-tasklist --file <your scratchpad>/reboot-tasklist.md` here.
 
    - Stop working the goal in this session. Both sessions share one tree, so a second writer races the first.
 

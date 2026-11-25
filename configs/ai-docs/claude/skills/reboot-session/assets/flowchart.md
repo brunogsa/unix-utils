@@ -48,7 +48,9 @@ def reboot_session():
         return offer("/import-tasklist --file <scratchpad>/reboot-tasklist.md")
 
     # 13 · Step 8 - tell the user the window-closed line, stop working
-    #      the goal here, never read the new window back
+    #      the goal here, never read the new window back; if the user
+    #      reports the window closed at once, relaunch with the same
+    #      prompt or import reboot-tasklist.md here
     return hand_over()
 ```
 
@@ -72,7 +74,7 @@ flowchart TD
   n11["11. Step 7 · lateral-session launch:<br/>this session's CWD, no worktree lines"]:::hook
   n12{"12. Launch exited 0?"}
   n12a(["12a. Tell the user the tasks sit only in<br/>reboot-tasklist.md; offer /import-tasklist --file here"])
-  n13(["13. Step 8 · Tell the user the window-closed line;<br/>stop working the goal; never read the window back"])
+  n13(["13. Step 8 · Tell the user the window-closed line;<br/>stop working the goal; never read the window back.<br/>Window closed at once: relaunch, or import here"])
 
   n1 --> n2 --> n3
   n3 -- no --> n3a
