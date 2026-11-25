@@ -192,18 +192,11 @@ def address_verdicts(arg):
             else:
                 # 14 · Step 4 - one commit per finding still holds inside a
                 #      batched dispatch: the saving is fewer agent spawns,
-                #      not a coarser diff - who commits this one?
-                if f.agent != "refactor":
-                    # 14a · tdd-coder and direct-coder commit their own work
-                    #       under commit-standards, so confirm the SHA exists
-                    #       rather than re-committing - even for a refactor-lens
-                    #       finding that direct-coder took.
-                    f.sha = confirm_commit_exists(result, f)   # 14a
-                else:
-                    # 14b · The refactor agent leaves its change uncommitted
-                    #       by design, so commit it HERE, in this session,
-                    #       where the permission prompt can render.
-                    f.sha = commit(f)                        # 14b
+                #      not a coarser diff - and the dispatched agent commits it.
+                # 14a · tdd-coder, direct-coder and the refactor agent commit
+                #       their own work under commit-standards, so confirm the
+                #       SHA exists rather than re-committing.
+                f.sha = confirm_commit_exists(result, f)       # 14a
 
             # ---- 15/16 · Step 5 - written in place the MOMENT this lens's
             #      dispatch returns, never held back until the last lens
@@ -570,9 +563,8 @@ flowchart TD
   n12["12. Step 4 · Verify the dispatch's result against the<br/>artifacts - the diff, the test run - before trusting<br/>its done. One verify per dispatch, covering every<br/>finding in the batch; a summary describes intent,<br/>only the artifact shows what actually landed"]
   n13{"13. Step 4 · Did this finding's fix land? Scored per<br/>finding, never per lens - a dispatch that landed 6 of<br/>its 9 findings is 6 applied, 3 failed"}
   n13a["13a. Record it as failed, never as done.<br/>No commit, and no [Done] mark"]
-  n14{"14. Step 4 · One commit per finding still holds inside a<br/>batched dispatch - the saving is fewer agent spawns,<br/>not a coarser diff - who commits this one?"}
-  n14a["14a. tdd-coder and direct-coder commit their own work under<br/>commit-standards, so confirm the SHA exists rather than<br/>re-committing - even for a refactor-lens finding direct-coder took"]
-  n14b["14b. The refactor agent leaves its change uncommitted<br/>by design, so commit it HERE, in this session,<br/>where the permission prompt can render"]:::gate
+  n14["14. Step 4 · One commit per finding still holds inside a<br/>batched dispatch - the saving is fewer agent spawns,<br/>not a coarser diff - and the dispatched agent commits it"]
+  n14a["14a. tdd-coder, direct-coder and the refactor agent commit<br/>their own work under commit-standards, so confirm the<br/>SHA exists rather than re-committing"]
 
   n1b["1b. Step 1 · Marked mode: read references/stack-mode.md and<br/>follow it. Read EVERY verdict_quality-gate_*.md (not the<br/>newest per lens) and every verdict_scouts*.md; other verdict files never fire here and<br/>list each file's [AI!] / [AI!: msg] headings, fence-aware since a finding<br/>may quote a heading inside a code fence"]
   n1c{"1c. Step 1 · Is any finding marked [AI!] in any file (quality-gate or scouts)?"}
@@ -718,8 +710,7 @@ flowchart TD
   n12 --> n13
   n13 -->|"no"| n13a --> n15
   n13 -->|"yes"| n14
-  n14 -->|"tdd-coder or direct-coder"| n14a --> n15
-  n14 -->|"refactor agent"| n14b --> n15
+  n14 --> n14a --> n15
   n16 --> n17
   n17 -->|"yes, next finding in this batch"| n13
   n17 -->|"no"| n18

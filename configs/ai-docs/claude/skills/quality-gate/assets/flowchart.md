@@ -362,7 +362,7 @@ flowchart TD
   subgraph delegate["18. Step 6 · Hand the WHOLE apply list to /address-verdicts in ONE invocation - never one call per lens. Applying is NOT this skill's job."]
     direction TB
     n18a["18a. Resolve the repo's test command<br/>(package.json script, Makefile target, its CLAUDE.md)<br/>so the callee has nothing left to guess about"]
-    n18b["18b. Invoke /address-verdicts IN THIS SESSION, never wrapped in a subagent:<br/>it commits the refactor agent's work and permission prompts render only in the main session"]:::skill
+    n18b["18b. Invoke /address-verdicts IN THIS SESSION, never wrapped in a subagent:<br/>permission prompts render only in the main session"]:::skill
     n18c["18c. Pass the apply list as EXPLICIT ids with their verdict file paths,<br/>never a severity floor"]
     n18d["18d. Pass --auto: nobody is standing by, on either mode,<br/>so the AI judge rules an ambiguous finding"]:::gate
     n18e["18e. Pass --test-cmd, so its own inference has nothing left to guess"]

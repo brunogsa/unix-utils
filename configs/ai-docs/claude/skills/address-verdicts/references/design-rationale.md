@@ -4,7 +4,7 @@ Reasoning behind rules `SKILL.md` states in one line. It adds no constraint; ope
 
 ## Why the dispatch cap is ~10 findings
 
-The `refactor` agent's p90 is 85 assistant turns, so 30-50 findings can exhaust it mid-run with nothing committed.
+The `refactor` agent's p90 is 44 assistant turns, so 30-50 findings can exhaust it mid-run, leaving findings unapplied.
 
 ## Why the refactor lens keeps its own agent
 

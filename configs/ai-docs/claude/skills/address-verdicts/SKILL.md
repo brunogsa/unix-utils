@@ -162,9 +162,7 @@ Why the cap, and why code refactor findings keep their own agent: [`references/d
 
 **One commit per finding holds inside a batched dispatch** - say so in every dispatch prompt.
 
-- `tdd-coder` commits its own work under `commit-standards` - confirm each reported SHA exists, never re-commit.
-
-- The `refactor` agent leaves its changes uncommitted by design - commit them here, where the permission prompt renders, still one commit per finding, never one for the lens.
+- `tdd-coder` and the `refactor` agent commit their own work under `commit-standards`, one commit per finding - confirm each reported SHA exists, never re-commit.
 
 - `direct-coder` commits its own work under `commit-standards`, so a `refactor`-lens finding routed to it needs no commit from main.
 
