@@ -2,7 +2,9 @@
 
 A stage is kept when, for every review skill it changes, the
 escape rate is not higher after it than before, and every cap
-of that skill holds. Anything else reverts the stage.
+of that skill holds or was raised by hand in a raise that
+counts. A skill with no direct runs in the backfill is exempt
+from the mandatory-cap rule. Anything else reverts the stage.
 
 judge_stage reads no file, no clock and no GitHub. The report
 builds the per-skill windows and calls it; read_stages is the
