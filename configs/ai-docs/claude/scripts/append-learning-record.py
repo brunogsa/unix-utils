@@ -15,6 +15,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 import learning_store
 
@@ -66,7 +67,7 @@ def parse_arguments():
     return parser.parse_args()
 
 
-def exit_on_bad_input(message):
+def exit_on_bad_input(message) -> NoReturn:
     print(message, file=sys.stderr)
     sys.exit(BAD_INPUT_EXIT_CODE)
 
