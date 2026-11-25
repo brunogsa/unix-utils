@@ -1,6 +1,6 @@
-# Mark grammar and outcome record - shared by the three address skills
+# Mark grammar and outcome record
 
-`address-verdicts`, `address-pr-comments` and `address-ai-comments` read the developer's marks by this one grammar and write the same outcome record. Each skill points here and never restates it.
+`address-verdicts`, `address-pr-comments` and `address-ai-comments` read the developer's marks by this one grammar. They, quality-gate's fix judge and the code-reviewer tail write the same outcome record. Each one points here and never restates it.
 
 ## Mark grammar
 
