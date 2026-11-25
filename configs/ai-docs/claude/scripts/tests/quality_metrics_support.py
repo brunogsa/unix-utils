@@ -271,6 +271,36 @@ def coverage_run_for(repo, tmp_path, **options):
     return CoverageRun(repo, tool_map, **options)
 
 
+# Every repo coverage run in a test needs a stubbed headroom
+# check: the real gate starts through `uv`, which a test's stub
+# uv replaces, and its verdict follows live machine load.
+
+
+def headroom_policy():
+    """A 0.5 s timeout, so a repo tool that never exits times
+    out at once.
+
+    Imports sit inside the function for the same reason as
+    `coverage_records_of`.
+    """
+    from quality_metrics.failures import TimeoutPolicy
+
+    return TimeoutPolicy(timeout_seconds=0.5, headroom_is_go=lambda: True)
+
+
+def generous_policy():
+    """A timeout a stub that exits at once never reaches: it
+    only keeps a slow bash start under load from reading as a
+    timeout.
+
+    Imports sit inside the function for the same reason as
+    `coverage_records_of`.
+    """
+    from quality_metrics.failures import TimeoutPolicy
+
+    return TimeoutPolicy(timeout_seconds=60, headroom_is_go=lambda: True)
+
+
 def install_global_collector(monkeypatch, calls, hits_by_file=None, error=None):
     """Stand in for the global coverage collector of every
     language.
