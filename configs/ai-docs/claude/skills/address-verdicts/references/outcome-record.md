@@ -42,7 +42,7 @@ Each address skill builds one self-contained record per finding once the finding
 - Leave an `address-ai-comments` code-file marker unstripped after a failed append.
   - [Why] The strip comes only after the record exists (`../../address-ai-comments/references/marker-lifecycle.md`, "Order of writes"), so the next run still finds the marker.
 
-- On exit 2 (bad input), report an input error in the skill's own record, not a queue failure.
+- On exit 2 (bad input), report an input error naming the finding in the run's final report, not a queue failure.
   - [Why] Exit 2 means the skill built a bad record, and retrying the queue write cannot fix it.
 
 - Never append a second record, or re-handle the finding, for a finding that already has an outcome line, even after the store deleted its day file.
