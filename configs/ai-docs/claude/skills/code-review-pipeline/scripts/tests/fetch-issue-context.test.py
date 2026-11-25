@@ -470,3 +470,24 @@ def test_intent_step_exits_nonzero_naming_the_ticket_and_the_error_when_a_ref_ti
     assert 2 <= elapsed < 8, elapsed
 
 
+def test_intent_step_treats_a_ticket_with_no_project_epic_or_parent_as_no_failure(tmp_path):
+    tickets = {
+        LINEAR_TICKET: {
+            "tracker": "linear", "text": f"# {LINEAR_TICKET}: Faster checkout\n\nCut a step.", "project": None,
+        },
+        "PAY-9": {"tracker": "jira", "text": "## Jira Card: PAY-9 - Lone card\n\nNo epic here."},
+    }
+    env = _make_intent_stubs(tmp_path, tickets)
+    manifest = {
+        "pr": {"title": "T", "body": "B", "branch": "br"},
+        "tickets": [["linear", LINEAR_TICKET], ["jira", "PAY-9"]],
+        "parents": [],
+    }
+    result, intent_dir = _intent_run(tmp_path, env, manifest)
+    assert result.returncode == 0, result.stderr
+    names = sorted(p.name for p in intent_dir.glob("*.md"))
+    assert f"ticket-{LINEAR_TICKET}.md" in names
+    assert "ticket-PAY-9.md" in names
+    assert not [n for n in names if n.startswith(("project-", "epic-"))]
+
+
