@@ -102,10 +102,12 @@ def cmd_export(file_id, out_path):
 
 def cmd_delete(file_id):
     url = f"https://www.googleapis.com/drive/v3/files/{file_id}"
-    req = urllib.request.Request(url, method="DELETE")
+    body = json.dumps({"trashed": True}).encode("utf-8")
+    req = urllib.request.Request(url, data=body, method="PATCH")
     req.add_header("Authorization", f"Bearer {token()}")
+    req.add_header("Content-Type", "application/json")
     urllib.request.urlopen(req)
-    print(f"deleted {file_id}")
+    print(f"trashed {file_id}")
 
 
 if __name__ == "__main__":
