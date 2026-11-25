@@ -439,13 +439,10 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
   - [Why] Five sessions hit the cap or a silent 45-minute agent, each losing the whole slice's work.
 
 - [Instruction] Treat a turn-cap stop, or a subagent with 16 minutes of no transcript writes from it or its children, as a stall - kill it, re-dispatch smaller.
-  - [Why] "Kill your general-purpose sub-agent, 45min is too long" - the p99 silent gap of a healthy subagent is 10.2 minutes, so waiting past 16 buys only wall-clock.
+  - [Why] A healthy subagent's longest silence is under 10.2 minutes in 99% of runs, so waiting past 16 buys only wall-clock.
 
 - [Instruction] Treat a subagent running past 32 minutes as a soft-limit breach - decide whether to split its scope or treat it as stuck, rather than letting it run on unexamined.
-  - [Why] Half of all subagents finish within 3.3 minutes, so a run past 32 usually means a scope too big or a stall not yet visible.
-
-- [Instruction] Start the `check-stale-subagents.py --watch` command as a background Bash call whenever its hook asks while a subagent runs, and again whenever the watcher exits while agents still run.
-  - [Why] The harness shows a stalled subagent as "running", and only a background command main started can wake main while it waits - a 40-minute stall went unseen without it.
+  - [Why] Half of all subagents finish within 3.3 minutes, so a run past 32 means a scope too big or a stall.
 
 - [Instruction] Render every Agent `description` here as `<title> - <model> <effort>` from the values a skill declares - no parens, no `<agent-type>`, which the UI already prepends.
   - [Why] That dispatch line is all the user sees live, so naming tier and effort lets them audit spawns in real time.
