@@ -11,11 +11,13 @@ Usage:
 """
 
 import importlib
+import fcntl
 import importlib.util
 import json
 import os
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,6 +37,10 @@ LEARNING_SUBFOLDER = (
 CAPTURE_SCRIPT = (SCRIPTS_DIR.parent / "skills" / "usage-audit" / "scripts"
                   / "capture-review-measures.py")
 VERDICT_STAMP = "b7c8d9e"
+
+# Long enough for a script that ignores the lock to have
+# written, since a run's start-up alone takes about 0.1 second.
+LOCK_WAIT_SECONDS = 1.5
 
 
 def load_script_module(path, name):
@@ -182,6 +188,34 @@ def test_should_make_the_queue_hold_every_record_from_both_each_one_whole_when_t
              for line in day_file.read_text().splitlines()]
     assert sorted(json.loads(line)["finding_id"] for line in lines) == sorted(
         finding_id for ids in finding_ids_by_pr.values() for finding_id in ids)
+
+
+def test_should_make_the_script_wait_for_the_lock_on_the_day_file_and_append_its_record_only_after_it_is_released_when_another_writer_holds_the_lock(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+    learning_folder.mkdir()
+    day_file = learning_folder / f"{datetime.now(timezone.utc):%Y-%m-%d}.jsonl"
+    day_file.touch()
+    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(repo.parent)}
+
+    with open(day_file, "ab") as other_writer:
+        fcntl.flock(other_writer, fcntl.LOCK_EX)
+        script = subprocess.Popen(
+            [sys.executable, str(SCRIPT), "--learning-folder",
+             str(learning_folder)],
+            stdin=subprocess.PIPE, cwd=repo, env=env,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        script.stdin.write(json.dumps(applied_record("finding-locked")))
+        script.stdin.close()
+        time.sleep(LOCK_WAIT_SECONDS)
+        waited_for_lock = script.poll() is None
+        record_written_early = day_file.read_text() != ""
+
+    script.communicate(timeout=30)
+    assert waited_for_lock and not record_written_early
+    assert script.returncode == 0
+    assert [record["finding_id"] for record in read_queue(learning_folder)] == [
+        "finding-locked"]
 
 
 def test_should_make_the_learning_queue_still_hold_every_record_that_file_produced_while_its_day_file_is_45_days_old_or_less_if_the_verdict_file_is_deleted_before_the_learning_step_runs(
