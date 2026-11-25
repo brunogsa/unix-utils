@@ -75,7 +75,7 @@ def address_verdicts(arg):
     #     wrong guess silently works the wrong finding.
     for ambiguity in ambiguities(findings, test_cmd):
         if arg.auto:                                       # 8a
-            # 8a1 · The AI judge rules the ambiguity; a skip it writes is final
+            # 8a1 · The AI judge rules the ambiguity APPLIED, SKIPPED or INVALID; a skip it writes is final
             #       until the human deletes its line, whereas a wrong guess
             #       lands a commit nobody asked for.
             #       A missing test command skips only the findings that need
