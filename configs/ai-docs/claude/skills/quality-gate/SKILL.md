@@ -30,7 +30,7 @@ The phases are each §3 leg with its own end, §4.1, §4.2, and §6 with each `/
 ## Usage
 
 ```
-/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--issue <ref>] [--runs <n>] [--auto] [--report-only]
+/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--issue <ref>] [--intent-dir <dir>] [--runs <n>] [--auto] [--report-only]
 ```
 
 - `spec` / `plan` - paths in either order, recognised by their `spec_`/`plan_` filename prefix. Omit either to discover it in CWD.
@@ -40,7 +40,7 @@ The phases are each §3 leg with its own end, §4.1, §4.2, and §6 with each `/
 
 - `--base-ref <ref>` - review from this ref instead of `origin/HEAD` (branch, tag, or SHA).
 
-- `--issue <ref>` and `--runs <n>` - their rules, and the rule for any flag this list does not name, are in [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Extra flags"; read it first.
+- `--issue <ref>`, `--intent-dir <dir>` and `--runs <n>` - their rules, and the rule for any flag this list does not name, are in [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Extra flags"; read it first.
 
 - `--auto` - never prompt: §1 takes its default (auto-solve) unless `--report-only` answers it, and every other question takes its default or stops with an error naming it.
   - Auto-solve means a judge rules each `refactor`, `auto-review`, `metrics` and `scout` finding Fix or Skip, and every Fix applies.
