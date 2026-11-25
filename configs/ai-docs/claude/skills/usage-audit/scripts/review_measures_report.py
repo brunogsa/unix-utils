@@ -64,6 +64,7 @@ sys.path.insert(0, str(review_runs.STORE_SCRIPTS))
 learning_store = importlib.import_module("learning_store")
 skill_caps = importlib.import_module("skill_caps")
 review_baseline = importlib.import_module("review_baseline")
+review_stage_keep_rule = importlib.import_module("review_stage_keep_rule")
 
 CAPTURE_SCRIPT_NAME = "capture-review-measures.py"
 
@@ -116,8 +117,9 @@ Gaps = namedtuple(
         "last_success",
         "baseline",
         "cap_runs",
+        "stages",
     ],
-    defaults=[None, None, None, None, None, None],
+    defaults=[None, None, None, None, None, None, None],
 )
 
 StoreInputs = namedtuple("StoreInputs", ["records", "caps", "pointers", "gaps"])
@@ -381,6 +383,44 @@ def _period_lines(skill, records, run_caps, change_date):
     ]
 
 
+def _skill_window(skill, records, in_period):
+    """The keep rule's SkillWindow for one side of a stage."""
+    runs = _period_runs(records, skill, in_period)
+    linked = [
+        record
+        for record in records
+        if _period_runs([record], skill, in_period)
+    ]
+    ends = _escape_ends(records, skill)
+    escapes = (
+        None if ends is None else sum(in_period(end) for end in ends)
+    )
+    p90 = {}
+    for field, _, _, _ in CAPPED_MEASURES:
+        values = [
+            getattr(run, field)
+            for run in runs
+            if getattr(run, field) is not None
+        ]
+        if values:
+            p90[field] = percentile(values, 90)
+    return review_stage_keep_rule.SkillWindow(escapes, len(linked), p90)
+
+
+def _stage_verdict_line(stage, records, caps):
+    boundary = _utc(stage.ship_date)
+    before = {
+        skill: _skill_window(skill, records, lambda end: end < boundary)
+        for skill in stage.skills
+    }
+    after = {
+        skill: _skill_window(skill, records, lambda end: end >= boundary)
+        for skill in stage.skills
+    }
+    verdict = review_stage_keep_rule.judge_stage(before, after, caps)
+    return f"stage {stage.name} keep verdict: {verdict}"
+
+
 def _without_run_values(runs):
     return [
         run._replace(
@@ -458,6 +498,12 @@ def render_report(
     read of that source failed}, as the capture's
     read_last_success returns it, shown on the "last success"
     line (None for the whole map reads "unavailable").
+
+    Each of gaps.stages (review_stage_keep_rule.Stage values)
+    gets one "stage <name> keep verdict" line: kept or
+    reverted, judged by review_stage_keep_rule over the runs
+    before and after the stage's ship date.
+
     Unlinked runs are counted only, never shown in a PR block
     or a rate; None renders as "unavailable". A record whose
     min_author_date is before oldest_transcript may hold a run
@@ -507,6 +553,8 @@ def render_report(
             lines.extend(
                 _period_lines(skill, records, caps.get(skill, {}), change_date)
             )
+    for stage in gaps.stages or []:
+        lines.append(_stage_verdict_line(stage, records, caps))
     lines.append(_lost_records_line(records, pointers))
     lines.append(
         _count_text("unlinked runs", _length_or_none(gaps.unlinked_runs))

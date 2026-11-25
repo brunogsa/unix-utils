@@ -1,0 +1,63 @@
+"""Review-stage keep rule: judge a shipped stage.
+
+A stage is kept when, for every review skill it changes, the
+escape rate is not higher after it than before, and every cap
+of that skill holds. Anything else reverts the stage.
+
+judge_stage reads no file, no clock and no GitHub. The report
+builds the per-skill windows and calls it.
+
+- Stage: name, ship_date (an ISO day or datetime, read as UTC),
+  skills (the review skills the stage changes).
+- SkillWindow: escapes and prs (reviewed PRs with a run of the
+  skill) in the window, and p90, {capped field: unrounded
+  90th-percentile run value}. None for escapes means the
+  report cannot tell.
+- caps: {skill: {field: cap}}, the renderer's caps shape; a
+  missing key means "no cap".
+
+Comparisons use unrounded values. A value equal to its cap
+holds, since S1 defines a breach as strictly above the cap.
+"""
+
+from collections import namedtuple
+
+KEPT = "kept"
+REVERTED = "reverted"
+
+Stage = namedtuple("Stage", ["name", "ship_date", "skills"])
+
+SkillWindow = namedtuple("SkillWindow", ["escapes", "prs", "p90"])
+
+
+def _escape_rate_not_higher(before, after):
+    """Cross-multiply the rates: no rounding, no division."""
+    if before.prs == 0:
+        # No baseline to compare with: caps alone decide.
+        return True
+    if after.prs == 0 or None in (before.escapes, after.escapes):
+        return False
+    return after.escapes * before.prs <= before.escapes * after.prs
+
+
+def _caps_hold(after, skill_caps):
+    for field, cap in skill_caps.items():
+        p90 = after.p90.get(field)
+        if p90 is None or p90 > cap:
+            return False
+    return True
+
+
+def judge_stage(before, after, caps):
+    """KEPT or REVERTED from per-skill windows and caps.
+
+    before and after map each skill the stage changes to its
+    SkillWindow in the before-month and the after-month.
+    """
+    for skill, after_window in after.items():
+        before_window = before[skill]
+        if not _escape_rate_not_higher(before_window, after_window):
+            return REVERTED
+        if not _caps_hold(after_window, caps.get(skill, {})):
+            return REVERTED
+    return KEPT

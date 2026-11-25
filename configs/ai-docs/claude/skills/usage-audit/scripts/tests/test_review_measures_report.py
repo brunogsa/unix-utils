@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 load_script = __import__("script_loader").load_script
 
 report = load_script("review_measures_report", "review_measures_report.py")
+keep_rule = load_script("review_stage_keep_rule", "review_stage_keep_rule.py")
 
 PR_ID = "pr-3f9a1c"
 MERGED_AT = "2026-03-02T15:00:00Z"
@@ -611,6 +612,46 @@ class StoreReaderTest(unittest.TestCase):
         self.assertIn("escapes 1,", after)
         self.assertIn("developer minutes 12 of 30", after)
         self.assertIn("money unavailable", after)
+
+
+class StageKeepVerdictTest(unittest.TestCase):
+    BEFORE_END = "2026-11-15T12:00:00Z"
+    AFTER_END = "2026-12-10T12:00:00Z"
+    STAGE_CAPS = {
+        "auto-review": {"harness_minutes": 60},
+        "code-review-guide": {"harness_minutes": 60},
+    }
+
+    def _records(self, skill, after_harness_minutes):
+        runs = [
+            (self.BEFORE_END, 40),
+            (self.AFTER_END, after_harness_minutes),
+        ]
+        return [
+            _record(
+                [_run(skill, harness_minutes=minutes, ended_at=ended_at)],
+                pr_id=f"pr-{skill}-{ended_at}",
+                escapes=0,
+                skill_escapes={skill: []},
+            )
+            for ended_at, minutes in runs
+        ]
+
+    def test_should_print_the_keep_verdict_from_the_keep_rule_for_each_shipped_review_stage_when_the_report_runs(self):
+        records = self._records("auto-review", 55) + self._records(
+            "code-review-guide", 70
+        )
+        stages = [
+            keep_rule.Stage("one", CHANGE_DATE, ["auto-review"]),
+            keep_rule.Stage("two", CHANGE_DATE, ["code-review-guide"]),
+        ]
+
+        text = report.render_report(
+            records, self.STAGE_CAPS, gaps=report.Gaps(stages=stages)
+        )
+
+        self.assertIn("stage one keep verdict: kept", text)
+        self.assertIn("stage two keep verdict: reverted", text)
 
 
 if __name__ == "__main__":
