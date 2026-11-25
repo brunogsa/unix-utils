@@ -111,32 +111,26 @@ Return this block as your final message - one `### Cluster N` section per cluste
 ### Cluster 1: <short title> [action: apply]
 - Files: src/auth/login.ts, src/auth/session.ts
 - Threads: PRRT_kwDOAbc123, PRRT_kwDOAbc456
-- Planned change: <one-line synthesis of the `AI!` note's promised fix>
-- Rule: <the general rule behind the note, applied PR-wide>
+- Planned change: <one-line synthesis of the developer's `AI!` mark's promised fix>
+- Rule: <the general rule behind the mark, applied PR-wide>
 - Sites:
   - src/auth/login.ts:44 - `limit(req)` → `limit(req, user)`
   - src/auth/session.ts:118 - read the user from the session, pass it to `limit`
 - Comments:
   - [c12345] (alice) src/auth/login.ts:42 - "the rate limit should also..."
     <url>
-  - [c12389] (yours) src/auth/login.ts:44 - "AI!: <what you wrote>"
+  - [c12389] (yours) src/auth/login.ts:44 - "<what you wrote>"
     <url>
-    Concern: <optional - why the developer's `[AI!]` mark looks wrong, e.g. rate-limit lives in the gateway, not the app>
-  - [c12401] (yours) src/auth/login.ts:60 - "AI?: <what you asked>"
-    <url>
-    Draft answer: <answer to the user's `[AI?]` mark, in English, with path:line evidence>
 
 ### Dropped as already answered
-N. <html_url> - "<first ~60 chars of ME's latest marked note>"
+N. <html_url> - "<first ~60 chars of ME's latest comment>"
 ```
 
 Omit the `Dropped as already answered` section when the gate dropped nothing as already answered.
 
 A comment's own `AI!:`/`AI?:`/`AI:` start sets no kind and makes no `apply` cluster; only the developer's mark in the verdict file does (`../../address-verdicts/references/mark-grammar.md`).
 
-An `[AI?]` mark carries a `Draft answer` - never a GitHub reply, which is composed later.
-
-An `[AI!]` mark that looks wrong or over-reaching carries a `Concern:` naming the evidence, which seeds SKILL.md's step 5 challenge; omit it otherwise.
+The proposal carries no answer and no concern: main composes an `AI?` answer and any `AI!` challenge in SKILL.md's step 5, from the verdict file's marks.
 
 Top-level comments use `(top-level)` in `Files`; self-authored ones are labeled `(yours)`.
 
@@ -146,7 +140,30 @@ Top-level comments use `(top-level)` in `Files`; self-authored ones are labeled 
 
 ### 3h. Write the verdict file
 
-Once 3f has grouped the items 3d kept, write one verdict file of findings, in the finding format `quality-gate` writes, into the current directory.
+Once 3e has kept its items, write one verdict file of findings, in the finding format `quality-gate` writes, into the current directory. The SKILL.md run stops after it, for the developer's marks.
+
+The file is named `verdict_pr-comments_<branch>_<YYYY-MM-DD_HH:MM>.md`, as `/address-verdicts` names every lens file (`../../address-verdicts/references/locate-lens-files.md`): `<branch>` is the PR's head branch with each `/` turned into `-`.
+
+Its first line is `# address-pr-comments: <head branch> vs <base branch> (<OWNER_REPO>#<n>)`, the shape `../../address-verdicts/references/stack-mode.md` reads a file's branch from.
+
+- A re-run for the same PR finds its file with `ls -t verdict_pr-comments_<branch>_*.md`, keeps the files whose first line names `<OWNER_REPO>#<n>`, and takes the newest by modification time.
+  - Why: a branch can host another PR over time, so the PR on the first line decides.
+
+  - Add new findings to that file; never write a second file for the PR.
+
+- Every finding records `Captured through: <createdAt of the newest comment it holds, UTC Z>`.
+
+- Reuse an earlier finding, never convert its thread again, when its `thread_id` or `html_url` is already a source of a finding in the file.
+  - Keep its mark and its outcome line.
+
+  - Why: a re-run after a dead session or a later day must find the developer's marks where they wrote them, and make no second finding for their threads.
+
+- A comment by someone other than `ME`, newer than a reused finding's `Captured through`, becomes a new finding in the same file.
+
+- A reused finding recorded `SKIPPED (user skipped it)` on a thread still unanswered stays as it is: no new finding, no reply.
+  - A mark the developer writes on it reopens it: the new outcome line goes below the earlier one.
+
+  - Its record supersedes the earlier one, per `supersedes` in `../../address-verdicts/references/outcome-record.md`.
 
 - Every unresolved thread, and every top-level comment or review summary 3d kept, lands in exactly one finding.
   - A resolved thread with no signed reply of this skill's lands in one too, as 3d lets it through.

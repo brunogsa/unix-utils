@@ -117,6 +117,12 @@ A finding is pending when its verdict-file outcome line has no traced reply on i
 
 - A finding with a later outcome line (the developer reopened it) is pending for that kind, since the earlier trace names a different kind.
 
+- Hold a finding's reply while its source thread holds a comment by someone other than `ME` newer than the finding's `Captured through` time: re-read the thread right before posting.
+  - A held reply stays pending and is not undeliverable.
+
+  - The next run makes a new finding from that comment (`fetch-cluster-propose.md` 3h), then posts the held reply.
+  - Why: a teammate who commented during the pause must not receive a reply that never saw their comment.
+
 ## Failed and undeliverable replies
 
 - On a 5xx, a 429, a network drop, or a 401 or 403, the reply stays pending and the loop posts the rest.

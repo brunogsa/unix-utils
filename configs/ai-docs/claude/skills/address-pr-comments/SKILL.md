@@ -111,30 +111,55 @@ ME=$(gh api user -q .login)
 
 Both go into the step-3 dispatch prompt - main never fetches comments itself. `ME` powers the `(yours)` label, not a filter.
 
-## Step 3: Fetch, filter, cluster, rank, propose (subagent)
+## Step 3: Fetch, filter, write the verdict file (subagent), pause, then cluster and propose
 
-Dispatch `agent(subAgent=general-purpose, title=Fetch, cluster, and rank PR review comments, model=sonnet, effort=high)` in the background with this prompt, filling in `<n>`, `OWNER_REPO`, `ME`, and the parsed filters:
+Dispatch `agent(subAgent=general-purpose, title=Fetch PR review comments and write the verdict file, model=sonnet, effort=high)` in the background with this prompt, filling in `<n>`, `OWNER_REPO`, `ME`, and the parsed filters:
 
 ```
 Read ~/.claude/skills/address-pr-comments/references/fetch-cluster-propose.md
-and execute it yourself for PR <n> in <OWNER_REPO>, emitting the proposal
-block in the exact format its final section gives. Ignore SKILL.md's other
-steps - they run in the caller's session.
+and execute its 3a-3e and 3h yourself for PR <n> in <OWNER_REPO>, reusing the
+PR's earlier verdict file as 3h says. Ignore SKILL.md's other steps - they
+run in the caller's session.
 
 ME="<ME>". Filters: by=<logins or "none">, in=<paths or "none">.
 
-Mark each comment's is_self = (author == ME); label it (yours) per the
-proposal-block format. If nothing survives the filters, report zero
-matches and stop - don't cluster.
+Mark each comment's is_self = (author == ME). If nothing survives the
+filters, report zero matches and stop - don't write a file.
+
+Return ONLY the verdict file's path and its finding counts (new, reused).
+```
+
+Persist the path to the run-state file. On 1+ candidates, launch `/improve-from-user PR <OWNER_REPO>#<n>` per `~/.claude/skills/improve-from-user/references/lateral-learn.md`, in step 4's message.
+
+### Pause for marks (main, without `--auto-solve`)
+
+Post one chat message naming the verdict file and its finding count, then stop: no cluster, commit, push or reply yet.
+
+- The developer writes marks in that file (`../address-verdicts/references/mark-grammar.md`) and says the marks are in; that message approves every commit, push and reply, with no further prompt.
+  - Why: the developer decides which findings act, and only after marking them.
+
+- A session that dies during the pause loses nothing: a re-run finds the same file (`references/fetch-cluster-propose.md` 3h), keeps its marks and pauses again.
+
+- Under `--auto-solve` there is no pause: the judge marks the findings.
+
+### Marks pass
+
+Once the marks are in, dispatch the same agent in the background:
+
+```
+Read ~/.claude/skills/address-pr-comments/references/fetch-cluster-propose.md
+and execute its 3a-3g, skipping 3h, for PR <n> in <OWNER_REPO> with the same
+ME and filters, reading the developer's marks from the verdict file <path>
+and nothing else for marks.
 
 Return ONLY the proposal block - never the raw fetched JSON.
 ```
 
-On 1+ candidates, launch `/improve-from-user PR <OWNER_REPO>#<n>` per `~/.claude/skills/improve-from-user/references/lateral-learn.md`, in step 4's message.
+Under `--auto-solve` the cluster pass in `references/auto-solve-judge.md` runs 3f-3g in place of this dispatch.
 
 ## Step 4: Create the TaskList (main)
 
-The subagent returns per-cluster data in `references/fetch-cluster-propose.md`'s 3g format - main never relays it raw. Right after it returns, before any chat or edit, create the TaskList so the ledger survives compaction.
+The marks pass returns per-cluster data in `references/fetch-cluster-propose.md`'s 3g format - main never relays it raw. Right after it returns, before any chat or edit, create the TaskList so the ledger survives compaction.
 
 - One parent `[Task]` per cluster, titled with the cluster's short title.
 - Under it, one `[Sub-Step]` per finding the developer marked, with `metadata.mark` = `AI!`, `AI` or `AI?`.
@@ -149,7 +174,9 @@ This step ends only once every marked finding has its sub-step.
 
 ## Step 5: Q&A + debate (main, in chat)
 
-Send one message (the order `address-ai-comments` step 4 uses) that answers **every** finding the developer marked `AI?` first, from its `Draft answer`, then challenges each one marked `AI!` that you disagree with, seeded by its `Concern:`. Tie each item to its `path:line`. List the proposal's `Dropped as already answered` items; one the user names by number or URL is a candidate again.
+Send one message (the order `address-ai-comments` step 4 uses) that answers **every** finding the developer marked `AI?` in the verdict file first, composing each answer from the finding and the code at its `path:line` and writing it into the verdict file (`../address-verdicts/references/mark-grammar.md`), then challenges each one marked `AI!` that you disagree with, naming the evidence.
+
+Tie each item to its `path:line`. List the proposal's `Dropped as already answered` items; one the user names by number or URL is a candidate again.
 
 It also lists every `apply` cluster's Rule and Sites, contested or not, and ends by saying that closing the debate approves every commit, the push and every reply.
 
@@ -248,7 +275,7 @@ If the push is rejected or fails (remote moved), abort and surface it - the comm
 
 Before the first reply, load [`references/reply-patterns.md`](references/reply-patterns.md) - step 6's subagent read never reached main - and reload it if a compaction dropped it.
 
-Replies post after step 8's last push, with no prompt under `--auto-solve` too, and resolve no thread. Each carries a trace naming the outcome kind and the comment it answers, and a finding the developer left unmarked gets none. Posting failures and the pending replies a later run posts: `references/reply-patterns.md`, "Traces" and "Pending replies".
+Replies post after step 8's last push, with no prompt under `--auto-solve` too, and resolve no thread. Each carries a trace naming the outcome kind and the comment it answers, and a finding the developer left unmarked gets none. Posting failures, held replies and the pending replies a later run posts: `references/reply-patterns.md`, "Traces" and "Pending replies".
 
 ### 9b. Optional refactor + auto-review tails (main, when step 1d's toggle is on)
 

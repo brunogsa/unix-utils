@@ -25,7 +25,7 @@ These win over the matching steps of `SKILL.md`:
 
 - Step 5: no debate.
   - Each judge `AI?` posts its `text` as a question to the PR author, in the thread (see "Replies and report").
-  - Each user-marked `AI?` posts its `Draft answer` as its reply.
+  - Each user-marked `AI?` posts its answer from the verdict file as its reply.
   - Each `AI!` is applied with its Planned change, Rule and Sites as proposed.
   - Each `Dropped as already answered` item stays dropped.
 
@@ -80,7 +80,7 @@ Create the run dir with `mktemp -d /tmp/address-pr-comments.XXXXXX` and persist 
 - `<run>/pr.diff` holds the output of `gh pr diff <n>`.
 
 - `<run>/candidates.json` holds a JSON list, one object per inline thread that 3e's filters keep and that is unresolved, or resolved with no comment holding this skill's reply signature.
-  - Either signature counts: the plain one in `reply-patterns.md`, or the auto-solve one under "Replies and report".
+  - Either signature counts: the plain one in `reply-patterns.md`, or the auto-solve one under "Replies and report". So does a `Trace:` line, as `self-ai-gate.md` defines.
   - Leave out a thread whose latest comment is by `ME`.
 
 ```json
@@ -136,14 +136,14 @@ Write only `<run>/judge-rulings.json`, then return one line: `AI!: <count>, AI?:
 
 Read `<run>/items.json`, `<run>/candidates.json` and `<run>/judge-rulings.json`. Then run 3f-3g over the items plus every thread the judge ruled `AI!`:
 
-- Each such ruling counts as a marked note of `ME`'s: a `command` (`AI!`) marker whose message is the ruling's `text`.
+- Each such ruling is the judge's `AI!: <text>` mark on that thread's finding, decided by `ai_judge`, per `../../address-verdicts/references/mark-grammar.md`.
 
-- List it in the proposal as `[judge] (judge) [kind: ...] path:line - "AI!: <text>"`, so main tags it judge-marked.
-  - The note itself is never posted to GitHub.
+- List it in the proposal as `[judge] (judge) path:line - "AI!: <text>"`, so main tags it judge-marked.
+  - The mark itself is never posted to GitHub.
 
 - `none` and `AI?` threads stay out of the proposal; main replies to them.
 
-- Write every `Draft answer` in PT-BR in `reply-patterns.md`'s summary format, since main posts it as is.
+- Write the answer to every developer-marked `AI?` finding in PT-BR in `reply-patterns.md`'s summary format, into the verdict file, since main posts it as is.
 
 ## Replies and report (main)
 
@@ -154,14 +154,19 @@ Step 9 posts one reply per `none` thread, with the inline GraphQL call from `rep
 
 Evidência: <each evidence entry, comma-separated, each as a link>
 
+Trace: <KIND> - re: <html_url of the comment this reply answers>
 _via Claude Code (`address-pr-comments --auto-solve`, juiz automático)_
 ```
 
 Render each evidence entry as `reply-patterns.md` says: a `path:line` becomes a permalink to the PR head commit, a SHA a commit URL, a URL stays.
 
+The trace follows `reply-patterns.md` "Traces": `INVALID` for a `none` ruling with an `Incorreto` case, `SKIPPED` for every other `none`.
+
 Step 9 posts one reply per judge `AI?` thread the same way: `@<ME> <the ruling's text>`, then the signature. `<ME>` is the real login resolved in step 2. The thread stays open, awaiting the user.
 
-A judge-marked cluster's reply ends with that signature too, so the reviewer knows the AI chose the action.
+That question closes no outcome, so it has no kind to trace and carries no `Trace:` line.
+
+A judge-marked cluster's reply ends with that signature too, so the reviewer knows the AI chose the action. Its trace kind is `APPLIED`.
 
 Step 10 tags each judge-marked cluster `(judge)` and adds:
 
