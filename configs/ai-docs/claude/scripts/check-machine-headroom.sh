@@ -52,6 +52,11 @@
 #   HEADROOM=UNKNOWN reason="neither /proc/stat nor sysctl
 #   found; cannot measure CPU or memory"
 
+# On NO-GO, stderr also carries a block for the human: one
+# line per gate with its verdict, each followed by the top 3
+# processes using that resource. GO and UNKNOWN keep stderr
+# empty.
+
 # Settings, all env-overridable:
 # - HEADROOM_MIN_FREE_CPU_PCT: default 16 (free CPU, percent).
 # - HEADROOM_MIN_FREE_MEM_PCT: default 16 (available RAM,
@@ -266,6 +271,133 @@ read_disk_free_mb() {
 }
 
 # ----------------------------------------------------------
+# Offenders: the processes using the most of each resource
+# ----------------------------------------------------------
+
+# top3 - reads "<number><TAB><label>" rows and prints the
+# labels of the 3 largest numbers, joined with ", ".
+#
+# Rows at 0 are skipped, and nothing prints when none remain.
+# The pick runs inside awk so the script needs no `sort`.
+top3() {
+  awk -F '\t' '$1 + 0 > 0 {
+    k = $1 + 0
+    for (i = 1; i <= 3; i++) if (!(i in key) || k > key[i]) break
+    if (i > 3) next
+    for (j = 3; j > i; j--) if ((j - 1) in key) { key[j] = key[j - 1]; lab[j] = lab[j - 1] }
+    key[i] = k
+    lab[i] = $2
+  } END {
+    for (i = 1; i <= 3 && (i in key); i++) printf "%s%s", (i > 1 ? ", " : ""), lab[i]
+    if (1 in key) print ""
+  }'
+}
+
+# ps_offenders - the top 3 rows of `ps -A -o
+# pid=,pcpu=,rss=,comm=` on stdin: by CPU when $1 is cpu, by
+# resident memory otherwise.
+#
+# comm is the last column and may hold spaces, so the name is
+# what follows the third field, cut to its path basename.
+ps_offenders() {
+  awk -v by="$1" '{
+    name = $0
+    sub(/^ *[^ ]+ +[^ ]+ +[^ ]+ +/, "", name)
+    n = split(name, part, "/")
+    name = part[n]
+    if (by == "cpu") printf "%s\t%s (pid %s) %s%%\n", $2, name, $1, $2
+    else printf "%s\t%s (pid %s) %d MB\n", $3, name, $1, $3 / 1024
+  }' | top3
+}
+
+# linux_swap_offenders - the top 3 processes by the VmSwap
+# line of $proc_root/<pid>/status.
+#
+# grep reads every status file in one call and skips files of
+# processes that exit meanwhile, where awk would abort on them.
+linux_swap_offenders() {
+  grep -H -E '^(Name|VmSwap):' "$1"/[0-9]*/status 2>/dev/null | awk '{
+    at = index($0, "/status:")
+    pid = substr($0, 1, at - 1)
+    sub(/.*\//, "", pid)
+    rest = substr($0, at + 8)
+    if (rest ~ /^Name:/) { sub(/^Name:[ \t]*/, "", rest); name[pid] = rest }
+    else { sub(/^VmSwap:[ \t]*/, "", rest); kb[pid] = rest + 0 }
+  } END {
+    for (p in kb) printf "%d\t%s (pid %s) %d MB\n", kb[p], name[p], p, kb[p] / 1024
+  }' | top3
+}
+
+# macos_top_offenders - the top 3 processes by one column of
+# `top -l 1 -stats pid,command,mem,cmprs` rows on stdin: MEM
+# when $1 is mem, CMPRS otherwise.
+#
+# MEM is the footprint Activity Monitor shows; ps RSS misses
+# compressed pages (the Virtualization VM read 450 MB RSS
+# against 4105M MEM on 2026-11-25).
+#
+# macOS exposes no per-process swap, and compressed memory is
+# what it pages out to swap first, so CMPRS stands in for it.
+macos_top_offenders() {
+  awk -v col="$1" '
+    function mb(v,  unit, n) {
+      sub(/[+-]$/, "", v)
+      unit = substr(v, length(v))
+      n = v + 0
+      if (unit == "G") return n * 1024
+      if (unit == "M") return n
+      if (unit == "K") return n / 1024
+      return n / 1048576
+    }
+    header && NF >= 4 {
+      name = $0
+      sub(/^ *[^ ]+ +/, "", name)
+      sub(/ +[^ ]+ +[^ ]+ *$/, "", name)
+      m = mb(col == "mem" ? $(NF - 1) : $NF)
+      printf "%d\t%s (pid %s) %d MB\n", m, name, $1, m
+    }
+    $1 == "PID" { header = 1 }' | top3
+}
+
+# print_no_go_block - the human-readable NO-GO reading on
+# stderr: one line per gate with its verdict, each followed
+# by the top 3 processes using that resource.
+#
+# Offenders are read only here, so a GO run pays nothing.
+# CPU always ranks by ps, since a one-sample `top -l 1` has
+# no interval to measure CPU over.
+print_no_go_block() {
+  local ps_out="" top_out cpu_top="unavailable" mem_top="unavailable" swap_top="unavailable"
+  local mem_label="top" swap_label="top"
+  command -v ps >/dev/null 2>&1 && ps_out="$(ps -A -o pid=,pcpu=,rss=,comm= 2>/dev/null)"
+  [ -n "$ps_out" ] && cpu_top="$(printf '%s\n' "$ps_out" | ps_offenders cpu)"
+  if [ "$platform" = linux ]; then
+    [ -n "$ps_out" ] && mem_top="$(printf '%s\n' "$ps_out" | ps_offenders rss)"
+    swap_top="$(linux_swap_offenders "$(proc_root_path)")"
+  else
+    mem_label="top by footprint"
+    swap_label="top compressed memory (macOS has no per-process swap)"
+    top_out="$(top -l 1 -stats pid,command,mem,cmprs 2>/dev/null)"
+    if [ -n "$top_out" ]; then
+      mem_top="$(printf '%s\n' "$top_out" | macos_top_offenders mem)"
+      swap_top="$(printf '%s\n' "$top_out" | macos_top_offenders cmprs)"
+    fi
+  fi
+
+  {
+    printf 'CPU   %s%% busy, %s%% free (need >= %s%% free) - %s\n' \
+      "$cpu_busy_pct" "$cpu_free_pct" "$HEADROOM_MIN_FREE_CPU_PCT" "$cpu_gate"
+    printf '      top: %s\n' "${cpu_top:-none}"
+    printf 'RAM   %s of %s MB used, %s%% free (need >= %s%% free) - %s\n' \
+      $((mem_total_mb - mem_avail_mb)) "$mem_total_mb" "$mem_free_pct" "$HEADROOM_MIN_FREE_MEM_PCT" "$mem_gate"
+    printf '      %s: %s\n' "$mem_label" "${mem_top:-none}"
+    printf 'Swap  %s of %s MB used (%s%%) - report only\n' "$swap_used_mb" "$swap_total_mb" "$swap_used_pct"
+    printf '      %s: %s\n' "$swap_label" "${swap_top:-none}"
+    printf 'Disk  %s MB free (need >= %s MB) - %s\n' "$disk_free_mb" "$HEADROOM_MIN_FREE_DISK_MB" "$disk_gate"
+  } >&2
+}
+
+# ----------------------------------------------------------
 # Measurement and verdict
 # ----------------------------------------------------------
 
@@ -286,6 +418,7 @@ measure() {
   unknown_reason=""
 
   if [ -f "$proc_root/stat" ]; then
+    platform=linux
     cpu_free_pct="$(linux_cpu_free_pct "$proc_root" "$sample")"
     status=$?
     if [ "$status" -eq 3 ]; then
@@ -304,6 +437,7 @@ measure() {
     mem_avail_mb=$((mem_avail_kb / 1024))
     read -r swap_total_mb swap_used_mb <<<"$(linux_swap_mb "$proc_root")"
   elif command -v sysctl >/dev/null 2>&1; then
+    platform=macos
     cpu_free_pct="$(macos_cpu_free_pct "$sample")" || {
       unknown_reason="top printed no parseable CPU usage line; cannot measure CPU"
       return 1
@@ -330,13 +464,17 @@ measure() {
 }
 
 # check_once - measures every gate once and sets verdict_line
-# (the stdout line) and fail_reason (the NO-GO reason, or "").
+# (the stdout line), fail_reason (the NO-GO reason, or "") and
+# the per-gate words cpu_gate, mem_gate and disk_gate.
 #
 # Returns 0 for GO, 1 for NO-GO, 2 for UNKNOWN.
 check_once() {
   local min_cpu="$HEADROOM_MIN_FREE_CPU_PCT" min_mem="$HEADROOM_MIN_FREE_MEM_PCT"
-  local min_disk="$HEADROOM_MIN_FREE_DISK_MB" cpu_busy_pct mem_free_pct swap_used_pct fields
+  local min_disk="$HEADROOM_MIN_FREE_DISK_MB" fields
   fail_reason=""
+  cpu_gate=GO
+  mem_gate=GO
+  disk_gate=GO
 
   if ! measure; then
     verdict_line="HEADROOM=UNKNOWN reason=\"$unknown_reason\""
@@ -348,12 +486,18 @@ check_once() {
   swap_used_pct="0.0"
   [ "$swap_total_mb" -gt 0 ] && swap_used_pct="$(percent "$swap_used_mb" "$swap_total_mb")"
 
-  at_least "$cpu_free_pct" "$min_cpu" ||
+  if ! at_least "$cpu_free_pct" "$min_cpu"; then
+    cpu_gate=NO-GO
     fail_reason="CPU ${cpu_free_pct}% free, need >= ${min_cpu}%"
-  at_least "$mem_free_pct" "$min_mem" ||
+  fi
+  if ! at_least "$mem_free_pct" "$min_mem"; then
+    mem_gate=NO-GO
     fail_reason="${fail_reason:+$fail_reason; }RAM ${mem_free_pct}% free, need >= ${min_mem}%"
-  at_least "$disk_free_mb" "$min_disk" ||
+  fi
+  if ! at_least "$disk_free_mb" "$min_disk"; then
+    disk_gate=NO-GO
     fail_reason="${fail_reason:+$fail_reason; }disk ${disk_free_mb} MB free, need >= ${min_disk} MB"
+  fi
 
   fields="cpu_busy_pct=$cpu_busy_pct cpu_free_pct=$cpu_free_pct min_cpu_free_pct=$min_cpu"
   fields="$fields mem_total_mb=$mem_total_mb mem_avail_mb=$mem_avail_mb"
@@ -374,6 +518,7 @@ main() {
   check_once
   status=$?
   printf '%s\n' "$verdict_line"
+  [ "$status" -eq 1 ] && print_no_go_block
   exit "$status"
 }
 

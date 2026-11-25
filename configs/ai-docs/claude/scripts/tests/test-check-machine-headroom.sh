@@ -152,8 +152,17 @@ echo "Pages wired down:                             500."'
 write_shared_stub top '
 d="${0%/*}"
 [ -f "$d/top.record" ] && printf "%s\n" "$*" >"$d/top.args"
-[ -f "$d/top-cpu.fixture" ] || exit 1
-while IFS= read -r line; do printf "%s\n" "$line"; done <"$d/top-cpu.fixture"'
+f="$d/top-cpu.fixture"
+case "$*" in *cmprs*) f="$d/top-cmprs.fixture" ;; esac
+[ -f "$f" ] || exit 1
+while IFS= read -r line; do printf "%s\n" "$line"; done <"$f"'
+
+# The ps stub prints ps.fixture verbatim, standing in for
+# `ps -A -o pid=,pcpu=,rss=,comm=`.
+IFS= read -r -d '' ps_stub_body <<'EOF'
+while IFS= read -r line; do printf "%s\n" "$line"; done <"${0%/*}/ps.fixture"
+EOF
+write_shared_stub ps "$ps_stub_body"
 
 # The sleep stub never sleeps. It appends each requested length
 # to sleep.log.
@@ -175,7 +184,8 @@ warm_dir="$(mktemp -d "${TMPDIR:-/tmp}/check-machine-headroom-warm.XXXXXX")"
 printf '1\n' >"$warm_dir/df.fixture"
 printf '1\n1\n' >"$warm_dir/sysctl.fixture"
 printf '1\n1\n1\n1\n' >"$warm_dir/vm_stat.fixture"
-for stub in df sysctl vm_stat top sleep; do
+printf '1 1 1 x\n' >"$warm_dir/ps.fixture"
+for stub in df sysctl vm_stat top sleep ps; do
   ln -sf "$shared_dir/$stub" "$warm_dir/$stub"
   env -i "$warm_dir/$stub" -n hw.pagesize >/dev/null 2>&1
 done
@@ -290,6 +300,40 @@ run_headroom() {
   out="$(env -i PATH="$bindir" HEADROOM_PROC_ROOT="$proc_root" "$@" "$real_bash" "$SCRIPT_UNDER_TEST" 2>/dev/null)"
   status=$?
   printf '%s|%s' "$out" "$status"
+}
+
+# run_headroom_stderr - run_headroom's twin that echoes only
+# the script's stderr, the human-readable block.
+run_headroom_stderr() {
+  local proc_root="$1" bindir="$2"
+  shift 2
+  { env -i PATH="$bindir" HEADROOM_PROC_ROOT="$proc_root" "$@" "$real_bash" "$SCRIPT_UNDER_TEST" >/dev/null; } 2>&1
+}
+
+# write_fake_ps - links the ps stub and gives it four
+# processes: one idle-ish, node, a name with spaces under a
+# path, and mds_stores holding the most RAM.
+write_fake_ps() {
+  local bindir="$1"
+  link_shared_stub "$bindir" ps
+  {
+    printf '  101  12.0  204800 /usr/bin/idle-ish\n'
+    printf '  202 109.0 1048576 /usr/local/bin/node\n'
+    printf '  303  86.4   51200 /System/Library/X Y.app/Contents/MacOS/Xprotect Service\n'
+    printf '  404  48.5 4194304 mds_stores\n'
+  } >"$bindir/ps.fixture"
+}
+
+# write_fake_proc_swap - per-process status files: java swaps
+# 2048 MB, node 512 MB, mds_stores none, and a kernel thread
+# has no VmSwap line at all.
+write_fake_proc_swap() {
+  local proc="$1"
+  mkdir -p "$proc/505" "$proc/202" "$proc/404" "$proc/2"
+  printf 'Name:\tjava\nVmSwap:\t 2097152 kB\n' >"$proc/505/status"
+  printf 'Name:\tnode\nVmSwap:\t  524288 kB\n' >"$proc/202/status"
+  printf 'Name:\tmds_stores\nVmSwap:\t       0 kB\n' >"$proc/404/status"
+  printf 'Name:\tkthreadd\n' >"$proc/2/status"
 }
 
 # stat_mtime - GNU stat first, falling back to BSD stat -
@@ -583,6 +627,84 @@ it_should_report_macos_swap_use_from_sysctl_vm_swapusage() {
   rm -rf "$proc" "$bin"
 }
 
+it_should_print_a_readable_block_with_top_offenders_on_linux_no_go() {
+  local proc bin expected
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_BUSY" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
+  printf 'SwapTotal:      %s kB\nSwapFree:       %s kB\n' "$SWAP_TOTAL_KB" "$SWAP_FREE_KB" >>"$proc/meminfo"
+  write_fake_ps "$bin"
+  write_fake_proc_swap "$proc"
+  expected="$(
+    printf 'CPU   95.6%% busy, 4.4%% free (need >= 16%% free) - NO-GO\n'
+    printf '      top: node (pid 202) 109.0%%, Xprotect Service (pid 303) 86.4%%, mds_stores (pid 404) 48.5%%\n'
+    printf 'RAM   10000 of 16000 MB used, 37.5%% free (need >= 16%% free) - GO\n'
+    printf '      top: mds_stores (pid 404) 4096 MB, node (pid 202) 1024 MB, idle-ish (pid 101) 200 MB\n'
+    printf 'Swap  10356 of 11264 MB used (91.9%%) - report only\n'
+    printf '      top: java (pid 505) 2048 MB, node (pid 202) 512 MB\n'
+    printf 'Disk  20480 MB free (need >= 5120 MB) - GO'
+  )"
+  assert_eq \
+    "CheckMachineHeadroom > NO-GO block > should print each gate's reading and its top 3 processes to stderr on Linux" \
+    "$expected" \
+    "$(run_headroom_stderr "$proc" "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
+# macOS ranks RAM by top's MEM footprint, not ps RSS: on
+# 2026-11-25 ps gave the Virtualization VM 450 MB RSS while
+# top gave it 4105M MEM and 6532M compressed.
+it_should_label_macos_swap_offenders_as_compressed_memory() {
+  local proc bin expected
+  read -r proc bin <<<"$(macos_fixture "4.40" "17179869184" "300000" "50000" "20000" "14000" "1048576")"
+  printf '%s\n' "$MACOS_SWAPUSAGE" >>"$bin/sysctl.fixture"
+  write_fake_ps "$bin"
+  {
+    printf 'Processes: 612 total, 3 running, 609 sleeping, 3121 threads\n'
+    printf '\n'
+    printf 'PID    COMMAND          MEM   CMPRS\n'
+    printf '35404  com.apple.Virtua 4105M 6476M\n'
+    printf '35313  Google Chrome He 409M+ 1715M\n'
+    printf '36753  jumpcloud-agent  96M   2G\n'
+    printf '202    node             743M  85M-\n'
+  } >"$bin/top-cmprs.fixture"
+  expected="$(
+    printf 'CPU   95.6%% busy, 4.4%% free (need >= 16%% free) - NO-GO\n'
+    printf '      top: node (pid 202) 109.0%%, Xprotect Service (pid 303) 86.4%%, mds_stores (pid 404) 48.5%%\n'
+    printf 'RAM   10384 of 16384 MB used, 36.6%% free (need >= 16%% free) - GO\n'
+    printf '      top by footprint: com.apple.Virtua (pid 35404) 4105 MB, node (pid 202) 743 MB, Google Chrome He (pid 35313) 409 MB\n'
+    printf 'Swap  10356 of 11264 MB used (91.9%%) - report only\n'
+    printf '      top compressed memory (macOS has no per-process swap): com.apple.Virtua (pid 35404) 6476 MB, jumpcloud-agent (pid 36753) 2048 MB, Google Chrome He (pid 35313) 1715 MB\n'
+    printf 'Disk  1024 MB free (need >= 5120 MB) - NO-GO'
+  )"
+  assert_eq \
+    "CheckMachineHeadroom > NO-GO block > should rank macOS RAM by top's footprint and swap by compressed memory, labelled so" \
+    "$expected" \
+    "$(run_headroom_stderr "$proc" "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_say_unavailable_and_keep_the_verdict_when_ps_is_missing() {
+  local proc bin err status
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_BUSY" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
+  err="$(run_headroom_stderr "$proc" "$bin")"
+  status=$?
+  assert_eq \
+    "CheckMachineHeadroom > NO-GO block > should print 'top: unavailable' for CPU and RAM, and 'top: none' for swap, when ps is missing and no process swaps" \
+    "$(printf '      top: unavailable\n      top: unavailable\n      top: none')|1" \
+    "$(printf '%s\n' "$err" | grep 'top:')|$status"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_keep_stderr_empty_on_a_go_verdict() {
+  local proc bin
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
+  write_fake_ps "$bin"
+  assert_eq \
+    "CheckMachineHeadroom > NO-GO block > should print nothing to stderr on GO" \
+    "" \
+    "$(run_headroom_stderr "$proc" "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
 it_should_print_exactly_one_stdout_line_for_a_go_verdict() {
   local proc bin out
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
@@ -632,6 +754,10 @@ it_should_flip_to_go_when_min_free_disk_mb_is_overridden_below_the_fixtures_disk
 it_should_go_when_cpu_ram_and_disk_round_to_exactly_their_floors
 it_should_report_linux_swap_use_and_still_go_when_swap_is_nearly_full
 it_should_report_macos_swap_use_from_sysctl_vm_swapusage
+it_should_print_a_readable_block_with_top_offenders_on_linux_no_go
+it_should_label_macos_swap_offenders_as_compressed_memory
+it_should_say_unavailable_and_keep_the_verdict_when_ps_is_missing
+it_should_keep_stderr_empty_on_a_go_verdict
 it_should_print_exactly_one_stdout_line_for_a_go_verdict
 it_should_mutate_nothing_when_run_twice_against_the_same_fixtures
 
