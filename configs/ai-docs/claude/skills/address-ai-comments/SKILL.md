@@ -15,6 +15,8 @@ Sweep `AI?`/`AI!` markers left in code or docs, turn them into tracked work, and
 
 `--auto` asks no question: the AI judge rules held findings, and a setup question with no default stops the run. Rules: [`references/judge-and-auto.md`](references/judge-and-auto.md), read with `marker-lifecycle.md`.
 
+The retired flags `--auto-solve` and `--no-ask` stop the run before any work, with an error naming `--auto`, such as `--no-ask is retired; use --auto`. No file is changed and no reply is posted.
+
 Also triggers on natural phrasing: "raise/gather/check/find/see the AI? / AI! comments I left on `<path>`".
 
 ## Marker semantics

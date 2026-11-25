@@ -5,7 +5,7 @@ Step 3d of the fetch in `fetch-cluster-propose.md`: always applied, before user 
 A candidate item - inline thread, top-level comment, or review-summary body - proceeds only if ALL hold:
 
 - **Not resolved, or resolved with no reply of this skill's.** An inline thread passes when `isResolved == false`, or when it is resolved and no comment holds this skill's reply signature.
-  - That signature is `_via Claude Code (`address-pr-comments`)_`, from `reply-patterns.md`, or its `--auto-solve` form from `auto-solve-judge.md`.
+  - That signature is `_via Claude Code (`address-pr-comments`)_`, from `reply-patterns.md`, or its `--auto` form from `auto-solve-judge.md`.
 
   - A traced reply of this skill's is a comment holding a line `Trace: <KIND> - re: <comment url>` (`reply-patterns.md` "Traces"), and it counts as the signature too.
     - Why: a dictated reply is unsigned but still traced, and the trace is what a later run reads.

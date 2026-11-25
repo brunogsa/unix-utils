@@ -46,9 +46,9 @@ DOCS_PATH = "docs/widgets/caching.md"
 # (skills/address-pr-comments/references/reply-patterns.md).
 SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments`)_"
 
-# The line every --auto-solve reply ends with
+# The line every --auto reply ends with
 # (skills/address-pr-comments/references/auto-solve-judge.md).
-AUTO_SOLVE_SIGNATURE = "_via Claude Code (`address-pr-comments --auto-solve`, juiz automático)_"
+AUTO_SOLVE_SIGNATURE = "_via Claude Code (`address-pr-comments --auto`, juiz automático)_"
 
 
 def _comment(author, body="Should this retry on a timeout?", created_at=BOT_REVIEW_TIME,

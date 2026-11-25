@@ -18,14 +18,14 @@ The run writes every unresolved thread into a verdict file and pauses. The devel
 
 Step 5 only answers `AI?` findings and challenges `AI!` ones, and asks for no approval. After the marks are in, every fork is decided by a rule in the steps, so the run can finish while the user is away.
 
-With `--auto-solve` the user is asked nothing at all: a judge rules the unresolved threads and the resolved ones holding no reply of this skill's, and the flag itself is the approval that the "marks are in" message gives otherwise. The run never resolves a thread, with or without the flag.
+With `--auto` the user is asked nothing at all: a judge rules the unresolved threads and the resolved ones holding no reply of this skill's, and the flag itself is the approval that the "marks are in" message gives otherwise. The run never resolves a thread, with or without the flag.
 
 ## Pseudo-code
 
 Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
 
 ```python
-# 1 · Entry: /address-pr-comments PR# [filters] [--auto-solve]
+# 1 · Entry: /address-pr-comments PR# [filters] [--auto]
 def address_pr_comments(pr, filters, auto_solve):
     state = create(f"{scratchpad_dir}/address-pr-comments_{session_id}_{ts}.json")   # 2
 
@@ -188,7 +188,7 @@ def address_pr_comments(pr, filters, auto_solve):
         if not (open_questions() or open_challenges() or reply.names_a_conclusion):
             break
 
-    # The "marks are in" message (or --auto-solve) approved every commit, the
+    # The "marks are in" message (or --auto) approved every commit, the
     # push and every reply: bypassPermissions means none of them fires a
     # permission prompt.
 
@@ -254,7 +254,7 @@ def address_pr_comments(pr, filters, auto_solve):
             return abort("repo-green gate HALT - surface surviving red")  # 20b1
 
     # 21 · Step 7 - fix verification, ONCE, every run (with and without
-    #      --auto-solve). One fresh general-purpose opus reviewer per cluster that gets
+    #      --auto). One fresh general-purpose opus reviewer per cluster that gets
     #      a reply, parallel, background; each sees only the thread text + URL,
     #      Rule + Sites, commit SHA(s) and planned reply - never the run's reasoning.
     verdicts = dispatch_parallel("general-purpose", model="opus",
@@ -270,7 +270,7 @@ def address_pr_comments(pr, filters, auto_solve):
                 state.rewrite_reply(v.cluster)             # 22a · reply gap only
 
     # 23 · Step 8 - single batch push, no confirmation: step 1b verified the
-    #      branch and the "marks are in" message (or the --auto-solve flag) covered the push.
+    #      branch and the "marks are in" message (or the --auto flag) covered the push.
     git("push")                                            # 23
     if push_rejected_remote_moved():                       # 24
         # 24a · the commits stand; never auto-rebase. The user resolves the
@@ -329,7 +329,7 @@ def address_pr_comments(pr, filters, auto_solve):
     #      text) / open threads link,
     #      plus the repo-green verdict (when it ran) and tails report paths,
     #      and the stack merge-forward outcome per pair.
-    #      Under --auto-solve: judge-marked clusters tagged (judge), plus the
+    #      Under --auto: judge-marked clusters tagged (judge), plus the
     #      judge's ruling counts and the none replies posted. No thread is resolved.
     return print(final_summary())
 ```
@@ -338,9 +338,9 @@ def address_pr_comments(pr, filters, auto_solve):
 
 ```mermaid
 flowchart TD
-  n1(["1. /address-pr-comments PR# [filters] [--auto-solve]"]):::start
+  n1(["1. /address-pr-comments PR# [filters] [--auto]"]):::start
   n2["2. Create run-state file<br/>scratchpad/address-pr-comments_&lt;session_id&gt;_&lt;ts&gt;.json"]:::state
-  n2a{"2a. --auto-solve passed?"}
+  n2a{"2a. --auto passed?"}
   n2a1["2a1. Load references/auto-solve-judge.md; ask nothing<br/>defaults: abort off the PR branch, on a dirty tree,<br/>or when HEAD is not the PR head commit;<br/>no baseline, no repo-green gate, no tails"]:::skill
   n3["3. Step 0: git status --porcelain;<br/>probe lint/test runner markers;<br/>compare PR head branch to current branch;<br/>git worktree list (all read-only)"]
   n4["4. Step 0: AskUserQuestion, 4 per call<br/>(only conditions that hold; a 5th/6th goes in a second call)<br/><br/>- Switch this checkout to the PR branch?<br/>(if not on it and no other worktree holds it)<br/>- Dirty tree -&gt; commit now? (if dirty)<br/>- Green baseline check? (default no)<br/>- Runner pick (if ambiguous/none)<br/>- Repo-green gate after changes? (default no)<br/>- Tails after this batch? (default no)"]:::gate
@@ -366,7 +366,7 @@ flowchart TD
   n8b2["8b2. Abort: fix pre-existing<br/>breakage first"]
   n9["9. Step 1d: read persisted tails answer<br/>(not a pass/fail check; default no)"]:::state
   n10["10. Step 2: Resolve owner/repo<br/>and own gh login"]
-  n10a{"10a. Step 3 &middot; --auto-solve passed?"}
+  n10a{"10a. Step 3 &middot; --auto passed?"}
   n10a1["10a1. mktemp -d /tmp/address-pr-comments.XXXXXX<br/>persist the run dir"]:::state
   n10a2["10a2. Fetch pass: step-3 subagent, foreground<br/>3a-3e, then writes items.json, pr.diff, candidates.json<br/>(inline threads unresolved, or resolved with no signed skill reply,<br/>not last answered by ME, holding no ME marker)"]:::dispatch
   n10a2a{"10a2a. check-auto-solve-fetch-candidates.py<br/>exit 0?"}
@@ -384,12 +384,12 @@ flowchart TD
   n11a["11a. Pause for marks: one chat message naming the verdict file<br/>and its finding count, then stop<br/>developer marks findings and says the marks are in<br/>that message approves every commit, push and reply"]:::gate
   n11b["11b. Marks pass: same agent, background<br/>3a-3g skipping 3h, marks read from the verdict file only<br/><br/>AI! cluster: generalizes the finding into a PR-wide Rule,<br/>sweeps every added line, returns Sites (before -&gt; after previews)<br/>AI? cluster: returns a Draft answer<br/>Lists items dropped as already answered (url + note preview)<br/>Returns only the proposal block"]:::dispatch
   n12{"12. Subagent found zero<br/>candidate comments?"}
-  n12a{"12a. --auto-solve with<br/>a none ruling?"}
+  n12a{"12a. --auto with<br/>a none ruling?"}
   n12a1["12a1. Skip steps 4-8: post the none replies (as 25d1),<br/>then print the step-10 summary"]
   n12a2["12a2. Stop - no candidate comments"]
   n12b["12b. Step 3: launch lateral learn run<br/>/improve-from-user PR &lt;OWNER_REPO&gt;#&lt;n&gt;<br/>same message as step 4, never wait on the window"]:::dispatch
   n13["13. Step 4: Create the TaskList (before any chat or edit)<br/>one parent [Task] per cluster<br/>one [Sub-Step] per marker, metadata.kind = command | question<br/>parent metadata: comment_ids, thread_ids, urls<br/>(an answer-only cluster still gets a [Task])"]:::state
-  n13a{"13a. --auto-solve passed?"}
+  n13a{"13a. --auto passed?"}
   n13a1["13a1. No debate, no Plan subagent:<br/>each user AI? replies with its Draft answer,<br/>each judge AI? posts its question to ME,<br/>each AI! is applied as proposed;<br/>persist cluster order + reply texts as the plan"]:::state
   n14["14. Step 5: ONE chat message<br/>answer EVERY AI? from its Draft answer first,<br/>then challenge each AI! that looks wrong, over-reaching,<br/>or already handled (seeded by its Concern:)<br/>each tied to path:line;<br/>lists every apply cluster's Rule + Sites;<br/>asks for no approval (the marks-are-in message gave it)"]:::gate
   n14a{"14a. Answered an AI? finding<br/>or raised a challenge?"}
@@ -422,7 +422,7 @@ flowchart TD
   n21["21. Step 7 &middot; Fix verification, once: dispatch one general-purpose &middot; opus reviewer<br/>per cluster that gets a reply (parallel, background)<br/>gets only thread text + URL, Rule + Sites, commit SHA(s), planned reply<br/>answers solved / not solved + gap + path:line"]:::dispatch
   n22{"22. Any thread<br/>not solved?"}
   n22a["22a. Main fixes each gap once, never re-verifies<br/>code gap: same agent as step 7, follow-up commit (never amend),<br/>SHA added to the cluster's commit list<br/>reply gap: rewrite reply text in run-state file<br/>a failed fix is reported; its reply says what stays open"]:::state
-  n23["23. Step 8: git push origin &lt;branch&gt; - single batch push<br/>no confirmation (the marks-are-in message, or the --auto-solve flag, covered it)"]
+  n23["23. Step 8: git push origin &lt;branch&gt; - single batch push<br/>no confirmation (the marks-are-in message, or the --auto flag, covered it)"]
   n24{"24. Push rejected<br/>remote moved?"}
   n24a["24a. Abort: surface to user<br/>commits stand, never auto-rebase<br/>user resolves; only the push is re-attempted"]
   n25{"25. Step 9 &middot; More reply targets in<br/>clusters with a planned reply?<br/>(target = one thread_id, top-level, or review-summary)"}
@@ -432,7 +432,7 @@ flowchart TD
   n25b2{"25b2. Retry<br/>succeeded?"}
   n25b3["25b3. Skip reply; cluster's [Task] stays open<br/>list target URL + unposted text in final report"]
   n25c["25c. Cluster's last reply posted, or plan said no reply:<br/>mark its parent [Task] and any open sub-steps done"]:::state
-  n25d{"25d. --auto-solve with<br/>a none ruling?"}
+  n25d{"25d. --auto with<br/>a none ruling?"}
   n25d1["25d1. Post one signed PT-BR reply per none thread<br/>reason + Evidência: path:line / URL / SHA<br/>retry once, then list the failure in the final report"]:::gate
   n26{"26. Step 9b &middot; Tails toggle on<br/>(step 1d)?"}
   n26a["26a. Dispatch code-reviewer tail pair per opt-in-gates.md<br/>2x code-reviewer, parallel, background<br/>BASE_REF = BATCH_BASE_SHA, no spec/plan<br/>report-only (check-reviewer-writes.sh hook enforces it)"]:::dispatch
@@ -442,7 +442,7 @@ flowchart TD
   n26f{"26f. Fix pending on the PR itself or<br/>an earlier pair's child?<br/>(TaskList task on that branch, own scope,<br/>or user said more fixes come)"}
   n26f1["26f1. End the walk there<br/>report later pairs deferred -<br/>fixes pending on &lt;child&gt;"]:::state
   n26e{"26e. Merged, validated and pushed?<br/>per stack-merge-forward.md<br/>child's clean worktree or a temp one<br/>merge --no-edit, never --force / rebase"}:::gate
-  n27["27. Step 10: Print final summary<br/>applied / sites skipped / answered / dropped /<br/>no reply (per plan) / drift commits /<br/>fix verification counts (solved / fixed after review / fix failed) /<br/>reply failures (target URL + unposted text) / open-threads link<br/>+ repo-green verdict (if it ran)<br/>+ tails report paths and top findings (if they ran)<br/>+ stack merged forward: pushed SHA / STOPPED / skipped per pair<br/>--auto-solve: (judge) tags, ruling counts, none replies posted;<br/>no thread is ever resolved"]
+  n27["27. Step 10: Print final summary<br/>applied / sites skipped / answered / dropped /<br/>no reply (per plan) / drift commits /<br/>fix verification counts (solved / fixed after review / fix failed) /<br/>reply failures (target URL + unposted text) / open-threads link<br/>+ repo-green verdict (if it ran)<br/>+ tails report paths and top findings (if they ran)<br/>+ stack merged forward: pushed SHA / STOPPED / skipped per pair<br/>--auto: (judge) tags, ruling counts, none replies posted;<br/>no thread is ever resolved"]
 
   n1 --> n2
   n2 --> n2a

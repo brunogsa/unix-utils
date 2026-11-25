@@ -20,9 +20,10 @@ Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comm
 Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
 
 ```python
-# 1 · Entry: /address-verdicts <which ones> [--no-ask] [--test-cmd <cmd>].
+# 1 · Entry: /address-verdicts <which ones> [--auto] [--test-cmd <cmd>].
 #     A human invokes it, or a skill dispatches it - /quality-gate passes an
-#     explicit finding list plus --no-ask, having already triaged.
+#     explicit finding list plus --auto, having already triaged. The retired
+#     --no-ask and --auto-solve stop the run before any work, naming --auto.
 def address_verdicts(arg):
     # 1a · Step 1 - an empty arg or `marked` selects MARKED MODE: only
     #      findings the human tagged [AI!], across a whole PR tree. Every
@@ -73,8 +74,8 @@ def address_verdicts(arg):
     #     or a test command that would not infer. Never guess past one: a
     #     wrong guess silently works the wrong finding.
     for ambiguity in ambiguities(findings, test_cmd):
-        if arg.no_ask:                                     # 8a
-            # 8a1 · Skipping beats guessing here, because a skip is final
+        if arg.auto:                                       # 8a
+            # 8a1 · The AI judge rules the ambiguity; a skip it writes is final
             #       until the human deletes its line, whereas a wrong guess
             #       lands a commit nobody asked for.
             #       A missing test command skips only the findings that need
@@ -241,7 +242,7 @@ def close_with_report(arg, findings):
     #       the last lens's dispatch returned and step 5 annotated it. Full
     #       output goes to a file in the session scratchpad and the result is read from there.
     #       Red is reported with each failing test and the commit range the
-    #       run covered, never fixed. No test command (--no-ask) reports
+    #       run covered, never fixed. No test command (--auto) reports
     #       "full suite: not run (no test command)" as a failure. Marked mode
     #       skips it: per-branch Validate and the CI watch cover it.
     suite = run_full_suite_once(arg) if not arg.marked else None   # 19a
@@ -538,7 +539,7 @@ def apply_scouts(scouts_files, marked, start_branch):
 
 ```mermaid
 flowchart TD
-  n1(["1. /address-verdicts &lt;which ones&gt;<br/>[--no-ask] [--test-cmd &lt;cmd&gt;]<br/><br/>A human's invocation, or a skill's dispatch -<br/>/quality-gate passes an explicit finding list<br/>plus --no-ask, having already triaged"]):::start
+  n1(["1. /address-verdicts &lt;which ones&gt;<br/>[--auto] [--test-cmd &lt;cmd&gt;]<br/><br/>A human's invocation, or a skill's dispatch -<br/>/quality-gate passes an explicit finding list<br/>plus --auto, having already triaged.<br/>The retired --no-ask or --auto-solve stops the run<br/>before any work, with an error naming --auto"]):::start
   n1a{"1a. Step 1 · Is &lt;which ones&gt; empty or 'marked'?<br/>Yes = MARKED MODE: only findings the human tagged [AI!],<br/>across a whole PR tree, with push. Any other selection<br/>(all, a lens, a severity floor, an explicit list) is the<br/>single-branch, no-push flow from node 2"}
   n2["2. Step 1 · Glob CWD for verdict_refactor_*.md,<br/>verdict_auto-review_*.md, verdict_test-sdd_*.md,<br/>verdict_quality-gate_*.md (a source for all five lenses:<br/>refactor, auto-review, test-sdd, metrics, scout). Several timestamped generations<br/>can exist per lens"]
   n3{"3. Step 1 · Any verdict file at all?"}
@@ -549,8 +550,8 @@ flowchart TD
   n6["6. Step 2 · Match &lt;which ones&gt; in this order: all (the<br/>default when empty), a lens name, a severity floor,<br/>then an explicit list of finding identifiers.<br/>A finding with a SKIPPED ( line in its body is never selected,<br/>by any selection - deleting the line reopens it"]
   n7["7. Step 2 · Resolve the test command, needed to run<br/>RED-then-GREEN in step 4: --test-cmd if given, else<br/>infer from a package.json script, a Makefile target,<br/>or the repo's own CLAUDE.md"]
   n8{"8. Step 2 · Any ambiguity left? An identifier matching<br/>more than one finding, a severity floor the report<br/>never labels, a lens name that looks like a typo,<br/>or a test command that would not infer"}
-  n8a{"8a. Was --no-ask passed?"}
-  n8a1["8a1. Resolve it to SKIPPED (the ambiguity) on that finding<br/>and carry on with the rest. Skipping beats guessing:<br/>a skip is final until the human deletes its line,<br/>where a wrong guess lands a commit nobody asked for.<br/>A missing test command skips only the findings that need<br/>one - refactor-lens findings still apply, since that<br/>agent brings its own green-before-and-after check"]
+  n8a{"8a. Was --auto passed?"}
+  n8a1["8a1. The AI judge rules the ambiguity on that finding:<br/>APPLIED, SKIPPED (why it declined or could not decide)<br/>with evidence below, or INVALID - then carry on with the rest.<br/>A skip is final until the human deletes its line,<br/>where a wrong guess lands a commit nobody asked for.<br/>A missing test command skips only the findings that need<br/>one - refactor-lens findings still apply, since that<br/>agent brings its own green-before-and-after check"]
   n8a2["8a2. Ask ONE question, carrying your recommended reading.<br/>Never guess past an ambiguity - a wrong guess silently<br/>works the wrong finding. The test-command ask bundles<br/>into this one when it already fires, else is asked alone"]:::gate
   n9["9. Step 3 · Group findings by lens. Add to TaskList ONE<br/>[Task] entry per contributing lens - NEVER one per<br/>finding - shaped 'Apply all N &lt;lens&gt; findings', seeded<br/>in the FIXED order test-sdd, auto-review, refactor, metrics, scout<br/>(also step 4's dispatch order - each stage hands the<br/>next a stronger test safety net). First entry<br/>in_progress, every other one pending. A real run<br/>yields 30-50 findings but at most 5 entries. A merged-file<br/>finding joins the entry its heading lens tag names;<br/>none of the five tags is an ambiguity (ask, or SKIPPED (no lens tag))"]:::state
   n10["10. Step 3 · Add to TaskList one closing [Reminder]<br/>entry for step 6's report, so a mid-run compaction<br/>cannot silently skip the wrap-up"]:::state

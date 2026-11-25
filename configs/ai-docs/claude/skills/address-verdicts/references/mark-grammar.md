@@ -19,7 +19,7 @@ A legacy mark is still read: a verdict heading tag `[AI!]` or `[AI! <message>]` 
 
 - A failed apply or judge follows "Runs that produce no outcome" in `outcome-reopening-and-failures.md`.
 
-- Under each skill's no-prompt flag (`--no-ask`, `--auto-solve`), the judge answers an `AI?` the same way and never stops to ask the developer.
+- Under each skill's `--auto` flag, the judge answers an `AI?` the same way and never stops to ask the developer.
 
 ### What each mark leads to
 

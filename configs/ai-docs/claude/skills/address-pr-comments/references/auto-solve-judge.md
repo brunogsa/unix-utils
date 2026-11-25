@@ -1,6 +1,6 @@
 # Auto-solve: a judge marks the threads, the run addresses them
 
-Main loads this file at skill start only under `--auto-solve`, and reloads it after a compaction. The step-3 subagent and the judge read only their prompt's section.
+Main loads this file at skill start only under `--auto`, and reloads it after a compaction. The step-3 subagent and the judge read only their prompt's section.
 
 The flag is the user's approval: no step asks anything. The run never resolves a thread; the user does, after reviewing the replies and commits.
 
@@ -155,7 +155,7 @@ Step 9 posts one reply per `none` thread, with the inline GraphQL call from `rep
 Evidência: <each evidence entry, comma-separated, each as a link>
 
 Trace: <KIND> - re: <html_url of the comment this reply answers>
-_via Claude Code (`address-pr-comments --auto-solve`, juiz automático)_
+_via Claude Code (`address-pr-comments --auto`, juiz automático)_
 ```
 
 Render each evidence entry as `reply-patterns.md` says: a `path:line` becomes a permalink to the PR head commit, a SHA a commit URL, a URL stays.

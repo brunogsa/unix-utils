@@ -6,7 +6,7 @@ description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place
 ## Usage
 
 ```
-/address-verdicts [<which ones>] [--no-ask] [--test-cmd <cmd>]
+/address-verdicts [<which ones>] [--auto] [--test-cmd <cmd>]
 ```
 
 `<which ones>` selects which findings to work. It matches, in this order:
@@ -31,16 +31,25 @@ description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place
 - An explicit list of finding identifiers - numbers, titles, or file:line, as the report names them.
   - A verdict file path inside the list pins that exact generation, instead of §1's newest-per-lens default.
 
-`--no-ask` and `--test-cmd` serve a skill caller with no human standing by; a human invocation ignores both.
+`--auto` and `--test-cmd` serve a caller with no human standing by.
 
-- `--no-ask` - never prompt; an ambiguity §2 would ask about becomes a `SKIPPED` finding, the ambiguity its reason.
+- `--auto` - never prompt; the AI judge rules every finding the developer would otherwise mark, and each ends `APPLIED`, `SKIPPED (<reason>)` or `INVALID`, with the AI judge as decider.
+
+  - A valid finding the judge declines reads `SKIPPED (<why the judge declined it>)` with its evidence below, never `INVALID`.
+
+  - A finding the judge cannot decide reads `SKIPPED (<why the judge could not decide>)` with its evidence below.
+
+  - With an explicit list a caller passed, the judge rules only what would otherwise prompt, an ambiguity §2 would ask about; every other listed finding is applied as listed.
+
+- `--no-ask` and `--auto-solve` are retired: stop before any work, change no file and post no reply, with an error naming `--auto`, such as `--no-ask is retired; use --auto`.
+
 - `--test-cmd <cmd>` - the test command, supplied rather than inferred, so §2 has nothing left to ask about.
 
 ## What this is
 
 This is the only apply step for any `verdict_*.md` (`/refactor`, `/auto-review`, `/test-sdd`, `/quality-gate` and its metrics and scout legs), so the routing, commit, and annotation rules have one home.
 
-`/quality-gate` triages, then calls this skill with that list plus `--no-ask`; a human picks with `<which ones>` and may get §2's clarifying question.
+`/quality-gate` triages, then calls this skill with that list plus `--auto`; a human picks with `<which ones>` and may get §2's clarifying question.
 
 ## 1. Locate the verdict files
 
@@ -74,9 +83,9 @@ A finding with an outcome line and no mark written since is never selected, by a
 
 An auto-review-lens finding also needs a test command, for RED-then-GREEN (§4). Infer it (a `package.json` script, a Makefile target, the repo's CLAUDE.md); ask only when it can't be inferred, bundled into §2's question if one fires.
 
-**Under `--no-ask`, nothing above prompts.** Each ambiguity becomes `SKIPPED (<the ambiguity>)` on that finding; the run continues.
+**Under `--auto`, nothing above prompts.** The AI judge rules each ambiguity instead, and the finding ends as the `--auto` rules in Usage say; the run continues.
 
-A missing test command under `--no-ask` skips only findings that need one - refactor-lens findings still apply, since that agent brings its own green-before-and-after check.
+A missing test command under `--auto` skips only findings that need one - refactor-lens findings still apply, since that agent brings its own green-before-and-after check.
 
 ## 3. Seed the whole TaskList upfront - one entry per lens, never one per finding
 
@@ -86,7 +95,7 @@ Before applying, create one entry per lens that contributed a finding to §2's s
  <id>. [#<returned-id>][Task] Apply all <N> <lens> findings
 ```
 
-A merged-file finding joins the entry its heading tag names (`### 1. [Important][refactor] <title>`: `auto-review`, `refactor`, `test-sdd`, `metrics` or `scout`), never a `quality-gate` entry. A heading with none of the five is an ambiguity: ask, or under `--no-ask` annotate `SKIPPED (no lens tag)`.
+A merged-file finding joins the entry its heading tag names (`### 1. [Important][refactor] <title>`: `auto-review`, `refactor`, `test-sdd`, `metrics` or `scout`), never a `quality-gate` entry. A heading with none of the five is an ambiguity: ask, or under `--auto` the judge rules it and annotates `SKIPPED (no lens tag)` when it cannot place it.
 
 Seed them in this fixed order, §4's dispatch order too: **`test-sdd`, `auto-review`, `refactor`, `metrics`, then `scout`** - each stage hands the next a stronger safety net.
 
@@ -200,7 +209,7 @@ Why two marks, and why lens by lens: [`references/design-rationale.md`](referenc
 Outside marked mode, run the §2 test command once, after §5 annotated the last lens, saving its full output to a file in the session scratchpad and reading the result there. Why: [`references/design-rationale.md`](references/design-rationale.md).
 
 - Red is reported, never fixed: list each failing test and the commit range covered, under its own heading.
-- No test command (§2 under `--no-ask`): report `full suite: not run (no test command)` as a failure, never as clean.
+- No test command (§2 under `--auto`): report `full suite: not run (no test command)` as a failure, never as clean.
 - Marked mode skips it; per-branch Validate and the CI watch cover it.
 
 One line per finding - never a bare id, count, or SHA alone: `<lens>#N (<file>:<lines>) - <one-line recap of what the finding says> → <outcome>`. A merged-file finding reads `quality-gate#N [<lens>] (<file>:<lines>) - ...`, plus its verdict file in marked mode.

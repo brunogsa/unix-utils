@@ -33,7 +33,7 @@ from typing import NoReturn
 MARKER_LINE = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?ai[!?:]", re.IGNORECASE | re.MULTILINE)
 
 # The start shared by both address-pr-comments reply signatures:
-# the plain one in reply-patterns.md and the --auto-solve one in
+# the plain one in reply-patterns.md and the --auto one in
 # auto-solve-judge.md.
 #
 # A signed reply is the only proof that a resolved thread was

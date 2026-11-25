@@ -7,20 +7,22 @@ description: "Address PR review comments in unresolved threads, or resolved ones
 
 ## Usage
 
-`/address-pr-comments <PR#> [filters] [--auto-solve]`
+`/address-pr-comments <PR#> [filters] [--auto]`
 
-**`--auto-solve`:** a judge reads the PR branch's code and rules each thread you did not reply to last (`AI!` act, `none` reply with evidence, `AI?` ask you). It covers unresolved threads, and resolved threads with no reply of this skill's in them.
+**`--auto`:** a judge reads the PR branch's code and rules each thread you did not reply to last (`AI!` act, `none` reply with evidence, `AI?` ask you). It covers unresolved threads, and resolved threads with no reply of this skill's in them.
 
 The run addresses its rulings with no approval and aborts when your checkout is not the PR's head commit. Load [`references/auto-solve-judge.md`](references/auto-solve-judge.md) at skill start; its overrides win.
 
-Under `--auto-solve`, a comment a review run raised wrong gets an `INVALID` record:
+Under `--auto`, a comment a review run raised wrong gets an `INVALID` record:
 
 - When the judge rules it `none` with an `Incorreto` case, main writes `INVALID (<why>)` to the run-state file, with the judge's `evidence` directly below it.
   - Use an Edit or Write call, so the line lands in the run's transcript.
 
-- Without `--auto-solve` no `INVALID` is written: the developer decides, and a declined comment is never invalid.
+- Without `--auto` no `INVALID` is written: the developer decides, and a declined comment is never invalid.
 
 - A comment a human wrote is never marked `INVALID`, written or counted.
+
+The retired flags `--auto-solve` and `--no-ask` stop the run before any work, with an error naming `--auto`, such as `--auto-solve is retired; use --auto`. No file is changed and no reply is posted.
 
 `<PR#>` is required. Filters are freeform; parse semantically. Recognised forms:
 
@@ -50,7 +52,7 @@ Examples: `/address-pr-comments 169`, `/address-pr-comments 169 by alice, bob in
 
 ## Scope
 
-One live PR on the current repo's GitHub remote, self-comments included (labeled `(yours)`). Never resolves threads, requests re-review, dismisses reviews, or touches another PR beyond step 9c's merge of this PR into its child PRs; the user closes threads, `--auto-solve` included.
+One live PR on the current repo's GitHub remote, self-comments included (labeled `(yours)`). Never resolves threads, requests re-review, dismisses reviews, or touches another PR beyond step 9c's merge of this PR into its child PRs; the user closes threads, `--auto` included.
 
 ## Execution (Hybrid)
 
@@ -131,7 +133,7 @@ Return ONLY the verdict file's path and its finding counts (new, reused).
 
 Persist the path to the run-state file. On 1+ candidates, launch `/improve-from-user PR <OWNER_REPO>#<n>` per `~/.claude/skills/improve-from-user/references/lateral-learn.md`, in step 4's message.
 
-### Pause for marks (main, without `--auto-solve`)
+### Pause for marks (main, without `--auto`)
 
 Post one chat message naming the verdict file and its finding count, then stop: no cluster, commit, push or reply yet.
 
@@ -140,7 +142,7 @@ Post one chat message naming the verdict file and its finding count, then stop: 
 
 - A session that dies during the pause loses nothing: a re-run finds the same file (`references/fetch-cluster-propose.md` 3h), keeps its marks and pauses again.
 
-- Under `--auto-solve` there is no pause: the judge marks the findings.
+- Under `--auto` there is no pause: the judge marks the findings.
 
 ### Marks pass
 
@@ -155,7 +157,7 @@ and nothing else for marks.
 Return ONLY the proposal block - never the raw fetched JSON.
 ```
 
-Under `--auto-solve` the cluster pass in `references/auto-solve-judge.md` runs 3f-3g in place of this dispatch.
+Under `--auto` the cluster pass in `references/auto-solve-judge.md` runs 3f-3g in place of this dispatch.
 
 ## Step 4: Create the TaskList (main)
 
@@ -178,7 +180,7 @@ Send one message (the order `address-ai-comments` step 4 uses) that answers **ev
 
 Tie each item to its `path:line`. List the proposal's `Dropped as already answered` items; one the user names by number or URL is a candidate again.
 
-It also lists every `apply` cluster's Rule and Sites, contested or not, and asks for no approval: the "marks are in" message (or the judge under `--auto-solve`) already approved every commit, the push and every reply.
+It also lists every `apply` cluster's Rule and Sites, contested or not, and asks for no approval: the "marks are in" message (or the judge under `--auto`) already approved every commit, the push and every reply.
 
 The user wants to be challenged: a command that looks wrong, over-reaching, or already handled gets named out loud, never quietly queued.
 
@@ -245,11 +247,11 @@ Runs only when step 0's "Repo-green gate after changes?" is on - otherwise go st
 
 Why: fixes were posted that did not solve their thread, and the session that wrote a fix reads it as done, so fresh eyes check it before anything is irreversible.
 
-It runs once, with and without `--auto-solve`. It never loops: no second verification after the fixes, and a failed fix is reported, never retried within the run. A failed fix writes no outcome record and the next run retries it (`../address-verdicts/references/outcome-reopening-and-failures.md`, Runs that produce no outcome).
+It runs once, with and without `--auto`. It never loops: no second verification after the fixes, and a failed fix is reported, never retried within the run. A failed fix writes no outcome record and the next run retries it (`../address-verdicts/references/outcome-reopening-and-failures.md`, Runs that produce no outcome).
 
 1. Dispatch one `agent(subAgent=general-purpose, title=Verify fix for <thread URL>, model=opus)` per cluster that gets a reply, in the background, all in one message.
 
-   That means an `apply` cluster, an answer-only `AI?` cluster, and under `--auto-solve` each judge `none` / `AI?` reply.
+   That means an `apply` cluster, an answer-only `AI?` cluster, and under `--auto` each judge `none` / `AI?` reply.
 
    `general-purpose` carries the `model=opus` override because `agents/code-reviewer.md` lists no `allowedModelOverrides` entry for `opus`; use `code-reviewer` with `model=opus` if that list ever does.
 
@@ -269,7 +271,7 @@ It runs once, with and without `--auto-solve`. It never loops: no second verific
 
 ## Step 8: Batch push (main)
 
-After all `apply` clusters are committed, run a single `git push origin <CUR_BRANCH>` (the branch name written literally) - no confirmation prompt. The "marks are in" message (or `--auto-solve`) covered the push.
+After all `apply` clusters are committed, run a single `git push origin <CUR_BRANCH>` (the branch name written literally) - no confirmation prompt. The "marks are in" message (or `--auto`) covered the push.
 
 If the push is rejected or fails (remote moved), abort and surface it - the commits and records stand, and step 9 posts no reply. Step 10 names the push outcome, and every reply stays pending (`references/reply-patterns.md`, "Pending replies"). Never auto-rebase: the user resolves the divergence manually, then only the push is re-attempted, skipping step 7.
 
@@ -277,7 +279,7 @@ If the push is rejected or fails (remote moved), abort and surface it - the comm
 
 Before the first reply, load [`references/reply-patterns.md`](references/reply-patterns.md) - step 6's subagent read never reached main - and reload it if a compaction dropped it.
 
-Replies post after step 8's last push, with no prompt under `--auto-solve` too, and resolve no thread. Each carries a trace naming the outcome kind and the comment it answers, and a finding the developer left unmarked gets none. Posting failures, held replies and the pending replies a later run posts: `references/reply-patterns.md`, "Traces" and "Pending replies".
+Replies post after step 8's last push, with no prompt under `--auto` too, and resolve no thread. Each carries a trace naming the outcome kind and the comment it answers, and a finding the developer left unmarked gets none. Posting failures, held replies and the pending replies a later run posts: `references/reply-patterns.md`, "Traces" and "Pending replies".
 
 ### 9b. Optional refactor + auto-review tails (main, when step 1d's toggle is on)
 

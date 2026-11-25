@@ -36,7 +36,7 @@ def carries_ai_mark(comment):
     appends, whoever posted it.
 
     The signature is matched up to its skill name, so the plain
-    form and the --auto-solve form both match."""
+    form and the --auto form both match."""
     body = nfc_body(comment)
     return any(mark in body for mark in AI_MARKS)
 

@@ -24,7 +24,7 @@ Main dispatches the read-only inspector before the leg, never the leg itself.
 
 A subagent never asks the human. The leg returns each tooling problem as an `ask` record (`tooling_ask` in `quality_metrics/failures.py`): the `tool`, its `metric`, the `reason`, and `choices` of `fix now` and `defer`. A missing or crashed global tool and a changed code file whose language has no declaration entry both arrive this way.
 
-Every mode works the same way, whether or not a human is present (a `--report-only` or `--auto-solve` flag, or a non-cli `CLAUDE_CODE_ENTRYPOINT`): main never asks fix-or-defer. It finds the cause, fixes the tool (or dispatches the fix), then re-runs or re-dispatches the leg.
+Every mode works the same way, whether or not a human is present (a `--report-only` or `--auto` flag, or a non-cli `CLAUDE_CODE_ENTRYPOINT`): main never asks fix-or-defer. It finds the cause, fixes the tool (or dispatches the fix), then re-runs or re-dispatches the leg.
 - The leg resumes only after the fixed tool runs, and the metric then reports its measured value.
 
 - A fix that fails is investigated again, never turned into a question.

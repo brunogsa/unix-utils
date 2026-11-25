@@ -2,7 +2,7 @@
 
 Step 9c loads this file. Main runs every step here, since subagents can't create tasks, commit or push.
 
-It never asks: the developer's "marks are in" message (or the `--auto-solve` flag) approved the merges and pushes along with this PR's own push.
+It never asks: the developer's "marks are in" message (or the `--auto` flag) approved the merges and pushes along with this PR's own push.
 
 ## Detect
 
