@@ -59,7 +59,7 @@ Each address skill builds one self-contained record per finding once its outcome
 - When the developer gives no severity and the reviewer rated it, record the reviewer's severity with source `reviewer`.
   - [Why] The source tells a reader the rating was not the developer's call.
 
-  - [Example] Finding `### 2. [Recommended][correctness] Unbounded retry` marked `AI!:` with no severity records severity `Recommended`, source `reviewer`.
+  - [Example] Finding `### 2. 🟡 [Recommended][correctness] Unbounded retry` marked `AI!:` with no severity records severity `Recommended`, source `reviewer`.
 
 - When neither gave a severity, assume `Important`, `Recommended` or `Nit` from the severity definitions and record source `assumed`.
   - [Why] An unranked record is useless, and the source keeps a guess apart from a person's rating.

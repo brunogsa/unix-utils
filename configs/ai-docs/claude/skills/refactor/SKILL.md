@@ -138,15 +138,15 @@ Subagent return messages are capped and **WILL truncate long lists** -- the user
 
 #### Per-finding schema (inside `$VERDICT_PATH`)
 
-Each finding's heading stamps severity right after the number: `### N. [SEVERITY] <title>`.
+Each finding's heading stamps severity right after the number, with its farol before it: `### N. 🟡 [Recommended] <title>`.
 
-When the finding is also `mechanical`, `[LINTER GAP]` follows the severity tag: `### N. [SEVERITY][LINTER GAP] <title>`.
+When the finding is also `mechanical`, `[LINTER GAP]` follows the severity tag: `### N. 🟡 [Recommended][LINTER GAP] <title>`.
 
 `/address-verdicts` prepends its own `[Done]` in front of both once it applies the finding -- its own §5 rule places `[Done]` right after the number, before any severity tag.
 
-The resulting order, top to bottom: `[Done]` (if applied), then `[SEVERITY]`, then `[LINTER GAP]` (if mechanical), then the title -- e.g. `### 5. [Done][Important][LINTER GAP] <title>`.
+The resulting order, top to bottom: `[Done]` (if applied), then the farol and severity tag, then `[LINTER GAP]` (if mechanical), then the title -- e.g. `### 5. [Done]🔴 [Important][LINTER GAP] <title>`.
 
-The title is the `` `path:start_line-line` `` anchor, same as auto-review: `### N. [SEVERITY] \`path:start_line-line\``.
+The title is the `` `path:start_line-line` `` anchor, same as auto-review: `### N. 🟡 [Recommended] \`path:start_line-line\``.
 
 The body follows `~/.claude/skills/code-review-pipeline/references/local-review-template.md` exactly - bold priority tag, one-sentence summary, **Suggestion**, **Trade-off of not doing it** - so point at its worked example rather than re-deriving the shape.
 

@@ -11,7 +11,7 @@ description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place
 
 `<which ones>` selects which findings to work. It matches, in this order:
 
-- Empty, or `marked` - **marked mode**: every finding whose heading the human tagged `[AI!]` (`### 3. [AI!][Recommended][refactor] ...`), across every `verdict_quality-gate_*.md` and `verdict_scouts*.md`.
+- Empty, or `marked` - **marked mode**: every finding whose heading the human tagged `[AI!]` (`### 3. [AI!]🟡 [Recommended][refactor] ...`), across every `verdict_quality-gate_*.md` and `verdict_scouts*.md`.
   - `[AI!: <message>]` in the same slot selects the finding too, and its message is the human's instruction for the fix (§4).
 
   - The colon is optional: `[AI! <message>]` works the same.
@@ -93,7 +93,7 @@ Before applying, create one entry per lens that contributed a finding to §2's s
  <id>. [#<returned-id>][Task] Apply all <N> <lens> findings
 ```
 
-A merged-file finding joins the entry its heading tag names (`### 1. [Important][refactor] <title>`: `auto-review`, `refactor`, `test-sdd`, `metrics` or `scout`), never a `quality-gate` entry. A heading with none of the five is an ambiguity: ask, or under `--auto` the judge rules it and annotates `SKIPPED (no lens tag)` when it cannot place it.
+A merged-file finding joins the entry its heading tag names (`### 1. 🔴 [Important][refactor] <title>`: `auto-review`, `refactor`, `test-sdd`, `metrics` or `scout`), never a `quality-gate` entry. A heading with none of the five is an ambiguity: ask, or under `--auto` the judge rules it and annotates `SKIPPED (no lens tag)` when it cannot place it.
 
 Seed them in this fixed order, §4's dispatch order too: **`test-sdd`, `auto-review`, `refactor`, `metrics`, then `scout`** - each stage hands the next a stronger safety net.
 
@@ -175,7 +175,7 @@ Verify each subagent's result against the artifacts (diff, test run) before trus
 
 Write all of that lens's outcomes in place, next to each finding - never held back until the last lens finishes. Two marks per finding, doing different jobs:
 
-- **In the finding's heading**, a `[Done]` prefix right after the number, before the severity and lens tags: `### 1. [Done][Important][refactor] <title>` - the `plan-status-markers` convention.
+- **In the finding's heading**, a `[Done]` prefix right after the number, before the severity and lens tags: `### 1. [Done]🔴 [Important][refactor] <title>` - the `plan-status-markers` convention.
 
 - **In the finding's body**, the outcome and evidence, blank-line separated:
   - `APPLIED (<sha>)` - the fix commit's SHA, pairs with a `[Done]` heading.
@@ -186,7 +186,7 @@ The mark forms (`AI!`, `AI`, `AI?`), and the outcome each leads to and its decid
 
 **An `[AI!]` tag is the human's selection mark, in the same slot `[Done]` takes.**
 
-- Applied: replace `[AI!]` with `[Done]` (`### 3. [Done][Recommended][refactor] ...`), never stack both.
+- Applied: replace `[AI!]` with `[Done]` (`### 3. [Done]🟡 [Recommended][refactor] ...`), never stack both.
   - For `[AI!: <message>]` or `[AI! <message>]`, keep the message in the body line: `APPLIED (<sha>) - per the note: <message>`.
 
 - Failed (apply broke; no body line): keep the tag, message included, so the next marked run retries it; the human deletes the tag to drop it.

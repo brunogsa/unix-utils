@@ -182,7 +182,7 @@ Tasks opted out via `**DECISION:** Skip planned-test check`: <ids with reasons, 
 
 ## Findings
 
-### 1. [Recommended] Missing planned test - task <N>: "<planned title>"
+### 1. 🟡 [Recommended] Missing planned test - task <N>: "<planned title>"
 
 - **Task:** <N> - <task heading title> <status marker, or "no status marker">
 
@@ -194,7 +194,7 @@ Tasks opted out via `**DECISION:** Skip planned-test check`: <ids with reasons, 
 
 - **Why it is a miss:** why the nearest match does not cover the planned title
 
-### 2. [Nit] Unplanned tests added by the branch
+### 2. 🟢 [Nit] Unplanned tests added by the branch
 
 - `path:line` - gate: <changed-line coverage | CRAP | entangled-test split | gate unknown>
 
@@ -216,9 +216,9 @@ Rules the schema depends on:
 
 - Findings are numbered from `1`, sequentially, with the number in the heading.
 
-- Keep that exact heading shape - `### N. [SEVERITY] <title>`.
+- Keep that exact heading shape - `### N. 🟡 [Recommended] <title>`, with the farol of the finding's own severity.
 
-  `/quality-gate`'s apply step stamps `[Done]` right after the number, giving `### 1. [Done][Recommended] …`. This follows the same prefix-after-the-number convention `plan-status-markers` defines for plan headings.
+  `/quality-gate`'s apply step stamps `[Done]` right after the number, giving `### 1. [Done]🟡 [Recommended] …`. This follows the same prefix-after-the-number convention `plan-status-markers` defines for plan headings.
 
 - **Zero findings of either kind** → write the file anyway, with a `## Findings` section reading `None - every planned test is present.`
 

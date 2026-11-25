@@ -114,7 +114,9 @@ The reviewer loads `code-standards` and `test-standards` via the Skill tool and 
 - metric gaming in metrics fixes (the metrics-lens judgments),
 - test quality in `test-sdd` commits.
 
-It writes `<RUN_DIR>/fix-review_<ts>.md` under `## Fix review (<n>)`, with headings `### N. [SEV][auto-review|refactor] <title>` numbered from M+1 and four-part bodies as [`merge-review-verdicts.md`](merge-review-verdicts.md) defines. Use `auto-review` when behavior changed and `refactor` when only structure changed. Never `test-sdd`, and never an untagged heading: `get-test-sdd-dispatch-list.py` reads an untagged heading as `test-sdd`.
+It writes `<RUN_DIR>/fix-review_<ts>.md` under `## Fix review (<n>)`, with headings `### N. 🟡 [Recommended][auto-review] <title>` numbered from M+1 and four-part bodies as [`merge-review-verdicts.md`](merge-review-verdicts.md) defines, with the farol and tag of the finding's own severity.
+
+Use `auto-review` when behavior changed and `refactor` when only structure changed. Never `test-sdd`, and never an untagged heading: `get-test-sdd-dispatch-list.py` reads an untagged heading as `test-sdd`.
 
 Main then checks that `check-finding-bodies.py` exits 0 on that file and that §4.1's lens-tag awk prints 0 on it. Then it appends:
 

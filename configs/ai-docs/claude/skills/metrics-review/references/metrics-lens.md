@@ -136,7 +136,7 @@ Write `<RUN_DIR>/metrics-judge_<timestamp>.md`. Rule each rendered `**Record**:`
 A finding: the heading the merge routes on, then a line citing each key it rules:
 
 ```
-### N. [SEVERITY][metrics] <title>
+### N. 🟡 [Recommended][metrics] <title>
 **Record**: `<key>`, `<key>`
 ```
 
@@ -144,7 +144,7 @@ Its body holds the four parts `~/.claude/skills/code-review-pipeline/scripts/che
 
 A dismissal is one line under `## Dismissed records`: ``- `<key>`: <reason>``.
 
-When main passes in a repo-harness observation after a `setup ask`, write it as one more finding, headed `### N. [<SEVERITY>][metrics][Harness] <title>`.
+When main passes in a repo-harness observation after a `setup ask`, write it as one more finding, headed `### N. 🟡 [Recommended][metrics][Harness] <title>`.
 - Its body holds the same four parts, quotes the destructive or missing setup step with its `path:line`, and names the repo-side fix.
 - It cites no `**Record**:` key, or only keys present in this run's report.
   - [Why] The checker below fails on a key not in the report, and the re-run's report replaces the first run's red-build record.

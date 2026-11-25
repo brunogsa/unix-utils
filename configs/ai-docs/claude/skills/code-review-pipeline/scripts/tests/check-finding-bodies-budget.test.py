@@ -17,6 +17,7 @@ from finding_bodies_support import (
     EN_SUGGESTION,
     IMPORTANT_CAP,
     NON_IMPORTANT_CAP,
+    SEVERITY_FAROL,
     assert_passes,
     check_text,
     make_body,
@@ -33,12 +34,12 @@ class TestLengthBudget:
     @pytest.mark.parametrize("ordinal", ["Recommended", "Nit"])
     def test_non_important_body_at_512_chars_passes(self, tmp_path, ordinal):
         body = padded_body(NON_IMPORTANT_CAP, ordinal)
-        finding = make_finding(prefix=f"[{ordinal}]", body=body)
+        finding = make_finding(prefix=f"{SEVERITY_FAROL[ordinal]} [{ordinal}]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
     def test_non_important_body_at_513_chars_is_flagged_with_measure_and_cap(self, tmp_path):
         body = padded_body(NON_IMPORTANT_CAP + 1, "Recommended")
-        path = write_file(tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=body)))
+        path = write_file(tmp_path, make_verdict(make_finding(prefix="🟡 [Recommended]", body=body)))
         lines = violations_of(run_script(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 1: ")
@@ -78,14 +79,14 @@ class TestLengthBudget:
         code_lines = "\n".join(f"+    fee_{n} = total * rate / 100" for n in range(40))
         suggestion = f"```diff\n{code_lines}\n```"
         body = make_body(tag="Recommended", suggestion_text=suggestion)
-        finding = make_finding(prefix="[Recommended]", body=body)
+        finding = make_finding(prefix="🟡 [Recommended]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
 
 class TestFindingBoundaries:
     def test_horizontal_rule_ends_the_finding_so_text_after_it_is_not_charged(self, tmp_path):
         appendix = "Appendix. " * 80
-        finding = make_finding(prefix="[Recommended]", body=make_body(tag="Recommended"))
+        finding = make_finding(prefix="🟡 [Recommended]", body=make_body(tag="Recommended"))
         text = make_verdict(finding)
         assert_passes(check_text(tmp_path, f"{text}\n---\n\n{appendix}\n"))
 
@@ -93,7 +94,7 @@ class TestFindingBoundaries:
         self, tmp_path,
     ):
         appendix = "Appendix. " * 80
-        finding = make_finding(prefix="[Recommended]", body=make_body(tag="Recommended"))
+        finding = make_finding(prefix="🟡 [Recommended]", body=make_body(tag="Recommended"))
         text = make_verdict(finding)
         assert_passes(check_text(tmp_path, f"{text}\n## Counts\n\n{appendix}\n"))
 
@@ -174,10 +175,10 @@ class TestQualityGateJudgeRuling:
     ):
         at_cap = padded_body(NON_IMPORTANT_CAP, "Recommended")
         assert_passes(check_text(
-            tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=self._judged(at_cap)))))
+            tmp_path, make_verdict(make_finding(prefix="🟡 [Recommended]", body=self._judged(at_cap)))))
         over_cap = padded_body(NON_IMPORTANT_CAP + 1, "Recommended")
         lines = violations_of(check_text(
-            tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=self._judged(over_cap)))))
+            tmp_path, make_verdict(make_finding(prefix="🟡 [Recommended]", body=self._judged(over_cap)))))
         assert len(lines) == 1
         assert "513" in lines[0] and "512" in lines[0]
 
@@ -185,7 +186,7 @@ class TestQualityGateJudgeRuling:
         at_cap = padded_body(NON_IMPORTANT_CAP, "Recommended")
         body = f"{at_cap}\n\nSee the **Standards check**: Fix label below."
         lines = violations_of(check_text(
-            tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=body))))
+            tmp_path, make_verdict(make_finding(prefix="🟡 [Recommended]", body=body))))
         assert len(lines) == 1
         assert "512" in lines[0]
 
@@ -197,7 +198,7 @@ class TestTestSddLensExemption:
     )
 
     def _unplanned_finding(self):
-        heading = "[Nit][test-sdd] Unplanned tests added by the branch"
+        heading = "🟢 [Nit][test-sdd] Unplanned tests added by the branch"
         return f"### 1. {heading}\n\n{self.UNPLANNED_BULLETS}\n"
 
     def _auto_review_finding(self, is_suggestion_present):
@@ -205,7 +206,7 @@ class TestTestSddLensExemption:
             tag="Recommended",
             suggestion_label=EN_SUGGESTION if is_suggestion_present else None,
         )
-        return f"### 2. [Recommended][auto-review] Fee rate unit\n\n{body}\n"
+        return f"### 2. 🟡 [Recommended][auto-review] Fee rate unit\n\n{body}\n"
 
     def test_test_sdd_finding_is_skipped_while_a_same_file_auto_review_finding_is_checked(
         self, tmp_path,
@@ -221,6 +222,6 @@ class TestTestSddLensExemption:
         assert_passes(check_text(tmp_path, fixed))
 
     def test_finding_whose_title_merely_mentions_test_sdd_is_still_checked(self, tmp_path):
-        finding = "### 1. [Nit] Rename the test-sdd helper\n\n- no layout here\n"
+        finding = "### 1. 🟢 [Nit] Rename the test-sdd helper\n\n- no layout here\n"
         lines = violations_of(check_text(tmp_path, "# Merged\n\n" + finding))
         assert all("finding 1:" in line for line in lines)

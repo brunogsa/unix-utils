@@ -64,7 +64,7 @@ def test_sdd(arg):
         unplanned = drop_reworded_planned_titles(unplanned)
 
     # 14 · Step 6 - the reviewer writes the COMPLETE report to VERDICT_PATH:
-    #      summary table, N/A list, opt-out list, one "### N. [Recommended]" per missing title,
+    #      summary table, N/A list, opt-out list, one "### N. 🟡 [Recommended]" per missing title,
     #      and one "[Nit] Unplanned tests added by the branch" listing every unplanned test.
     reviewer.write(verdict_path)
 
@@ -113,7 +113,7 @@ flowchart TD
   n13c["13c. Exit 2 · record the failure;<br/>mark the whole run inconclusive"]
   n13d["13d. Otherwise · drop reworded planned titles<br/>(semantic pass), one-line design per remaining test"]
 
-  n14["14. Step 6 · Reviewer writes the COMPLETE report<br/>to VERDICT_PATH: summary table, N/A list,<br/>opt-out list, one ### N. [Recommended] finding<br/>per missing title, one [Nit] Unplanned tests<br/>added by the branch finding"]:::state
+  n14["14. Step 6 · Reviewer writes the COMPLETE report<br/>to VERDICT_PATH: summary table, N/A list,<br/>opt-out list, one ### N. 🟡 [Recommended] finding<br/>per missing title, one [Nit] Unplanned tests<br/>added by the branch finding"]:::state
   n15{"15. Step 7 · VERDICT_PATH present and non-empty?"}
   n15a["15a. Re-dispatch the reviewer once;<br/>never report from the truncated return"]:::dispatch
   n16["16. Step 7 · Read VERDICT_PATH end-to-end,<br/>then print the plan, the checked ids,<br/>found/missing/unplanned counts, one line per finding"]

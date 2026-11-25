@@ -16,7 +16,7 @@ Main dispatches the read-only inspector before the leg, never the leg itself.
 - A tool it reports that no detector matches becomes a detector edit in `quality-metrics-detectors.yaml`, which main commits in the global config repo.
   - Main never edits `quality-metrics.yaml`: opt-outs and limits stay proposals the human rules on.
 
-- Write each committed detector edit to `<RUN_DIR>/detector-edits.md` as a four-part finding the merge agent takes as a source: `### N. [Done][<SEV>][metrics] <title>`, naming the commit SHA.
+- Write each committed detector edit to `<RUN_DIR>/detector-edits.md` as a four-part finding the merge agent takes as a source: `### N. [Done]🟡 [Recommended][metrics] <title>`, naming the commit SHA.
 
 - Give the leg the checked report in its prompt, so its judge findings can cite it.
 

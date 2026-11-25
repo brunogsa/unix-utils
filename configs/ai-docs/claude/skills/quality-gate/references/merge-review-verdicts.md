@@ -20,16 +20,16 @@ Write the file in the layout of [`local-review-template.md`](../../code-review-p
 - One numbered list, `### k+1.`, `### k+2.`, ... in that order, ordered by severity as that template orders it. With `k` = 0 it starts at `### 1.`.
 
 - Every finding heading carries exactly one lens tag right after the severity ordinal:
-  - `### N. [Important][auto-review] <title>`
-  - `### N. [Nit][refactor] <title>`
-  - `### N. [Recommended][test-sdd] <title>`
-  - `### N. [Recommended][metrics] <title>`
-  - `### N. [Recommended][scout] <title>`
+  - `### N. 🔴 [Important][auto-review] <title>`
+  - `### N. 🟢 [Nit][refactor] <title>`
+  - `### N. 🟡 [Recommended][test-sdd] <title>`
+  - `### N. 🟡 [Recommended][metrics] <title>`
+  - `### N. 🟡 [Recommended][scout] <title>`
   - Reason: `/address-verdicts` routes on this tag, so a heading with no tag, or two, is a defect.
 
 - A `test-sdd` finding is copied verbatim with `[test-sdd]` inserted right after its severity tag. Keep its title word for word: `get-test-sdd-dispatch-list.py` keys on it.
 
-- A metrics judge finding is copied verbatim; its heading already reads `[SEV][metrics]`, and its `**Record**:` line stays word for word.
+- A metrics judge finding is copied verbatim; its heading already reads `🟡 [Recommended][metrics]`, or the farol and tag of its own severity, and its `**Record**:` line stays word for word.
 
 - Never copy the judge file's `## Dismissed records` section: `/quality-gate` §7 reports its count and the judge file path.
   - Reason: the human reads the merged file for findings, and a dismissal is a record the judge ruled no finding.
@@ -39,9 +39,9 @@ Write the file in the layout of [`local-review-template.md`](../../code-review-p
 
 - Never copy `scout-classification.md`: it is not a source, and only main reads it.
 
-- A `detector-edits.md` finding is copied verbatim, `### N. [Done][SEV][metrics] <title>`, keeping its `[Done]` mark ahead of the severity and its commit SHA.
+- A `detector-edits.md` finding is copied verbatim, `### N. [Done]🟡 [Recommended][metrics] <title>`, keeping its `[Done]` mark ahead of the severity and its commit SHA.
 
-- Keep every other tag the source heading had, with the lens tag right after the severity and before any of them: `### N. [Nit][refactor][LINTER GAP] <title>`.
+- Keep every other tag the source heading had, with the lens tag right after the severity and before any of them: `### N. 🟢 [Nit][refactor][LINTER GAP] <title>`.
 
 - Start the file with one line of counts under a `## Findings` heading: findings taken from each source, findings absorbed by duplicate groups, findings written.
 

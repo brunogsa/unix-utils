@@ -83,7 +83,7 @@ def make_pt_body(summary: str) -> str:
     )
 
 
-def make_finding(number=1, prefix="[Important]", body=None, location="src/billing/fees.py:42-48"):
+def make_finding(number=1, prefix="🔴 [Important]", body=None, location="src/billing/fees.py:42-48"):
     """A numbered finding. `prefix` is the heading text before
     the path; a bare `[Severity]` prefix is written with its
     farol, `🔴 [Important]`, and any other prefix is kept as
@@ -92,12 +92,6 @@ def make_finding(number=1, prefix="[Important]", body=None, location="src/billin
     severity = prefix.strip("[]")
     if severity in SEVERITY_FAROL:
         prefix = f"{SEVERITY_FAROL[severity]} {prefix}"
-    return f"### {number}. {prefix} `{location}`\n\n{body}\n"
-
-
-def make_legacy_finding(number=1, prefix="[Important]", body=None, location="src/billing/fees.py:42-48"):
-    """A finding whose heading has no farol: the legacy form."""
-    body = make_body() if body is None else body
     return f"### {number}. {prefix} `{location}`\n\n{body}\n"
 
 

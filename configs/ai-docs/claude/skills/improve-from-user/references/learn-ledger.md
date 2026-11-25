@@ -36,7 +36,7 @@ The origin must stay stable while the source is edited, so it carries no line nu
 
   - `address-verdicts` writes `APPLIED (<sha>)` and `SKIPPED (<reason>)` in the finding's body, not its heading; strip them too should one appear in the heading.
 
-  - Example: `### 3. [AI!: use helper X][Recommended][refactor] Foo` and `### 3. [Done][Recommended][refactor] Foo` both key as `### 3. [Recommended][refactor] Foo`.
+  - Example: `### 3. [AI!: use helper X]🟡 [Recommended][refactor] Foo` and `### 3. [Done]🟡 [Recommended][refactor] Foo` both key as `### 3. 🟡 [Recommended][refactor] Foo`.
 
   - Example: `### 3. [AI!][metrics] Bar` and `### 3. [Done][metrics] Bar` both key as `### 3. [metrics] Bar`.
 

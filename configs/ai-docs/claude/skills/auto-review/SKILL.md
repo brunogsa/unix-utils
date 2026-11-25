@@ -130,7 +130,7 @@ The pipeline always runs isolated here, so its own TaskList write never reaches 
 
 ### Severity in the verdict headings
 
-Each finding heading stamps an ordinal severity right after the number: `### N. [Important] path:lines` (`Important`, `Recommended` or `Nit`, chosen by the finding's kind: code behavior wrong or unguarded, doc/comment/PR text outdated or a test missing or flaky, or behavior unchanged and nothing outdated).
+Each finding heading stamps an ordinal severity right after the number, with its farol before it (`🔴` Important, `🟡` Recommended, `🟢` Nit): `### N. 🔴 [Important] path:lines` (`Important`, `Recommended` or `Nit`, chosen by the finding's kind: code behavior wrong or unguarded, doc/comment/PR text outdated or a test missing or flaky, or behavior unchanged and nothing outdated).
 
 That is the same shape `/test-sdd` and `/refactor` emit, so `/address-verdicts` parses all three lenses identically.
 

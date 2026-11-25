@@ -167,12 +167,12 @@ Why: a line number lets the author jump to the exact spot, and a range tells the
 ## Action Items
 
 ### src/services/auth.ts
-- [IMPORTANT] Line 42: Validate userId before query
-- [RECOMMENDED] Line 67: Extract retry logic to helper function
+- 🔴 [Important] Line 42: Validate userId before query
+- 🟡 [Recommended] Line 67: Extract retry logic to helper function
 
 ### src/controllers/user.ts
-- [IMPORTANT] Line 23: Add input sanitization for email parameter
-- [NIT] Line 45: Consider more descriptive variable name
+- 🔴 [Important] Line 23: Add input sanitization for email parameter
+- 🟢 [Nit] Line 45: Consider more descriptive variable name
 ```
 
 Why: file grouping minimizes context switches for the author. Priority ordering inside each file ensures IMPORTANT items can't get lost among NIT noise.

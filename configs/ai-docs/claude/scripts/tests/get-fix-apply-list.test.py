@@ -43,28 +43,28 @@ MERGED_VERDICT_BODY = f"""# quality-gate verdict
 
 ## Findings
 
-### 2. [Important][metrics] Split `parse_invoice` by input format
+### 2. 🔴 [Important][metrics] Split `parse_invoice` by input format
 
 **Record**: `cyclomatic billing/parse.py:12 parse_invoice`
 
-### 3. [Recommended][metrics] Extract the shared row fixture
+### 3. 🟡 [Recommended][metrics] Extract the shared row fixture
 
 **Record**: `test_duplication billing/parse.py:10 ~ billing/load.py:5`
 
 {SKIP_RULING}
-### 4. [Recommended][refactor] Split the long function in billing/load.py
+### 4. 🟡 [Recommended][refactor] Split the long function in billing/load.py
 
-### 5. [Nit][auto-review] Null dereference in the invoice parser
+### 5. 🟢 [Nit][auto-review] Null dereference in the invoice parser
 
-### 6. [Nit][test-sdd] Missing planned test - task 2: "sums a column"
+### 6. 🟢 [Nit][test-sdd] Missing planned test - task 2: "sums a column"
 
-### 7. [Nit] Untagged finding about a missing planned test
+### 7. 🟢 [Nit] Untagged finding about a missing planned test
 
-### 8. [Done][Important][refactor] Already applied extraction
+### 8. [Done]🔴 [Important][refactor] Already applied extraction
 
 ### 9. [QUESTION][Recommended][auto-review] Is the rounding intended?
 
-### 10. [Important][auto-review] Wrong tax base in the invoice total
+### 10. 🔴 [Important][auto-review] Wrong tax base in the invoice total
 
 {SKIP_RULING}
 ## Dismissed records
@@ -73,7 +73,7 @@ MERGED_VERDICT_BODY = f"""# quality-gate verdict
 
 ## Fix review (1)
 
-### 11. [Important][refactor] Extraction still pending review
+### 11. 🔴 [Important][refactor] Extraction still pending review
 """
 
 
@@ -120,6 +120,21 @@ class TestLegacyQuestionHeading:
         assert numbers == ["9"]
 
 
+class TestLegacyHeadingWithoutFarol:
+    def test_should_still_list_an_entry_whose_heading_has_no_farol(
+        self, tmp_path
+    ):
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n### 1. [Important][refactor] Split the parser\n",
+        )
+
+        completed = _run(verdict)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == ["1"]
+
+
 class TestEntriesTheFixStepApplies:
     def test_should_list_only_the_in_scope_entries_the_judge_did_not_skip_in_file_order(
         self, tmp_path
@@ -141,7 +156,7 @@ class TestEntriesTheFixStepApplies:
             "## Gate input violations (1)\n\n"
             "### 2. Missing coverage input in billing/parse.py - 0 lines measured\n\n"
             "## Findings\n\n"
-            "### 3. [Important][metrics] Split `parse_invoice` by input format\n",
+            "### 3. 🔴 [Important][metrics] Split `parse_invoice` by input format\n",
         )
 
         completed = _run(verdict)
@@ -152,7 +167,7 @@ class TestEntriesTheFixStepApplies:
     def test_should_print_nothing_when_no_entry_is_in_scope(self, tmp_path):
         verdict = _write(
             tmp_path,
-            "## Findings\n\n### 1. [Nit][test-sdd] Missing planned test\n",
+            "## Findings\n\n### 1. 🟢 [Nit][test-sdd] Missing planned test\n",
         )
 
         completed = _run(verdict)
@@ -166,11 +181,11 @@ class TestEntriesTheFixStepApplies:
         verdict = _write(
             tmp_path,
             "## Findings\n\n"
-            "### 1. [Recommended][scout] Stale retry comment in the invoice parser\n\n"
+            "### 1. 🟡 [Recommended][scout] Stale retry comment in the invoice parser\n\n"
             f"**Scout task**: #43\n\n{FIX_RULING}\n"
-            "### 2. [Nit][scout] Dead config key in billing/settings.py\n\n"
+            "### 2. 🟢 [Nit][scout] Dead config key in billing/settings.py\n\n"
             f"**Scout task**: #44\n\n{SKIP_RULING}\n"
-            "### 3. [Done][Nit][scout] Unused mock in the parser spec\n\n"
+            "### 3. [Done]🟢 [Nit][scout] Unused mock in the parser spec\n\n"
             f"**Scout task**: #45\n\n{FIX_RULING}",
         )
 
@@ -185,9 +200,9 @@ class TestEntriesTheFixStepApplies:
         verdict = _write(
             tmp_path,
             "## Findings\n\n"
-            "### 1. [Recommended][auto-review] Null dereference in the parser\n\n"
+            "### 1. 🟡 [Recommended][auto-review] Null dereference in the parser\n\n"
             "INVALID (the parser guards the null at billing/parse.py:20)\n\n"
-            "### 2. [Important][refactor] Split the parser\n\n"
+            "### 2. 🔴 [Important][refactor] Split the parser\n\n"
             f"{FIX_RULING}",
         )
 
@@ -214,8 +229,8 @@ class TestFencedTextInsideAnEntryBody:
         verdict = _write(
             tmp_path,
             "## Findings\n\n"
-            "### 1. [Important][refactor] Split the parser\n\n"
-            "```md\n### 99. [Important][refactor] x\n```\n",
+            "### 1. 🔴 [Important][refactor] Split the parser\n\n"
+            "```md\n### 99. 🔴 [Important][refactor] x\n```\n",
         )
 
         completed = _run(verdict)
@@ -229,7 +244,7 @@ class TestFencedTextInsideAnEntryBody:
         verdict = _write(
             tmp_path,
             "## Findings\n\n"
-            "### 1. [Important][refactor] Split the parser\n\n"
+            "### 1. 🔴 [Important][refactor] Split the parser\n\n"
             "```\nSKIPPED (judge ruled Skip)\n```\n",
         )
 
@@ -239,7 +254,7 @@ class TestFencedTextInsideAnEntryBody:
         assert completed.stdout.splitlines() == ["1"]
 
 
-def _finding(ruling, section="## Findings", heading="### 4. [Important][refactor] Split"):
+def _finding(ruling, section="## Findings", heading="### 4. 🔴 [Important][refactor] Split"):
     return f"{section}\n\n{heading}\n\n{ruling}"
 
 
@@ -320,9 +335,9 @@ class TestJudgeRulingCheck:
         verdict = _write(
             tmp_path,
             "## Findings\n\n"
-            f"### 1. [Important][refactor] Split the parser\n\n{FIX_RULING}\n"
-            "### 2. [Important][metrics] No ruling yet\n\n"
-            f"### 3. [Important][auto-review] Wrong tax base\n\n{SKIP_RULING}",
+            f"### 1. 🔴 [Important][refactor] Split the parser\n\n{FIX_RULING}\n"
+            "### 2. 🔴 [Important][metrics] No ruling yet\n\n"
+            f"### 3. 🔴 [Important][auto-review] Wrong tax base\n\n{SKIP_RULING}",
         )
 
         completed = _run(verdict, "--check")

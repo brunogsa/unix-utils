@@ -7,12 +7,16 @@ Usage:
 """
 
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from finding_bodies.checks import check_finding
+from finding_bodies.parsing import parse_findings
 from finding_bodies_support import (
     EN_SUGGESTION,
     EN_TRADEOFF,
@@ -258,3 +262,34 @@ class TestEveryFailingCheckIsReported:
         assert "[Recommended]" in joined
         assert "Trade-off" in joined
         assert "1024" in joined
+
+
+LEGACY_LAST_DAY = date(2026, 12, 25)
+DAY_AFTER = date(2026, 12, 26)
+LEGACY_HEADING = "### 5. [Important][refactor] `src/fees.py:42`"
+
+
+def _parse_legacy_heading(today):
+    text = f"## Findings\n\n{LEGACY_HEADING}\n\nbody\n"
+    findings, _ = parse_findings(text, today=today)
+    assert len(findings) == 1
+    return findings[0]
+
+
+class TestLegacyHeadingWithoutFarol:
+    def test_heading_without_a_farol_is_read_on_the_last_legacy_day(self):
+        finding = _parse_legacy_heading(LEGACY_LAST_DAY)
+        assert finding.heading_tokens == ["Important", "refactor"]
+        assert not finding.is_expired_legacy_heading
+
+    def test_heading_without_a_farol_is_flagged_expired_the_day_after_the_last_legacy_day(self):
+        finding = _parse_legacy_heading(DAY_AFTER)
+        assert finding.heading_tokens == ["Important", "refactor"]
+        assert finding.is_expired_legacy_heading
+
+    def test_checker_reports_an_expired_legacy_heading_as_missing_its_farol(self):
+        finding = _parse_legacy_heading(DAY_AFTER)
+        finding.lines = [(line, False) for line in make_body().splitlines()]
+        reasons = check_finding(finding)
+        assert len(reasons) == 1
+        assert "farol" in reasons[0] and "2026-12-25" in reasons[0]
