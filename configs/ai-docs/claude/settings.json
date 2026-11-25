@@ -355,6 +355,15 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python3 ~/.claude/scripts/check-stale-subagents.py --session-start"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|clear|resume|fork",
+        "hooks": [
+          {
+            "type": "command",
             "command": "bash ~/.claude/scripts/tmux-window-title.sh --reset-counter"
           }
         ]

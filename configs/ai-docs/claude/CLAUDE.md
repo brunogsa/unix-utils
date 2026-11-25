@@ -444,7 +444,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Treat a subagent running past 32 minutes as a soft-limit breach - decide whether to split its scope or treat it as stuck, rather than letting it run on unexamined.
   - [Why] Half of all subagents finish within 3.3 minutes, so a run past 32 usually means a scope too big or a stall not yet visible.
 
-- [Instruction] Start the `check-stale-subagents.py --watch` command as a background Bash call whenever its hook asks after a background dispatch, and again whenever the watcher exits while agents still run.
+- [Instruction] Start the `check-stale-subagents.py --watch` command as a background Bash call whenever its hook asks while a subagent runs, and again whenever the watcher exits while agents still run.
   - [Why] The harness shows a stalled subagent as "running", and only a background command main started can wake main while it waits - a 40-minute stall went unseen without it.
 
 - [Instruction] Render every Agent `description` here as `<title> - <model> <effort>` from the values a skill declares - no parens, no `<agent-type>`, which the UI already prepends.
