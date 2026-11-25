@@ -30,10 +30,6 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 learning_store = importlib.import_module("learning_store")
 
 SCRIPT = SCRIPTS_DIR / "append-learning-record.py"
-LEARNING_STORE_IGNORE_RULE = (
-    "configs/ai-docs/claude/skills/improve-from-user/learning-store/")
-LEARNING_SUBFOLDER = (
-    "configs/ai-docs/claude/skills/improve-from-user/learning-store/learning")
 CAPTURE_SCRIPT = (SCRIPTS_DIR.parent / "skills" / "usage-audit" / "scripts"
                   / "capture-review-measures.py")
 VERDICT_STAMP = "b7c8d9e"
@@ -153,19 +149,16 @@ def test_should_make_the_append_script_and_the_review_capture_write_to_the_same_
         capture.default_stores().learning_folder)
 
 
-def test_should_keep_the_learning_queue_out_of_git_so_git_status_lists_no_queue_file_after_a_run(
-        repo):
-    (repo / ".gitignore").write_text(LEARNING_STORE_IGNORE_RULE + "\n")
-    git(repo, "add", ".gitignore")
-    git(repo, "commit", "-q", "-m", "ignore the learning store")
-    learning_folder = repo / LEARNING_SUBFOLDER
+def test_should_keep_the_default_learning_queue_out_of_git_so_a_day_file_the_script_writes_there_is_never_listed_by_git_status():
+    script = load_script_module(SCRIPT, "append_learning_record")
+    day_file = script.DEFAULT_LEARNING_FOLDER / "2026-11-25.jsonl"
 
-    runs = [run_script(repo, learning_folder, applied_record(finding_id))
-            for finding_id in ("finding-one", "finding-two")]
+    check = subprocess.run(
+        ["git", "check-ignore", "-q", str(day_file)],
+        cwd=SCRIPTS_DIR, capture_output=True, text=True)
 
-    assert [run.returncode for run in runs] == [0, 0], runs[0].stderr + runs[1].stderr
-    assert len(read_queue(learning_folder)) == 2
-    assert git(repo, "status", "--porcelain") == ""
+    assert check.returncode == 0, (
+        f"{day_file} is not git-ignored: {check.stderr}")
 
 
 def test_should_make_the_queue_hold_every_record_from_both_each_one_whole_when_two_address_runs_on_different_prs_append_to_the_learning_queue_at_the_same_time(
