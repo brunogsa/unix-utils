@@ -28,7 +28,7 @@ A candidate item - inline thread, top-level comment, or review-summary body - pr
   - A new marked note posted after that reply makes the item a candidate again, because the user is asking for more.
     - Why: a reply means a prior run addressed the marker, and the user resolving threads by hand must not be the only thing that stops a re-run.
 
-Tag each such marker `command` for `AI!` and the legacy `AI:` alias, `question` for `AI?`. A comment holding several marked lines yields one tagged marker per line, each with its own sub-step and reply decision.
+Tag each such marker `command` for `AI!`, `note` for `AI:` (a note the AI judge weighs, per the shared mark grammar), `question` for `AI?`. A comment holding several marked lines yields one tagged marker per line, each with its own sub-step and reply decision.
 
 Drop anything failing a check before clustering: no reply is owed and no cluster entry exists. Failing the resolved check (a resolved thread holding a signed reply of this skill's) or the self-flagged check is silent; an item dropped as already answered is listed in the proposal block's `Dropped as already answered` section.
 

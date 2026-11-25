@@ -4,7 +4,7 @@ Load this only when Step 1 detected file-markers mode: the arg mentions `AI!`, `
 
 Optional path restriction via `on <paths>` - comma-separated, where each entry can be a **file or folder**.
 
-`address-ai-comments` sweeps `AI!` and `AI?`, and `AI:` is the legacy alias of `AI!` from PR comments - but that skill *executes or answers, then strips* them, whereas this one only *mines them for a learning* (read-only).
+`address-ai-comments` sweeps `AI!` and `AI?` - but that skill *executes or answers, then strips* them, whereas this one only *mines them for a learning* (read-only).
 
 - Why: mining never conflicts with `address-ai-comments` answering an `AI?` and stripping it, and a question the user had to ask shows where the AI fell short, which is a lesson.
 
