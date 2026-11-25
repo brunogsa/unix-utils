@@ -53,6 +53,15 @@ class StageKeepTest(unittest.TestCase):
         self.assertEqual(_judge(before, after), keep_rule.REVERTED)
 
 
+class EscapeRateHigherAfterTest(unittest.TestCase):
+    def test_should_make_the_stage_fail_the_keep_rule_if_a_stages_escape_rate_is_higher_after_its_date_than_before(self):
+        # Every cap holds; escapes go from 3% to 5% of PRs.
+        before = _window(3, 100, harness_minutes=50)
+        after = _window(5, 100, harness_minutes=50)
+
+        self.assertEqual(_judge(before, after), keep_rule.REVERTED)
+
+
 class CapHoldsTest(unittest.TestCase):
     def test_should_make_that_cap_hold_when_a_stages_after_month_90th_percentile_run_equals_a_cap(self):
         before = _window(3, 100, harness_minutes=50)
