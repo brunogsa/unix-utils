@@ -41,6 +41,12 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
   - Gaming means a hollow split, a vacuous test or an entangled test.
 
+- A finding you verify is wrong, with evidence from the code at HEAD, is ruled INVALID instead of Fix or Skip.
+
+  - Append `INVALID (<why>)` with that evidence directly below it, and apply nothing.
+
+  - Its record is decided by the AI judge and names quality-gate's fix judge as writer, per [the shared outcome record](../../address-verdicts/references/mark-grammar-and-outcome-record.md).
+
 - Only append: never edit, reorder or delete an existing line. One line per ruling.
 
 ## 2. The apply list

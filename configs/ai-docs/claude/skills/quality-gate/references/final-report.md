@@ -42,6 +42,8 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
 
 - Findings `/address-verdicts` skipped, with the reason, and findings whose apply failed, with what it needs to retry.
 
+- Findings the fix judge ruled INVALID, each with its why.
+
 - The statement that unannotated findings are untouched; tagging them `[AI!]` works them via a later `/address-verdicts` run.
 
 ## Scout leg
