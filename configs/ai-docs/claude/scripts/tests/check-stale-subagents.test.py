@@ -1,0 +1,365 @@
+"""Prove check-stale-subagents reports background subagents
+that stopped writing their transcript (stuck) or ran past the
+32-minute soft limit (long-running), without ever killing one.
+
+Each test builds a throwaway session folder shaped like Claude
+Code's own: <session>.jsonl beside <session>/subagents/, holding
+agent-<id>.jsonl plus agent-<id>.meta.json per subagent. The
+script runs as a subprocess, the way Claude Code runs a hook.
+Variables only tests set pin the inputs: STALE_SUBAGENTS_NOW
+(ISO-8601 UTC "now"), STALE_SUBAGENTS_STATE_DIR (the dedupe and
+pidfile folder) and STALE_SUBAGENTS_POLL_SECONDS (watch period).
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import NamedTuple, Optional
+
+SCRIPT = Path(__file__).resolve().parent.parent / "check-stale-subagents.py"
+UTC_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+NOW = datetime(2026, 11, 25, 17, 5, 0, tzinfo=timezone.utc)
+SESSION_ID = "66fb132b-e95f-4fd1-a69d-d6bcc2d0db9d"
+INTERRUPT_TEXT = "[Request interrupted by user]"
+STUCK_ACTION = "stop it (TaskStop) and re-dispatch a smaller slice"
+LONG_ACTION = ("32-min soft limit: consider splitting its scope "
+               "or check whether it is stuck")
+NO_UNFINISHED_LINE = "no unfinished subagents left"
+WATCH_TIMEOUT_SECONDS = 20
+
+
+def stamp(moment):
+    return moment.strftime(UTC_TIME_FORMAT)
+
+
+def millisecond_stamp(moment):
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
+
+
+def prompt_line(agent_id, moment):
+    return {
+        "parentUuid": None, "isSidechain": True, "agentId": agent_id,
+        "type": "user", "timestamp": millisecond_stamp(moment),
+        "message": {"role": "user", "content": "You are one Wave 2 fan-out lens of the code-review-pipeline."}}
+
+
+def api_request_line(agent_id, moment):
+    return {"isSidechain": True, "agentId": agent_id, "type": "api-request",
+            "timestamp": millisecond_stamp(moment)}
+
+
+def interrupt_line(agent_id, moment):
+    return {
+        "isSidechain": True, "agentId": agent_id, "type": "user",
+        "timestamp": millisecond_stamp(moment),
+        "message": {"role": "user", "content": [{"type": "text", "text": INTERRUPT_TEXT}]}}
+
+
+class AgentFixture(NamedTuple):
+    started_min_ago: int
+    last_write_min_ago: int
+    description: str = "Review lens correctness - opus high"
+    is_finished: bool = False
+    is_killed: bool = False
+    parent_agent_id: Optional[str] = None
+
+
+class StaleSubagentsTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.transcript_path = self.root / f"{SESSION_ID}.jsonl"
+        self.transcript_path.write_text("")
+        self.subagents_dir = self.root / SESSION_ID / "subagents"
+        self.subagents_dir.mkdir(parents=True)
+        self.state_dir = self.root / "state"
+
+    def write_agent(self, agent_id, **shape):
+        fixture = AgentFixture(**shape)
+        started = NOW - timedelta(minutes=fixture.started_min_ago)
+        last_write = NOW - timedelta(minutes=fixture.last_write_min_ago)
+        meta = {"agentType": "code-reviewer", "description": fixture.description,
+                "spawnDepth": 2 if fixture.parent_agent_id else 1, "requestShape": "background"}
+        if fixture.parent_agent_id:
+            meta["parentAgentId"] = fixture.parent_agent_id
+        if fixture.is_finished:
+            meta["finished"] = True
+        last = (interrupt_line if fixture.is_killed else api_request_line)(agent_id, last_write)
+        transcript = self.subagents_dir / f"agent-{agent_id}.jsonl"
+        lines = [prompt_line(agent_id, started), last]
+        transcript.write_text("".join(json.dumps(line) + "\n" for line in lines))
+        (self.subagents_dir / f"agent-{agent_id}.meta.json").write_text(json.dumps(meta))
+        os.utime(transcript, (last_write.timestamp(), last_write.timestamp()))
+        return transcript
+
+    def environment(self):
+        return {**os.environ,
+                "STALE_SUBAGENTS_NOW": stamp(NOW),
+                "STALE_SUBAGENTS_STATE_DIR": str(self.state_dir),
+                "STALE_SUBAGENTS_POLL_SECONDS": "0.05"}
+
+    def run_hook(self, payload):
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "--hook"], input=json.dumps(payload),
+            capture_output=True, text=True, timeout=30, env=self.environment())
+
+    def prompt_payload(self, **extra):
+        return {"session_id": SESSION_ID, "hook_event_name": "UserPromptSubmit",
+                "transcript_path": str(self.transcript_path), **extra}
+
+    def tool_payload(self, tool_name="Read", tool_input=None, session_id=SESSION_ID):
+        return {"session_id": session_id, "hook_event_name": "PostToolUse",
+                "transcript_path": str(self.transcript_path),
+                "tool_name": tool_name, "tool_input": tool_input or {}}
+
+    def background_dispatch_payload(self):
+        return self.tool_payload("Agent", {"description": "Review lens security - opus high",
+                                           "run_in_background": True})
+
+    def additional_context(self, result):
+        self.assertEqual(0, result.returncode, result.stderr)
+        output = json.loads(result.stdout)
+        self.assertEqual("PostToolUse", output["hookSpecificOutput"]["hookEventName"])
+        return output["hookSpecificOutput"]["additionalContext"]
+
+    def watcher_pidfile(self):
+        return self.state_dir / SESSION_ID / "watcher.pid"
+
+    def run_watch(self):
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "--watch", "--subagents-dir", str(self.subagents_dir),
+             "--session-id", SESSION_ID],
+            capture_output=True, text=True, timeout=WATCH_TIMEOUT_SECONDS, env=self.environment())
+
+
+class StuckDetectionTest(StaleSubagentsTest):
+    def test_should_report_a_leaf_subagent_as_stuck_with_its_id_type_description_and_idle_minutes_when_its_transcript_was_last_written_exactly_16_minutes_ago(self):
+        self.write_agent("a075cb0485a3b0a16", started_min_ago=21, last_write_min_ago=16)
+
+        result = self.run_hook(self.prompt_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        [line] = result.stdout.splitlines()
+        self.assertIn("a075cb0485a3b0a16", line)
+        self.assertIn("code-reviewer", line)
+        self.assertIn("Review lens correctness - opus high", line)
+        self.assertIn("16 min", line)
+        self.assertIn(STUCK_ACTION, line)
+
+    def test_should_report_nothing_for_a_leaf_subagent_whose_transcript_was_last_written_15_minutes_ago(self):
+        self.write_agent("a075cb0485a3b0a16", started_min_ago=20, last_write_min_ago=15)
+
+        result = self.run_hook(self.prompt_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout)
+
+    def test_should_ignore_a_finished_subagent_however_long_ago_it_last_wrote(self):
+        self.write_agent("a1360fa303a2688db", started_min_ago=90, last_write_min_ago=40, is_finished=True)
+
+        result = self.run_hook(self.prompt_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout)
+
+    def test_should_ignore_a_subagent_the_user_interrupted_even_though_it_never_got_marked_finished(self):
+        self.write_agent("a056ca614d316507a", started_min_ago=60, last_write_min_ago=22, is_killed=True)
+
+        result = self.run_hook(self.prompt_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout)
+
+    def test_should_not_report_a_parent_or_child_idle_for_30_minutes_while_a_grandchild_wrote_its_transcript_2_minutes_ago(self):
+        self.write_agent("a6ae823f37d5e003e", started_min_ago=31, last_write_min_ago=30,
+                         description="Auto-review pipeline run 1 retry - opus high")
+        self.write_agent("a885c47c7ef41f2b1", started_min_ago=30, last_write_min_ago=30,
+                         parent_agent_id="a6ae823f37d5e003e")
+        self.write_agent("a3c0de92031e9ae0f", started_min_ago=29, last_write_min_ago=2,
+                         parent_agent_id="a885c47c7ef41f2b1")
+
+        result = self.run_hook(self.prompt_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout)
+
+    def test_should_report_only_long_running_with_the_soft_limit_advice_when_a_subagent_ran_33_minutes_and_wrote_1_minute_ago(self):
+        self.write_agent("a211b5383f2ad15ba", started_min_ago=33, last_write_min_ago=1,
+                         description="Metrics-lens review retry - opus high")
+
+        result = self.run_hook(self.prompt_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        [line] = result.stdout.splitlines()
+        self.assertIn("a211b5383f2ad15ba", line)
+        self.assertIn("33 min", line)
+        self.assertIn(LONG_ACTION, line)
+        self.assertNotIn(STUCK_ACTION, line)
+
+    def test_should_report_only_stuck_when_a_subagent_is_both_idle_past_16_minutes_and_running_past_32_minutes(self):
+        self.write_agent("a39b02d7e4209c601", started_min_ago=40, last_write_min_ago=20)
+
+        result = self.run_hook(self.prompt_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        [line] = result.stdout.splitlines()
+        self.assertIn(STUCK_ACTION, line)
+        self.assertNotIn(LONG_ACTION, line)
+
+    def test_should_skip_an_unreadable_meta_file_and_a_garbled_transcript_line_and_still_report_the_stuck_subagent(self):
+        transcript = self.write_agent("a523d78c9f2d0c21c", started_min_ago=25, last_write_min_ago=20)
+        last_write = (NOW - timedelta(minutes=20)).timestamp()
+        with transcript.open("a") as handle:
+            handle.write('{"type": "assistant", "timest\n')
+        os.utime(transcript, (last_write, last_write))
+        (self.subagents_dir / "agent-abrokenmeta000000.meta.json").write_text("{not json")
+        (self.subagents_dir / "agent-abrokenmeta000000.jsonl").write_text("garbage\n")
+
+        result = self.run_hook(self.prompt_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        [line] = result.stdout.splitlines()
+        self.assertIn("a523d78c9f2d0c21c", line)
+
+
+class HookEventsTest(StaleSubagentsTest):
+    def test_should_stay_silent_when_the_hook_fires_for_a_subagent_s_own_tool_call(self):
+        self.write_agent("a075cb0485a3b0a16", started_min_ago=21, last_write_min_ago=20)
+
+        result = self.run_hook({**self.tool_payload(), "agent_id": "a075cb0485a3b0a16"})
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout)
+
+    def test_should_report_a_stuck_subagent_once_after_a_tool_call_and_stay_silent_on_the_next_tool_call(self):
+        self.write_agent("a075cb0485a3b0a16", started_min_ago=21, last_write_min_ago=20)
+
+        first = self.run_hook(self.tool_payload())
+        second = self.run_hook(self.tool_payload())
+
+        self.assertIn("a075cb0485a3b0a16", self.additional_context(first))
+        self.assertEqual(0, second.returncode, second.stderr)
+        self.assertEqual("", second.stdout)
+
+    def test_should_repeat_every_current_breach_on_each_user_prompt(self):
+        self.write_agent("a075cb0485a3b0a16", started_min_ago=21, last_write_min_ago=20)
+
+        first = self.run_hook(self.prompt_payload())
+        second = self.run_hook(self.prompt_payload())
+
+        self.assertIn("a075cb0485a3b0a16", first.stdout)
+        self.assertIn("a075cb0485a3b0a16", second.stdout)
+
+    def test_should_not_repeat_after_a_tool_call_a_breach_the_user_prompt_already_reported(self):
+        self.write_agent("a075cb0485a3b0a16", started_min_ago=21, last_write_min_ago=20)
+
+        self.run_hook(self.prompt_payload())
+        result = self.run_hook(self.tool_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout)
+
+    def test_should_tell_main_to_start_the_watcher_with_the_subagents_folder_and_session_id_after_a_background_dispatch_when_no_watcher_runs(self):
+        result = self.run_hook(self.background_dispatch_payload())
+
+        context = self.additional_context(result)
+        self.assertIn("run_in_background", context)
+        self.assertIn(f"--watch --subagents-dir {self.subagents_dir} --session-id {SESSION_ID}", context)
+
+    def test_should_tell_main_to_start_the_watcher_when_the_recorded_watcher_process_has_exited(self):
+        exited_process = subprocess.Popen([sys.executable, "-c", "pass"])
+        exited_process.wait()
+        self.watcher_pidfile().parent.mkdir(parents=True)
+        self.watcher_pidfile().write_text(str(exited_process.pid))
+
+        result = self.run_hook(self.background_dispatch_payload())
+
+        self.assertIn("--watch", self.additional_context(result))
+
+    def test_should_not_ask_for_a_watcher_after_a_background_dispatch_while_the_recorded_watcher_is_alive(self):
+        self.watcher_pidfile().parent.mkdir(parents=True)
+        self.watcher_pidfile().write_text(str(os.getpid()))
+
+        result = self.run_hook(self.background_dispatch_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout)
+
+    def test_should_not_ask_for_a_watcher_after_a_foreground_dispatch(self):
+        result = self.run_hook(self.tool_payload("Agent", {"description": "Explore - sonnet low"}))
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout)
+
+    def test_should_keep_dedupe_state_inside_the_state_folder_when_the_session_id_tries_to_climb_out_of_it(self):
+        self.write_agent("a075cb0485a3b0a16", started_min_ago=21, last_write_min_ago=20)
+        self.state_dir.mkdir()
+
+        result = self.run_hook(self.tool_payload(session_id="../../escaped"))
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertFalse((self.root / "escaped").exists())
+        self.assertFalse(self.root.parent.joinpath("escaped").exists())
+        written = [path for path in self.root.rglob("*") if path.is_file()
+                   and self.state_dir not in path.parents and self.subagents_dir not in path.parents]
+        self.assertEqual([self.transcript_path], written)
+
+    def test_should_stay_silent_for_a_session_id_made_only_of_dots(self):
+        self.write_agent("a075cb0485a3b0a16", started_min_ago=21, last_write_min_ago=20)
+
+        result = self.run_hook(self.tool_payload(session_id=".."))
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout)
+
+    def test_should_exit_0_with_a_skip_line_on_stderr_and_no_stdout_when_the_hook_payload_is_not_json(self):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--hook"], input="{not json",
+            capture_output=True, text=True, timeout=30, env=self.environment())
+
+        self.assertEqual(0, result.returncode)
+        self.assertEqual("", result.stdout)
+        self.assertIn("stale subagent check skipped", result.stderr)
+
+
+class WatchModeTest(StaleSubagentsTest):
+    def test_should_exit_naming_the_new_stuck_subagent_and_the_command_that_re_arms_the_watcher(self):
+        self.write_agent("a075cb0485a3b0a16", started_min_ago=21, last_write_min_ago=20)
+
+        result = self.run_watch()
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("a075cb0485a3b0a16", result.stdout)
+        self.assertIn(STUCK_ACTION, result.stdout)
+        self.assertIn(f"--watch --subagents-dir {self.subagents_dir} --session-id {SESSION_ID}", result.stdout)
+
+    def test_should_remove_its_pidfile_on_exit_so_the_next_background_dispatch_asks_to_re_arm(self):
+        self.write_agent("a075cb0485a3b0a16", started_min_ago=21, last_write_min_ago=20)
+        self.watcher_pidfile().parent.mkdir(parents=True)
+        self.watcher_pidfile().write_text("999999")
+
+        self.run_watch()
+
+        self.assertFalse(self.watcher_pidfile().exists())
+
+    def test_should_exit_saying_no_unfinished_subagents_are_left_when_only_finished_and_interrupted_ones_remain(self):
+        self.write_agent("a1360fa303a2688db", started_min_ago=90, last_write_min_ago=40, is_finished=True)
+        self.write_agent("a056ca614d316507a", started_min_ago=60, last_write_min_ago=22, is_killed=True)
+
+        result = self.run_watch()
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(NO_UNFINISHED_LINE, result.stdout.strip())
+
+
+if __name__ == "__main__":
+    unittest.main()
