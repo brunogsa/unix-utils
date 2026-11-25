@@ -69,18 +69,23 @@ SUITE_TREES = (
 )
 
 GO_LINE = (
-    "HEADROOM=GO cores=8 load1=1.00 ratio=0.12 max_ratio=0.70 "
-    "mem_avail_mb=4000 min_avail_mb=1536 disk_free_mb=100000 min_disk_mb=5120"
+    "HEADROOM=GO cpu_busy_pct=40.0 cpu_free_pct=60.0 min_cpu_free_pct=16 "
+    "mem_total_mb=16384 mem_avail_mb=4000 mem_free_pct=24.4 min_mem_free_pct=16 "
+    "swap_total_mb=9216 swap_used_mb=1000 swap_used_pct=10.9 "
+    "disk_free_mb=100000 min_disk_mb=5120"
 )
 NO_GO_LINE = (
-    "HEADROOM=NO-GO cores=4 load1=5.10 ratio=1.28 max_ratio=0.70 "
-    "mem_avail_mb=500 min_avail_mb=1536 disk_free_mb=900 min_disk_mb=5120 "
-    'reason="load ratio 1.28 exceeds max 0.70"'
+    "HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 "
+    "mem_total_mb=16384 mem_avail_mb=4000 mem_free_pct=24.4 min_mem_free_pct=16 "
+    "swap_total_mb=9216 swap_used_mb=1000 swap_used_pct=10.9 "
+    "disk_free_mb=100000 min_disk_mb=5120 "
+    'reason="CPU 4.4% free, need >= 16%"'
 )
 UNKNOWN_LINE = (
-    'HEADROOM=UNKNOWN reason="neither /proc/loadavg nor sysctl found; '
-    'cannot measure machine load"'
+    'HEADROOM=UNKNOWN reason="neither /proc/stat nor sysctl found; '
+    'cannot measure CPU or memory"'
 )
+GATE_ARGS = "--wait 300"
 
 # The stub uses POSIX sh builtins only, because it runs under a
 # PATH that may hold no other tool.
@@ -135,7 +140,7 @@ class RunResult:
     sandbox: Path
 
 
-GO_GATE = FakeTool(output=GO_LINE)
+GO_GATE = FakeTool(output=GO_LINE, expected_args=GATE_ARGS)
 PASSING_NODE = FakeTool(expected_args="--test *")
 PYTEST_FLAG = "--continue-on-collection-errors"
 PASSING_PYTEST = FakeTool(expected_args=f"{PYTEST_FLAG}*")
@@ -332,7 +337,7 @@ class TestHeadroomGate:
             return run_in_sandbox(
                 tmp_path_factory,
                 shared_stub,
-                gate=FakeTool(exit_code=1, output=NO_GO_LINE),
+                gate=FakeTool(exit_code=1, output=NO_GO_LINE, expected_args=GATE_ARGS),
                 bash_suites={BODY_PROBE_SUITE: 0},
             )
 
@@ -357,7 +362,7 @@ class TestHeadroomGate:
             return run_in_sandbox(
                 tmp_path_factory,
                 shared_stub,
-                gate=FakeTool(exit_code=2, output=UNKNOWN_LINE),
+                gate=FakeTool(exit_code=2, output=UNKNOWN_LINE, expected_args=GATE_ARGS),
                 bash_suites={BODY_PROBE_SUITE: 0},
             )
 
@@ -432,7 +437,7 @@ class TestHeadroomGate:
             sandbox = build_sandbox(
                 tmp_path_factory.mktemp("sandbox"),
                 shared_stub,
-                gate=FakeTool(output=GO_LINE, drain_stdin=True),
+                gate=FakeTool(output=GO_LINE, drain_stdin=True, expected_args=GATE_ARGS),
                 bash_suites={BODY_PROBE_SUITE: 0},
             )
 
@@ -866,7 +871,7 @@ class TestPathArguments:
                 tmp_path_factory,
                 shared_stub,
                 [FAKE_BASH_SUITE],
-                gate=FakeTool(exit_code=1, output=NO_GO_LINE),
+                gate=FakeTool(exit_code=1, output=NO_GO_LINE, expected_args=GATE_ARGS),
                 bash_suites={FAKE_BASH_SUITE: 0},
             )
 
@@ -1411,7 +1416,7 @@ class TestStopOnSignal:
             sandbox = build_sandbox(
                 root,
                 shared_stub,
-                gate=FakeTool(output=GO_LINE, block_on_fifo=str(block_fifo)),
+                gate=FakeTool(output=GO_LINE, block_on_fifo=str(block_fifo), expected_args=GATE_ARGS),
                 bash_suites={BODY_PROBE_SUITE: 0},
             )
             return run_runner_until_signalled(

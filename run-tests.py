@@ -13,7 +13,7 @@
 # Exit codes:
 #   0 - every suite passed
 #   1 - a suite failed, or a named path is unusable
-#   2 - the headroom gate refused, or is missing; no run
+#   2 - gate refused after a 5 min wait or is missing; no run
 #
 # Three legs run here: the bash suites, the node:test
 # suites, and the repo-root pytest.ini's python suites.
@@ -102,6 +102,7 @@ LAUNCH_PRIORITY = {"pytest": 0, "node": 1}
 LAUNCH_PRIORITY_DEFAULT = 2
 
 HEADROOM_GATE_RELATIVE_PATH ="configs/ai-docs/claude/scripts/check-machine-headroom.sh"
+HEADROOM_WAIT_SECONDS = 300
 
 # The gate itself failed to run, not a verdict it reported.
 GATE_UNAVAILABLE_STATUS = 2
@@ -183,7 +184,9 @@ def run_headroom_gate(headroom_gate, stop_request):
         return GATE_UNAVAILABLE_STATUS, b""
     try:
         gate = subprocess.Popen(
-            [headroom_gate], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE
+            [headroom_gate, "--wait", str(HEADROOM_WAIT_SECONDS)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
         )
     except OSError as error:
         print(f"run-tests.py: {headroom_gate}: {error.strerror}", file=sys.stderr, flush=True)
@@ -519,10 +522,10 @@ def main():
     # addresses that without serializing every run behind a
     # lock two callers might not need at all.
     #
-    # Known gap: check-machine-headroom.sh reads the 1-minute
-    # load average, which lags a command that started seconds
-    # ago. Two runs launched in the same instant can both read
-    # the same stale load and both get GO.
+    # Known gap: check-machine-headroom.sh samples CPU busy
+    # percent over 1 second, plus RAM free percent. Two runs
+    # launched in the same instant can both read GO before
+    # either has loaded the machine.
     #
     # Only concurrency *correctness* - never letting two runs
     # execute their suites at the same time - would need a
