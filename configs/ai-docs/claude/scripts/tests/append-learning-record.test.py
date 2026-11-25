@@ -105,8 +105,22 @@ def test_should_make_the_record_carry_the_findings_commit_stamp_and_a_pointer_to
     by_id = {record["finding_id"]: record for record in read_queue(learning_folder)}
     assert by_id["finding-verdict"]["commit_stamp"] == VERDICT_STAMP
     assert by_id["finding-verdict"]["frozen_code"] == head_sha
-    assert by_id["finding-comment"]["commit_stamp"] == head_sha[:7]
+    assert by_id["finding-comment"]["commit_stamp"] is None
     assert by_id["finding-comment"]["frozen_code"] == head_sha
+
+
+@pytest.mark.parametrize("owned_key", [
+    "commit_stamp", "frozen_code", "repo", "branch", "cwd"])
+def test_should_exit_2_naming_the_key_and_write_nothing_when_the_record_on_stdin_already_holds_a_key_the_script_owns(
+        repo, tmp_path, owned_key):
+    learning_folder = tmp_path / "learning"
+    record = {**applied_record("finding-owned"), owned_key: "caller-value"}
+
+    result = run_script(repo, learning_folder, record)
+
+    assert result.returncode == 2
+    assert owned_key in result.stderr
+    assert not learning_folder.exists()
 
 
 def test_should_make_each_record_mark_the_stamp_repo_and_branch_absent_and_carry_the_cwd_path_and_the_run_not_fail_on_it_when_quality_gate_runs_with_no_git_repo(

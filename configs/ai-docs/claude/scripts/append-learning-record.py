@@ -20,7 +20,8 @@ from typing import NoReturn
 import learning_store
 
 DEFAULT_LEARNING_FOLDER = learning_store.DEFAULT_STORE_FOLDER
-SHORT_STAMP_LENGTH = 7
+OWNED_KEYS = frozenset(
+    {"commit_stamp", "frozen_code", "repo", "branch", "cwd"})
 BAD_INPUT_EXIT_CODE = 2
 
 
@@ -40,11 +41,9 @@ def git_output(*args):
 def code_context(finding_stamp):
     """Where the outcome was recorded. Each git value is None,
     never omitted, when the current directory has no repo."""
-    head = git_output("rev-parse", "HEAD")
-    own_stamp = head[:SHORT_STAMP_LENGTH] if head else None
     return {
-        "commit_stamp": finding_stamp or own_stamp,
-        "frozen_code": head,
+        "commit_stamp": finding_stamp,
+        "frozen_code": git_output("rev-parse", "HEAD"),
         "repo": git_output("rev-parse", "--show-toplevel"),
         "branch": git_output("rev-parse", "--abbrev-ref", "HEAD"),
         "cwd": str(Path.cwd()),
@@ -57,7 +56,8 @@ def parse_arguments():
                     "learning queue.")
     parser.add_argument(
         "--stamp",
-        help="the finding's own commit stamp; defaults to HEAD")
+        help="the finding's own commit stamp; recorded as null "
+             "when not given")
     parser.add_argument(
         "--learning-folder", type=Path, default=DEFAULT_LEARNING_FOLDER,
         help="the queue folder holding the day files")
@@ -76,6 +76,11 @@ def read_record():
         exit_on_bad_input(f"stdin is not one JSON record: {error}")
     if not isinstance(record, dict):
         exit_on_bad_input("stdin must hold one JSON object")
+    caller_set_keys = sorted(OWNED_KEYS & record.keys())
+    if caller_set_keys:
+        exit_on_bad_input(
+            f"stdin record must not set keys the script owns: "
+            f"{', '.join(caller_set_keys)}")
     return record
 
 
