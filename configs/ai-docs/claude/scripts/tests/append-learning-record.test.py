@@ -88,3 +88,19 @@ def test_should_make_the_record_carry_the_findings_commit_stamp_and_a_pointer_to
     assert by_id["finding-verdict"]["frozen_code"] == head_sha
     assert by_id["finding-comment"]["commit_stamp"] == head_sha[:7]
     assert by_id["finding-comment"]["frozen_code"] == head_sha
+
+
+def test_should_make_each_record_mark_the_stamp_repo_and_branch_absent_and_carry_the_cwd_path_and_the_run_not_fail_on_it_when_quality_gate_runs_with_no_git_repo(
+        tmp_path):
+    no_repo = tmp_path / "plain-folder"
+    no_repo.mkdir()
+    learning_folder = tmp_path / "learning"
+
+    result = run_script(no_repo, learning_folder, applied_record("finding-gate"))
+
+    assert result.returncode == 0, result.stderr
+    [record] = read_queue(learning_folder)
+    assert record["commit_stamp"] is None
+    assert record["repo"] is None
+    assert record["branch"] is None
+    assert record["cwd"] == str(no_repo.resolve())
