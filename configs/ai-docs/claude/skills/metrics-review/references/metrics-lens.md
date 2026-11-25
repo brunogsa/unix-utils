@@ -32,6 +32,13 @@ Run `~/.claude/scripts/measure-quality-metrics.py` once, from the repo root, red
 
 Return each `asks` entry verbatim as an `ask` record; main fixes the tool without asking (`metrics-leg.md` §2).
 
+When a coverage source reads as a red build (failed tests or unloaded suites, with an `error` line), open the workspace's `package.json` and look for a `pre<script>` lifecycle hook of the test script. The script runs the test runner directly, so it skipped that hook and any service the hook starts.
+- When one exists, return a `setup ask` record to main: the workspace, the hook's name and its full command chain, and the source's `error` line.
+  - Main runs the safe setup steps and re-dispatches you (`metrics-leg.md` §2a).
+
+- While that ask is open, never accept the 0% as the code's score, and never start a service or fix anything yourself.
+  - [Why] The hook may hold destructive steps, and only main can screen them and start services.
+
 ## 2. Infer a layer map when none is declared
 
 1. Look for a declared map first (layers config or architecture doc); if found, convert it to the format below with `source: declared` and skip inference.
@@ -136,6 +143,11 @@ A finding: the heading the merge routes on, then a line citing each key it rules
 Its body holds the four parts `~/.claude/skills/code-review-pipeline/scripts/check-finding-bodies.py` requires, each label alone on its line: the `**[TAG]**` line matching the heading ordinal; the file, function and evidence; `**Suggestion**`; `**Trade-off of not doing it**`.
 
 A dismissal is one line under `## Dismissed records`: ``- `<key>`: <reason>``.
+
+When main passes in a repo-harness observation after a `setup ask`, write it as one more finding, headed `### N. [<SEVERITY>][metrics][Harness] <title>`.
+- Its body holds the same four parts, quotes the destructive or missing setup step with its `path:line`, and names the repo-side fix.
+- It cites no `**Record**:` key, or only keys present in this run's report.
+  - [Why] The checker below fails on a key not in the report, and the re-run's report replaces the first run's red-build record.
 
 Fix every line this prints until it exits 0:
 

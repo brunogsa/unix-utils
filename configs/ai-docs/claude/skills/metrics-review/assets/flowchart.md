@@ -37,6 +37,14 @@ def metrics_review(base_ref_arg=None, pushed=None):          # 1 · /metrics-rev
         answer = "fix now"                                   # 5a · main fixes the tool in every mode, no question; defer only if the user explicitly said so
         lens = resume_or_redispatch(lens, answer)            # 5c
 
+    if lens.returns_setup_ask():                             # 5d · a skipped pre<script> hook left coverage red
+        steps = expand_hook_chain(lens.ask)                  # 5e · run only start and wait steps; skip and record every deleting step
+        run_safe_steps(steps, skip_running=True, gate="check-machine-headroom.py --wait &&")
+        lens = redispatch(lens, harness_observation(steps))  # 5f · the script re-measures; the lens writes a [Harness] finding
+        teardown_only_what_main_started(steps)               # 5g · scoped to the compose project, never a global prune
+        if lens.coverage_still_red_build():                  # 5h
+            score_coverage("0%, red build", reason=failed_service_or_step)   # 5h1 · never "not measured"
+
     if not outputs_present_and_non_empty(run_dir):           # 6
         redispatch_once(lens)                                # 6a
         if still_missing(run_dir):                           # 6b
@@ -70,6 +78,12 @@ flowchart TD
   n5{"5. Did the lens return a tooling ask?"}
   n5a["5a. Main fixes the tool without asking, in every mode<br/>(defer only if the user explicitly said so)"]:::gate
   n5c["5c. Continue or re-dispatch the lens with the answer"]
+  n5d{"5d. Did the lens return a setup ask<br/>(a skipped pre-script hook left coverage red)?"}
+  n5e["5e. Expand the hook chain; run only start and wait steps<br/>behind check-machine-headroom --wait; skip and record deleting steps"]:::gate
+  n5f["5f. Re-dispatch the lens with the repo-harness observation;<br/>the script re-measures and the lens writes a Harness finding"]:::dispatch
+  n5g["5g. Tear down only what main started, scoped to the compose project"]:::state
+  n5h{"5h. Coverage source still a red build?"}
+  n5h1["5h1. Coverage scores 0% as a red build naming<br/>the service or step, never not measured"]
   n6{"6. Verdict and judge files<br/>present and non-empty?"}
   n6a["6a. Re-dispatch the lens once"]:::dispatch
   n6b{"6b. Still missing?"}
@@ -88,7 +102,11 @@ flowchart TD
   n4 --> n5
   n5 -->|"yes"| n5a --> n5c
   n5c --> n5
-  n5 -->|"no"| n6
+  n5 -->|"no"| n5d
+  n5d -->|"yes"| n5e --> n5f --> n5g --> n5h
+  n5h -->|"yes"| n5h1 --> n6
+  n5h -->|"no"| n6
+  n5d -->|"no"| n6
   n6 -->|"no"| n6a --> n6b
   n6b -->|"yes"| n6b1
   n6b -->|"no"| n6

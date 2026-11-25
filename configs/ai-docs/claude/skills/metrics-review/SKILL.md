@@ -35,6 +35,10 @@ Main performs this skill, because the lens agent never spawns a nested reviewer 
 
 3. Fix the tool behind each tooling ask the lens returns, without asking the human, per `metrics-leg.md` §2, then continue or re-dispatch it.
 
+   - A `setup ask` means a skipped `pre<script>` hook left a coverage source red. Handle it per `metrics-leg.md` §2a.
+
+   - On a `setup ask`, run only the hook's safe steps, re-dispatch the lens with a repo-harness observation, then tear down what you started.
+
 4. Confirm the outputs exist and are non-empty: `<RUN_DIR>/verdict_metrics_*.md` and `<RUN_DIR>/metrics-judge_*.md`, or `verdict_quality-gate_no-git_*.md` with no git.
    - Missing after one re-dispatch is `metrics: FAIL - leg failed (<reason>)`, never clean (`metrics-leg.md` §4).
 
@@ -44,6 +48,8 @@ Main performs this skill, because the lens agent never spawns a nested reviewer 
 ## 2. Report
 
 Print both verdict paths, the open-violation and finding counts per severity (`Important`, `Recommended`, `Nit`), each deferred tooling ask with its reading (`pessimistic, tooling deferred` or `not measured: no language entry`, both failing scores), and any detector edit main committed.
+
+After a `setup ask`, also print the setup steps run, skipped and torn down, and the `[Harness]` finding's heading.
 
 Applying is not this skill's job. `/address-verdicts` applies the findings, and `/quality-gate` merges them with its other legs.
 
