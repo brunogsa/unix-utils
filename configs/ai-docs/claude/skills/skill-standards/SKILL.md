@@ -200,7 +200,7 @@ This specializes the two rules above for any skill: examples are what moves, so 
 - [Instruction] Give a skill an `--auto` mode unless it never asks the human anything and never makes a judgment call, since then it has nothing for `--auto` to answer.
   - [Why] `--auto` lets a skill caller or an unattended run proceed without stalling on a human.
 
-- [Instruction] Give `--auto` the meaning in [`address-verdicts/SKILL.md`](../address-verdicts/SKILL.md): defaults for setup questions, an error naming any question without one, an AI judge for the rest.
+- [Instruction] Give `--auto` one meaning in every skill: take the default for each setup question, stop with an error naming any setup question that has no default, and let an AI judge rule the rest.
   - [Why] One meaning lets a caller pass `--auto` to any skill without learning a per-skill variant.
 
 ## When a skill underperforms
