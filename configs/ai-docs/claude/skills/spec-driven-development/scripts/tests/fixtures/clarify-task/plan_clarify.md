@@ -2,6 +2,10 @@
 
 Spec: spec_widget.md
 
+## Glossary
+
+None.
+
 ## Technical Approach & High Level Architecture
 
 Stream a CSV from the widgets table.

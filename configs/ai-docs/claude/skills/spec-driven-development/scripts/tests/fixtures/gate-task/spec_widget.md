@@ -8,6 +8,10 @@ The widget export button never worked for large batches.
 
 Export completes for batches up to 10k rows.
 
+## Glossary
+
+None.
+
 ## Context Diagram
 
 N/A - no new external integration.
