@@ -748,6 +748,42 @@ class PrPlacedOnceTest(unittest.TestCase):
         )
 
 
+class LostRecordOutsideWindowsTest(unittest.TestCase):
+    AS_OF = "2026-12-31T12:00:00Z"
+
+    def test_should_keep_the_stage_when_a_lost_record_ended_outside_both_windows_because_its_unavailable_escapes_do_not_touch_either_window(self):
+        def pr(name, ended_at):
+            return _record(
+                [_run(ended_at=ended_at)],
+                pr_id=name,
+                escapes=0,
+                skill_escapes={"auto-review": []},
+            )
+
+        records = [pr("pr-before", "2026-11-15T12:00:00Z")] + [
+            pr(f"pr-after-{number}", "2026-12-10T12:00:00Z")
+            for number in range(20)
+        ]
+        records.append(
+            _record(
+                [_run(ended_at="2027-02-01T12:00:00Z")],
+                pr_id="pr-lost",
+                escapes=0,
+                skill_escapes={"auto-review": []},
+                lost=True,
+            )
+        )
+        stage = keep_rule.Stage("one", CHANGE_DATE, ["auto-review"])
+
+        text = report.render_report(
+            records,
+            {"auto-review": {"developer_minutes": 30, "harness_minutes": 60}},
+            gaps=report.Gaps(stages=[stage], as_of=self.AS_OF),
+        )
+
+        self.assertIn("stage one keep verdict: kept", text)
+
+
 class StageWindowGrowthTest(unittest.TestCase):
     SHIP_DATE = "2026-12-01"
     BEFORE_END = "2026-11-20T12:00:00Z"

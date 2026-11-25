@@ -414,7 +414,7 @@ def _skill_window(skill, records, in_period):
         for record in records
         if _first_run_in(record, skill, in_period)
     ]
-    ends = _escape_ends(records, skill)
+    ends = _escape_ends(linked, skill)
     escapes = (
         None if ends is None else sum(in_period(end) for end in ends)
     )
