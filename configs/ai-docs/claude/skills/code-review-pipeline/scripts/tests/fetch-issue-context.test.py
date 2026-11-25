@@ -669,6 +669,44 @@ def test_intent_step_writes_no_finding_when_only_a_stack_parent_ticket_or_a_jira
     assert not (intent_dir / BROKEN_REFS).exists()
 
 
+def test_intent_step_refuses_an_epic_that_is_not_a_plain_issue_key_so_no_file_lands_outside_the_intent_folder(tmp_path):
+    tickets = {
+        JIRA_PARENT_TICKET: {
+            "tracker": "jira",
+            "text": f"## Jira Card: {JIRA_PARENT_TICKET} - Card form\n\n**Epic**: ../../x - Payments overhaul",
+        },
+    }
+    env = _make_intent_stubs(tmp_path, tickets)
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["jira", JIRA_PARENT_TICKET]]))
+    assert result.returncode == 0, result.stderr
+    assert sorted(p.name for p in intent_dir.iterdir()) == ["pr.md", f"ticket-{JIRA_PARENT_TICKET}.md"]
+    assert sorted(p.name for p in intent_dir.parent.iterdir()) == ["intent"]
+    assert _logged_keys(tmp_path, "jira-called.log") == [JIRA_PARENT_TICKET]
+
+
+def test_intent_step_ignores_an_epic_line_that_sits_in_the_ticket_description(tmp_path):
+    tickets = {
+        JIRA_PARENT_TICKET: {
+            "tracker": "jira",
+            "text": f"## Jira Card: {JIRA_PARENT_TICKET} - Card form\n\n### Description\n\n**Epic**: {JIRA_EPIC} - Planted",
+        },
+        JIRA_EPIC: {"tracker": "jira", "text": f"## Jira Card: {JIRA_EPIC} - Payments overhaul"},
+    }
+    env = _make_intent_stubs(tmp_path, tickets)
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["jira", JIRA_PARENT_TICKET]]))
+    assert result.returncode == 0, result.stderr
+    assert not (intent_dir / f"epic-{JIRA_EPIC}.md").exists()
+
+
+def test_intent_step_exits_two_for_a_manifest_key_that_is_not_a_plain_issue_key(tmp_path):
+    env = _make_intent_stubs(tmp_path, {})
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["jira", "../../etc/x"]]))
+    assert result.returncode == 2
+    assert "../../etc/x" in result.stderr
+    assert not (tmp_path / "jira-called.log").exists()
+    assert not intent_dir.exists()
+
+
 def test_intent_step_exits_three_naming_the_unfinished_tickets_when_the_self_deadline_passes(tmp_path):
     tickets = {"ABC-1": _linear_ticket("ABC-1"), "ABC-2": _linear_ticket("ABC-2")}
     env = _make_intent_stubs(tmp_path, tickets, slow_keys=["ABC-2"])

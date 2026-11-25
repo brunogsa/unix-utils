@@ -53,8 +53,18 @@ _ACTIVE_PROCESSES = set()
 _ACTIVE_LOCK = threading.Lock()
 _ABORT = threading.Event()
 
-# The Jira helper prints the ticket's parent as this line.
-EPIC_LINE = re.compile(r"^\*\*Epic\*\*: (\S+)", re.MULTILINE)
+# The Jira helper prints the ticket's parent as this line, in
+# the header above the description.
+#
+# Only a plain key is captured: ticket text is attacker-
+# controlled and the key names a file.
+EPIC_LINE = re.compile(
+    r"^\*\*Epic\*\*: ([A-Z][A-Z0-9]+-[0-9]+)(?=\s|$)", re.MULTILINE
+)
+DESCRIPTION_HEADING = "### Description"
+
+# Every key that names a file or reaches a tracker command.
+ISSUE_KEY = re.compile(r"[A-Z][A-Z0-9]{1,9}-[0-9]{1,7}")
 LOG_PREFIX = "issue-context:"
 
 BROKEN_REFS_FILE = "broken-refs.md"
@@ -327,8 +337,11 @@ def _linear_project(key, timeout_seconds):
 
 
 def _jira_epic_key(snippet):
-    match = EPIC_LINE.search(snippet)
-    return match.group(1) if match else None
+    header = snippet.split(DESCRIPTION_HEADING)[0]
+    match = EPIC_LINE.search(header)
+    if match and ISSUE_KEY.fullmatch(match.group(1)):
+        return match.group(1)
+    return None
 
 
 def _slug(text):
@@ -336,9 +349,14 @@ def _slug(text):
 
 
 def _write_intent_file(intent_dir, name, text):
-    path = Path(intent_dir) / name
+    root = Path(intent_dir)
+    path = root / name
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        root.mkdir(parents=True, exist_ok=True)
+        if path.resolve().parent != root.resolve():
+            raise IntentFetchError(
+                f"{name} would land outside {root}"
+            )
         path.write_text(text, encoding="utf-8")
     except OSError as error:
         raise IntentFetchError(f"cannot write {path}: {error}") from error
@@ -500,9 +518,20 @@ def _load_manifest(path):
     try:
         manifest = json.loads(Path(path).read_text(encoding="utf-8"))
         manifest["pr"]
+        _check_manifest_keys(manifest)
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise ValueError(f"unreadable manifest {path}: {error}") from error
     return manifest
+
+
+def _check_manifest_keys(manifest):
+    """Raise ValueError naming the first ticket entry that is
+    not a [tracker, plain issue key] pair."""
+    lists = [manifest.get("tickets", [])]
+    lists += [p.get("tickets", []) for p in manifest.get("parents", [])]
+    for tracker, key in (entry for tickets in lists for entry in tickets):
+        if tracker not in TRACKERS or not ISSUE_KEY.fullmatch(key.upper()):
+            raise ValueError(f"not a plain issue key: {key!r}")
 
 
 def _main_intent(args):
