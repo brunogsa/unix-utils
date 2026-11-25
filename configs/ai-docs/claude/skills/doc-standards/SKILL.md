@@ -139,8 +139,10 @@ Authoring a full ADR/HLD/LLD/spec/plan, or a JSONC payload schema? Load the **`d
 - [Instruction] Lead with the bottom line - state a doc's and each section's conclusion first, then its support (BLUF).
   - [Why] NN/g eye-tracking shows readers scan in an F-pattern and bail early, missing a buried conclusion.
 
-- [Instruction] Collapsibility follows one reader-judged test: collapse whatever this doc's reader only consults or already holds; never collapse what they need to form the judgment the doc asks of them.
-  - [Why] A type-based rule misjudges what to collapse - collapsing what the reader needs defeats why the doc exists.
+- [Instruction] **CRITICAL: Collapse what the reader only consults or already holds, never what they need to act or decide** - a paged doc collapses into an appendix marked optional reading.
+  - [Why] Collapsing what the reader needs defeats the doc, and a paged doc cannot fold, so its appendix is the only collapse.
+
+  - [Example] Paged-doc appendix: diagrams not vital to the reading, diagram sources, per-environment detail, code `path:line` pointers, long reference lists.
 
 - [Instruction] Write an SOP or runbook as the system's observable behavior - never name code symbols, file paths, or line numbers in it.
   - [Why] On-call acts on what they see, and a code pointer goes stale on the next refactor while the behavior still holds.
@@ -157,3 +159,15 @@ Authoring a full ADR/HLD/LLD/spec/plan, or a JSONC payload schema? Load the **`d
 
 - [Instruction] Delegate verifying and retargeting every such pointer to `agent(subAgent=markdown-standards-fixer, title=Fix <doc> markdown)`, never inline.
   - [Why] It runs check-rule-citations.py and reads both files to settle each row; inline dumps every candidate into context.
+
+### Reader-facing docs read as pages
+
+A paged doc is one read as rendered pages - a Google Doc, a PDF.
+
+- [Instruction] **CRITICAL: Keep a paged doc's core within 6 pages and the whole doc, appendix included, within 16 pages** - count rendered pages (a Google Doc's PDF export), not markdown.
+  - [Why] Readers stop before the end, so a long core buries what they came for; a pilot hit 17 pages.
+
+- [Instruction] In a reader-facing doc, write prose content as bullets and sub-bullets, keeping a table only for short, same-shape cells.
+  - [Why] A table of long prose cells reads poorly; switching the pilot's tables to bullets read much better.
+
+  - [Example] Table: a flag name with its value per environment. Bullets: a decision with its context and consequence.
