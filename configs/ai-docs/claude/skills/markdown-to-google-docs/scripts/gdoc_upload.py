@@ -10,6 +10,8 @@ The future skill will encode it.
 Usage:
   gdoc_upload.py test <docx>
     -> create a NEW scratch Doc, print id
+  gdoc_upload.py create <docx> <name> [parentFolderId]
+    -> create a NEW named Doc, in a folder when given, print id
   gdoc_upload.py update <fileId> <docx>
     -> replace EXISTING Doc content in place
   gdoc_upload.py export <fileId> <out.html>
@@ -65,6 +67,21 @@ def cmd_test(docx):
     print(json.dumps(out))
 
 
+def cmd_create(docx, name, parent_id=None):
+    meta = {"name": name, "mimeType": GDOC_MIME}
+    if parent_id:
+        meta["parents"] = [parent_id]
+
+    # supportsAllDrives: the target folder may sit in a
+    # shared drive.
+    url = (
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart"
+        "&supportsAllDrives=true&fields=id,name,mimeType,parents,webViewLink"
+    )
+    out = multipart_upload("POST", url, meta, docx)
+    print(json.dumps(out))
+
+
 def cmd_update(file_id, docx):
     meta = {"mimeType": GDOC_MIME}
     url = f"https://www.googleapis.com/upload/drive/v3/files/{file_id}?uploadType=multipart&fields=id,name,mimeType,modifiedTime"
@@ -96,6 +113,7 @@ if __name__ == "__main__":
     if not a:
         sys.exit(__doc__)
     {"test": lambda: cmd_test(a[1]),
+     "create": lambda: cmd_create(a[1], a[2], a[3] if len(a) > 3 else None),
      "update": lambda: cmd_update(a[1], a[2]),
      "export": lambda: cmd_export(a[1], a[2]),
      "delete": lambda: cmd_delete(a[1])}[a[0]]()

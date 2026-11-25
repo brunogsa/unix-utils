@@ -103,8 +103,8 @@ python3 <skill>/scripts/gdoc_upload.py delete <id>            # clean up scratch
 # fill an existing doc in place (same URL):
 python3 <skill>/scripts/gdoc_upload.py update <fileId> <docx>
 
-# or create a new doc:
-python3 <skill>/scripts/gdoc_upload.py test <docx>   # returns the new doc id
+# or create a new doc, named, optionally inside a folder:
+python3 <skill>/scripts/gdoc_upload.py create <docx> "<title>" [<folderId>]   # id + webViewLink
 ```
 
 Get `<fileId>` from the Google Doc URL: `.../document/d/<fileId>/edit`.
