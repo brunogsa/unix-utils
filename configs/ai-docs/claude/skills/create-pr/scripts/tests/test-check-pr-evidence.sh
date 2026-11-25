@@ -283,7 +283,7 @@ risk_block() {
   printf '<details>\n<summary>%s</summary>\n\nThe change rewrites how stored invoice totals are rounded.\n\n</details>\n' "$summary"
 }
 
-it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description() {
+it_should_pass_a_collapsed_risk_block_whose_summary_shows_the_stored_tier_when_create_pr_writes_a_pr_description() {
   local fixture
   fixture=$(write_body "risk-collapsed" "## Evidences
 
@@ -292,31 +292,46 @@ $(risk_block 'Risk: Medium')
 12 tests added, covering 5 acceptance criteria.")
   run_script --risk Medium "$fixture"
   assert_eq "should pass a collapsed risk block whose summary shows the stored tier (exit code)" "0" "$VERDICT_EXIT"
+}
 
+it_should_accept_the_pt_br_label_of_the_stored_risk_tier_when_create_pr_writes_a_pr_description() {
+  local fixture
   fixture=$(write_body "risk-pt-br-label" "## Evidences
 
 $(risk_block 'Risk: Médio')")
   run_script --risk Medium "$fixture"
   assert_eq "should accept the PT-BR label of the stored tier (exit code)" "0" "$VERDICT_EXIT"
+}
 
+it_should_fail_when_the_description_has_no_risk_section_when_create_pr_writes_a_pr_description() {
+  local fixture
   fixture=$(write_body "risk-missing" '## Evidences
 
 12 tests added, covering 5 acceptance criteria.')
   run_script --risk Medium "$fixture"
   assert_eq "should fail when the description has no risk section (exit code)" "3" "$VERDICT_EXIT"
+}
 
+it_should_fail_when_the_risk_section_starts_expanded_when_create_pr_writes_a_pr_description() {
+  local fixture
   fixture=$(write_body "risk-expanded" "## Evidences
 
 $(risk_block 'Risk: Medium' | sed 's/^<details>/<details open>/')")
   run_script --risk Medium "$fixture"
   assert_eq "should fail when the risk section starts expanded (exit code)" "3" "$VERDICT_EXIT"
+}
 
+it_should_fail_when_the_risk_section_shows_a_tier_other_than_the_stored_one_when_create_pr_writes_a_pr_description() {
+  local fixture
   fixture=$(write_body "risk-other-tier" "## Evidences
 
 $(risk_block 'Risk: Low')")
   run_script --risk Medium "$fixture"
   assert_eq "should fail when the risk section shows a tier other than the stored one (exit code)" "3" "$VERDICT_EXIT"
+}
 
+it_should_fail_when_the_risk_section_gives_no_reason_when_create_pr_writes_a_pr_description() {
+  local fixture
   fixture=$(write_body "risk-no-reasons" '## Evidences
 
 <details>
@@ -351,7 +366,9 @@ $(risk_block 'Risk: Medium')")
   assert_eq "should fail when the coverage line comes before the risk block under Evidences (exit code)" "3" "$VERDICT_EXIT"
 }
 
-it_should_require_the_verification_evidence_collapsed_under_evidences_when_create_pr_copies_it_into_the_pr_description() {
+# write_run_evidence_file - writes the verification run's
+# evidence file, returns its path via stdout.
+write_run_evidence_file() {
   local evidence_file="$work_dir/evidence_invoice-rounding.md"
   printf '%s\n' '# Evidence
 
@@ -361,8 +378,12 @@ it_should_require_the_verification_evidence_collapsed_under_evidences_when_creat
 round_total(1058.335) -> 1058.34
 stored_total -> 1058.34
 ```' > "$evidence_file"
+  printf '%s' "$evidence_file"
+}
 
-  local fixture
+it_should_pass_when_the_runs_verbatim_output_sits_in_a_collapsed_block_under_evidences_when_create_pr_copies_it_into_the_pr_description() {
+  local evidence_file fixture
+  evidence_file=$(write_run_evidence_file)
   fixture=$(write_body "evidence-collapsed" '## Evidences
 
 12 tests added, covering 5 acceptance criteria.
@@ -380,7 +401,11 @@ stored_total -> 1058.34
 </details>')
   run_script --evidence-file "$evidence_file" "$fixture"
   assert_eq "should pass when the run's verbatim output sits in a collapsed block under Evidences (exit code)" "0" "$VERDICT_EXIT"
+}
 
+it_should_fail_when_the_runs_output_sits_in_an_expanded_block_when_create_pr_copies_it_into_the_pr_description() {
+  local evidence_file fixture
+  evidence_file=$(write_run_evidence_file)
   fixture=$(write_body "evidence-expanded" '## Evidences
 
 <details open>
@@ -394,7 +419,11 @@ stored_total -> 1058.34
 </details>')
   run_script --evidence-file "$evidence_file" "$fixture"
   assert_eq "should fail when the run's output sits in an expanded block (exit code)" "3" "$VERDICT_EXIT"
+}
 
+it_should_fail_when_the_block_paraphrases_the_run_instead_of_pasting_its_output_when_create_pr_copies_it_into_the_pr_description() {
+  local evidence_file fixture
+  evidence_file=$(write_run_evidence_file)
   fixture=$(write_body "evidence-paraphrased" '## Evidences
 
 <details>
@@ -407,7 +436,11 @@ rounded to 1058.34
 </details>')
   run_script --evidence-file "$evidence_file" "$fixture"
   assert_eq "should fail when the block paraphrases the run instead of pasting its output (exit code)" "3" "$VERDICT_EXIT"
+}
 
+it_should_fail_when_the_run_sits_outside_the_evidences_section_when_create_pr_copies_it_into_the_pr_description() {
+  local evidence_file fixture
+  evidence_file=$(write_run_evidence_file)
   fixture=$(write_body "evidence-outside-evidences" '## Context
 
 <details>
@@ -425,7 +458,11 @@ stored_total -> 1058.34
 12 tests added, covering 5 acceptance criteria.')
   run_script --evidence-file "$evidence_file" "$fixture"
   assert_eq "should fail when the run sits outside the Evidences section (exit code)" "3" "$VERDICT_EXIT"
+}
 
+it_should_fail_an_evidence_file_holding_only_a_diagram_with_no_run_to_copy_when_create_pr_copies_it_into_the_pr_description() {
+  local evidence_file="$work_dir/evidence_invoice-rounding.md"
+  local fixture
   printf '%s\n' '# Evidence
 
 ```mermaid
@@ -481,22 +518,31 @@ scenario_block() {
     "$number" "$number" "$flow" "$check" "$number" "$check"
 }
 
-it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences() {
-  local invoice_group csv_group fixture
+# grouped_five_scenarios - 5 collapsed scenarios grouped by
+# flow: 3 under Invoice rounding, then 2 under CSV export.
+grouped_five_scenarios() {
+  local invoice_group csv_group
   invoice_group="$(scenario_block 1 'Invoice rounding' 'seed an invoice')$(scenario_block 2 'Invoice rounding' 'round its total')$(scenario_block 3 'Invoice rounding' 'read the stored total')"
   csv_group="$(scenario_block 4 'CSV export' 'export the CSV')$(scenario_block 5 'CSV export' 'read the CSV header')"
+  printf '%s%s' "$invoice_group" "$csv_group"
+}
 
+it_should_pass_5_collapsed_scenarios_past_the_old_cap_grouped_riskiest_flow_first_when_create_pr_writes_evidences() {
+  local fixture
   fixture=$(write_body "grouped-riskiest-first" "## Evidences
 
 $(risk_block 'Risk: High')
 
 12 tests added, covering 5 acceptance criteria.
 
-$invoice_group$csv_group")
+$(grouped_five_scenarios)")
   run_script --risk High --flow-order 'Invoice rounding,CSV export' "$fixture"
   assert_eq "should pass 5 collapsed scenarios, past the old cap of 3, grouped riskiest flow first (exit code)" "0" "$VERDICT_EXIT"
   assert_eq "should count all 5 scenarios (verdict)" "1" "$(printf '%s\n' "$VERDICT_OUT" | grep -c '5 manual scenarios')"
+}
 
+it_should_show_the_same_5_scenarios_when_the_pr_rates_low_or_medium_when_create_pr_writes_evidences() {
+  local fixture tier
   for tier in Low Medium; do
     fixture=$(write_body "grouped-tier-$tier" "## Evidences
 
@@ -504,11 +550,14 @@ $(risk_block "Risk: $tier")
 
 12 tests added, covering 5 acceptance criteria.
 
-$invoice_group$csv_group")
+$(grouped_five_scenarios)")
     run_script --risk "$tier" --flow-order 'Invoice rounding,CSV export' "$fixture"
     assert_eq "should show the same 5 scenarios when the PR rates $tier (exit code)" "0" "$VERDICT_EXIT"
   done
+}
 
+it_should_fail_when_the_lower_risk_flows_group_comes_before_the_higher_risk_one_when_create_pr_writes_evidences() {
+  local fixture
   fixture=$(write_body "grouped-lowest-first" "## Evidences
 
 12 tests added, covering 5 acceptance criteria.
@@ -517,7 +566,10 @@ $(scenario_block 1 'CSV export' 'export the CSV')$(scenario_block 2 'CSV export'
   run_script --flow-order 'Invoice rounding,CSV export' "$fixture"
   assert_eq "should fail when the lower-risk flow's group comes before the higher-risk one (exit code)" "3" "$VERDICT_EXIT"
   assert_eq "should name the out-of-order flow (breakdown)" "1" "$(printf '%s\n' "$VERDICT_OUT" | grep -c 'OUT OF ORDER')"
+}
 
+it_should_fail_when_a_flows_entries_are_split_by_another_flows_when_create_pr_writes_evidences() {
+  local fixture
   fixture=$(write_body "scattered-flow" "## Evidences
 
 12 tests added, covering 5 acceptance criteria.
@@ -525,7 +577,10 @@ $(scenario_block 1 'CSV export' 'export the CSV')$(scenario_block 2 'CSV export'
 $(scenario_block 1 'Invoice rounding' 'seed an invoice')$(scenario_block 2 'CSV export' 'export the CSV')$(scenario_block 3 'Invoice rounding' 'round its total')")
   run_script --flow-order 'Invoice rounding,CSV export' "$fixture"
   assert_eq "should fail when a flow's entries are split by another flow's (exit code)" "3" "$VERDICT_EXIT"
+}
 
+it_should_fail_when_the_same_check_is_shown_twice_when_create_pr_writes_evidences() {
+  local fixture
   fixture=$(write_body "repeated-check" "## Evidences
 
 12 tests added, covering 5 acceptance criteria.
@@ -533,14 +588,20 @@ $(scenario_block 1 'Invoice rounding' 'seed an invoice')$(scenario_block 2 'CSV 
 $(scenario_block 1 'Invoice rounding' 'round its total')$(scenario_block 2 'Invoice rounding' 'round its total')")
   run_script --flow-order 'Invoice rounding' "$fixture"
   assert_eq "should fail when the same check is shown twice (exit code)" "3" "$VERDICT_EXIT"
+}
 
+it_should_fail_when_a_group_comes_before_the_automated_coverage_line_when_create_pr_writes_evidences() {
+  local fixture
   fixture=$(write_body "group-before-coverage-line" "## Evidences
 
 $(scenario_block 1 'Invoice rounding' 'seed an invoice')
 12 tests added, covering 5 acceptance criteria.")
   run_script --flow-order 'Invoice rounding' "$fixture"
   assert_eq "should fail when a group comes before the automated-coverage line (exit code)" "3" "$VERDICT_EXIT"
+}
 
+it_should_fail_a_group_above_the_coverage_line_even_when_a_context_paragraph_sits_above_evidences_when_create_pr_writes_evidences() {
+  local fixture
   fixture=$(write_body "context-paragraph-before-evidences" "## Context
 
 Rounds invoice totals half-up before storing them.
@@ -584,9 +645,10 @@ export the CSV -> ok
   assert_eq "should flag the empty flow (breakdown)" "1" "$(printf '%s\n' "$VERDICT_OUT" | grep -c 'FLOW NOT IN THE ORDER GIVEN - ""')"
 }
 
-it_should_make_the_next_refresh_of_evidences_drop_that_checkers_pasted_output_when_a_ci_badge_appears_after_a_checkers_output_was_pasted() {
-  local fixture badges lint_block
-  lint_block='<details>
+# lint_output_block - a collapsed block pasting the lint
+# checker's output.
+lint_output_block() {
+  printf '%s' '<details>
 <summary>lint output</summary>
 
 ```text
@@ -594,45 +656,79 @@ eslint . -> 0 problems
 ```
 
 </details>'
-  fixture=$(write_body "pasted-lint-output" "## Evidences
+}
+
+# pasted_lint_body - writes a PR body whose Evidences still
+# pastes the lint checker's output, returns its path via stdout.
+pasted_lint_body() {
+  write_body "pasted-lint-output" "## Evidences
 
 12 tests added, covering 5 acceptance criteria.
 
-$lint_block")
+$(lint_output_block)"
+}
+
+it_should_fail_a_finished_lint_badge_whose_pasted_output_is_still_in_evidences_when_a_ci_badge_appears_after_a_checkers_output_was_pasted() {
+  local fixture badges
+  fixture=$(pasted_lint_body)
 
   badges="$work_dir/badges.txt"
   printf 'lint success\n' > "$badges"
   run_script --ci-badges "$badges" "$fixture"
   assert_eq "should fail a finished lint badge whose pasted output is still in Evidences (exit code)" "3" "$VERDICT_EXIT"
   assert_eq "should name the checker whose output must be dropped (breakdown)" "1" "$(printf '%s\n' "$VERDICT_OUT" | grep -c 'PASTED OUTPUT KEPT AFTER CI BADGE - drop the lint output')"
+}
 
+it_should_treat_a_failure_badge_as_finished_too_when_a_ci_badge_appears_after_a_checkers_output_was_pasted() {
+  local fixture badges
+  fixture=$(pasted_lint_body)
+
+  badges="$work_dir/badges.txt"
   printf 'lint failure\n' > "$badges"
   run_script --ci-badges "$badges" "$fixture"
   assert_eq "should treat a failure badge as finished too (exit code)" "3" "$VERDICT_EXIT"
+}
 
+it_should_keep_the_pasted_output_when_the_badge_ended_without_a_verdict_when_a_ci_badge_appears_after_a_checkers_output_was_pasted() {
+  local fixture badges
+  fixture=$(pasted_lint_body)
+
+  badges="$work_dir/badges.txt"
   local conclusion
   for conclusion in skipped cancelled timed_out neutral; do
     printf 'lint %s\n' "$conclusion" > "$badges"
     run_script --ci-badges "$badges" "$fixture"
     assert_eq "should keep the pasted output when the badge ended $conclusion (exit code)" "0" "$VERDICT_EXIT"
   done
+}
 
+it_should_pass_once_the_refresh_dropped_the_output_the_badge_replaces_when_a_ci_badge_appears_after_a_checkers_output_was_pasted() {
+  local fixture badges
+  badges="$work_dir/badges.txt"
   printf 'lint success\n' > "$badges"
   fixture=$(write_body "dropped-lint-output" "## Evidences
 
 12 tests added, covering 5 acceptance criteria.")
   run_script --ci-badges "$badges" "$fixture"
   assert_eq "should pass once the refresh dropped the output the badge replaces (exit code)" "0" "$VERDICT_EXIT"
+}
 
+it_should_keep_another_checkers_pasted_output_when_only_a_different_badge_finished_when_a_ci_badge_appears_after_a_checkers_output_was_pasted() {
+  local fixture badges
+  badges="$work_dir/badges.txt"
   printf 'build success\n' > "$badges"
   fixture=$(write_body "other-checker-kept" "## Evidences
 
 12 tests added, covering 5 acceptance criteria.
 
-$lint_block")
+$(lint_output_block)")
   run_script --ci-badges "$badges" "$fixture"
   assert_eq "should keep another checker's pasted output when only a different badge finished (exit code)" "0" "$VERDICT_EXIT"
+}
 
+it_should_fail_a_finished_badge_whose_checker_name_holds_a_space_when_its_output_is_still_pasted_when_a_ci_badge_appears_after_a_checkers_output_was_pasted() {
+  local fixture badges
+  badges="$work_dir/badges.txt"
   printf 'Unit tests success\n' > "$badges"
   fixture=$(write_body "pasted-multi-word-output" "## Evidences
 
@@ -666,14 +762,34 @@ it_should_exit_1_when_ci_badges_is_given_with_no_path
 it_should_exit_1_when_the_evidence_file_does_not_exist
 it_should_exit_1_when_the_ci_badges_file_does_not_exist
 it_should_exit_1_when_the_risk_tier_is_not_low_medium_or_high
-it_should_carry_a_collapsed_risk_section_with_the_tier_and_its_reasons_when_create_pr_writes_a_pr_description
-it_should_require_the_verification_evidence_collapsed_under_evidences_when_create_pr_copies_it_into_the_pr_description
+it_should_pass_a_collapsed_risk_block_whose_summary_shows_the_stored_tier_when_create_pr_writes_a_pr_description
+it_should_accept_the_pt_br_label_of_the_stored_risk_tier_when_create_pr_writes_a_pr_description
+it_should_fail_when_the_description_has_no_risk_section_when_create_pr_writes_a_pr_description
+it_should_fail_when_the_risk_section_starts_expanded_when_create_pr_writes_a_pr_description
+it_should_fail_when_the_risk_section_shows_a_tier_other_than_the_stored_one_when_create_pr_writes_a_pr_description
+it_should_fail_when_the_risk_section_gives_no_reason_when_create_pr_writes_a_pr_description
+it_should_pass_when_the_runs_verbatim_output_sits_in_a_collapsed_block_under_evidences_when_create_pr_copies_it_into_the_pr_description
+it_should_fail_when_the_runs_output_sits_in_an_expanded_block_when_create_pr_copies_it_into_the_pr_description
+it_should_fail_when_the_block_paraphrases_the_run_instead_of_pasting_its_output_when_create_pr_copies_it_into_the_pr_description
+it_should_fail_when_the_run_sits_outside_the_evidences_section_when_create_pr_copies_it_into_the_pr_description
+it_should_fail_an_evidence_file_holding_only_a_diagram_with_no_run_to_copy_when_create_pr_copies_it_into_the_pr_description
 it_should_fail_an_evidence_block_whose_first_line_matches_only_the_tail_of_a_pasted_line
 it_should_fail_a_risk_block_placed_under_context
 it_should_fail_a_risk_block_that_is_not_the_first_block_under_evidences
-it_should_list_every_manual_scenario_with_no_cap_show_each_check_once_and_group_the_entries_by_the_flow_they_check_highest_risk_first_when_create_pr_writes_evidences
+it_should_pass_5_collapsed_scenarios_past_the_old_cap_grouped_riskiest_flow_first_when_create_pr_writes_evidences
+it_should_show_the_same_5_scenarios_when_the_pr_rates_low_or_medium_when_create_pr_writes_evidences
+it_should_fail_when_the_lower_risk_flows_group_comes_before_the_higher_risk_one_when_create_pr_writes_evidences
+it_should_fail_when_a_flows_entries_are_split_by_another_flows_when_create_pr_writes_evidences
+it_should_fail_when_the_same_check_is_shown_twice_when_create_pr_writes_evidences
+it_should_fail_when_a_group_comes_before_the_automated_coverage_line_when_create_pr_writes_evidences
+it_should_fail_a_group_above_the_coverage_line_even_when_a_context_paragraph_sits_above_evidences_when_create_pr_writes_evidences
 it_should_fail_a_scenario_whose_flow_is_missing_from_the_flow_order_or_not_named_in_its_summary
-it_should_make_the_next_refresh_of_evidences_drop_that_checkers_pasted_output_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
+it_should_fail_a_finished_lint_badge_whose_pasted_output_is_still_in_evidences_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
+it_should_treat_a_failure_badge_as_finished_too_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
+it_should_keep_the_pasted_output_when_the_badge_ended_without_a_verdict_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
+it_should_pass_once_the_refresh_dropped_the_output_the_badge_replaces_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
+it_should_keep_another_checkers_pasted_output_when_only_a_different_badge_finished_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
+it_should_fail_a_finished_badge_whose_checker_name_holds_a_space_when_its_output_is_still_pasted_when_a_ci_badge_appears_after_a_checkers_output_was_pasted
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]
