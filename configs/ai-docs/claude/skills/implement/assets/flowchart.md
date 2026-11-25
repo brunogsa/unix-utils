@@ -20,7 +20,7 @@ Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comm
 Python-shaped for readability only; nothing here is runnable, and the function names stand for orchestrator actions, not real APIs.
 
 ```python
-# 1 · Entry: /implement <task-ids> | <PR-label(s)>
+# 1 · Entry: /implement <task-ids> | <PR-label(s)> [--auto]
 #     or natural language ("let's implement that") when plan_<slug>.md exists.
 def implement(arg):
     plan, spec = locate_plan_and_spec()                    # 2 · §1.1, CWD top-level glob
@@ -41,6 +41,8 @@ def implement(arg):
     #       left open → "none", said in the block. pr-creator cannot ask,
     #       so 37b3's dispatch passes the ID or "none".
     #     · Only plan pick / plan path (§1.1) are asked - no default exists.
+    #       Under --auto neither is asked: the run stops with an error
+    #       naming "plan pick" or "plan path", before any dispatch.
     answers = state_defaults_and_overrides()                # 4
 
     # 5-9 · §1.2 - stacked delivery (one PR per task, layered) is OPT-IN: it
@@ -150,6 +152,8 @@ def run_unit(unit):
     if unit.is_pr and need_git_checkout(plan, unit.label):  # 18
         load("references/pr-branch-creation.md")            # 18a
         create_branch(unit)   # 18b · §3.1 - ONCE, here. Never mid-loop, never a subagent.
+        # 18b · When `git branch -d` refuses to delete a half-built branch, ask the
+        #       user; under --auto, stop with an error naming that question.
 
     state.batch_base_sha = head()                           # 19 · §3.2
     recap(git_log(base_branch, "HEAD"), read="COMMIT MESSAGES, not the diff")
@@ -545,11 +549,11 @@ def halt():
 
 ```mermaid
 flowchart TD
-  n1(["1. /implement &lt;task-ids&gt; | &lt;PR-label(s)&gt;<br/><br/>or natural language ('let's implement that')<br/>when plan_&lt;slug&gt;.md exists"]):::start
+  n1(["1. /implement &lt;task-ids&gt; | &lt;PR-label(s)&gt; [--auto]<br/><br/>or natural language ('let's implement that')<br/>when plan_&lt;slug&gt;.md exists"]):::start
   n2["2. Step 1.1 · Locate plan_&lt;slug&gt;.md (+ the spec when one<br/>exists - a plan-only run is a supported mode)"]
   n3{"3. Plan found?"}
   n3a(["3a. Stop: no plan given"])
-  n4["4. Step 1.2 · Pre-flight DEFAULTS, stated in chat<br/>as one assumptions block, never asked:<br/><br/>- Worktree: no<br/>- Stacked PR per task: no<br/>- Quality-gate tail: yes, auto-fix yes<br/>- Repo-green gate: yes (runs both the full-suite<br/>baseline and the batch-end gate, or neither)<br/>- Base branch: resolve-base-ref.sh's output<br/>- Draft PR: yes, unless the repo's CLAUDE.md<br/>says commit straight to the default branch<br/>- Ticket ID: resolved without asking, else none<br/>(passed to pr-creator, which cannot ask)<br/>- An explicit developer choice overrides a default<br/><br/>Asked only when no default exists:<br/>plan pick (multiple candidates) or<br/>plan path (none found, §1.1)"]:::gate
+  n4["4. Step 1.2 · Pre-flight DEFAULTS, stated in chat<br/>as one assumptions block, never asked:<br/><br/>- Worktree: no<br/>- Stacked PR per task: no<br/>- Quality-gate tail: yes, auto-fix yes<br/>- Repo-green gate: yes (runs both the full-suite<br/>baseline and the batch-end gate, or neither)<br/>- Base branch: resolve-base-ref.sh's output<br/>- Draft PR: yes, unless the repo's CLAUDE.md<br/>says commit straight to the default branch<br/>- Ticket ID: resolved without asking, else none<br/>(passed to pr-creator, which cannot ask)<br/>- An explicit developer choice overrides a default<br/><br/>Asked only when no default exists:<br/>plan pick (multiple candidates) or<br/>plan path (none found, §1.1)<br/>Under --auto: stop with an error naming<br/>plan pick or plan path, before any dispatch"]:::gate
   n5{"5. Step 1.2 · Developer explicitly asked for stacked? Stacked is<br/>OPT-IN because it turns the whole unit strictly<br/>sequential - no parallel dispatch for the run"}
   n5a["5a. Default 'no': the unit ships as ONE PR,<br/>its tasks commits inside it - nothing else in<br/>step 1.2 runs, and stacked-by-task.md is<br/>never loaded"]
   n6["6. Step 1.2 · Load references/stacked-by-task.md<br/>- only on that request, before its two gates below"]:::skill
@@ -588,7 +592,7 @@ flowchart TD
   subgraph perunit ["Per unit: the whole batch (task-ids run), or each PR in turn (PR-label list)"]
     n18{"18. PR-label run: checkout needed?<br/>(need-git-checkout.sh)"}:::hook
     n18a["18a. Load references/pr-branch-creation.md"]:::skill
-    n18b["18b. Step 3.1 · Orchestrator creates this<br/>PR's branch - ONCE, here; never<br/>mid-loop, never by a subagent"]
+    n18b["18b. Step 3.1 · Orchestrator creates this<br/>PR's branch - ONCE, here; never<br/>mid-loop, never by a subagent<br/>(git branch -d refusing a half-built branch:<br/>ask the user; under --auto, stop with an error<br/>naming that question)"]
     n19["19. Step 3.2 · Capture BATCH_BASE_SHA into<br/>the state file; recap the base from<br/>COMMIT MESSAGES, not the diff"]:::state
     n20["20. Step 3.3 · Exact-match this unit's task-ids<br/>(a collision means a malformed plan)"]
     n21{"21. Step 5.4 · Unit stacked (state.stack.wanted)?<br/>Checked EVERY loop iteration, never just the first -<br/>a stacked unit is strictly sequential and never<br/>calls --eligible-set or parallel-worktrees at all"}
