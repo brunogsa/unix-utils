@@ -102,6 +102,10 @@ HEADROOM_POLICY = TimeoutPolicy(timeout_seconds=0.5, headroom_is_go=lambda: True
 
 # The stub exits at once, so this never fires; it only keeps a
 # slow bash start under load from reading as a timeout.
+#
+# Every repo coverage run here needs a stubbed headroom check:
+# the real gate starts through `uv`, which a test's stub uv
+# replaces, and its verdict follows live machine load.
 GENEROUS_POLICY = TimeoutPolicy(timeout_seconds=60, headroom_is_go=lambda: True)
 FALL_THROUGH_CASES = [
     FallThroughCase(PYTEST_NO_REPORT_STUB, "no_coverage_data", "repo pytest-cov wrote no coverage data", 1),
@@ -129,6 +133,7 @@ def measure_cart_with_stub(tmp_path, monkeypatch, stub, **options):
     install_stub_pytest_cov(tmp_path, monkeypatch, stub)
     global_calls = []
     install_global_collector(monkeypatch, global_calls, GLOBAL_HITS)
+    options.setdefault("policy", GENEROUS_POLICY)
     coverage_run = coverage_run_for(repo, tmp_path, **options)
     records = coverage_records_of(tmp_path, cart_target(repo), coverage_run)
     return coverage_run, records, global_calls
@@ -140,7 +145,7 @@ def test_should_measure_python_coverage_with_the_repo_pytest_cov_and_name_it_as_
     repo = make_repo(tmp_path, PYTEST_COV_REPO_FILES)
     global_calls = []
     install_global_collector(monkeypatch, global_calls, GLOBAL_HITS)
-    coverage_run = coverage_run_for(repo, tmp_path)
+    coverage_run = coverage_run_for(repo, tmp_path, policy=GENEROUS_POLICY)
 
     records = coverage_records_of(tmp_path, cart_target(repo), coverage_run)
 
@@ -207,7 +212,7 @@ def test_should_leave_a_callers_coverage_data_files_untouched_when_running_the_r
 def test_should_fall_through_to_the_global_tool_when_the_repo_pytest_cov_crashes_or_writes_no_coverage_data(
     tmp_path, monkeypatch, failure
 ):
-    measured = measure_cart_with_stub(tmp_path, monkeypatch, failure.stub, policy=GENEROUS_POLICY)
+    measured = measure_cart_with_stub(tmp_path, monkeypatch, failure.stub)
 
     assert_fell_through_to_global(tmp_path, measured, {
         "metric": "coverage", "language": "python", "source": GLOBAL_COVERAGE_PY_SOURCE,
