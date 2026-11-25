@@ -118,5 +118,19 @@ class HandRaisedCapTest(unittest.TestCase):
                 )
 
 
+class MissingDollarCapTest(unittest.TestCase):
+    def test_should_make_the_stage_still_be_judged_on_its_other_caps_when_a_review_skill_the_stage_changes_has_no_dollar_row_and_omits_cap_usd(self):
+        # The skill declares only its minute cap, and its
+        # windows carry no dollar value to fail a cap-usd.
+        before = _window(3, 100, harness_minutes=50)
+        no_dollar_row = _window(3, 100, harness_minutes=55)
+        slower_run = _window(3, 100, harness_minutes=61)
+        more_escapes = _window(4, 100, harness_minutes=55)
+
+        self.assertEqual(_judge(before, no_dollar_row), keep_rule.KEPT)
+        self.assertEqual(_judge(before, slower_run), keep_rule.REVERTED)
+        self.assertEqual(_judge(before, more_escapes), keep_rule.REVERTED)
+
+
 if __name__ == "__main__":
     unittest.main()
