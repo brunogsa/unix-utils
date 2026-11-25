@@ -871,6 +871,55 @@ it_should_be_unknown_under_wait_when_date_is_missing() {
   rm -rf "$proc" "$bin"
 }
 
+# The blocking sleep stub stands in for a real sleep: it writes
+# its own pid to stub.pid, then blocks on a read from block.fifo
+# until killed.
+#
+# Only --wait's pause calls it, because the macOS fixture
+# samples CPU through top, never through sleep.
+IFS= read -r -d '' sleep_blocking_body <<'EOF'
+d="${0%/*}"
+printf "%s\n" "$$" >"$d/stub.pid"
+read -r _ <"$d/block.fifo"
+EOF
+write_shared_stub sleep-blocking "$sleep_blocking_body"
+
+# pid_is_gone - polls up to ~3s for pid $1 to stop existing.
+pid_is_gone() {
+  local tries=0
+  while kill -0 "$1" 2>/dev/null; do
+    tries=$((tries + 1))
+    [ "$tries" -gt 30 ] && return 1
+    sleep 0.1
+  done
+  return 0
+}
+
+it_should_not_leave_its_sleep_running_when_term_ends_a_waiting_gate() {
+  local proc bin pid stub_pid="" tries=0 status stub_state
+  read -r proc bin <<<"$(macos_fixture "4.40" "17179869184" "300000" "50000" "20000" "14000" "104857600")"
+  link_shared_stub "$bin" date
+  ln -sf "$shared_dir/sleep-blocking" "$bin/sleep"
+  mkfifo "$bin/block.fifo"
+  env -i PATH="$bin" HEADROOM_PROC_ROOT="$proc" "$real_bash" "$SCRIPT_UNDER_TEST" --wait >"$bin/out" 2>"$bin/err" &
+  pid=$!
+  while [ ! -s "$bin/stub.pid" ] && [ "$tries" -lt 100 ]; do
+    tries=$((tries + 1))
+    sleep 0.1
+  done
+  [ -s "$bin/stub.pid" ] && IFS= read -r stub_pid <"$bin/stub.pid"
+  kill -TERM "$pid" 2>/dev/null
+  wait "$pid"
+  status=$?
+  if [ -n "$stub_pid" ] && pid_is_gone "$stub_pid"; then stub_state=gone; else stub_state="alive (pid '$stub_pid')"; fi
+  [ -n "$stub_pid" ] && kill -KILL "$stub_pid" 2>/dev/null
+  assert_eq \
+    "CheckMachineHeadroom > --wait > should kill the sleep it is waiting on and exit 143 when TERM arrives during the wait" \
+    "gone|143" \
+    "$stub_state|$status"
+  rm -rf "$proc" "$bin"
+}
+
 it_should_print_exactly_one_stdout_line_for_a_go_verdict() {
   local proc bin out
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
@@ -929,6 +978,7 @@ it_should_clip_waits_to_the_budget_and_give_up_when_it_is_spent
 it_should_exit_at_once_when_go_or_unknown_under_wait
 it_should_reject_bad_arguments_and_bad_jitter_with_exit_2
 it_should_be_unknown_under_wait_when_date_is_missing
+it_should_not_leave_its_sleep_running_when_term_ends_a_waiting_gate
 it_should_print_exactly_one_stdout_line_for_a_go_verdict
 it_should_mutate_nothing_when_run_twice_against_the_same_fixtures
 

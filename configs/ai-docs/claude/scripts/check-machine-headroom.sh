@@ -590,7 +590,7 @@ unknown_exit() {
 # the attempt, the wait's length, start and end, and the time
 # waited so far. stdout carries only the final verdict line.
 wait_main() {
-  local max="$1" start now elapsed remaining pause attempt=1 status
+  local max="$1" start now elapsed remaining pause sleep_pid attempt=1 status
   if [ -n "${HEADROOM_JITTER_FRACTION:-}" ] &&
     { ! is_number "$HEADROOM_JITTER_FRACTION" || ! at_least 1 "$HEADROOM_JITTER_FRACTION"; }; then
     unknown_exit "HEADROOM_JITTER_FRACTION must be a number from 0 to 1, got $HEADROOM_JITTER_FRACTION"
@@ -622,7 +622,16 @@ wait_main() {
     printf 'headroom: attempt %s NO-GO (%s) - waiting %ss, from %s until %s - waited %ss of %ss so far\n' \
       "$attempt" "$fail_reason" "$pause" "$(clock_time "$now")" "$(clock_time $((now + pause)))" \
       "$elapsed" "$max" >&2
-    sleep "$pause"
+
+    # A foreground sleep outlives a TERM that kills this script,
+    # keeping the caller's pipes open. Waiting on a background
+    # sleep lets the trap run at once and kill it.
+    sleep "$pause" &
+    sleep_pid=$!
+    trap 'kill "$sleep_pid" 2>/dev/null; exit 143' TERM
+    trap 'kill "$sleep_pid" 2>/dev/null; exit 130' INT
+    wait "$sleep_pid"
+    trap - TERM INT
     attempt=$((attempt + 1))
   done
 }
