@@ -54,6 +54,10 @@ The caps are the "Files `code-review-guide` lists" column of the tier table in "
 
 - For whitespace-only text, keep the riskiest-first order and say nothing about a match.
 
+## Block shape
+
+- Write one bullet per listed file, as the template's `{file}:{line}` link, with a one-sentence PT-BR reason.
+
 ## Posting failure
 
 If the post fails, the run fails loudly and prints the read list in its output, so the developer still has it.
