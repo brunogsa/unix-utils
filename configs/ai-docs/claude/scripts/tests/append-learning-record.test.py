@@ -70,10 +70,11 @@ def repo(tmp_path):
     return repo_dir
 
 
-def run_script(cwd, learning_folder, record, *extra_args):
+def run_script(cwd, learning_folder, record, *extra_args, env_overrides=None):
     """Run the script with record on stdin. The git ceiling
     stops a non-repo cwd from finding a repo further up."""
-    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(cwd).parent)}
+    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(cwd).parent),
+           **(env_overrides or {})}
     return subprocess.run(
         [sys.executable, str(SCRIPT), "--learning-folder",
          str(learning_folder), *extra_args],
@@ -256,6 +257,30 @@ def test_should_exit_2_and_write_nothing_when_stdin_holds_bytes_that_are_not_val
     assert b"stdin is not one JSON record" in result.stderr
     assert not learning_folder.exists()
 
+
+def test_should_exit_2_and_write_nothing_when_stdin_holds_a_json_array_instead_of_an_object(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+
+    result = run_script(repo, learning_folder, [])
+
+    assert result.returncode == 2
+    assert "stdin must hold one JSON object" in result.stderr
+    assert not learning_folder.exists()
+
+
+def test_should_record_frozen_code_as_absent_and_still_exit_0_when_git_is_not_installed(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+    no_git_folder = tmp_path / "bin-without-git"
+    no_git_folder.mkdir()
+
+    result = run_script(repo, learning_folder, applied_record("finding-no-git"),
+                        env_overrides={"PATH": str(no_git_folder)})
+
+    assert result.returncode == 0, result.stderr
+    [record] = read_queue(learning_folder)
+    assert record["frozen_code"] is None
 
 
 def test_should_make_the_findings_record_still_be_readable_in_the_learning_queue_while_its_day_file_is_45_days_old_or_less_when_a_findings_pr_merges_after_its_marker_was_stripped(
