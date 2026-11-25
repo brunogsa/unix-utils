@@ -187,7 +187,7 @@ Write all of that lens's outcomes in place, next to each finding - never held ba
   - `SKIPPED (<reason>)` - why not applied; final - no later run selects it until the human deletes the line.
   - `INVALID (<why>)` - the agent judged the finding wrong, with its evidence directly below; held out of every later run exactly like `SKIPPED`, so no later run writes a second one.
 
-The mark forms (`AI!`, `AI`, `AI?`), and the outcome each leads to and its decider: [`references/mark-grammar.md`](references/mark-grammar.md). The outcome record written per finding: [`references/outcome-record.md`](references/outcome-record.md).
+The mark forms (`AI!`, `AI`, `AI?`), and the outcome each leads to and its decider: [`references/mark-grammar.md`](references/mark-grammar.md). The outcome record written per finding, which the skill pipes to `~/.claude/scripts/append-learning-record.py` once the outcome is final, and what a failed append does: [`references/outcome-record.md`](references/outcome-record.md).
 
 **An `[AI!]` tag is the human's selection mark, in the same slot `[Done]` takes.**
 

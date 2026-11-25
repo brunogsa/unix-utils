@@ -2,7 +2,7 @@
 
 `address-verdicts`, `address-pr-comments`, `address-ai-comments`, quality-gate's fix judge and the code-reviewer tail write the same outcome record. Each one points here and never restates it. The marks and outcome lines it records are in `mark-grammar.md`, and the reopen and failure rules are in `outcome-reopening-and-failures.md`, both in this folder.
 
-Each address skill builds one self-contained record per finding once the finding's outcome is final. No writer or queue file exists yet, so a run appends nothing and warns about nothing until the learning-queue change lands. Field names are snake_case and every time is UTC ISO-8601 ending in `Z`, such as `2026-11-22T14:03:00Z`.
+Each address skill builds one self-contained record per finding once the finding's outcome is final. It pipes that record as one JSON object on stdin to `~/.claude/scripts/append-learning-record.py`, which adds `commit_stamp`, `frozen_code`, `repo`, `branch` and `cwd` and appends it to the gitignored learning queue. Field names are snake_case and every time is UTC ISO-8601 ending in `Z`, such as `2026-11-22T14:03:00Z`.
 
 | Field | Holds |
 |---|---|
@@ -25,8 +25,28 @@ Each address skill builds one self-contained record per finding once the finding
 | `captured_at` | When the record is written, UTC `Z` |
 | `session_id` | The id of the Claude Code session that wrote the record |
 
-- Omit a field that does not apply - never write an empty placeholder.
+- Omit a skill-built field that does not apply - never write an empty placeholder.
   - [Why] A reader of the queue cannot tell an absent sha from a lost one when both are blank.
+
+- The script's git fields (`commit_stamp`, `frozen_code`, `repo`, `branch`, `cwd`) are always written, `null` when git cannot supply them.
+  - [Why] A null states "git could not say", so a reader never mistakes a missing key for a skipped one.
+
+## Append failures
+
+- On exit 1 (failed queue write), warn naming every finding whose append failed, listed together in the run's report, and do not fail the run.
+  - [Why] The finding's fix and reply are already done, so only the learning record is lost and the warning keeps that visible.
+
+- Still apply the finding and post its reply after a failed append.
+  - [Why] The developer's fix must not wait on the learning queue.
+
+- Leave an `address-ai-comments` code-file marker unstripped after a failed append.
+  - [Why] The strip comes only after the record exists (`../../address-ai-comments/references/marker-lifecycle.md`, "Order of writes"), so the next run still finds the marker.
+
+- On exit 2 (bad input), report an input error in the skill's own record, not a queue failure.
+  - [Why] Exit 2 means the skill built a bad record, and retrying the queue write cannot fix it.
+
+- Never append a second record, or re-handle the finding, for a finding that already has an outcome line, even after the store deleted its day file.
+  - [Why] The outcome line is the proof the finding was handled, and a deleted day file does not undo that.
 
 ## Severity
 
