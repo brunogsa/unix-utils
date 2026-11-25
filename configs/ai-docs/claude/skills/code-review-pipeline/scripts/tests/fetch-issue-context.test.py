@@ -847,6 +847,17 @@ def test_follow_ups_pass_exits_three_naming_the_ticket_and_records_the_follow_up
     assert "503" in failure["error"]
 
 
+def test_follow_ups_pass_exits_three_and_appends_the_follow_up_when_the_self_deadline_passes_keeping_the_first_pass_entries(tmp_path):
+    env = _make_intent_stubs(tmp_path, STACKED_TICKETS, jira_errors={JIRA_PARENT_TICKET: "HTTP 503 Service Unavailable"})
+    _, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
+    (tmp_path / "data" / f"{LINEAR_TICKET}.slow").write_text("30", encoding="utf-8")
+    result = _run("", env, "--intent-dir", str(intent_dir), "--follow-ups-only", "--deadline", "1.5")
+    assert result.returncode == 3, result.stderr
+    roles = [(f["role"], f["ref"]) for f in _failed_sources(intent_dir)]
+    assert roles == [("stack parent", JIRA_PARENT_TICKET), ("follow-up", f"project of {LINEAR_TICKET}")]
+    assert "deadline" in _failed_sources(intent_dir)[1]["error"]
+
+
 def test_follow_ups_pass_keeps_the_stack_parent_failure_the_first_pass_recorded(tmp_path):
     tickets = {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET)}
     env = _make_intent_stubs(tmp_path, tickets, jira_errors={JIRA_PARENT_TICKET: "HTTP 503 Service Unavailable"})
