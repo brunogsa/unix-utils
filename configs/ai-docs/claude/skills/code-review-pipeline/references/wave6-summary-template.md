@@ -16,7 +16,6 @@ Findings posted: <N>
   IMPORTANT: <m>
   RECOMMENDED: <p>
   NIT: <q>
-  QUESTION: <s>
 
 Dropped findings (one line each, for validation):
   [Wave 3 FP ]  path:line - <first 80 chars of body> - dropped because <reason>

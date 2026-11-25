@@ -13,14 +13,13 @@ Source of truth for reviewer behavior, loaded by `code-review-pipeline` and by `
 
 Not a skill - its frontmatter carries only the performance-check budget override, no skill fields. Referenced by path, never invoked.
 
-## High confidence standard - skip below 60% on EMISSION, keep on VALIDATION
+## High confidence standard - skip at 80% or below on EMISSION, keep on VALIDATION
 
 Confidence governs reviewer behavior at two gates that pull in opposite directions:
 
 - **Emission gate (Wave 2):**
   - **>80% confidence** → emit a direct comment with clear reasoning.
-  - **60-80% confidence** → emit as a clarifying question to reduce ambiguity.
-  - **<60% confidence** → skip the comment entirely.
+  - **80% confidence or less** → skip the comment entirely.
 
 - **Validation gate (Wave 3 self-check, post-emission):**
   - **When in doubt, KEEP.** Dropping a real finding erodes trust more than keeping noise.
@@ -59,7 +58,6 @@ Every review comment opens with a bold, bracketed severity tag on its own line, 
 
   - Prose around the block: 0-1 paragraph of 1-4 sentences, OR 2-5 bullets/sub-bullets of 1-2 sentences. Drop the prose entirely when the code block speaks for itself.
 
-  - Omit the whole section only for a QUESTION finding with no concrete fix to propose.
 
 - **Trade-off de não fazer** / **Trade-off of not doing it**: what leaving it costs.
   - Always bullets + sub-bullets, never a paragraph. 2-5 in total, 1-2 sentences each - pick the most important.
@@ -99,9 +97,6 @@ The tag follows the finding's kind, never a felt severity, so two reviewers tag 
   - A pre-existing issue the diff neither introduced nor worsened is also a `NIT`, since it costs this change nothing.
   - Drop it entirely if it is one of the [low-value kinds](#skip-low-value-comments): formatting, linting, subjective refactors.
 
-- **QUESTION** (`PERGUNTA`) - no ordinal severity, so it passes every severity floor. Standalone: must be answered. Embedded in other tags: include inline.
-  - [Why] It asks for information, not work, so neither rank fits it.
-  - Ranked low, an `important` floor would drop it unanswered. Ranked high, it would reach an apply agent with no fix to make.
 
 Why: a NIT with IMPORTANT tone is hostile. An IMPORTANT with NIT tone is ignored. Matching severity to tone keeps the signal honest.
 
@@ -196,7 +191,7 @@ Why: this order maximizes comprehension per minute - context → behavior → im
 - Don't suggest broad rewrites - prefer small, surgical changes.
 - Don't ask questions without explaining their impact.
 - Don't recommend extending a pattern the coding standards forbid - check the existing code against the standards before proposing more of it.
-- Don't raise a QUESTION the code or git history can answer - check the callers first.
+- Don't ask a question the code or git history can answer - check the callers first.
 - State what that check found as a conditional recommendation: "X is always sent by Y, so make it required".
 - Don't suggest a fix that reintroduces what another finding in the same report flags.
 - **CRITICAL:** When a Suggestion changes a unit's signature or its return/throw contract, its Trade-off lists every caller (grep count plus paths) and what each one sees after the change.

@@ -34,8 +34,6 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
 
 - `judge: FAIL (<reason>)` or `judge: not run (merge fell back)` when that happened; on a failure, say to fix the judge and re-run `/quality-gate`.
 
-- Every `[QUESTION]` finding, under "needs your answer".
-
 - `fix review: disabled` while §6.1's notice stands; once deleted, the fix-review findings, "reported, never applied", or "fix review: clean", and on a failed check `fix review: FAIL (<reason>)`.
 
 - The `test-sdd` `Unplanned tests added by the branch` finding, its tests listed, never dispatched, for the human to mark `[Done]`.

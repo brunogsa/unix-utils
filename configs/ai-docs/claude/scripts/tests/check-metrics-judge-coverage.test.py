@@ -140,14 +140,6 @@ class TestEveryRecordRuledOnce:
         assert completed.returncode == 0, completed.stdout + completed.stderr
         assert completed.stdout == ""
 
-    def test_should_count_a_question_finding_as_the_records_ruling(self, tmp_path):
-        judge = _judge(findings=[_finding(1, *EVERY_KEY, severity="QUESTION")])
-
-        completed = _run(tmp_path, judge)
-
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-
-
 class TestRecordsRuledWrong:
     def test_should_fail_naming_the_key_no_finding_and_no_dismissal_cites(self, tmp_path):
         judge = _judge(findings=[_finding(1, *_every_key_but(DEAD_ERROR_KEY))])

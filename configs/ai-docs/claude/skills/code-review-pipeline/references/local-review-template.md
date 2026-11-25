@@ -7,7 +7,7 @@ Placeholders resolved by the orchestrator:
 - Findings are numbered sequentially, ordered by severity
 - Action items are grouped by file, then severity
 
-- `[SEVERITY]`: the finding's ordinal rank - `Important` / `Recommended` / `Nit` - or `QUESTION` for a finding that carries no rank
+- `[SEVERITY]`: the finding's ordinal rank - `Important` / `Recommended` / `Nit`
   - Pick it by the finding's kind, not by felt severity.
 
   - `Important`: code behavior is wrong or unguarded.

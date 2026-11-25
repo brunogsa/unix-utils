@@ -263,23 +263,6 @@ class TestTestSddFindingsSentToTddCoder:
             '### 1. [Important] Missing planned test - task 3: "quotes a ruling"',
         ]
 
-    def test_should_list_a_question_finding_like_any_other_missing_planned_test(
-        self, tmp_path
-    ):
-        verdict = tmp_path / "verdict_test-sdd_master_2026-11-19_10:00.md"
-        verdict.write_text(
-            "## Findings\n\n"
-            '### 1. [QUESTION] Missing planned test - task 7: "which delimiter?"\n',
-            encoding="utf-8",
-        )
-
-        completed = _run(verdict)
-
-        assert completed.returncode == 0, completed.stderr
-        assert completed.stdout.splitlines() == [
-            '### 1. [QUESTION] Missing planned test - task 7: "which delimiter?"',
-        ]
-
     def test_should_still_list_findings_of_a_verdict_written_before_the_scale_moved_off_high_medium_and_low(
         self, tmp_path
     ):

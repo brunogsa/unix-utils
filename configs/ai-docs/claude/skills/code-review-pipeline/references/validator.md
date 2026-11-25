@@ -27,7 +27,7 @@ Distinct defects that happen to share a line both stay. A null check and a unit-
 
 Keep exactly one of each duplicate set, by this order:
 
-1. Highest severity - `IMPORTANT` > `RECOMMENDED` > `NIT` > `QUESTION`.
+1. Highest severity - `IMPORTANT` > `RECOMMENDED` > `NIT`.
 2. Still tied → highest `confidence`.
 3. Still tied → the one appearing first in the merged array.
 

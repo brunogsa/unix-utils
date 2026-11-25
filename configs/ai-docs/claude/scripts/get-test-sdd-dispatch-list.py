@@ -30,7 +30,7 @@ TEST_SDD_TAG = "test-sdd"
 # tags.
 LENS_TAGS = {"auto-review", "refactor", "metrics", "scout", TEST_SDD_TAG}
 
-SEVERITY_TAGS = ("Important", "Recommended", "Nit", "QUESTION")
+SEVERITY_TAGS = ("Important", "Recommended", "Nit")
 
 # Verdicts written before the scale moved to Important /
 # Recommended / Nit still sit untracked in users' CWDs, so the

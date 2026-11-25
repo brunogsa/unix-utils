@@ -216,8 +216,7 @@ def address_verdicts(arg):
                 stamp_heading(f, "[Done]")                   # 15
             # 16 · The evidence. APPLIED (<sha>) pairs with a [Done] heading;
             #      SKIPPED is final - no later run selects the finding until
-            #      the human deletes the line (a [QUESTION] with no answer
-            #      reads SKIPPED (needs an answer: <question>), also final).
+            #      the human deletes the line.
             #      A failed apply writes no body line. The heading alone
             #      cannot say WHY or point at the fix, and the body line
             #      alone is not greppable - hence both.
@@ -623,7 +622,7 @@ flowchart TD
   subgraph annotate["15/16. Step 5 · Written in place the MOMENT this lens's dispatch returns, never held back until the last lens finishes - a killed session mid-run then still leaves an accurate ledger for the lenses already processed."]
     direction TB
     n15["15. In the finding's HEADING, stamp a [Done] prefix right<br/>after the number, before the severity and lens tags. The<br/>machine-checkable mark: a re-run skips it and grep counts<br/>it. Same prefix-after-the-number convention /implement<br/>uses on plan task headings, so one rule covers both.<br/>A skipped or failed finding is left unmarked. Marked mode:<br/>[AI!] or [AI!: msg] is REPLACED by [Done], never stacked, the msg<br/>kept in the APPLIED line; a failed finding KEEPS its tag so the<br/>next marked run retries it; a skipped finding keeps its tag as<br/>the human's record of the choice"]:::state
-    n16["16. In the finding's BODY, write the outcome and its<br/>evidence: APPLIED (sha), or SKIPPED (reason) - final, no later run<br/>selects it until the human deletes the line (a [QUESTION] with no<br/>answer reads SKIPPED (needs an answer: question), also final).<br/>A failed apply writes no body line.<br/>The heading alone cannot say WHY or point at the fix,<br/>and the body line alone is not greppable"]:::state
+    n16["16. In the finding's BODY, write the outcome and its<br/>evidence: APPLIED (sha), or SKIPPED (reason) - final, no later run<br/>selects it until the human deletes the line.<br/>A failed apply writes no body line.<br/>The heading alone cannot say WHY or point at the fix,<br/>and the body line alone is not greppable"]:::state
     n15 --> n16
   end
 

@@ -81,8 +81,7 @@ The default is narrow to keep the common case cheap, not to fence you out.
 
 ## Confidence gate
 - >80% confidence: flag it.
-- 60-80%: rephrase as a QUESTION finding.
-- <60%: drop it.
+- 80% or less: drop it.
 
 The gate exists because speculative findings erode trust. Every false positive
 makes the reviewer discount the next real one.
@@ -139,7 +138,7 @@ JSON. Each finding object:
   "start_line": 42,                  // inclusive
   "line": 42,                        // inclusive; equal to start_line for single-line
   "side": "RIGHT",                   // always RIGHT; comments target new code
-  "severity": "IMPORTANT|RECOMMENDED|NIT|QUESTION",
+  "severity": "IMPORTANT|RECOMMENDED|NIT",
   "body": "**🔴 [Important]**\n\n<resumo de uma linha>\n\n**Sugestão**\n\n<bloco suggestion com o código corrigido>\n\n**Trade-off de não fazer**\n\n- [-] ...\n  - [-] ...\n- [+] ...",
   "confidence": 0.85,                // 0.0-1.0 self-reported
   "scope_tag": "<current lens name>"     // e.g. "security"; used for dedup

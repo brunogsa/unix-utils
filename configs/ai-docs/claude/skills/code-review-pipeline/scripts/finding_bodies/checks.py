@@ -104,7 +104,7 @@ def _check_heading_farol(finding):
     ]
 
 
-def _check_sections(prose, tag):
+def _check_sections(prose):
     suggestion_index = _first_index(prose, SUGGESTION_LABELS)
     tradeoff_index = _first_index(prose, TRADEOFF_LABELS)
     reasons = []
@@ -183,7 +183,7 @@ def check_finding(finding):
         _check_tag_position(body, tag_body_index, tag)
         + _check_ordinal(finding.heading_tokens, tag)
         + _check_heading_farol(finding)
-        + _check_sections(prose, tag)
+        + _check_sections(prose)
         + _check_budget(prose, tag)
         + _check_citations(prose, finding.path)
     )
@@ -196,7 +196,7 @@ def check_json_body(text, path):
     body, prose, tag_body_index, tag = _split_body(fence_body_text(text))
     return (
         _check_tag_position(body, tag_body_index, tag)
-        + _check_sections(prose, tag)
+        + _check_sections(prose)
         + _check_budget(prose, tag)
         + _check_citations(prose, path)
     )

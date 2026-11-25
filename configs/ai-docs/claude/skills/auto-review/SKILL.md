@@ -134,13 +134,9 @@ Each finding heading stamps an ordinal severity right after the number: `### N. 
 
 That is the same shape `/test-sdd` and `/refactor` emit, so `/address-verdicts` parses all three lenses identically.
 
-The reviewer still reasons in the four priority tags: `IMPORTANT`, `RECOMMENDED`, `NIT`, `QUESTION`.
+The reviewer still reasons in the three priority tags: `IMPORTANT`, `RECOMMENDED`, `NIT`.
 
 The heading carries the ordinal each of those maps to, per the "Priority tags" section of `~/.claude/skills/code-review-pipeline/references/review-principles.md`, which owns that mapping.
-
-A `QUESTION` finding heads `### N. [QUESTION] …` instead, carrying no ordinal at all.
-
-`/address-verdicts`' severity floor therefore never filters it out, so a question that must be answered can't vanish under an `important` floor.
 
 Emitting a priority tag where the ordinal belongs is what silently drops this lens out of every floored selection, since a floor has nothing to compare it against.
 
