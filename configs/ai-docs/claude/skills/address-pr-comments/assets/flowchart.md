@@ -14,9 +14,11 @@ Human-facing overview for auditing the flow at a glance. Non-authoritative - the
 
 Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comments in the pseudo-code are the diagram's node ids, so an id with no matching comment is drift.
 
-The user is asked questions only up to step 5's debate close, which approves every commit, the push and every reply. After it, every fork is decided by a rule in the steps, so the run can finish while the user is away.
+The run writes every unresolved thread into a verdict file and pauses. The developer's "marks are in" message approves every commit, the push and every reply, with no further prompt.
 
-With `--auto-solve` the user is asked nothing at all: a judge rules the unresolved threads and the resolved ones holding no reply of this skill's, and the flag itself is the approval that step 5's close gives otherwise. The run never resolves a thread, with or without the flag.
+Step 5 only answers `AI?` findings and challenges `AI!` ones, and asks for no approval. After the marks are in, every fork is decided by a rule in the steps, so the run can finish while the user is away.
+
+With `--auto-solve` the user is asked nothing at all: a judge rules the unresolved threads and the resolved ones holding no reply of this skill's, and the flag itself is the approval that the "marks are in" message gives otherwise. The run never resolves a thread, with or without the flag.
 
 ## Pseudo-code
 
@@ -114,14 +116,27 @@ def address_pr_comments(pr, filters, auto_solve):
         #        ME marker tagged (judge); none and AI? threads stay out.
         clusters = dispatch("general-purpose · sonnet · high", pass_="cluster", run=run)
     else:
-        # 11 · Step 3 - ONE subagent, general-purpose · sonnet · high, background.
-        #      Fetch, filter, cluster, rank, propose. Self-AI gate: only unresolved (or
-        #      resolved with no signed reply of this skill's), not-yet-answered items where ME left an AI!/AI?/AI: note. Per AI! it
-        #      generalizes the note into a PR-wide Rule and sweeps every added line
-        #      for Sites; per AI? it returns a Draft answer. Items dropped as already
-        #      answered are listed (url + note preview), and step 5 lets the user
-        #      pull one back. Returns only the proposal block.
-        clusters = dispatch("general-purpose · sonnet · high", background=True)
+        # 11 · Step 3 first pass - ONE subagent, general-purpose · sonnet · high,
+        #      background. Runs 3a-3e and 3h: fetch, filter, and write every
+        #      unresolved thread (or resolved with no signed reply of this
+        #      skill's) into the verdict file, reusing the PR's earlier file
+        #      and its marks. Returns only the file path and finding counts.
+        verdict_file = dispatch("general-purpose · sonnet · high", background=True)
+
+        # 11a · Pause for marks: one chat message naming the file and its
+        #       finding count, then stop. The developer marks findings in the
+        #       file and says the marks are in; that message approves every
+        #       commit, push and reply. Nothing is clustered or committed yet.
+        wait_for_marks_are_in(verdict_file)                # 11a
+
+        # 11b · Marks pass - the same agent, background, 3a-3g skipping 3h,
+        #       reading marks from the verdict file only. Per AI! it
+        #       generalizes the finding into a PR-wide Rule and sweeps every
+        #       added line for Sites; per AI? it returns a Draft answer. Items
+        #       dropped as already answered are listed (url + note preview),
+        #       and step 5 lets the user pull one back. Returns only the
+        #       proposal block.
+        clusters = dispatch("general-purpose · sonnet · high", background=True)   # 11b
 
     if not clusters:                                       # 12
         if auto_solve and none_rulings(run):               # 12a
@@ -153,11 +168,12 @@ def address_pr_comments(pr, filters, auto_solve):
     #      first, then challenge each AI! that looks wrong, over-reaching, or
     #      already handled (seeded by its Concern:). Each tied to path:line.
     #      It lists every apply cluster's Rule + Sites, contested or not, and
-    #      ends by saying that closing the debate approves the commits, the
-    #      push and the replies - the user's only look before those writes.
+    #      asks for no approval: the "marks are in" message already gave it.
     send_qa_message(clusters)
 
-    while True:                                            # debate in chat
+    # 14a · wait for a reply only when the message answered an AI? finding
+    #       or challenged an AI! one; with nothing to say, go to step 6.
+    while raised_challenge_or_answered_ai_question(clusters):   # 14a, debate in chat
         reply = read_user()
         if is_bare_ok(reply) and len(open_items()) > 1:    # 15a
             ask_which_items_it_closes()                    # 15a1
@@ -168,13 +184,13 @@ def address_pr_comments(pr, filters, auto_solve):
         if reply.says_question_is_clear:                   # 15c
             mark_sub_step_done(reply.question)             # 15c1
         # 15 · handle the reply first, then leave only when it changed no
-        #      decision and nothing is open - even with nothing to debate,
-        #      since that reply is the approval
+        #      decision and nothing is open; no extra approval round exists
         if not (open_questions() or open_challenges() or reply.names_a_conclusion):
             break
 
-    # The debate's close approves every commit, the push and every reply:
-    # bypassPermissions means none of them fires a permission prompt.
+    # The "marks are in" message (or --auto-solve) approved every commit, the
+    # push and every reply: bypassPermissions means none of them fires a
+    # permission prompt.
 
     # 16 · Step 6 - ONE Plan subagent, sonnet · medium, foreground, read-only.
     #      Follows references/plan-draft.md: reads the run-state file +
@@ -254,7 +270,7 @@ def address_pr_comments(pr, filters, auto_solve):
                 state.rewrite_reply(v.cluster)             # 22a · reply gap only
 
     # 23 · Step 8 - single batch push, no confirmation: step 1b verified the
-    #      branch and step 5's debate close (or the --auto-solve flag) covered the push.
+    #      branch and the "marks are in" message (or the --auto-solve flag) covered the push.
     git("push")                                            # 23
     if push_rejected_remote_moved():                       # 24
         # 24a · the commits stand; never auto-rebase. The user resolves the
@@ -364,7 +380,9 @@ flowchart TD
   n10a5a1["10a5a1. Stop with the checker output<br/>nothing committed or posted"]
   n10a5b["10a5b. Re-dispatch the judge once<br/>with the checker output"]:::dispatch
   n10a6["10a6. Cluster pass: step-3 subagent, foreground<br/>each AI! ruling counts as a ME marker, tagged (judge);<br/>none and AI? threads stay out; returns the proposal block"]:::dispatch
-  n11["11. Step 3: Dispatch subagent<br/>general-purpose &middot; sonnet &middot; high<br/>background<br/><br/>Fetch, filter, cluster, rank, propose<br/>Self-AI gate: unresolved, or resolved with no signed skill reply,<br/>not yet answered by a later ME reply, where ME left an AI!/AI?/AI: note<br/><br/>AI! cluster: generalizes the note into a PR-wide Rule,<br/>sweeps every added line, returns Sites (before -&gt; after previews)<br/>AI? cluster: returns a Draft answer<br/>Lists items dropped as already answered (url + note preview)<br/>Returns only the proposal block"]:::dispatch
+  n11["11. Step 3 first pass: dispatch subagent<br/>general-purpose &middot; sonnet &middot; high<br/>background<br/><br/>3a-3e and 3h: fetch, filter, write every unresolved thread<br/>(or resolved with no signed skill reply) into the verdict file,<br/>reusing the PR's earlier file and its marks<br/>Returns only the file path and finding counts"]:::dispatch
+  n11a["11a. Pause for marks: one chat message naming the verdict file<br/>and its finding count, then stop<br/>developer marks findings and says the marks are in<br/>that message approves every commit, push and reply"]:::gate
+  n11b["11b. Marks pass: same agent, background<br/>3a-3g skipping 3h, marks read from the verdict file only<br/><br/>AI! cluster: generalizes the finding into a PR-wide Rule,<br/>sweeps every added line, returns Sites (before -&gt; after previews)<br/>AI? cluster: returns a Draft answer<br/>Lists items dropped as already answered (url + note preview)<br/>Returns only the proposal block"]:::dispatch
   n12{"12. Subagent found zero<br/>candidate comments?"}
   n12a{"12a. --auto-solve with<br/>a none ruling?"}
   n12a1["12a1. Skip steps 4-8: post the none replies (as 25d1),<br/>then print the step-10 summary"]
@@ -373,7 +391,8 @@ flowchart TD
   n13["13. Step 4: Create the TaskList (before any chat or edit)<br/>one parent [Task] per cluster<br/>one [Sub-Step] per marker, metadata.kind = command | question<br/>parent metadata: comment_ids, thread_ids, urls<br/>(an answer-only cluster still gets a [Task])"]:::state
   n13a{"13a. --auto-solve passed?"}
   n13a1["13a1. No debate, no Plan subagent:<br/>each user AI? replies with its Draft answer,<br/>each judge AI? posts its question to ME,<br/>each AI! is applied as proposed;<br/>persist cluster order + reply texts as the plan"]:::state
-  n14["14. Step 5: ONE chat message<br/>answer EVERY AI? from its Draft answer first,<br/>then challenge each AI! that looks wrong, over-reaching,<br/>or already handled (seeded by its Concern:)<br/>each tied to path:line;<br/>lists every apply cluster's Rule + Sites;<br/>ends: closing the debate approves the commits, push, replies"]:::gate
+  n14["14. Step 5: ONE chat message<br/>answer EVERY AI? from its Draft answer first,<br/>then challenge each AI! that looks wrong, over-reaching,<br/>or already handled (seeded by its Concern:)<br/>each tied to path:line;<br/>lists every apply cluster's Rule + Sites;<br/>asks for no approval (the marks-are-in message gave it)"]:::gate
+  n14a{"14a. Answered an AI? finding<br/>or raised a challenge?"}
   n15{"15. Reply handled: any question or<br/>challenge open, or did it change a decision?"}
   n15a{"15a. User replies: bare ok while<br/>several items are open?"}
   n15a1["15a1. Ask which open items it closes<br/>(never guess)"]:::gate
@@ -403,7 +422,7 @@ flowchart TD
   n21["21. Step 7 &middot; Fix verification, once: dispatch one general-purpose &middot; opus reviewer<br/>per cluster that gets a reply (parallel, background)<br/>gets only thread text + URL, Rule + Sites, commit SHA(s), planned reply<br/>answers solved / not solved + gap + path:line"]:::dispatch
   n22{"22. Any thread<br/>not solved?"}
   n22a["22a. Main fixes each gap once, never re-verifies<br/>code gap: same agent as step 7, follow-up commit (never amend),<br/>SHA added to the cluster's commit list<br/>reply gap: rewrite reply text in run-state file<br/>a failed fix is reported; its reply says what stays open"]:::state
-  n23["23. Step 8: git push origin &lt;branch&gt; - single batch push<br/>no confirmation (step 5 debate close, or the --auto-solve flag, covered it)"]
+  n23["23. Step 8: git push origin &lt;branch&gt; - single batch push<br/>no confirmation (the marks-are-in message, or the --auto-solve flag, covered it)"]
   n24{"24. Push rejected<br/>remote moved?"}
   n24a["24a. Abort: surface to user<br/>commits stand, never auto-rebase<br/>user resolves; only the push is re-attempted"]
   n25{"25. Step 9 &middot; More reply targets in<br/>clusters with a planned reply?<br/>(target = one thread_id, top-level, or review-summary)"}
@@ -475,7 +494,9 @@ flowchart TD
   n10a5b --> n10a5
   n10a6 --> n12
   n10a -->|"no"| n11
-  n11 --> n12
+  n11 --> n11a
+  n11a -->|"marks are in"| n11b
+  n11b --> n12
   n12 -->|"yes"| n12a
   n12a -->|"yes"| n12a1
   n12a -->|"no"| n12a2
@@ -485,7 +506,9 @@ flowchart TD
   n13a -->|"yes"| n13a1
   n13a1 --> n18
   n13a -->|"no"| n14
-  n14 --> n15a
+  n14 --> n14a
+  n14a -->|"yes - wait for the reply"| n15a
+  n14a -->|"no - nothing to say"| n16
   n15 -->|"yes - wait for the next reply"| n15a
   n15a -->|"yes"| n15a1
   n15a1 --> n15
@@ -496,7 +519,7 @@ flowchart TD
   n15c -->|"yes"| n15c1
   n15c1 --> n15
   n15c -->|"no"| n15
-  n15 -->|"no - that reply closes the debate: approves every commit, the push, every reply"| n16
+  n15 -->|"no - nothing open, no decision changed"| n16
   n16 --> n17
   n17 --> n18
   n18 -->|"yes"| n18a
