@@ -12,7 +12,7 @@ Each comment is a snapshot of one head commit, so a re-run posts another comment
 ## Usage
 
 ```
-/code-review-guide [<pr>] [--metrics <path>]
+/code-review-guide [<pr>] [--metrics <path>] [--intent-dir <dir>]
 ```
 
 - `<pr>`: a PR number, a URL, or `owner/repo#N`. When absent, use the current branch's open PR: `gh pr view --json number`.
@@ -75,6 +75,11 @@ printf 'work_dir=%s\nclone=%s\nskill_dir=%s\nrepo=%s\nnumber=%s\nsha=%s\nshort_s
 ### Business-goal sources
 
 Collect them here, so the writer never fetches anything.
+
+- With `--intent-dir <dir>`, read the `.md` files there as the sources and call no tracker.
+  - List ticket, project and epic files first, then the PR's.
+
+  - An empty or missing dir stops the guide with that error.
 
 - Find the PR's ticket, in this order:
   - a Linear (`linear.app/...`) or Jira (`atlassian.net/browse/...`) URL in the PR body;

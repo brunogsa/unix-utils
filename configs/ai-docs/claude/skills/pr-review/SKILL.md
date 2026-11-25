@@ -38,6 +38,13 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
 
   - Why: the clone is in `/tmp`, so the review never touches the developer's tree or branch.
 
+- Fetch the intent and judge the business need per [`references/intent-and-context-finding.md`](references/intent-and-context-finding.md), before starting `/quality-gate`.
+  - A failed fetch, or a failed `gh` read of the PR or a stack parent's PR, stops the run before any leg, with nothing posted and the failure named.
+
+  - When no source states the business need, that file's one `🟡 [Recommended]` context finding joins the findings to post, and so does each `intent/broken-refs.md` entry.
+
+  - Why: a review with no stated need judges the code against a guess, so the author is asked once instead.
+
 - Run `git -C <work dir>/repo fetch --unshallow origin "+refs/heads/<baseRefName>:refs/remotes/origin/<baseRefName>"`, with `<baseRefName>` from `pr.json`, before starting `/quality-gate`.
   - Why: the shallow clone is single-branch, so a PR against a non-default branch has no base ref, and depth 50 can hide the merge base of an older branch.
 
@@ -107,7 +114,7 @@ After the posts, the review is PENDING on GitHub. Open `<pr-url>/files` to filte
 
 Check the stamp first, per `~/.claude/skills/quality-gate/references/re-review.md` section 2. When the head is already reviewed, start neither the guide nor `/quality-gate`.
 
-Otherwise start `/code-review-guide <pr-url>` in this session, with no `--metrics`, in the same turn that starts `/quality-gate`, so the two run in parallel.
+Otherwise start `/code-review-guide <pr-url> --intent-dir <work dir>/intent` in this session, with no `--metrics`, in the same turn that starts `/quality-gate`, so the two run in parallel.
 
 It posts its own collapsed PT-BR guide as a new PR comment, one snapshot per head commit, and prints that comment's URL.
 

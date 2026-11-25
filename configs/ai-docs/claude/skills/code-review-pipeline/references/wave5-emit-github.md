@@ -23,8 +23,13 @@ Read this only in **github mode**; local mode uses [`wave5-emit-local.md`](wave5
 ## Build and POST the pending review
 
 4. Build `$work_dir/review-payload.json` with jq for the inline comments only, sourcing each `body` verbatim from its `$work_dir/wave5-comment-<n>.md`.
-   - **Leave the top-level `body` empty** - the review guide is a separate PR comment, posted by `/pr-review` through the `code-review-guide` skill.
+   - **Leave the top-level `body` empty** (but see the next bullet) - the review guide is a separate PR comment, posted by `/pr-review` through the `code-review-guide` skill.
      - Rationale: a guide in the body gets buried behind GitHub's review filter.
+
+   - Exception: when `commentable-lines.txt` is empty, the context finding and each broken-ref finding go in the top-level `body`.
+     - Each reads exactly as it would inline, ends with the signature footer, and is separated from the next by a blank line.
+
+     - Run `check-finding-bodies.py` over those bodies too.
 
    - Every inline comment body gets the signature footer appended: two newlines + `gerado por IA, revisado pelo usuário`.
      - Rationale: `gh api` authenticates as the human operator, so comments need an explicit AI disclaimer.

@@ -1,0 +1,67 @@
+# Intent fetch, fetch-failure stops and the context finding
+
+Loaded by `/pr-review` right after the clone is prepared. It covers what the shared intent-fetch step does for this skill, when the run stops before any leg starts, and the one finding that asks the author for the business need.
+
+## Fetch the intent
+
+Run the intent-fetch step exactly as the github mode of `~/.claude/skills/code-review-pipeline/references/wave1-context-prep.md` documents it, with `--commentable-lines "<work dir>/commentable-lines.txt"`.
+
+- Fetch every ticket the PR links, even when the PR body already states the business need.
+  - Why: the ticket's own criteria feed the review and the guide, and a body that states the need says nothing about the ticket.
+
+- Never fetch a ticket a second time. The engine's legs and `code-review-guide` read the files in `<work dir>/intent/` in the slot a local run fills with the spec and plan.
+  - Why: one fetch per source keeps the tracker calls, and the failures to handle, at one set per run.
+
+- Pass `<work dir>/intent` to `/code-review-guide` as `--intent-dir`, so the guide reads those files and calls no tracker.
+
+## Stop before reviewing
+
+Stop before any leg, the guide or any GitHub write when one of these happens. Post nothing, create no pending review, and print the work dir path with the failure.
+
+- `fetch-issue-context.py` exits 3 (a harness failure), or exits 2 (a bad manifest or flag).
+  - Print the ticket and the error it wrote on stderr, naming each failed ticket, Linear project, Jira epic or Jira parent.
+
+  - A failed fetch is never a not-found: only a tracker's authenticated "not found" answer for a ref the PR links becomes a `broken-refs.md` entry.
+
+  - Stop even when the PR body states the business need.
+
+- A `gh` read of the PR or of a stack parent's PR fails, its one retry included.
+  - Print the failed read and its error. Stop even when the sources that loaded state the business need.
+
+## Judge the need
+
+When the fetch succeeded, read every file in `<work dir>/intent/` except `broken-refs.md`: the PR text (`pr.md`), each stack parent (`parent-<n>.md`), each ticket, and each project or epic file.
+
+- The business need is stated when some file says why the change is needed and what done looks like, in the author's own words.
+  - A body that holds only the PR template's headings, or only a technical task, states no need.
+
+- Record the verdict and one quoted sentence of the file that states it (or "none"), for the run report.
+
+- A ticket that links the PR but states no need does not count: the finding is still posted.
+
+## Post the context finding
+
+When no file states the need, add one finding to the batch of `wave5-emit-github.md`.
+
+- Heading `🟡 [Recommended]`, body in PT-BR, asking the author for the business need and the done criterion.
+  - The body says it concerns the PR as a whole, not the line it sits on.
+
+  - It carries the signature footer and the `Reviewed commit:` line like every other comment.
+
+- Anchor: the first line `commentable-lines.txt` lists, which can sit in a later file when the first changed file is deleted or binary. The validator never moves it.
+  - Why: a deleted or binary file has no commentable line, so the first listed line is the nearest valid anchor.
+
+- Post each `intent/broken-refs.md` entry the same way, at its own `Anchor:` line: heading, PT-BR body and footer taken from the entry.
+
+- When the list is empty, `wave5-emit-github.md` puts the body of each of these findings in the review's top-level `body`.
+
+## Re-run
+
+On a re-review, run the same fetch and judgment again, since the author may have edited the PR text or a ticket without pushing a commit.
+
+- State in the local run report whether the business need is now stated, with the quoted sentence.
+
+- Leave every open context-finding thread unresolved; only the developer resolves it.
+
+- Post no second context finding and no second broken-ref finding while the first thread is open.
+  - Recognize it through the previous verdict's recorded findings, and through the earlier reviews' top-level bodies as well as their inline comments.
