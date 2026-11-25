@@ -23,6 +23,7 @@ DEFAULT_LEARNING_FOLDER = (
     / "improve-from-user" / "learning-store"
     / learning_store.LEARNING_FOLDER_NAME)
 SHORT_STAMP_LENGTH = 7
+BAD_INPUT_EXIT_CODE = 2
 
 
 def git_output(*args):
@@ -65,13 +66,18 @@ def parse_arguments():
     return parser.parse_args()
 
 
+def exit_on_bad_input(message):
+    print(message, file=sys.stderr)
+    sys.exit(BAD_INPUT_EXIT_CODE)
+
+
 def read_record():
     try:
         record = json.load(sys.stdin)
     except json.JSONDecodeError as error:
-        sys.exit(f"stdin is not one JSON record: {error}")
+        exit_on_bad_input(f"stdin is not one JSON record: {error}")
     if not isinstance(record, dict):
-        sys.exit("stdin must hold one JSON object")
+        exit_on_bad_input("stdin must hold one JSON object")
     return record
 
 
@@ -81,7 +87,8 @@ def main():
     try:
         learning_store.append_record(arguments.learning_folder, record)
     except learning_store.StoreError as error:
-        print(f"learning queue write failed: {error}", file=sys.stderr)
+        print(f"learning queue write failed for finding "
+              f"{record.get('finding_id')}: {error}", file=sys.stderr)
         return 1
     return 0
 

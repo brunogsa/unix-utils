@@ -167,6 +167,22 @@ def test_should_make_the_learning_queue_still_hold_every_record_that_file_produc
     assert {record["commit_stamp"] for record in read_queue(learning_folder)} == {VERDICT_STAMP}
 
 
+def test_should_warn_the_developer_listing_that_finding_keep_the_run_unfailed_still_apply_and_reply_and_leave_an_address_ai_comments_code_file_marker_unstripped_if_writing_a_findings_record_to_the_learning_queue_fails(
+        repo, tmp_path):
+    unwritable_folder = tmp_path / "learning-is-a-file"
+    unwritable_folder.write_text("not a directory\n")
+
+    failed = run_script(repo, unwritable_folder, applied_record("finding-marker-one"))
+    bad_input = subprocess.run(
+        [sys.executable, str(SCRIPT), "--learning-folder", str(unwritable_folder)],
+        input="not json", cwd=repo, capture_output=True, text=True)
+
+    assert failed.returncode == 1
+    assert "finding-marker-one" in failed.stderr
+    assert bad_input.returncode == 2
+    assert "finding-marker-one" not in bad_input.stderr
+
+
 def test_should_make_the_findings_record_still_be_readable_in_the_learning_queue_while_its_day_file_is_45_days_old_or_less_when_a_findings_pr_merges_after_its_marker_was_stripped(
         repo, tmp_path):
     learning_folder = tmp_path / "learning"
