@@ -19,12 +19,12 @@ You read the file and create tasks from it; you never edit or delete anything in
 
 ## Entry format
 
-Each entry is a Markdown header line, an optional Depends-on line, and
-a Description line - the same contract `offload-tasklist` writes and
-`tasklist-sweeper` maintains:
+Each entry is a Markdown header line, an optional Status line, an optional Depends-on line, and a Description line - the same contract `offload-tasklist` writes and `tasklist-sweeper` maintains:
 
 ```
 ### <local-id>. [<category>] <title>
+
+**Status**: in_progress
 
 **Depends on**: <title>[; <title>...]
 
@@ -35,9 +35,12 @@ a Description line - the same contract `offload-tasklist` writes and
   `[`. That is the only signal that a new entry starts; nothing else in
   the file marks a boundary - blank lines inside a body are not
   boundaries.
-- The `**Depends on**` line is optional: present only when the task had
-  one or more dependencies at offload time, holding a `; `-separated
-  list of the titles it depends on. Absent entirely when it had none.
+- The `**Status**` line is optional: present only when the task was `in_progress` at offload time. Absent means `pending`.
+
+- The `**Depends on**` line is optional: present only when the task had one or more dependencies at offload time.
+
+  - It holds a `; `-separated list of the titles the task depends on. Absent entirely when it had none.
+
 - The `**Description**` line is always present. Its text starts right
   after the label on that same line and continues, verbatim and
   unindented, across every following line up to the next entry's
@@ -69,7 +72,8 @@ a Description line - the same contract `offload-tasklist` writes and
    entry-boundary rule above). Apply the scope rule to pick the target
    entries. If nothing is selected, report and stop per Scope selection.
 
-3. For each selected entry, extract its two fields:
+3. For each selected entry, extract its three fields:
+   - `status`: if a `**Status**` line is present, take the text after the label. Absent line means `pending`.
    - Depends-on titles: if a `**Depends on**` line is present, split it
      on `; ` into a list of titles. Absent line means an empty list.
    - `description`: the text starting right after the `**Description**`
@@ -96,6 +100,10 @@ a Description line - the same contract `offload-tasklist` writes and
    well-formed fold-in request that still failed, leaving the task's
    subject stuck at its unfolded ` <local-id>. [<category>] <title>`
    shape.
+
+   - When the entry's `status` is `in_progress`, the same `TaskUpdate` call also sets `status: in_progress` - one call, not two.
+
+   - Any other non-absent value is unrecognized: leave the task `pending` and report the entry's local id and that value.
 
 6. Track the local id of every entry that was successfully imported (`TaskCreate` returned an id, and its follow-up `TaskUpdate` returned `success: true`).
 
@@ -178,6 +186,8 @@ ambiguity that only affects id-based selection.
   - Warn that each one now exists in both the tasklist file and the TaskList (with an unfolded subject) until the caller resolves it by hand.
 
   - Retrying would create a duplicate task.
+
+- An entry carried a `**Status**` value other than `in_progress`: name its local id and the unrecognized value, and note the task was created as `pending`.
 
 - A Depends-on title did not resolve (step 7c): name the importing
   entry's local id and the unresolved title. If no task matched, note

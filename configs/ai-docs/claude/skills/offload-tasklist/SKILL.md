@@ -64,6 +64,8 @@ You append entries; you never read the file and never edit or delete an existing
    ```
    ### <local-id>. [<category>] <title>
 
+   **Status**: in_progress
+
    **Depends on**: <title>[; <title>...]
 
    **Description**: <description body>
@@ -75,6 +77,12 @@ You append entries; you never read the file and never edit or delete an existing
    - `<category>` and `<title>`: derived the same way as before -
      strip a TaskList subject's leading ` <id>. [#<returned-id>]`;
      what remains is `[<category>] <title>`.
+   - `**Status**` line: include it only when the task's status is `in_progress`, written exactly as `**Status**: in_progress`.
+
+     - Omit the whole line for a `pending` task - absent means pending, so never write `**Status**: pending`.
+
+     - It sits right after the header line and before the `**Depends on**` line, one blank line between each.
+
    - `**Depends on**` line: include it only when `TaskGet` reported one
      or more blockers. Resolve each blocking id to a title using step
      1's `TaskList` output - apply the same `[<category>] <title>`

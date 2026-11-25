@@ -27,8 +27,10 @@ def offload_tasklist(ids, file="tasklist.md"):  # file defaults to tasklist.md i
     #     with `cat <scratch> >> <tasklist file>`; never Write/Edit
     #     the tasklist file (Write would clobber entries this skill never
     #     read) and never type entries into a heredoc (guard blocks it).
-    #     Depends-on titles resolve from each Blocked-by id against
-    #     the Step-1 snapshot; provisional local ids start at 1.
+    #     A Status line is written only for an in_progress task
+    #     (absent means pending). Depends-on titles resolve from each
+    #     Blocked-by id against the Step-1 snapshot; provisional
+    #     local ids start at 1.
     exit_code = append_entries(file, entries)
     if exit_code != 0:                                      # 6
         return stop("append failed")                        # 6a · no TaskUpdate, no sweeper
@@ -56,7 +58,7 @@ flowchart TD
   n3{"3. Selection empty?"}
   n3a(["3a. Report nothing offloaded; stop -<br/>no file write, no sweeper spawn"])
   n4["4. Step 2 · TaskGet each selected task<br/>(description + Blocked-by list);<br/>keep Step 1's TaskList output on hand"]
-  n5["5. Step 3 · Append one entry per task to<br/>the tasklist file - Write the batch to a scratchpad file,<br/>then Bash cat scratch &gt;&gt; the tasklist file (never Write/Edit it, never a heredoc):<br/>header, Depends-on resolved from blockers,<br/>Description, one trailing blank-line separator"]:::state
+  n5["5. Step 3 · Append one entry per task to<br/>the tasklist file - Write the batch to a scratchpad file,<br/>then Bash cat scratch &gt;&gt; the tasklist file (never Write/Edit it, never a heredoc):<br/>header, Status (only if in_progress), Depends-on resolved from blockers,<br/>Description, one trailing blank-line separator"]:::state
   n6{"6. Append exited 0?"}
   n6a(["6a. Report write failure; stop -<br/>no TaskUpdate calls, no sweeper spawn"])
   n7["7. Step 4 · TaskUpdate status=deleted<br/>for each appended task"]

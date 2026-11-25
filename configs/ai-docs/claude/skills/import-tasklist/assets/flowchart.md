@@ -22,16 +22,20 @@ def import_tasklist(local_ids, file="tasklist.md"):  # file defaults to tasklist
         return stop("nothing selected")                      # 4a
 
     for e in entries:
-        # 5 · Step 3 - Depends-on titles split on "; "; description
+        # 5 · Step 3 - status from the optional Status line (absent =
+        #     pending); Depends-on titles split on "; "; description
         #     captured verbatim with the one trailing blank-line
         #     separator stripped off, byte-identical to the original.
-        e.depends_on, e.description = extract_fields(e)
+        e.status, e.depends_on, e.description = extract_fields(e)
 
         e.task_id = task_create(e.subject_header, e.description)   # 6 · Step 4
 
-        # 7 · Step 5 - fold the subject in to "[#<id>]"; inspect
+        # 7 · Step 5 - fold the subject in to "[#<id>]"; an in_progress
+        #     entry sets status in this same call. Any other status
+        #     value stays pending and is named in the report. Inspect
         #     success rather than trusting a thrown error alone.
-        e.fold_ok = task_update(e.task_id, subject=folded(e)).success
+        status = "in_progress" if e.status == "in_progress" else None
+        e.fold_ok = task_update(e.task_id, subject=folded(e), status=status).success
 
     # 8 · Step 6 - only entries where BOTH calls succeeded are
     #     eligible for step 7's resolution and step 8's removal list.
@@ -67,9 +71,9 @@ flowchart TD
   n3["3. Step 2 · Read file, split into entries<br/>on the header line; apply scope rule<br/>(no args = every entry; named ids = exact<br/>local-id match, unresolved ones reported)"]
   n4{"4. Selection empty?"}
   n4a(["4a. Report and stop"])
-  n5["5. Step 3 · Per selected entry, extract<br/>Depends-on titles (split on '; ') and<br/>description (trailing blank-line separator<br/>stripped, byte-identical to the original)"]
+  n5["5. Step 3 · Per selected entry, extract<br/>status (absent = pending), Depends-on titles (split on '; ') and<br/>description (trailing blank-line separator<br/>stripped, byte-identical to the original)"]
   n6["6. Step 4 · TaskCreate each entry<br/>(subject = header remainder,<br/>description = extracted text)"]:::state
-  n7["7. Step 5 · TaskUpdate to fold the subject<br/>in to [#&lt;returned-id&gt;] shape;<br/>inspect every result's success field"]
+  n7["7. Step 5 · TaskUpdate to fold the subject<br/>in to [#&lt;returned-id&gt;] shape, also setting<br/>status in_progress in the same call when the entry says so<br/>(other values stay pending, named in the report);<br/>inspect every result's success field"]
   n8["8. Step 6 · Track the local id of every entry<br/>where TaskCreate AND its fold-in TaskUpdate<br/>both succeeded"]
 
   n9["9. Step 7a · Build one title→id-list map<br/>from a single fresh TaskList call, made after<br/>every selected entry has been attempted"]

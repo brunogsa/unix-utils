@@ -27,10 +27,12 @@ When it does, remove exactly those entries before anything else.
 
 ### Entry format
 
-Each entry is a Markdown header line, an optional Depends-on line, and a Description line:
+Each entry is a Markdown header line, an optional Status line, an optional Depends-on line, and a Description line:
 
 ```
 ### <local-id>. [<category>] <title>
+
+**Status**: in_progress
 
 **Depends on**: <title>[; <title>...]
 
@@ -38,6 +40,10 @@ Each entry is a Markdown header line, an optional Depends-on line, and a Descrip
 ```
 
 - The header line matches exactly `### `, digits, `. `, then `[` - the only signal that a new entry starts.
+- The `**Status**` line is optional and sits right after the header line.
+  - Present only when the task was `in_progress`; absent means `pending`.
+  - Keep it verbatim when you write the entry back.
+
 - The `**Depends on**` line is optional and holds a `; `-separated list of the titles the task depends on.
   - Present only when the task has one or more dependencies.
   - Absent entirely when it has none.
@@ -58,6 +64,7 @@ Each entry is a Markdown header line, an optional Depends-on line, and a Descrip
    - Combine their two Description bodies so no information from either side is lost, same as before.
    - Union their two Depends-on title lists into one, deduplicating exact string matches. Omit the line entirely if the union is empty.
    - Keep either title as the merged entry's title - pick either side.
+   - Give the merged entry `**Status**: in_progress` if either side had it. Omit the line when neither did.
    - If any other entry's Depends-on line references the title you dropped, rewrite that reference to the surviving title instead, so it never dangles.
 
 4. Renumber every surviving entry's local id into a gapless sequence starting at 1, in the order entries appear in the file.
