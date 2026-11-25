@@ -70,7 +70,7 @@ A legacy verdict written with `HIGH`/`MEDIUM`/`LOW` still reads as `Important`/`
 
 A `[QUESTION]` finding is always selected and reported to the human, never dispatched: it names no fix.
 
-A finding whose body carries a `SKIPPED (` or `INVALID (` line is never selected, by any selection: named, floor, all or marked. Deleting the line reopens it. A finding with any outcome line and no mark written since is never dispatched either; a stale tag beside an `INVALID (` line is listed in the run's warning (`references/mark-grammar-and-outcome-record.md`, Marks that are not acted on).
+A finding with an outcome line and no mark written since is never selected, by any selection (`references/mark-grammar-and-outcome-record.md`, Runs that produce no outcome). Deleting the outcome line reopens it.
 
 An auto-review-lens finding also needs a test command, for RED-then-GREEN (§4). Infer it (a `package.json` script, a Makefile target, the repo's CLAUDE.md); ask only when it can't be inferred, bundled into §2's question if one fires.
 
@@ -187,9 +187,9 @@ The mark forms (`AI!`, `AI`, `AI?`), the outcome each leads to and its decider, 
 
 - Failed (apply broke; no body line): keep the tag, message included, so the next marked run retries it; the human deletes the tag to drop it.
 
-- Invalid: the `[AI!]` tag stays in place, and the `INVALID` line holds the finding out of every later run.
+- Invalid: drop the `[AI!]` tag, and the `INVALID` line holds the finding out of every later run.
 
-- Skipped: the tag stays as the human's record of the choice, and the `SKIPPED` line holds the finding out of every later run.
+- Skipped: drop the tag, and the `SKIPPED` line holds the finding out of every later run.
   - A `[QUESTION]` finding whose tag carries no answer stays marked, with `SKIPPED (needs an answer: <the question>)`; the human answers in the tag, then deletes the `SKIPPED` line to reopen it.
 
 Why two marks, and why lens by lens: [`references/design-rationale.md`](references/design-rationale.md).

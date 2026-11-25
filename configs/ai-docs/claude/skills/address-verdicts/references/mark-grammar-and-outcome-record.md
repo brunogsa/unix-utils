@@ -98,6 +98,8 @@ Each address skill builds one self-contained record per finding once the finding
 
 ### Reopening and missing evidence
 
+- Writing an outcome line consumes the finding's mark, so a mark beside an outcome line was written after it.
+
 - Reopen a `SKIPPED` finding when the developer writes `AI!:` or `AI:` on it, and write a new record with the same `finding_id` and a `supersedes` field pointing to the old one.
   - [Why] The old record may already be consumed, so the new one carries the link itself.
 
@@ -160,7 +162,7 @@ Every run ends with exactly one final record per finding, or the finding appears
 - When a finding with an outcome line still has its code-file marker in its file, write the outcome's missing record, strip the marker, and apply nothing.
   - [Why] The outcome is already final, so applying again would write a second record for one decision.
 
-- Keep a tag beside an `INVALID (` line out of the run, write no record, and list it in the run's warning.
+- Keep a legacy tag beside an `INVALID (` line out of the run, write no record, and list it in the run's warning.
   - [Why] The tag and the ruling disagree, and only the developer can say which one stands.
 
 ## Runs that produce no outcome
