@@ -1,23 +1,20 @@
 ---
 name: import-tasklist
-description: "Load tasklist.md entries from CWD back into the current session's TaskList. Trigger: /import-tasklist, or when the user asks to reimport, restore, or pull back specific tasklist.md entries."
+description: "Load tasklist entries (default tasklist.md in CWD, or --file <path>) back into the current session's TaskList. Trigger: /import-tasklist, or when the user asks to reimport, restore, or pull back specific tasklist entries."
 ---
 
 # Import Tasklist
 
-Pulls entries out of the plain markdown backlog file, `tasklist.md` in
-CWD, and recreates them as TaskList tasks in the current session - the
-reverse of `offload-tasklist`.
+Pulls entries out of a plain markdown backlog file and recreates them as TaskList tasks in the current session - the reverse of `offload-tasklist`.
 
-You read the file and create tasks from it; you never edit or delete
-anything in it. All mutation of `tasklist.md` (removing the entries you
-just imported, dedup, renumber) is the `tasklist-sweeper` background
-agent's job, dispatched at the end of this skill.
+"The tasklist file" below means the path given with `--file`, or `tasklist.md` in CWD when none is given. A relative path resolves against CWD.
+
+You read the file and create tasks from it; you never edit or delete anything in it. All mutation of the tasklist file (removing the entries you just imported, dedup, renumber) is the `tasklist-sweeper` background agent's job, dispatched at the end of this skill.
 
 ## Usage
 
 ```
-/import-tasklist [local-id...]
+/import-tasklist [--file <path>] [local-id...]
 ```
 
 ## Entry format
@@ -64,9 +61,9 @@ a Description line - the same contract `offload-tasklist` writes and
 
 ## Steps
 
-1. Check whether `tasklist.md` exists in CWD. If it does not, report
-   there was nothing to import and stop here - no `TaskCreate` call, no
-   sweeper spawn.
+1. Check whether the tasklist file exists and is non-empty. If not, report there was nothing to import and stop here.
+
+   - Make no `TaskCreate` call and spawn no sweeper.
 
 2. Read the file and split it into entries on the header line (the
    entry-boundary rule above). Apply the scope rule to pick the target
@@ -100,16 +97,15 @@ a Description line - the same contract `offload-tasklist` writes and
    subject stuck at its unfolded ` <local-id>. [<category>] <title>`
    shape.
 
-6. Track the local id of every entry that was successfully imported
-   (`TaskCreate` returned an id, and its follow-up `TaskUpdate`
-   returned `success: true`). An entry whose `TaskCreate` or
-   `TaskUpdate` failed keeps its line in `tasklist.md` - it must never
-   appear in step 8's removal list, nor in step 7's dependency
-   resolution. The two failures leave different states behind: a failed
-   `TaskCreate` means no task exists yet, so the entry is the only
-   record left; a failed `TaskUpdate` means a task already exists with
-   its subject still unfolded, so the entry and the task now both exist
-   side by side.
+6. Track the local id of every entry that was successfully imported (`TaskCreate` returned an id, and its follow-up `TaskUpdate` returned `success: true`).
+
+   - An entry whose `TaskCreate` or `TaskUpdate` failed keeps its line in the tasklist file.
+
+   - It must never appear in step 8's removal list, nor in step 7's dependency resolution.
+
+   - The two failures leave different states behind. A failed `TaskCreate` means no task exists yet, so the entry is the only record left.
+
+   - A failed `TaskUpdate` means a task already exists with its subject still unfolded, so the entry and the task now both exist side by side.
 
 7. For every entry tracked as successful in step 6, resolve its
    Depends-on titles (from step 3) back into a dependency edge:
@@ -143,11 +139,11 @@ a Description line - the same contract `offload-tasklist` writes and
       ambiguous-match case can still be restored by hand once the
       caller disambiguates.
 
-8. Spawn `agent(subAgent=tasklist-sweeper, title=Sweep imported tasklist entries)`
-   in the background, passing the
-   list of local ids from step 6 - successes only - as already-imported
-   ids to remove. Spawn it once, after every selected entry has been
-   attempted (succeeded or failed) - never per-entry.
+8. Spawn `agent(subAgent=tasklist-sweeper, title=Sweep imported tasklist entries)` in the background.
+
+   - Pass the tasklist file's absolute path, and the local ids from step 6 (successes only) as already-imported ids to remove.
+
+   - Spawn it once, after every selected entry has been attempted (succeeded or failed) - never per-entry.
 
 ## What this skill never restores
 
@@ -160,11 +156,7 @@ dependency edge captured by `offload-tasklist` is restored.
 
 ## The post-offload duplicate-id window
 
-Right after an `offload-tasklist` run, `tasklist.md` can briefly hold
-two entries sharing the same local id: `offload-tasklist` writes
-batch-local provisional ids starting at 1 without reading the file
-first, and only `tasklist-sweeper`'s background pass renumbers them
-into a unique, gapless sequence.
+Right after an `offload-tasklist` run, the tasklist file can briefly hold two entries sharing the same local id. `offload-tasklist` writes batch-local provisional ids starting at 1 without reading the file first. Only `tasklist-sweeper`'s background pass renumbers them into a unique, gapless sequence.
 
 During that window, naming a specific local id is ambiguous - it may
 match more than one entry. Prefer the no-args form (`/import-tasklist`
@@ -181,11 +173,11 @@ ambiguity that only affects id-based selection.
   id and the error. No task was created, so the entry is still the only
   record - the caller can simply retry it.
 
-- A `TaskUpdate` failed for one or more entries after its `TaskCreate`
-  succeeded: name every such local id and the error, and warn that each
-  one now exists in both `tasklist.md` and the TaskList (with an
-  unfolded subject) until the caller resolves it by hand - retrying
-  would create a duplicate task.
+- A `TaskUpdate` failed for one or more entries after its `TaskCreate` succeeded: name every such local id and the error.
+
+  - Warn that each one now exists in both the tasklist file and the TaskList (with an unfolded subject) until the caller resolves it by hand.
+
+  - Retrying would create a duplicate task.
 
 - A Depends-on title did not resolve (step 7c): name the importing
   entry's local id and the unresolved title. If no task matched, note
@@ -203,8 +195,7 @@ ambiguity that only affects id-based selection.
 
 ## Hard rules
 
-- Never edit, delete, or rewrite any line already in `tasklist.md` -
-  this skill only reads it.
+- Never edit, delete, or rewrite any line already in the tasklist file - this skill only reads it.
 - Never resolve a Depends-on title with a fuzzy or partial match -
   only an exact string match against step 7a's title→id map counts;
   report anything else as unresolved instead of guessing.

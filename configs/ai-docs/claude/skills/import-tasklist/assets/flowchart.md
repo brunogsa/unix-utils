@@ -9,15 +9,15 @@ Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comm
 Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
 
 ```python
-# 1 · Entry: /import-tasklist [local-id...]
-def import_tasklist(local_ids):
-    if not exists("tasklist.md"):                           # 2
+# 1 · Entry: /import-tasklist [--file <path>] [local-id...]
+def import_tasklist(local_ids, file="tasklist.md"):  # file defaults to tasklist.md in CWD
+    if not exists(file) or is_empty(file):                  # 2
         return stop("nothing to import")                    # 2a
 
     # 3 · Step 2 - split on the "### <id>. [" header line;
     #     no args = every entry, named ids = exact local-id match
     #     (an unresolved name is skipped and reported, not an error).
-    entries = apply_scope_rule(split_entries(read("tasklist.md")), local_ids)
+    entries = apply_scope_rule(split_entries(read(file)), local_ids)
     if not entries:                                          # 4
         return stop("nothing selected")                      # 4a
 
@@ -51,7 +51,7 @@ def import_tasklist(local_ids):
 
     # 12 · Step 8 - spawn once, passing step 6's successful ids
     #     as the already-imported removal list.
-    dispatch("tasklist-sweeper", background=True,
+    dispatch("tasklist-sweeper", background=True, file=abspath(file),
              remove=[e.local_id for e in tracked])
 
     return report(tracked, entries)
@@ -61,8 +61,8 @@ def import_tasklist(local_ids):
 
 ```mermaid
 flowchart TD
-  n1(["1. /import-tasklist [local-id...]"]):::start
-  n2{"2. Step 1 · tasklist.md exists in CWD?"}
+  n1(["1. /import-tasklist [--file &lt;path&gt;] [local-id...]"]):::start
+  n2{"2. Step 1 · Tasklist file exists and is non-empty?"}
   n2a(["2a. Stop: nothing to import"])
   n3["3. Step 2 · Read file, split into entries<br/>on the header line; apply scope rule<br/>(no args = every entry; named ids = exact<br/>local-id match, unresolved ones reported)"]
   n4{"4. Selection empty?"}
@@ -81,7 +81,7 @@ flowchart TD
     n11["11. TaskUpdate addBlockedBy on<br/>the entry's own task id"]:::state
   end
 
-  n12["12. Step 8 · Dispatch tasklist-sweeper<br/>(agent-pinned · background), passing<br/>Step 6's ids as the already-imported<br/>removal list"]:::dispatch
+  n12["12. Step 8 · Dispatch tasklist-sweeper<br/>(agent-pinned · background), passing<br/>the tasklist file's absolute path and Step 6's ids as the already-imported<br/>removal list"]:::dispatch
 
   n1 --> n2
   n2 -->|"no"| n2a

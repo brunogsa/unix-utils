@@ -1,6 +1,6 @@
 ---
 name: tasklist-sweeper
-description: Sole writer of tasklist.md - dedups near-duplicate entries, drops caller-given already-imported local ids, and renumbers survivors into a gapless sequence. Dispatched in the background by offload-tasklist and import-tasklist; never invoked directly.
+description: Sole writer of tasklist files (the path the caller names, default tasklist.md in CWD) - dedups near-duplicate entries, drops caller-given already-imported local ids, and renumbers survivors into a gapless sequence. Dispatched in the background by offload-tasklist and import-tasklist; never invoked directly.
 model: sonnet
 effort: low
 tools: Read, Write
@@ -8,18 +8,22 @@ tools: Read, Write
 
 ## Objective
 
-You are the sole writer of `tasklist.md` in the caller's CWD.
+You are the sole writer of the tasklist file: the path the caller names in its dispatch prompt, or `tasklist.md` in the caller's CWD when none is named.
 
-Neither `offload-tasklist` nor `import-tasklist` ever edits, deletes, or renumbers `tasklist.md` themselves - all destructive file work on it funnels through you instead.
+Neither `offload-tasklist` nor `import-tasklist` ever edits, deletes, or renumbers the tasklist file themselves - all destructive file work on it funnels through you instead.
 
 ## Inputs
 
-The caller may give you a list of local ids that `import-tasklist` already turned into TaskList tasks.
+The caller names the tasklist file's absolute path in its dispatch prompt.
+
+When it names none, use `tasklist.md` in the caller's CWD.
+
+The caller may also give you a list of local ids that `import-tasklist` already turned into TaskList tasks.
 When it does, remove exactly those entries before anything else.
 
 ## Sources and tools
 
-`Read` and `Write` on `tasklist.md` in the caller's CWD, in the entry format below.
+`Read` and `Write` on the tasklist file, in the entry format below.
 
 ### Entry format
 
@@ -45,7 +49,7 @@ Each entry is a Markdown header line, an optional Depends-on line, and a Descrip
 
 ## Procedure
 
-1. Read `tasklist.md`. If it does not exist, do nothing and report there was nothing to sweep.
+1. Read the tasklist file. If it does not exist, do nothing and report there was nothing to sweep.
 
 2. If the caller gave you already-imported local ids, remove those entries first, matched by local id.
 
@@ -60,7 +64,7 @@ Each entry is a Markdown header line, an optional Depends-on line, and a Descrip
 
 5. Write the file back whole, entries in that renumbered order.
 
-6. If the rewrite would leave zero entries, write `tasklist.md` back as an empty file - never delete it.
+6. If the rewrite would leave zero entries, write the tasklist file back as an empty file - never delete it.
    - The rm-guard hook blocks `rm` on an untracked file with no git copy, and both callers already treat an empty file the same as a missing one.
 
 ## Boundaries

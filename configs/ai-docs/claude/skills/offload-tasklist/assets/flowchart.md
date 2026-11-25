@@ -9,8 +9,8 @@ Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comm
 Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
 
 ```python
-# 1 · Entry: /offload-tasklist [id...]
-def offload_tasklist(ids):
+# 1 · Entry: /offload-tasklist [--file <path>] [id...]
+def offload_tasklist(ids, file="tasklist.md"):  # file defaults to tasklist.md in CWD
     # 2 · Step 1 - no args = every pending task (in_progress left
     #     alone); named ids = exactly those, drawn from pending or
     #     in_progress. A named id that doesn't resolve is excluded here.
@@ -24,12 +24,12 @@ def offload_tasklist(ids):
     entries = [task_get(t) for t in selected]
 
     # 5 · Step 3 - Write the batch to a scratchpad file, then append it
-    #     with `cat <scratch> >> tasklist.md`; never Write/Edit
-    #     tasklist.md (Write would clobber entries this skill never
+    #     with `cat <scratch> >> <tasklist file>`; never Write/Edit
+    #     the tasklist file (Write would clobber entries this skill never
     #     read) and never type entries into a heredoc (guard blocks it).
     #     Depends-on titles resolve from each Blocked-by id against
     #     the Step-1 snapshot; provisional local ids start at 1.
-    exit_code = append_entries("tasklist.md", entries)
+    exit_code = append_entries(file, entries)
     if exit_code != 0:                                      # 6
         return stop("append failed")                        # 6a · no TaskUpdate, no sweeper
 
@@ -42,7 +42,7 @@ def offload_tasklist(ids):
     failures = [r for r in results if not r.success]
 
     # 9 · Step 6 - spawn regardless of whether every delete succeeded.
-    dispatch("tasklist-sweeper", background=True)
+    dispatch("tasklist-sweeper", background=True, file=abspath(file))
 
     return report(len(selected), failures)
 ```
@@ -51,17 +51,17 @@ def offload_tasklist(ids):
 
 ```mermaid
 flowchart TD
-  n1(["1. /offload-tasklist [id...]"]):::start
+  n1(["1. /offload-tasklist [--file &lt;path&gt;] [id...]"]):::start
   n2["2. Step 1 · TaskList to enumerate candidates;<br/>apply scope rule (no args = every pending;<br/>named ids = pending/in_progress only)"]
   n3{"3. Selection empty?"}
   n3a(["3a. Report nothing offloaded; stop -<br/>no file write, no sweeper spawn"])
   n4["4. Step 2 · TaskGet each selected task<br/>(description + Blocked-by list);<br/>keep Step 1's TaskList output on hand"]
-  n5["5. Step 3 · Append one entry per task to<br/>tasklist.md - Write the batch to a scratchpad file,<br/>then Bash cat scratch &gt;&gt; tasklist.md (never Write/Edit it, never a heredoc):<br/>header, Depends-on resolved from blockers,<br/>Description, one trailing blank-line separator"]:::state
+  n5["5. Step 3 · Append one entry per task to<br/>the tasklist file - Write the batch to a scratchpad file,<br/>then Bash cat scratch &gt;&gt; the tasklist file (never Write/Edit it, never a heredoc):<br/>header, Depends-on resolved from blockers,<br/>Description, one trailing blank-line separator"]:::state
   n6{"6. Append exited 0?"}
   n6a(["6a. Report write failure; stop -<br/>no TaskUpdate calls, no sweeper spawn"])
   n7["7. Step 4 · TaskUpdate status=deleted<br/>for each appended task"]
   n8["8. Step 5 · Inspect every TaskUpdate<br/>result's success field"]
-  n9["9. Step 6 · Dispatch tasklist-sweeper<br/>(agent-pinned · background)"]:::dispatch
+  n9["9. Step 6 · Dispatch tasklist-sweeper<br/>(agent-pinned · background),<br/>naming the tasklist file's absolute path"]:::dispatch
 
   n1 --> n2 --> n3
   n3 -->|"yes"| n3a
