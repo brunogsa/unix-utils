@@ -120,12 +120,15 @@ IFS= read -r avail_kb <"${0%/*}/df.fixture"
 printf "%s\n" "Filesystem 1024-blocks Used Available Capacity Mounted-on"
 printf "%s\n" "/dev/disk1 1000000 500000 $avail_kb 50 /"'
 
+# The sysctl stub's third fixture line, when present, is its
+# vm.swapusage answer.
 # shellcheck disable=SC2016
 write_shared_stub sysctl '
-{ IFS= read -r memsize; IFS= read -r pagesize; } <"${0%/*}/sysctl.fixture"
+{ IFS= read -r memsize; IFS= read -r pagesize; IFS= read -r swapusage; } <"${0%/*}/sysctl.fixture"
 case "$2" in
   hw.memsize) [ -n "$memsize" ] && printf "%s\n" "$memsize" ;;
   hw.pagesize) printf "%s\n" "$pagesize" ;;
+  vm.swapusage) [ -n "$swapusage" ] && printf "%s\n" "$swapusage" ;;
 esac'
 
 # shellcheck disable=SC2016
@@ -334,7 +337,7 @@ it_should_go_when_linux_cpu_memory_and_disk_are_all_ample() {
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
   assert_eq \
     "CheckMachineHeadroom > linux > should GO when sampled CPU, available RAM and free disk are all above their floors" \
-    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 disk_free_mb=20480 min_disk_mb=5120|0" \
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120|0" \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
@@ -344,7 +347,7 @@ it_should_no_go_when_linux_cpu_alone_has_less_than_the_free_floor() {
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_BUSY" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
   assert_eq \
     "CheckMachineHeadroom > linux > should NO-GO citing CPU when only the sampled CPU free share is below 16%" \
-    'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 disk_free_mb=20480 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%"|1' \
+    'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%"|1' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
@@ -354,7 +357,7 @@ it_should_no_go_when_linux_ram_alone_has_less_than_the_free_floor() {
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_LOW_KB" "$DISK_AMPLE_KB")"
   assert_eq \
     "CheckMachineHeadroom > linux > should NO-GO citing RAM when only MemAvailable is below 16% of MemTotal" \
-    'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=16 disk_free_mb=20480 min_disk_mb=5120 reason="RAM 12.0% free, need >= 16%"|1' \
+    'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 reason="RAM 12.0% free, need >= 16%"|1' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
@@ -364,7 +367,7 @@ it_should_no_go_when_linux_free_disk_alone_is_below_floor() {
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_LOW_KB")"
   assert_eq \
     "CheckMachineHeadroom > linux > should NO-GO citing disk when only free disk is below 5120 MB" \
-    'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 disk_free_mb=1024 min_disk_mb=5120 reason="disk 1024 MB free, need >= 5120 MB"|1' \
+    'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=5120 reason="disk 1024 MB free, need >= 5120 MB"|1' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
@@ -374,7 +377,7 @@ it_should_name_every_failing_gate_when_cpu_ram_and_disk_fail_together() {
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_BUSY" "$MEM_TOTAL_KB" "$MEM_AVAIL_LOW_KB" "$DISK_LOW_KB")"
   assert_eq \
     "CheckMachineHeadroom > linux > should join every failing gate's reason with '; ' when CPU, RAM and disk all fail" \
-    'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=16 disk_free_mb=1024 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%; RAM 12.0% free, need >= 16%; disk 1024 MB free, need >= 5120 MB"|1' \
+    'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%; RAM 12.0% free, need >= 16%; disk 1024 MB free, need >= 5120 MB"|1' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
@@ -425,7 +428,7 @@ it_should_go_when_macos_cpu_memory_and_disk_are_all_ample() {
   read -r proc bin <<<"$(macos_fixture "62.37" "17179869184" "300000" "50000" "20000" "14000" "104857600")"
   assert_eq \
     "CheckMachineHeadroom > macos > should GO when top's sampled idle, reclaimable pages and free disk are all above their floors" \
-    "HEADROOM=GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_free_pct=16 disk_free_mb=102400 min_disk_mb=5120|0" \
+    "HEADROOM=GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=102400 min_disk_mb=5120|0" \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
@@ -435,7 +438,7 @@ it_should_no_go_on_macos_from_tops_last_sample_even_when_the_first_reads_idle() 
   read -r proc bin <<<"$(macos_fixture "4.40" "17179869184" "300000" "50000" "20000" "14000" "104857600")"
   assert_eq \
     "CheckMachineHeadroom > macos > should NO-GO on CPU from top's last CPU usage line even when its first line reads 94.7% idle" \
-    'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_free_pct=16 disk_free_mb=102400 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%"|1' \
+    'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=102400 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%"|1' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
@@ -457,7 +460,7 @@ it_should_no_go_when_macos_vm_stat_reports_few_reclaimable_pages() {
   read -r proc bin <<<"$(macos_fixture "62.37" "17179869184" "1000" "200" "50" "30" "104857600")"
   assert_eq \
     "CheckMachineHeadroom > macos > should NO-GO on RAM when vm_stat reports few free/inactive/speculative/purgeable pages" \
-    'HEADROOM=NO-GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=20 mem_free_pct=0.1 min_mem_free_pct=16 disk_free_mb=102400 min_disk_mb=5120 reason="RAM 0.1% free, need >= 16%"|1' \
+    'HEADROOM=NO-GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=20 mem_free_pct=0.1 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=102400 min_disk_mb=5120 reason="RAM 0.1% free, need >= 16%"|1' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
@@ -514,7 +517,7 @@ it_should_flip_to_go_when_min_free_cpu_pct_is_lowered_below_the_fixtures_cpu() {
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_BUSY" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
   assert_eq \
     "CheckMachineHeadroom > overrides > should flip a default-failing CPU free floor to GO when HEADROOM_MIN_FREE_CPU_PCT is lowered below it" \
-    "HEADROOM=GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=4 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 disk_free_mb=20480 min_disk_mb=5120|0" \
+    "HEADROOM=GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=4 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120|0" \
     "$(run_headroom "$proc" "$bin" HEADROOM_MIN_FREE_CPU_PCT=4)"
   rm -rf "$proc" "$bin"
 }
@@ -524,7 +527,7 @@ it_should_flip_to_go_when_min_free_mem_pct_is_lowered_below_the_fixtures_memory(
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_LOW_KB" "$DISK_AMPLE_KB")"
   assert_eq \
     "CheckMachineHeadroom > overrides > should flip a default-failing RAM free floor to GO when HEADROOM_MIN_FREE_MEM_PCT is lowered below it" \
-    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=10 disk_free_mb=20480 min_disk_mb=5120|0" \
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=10 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120|0" \
     "$(run_headroom "$proc" "$bin" HEADROOM_MIN_FREE_MEM_PCT=10)"
   rm -rf "$proc" "$bin"
 }
@@ -534,7 +537,7 @@ it_should_flip_to_go_when_min_free_disk_mb_is_overridden_below_the_fixtures_disk
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_LOW_KB")"
   assert_eq \
     "CheckMachineHeadroom > overrides > should flip a default-failing free-disk floor to GO when HEADROOM_MIN_FREE_DISK_MB is lowered below it" \
-    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 disk_free_mb=1024 min_disk_mb=512|0" \
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=512|0" \
     "$(run_headroom "$proc" "$bin" HEADROOM_MIN_FREE_DISK_MB=512)"
   rm -rf "$proc" "$bin"
 }
@@ -547,7 +550,35 @@ it_should_go_when_cpu_ram_and_disk_round_to_exactly_their_floors() {
   read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AT_FLOOR" "$MEM_TOTAL_KB" "2620416" "5242880")"
   assert_eq \
     "CheckMachineHeadroom > boundary > should GO when CPU and RAM free round to exactly 16.0% and free disk is exactly 5120 MB" \
-    "HEADROOM=GO cpu_busy_pct=84.0 cpu_free_pct=16.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=2559 mem_free_pct=16.0 min_mem_free_pct=16 disk_free_mb=5120 min_disk_mb=5120|0" \
+    "HEADROOM=GO cpu_busy_pct=84.0 cpu_free_pct=16.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=2559 mem_free_pct=16.0 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=5120 min_disk_mb=5120|0" \
+    "$(run_headroom "$proc" "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
+# Swap fixtures: 11264 MB of swap with 908 MB free, so 10356 MB
+# (91.9%) used.
+SWAP_TOTAL_KB=11534336
+SWAP_FREE_KB=929792
+MACOS_SWAPUSAGE='total = 11264.00M  used = 10356.44M  free = 907.56M  (encrypted)'
+
+it_should_report_linux_swap_use_and_still_go_when_swap_is_nearly_full() {
+  local proc bin
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
+  printf 'SwapTotal:      %s kB\nSwapFree:       %s kB\n' "$SWAP_TOTAL_KB" "$SWAP_FREE_KB" >>"$proc/meminfo"
+  assert_eq \
+    "CheckMachineHeadroom > swap > should report SwapTotal/SwapFree use on Linux and still GO, since swap never gates" \
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=11264 swap_used_mb=10356 swap_used_pct=91.9 disk_free_mb=20480 min_disk_mb=5120|0" \
+    "$(run_headroom "$proc" "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_report_macos_swap_use_from_sysctl_vm_swapusage() {
+  local proc bin
+  read -r proc bin <<<"$(macos_fixture "62.37" "17179869184" "300000" "50000" "20000" "14000" "104857600")"
+  printf '%s\n' "$MACOS_SWAPUSAGE" >>"$bin/sysctl.fixture"
+  assert_eq \
+    "CheckMachineHeadroom > swap > should report sysctl vm.swapusage total and used on macOS and still GO" \
+    "HEADROOM=GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_free_pct=16 swap_total_mb=11264 swap_used_mb=10356 swap_used_pct=91.9 disk_free_mb=102400 min_disk_mb=5120|0" \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
@@ -599,6 +630,8 @@ it_should_flip_to_go_when_min_free_cpu_pct_is_lowered_below_the_fixtures_cpu
 it_should_flip_to_go_when_min_free_mem_pct_is_lowered_below_the_fixtures_memory
 it_should_flip_to_go_when_min_free_disk_mb_is_overridden_below_the_fixtures_disk
 it_should_go_when_cpu_ram_and_disk_round_to_exactly_their_floors
+it_should_report_linux_swap_use_and_still_go_when_swap_is_nearly_full
+it_should_report_macos_swap_use_from_sysctl_vm_swapusage
 it_should_print_exactly_one_stdout_line_for_a_go_verdict
 it_should_mutate_nothing_when_run_twice_against_the_same_fixtures
 

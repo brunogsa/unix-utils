@@ -27,22 +27,26 @@
 # - RAM: at least 16% of total memory stays available.
 # - Disk: at least 5120 MB free on the current filesystem.
 
-# stdout is one greppable line, verdict word first. Every
-# example below is one real stdout line, wrapped here only to
-# fit this comment's width cap: fields are space-separated,
-# with no line breaks, in the order shown.
-
-# A GO line follows. A NO-GO line carries the same fields, then
-# a reason="..." joining each failing gate with "; ".
+# stdout is one greppable line: HEADROOM=GO or HEADROOM=NO-GO,
+# then space-separated key=value fields in this order:
+# - CPU: cpu_busy_pct cpu_free_pct min_cpu_free_pct.
 #
-#   HEADROOM=GO cpu_busy_pct=42.1 cpu_free_pct=57.9
-#   min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6144
-#   mem_free_pct=37.5 min_mem_free_pct=16 disk_free_mb=104200
-#   min_disk_mb=5120
+# - RAM: mem_total_mb mem_avail_mb mem_free_pct
+#   min_mem_free_pct.
+#
+# - Swap: swap_total_mb swap_used_mb swap_used_pct.
+# - Disk: disk_free_mb min_disk_mb.
 
-# NO-GO reason example:
-#   reason="CPU 4.4% free, need >= 16%; RAM 11.7% free, need
-#   >= 16%"
+# A NO-GO line ends with a reason joining each failing gate,
+# e.g. reason="CPU 4.4% free, need >= 16%; RAM 11.7% free,
+# need >= 16%". Full lines are pinned in
+# tests/test-check-machine-headroom.sh.
+
+# Swap is reported, never gated: macOS keeps swap nearly full
+# on a healthy machine (92% used while RAM was 16% free on
+# 2026-11-25), so a swap floor would block for nothing.
+#
+# No swap configured reads as 0.
 
 # UNKNOWN example:
 #   HEADROOM=UNKNOWN reason="neither /proc/stat nor sysctl
@@ -168,6 +172,18 @@ linux_meminfo_kb() {
   printf '%s\n' "$kb"
 }
 
+# linux_swap_mb - "<total> <used>" swap MiB from SwapTotal and
+# SwapFree in $proc_root/meminfo; "0 0" when either is absent.
+linux_swap_mb() {
+  local total_kb free_kb
+  if total_kb="$(linux_meminfo_kb "$1" SwapTotal)" &&
+    free_kb="$(linux_meminfo_kb "$1" SwapFree)"; then
+    printf '%s %s\n' $((total_kb / 1024)) $(((total_kb - free_kb) / 1024))
+    return 0
+  fi
+  printf '0 0\n'
+}
+
 # ----------------------------------------------------------
 # macOS readers
 # ----------------------------------------------------------
@@ -192,6 +208,24 @@ macos_mem_total_mb() {
   bytes="$(sysctl -n hw.memsize 2>/dev/null)"
   is_number "$bytes" || return 1
   awk -v b="$bytes" 'BEGIN { printf "%d\n", b / 1048576 }'
+}
+
+# macos_swap_mb - "<total> <used>" swap MiB from `sysctl -n
+# vm.swapusage`, which prints "total = 11264.00M  used =
+# 10356.44M  free = ...".
+#
+# A "G" suffix is scaled to MiB; output that does not parse
+# reads "0 0", since swap is reported and never gates.
+macos_swap_mb() {
+  sysctl -n vm.swapusage 2>/dev/null | awk '
+    function mb(v) { return v ~ /G$/ ? v * 1024 : v + 0 }
+    {
+      for (i = 1; i + 2 <= NF; i++) {
+        if ($i == "total" && $(i + 1) == "=") total = mb($(i + 2))
+        if ($i == "used" && $(i + 1) == "=") used = mb($(i + 2))
+      }
+    }
+    END { printf "%d %d\n", total, used }'
 }
 
 # macos_mem_avail_mb - (free + inactive + speculative +
@@ -268,6 +302,7 @@ measure() {
     fi
     mem_total_mb=$((mem_total_kb / 1024))
     mem_avail_mb=$((mem_avail_kb / 1024))
+    read -r swap_total_mb swap_used_mb <<<"$(linux_swap_mb "$proc_root")"
   elif command -v sysctl >/dev/null 2>&1; then
     cpu_free_pct="$(macos_cpu_free_pct "$sample")" || {
       unknown_reason="top printed no parseable CPU usage line; cannot measure CPU"
@@ -281,6 +316,7 @@ measure() {
       unknown_reason="vm_stat unavailable or unparseable; cannot determine available memory"
       return 1
     }
+    read -r swap_total_mb swap_used_mb <<<"$(macos_swap_mb)"
   else
     unknown_reason="neither /proc/stat nor sysctl found; cannot measure CPU or memory"
     return 1
@@ -299,7 +335,7 @@ measure() {
 # Returns 0 for GO, 1 for NO-GO, 2 for UNKNOWN.
 check_once() {
   local min_cpu="$HEADROOM_MIN_FREE_CPU_PCT" min_mem="$HEADROOM_MIN_FREE_MEM_PCT"
-  local min_disk="$HEADROOM_MIN_FREE_DISK_MB" cpu_busy_pct mem_free_pct fields
+  local min_disk="$HEADROOM_MIN_FREE_DISK_MB" cpu_busy_pct mem_free_pct swap_used_pct fields
   fail_reason=""
 
   if ! measure; then
@@ -309,6 +345,8 @@ check_once() {
 
   cpu_busy_pct="$(awk -v f="$cpu_free_pct" 'BEGIN { printf "%.1f\n", 100 - f }')"
   mem_free_pct="$(percent "$mem_avail_mb" "$mem_total_mb")"
+  swap_used_pct="0.0"
+  [ "$swap_total_mb" -gt 0 ] && swap_used_pct="$(percent "$swap_used_mb" "$swap_total_mb")"
 
   at_least "$cpu_free_pct" "$min_cpu" ||
     fail_reason="CPU ${cpu_free_pct}% free, need >= ${min_cpu}%"
@@ -320,7 +358,8 @@ check_once() {
   fields="cpu_busy_pct=$cpu_busy_pct cpu_free_pct=$cpu_free_pct min_cpu_free_pct=$min_cpu"
   fields="$fields mem_total_mb=$mem_total_mb mem_avail_mb=$mem_avail_mb"
   fields="$fields mem_free_pct=$mem_free_pct min_mem_free_pct=$min_mem"
-  fields="$fields disk_free_mb=$disk_free_mb min_disk_mb=$min_disk"
+  fields="$fields swap_total_mb=$swap_total_mb swap_used_mb=$swap_used_mb"
+  fields="$fields swap_used_pct=$swap_used_pct disk_free_mb=$disk_free_mb min_disk_mb=$min_disk"
 
   if [ -z "$fail_reason" ]; then
     verdict_line="HEADROOM=GO $fields"
