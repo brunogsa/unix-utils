@@ -38,6 +38,31 @@ A mark is `AI!`, `AI` or `AI?`, a colon, then free text. An optional severity ta
 - When a `[Important] AI!: ...` style severity rides in the mark, the record carries that severity with source `developer`, and keeps the reviewer's own severity beside it.
   - [Example] A reviewer-rated `[Nit]` finding marked `[Important] AI!: apply this if the cache is shared` records severity `Important`, source `developer`, reviewer severity `Nit`.
 
+- When the developer gives no severity and the reviewer rated the finding, the record carries the reviewer's severity with source `reviewer`.
+  - [Why] The reviewer's rating is the best severity on hand, and the source tells a reader it was not the developer's call.
+
+  - [Example] Finding `### 2. [Recommended][correctness] Unbounded retry` marked `AI!:` with no severity records severity `Recommended`, source `reviewer`.
+
+- When neither the developer nor the reviewer gave a severity, assume one of `Important`, `Recommended` or `Nit` from the severity definitions and record source `assumed`.
+  - [Why] A record with no severity cannot be ranked, and the source keeps a guess apart from a rating a person made.
+
+  - [Example] A code-file marker `# AI!: retry once` with no severity records one of the three, source `assumed`.
+
+- Record `SKIPPED (user skipped it)` for a finding left unmarked in marked mode, or outside the developer's typed selection.
+
+- That record is decided by `developer` and carries no evidence and no `no_evidence` flag.
+  - [Why] The developer's silence is a decision, and it needs a final record like any other.
+
+  - [Example] Under a floor selection a finding below the floor reads `SKIPPED (user skipped it)` even when it carries an `AI!:` mark - the mark does not count outside the selection.
+
+- Write no outcome line and no record for an unmarked finding the run's selection never reached, or for a finding headed `[Done]` that has no outcome line.
+  - [Why] Such a finding is still open or already closed, so a record would claim a decision nobody made.
+
+- When the judge's evidence shows a finding marked `AI: <note>` for a later fix is wrong, write `INVALID (<why>)` with that evidence, never a deferral.
+
+- That record names `ai_judge` as `decided_by` and keeps the developer's note in `developer_note`.
+  - [Why] A deferral records a valid finding to fix later, and a wrong finding has nothing to defer.
+
 - A deferral's `SKIPPED (deferred: <where>)` stays apart from every other SKIPPED, and the thread reply `address-pr-comments` posts carries the judge's evidence.
 
 ## Outcome record
@@ -51,7 +76,10 @@ Each address skill appends one self-contained record per finding to the learning
 | `sha` | The fix commit, for `APPLIED` |
 | `reason` | The reason for `SKIPPED`, or the why for `INVALID` |
 | `evidence` | The `path:line`, command output or doc link under the outcome line |
-| `raised_by` | The AI review skill by name, a teammate's GitHub login, or `developer` |
+| `raised_by` | The AI review skill by name, a teammate's GitHub login, or `developer`; a human raiser names no AI review skill |
+| `supersedes` | The `finding_id` and `captured_at` of the earlier record this one replaces, kept even after the learning step consumed it or its day file was deleted |
+| `overruled` | The judge's earlier `SKIPPED` or `INVALID` ruling, with its reason, when the developer reopened it |
+| `no_evidence` | `true` when an `INVALID`, or a `SKIPPED` the AI judge wrote, has no evidence below it |
 | `decided_by` | `developer` or `ai_judge` |
 | `severity` | The severity at outcome time |
 | `severity_source` | `developer`, `reviewer` or `assumed` |
@@ -63,6 +91,29 @@ Each address skill appends one self-contained record per finding to the learning
 
 - Omit a field that does not apply - never write an empty placeholder.
   - [Why] A reader of the queue cannot tell an absent sha from a lost one when both are blank.
+
+### Reopening and missing evidence
+
+- Reopen a `SKIPPED` finding when the developer writes `AI!:` or `AI:` on it, and write a new record with the same `finding_id` and a `supersedes` field pointing to the old one.
+  - [Why] The old record may already be consumed, so the new one carries the link itself.
+
+- Reopen a judge's `SKIPPED` or `INVALID` on `AI!:` or `AI:` the same way, and carry the judge's ruling in `overruled`.
+  - [Why] The learning step needs to see the judge was wrong, and the ruling is the only place that says so.
+
+  - [Example] `AI: <note>` on an `INVALID`: the judge acts on the note, and the new record still carries the `INVALID` ruling in `overruled`.
+
+- On `AI?:` over a judge's ruling, the judge answers in the verdict file, the ruling stands, and the queue gains no record.
+  - [Why] A question changes no outcome, so there is nothing new to record.
+
+- On a pull request finding, a reopened outcome also gets a second reply on the source thread naming the new `APPLIED` outcome.
+  - [Why] The thread already holds the first reply, and the reader there must see it changed.
+
+- Still record an `INVALID`, or a `SKIPPED` the AI judge wrote, that has no evidence below it, with `no_evidence` set.
+  - [Why] Dropping the record would lose the ruling, and the flag tells a reader the ruling is unsupported.
+
+  - [Example] `INVALID (duplicate of finding 2)` with nothing below it records outcome `INVALID` and `no_evidence`.
+
+  - [Example] A developer's `AI: not worth it` reads `SKIPPED (not worth it)` and has no `no_evidence` flag.
 
 ### One final record per finding
 
