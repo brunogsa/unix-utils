@@ -349,6 +349,8 @@ def _make_intent_stubs(tmp_path, tickets, slow_keys=(), delays=None, errors=None
     data.mkdir(exist_ok=True)
     for key, ticket in tickets.items():
         (data / f"{key}.md").write_text(ticket["text"], encoding="utf-8")
+        if ticket["tracker"] == "jira":
+            (data / f"{key}.jira").write_text("", encoding="utf-8")
         if ticket["tracker"] == "linear":
             payload = {"identifier": key, "project": ticket.get("project")}
             (data / f"{key}.json").write_text(json.dumps(payload), encoding="utf-8")
@@ -367,6 +369,7 @@ def _make_intent_stubs(tmp_path, tickets, slow_keys=(), delays=None, errors=None
         f'echo "$@" >> "{tmp_path}/linear-called.log"\n'
         f'[ -e "{data}/$key.slow" ] && sleep "$(cat "{data}/$key.slow")"\n'
         f'[ -e "{data}/$key.err" ] && {{ cat "{data}/$key.err" >&2; exit 1; }}\n'
+        f'[ -e "{data}/$key.jira" ] && exit 1\n'
         'ext=md; for a in "$@"; do [ "$a" = "--json" ] && ext=json; done\n'
         f'[ -e "{data}/$key.$ext" ] || exit 1\n'
         f'cat "{data}/$key.$ext"\n',
@@ -560,6 +563,41 @@ def test_intent_step_stops_with_exit_three_naming_the_ticket_when_a_429_repeats_
     assert "ABC-1" in result.stderr
     assert "429" in result.stderr
     assert _logged_keys(tmp_path, "linear-called.log") == ["ABC-1", "ABC-1"]
+
+
+def test_intent_step_asks_only_linear_for_a_bare_key_linear_finds(tmp_path):
+    env = _make_intent_stubs(tmp_path, {"ABC-12": _linear_ticket("ABC-12")})
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]))
+    assert result.returncode == 0, result.stderr
+    assert (intent_dir / "ticket-ABC-12.md").exists()
+    assert not (tmp_path / "jira-called.log").exists()
+
+
+def test_intent_step_uppercases_a_lowercase_bare_key_and_fetches_it_from_linear(tmp_path):
+    env = _make_intent_stubs(tmp_path, {"ABC-12": _linear_ticket("ABC-12")})
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "abc-12"]]))
+    assert result.returncode == 0, result.stderr
+    assert "Body of ABC-12." in (intent_dir / "ticket-ABC-12.md").read_text()
+    assert _logged_keys(tmp_path, "linear-called.log", skip_json=True) == ["ABC-12"]
+
+
+def test_intent_step_keeps_the_jira_ticket_when_linear_misses_a_bare_key_and_jira_finds_it(tmp_path):
+    tickets = {"PAY-7": {"tracker": "jira", "text": "## Jira Card: PAY-7 - Card form\n\nBody of PAY-7."}}
+    env = _make_intent_stubs(tmp_path, tickets)
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "PAY-7"]]))
+    assert result.returncode == 0, result.stderr
+    assert "Body of PAY-7." in (intent_dir / "ticket-PAY-7.md").read_text()
+    assert _logged_keys(tmp_path, "linear-called.log", skip_json=True) == ["PAY-7"]
+    assert _logged_keys(tmp_path, "jira-called.log") == ["PAY-7"]
+
+
+def test_intent_step_stops_naming_the_key_and_jira_url_when_linear_misses_and_jira_url_is_unset(tmp_path):
+    env = _make_intent_stubs(tmp_path, {})
+    env.pop("JIRA_URL")
+    result, _ = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]))
+    assert result.returncode == 3
+    assert "ABC-12" in result.stderr
+    assert "JIRA_URL" in result.stderr
 
 
 def test_intent_step_exits_three_naming_the_unfinished_tickets_when_the_self_deadline_passes(tmp_path):

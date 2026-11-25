@@ -62,9 +62,10 @@ TRACKER_LINEAR = "linear"
 TRACKER_UNKNOWN = "unknown"
 TRACKERS = (TRACKER_JIRA, TRACKER_LINEAR, TRACKER_UNKNOWN)
 
-# A bare key can belong to either tracker and both use the same
-# ABC-123 shape, so only a lookup tells them apart: Jira first.
+# A bare key can belong to either tracker and both use the
+# same ABC-123 shape, so only a lookup tells them apart.
 UNKNOWN_LOOKUP_ORDER = (TRACKER_JIRA, TRACKER_LINEAR)
+INTENT_LOOKUP_ORDER = (TRACKER_LINEAR, TRACKER_JIRA)
 
 SKIP_JIRA_UNSET = "JIRA_URL unset"
 SKIP_LINEAR_MISSING = "linear CLI not installed"
@@ -270,17 +271,29 @@ def _linear_command(key):
 
 def _fetch_ticket(tracker, key, timeout_seconds):
     """Return (snippet, resolved tracker), or (None, None) when
-    no tracker knows the key."""
+    every tracker asked answers not found.
+
+    A tracker that cannot be asked leaves the key unanswered, so
+    that raises instead of counting as not found.
+    """
     candidates = (
-        UNKNOWN_LOOKUP_ORDER if tracker == TRACKER_UNKNOWN else (tracker,)
+        INTENT_LOOKUP_ORDER if tracker == TRACKER_UNKNOWN else (tracker,)
     )
+    skipped = []
     for candidate in candidates:
-        if _skip_reason(candidate) is not None:
+        reason = _skip_reason(candidate)
+        if reason is not None:
+            skipped.append(reason)
             continue
         build = _jira_command if candidate == TRACKER_JIRA else _linear_command
         snippet = _run_with_one_retry(build(key), key, timeout_seconds)
         if snippet is not None:
             return snippet, candidate
+    if skipped:
+        raise IntentFetchError(
+            f"{key} not found and could not be asked everywhere: "
+            + "; ".join(skipped)
+        )
     return None, None
 
 
@@ -347,9 +360,14 @@ def _epic_file(epic_key, timeout_seconds):
 
 def _merge_refs(refs):
     """Return [(tracker, key)] with one entry per key, where a
-    named tracker wins over an unknown one."""
+    named tracker wins over an unknown one.
+
+    Keys are uppercased, since a branch name spells them in
+    lowercase.
+    """
     trackers_by_key = {}
-    for tracker, key in refs:
+    for tracker, raw_key in refs:
+        key = raw_key.upper()
         known = trackers_by_key.get(key)
         if known is None or (
             known == TRACKER_UNKNOWN and tracker != TRACKER_UNKNOWN
@@ -370,8 +388,9 @@ def _run_phase(jobs, deadline_at):
             return_when=FIRST_EXCEPTION,
         )
         for future in done:
-            if future.exception() is not None:
-                raise future.exception()
+            failure = future.exception()
+            if failure is not None:
+                raise failure
         if pending:
             unfinished = ", ".join(sorted(futures[f] for f in pending))
             raise IntentFetchError(
