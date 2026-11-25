@@ -440,16 +440,63 @@ def _after_window_end(stage, records, as_of):
     return None
 
 
-def _stage_verdict_line(stage, records, caps, as_of):
+def _earliest_run_end(records, skills):
+    """End of the earliest run of any of the skills, or None."""
+    ends = [
+        _run_end(run)
+        for record in records
+        for run in record.runs
+        if run.skill in skills and _run_end(run) is not None
+    ]
+    return min(ends) if ends else None
+
+
+def _before_window_start(stage, records, floor):
+    """Start of the stage's before-window.
+
+    The window ends at the ship date and is 30 days at the
+    least. It grows back one day at a time until it holds 20
+    reviewed PRs, but never past floor (the previous stage's
+    ship date, or for the first stage its earliest recorded
+    run), so it can end up holding fewer.
+    """
+    boundary = _utc(stage.ship_date)
+    days = review_stage_keep_rule.WINDOW_DAYS
+    if floor is None:
+        return boundary - timedelta(days=days)
+    while True:
+        start = boundary - timedelta(days=days)
+        if start <= floor:
+            return floor
+        reviewed = _reviewed_prs_in(
+            records, stage.skills, lambda end: start <= end < boundary
+        )
+        if reviewed >= review_stage_keep_rule.MIN_REVIEWED_PRS:
+            return start
+        days += 1
+
+
+def _stage_verdict_line(stage, records, caps, as_of, previous_ship):
     prefix = f"stage {stage.name} keep verdict: "
     boundary = _utc(stage.ship_date)
     window_end = _after_window_end(stage, records, as_of)
     if window_end is None:
         return prefix + review_stage_keep_rule.NOT_JUDGED_YET
+    floor = (
+        _earliest_run_end(records, stage.skills)
+        if previous_ship is None
+        else _utc(previous_ship)
+    )
+    before_start = _before_window_start(stage, records, floor)
+
+    def in_before_window(end):
+        return before_start <= end < boundary
+
     before = {
-        skill: _skill_window(skill, records, lambda end: end < boundary)
+        skill: _skill_window(skill, records, in_before_window)
         for skill in stage.skills
     }
+    before_prs = _reviewed_prs_in(records, stage.skills, in_before_window)
     after = {
         skill: _skill_window(
             skill, records, lambda end: boundary <= end < window_end
@@ -457,7 +504,19 @@ def _stage_verdict_line(stage, records, caps, as_of):
         for skill in stage.skills
     }
     verdict = review_stage_keep_rule.judge_stage(before, after, caps)
+    if before_prs < review_stage_keep_rule.MIN_REVIEWED_PRS:
+        verdict += f" (before-month PRs: {before_prs})"
     return prefix + verdict
+
+
+def _previous_ship_date(stage, stages):
+    """Latest ship date among the earlier-shipped stages."""
+    earlier = [
+        other.ship_date
+        for other in stages
+        if _utc(other.ship_date) < _utc(stage.ship_date)
+    ]
+    return max(earlier, key=_utc) if earlier else None
 
 
 def _without_run_values(runs):
@@ -548,6 +607,12 @@ def render_report(
     until it holds 20 reviewed PRs. Until then, and when as_of
     is None, its line reads "not judged yet".
 
+    A stage's before-window ends at its ship date and grows back
+    the same way, but never past the previous stage's ship date
+    (for the first stage, its skills' earliest recorded run).
+    When it then holds fewer than 20 reviewed PRs, the verdict
+    states how many it held.
+
     Unlinked runs are counted only, never shown in a PR block
     or a rate; None renders as "unavailable". A record whose
     min_author_date is before oldest_transcript may hold a run
@@ -599,7 +664,13 @@ def render_report(
             )
     for stage in gaps.stages or []:
         lines.append(
-            _stage_verdict_line(stage, records, caps, gaps.as_of)
+            _stage_verdict_line(
+                stage,
+                records,
+                caps,
+                gaps.as_of,
+                _previous_ship_date(stage, gaps.stages),
+            )
         )
     lines.append(_lost_records_line(records, pointers))
     lines.append(

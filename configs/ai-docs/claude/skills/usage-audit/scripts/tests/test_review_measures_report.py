@@ -722,7 +722,7 @@ class StageWindowGrowthTest(unittest.TestCase):
         self.assertEqual(self._verdict_line(in_first_month, day_32), not_judged)
         self.assertEqual(
             self._verdict_line(twentieth_on_day_31, day_31),
-            "stage one keep verdict: kept",
+            "stage one keep verdict: kept (before-month PRs: 1)",
         )
 
 
@@ -764,6 +764,60 @@ class DefaultBranchRepoTest(unittest.TestCase):
         self.assertIn("stage one keep verdict: kept", text)
         self.assertIn("unlinked runs 2", text)
         self.assertIn("escape rate auto-review: 0/21 (0%)", text)
+
+
+class StageBeforeWindowTest(unittest.TestCase):
+    PREVIOUS_SHIP = "2026-11-01"
+    SHIP_DATE = "2026-12-01"
+    AS_OF = "2026-12-31T12:00:00Z"
+    CAPS = {"auto-review": {"developer_minutes": 30, "harness_minutes": 60}}
+
+    def _pr(self, name, ended_at, escapes=0):
+        return _record(
+            [_run(harness_minutes=40, ended_at=ended_at)],
+            pr_id=name,
+            escapes=escapes,
+            skill_escapes={"auto-review": [ended_at] * escapes},
+        )
+
+    def _records(self):
+        before_previous_stage = [
+            self._pr(f"pr-old-{number}", "2026-10-20T12:00:00Z")
+            for number in range(19)
+        ]
+        in_before_month = [self._pr("pr-month", "2026-11-10T12:00:00Z", 1)]
+        after = [
+            self._pr(f"pr-after-{number}", "2026-12-10T12:00:00Z", number % 2)
+            for number in range(20)
+        ]
+        return before_previous_stage + in_before_month + after
+
+    def _stage_two_line(self):
+        stages = [
+            keep_rule.Stage("one", self.PREVIOUS_SHIP, ["auto-review"]),
+            keep_rule.Stage("two", self.SHIP_DATE, ["auto-review"]),
+        ]
+        text = report.render_report(
+            self._records(),
+            self.CAPS,
+            gaps=report.Gaps(stages=stages, as_of=self.AS_OF),
+        )
+        return next(
+            line for line in text.splitlines() if line.startswith("stage two")
+        )
+
+    def test_should_compare_a_stage_with_runs_since_the_previous_stage_shipped_never_with_runs_from_before_that_when_the_before_month_cannot_grow_back_to_20_prs(self):
+        # After: 10 escapes in 20 PRs (50%).
+        # Before: 1 in the 1 PR since stage one shipped (100%).
+        #
+        # The 19 older PRs would dilute the before rate to 5%,
+        # which would wrongly revert the stage.
+        self.assertTrue(
+            self._stage_two_line().startswith("stage two keep verdict: kept")
+        )
+
+    def test_should_state_how_many_reviewed_prs_the_before_month_held_in_the_verdict_when_the_previous_stage_bound_stopped_it_short_of_20(self):
+        self.assertIn("before-month PRs: 1", self._stage_two_line())
 
 
 if __name__ == "__main__":
