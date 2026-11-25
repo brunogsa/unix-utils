@@ -81,7 +81,7 @@ def address_verdicts(arg):
             #       A missing test command skips only the findings that need
             #       one - refactor-lens findings still apply, since the
             #       refactor agent brings its own green-before-and-after check.
-            mark_skipped(ambiguity.finding, reason=ambiguity)      # 8a1
+            judge_rules(ambiguity.finding)  # APPLIED | SKIPPED | INVALID  # 8a1
         else:
             # 8a2 · ONE question, carrying your recommended reading. The
             #       test-command ask bundles into it when one already fires,
