@@ -80,6 +80,8 @@ See "When a subagent might still help" below for the one case worth revisiting.
 
    - All of this happens before step 4 strips any marker, and zero markers launch nothing.
 
+   - A malformed mark, a severity outside the three, a failed apply and a run with no markers follow `../address-verdicts/references/mark-grammar-and-outcome-record.md` (Marks that are not acted on, Runs that produce no outcome).
+
    - Persist the feedback file path in the run-state JSON.
 
    - Put the cluster's file:line references and each marker's original text in the task's `metadata` field, not the description.

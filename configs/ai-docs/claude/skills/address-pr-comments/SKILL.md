@@ -211,7 +211,7 @@ Runs only when step 0's "Repo-green gate after changes?" is on - otherwise go st
 
 Why: fixes were posted that did not solve their thread, and the session that wrote a fix reads it as done, so fresh eyes check it before anything is irreversible.
 
-It runs once, with and without `--auto-solve`. It never loops: no second verification after the fixes, and a failed fix is reported, never retried.
+It runs once, with and without `--auto-solve`. It never loops: no second verification after the fixes, and a failed fix is reported, never retried within the run. A failed fix writes no outcome record and the next run retries it (`../address-verdicts/references/mark-grammar-and-outcome-record.md`, Runs that produce no outcome).
 
 1. Dispatch one `agent(subAgent=general-purpose, title=Verify fix for <thread URL>, model=opus)` per cluster that gets a reply, in the background, all in one message.
 

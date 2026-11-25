@@ -122,3 +122,57 @@ Every run ends with exactly one final record per finding, or the finding appears
 - Failed to apply, pending retry.
 - A failed record write, named in the run's warning so it is never silently missing.
 - Held for the developer, with its evidence.
+
+## Legacy severities
+
+- Read a legacy `HIGH`, `MEDIUM` or `LOW` as `Important`, `Recommended` or `Nit` through 2026-12-31 UTC, and record the mapped severity with source `reviewer`.
+  - [Why] The record vocabulary is the current one, and a legacy tag must not raise a parse error while old verdicts are still being worked.
+
+  - [Example] `### 1. [HIGH][correctness] ...` applied at `2026-12-31T23:00:00Z` records severity `Important`, source `reviewer`.
+
+- From 2027-01-01 UTC a legacy tag counts as no severity, so the record carries an assumed one with source `assumed`.
+  - [Why] After the cut-off only the current tags are a reviewer's rating.
+
+- Assume a severity, source `assumed`, for a marker severity that is not `Important`, `Recommended` or `Nit`, and list the marker and its severity in the run's warning.
+  - [Why] A silent guess hides that the developer's tag was not understood.
+
+  - [Example] `# [Critical] AI!: retry once` records one of the three, source `assumed`, and the warning names the marker and `[Critical]`.
+
+## Marks that are not acted on
+
+- List a malformed mark in the run's warning with its file and the mark text, and apply nothing from it.
+  - [Why] Silently ignoring it leaves the developer waiting on a change that will never come.
+
+  - [Example] `# AI!?: retry once` is not a marker, so the warning lists its file and `AI!?:`.
+
+- Treat `AI:` or `AI?:` with no message as malformed and list it; an `AI!:` with no message applies its finding as written.
+  - [Why] The finding text already carries the instruction for `AI!:`, while the other two leave the judge nothing to weigh or answer.
+
+- Select no finding that has an outcome line and no mark written since: dispatch nothing and write no record.
+  - [Why] Its outcome is already final, so a second run would write a second record for one decision.
+
+  - [Example] A finding with `INVALID (<why>)` and no new mark stays out of `/address-verdicts all`.
+
+- Keep a finding whose code-file marker is still in its file selectable despite its outcome line.
+  - [Why] The marker in the file is a fresh instruction the outcome line never answered.
+
+- Keep a tag beside an `INVALID (` line out of the run, write no record, and list it in the run's warning.
+  - [Why] The tag and the ruling disagree, and only the developer can say which one stands.
+
+## Runs that produce no outcome
+
+- Write no verdict file and no record for a run with zero inputs, and say the run found no inputs.
+  - [Why] An empty file or record would claim a decision nobody made.
+
+- When an apply fails, write no record, keep the finding's mark, name it as failed in the run report, and retry it on the next run.
+  - [Why] A failed apply is not an outcome, and the kept mark is what lets the next run find it.
+
+  - [Example] Red tests, a coder that stalls or hits its turn cap, code that moved, and fix verification saying "not solved" each count as a failed apply.
+
+- When a judge dispatch errors, stalls or hits its turn cap, handle it the same way: no record, mark kept, named as failed, retried next run.
+  - [Why] No ruling came back, so nothing can be recorded.
+
+- Treat a judge ruling as a judge failure, with the same handling, when it is `SKIPPED` with no reason or is none of `APPLIED`, `SKIPPED`, `INVALID` or cannot decide.
+  - [Why] An unreadable ruling would otherwise land in the queue as a decision the judge never made.
+
+  - [Example] `SKIPPED ()` for finding 2 leaves it with no outcome line, its mark kept, and the report names it as a judge failure.

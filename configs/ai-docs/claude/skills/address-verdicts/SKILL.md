@@ -64,11 +64,11 @@ Never guess past an ambiguity - a wrong guess works the wrong finding silently.
 
 A severity floor compares the `Important`/`Recommended`/`Nit` tag in a finding heading, most to least in that order.
 
-A legacy verdict written with `HIGH`/`MEDIUM`/`LOW` still reads as `Important`/`Recommended`/`Nit` until 2026-12-31, after which only the new tags count.
+A legacy verdict written with `HIGH`/`MEDIUM`/`LOW` still reads as `Important`/`Recommended`/`Nit` until 2026-12-31, after which only the new tags count; the record carries the mapped severity ([`references/mark-grammar-and-outcome-record.md`](references/mark-grammar-and-outcome-record.md), Legacy severities).
 
 A `[QUESTION]` finding is always selected and reported to the human, never dispatched: it names no fix.
 
-A finding whose body carries a `SKIPPED (` or `INVALID (` line is never selected, by any selection: named, floor, all or marked. Deleting the line reopens it.
+A finding whose body carries a `SKIPPED (` or `INVALID (` line is never selected, by any selection: named, floor, all or marked. Deleting the line reopens it. A finding with any outcome line and no mark written since is never dispatched either; a stale tag beside an `INVALID (` line is listed in the run's warning (`references/mark-grammar-and-outcome-record.md`, Marks that are not acted on).
 
 An auto-review-lens finding also needs a test command, for RED-then-GREEN (§4). Infer it (a `package.json` script, a Makefile target, the repo's CLAUDE.md); ask only when it can't be inferred, bundled into §2's question if one fires.
 
@@ -206,6 +206,8 @@ One line per finding - never a bare id, count, or SHA alone: `<lens>#N (<file>:<
 - **Skipped** - outcome is `SKIPPED (<reason>)`.
 - **Invalid** - outcome is `INVALID (<why>)`, never counted as failed.
 - **Failed to apply** - outcome names exactly what it needs to retry.
+  - A judge that errors, stalls or rules unreadably is listed here as a judge failure, with no record and the mark kept.
+  - Rule: `references/mark-grammar-and-outcome-record.md`, Runs that produce no outcome.
 
 State plainly, every time:
 
