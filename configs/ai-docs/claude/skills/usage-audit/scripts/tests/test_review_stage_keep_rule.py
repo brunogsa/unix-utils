@@ -132,5 +132,21 @@ class MissingDollarCapTest(unittest.TestCase):
         self.assertEqual(_judge(before, more_escapes), keep_rule.REVERTED)
 
 
+class UnraisedCapBreachTest(unittest.TestCase):
+    def test_should_make_the_stage_be_reverted_if_a_stages_after_month_90th_percentile_run_is_over_a_cap_and_the_developer_has_not_raised_it(self):
+        # 75 minutes against a 60-minute cap, same escape rate.
+        before = _window(3, 100, harness_minutes=50)
+        after = _window(3, 100, harness_minutes=75)
+
+        verdict = keep_rule.judge_stage(
+            before={SKILL: before},
+            after={SKILL: after},
+            caps=CAPS,
+            raises={},
+        )
+
+        self.assertEqual(verdict, keep_rule.REVERTED)
+
+
 if __name__ == "__main__":
     unittest.main()
