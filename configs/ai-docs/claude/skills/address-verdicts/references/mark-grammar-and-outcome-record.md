@@ -69,7 +69,7 @@ A legacy mark is still read: a verdict heading tag `[AI!]` or `[AI! <message>]` 
 
 ## Outcome record
 
-Each address skill appends one self-contained record per finding to the learning queue, once the finding's outcome is final. Field names are snake_case and every time is UTC ISO-8601 ending in `Z`, such as `2026-11-22T14:03:00Z`.
+Each address skill builds one self-contained record per finding once the finding's outcome is final. No writer or queue file exists yet, so a run appends nothing and warns about nothing until the learning-queue change lands. Field names are snake_case and every time is UTC ISO-8601 ending in `Z`, such as `2026-11-22T14:03:00Z`.
 
 | Field | Holds |
 |---|---|
