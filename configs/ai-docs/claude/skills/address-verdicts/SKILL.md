@@ -190,7 +190,8 @@ The mark forms (`AI!`, `AI`, `AI?`), and the outcome each leads to and its decid
 - Invalid: drop the `[AI!]` tag, and the `INVALID` line holds the finding out of every later run.
 
 - Skipped: drop the tag, and the `SKIPPED` line holds the finding out of every later run.
-  - A `[QUESTION]` finding whose tag carries no answer stays marked, with `SKIPPED (needs an answer: <the question>)`; the human answers in the tag, then deletes the `SKIPPED` line to reopen it.
+  - A `[QUESTION]` finding whose tag carries no answer drops the tag too and gets `SKIPPED (needs an answer: <the question>)`.
+  - The human answers by writing `[AI!: <answer>]` in the heading and deleting the `SKIPPED` line.
 
 Why two marks, and why lens by lens: [`references/design-rationale.md`](references/design-rationale.md).
 
