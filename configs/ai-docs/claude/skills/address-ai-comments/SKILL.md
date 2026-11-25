@@ -10,8 +10,10 @@ Sweep `AI?`/`AI!` markers left in code or docs, turn them into tracked work, and
 ## Usage
 
 ```
-/address-ai-comments <file(s) or folder(s)>
+/address-ai-comments [--auto] <file(s) or folder(s)>
 ```
+
+`--auto` asks no question: the AI judge rules held findings, and a setup question with no default stops the run. Rules: [`references/judge-and-auto.md`](references/judge-and-auto.md), read with `marker-lifecycle.md`.
 
 Also triggers on natural phrasing: "raise/gather/check/find/see the AI? / AI! comments I left on `<path>`".
 
@@ -101,12 +103,12 @@ See "When a subagent might still help" below for the one case worth revisiting.
 
      Batching them lets the human read every answer together instead of finding them scattered between diffs.
 
-     Strip each `AI?` marker the moment its answer is given.
+     Each answer closes its finding, and the marker strip follows the order in `marker-lifecycle.md`.
    - **Action pass** - only once every question is answered, execute every `AI!`, looping over clusters strictly sequentially.
 
      This flow is inline in the main session by design, so there is nothing to parallelize.
 
-     A task isn't done until its marker comment is gone from the source; strip each `AI!` marker the moment its change lands.
+     A task isn't done until its marker comment is gone from the source; the marker strip follows the order in `marker-lifecycle.md`.
    - Treat the file like a burn-down list, not an archive of resolved notes, in both passes.
    - **When you judge an `AI!` marker's request wrong, do not apply it.**
      - Write `INVALID (<why>)` as a comment line directly above the marker, with evidence directly below it (a `path:line`, command output or doc link).
