@@ -80,9 +80,12 @@ For each claim you were given:
 5. Render the verdict, passing `--exceptions` only when you wrote that file:
 
 ```bash
-~/.claude/scripts/render-metrics-verdict.py --report <RUN_DIR>/metrics-report.json \
+cd <REPO_ROOT> && ~/.claude/scripts/render-metrics-verdict.py --report <RUN_DIR>/metrics-report.json \
   [--exceptions <RUN_DIR>/metrics-exceptions.json] --out-dir <RUN_DIR>
 ```
+
+   - Run it from `<REPO_ROOT>`, the reviewed worktree's top level (`git rev-parse --show-toplevel`), never from `<RUN_DIR>`.
+     - [Why] The renderer names the verdict and runs its git check from its working directory, so outside a repo it writes `verdict_quality-gate_no-git_*.md` with a false skipped-check section and no warning.
 
    - Exit 2 means bad input, nothing written: report a failed run.
    - Never hand-write that verdict.
