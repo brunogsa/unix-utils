@@ -83,6 +83,7 @@ Each address skill builds one self-contained record per finding once the finding
 | `reason` | The reason for `SKIPPED`, or the why for `INVALID` |
 | `evidence` | The `path:line`, command output or doc link under the outcome line |
 | `raised_by` | The AI review skill by name, a teammate's GitHub login, or `developer`; a human raiser names no AI review skill |
+| `written_by` | The name of the skill that wrote the record, such as `quality-gate` or `address-verdicts` |
 | `supersedes` | The `finding_id` and `captured_at` of the earlier record this one replaces, kept even after the learning step consumed it or its day file was deleted |
 | `overruled` | The judge's earlier `SKIPPED` or `INVALID` ruling, with its reason, when the developer reopened it |
 | `no_evidence` | `true` when an `INVALID`, or a `SKIPPED` the AI judge wrote, has no evidence below it |
