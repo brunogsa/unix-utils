@@ -5,7 +5,7 @@ Each code-file marker becomes one finding in a verdict file, and the marker leav
 ## The verdict file
 
 - Mint the path once per run: `date "+verdict_address-ai-comments_<branch-slug>_%Y-%m-%d_%H:%M.md"`, with `<branch-slug>` the branch name with each `/` replaced by `-`.
-  - Why: it joins the `verdict_*` family, so `/address-verdicts` and the skip rule in SKILL.md already treat it as a verdict file.
+  - Why: the `verdict_` prefix makes the skip rule in SKILL.md ignore it; `/address-verdicts` does not glob it, so this skill applies its findings itself.
 
 - Write one finding per marker, raised by `developer`, carrying the marker's mark and text and stamped with the `git rev-parse --short HEAD` taken when the run started.
   - Why: the stamp tells a later reader which code the developer wrote the marker against.

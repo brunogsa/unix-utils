@@ -142,7 +142,7 @@ Top-level comments use `(top-level)` in `Files`; self-authored ones are labeled 
 
 Once 3e has kept its items, write one verdict file of findings, in the finding format `quality-gate` writes, into the current directory. The SKILL.md run stops after it, for the developer's marks.
 
-The file is named `verdict_pr-comments_<branch>_<YYYY-MM-DD_HH:MM>.md`, as `/address-verdicts` names every lens file (`../../address-verdicts/references/locate-lens-files.md`): `<branch>` is the PR's head branch with each `/` turned into `-`.
+The file is named `verdict_pr-comments_<branch>_<YYYY-MM-DD_HH:MM>.md`, in the same `verdict_<lens>_<branch>_<timestamp>` shape the lens files use (`../../address-verdicts/references/locate-lens-files.md`), but `/address-verdicts` does not glob it, so this skill applies the file's findings itself: `<branch>` is the PR's head branch with each `/` turned into `-`.
 
 Its first line is `# address-pr-comments: <head branch> vs <base branch> (<OWNER_REPO>#<n>)`, the shape `../../address-verdicts/references/stack-mode.md` reads a file's branch from.
 
