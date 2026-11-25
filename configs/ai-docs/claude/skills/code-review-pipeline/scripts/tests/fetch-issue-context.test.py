@@ -631,6 +631,44 @@ def test_intent_step_exits_three_when_linear_misses_a_bare_key_and_jira_times_ou
     assert "ABC-12" in result.stderr
 
 
+BROKEN_REFS = "broken-refs.md"
+
+
+def test_intent_step_counts_a_linked_ref_that_a_tracker_answers_not_found_for_as_no_ticket_and_writes_one_pt_br_recommended_finding(tmp_path):
+    tickets = {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET)}
+    env = _make_intent_stubs(tmp_path, tickets, jira_errors={"PAY-99": "HTTP 404 Not Found"})
+    commentable = tmp_path / "commentable-lines.txt"
+    commentable.write_text("src/app.py:3\nsrc/app.py:4\n", encoding="utf-8")
+    manifest = _manifest_of([["linear", LINEAR_TICKET], ["jira", "PAY-99"]])
+    result, intent_dir = _intent_run(tmp_path, env, manifest, None, "--commentable-lines", str(commentable))
+    assert result.returncode == 0, result.stderr
+    assert (intent_dir / f"ticket-{LINEAR_TICKET}.md").exists()
+    assert not (intent_dir / "ticket-PAY-99.md").exists()
+    finding = (intent_dir / BROKEN_REFS).read_text(encoding="utf-8")
+    assert finding.count("🟡 [Recommended]") == 1
+    assert "PAY-99" in finding
+    assert "não encontrei ou não tenho acesso" in finding.lower()
+    assert "src/app.py:3" in finding and "src/app.py:4" not in finding
+    assert "PR como um todo" in finding
+    assert _logged_keys(tmp_path, "jira-called.log") == ["PAY-99"]
+
+
+def test_intent_step_writes_no_finding_when_only_a_stack_parent_ticket_or_a_jira_epic_is_not_found(tmp_path):
+    tickets = {
+        JIRA_PARENT_TICKET: {
+            "tracker": "jira",
+            "text": f"## Jira Card: {JIRA_PARENT_TICKET} - Card form\n\n**Epic**: {JIRA_EPIC} - Payments overhaul",
+        },
+    }
+    env = _make_intent_stubs(tmp_path, tickets, jira_errors={JIRA_EPIC: "HTTP 404 Not Found"})
+    manifest = _manifest_of([])
+    manifest["parents"] = [{"title": "Add card form", "body": "Parent.", "tickets": [["jira", JIRA_PARENT_TICKET], ["jira", "PAY-98"]]}]
+    result, intent_dir = _intent_run(tmp_path, env, manifest)
+    assert result.returncode == 0, result.stderr
+    assert (intent_dir / f"ticket-{JIRA_PARENT_TICKET}.md").exists()
+    assert not (intent_dir / BROKEN_REFS).exists()
+
+
 def test_intent_step_exits_three_naming_the_unfinished_tickets_when_the_self_deadline_passes(tmp_path):
     tickets = {"ABC-1": _linear_ticket("ABC-1"), "ABC-2": _linear_ticket("ABC-2")}
     env = _make_intent_stubs(tmp_path, tickets, slow_keys=["ABC-2"])

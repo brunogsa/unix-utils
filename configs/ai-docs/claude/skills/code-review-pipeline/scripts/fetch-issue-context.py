@@ -57,6 +57,9 @@ _ABORT = threading.Event()
 EPIC_LINE = re.compile(r"^\*\*Epic\*\*: (\S+)", re.MULTILINE)
 LOG_PREFIX = "issue-context:"
 
+BROKEN_REFS_FILE = "broken-refs.md"
+BROKEN_REF_SEVERITY = "🟡 [Recommended]"
+
 TRACKER_JIRA = "jira"
 TRACKER_LINEAR = "linear"
 TRACKER_UNKNOWN = "unknown"
@@ -117,6 +120,11 @@ def _build_parser():
         "--manifest", metavar="FILE",
         help="JSON with pr {title, body, branch}, tickets "
         "[[tracker, KEY]] and parents [{title, body, tickets}]",
+    )
+    parser.add_argument(
+        "--commentable-lines", metavar="FILE",
+        help="commentable-lines.txt; its first line anchors the "
+        "broken-ref finding in broken-refs.md",
     )
     return parser
 
@@ -358,6 +366,38 @@ def _epic_file(epic_key, timeout_seconds):
     return None if epic is None else (f"epic-{epic_key}.md", epic)
 
 
+def _first_commentable_line(path):
+    """Return the first line of commentable-lines.txt, or None
+    when there is no file or it lists nothing."""
+    if not path:
+        return None
+    try:
+        lines = Path(path).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    return next((line.strip() for line in lines if line.strip()), None)
+
+
+def _broken_ref_finding(key, anchor):
+    return (
+        f"## {BROKEN_REF_SEVERITY} {key}\n\n"
+        f"Anchor: {anchor or 'none (no commentable line)'}\n\n"
+        f"Este comentário diz respeito ao PR como um todo. "
+        f"Não encontrei ou não tenho acesso ao ticket {key} que o PR "
+        f"referencia. Confira se a chave está correta e se o tracker "
+        f"está acessível.\n"
+    )
+
+
+def _write_broken_refs(intent_dir, keys, commentable_lines):
+    """Write one PT-BR finding per linked ref nobody knows."""
+    if not keys:
+        return
+    anchor = _first_commentable_line(commentable_lines)
+    text = "\n".join(_broken_ref_finding(key, anchor) for key in keys)
+    _write_intent_file(intent_dir, BROKEN_REFS_FILE, text)
+
+
 def _merge_refs(refs):
     """Return [(tracker, key)] with one entry per key, where a
     named tracker wins over an unknown one.
@@ -404,11 +444,15 @@ def _run_phase(jobs, deadline_at):
     return {futures[future]: future.result() for future in done}
 
 
-def run_intent_step(intent_dir, manifest, timeout_seconds, deadline_seconds):
+def run_intent_step(
+    intent_dir, manifest, timeout_seconds, deadline_seconds,
+    commentable_lines=None,
+):
     """Write the PR's intent sources as .md files there.
 
     Every ticket is fetched on one pool, then every project and
-    epic on another."""
+    epic on another. A ref the PR itself links that no tracker
+    knows also gets a broken-refs.md finding."""
     deadline_at = time.monotonic() + deadline_seconds
     _write_intent_file(
         intent_dir, "pr.md", _pr_markdown(manifest["pr"], "PR title")
@@ -424,6 +468,8 @@ def run_intent_step(intent_dir, manifest, timeout_seconds, deadline_seconds):
         key: partial(_fetch_ticket, tracker, key, timeout_seconds)
         for tracker, key in _merge_refs(tickets)
     }
+    linked_keys = {key for _, key in _merge_refs(manifest.get("tickets", []))}
+    broken_keys = []
     follow_up_jobs = {}
     for key, (snippet, resolved) in _run_phase(
         ticket_jobs, deadline_at
@@ -431,6 +477,8 @@ def run_intent_step(intent_dir, manifest, timeout_seconds, deadline_seconds):
         if snippet is None:
             print(f"{LOG_PREFIX} {key} not found, no intent file",
                   file=sys.stderr)
+            if key in linked_keys:
+                broken_keys.append(key)
             continue
         _write_intent_file(intent_dir, f"ticket-{key}.md", snippet)
         if resolved == TRACKER_LINEAR:
@@ -445,6 +493,7 @@ def run_intent_step(intent_dir, manifest, timeout_seconds, deadline_seconds):
     for written in _run_phase(follow_up_jobs, deadline_at).values():
         if written is not None:
             _write_intent_file(intent_dir, *written)
+    _write_broken_refs(intent_dir, broken_keys, commentable_lines)
 
 
 def _load_manifest(path):
@@ -468,7 +517,8 @@ def _main_intent(args):
         sys.exit(2)
     try:
         run_intent_step(
-            args.intent_dir, manifest, args.timeout, args.deadline
+            args.intent_dir, manifest, args.timeout, args.deadline,
+            args.commentable_lines,
         )
     except IntentFetchError as error:
         print(f"fetch-issue-context.py: intent-fetch failed: {error}",

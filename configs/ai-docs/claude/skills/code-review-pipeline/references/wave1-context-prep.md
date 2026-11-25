@@ -49,7 +49,8 @@ bash ~/.claude/skills/code-review-pipeline/scripts/extract-skipped-files.sh \
 # from the input header) and parents [{title, body, tickets}] for each stack
 # parent. A harness failure stops the run: no `|| true`.
 ~/.claude/skills/code-review-pipeline/scripts/fetch-issue-context.py \
-  --intent-dir "$work_dir/intent" --manifest "$work_dir/intent-manifest.json"
+  --intent-dir "$work_dir/intent" --manifest "$work_dir/intent-manifest.json" \
+  --commentable-lines "$work_dir/commentable-lines.txt"
 ```
 
 The step writes `pr.md`, `parent-<n>.md`, `ticket-<KEY>.md`, plus `project-<name>.md` (Linear project) and `epic-<KEY>.md` (Jira epic or parent) for each ticket that has one. It never fetches a GitHub issue.
@@ -57,6 +58,10 @@ The step writes `pr.md`, `parent-<n>.md`, `ticket-<KEY>.md`, plus `project-<name
 It takes any work dir, so a skill run outside `/pr-review` (such as `code-review-guide` from `create-pr`) runs the same step into its own work dir and reads the same files.
 
 The step logs one `issue-context:` line per ticket on stderr. A key that neither tracker knows (for example a false-positive key such as `SHA-256`) and a ticket with no project, epic or parent are logged, never a failure.
+
+A ref the PR itself links (a manifest `tickets` entry) that every tracker asked answers not found is written to `intent/broken-refs.md`, one `## 🟡 [Recommended] <KEY>` entry per ref, with its `Anchor:` line (the first line of `commentable-lines.txt`) and a PT-BR body that says it concerns the PR as a whole.
+
+Post each entry as a finding on that anchor. A not-found epic, Linear project, Jira parent or stack-parent ticket gets no entry.
 
 A harness failure exits 3 naming the ticket and the error: a tracker call that timed out after its one retry, an unreadable tracker answer, or an intent file that could not be written. Stop before any leg runs and post nothing; print the work dir path.
 
