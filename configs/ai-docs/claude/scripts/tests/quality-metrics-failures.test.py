@@ -109,7 +109,7 @@ def test_should_wait_for_headroom_and_retry_instead_of_asking_when_headroom_is_n
 @pytest.mark.parametrize(
     ("thresholds", "expected_go"),
     [
-        ({"HEADROOM_MIN_FREE_DISK_MB": "0", "HEADROOM_MIN_AVAILABLE_MB": "0", "HEADROOM_LOAD_RATIO_MAX": "100000"}, True),
+        ({"HEADROOM_MIN_FREE_DISK_MB": "0", "HEADROOM_MIN_FREE_MEM_PCT": "0", "HEADROOM_MIN_FREE_CPU_PCT": "0"}, True),
         ({"HEADROOM_MIN_FREE_DISK_MB": "999999999999"}, False),
     ],
     ids=["go", "no-go"],

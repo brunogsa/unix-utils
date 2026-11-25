@@ -15,14 +15,14 @@
 # /proc tree and/or a fake bin/ dir) and points the script at it
 # via HEADROOM_PROC_ROOT and a curated PATH.
 #
-# The real /proc, the real sysctl/vm_stat/df, and the real
-# filesystem outside each fixture's own scratch dir are never
-# touched.
+# The real /proc, the real sysctl/vm_stat/top/df/sleep, and the
+# real filesystem outside each fixture's own scratch dir are
+# never touched, and no test sleeps for real.
 #
 # PATH is always fully curated (env -i, never merely
-# prepended-to), so a tool a test means to keep absent (nproc,
-# sysctl, vm_stat) stays genuinely unreachable regardless of
-# what the host machine has installed.
+# prepended-to), so a tool a test means to keep absent (sysctl,
+# vm_stat, top) stays genuinely unreachable regardless of what
+# the host machine has installed.
 
 set -uo pipefail
 
@@ -46,30 +46,12 @@ assert_eq() {
   fi
 }
 
-# assert_contains - like assert_eq, but for output whose exact
-# text isn't pinned (never used for a dynamic path - every
-# reason string in this script is a fixed literal - only for
-# assertions phrased as "the fixture directory now differs").
-assert_contains() {
-  local description="$1" needle="$2" haystack="$3"
-  case "$haystack" in
-    *"$needle"*)
-      pass_count=$((pass_count + 1))
-      printf 'ok - %s\n' "$description"
-      ;;
-    *)
-      fail_count=$((fail_count + 1))
-      printf 'not ok - %s\n  expected to contain: %s\n  actual:   %s\n' "$description" "$needle" "$haystack"
-      ;;
-  esac
-}
-
 # scratch_dir - a fresh throwaway directory for one test.
 scratch_dir() {
   mktemp -d "${TMPDIR:-/tmp}/check-machine-headroom-test.XXXXXX"
 }
 
-# empty_proc_root - a scratch dir with no loadavg file, so the
+# empty_proc_root - a scratch dir with no stat file, so the
 # script's existence check falls through to the macOS/sysctl
 # branch (or to "neither" when sysctl is also curated out).
 empty_proc_root() {
@@ -86,50 +68,36 @@ add_real_tool() {
   ln -sf "$real" "$bindir/$tool"
 }
 
-# build_linux_proc_root - writes loadavg/cpuinfo/meminfo under
-# $dir. $mem_avail_kb of "" omits the MemAvailable: line
-# entirely (case 6). $cores of 0 writes an empty cpuinfo (case
-# 7, combined with a curated PATH that excludes nproc).
+# build_linux_proc_root - writes stat (the "cpu " line read
+# before the sample sleep) and meminfo under $dir.
+#
+# $mem_avail_kb of "" omits the MemAvailable: line entirely.
 build_linux_proc_root() {
-  local dir="$1" cores="$2" load1="$3" mem_avail_kb="$4"
+  local dir="$1" cpu_line="$2" mem_total_kb="$3" mem_avail_kb="$4"
   mkdir -p "$dir"
-  printf '%s 0.00 0.00 1/200 12345\n' "$load1" >"$dir/loadavg"
-
-  : >"$dir/cpuinfo"
-  local i=0
-  while [ "$i" -lt "$cores" ]; do
-    printf 'processor\t: %d\n' "$i" >>"$dir/cpuinfo"
-    i=$((i + 1))
-  done
-
+  printf '%s\ncpu0 1 2 3 4 5 6 7 8 0 0\n' "$cpu_line" >"$dir/stat"
   {
-    printf 'MemTotal:       16384000 kB\n'
+    printf 'MemTotal:       %s kB\n' "$mem_total_kb"
+    printf 'MemFree:        1000000 kB\n'
     if [ -n "$mem_avail_kb" ]; then
       printf 'MemAvailable:   %s kB\n' "$mem_avail_kb"
     fi
-    printf 'MemFree:        1000000 kB\n'
   } >"$dir/meminfo"
 }
 
-# write_malformed_loadavg - overwrites loadavg with a
-# non-numeric first field (case 19a).
-write_malformed_loadavg() {
-  local dir="$1"
-  mkdir -p "$dir"
-  printf 'abc 0.00 0.00 1/200 12345\n' >"$dir/loadavg"
-}
-
-# Shared stubs - df, sysctl and vm_stat are written once into
-# $shared_dir and exec'd once as a warm-up. macOS scans every
-# newly written executable on its first exec, so a per-case
-# stub would cost one scan per case; a symlink does not.
+# Shared stubs - df, sysctl, vm_stat, top and sleep are written
+# once into $shared_dir and exec'd once as a warm-up.
 #
-# Each case's values live in a "<tool>.fixture" file beside its
+# macOS scans every newly written executable on its first exec,
+# so a per-case stub costs one scan per case; a symlink does
+# not.
+#
+# Each case's values live in "<tool>*.fixture" files beside its
 # symlink, which the stub finds through ${0%/*} ($0 is the
 # symlink path).
 #
-# Stubs use only the builtin `read`, because env -i leaves no
-# cat or dirname on PATH.
+# Stubs use only builtins, because env -i leaves no cat or
+# dirname on PATH.
 #
 # A stub is never rewritten after linking: that write would
 # follow the symlink and change it for every other case.
@@ -154,10 +122,9 @@ printf "%s\n" "/dev/disk1 1000000 500000 $avail_kb 50 /"'
 
 # shellcheck disable=SC2016
 write_shared_stub sysctl '
-{ IFS= read -r ncpu; IFS= read -r loadavg_raw; IFS= read -r pagesize; } <"${0%/*}/sysctl.fixture"
+{ IFS= read -r memsize; IFS= read -r pagesize; } <"${0%/*}/sysctl.fixture"
 case "$2" in
-  hw.ncpu) printf "%s\n" "$ncpu" ;;
-  vm.loadavg) printf "%s\n" "$loadavg_raw" ;;
+  hw.memsize) [ -n "$memsize" ] && printf "%s\n" "$memsize" ;;
   hw.pagesize) printf "%s\n" "$pagesize" ;;
 esac'
 
@@ -172,12 +139,44 @@ echo "Pages speculative:                            $spec."
 echo "Pages purgeable:                               $purg."
 echo "Pages wired down:                             500."'
 
-printf '1\n' >"$shared_dir/df.fixture"
-printf '1\n1\n1\n' >"$shared_dir/sysctl.fixture"
-printf '1\n1\n1\n1\n' >"$shared_dir/vm_stat.fixture"
-for stub in df sysctl vm_stat; do
-  env -i "$shared_dir/$stub" -n hw.ncpu >/dev/null 2>&1
+# The top stub prints top-cpu.fixture verbatim, the way
+# `top -l 2 -n 0` prints its two samples.
+#
+# It records its arguments to top.args only when a top.record
+# marker exists, so a test that snapshots the fixture tree sees
+# no stub write.
+# shellcheck disable=SC2016
+write_shared_stub top '
+d="${0%/*}"
+[ -f "$d/top.record" ] && printf "%s\n" "$*" >"$d/top.args"
+[ -f "$d/top-cpu.fixture" ] || exit 1
+while IFS= read -r line; do printf "%s\n" "$line"; done <"$d/top-cpu.fixture"'
+
+# The sleep stub never sleeps. It appends each requested length
+# to sleep.log.
+#
+# When after-sleep-<n>.dst exists for this n-th call, it copies
+# after-sleep-<n>.src over the path .dst names - how a fixture
+# changes "while the script waits".
+# shellcheck disable=SC2016
+write_shared_stub sleep '
+d="${0%/*}"
+printf "%s\n" "$1" >>"$d/sleep.log"
+n=0
+while IFS= read -r _; do n=$((n + 1)); done <"$d/sleep.log"
+[ -f "$d/after-sleep-$n.dst" ] || exit 0
+IFS= read -r dst <"$d/after-sleep-$n.dst"
+while IFS= read -r line; do printf "%s\n" "$line"; done <"$d/after-sleep-$n.src" >"$dst"'
+
+warm_dir="$(mktemp -d "${TMPDIR:-/tmp}/check-machine-headroom-warm.XXXXXX")"
+printf '1\n' >"$warm_dir/df.fixture"
+printf '1\n1\n' >"$warm_dir/sysctl.fixture"
+printf '1\n1\n1\n1\n' >"$warm_dir/vm_stat.fixture"
+for stub in df sysctl vm_stat top sleep; do
+  ln -sf "$shared_dir/$stub" "$warm_dir/$stub"
+  env -i "$warm_dir/$stub" -n hw.pagesize >/dev/null 2>&1
 done
+rm -rf "$warm_dir"
 
 # link_shared_stub - links $1/$2 to the warmed shared
 # stub named $2.
@@ -195,16 +194,12 @@ write_fake_df() {
   printf '%s\n' "$avail_kb" >"$bindir/df.fixture"
 }
 
-# write_fake_sysctl - a fake `sysctl` answering
-# `-n hw.ncpu`, `-n vm.loadavg`, and `-n hw.pagesize`.
-#
-# $loadavg_raw is exactly what `sysctl -n vm.loadavg` prints, so
-# a caller can pass a genuinely malformed shape (case 19b), not
-# just a high/low number.
+# write_fake_sysctl - a fake `sysctl` answering `-n hw.memsize`
+# (bytes; "" answers nothing) and `-n hw.pagesize`.
 write_fake_sysctl() {
-  local bindir="$1" ncpu="$2" loadavg_raw="$3" pagesize="$4"
+  local bindir="$1" memsize="$2" pagesize="$3"
   link_shared_stub "$bindir" sysctl
-  printf '%s\n%s\n%s\n' "$ncpu" "$loadavg_raw" "$pagesize" >"$bindir/sysctl.fixture"
+  printf '%s\n%s\n' "$memsize" "$pagesize" >"$bindir/sysctl.fixture"
 }
 
 # write_fake_vm_stat - a fake `vm_stat` reporting the four
@@ -217,26 +212,75 @@ write_fake_vm_stat() {
   printf '%s\n%s\n%s\n%s\n' "$free" "$inactive" "$spec" "$purg" >"$bindir/vm_stat.fixture"
 }
 
+# write_fake_top_cpu - a fake `top -l 2 -n 0` whose two
+# "CPU usage:" lines report $first_idle then $last_idle percent
+# idle, so a test can tell which sample the script read.
+write_fake_top_cpu() {
+  local bindir="$1" first_idle="$2" last_idle="$3"
+  link_shared_stub "$bindir" top
+  {
+    printf 'Processes: 612 total, 3 running, 609 sleeping, 3121 threads\n'
+    printf 'CPU usage: 3.10%% user, 2.20%% sys, %s%% idle\n' "$first_idle"
+    printf 'PhysMem: 15G used (2900M wired), 600M unused.\n'
+    printf 'Processes: 612 total, 5 running, 607 sleeping, 3125 threads\n'
+    printf 'CPU usage: 52.17%% user, 25.66%% sys, %s%% idle\n' "$last_idle"
+    printf 'PhysMem: 15G used (2900M wired), 590M unused.\n'
+  } >"$bindir/top-cpu.fixture"
+}
+
+# write_fake_sleep - links the recording `sleep` stub, and makes
+# its first call replace $proc_root/stat with $after_cpu_line,
+# the reading the script takes after its CPU sample window.
+write_fake_sleep() {
+  local bindir="$1" proc_root="$2" after_cpu_line="$3"
+  link_shared_stub "$bindir" sleep
+  printf '%s\n' "$proc_root/stat" >"$bindir/after-sleep-1.dst"
+  printf '%s\ncpu0 1 2 3 4 5 6 7 8 0 0\n' "$after_cpu_line" >"$bindir/after-sleep-1.src"
+}
+
+# linux_fixture - a scratch /proc and bin/ pair for the Linux
+# path: stat goes from $before to $after across the sample
+# sleep, meminfo holds the two kB values, df reports $disk_kb.
+# Echoes "<proc_root> <bindir>".
+linux_fixture() {
+  local before="$1" after="$2" mem_total_kb="$3" mem_avail_kb="$4" disk_kb="$5" proc bin
+  proc="$(scratch_dir)"
+  bin="$(scratch_dir)"
+  build_linux_proc_root "$proc" "$before" "$mem_total_kb" "$mem_avail_kb"
+  add_real_tool "$bin" awk
+  add_real_tool "$bin" grep
+  write_fake_sleep "$bin" "$proc" "$after"
+  write_fake_df "$bin" "$disk_kb"
+  printf '%s %s\n' "$proc" "$bin"
+}
+
+# macos_fixture - a scratch empty /proc and bin/ pair for the
+# macOS path. Echoes "<proc_root> <bindir>".
+#
+# top's last sample reports $last_idle % idle (its first reports
+# 94.70), sysctl reports $memsize bytes of RAM and a 16384-byte
+# page, vm_stat the four reclaimable page counts, df $disk_kb.
+macos_fixture() {
+  local last_idle="$1" memsize="$2" free="$3" inactive="$4" spec="$5" purg="$6" disk_kb="$7" proc bin
+  proc="$(empty_proc_root)"
+  bin="$(scratch_dir)"
+  add_real_tool "$bin" awk
+  add_real_tool "$bin" grep
+  write_fake_top_cpu "$bin" "94.70" "$last_idle"
+  write_fake_sysctl "$bin" "$memsize" "16384"
+  write_fake_vm_stat "$bin" "$free" "$inactive" "$spec" "$purg"
+  write_fake_df "$bin" "$disk_kb"
+  printf '%s %s\n' "$proc" "$bin"
+}
+
 # run_headroom - runs the script under test with a fully curated
 # environment (env -i, so no host env var or PATH entry leaks
 # in), $2 as PATH, and $1 as HEADROOM_PROC_ROOT.
-# Trailing args are extra `VAR=value` env assignments (e.g.
 #
-# threshold overrides).
-# Echoes "<stdout>|<exit status>".
+# Trailing args are extra `VAR=value` env assignments (e.g.
+# threshold overrides). Echoes "<stdout>|<exit status>"; stderr
+# is dropped.
 run_headroom() {
-  local proc_root="$1" bindir="$2"
-  shift 2
-  local out status
-  out="$(env -i PATH="$bindir" HEADROOM_PROC_ROOT="$proc_root" "$@" "$real_bash" "$SCRIPT_UNDER_TEST" 2>&1)"
-  status=$?
-  printf '%s|%s' "$out" "$status"
-}
-
-# run_headroom_stdout_only - like run_headroom, but keeps
-# stderr out of the captured value, for the one test (case 16)
-# that must prove stdout alone is a single line.
-run_headroom_stdout_only() {
   local proc_root="$1" bindir="$2"
   shift 2
   local out status
@@ -262,178 +306,166 @@ snapshot_tree() {
   done
 }
 
-it_should_go_when_linux_load_memory_and_disk_are_all_ample() {
-  local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "1.60" "4194304"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "20971520"
+# CPU fixtures. Each "after" line adds per-field deltas to
+# CPU_BEFORE; the idle+iowait share of the total delta
+# (user..steal) is the CPU free percentage.
+CPU_BEFORE='cpu  1000 20 1000 8000 50 10 5 0 0 0'
 
+# +421 user, +288 sys, +650 idle, +37 iowait, +3 irq,
+# +2 softirq: 687/1401 = 49.0% free.
+CPU_AFTER_AMPLE='cpu  1421 20 1288 8650 87 13 7 0 0 0'
+
+# +900 user, +361 sys, +50 idle, +8 iowait: 58/1319 = 4.4% free.
+CPU_AFTER_BUSY='cpu  1900 20 1361 8050 58 10 5 0 0 0'
+
+# +500 user, +340 sys, +160 idle: 160/1000 = 16.0% free.
+CPU_AFTER_AT_FLOOR='cpu  1500 20 1340 8160 50 10 5 0 0 0'
+
+# Memory and disk fixtures, in kB. MemTotal is 16000 MB; ample
+# available is 6000 MB (37.5%), low is 1920 MB (12.0%).
+MEM_TOTAL_KB=16384000
+MEM_AVAIL_AMPLE_KB=6144000
+MEM_AVAIL_LOW_KB=1966080
+DISK_AMPLE_KB=20971520
+DISK_LOW_KB=1048576
+
+it_should_go_when_linux_cpu_memory_and_disk_are_all_ample() {
+  local proc bin
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
   assert_eq \
-    "CheckMachineHeadroom > linux > should GO when load, memory and disk are all ample" \
-    "HEADROOM=GO cores=8 load1=1.60 ratio=0.20 max_ratio=0.70 mem_avail_mb=4096 min_avail_mb=1536 disk_free_mb=20480 min_disk_mb=5120|0" \
+    "CheckMachineHeadroom > linux > should GO when sampled CPU, available RAM and free disk are all above their floors" \
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 disk_free_mb=20480 min_disk_mb=5120|0" \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
 
-it_should_no_go_when_linux_load_ratio_alone_exceeds_max() {
+it_should_no_go_when_linux_cpu_alone_has_less_than_the_free_floor() {
   local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "7.20" "4194304"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "20971520"
-
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_BUSY" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
   assert_eq \
-    "CheckMachineHeadroom > linux > should NO-GO citing load when only the load ratio exceeds max" \
-    'HEADROOM=NO-GO cores=8 load1=7.20 ratio=0.90 max_ratio=0.70 mem_avail_mb=4096 min_avail_mb=1536 disk_free_mb=20480 min_disk_mb=5120 reason="load ratio 0.90 exceeds max 0.70"|1' \
+    "CheckMachineHeadroom > linux > should NO-GO citing CPU when only the sampled CPU free share is below 16%" \
+    'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 disk_free_mb=20480 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%"|1' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
 
-it_should_no_go_when_linux_available_memory_alone_is_below_floor() {
+it_should_no_go_when_linux_ram_alone_has_less_than_the_free_floor() {
   local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "1.60" "524288"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "20971520"
-
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_LOW_KB" "$DISK_AMPLE_KB")"
   assert_eq \
-    "CheckMachineHeadroom > linux > should NO-GO citing memory when only available memory is below floor" \
-    'HEADROOM=NO-GO cores=8 load1=1.60 ratio=0.20 max_ratio=0.70 mem_avail_mb=512 min_avail_mb=1536 disk_free_mb=20480 min_disk_mb=5120 reason="available memory 512MB below min 1536MB"|1' \
+    "CheckMachineHeadroom > linux > should NO-GO citing RAM when only MemAvailable is below 16% of MemTotal" \
+    'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=16 disk_free_mb=20480 min_disk_mb=5120 reason="RAM 12.0% free, need >= 16%"|1' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
 
 it_should_no_go_when_linux_free_disk_alone_is_below_floor() {
   local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "1.60" "4194304"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "1048576"
-
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_LOW_KB")"
   assert_eq \
-    "CheckMachineHeadroom > linux > should NO-GO citing disk when only free disk is below floor" \
-    'HEADROOM=NO-GO cores=8 load1=1.60 ratio=0.20 max_ratio=0.70 mem_avail_mb=4096 min_avail_mb=1536 disk_free_mb=1024 min_disk_mb=5120 reason="free disk 1024MB below min 5120MB"|1' \
+    "CheckMachineHeadroom > linux > should NO-GO citing disk when only free disk is below 5120 MB" \
+    'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 disk_free_mb=1024 min_disk_mb=5120 reason="disk 1024 MB free, need >= 5120 MB"|1' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
 
-it_should_name_both_gates_when_load_and_disk_fail_together() {
+it_should_name_every_failing_gate_when_cpu_ram_and_disk_fail_together() {
   local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "7.20" "4194304"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "1048576"
-
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_BUSY" "$MEM_TOTAL_KB" "$MEM_AVAIL_LOW_KB" "$DISK_LOW_KB")"
   assert_eq \
-    "CheckMachineHeadroom > linux > should name both load and disk in reason when they fail together" \
-    'HEADROOM=NO-GO cores=8 load1=7.20 ratio=0.90 max_ratio=0.70 mem_avail_mb=4096 min_avail_mb=1536 disk_free_mb=1024 min_disk_mb=5120 reason="load ratio 0.90 exceeds max 0.70; free disk 1024MB below min 5120MB"|1' \
+    "CheckMachineHeadroom > linux > should join every failing gate's reason with '; ' when CPU, RAM and disk all fail" \
+    'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=16 disk_free_mb=1024 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%; RAM 12.0% free, need >= 16%; disk 1024 MB free, need >= 5120 MB"|1' \
     "$(run_headroom "$proc" "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_sample_linux_cpu_over_the_configured_number_of_seconds() {
+  local proc bin
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
+  run_headroom "$proc" "$bin" HEADROOM_CPU_SAMPLE_SECONDS=3 >/dev/null
+  assert_eq \
+    "CheckMachineHeadroom > linux > should wait HEADROOM_CPU_SAMPLE_SECONDS between the two /proc/stat reads" \
+    "3" \
+    "$(while IFS= read -r line; do printf '%s' "$line"; done <"$bin/sleep.log")"
   rm -rf "$proc" "$bin"
 }
 
 it_should_be_unknown_when_linux_meminfo_has_no_mem_available_line() {
   local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "1.60" ""
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "20971520"
-
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "" "$DISK_AMPLE_KB")"
   assert_eq \
-    "CheckMachineHeadroom > linux > should be UNKNOWN when meminfo has no MemAvailable line" \
-    'HEADROOM=UNKNOWN reason="MemAvailable not found in /proc/meminfo"|2' \
+    "CheckMachineHeadroom > linux > should be UNKNOWN, never fall back to MemFree, when meminfo has no MemAvailable line" \
+    'HEADROOM=UNKNOWN reason="MemTotal or MemAvailable not found in /proc/meminfo"|2' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
 
-it_should_be_unknown_when_nproc_is_absent_and_cpuinfo_has_no_processor_lines() {
+it_should_be_unknown_when_linux_cpu_counters_do_not_advance_over_the_sample() {
   local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 0 "1.60" "4194304"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "20971520"
-
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_BEFORE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
   assert_eq \
-    "CheckMachineHeadroom > linux > should be UNKNOWN when nproc is absent and cpuinfo has zero processor lines" \
-    'HEADROOM=UNKNOWN reason="cannot determine cpu core count from nproc or /proc/cpuinfo"|2' \
+    "CheckMachineHeadroom > linux > should be UNKNOWN, not divide by zero, when /proc/stat reads the same before and after the sample" \
+    'HEADROOM=UNKNOWN reason="cpu counters in /proc/stat did not advance over the sample; cannot compute CPU usage"|2' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
 
-it_should_go_when_macos_load_memory_and_disk_are_all_ample() {
+it_should_be_unknown_not_crash_when_linux_stat_cpu_line_is_non_numeric() {
   local proc bin
-  proc="$(empty_proc_root)"
-  bin="$(scratch_dir)"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_sysctl "$bin" "8" "{ 1.60 1.40 1.20 }" "16384"
-  write_fake_vm_stat "$bin" "300000" "50000" "20000" "14000"
-  write_fake_df "$bin" "104857600"
-
+  read -r proc bin <<<"$(linux_fixture 'cpu  abc 20 1000 8000 50 10 5 0 0 0' "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
   assert_eq \
-    "CheckMachineHeadroom > macos > should GO when load, memory and disk are all ample" \
-    "HEADROOM=GO cores=8 load1=1.60 ratio=0.20 max_ratio=0.70 mem_avail_mb=6000 min_avail_mb=1536 disk_free_mb=102400 min_disk_mb=5120|0" \
+    "CheckMachineHeadroom > malformed input > should be UNKNOWN, not crash, when the /proc/stat cpu line holds a non-numeric counter" \
+    'HEADROOM=UNKNOWN reason="malformed /proc/stat: cannot parse the cpu line"|2' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
 
-it_should_no_go_when_macos_load_average_exceeds_max() {
+it_should_go_when_macos_cpu_memory_and_disk_are_all_ample() {
   local proc bin
-  proc="$(empty_proc_root)"
-  bin="$(scratch_dir)"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_sysctl "$bin" "8" "{ 7.20 3.96 3.42 }" "16384"
-  write_fake_vm_stat "$bin" "300000" "50000" "20000" "14000"
-  write_fake_df "$bin" "104857600"
-
+  read -r proc bin <<<"$(macos_fixture "62.37" "17179869184" "300000" "50000" "20000" "14000" "104857600")"
   assert_eq \
-    "CheckMachineHeadroom > macos > should NO-GO when vm.loadavg's first number exceeds max ratio" \
-    'HEADROOM=NO-GO cores=8 load1=7.20 ratio=0.90 max_ratio=0.70 mem_avail_mb=6000 min_avail_mb=1536 disk_free_mb=102400 min_disk_mb=5120 reason="load ratio 0.90 exceeds max 0.70"|1' \
+    "CheckMachineHeadroom > macos > should GO when top's sampled idle, reclaimable pages and free disk are all above their floors" \
+    "HEADROOM=GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_free_pct=16 disk_free_mb=102400 min_disk_mb=5120|0" \
     "$(run_headroom "$proc" "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_no_go_on_macos_from_tops_last_sample_even_when_the_first_reads_idle() {
+  local proc bin
+  read -r proc bin <<<"$(macos_fixture "4.40" "17179869184" "300000" "50000" "20000" "14000" "104857600")"
+  assert_eq \
+    "CheckMachineHeadroom > macos > should NO-GO on CPU from top's last CPU usage line even when its first line reads 94.7% idle" \
+    'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_free_pct=16 disk_free_mb=102400 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%"|1' \
+    "$(run_headroom "$proc" "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_sample_macos_cpu_over_the_configured_number_of_seconds() {
+  local proc bin
+  read -r proc bin <<<"$(macos_fixture "62.37" "17179869184" "300000" "50000" "20000" "14000" "104857600")"
+  : >"$bin/top.record"
+  run_headroom "$proc" "$bin" HEADROOM_CPU_SAMPLE_SECONDS=3 >/dev/null
+  assert_eq \
+    "CheckMachineHeadroom > macos > should ask top for two samples HEADROOM_CPU_SAMPLE_SECONDS apart" \
+    "-l 2 -n 0 -s 3" \
+    "$(IFS= read -r line <"$bin/top.args"; printf '%s' "$line")"
   rm -rf "$proc" "$bin"
 }
 
 it_should_no_go_when_macos_vm_stat_reports_few_reclaimable_pages() {
   local proc bin
-  proc="$(empty_proc_root)"
-  bin="$(scratch_dir)"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_sysctl "$bin" "8" "{ 1.60 1.40 1.20 }" "16384"
-  write_fake_vm_stat "$bin" "1000" "200" "50" "30"
-  write_fake_df "$bin" "104857600"
-
+  read -r proc bin <<<"$(macos_fixture "62.37" "17179869184" "1000" "200" "50" "30" "104857600")"
   assert_eq \
-    "CheckMachineHeadroom > macos > should NO-GO when vm_stat reports few free/inactive/speculative/purgeable pages" \
-    'HEADROOM=NO-GO cores=8 load1=1.60 ratio=0.20 max_ratio=0.70 mem_avail_mb=20 min_avail_mb=1536 disk_free_mb=102400 min_disk_mb=5120 reason="available memory 20MB below min 1536MB"|1' \
+    "CheckMachineHeadroom > macos > should NO-GO on RAM when vm_stat reports few free/inactive/speculative/purgeable pages" \
+    'HEADROOM=NO-GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=20 mem_free_pct=0.1 min_mem_free_pct=16 disk_free_mb=102400 min_disk_mb=5120 reason="RAM 0.1% free, need >= 16%"|1' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
 
 it_should_be_unknown_when_macos_sysctl_is_present_but_vm_stat_is_absent() {
   local proc bin
-  proc="$(empty_proc_root)"
-  bin="$(scratch_dir)"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_sysctl "$bin" "8" "{ 1.60 1.40 1.20 }" "16384"
-  write_fake_df "$bin" "104857600"
-
+  read -r proc bin <<<"$(macos_fixture "62.37" "17179869184" "300000" "50000" "20000" "14000" "104857600")"
+  rm -f "$bin/vm_stat"
   assert_eq \
     "CheckMachineHeadroom > macos > should be UNKNOWN when sysctl is present but vm_stat is absent from PATH" \
     'HEADROOM=UNKNOWN reason="vm_stat unavailable or unparseable; cannot determine available memory"|2' \
@@ -441,109 +473,99 @@ it_should_be_unknown_when_macos_sysctl_is_present_but_vm_stat_is_absent() {
   rm -rf "$proc" "$bin"
 }
 
-it_should_be_unknown_when_neither_proc_loadavg_nor_sysctl_is_available() {
+it_should_be_unknown_when_macos_sysctl_reports_no_total_memory() {
+  local proc bin
+  read -r proc bin <<<"$(macos_fixture "62.37" "" "300000" "50000" "20000" "14000" "104857600")"
+  assert_eq \
+    "CheckMachineHeadroom > macos > should be UNKNOWN when sysctl hw.memsize prints nothing" \
+    'HEADROOM=UNKNOWN reason="cannot read total memory from sysctl hw.memsize"|2' \
+    "$(run_headroom "$proc" "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_be_unknown_when_macos_top_prints_no_cpu_usage_line() {
+  local proc bin
+  read -r proc bin <<<"$(macos_fixture "62.37" "17179869184" "300000" "50000" "20000" "14000" "104857600")"
+  rm -f "$bin/top-cpu.fixture"
+  assert_eq \
+    "CheckMachineHeadroom > macos > should be UNKNOWN, not crash, when top fails and prints no CPU usage line" \
+    'HEADROOM=UNKNOWN reason="top printed no parseable CPU usage line; cannot measure CPU"|2' \
+    "$(run_headroom "$proc" "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_be_unknown_when_neither_proc_stat_nor_sysctl_is_available() {
   local proc bin
   proc="$(empty_proc_root)"
   bin="$(scratch_dir)"
   add_real_tool "$bin" awk
   add_real_tool "$bin" grep
-  write_fake_df "$bin" "104857600"
+  write_fake_df "$bin" "$DISK_AMPLE_KB"
 
   assert_eq \
-    "CheckMachineHeadroom > unrecognized platform > should be UNKNOWN naming the platform when neither /proc/loadavg nor sysctl is available" \
-    'HEADROOM=UNKNOWN reason="neither /proc/loadavg nor sysctl found; cannot measure machine load"|2' \
+    "CheckMachineHeadroom > unrecognized platform > should be UNKNOWN naming both sources when neither /proc/stat nor sysctl is available" \
+    'HEADROOM=UNKNOWN reason="neither /proc/stat nor sysctl found; cannot measure CPU or memory"|2' \
     "$(run_headroom "$proc" "$bin")"
   rm -rf "$proc" "$bin"
 }
 
-it_should_flip_to_go_when_load_ratio_max_is_overridden_above_the_fixtures_ratio() {
+it_should_flip_to_go_when_min_free_cpu_pct_is_lowered_below_the_fixtures_cpu() {
   local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "7.20" "4194304"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "20971520"
-
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_BUSY" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
   assert_eq \
-    "CheckMachineHeadroom > overrides > should flip a default-failing load ratio to GO when HEADROOM_LOAD_RATIO_MAX is raised above it" \
-    "HEADROOM=GO cores=8 load1=7.20 ratio=0.90 max_ratio=0.95 mem_avail_mb=4096 min_avail_mb=1536 disk_free_mb=20480 min_disk_mb=5120|0" \
-    "$(run_headroom "$proc" "$bin" HEADROOM_LOAD_RATIO_MAX=0.95)"
+    "CheckMachineHeadroom > overrides > should flip a default-failing CPU free floor to GO when HEADROOM_MIN_FREE_CPU_PCT is lowered below it" \
+    "HEADROOM=GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=4 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 disk_free_mb=20480 min_disk_mb=5120|0" \
+    "$(run_headroom "$proc" "$bin" HEADROOM_MIN_FREE_CPU_PCT=4)"
   rm -rf "$proc" "$bin"
 }
 
-it_should_flip_to_go_when_min_available_mb_is_overridden_below_the_fixtures_memory() {
+it_should_flip_to_go_when_min_free_mem_pct_is_lowered_below_the_fixtures_memory() {
   local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "1.60" "524288"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "20971520"
-
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_LOW_KB" "$DISK_AMPLE_KB")"
   assert_eq \
-    "CheckMachineHeadroom > overrides > should flip a default-failing available-memory floor to GO when HEADROOM_MIN_AVAILABLE_MB is lowered below it" \
-    "HEADROOM=GO cores=8 load1=1.60 ratio=0.20 max_ratio=0.70 mem_avail_mb=512 min_avail_mb=256 disk_free_mb=20480 min_disk_mb=5120|0" \
-    "$(run_headroom "$proc" "$bin" HEADROOM_MIN_AVAILABLE_MB=256)"
+    "CheckMachineHeadroom > overrides > should flip a default-failing RAM free floor to GO when HEADROOM_MIN_FREE_MEM_PCT is lowered below it" \
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=10 disk_free_mb=20480 min_disk_mb=5120|0" \
+    "$(run_headroom "$proc" "$bin" HEADROOM_MIN_FREE_MEM_PCT=10)"
   rm -rf "$proc" "$bin"
 }
 
 it_should_flip_to_go_when_min_free_disk_mb_is_overridden_below_the_fixtures_disk() {
   local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "1.60" "4194304"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "1048576"
-
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_LOW_KB")"
   assert_eq \
     "CheckMachineHeadroom > overrides > should flip a default-failing free-disk floor to GO when HEADROOM_MIN_FREE_DISK_MB is lowered below it" \
-    "HEADROOM=GO cores=8 load1=1.60 ratio=0.20 max_ratio=0.70 mem_avail_mb=4096 min_avail_mb=1536 disk_free_mb=1024 min_disk_mb=512|0" \
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 disk_free_mb=1024 min_disk_mb=512|0" \
     "$(run_headroom "$proc" "$bin" HEADROOM_MIN_FREE_DISK_MB=512)"
   rm -rf "$proc" "$bin"
 }
 
-it_should_print_exactly_one_stdout_line_for_a_go_verdict() {
-  local proc bin out status line_count
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "1.60" "4194304"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "20971520"
+it_should_go_when_cpu_ram_and_disk_round_to_exactly_their_floors() {
+  local proc bin
 
-  out="$(run_headroom_stdout_only "$proc" "$bin")"
-  status="${out##*|}"
-  out="${out%|*}"
-  line_count="$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
-
+  # RAM: 2559 of 16000 MB is 15.99%, shown as 16.0 - the gate
+  # compares the printed one-decimal value, so it passes.
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AT_FLOOR" "$MEM_TOTAL_KB" "2620416" "5242880")"
   assert_eq \
-    "CheckMachineHeadroom > output shape > should print exactly one stdout line on a GO verdict" \
-    "1|0" \
-    "$line_count|$status"
-  case "$out" in
-    'HEADROOM=GO '*)
-      pass_count=$((pass_count + 1))
-      printf 'ok - %s\n' "CheckMachineHeadroom > output shape > GO stdout line should start with 'HEADROOM=GO '"
-      ;;
-    *)
-      fail_count=$((fail_count + 1))
-      printf 'not ok - %s\n  actual: %s\n' "CheckMachineHeadroom > output shape > GO stdout line should start with 'HEADROOM=GO '" "$out"
-      ;;
-  esac
+    "CheckMachineHeadroom > boundary > should GO when CPU and RAM free round to exactly 16.0% and free disk is exactly 5120 MB" \
+    "HEADROOM=GO cpu_busy_pct=84.0 cpu_free_pct=16.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=2559 mem_free_pct=16.0 min_mem_free_pct=16 disk_free_mb=5120 min_disk_mb=5120|0" \
+    "$(run_headroom "$proc" "$bin")"
+  rm -rf "$proc" "$bin"
+}
+
+it_should_print_exactly_one_stdout_line_for_a_go_verdict() {
+  local proc bin out
+  read -r proc bin <<<"$(linux_fixture "$CPU_BEFORE" "$CPU_AFTER_AMPLE" "$MEM_TOTAL_KB" "$MEM_AVAIL_AMPLE_KB" "$DISK_AMPLE_KB")"
+  out="$(run_headroom "$proc" "$bin")"
+  assert_eq \
+    "CheckMachineHeadroom > output shape > should print exactly one stdout line, starting HEADROOM=GO, on a GO verdict" \
+    "1 HEADROOM=GO|0" \
+    "$(printf '%s\n' "${out%|*}" | wc -l | tr -d ' ') ${out%% *}|${out##*|}"
   rm -rf "$proc" "$bin"
 }
 
 it_should_mutate_nothing_when_run_twice_against_the_same_fixtures() {
   local proc bin before after
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "1.60" "4194304"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "20971520"
-
+  read -r proc bin <<<"$(macos_fixture "62.37" "17179869184" "300000" "50000" "20000" "14000" "104857600")"
   run_headroom "$proc" "$bin" >/dev/null
   before="$(snapshot_tree "$proc"; snapshot_tree "$bin")"
   run_headroom "$proc" "$bin" >/dev/null
@@ -556,76 +578,29 @@ it_should_mutate_nothing_when_run_twice_against_the_same_fixtures() {
   rm -rf "$proc" "$bin"
 }
 
-it_should_go_at_the_exact_boundary_of_every_threshold() {
-  local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 10 "7.00" "1572864"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "5242880"
-
-  assert_eq \
-    "CheckMachineHeadroom > boundary > should GO when ratio, available memory and free disk sit exactly at their thresholds" \
-    "HEADROOM=GO cores=10 load1=7.00 ratio=0.70 max_ratio=0.70 mem_avail_mb=1536 min_avail_mb=1536 disk_free_mb=5120 min_disk_mb=5120|0" \
-    "$(run_headroom "$proc" "$bin")"
-  rm -rf "$proc" "$bin"
-}
-
-it_should_be_unknown_not_crash_when_linux_loadavg_first_field_is_non_numeric() {
-  local proc bin
-  proc="$(scratch_dir)"
-  bin="$(scratch_dir)"
-  build_linux_proc_root "$proc" 8 "1.60" "4194304"
-  write_malformed_loadavg "$proc"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_df "$bin" "20971520"
-
-  assert_eq \
-    "CheckMachineHeadroom > malformed input > should be UNKNOWN, not crash, when /proc/loadavg's first field is non-numeric" \
-    'HEADROOM=UNKNOWN reason="malformed /proc/loadavg: cannot parse the load average"|2' \
-    "$(run_headroom "$proc" "$bin")"
-  rm -rf "$proc" "$bin"
-}
-
-it_should_be_unknown_not_crash_when_macos_vm_loadavg_does_not_match_the_expected_shape() {
-  local proc bin
-  proc="$(empty_proc_root)"
-  bin="$(scratch_dir)"
-  add_real_tool "$bin" awk
-  add_real_tool "$bin" grep
-  write_fake_sysctl "$bin" "8" "load average currently unavailable" "16384"
-  write_fake_vm_stat "$bin" "300000" "50000" "20000" "14000"
-  write_fake_df "$bin" "104857600"
-
-  assert_eq \
-    "CheckMachineHeadroom > malformed input > should be UNKNOWN, not crash, when sysctl vm.loadavg does not match the '{ a b c }' shape" \
-    'HEADROOM=UNKNOWN reason="malformed sysctl vm.loadavg output: cannot parse the load average"|2' \
-    "$(run_headroom "$proc" "$bin")"
-  rm -rf "$proc" "$bin"
-}
-
-it_should_go_when_linux_load_memory_and_disk_are_all_ample
-it_should_no_go_when_linux_load_ratio_alone_exceeds_max
-it_should_no_go_when_linux_available_memory_alone_is_below_floor
+it_should_go_when_linux_cpu_memory_and_disk_are_all_ample
+it_should_no_go_when_linux_cpu_alone_has_less_than_the_free_floor
+it_should_no_go_when_linux_ram_alone_has_less_than_the_free_floor
 it_should_no_go_when_linux_free_disk_alone_is_below_floor
-it_should_name_both_gates_when_load_and_disk_fail_together
+it_should_name_every_failing_gate_when_cpu_ram_and_disk_fail_together
+it_should_sample_linux_cpu_over_the_configured_number_of_seconds
 it_should_be_unknown_when_linux_meminfo_has_no_mem_available_line
-it_should_be_unknown_when_nproc_is_absent_and_cpuinfo_has_no_processor_lines
-it_should_go_when_macos_load_memory_and_disk_are_all_ample
-it_should_no_go_when_macos_load_average_exceeds_max
+it_should_be_unknown_when_linux_cpu_counters_do_not_advance_over_the_sample
+it_should_be_unknown_not_crash_when_linux_stat_cpu_line_is_non_numeric
+it_should_go_when_macos_cpu_memory_and_disk_are_all_ample
+it_should_no_go_on_macos_from_tops_last_sample_even_when_the_first_reads_idle
+it_should_sample_macos_cpu_over_the_configured_number_of_seconds
 it_should_no_go_when_macos_vm_stat_reports_few_reclaimable_pages
 it_should_be_unknown_when_macos_sysctl_is_present_but_vm_stat_is_absent
-it_should_be_unknown_when_neither_proc_loadavg_nor_sysctl_is_available
-it_should_flip_to_go_when_load_ratio_max_is_overridden_above_the_fixtures_ratio
-it_should_flip_to_go_when_min_available_mb_is_overridden_below_the_fixtures_memory
+it_should_be_unknown_when_macos_sysctl_reports_no_total_memory
+it_should_be_unknown_when_macos_top_prints_no_cpu_usage_line
+it_should_be_unknown_when_neither_proc_stat_nor_sysctl_is_available
+it_should_flip_to_go_when_min_free_cpu_pct_is_lowered_below_the_fixtures_cpu
+it_should_flip_to_go_when_min_free_mem_pct_is_lowered_below_the_fixtures_memory
 it_should_flip_to_go_when_min_free_disk_mb_is_overridden_below_the_fixtures_disk
+it_should_go_when_cpu_ram_and_disk_round_to_exactly_their_floors
 it_should_print_exactly_one_stdout_line_for_a_go_verdict
 it_should_mutate_nothing_when_run_twice_against_the_same_fixtures
-it_should_go_at_the_exact_boundary_of_every_threshold
-it_should_be_unknown_not_crash_when_linux_loadavg_first_field_is_non_numeric
-it_should_be_unknown_not_crash_when_macos_vm_loadavg_does_not_match_the_expected_shape
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]
