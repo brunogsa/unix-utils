@@ -1,0 +1,90 @@
+"""Tests for scripts/append-learning-record.py, the script the
+address skills call to append one outcome record to the learning
+queue.
+
+Each test runs the script in a subprocess against a throwaway
+learning folder and, where git matters, a throwaway git repo
+under tmp_path, so nothing touches the real learning store.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPTS_DIR = Path(__file__).resolve().parent.parent
+SCRIPT = SCRIPTS_DIR / "append-learning-record.py"
+LEARNING_STORE_IGNORE_RULE = (
+    "configs/ai-docs/claude/skills/improve-from-user/learning-store/")
+LEARNING_SUBFOLDER = (
+    "configs/ai-docs/claude/skills/improve-from-user/learning-store/learning")
+VERDICT_STAMP = "b7c8d9e"
+
+
+def git(repo, *args):
+    """Run git in repo with a fixed author and no signing."""
+    result = subprocess.run(
+        ["git", "-c", "user.name=Test Author",
+         "-c", "user.email=author@example.com",
+         "-c", "commit.gpgsign=false", *args],
+        cwd=repo, capture_output=True, text=True, check=True)
+    return result.stdout.strip()
+
+
+@pytest.fixture
+def repo(tmp_path):
+    """A git repo on branch fix-retry with one commit."""
+    repo_dir = tmp_path / "work-repo"
+    repo_dir.mkdir()
+    git(repo_dir, "init", "-q", "-b", "fix-retry")
+    (repo_dir / "retry.py").write_text("attempts = 3\n")
+    git(repo_dir, "add", "retry.py")
+    git(repo_dir, "commit", "-q", "-m", "add retry")
+    return repo_dir
+
+
+def run_script(cwd, learning_folder, record, *extra_args):
+    """Run the script with record on stdin. The git ceiling
+    stops a non-repo cwd from finding a repo further up."""
+    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(cwd).parent)}
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--learning-folder",
+         str(learning_folder), *extra_args],
+        input=json.dumps(record), cwd=cwd, env=env,
+        capture_output=True, text=True)
+
+
+def read_queue(learning_folder):
+    """Every record in every day file of the folder."""
+    return [json.loads(line)
+            for day_file in sorted(Path(learning_folder).glob("*.jsonl"))
+            for line in day_file.read_text().splitlines()]
+
+
+def applied_record(finding_id):
+    return {"finding_id": finding_id, "outcome": "APPLIED",
+            "sha": "0a1b2c3", "written_by": "address-verdicts"}
+
+
+def test_should_make_the_record_carry_the_findings_commit_stamp_and_a_pointer_to_the_code_frozen_at_the_outcome_when_an_address_skill_records_an_outcome(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+    head_sha = git(repo, "rev-parse", "HEAD")
+
+    verdict = run_script(repo, learning_folder, applied_record("finding-verdict"),
+                         "--stamp", VERDICT_STAMP)
+    pr_comment = run_script(repo, learning_folder, applied_record("finding-comment"))
+
+    assert (verdict.returncode, pr_comment.returncode) == (0, 0), (
+        verdict.stderr + pr_comment.stderr)
+    by_id = {record["finding_id"]: record for record in read_queue(learning_folder)}
+    assert by_id["finding-verdict"]["commit_stamp"] == VERDICT_STAMP
+    assert by_id["finding-verdict"]["frozen_code"] == head_sha
+    assert by_id["finding-comment"]["commit_stamp"] == head_sha[:7]
+    assert by_id["finding-comment"]["frozen_code"] == head_sha
