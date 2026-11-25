@@ -29,6 +29,11 @@ Stage = namedtuple("Stage", ["name", "ship_date", "skills"])
 
 SkillWindow = namedtuple("SkillWindow", ["escapes", "prs", "p90"])
 
+CapRaise = namedtuple(
+    "CapRaise",
+    ["cap", "measured", "by_developer", "own_commit", "reason"],
+)
+
 
 def _escape_rate_not_higher(before, after):
     """Cross-multiply the rates: no rounding, no division."""
@@ -40,24 +45,47 @@ def _escape_rate_not_higher(before, after):
     return after.escapes * before.prs <= before.escapes * after.prs
 
 
-def _caps_hold(after, skill_caps):
+def _counts_as_raise(raised):
+    """A raise counts only when the developer made it by hand,
+    in its own change, with a reason, at or above the 90th
+    percentile run measured on the day of the raise."""
+    return (
+        raised.by_developer
+        and raised.own_commit
+        and bool(raised.reason)
+        and raised.cap >= raised.measured
+    )
+
+
+def _effective_cap(cap, raised):
+    if raised is not None and _counts_as_raise(raised):
+        return raised.cap
+    return cap
+
+
+def _caps_hold(after, skill_caps, skill_raises):
     for field, cap in skill_caps.items():
+        effective = _effective_cap(cap, skill_raises.get(field))
         p90 = after.p90.get(field)
-        if p90 is None or p90 > cap:
+        if p90 is None or p90 > effective:
             return False
     return True
 
 
-def judge_stage(before, after, caps):
+def judge_stage(before, after, caps, raises=None):
     """KEPT or REVERTED from per-skill windows and caps.
 
     before and after map each skill the stage changes to its
     SkillWindow in the before-month and the after-month.
+    caps holds the caps as the stage shipped them; raises is
+    {skill: {field: CapRaise}} for caps raised since.
     """
+    raises = raises or {}
     for skill, after_window in after.items():
         before_window = before[skill]
         if not _escape_rate_not_higher(before_window, after_window):
             return REVERTED
-        if not _caps_hold(after_window, caps.get(skill, {})):
+        skill_caps = caps.get(skill, {})
+        if not _caps_hold(after_window, skill_caps, raises.get(skill, {})):
             return REVERTED
     return KEPT

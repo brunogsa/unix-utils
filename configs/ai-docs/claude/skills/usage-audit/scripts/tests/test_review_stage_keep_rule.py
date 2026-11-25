@@ -67,5 +67,56 @@ class CapHoldsTest(unittest.TestCase):
         self.assertEqual(_judge(before, after), keep_rule.REVERTED)
 
 
+def _raise(cap, measured, **overrides):
+    fields = dict(
+        cap=cap,
+        measured=measured,
+        by_developer=True,
+        own_commit=True,
+        reason="the part added to the run is measured at 75 minutes",
+    )
+    fields.update(overrides)
+    return keep_rule.CapRaise(**fields)
+
+
+def _judge_with_raise(raised, after_minutes=75):
+    before = _window(3, 100, harness_minutes=50)
+    after = _window(3, 100, harness_minutes=after_minutes)
+    return keep_rule.judge_stage(
+        before={SKILL: before},
+        after={SKILL: after},
+        caps=CAPS,
+        raises={SKILL: {"harness_minutes": raised}},
+    )
+
+
+class HandRaisedCapTest(unittest.TestCase):
+    def test_should_make_the_stage_be_kept_when_a_cap_does_not_hold_and_the_developer_has_raised_it_by_hand_in_its_own_commit_with_a_reason(self):
+        # 75 minutes against a shipped cap of 60, raised to 80.
+        self.assertEqual(_judge_with_raise(_raise(80, 75)), keep_rule.KEPT)
+
+    def test_should_keep_reverting_the_stage_when_the_raise_has_no_reason_is_bundled_with_other_changes_was_made_by_the_agent_or_is_below_the_run_time_measured_on_its_day(self):
+        # The after-month 90th percentile is 65 against a raise
+        # to 70, so a raise that counts keeps the stage. A raise
+        # made when 75 was measured is below that measure.
+        counting_raise = _raise(70, 65)
+        no_raise = {
+            "no reason": _raise(70, 65, reason=""),
+            "bundled with other changes": _raise(70, 65, own_commit=False),
+            "made by the agent": _raise(70, 65, by_developer=False),
+            "below the run time measured that day": _raise(70, 75),
+        }
+        self.assertEqual(
+            _judge_with_raise(counting_raise, after_minutes=65), keep_rule.KEPT
+        )
+
+        for name, raised in no_raise.items():
+            with self.subTest(name):
+                self.assertEqual(
+                    _judge_with_raise(raised, after_minutes=65),
+                    keep_rule.REVERTED,
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
