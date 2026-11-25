@@ -43,6 +43,11 @@ MERMAID_RE = re.compile(r"```mermaid\n(.*?)\n```", re.DOTALL)
 # instead of a second block being appended after it.
 IMAGE_REF_RE = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)(\{[^}]*\})?")
 
+# A fence closes on a line holding the same fence string
+# it opened with.
+FENCED_CODE_RE = re.compile(r"^(`{3,}|~{3,})[^\n]*\n.*?^\1[ \t]*$",
+                            re.DOTALL | re.MULTILINE)
+
 
 def rewrite_image_refs(text, rendered_pngs, src_dir, width_attr):
     """Return text with mermaid fences swapped for image refs.
@@ -151,6 +156,18 @@ def build_docx(out_md, out_docx, style_args):
         sys.exit(f"pandoc failed:\n{r.stderr}")
 
 
+def get_image_targets_outside_code(text):
+    """Return the set of distinct image targets in text.
+
+    Image syntax inside a ``` or ~~~ fenced code block is code,
+    so pandoc embeds nothing for it.
+    Pandoc embeds one media part per distinct path,
+    so a path shown twice counts once.
+    """
+    text_outside_code = FENCED_CODE_RE.sub("", text)
+    return {m.group(2).strip() for m in IMAGE_REF_RE.finditer(text_outside_code)}
+
+
 def verify_media_counts(text, out_docx):
     """Exit non-zero unless media parts equal image refs.
 
@@ -160,7 +177,7 @@ def verify_media_counts(text, out_docx):
     media = subprocess.run(["unzip", "-l", str(out_docx)],
                            capture_output=True, text=True).stdout
     media_count = media.count("word/media/")
-    img_refs = len(re.findall(r"!\[[^\]]*\]\(", text))
+    img_refs = len(get_image_targets_outside_code(text))
     if media_count != img_refs:
         sys.exit(f"embedded media in docx ({media_count}) must equal "
                  f"image refs ({img_refs})")

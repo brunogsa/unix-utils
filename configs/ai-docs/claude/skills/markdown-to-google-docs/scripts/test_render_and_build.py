@@ -104,7 +104,27 @@ class BuildDocxTest(unittest.TestCase):
         run = subprocess.run([sys.executable, str(SCRIPT), str(src), "--out-dir", str(out_dir)],
                              capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)
+        self.stderr = run.stderr
         return zipfile.ZipFile(out_dir / "doc.docx")
+
+    def embedded_media(self, docx):
+        return [name for name in docx.namelist() if name.startswith("word/media/")]
+
+    def test_same_image_shown_twice_counts_as_one_embedded_image(self):
+        self.build("![Logo](x.png)\n\nTexto.\n\n![Logo again](x.png)\n")
+        self.assertIn("image refs: 1; embedded media in docx: 1", self.stderr)
+
+    def test_image_syntax_inside_a_fenced_code_block_is_not_counted_as_an_image(self):
+        for fence in ("```", "~~~"):
+            with self.subTest(fence=fence):
+                self.build(f"Exemplo:\n\n{fence}\n![x](nope.png)\n{fence}\n")
+                self.assertIn("image refs: 0; embedded media in docx: 0", self.stderr)
+
+    def test_two_different_paths_to_identical_image_bytes_embed_two_images(self):
+        (self.dir / "y.png").write_bytes(ONE_PIXEL_PNG)
+        docx = self.build("![Logo](x.png)\n\nTexto.\n\n![Copy](y.png)\n")
+        self.assertEqual(len(self.embedded_media(docx)), 2)
+        self.assertIn("image refs: 2; embedded media in docx: 2", self.stderr)
 
     def test_keeps_angle_bracket_placeholder_text_outside_code(self):
         docx = self.build("| Campo | Data |\n|---|---|\n| inicio | **<data a definir>** |\n")
