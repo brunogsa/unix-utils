@@ -133,12 +133,19 @@ def build_docx(out_md, out_docx):
         sys.exit(f"pandoc failed:\n{r.stderr}")
 
 
-def report_media_counts(text, out_docx):
-    """Print image refs vs embedded media in the docx."""
+def verify_media_counts(text, out_docx):
+    """Exit non-zero unless media parts equal image refs.
+
+    A missing part means pandoc could not find an image,
+    and the Google Doc would silently lose it.
+    """
     media = subprocess.run(["unzip", "-l", str(out_docx)],
                            capture_output=True, text=True).stdout
     media_count = media.count("word/media/")
     img_refs = len(re.findall(r"!\[[^\]]*\]\(", text))
+    if media_count != img_refs:
+        sys.exit(f"embedded media in docx ({media_count}) must equal "
+                 f"image refs ({img_refs})")
     print(f"image refs: {img_refs}; embedded media in docx: {media_count}", file=sys.stderr)
 
 
@@ -169,8 +176,7 @@ def main():
     out_docx = out_dir / f"{src.stem}.docx"
     build_docx(out_md, out_docx)
 
-    # sanity: embedded media count should equal image refs
-    report_media_counts(text, out_docx)
+    verify_media_counts(text, out_docx)
 
     print(str(out_docx))  # last line = the artifact path
 
