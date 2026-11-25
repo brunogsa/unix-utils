@@ -871,13 +871,21 @@ class StageWindowGrowthTest(unittest.TestCase):
         day_31 = "2027-01-01T00:00:00Z"
         day_32 = "2027-01-02T00:00:00Z"
         not_judged = "stage one keep verdict: not judged yet"
+        cases = {
+            "19 PRs read on day 30": (in_first_month, day_30, not_judged),
+            "19 PRs read on day 32": (in_first_month, day_32, not_judged),
+            "20th PR on day 31 read on day 31": (
+                twentieth_on_day_31,
+                day_31,
+                "stage one keep verdict: kept (before-month PRs: 1)",
+            ),
+        }
 
-        self.assertEqual(self._verdict_line(in_first_month, day_30), not_judged)
-        self.assertEqual(self._verdict_line(in_first_month, day_32), not_judged)
-        self.assertEqual(
-            self._verdict_line(twentieth_on_day_31, day_31),
-            "stage one keep verdict: kept (before-month PRs: 1)",
-        )
+        for name, (after_ends, read_at, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(
+                    self._verdict_line(after_ends, read_at), expected
+                )
 
 
 class DefaultBranchRepoTest(unittest.TestCase):

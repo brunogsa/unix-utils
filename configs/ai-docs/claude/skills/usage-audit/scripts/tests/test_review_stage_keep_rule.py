@@ -128,13 +128,24 @@ class MissingDollarCapTest(unittest.TestCase):
         # The skill declares only its minute cap, and its
         # windows carry no dollar value to fail a cap-usd.
         before = _window(3, 100, harness_minutes=50)
-        no_dollar_row = _window(3, 100, harness_minutes=55)
-        slower_run = _window(3, 100, harness_minutes=61)
-        more_escapes = _window(4, 100, harness_minutes=55)
+        cases = {
+            "no dollar row": (
+                _window(3, 100, harness_minutes=55),
+                keep_rule.KEPT,
+            ),
+            "slower run": (
+                _window(3, 100, harness_minutes=61),
+                keep_rule.REVERTED,
+            ),
+            "more escapes": (
+                _window(4, 100, harness_minutes=55),
+                keep_rule.REVERTED,
+            ),
+        }
 
-        self.assertEqual(_judge(before, no_dollar_row), keep_rule.KEPT)
-        self.assertEqual(_judge(before, slower_run), keep_rule.REVERTED)
-        self.assertEqual(_judge(before, more_escapes), keep_rule.REVERTED)
+        for name, (after, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(_judge(before, after), expected)
 
 
 class UnraisedCapBreachTest(unittest.TestCase):
@@ -154,10 +165,15 @@ class MissingReportTest(unittest.TestCase):
         # report can revert the stage.
         present = _window(3, 100, harness_minutes=50)
         better = _window(2, 100, harness_minutes=50)
+        cases = {
+            "both reports present": (present, better, keep_rule.KEPT),
+            "after report missing": (present, None, keep_rule.REVERTED),
+            "before report missing": (None, better, keep_rule.REVERTED),
+        }
 
-        self.assertEqual(_judge(present, better), keep_rule.KEPT)
-        self.assertEqual(_judge(present, None), keep_rule.REVERTED)
-        self.assertEqual(_judge(None, better), keep_rule.REVERTED)
+        for name, (before, after, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(_judge(before, after), expected)
 
     def test_should_not_treat_a_window_with_no_reviewed_prs_as_a_missing_report(self):
         before = _window(0, 0)
@@ -172,16 +188,21 @@ class MandatoryCapOmittedTest(unittest.TestCase):
         # omitted minutes cap can revert the stage.
         before = _window(3, 100, harness_minutes=50)
         after = _window(3, 100, harness_minutes=50)
-        no_developer_cap = {SKILL: {"harness_minutes": 60}}
-        no_harness_cap = {SKILL: {"developer_minutes": 30}}
+        cases = {
+            "every cap declared": (CAPS, keep_rule.KEPT),
+            "no developer cap": (
+                {SKILL: {"harness_minutes": 60}},
+                keep_rule.REVERTED,
+            ),
+            "no harness cap": (
+                {SKILL: {"developer_minutes": 30}},
+                keep_rule.REVERTED,
+            ),
+        }
 
-        self.assertEqual(_judge(before, after), keep_rule.KEPT)
-        self.assertEqual(
-            _judge(before, after, no_developer_cap), keep_rule.REVERTED
-        )
-        self.assertEqual(
-            _judge(before, after, no_harness_cap), keep_rule.REVERTED
-        )
+        for name, (caps, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(_judge(before, after, caps), expected)
 
 
 class ExemptSkillTest(unittest.TestCase):
