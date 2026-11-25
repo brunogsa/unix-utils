@@ -7,8 +7,14 @@ words-budget: 4096
 ## Usage
 
 ```
-/implement <task-ids> | <PR-label(s)>
+/implement <task-ids> | <PR-label(s)> [--auto]
 ```
+
+`--auto` asks no question at all, even one that would arise mid-run.
+
+A question with a documented default (§1.2) takes it, or takes the value the invocation pre-answered.
+
+A question with neither stops the run with an error naming that question: the plan pick, the plan path, or `git branch -d` refusing to delete a half-built branch.
 
 `<task-ids>` is one numeric task prefix or a comma-list (1 space after commas) - `5`, or `1, 2, 3` - from the plan in CWD.
 
@@ -107,7 +113,7 @@ Mid-run `.env` needs are self-served (copied from the original checkout), never 
   - A default run loads nothing from it.
 
 - **Quality-gate batch-end tail**: yes, with auto-fix yes - decides whether §8.2 runs `/quality-gate`, and with which flag.
-  - Auto-fix yes passes `--auto-solve`: a fresh judge rules each finding Fix or Skip, every Fix applies, then one fix review reports on the commits.
+  - Auto-fix yes passes `--auto`: a fresh judge rules each finding Fix or Skip, every Fix applies, then one fix review reports on the commits.
   - Auto-fix no passes `--report-only`: only `test-sdd` findings apply and the rest wait for you.
 
 - **Repo-green gate at batch end**: yes, independent of the quality-gate choice.
@@ -120,6 +126,8 @@ Ask only what has no default, in one `AskUserQuestion` call:
 
 - **Plan pick**, only when §1.1 found multiple candidates.
 - **Plan path**, only when §1.1 found no plan - if still not provided, stop (§1.1).
+
+Under `--auto` ask neither: stop with an error naming `plan pick` or `plan path`, before any dispatch.
 
 Record all chosen values - §2.3 persists them to the state file.
 
@@ -237,7 +245,7 @@ Every task in the unit commits on the branch this step leaves checked out.
 
 On a plain `<task-ids>` run there's nothing to do: the run stays on the current branch.
 
-On a PR-label run, ask once, then act:
+On a PR-label run, ask once (under `--auto`, never ask: run the script and act on its answer), then act:
 
 ```bash
 ~/.claude/skills/implement/scripts/need-git-checkout.sh <plan-file> <PR-N>

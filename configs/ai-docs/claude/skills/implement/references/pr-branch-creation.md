@@ -70,7 +70,7 @@ It covers resolving `<pr_branch>`, the existing-branch check for a branch alread
 
     Discard the half-built branch before stopping: `git checkout <parent-branch>` then `git branch -d <pr_branch>`, for the same reason as the diamond case below.
 
-    When `-d` refuses an unmerged branch, ask the user, since the guard blocks `-D`.
+    When `-d` refuses an unmerged branch, ask the user, since the guard blocks `-D`. Under `--auto`, stop with an error naming that question (`discard the half-built branch`) and ask nothing.
 
     Exit 2 (usage/parse error) surfaces the same way, discarding the branch identically.
 
@@ -106,7 +106,7 @@ It covers resolving `<pr_branch>`, the existing-branch check for a branch alread
 
       Its ancestry check (`git merge-base --is-ancestor <parent_branch> HEAD`) cannot pass for the second and later parents until their commits land via merge. Calling it earlier would always fail, even when every parent is Done.
 
-      Exit 1 surfaces the script's own stderr diagnostic verbatim and stops before dispatching any of this PR's tasks. Discard the half-built branch before stopping: `git checkout <first-listed-parent-branch>` then `git branch -d <pr_branch>` (when `-d` refuses an unmerged branch, ask the user, since the guard blocks `-D`).
+      Exit 1 surfaces the script's own stderr diagnostic verbatim and stops before dispatching any of this PR's tasks. Discard the half-built branch before stopping: `git checkout <first-listed-parent-branch>` then `git branch -d <pr_branch>` (when `-d` refuses an unmerged branch, ask the user, since the guard blocks `-D`; under `--auto`, stop with an error naming that question and ask nothing).
 
       A left-over branch would let a later re-invocation's existing-branch check adopt it - silently dispatching tasks on a parent that never actually passed. Nothing is lost: a re-run redoes the same checkout, merges, and conflict resolution.
 

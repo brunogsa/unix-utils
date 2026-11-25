@@ -43,9 +43,9 @@ Delivered work reaches the remote before anything that can stall gets a turn - t
 
 This runs before §8.3's repo-green gate so that gate gets the last word, measuring a tree that already carries the `test-sdd` leg's written tests.
 
-§1.2's auto-fix answer picks the flag: yes passes `--auto-solve`, no `--report-only`.
+§1.2's auto-fix answer picks the flag: yes passes `--auto`, no `--report-only`.
 
-**Invoke the skill in this session** - `/quality-gate [<spec>] <plan> --tasks <this unit's task-ids> --base-ref <BATCH_BASE_SHA> <--auto-solve | --report-only>`.
+**Invoke the skill in this session** - `/quality-gate [<spec>] <plan> --tasks <this unit's task-ids> --base-ref <BATCH_BASE_SHA> <--auto | --report-only>`.
 
 Pass `<spec>` only when §1.1 resolved one - `/quality-gate` matches each path by its `spec_`/`plan_` prefix, so a missing argument needs no placeholder.
 
