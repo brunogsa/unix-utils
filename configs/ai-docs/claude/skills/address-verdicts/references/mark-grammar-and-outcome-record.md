@@ -155,8 +155,8 @@ Every run ends with exactly one final record per finding, or the finding appears
 
   - [Example] A finding with `INVALID (<why>)` and no new mark stays out of `/address-verdicts all`.
 
-- Keep a finding whose code-file marker is still in its file selectable despite its outcome line.
-  - [Why] The marker in the file is a fresh instruction the outcome line never answered.
+- When a finding with an outcome line still has its code-file marker in its file, write the outcome's missing record, strip the marker, and apply nothing.
+  - [Why] The outcome is already final, so applying again would write a second record for one decision.
 
 - Keep a tag beside an `INVALID (` line out of the run, write no record, and list it in the run's warning.
   - [Why] The tag and the ruling disagree, and only the developer can say which one stands.
