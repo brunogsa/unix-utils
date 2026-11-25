@@ -43,6 +43,7 @@ def load_script_module(path, name):
     """Import a script whose hyphenated file name import_module
     cannot reach."""
     spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -208,6 +209,7 @@ def test_should_make_the_script_wait_for_the_lock_on_the_day_file_and_append_its
              str(learning_folder)],
             stdin=subprocess.PIPE, cwd=repo, env=env,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        assert script.stdin is not None
         script.stdin.write(json.dumps(applied_record("finding-locked")))
         script.stdin.close()
         time.sleep(LOCK_WAIT_SECONDS)
