@@ -706,6 +706,48 @@ class StageKeepVerdictTest(unittest.TestCase):
         self.assertIn("stage two keep verdict: reverted", text)
 
 
+class PrPlacedOnceTest(unittest.TestCase):
+    SHIP = "2026-12-01T00:00:00Z"
+
+    def _straddling_records(self):
+        return [
+            _record(
+                [
+                    _run(ended_at="2026-11-30T12:00:00Z"),
+                    _run(ended_at="2026-12-02T12:00:00Z"),
+                ],
+                escapes=0,
+                skill_escapes={"auto-review": []},
+            )
+        ]
+
+    def test_should_count_a_pr_reviewed_on_both_sides_of_the_ship_date_only_in_the_window_holding_its_first_run_of_the_skill(self):
+        boundary = report._utc(self.SHIP)
+        records = self._straddling_records()
+
+        before = report._skill_window(
+            "auto-review", records, lambda end: end < boundary
+        )
+        after = report._skill_window(
+            "auto-review", records, lambda end: end >= boundary
+        )
+
+        self.assertEqual(before.prs, 1)
+        self.assertEqual(after.prs, 0)
+        self.assertEqual(
+            report._reviewed_prs_in(
+                records, ["auto-review"], lambda end: end < boundary
+            ),
+            1,
+        )
+        self.assertEqual(
+            report._reviewed_prs_in(
+                records, ["auto-review"], lambda end: end >= boundary
+            ),
+            0,
+        )
+
+
 class StageWindowGrowthTest(unittest.TestCase):
     SHIP_DATE = "2026-12-01"
     BEFORE_END = "2026-11-20T12:00:00Z"

@@ -384,13 +384,35 @@ def _period_lines(skill, records, run_caps, change_date):
     ]
 
 
+def _first_run_end(record, skill):
+    """End of the PR's earliest run of the skill, or None.
+
+    A run has no start time, so the earliest end stands in.
+    """
+    ends = [
+        _run_end(run)
+        for run in record.runs
+        if run.skill == skill and _run_end(run) is not None
+    ]
+    return min(ends) if ends else None
+
+
+def _first_run_in(record, skill, in_period):
+    """Whether the PR's first run of the skill is in period."""
+    first = _first_run_end(record, skill)
+    return first is not None and in_period(first)
+
+
 def _skill_window(skill, records, in_period):
-    """The keep rule's SkillWindow for one side of a stage."""
+    """The keep rule's SkillWindow for one side of a stage.
+
+    A PR belongs to the window of its first run of the skill.
+    """
     runs = _period_runs(records, skill, in_period)
     linked = [
         record
         for record in records
-        if _period_runs([record], skill, in_period)
+        if _first_run_in(record, skill, in_period)
     ]
     ends = _escape_ends(records, skill)
     escapes = (
@@ -409,9 +431,9 @@ def _skill_window(skill, records, in_period):
 
 
 def _reviewed_prs_in(records, skills, in_window):
-    """PRs with a run of any of the skills inside the window."""
+    """PRs whose first run of any skill is in the window."""
     return sum(
-        any(_period_runs([record], skill, in_window) for skill in skills)
+        any(_first_run_in(record, skill, in_window) for skill in skills)
         for record in records
     )
 
