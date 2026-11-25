@@ -73,7 +73,9 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
 - `--report-only` means that run applies nothing: no fix commits, no `test-sdd` writes, no evidence file and no interview.
   - Why: the findings are for the PR's author to judge, and a review run that edits the branch changes what it reviews.
 
-- Post that verdict's findings, and only those, as inline comments in one PENDING review, following every step of `~/.claude/skills/code-review-pipeline/references/wave5-emit-github.md`.
+- Post that verdict's findings as inline comments in one PENDING review, following every step of `~/.claude/skills/code-review-pipeline/references/wave5-emit-github.md`.
+  - Post the context finding and each broken-ref entry from the intent step too, when it produced them.
+
   - Write the verdict's findings to `<work dir>/wave4-findings.json` as the JSON array that file's step 2 checks, so `check-finding-bodies.py` runs and any flagged body is rewritten before posting.
 
   - Keep the comment bodies in Portuguese (Brazil), the language the review's readers use.
@@ -83,7 +85,9 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
 
     - Why: a comment read after a later push must show which commit it judged.
 
-  - Keep that file's contract: the signature footer on every inline comment, the empty top-level `body`, one batch POST with a single 422 retry, and never submitting the review.
+  - Keep that file's contract: the signature footer on every inline comment, one batch POST with a single 422 retry, and never submitting the review.
+
+  - Leave the top-level `body` empty, except that an empty `commentable-lines.txt` puts the context and broken-ref findings there.
 
   - Why: the verdict is the one record of what the run found, so the comments and the verdict never disagree.
 
