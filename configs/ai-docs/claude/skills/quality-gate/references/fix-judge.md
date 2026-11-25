@@ -35,6 +35,14 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
   - The prose checker reads an unseparated line as a hard-wrapped continuation.
 
+- When a Skip's only reason is scope and the defect already exists at `<BASE_REF>`, list one Scout line for it in your reply to main.
+
+  - Its shape is `**Scout task**: <what is wrong> at <path:line>; impact: <impact if left alone>; prior: <fix|skip> - <size>`.
+
+  - A scope Skip otherwise leaves no trace, so a defect the default branch already carries is never fixed in its own PR.
+
+  - Never write it into the merged file, where the finding-body checker counts it against the body's length cap.
+
 - Quote the rule's text and never name its file (`code-standards`, `CLAUDE.md`); the checker rejects a named source.
 - No ruling at all counts as Fix.
 - A `[metrics]` finding whose only fix games the metric is a Skip, quoting the metrics-lens rule that says so.

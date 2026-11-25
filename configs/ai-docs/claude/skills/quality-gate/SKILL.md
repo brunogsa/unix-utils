@@ -148,6 +148,8 @@ Main copies the merged file to `<RUN_DIR>/pre-judge.md`, then dispatches ONE `ag
 
 The judge rules `[scout]` findings like the other lenses', so an in-goal scout is judged and, under auto-solve, applied.
 
+After that file's §3 checks pass, main files each `**Scout task**:` line in the judge's reply as one `[Scout]` TaskList entry, since that line is the only trace of a scope Skip on a defect the default branch already carries.
+
 On §4.1's fallback under auto-solve, apply `test-sdd` only and report `judge: not run (merge fell back)`.
 
 ## 5. Assemble the apply list
