@@ -4,10 +4,14 @@ Read this in §3, before spawning the legs: the machine-headroom wait, the chang
 
 ## Machine headroom before each leg
 
-Before starting each leg, retry or checker run, run `~/.claude/scripts/check-machine-headroom.sh`.
+Before starting each leg, retry or checker run, run `~/.claude/scripts/check-machine-headroom.sh --wait && <start the leg>`.
 
-- Start nothing while it does not exit 0 (GO); wait 60 seconds and re-run it, up to 30 minutes, then start the held leg or run.
-  - Still not GO after 30 minutes: count the held leg or run as one failed run, so §4 records it.
+- Start nothing while it does not exit 0 (GO); `--wait` blocks with backoff, so re-run it up to 3 consecutive times (30 minutes total), then start the held leg or run.
+  - One foreground Bash call is killed at 10 minutes, so a single `--wait` (default 540 seconds) cannot cover the 30 minutes.
+
+  - Still not GO after the 3rd `--wait` call: count the held leg or run as one failed run, so §4 records it.
+
+  - A subagent that waited relays the script's stderr retry lines in its report, and main shows them to the user, because the user cannot see a subagent's Bash output.
 
   - Why: this runs on the developer's daily-driver machine, and a leg started on a saturated one stalls their work and the run alike.
 
