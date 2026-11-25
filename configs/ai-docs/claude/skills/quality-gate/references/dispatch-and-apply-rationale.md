@@ -12,11 +12,11 @@ The skills a leg invokes describe dispatching a reviewer, so without the explici
 
 ## Why a flagged run never prompts on a multi-match
 
-Either `--auto-solve` or `--report-only` marks a skill-dispatched run with nobody standing by. That is the same premise `SKILL.md` §6 uses to force `--no-ask`.
+Either `--auto` or `--report-only` marks a skill-dispatched run with nobody standing by. That is the same premise `SKILL.md` §6 uses to force `--auto`.
 
 A prompt on a multi-match would stall the `/implement` tail indefinitely, so the run proceeds without that kind, exactly as a zero match resolves.
 
-`--no-ask` on the `/address-verdicts` call follows from the same premise: §1 already asked this run's one question, so a prompt now would re-ask it or stall a `/implement` tail.
+`--auto` on the `/address-verdicts` call follows from the same premise: §1 already asked this run's one question, so a prompt now would re-ask it or stall a `/implement` tail.
 
 ## Why applying belongs to `/address-verdicts`
 

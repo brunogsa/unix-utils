@@ -30,7 +30,7 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
 - Findings the judge ruled Skip, with their `**Standards check**` line - they stay open in the merged file.
 
 - **On a report-only run, every `refactor`, `auto-review`, `metrics` and `scout` finding, under a heading naming them as never judged.**
-  - Close it with both ways to work them: tag headings `[AI!]` and run `/address-verdicts`, or re-run as `/quality-gate --auto-solve`.
+  - Close it with both ways to work them: tag headings `[AI!]` and run `/address-verdicts`, or re-run as `/quality-gate --auto`.
 
 - `judge: FAIL (<reason>)` or `judge: not run (merge fell back)` when that happened; on a failure, say to fix the judge and re-run `/quality-gate`.
 

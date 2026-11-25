@@ -17,7 +17,7 @@ ls -1 spec_*.md plan_*.md 2>/dev/null
 
 - **More than one of a kind** → prompt with a numbered list and let the user pick; never guess.
 
-- **Under `--auto-solve` or `--report-only`, never prompt on a multi-match** → proceed without that kind, as a zero match resolves.
+- **Under `--auto` or `--report-only`, never prompt on a multi-match** → proceed without that kind, as a zero match resolves.
 
 ## Base ref
 

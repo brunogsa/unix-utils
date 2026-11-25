@@ -21,16 +21,19 @@ Python-shaped for readability only; nothing here runs, and the function names st
 ```python
 # 1 · Entry (the §3 legs target 30 minutes or less; the clock script records each phase's start and end):
 #     /quality-gate <spec> <plan> --tasks <ids> --base-ref <ref> --issue <ref> --runs <n>
-#     --auto-solve | --report-only, or a batch-end dispatch.
+#     --auto | --report-only, or a batch-end dispatch.
 def quality_gate(arg):
-    if arg.auto_solve and arg.report_only:                  # 2 · both flags passed?
-        halt("--auto-solve and --report-only are a contradiction")  # 2a · STOP - not a precedence puzzle
+    if arg.retired_auto_solve:                              # 1a · the old flag name passed?
+        halt("--auto-solve is retired; use --auto")         # 1b · STOP before any work: no file, no dispatch, no queue record
+        return
+    if arg.auto and arg.report_only:                        # 2 · both flags passed?
+        halt("--auto and --report-only are a contradiction")  # 2a · STOP - not a precedence puzzle
         return
     # A flag means another skill dispatched this run: nobody answers a prompt (5a, 8a).
-    flag_passed = arg.auto_solve or arg.report_only
+    flag_passed = arg.auto or arg.report_only
 
     if flag_passed:                                          # 3 · either flag passed?
-        mode = "auto-solve" if arg.auto_solve else "report-only"
+        mode = "auto-solve" if arg.auto else "report-only"
     else:
         # 3a · Step 1 - ONE question first. Covers the refactor, auto-review,
         #      metrics and scout lenses ONLY - test-sdd applies on every run (§5.1).
@@ -228,7 +231,7 @@ def quality_gate(arg):
     #      that skill's job, not this one's. ----
     test_cmd = resolve_test_command()                        # 18a · nothing left for the callee to guess
     ledger = skill("address-verdicts",                       # 18b · invoked in this session
-                   findings=apply_list, no_ask=True,          # 18c · explicit ids + file paths, never a severity floor; 18d · --no-ask
+                   findings=apply_list, auto=True,            # 18c · explicit ids + file paths, never a severity floor; 18d · --auto
                    test_cmd=test_cmd)                          # 18e · nothing left to infer
     # 18f · a scout found while applying goes to the TaskList; the scout leg never re-runs.
     # 18g · it owns the TaskList seeding, lens routing, verify, commit and the [Done] / APPLIED / SKIPPED annotation.
@@ -251,10 +254,12 @@ def quality_gate(arg):
 
 ```mermaid
 flowchart TD
-  n1(["1. The §3 legs target 30 minutes or less; the clock script<br/>records each phase's start and end<br/><br/>/quality-gate &lt;spec&gt; &lt;plan&gt; --tasks &lt;ids&gt; --base-ref &lt;ref&gt;<br/>--issue &lt;ref&gt; --runs &lt;n&gt; --auto-solve | --report-only<br/><br/>or another skill's batch-end dispatch"]):::start
-  n2{"2. Both --auto-solve and<br/>--report-only passed?"}
+  n1(["1. The §3 legs target 30 minutes or less; the clock script<br/>records each phase's start and end<br/><br/>/quality-gate &lt;spec&gt; &lt;plan&gt; --tasks &lt;ids&gt; --base-ref &lt;ref&gt;<br/>--issue &lt;ref&gt; --runs &lt;n&gt; --auto | --report-only<br/><br/>or another skill's batch-end dispatch"]):::start
+  n1a{"1a. The retired --auto-solve passed?"}
+  n1b(["1b. STOP before any work: print<br/>--auto-solve is retired; use --auto.<br/>No file changed, nothing dispatched, no queue record"])
+  n2{"2. Both --auto and<br/>--report-only passed?"}
   n2a(["2a. STOP - contradiction, not a<br/>precedence puzzle. Print and halt."])
-  n3{"3. Either --auto-solve or<br/>--report-only passed?"}
+  n3{"3. Either --auto or<br/>--report-only passed?"}
   n3a["3a. Step 1 · ONE question, before anything else:<br/>report only or auto-solve (default)?<br/>Covers the refactor, auto-review, metrics and scout lenses ONLY -<br/>test-sdd applies on every run that dispatches it (§5.1)"]:::gate
   n4["4. Step 2 · Resolve spec + plan: arg paths by<br/>spec_/plan_ prefix, else glob CWD"]
   n5{"5. More than one spec, or more than one plan?"}
@@ -353,7 +358,7 @@ flowchart TD
     n18a["18a. Resolve the repo's test command<br/>(package.json script, Makefile target, its CLAUDE.md)<br/>so the callee has nothing left to guess about"]
     n18b["18b. Invoke /address-verdicts IN THIS SESSION, never wrapped in a subagent:<br/>it commits the refactor agent's work and permission prompts render only in the main session"]:::skill
     n18c["18c. Pass the apply list as EXPLICIT ids with their verdict file paths,<br/>never a severity floor"]
-    n18d["18d. Pass --no-ask: nobody is standing by, on either mode"]:::gate
+    n18d["18d. Pass --auto: nobody is standing by, on either mode,<br/>so the AI judge rules an ambiguous finding"]:::gate
     n18e["18e. Pass --test-cmd, so its own inference has nothing left to guess"]
     n18f["18f. A scout found while applying goes to the TaskList;<br/>the scout leg never re-runs in this run, so the run never loops"]:::state
     n18g["18g. It owns the TaskList seeding, lens routing, verify, commit<br/>and the [Done] / APPLIED / SKIPPED annotation"]:::state
@@ -363,7 +368,9 @@ flowchart TD
   n19["19. Step 6.1 · Fix review over every applied commit:<br/>DISABLED since 2026-11-17. Skip it; the report says<br/>fix review: disabled"]:::gate
   n19a["19a. Step 6.2 · With a recorded REVIEWED: append ## Unreviewed commits to the verdict.<br/>Refresh the PR description only when the developer ran /quality-gate<br/>themselves, an open PR exists and they confirm;<br/>leave it alone when it holds a later stamp"]:::state
   n20(["20. Step 7 · Close with a report that opens with the clock script's report<br/>(phase, start, end, minutes; slowest phase named). Then read<br/>references/final-report.md and report each item it lists: verdict paths,<br/>metrics results, findings by outcome, judge and fix-review status,<br/>what /address-verdicts skipped or failed, and the scout leg"])
-  n1 --> n2
+  n1 --> n1a
+  n1a -->|"yes"| n1b
+  n1a -->|"no"| n2
   n2 -->|"yes"| n2a
   n2 -->|"no"| n3
   n3 -->|"yes"| n4
