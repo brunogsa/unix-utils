@@ -266,6 +266,15 @@
             "command": "python3 ~/.claude/hooks/check-lint-suppressions.py"
           }
         ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/scripts/check-stale-subagents.py --hook"
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -285,6 +294,10 @@
           {
             "type": "command",
             "command": "bash ~/.claude/hooks/build-implement-invocation-marker.sh"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/scripts/check-stale-subagents.py --hook"
           }
         ]
       }
