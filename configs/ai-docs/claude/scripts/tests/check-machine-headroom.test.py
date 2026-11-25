@@ -168,15 +168,22 @@ def fake_psutil(*, busy, memory_mb, swap_mb=(0, 0), processes=(), events=None):
 
     log = events if events is not None else []
     cpu_reads = []
+    times_reads = []
 
     def cpu_percent(interval):
         cpu_reads.append(interval)
         log.append("prime-cpu" if len(cpu_reads) == 1 else "read-cpu")
         return 0.0 if len(cpu_reads) == 1 else busy
 
+    def cpu_times():
+        times_reads.append(None)
+        total = 100.0 * len(times_reads)
+        return (total / 2, total / 2)
+
     return types.SimpleNamespace(
         Error=PsutilError,
         cpu_percent=cpu_percent,
+        cpu_times=cpu_times,
         process_iter=lambda: list(processes),
         virtual_memory=lambda: types.SimpleNamespace(total=total_mb * MEBIBYTE, available=available_mb * MEBIBYTE),
         swap_memory=lambda: types.SimpleNamespace(total=swap_total_mb * MEBIBYTE, used=swap_used_mb * MEBIBYTE),
@@ -390,6 +397,18 @@ def test_is_unknown_naming_the_setting_when_a_floor_in_the_environment_is_not_a_
     assert (session.out, status) == (['HEADROOM=UNKNOWN reason="HEADROOM_MIN_FREE_CPU_PCT must be a number, got abc"'], 2)
 
 
+@pytest.mark.parametrize("sample_seconds", ["0", "0.0"])
+def test_is_unknown_naming_the_setting_when_the_cpu_sample_window_is_zero(headroom, sample_seconds):
+    session = Session(headroom)
+    machine = session.fake_machine([reading(headroom)])
+    status = session.run([], machine, {"HEADROOM_CPU_SAMPLE_SECONDS": sample_seconds})
+    assert (session.out, status, machine.read_count) == (
+        [f'HEADROOM=UNKNOWN reason="HEADROOM_CPU_SAMPLE_SECONDS must be greater than 0, got {sample_seconds}"'],
+        2,
+        0,
+    )
+
+
 def test_prints_usage_and_exits_0_for_help(headroom):
     session = Session(headroom)
     status = session.run(["--help"], session.fake_machine([reading(headroom)]))
@@ -470,6 +489,15 @@ def test_is_unknown_when_psutil_fails_to_read_memory(headroom, monkeypatch):
     monkeypatch.setitem(sys.modules, "psutil", psutil)
     status = session.run([], system_machine(headroom, session))
     assert (session.out, status) == (['HEADROOM=UNKNOWN reason="psutil could not read CPU, memory, swap or disk: boom"'], 2)
+
+
+def test_is_unknown_instead_of_free_when_the_cpu_time_counters_did_not_advance_across_the_sample(headroom, monkeypatch):
+    session = Session(headroom)
+    stalled = fake_psutil(busy=0.0, memory_mb=(16000, 6000))
+    stalled.cpu_times = lambda: (50.0, 50.0)
+    monkeypatch.setitem(sys.modules, "psutil", stalled)
+    status = session.run([], system_machine(headroom, session))
+    assert (session.out, status) == (['HEADROOM=UNKNOWN reason="cpu time counters did not advance during the sample"'], 2)
 
 
 def test_is_unknown_when_psutil_reports_no_total_memory(headroom, monkeypatch):

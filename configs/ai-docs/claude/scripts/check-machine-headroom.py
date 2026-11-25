@@ -47,11 +47,12 @@ Settings (environment):
   HEADROOM_MIN_FREE_DISK_MB     free disk floor, MiB (5120)
   HEADROOM_CPU_SAMPLE_SECONDS   CPU sample window (1)
   HEADROOM_JITTER_FRACTION      0 to 1, pins the --wait jitter"""
+SAMPLE_SECONDS_NAME = "HEADROOM_CPU_SAMPLE_SECONDS"
 SETTING_DEFAULTS = (
     ("HEADROOM_MIN_FREE_CPU_PCT", "16"),
     ("HEADROOM_MIN_FREE_MEM_PCT", "16"),
     ("HEADROOM_MIN_FREE_DISK_MB", "5120"),
-    ("HEADROOM_CPU_SAMPLE_SECONDS", "1"),
+    (SAMPLE_SECONDS_NAME, "1"),
 )
 NUMBER = re.compile(r"[0-9]+(\.[0-9]+)?")
 PS_COMMAND = ["ps", "-A", "-o", "pid=,pcpu=,rss=,comm="]
@@ -137,7 +138,10 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         if not NUMBER.fullmatch(text):
             raise MeasurementError(f"{name} must be a number, got {text}")
         values.append(text)
-    return Settings(*values)
+    settings = Settings(*values)
+    if float(settings.sample_seconds) <= 0:
+        raise MeasurementError(f"{SAMPLE_SECONDS_NAME} must be greater than 0, got {settings.sample_seconds}")
+    return settings
 
 
 def percent_text(*, part: float, whole: float) -> str:
@@ -327,10 +331,16 @@ class SystemMachine:
     def _read_psutil(self, psutil, sample_seconds: float) -> Reading:
         # Machine and per-process counters are primed
         # together so one sleep covers both.
+        cpu_time_before = sum(psutil.cpu_times())
         psutil.cpu_percent(None)
         processes = self._prime_processes(psutil)
         self._tools.sleep(sample_seconds)
         busy = psutil.cpu_percent(None)
+
+        # psutil reads 0% busy when no CPU time passed, which
+        # would show a busy machine as free.
+        if sum(psutil.cpu_times()) <= cpu_time_before:
+            raise MeasurementError("cpu time counters did not advance during the sample")
         self._linux_cpu_rows = self._read_processes(psutil, processes)
         memory = psutil.virtual_memory()
         if memory.total <= 0:
