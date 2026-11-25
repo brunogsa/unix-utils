@@ -5,7 +5,7 @@ description: "Run the quality sweep over a branch - refactor, auto-review, plann
 
 # Quality Gate
 
-Run every review lens this setup has over one branch, in parallel, then write the planned tests the plan is missing. By default, also apply what a judge rules Fix.
+Run every review lens over one branch in parallel, then write the planned tests the plan is missing. By default, also apply what a judge rules Fix.
 
 Seven legs, each a fresh-context reviewer; §4.1 merges them into one verdict in CWD, `verdict_quality-gate_<branch>_<ts>.md`:
 
@@ -19,15 +19,13 @@ Seven legs, each a fresh-context reviewer; §4.1 merges them into one verdict in
 | `claude-md-compliance` | the diff against the repo's CLAUDE.md and AGENTS.md rules at the base commit | its own findings file |
 | `verification-evidence` | checkers and the tier's real run, run by the leg itself | its own findings file |
 
-The §3 legs target 30 minutes or less, never a reason to cut a gate short; judge, apply and total sit outside.
+The §3 legs target 30 minutes or less, never a reason to cut a gate short; judge, apply and total sit outside that.
 
 Main records each phase with `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end`, using labels like `3-refactor`, `4.1-judge`, `6-apply-1`.
 
 The phases are each §3 leg with its own end, §4.1, §4.2, and §6 with each `/address-verdicts` dispatch. `<RUN_DIR>` is minted at the top of §3.
 
 §7 is not a phase: its report stops the clock, so a §7 mark would read unclosed.
-
-The marks outlive the session, so the user can see where time goes across runs.
 
 ## Usage
 
@@ -48,16 +46,16 @@ The marks outlive the session, so the user can see where time goes across runs.
   - Auto-solve means a judge rules each `refactor`, `auto-review`, `metrics` and `scout` finding Fix or Skip, and every Fix applies.
 
 - `--report-only` - skip the interview the other way; only `test-sdd` findings apply.
-  - A skill caller that already asked its human passes one flag, so §1 never stalls a batch.
+  - A skill caller that already asked its human passes it, so §1 never stalls a batch.
 
 - `--auto-solve` is retired: stop before any work, change no file, dispatch no finding, and write no queue record, with the error `--auto-solve is retired; use --auto`.
-  - A caller or habit still passing the old name learns the new one at once, instead of the flag being read as an unknown extra flag.
+  - A caller still passing the old name learns the new one at once, instead of it being read as an unknown extra flag.
 
 See [`references/more-examples.md`](references/more-examples.md) for example invocations, only when the flags above leave a case unclear.
 
 ## Run count by tier
 
-Rate the branch with `review-risk` and set the defect-hunting legs' run count N from the tier, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Risk tier" and its "Run count by tier" table (the Low, Medium and High rows other skills cite); read it before §3.
+Rate the branch with `review-risk` and set the defect-hunting legs' run count N from the tier, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Risk tier" and its "Run count by tier" table; read it before §3.
 
 ## 1. Ask about auto-solve - first, before anything else
 
@@ -73,7 +71,7 @@ Otherwise ask one `AskUserQuestion`, before resolving files or dispatching anyth
 
 ## 2. Resolve the spec and the plan
 
-Follow [`references/resolve-spec-plan-base.md`](references/resolve-spec-plan-base.md): it globs CWD for `spec_*.md` and `plan_*.md`, sets what a zero or multiple match does under each flag, and resolves `<BASE_REF>`.
+Follow [`references/resolve-spec-plan-base.md`](references/resolve-spec-plan-base.md): it globs CWD for the spec and plan, sets what zero or multiple matches do under each flag, and resolves `<BASE_REF>`.
 
 ## 3. Dispatch the legs in parallel
 
@@ -84,12 +82,12 @@ First mint the run directory: `RUN_DIR=$(mktemp -d <scratchpad>/quality-gate.XXX
 Record the reviewed commit now, before any leg or fix can move HEAD: `REVIEWED=$(git rev-parse HEAD)`, the full SHA, per [`references/reviewed-commit-and-stamp.md`](references/reviewed-commit-and-stamp.md) "Record the reviewed commit".
 
 Then follow [`references/re-review.md`](references/re-review.md) to find the previous stamp and choose a full review or a diff-only re-review before any leg starts.
-- Why: a branch reviewed once needs only its new commits reviewed, and a stamp outside the branch's history needs a full review instead.
+- Why: a branch reviewed once needs only its new commits reviewed; a stamp outside its history needs a full review.
 
 Then follow [`references/intent-sources.md`](references/intent-sources.md) to read every intent source the PR has and learn the plan rules the `auto-review` leg applies; a named ticket whose fetch fails stops the run before any leg starts.
-- Why: a verdict written without the ticket would judge the PR against an intent the run never read.
+- Why: a verdict written without the ticket judges the PR against an intent never read.
 
-Then export the pending scouts: `~/.claude/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`. It prints the count of pending `[Scout]` tasks.
+Then export the pending scouts: `~/.claude/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`, which prints their count.
 
 With no git, skip the export. Settle each outcome per [`scout-leg.md`](references/scout-leg.md) "Export outcomes".
 
@@ -101,7 +99,7 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 
 - `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the `--issue` ref when given, the intent sources' text, and `<SESSION_ID>` pushed in.
   - Spawn it N times per "Run count by tier", once the rating has set N, each run its own agent.
-  - Only the first run gathers Wave 1's repo-wide checks; later runs reuse its output files, the way `Metrics: off` already skips a second metrics run.
+  - Only the first run gathers Wave 1's repo-wide checks; later runs reuse its output files.
 
 - **Scope the test-sdd leg** (plan resolved, no `--tasks`) before dispatching it: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Scope the test-sdd leg".
 
@@ -111,18 +109,18 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
   - Dispatch it only when the export printed a count above 0.
 
 - Run the `metrics-review` skill ([`../metrics-review/SKILL.md`](../metrics-review/SKILL.md)) in this session, in parallel with the other legs, with `<RUN_DIR>`, `<BASE_REF>`, HEAD and `<SESSION_ID>` pushed in; dispatch whether or not a plan resolved.
-  - Main runs it, since the inspector dispatch and tooling asks are main's; the skill dispatches the `code-reviewer` that follows [`metrics-lens.md`](../metrics-review/references/metrics-lens.md) in the background.
+  - Main runs it, since the inspector dispatch and tooling asks are main's; it dispatches the `code-reviewer` that follows [`metrics-lens.md`](../metrics-review/references/metrics-lens.md) in the background.
 
   - Never pass the `refactor` and `auto-review` legs a `--metrics` flag: this leg already measures, so a second measurement would duplicate it.
 
 - Three more legs spawn in the same turn: change-coupling (a script run in this session), CLAUDE.md compliance and verification-evidence.
-  - Their commands, exit-code handling, evidence file and `[Pre-Existing]` rule: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Change-coupling, compliance and evidence legs".
+  - Their commands, exit codes, evidence file and `[Pre-Existing]` rule: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Change-coupling, compliance and evidence legs".
 
 **Each leg performs its skill's reviewer role itself and never spawns a nested reviewer.** Carve-out: the auto-review leg's `code-review-pipeline` run may spawn its own lens agents (`agents/code-reviewer.md`).
 
 Push the developer's concern text into every leg as its focus, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Concern text".
 
-Tell each leg this, since its skill describes dispatching a reviewer. The rationale for this, the multi-match rule in §2 and why main assembles in §4.1 is in [`references/dispatch-and-apply-rationale.md`](references/dispatch-and-apply-rationale.md).
+Tell each leg this, since its skill describes dispatching a reviewer. The rationale, the §2 multi-match rule and why main assembles in §4.1: [`references/dispatch-and-apply-rationale.md`](references/dispatch-and-apply-rationale.md).
 
 What to tell each leg about writes, the report-only hook and the `/tmp` half: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "What to tell each leg about writes".
 
@@ -136,7 +134,7 @@ When each leg returns, confirm its file exists and is non-empty: `refactor` and 
 - A leg run that fails counts as one failed run; re-dispatch it once, alone, and record a lost run in `<RUN_DIR>/leg-failures.md`.
   - The retry rules, the no-finished-run finding and the `found by <m> of <N> runs` count: [`references/failed-runs-and-multi-run-merge.md`](references/failed-runs-and-multi-run-merge.md) "A failed leg run".
 
-- **Never report from a leg's return message** - it truncates long lists.
+- **Never report from a leg's return message** - it truncates.
 
 ### 4.1. Merge the legs' files into one verdict
 
@@ -148,7 +146,7 @@ Runs on auto-solve when §4.1 passed. Report-only and §4.1's fallback skip it.
 
 Main copies the merged file to `<RUN_DIR>/pre-judge.md`, then dispatches ONE `agent(subAgent=code-reviewer, title=Fix-or-Skip judge)` in the foreground with [`references/fix-judge.md`](references/fix-judge.md) §1, and runs that file's §3 checks.
 
-The judge rules `[scout]` findings exactly like `refactor`, `auto-review` and `metrics` ones, so an in-goal scout is judged and, under auto-solve, applied.
+The judge rules `[scout]` findings like the other lenses', so an in-goal scout is judged and, under auto-solve, applied.
 
 On §4.1's fallback under auto-solve, apply `test-sdd` only and report `judge: not run (merge fell back)`.
 
@@ -156,7 +154,7 @@ On §4.1's fallback under auto-solve, apply `test-sdd` only and report `judge: n
 
 ### 5.1. Every missing-planned-test finding goes in, without triage
 
-Every finding `~/.claude/scripts/get-test-sdd-dispatch-list.py <merged file>` prints enters the apply list (the `test-sdd` file on §4.1's fallback), report-only and auto-solve alike; §7 reports the unplanned-tests finding it omits.
+Every finding `~/.claude/scripts/get-test-sdd-dispatch-list.py <merged file>` prints enters the apply list (the `test-sdd` file on §4.1's fallback), in both modes; §7 reports the unplanned-tests finding it omits.
 
 A prose-target planned test still enters the list but is never written: [`references/fix-judge.md`](references/fix-judge.md) "Prose-target planned tests".
 
@@ -172,9 +170,7 @@ Print the composed list, one line per finding, before applying.
 
 **An empty apply list skips straight to §7.**
 
-**Applying is not this skill's job** - `/address-verdicts` applies every `verdict_*.md`.
-
-Resolve the repo's test command first, then invoke, **in this session**:
+**Applying is not this skill's job** - `/address-verdicts` applies every `verdict_*.md`. Resolve the repo's test command, then invoke **in this session**:
 
 ```
 /address-verdicts <every finding identifier §5 assembled, with their verdict file paths - the merged file's path for merged findings> --auto --test-cmd <cmd>
@@ -188,19 +184,17 @@ Resolve the repo's test command first, then invoke, **in this session**:
 
 - **Pass `--test-cmd`**, so it has nothing to infer.
 
-- **A scout found while applying goes to the TaskList** like any other, and the next gate run exports it; the scout leg never re-runs in this run.
+- **A scout found while applying goes to the TaskList**, and the next gate run exports it; the scout leg never re-runs in this run.
 
 ### 6.1. One fix review over every applied commit
 
-**Disabled since 2026-11-17: skip this step, and §7 reports `fix review: disabled`.** It is off while the user finds what slows a run. Delete this notice once the user has reviewed §7's per-phase timings and turns the review back on.
+**Disabled since 2026-11-17: skip this step, and §7 reports `fix review: disabled`.** It is off while the user finds what slows a run. Delete this notice once the user reviews §7's timings and re-enables it.
 
 Once re-enabled, follow [`references/fix-judge.md`](references/fix-judge.md) §4 for when to skip, the dispatch, and the checks.
 
 ### 6.2. List the fix commits as unreviewed and refresh the description
 
-Runs after §6, or after §4.2 when §6 had nothing to apply, and only with a recorded `<REVIEWED>`.
-
-Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md): it lists the fix commits as unreviewed and refreshes the PR description.
+Runs after §6, or after §4.2 when §6 had nothing to apply, and only with a recorded `<REVIEWED>`. Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md).
 
 ## 7. Close with a report
 
