@@ -362,6 +362,10 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Leave me CPU, RAM and disk to work with - run one heavy command at a time, and start a second only after `check-machine-headroom.sh` reports room.
   - [Why] This is my daily driver, not a build box - a saturated machine stalls my work, not just yours.
 
+  - [Example] Run it as `check-machine-headroom.sh --wait && <heavy cmd>`, never with `;`: a `;` still starts the heavy command on a NO-GO, which agents did twice.
+
+  - [Example] A subagent that waited relays the script's stderr retry lines in its report, and main shows them to me, because I cannot see a subagent's Bash output.
+
   - [Example] A worker count, heap limit or concurrency in the project's declared config holds; the same value as a CLI flag protects one invocation and is gone the next run.
 
 - [Instruction] Treat a command slower than expected, or an unexpected timeout, as a symptom - check whether the machine is saturated before retrying or raising the timeout.

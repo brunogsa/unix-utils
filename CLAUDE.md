@@ -76,11 +76,11 @@ Before any suite runs, `run-tests.py` calls `configs/ai-docs/claude/scripts/chec
 
 A refused or missing gate exits 2, distinct from exit 1 (a red suite) - that's how a caller tells "didn't run" apart from "ran and failed."
 
-A refusal means wait for load to drop, then retry - never reach for an override by default, since the gate exists to leave the human's machine room.
+`run-tests.py` calls the gate as `--wait 300`, so exit 2 means it already waited up to 5 minutes for room: retry only after checking what is loading the machine, and never reach for an override by default, since the gate exists to leave the human's machine room.
 
-Only when the user deliberately wants a run on a busy machine, relax the thresholds for that one call with `HEADROOM_LOAD_RATIO_MAX`, `HEADROOM_MIN_AVAILABLE_MB`, or `HEADROOM_MIN_FREE_DISK_MB`.
+Only when the user deliberately wants a run on a busy machine, relax the thresholds for that one call with `HEADROOM_MIN_FREE_CPU_PCT`, `HEADROOM_MIN_FREE_MEM_PCT`, or `HEADROOM_MIN_FREE_DISK_MB`.
 
-Known gap: the gate reads the 1-minute load average, which lags a command that just started, so two runs launched in the same instant can both read the same stale load and both get GO - only a lock closes that, and this repo accepts the gap rather than pay for a lock again.
+Known gap: the gate samples CPU for 1 second, so two runs launched in the same instant can both read GO before either has loaded the machine, and the `--wait` jitter spreads only the retries, not that first read - only a lock closes that, and this repo accepts the gap rather than pay for a lock again.
 
 ## Editing
 
