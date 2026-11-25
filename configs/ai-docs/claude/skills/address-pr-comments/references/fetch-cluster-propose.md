@@ -14,25 +14,33 @@ gh api graphql -f query='...' -F owner="$OWNER" -F repo="$REPO" -F n=<n>
 
 Keep every thread, resolved ones included, with all its comments and its `isResolved` value, so 3d can check a resolved thread for this skill's signed reply. Flatten the comments inside.
 
+Read every page before 3d: follow `pageInfo` on `reviewThreads`, then on each thread whose `comments` has `hasNextPage` (the query file's second query). A thread's last comment is its last page's last node, never the first page's.
+
+- A failed or partial fetch stops the run here: a non-2xx response (a 401 included), or any page that fails.
+  - Exit with an error naming `<OWNER_REPO>#<n>`, before 3d converts anything.
+
+  - Write no verdict file, no outcome record and no reply.
+    - Why: a missing page hides a thread or a developer's answer, so converting from the rest would raise findings that are already answered.
+
 ### 3b. Top-level conversation comments via REST (no resolved concept)
 
 ```bash
-gh api repos/$OWNER_REPO/issues/<n>/comments
+gh api --paginate repos/$OWNER_REPO/issues/<n>/comments
 ```
 
-Always open; include all of them.
+Always open; include all of them. `--paginate` is required, since REST returns 30 per page; a failed page stops the run per 3a.
 
 ### 3c. Review summary bodies via REST
 
 ```bash
-gh api repos/$OWNER_REPO/pulls/<n>/reviews
+gh api --paginate repos/$OWNER_REPO/pulls/<n>/reviews
 ```
 
 Include each review's `body` (when non-empty) plus its `state` - `state` feeds the rank rule below.
 
 ### 3d. Self-AI gate (always applied, before user filters)
 
-Read `~/.claude/skills/address-pr-comments/references/self-ai-gate.md` and apply its gate before 3e. It drops items that are resolved with a signed reply of this skill's in them, not self-flagged, or already answered, and tags each kept marker `command` or `question`.
+Read `~/.claude/skills/address-pr-comments/references/self-ai-gate.md` and apply its gate before 3e. It drops items that are resolved with a signed reply of this skill's in them, already answered, or pr-review's guide comment, and tags each kept marker `command` or `question`.
 
 ### 3e. Apply user filters
 
@@ -133,3 +141,17 @@ Top-level comments use `(top-level)` in `Files`; self-authored ones are labeled 
 `Threads` lists each distinct `thread_id` in the cluster **once**, as the reply-target list. Omit the line for a cluster with no inline comments.
 
 `Planned change`, `Rule`, and `Sites` appear only on `apply` clusters, built from `command` markers alone - an `answer` cluster has none, and a `question` marker is never swept.
+
+### 3h. Write the verdict file
+
+Once 3f has grouped the items 3d kept, write one verdict file of findings, in the finding format `quality-gate` writes, into the current directory.
+
+- Every unresolved thread, and every top-level comment or review summary 3d kept, lands in exactly one finding.
+  - A resolved thread with no signed reply of this skill's lands in one too, as 3d lets it through.
+
+- Each finding names its raiser: the first comment's author login, or `pr-review` when the comment carries pr-review's footer `gerado por IA, revisado pelo usuário`.
+  - Why: pr-review posts under the developer's own login, so the login alone would name the developer.
+
+- Each finding lists its source threads: the `thread_id` of every inline thread grouped into it, and the `html_url` of every top-level comment grouped into it.
+
+The marks the findings may carry and the outcome record are in `../../address-verdicts/references/mark-grammar.md` and `../../address-verdicts/references/outcome-record.md`.

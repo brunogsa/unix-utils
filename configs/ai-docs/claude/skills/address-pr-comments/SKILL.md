@@ -32,7 +32,9 @@ Under `--auto-solve`, a comment a review run raised wrong gets an `INVALID` reco
 
 **Ownership** (what `by` matches) is the author of an inline thread's **first comment** (replies never transfer it), of a top-level comment, or of a review for its summary body. Rationale: `references/reply-patterns.md`.
 
-**Self-AI gate (always applied, not a passed filter):** an item is a candidate only if it is unresolved or resolved with no reply of this skill's in it, not answered by a later reply of yours, AND you (`ME`) left a marked note in it.
+**Self-AI gate (always applied, not a passed filter):** an item is a candidate only if it is unresolved or resolved with no reply of this skill's in it, not already answered, and not pr-review's guide comment. A marked note of yours sets the item's marker kind and is no longer required.
+
+A fetch that fails or returns a partial page stops the run with an error naming the PR (`references/fetch-cluster-propose.md` 3a).
 
 The mark forms (`AI!:`, `AI:`, `AI?:`), and what each leads to: `../address-verdicts/references/mark-grammar.md`. The outcome record every address skill writes: `../address-verdicts/references/outcome-record.md`.
 
