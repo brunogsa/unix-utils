@@ -722,13 +722,13 @@ def _read_report_caps(collected_caps):
 
 
 def _saved_runs(run_values, pr_url):
-    """The PR's saved runs; the saved values carry no money."""
+    """The PR's saved runs; a run without money has None."""
     return [
         SkillRun(
             skill=saved["skill"],
             developer_minutes=saved.get("developer_minutes"),
             harness_minutes=saved.get("harness_minutes"),
-            money_usd=None,
+            money_usd=saved.get("money_usd"),
             ended_at=(
                 None
                 if saved.get("end") is None
@@ -752,9 +752,11 @@ def read_stores(stores, caps_roots):
     the stores hold is read, so a deleted transcript changes
     nothing. A measure the counts file does not carry (style
     suggestions, invalid suggestions, unreviewed-code bugs,
-    in-session-correction escapes, per-skill escapes) stays None
-    and renders "unavailable". The saved run values carry no
-    money, so money is "unavailable" too.
+    in-session-correction escapes) stays None and renders
+    "unavailable". Per-skill escapes are read from the counts
+    value skill_escapes, and a run's money from the saved run
+    value money_usd, each only when the store holds it; without
+    it, escapes and money stay None and render "unavailable".
 
     Each record's min_author_date is its counts value
     min_author_at, and the oldest transcript date is the
@@ -782,6 +784,7 @@ def read_stores(stores, caps_roots):
                 style_suggestions=None,
                 invalid_suggestions=None,
                 unreviewed_code_bugs=None,
+                skill_escapes=stored.get("skill_escapes"),
                 no_review_run=stored.get("no_review_run"),
                 runs=_saved_runs(run_values, pr_url),
                 lost=stored.get("lost"),

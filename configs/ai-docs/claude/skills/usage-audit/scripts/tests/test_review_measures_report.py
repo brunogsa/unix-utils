@@ -523,7 +523,9 @@ class StoreReaderTest(unittest.TestCase):
     PR_URL = "https://github.com/owner/repo/pull/41"
     STORED_ID = "3f9a1c2b4d5e"
 
-    def _write_stores(self, folder: Path):
+    def _write_stores(
+        self, folder: Path, counts_extra=None, run_extra=None
+    ):
         counts_path = folder / "review-counts.json"
         pointers_folder = folder / "pointers"
         run_values_folder = folder / "run-values"
@@ -538,6 +540,7 @@ class StoreReaderTest(unittest.TestCase):
                         "merged_at": MERGED_AT,
                         "lost": False,
                         "repo": "owner/repo",
+                        **(counts_extra or {}),
                     }
                 }
             )
@@ -557,6 +560,7 @@ class StoreReaderTest(unittest.TestCase):
                             ).timestamp(),
                             "developer_minutes": 12,
                             "harness_minutes": 41,
+                            **(run_extra or {}),
                         }
                     }
                 }
@@ -595,6 +599,26 @@ class StoreReaderTest(unittest.TestCase):
             if line.startswith("auto-review before 2026-12-01")
         )
         self.assertIn("developer minutes p50 12", before_line)
+
+    def test_should_read_each_runs_money_and_each_skills_escape_ends_when_the_stores_carry_them_and_keep_both_none_when_they_do_not(self):
+        escape_end = "2026-03-02T10:00:00Z"
+        with tempfile.TemporaryDirectory() as folder:
+            carrying = self._write_stores(
+                Path(folder),
+                counts_extra={"skill_escapes": {"auto-review": [escape_end]}},
+                run_extra={"money_usd": 4.5},
+            )
+            with_keys = report.read_stores(carrying, [Path(folder) / "skills"])
+        with tempfile.TemporaryDirectory() as folder:
+            bare = self._write_stores(Path(folder))
+            without_keys = report.read_stores(bare, [Path(folder) / "skills"])
+
+        self.assertEqual(
+            with_keys.records[0].skill_escapes, {"auto-review": [escape_end]}
+        )
+        self.assertEqual(with_keys.records[0].runs[0].money_usd, 4.5)
+        self.assertIsNone(without_keys.records[0].skill_escapes)
+        self.assertIsNone(without_keys.records[0].runs[0].money_usd)
 
     def test_should_read_the_shipped_stages_and_the_read_time_from_the_stores_so_the_report_prints_each_stages_keep_verdict_when_a_stages_file_sits_beside_the_counts_file(self):
         stages = [
