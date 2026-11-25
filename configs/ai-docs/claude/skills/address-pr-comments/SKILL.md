@@ -46,7 +46,7 @@ Only the developer's mark in the verdict file marks a finding, and untriaged com
 
 **CRITICAL - an `[AI!]` mark is a PR-wide rule.** The developer writes it once, on one finding, and it binds every line this PR adds or changes - never just the thread it came from.
 
-Applying a cluster fixes every site with the same problem: step 3's subagent finds them (`references/fetch-cluster-propose.md#pr-wide-sweep-apply-clusters`), step 7 edits them all. An `AI?` is answered, never swept.
+Applying a cluster fixes every site with the same problem: step 3's subagent finds them (`references/cluster-and-propose.md#pr-wide-sweep-apply-clusters`), step 7 edits them all. An `AI?` is answered, never swept.
 
 Examples: `/address-pr-comments 169`, `/address-pr-comments 169 by alice, bob in src/auth`.
 
@@ -150,7 +150,8 @@ Once the marks are in, dispatch the same agent in the background:
 
 ```
 Read ~/.claude/skills/address-pr-comments/references/fetch-cluster-propose.md
-and execute its 3a-3g, skipping 3h, for PR <n> in <OWNER_REPO> with the same
+and cluster-and-propose.md in the same folder, and execute 3a-3g, skipping 3h,
+for PR <n> in <OWNER_REPO> with the same
 ME and filters, reading the developer's marks from the verdict file <path>
 and nothing else for marks.
 
@@ -161,7 +162,7 @@ Under `--auto` the cluster pass in `references/auto-solve-judge.md` runs 3f-3g i
 
 ## Step 4: Create the TaskList (main)
 
-The marks pass returns per-cluster data in `references/fetch-cluster-propose.md`'s 3g format - main never relays it raw. Right after it returns, before any chat or edit, create the TaskList so the ledger survives compaction.
+The marks pass returns per-cluster data in `references/cluster-and-propose.md`'s 3g format - main never relays it raw. Right after it returns, before any chat or edit, create the TaskList so the ledger survives compaction.
 
 - One parent `[Task]` per cluster, titled with the cluster's short title.
 - Under it, one `[Sub-Step]` per finding the developer marked, with `metadata.mark` = `AI!`, `AI` or `AI?`.

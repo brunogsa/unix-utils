@@ -66,7 +66,7 @@ Create the run dir with `mktemp -d /tmp/address-pr-comments.XXXXXX` and persist 
 
    ```
    Auto-solve cluster pass, run dir <run>: follow auto-solve-judge.md
-   "Cluster pass", then fetch-cluster-propose.md 3f-3g.
+   "Cluster pass", then cluster-and-propose.md 3f-3g.
    ```
 
 ## Fetch pass (step-3 subagent)
@@ -134,7 +134,7 @@ Write only `<run>/judge-rulings.json`, then return one line: `AI!: <count>, AI?:
 
 ## Cluster pass (step-3 subagent)
 
-Read `<run>/items.json`, `<run>/candidates.json` and `<run>/judge-rulings.json`. Then run 3f-3g over the items plus every thread the judge ruled `AI!`:
+Read `<run>/items.json`, `<run>/candidates.json` and `<run>/judge-rulings.json`. Then run 3f-3g (`cluster-and-propose.md`) over the items plus every thread the judge ruled `AI!`:
 
 - Each such ruling is the judge's `AI!: <text>` mark on that thread's finding, decided by `ai_judge`, per `../../address-verdicts/references/mark-grammar.md`.
 
