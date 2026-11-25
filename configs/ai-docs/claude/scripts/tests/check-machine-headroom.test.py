@@ -443,6 +443,13 @@ def test_primes_cpu_counters_then_sleeps_the_sample_window_once_then_reads(headr
     assert events == ["prime-cpu", "sleep:3.0", "read-cpu"]
 
 
+def test_sleeps_the_cpu_sample_window_set_in_the_environment(headroom, monkeypatch):
+    session = Session(headroom)
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(busy=51.0, memory_mb=(16000, 6000)))
+    status = session.run([], system_machine(headroom, session), {"HEADROOM_CPU_SAMPLE_SECONDS": "2.5"})
+    assert (status, session.clock.sleeps) == (0, [2.5])
+
+
 def test_converts_psutil_bytes_to_whole_mebibytes_for_cpu_memory_swap_and_disk(headroom, monkeypatch):
     session = Session(headroom)
     monkeypatch.setitem(
