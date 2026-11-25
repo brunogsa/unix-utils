@@ -14,7 +14,8 @@ builds the per-skill windows and calls it.
   90th-percentile run value}. None for escapes means the
   report cannot tell.
 - caps: {skill: {field: cap}}, the renderer's caps shape; a
-  missing key means "no cap".
+  missing key means "no cap", except for MANDATORY_CAPS, whose
+  omission reverts the stage.
 - A window of None means S1 has no report for that side, which
   reverts the stage. A window with 0 PRs is a report.
 
@@ -32,6 +33,9 @@ NOT_JUDGED_YET = "not judged yet"
 # a time until they hold this many reviewed PRs.
 WINDOW_DAYS = 30
 MIN_REVIEWED_PRS = 20
+
+# Caps every review skill must declare; the dollar cap is not.
+MANDATORY_CAPS = ("developer_minutes", "harness_minutes")
 
 Stage = namedtuple("Stage", ["name", "ship_date", "skills"])
 
@@ -71,6 +75,10 @@ def _effective_cap(cap, raised):
     return cap
 
 
+def _declares_mandatory_caps(skill_caps):
+    return all(field in skill_caps for field in MANDATORY_CAPS)
+
+
 def _caps_hold(after, skill_caps, skill_raises):
     for field, cap in skill_caps.items():
         effective = _effective_cap(cap, skill_raises.get(field))
@@ -96,6 +104,8 @@ def judge_stage(before, after, caps, raises=None):
         if not _escape_rate_not_higher(before_window, after_window):
             return REVERTED
         skill_caps = caps.get(skill, {})
+        if not _declares_mandatory_caps(skill_caps):
+            return REVERTED
         if not _caps_hold(after_window, skill_caps, raises.get(skill, {})):
             return REVERTED
     return KEPT

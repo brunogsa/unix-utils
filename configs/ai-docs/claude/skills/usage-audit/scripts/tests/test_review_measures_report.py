@@ -618,8 +618,8 @@ class StageKeepVerdictTest(unittest.TestCase):
     BEFORE_END = "2026-11-15T12:00:00Z"
     AFTER_END = "2026-12-10T12:00:00Z"
     STAGE_CAPS = {
-        "auto-review": {"harness_minutes": 60},
-        "code-review-guide": {"harness_minutes": 60},
+        "auto-review": {"developer_minutes": 30, "harness_minutes": 60},
+        "code-review-guide": {"developer_minutes": 30, "harness_minutes": 60},
     }
 
     AS_OF = "2026-12-31T12:00:00Z"
@@ -660,7 +660,7 @@ class StageKeepVerdictTest(unittest.TestCase):
 class StageWindowGrowthTest(unittest.TestCase):
     SHIP_DATE = "2026-12-01"
     BEFORE_END = "2026-11-20T12:00:00Z"
-    CAPS = {"auto-review": {"harness_minutes": 60}}
+    CAPS = {"auto-review": {"developer_minutes": 30, "harness_minutes": 60}}
 
     def _records(self, after_ends):
         ends = [self.BEFORE_END] + after_ends
@@ -728,7 +728,7 @@ class DefaultBranchRepoTest(unittest.TestCase):
 
         text = report.render_report(
             [before] + after,
-            {"auto-review": {"harness_minutes": 60}},
+            {"auto-review": {"developer_minutes": 30, "harness_minutes": 60}},
             gaps=report.Gaps(
                 stages=[stage],
                 unlinked_runs=straight_to_default,

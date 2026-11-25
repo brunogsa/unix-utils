@@ -19,10 +19,11 @@ load_script = __import__("script_loader").load_script
 keep_rule = load_script("review_stage_keep_rule", "review_stage_keep_rule.py")
 
 SKILL = "auto-review"
-CAPS = {SKILL: {"harness_minutes": 60}}
+CAPS = {SKILL: {"developer_minutes": 30, "harness_minutes": 60}}
 
 
 def _window(escapes, prs, **p90):
+    p90.setdefault("developer_minutes", 10)
     return keep_rule.SkillWindow(escapes=escapes, prs=prs, p90=p90)
 
 
@@ -173,6 +174,24 @@ class MissingReportTest(unittest.TestCase):
         after = _window(1, 30, harness_minutes=50)
 
         self.assertEqual(_judge(before, after), keep_rule.KEPT)
+
+
+class MandatoryCapOmittedTest(unittest.TestCase):
+    def test_should_make_the_stage_fail_the_keep_rule_and_be_reverted_if_a_review_skill_the_stage_changes_omits_a_cap_s1_makes_mandatory(self):
+        # Escape rate and every declared cap are fine; only the
+        # omitted minutes cap can revert the stage.
+        before = _window(3, 100, harness_minutes=50)
+        after = _window(3, 100, harness_minutes=50)
+        no_developer_cap = {SKILL: {"harness_minutes": 60}}
+        no_harness_cap = {SKILL: {"developer_minutes": 30}}
+
+        self.assertEqual(_judge(before, after), keep_rule.KEPT)
+        self.assertEqual(
+            _judge(before, after, no_developer_cap), keep_rule.REVERTED
+        )
+        self.assertEqual(
+            _judge(before, after, no_harness_cap), keep_rule.REVERTED
+        )
 
 
 if __name__ == "__main__":
