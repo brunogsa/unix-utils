@@ -158,7 +158,7 @@ Its first line is `# address-pr-comments: <head branch> vs <base branch> (<OWNER
 
   - Why: a re-run after a dead session or a later day must find the developer's marks where they wrote them, and make no second finding for their threads.
 
-- A comment by someone other than `ME`, newer than a reused finding's `Captured through`, becomes a new finding in the same file.
+- A comment newer than a reused finding's `Captured through` becomes a new finding in the same file, unless it is this skill's own reply (signed or traced, per `self-ai-gate.md`).
 
 - A reused finding recorded `SKIPPED (user skipped it)` on a thread still unanswered stays as it is: no new finding, no reply.
   - A mark the developer writes on it reopens it: the new outcome line goes below the earlier one.
