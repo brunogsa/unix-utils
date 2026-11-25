@@ -106,7 +106,8 @@ def cmd_delete(file_id):
     req = urllib.request.Request(url, data=body, method="PATCH")
     req.add_header("Authorization", f"Bearer {token()}")
     req.add_header("Content-Type", "application/json")
-    urllib.request.urlopen(req)
+    with urllib.request.urlopen(req):
+        pass
     print(f"trashed {file_id}")
 
 
