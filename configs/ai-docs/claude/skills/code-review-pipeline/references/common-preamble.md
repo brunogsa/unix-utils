@@ -140,7 +140,7 @@ JSON. Each finding object:
   "line": 42,                        // inclusive; equal to start_line for single-line
   "side": "RIGHT",                   // always RIGHT; comments target new code
   "severity": "IMPORTANT|RECOMMENDED|NIT|QUESTION",
-  "body": "**[IMPORTANTE]**\n\n<resumo de uma linha>\n\n**Sugestão**\n\n<bloco suggestion com o código corrigido>\n\n**Trade-off de não fazer**\n\n- [-] ...\n  - [-] ...\n- [+] ...",
+  "body": "**🔴 [Important]**\n\n<resumo de uma linha>\n\n**Sugestão**\n\n<bloco suggestion com o código corrigido>\n\n**Trade-off de não fazer**\n\n- [-] ...\n  - [-] ...\n- [+] ...",
   "confidence": 0.85,                // 0.0-1.0 self-reported
   "scope_tag": "<current lens name>"     // e.g. "security"; used for dedup
 }
@@ -163,11 +163,13 @@ Be AS CONCISE AS POSSIBLE: scannable, visual, simple enough for an intern
 unfamiliar with the module. Add a sentence only when it changes what the
 reader does.
 
-- **Severity tag** (first line, bold + bracketed): `**[IMPORTANTE]**` /
-  `**[RECOMENDADO]**` / `**[NIT]**` / `**[PERGUNTA]**`
-  in GH/PT-BR mode; `**[IMPORTANT]**` / `**[RECOMMENDED]**` / `**[NIT]**` /
-  `**[QUESTION]**` in LOCAL/English mode. Must match the
-  `severity` field 1:1 - the visible tag and the JSON field can never disagree.
+- **Severity tag** (first line, bold, farol then bracketed English tag):
+  `**🔴 [Important]**` / `**🟡 [Recommended]**` / `**🟢 [Nit]**`, in
+  GH/PT-BR mode and LOCAL/English mode alike - only the body text
+  that follows is PT-BR. A pre-existing issue adds `[Pre-Existing]`
+  after the tag, e.g. `**🔴 [Important] [Pre-Existing]**`. Must match
+  the `severity` field 1:1 - the visible tag and the JSON field can
+  never disagree.
 
 Permalinks (GH mode only): when referencing *another* file inside a comment body,
 use `https://github.com/{repo}/blob/{commit_sha}/{path}#L{a}-L{b}`. Values for

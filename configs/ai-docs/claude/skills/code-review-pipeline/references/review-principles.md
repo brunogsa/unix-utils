@@ -36,7 +36,11 @@ Avoid speculative "maybe"/"possibly"/"consider" at the emission gate without str
 
 Every review comment opens with a bold, bracketed severity tag on its own line, then a one-sentence plain summary, then two bold-labeled sections:
 
-- **Severity tag**: one of the four under "Priority tags" below, bracketed and bold - `**[IMPORTANTE]**` in PT-BR output, `**[IMPORTANT]**` in English.
+- **Severity tag**: one of the tags under "Priority tags" below, in bold.
+  - It is a farol then the English tag: `**🔴 [Important]**`, `**🟡 [Recommended]**` or `**🟢 [Nit]**`.
+
+  - PT-BR output keeps the same English tag line.
+
   - The tag must match the finding's `severity` field 1:1 - the visible tag and the machine-readable field can never disagree.
 
 - **Summary line**: one plain sentence naming the visible effect and its cause, with no bold label and no bullet.

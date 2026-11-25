@@ -29,7 +29,7 @@ Local mode carries no review guide block - the guide is a PR comment, and `/auto
 ## Findings
 
 <for each finding, numbered sequentially by severity order>
-### N. [SEVERITY] `path:start_line-line`
+### N. 🔴 [Important] `path:start_line-line`
 <body>
 ```
 
@@ -47,9 +47,9 @@ Each finding's body holds exactly four parts: the bold priority tag, a one-sente
 ## Worked example
 
 ````markdown
-### 1. [Important] `src/billing/fees.ts:42-42`
+### 1. 🔴 [Important] `src/billing/fees.ts:42-42`
 
-**[IMPORTANT]**
+**🔴 [Important]**
 
 Fees come out 100x too high because `ratePercent` (e.g. `3.11`) is multiplied as if it were a fraction.
 
@@ -65,9 +65,9 @@ Fees come out 100x too high because `ratePercent` (e.g. `3.11`) is multiplied as
   - [-] Every invoice built since this change carries the same factor.
 - [+] None - a one-line fix with no caller change.
 
-### 2. [Nit] `src/orders/validate.ts:18-31`
+### 2. 🟢 [Nit] `src/orders/validate.ts:18-31`
 
-**[NIT]**
+**🟢 [Nit]**
 
 `validateOrder` re-implements the postal-code check that `isValidPostalCode` in `src/shared/address.ts:12` already owns.
 
