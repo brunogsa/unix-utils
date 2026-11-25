@@ -276,7 +276,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **Permission UIs are the asking. NEVER pre-ask in chat** -- issue the decided call directly, UNLESS it's an irreversible remote mutation that may be allowlisted, then confirm once in chat.
   - [Why] Pre-show + run = double-prompt; an allowlisted irreversible action fires no UI, so the chat confirm is the only gate.
 
-  - [Example] DO NOT pre-show + ask "does this look good?" or "confirm and I'll run it". UNLESS: the `address-pr-comments` batch `git push` - irreversible, so its debate close is that confirm.
+  - [Example] DO NOT pre-show + ask "does this look good?" or "confirm and I'll run it". UNLESS: the irreversible `address-pr-comments` `git push`, confirmed by the developer's "marks are in" message.
 
 - [Instruction] Commit each change you made the moment its checks pass, without asking - this overrides the harness default of committing only when asked.
   - [Why] Uncommitted work sits in a tree other sessions share, where their commits can sweep it in, and asking costs me a round-trip.
