@@ -329,7 +329,7 @@ JIRA_PARENT_TICKET = "PAY-7"
 JIRA_EPIC = "PAY-1"
 
 
-def _make_intent_stubs(tmp_path, tickets, slow_keys=(), delays=None, errors=None):
+def _make_intent_stubs(tmp_path, tickets, slow_keys=(), delays=None, errors=None, jira_errors=None):
     """Fake `linear`, `gh` and Jira helper under tmp_path.
 
     tickets maps a key to {"tracker": "linear"|"jira",
@@ -340,6 +340,7 @@ def _make_intent_stubs(tmp_path, tickets, slow_keys=(), delays=None, errors=None
     delays maps a key to the seconds its fetch stalls.
     errors maps a key to the stderr text its fetch fails with,
     on both trackers.
+    jira_errors does the same for the Jira helper only.
     The fakes append each call's args to linear-called.log and
     jira-called.log.
     gh only records its call in gh-called.log, so a test can
@@ -360,6 +361,8 @@ def _make_intent_stubs(tmp_path, tickets, slow_keys=(), delays=None, errors=None
         (data / f"{key}.slow").write_text(str(seconds), encoding="utf-8")
     for key, message in (errors or {}).items():
         (data / f"{key}.err").write_text(message, encoding="utf-8")
+    for key, message in (jira_errors or {}).items():
+        (data / f"{key}.jira-err").write_text(message, encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     linear = bin_dir / "linear"
@@ -386,6 +389,7 @@ def _make_intent_stubs(tmp_path, tickets, slow_keys=(), delays=None, errors=None
         f'  echo "$1" >> "{tmp_path}/jira-called.log"\n'
         f'  [ -e "{data}/$1.slow" ] && sleep "$(cat "{data}/$1.slow")"\n'
         f'  [ -e "{data}/$1.err" ] && {{ cat "{data}/$1.err" >&2; return 1; }}\n'
+        f'  [ -e "{data}/$1.jira-err" ] && {{ cat "{data}/$1.jira-err" >&2; return 1; }}\n'
         f'  [ -e "{data}/$1.md" ] || return 1\n'
         f'  cat "{data}/$1.md"\n'
         "}\n",
@@ -598,6 +602,33 @@ def test_intent_step_stops_naming_the_key_and_jira_url_when_linear_misses_and_ji
     assert result.returncode == 3
     assert "ABC-12" in result.stderr
     assert "JIRA_URL" in result.stderr
+
+
+def test_intent_step_counts_a_bare_key_as_not_found_when_linear_and_jira_both_answer_not_found(tmp_path):
+    env = _make_intent_stubs(tmp_path, {})
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]))
+    assert result.returncode == 0, result.stderr
+    assert not (intent_dir / "ticket-ABC-12.md").exists()
+    assert "ABC-12 not found" in result.stderr
+    assert _logged_keys(tmp_path, "linear-called.log", skip_json=True) == ["ABC-12"]
+    assert _logged_keys(tmp_path, "jira-called.log") == ["ABC-12"]
+
+
+def test_intent_step_exits_three_when_linear_misses_a_bare_key_and_jira_answers_with_an_error(tmp_path):
+    env = _make_intent_stubs(tmp_path, {}, jira_errors={"ABC-12": "HTTP 503 Service Unavailable"})
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]))
+    assert result.returncode == 3
+    assert "ABC-12" in result.stderr
+    assert not (intent_dir / "ticket-ABC-12.md").exists()
+
+
+def test_intent_step_exits_three_when_linear_misses_a_bare_key_and_jira_times_out(tmp_path):
+    env = _make_intent_stubs(tmp_path, {}, delays={"ABC-12": 5})
+    linear = tmp_path / "bin" / "linear"
+    linear.write_text('#!/bin/bash\nexit 1\n', encoding="utf-8")
+    result, _ = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]), None, "--timeout", "0.5")
+    assert result.returncode == 3
+    assert "ABC-12" in result.stderr
 
 
 def test_intent_step_exits_three_naming_the_unfinished_tickets_when_the_self_deadline_passes(tmp_path):
