@@ -25,6 +25,7 @@ What this does:
 Usage:
   render_and_build.py <input.md>
       [--out-dir DIR] [--width 6in] [--scale 2]
+      [--reference-doc PATH] [--lua-filter PATH]...
 
 It prints the path of the generated .docx.
 That path is the last line of stdout.
@@ -84,7 +85,24 @@ def parse_args():
                     help="max image width as a pandoc attr (page text width ~6.5in)")
     ap.add_argument("--scale", default="2",
                     help="mmdc render scale; 2 = crisp text without huge files")
+    ap.add_argument("--reference-doc", default=None,
+                    help="docx whose styles pandoc copies (house style)")
+    ap.add_argument("--lua-filter", action="append", default=None,
+                    help="pandoc Lua filter; repeat to run several, in order")
     return ap.parse_args()
+
+
+def get_house_style_pandoc_args(reference_doc, lua_filters):
+    """Return pandoc args for the house-style files, in order.
+
+    Exit non-zero when any of those files does not exist.
+    """
+    pairs = [("--reference-doc", reference_doc)] if reference_doc else []
+    pairs += [("--lua-filter", path) for path in lua_filters or []]
+    missing = [path for _, path in pairs if not Path(path).is_file()]
+    if missing:
+        sys.exit(f"house-style file not found: {', '.join(missing)}")
+    return [token for pair in pairs for token in pair]
 
 
 def render_mermaid_blocks(text, render_dir, scale):
@@ -119,7 +137,7 @@ def write_pandoc_md(text, out_md):
         sys.exit(f"unexpected: {leftover} mermaid fences remain after substitution")
 
 
-def build_docx(out_md, out_docx):
+def build_docx(out_md, out_docx, style_args):
     """Run pandoc on out_md to emit out_docx."""
 
     # -raw_html: the docx writer drops raw HTML, so `<valor>`
@@ -127,7 +145,7 @@ def build_docx(out_md, out_docx):
     # paragraphs keep-with-next, so Google Docs pushes diagrams
     # to the next page.
     r = subprocess.run(["pandoc", "-f", "markdown-implicit_figures-raw_html",
-                        str(out_md), "-o", str(out_docx)],
+                        *style_args, str(out_md), "-o", str(out_docx)],
                        capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit(f"pandoc failed:\n{r.stderr}")
@@ -155,6 +173,8 @@ def main():
     src = Path(args.input_md).resolve()
     if not src.exists():
         sys.exit(f"input not found: {src}")
+    style_args = get_house_style_pandoc_args(
+        reference_doc=args.reference_doc, lua_filters=args.lua_filter)
 
     out_dir = Path(args.out_dir) if args.out_dir else Path("/tmp/md2gdoc") / src.stem
     render_dir = out_dir / "rendered"
@@ -174,7 +194,7 @@ def main():
 
     # 4. pandoc -> docx
     out_docx = out_dir / f"{src.stem}.docx"
-    build_docx(out_md, out_docx)
+    build_docx(out_md, out_docx, style_args)
 
     verify_media_counts(text, out_docx)
 

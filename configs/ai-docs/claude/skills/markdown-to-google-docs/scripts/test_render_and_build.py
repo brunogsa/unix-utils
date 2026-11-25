@@ -182,6 +182,38 @@ class MainPipelineTest(unittest.TestCase):
         self.assertIn("image refs (0)", message)
         self.assertIn("embedded media in docx (1)", message)
 
+    def test_passes_the_reference_doc_and_each_lua_filter_to_pandoc_in_the_given_order(self):
+        reference_doc = self.dir / "house-style.docx"
+        callouts_filter = self.dir / "callouts.lua"
+        page_breaks_filter = self.dir / "page-breaks.lua"
+        for path in (reference_doc, callouts_filter, page_breaks_filter):
+            path.write_bytes(b"")
+        self.run_main("--reference-doc", str(reference_doc),
+                      "--lua-filter", str(page_breaks_filter),
+                      "--lua-filter", str(callouts_filter))
+        self.assertEqual(self.pandoc_calls(), [
+            ["pandoc", "-f", "markdown-implicit_figures-raw_html",
+             "--reference-doc", str(reference_doc),
+             "--lua-filter", str(page_breaks_filter),
+             "--lua-filter", str(callouts_filter),
+             self.out_md, "-o", self.out_docx]])
+
+    def test_rejects_a_missing_reference_doc_before_rendering_anything(self):
+        missing = str(self.dir / "missing-house-style.docx")
+        with self.assertRaises(SystemExit) as raised:
+            self.run_main("--reference-doc", missing)
+        self.assertIn(missing, str(raised.exception.code))
+        self.assertEqual(self.calls, [])
+        self.assertFalse(self.out_dir.exists())
+
+    def test_rejects_a_missing_lua_filter_before_rendering_anything(self):
+        missing = str(self.dir / "missing-callouts.lua")
+        with self.assertRaises(SystemExit) as raised:
+            self.run_main("--lua-filter", missing)
+        self.assertIn(missing, str(raised.exception.code))
+        self.assertEqual(self.calls, [])
+        self.assertFalse(self.out_dir.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
