@@ -1,6 +1,6 @@
 # Fetching, filtering, clustering, ranking, and proposing PR-comment replies
 
-Executed only by the subagent [`address-pr-comments/SKILL.md`](../SKILL.md) dispatches - main never reads this file. Run the subsections in order for your dispatch prompt's PR and filters.
+Executed only by the subagent [`address-pr-comments/SKILL.md`](../SKILL.md) dispatches - main never reads this file. Run the subsections your dispatch prompt names, in file order, for its PR and filters.
 
 When the prompt names an auto-solve pass, run only the subsections it names, plus the pass's section of `references/auto-solve-judge.md`.
 
