@@ -14,8 +14,10 @@ A legacy mark is still read: a verdict heading tag `[AI!]` or `[AI! <message>]` 
 | `AI: <note>` | A note the AI judge weighs | The judge decides which of the outcomes below the note leads to |
 | `AI?: <question>` | A question about the finding | The judge answers in the verdict file and closes the finding in the same step |
 
-- Close every marked finding with an outcome in the step that handles it - never leave one waiting for a follow-up.
+- Close every marked finding whose apply or ruling succeeded with an outcome in the step that handles it - never leave one waiting for a follow-up.
   - [Why] A finding with no outcome has no final record, and nothing else would ever write one.
+
+- A failed apply or judge follows "Runs that produce no outcome".
 
 - Under each skill's no-prompt flag (`--no-ask`, `--auto-solve`), the judge answers an `AI?` the same way and never stops to ask the developer.
 
