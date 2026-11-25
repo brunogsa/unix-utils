@@ -9,7 +9,9 @@
 # stdout: unittest results
 # exit: 0 when every test passes, 1 otherwise
 import base64
+import contextlib
 import importlib.util
+import io
 import re
 import subprocess
 import sys
@@ -17,6 +19,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 # Load the script by path: pytest's importlib mode puts no
 # scripts dir on sys.path, so a plain import fails there.
@@ -119,6 +122,57 @@ class BuildDocxTest(unittest.TestCase):
         self.assertIn("<w:hyperlink", docx.read("word/document.xml").decode())
         self.assertIn('Target="https://example.com/a%20b"',
                       docx.read("word/_rels/document.xml.rels").decode())
+
+
+class MainPipelineTest(unittest.TestCase):
+    """Runs main() in-process with pandoc and unzip faked.
+
+    The fake records every argv it receives.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name).resolve()
+        self.src = self.dir / "doc.md"
+        self.src.write_text("# Doc\n\nTexto sem imagens.\n", encoding="utf-8")
+        self.out_dir = self.dir / "out"
+        self.out_md = str(self.out_dir / "doc.pandoc.md")
+        self.out_docx = str(self.out_dir / "doc.docx")
+        self.calls = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_main(self, *extra_args, embedded_media=0):
+        listing = "".join(f"  1234  word/media/image{i}.png\n"
+                          for i in range(1, embedded_media + 1))
+
+        def fake_run(argv, **_):
+            self.calls.append(argv)
+            stdout = listing if argv[0] == "unzip" else ""
+            return subprocess.CompletedProcess(argv, 0, stdout=stdout, stderr="")
+
+        argv = ["render_and_build.py", str(self.src), "--out-dir", str(self.out_dir), *extra_args]
+        stdout = io.StringIO()
+        with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(_module.subprocess, "run", side_effect=fake_run), \
+                contextlib.redirect_stdout(stdout), \
+                contextlib.redirect_stderr(io.StringIO()):
+            _module.main()
+        return stdout.getvalue()
+
+    def pandoc_calls(self):
+        return [argv for argv in self.calls if argv[0] == "pandoc"]
+
+    def test_runs_pandoc_once_reading_markdown_without_raw_html_or_implicit_figures(self):
+        self.run_main()
+        self.assertEqual(self.pandoc_calls(), [
+            ["pandoc", "-f", "markdown-implicit_figures-raw_html",
+             self.out_md, "-o", self.out_docx]])
+
+    def test_prints_the_docx_path_as_the_only_stdout_line(self):
+        stdout = self.run_main()
+        self.assertEqual(stdout.splitlines(), [self.out_docx])
 
 
 if __name__ == "__main__":

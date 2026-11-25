@@ -174,25 +174,6 @@ def main():
 
     print(str(out_docx))  # last line = the artifact path
 
-    # -raw_html: the docx writer drops raw HTML, so `<valor>`
-    # placeholders would vanish. -implicit_figures: caption
-    # paragraphs keep-with-next, so Google Docs pushes diagrams
-    # to the next page.
-    r = subprocess.run(["pandoc", "-f", "markdown-implicit_figures-raw_html",
-                        str(out_md), "-o", str(out_docx)],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        sys.exit(f"pandoc failed:\n{r.stderr}")
-
-    # sanity: embedded media count should equal image refs
-    media = subprocess.run(["unzip", "-l", str(out_docx)],
-                           capture_output=True, text=True).stdout
-    media_count = media.count("word/media/")
-    img_refs = len(re.findall(r"!\[[^\]]*\]\(", text))
-    print(f"image refs: {img_refs}; embedded media in docx: {media_count}", file=sys.stderr)
-
-    print(str(out_docx))  # last line = the artifact path
-
 
 if __name__ == "__main__":
     main()
