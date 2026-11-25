@@ -32,7 +32,7 @@ The marks outlive the session, so the user can see where time goes across runs.
 ## Usage
 
 ```
-/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--issue <ref>] [--runs <n>] [--auto | --report-only]
+/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--issue <ref>] [--runs <n>] [--auto] [--report-only]
 ```
 
 - `spec` / `plan` - paths in either order, recognised by their `spec_`/`plan_` filename prefix. Omit either to discover it in CWD.
@@ -44,12 +44,11 @@ The marks outlive the session, so the user can see where time goes across runs.
 
 - `--issue <ref>` and `--runs <n>` - their rules, and the rule for any flag this list does not name, are in [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Extra flags"; read it first.
 
-- `--auto` - skip the interview; a judge rules each `refactor`, `auto-review`, `metrics` and `scout` finding Fix or Skip, and every Fix applies.
+- `--auto` - never prompt: §1 takes its default (auto-solve) unless `--report-only` answers it, and every other question takes its default or stops with an error naming it.
+  - Auto-solve means a judge rules each `refactor`, `auto-review`, `metrics` and `scout` finding Fix or Skip, and every Fix applies.
 
 - `--report-only` - skip the interview the other way; only `test-sdd` findings apply.
   - A skill caller that already asked its human passes one flag, so §1 never stalls a batch.
-
-  - Both flags at once is a contradiction - stop and say so.
 
 - `--auto-solve` is retired: stop before any work, change no file, dispatch no finding, and write no queue record, with the error `--auto-solve is retired; use --auto`.
   - A caller or habit still passing the old name learns the new one at once, instead of the flag being read as an unknown extra flag.
