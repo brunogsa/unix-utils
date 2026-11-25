@@ -27,9 +27,13 @@ def _window(escapes, prs, **p90):
     return keep_rule.SkillWindow(escapes=escapes, prs=prs, p90=p90)
 
 
-def _judge(before, after, caps=CAPS):
+def _judge(before, after, caps=CAPS, raises=None, exempt=()):
     return keep_rule.judge_stage(
-        before={SKILL: before}, after={SKILL: after}, caps=caps
+        before={SKILL: before},
+        after={SKILL: after},
+        caps=caps,
+        raises=raises,
+        exempt=exempt,
     )
 
 
@@ -92,11 +96,8 @@ def _raise(cap, measured, **overrides):
 def _judge_with_raise(raised, after_minutes=75):
     before = _window(3, 100, harness_minutes=50)
     after = _window(3, 100, harness_minutes=after_minutes)
-    return keep_rule.judge_stage(
-        before={SKILL: before},
-        after={SKILL: after},
-        caps=CAPS,
-        raises={SKILL: {"harness_minutes": raised}},
+    return _judge(
+        before, after, raises={SKILL: {"harness_minutes": raised}}
     )
 
 
@@ -148,12 +149,7 @@ class UnraisedCapBreachTest(unittest.TestCase):
         before = _window(3, 100, harness_minutes=50)
         after = _window(3, 100, harness_minutes=75)
 
-        verdict = keep_rule.judge_stage(
-            before={SKILL: before},
-            after={SKILL: after},
-            caps=CAPS,
-            raises={},
-        )
+        verdict = _judge(before, after, raises={})
 
         self.assertEqual(verdict, keep_rule.REVERTED)
 
@@ -201,16 +197,12 @@ class ExemptSkillTest(unittest.TestCase):
         before = _window(3, 100, harness_minutes=50)
         after = _window(3, 100, harness_minutes=50)
 
-        def judge(exempt):
-            return keep_rule.judge_stage(
-                before={SKILL: before},
-                after={SKILL: after},
-                caps={},
-                exempt=exempt,
-            )
-
-        self.assertEqual(judge(exempt=()), keep_rule.REVERTED)
-        self.assertEqual(judge(exempt=(SKILL,)), keep_rule.KEPT)
+        self.assertEqual(
+            _judge(before, after, caps={}, exempt=()), keep_rule.REVERTED
+        )
+        self.assertEqual(
+            _judge(before, after, caps={}, exempt=(SKILL,)), keep_rule.KEPT
+        )
 
 
 if __name__ == "__main__":
