@@ -72,7 +72,7 @@ def exit_on_bad_input(message) -> NoReturn:
 def read_record():
     try:
         record = json.load(sys.stdin)
-    except json.JSONDecodeError as error:
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
         exit_on_bad_input(f"stdin is not one JSON record: {error}")
     if not isinstance(record, dict):
         exit_on_bad_input("stdin must hold one JSON object")

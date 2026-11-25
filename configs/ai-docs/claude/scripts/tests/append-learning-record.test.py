@@ -244,6 +244,20 @@ def test_should_warn_the_developer_listing_that_finding_keep_the_run_unfailed_st
     assert "finding-marker-one" not in bad_input.stderr
 
 
+def test_should_exit_2_and_write_nothing_when_stdin_holds_bytes_that_are_not_valid_utf8(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--learning-folder", str(learning_folder)],
+        input=b"\xff", cwd=repo, capture_output=True)
+
+    assert result.returncode == 2
+    assert b"stdin is not one JSON record" in result.stderr
+    assert not learning_folder.exists()
+
+
+
 def test_should_make_the_findings_record_still_be_readable_in_the_learning_queue_while_its_day_file_is_45_days_old_or_less_when_a_findings_pr_merges_after_its_marker_was_stripped(
         repo, tmp_path):
     learning_folder = tmp_path / "learning"
