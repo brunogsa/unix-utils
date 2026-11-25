@@ -38,10 +38,16 @@ from pathlib import Path
 
 MERMAID_RE = re.compile(r"```mermaid\n(.*?)\n```", re.DOTALL)
 
-# Group 3 captures an attribute block already trailing the ref
-# (e.g. {width=3in} or {#fig .wide}), so it is kept as-is
-# instead of a second block being appended after it.
-IMAGE_REF_RE = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)(\{[^}]*\})?")
+# The title ("t" in ![a](x.png "t")) is captured apart from
+# the target, since pandoc reads the path without it.
+#
+# The attr group captures an attribute block already trailing
+# the ref (e.g. {width=3in} or {#fig .wide}), so it is kept
+# as-is instead of a second block being appended after it.
+IMAGE_REF_RE = re.compile(
+    r"!\[(?P<alt>[^\]]*)\]"
+    r"\((?P<target>[^)]+?)(?P<title>\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)"
+    r"(?P<attr>\{[^}]*\})?")
 
 # Code pandoc shows verbatim, so image syntax in it embeds
 # nothing.
@@ -101,14 +107,15 @@ def rewrite_image_refs(text, rendered_pngs, src_dir, width_attr):
     #    Leave absolute paths and URLs alone (only rewrite if
     #    the resolved file exists).
     def repl_img(m):
-        alt, target = m.group(1), m.group(2).strip()
-        attr = m.group(3) or width_attr
+        alt, target = m["alt"], m["target"].strip()
+        title = m["title"] or ""
+        attr = m["attr"] or width_attr
         if target.startswith(("http://", "https://", "/")):
             # already absolute or remote: just ensure width attr
-            return f"![{alt}]({target}){attr}"
+            return f"![{alt}]({target}{title}){attr}"
         resolved = (src_dir / target).resolve()
         if resolved.exists():
-            return f"![{alt}]({resolved}){attr}"
+            return f"![{alt}]({resolved}{title}){attr}"
         return m.group(0)  # unknown ref, leave untouched
     return sub_image_refs_outside_code(text=text, repl=repl_img)
 
@@ -199,11 +206,11 @@ def get_image_targets_outside_code(text):
 
     Image syntax inside a fenced code block or an inline code
     span is code, so pandoc embeds nothing for it.
-    Pandoc embeds one media part per distinct path,
-    so a path shown twice counts once.
+    Pandoc embeds one media part per distinct path, titled or
+    not, so a path shown twice counts once.
     """
     text_outside_code = CODE_RE.sub("", text)
-    return {m.group(2).strip() for m in IMAGE_REF_RE.finditer(text_outside_code)}
+    return {m["target"].strip() for m in IMAGE_REF_RE.finditer(text_outside_code)}
 
 
 def verify_media_counts(text, out_docx):

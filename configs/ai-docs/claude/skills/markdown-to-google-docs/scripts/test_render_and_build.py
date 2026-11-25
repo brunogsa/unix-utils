@@ -88,6 +88,10 @@ class RewriteImageRefsTest(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertEqual(self.rewrite(code), code)
 
+    def test_titled_relative_image_resolves_to_absolute_keeping_its_title(self):
+        self.assertEqual(self.rewrite('![Logo](x.png "Marca")\n'),
+                         f'![Logo]({self.src_dir / "x.png"} "Marca"){{width=6in}}\n')
+
 
 # A valid 1x1 PNG, so pandoc embeds a real image instead of
 # falling back to alt text.
@@ -137,6 +141,14 @@ class BuildDocxTest(unittest.TestCase):
             with self.subTest(span=span):
                 self.build(f"Exemplo: {span} no texto.\n")
                 self.assertIn("image refs: 0; embedded media in docx: 0", self.stderr)
+
+    def test_titled_image_alone_embeds_its_image(self):
+        docx = self.build('![Logo](x.png "Marca")\n')
+        self.assertEqual(len(self.embedded_media(docx)), 1)
+
+    def test_same_image_shown_with_and_without_a_title_counts_as_one_embedded_image(self):
+        self.build('![Logo](x.png "Marca")\n\nTexto.\n\n![Logo again](x.png)\n')
+        self.assertIn("image refs: 1; embedded media in docx: 1", self.stderr)
 
     def test_two_different_paths_to_identical_image_bytes_embed_two_images(self):
         (self.dir / "y.png").write_bytes(ONE_PIXEL_PNG)
