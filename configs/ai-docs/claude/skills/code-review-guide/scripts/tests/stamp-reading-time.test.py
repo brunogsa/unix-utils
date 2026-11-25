@@ -40,7 +40,7 @@ def build_guide(layer_1_filler_words, layer_2_filler_words):
     `</details>`.
     """
     return "\n".join([
-        "# Guia de review: PR #2720",
+        "# Guia de review: PR #123",
         "",
         LAYER_1_HEADING,
         "",

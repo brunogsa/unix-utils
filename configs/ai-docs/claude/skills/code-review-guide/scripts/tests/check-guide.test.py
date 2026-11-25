@@ -8,11 +8,11 @@ from pathlib import Path
 SKILL_DIR = Path(__file__).resolve().parent.parent.parent
 SCRIPT = SKILL_DIR / "scripts" / "check-guide.py"
 EXAMPLE_CANDIDATES = [
-    SKILL_DIR / "references" / "example-pr2720.md",
+    SKILL_DIR / "references" / "example-guide.md",
     Path(
         "/private/tmp/claude-503/-Users-brunoagostini-unix-utils/"
         "bf849179-e929-4e61-b454-bad85c11e57a/scratchpad/"
-        "example-pr2720.md"
+        "example-guide.md"
     ),
 ]
 MAX_GUIDE_CHARS = 65536 - 256

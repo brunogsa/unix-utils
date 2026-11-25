@@ -6,7 +6,7 @@ For the writer subagent: the rules the template and the example do not show.
 
 - Read `../assets/guide-template.md` first: the literal skeleton, in output order.
 
-- Read `example-pr2720.md` for tone and density, skipping its YAML frontmatter.
+- Read `example-guide.md` for tone and density, skipping its YAML frontmatter.
 
 - Read the code only at the head commit: `git -C <clone> show <sha>:<path>`, and `<work_dir>/diff.patch` for the diff. Never read the working tree.
   - Take those values from the prompt, and put every scratch file in the scratch directory it names.

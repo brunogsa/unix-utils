@@ -96,7 +96,7 @@ Collect them here, so the writer never fetches anything.
   - A bare key goes to Linear first, then Jira when Linear does not find it.
 
 - Also read the ticket's Linear project, or its Jira epic or parent, the same read-only way.
-  - A ticket often states only the technical task while its project names the business outcome (PR 2720's said "p/ Remessa Antecipada de BKO").
+  - A ticket often states only the technical task while its project names the business outcome (one said only "add the listing endpoint" while its project named the outcome it served).
 
   - Read the project's `summary` field as well as its description. The summary often states the goal most plainly.
 
@@ -138,7 +138,7 @@ Its prompt names these, all by absolute path or literal value:
 
 - `<skill_dir>/references/guide-writing-rules.md`, to read first and follow;
 
-- `<skill_dir>/assets/guide-template.md` and `<skill_dir>/references/example-pr2720.md`;
+- `<skill_dir>/assets/guide-template.md` and `<skill_dir>/references/example-guide.md`;
 
 - `<work_dir>`, `<repo>`, `<number>`, `<sha>`, its 7-character prefix `<short_sha>` and `<merge_base>`;
 
