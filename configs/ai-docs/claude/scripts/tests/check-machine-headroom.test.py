@@ -587,6 +587,14 @@ def test_ranks_macos_ram_by_footprint_and_swap_by_compressed_memory_labelled_so(
     )
 
 
+def test_skips_a_linux_process_whose_vmswap_line_has_no_value_and_still_ranks_the_rest(headroom, tmp_path):
+    write_swap_status_files(tmp_path)
+    (tmp_path / "707").mkdir()
+    (tmp_path / "707" / "status").write_text("Name:\tcron\nVmSwap:\n")
+    machine = system_machine(headroom, Session(headroom), proc_root=str(tmp_path))
+    assert machine.offenders().swap == "java (pid 505) 2048 MB, node (pid 202) 512 MB"
+
+
 def test_says_unavailable_for_ram_and_none_for_cpu_and_swap_when_ps_is_missing_on_linux(headroom, monkeypatch, tmp_path):
     session = Session(headroom)
     monkeypatch.setitem(sys.modules, "psutil", fake_psutil(busy=95.6, memory_mb=(16000, 6000)))
@@ -735,10 +743,16 @@ BAD_ARGUMENTS = [
     (["--wait", "abc"], {}, USAGE_LINE),
     (["--bogus"], {}, USAGE_LINE),
     (["--wait", "5", "extra"], {}, USAGE_LINE),
+    (["--wait", "9" * 5000], {}, USAGE_LINE),
     (
         ["--wait"],
         {"HEADROOM_JITTER_FRACTION": "1.5"},
         'HEADROOM=UNKNOWN reason="HEADROOM_JITTER_FRACTION must be a number from 0 to 1, got 1.5"',
+    ),
+    (
+        [],
+        {"HEADROOM_CPU_SAMPLE_SECONDS": "100000000000000000000"},
+        'HEADROOM=UNKNOWN reason="HEADROOM_CPU_SAMPLE_SECONDS must be at most 3600, got 100000000000000000000"',
     ),
 ]
 
@@ -746,14 +760,55 @@ BAD_ARGUMENTS = [
 @pytest.mark.parametrize(
     ("argv", "env", "expected_line"),
     BAD_ARGUMENTS,
-    ids=["non-numeric budget", "unknown flag", "extra argument", "jitter above 1"],
+    ids=[
+        "non-numeric budget",
+        "unknown flag",
+        "extra argument",
+        "budget of 5000 digits",
+        "jitter above 1",
+        "cpu sample window beyond an hour",
+    ],
 )
-def test_exits_2_with_the_usage_for_a_bad_argument_and_names_a_jitter_fraction_outside_0_to_1(
+def test_exits_2_with_the_usage_for_a_bad_argument_and_names_a_setting_outside_its_range(
     headroom, argv, env, expected_line
 ):
     session = Session(headroom)
     status = session.run(argv, session.fake_machine([reading(headroom)]), env)
     assert (status, session.out, session.clock.sleeps) == (2, [expected_line], [])
+
+
+@pytest.mark.parametrize("argv", [[], ["--wait"]], ids=["one-shot", "wait"])
+@pytest.mark.parametrize(
+    ("failure", "reason"),
+    [
+        (ValueError("boom"), "unexpected ValueError: boom"),
+        (KeyError("missing"), "unexpected KeyError: 'missing'"),
+    ],
+    ids=["ValueError", "KeyError"],
+)
+def test_is_unknown_with_exit_2_and_the_error_on_stderr_when_the_machine_raises_an_unexpected_error(
+    headroom, argv, failure, reason
+):
+    session = Session(headroom)
+    status = session.run(argv, session.fake_machine([failure]))
+    assert (session.out, status, failure.__class__.__name__ in session.err_text) == (
+        [f'HEADROOM=UNKNOWN reason="{reason}"'],
+        2,
+        True,
+    )
+
+
+def test_is_unknown_with_exit_2_and_no_go_block_first_when_the_machine_raises_in_the_middle_of_a_wait(headroom):
+    session = Session(headroom)
+    busy = reading(headroom, cpu_free_pct=4.397)
+    machine = session.fake_machine([busy, ValueError("boom")], quiet_offenders(headroom))
+    status = session.run(["--wait"], machine)
+    cpu_lines = [line for line in session.err_text.splitlines() if line.startswith("CPU ")]
+    assert (session.out, status, len(cpu_lines)) == (
+        ['HEADROOM=UNKNOWN reason="unexpected ValueError: boom"'],
+        2,
+        1,
+    )
 
 
 # --------------------------------------------------------

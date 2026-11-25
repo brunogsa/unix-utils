@@ -28,6 +28,7 @@ import signal
 import subprocess
 import sys
 import time
+import traceback
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, List, Mapping, Optional, Sequence, Tuple
@@ -47,6 +48,8 @@ Settings (environment):
   HEADROOM_MIN_FREE_DISK_MB     free disk floor, MiB (5120)
   HEADROOM_CPU_SAMPLE_SECONDS   CPU sample window (1)
   HEADROOM_JITTER_FRACTION      0 to 1, pins the --wait jitter"""
+MAX_SAMPLE_SECONDS = 3600
+MAX_WAIT_DIGITS = 9
 SAMPLE_SECONDS_NAME = "HEADROOM_CPU_SAMPLE_SECONDS"
 SETTING_DEFAULTS = (
     ("HEADROOM_MIN_FREE_CPU_PCT", "16"),
@@ -139,8 +142,13 @@ def load_settings(env: Mapping[str, str]) -> Settings:
             raise MeasurementError(f"{name} must be a number, got {text}")
         values.append(text)
     settings = Settings(*values)
-    if float(settings.sample_seconds) <= 0:
+    sample_seconds = float(settings.sample_seconds)
+    if sample_seconds <= 0:
         raise MeasurementError(f"{SAMPLE_SECONDS_NAME} must be greater than 0, got {settings.sample_seconds}")
+    if sample_seconds > MAX_SAMPLE_SECONDS:
+        raise MeasurementError(
+            f"{SAMPLE_SECONDS_NAME} must be at most {MAX_SAMPLE_SECONDS}, got {settings.sample_seconds}"
+        )
     return settings
 
 
@@ -211,7 +219,8 @@ def parse_linux_swap_rows(proc_root: str) -> Rows:
         fields = dict(line.split(":", 1) for line in lines if ":" in line)
         if "VmSwap" not in fields or "Name" not in fields:
             continue
-        kilobytes = int(to_number(fields["VmSwap"].split()[0]))
+        swap_tokens = fields["VmSwap"].split()
+        kilobytes = int(to_number(swap_tokens[0])) if swap_tokens else 0
         name = fields["Name"].strip()
         label = f"{name} (pid {status_path.parent.name}) {kilobytes // 1024} MB"
         rows.append((kilobytes, label))
@@ -445,7 +454,7 @@ def parse_invocation(argv: Sequence[str]) -> Optional[int]:
         return None
     if list(argv) == ["--wait"]:
         return DEFAULT_WAIT_SECONDS
-    if len(argv) == 2 and argv[0] == "--wait" and re.fullmatch(r"[0-9]+", argv[1]):
+    if len(argv) == 2 and argv[0] == "--wait" and re.fullmatch(f"[0-9]{{1,{MAX_WAIT_DIGITS}}}", argv[1]):
         return int(argv[1])
     raise UsageError(USAGE)
 
@@ -509,6 +518,18 @@ def run_once(*, settings: Settings, runtime: Runtime) -> int:
 
 
 def run(argv: Sequence[str], env: Mapping[str, str], runtime: Runtime) -> int:
+    # A crash exits 1, which callers read as "busy", so any
+    # unexpected error becomes the UNKNOWN verdict instead.
+    try:
+        return run_checked(argv, env, runtime)
+    except Exception as error:
+        reason = f"unexpected {type(error).__name__}: {error}".replace('"', "'")
+        runtime.out(unknown_check(reason).verdict_line)
+        runtime.err(f"headroom: {traceback.format_exc()}")
+        return 2
+
+
+def run_checked(argv: Sequence[str], env: Mapping[str, str], runtime: Runtime) -> int:
     if list(argv) in (["-h"], ["--help"]):
         runtime.out(HELP)
         return 0
