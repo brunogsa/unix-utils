@@ -503,7 +503,12 @@ def _stage_verdict_line(stage, records, caps, as_of, previous_ship):
         )
         for skill in stage.skills
     }
-    verdict = review_stage_keep_rule.judge_stage(before, after, caps)
+    verdict = review_stage_keep_rule.judge_stage(
+        before,
+        after,
+        stage.shipped_caps or caps,
+        raises=stage.raises,
+    )
     if before_prs < review_stage_keep_rule.MIN_REVIEWED_PRS:
         verdict += f" (before-month PRs: {before_prs})"
     return prefix + verdict
@@ -612,6 +617,10 @@ def render_report(
     (for the first stage, its skills' earliest recorded run).
     When it then holds fewer than 20 reviewed PRs, the verdict
     states how many it held.
+
+    A stage with shipped_caps is judged against those caps, not
+    the current ones, so only a raise that counts (its raises)
+    lifts a cap. Without them, the current caps stand in.
 
     Unlinked runs are counted only, never shown in a PR block
     or a rate; None renders as "unavailable". A record whose

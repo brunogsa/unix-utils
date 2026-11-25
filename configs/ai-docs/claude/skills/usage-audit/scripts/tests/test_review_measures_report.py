@@ -820,5 +820,67 @@ class StageBeforeWindowTest(unittest.TestCase):
         self.assertIn("before-month PRs: 1", self._stage_two_line())
 
 
+class StageCapRaiseTest(unittest.TestCase):
+    SHIP_DATE = "2026-12-01"
+    AS_OF = "2026-12-31T12:00:00Z"
+    TODAYS_CAPS = {
+        "auto-review": {"developer_minutes": 30, "harness_minutes": 90}
+    }
+    SHIPPED_CAPS = {
+        "auto-review": {"developer_minutes": 30, "harness_minutes": 60}
+    }
+
+    def _records(self):
+        ends = ["2026-11-20T12:00:00Z"] + ["2026-12-10T12:00:00Z"] * 20
+        minutes = [40] + [75] * 20
+        return [
+            _record(
+                [_run(harness_minutes=value, ended_at=ended_at)],
+                pr_id=f"pr-{number}",
+                escapes=0,
+                skill_escapes={"auto-review": []},
+            )
+            for number, (ended_at, value) in enumerate(zip(ends, minutes))
+        ]
+
+    def _verdict(self, by_developer):
+        raised = keep_rule.CapRaise(
+            cap=90,
+            measured=70,
+            by_developer=by_developer,
+            own_commit=True,
+            reason="the review reads a larger diff than at launch",
+        )
+        stage = keep_rule.Stage(
+            "one",
+            self.SHIP_DATE,
+            ["auto-review"],
+            shipped_caps=self.SHIPPED_CAPS,
+            raises={"auto-review": {"harness_minutes": raised}},
+        )
+        text = report.render_report(
+            self._records(),
+            self.TODAYS_CAPS,
+            gaps=report.Gaps(stages=[stage], as_of=self.AS_OF),
+        )
+        return next(
+            line for line in text.splitlines() if line.startswith("stage one")
+        )
+
+    def test_should_revert_a_stage_whose_cap_was_raised_by_the_agent_even_though_todays_cap_covers_the_run_when_the_stage_is_judged(self):
+        self.assertTrue(
+            self._verdict(by_developer=False).startswith(
+                "stage one keep verdict: reverted"
+            )
+        )
+
+    def test_should_keep_a_stage_whose_cap_the_developer_raised_by_hand_with_a_reason_when_the_run_is_over_the_cap_the_stage_shipped_with(self):
+        self.assertTrue(
+            self._verdict(by_developer=True).startswith(
+                "stage one keep verdict: kept"
+            )
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

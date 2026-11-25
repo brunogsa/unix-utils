@@ -9,7 +9,9 @@ builds the per-skill windows and calls it; read_stages is the
 one function here that reads a file.
 
 - Stage: name, ship_date (an ISO day or datetime, read as UTC),
-  skills (the review skills the stage changes).
+  skills (the review skills the stage changes), and optionally
+  shipped_caps (the caps as the stage shipped them) and raises
+  ({skill: {field: CapRaise}}, the caps raised since).
 - SkillWindow: escapes and prs (reviewed PRs with a run of the
   skill) in the window, and p90, {capped field: unrounded
   90th-percentile run value}. None for escapes means the
@@ -42,7 +44,11 @@ MIN_REVIEWED_PRS = 20
 # Caps every review skill must declare; the dollar cap is not.
 MANDATORY_CAPS = ("developer_minutes", "harness_minutes")
 
-Stage = namedtuple("Stage", ["name", "ship_date", "skills"])
+Stage = namedtuple(
+    "Stage",
+    ["name", "ship_date", "skills", "shipped_caps", "raises"],
+    defaults=[None, None],
+)
 
 SkillWindow = namedtuple("SkillWindow", ["escapes", "prs", "p90"])
 
@@ -60,16 +66,31 @@ def stages_path(counts_path):
 def read_stages(path):
     """The shipped stages in the file at path, in file order.
 
-    The file is a JSON list of {"name", "ship_date", "skills"}.
+    The file is a JSON list of {"name", "ship_date", "skills"},
+    each with an optional "shipped_caps" (the caps shape) and
+    "raises" ({skill: {field: CapRaise fields}}).
     A missing file means no stage has shipped: an empty list.
     """
     path = Path(path)
     if not path.exists():
         return []
-    return [
-        Stage(entry["name"], entry["ship_date"], entry["skills"])
-        for entry in json.loads(path.read_text())
-    ]
+    return [_read_stage(entry) for entry in json.loads(path.read_text())]
+
+
+def _read_stage(entry):
+    raises = {
+        skill: {
+            field: CapRaise(**raised) for field, raised in fields.items()
+        }
+        for skill, fields in entry.get("raises", {}).items()
+    }
+    return Stage(
+        entry["name"],
+        entry["ship_date"],
+        entry["skills"],
+        shipped_caps=entry.get("shipped_caps"),
+        raises=raises or None,
+    )
 
 
 def _escape_rate_not_higher(before, after):
