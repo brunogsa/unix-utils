@@ -203,6 +203,9 @@ def quality_gate(arg):
                 if not judge_checks_pass(merged):            # 15f · still failing?
                     restore(merged, f"{run_dir}/pre-judge.md")    # 15g · apply test-sdd only; no
                     judge_report = "judge: FAIL (<reason>)"       #       fallback apply of the other lenses
+            if judge_checks_passed_on_either_try:            # 15h · file each **Scout task** line in the
+                for line in scout_task_lines(judge_reply):   #       judge's reply as one [Scout] TaskList entry
+                    task_create(f"[Scout] {line}")
     # ---- 16 · Step 5 - assemble the whole apply list. ----
     apply_list = []
     if plans and merged_or_test_sdd_file_has_test_sdd_findings:
@@ -279,7 +282,7 @@ flowchart TD
   n9c{"9c. REVIEWED equals the stamp, no write pending?"}
   n9d["9d. Full review. The verdict names the cause: commit missing, stamp left<br/>the history, verdict file missing, or the run's goal changed.<br/>Posted findings are never raised again"]:::state
   n9e(["9e. Intent unchanged: print head SHA already reviewed.<br/>Run no leg, post no second guide, and stop"]):::gate
-  n9f["9f. Re-review: write RUN_DIR/rereview.diff<br/>(git log -p --cc --reverse stamp..REVIEWED --not BASE_REF).<br/>Legs review only that diff; findings already raised are not raised again.<br/>A diff with no line starting "diff --" runs no leg, and the stamp still moves"]:::state
+  n9f["9f. Re-review: write RUN_DIR/rereview.diff<br/>(git log -p --cc --reverse stamp..REVIEWED --not BASE_REF).<br/>Legs review only that diff; findings already raised are not raised again.<br/>A diff with no line starting #quot;diff --#quot; runs no leg, and the stamp still moves"]:::state
   n10["10. Run export-open-scouts.py with the session id and<br/>RUN_DIR/open-scouts.md; it prints the pending Scout count"]:::hook
   n10a{"10a. Export exited non-zero?"}
   n10b["10b. Do not dispatch the scout leg;<br/>the report reads scout leg: FAIL (export exited rc)"]
@@ -337,6 +340,9 @@ flowchart TD
     n15a -->|"yes"| n15c --> n15d
     n15d -->|"no"| n15e --> n15f
     n15f -->|"no"| n15g
+    n15h["15h. File each Scout task line in the judge's reply<br/>as one [Scout] TaskList entry"]:::state
+    n15d -->|"yes"| n15h
+    n15f -->|"yes"| n15h
   end
 
   subgraph applylist["16. Step 5 · Assemble the apply list - two groups enter on different terms."]
@@ -437,8 +443,7 @@ flowchart TD
   n14g --> n15
   n15 -->|"no"| n16a
   n15b --> n16a
-  n15d -->|"yes"| n16a
-  n15f -->|"yes"| n16a
+  n15h --> n16a
   n15g --> n16a
   n16e --> n17
   n17 -->|"yes"| n19a
