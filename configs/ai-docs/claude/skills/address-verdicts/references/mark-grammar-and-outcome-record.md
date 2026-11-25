@@ -17,7 +17,7 @@ A legacy mark is still read: a verdict heading tag `[AI!]` or `[AI! <message>]` 
 - Close every marked finding with an outcome in the step that handles it - never leave one waiting for a follow-up.
   - [Why] A finding with no outcome has no final record, and nothing else would ever write one.
 
-- Under `--auto`, the judge answers an `AI?` the same way and never stops to ask the developer.
+- Under each skill's no-prompt flag (`--no-ask`, `--auto-solve`), the judge answers an `AI?` the same way and never stops to ask the developer.
 
 ### What each mark leads to
 
