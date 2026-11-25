@@ -70,7 +70,7 @@ A legacy verdict written with `HIGH`/`MEDIUM`/`LOW` still reads as `Important`/`
 
 A `[QUESTION]` finding is always selected and reported to the human, never dispatched: it names no fix.
 
-A finding with an outcome line and no mark written since is never selected, by any selection (`references/mark-grammar.md`, Runs that produce no outcome). Deleting the outcome line reopens it.
+A finding with an outcome line and no mark written since is never selected, by any selection (`references/mark-grammar.md`, Marks that are not acted on). Deleting the outcome line reopens it.
 
 An auto-review-lens finding also needs a test command, for RED-then-GREEN (§4). Infer it (a `package.json` script, a Makefile target, the repo's CLAUDE.md); ask only when it can't be inferred, bundled into §2's question if one fires.
 
