@@ -32,7 +32,7 @@ The retired flags `--auto-solve` and `--no-ask` stop the run before any work, wi
 | `in src/foo, src/bar` | keep only comments whose `path` matches these files/folders |
 | (omitted) | every candidate comment (see gate below), all authors, all files |
 
-**Ownership** (what `by` matches) is the author of an inline thread's **first comment** (replies never transfer it), of a top-level comment, or of a review for its summary body. Rationale: `references/reply-patterns.md`.
+**Ownership** (what `by` matches) is the author of an inline thread's **first comment** (replies never transfer it), of a top-level comment, or of a review for its summary body. Rationale: `references/by-filter-ownership.md`.
 
 **Self-AI gate (always applied, not a passed filter):** an item is a candidate only if it is unresolved or resolved with no reply of this skill's in it, not already answered, and not pr-review's guide comment. A comment's own `AI!:`/`AI?:`/`AI:` start marks nothing: its finding is unmarked and keeps the comment's text.
 
@@ -274,13 +274,13 @@ It runs once, with and without `--auto`. It never loops: no second verification 
 
 After all `apply` clusters are committed, run a single `git push origin <CUR_BRANCH>` (the branch name written literally) - no confirmation prompt. The "marks are in" message (or `--auto`) covered the push.
 
-If the push is rejected or fails (remote moved), abort and surface it - the commits and records stand, and step 9 posts no reply. Step 10 names the push outcome, and every reply stays pending (`references/reply-patterns.md`, "Pending replies"). Never auto-rebase: the user resolves the divergence manually, then only the push is re-attempted, skipping step 7.
+If the push is rejected or fails (remote moved), abort and surface it - the commits and records stand, and step 9 posts no reply. Step 10 names the push outcome, and every reply stays pending (`references/reply-posting-and-pending.md`, "Pending replies"). Never auto-rebase: the user resolves the divergence manually, then only the push is re-attempted, skipping step 7.
 
 ## Step 9: Post replies (main)
 
-Before the first reply, load [`references/reply-patterns.md`](references/reply-patterns.md) - step 6's subagent read never reached main - and reload it if a compaction dropped it.
+Before the first reply, load [`references/reply-patterns.md`](references/reply-patterns.md) for the templates and [`references/reply-posting-and-pending.md`](references/reply-posting-and-pending.md) for the loop and API calls - step 6's subagent read never reached main - and reload them if a compaction dropped them.
 
-Replies post after step 8's last push, with no prompt under `--auto` too, and resolve no thread. Each carries a trace naming the outcome kind and the comment it answers, and a finding the developer left unmarked gets none. Posting failures, held replies and the pending replies a later run posts: `references/reply-patterns.md`, "Traces" and "Pending replies".
+Replies post after step 8's last push, with no prompt under `--auto` too, and resolve no thread. Each carries a trace naming the outcome kind and the comment it answers, and a finding the developer left unmarked gets none. Posting failures, held replies and the pending replies a later run posts: `references/reply-posting-and-pending.md`, "Traces" and "Pending replies".
 
 ### 9b. Optional refactor + auto-review tails (main, when step 1d's toggle is on)
 

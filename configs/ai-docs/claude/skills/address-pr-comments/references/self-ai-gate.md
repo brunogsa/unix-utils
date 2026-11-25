@@ -9,7 +9,7 @@ A candidate item - inline thread, top-level comment, or review-summary body - pr
 - **Not resolved, or resolved with no reply of this skill's.** An inline thread passes when `isResolved == false`, or when it is resolved and no comment holds this skill's reply signature.
   - That signature is `_via Claude Code (`address-pr-comments`)_`, from `reply-patterns.md`, or its `--auto` form from `auto-solve-judge.md`.
 
-  - A traced reply of this skill's is a comment holding a line `Trace: <KIND> - re: <comment url>` (`reply-patterns.md` "Traces"), and it counts as the signature too.
+  - A traced reply of this skill's is a comment holding a line `Trace: <KIND> - re: <comment url>` (`reply-posting-and-pending.md` "Traces"), and it counts as the signature too.
     - Why: a dictated reply is unsigned but still traced, and the trace is what a later run reads.
 
   - Why: a reviewer, or the user, may resolve a thread before the skill addressed its note, and only the skill's own signed reply proves a resolved thread was handled.
@@ -26,7 +26,7 @@ A candidate item - inline thread, top-level comment, or review-summary body - pr
 
   - Opened by `ME`: answered once `ME` replied to someone else's reply, or once the latest comment is this skill's traced reply.
 
-  - Top-level comment or review summary: a later issue comment by `ME` (`created_at`) holding step 9's reply prefix from `reply-patterns.md`.
+  - Top-level comment or review summary: a later issue comment by `ME` (`created_at`) holding step 9's reply prefix from `reply-posting-and-pending.md`.
 
   - That prefix is `re: <that comment's html_url> - `, including the trailing ` - `.
     - Why: the delimiter keeps `re: ...#issuecomment-12` from matching a reply to `#issuecomment-123`.

@@ -147,7 +147,7 @@ Read `<run>/items.json`, `<run>/candidates.json` and `<run>/judge-rulings.json`.
 
 ## Replies and report (main)
 
-Step 9 posts one reply per `none` thread, with the inline GraphQL call from `reply-patterns.md`, following its rule for answer replies:
+Step 9 posts one reply per `none` thread, with the inline GraphQL call from `reply-posting-and-pending.md`, following `reply-patterns.md`'s rule for answer replies:
 
 ```
 <the ruling's text>
@@ -160,7 +160,7 @@ _via Claude Code (`address-pr-comments --auto`, juiz automático)_
 
 Render each evidence entry as `reply-patterns.md` says: a `path:line` becomes a permalink to the PR head commit, a SHA a commit URL, a URL stays.
 
-The trace follows `reply-patterns.md` "Traces": `INVALID` for a `none` ruling with an `Incorreto` case, `SKIPPED` for every other `none`.
+The trace follows `reply-posting-and-pending.md` "Traces": `INVALID` for a `none` ruling with an `Incorreto` case, `SKIPPED` for every other `none`.
 
 Step 9 posts one reply per judge `AI?` thread the same way: `@<ME> <the ruling's text>`, then the signature. `<ME>` is the real login resolved in step 2. The thread stays open, awaiting the user.
 

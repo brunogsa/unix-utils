@@ -46,7 +46,7 @@ Read `~/.claude/skills/address-pr-comments/references/self-ai-gate.md` and apply
 
 ## 3e. Apply user filters
 
-`by <logins>` matches **ownership**, not participation; the unit differs by source (table: `../SKILL.md#usage`). Inline `by` jq pattern: `references/reply-patterns.md`.
+`by <logins>` matches **ownership**, not participation; the unit differs by source (table: `../SKILL.md#usage`). Inline `by` jq pattern: `references/by-filter-ownership.md`.
 
 - **inline threads** - keep the thread iff `comments[0].author.login ∈ {logins}`. When kept, **include all comments in the thread**.
 
