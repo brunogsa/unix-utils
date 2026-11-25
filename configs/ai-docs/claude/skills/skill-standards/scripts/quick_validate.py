@@ -54,6 +54,7 @@ def _load_frontmatter(skill_path):
 
 def _check_keys(frontmatter):
     """Return an error message, or None when keys are valid"""
+
     # Check for unexpected properties (excluding nested keys
     # under metadata)
     unexpected_keys = set(frontmatter.keys()) - ALLOWED_PROPERTIES
