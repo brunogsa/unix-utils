@@ -1032,5 +1032,29 @@ class StageCapRaiseTest(unittest.TestCase):
         )
 
 
+class StageWithoutAsOfTest(unittest.TestCase):
+    def test_should_print_not_judged_yet_for_a_stage_when_the_report_has_no_read_time(self):
+        stage = keep_rule.Stage("one", CHANGE_DATE, ["auto-review"])
+
+        text = report.render_report(
+            [_clean_record(RUN_END, "pr-1")],
+            {"auto-review": STAGE_SKILL_CAPS},
+            gaps=report.Gaps(stages=[stage]),
+        )
+
+        self.assertIn("stage one keep verdict: not judged yet", text)
+
+
+class SkillWindowMissingMeasureTest(unittest.TestCase):
+    def test_should_leave_a_capped_measure_out_of_the_windows_90th_percentiles_when_no_run_in_the_window_has_a_value_for_it(self):
+        run = _run()._replace(harness_minutes=None)
+        records = [_record([run], pr_id="pr-1")]
+
+        window = report._skill_window("auto-review", records, lambda end: True)
+
+        self.assertNotIn("harness_minutes", window.p90)
+        self.assertIn("developer_minutes", window.p90)
+
+
 if __name__ == "__main__":
     unittest.main()
