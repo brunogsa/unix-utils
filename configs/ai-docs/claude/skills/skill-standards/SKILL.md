@@ -192,6 +192,17 @@ This specializes the two rules above for any skill: examples are what moves, so 
 - [Instruction] Never restate a rule the global CLAUDE.md already owns - TaskList seeding for step-shaped skills, the dispatch-line render format.
   - [Why] A restated rule drifts from its source on the next edit, leaving two versions and no way to tell which one binds.
 
+## Shared names and modes
+
+- [Instruction] Give the same behavior the same name in every skill - flag, marker, step - per the global CLAUDE.md's "Search before creating" and "Centralize repeated artifacts".
+  - [Why] One name per behavior keeps skills searchable and composable, while a second name for it splits every grep and caller.
+
+- [Instruction] Give a skill an `--auto` mode unless it never asks the human anything and never makes a judgment call, since then it has nothing for `--auto` to answer.
+  - [Why] `--auto` lets a skill caller or an unattended run proceed without stalling on a human.
+
+- [Instruction] Give `--auto` the meaning in [`address-verdicts/SKILL.md`](../address-verdicts/SKILL.md): defaults for setup questions, an error naming any question without one, an AI judge for the rest.
+  - [Why] One meaning lets a caller pass `--auto` to any skill without learning a per-skill variant.
+
 ## When a skill underperforms
 
 - [Instruction] Rewrite a rushed step's completion criterion to be checkable by a third party and exhaustive over every item it covers, before adding any process.
