@@ -36,6 +36,8 @@ Under `--auto-solve`, a comment a review run raised wrong gets an `INVALID` reco
 
 `AI!: <msg>` is a command and `AI?: <msg>` is a question; a bare legacy `AI:` is an alias of `AI!`.
 
+The mark forms, what each leads to, and the outcome record every address skill writes: `../address-verdicts/references/mark-grammar-and-outcome-record.md`.
+
 A resolved thread still counts because a reviewer, or you, may resolve it before the skill addressed its note, and only the skill's own signed reply proves it was handled. The skill still never resolves or reopens a thread.
 
 Humans read the marker as a note to your AI, and untriaged comments never get a reply. Full rule: `references/self-ai-gate.md`.

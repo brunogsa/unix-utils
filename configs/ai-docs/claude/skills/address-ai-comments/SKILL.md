@@ -20,6 +20,8 @@ Also triggers on natural phrasing: "raise/gather/check/find/see the AI? / AI! co
 - `AI!` - an action. Do it yourself; no back-and-forth needed unless the action itself turns out ambiguous once you read it.
 - `AI?` - a question. Answer it in chat, never by writing the answer back into the file.
 
+The mark forms, what each leads to, and the outcome record every address skill writes: `../address-verdicts/references/mark-grammar-and-outcome-record.md`.
+
 `TODO`/`XXX` comments are a different, unrelated convention - don't sweep them into this flow, even when they sit next to an `AI?`/`AI!` marker.
 
 Skip every `verdict_*.md` file, even inside a named folder: an `[AI!]` tag in a verdict heading selects a finding for `/address-verdicts`, which owns applying it.

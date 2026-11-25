@@ -176,6 +176,8 @@ Write all of that lens's outcomes in place, next to each finding - never held ba
   - `SKIPPED (<reason>)` - why not applied; final - no later run selects it until the human deletes the line.
   - `INVALID (<why>)` - the agent judged the finding wrong, with its evidence directly below; held out of every later run exactly like `SKIPPED`, so no later run writes a second one.
 
+The mark forms (`AI!`, `AI`, `AI?`), the outcome each leads to and its decider, and the outcome record written per finding: [`references/mark-grammar-and-outcome-record.md`](references/mark-grammar-and-outcome-record.md).
+
 **An `[AI!]` tag is the human's selection mark, in the same slot `[Done]` takes.**
 
 - Applied: replace `[AI!]` with `[Done]` (`### 3. [Done][Recommended][refactor] ...`), never stack both.
