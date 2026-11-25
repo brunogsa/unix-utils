@@ -42,7 +42,8 @@ Each code-file marker becomes one finding in a verdict file, and the marker leav
 
 Before reading new markers, check what an earlier run left behind and finish it, in this order:
 
-1. Apply commit exists, queue record missing (no line in the learning queue carries the finding's `finding_id`): append the record with `append-learning-record.py`, then strip the marker. Make no new commit for the change.
+1. Apply commit exists, queue record missing: append the record with `append-learning-record.py`, then strip the marker. Make no new commit for the change.
+   - The record is missing when no line in the learning queue carries the finding's `finding_id`.
 
 2. Queue record exists, strip uncommitted: strip if still needed, and commit the removals as the run's first commit.
 
