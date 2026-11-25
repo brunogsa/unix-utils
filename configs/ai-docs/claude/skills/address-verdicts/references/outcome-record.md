@@ -48,6 +48,9 @@ Each address skill builds one self-contained record per finding once the finding
 - Never append a second record, or re-handle the finding, for a finding that already has an outcome line, even after the store deleted its day file.
   - [Why] The outcome line is the proof the finding was handled, and a deleted day file does not undo that.
 
+- Except the one missing record for a finding whose code-file marker is still in its file: write that record once, strip the marker, and apply nothing.
+  - [Why] A marker still in its file means the first append failed, so only the record is missing.
+
 ## Severity
 
 - When a `[Important] AI!: ...` style severity rides in the mark, the record carries that severity with source `developer`, and keeps the reviewer's own severity beside it.
