@@ -12,7 +12,7 @@ Purpose: assemble everything Wave 2 will need on disk, so it runs from pre-built
 
 **Wave 2 reads the context listed in `references/common-preamble.md#Context you have`** - ensure Wave 1 produces all of it on disk. Commit messages are fetched in both modes; only `{pr_context}` differs:
 
-- github: PR title + body + optional issue-tracker snippet (Jira or Linear, extracted from the title and body or from the explicit Issue ref).
+- github: PR title + body + optional issue-tracker snippet (Jira or Linear, extracted from the title and body).
 - local: the resolved spec and plan (if present).
 
 ## github mode
@@ -45,7 +45,7 @@ bash ~/.claude/skills/code-review-pipeline/scripts/extract-skipped-files.sh \
 # Intent context: one shared step saves every intent source as a .md file
 # under "$work_dir/intent/". The caller writes "$work_dir/intent-manifest.json"
 # with pr {title, body, branch}, tickets [[tracker, KEY]] (from
-# extract-issue-refs.py --known-prefixes-only over the PR title and body, or the explicit Issue ref
+# extract-issue-refs.py --known-prefixes-only over the PR title and body
 # from the input header) and parents [{title, body, tickets}] for each stack
 # parent. A harness failure stops the run: no `|| true`. Exit 4 is not one,
 # see below.

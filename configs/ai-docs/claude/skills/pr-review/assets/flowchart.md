@@ -11,7 +11,7 @@ The review engine's own legs are collapsed into the quality-gate node; they live
 Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
 
 ```python
-def pr_review(pr_url, issue_ref=None):                        # 1
+def pr_review(pr_url):                                         # 1
     # 2 · wave0-github-guards.md, before anything starts
     if pr_state(pr_url) in ("CLOSED", "MERGED"):
         return "abort: PR <state>"                             # 2a

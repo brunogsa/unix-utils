@@ -40,7 +40,6 @@ It also needs the pipeline's reads - diff, rubrics, standards - kept out of its 
 
 - `Mode`: `github` or `local`
 - `PR URL` (github only)
-- `Issue ref` (github, optional): a Jira or Linear URL or key; replaces automatic extraction.
 - `Base ref` (local only; a branch name, commit SHA, or `HEAD~N` - defaults to the repo's detected default branch)
 - `Language`: `Portuguese (Brazil)` (github) or `English` (local)
 - `Session id` (optional): the calling main session's id; Wave 1's metrics run passes it as `--session-id`, and absent means run without it.

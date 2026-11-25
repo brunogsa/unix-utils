@@ -30,7 +30,7 @@ The phases are each §3 leg with its own end, §4.1, §4.2, and §6 with each `/
 ## Usage
 
 ```
-/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--issue <ref>] [--intent-dir <dir>] [--runs <n>] [--auto] [--report-only]
+/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--intent-dir <dir>] [--runs <n>] [--auto] [--report-only]
 ```
 
 - `spec` / `plan` - paths in either order, recognised by their `spec_`/`plan_` filename prefix. Omit either to discover it in CWD.
@@ -40,7 +40,7 @@ The phases are each §3 leg with its own end, §4.1, §4.2, and §6 with each `/
 
 - `--base-ref <ref>` - review from this ref instead of `origin/HEAD` (branch, tag, or SHA).
 
-- `--issue <ref>`, `--intent-dir <dir>` and `--runs <n>` - their rules, and the rule for any flag this list does not name, are in [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Extra flags"; read it first.
+- `--intent-dir <dir>` and `--runs <n>` - their rules, and the rule for any flag this list does not name, are in [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Extra flags"; read it first.
 
 - `--auto` - never prompt: §1 takes its default (auto-solve) unless `--report-only` answers it, and every other question takes its default or stops with an error naming it.
   - Auto-solve means a judge rules each `refactor`, `auto-review`, `metrics` and `scout` finding Fix or Skip, and every Fix applies.
@@ -97,7 +97,7 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 
 - `agent(subAgent=code-reviewer, title=Refactor-lens review)` - invokes and executes the `refactor` skill with `<BASE_REF>` as its `--base-ref`.
 
-- `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the `--issue` ref when given, the intent sources' text, and `<SESSION_ID>` pushed in.
+- `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the intent sources' text, and `<SESSION_ID>` pushed in.
   - Spawn it N times per "Run count by tier", once the rating has set N, each run its own agent.
   - Only the first run gathers Wave 1's repo-wide checks; later runs reuse its output files.
 

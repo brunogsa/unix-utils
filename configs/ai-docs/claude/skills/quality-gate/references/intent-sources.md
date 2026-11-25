@@ -14,7 +14,7 @@ The sources are the spec, the plan entry covering this PR, the PR title, the des
 - With `--intent-dir <dir>`, read the `.md` files in that dir as the ticket and intent sources, except `broken-refs.md`, and fetch nothing: skip the extraction and the fetch table below.
   - Why: a second fetch doubles tracker calls, and its failure could disagree with the first; the dir's fetch already ran and settled its own failures.
 
-- Without it, extract the ticket the way the `auto-review` leg extracts issue references, or take the `--issue` ref when given.
+- Without it, extract the ticket the way the `auto-review` leg extracts issue references.
 
 - With no open PR, the title, description and stack position do not exist; read the rest.
 

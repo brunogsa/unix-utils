@@ -1,11 +1,8 @@
 # Run count and extra flags
 
-Read this when `--issue`, `--intent-dir` or `--runs` is passed, when a flag is not one `SKILL.md`'s Usage list names, and every run before §3 dispatches, to rate the tier and set N.
+Read this when `--intent-dir` or `--runs` is passed, when a flag is not one `SKILL.md`'s Usage list names, and every run before §3 dispatches, to rate the tier and set N.
 
 ## Extra flags
-
-- `--issue <ref>` - a Jira or Linear URL or key, forwarded to every `auto-review` leg run as the pipeline's `Issue ref` input, replacing the automatic extraction of issue references.
-  - Why: a caller whose PR text lacks the issue link, such as `/pr-review --issue`, points the review at the right issue.
 
 - `--intent-dir <dir>` - a directory of intent files an earlier fetch already wrote, such as `/pr-review`'s `<work dir>/intent`; `references/intent-sources.md` §1 reads its `.md` files and fetches nothing.
   - Why: a second fetch doubles tracker calls, and its failure could disagree with the first.
