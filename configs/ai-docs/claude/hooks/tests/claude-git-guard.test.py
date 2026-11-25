@@ -602,6 +602,12 @@ def test_blocks_a_prefixed_git_and_prints_the_allowed_forms(repo):
     assert "Allowed forms:" in result.stderr
 
 
+def test_block_message_for_cd_before_the_chain_names_git_C_as_the_way_to_target_another_directory(repo):
+    result = run_hook(f"cd {repo} && git add notes.txt && {COMMIT}", repo)
+    assert_blocked(result)
+    assert "git -C <dir>" in result.stderr, result.stderr
+
+
 def test_blocks_restore_of_the_repository_root_by_absolute_path(repo):
     assert_blocked(run_hook(f"git restore {repo}", repo))
 

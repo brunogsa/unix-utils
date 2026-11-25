@@ -84,10 +84,14 @@ FORMS = {
                  "git worktree list [--porcelain]  |  remove <path>  |  unlock <path>  |  prune [-n|--dry-run] [-v]"],
 }
 
+# Every form above also runs in another directory through -C;
+# a cd before git is blocked, so the message must name the way.
+OTHER_DIRECTORY_FORM = "git -C <dir> <any form above>   (for another directory; never cd <dir> && git ...)"
+
 
 def block(rule, subcommand: str | None = "commit"):
     forms = FORMS.get(subcommand, []) if subcommand else []
-    allowed = ["Allowed forms:", *(f"  {form}" for form in forms)] if forms else []
+    allowed = ["Allowed forms:", *(f"  {form}" for form in forms), f"  {OTHER_DIRECTORY_FORM}"] if forms else []
     lines = [f"git guard: {rule}.", *allowed, FOOTER]
     print("\n".join(lines), file=sys.stderr)
     sys.exit(2)
