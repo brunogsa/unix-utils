@@ -2,6 +2,8 @@
 
 Step 3d of the fetch in `fetch-cluster-propose.md`: always applied, before user filters.
 
+## Checks a candidate item must pass
+
 A candidate item - inline thread, top-level comment, or review-summary body - proceeds only if ALL hold:
 
 - **Not resolved, or resolved with no reply of this skill's.** An inline thread passes when `isResolved == false`, or when it is resolved and no comment holds this skill's reply signature.
@@ -34,6 +36,8 @@ A candidate item - inline thread, top-level comment, or review-summary body - pr
 
 - **Not pr-review's guide comment.** A top-level comment whose body opens with `<details>` then `<summary><strong>Guia de review</strong>` is the guide `code-review-guide` posts, and it makes no finding.
   - Why: it is a reading aid for reviewers, not a request to the developer, and its posting script wraps every guide this way.
+
+## Own AI marks and dropped items
 
 A comment's own `AI!:`, `AI?:` or `AI:` start marks nothing: its finding is unmarked and keeps the comment's full text. Only the developer's mark in the verdict file counts (`../../address-verdicts/references/mark-grammar.md`).
 
