@@ -56,14 +56,15 @@ __all__ = [
 @dataclass(frozen=True)
 class _Measured:
     """A language's coverage and the tool that produced it,
-    with the repo tool's own error line when its tests went
-    red."""
+    with the repo tool's own error line, and the workspace its
+    failing run started from, when its tests went red."""
 
     result: CoverageResult
     exit_class: Optional[str]
     source: dict
     side_pr_candidate: Optional[str]
     error_line: Optional[str] = None
+    workspace: Optional[str] = None
 
 
 @dataclass(eq=False)
@@ -156,7 +157,9 @@ class CoverageRun:
         except RepoToolFailure as failure:
             self._keep_only_killed_once_started(failure.exit_class)
             if failure.exit_class in RED_BUILD_EXIT_CLASSES:
-                return _Measured(RED_BUILD, failure.exit_class, source, None, failure.error_line)
+                return _Measured(
+                    RED_BUILD, failure.exit_class, source, None, failure.error_line, failure.workspace,
+                )
             self.mutation_opt_out_reason = MUTATION_OPT_OUT_REASONS.get(failure.exit_class)
             reason = FALL_THROUGH_REASONS[failure.exit_class]
             return self._measure_globally(language, f"repo {tool} {reason}", tree, failure.exit_class)
@@ -251,6 +254,8 @@ def _source_entry(language, measured):
     }
     if measured.error_line is not None:
         entry["error"] = measured.error_line
+    if measured.workspace is not None:
+        entry["workspace"] = measured.workspace
     return entry
 
 

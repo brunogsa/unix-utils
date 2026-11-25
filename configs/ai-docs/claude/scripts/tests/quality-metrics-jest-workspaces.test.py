@@ -14,6 +14,7 @@ from quality_metrics_support import (
     SCRIPTS_DIR,
     coverage_records_of,
     coverage_run_for,
+    generous_policy,
     git,
     head_of,
     install_global_collector,
@@ -116,6 +117,52 @@ class TestWorkspaceConfig:
 
         assert [record["value"] for record in records] == [92]
         assert sorted(path.name for path in (repo / "pkg").iterdir()) == ["jest.config.js", "src", "test"]
+
+
+# A monorepo whose `serverless` workspace has its own jest
+# config beside the `lib` workspace's.
+TWO_WORKSPACE_FILES = {
+    "jest.config.json": ROOT_BASE_CONFIG,
+    "lib/jest.config.js": WORKSPACE_CONFIG,
+    "lib/src/pricing.js": "module.exports = { price: () => 1 };\n",
+    "serverless/jest.config.js": WORKSPACE_CONFIG,
+    "serverless/src/handler.js": "module.exports = { handle: () => 1 };\n",
+    "serverless/test/handler.test.js": "require('../src/handler');\n",
+}
+
+# Answers --showConfig and lists the workspace's spec, then
+# fails the coverage run on an assertion, in jest's words.
+JEST_FAILED_ASSERTION_STUB = """#!/bin/bash
+if [[ " $* " == *" --showConfig "* ]]; then
+  printf '{"configs":[{"testPathIgnorePatterns":["/node_modules/"]}],"globalConfig":{}}\\n'
+  exit 0
+fi
+if [[ " $* " == *" --listTests "* ]]; then
+  echo "$PWD/test/handler.test.js"
+  exit 0
+fi
+echo "FAIL test/handler.test.js" >&2
+echo "  ● handler › publishes the order to SQS" >&2
+echo "" >&2
+echo "    expect(received).toBe(expected) // Object.is equality" >&2
+echo "Tests:       1 failed, 4 passed, 5 total" >&2
+exit 1
+"""
+
+
+class TestRedBuildWorkspace:
+    def test_should_name_the_workspace_whose_tests_failed_in_the_coverage_source(self, tmp_path, monkeypatch):
+        repo = make_repo(tmp_path, TWO_WORKSPACE_FILES)
+        install_stub_tool(tmp_path, monkeypatch, "jest", JEST_FAILED_ASSERTION_STUB)
+        coverage_run = coverage_run_for(
+            repo, tmp_path, policy=generous_policy(), changed_files={"serverless/src/handler.js": "js"}
+        )
+        target = Target(repo / "serverless/src/handler.js", "js", None, repo_path="serverless/src/handler.js")
+
+        coverage_records_of(tmp_path, target, coverage_run)
+
+        (source,) = coverage_run.sources
+        assert (source["exit_class"], source.get("workspace")) == ("failed_tests", "serverless")
 
 
 # Answers --showConfig with the repo config's own ignore list;

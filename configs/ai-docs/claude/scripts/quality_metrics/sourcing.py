@@ -170,13 +170,16 @@ GLOBAL_TOOLS = {
 
 class RepoToolFailure(ToolError):
     """A repo tool gave no measurement; `exit_class` says
-    why, and `error_line` quotes the tool's own error when one
-    was found."""
+    why, `error_line` quotes the tool's own error when one
+    was found, and `workspace` names the repo-relative directory
+    the failing run started from when the tool runs per
+    workspace."""
 
-    def __init__(self, exit_class, detail, error_line=None):
+    def __init__(self, exit_class, detail, error_line=None, workspace=None):
         super().__init__(f"{exit_class}: {detail}")
         self.exit_class = exit_class
         self.error_line = error_line
+        self.workspace = workspace
 
 
 class NoGlobalToolError(ToolError):
@@ -503,6 +506,7 @@ class _WorkspaceJest:
     shares."""
 
     repo: str
+    workspace: str
     run_dir: Path
     env: dict
     config_flags: list
@@ -563,6 +567,7 @@ def _run_unit_specs(workspace_jest, changed_paths, report_dir):
         raise RepoToolFailure(
             exit_class, f"jest exited {result.returncode}: {result.stderr.strip()}",
             error_line=first_jest_error_line(result.stdout + result.stderr),
+            workspace=workspace_jest.workspace,
         )
     return {"exit_class": exit_class, "hits_by_file": _lcov_hits(workspace_jest, report_dir)}
 
@@ -647,7 +652,9 @@ def _run_jest_in_workspace(repo, workspace, timeout_seconds, base_ref, changed_p
     run_dir = Path(repo) / workspace
     with tempfile.TemporaryDirectory() as report_dir, \
             _workspace_config_flags(repo, workspace, base_ref) as config_flags:
-        workspace_jest = _WorkspaceJest(repo, run_dir, jest_env(repo, run_dir), config_flags, timeout_seconds)
+        workspace_jest = _WorkspaceJest(
+            repo, workspace, run_dir, jest_env(repo, run_dir), config_flags, timeout_seconds,
+        )
         unit_run = _run_unit_specs(workspace_jest, changed_paths, report_dir)
         e2e_run = _run_related_e2e_specs(workspace_jest, changed_paths)
     hits_by_file = summed_hits(unit_run["hits_by_file"], e2e_run["hits_by_file"])

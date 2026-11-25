@@ -330,7 +330,7 @@ def test_should_classify_a_non_zero_test_run_reporting_failed_tests_as_a_red_bui
     assert coverage_run.sources == [{
         "metric": "coverage", "language": "js",
         "source": {"kind": "repo", "tool": "jest"},
-        "exit_class": "failed_tests", "side_pr_candidate": None,
+        "exit_class": "failed_tests", "side_pr_candidate": None, "workspace": ".",
     }]
     assert [(record["metric"], record["value"], record["pessimistic"]) for record in records] == [
         ("coverage", 0, True)
