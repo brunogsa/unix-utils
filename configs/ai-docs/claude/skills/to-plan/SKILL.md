@@ -121,12 +121,13 @@ Run the deterministic gates first with `~/.claude/skills/spec-driven-development
 
 A runner exit of 1 is a finding to fix. **Exit 2, or a `FAIL exit=2` line, means a gate could not run** - report it to the user, never route it to `plan-editor`, and never count the plan as gated.
 
-Then dispatch `agent(subAgent=plan-reviewer, effort=xhigh, title=Fresh-eyes review of plan)` in the background, pointed at the plan file alone (plus the spec path when one exists).
+Then dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan)` in the background, pointed at the plan file alone (plus the spec path when one exists).
 
 Its qualitative leg runs only when `qualitative_pass` is true, read back from `<scratchpad>/sdd_<session_id>.json`; its fail-closed judged checks run regardless.
 
 Decide each finding yourself and dispatch `plan-editor` with the ones you accept.
-After the last `plan-editor` batch and its gate re-run, run `diff -u <copy> <plan>` and dispatch `agent(subAgent=plan-reviewer, effort=xhigh, title=Fresh-eyes review of plan edits)` in the background, pointed at that diff and the plan path. It judges only the changed lines, plus enough context to read them.
+
+After the last `plan-editor` batch and its gate re-run, run `diff -u <copy> <plan>` and dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan edits)` in the background, pointed at that diff and the plan path. It judges only the changed lines, plus enough context to read them.
 
 Decide each of that review's findings yourself, the same way, and dispatch one last `plan-editor` batch with the ones you accept. No review follows that batch, so there is no loop.
 

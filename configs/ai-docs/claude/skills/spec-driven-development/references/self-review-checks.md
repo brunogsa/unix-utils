@@ -26,7 +26,7 @@ Why never `spec-reviewer` over a plan: a plan raises questions a spec never does
 
 - Members: the qualitative pass, the semantic half of "every AC has a test", "how would this break?", and the two toggled checks.
 - Toggled checks: read `references/self-review-toggle-checks.md` only when that toggle is on.
-- Dispatch each at `effort=xhigh`, matching its pin - `max` buys latency, not accuracy.
+- Dispatch each at `effort=high`, matching its pin - `xhigh` and `max` buy latency, not accuracy.
 
 Run the deterministic bucket first, to exhaustion under SKILL.md's recovery loop, then the judged one.
 

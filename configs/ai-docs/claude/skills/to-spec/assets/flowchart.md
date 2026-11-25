@@ -67,7 +67,7 @@ def to_spec():
             #      never route it to spec-editor, never count the spec as gated
             return
 
-    # 10 · Dispatch spec-reviewer, effort xhigh, in the background.
+    # 10 · Dispatch spec-reviewer, effort high, in the background.
     #      Always: how would this break?
     #      Only when qualitative_pass is true: the qualitative checklist
     findings = dispatch_spec_reviewer()
@@ -78,7 +78,7 @@ def to_spec():
     apply_accepted_findings(findings)
 
     # 12 · diff -u the scratchpad copy against the spec, dispatch
-    #      spec-reviewer, effort xhigh, in the background, over that diff only
+    #      spec-reviewer, effort high, in the background, over that diff only
     post_apply_findings = dispatch_post_apply_review()
 
     # 13 · Decide each post-apply finding yourself, dispatch one last
@@ -115,9 +115,9 @@ flowchart TD
   n9{"9. Runner exit code?"}
   n9a["9a. Exit 1 - a finding: fix each miss through spec-editor"]:::dispatch
   n9b(["9b. Exit 2 - a gate could not run. Report it to the user,<br/>never route it to spec-editor, never count the spec as gated"])
-  n10["10. Dispatch spec-reviewer, effort xhigh, in the background.<br/>Always: how would this break?<br/>Only when qualitative_pass is true: the qualitative checklist"]:::dispatch
+  n10["10. Dispatch spec-reviewer, effort high, in the background.<br/>Always: how would this break?<br/>Only when qualitative_pass is true: the qualitative checklist"]:::dispatch
   n11["11. Decide each finding yourself, dispatch spec-editor<br/>with the accepted ones, re-run the gates after each batch.<br/>The full review runs once per spec, never twice"]:::dispatch
-  n12["12. diff -u the scratchpad copy against the spec, dispatch<br/>spec-reviewer, effort xhigh, in the background, over that diff only"]:::dispatch
+  n12["12. diff -u the scratchpad copy against the spec, dispatch<br/>spec-reviewer, effort high, in the background, over that diff only"]:::dispatch
   n13["13. Decide each post-apply finding yourself, dispatch one last<br/>spec-editor batch with the accepted ones, re-run the gates.<br/>No review follows this batch, so there is no loop"]:::dispatch
   n14["14. Report every finding in one block, applied or skipped<br/>with the reason, naming any check skipped by toggle,<br/>and saying no review read the last batch's edits"]
   n15(["15. Step 6 · Give the spec path and offer brainstorm-how.<br/>Do not run it in this session"]):::done

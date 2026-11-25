@@ -108,13 +108,14 @@ Run the deterministic gates first with `~/.claude/skills/spec-driven-development
 
 A runner exit of 1 is a finding to fix. **Exit 2, or a `FAIL exit=2` line, means a gate could not run** - report it to the user, never route it to `spec-editor`, and never count the spec as gated.
 
-Then dispatch `agent(subAgent=spec-reviewer, effort=xhigh, title=Fresh-eyes review of spec)` in the background, pointed at the spec file alone, with two jobs:
+Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background, pointed at the spec file alone, with two jobs:
 
 - **Always - "How would this break?"**: every boundary and failure-category row instantiated or opted out, and every AC carrying a surfaced failure mode.
 - **Only when `qualitative_pass` is true**, read back from `<scratchpad>/sdd_<session_id>.json`: placeholders, contradictions, ambiguity, completeness, human-reviewable. Exclude PR-size, plan-contradiction and Scope.
 
 Decide each finding yourself and dispatch `spec-editor` with the ones you accept.
-After the last `spec-editor` batch and its gate re-run, run `diff -u <copy> <spec>` and dispatch `agent(subAgent=spec-reviewer, effort=xhigh, title=Fresh-eyes review of spec edits)` in the background, pointed at that diff and the spec path. It judges only the changed lines, plus enough context to read them.
+
+After the last `spec-editor` batch and its gate re-run, run `diff -u <copy> <spec>` and dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec edits)` in the background, pointed at that diff and the spec path. It judges only the changed lines, plus enough context to read them.
 
 Decide each of that review's findings yourself, the same way, and dispatch one last `spec-editor` batch with the ones you accept. No review follows that batch, so there is no loop.
 
