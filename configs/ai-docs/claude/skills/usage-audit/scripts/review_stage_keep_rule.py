@@ -21,11 +21,12 @@ one function here that reads a file.
 - caps: {skill: {field: cap}}, the renderer's caps shape; a
   missing key means "no cap", except for MANDATORY_CAPS, whose
   omission reverts the stage.
-- A window of None means S1 has no report for that side, which
-  reverts the stage. A window with 0 PRs is a report.
+- A window of None means the measures report has no file for
+  that side, which reverts the stage. A window with 0 PRs is a
+  report.
 
 Comparisons use unrounded values. A value equal to its cap
-holds, since S1 defines a breach as strictly above the cap.
+holds, since a breach is strictly above the cap.
 """
 
 import json
