@@ -331,11 +331,13 @@ def percentile(values, percent):
     return sorted(values)[rank - 1]
 
 
+def _measure_values(runs, field):
+    return [getattr(run, field) for run in runs if getattr(run, field) is not None]
+
+
 def _percentiles_text(measure, runs, cap):
     field, label, value_format, cap_format = measure
-    values = [
-        getattr(run, field) for run in runs if getattr(run, field) is not None
-    ]
+    values = _measure_values(runs, field)
     if not values:
         return f"{label} {UNAVAILABLE}"
     p50, p90 = (
@@ -420,11 +422,7 @@ def _skill_window(skill, records, in_period):
     )
     p90 = {}
     for field, _, _, _ in CAPPED_MEASURES:
-        values = [
-            getattr(run, field)
-            for run in runs
-            if getattr(run, field) is not None
-        ]
+        values = _measure_values(runs, field)
         if values:
             p90[field] = percentile(values, 90)
     return review_stage_keep_rule.SkillWindow(escapes, len(linked), p90)
