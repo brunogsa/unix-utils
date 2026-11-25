@@ -26,7 +26,6 @@ import pytest
 
 from quality_metrics.failures import (
     HEADROOM_MAX_WAIT_SECONDS,
-    HEADROOM_POLL_SECONDS,
     TOOL_TIMEOUT_SECONDS,
     TimeoutPolicy,
     ToolTimedOutTwice,
@@ -35,6 +34,7 @@ from quality_metrics.failures import (
     holds_commit,
     machine_has_headroom,
     measure_language_entry_or_ask,
+    wait_for_headroom_script,
 )
 from quality_metrics.functions import FunctionToolError
 from quality_metrics.duplication import CODE_METRIC, TEST_METRIC
@@ -68,6 +68,17 @@ def timing_out_then(outcomes, timeouts_seen):
     return attempt
 
 
+def waiter_recording(budgets, went_go=True, seconds_waited=5):
+    """A `wait_for_headroom` stand-in: records each budget it is
+    handed and answers `(went_go, seconds_waited)`."""
+
+    def wait(budget):
+        budgets.append(budget)
+        return went_go, seconds_waited
+
+    return wait
+
+
 def repo_with_crashing_jest(tmp_path, monkeypatch):
     """A repo whose jest dies on an internal error, and its one
     JS target."""
@@ -84,7 +95,7 @@ def lazy_tool_map_with_detectors(repo, map_dir):
 
 def test_should_report_the_measured_value_with_no_ask_when_the_retry_after_a_120_second_timeout_succeeds():
     timeouts_seen = []
-    policy = TimeoutPolicy(headroom_is_go=lambda: True, sleep=lambda seconds: None)
+    policy = TimeoutPolicy(headroom_is_go=lambda: True, wait_for_headroom=waiter_recording([]))
 
     result = policy.run(timing_out_then([None, MEASURED_COMPLEXITY], timeouts_seen))
 
@@ -94,16 +105,27 @@ def test_should_report_the_measured_value_with_no_ask_when_the_retry_after_a_120
 
 
 def test_should_wait_for_headroom_and_retry_instead_of_asking_when_headroom_is_no_go():
-    verdicts = iter([False, False, True])
-    sleeps = []
+    budgets = []
     timeouts_seen = []
-    policy = TimeoutPolicy(headroom_is_go=lambda: next(verdicts), sleep=sleeps.append)
+    policy = TimeoutPolicy(headroom_is_go=lambda: False, wait_for_headroom=waiter_recording(budgets))
 
     result = policy.run(timing_out_then([None, MEASURED_COMPLEXITY], timeouts_seen))
 
     assert result == MEASURED_COMPLEXITY
-    assert sleeps == [HEADROOM_POLL_SECONDS, HEADROOM_POLL_SECONDS]
+    assert len(budgets) == 1
     assert len(timeouts_seen) == 2
+
+
+def test_should_hand_the_waiter_the_wait_budget_left_after_the_time_already_waited():
+    budgets = []
+    timeouts_seen = []
+    policy = TimeoutPolicy(
+        headroom_is_go=lambda: False, wait_for_headroom=waiter_recording(budgets, seconds_waited=200)
+    )
+
+    policy.run(timing_out_then([None, None, MEASURED_COMPLEXITY], timeouts_seen))
+
+    assert budgets == [HEADROOM_MAX_WAIT_SECONDS, HEADROOM_MAX_WAIT_SECONDS - 200]
 
 
 @pytest.mark.parametrize(
@@ -238,16 +260,42 @@ def test_should_list_a_file_with_no_language_entry_as_not_measured_and_scored_pe
     assert holds_commit(after_defer["measurements"]) is False
 
 
-def test_should_stop_waiting_and_ask_when_headroom_stays_no_go_past_the_wait_cap():
-    sleeps = []
+def test_should_stop_waiting_and_ask_when_the_waiter_reports_headroom_never_went_go():
+    budgets = []
     timeouts_seen = []
-    policy = TimeoutPolicy(headroom_is_go=lambda: False, sleep=sleeps.append)
+    policy = TimeoutPolicy(
+        headroom_is_go=lambda: False, wait_for_headroom=waiter_recording(budgets, went_go=False, seconds_waited=0)
+    )
 
     with pytest.raises(ToolTimedOutTwice):
         policy.run(timing_out_then([None, MEASURED_COMPLEXITY], timeouts_seen))
 
-    assert sum(sleeps) == HEADROOM_MAX_WAIT_SECONDS
+    assert len(budgets) == 1
     assert len(timeouts_seen) == 1
+
+
+def test_should_stop_waiting_without_calling_the_waiter_once_the_wait_cap_is_spent():
+    budgets = []
+    timeouts_seen = []
+    policy = TimeoutPolicy(
+        headroom_is_go=lambda: False,
+        wait_for_headroom=waiter_recording(budgets, seconds_waited=HEADROOM_MAX_WAIT_SECONDS),
+    )
+
+    with pytest.raises(ToolTimedOutTwice):
+        policy.run(timing_out_then([None, None, MEASURED_COMPLEXITY], timeouts_seen))
+
+    assert len(budgets) == 1
+    assert len(timeouts_seen) == 2
+
+
+def test_should_read_a_failed_headroom_wait_script_run_as_never_went_go_within_seconds(monkeypatch):
+    monkeypatch.setenv("HEADROOM_MIN_FREE_DISK_MB", "999999999999")
+
+    went_go, seconds_waited = wait_for_headroom_script(0)
+
+    assert went_go is False
+    assert seconds_waited < 30
 
 
 def test_should_emit_no_second_ask_for_a_tool_already_deferred_in_this_batch(tmp_path):
@@ -274,7 +322,7 @@ def test_should_emit_no_second_ask_for_a_tool_already_deferred_in_this_batch(tmp
 
 def test_should_give_up_and_run_no_third_attempt_when_both_attempts_time_out():
     timeouts_seen = []
-    policy = TimeoutPolicy(headroom_is_go=lambda: True, sleep=lambda seconds: None)
+    policy = TimeoutPolicy(headroom_is_go=lambda: True, wait_for_headroom=waiter_recording([]))
 
     with pytest.raises(ToolTimedOutTwice):
         policy.run(timing_out_then([None, None, MEASURED_COMPLEXITY], timeouts_seen))
@@ -367,7 +415,7 @@ def test_should_ask_about_a_crashed_global_tool_in_a_headless_session_that_has_n
 def test_should_not_count_a_timeout_under_no_go_headroom_as_the_tool_failing():
     verdicts = iter([False, True, True])
     timeouts_seen = []
-    policy = TimeoutPolicy(headroom_is_go=lambda: next(verdicts), sleep=lambda seconds: None)
+    policy = TimeoutPolicy(headroom_is_go=lambda: next(verdicts), wait_for_headroom=waiter_recording([]))
 
     result = policy.run(timing_out_then([None, None, MEASURED_COMPLEXITY], timeouts_seen))
 

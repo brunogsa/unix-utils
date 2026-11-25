@@ -25,7 +25,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 import pytest
 
-from quality_metrics.failures import HEADROOM_POLL_SECONDS, TimeoutPolicy
+from quality_metrics.failures import TimeoutPolicy
 from quality_metrics.functions import is_over_limit
 from quality_metrics.touched import Target
 
@@ -214,20 +214,22 @@ def test_should_give_the_repo_test_run_one_4_minute_try_while_other_tools_keep_t
 
 
 def test_should_wait_for_headroom_before_starting_the_repo_test_run(tmp_path, monkeypatch):
-    polls = iter([False, True])
-    slept = []
+    budgets = []
     policy = TimeoutPolicy(
-        timeout_seconds=60, headroom_is_go=lambda: next(polls), sleep=slept.append
+        timeout_seconds=60,
+        headroom_is_go=lambda: False,
+        wait_for_headroom=lambda budget: (budgets.append(budget) or True, 5),
     )
 
     measure_js_with_jest_stub(tmp_path, monkeypatch, JEST_NO_REPORT_STUB, policy=policy)
 
-    assert slept == [HEADROOM_POLL_SECONDS]
+    assert len(budgets) == 1
+    assert attempts_in(tmp_path) == 1
 
 
 def test_should_never_start_the_repo_test_run_while_headroom_stays_no_go(tmp_path, monkeypatch):
     policy = TimeoutPolicy(
-        timeout_seconds=60, headroom_is_go=lambda: False, sleep=lambda seconds: None
+        timeout_seconds=60, headroom_is_go=lambda: False, wait_for_headroom=lambda budget: (False, 0)
     )
 
     coverage_run, _, _ = measure_js_with_jest_stub(
@@ -241,7 +243,7 @@ def test_should_name_a_repo_test_run_that_never_started_for_lack_of_headroom_apa
     tmp_path, monkeypatch
 ):
     policy = TimeoutPolicy(
-        timeout_seconds=60, headroom_is_go=lambda: False, sleep=lambda seconds: None
+        timeout_seconds=60, headroom_is_go=lambda: False, wait_for_headroom=lambda budget: (False, 0)
     )
 
     coverage_run, _, _ = measure_js_with_jest_stub(
@@ -276,7 +278,9 @@ def test_should_reclaim_leaked_test_workers_then_start_the_repo_test_run_once_he
 ):
     polls = iter([False, True])
     reclaims = []
-    policy = TimeoutPolicy(timeout_seconds=60, headroom_is_go=lambda: next(polls), sleep=lambda seconds: None)
+    policy = TimeoutPolicy(
+        timeout_seconds=60, headroom_is_go=lambda: next(polls), wait_for_headroom=lambda budget: (True, 5)
+    )
 
     coverage_run, _, _ = measure_js_with_jest_stub(
         tmp_path, monkeypatch, JEST_NO_REPORT_STUB, policy=policy,
@@ -292,7 +296,7 @@ def test_should_list_the_busiest_processes_when_headroom_stays_no_go_after_recla
     tmp_path, monkeypatch
 ):
     reclaims = []
-    policy = TimeoutPolicy(timeout_seconds=60, headroom_is_go=lambda: False, sleep=lambda seconds: None)
+    policy = TimeoutPolicy(timeout_seconds=60, headroom_is_go=lambda: False, wait_for_headroom=lambda budget: (False, 0))
 
     coverage_run, _, _ = measure_js_with_jest_stub(
         tmp_path, monkeypatch, JEST_NO_REPORT_STUB, policy=policy,

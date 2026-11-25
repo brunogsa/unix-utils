@@ -70,8 +70,11 @@ TOOL_TIMEOUT_SECONDS = 120
 # it gets more time than a single-file tool; past it, mutation
 # (which reruns those tests per mutant) is opted out.
 REPO_TEST_TIMEOUT_SECONDS = 240
-HEADROOM_POLL_SECONDS = 30
 HEADROOM_MAX_WAIT_SECONDS = 600
+
+# The script's own wait ends at its budget; this slack only
+# covers its last check, which samples CPU for about a second.
+HEADROOM_WAIT_SLACK_SECONDS = 60
 GENUINE_TIMEOUTS_ALLOWED = 2
 
 # Total attempts, headroom waits included: a run that pushes
@@ -97,6 +100,30 @@ def machine_has_headroom():
     script says an unmeasurable gate is treated as NO-GO.
     """
     return run_command([str(HEADROOM_SCRIPT)]).returncode == 0
+
+
+def wait_for_headroom_script(budget_seconds):
+    """`(went_go, seconds_waited)` after running
+    `check-machine-headroom.sh --wait` for up to
+    `budget_seconds`.
+
+    stderr is inherited so the script's retry lines reach the
+    terminal live; stdout (the verdict line) is captured.
+    Any non-zero exit, UNKNOWN (2) and a launch failure
+    included, reads as not GO: UNKNOWN returns at once, so
+    never loop around this call.
+    """
+    started = time.monotonic()
+    try:
+        returncode = subprocess.run(
+            [str(HEADROOM_SCRIPT), "--wait", str(int(budget_seconds))],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            timeout=budget_seconds + HEADROOM_WAIT_SLACK_SECONDS,
+        ).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        returncode = None
+    return returncode == 0, time.monotonic() - started
 
 
 def measure_language_entry_or_ask(declaration, file_path, tool_map):
@@ -264,14 +291,16 @@ def holds_commit(records):
 class TimeoutPolicy:
     """How long a tool may run and what a timeout triggers.
 
-    `headroom_is_go` and `sleep` are injected so tests never
-    wait on a real clock or on this machine's load.
+    `headroom_is_go` (a one-shot check) and `wait_for_headroom`
+    (takes the budget left in seconds, returns `(went_go,
+    seconds_waited)`) are injected so tests never wait on a
+    real clock or on this machine's load.
     `on_no_headroom()` may free headroom before a wait.
     """
 
     timeout_seconds: float = TOOL_TIMEOUT_SECONDS
     headroom_is_go: Callable[[], bool] = machine_has_headroom
-    sleep: Callable[[float], None] = time.sleep
+    wait_for_headroom: Callable[[float], tuple[bool, float]] = wait_for_headroom_script
     on_no_headroom: Optional[Callable[[], None]] = None
 
     def run(self, attempt):
@@ -347,15 +376,20 @@ class TimeoutPolicy:
         """Block until headroom is GO; return the total seconds
         waited.
 
-        `what_happened` opens the error raised past
+        One `wait_for_headroom` call spends all the budget
+        left. A wait counts as at least 1 second, so the
+        caller can tell a wait happened. `what_happened` opens
+        the error raised when headroom never goes GO within
         HEADROOM_MAX_WAIT_SECONDS; `cause` is chained to it.
         """
-        while not self.headroom_is_go():
-            if waited_seconds >= HEADROOM_MAX_WAIT_SECONDS:
-                raise ToolTimedOutTwice(
-                    f"{what_happened} and headroom stayed "
-                    f"NO-GO for {waited_seconds}s"
-                ) from cause
-            self.sleep(HEADROOM_POLL_SECONDS)
-            waited_seconds += HEADROOM_POLL_SECONDS
-        return waited_seconds
+        if self.headroom_is_go():
+            return waited_seconds
+        remaining_seconds = HEADROOM_MAX_WAIT_SECONDS - waited_seconds
+        if remaining_seconds > 0:
+            went_go, seconds_waited = self.wait_for_headroom(remaining_seconds)
+            waited_seconds += max(1, seconds_waited)
+            if went_go:
+                return waited_seconds
+        raise ToolTimedOutTwice(
+            f"{what_happened} and headroom stayed NO-GO for {waited_seconds}s"
+        ) from cause

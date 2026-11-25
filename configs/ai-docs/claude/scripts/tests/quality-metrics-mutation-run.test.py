@@ -123,7 +123,7 @@ class TestTestFilesAreNeverMutated:
 
 
 HEADROOM_GO_POLICY = TimeoutPolicy(headroom_is_go=lambda: True)
-HEADROOM_NO_GO_POLICY = TimeoutPolicy(headroom_is_go=lambda: False, sleep=lambda seconds: None)
+HEADROOM_NO_GO_POLICY = TimeoutPolicy(headroom_is_go=lambda: False, wait_for_headroom=lambda budget: (False, 0))
 
 
 @pytest.fixture
