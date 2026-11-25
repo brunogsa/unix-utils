@@ -132,7 +132,7 @@ def address_pr_comments(pr, filters, auto_solve):
         # 11b · Marks pass - the same agent, background, 3a-3g skipping 3h,
         #       reading marks from the verdict file only. Per AI! it
         #       generalizes the finding into a PR-wide Rule and sweeps every
-        #       added line for Sites; per AI? it returns a Draft answer. Items
+        #       added line for Sites. It returns no answer and no concern. Items
         #       dropped as already answered are listed (url + note preview),
         #       and step 5 lets the user pull one back. Returns only the
         #       proposal block.
@@ -149,24 +149,24 @@ def address_pr_comments(pr, filters, auto_solve):
 
     # 13 · Step 4 - TaskList BEFORE any chat or edit, so it survives compaction.
     #      One parent [Task] per cluster, one [Sub-Step] per marker with
-    #      metadata.kind = command | question. Parent metadata holds
+    #      metadata.mark = AI! | AI | AI?. Parent metadata holds
     #      comment_ids, thread_ids, urls. An answer-only cluster still gets a [Task].
     for c in clusters:
         parent = TaskCreate(f"[Task] {c.title}", metadata=c.ids_and_urls)
         for marker in c.markers:
-            TaskCreate(f"[Sub-Step] {marker}", metadata={"kind": marker.kind})
+            TaskCreate(f"[Sub-Step] {marker}", metadata={"mark": marker.mark})
 
     if auto_solve:                                         # 13a
-        # 13a1 · no debate and no Plan subagent: each user AI? replies with its
-        #        Draft answer, each judge AI? posts its question to ME, each AI! is applied as proposed, and the
+        # 13a1 · no debate and no Plan subagent: each user AI? replies with the
+        #        answer main wrote into the verdict file, each judge AI? posts its question to ME, each AI! is applied as proposed, and the
         #        proposal's cluster order + reply texts are persisted as the plan.
         state.write(plan_from_proposal(clusters))          # 13a1
     else:
         debate_then_plan(clusters)                         # 14-17 below
 
-    # 14 · Step 5 - ONE chat message: answer EVERY AI? from its Draft answer
-    #      first, then challenge each AI! that looks wrong, over-reaching, or
-    #      already handled (seeded by its Concern:). Each tied to path:line.
+    # 14 · Step 5 - ONE chat message: answer EVERY marked AI? from the
+    #      finding and the code, then challenge each AI! that looks wrong,
+    #      over-reaching, or already handled. Each tied to path:line.
     #      It lists every apply cluster's Rule + Sites, contested or not, and
     #      asks for no approval: the "marks are in" message already gave it.
     send_qa_message(clusters)
@@ -382,16 +382,16 @@ flowchart TD
   n10a6["10a6. Cluster pass: step-3 subagent, foreground<br/>each AI! ruling counts as a ME marker, tagged (judge);<br/>none and AI? threads stay out; returns the proposal block"]:::dispatch
   n11["11. Step 3 first pass: dispatch subagent<br/>general-purpose &middot; sonnet &middot; high<br/>background<br/><br/>3a-3e and 3h: fetch, filter, write every unresolved thread<br/>(or resolved with no signed skill reply) into the verdict file,<br/>reusing the PR's earlier file and its marks<br/>Returns only the file path and finding counts"]:::dispatch
   n11a["11a. Pause for marks: one chat message naming the verdict file<br/>and its finding count, then stop<br/>developer marks findings and says the marks are in<br/>that message approves every commit, push and reply"]:::gate
-  n11b["11b. Marks pass: same agent, background<br/>3a-3g skipping 3h, marks read from the verdict file only<br/><br/>AI! cluster: generalizes the finding into a PR-wide Rule,<br/>sweeps every added line, returns Sites (before -&gt; after previews)<br/>AI? cluster: returns a Draft answer<br/>Lists items dropped as already answered (url + note preview)<br/>Returns only the proposal block"]:::dispatch
+  n11b["11b. Marks pass: same agent, background<br/>3a-3g skipping 3h, marks read from the verdict file only<br/><br/>AI! cluster: generalizes the finding into a PR-wide Rule,<br/>sweeps every added line, returns Sites (before -&gt; after previews)<br/>Returns no answer and no concern<br/>Lists items dropped as already answered (url + note preview)<br/>Returns only the proposal block"]:::dispatch
   n12{"12. Subagent found zero<br/>candidate comments?"}
   n12a{"12a. --auto with<br/>a none ruling?"}
   n12a1["12a1. Skip steps 4-8: post the none replies (as 25d1),<br/>then print the step-10 summary"]
   n12a2["12a2. Stop - no candidate comments"]
   n12b["12b. Step 3: launch lateral learn run<br/>/improve-from-user PR &lt;OWNER_REPO&gt;#&lt;n&gt;<br/>same message as step 4, never wait on the window"]:::dispatch
-  n13["13. Step 4: Create the TaskList (before any chat or edit)<br/>one parent [Task] per cluster<br/>one [Sub-Step] per marker, metadata.kind = command | question<br/>parent metadata: comment_ids, thread_ids, urls<br/>(an answer-only cluster still gets a [Task])"]:::state
+  n13["13. Step 4: Create the TaskList (before any chat or edit)<br/>one parent [Task] per cluster<br/>one [Sub-Step] per marker, metadata.mark = AI! | AI | AI?<br/>parent metadata: comment_ids, thread_ids, urls<br/>(an answer-only cluster still gets a [Task])"]:::state
   n13a{"13a. --auto passed?"}
-  n13a1["13a1. No debate, no Plan subagent:<br/>each user AI? replies with its Draft answer,<br/>each judge AI? posts its question to ME,<br/>each AI! is applied as proposed;<br/>persist cluster order + reply texts as the plan"]:::state
-  n14["14. Step 5: ONE chat message<br/>answer EVERY AI? from its Draft answer first,<br/>then challenge each AI! that looks wrong, over-reaching,<br/>or already handled (seeded by its Concern:)<br/>each tied to path:line;<br/>lists every apply cluster's Rule + Sites;<br/>asks for no approval (the marks-are-in message gave it)"]:::gate
+  n13a1["13a1. No debate, no Plan subagent:<br/>each user AI? replies with the answer main wrote into the verdict file,<br/>each judge AI? posts its question to ME,<br/>each AI! is applied as proposed;<br/>persist cluster order + reply texts as the plan"]:::state
+  n14["14. Step 5: ONE chat message<br/>answer EVERY marked AI? from the finding and the code first,<br/>then challenge each AI! that looks wrong, over-reaching,<br/>or already handled<br/>each tied to path:line;<br/>lists every apply cluster's Rule + Sites;<br/>asks for no approval (the marks-are-in message gave it)"]:::gate
   n14a{"14a. Answered an AI? finding<br/>or raised a challenge?"}
   n15{"15. Reply handled: any question or<br/>challenge open, or did it change a decision?"}
   n15a{"15a. User replies: bare ok while<br/>several items are open?"}
