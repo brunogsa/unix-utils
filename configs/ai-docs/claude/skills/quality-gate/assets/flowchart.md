@@ -107,7 +107,7 @@ def quality_gate(arg):
     #       exit 0 (GO); --wait blocks with backoff, re-run it up to 3 calls (30 minutes),
     #       then count one failed run.
     wait_until(lambda: sh_rc("~/.claude/scripts/check-machine-headroom.sh --wait")[0] == 0,
-               every=60, up_to=30 * 60)
+               calls=3)
     # 11c · review-risk rates the branch diff (tier Low/Medium/High);
     #       the tier sets N, the legs' run count (--runs overrides), and leg 12k's evidence depth.
     tier = review_risk(branch_diff)

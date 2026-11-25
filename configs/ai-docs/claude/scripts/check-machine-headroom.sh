@@ -12,8 +12,9 @@
 #   check-machine-headroom.sh --wait && ./run-heavy-command.sh
 
 # --wait re-checks on NO-GO until GO, UNKNOWN, or MAX seconds
-# (default 540) of wall clock pass; 540 keeps a caller inside
-# the Bash tool's 600s foreground cap.
+# (default 540) of wall clock pass. 540 keeps the wait inside
+# the Bash tool's 600s foreground cap, but a command chained
+# with && gets only the time left: pass a smaller MAX.
 
 # The first wait is 8s. Wait n >= 2 uses equal jitter: half
 # of backoff = min(120, 8 * 2^(n-1)), plus a random share of
