@@ -42,9 +42,9 @@ Each code-file marker becomes one finding in a verdict file, and the marker leav
 
 Before reading new markers, check what an earlier run left behind and finish it, in this order:
 
-1. Apply commit exists, record missing: write the `APPLIED (<sha>)` record and strip the marker. Make no new commit for the change.
+1. Apply commit exists, queue record missing (no line in the learning queue carries the finding's `finding_id`): append the record with `append-learning-record.py`, then strip the marker. Make no new commit for the change.
 
-2. Record exists, strip uncommitted: strip if still needed, and commit the removals as the run's first commit.
+2. Queue record exists, strip uncommitted: strip if still needed, and commit the removals as the run's first commit.
 
 - Never apply a finding again once its record exists.
   - Why: the record is the proof the work is done, and a second apply would duplicate the change.
