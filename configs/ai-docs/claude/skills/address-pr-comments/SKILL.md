@@ -58,7 +58,7 @@ Subagents can't post replies, commit, or push (permission UIs live in main). Mai
 
 If step 3 reports zero candidate comments, stop before step 4.
 
-After step 5's debate the run asks nothing (the user may be away); a rule below decides each later fork.
+After the developer's "marks are in" message the run asks nothing (the user may be away); a rule below decides each later fork.
 
 ## Run-state file + TaskList state
 
@@ -178,7 +178,7 @@ Send one message (the order `address-ai-comments` step 4 uses) that answers **ev
 
 Tie each item to its `path:line`. List the proposal's `Dropped as already answered` items; one the user names by number or URL is a candidate again.
 
-It also lists every `apply` cluster's Rule and Sites, contested or not, and ends by saying that closing the debate approves every commit, the push and every reply.
+It also lists every `apply` cluster's Rule and Sites, contested or not, and asks for no approval: the "marks are in" message (or the judge under `--auto-solve`) already approved every commit, the push and every reply.
 
 The user wants to be challenged: a command that looks wrong, over-reaching, or already handled gets named out loud, never quietly queued.
 
@@ -192,9 +192,11 @@ Debate rules:
 
 - That conclusion gets its own `[Sub-Step]` under the cluster's `[Task]`.
 
-- Leave only after a user reply, once handled, leaves no question or challenge open and changes no decision - even with nothing to debate, since that reply is the approval.
+- Wait for a user reply only when this message answered an `AI?` finding or challenged an `AI!` one; with nothing to say, go straight to step 6.
 
-That close is the user's last look and the single gate for those irreversible writes: `settings.json` runs bypassPermissions, so none fires a prompt.
+- Leave once a reply, handled, leaves no question or challenge open and changes no decision. A challenge the developer answers can change a decision, but no extra approval round exists.
+
+The "marks are in" message is the single gate for the irreversible writes: `settings.json` runs bypassPermissions, so no commit, push or reply fires a prompt.
 
 ## Step 6: Plan subagent (dispatched by main)
 
@@ -267,7 +269,7 @@ It runs once, with and without `--auto-solve`. It never loops: no second verific
 
 ## Step 8: Batch push (main)
 
-After all `apply` clusters are committed, run a single `git push origin <CUR_BRANCH>` (the branch name written literally) - no confirmation prompt. Step 5's debate close covered the push.
+After all `apply` clusters are committed, run a single `git push origin <CUR_BRANCH>` (the branch name written literally) - no confirmation prompt. The "marks are in" message (or `--auto-solve`) covered the push.
 
 If the push is rejected or fails (remote moved), abort and surface it - the commits and records stand, and step 9 posts no reply. Step 10 names the push outcome, and every reply stays pending (`references/reply-patterns.md`, "Pending replies"). Never auto-rebase: the user resolves the divergence manually, then only the push is re-attempted, skipping step 7.
 
