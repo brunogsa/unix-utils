@@ -142,3 +142,20 @@ def test_should_make_the_queue_hold_every_record_from_both_each_one_whole_when_t
              for line in day_file.read_text().splitlines()]
     assert sorted(json.loads(line)["finding_id"] for line in lines) == sorted(
         finding_id for ids in finding_ids_by_pr.values() for finding_id in ids)
+
+
+def test_should_make_the_learning_queue_still_hold_every_record_that_file_produced_while_its_day_file_is_45_days_old_or_less_if_the_verdict_file_is_deleted_before_the_learning_step_runs(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+    verdict_file = tmp_path / "verdict_quality-gate_fix-retry.md"
+    verdict_file.write_text("three findings were applied\n")
+    finding_ids = ["finding-retry-cap", "finding-backoff", "finding-timeout"]
+    runs = [run_script(repo, learning_folder, applied_record(finding_id),
+                       "--stamp", VERDICT_STAMP)
+            for finding_id in finding_ids]
+
+    verdict_file.unlink()
+
+    assert [run.returncode for run in runs] == [0, 0, 0]
+    assert [record["finding_id"] for record in read_queue(learning_folder)] == finding_ids
+    assert {record["commit_stamp"] for record in read_queue(learning_folder)} == {VERDICT_STAMP}
