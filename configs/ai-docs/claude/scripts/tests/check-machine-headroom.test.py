@@ -11,6 +11,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import collections
 import importlib.util
 import os
 import re
@@ -159,33 +160,59 @@ class FakeProcess:
         return self._name
 
 
-def fake_psutil(*, busy, memory_mb, swap_mb=(0, 0), processes=(), events=None):
+MacCpuTimes = collections.namedtuple("MacCpuTimes", "user nice system idle")
+LinuxCpuTimes = collections.namedtuple("LinuxCpuTimes", "user nice system idle iowait guest guest_nice")
+
+
+def steady_cpu_times(busy):
+    """Each read adds 100 s of CPU time, busy% of it busy."""
+    reads = []
+
+    def read():
+        reads.append(None)
+        elapsed = 100.0 * len(reads)
+        return MacCpuTimes(user=elapsed * busy / 100, nice=0.0, system=0.0, idle=elapsed * (100 - busy) / 100)
+
+    return read
+
+
+def cpu_times_in_order(*readings):
+    """Returns each reading in turn, then repeats the last."""
+    reads = []
+
+    def read():
+        reads.append(None)
+        return readings[min(len(reads), len(readings)) - 1]
+
+    return read
+
+
+def fake_psutil(*, memory_mb, cpu_times, psutil_percent=None, swap_mb=(0, 0), processes=()):
+    """psutil_percent: what psutil's own cpu_percent reports;
+    left out, the fake has no cpu_percent at all. Each
+    cpu_times() call is logged in the fake's events list."""
     total_mb, available_mb = memory_mb
     swap_total_mb, swap_used_mb = swap_mb
 
     class PsutilError(Exception):
         pass
 
-    log = events if events is not None else []
-    cpu_reads = []
-    times_reads = []
+    events = []
 
-    def cpu_percent(interval):
-        cpu_reads.append(interval)
-        log.append("prime-cpu" if len(cpu_reads) == 1 else "read-cpu")
-        return 0.0 if len(cpu_reads) == 1 else busy
+    def logged_cpu_times():
+        events.append("cpu-times")
+        return cpu_times()
 
-    def cpu_times():
-        times_reads.append(None)
-        total = 100.0 * len(times_reads)
-        return (total / 2, total / 2)
-
+    optional = {} if psutil_percent is None else {"cpu_percent": lambda interval: psutil_percent}
     return types.SimpleNamespace(
+        **optional,
+        events=events,
         Error=PsutilError,
-        cpu_percent=cpu_percent,
-        cpu_times=cpu_times,
+        cpu_times=logged_cpu_times,
         process_iter=lambda: list(processes),
-        virtual_memory=lambda: types.SimpleNamespace(total=total_mb * MEBIBYTE, available=available_mb * MEBIBYTE),
+        virtual_memory=lambda: types.SimpleNamespace(
+            total=int(total_mb * MEBIBYTE), available=int(available_mb * MEBIBYTE)
+        ),
         swap_memory=lambda: types.SimpleNamespace(total=swap_total_mb * MEBIBYTE, used=swap_used_mb * MEBIBYTE),
     )
 
@@ -397,17 +424,20 @@ def test_is_unknown_naming_the_setting_when_a_floor_in_the_environment_is_not_a_
     assert (session.out, status) == (['HEADROOM=UNKNOWN reason="HEADROOM_MIN_FREE_CPU_PCT must be a number, got abc"'], 2)
 
 
-@pytest.mark.parametrize("sample_seconds", ["0", "0.0"])
-def test_is_unknown_naming_the_setting_when_the_cpu_sample_window_is_zero(headroom, sample_seconds):
+@pytest.mark.parametrize("sample_seconds", ["0", "0.0", "0.5", "0.999"])
+def test_is_unknown_naming_the_setting_and_its_1_second_minimum_when_the_cpu_sample_window_is_shorter(
+    headroom, sample_seconds
+):
+    # macOS CPU counters tick about once a second, so a
+    # shorter window can catch none of a busy machine's time.
     session = Session(headroom)
     machine = session.fake_machine([reading(headroom)])
     status = session.run([], machine, {"HEADROOM_CPU_SAMPLE_SECONDS": sample_seconds})
     assert (session.out, status, machine.read_count) == (
-        [f'HEADROOM=UNKNOWN reason="HEADROOM_CPU_SAMPLE_SECONDS must be greater than 0, got {sample_seconds}"'],
+        [f'HEADROOM=UNKNOWN reason="HEADROOM_CPU_SAMPLE_SECONDS must be at least 1, got {sample_seconds}"'],
         2,
         0,
     )
-
 
 def test_prints_usage_and_exits_0_for_help(headroom):
     session = Session(headroom)
@@ -430,22 +460,77 @@ def test_leaves_the_working_directory_untouched_after_repeated_checks(headroom, 
 
 
 @pytest.mark.parametrize("platform", ["linux", "darwin"])
-def test_primes_cpu_counters_then_sleeps_the_sample_window_once_then_reads(headroom, monkeypatch, platform):
-    events = []
+def test_reads_cpu_time_counters_then_sleeps_the_sample_window_once_then_reads_them_again(
+    headroom, monkeypatch, platform
+):
     session = Session(headroom)
-    monkeypatch.setitem(
-        sys.modules,
-        "psutil",
-        fake_psutil(busy=51.0, memory_mb=(16000, 6000), events=events),
+    psutil = fake_psutil(cpu_times=steady_cpu_times(51.0), memory_mb=(16000, 6000))
+    monkeypatch.setitem(sys.modules, "psutil", psutil)
+    sleep = lambda seconds: psutil.events.append(f"sleep:{seconds}")
+    system_machine(headroom, session, platform=platform, sleep=sleep).read(sample_seconds=3.0)
+    assert psutil.events == ["cpu-times", "sleep:3.0", "cpu-times"]
+
+
+@pytest.mark.parametrize(
+    ("platform", "readings", "free_pct"),
+    [
+        (
+            "darwin",
+            (
+                MacCpuTimes(user=1000.0, nice=0.0, system=500.0, idle=8500.0),
+                MacCpuTimes(user=1061.3, nice=0.0, system=520.0, idle=8518.7),
+            ),
+            18.7,
+        ),
+        (
+            "linux",
+            (
+                LinuxCpuTimes(1000.0, 40.0, 500.0, 8000.0, 200.0, 0.0, 0.0),
+                LinuxCpuTimes(1047.0, 40.0, 513.0, 8025.0, 215.0, 0.0, 0.0),
+            ),
+            40.0,
+        ),
+        (
+            "linux",
+            (
+                LinuxCpuTimes(1000.0, 40.0, 500.0, 8000.0, 200.0, 100.0, 10.0),
+                LinuxCpuTimes(1060.0, 45.0, 515.0, 8020.0, 200.0, 120.0, 15.0),
+            ),
+            20.0,
+        ),
+    ],
+    ids=["macos idle", "linux iowait counted as idle", "linux guest time counted once"],
+)
+def test_takes_free_cpu_as_the_idle_share_of_the_cpu_time_that_passed_between_its_two_counter_readings(
+    headroom, monkeypatch, platform, readings, free_pct
+):
+    session = Session(headroom)
+    psutil = fake_psutil(memory_mb=(16000, 6000), cpu_times=cpu_times_in_order(*readings))
+    monkeypatch.setitem(sys.modules, "psutil", psutil)
+    got = system_machine(headroom, session, platform=platform).read(sample_seconds=1.0)
+    assert got.cpu_free_pct == pytest.approx(free_pct)
+
+
+def test_is_no_go_on_a_91_percent_busy_machine_even_when_psutil_own_cpu_percent_window_saw_no_cpu_time(
+    headroom, monkeypatch
+):
+    # Measured on macOS: counters tick in bursts, so psutil's
+    # own window can miss them while the script's sees them.
+    session = Session(headroom)
+    before = MacCpuTimes(user=1000.0, nice=0.0, system=500.0, idle=8500.0)
+    after = MacCpuTimes(user=1080.0, nice=0.0, system=511.0, idle=8509.0)
+    psutil = fake_psutil(memory_mb=(16000, 6000), cpu_times=cpu_times_in_order(before, after), psutil_percent=0.0)
+    monkeypatch.setitem(sys.modules, "psutil", psutil)
+    status = session.run([], system_machine(headroom, session, platform="darwin"))
+    assert (status, session.out[0].split()[:3]) == (
+        1,
+        ["HEADROOM=NO-GO", "cpu_busy_pct=91.0", "cpu_free_pct=9.0"],
     )
-    machine = system_machine(headroom, session, platform=platform, sleep=lambda seconds: events.append(f"sleep:{seconds}"))
-    machine.read(sample_seconds=3.0)
-    assert events == ["prime-cpu", "sleep:3.0", "read-cpu"]
 
 
 def test_sleeps_the_cpu_sample_window_set_in_the_environment(headroom, monkeypatch):
     session = Session(headroom)
-    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(busy=51.0, memory_mb=(16000, 6000)))
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(cpu_times=steady_cpu_times(51.0), memory_mb=(16000, 6000)))
     status = session.run([], system_machine(headroom, session), {"HEADROOM_CPU_SAMPLE_SECONDS": "2.5"})
     assert (status, session.clock.sleeps) == (0, [2.5])
 
@@ -455,7 +540,7 @@ def test_converts_psutil_bytes_to_whole_mebibytes_for_cpu_memory_swap_and_disk(h
     monkeypatch.setitem(
         sys.modules,
         "psutil",
-        fake_psutil(busy=51.0, memory_mb=(16000, 6000), swap_mb=(11264, 10356)),
+        fake_psutil(cpu_times=steady_cpu_times(51.0), memory_mb=(16000, 6000), swap_mb=(11264, 10356)),
     )
     got = system_machine(headroom, session).read(sample_seconds=1.0)
     assert got == headroom.Reading(
@@ -473,7 +558,7 @@ def test_goes_on_macos_when_sampled_idle_available_memory_and_disk_are_above_the
     monkeypatch.setitem(
         sys.modules,
         "psutil",
-        fake_psutil(busy=37.63, memory_mb=(16384, 6000)),
+        fake_psutil(cpu_times=steady_cpu_times(37.63), memory_mb=(16384, 6000)),
     )
     machine = system_machine(headroom, session, platform="darwin", disk_free_bytes=lambda: 102400 * MEBIBYTE)
     status = session.run([], machine)
@@ -487,7 +572,7 @@ def test_goes_on_macos_when_sampled_idle_available_memory_and_disk_are_above_the
 
 def test_is_unknown_when_psutil_fails_to_read_memory(headroom, monkeypatch):
     session = Session(headroom)
-    psutil = fake_psutil(busy=51.0, memory_mb=(16000, 6000))
+    psutil = fake_psutil(cpu_times=steady_cpu_times(51.0), memory_mb=(16000, 6000))
 
     def broken_memory():
         raise psutil.Error("boom")
@@ -500,8 +585,8 @@ def test_is_unknown_when_psutil_fails_to_read_memory(headroom, monkeypatch):
 
 def test_is_unknown_instead_of_free_when_the_cpu_time_counters_did_not_advance_across_the_sample(headroom, monkeypatch):
     session = Session(headroom)
-    stalled = fake_psutil(busy=0.0, memory_mb=(16000, 6000))
-    stalled.cpu_times = lambda: (50.0, 50.0)
+    stalled_times = MacCpuTimes(user=1000.0, nice=0.0, system=500.0, idle=8500.0)
+    stalled = fake_psutil(memory_mb=(16000, 6000), cpu_times=cpu_times_in_order(stalled_times))
     monkeypatch.setitem(sys.modules, "psutil", stalled)
     status = session.run([], system_machine(headroom, session))
     assert (session.out, status) == (['HEADROOM=UNKNOWN reason="cpu time counters did not advance during the sample"'], 2)
@@ -509,7 +594,7 @@ def test_is_unknown_instead_of_free_when_the_cpu_time_counters_did_not_advance_a
 
 def test_is_unknown_when_psutil_reports_no_total_memory(headroom, monkeypatch):
     session = Session(headroom)
-    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(busy=51.0, memory_mb=(0, 0)))
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(cpu_times=steady_cpu_times(51.0), memory_mb=(0, 0)))
     status = session.run([], system_machine(headroom, session))
     assert (session.out, status) == (['HEADROOM=UNKNOWN reason="psutil reported 0 bytes of total memory"'], 2)
 
@@ -549,7 +634,7 @@ def test_prints_each_gate_reading_and_its_top_3_processes_to_stderr_on_linux(hea
         sys.modules,
         "psutil",
         fake_psutil(
-            busy=95.6,
+            cpu_times=steady_cpu_times(95.6),
             memory_mb=(16000, 6000),
             swap_mb=(11264, 10356),
             processes=processes,
@@ -573,7 +658,7 @@ def test_ranks_macos_ram_by_footprint_and_swap_by_compressed_memory_labelled_so(
     monkeypatch.setitem(
         sys.modules,
         "psutil",
-        fake_psutil(busy=95.6, memory_mb=(16384, 6000), swap_mb=(11264, 10356)),
+        fake_psutil(cpu_times=steady_cpu_times(95.6), memory_mb=(16384, 6000), swap_mb=(11264, 10356)),
     )
     machine = system_machine(
         headroom,
@@ -604,7 +689,7 @@ def test_skips_a_linux_process_whose_vmswap_line_has_no_value_and_still_ranks_th
 
 def test_says_unavailable_for_ram_and_none_for_cpu_and_swap_when_ps_is_missing_on_linux(headroom, monkeypatch, tmp_path):
     session = Session(headroom)
-    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(busy=95.6, memory_mb=(16000, 6000)))
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(cpu_times=steady_cpu_times(95.6), memory_mb=(16000, 6000)))
     machine = system_machine(headroom, session, proc_root=str(tmp_path))
     status = session.run([], machine)
     top_lines = [line.strip() for line in session.err_text.splitlines() if "top:" in line]
@@ -620,7 +705,7 @@ def test_says_unavailable_for_ram_and_none_for_cpu_and_swap_when_ps_is_missing_o
 
 def test_says_unavailable_for_every_offender_list_when_ps_and_top_are_missing_on_macos(headroom, monkeypatch):
     session = Session(headroom)
-    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(busy=95.6, memory_mb=(16384, 6000)))
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(cpu_times=steady_cpu_times(95.6), memory_mb=(16384, 6000)))
     machine = system_machine(headroom, session, platform="darwin")
     status = session.run([], machine)
     block_lines = [line.strip() for line in session.err_text.splitlines() if "top" in line]

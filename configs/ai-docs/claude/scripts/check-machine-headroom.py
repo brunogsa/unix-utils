@@ -25,6 +25,8 @@
 # - Linux no MemAvailable: psutil estimates (bash: UNKNOWN).
 #
 # - No uv (127) / offline first run: no HEADROOM=, so not GO.
+#
+# - CPU sample window under 1 s: UNKNOWN (bash took any > 0).
 
 from __future__ import annotations
 
@@ -54,8 +56,12 @@ Settings (environment):
   HEADROOM_MIN_FREE_CPU_PCT     free CPU floor, percent (16)
   HEADROOM_MIN_FREE_MEM_PCT     available RAM floor, percent (16)
   HEADROOM_MIN_FREE_DISK_MB     free disk floor, MiB (5120)
-  HEADROOM_CPU_SAMPLE_SECONDS   CPU sample window (1)
+  HEADROOM_CPU_SAMPLE_SECONDS   CPU sample window, 1 to 3600 s (1)
   HEADROOM_JITTER_FRACTION      0 to 1, pins the --wait jitter"""
+
+# macOS CPU counters tick about once a second, so a shorter
+# window can see none of a busy machine's CPU time.
+MIN_SAMPLE_SECONDS = 1
 MAX_SAMPLE_SECONDS = 3600
 MAX_WAIT_DIGITS = 9
 SAMPLE_SECONDS_NAME = "HEADROOM_CPU_SAMPLE_SECONDS"
@@ -151,8 +157,10 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         values.append(text)
     settings = Settings(*values)
     sample_seconds = float(settings.sample_seconds)
-    if sample_seconds <= 0:
-        raise MeasurementError(f"{SAMPLE_SECONDS_NAME} must be greater than 0, got {settings.sample_seconds}")
+    if sample_seconds < MIN_SAMPLE_SECONDS:
+        raise MeasurementError(
+            f"{SAMPLE_SECONDS_NAME} must be at least {MIN_SAMPLE_SECONDS}, got {settings.sample_seconds}"
+        )
     if sample_seconds > MAX_SAMPLE_SECONDS:
         raise MeasurementError(
             f"{SAMPLE_SECONDS_NAME} must be at most {MAX_SAMPLE_SECONDS}, got {settings.sample_seconds}"
@@ -320,6 +328,22 @@ def render_block(check: Check, offenders: Offenders) -> str:
     )
 
 
+def cpu_free_percent(*, before, after) -> float:
+    # Both readings come from one window, so no CPU time is
+    # counted outside it. Sums follow psutil's cpu_percent:
+    # Linux iowait counts as idle, and guest time already
+    # sits inside user and nice.
+    deltas = {field: max(0.0, getattr(after, field) - getattr(before, field)) for field in after._fields}
+    guest = deltas.get("guest", 0.0) + deltas.get("guest_nice", 0.0)
+    total = sum(deltas.values()) - guest
+
+    # No CPU time passed means no reading, not 100% free.
+    if total <= 0:
+        raise MeasurementError("cpu time counters did not advance during the sample")
+    idle = deltas["idle"] + deltas.get("iowait", 0.0)
+    return min(100.0, max(0.0, 100.0 * idle / total))
+
+
 def load_psutil():
     try:
         import psutil
@@ -348,23 +372,18 @@ class SystemMachine:
     def _read_psutil(self, psutil, sample_seconds: float) -> Reading:
         # Machine and per-process counters are primed
         # together so one sleep covers both.
-        cpu_time_before = sum(psutil.cpu_times())
-        psutil.cpu_percent(None)
+        cpu_times_before = psutil.cpu_times()
         processes = self._prime_processes(psutil)
         self._tools.sleep(sample_seconds)
-        busy = psutil.cpu_percent(None)
-
-        # psutil reads 0% busy when no CPU time passed, which
-        # would show a busy machine as free.
-        if sum(psutil.cpu_times()) <= cpu_time_before:
-            raise MeasurementError("cpu time counters did not advance during the sample")
+        cpu_times_after = psutil.cpu_times()
+        cpu_free_pct = cpu_free_percent(before=cpu_times_before, after=cpu_times_after)
         self._linux_cpu_rows = self._read_processes(psutil, processes)
         memory = psutil.virtual_memory()
         if memory.total <= 0:
             raise MeasurementError("psutil reported 0 bytes of total memory")
         swap = psutil.swap_memory()
         return Reading(
-            cpu_free_pct=min(100.0, max(0.0, 100.0 - busy)),
+            cpu_free_pct=cpu_free_pct,
             mem_total_mb=memory.total // MEBIBYTE,
             mem_avail_mb=memory.available // MEBIBYTE,
             swap_total_mb=swap.total // MEBIBYTE,
