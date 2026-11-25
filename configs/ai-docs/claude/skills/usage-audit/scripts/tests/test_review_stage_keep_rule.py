@@ -44,12 +44,6 @@ class StageKeepTest(unittest.TestCase):
 
         self.assertEqual(_judge(before, after), keep_rule.KEPT)
 
-    def test_should_revert_the_stage_when_its_escape_rate_after_is_higher_than_before_even_though_every_cap_holds(self):
-        before = _window(3, 100, harness_minutes=50)
-        after = _window(4, 100, harness_minutes=50)
-
-        self.assertEqual(_judge(before, after), keep_rule.REVERTED)
-
     def test_should_compare_escape_rates_unrounded_so_two_rates_in_the_same_whole_percent_still_revert_the_stage(self):
         # 13% before and 13.33% after: both show as 13%.
         before = _window(13, 100, harness_minutes=50)
