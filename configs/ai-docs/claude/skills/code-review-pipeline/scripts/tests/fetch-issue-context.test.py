@@ -450,3 +450,23 @@ def test_intent_step_exits_nonzero_naming_the_file_when_an_intent_write_fails(tm
     assert "intent-fetch failed" in result.stderr
 
 
+def test_intent_step_runs_into_any_work_dir_and_writes_the_same_files(tmp_path):
+    env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
+    first, first_dir = _intent_run(tmp_path, env, STACKED_MANIFEST, intent_dir=tmp_path / "a" / "intent")
+    second, second_dir = _intent_run(tmp_path, env, STACKED_MANIFEST, intent_dir=tmp_path / "b" / "deeper" / "intent")
+    assert first.returncode == second.returncode == 0
+    assert sorted(p.name for p in first_dir.glob("*.md")) == sorted(p.name for p in second_dir.glob("*.md"))
+    assert _all_intent_text(first_dir) == _all_intent_text(second_dir)
+
+
+def test_intent_step_exits_nonzero_naming_the_ticket_and_the_error_when_a_ref_times_out_after_its_retry(tmp_path):
+    env = _make_intent_stubs(tmp_path, STACKED_TICKETS, slow_keys=[LINEAR_TICKET])
+    started = time.monotonic()
+    result, _ = _intent_run(tmp_path, env, STACKED_MANIFEST, None, "--timeout", "1")
+    elapsed = time.monotonic() - started
+    assert result.returncode != 0
+    assert LINEAR_TICKET in result.stderr
+    assert "timed out" in result.stderr
+    assert 2 <= elapsed < 8, elapsed
+
+

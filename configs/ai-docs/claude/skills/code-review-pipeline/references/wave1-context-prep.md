@@ -42,22 +42,23 @@ bash ~/.claude/skills/code-review-pipeline/scripts/extract-commentable-lines.sh 
 bash ~/.claude/skills/code-review-pipeline/scripts/extract-skipped-files.sh \
   "$work_dir/pr.diff" "$work_dir"
 
-# Issue-tracker context: Jira or Linear references found in the PR title
-# and body. An explicit Issue ref from the input header replaces the
-# extraction, since the caller is pointing at an issue the PR text lacks.
-# The file is written even when empty; a miss only costs the snippet.
-if [ -n "$issue_ref" ]; then
-  # Bare keys match only in uppercase in free text, so a typed ref is normalized.
-  printf '%s\n' "$issue_ref" | tr '[:lower:]' '[:upper:]'
-else
-  jq -r '.title, .body' "$work_dir/pr.json"
-fi \
-  | ~/.claude/skills/code-review-pipeline/scripts/extract-issue-refs.py \
-  | ~/.claude/skills/code-review-pipeline/scripts/fetch-issue-context.py \
-  > "$work_dir/issue-context.md" || true
+# Intent context: one shared step saves every intent source as a .md file
+# under "$work_dir/intent/". The caller writes "$work_dir/intent-manifest.json"
+# with pr {title, body, branch}, tickets [[tracker, KEY]] (from
+# extract-issue-refs.py over the PR title and body, or the explicit Issue ref
+# from the input header) and parents [{title, body, tickets}] for each stack
+# parent. A harness failure stops the run: no `|| true`.
+~/.claude/skills/code-review-pipeline/scripts/fetch-issue-context.py \
+  --intent-dir "$work_dir/intent" --manifest "$work_dir/intent-manifest.json"
 ```
 
-The fetcher logs one `issue-context:` line per reference on stderr; a reference that neither tracker knows (for example a false-positive key such as `SHA-256`) is a logged miss, never an abort.
+The step writes `pr.md`, `parent-<n>.md`, `ticket-<KEY>.md`, plus `project-<name>.md` (Linear project) and `epic-<KEY>.md` (Jira epic or parent) for each ticket that has one. It never fetches a GitHub issue.
+
+It takes any work dir, so a skill run outside `/pr-review` (such as `code-review-guide` from `create-pr`) runs the same step into its own work dir and reads the same files.
+
+The step logs one `issue-context:` line per ticket on stderr. A key that neither tracker knows (for example a false-positive key such as `SHA-256`) and a ticket with no project, epic or parent are logged, never a failure.
+
+A harness failure exits 3 naming the ticket and the error: a tracker call that timed out after its one retry, an unreadable tracker answer, or an intent file that could not be written. Stop before any leg runs and post nothing; print the work dir path.
 
 ```bash
 # Clone the PR head
