@@ -784,6 +784,58 @@ class LostRecordOutsideWindowsTest(unittest.TestCase):
         self.assertIn("stage one keep verdict: kept", text)
 
 
+class ExemptSkillWiringTest(unittest.TestCase):
+    AS_OF = "2026-12-31T12:00:00Z"
+    NO_CAPS = {}
+
+    def _verdict_line(self, direct_runs):
+        def pr(name, ended_at):
+            return _record(
+                [_run(ended_at=ended_at)],
+                pr_id=name,
+                escapes=0,
+                skill_escapes={"auto-review": []},
+            )
+
+        records = [pr("pr-before", "2026-11-15T12:00:00Z")] + [
+            pr(f"pr-after-{number}", "2026-12-10T12:00:00Z")
+            for number in range(20)
+        ]
+        baseline = {
+            "date": "2026-01-01",
+            "skills": {
+                "auto-review": {
+                    "direct_runs": direct_runs,
+                    "p90_developer_minutes": None,
+                    "p90_harness_minutes": None,
+                }
+            },
+        }
+        stage = keep_rule.Stage("one", CHANGE_DATE, ["auto-review"])
+        text = report.render_report(
+            records,
+            self.NO_CAPS,
+            gaps=report.Gaps(
+                stages=[stage], as_of=self.AS_OF, baseline=baseline
+            ),
+        )
+        return next(
+            line for line in text.splitlines() if line.startswith("stage one")
+        )
+
+    def test_should_not_revert_a_stage_for_a_missing_cap_when_the_backfill_found_0_direct_runs_of_its_skill_but_still_revert_with_direct_runs(self):
+        self.assertTrue(
+            self._verdict_line(direct_runs=0).startswith(
+                "stage one keep verdict: kept"
+            )
+        )
+        self.assertTrue(
+            self._verdict_line(direct_runs=3).startswith(
+                "stage one keep verdict: reverted"
+            )
+        )
+
+
 class StageWindowGrowthTest(unittest.TestCase):
     SHIP_DATE = "2026-12-01"
     BEFORE_END = "2026-11-20T12:00:00Z"

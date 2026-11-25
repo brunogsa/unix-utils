@@ -498,10 +498,21 @@ def _before_window_start(stage, records, floor):
         days += 1
 
 
-def _stage_verdict_line(stage, records, caps, as_of, previous_ship):
+def _skills_without_direct_runs(baseline):
+    """Skills with 0 direct runs in the backfill: no cap."""
+    if baseline is None:
+        return ()
+    return tuple(
+        skill
+        for skill, entry in baseline["skills"].items()
+        if entry["direct_runs"] == 0
+    )
+
+
+def _stage_verdict_line(stage, records, caps, gaps, previous_ship):
     prefix = f"stage {stage.name} keep verdict: "
     boundary = _utc(stage.ship_date)
-    window_end = _after_window_end(stage, records, as_of)
+    window_end = _after_window_end(stage, records, gaps.as_of)
     if window_end is None:
         return prefix + review_stage_keep_rule.NOT_JUDGED_YET
     floor = (
@@ -530,6 +541,7 @@ def _stage_verdict_line(stage, records, caps, as_of, previous_ship):
         after,
         stage.shipped_caps or caps,
         raises=stage.raises,
+        exempt=_skills_without_direct_runs(gaps.baseline),
     )
     if before_prs < review_stage_keep_rule.MIN_REVIEWED_PRS:
         verdict += f" (before-month PRs: {before_prs})"
@@ -699,7 +711,7 @@ def render_report(
                 stage,
                 records,
                 caps,
-                gaps.as_of,
+                gaps,
                 _previous_ship_date(stage, gaps.stages),
             )
         )

@@ -194,5 +194,24 @@ class MandatoryCapOmittedTest(unittest.TestCase):
         )
 
 
+class ExemptSkillTest(unittest.TestCase):
+    def test_should_not_revert_the_stage_for_a_missing_cap_when_the_skill_is_exempt_but_still_revert_for_a_skill_that_is_not(self):
+        # The skill declares no caps at all: the mandatory-cap
+        # rule alone would revert it.
+        before = _window(3, 100, harness_minutes=50)
+        after = _window(3, 100, harness_minutes=50)
+
+        def judge(exempt):
+            return keep_rule.judge_stage(
+                before={SKILL: before},
+                after={SKILL: after},
+                caps={},
+                exempt=exempt,
+            )
+
+        self.assertEqual(judge(exempt=()), keep_rule.REVERTED)
+        self.assertEqual(judge(exempt=(SKILL,)), keep_rule.KEPT)
+
+
 if __name__ == "__main__":
     unittest.main()

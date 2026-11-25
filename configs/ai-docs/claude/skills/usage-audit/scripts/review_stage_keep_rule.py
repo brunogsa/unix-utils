@@ -134,13 +134,15 @@ def _caps_hold(after, skill_caps, skill_raises):
     return True
 
 
-def judge_stage(before, after, caps, raises=None):
+def judge_stage(before, after, caps, raises=None, exempt=()):
     """KEPT or REVERTED from per-skill windows and caps.
 
     before and after map each skill the stage changes to its
     SkillWindow in the before-month and the after-month.
     caps holds the caps as the stage shipped them; raises is
     {skill: {field: CapRaise}} for caps raised since.
+    A skill in exempt (one with 0 direct runs in the backfill,
+    so no cap) is not reverted for missing mandatory caps.
     """
     raises = raises or {}
     for skill, after_window in after.items():
@@ -150,7 +152,7 @@ def judge_stage(before, after, caps, raises=None):
         if not _escape_rate_not_higher(before_window, after_window):
             return REVERTED
         skill_caps = caps.get(skill, {})
-        if not _declares_mandatory_caps(skill_caps):
+        if skill not in exempt and not _declares_mandatory_caps(skill_caps):
             return REVERTED
         if not _caps_hold(after_window, skill_caps, raises.get(skill, {})):
             return REVERTED
