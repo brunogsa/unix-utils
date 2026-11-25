@@ -222,8 +222,8 @@ class MainPipelineTest(unittest.TestCase):
     def test_fails_naming_both_counts_when_embedded_media_differ_from_image_refs(self):
         with self.assertRaises(SystemExit) as raised:
             self.run_main(embedded_media=1)
-        message = raised.exception.code
-        self.assertNotIn(message, (0, None))
+        self.assertNotIn(raised.exception.code, (0, None))
+        message = str(raised.exception.code)
         self.assertIn("image refs (0)", message)
         self.assertIn("embedded media in docx (1)", message)
 
