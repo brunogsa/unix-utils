@@ -157,5 +157,23 @@ class UnraisedCapBreachTest(unittest.TestCase):
         self.assertEqual(verdict, keep_rule.REVERTED)
 
 
+class MissingReportTest(unittest.TestCase):
+    def test_should_make_the_stage_fail_the_keep_rule_and_be_reverted_if_s1s_report_for_either_window_of_a_stage_is_missing(self):
+        # Every cap holds and escapes drop, so only the missing
+        # report can revert the stage.
+        present = _window(3, 100, harness_minutes=50)
+        better = _window(2, 100, harness_minutes=50)
+
+        self.assertEqual(_judge(present, better), keep_rule.KEPT)
+        self.assertEqual(_judge(present, None), keep_rule.REVERTED)
+        self.assertEqual(_judge(None, better), keep_rule.REVERTED)
+
+    def test_should_not_treat_a_window_with_no_reviewed_prs_as_a_missing_report(self):
+        before = _window(0, 0)
+        after = _window(1, 30, harness_minutes=50)
+
+        self.assertEqual(_judge(before, after), keep_rule.KEPT)
+
+
 if __name__ == "__main__":
     unittest.main()

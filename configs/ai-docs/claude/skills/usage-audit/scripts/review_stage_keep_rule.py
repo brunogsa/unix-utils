@@ -15,6 +15,8 @@ builds the per-skill windows and calls it.
   report cannot tell.
 - caps: {skill: {field: cap}}, the renderer's caps shape; a
   missing key means "no cap".
+- A window of None means S1 has no report for that side, which
+  reverts the stage. A window with 0 PRs is a report.
 
 Comparisons use unrounded values. A value equal to its cap
 holds, since S1 defines a breach as strictly above the cap.
@@ -88,7 +90,9 @@ def judge_stage(before, after, caps, raises=None):
     """
     raises = raises or {}
     for skill, after_window in after.items():
-        before_window = before[skill]
+        before_window = before.get(skill)
+        if before_window is None or after_window is None:
+            return REVERTED
         if not _escape_rate_not_higher(before_window, after_window):
             return REVERTED
         skill_caps = caps.get(skill, {})
