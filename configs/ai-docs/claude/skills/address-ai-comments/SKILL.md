@@ -1,11 +1,11 @@
 ---
 name: address-ai-comments
-description: "Sweep AI?/AI! markers in code/docs inline in the main session, turn clusters into TaskList tasks, execute, strip the marker when done. Triggers: 'raise/gather/check/find/see the AI?/AI! comments I left on [path]', or /address-ai-comments [path(s)]."
+description: "Sweep AI!/AI?/AI: markers in code/docs into verdict-file findings inline in the main session, turn clusters into TaskList tasks, execute, strip the marker when done. Triggers: 'raise/gather/check/find/see the AI?/AI!/AI: comments I left on [path]', or /address-ai-comments [path(s)]."
 ---
 
 # Address AI Comments
 
-Sweep `AI?`/`AI!` markers left in code or docs, turn them into tracked work, and leave no marker behind once resolved.
+Sweep `AI!`/`AI?`/`AI:` markers left in code or docs, turn them into tracked work, and leave no marker behind once resolved.
 
 ## Usage
 

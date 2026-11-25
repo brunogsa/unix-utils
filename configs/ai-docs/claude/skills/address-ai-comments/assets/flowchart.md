@@ -10,7 +10,7 @@ Python-shaped for readability only; nothing here runs, and the function names st
 
 ```python
 # 1 · Entry: /address-ai-comments <path(s)>, or natural phrasing
-#     ("raise/gather/check/find/see the AI?/AI! comments I left on <path>").
+#     ("raise/gather/check/find/see the AI?/AI!/AI: comments I left on <path>").
 def address_ai_comments(arg):
     # 2 · Step 1 - both questions in ONE message, never two round-trips.
     targets, run_tails = ask_together(
@@ -28,12 +28,13 @@ def address_ai_comments(arg):
     # ---- Step 2 · locate and classify ----
     # 5 · judged ONCE, at the start of step 2, before the grep+read pass begins.
     if scan_fits_main_session_cheaply():                   # 5 · yes, the default
-        hits = grep("-n", ["AI!", "AI?"], targets)         # 5a
+        hits = grep("-n", ["AI!", "AI?", "AI:"], targets)  # 5a
         for hit in hits:
             read_surrounding_context(hit)                  # 5b
             match marker_of(hit):                          # 5c
                 case "AI!": hit.kind = "action"            # 5c1
                 case "AI?": hit.kind = "question"          # 5c2
+                case "AI:": hit.kind = "note"              # 5c3
     else:  # 5 · no - many files or a large tree
         # 5d · optional, NOT the default. One subagent per subdirectory,
         #      mechanical locate+classify only - no fixing, no answering.
@@ -61,7 +62,8 @@ def address_ai_comments(arg):
         for marker in cluster.markers:   # 8a · a mixed cluster runs in file order
             match marker.kind:                             # 8a
                 case "action":   perform_the_change(marker)      # 8a1 · Step 4a
-                case "question": answer_in_chat(marker)          # 8a2 · Step 4b - never in the file
+                case "question": answer_in_finding(marker)       # 8a2 · Step 4b - the verdict-file finding, never the code file
+                case "note":     act_on_note(marker)             # 8a3 · per judge-and-auto.md
             delete_marker_from_source(marker)              # 8b · only once resolved
 
     tails = None
@@ -87,17 +89,18 @@ def address_ai_comments(arg):
 
 ```mermaid
 flowchart TD
-  n1(["1. /address-ai-comments &lt;path(s)&gt;<br/>or natural phrasing: 'raise/gather/check/find/see<br/>the AI?/AI! comments I left on &lt;path&gt;'"]):::start
+  n1(["1. /address-ai-comments &lt;path(s)&gt;<br/>or natural phrasing: 'raise/gather/check/find/see<br/>the AI?/AI!/AI: comments I left on &lt;path&gt;'"]):::start
   n2["2. Step 1 · Ask together (one message): 'Which file(s)/folder(s)<br/>to sweep?' + 'Run refactor/auto-review tails after? (default no)'"]:::gate
   n3["3. Create run-state file<br/>scratchpad/address-ai-comments_&lt;session_id&gt;_&lt;ts&gt;.json;<br/>persist target(s) + toggle answer"]:::state
   n4{"4. Tails toggle on?"}
   n4a["4a. Capture BATCH_BASE_SHA = git rev-parse HEAD;<br/>persist into run-state JSON immediately"]:::state
   n5{"5. Scan fits main session cheaply?<br/>(judged once, start of step 2,<br/>before grep+read pass begins)"}
-  n5a["5a. Step 2 · Grep -n for AI! and AI? in target(s)"]
+  n5a["5a. Step 2 · Grep -n for AI!, AI? and AI: in target(s)"]
   n5b["5b. Read surrounding context for each hit"]
   n5c{"5c. Classify marker"}
   n5c1["5c1. AI! -&gt; action item"]
   n5c2["5c2. AI? -&gt; question item"]
+  n5c3["5c3. AI: -&gt; note item"]
   n6["6. Cluster markers into themes;<br/>append classification + theme to run-state file as produced"]:::state
   n5d[["5d. (optional, not default) Dispatch subagents in parallel (∥)<br/>pin: general-purpose · haiku · low<br/>one per subdirectory, mechanical locate+classify only"]]:::dispatch
   n6a["6a. Step 3 · Freeze + launch learn run (at least 1 marker):<br/>copy every marker-holding file to the snapshot dir, write<br/>feedback_ai-markers_&lt;ts&gt;.md (feedback-file mode), persist its path in run-state,<br/>launch /improve-from-user feedback in &lt;file&gt;<br/>same message as step 7, never wait on the window"]:::dispatch
@@ -105,7 +108,8 @@ flowchart TD
   n8{"8. Clusters remaining?<br/>(loop runs sequentially - inline in main<br/>session by design, nothing to parallelize)"}
   n8a{"8a. Cluster's marker type?<br/>(mixed clusters: markers process in file order)"}
   n8a1["8a1. Step 4a · AI!: perform the action/change first"]
-  n8a2["8a2. Step 4b · AI?: answer in chat first, never in the file"]
+  n8a2["8a2. Step 4b · AI?: answer in the verdict-file finding, never in the code file"]
+  n8a3["8a3. AI:: act on the note, then close the finding"]
   n8b["8b. Delete the marker from source once resolved"]
   n9{"9. Step 1 toggle was on?"}
   n9a[["9a. Step 5 · Dispatch code-reviewer x2 · agent-pinned,<br/>in parallel (∥, same turn) - simplification + correctness lenses<br/>(ref: code-review-pipeline/references/code-reviewer-tail-pair.md);<br/>diff BATCH_BASE_SHA..working tree"]]:::dispatch
@@ -128,16 +132,20 @@ flowchart TD
   n5b --> n5c
   n5c -->|"AI!"| n5c1
   n5c -->|"AI?"| n5c2
+  n5c -->|"AI:"| n5c3
   n5c1 --> n6
   n5c2 --> n6
+  n5c3 --> n6
   n6 --> n6a
   n6a --> n7
   n7 --> n8
   n8 -->|"yes, cluster remains"| n8a
   n8a -->|"AI!"| n8a1
   n8a -->|"AI?"| n8a2
+  n8a -->|"AI:"| n8a3
   n8a1 --> n8b
   n8a2 --> n8b
+  n8a3 --> n8b
   n8b --> n8
   n8 -->|"no, all clusters done"| n9
   n9 -->|"yes"| n9a
