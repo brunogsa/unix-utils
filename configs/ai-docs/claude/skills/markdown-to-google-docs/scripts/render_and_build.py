@@ -48,6 +48,13 @@ IMAGE_REF_RE = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)(\{[^}]*\})?")
 FENCED_CODE_RE = re.compile(r"^(`{3,}|~{3,})[^\n]*\n.*?^\1[ \t]*$",
                             re.DOTALL | re.MULTILINE)
 
+# The house style used when no --reference-doc or --lua-filter
+# is given. Paths resolve from this file, so any home works.
+ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
+BUNDLED_REFERENCE_DOC = ASSETS_DIR / "reference.docx"
+BUNDLED_LUA_FILTERS = [ASSETS_DIR / "tablecell.lua",
+                       ASSETS_DIR / "listend.lua"]
+
 
 def rewrite_image_refs(text, rendered_pngs, src_dir, width_attr):
     """Return text with mermaid fences swapped for image refs.
@@ -91,9 +98,11 @@ def parse_args():
     ap.add_argument("--scale", default="2",
                     help="mmdc render scale; 2 = crisp text without huge files")
     ap.add_argument("--reference-doc", default=None,
-                    help="docx whose styles pandoc copies (house style)")
+                    help="docx whose styles pandoc copies "
+                         "(default: bundled assets/reference.docx)")
     ap.add_argument("--lua-filter", action="append", default=None,
-                    help="pandoc Lua filter; repeat to run several, in order")
+                    help="pandoc Lua filter; repeat to run several, in order "
+                         "(default: bundled tablecell.lua, then listend.lua)")
     return ap.parse_args()
 
 
@@ -102,8 +111,12 @@ def get_house_style_pandoc_args(reference_doc, lua_filters):
 
     Exit non-zero when any of those files does not exist.
     """
-    pairs = [("--reference-doc", reference_doc)] if reference_doc else []
-    pairs += [("--lua-filter", path) for path in lua_filters or []]
+
+    # A given flag replaces its bundled default, never appends.
+    reference_doc = reference_doc or str(BUNDLED_REFERENCE_DOC)
+    lua_filters = lua_filters or [str(path) for path in BUNDLED_LUA_FILTERS]
+    pairs = [("--reference-doc", reference_doc)]
+    pairs += [("--lua-filter", path) for path in lua_filters]
     missing = [path for _, path in pairs if not Path(path).is_file()]
     if missing:
         sys.exit(f"house-style file not found: {', '.join(missing)}")

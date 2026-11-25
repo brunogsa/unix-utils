@@ -30,6 +30,7 @@ if _spec is None or _spec.loader is None:
 _module = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_module)
 rewrite_image_refs = _module.rewrite_image_refs
+ASSETS = SCRIPT.parent.parent / "assets"
 
 WIDTH_ATTR = "{width=6in}"
 DIAGRAM_PNG = "/tmp/md2gdoc/doc/rendered/mermaid_01.png"
@@ -184,10 +185,34 @@ class MainPipelineTest(unittest.TestCase):
     def pandoc_calls(self):
         return [argv for argv in self.calls if argv[0] == "pandoc"]
 
-    def test_runs_pandoc_once_reading_markdown_without_raw_html_or_implicit_figures(self):
+    def test_runs_pandoc_once_with_the_bundled_house_style_when_no_style_flag_is_given(self):
         self.run_main()
         self.assertEqual(self.pandoc_calls(), [
             ["pandoc", "-f", "markdown-implicit_figures-raw_html",
+             "--reference-doc", str(ASSETS / "reference.docx"),
+             "--lua-filter", str(ASSETS / "tablecell.lua"),
+             "--lua-filter", str(ASSETS / "listend.lua"),
+             self.out_md, "-o", self.out_docx]])
+
+    def test_a_given_reference_doc_replaces_only_the_bundled_one_keeping_the_bundled_filters(self):
+        reference_doc = self.dir / "house-style.docx"
+        reference_doc.write_bytes(b"")
+        self.run_main("--reference-doc", str(reference_doc))
+        self.assertEqual(self.pandoc_calls(), [
+            ["pandoc", "-f", "markdown-implicit_figures-raw_html",
+             "--reference-doc", str(reference_doc),
+             "--lua-filter", str(ASSETS / "tablecell.lua"),
+             "--lua-filter", str(ASSETS / "listend.lua"),
+             self.out_md, "-o", self.out_docx]])
+
+    def test_a_given_lua_filter_replaces_the_bundled_filters_keeping_the_bundled_reference_doc(self):
+        callouts_filter = self.dir / "callouts.lua"
+        callouts_filter.write_bytes(b"")
+        self.run_main("--lua-filter", str(callouts_filter))
+        self.assertEqual(self.pandoc_calls(), [
+            ["pandoc", "-f", "markdown-implicit_figures-raw_html",
+             "--reference-doc", str(ASSETS / "reference.docx"),
+             "--lua-filter", str(callouts_filter),
              self.out_md, "-o", self.out_docx]])
 
     def test_prints_the_docx_path_as_the_only_stdout_line(self):
