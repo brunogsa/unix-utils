@@ -81,7 +81,9 @@ Every failed fetch is also recorded in `intent/failed-sources.json`, a list of `
 
 The first pass exits 4 when the only failures are stack-parent tickets. It still wrote every other source, so the caller judges the need from those.
 
-When they state the need, the caller goes on and names each failed stack parent and its error in the run report. When they do not, it stops as on exit 3.
+When they state the need, the caller goes on and names each failed stack parent and its error in the run report. When they do not, it first runs the `--follow-ups-only` second pass if a loaded ticket names a project, epic or parent.
+
+It judges those files too, and stops as on exit 3 only when no follow-up exists or the follow-ups also state no need.
 
 A linked-ticket failure always exits 3. The second pass exits 3 on any failure, and exits 2 when `intent/` holds no first pass.
 

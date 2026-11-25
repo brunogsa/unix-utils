@@ -33,7 +33,9 @@ Stop before any leg, the guide or any GitHub write when one of these happens. Po
 
   - When one states it, go on with no context finding, and name each failed stack parent and its error in the run report.
 
-  - When none states it, stop as for exit 3, naming the failed stack parent.
+  - When none states it and a loaded ticket names a project, epic or parent, run the second pass first, and go on as above if a follow-up states the need.
+
+  - Stop as for exit 3, naming the failed stack parent, only when no follow-up exists or the follow-ups also state no need.
 
 - The second pass (`--follow-ups-only`) exits 3 or 2. Stop as for exit 3, because the need check needed the project or epic it could not fetch.
 
