@@ -1,0 +1,629 @@
+"""Blackbox tests for check-machine-headroom.py.
+
+The measuring seam is injected: a fake machine, clock and sleep
+drive the verdict, block and --wait logic, and a fake `psutil`
+planted in sys.modules drives the real reader. The module is
+loaded from its path inside a fixture because pytest cannot
+import psutil. Two tests run the real script through its uv
+shebang, so they need `uv` on PATH and fail without it.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import importlib.util
+import os
+import re
+import select
+import signal
+import subprocess
+import sys
+import time
+import types
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).parent.parent / "check-machine-headroom.py"
+
+MEBIBYTE = 1024 * 1024
+
+PS_FIXTURE = (
+    "  101  12.0  204800 /usr/bin/idle-ish\n"
+    "  202 109.0 1048576 /usr/local/bin/node\n"
+    "  303  86.4   51200 /System/Library/X Y.app/Contents/MacOS/Xprotect Service\n"
+    "  404  48.5 4194304 mds_stores\n"
+)
+
+TOP_FIXTURE = (
+    "Processes: 612 total, 3 running, 609 sleeping, 3121 threads\n"
+    "\n"
+    "PID    COMMAND          MEM   CMPRS\n"
+    "35404  com.apple.Virtua 4105M 6476M\n"
+    "35313  Google Chrome He 409M+ 1715M\n"
+    "36753  jumpcloud-agent  96M   2G\n"
+    "202    node             743M  85M-\n"
+)
+
+USAGE_LINE = 'HEADROOM=UNKNOWN reason="usage: check-machine-headroom.py [--wait [MAX_SECONDS]]"'
+
+
+@pytest.fixture
+def headroom(monkeypatch):
+    spec = importlib.util.spec_from_file_location("check_machine_headroom", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    return module
+
+
+def format_clock(epoch):
+    return "%02d:%02d:%02d" % (epoch % 86400 // 3600, epoch % 3600 // 60, epoch % 60)
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 45000
+        self.sleeps = []
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+    def read_now(self):
+        return int(self.now)
+
+
+class FakeMachine:
+    """Each read sleeps the sample window, then yields a step"""
+
+    def __init__(self, clock, steps, offenders=None):
+        self.clock = clock
+        self.steps = steps
+        self.offenders_value = offenders
+        self.read_count = 0
+
+    def read(self, *, sample_seconds):
+        self.clock.sleep(sample_seconds)
+        step = self.steps[min(self.read_count, len(self.steps) - 1)]
+        self.read_count += 1
+        if isinstance(step, Exception):
+            raise step
+        return step
+
+    def offenders(self):
+        if self.offenders_value is None:
+            raise AssertionError("offenders were read for a verdict that needs none")
+        return self.offenders_value
+
+
+class Session:
+    def __init__(self, headroom, jitter=0.5):
+        self.headroom = headroom
+        self.jitter = jitter
+        self.clock = FakeClock()
+        self.out = []
+        self.err = []
+
+    def runtime(self, machine):
+        return self.headroom.Runtime(
+            machine=machine,
+            sleep=self.clock.sleep,
+            now=self.clock.read_now,
+            clock_text=format_clock,
+            draw_jitter=lambda: self.jitter,
+            out=self.out.append,
+            err=self.err.append,
+        )
+
+    def run(self, argv, machine, env=None):
+        return self.headroom.run(argv, env or {}, self.runtime(machine))
+
+    def fake_machine(self, steps, offenders=None):
+        return FakeMachine(self.clock, steps, offenders)
+
+    @property
+    def err_text(self):
+        return "\n".join(self.err)
+
+
+def reading(headroom, **overrides):
+    values = dict(
+        cpu_free_pct=49.0,
+        mem_total_mb=16000,
+        mem_avail_mb=6000,
+        swap_total_mb=0,
+        swap_used_mb=0,
+        disk_free_mb=20480,
+    )
+    values.update(overrides)
+    return headroom.Reading(**values)
+
+
+def quiet_offenders(headroom):
+    return headroom.Offenders(cpu="", mem="", swap="", mem_label="top", swap_label="top")
+
+
+class FakeProcess:
+    def __init__(self, pid, name, cpu):
+        self.pid = pid
+        self._name = name
+        self._cpu = cpu
+        self._reads = 0
+
+    def cpu_percent(self, interval):
+        self._reads += 1
+        return 0.0 if self._reads == 1 else self._cpu
+
+    def name(self):
+        return self._name
+
+
+def fake_psutil(*, busy, memory_mb, swap_mb=(0, 0), processes=(), events=None):
+    total_mb, available_mb = memory_mb
+    swap_total_mb, swap_used_mb = swap_mb
+
+    class PsutilError(Exception):
+        pass
+
+    log = events if events is not None else []
+    cpu_reads = []
+
+    def cpu_percent(interval):
+        cpu_reads.append(interval)
+        log.append("prime-cpu" if len(cpu_reads) == 1 else "read-cpu")
+        return 0.0 if len(cpu_reads) == 1 else busy
+
+    return types.SimpleNamespace(
+        Error=PsutilError,
+        cpu_percent=cpu_percent,
+        process_iter=lambda: list(processes),
+        virtual_memory=lambda: types.SimpleNamespace(total=total_mb * MEBIBYTE, available=available_mb * MEBIBYTE),
+        swap_memory=lambda: types.SimpleNamespace(total=swap_total_mb * MEBIBYTE, used=swap_used_mb * MEBIBYTE),
+    )
+
+
+def commands(**outputs):
+    """A run_command fake; a tool left out is not installed."""
+
+    def run_command(argv):
+        if argv[0] not in outputs:
+            raise FileNotFoundError(argv[0])
+        return outputs[argv[0]]
+
+    return run_command
+
+
+def system_machine(headroom, session, **tool_overrides):
+    values = dict(
+        platform="linux",
+        sleep=session.clock.sleep,
+        run_command=commands(),
+        proc_root="/nonexistent-proc",
+        disk_free_bytes=lambda: 20480 * MEBIBYTE,
+    )
+    values.update(tool_overrides)
+    return headroom.SystemMachine(headroom.SystemTools(**values))
+
+
+def write_swap_status_files(proc_root):
+    entries = {
+        "505": "Name:\tjava\nVmSwap:\t 2097152 kB\n",
+        "202": "Name:\tnode\nVmSwap:\t  524288 kB\n",
+        "404": "Name:\tmds_stores\nVmSwap:\t       0 kB\n",
+        "2": "Name:\tkthreadd\n",
+    }
+    for pid, text in entries.items():
+        (proc_root / pid).mkdir(parents=True)
+        (proc_root / pid / "status").write_text(text)
+
+
+# --------------------------------------------------------
+# One-shot check: gates, verdict line, exit codes
+# --------------------------------------------------------
+
+
+def test_go_when_sampled_cpu_available_ram_and_free_disk_are_all_above_their_floors(headroom):
+    session = Session(headroom)
+    status = session.run([], session.fake_machine([reading(headroom)]))
+    assert (session.out, session.err, status) == (
+        [
+            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120"
+        ],
+        [],
+        0,
+    )
+
+
+def test_no_go_citing_cpu_when_only_the_sampled_cpu_free_share_is_below_16_percent(headroom):
+    session = Session(headroom)
+    machine = session.fake_machine([reading(headroom, cpu_free_pct=4.397)], quiet_offenders(headroom))
+    status = session.run([], machine)
+    assert (session.out, status) == (
+        [
+            'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%"'
+        ],
+        1,
+    )
+
+
+def test_no_go_citing_ram_when_only_available_memory_is_below_16_percent_of_total(headroom):
+    session = Session(headroom)
+    machine = session.fake_machine([reading(headroom, mem_avail_mb=1920)], quiet_offenders(headroom))
+    status = session.run([], machine)
+    assert (session.out, status) == (
+        [
+            'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 reason="RAM 12.0% free, need >= 16%"'
+        ],
+        1,
+    )
+
+
+def test_no_go_citing_disk_when_only_free_disk_is_below_5120_mb(headroom):
+    session = Session(headroom)
+    machine = session.fake_machine([reading(headroom, disk_free_mb=1024)], quiet_offenders(headroom))
+    status = session.run([], machine)
+    assert (session.out, status) == (
+        [
+            'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=5120 reason="disk 1024 MB free, need >= 5120 MB"'
+        ],
+        1,
+    )
+
+
+def test_joins_every_failing_gate_reason_with_semicolons_when_cpu_ram_and_disk_all_fail(headroom):
+    session = Session(headroom)
+    failing = reading(headroom, cpu_free_pct=4.397, mem_avail_mb=1920, disk_free_mb=1024)
+    status = session.run([], session.fake_machine([failing], quiet_offenders(headroom)))
+    assert (session.out, status) == (
+        [
+            'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%; RAM 12.0% free, need >= 16%; disk 1024 MB free, need >= 5120 MB"'
+        ],
+        1,
+    )
+
+
+FLIPPED_CPU_FLOOR = (
+    {"HEADROOM_MIN_FREE_CPU_PCT": "4"},
+    {"cpu_free_pct": 4.397},
+    "HEADROOM=GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=4 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120",
+)
+
+FLIPPED_RAM_FLOOR = (
+    {"HEADROOM_MIN_FREE_MEM_PCT": "10"},
+    {"mem_avail_mb": 1920},
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=10 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120",
+)
+
+FLIPPED_DISK_FLOOR = (
+    {"HEADROOM_MIN_FREE_DISK_MB": "512"},
+    {"disk_free_mb": 1024},
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=512",
+)
+
+
+@pytest.mark.parametrize(
+    ("env", "overrides", "expected_line"),
+    [FLIPPED_CPU_FLOOR, FLIPPED_RAM_FLOOR, FLIPPED_DISK_FLOOR],
+    ids=["cpu floor", "ram floor", "disk floor"],
+)
+def test_flips_a_default_failing_gate_to_go_when_its_floor_is_lowered_by_environment(
+    headroom, env, overrides, expected_line
+):
+    session = Session(headroom)
+    status = session.run([], session.fake_machine([reading(headroom, **overrides)]), env)
+    assert (session.out, status) == ([expected_line], 0)
+
+
+def test_goes_when_cpu_and_ram_free_round_to_exactly_16_percent_and_disk_is_exactly_5120_mb(headroom):
+    # 2559 of 16000 MB is 15.99%, printed as 16.0; the gate
+    # compares the printed value, so it passes.
+    session = Session(headroom)
+    at_floor = reading(headroom, cpu_free_pct=15.96, mem_avail_mb=2559, disk_free_mb=5120)
+    status = session.run([], session.fake_machine([at_floor]))
+    assert (session.out, status) == (
+        [
+            "HEADROOM=GO cpu_busy_pct=84.0 cpu_free_pct=16.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=2559 mem_free_pct=16.0 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=5120 min_disk_mb=5120"
+        ],
+        0,
+    )
+
+
+def test_reports_swap_use_and_still_goes_when_swap_is_nearly_full(headroom):
+    session = Session(headroom)
+    swapping = reading(headroom, swap_total_mb=11264, swap_used_mb=10356)
+    status = session.run([], session.fake_machine([swapping]))
+    assert (session.out, status) == (
+        [
+            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=11264 swap_used_mb=10356 swap_used_pct=91.9 disk_free_mb=20480 min_disk_mb=5120"
+        ],
+        0,
+    )
+
+
+def test_prints_exactly_one_stdout_line_starting_with_the_verdict_on_go(headroom):
+    session = Session(headroom)
+    session.run([], session.fake_machine([reading(headroom)]))
+    assert len(session.out) == 1
+    assert session.out[0].startswith("HEADROOM=GO ")
+
+
+def test_prints_nothing_to_stderr_on_go(headroom):
+    session = Session(headroom)
+    session.run([], session.fake_machine([reading(headroom)]))
+    assert session.err == []
+
+
+def test_prints_the_verdict_on_stdout_and_the_readable_block_on_stderr_when_no_go(headroom):
+    session = Session(headroom)
+    offenders = headroom.Offenders(cpu="node (pid 202) 109.0%", mem="", swap="", mem_label="top", swap_label="top")
+    machine = session.fake_machine([reading(headroom, cpu_free_pct=4.397)], offenders)
+    status = session.run([], machine)
+    assert (status, len(session.out), session.out[0][:15], session.err_text) == (
+        1,
+        1,
+        "HEADROOM=NO-GO ",
+        "CPU   95.6% busy, 4.4% free (need >= 16% free) - NO-GO\n"
+        "      top: node (pid 202) 109.0%\n"
+        "RAM   10000 of 16000 MB used, 37.5% free (need >= 16% free) - GO\n"
+        "      top: none\n"
+        "Swap  0 of 0 MB used (0.0%) - report only\n"
+        "      top: none\n"
+        "Disk  20480 MB free (need >= 5120 MB) - GO",
+    )
+
+
+def test_is_unknown_with_exit_2_when_a_gate_cannot_be_measured(headroom):
+    session = Session(headroom)
+    unreadable = headroom.MeasurementError("psutil could not read CPU, memory, swap or disk: boom")
+    status = session.run([], session.fake_machine([unreadable]))
+    assert (session.out, session.err, status) == (
+        ['HEADROOM=UNKNOWN reason="psutil could not read CPU, memory, swap or disk: boom"'],
+        [],
+        2,
+    )
+
+
+def test_is_unknown_naming_the_setting_when_a_floor_in_the_environment_is_not_a_number(headroom):
+    session = Session(headroom)
+    status = session.run([], session.fake_machine([reading(headroom)]), {"HEADROOM_MIN_FREE_CPU_PCT": "abc"})
+    assert (session.out, status) == (['HEADROOM=UNKNOWN reason="HEADROOM_MIN_FREE_CPU_PCT must be a number, got abc"'], 2)
+
+
+def test_prints_usage_and_exits_0_for_help(headroom):
+    session = Session(headroom)
+    status = session.run(["--help"], session.fake_machine([reading(headroom)]))
+    assert (status, session.out[0].splitlines()[0]) == (0, "usage: check-machine-headroom.py [--wait [MAX_SECONDS]]")
+
+
+def test_leaves_the_working_directory_untouched_after_repeated_checks(headroom, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    session = Session(headroom)
+    machine = session.fake_machine([reading(headroom)])
+    for _ in range(3):
+        session.run([], machine)
+    assert list(tmp_path.iterdir()) == []
+
+
+# --------------------------------------------------------
+# The real reader, driven through a fake psutil
+# --------------------------------------------------------
+
+
+@pytest.mark.parametrize("platform", ["linux", "darwin"])
+def test_primes_cpu_counters_then_sleeps_the_sample_window_once_then_reads(headroom, monkeypatch, platform):
+    events = []
+    session = Session(headroom)
+    monkeypatch.setitem(
+        sys.modules,
+        "psutil",
+        fake_psutil(busy=51.0, memory_mb=(16000, 6000), events=events),
+    )
+    machine = system_machine(headroom, session, platform=platform, sleep=lambda seconds: events.append(f"sleep:{seconds}"))
+    machine.read(sample_seconds=3.0)
+    assert events == ["prime-cpu", "sleep:3.0", "read-cpu"]
+
+
+def test_converts_psutil_bytes_to_whole_mebibytes_for_cpu_memory_swap_and_disk(headroom, monkeypatch):
+    session = Session(headroom)
+    monkeypatch.setitem(
+        sys.modules,
+        "psutil",
+        fake_psutil(busy=51.0, memory_mb=(16000, 6000), swap_mb=(11264, 10356)),
+    )
+    got = system_machine(headroom, session).read(sample_seconds=1.0)
+    assert got == headroom.Reading(
+        cpu_free_pct=49.0,
+        mem_total_mb=16000,
+        mem_avail_mb=6000,
+        swap_total_mb=11264,
+        swap_used_mb=10356,
+        disk_free_mb=20480,
+    )
+
+
+def test_goes_on_macos_when_sampled_idle_available_memory_and_disk_are_above_their_floors(headroom, monkeypatch):
+    session = Session(headroom)
+    monkeypatch.setitem(
+        sys.modules,
+        "psutil",
+        fake_psutil(busy=37.63, memory_mb=(16384, 6000)),
+    )
+    machine = system_machine(headroom, session, platform="darwin", disk_free_bytes=lambda: 102400 * MEBIBYTE)
+    status = session.run([], machine)
+    assert (session.out, status) == (
+        [
+            "HEADROOM=GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=102400 min_disk_mb=5120"
+        ],
+        0,
+    )
+
+
+def test_is_unknown_when_psutil_fails_to_read_memory(headroom, monkeypatch):
+    session = Session(headroom)
+    psutil = fake_psutil(busy=51.0, memory_mb=(16000, 6000))
+
+    def broken_memory():
+        raise psutil.Error("boom")
+
+    psutil.virtual_memory = broken_memory
+    monkeypatch.setitem(sys.modules, "psutil", psutil)
+    status = session.run([], system_machine(headroom, session))
+    assert (session.out, status) == (['HEADROOM=UNKNOWN reason="psutil could not read CPU, memory, swap or disk: boom"'], 2)
+
+
+def test_is_unknown_when_psutil_reports_no_total_memory(headroom, monkeypatch):
+    session = Session(headroom)
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(busy=51.0, memory_mb=(0, 0)))
+    status = session.run([], system_machine(headroom, session))
+    assert (session.out, status) == (['HEADROOM=UNKNOWN reason="psutil reported 0 bytes of total memory"'], 2)
+
+
+def test_is_unknown_when_psutil_cannot_be_imported(headroom, monkeypatch):
+    session = Session(headroom)
+    monkeypatch.setitem(sys.modules, "psutil", None)
+    status = session.run([], system_machine(headroom, session))
+    assert status == 2
+    assert session.out[0].startswith('HEADROOM=UNKNOWN reason="psutil is not importable')
+
+
+def test_is_unknown_naming_the_platform_when_it_is_neither_linux_nor_macos(headroom):
+    session = Session(headroom)
+    status = session.run([], system_machine(headroom, session, platform="freebsd14"))
+    assert (session.out, status) == (
+        ['HEADROOM=UNKNOWN reason="unsupported platform freebsd14; cannot measure CPU or memory"'],
+        2,
+    )
+
+
+# --------------------------------------------------------
+# NO-GO block: top offenders per resource
+# --------------------------------------------------------
+
+
+def test_prints_each_gate_reading_and_its_top_3_processes_to_stderr_on_linux(headroom, monkeypatch, tmp_path):
+    write_swap_status_files(tmp_path)
+    session = Session(headroom)
+    processes = [
+        FakeProcess(101, "idle-ish", 12.0),
+        FakeProcess(202, "node", 109.0),
+        FakeProcess(303, "Xprotect Service", 86.4),
+        FakeProcess(404, "mds_stores", 48.5),
+    ]
+    monkeypatch.setitem(
+        sys.modules,
+        "psutil",
+        fake_psutil(
+            busy=95.6,
+            memory_mb=(16000, 6000),
+            swap_mb=(11264, 10356),
+            processes=processes,
+        ),
+    )
+    machine = system_machine(headroom, session, run_command=commands(ps=PS_FIXTURE), proc_root=str(tmp_path))
+    session.run([], machine)
+    assert session.err_text == (
+        "CPU   95.6% busy, 4.4% free (need >= 16% free) - NO-GO\n"
+        "      top: node (pid 202) 109.0%, Xprotect Service (pid 303) 86.4%, mds_stores (pid 404) 48.5%\n"
+        "RAM   10000 of 16000 MB used, 37.5% free (need >= 16% free) - GO\n"
+        "      top: mds_stores (pid 404) 4096 MB, node (pid 202) 1024 MB, idle-ish (pid 101) 200 MB\n"
+        "Swap  10356 of 11264 MB used (91.9%) - report only\n"
+        "      top: java (pid 505) 2048 MB, node (pid 202) 512 MB\n"
+        "Disk  20480 MB free (need >= 5120 MB) - GO"
+    )
+
+
+def test_ranks_macos_ram_by_footprint_and_swap_by_compressed_memory_labelled_so(headroom, monkeypatch):
+    session = Session(headroom)
+    monkeypatch.setitem(
+        sys.modules,
+        "psutil",
+        fake_psutil(busy=95.6, memory_mb=(16384, 6000), swap_mb=(11264, 10356)),
+    )
+    machine = system_machine(
+        headroom,
+        session,
+        platform="darwin",
+        run_command=commands(ps=PS_FIXTURE, top=TOP_FIXTURE),
+        disk_free_bytes=lambda: 1024 * MEBIBYTE,
+    )
+    session.run([], machine)
+    assert session.err_text == (
+        "CPU   95.6% busy, 4.4% free (need >= 16% free) - NO-GO\n"
+        "      top: node (pid 202) 109.0%, Xprotect Service (pid 303) 86.4%, mds_stores (pid 404) 48.5%\n"
+        "RAM   10384 of 16384 MB used, 36.6% free (need >= 16% free) - GO\n"
+        "      top by footprint: com.apple.Virtua (pid 35404) 4105 MB, node (pid 202) 743 MB, Google Chrome He (pid 35313) 409 MB\n"
+        "Swap  10356 of 11264 MB used (91.9%) - report only\n"
+        "      top compressed memory (macOS has no per-process swap): com.apple.Virtua (pid 35404) 6476 MB, jumpcloud-agent (pid 36753) 2048 MB, Google Chrome He (pid 35313) 1715 MB\n"
+        "Disk  1024 MB free (need >= 5120 MB) - NO-GO"
+    )
+
+
+def test_says_unavailable_for_ram_and_none_for_cpu_and_swap_when_ps_is_missing_on_linux(headroom, monkeypatch, tmp_path):
+    session = Session(headroom)
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(busy=95.6, memory_mb=(16000, 6000)))
+    machine = system_machine(headroom, session, proc_root=str(tmp_path))
+    session.run([], machine)
+    top_lines = [line.strip() for line in session.err_text.splitlines() if "top:" in line]
+    assert top_lines == [
+        "top: none",
+        "top: unavailable",
+        "top: none",
+    ]
+
+
+def test_says_unavailable_for_every_offender_list_when_ps_and_top_are_missing_on_macos(headroom, monkeypatch):
+    session = Session(headroom)
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(busy=95.6, memory_mb=(16384, 6000)))
+    machine = system_machine(headroom, session, platform="darwin")
+    status = session.run([], machine)
+    block_lines = [line.strip() for line in session.err_text.splitlines() if "top" in line]
+    assert (status, block_lines) == (
+        1,
+        [
+            "top: unavailable",
+            "top by footprint: unavailable",
+            "top compressed memory (macOS has no per-process swap): unavailable",
+        ],
+    )
+
+
+# --------------------------------------------------------
+# The real script through its uv shebang
+# --------------------------------------------------------
+
+
+def real_script_env(**extra):
+    env = {key: value for key, value in os.environ.items() if not key.startswith("HEADROOM_")}
+    env.update(extra)
+    return env
+
+
+def read_stderr_until(process, text, timeout_seconds):
+    deadline = time.monotonic() + timeout_seconds
+    seen = b""
+    while text.encode() not in seen:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            process.kill()
+            pytest.fail(f"never saw {text!r} on stderr; got {seen!r}")
+        ready, _, _ = select.select([process.stderr], [], [], remaining)
+        chunk = os.read(process.stderr.fileno(), 4096) if ready else b""
+        if ready and not chunk:
+            pytest.fail(f"the script exited before printing {text!r}; got {seen!r}")
+        seen += chunk
+    return seen
+
+
+def test_runs_through_its_uv_shebang_and_prints_one_verdict_line(headroom):
+    done = subprocess.run([str(SCRIPT)], capture_output=True, text=True, timeout=120, env=real_script_env())
+    shape = re.fullmatch(
+        r"HEADROOM=(GO|NO-GO) cpu_busy_pct=\d+\.\d cpu_free_pct=\d+\.\d min_cpu_free_pct=16"
+        r" mem_total_mb=\d+ mem_avail_mb=\d+ mem_free_pct=\d+\.\d min_mem_free_pct=16"
+        r" swap_total_mb=\d+ swap_used_mb=\d+ swap_used_pct=\d+\.\d"
+        r" disk_free_mb=\d+ min_disk_mb=5120( reason=\".*\")?",
+        done.stdout.strip(),
+    )
+    assert shape, f"stdout={done.stdout!r} stderr={done.stderr!r}"
+    assert done.returncode in (0, 1)
+    assert (shape.group(1) == "GO") == (done.returncode == 0)
