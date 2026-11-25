@@ -17,6 +17,14 @@
 #
 # exit: 0 GO, 1 NO-GO or --wait budget spent, 2 UNKNOWN
 # (unmeasurable or bad usage).
+#
+# Known differences from the bash version:
+#
+# - macOS RAM = inactive + free (purgeable 0.4 MB): errs NO-GO.
+#
+# - Linux no MemAvailable: psutil estimates (bash: UNKNOWN).
+#
+# - No uv (127) / offline first run: no HEADROOM=, so not GO.
 
 from __future__ import annotations
 
