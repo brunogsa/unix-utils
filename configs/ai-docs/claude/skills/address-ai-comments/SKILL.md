@@ -43,6 +43,7 @@ See "When a subagent might still help" below for the one case worth revisiting.
 1. **Pre-flight batch (one message).** Ask together - never sequentially - the target(s) and the tails toggle below; each is independent, so batch them.
    - Target(s): one or more files, or a folder (recursive), that the user names. If no target is given, ask which files/folders to sweep.
    - Toggle: "Run refactor + auto-review tails after this batch? (default no)". Hold the answer for the optional tails step below; default no if unanswered.
+   - Under `--auto` ask neither question: a question with a default takes it, one with no default stops the run, per [`references/judge-and-auto.md`](references/judge-and-auto.md).
    - The moment both answers arrive, create the run-state file `<scratchpad>/address-ai-comments_<session_id>_<ts>.json` (in the session scratchpad) and persist them there.
      - `<ts>` = run-start timestamp `date +%Y%m%d-%H%M%S`, because the skill can run several times per session.
 
@@ -55,11 +56,11 @@ See "When a subagent might still help" below for the one case worth revisiting.
    - Step 1 already created `<scratchpad>/address-ai-comments_<session_id>_<ts>.json` with the pre-flight answers - a lost sweep means redoing the whole grep+read pass.
    - Append each marker's classification and cluster theme to that same file as you produce them, not at the end.
    - On resume or after a compaction, re-read that run-state file first and trust it over recalled context - recall feels complete but drops detail.
-   - Search the target(s) for `AI!` and `AI?` literally.
+   - Search the target(s) for `AI!`, `AI?` and `AI:` literally.
    - For each hit, `Read` enough surrounding lines to classify it - don't stop at the grep line alone.
    - The comment's meaning depends on the field/code it annotates and on other parts of the same file (e.g. a design doc's Premises/Decisions/Open-Questions registries).
 
-   - Classify each marker as action or question: `AI!` → always action, `AI?` → always question.
+   - Classify each marker as action or question: `AI!` → always action, `AI?` → always question, `AI:` → a note, per [`judge-and-auto.md`](references/judge-and-auto.md).
    - Cluster the markers into themes yourself as you read them - group by what they're really about (a field, a mechanism, a section), not by file order.
 
    - Be exhaustive: don't stop at the first few hits, don't skip content past a default read window - read whole files when the target is a single file.
