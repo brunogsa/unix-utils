@@ -603,11 +603,18 @@ def test_is_unknown_instead_of_free_when_the_cpu_time_counters_did_not_advance_a
     assert (session.out, status) == (['HEADROOM=UNKNOWN reason="cpu time counters did not advance during the sample"'], 2)
 
 
-def test_is_unknown_when_psutil_reports_no_total_memory(headroom, monkeypatch):
+@pytest.mark.parametrize(("total_mb", "total_bytes"), [(0, 0), (0.5, 524288)], ids=["none", "half a MiB"])
+def test_is_unknown_naming_the_total_when_psutil_reports_under_1_mib_of_total_memory(
+    headroom, monkeypatch, total_mb, total_bytes
+):
     session = Session(headroom)
-    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(cpu_times=steady_cpu_times(51.0), memory_mb=(0, 0)))
+    monkeypatch.setitem(sys.modules, "psutil", fake_psutil(cpu_times=steady_cpu_times(51.0), memory_mb=(total_mb, 0)))
     status = session.run([], system_machine(headroom, session))
-    assert (session.out, status) == (['HEADROOM=UNKNOWN reason="psutil reported 0 bytes of total memory"'], 2)
+    assert (session.out, session.err, status) == (
+        [f'HEADROOM=UNKNOWN reason="psutil reported {total_bytes} bytes of total memory, under 1 MiB"'],
+        [],
+        2,
+    )
 
 
 def test_is_unknown_when_psutil_cannot_be_imported(headroom, monkeypatch):

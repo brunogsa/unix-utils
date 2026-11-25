@@ -379,12 +379,13 @@ class SystemMachine:
         cpu_free_pct = cpu_free_percent(before=cpu_times_before, after=cpu_times_after)
         self._linux_cpu_rows = self._read_processes(psutil, processes)
         memory = psutil.virtual_memory()
-        if memory.total <= 0:
-            raise MeasurementError("psutil reported 0 bytes of total memory")
+        mem_total_mb = memory.total // MEBIBYTE
+        if mem_total_mb <= 0:
+            raise MeasurementError(f"psutil reported {memory.total} bytes of total memory, under 1 MiB")
         swap = psutil.swap_memory()
         return Reading(
             cpu_free_pct=cpu_free_pct,
-            mem_total_mb=memory.total // MEBIBYTE,
+            mem_total_mb=mem_total_mb,
             mem_avail_mb=memory.available // MEBIBYTE,
             swap_total_mb=swap.total // MEBIBYTE,
             swap_used_mb=swap.used // MEBIBYTE,
