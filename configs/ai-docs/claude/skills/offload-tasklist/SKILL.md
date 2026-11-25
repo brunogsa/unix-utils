@@ -1,6 +1,6 @@
 ---
 name: offload-tasklist
-description: "Move not-done TaskList tasks into a tasklist file (default tasklist.md in CWD, or --file <path>), then dispatch the tasklist-sweeper background agent to dedup and renumber. Trigger: /offload-tasklist, or when the user asks to offload TaskList entries."
+description: "Move not-done TaskList tasks into a tasklist file (tasklist.md in CWD, or --file <path>), then dispatch the tasklist-sweeper background agent to dedup and renumber. Trigger: /offload-tasklist, or when the user asks to offload TaskList entries."
 ---
 
 # Offload Tasklist

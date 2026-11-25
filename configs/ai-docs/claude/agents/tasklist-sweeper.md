@@ -1,6 +1,6 @@
 ---
 name: tasklist-sweeper
-description: Sole writer of tasklist files (the path the caller names, default tasklist.md in CWD) - dedups near-duplicate entries, drops caller-given already-imported local ids, and renumbers survivors into a gapless sequence. Dispatched in the background by offload-tasklist and import-tasklist; never invoked directly.
+description: Sole writer of a tasklist file - dedups near-duplicate entries, drops caller-given imported local ids, and renumbers survivors into a gapless sequence. Dispatched in the background by offload-tasklist and import-tasklist; never invoked directly.
 model: sonnet
 effort: low
 tools: Read, Write
