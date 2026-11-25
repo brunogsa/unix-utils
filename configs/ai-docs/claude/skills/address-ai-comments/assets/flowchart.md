@@ -56,15 +56,20 @@ def address_ai_comments(arg):
     for c in clusters:
         TaskCreate(description=c.theme, metadata={"refs": c.file_lines, "text": c.markers})
 
-    # 8 · sequential by design - inline in main, nothing here parallelizes
-    while clusters_remaining():                            # 8
+    # 8 · Step 4 pass 1 (Q&A): every AI? across the whole run, answered before any AI! is touched.
+    while questions_remaining(clusters):                   # 8
+        marker = next_question(clusters)
+        answer_in_finding(marker)                          # 8a2 · Step 4b - the verdict-file finding, never the code file
+        delete_marker_from_source(marker)                  # 8b · only once resolved
+
+    # 8d · Step 4 pass 2 (action): sequential by design - inline in main, nothing here parallelizes
+    while clusters_remaining():                            # 8d
         cluster = next_cluster()
         for marker in cluster.markers:   # 8a · a mixed cluster runs in file order
             match marker.kind:                             # 8a
                 case "action":   perform_the_change(marker)      # 8a1 · Step 4a
-                case "question": answer_in_finding(marker)       # 8a2 · Step 4b - the verdict-file finding, never the code file
                 case "note":     act_on_note(marker)             # 8a3 · per judge-and-auto.md
-            delete_marker_from_source(marker)              # 8b · only once resolved
+            delete_marker_from_source(marker)              # 8c · only once resolved
 
     tails = None
     if run_tails:                                          # 9
@@ -105,12 +110,14 @@ flowchart TD
   n5d[["5d. (optional, not default) Dispatch subagents in parallel (∥)<br/>pin: general-purpose · haiku · low<br/>one per subdirectory, mechanical locate+classify only"]]:::dispatch
   n6a["6a. Step 3 · Freeze + launch learn run (at least 1 marker):<br/>copy every marker-holding file to the snapshot dir, write<br/>feedback_ai-markers_&lt;ts&gt;.md (feedback-file mode), persist its path in run-state,<br/>launch /improve-from-user feedback in &lt;file&gt;<br/>same message as step 7, never wait on the window"]:::dispatch
   n7["7. Step 3 · Create one TaskList task per cluster -<br/>metadata: file:line refs + marker text;<br/>description: theme summary.<br/>Populate full list before executing any"]:::state
-  n8{"8. Clusters remaining?<br/>(loop runs sequentially - inline in main<br/>session by design, nothing to parallelize)"}
-  n8a{"8a. Cluster's marker type?<br/>(mixed clusters: markers process in file order)"}
-  n8a1["8a1. Step 4a · AI!: perform the action/change first"]
+  n8{"8. Step 4 pass 1 (Q&A) · AI? markers remaining<br/>across every cluster?"}
   n8a2["8a2. Step 4b · AI?: answer in the verdict-file finding, never in the code file"]
-  n8a3["8a3. AI:: act on the note, then close the finding"]
   n8b["8b. Delete the marker from source once resolved"]
+  n8d{"8d. Step 4 pass 2 (action) · Clusters remaining?<br/>(loop runs sequentially - inline in main<br/>session by design, nothing to parallelize)"}
+  n8a{"8a. Cluster's next marker type?<br/>(mixed clusters: markers process in file order)"}
+  n8a1["8a1. Step 4a · AI!: perform the action/change first"]
+  n8a3["8a3. AI:: act on the note, then close the finding"]
+  n8c["8c. Delete the marker from source once resolved"]
   n9{"9. Step 1 toggle was on?"}
   n9a[["9a. Step 5 · Dispatch code-reviewer x2 · agent-pinned,<br/>in parallel (∥, same turn) - simplification + correctness lenses<br/>(ref: code-review-pipeline/references/code-reviewer-tail-pair.md);<br/>diff BATCH_BASE_SHA..working tree"]]:::dispatch
   n9b["9b. PreToolUse hook: check-reviewer-writes.sh<br/>allows writes only to verdict_*.md or under /tmp;<br/>denies + aborts run otherwise"]:::hook
@@ -139,15 +146,17 @@ flowchart TD
   n6 --> n6a
   n6a --> n7
   n7 --> n8
-  n8 -->|"yes, cluster remains"| n8a
-  n8a -->|"AI!"| n8a1
-  n8a -->|"AI?"| n8a2
-  n8a -->|"AI:"| n8a3
-  n8a1 --> n8b
+  n8 -->|"yes, a question remains"| n8a2
   n8a2 --> n8b
-  n8a3 --> n8b
   n8b --> n8
-  n8 -->|"no, all clusters done"| n9
+  n8 -->|"no, every AI? answered"| n8d
+  n8d -->|"yes, cluster remains"| n8a
+  n8a -->|"AI!"| n8a1
+  n8a -->|"AI:"| n8a3
+  n8a1 --> n8c
+  n8a3 --> n8c
+  n8c --> n8d
+  n8d -->|"no, all clusters done"| n9
   n9 -->|"yes"| n9a
   n9 -->|"no"| n10
   n9a -.->|"guarded by"| n9b
