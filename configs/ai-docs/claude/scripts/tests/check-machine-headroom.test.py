@@ -589,6 +589,146 @@ def test_says_unavailable_for_every_offender_list_when_ps_and_top_are_missing_on
 
 
 # --------------------------------------------------------
+# --wait: backoff, jitter, budget, retry lines, signals
+# --------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("attempt", "jitter", "expected_seconds"),
+    [
+        (1, 0.9, 8),
+        (2, 0.0, 8),
+        (2, 0.5, 12),
+        (2, 1.0, 16),
+        (3, 0.0, 16),
+        (4, 1.0, 64),
+        (5, 0.0, 60),
+        (5, 1.0, 120),
+        (8, 0.5, 90),
+        (2, 0.0625, 9),
+    ],
+    ids=[
+        "first wait ignores jitter",
+        "second wait lower bound",
+        "second wait midpoint",
+        "second wait upper bound",
+        "third wait lower bound",
+        "fourth wait upper bound",
+        "backoff capped at 120 lower bound",
+        "backoff capped at 120 upper bound",
+        "far attempt stays at the cap",
+        "half a second rounds up, not to even",
+    ],
+)
+def test_waits_8s_first_then_half_the_doubled_backoff_plus_its_jittered_half(
+    headroom, attempt, jitter, expected_seconds
+):
+    assert headroom.wait_seconds(attempt=attempt, jitter=jitter) == expected_seconds
+
+
+def test_waits_8s_then_backs_off_with_jitter_and_says_go_when_it_comes(headroom):
+    session = Session(headroom)
+    busy = reading(headroom, cpu_free_pct=4.397)
+    machine = session.fake_machine([busy, busy, reading(headroom)], quiet_offenders(headroom))
+    status = session.run(["--wait"], machine, {"HEADROOM_JITTER_FRACTION": "0.5"})
+    retry_lines = [line for line in session.err_text.splitlines() if line.startswith("headroom:")]
+    assert (retry_lines, session.clock.sleeps, status) == (
+        [
+            "headroom: attempt 1 NO-GO (CPU 4.4% free, need >= 16%) - waiting 8s, from 12:30:01 until 12:30:09 - waited 1s of 540s so far",
+            "headroom: attempt 2 NO-GO (CPU 4.4% free, need >= 16%) - waiting 12s, from 12:30:10 until 12:30:22 - waited 10s of 540s so far",
+            "headroom: GO on attempt 3 after 23s",
+        ],
+        [1, 8, 1, 12, 1],
+        0,
+    )
+
+
+def test_prints_the_readable_block_once_per_no_go_attempt_and_only_the_final_verdict_on_stdout(headroom):
+    session = Session(headroom)
+    busy = reading(headroom, cpu_free_pct=4.397)
+    machine = session.fake_machine([busy, busy, reading(headroom)], quiet_offenders(headroom))
+    session.run(["--wait"], machine, {"HEADROOM_JITTER_FRACTION": "0.5"})
+    cpu_lines = [line for line in session.err_text.splitlines() if line.startswith("CPU ")]
+    assert (len(cpu_lines), len(session.out), session.out[0][:23]) == (2, 1, "HEADROOM=GO cpu_busy_pc")
+
+
+def test_draws_the_jitter_from_the_random_source_when_the_environment_does_not_pin_it(headroom):
+    session = Session(headroom, jitter=1.0)
+    busy = reading(headroom, cpu_free_pct=4.397)
+    machine = session.fake_machine([busy, busy, reading(headroom)], quiet_offenders(headroom))
+    session.run(["--wait"], machine)
+    assert session.clock.sleeps == [1, 8, 1, 16, 1]
+
+
+def test_clips_the_last_wait_to_the_budget_left_and_gives_up_once_it_is_spent(headroom):
+    session = Session(headroom)
+    busy = reading(headroom, cpu_free_pct=4.397)
+    machine = session.fake_machine([busy], quiet_offenders(headroom))
+    status = session.run(["--wait", "20"], machine, {"HEADROOM_JITTER_FRACTION": "0"})
+    retry_lines = [line for line in session.err_text.splitlines() if line.startswith("headroom:")]
+    assert (retry_lines, session.clock.sleeps, status, session.out[0][:14]) == (
+        [
+            "headroom: attempt 1 NO-GO (CPU 4.4% free, need >= 16%) - waiting 8s, from 12:30:01 until 12:30:09 - waited 1s of 20s so far",
+            "headroom: attempt 2 NO-GO (CPU 4.4% free, need >= 16%) - waiting 8s, from 12:30:10 until 12:30:18 - waited 10s of 20s so far",
+            "headroom: attempt 3 NO-GO (CPU 4.4% free, need >= 16%) - waiting 1s, from 12:30:19 until 12:30:20 - waited 19s of 20s so far",
+            "headroom: still NO-GO after 21s and 4 attempts - giving up",
+        ],
+        [1, 8, 1, 8, 1, 1, 1],
+        1,
+        "HEADROOM=NO-GO",
+    )
+
+
+def test_checks_once_without_sleeping_between_checks_when_the_budget_is_zero(headroom):
+    session = Session(headroom)
+    machine = session.fake_machine([reading(headroom, cpu_free_pct=4.397)], quiet_offenders(headroom))
+    status = session.run(["--wait", "0"], machine)
+    assert (session.clock.sleeps, status, session.err[-1]) == (
+        [1],
+        1,
+        "headroom: still NO-GO after 1s and 1 attempts - giving up",
+    )
+
+
+def test_exits_0_with_empty_stderr_at_once_when_the_first_check_is_go(headroom):
+    session = Session(headroom)
+    status = session.run(["--wait"], session.fake_machine([reading(headroom)]))
+    assert (status, session.err, session.clock.sleeps) == (0, [], [1])
+
+
+def test_exits_2_at_once_on_unknown_since_waiting_cannot_fix_an_unmeasurable_gate(headroom):
+    session = Session(headroom)
+    unreadable = headroom.MeasurementError("psutil could not read CPU, memory, swap or disk: boom")
+    status = session.run(["--wait"], session.fake_machine([unreadable]))
+    assert (status, session.err, session.clock.sleeps) == (2, [], [1])
+
+
+BAD_ARGUMENTS = [
+    (["--wait", "abc"], {}, USAGE_LINE),
+    (["--bogus"], {}, USAGE_LINE),
+    (["--wait", "5", "extra"], {}, USAGE_LINE),
+    (
+        ["--wait"],
+        {"HEADROOM_JITTER_FRACTION": "1.5"},
+        'HEADROOM=UNKNOWN reason="HEADROOM_JITTER_FRACTION must be a number from 0 to 1, got 1.5"',
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("argv", "env", "expected_line"),
+    BAD_ARGUMENTS,
+    ids=["non-numeric budget", "unknown flag", "extra argument", "jitter above 1"],
+)
+def test_exits_2_with_the_usage_for_a_bad_argument_and_names_a_jitter_fraction_outside_0_to_1(
+    headroom, argv, env, expected_line
+):
+    session = Session(headroom)
+    status = session.run(argv, session.fake_machine([reading(headroom)]), env)
+    assert (status, session.out, session.clock.sleeps) == (2, [expected_line], [])
+
+
+# --------------------------------------------------------
 # The real script through its uv shebang
 # --------------------------------------------------------
 
@@ -627,3 +767,27 @@ def test_runs_through_its_uv_shebang_and_prints_one_verdict_line(headroom):
     assert shape, f"stdout={done.stdout!r} stderr={done.stderr!r}"
     assert done.returncode in (0, 1)
     assert (shape.group(1) == "GO") == (done.returncode == 0)
+
+
+@pytest.mark.parametrize(
+    ("signal_number", "exit_code"),
+    [(signal.SIGTERM, 143), (signal.SIGINT, 130)],
+    ids=["TERM", "INT"],
+)
+def test_exits_with_the_shell_signal_code_when_a_signal_arrives_during_a_wait(signal_number, exit_code):
+    # A disk floor no machine meets keeps every check NO-GO.
+    env = real_script_env(HEADROOM_MIN_FREE_DISK_MB="999999999999")
+    process = subprocess.Popen(
+        [str(SCRIPT), "--wait"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        env=env,
+        bufsize=0,
+    )
+    try:
+        read_stderr_until(process, "headroom: attempt 1", 120)
+        process.send_signal(signal_number)
+        assert process.wait(timeout=30) == exit_code
+    finally:
+        process.kill()
+        process.wait()
