@@ -56,9 +56,9 @@ REFACTOR_PR_ENTRY_TEMPLATE = """\
 
 Forced refactors moved off {feature_pr} so they land first."""
 CONFLICT_FINDING_TEMPLATE = """\
-### 1. [Recommended][metrics] Forced refactors stay in the feature PR: {operation} conflict
+### 1. 🟡 [Recommended][metrics] Forced refactors stay in the feature PR: {operation} conflict
 
-**[RECOMMENDED]**
+**🟡 [Recommended]**
 
 `{feature_branch}` has {count} `Gate: metrics` refactor commit(s), {files} files and {lines} lines, over the {max_files}-file or {max_changed_lines}-line limit, but moving them hit a {operation} conflict, so they stay in this PR.
 
