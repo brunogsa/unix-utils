@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -119,3 +120,25 @@ def test_should_keep_the_learning_queue_out_of_git_so_git_status_lists_no_queue_
     assert [run.returncode for run in runs] == [0, 0], runs[0].stderr + runs[1].stderr
     assert len(read_queue(learning_folder)) == 2
     assert git(repo, "status", "--porcelain") == ""
+
+
+def test_should_make_the_queue_hold_every_record_from_both_each_one_whole_when_two_address_runs_on_different_prs_append_to_the_learning_queue_at_the_same_time(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+    finding_ids_by_pr = {
+        "first-pr": ["first-pr-a", "first-pr-b", "first-pr-c"],
+        "second-pr": ["second-pr-a", "second-pr-b", "second-pr-c"],
+    }
+
+    def address_run(finding_ids):
+        return [run_script(repo, learning_folder, applied_record(finding_id))
+                for finding_id in finding_ids]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        runs = list(pool.map(address_run, finding_ids_by_pr.values()))
+
+    assert [r.returncode for run in runs for r in run] == [0] * 6
+    lines = [line for day_file in learning_folder.glob("*.jsonl")
+             for line in day_file.read_text().splitlines()]
+    assert sorted(json.loads(line)["finding_id"] for line in lines) == sorted(
+        finding_id for ids in finding_ids_by_pr.values() for finding_id in ids)
