@@ -34,7 +34,7 @@ Under `--auto-solve`, a comment a review run raised wrong gets an `INVALID` reco
 
 **Self-AI gate (always applied, not a passed filter):** an item is a candidate only if it is unresolved or resolved with no reply of this skill's in it, not answered by a later reply of yours, AND you (`ME`) left a marked note in it.
 
-The mark forms (`AI!:`, `AI:`, `AI?:`), what each leads to, and the outcome record every address skill writes: `../address-verdicts/references/mark-grammar-and-outcome-record.md`.
+The mark forms (`AI!:`, `AI:`, `AI?:`), and what each leads to: `../address-verdicts/references/mark-grammar.md`. The outcome record every address skill writes: `../address-verdicts/references/outcome-record.md`.
 
 A resolved thread still counts because a reviewer, or you, may resolve it before the skill addressed its note, and only the skill's own signed reply proves it was handled. The skill still never resolves or reopens a thread.
 
@@ -211,7 +211,7 @@ Runs only when step 0's "Repo-green gate after changes?" is on - otherwise go st
 
 Why: fixes were posted that did not solve their thread, and the session that wrote a fix reads it as done, so fresh eyes check it before anything is irreversible.
 
-It runs once, with and without `--auto-solve`. It never loops: no second verification after the fixes, and a failed fix is reported, never retried within the run. A failed fix writes no outcome record and the next run retries it (`../address-verdicts/references/mark-grammar-and-outcome-record.md`, Runs that produce no outcome).
+It runs once, with and without `--auto-solve`. It never loops: no second verification after the fixes, and a failed fix is reported, never retried within the run. A failed fix writes no outcome record and the next run retries it (`../address-verdicts/references/outcome-reopening-and-failures.md`, Runs that produce no outcome).
 
 1. Dispatch one `agent(subAgent=general-purpose, title=Verify fix for <thread URL>, model=opus)` per cluster that gets a reply, in the background, all in one message.
 

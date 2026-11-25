@@ -110,7 +110,7 @@ Never do this as an unprompted default, and never as a repeating loop:
 - Annotate the finding in its verdict file as `APPLIED` (with the fix commit SHA) or `SKIPPED` (with why).
   - A finding the developer accepted here reads `APPLIED (<sha>)`.
 
-  - The tail also writes its record, raised by the code-reviewer tail and decided by the developer, per [the shared outcome record](../../address-verdicts/references/mark-grammar-and-outcome-record.md).
+  - The tail also writes its record, raised by the code-reviewer tail and decided by the developer, per [the shared outcome record](../../address-verdicts/references/outcome-record.md).
 
 **Callers may override this generic routing.** The `address-verdicts` skill routes by lens instead - refactor-lens findings to the `refactor` agent, auto-review-lens findings to `tdd-coder`.
 

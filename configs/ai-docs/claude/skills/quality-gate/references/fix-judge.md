@@ -45,7 +45,7 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
   - Append `INVALID (<why>)` with that evidence directly below it, and apply nothing.
 
-  - Its record is decided by the AI judge and carries `written_by: quality-gate`, per [the shared outcome record](../../address-verdicts/references/mark-grammar-and-outcome-record.md).
+  - Its record is decided by the AI judge and carries `written_by: quality-gate`, per [the shared outcome record](../../address-verdicts/references/outcome-record.md).
 
 - Only append: never edit, reorder or delete an existing line. One line per ruling.
 

@@ -20,7 +20,7 @@ Also triggers on natural phrasing: "raise/gather/check/find/see the AI? / AI! co
 - `AI!` - an action. Do it yourself; no back-and-forth needed unless the action itself turns out ambiguous once you read it.
 - `AI?` - a question. Answer it in chat, never by writing the answer back into the file.
 
-This skill reads only `AI!` and `AI?` in code files and has no verdict file, so an `AI?` answer stays in chat; it ignores `AI:`. The shared mark grammar and outcome record, for the skills that read verdict findings: `../address-verdicts/references/mark-grammar-and-outcome-record.md`.
+This skill reads only `AI!` and `AI?` in code files and has no verdict file, so an `AI?` answer stays in chat; it ignores `AI:`. The shared mark grammar, for the skills that read verdict findings: `../address-verdicts/references/mark-grammar.md`. The outcome record is `../address-verdicts/references/outcome-record.md`.
 
 `TODO`/`XXX` comments are a different, unrelated convention - don't sweep them into this flow, even when they sit next to an `AI?`/`AI!` marker.
 
@@ -80,7 +80,7 @@ See "When a subagent might still help" below for the one case worth revisiting.
 
    - All of this happens before step 4 strips any marker, and zero markers launch nothing.
 
-   - A malformed mark, a severity outside the three, a failed apply and a run with no markers follow `../address-verdicts/references/mark-grammar-and-outcome-record.md`.
+   - A malformed mark and a severity outside the three follow `../address-verdicts/references/mark-grammar.md`; a failed apply and a run with no markers follow `../address-verdicts/references/outcome-reopening-and-failures.md`.
 
    - The sections that cover them are Legacy severities, Marks that are not acted on and Runs that produce no outcome.
 
