@@ -351,7 +351,7 @@ Everything else is baked into `tdd-coder.md`. Don't re-push any of it.
 
 Anything outside the task's core work routes through three channels `tdd-coder.md` defines: **Drift** (fix in place), **abstract-in-place** (dissolve into the code), **Scout** (leave it, return it) - `direct-coder.md` shares only Drift and Scout.
 
-**Only Scouts need you.** `TaskCreate` one `[Scout]` task each, cite that id on the plan.
+**Only Scouts and Deviations need you**: route each by kind per [`references/unplanned-addition-routing.md`](references/unplanned-addition-routing.md).
 
 The gate turns an in-goal scout into a finding (its `**Scout task**: #<id>` line) and deletes the task; an off-goal one stays for the human.
 

@@ -381,9 +381,9 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Report every exception you carve to a measured limit where I read it first, so I decide whether the limit itself needs retuning.
   - [Why] An exception buried in the run never reaches whoever tunes the limit, so a wrong limit and a gamed one look the same.
 
-- [Instruction] Report anything a step added beyond the approved plan - a test, a file, a refactor - as a finding I close, never as an informational note.
-  - [Why] An informational note has no status to close, so unplanned work reaches the PR without anyone approving it.
-  - [Example] Bad: a "tests added after the plan" FYI section in a verdict. Good: a `test-sdd` finding listing each added test and its gate, marked Done once reviewed.
+- [Instruction] Route each addition a step made beyond the approved plan by its kind, per `implement`'s `references/unplanned-addition-routing.md` - never one task per addition.
+  - [Why] One task per addition left 95 open finding tasks after one run, burying the few that needed me.
+  - [Example] Wrong in-goal behavior → `[Scout][Important]`; unproven test, wrong doc → `[Harness][Recommended]`; small in-place fix → Drift; working extras, process slips → dropped; the rest → that PR's batch-end package.
 
 - [Instruction] **CRITICAL: Make every gate that measures your own work AI-gaming-proof** -- never judge or retune it; a skipped, softened, redefined or missing measurement must score no better than failing.
   - [Why] The agent profits from every path around a gate, so any outcome softer than a fail is the path it drifts to.
