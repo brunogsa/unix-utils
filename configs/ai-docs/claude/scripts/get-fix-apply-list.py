@@ -23,6 +23,7 @@ import argparse
 import importlib.util
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).parent
@@ -36,7 +37,14 @@ BRACKET_TAG = re.compile(r"\[([^\]]*)\]")
 FINDINGS_SECTION = re.compile(r"^## Findings\s*$")
 
 JUDGED_FINDING_TAGS = {"metrics", "refactor", "auto-review", "scout"}
-EXCLUDED_TAGS = {"Done", "QUESTION"}
+EXCLUDED_TAGS = {"Done"}
+
+# Verdicts written before QUESTION left the severities still sit
+# in users' CWDs. Their `[QUESTION]` heading stays excluded
+# through this day, ISO-8601 2026-12-25. Delete the exclusion
+# once it passes.
+LEGACY_QUESTION_TAG = "QUESTION"
+LEGACY_QUESTION_LAST_DAY = date(2026, 12, 25)
 
 SKIPPED_ANNOTATION = re.compile(r"^SKIPPED \(")
 INVALID_ANNOTATION = re.compile(r"^INVALID \(")
@@ -85,20 +93,26 @@ def iter_lines_outside_fences(verdict_text):
             yield line
 
 
-def is_in_scope(tags, is_findings_section):
+def is_in_scope(tags, is_findings_section, today):
     if tags & EXCLUDED_TAGS:
+        return False
+    is_legacy_question = (
+        LEGACY_QUESTION_TAG in tags and today <= LEGACY_QUESTION_LAST_DAY
+    )
+    if is_legacy_question:
         return False
     return is_findings_section and bool(tags & JUDGED_FINDING_TAGS)
 
 
-def list_in_scope_entries(verdict_text):
+def list_in_scope_entries(verdict_text, today=None):
     """In-scope entries in file order, each with its number and
     its unfenced body lines.
 
     Only judge findings under `## Findings` enter: a raw metrics
     record reaches the fix step through the finding that cites
-    it, never on its own.
+    it, never on its own. `today` defaults to the current date.
     """
+    today = today or date.today()
     entries = []
     current_entry = None
     is_findings_section = False
@@ -110,7 +124,7 @@ def list_in_scope_entries(verdict_text):
                 is_findings_section = bool(FINDINGS_SECTION.match(line))
                 continue
             tags = set(BRACKET_TAG.findall(entry_start["heading"]))
-            if is_in_scope(tags, is_findings_section):
+            if is_in_scope(tags, is_findings_section, today):
                 current_entry = {"number": entry_start["number"], "lines": []}
                 entries.append(current_entry)
         elif current_entry:
