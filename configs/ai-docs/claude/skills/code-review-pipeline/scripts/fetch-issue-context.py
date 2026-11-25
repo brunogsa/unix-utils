@@ -14,13 +14,19 @@
 #
 # --intent-dir reads no stdin and prints no markdown; it writes
 # .md files under DIR on a 4-thread pool and exits 3 on a
-# timeout, a transient tracker error that repeats, a write
-# failure or the --deadline passing.
+# timeout, a transient tracker error that repeats or a write
+# failure.
+#
+# A fetch still running when the --deadline passes counts as
+# failed, so it exits 3 too, unless only stack-parent tickets
+# are unfinished.
 #
 # A failed fetch is recorded in DIR/failed-sources.json as
 # {role, ref, error}, role being "linked ticket", "stack
-# parent" or "follow-up". When only stack-parent tickets failed,
-# the other sources are still written and the exit is 4.
+# parent" or "follow-up".
+#
+# When only stack-parent tickets failed, the other sources
+# are still written and the exit is 4.
 #
 # The first pass fetches the PR text, the tickets and the stack
 # parents' tickets, never a Linear project or Jira epic.
@@ -56,6 +62,7 @@ FETCHED_TICKETS_FILE = "fetched-tickets.json"
 ROLE_LINKED_TICKET = "linked ticket"
 ROLE_STACK_PARENT = "stack parent"
 ROLE_FOLLOW_UP = "follow-up"
+DEADLINE_ERROR = "deadline passed before this ref finished"
 
 # A fetcher's stderr that names one of these is a transient
 # tracker error, not an answer that the ticket does not exist.
@@ -224,7 +231,8 @@ def _kill_active_fetchers():
     for process in running:
         try:
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
+            # macOS answers EPERM for a group that already died.
             pass
 
 
@@ -465,8 +473,12 @@ def _merge_refs(refs):
 
 def _run_phase(jobs, deadline_at):
     """Run {label: callable} on the pool and return {label:
-    result}. The first failure, or the deadline passing, stops
-    every running fetch and raises IntentFetchError."""
+    result}. The first failure stops every running fetch and
+    raises IntentFetchError.
+
+    When the deadline passes, every unfinished fetch is stopped
+    and recorded as failed. If all of them are tolerated, their
+    labels map to None; otherwise IntentFetchError is raised."""
     executor = ThreadPoolExecutor(max_workers=POOL_WORKERS)
     futures = {executor.submit(job): label for label, job in jobs.items()}
     try:
@@ -479,10 +491,19 @@ def _run_phase(jobs, deadline_at):
             if failure is not None:
                 raise failure
         if pending:
-            unfinished = ", ".join(sorted(futures[f] for f in pending))
-            raise IntentFetchError(
-                f"deadline passed before these refs finished: {unfinished}"
-            )
+            _kill_active_fetchers()
+            unfinished = sorted(futures[f] for f in pending)
+
+            # A list, so every stall is recorded.
+            tolerated = [jobs[label].record_stall() for label in unfinished]
+            if not all(tolerated):
+                raise IntentFetchError(
+                    "deadline passed before these refs finished: "
+                    + ", ".join(unfinished)
+                )
+            executor.shutdown(wait=False, cancel_futures=True)
+            results = {futures[future]: future.result() for future in done}
+            return {**results, **dict.fromkeys(unfinished)}
     except BaseException:
         _kill_active_fetchers()
         executor.shutdown(wait=False, cancel_futures=True)
@@ -520,17 +541,28 @@ def run_intent_step(
 def _recorded(job, role, ref, failures, is_tolerated):
     """Wrap a fetch so its failure is recorded with its role.
 
-    A tolerated failure returns None instead of raising."""
+    A tolerated failure returns None instead of raising. The
+    wrapper's record_stall() records the fetch as unfinished at
+    the deadline and returns whether that is tolerated."""
+    def record(error):
+        failures.append({"role": role, "ref": ref, "error": error})
+
     def run():
         try:
             return job()
         except IntentFetchAborted:
             raise
         except IntentFetchError as error:
-            failures.append({"role": role, "ref": ref, "error": str(error)})
+            record(str(error))
             if not is_tolerated:
                 raise
             return None
+
+    def record_stall():
+        record(DEADLINE_ERROR)
+        return is_tolerated
+
+    run.record_stall = record_stall
     return run
 
 

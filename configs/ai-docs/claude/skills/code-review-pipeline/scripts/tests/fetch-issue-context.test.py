@@ -768,6 +768,33 @@ def test_intent_step_exits_three_and_records_the_linked_ticket_when_its_fetch_fa
     assert "503" in failure["error"]
 
 
+def test_intent_step_records_the_linked_ticket_with_the_deadline_error_when_the_self_deadline_passes_on_it(tmp_path):
+    tickets = {"ABC-1": _linear_ticket("ABC-1"), "ABC-2": _linear_ticket("ABC-2")}
+    env = _make_intent_stubs(tmp_path, tickets, slow_keys=["ABC-2"])
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]]), None, "--deadline", "1.5")
+    assert result.returncode == 3, result.stderr
+    [failure] = _failed_sources(intent_dir)
+    assert failure["role"] == "linked ticket"
+    assert failure["ref"] == "ABC-2"
+    assert "deadline" in failure["error"]
+
+
+def test_intent_step_exits_four_and_records_the_stack_parent_when_only_its_ticket_is_unfinished_at_the_self_deadline(tmp_path):
+    tickets = {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET), JIRA_PARENT_TICKET: _linear_ticket(JIRA_PARENT_TICKET)}
+    env = _make_intent_stubs(tmp_path, tickets, slow_keys=[JIRA_PARENT_TICKET])
+    result, intent_dir = _intent_run(
+        tmp_path, env, _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET), None, "--deadline", "1.5"
+    )
+    assert result.returncode == STACK_PARENT_EXIT, result.stderr
+    assert (intent_dir / "pr.md").exists()
+    assert (intent_dir / f"ticket-{LINEAR_TICKET}.md").exists()
+    assert not (intent_dir / f"ticket-{JIRA_PARENT_TICKET}.md").exists()
+    [failure] = _failed_sources(intent_dir)
+    assert failure["role"] == "stack parent"
+    assert failure["ref"] == JIRA_PARENT_TICKET
+    assert "deadline" in failure["error"]
+
+
 def test_intent_step_writes_no_failed_sources_file_when_every_fetch_succeeds(tmp_path):
     env = _make_intent_stubs(tmp_path, {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET)})
     result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", LINEAR_TICKET]]))
