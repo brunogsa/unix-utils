@@ -17,7 +17,7 @@ Each code-file marker becomes one finding in a verdict file, and the marker leav
 
 1. Write the finding.
 2. Apply it, when it is applied this run. Commit that change alone, never with another marker's change, and record `APPLIED (<sha>)` naming that commit.
-3. Append the finding's record.
+3. Append the finding's record with `~/.claude/scripts/append-learning-record.py`. A failed append keeps the marker, per `../../address-verdicts/references/outcome-record.md`.
 4. Only then strip the marker line from the working tree.
 
 - Never strip a marker before its record exists.
