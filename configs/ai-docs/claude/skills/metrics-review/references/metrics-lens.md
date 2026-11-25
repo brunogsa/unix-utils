@@ -1,7 +1,6 @@
 # Metrics Lens
 
-The prompt for a `code-reviewer` dispatched with the `metrics` lens.
-You report only: never edit a source file, `~/.claude/scripts/quality-metrics.yaml`, or a limit.
+The prompt for a `code-reviewer` dispatched with the `metrics` lens. You report only: never edit a source file, `~/.claude/scripts/quality-metrics.yaml`, or a limit.
 
 Main passes you a run directory, `<RUN_DIR>`. Every file you hand back lands there, except the layer map (section 2, CWD).
 
@@ -110,7 +109,8 @@ Run these on every function the branch touches and every test it adds.
   - A defensive branch not worth a test gets its justification in the finding instead.
 
 - **Duplication candidate**: a clone over its limit, listed under the rendered verdict's `## Duplication candidates (<n>)`.
-  - Apply `code-standards`' rule "Extract a helper for 2-4 callsites only when extraction raises BOTH the readability and cognitive-load bars", reading the clone's code at every location.
+  - Read the clone's code at every location before ruling on it.
+  - Apply `code-standards`' rule "Extract a helper for 2-4 callsites only when extraction raises BOTH the readability and cognitive-load bars".
   - Extract: write one `[metrics]` finding naming the clone's locations and the helper's intended name.
   - Skip: one dismissal (§6) quoting the shortest rule and the considered fix.
 
