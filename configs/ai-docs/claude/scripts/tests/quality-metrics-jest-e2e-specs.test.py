@@ -23,7 +23,11 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from quality_metrics.collection import CoverageRun
 from quality_metrics.deferred import DEFERRED_LABEL
-from quality_metrics.related_e2e_specs import FAILED_TEST_REASON_MAX_CHARS, failed_specs_in_jest_results
+from quality_metrics.related_e2e_specs import (
+    FAILED_TEST_REASON_MAX_CHARS,
+    failed_specs_in_jest_results,
+    first_jest_error_line,
+)
 from quality_metrics.sourcing import run_repo_jest
 from quality_metrics.tool_map import record_deferred_tool
 from quality_metrics.touched import Target
@@ -392,6 +396,44 @@ class TestFailedE2eSpecNamesItsFailingTest:
         (failed,) = failed_specs_in_jest_results(tmp_path, results_path)
 
         assert failed["reason"] == "expect(received).toEqual(expected) // deep equality"
+
+
+# jest's words for a run that captured a console.log before a
+# test failed: the bold `● Console` heading over the captured
+# output, then the failing test's own heading.
+JEST_CONSOLE_THEN_FAILURE_OUTPUT = """PASS src/orders.test.js
+FAIL src/queue.test.js
+  \x1b[1m● Console\x1b[22m
+
+    console.log
+      Connecting to LocalStack at http://localhost:4566
+
+      at Object.<anonymous> (src/queue.js:12:11)
+
+  \x1b[1m\x1b[31m● QueuePublisher › publishes the order to SQS\x1b[39m\x1b[22m
+
+    expect(received).toBe(expected) // Object.is equality
+
+Tests:       1 failed, 7 passed, 8 total
+"""
+
+
+class TestFirstJestErrorLine:
+    def test_should_name_the_failing_test_rather_than_the_console_output_jest_printed_before_it(self):
+        assert first_jest_error_line(JEST_CONSOLE_THEN_FAILURE_OUTPUT) == "● QueuePublisher › publishes the order to SQS"
+
+    def test_should_find_no_error_line_when_jest_printed_only_console_output_and_no_failing_test(self):
+        console_only = (
+            "FAIL src/queue.test.js\n"
+            "  \x1b[1m● Console\x1b[22m\n"
+            "\n"
+            "    console.log\n"
+            "      Connecting to LocalStack at http://localhost:4566\n"
+            "\n"
+            "Tests:       1 failed, 7 passed, 8 total\n"
+        )
+
+        assert first_jest_error_line(console_only) is None
 
 
 # How long one e2e spec's jest run takes, against the budget

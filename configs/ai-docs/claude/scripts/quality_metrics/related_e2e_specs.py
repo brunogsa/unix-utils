@@ -27,6 +27,10 @@ NO_FAILURE_MESSAGE = "jest gave no failure message"
 # the load error on the next non-blank line.
 JEST_SUITE_LOAD_HEADING = "● Test suite failed to run"
 
+# The heading jest prints over a test's captured console output,
+# which names no failing test, so it never counts as one.
+JEST_CONSOLE_HEADING = "● Console"
+
 # Long enough for a module path and the spec importing it,
 # short enough to stay one readable line in the report.
 ERROR_LINE_MAX_CHARS = 300
@@ -90,8 +94,8 @@ def failure_reason(message):
 def first_jest_error_line(output):
     """The line of a failed jest run's output a user acts on,
     cut to ERROR_LINE_MAX_CHARS: the first suite's load error,
-    else the first failing test's `●` heading; None when jest
-    printed neither."""
+    else the first failing test's `●` heading, skipping jest's
+    `● Console` headings; None when jest printed neither."""
     lines = [ANSI_ESCAPE.sub("", line).strip() for line in output.splitlines()]
     non_blank_lines = [line for line in lines if line]
     load_error_lines = [
@@ -99,7 +103,10 @@ def first_jest_error_line(output):
         for index, line in enumerate(non_blank_lines[:-1])
         if line == JEST_SUITE_LOAD_HEADING
     ]
-    failure_headings = [line for line in non_blank_lines if line.startswith(JEST_FAILURE_HEADING)]
+    failure_headings = [
+        line for line in non_blank_lines
+        if line.startswith(JEST_FAILURE_HEADING) and line != JEST_CONSOLE_HEADING
+    ]
     error_lines = load_error_lines or failure_headings
     return error_lines[0][:ERROR_LINE_MAX_CHARS] if error_lines else None
 
