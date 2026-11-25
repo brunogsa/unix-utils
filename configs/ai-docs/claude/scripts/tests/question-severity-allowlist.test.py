@@ -67,9 +67,14 @@ def list_disallowed_hits(hit_files, today):
 
 
 def _search_repo_hits():
+    own_path = Path(__file__).resolve().relative_to(REPO_ROOT)
+    own_exclusion = f":(exclude){own_path}"
+
+    # This file names the pattern, so it excludes itself.
     result = subprocess.run(
         ["git", "grep", "-nE", SEARCH_PATTERN, "--"]
-        + [f"{REPO_PATH_PREFIX}{tree}" for tree in SEARCHED_TREES],
+        + [f"{REPO_PATH_PREFIX}{tree}" for tree in SEARCHED_TREES]
+        + [own_exclusion],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
