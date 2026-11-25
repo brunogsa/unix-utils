@@ -33,6 +33,8 @@ from finding_bodies_support import (
     write_json_file,
 )
 
+PT_SUMMARY = "As tarifas saem 100 vezes maiores porque a unidade da taxa está errada."
+
 PT_CITING_SUMMARY = (
     "resolveLargeMessageBody usa o verbo vago resolve, que o code-standards"
     " pede para trocar por um verbo que nomeie a operação."
@@ -144,14 +146,14 @@ class TestInternalRuleCitations:
 class TestFindingsJsonMode:
     def test_array_of_well_formed_portuguese_bodies_passes(self, tmp_path):
         nit = make_body(
-            tag="NIT", before_tag=PT_NIT_PREFIX,
+            tag="Nit", before_tag=PT_NIT_PREFIX,
             suggestion_label=PT_SUGGESTION, tradeoff_label=PT_TRADEOFF,
         )
         findings = [make_json_finding(), make_json_finding(body=nit, line=7, severity="low")]
         assert_passes(run_findings_json(write_json_file(tmp_path, findings)))
 
     def test_body_over_the_512_char_cap_is_flagged_with_its_index_path_and_line(self, tmp_path):
-        long_body = padded_body(NON_IMPORTANT_CAP + 1, "RECOMENDADO")
+        long_body = padded_body(NON_IMPORTANT_CAP + 1, "Recommended")
         findings = [
             make_json_finding(),
             make_json_finding(body=long_body, path="src/orders/validate.py", line=18),
@@ -164,13 +166,38 @@ class TestFindingsJsonMode:
 
     def test_body_breaking_the_tag_and_section_layout_is_flagged(self, tmp_path):
         body = "**CONFIRMADO.** A taxa é aplicada duas vezes.\n\n" + make_body(
-            tag="RECOMENDADO", suggestion_label=None, tradeoff_label=None,
+            tag="Recommended", suggestion_label=None, tradeoff_label=None,
         )
         path = write_json_file(tmp_path, [make_json_finding(body=body)])
         joined = "\n".join(violations_of(run_findings_json(path)))
         assert "severity tag" in joined
         assert "Sugestão" in joined
         assert "Trade-off" in joined
+
+    @pytest.mark.parametrize("severity,wire_severity", [
+        ("Important", "high"),
+        ("Recommended", "medium"),
+        ("Nit", "low"),
+    ])
+    def test_portuguese_body_led_by_its_english_farol_tag_passes(
+        self, tmp_path, severity, wire_severity,
+    ):
+        body = make_body(
+            tag=severity, summary=PT_SUMMARY,
+            before_tag=PT_NIT_PREFIX if severity == "Nit" else None,
+            suggestion_label=PT_SUGGESTION, tradeoff_label=PT_TRADEOFF,
+        )
+        finding = make_json_finding(body=body, severity=wire_severity)
+        assert_passes(run_findings_json(write_json_file(tmp_path, [finding])))
+
+    def test_portuguese_body_led_by_the_portuguese_important_tag_is_flagged(self, tmp_path):
+        body = make_body(
+            raw_tag_line="**[IMPORTANTE]**", summary=PT_SUMMARY,
+            suggestion_label=PT_SUGGESTION, tradeoff_label=PT_TRADEOFF,
+        )
+        path = write_json_file(tmp_path, [make_json_finding(body=body)])
+        joined = "\n".join(violations_of(run_findings_json(path)))
+        assert "severity tag" in joined
 
     def test_body_citing_an_internal_rule_source_is_flagged(self, tmp_path):
         path = write_json_file(tmp_path, [make_json_finding(body=make_pt_body(PT_CITING_SUMMARY))])

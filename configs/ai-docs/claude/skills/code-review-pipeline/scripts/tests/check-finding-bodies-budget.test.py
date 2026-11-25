@@ -30,27 +30,32 @@ from finding_bodies_support import (
 
 
 class TestLengthBudget:
-    @pytest.mark.parametrize("tag,ordinal", [("RECOMMENDED", "Recommended"), ("NIT", "Nit")])
-    def test_non_important_body_at_512_chars_passes(self, tmp_path, tag, ordinal):
-        body = padded_body(NON_IMPORTANT_CAP, tag)
+    @pytest.mark.parametrize("ordinal", ["Recommended", "Nit"])
+    def test_non_important_body_at_512_chars_passes(self, tmp_path, ordinal):
+        body = padded_body(NON_IMPORTANT_CAP, ordinal)
         finding = make_finding(prefix=f"[{ordinal}]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
     def test_non_important_body_at_513_chars_is_flagged_with_measure_and_cap(self, tmp_path):
-        body = padded_body(NON_IMPORTANT_CAP + 1, "RECOMMENDED")
+        body = padded_body(NON_IMPORTANT_CAP + 1, "Recommended")
         path = write_file(tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=body)))
         lines = violations_of(run_script(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 1: ")
         assert "513" in lines[0] and "512" in lines[0]
 
-    @pytest.mark.parametrize("tag", ["IMPORTANT", "IMPORTANTE"])
-    def test_important_body_at_1024_chars_passes(self, tmp_path, tag):
-        body = padded_body(IMPORTANT_CAP, tag)
+    @pytest.mark.parametrize("is_pre_existing", [False, True])
+    def test_important_body_at_1024_chars_passes_with_or_without_pre_existing(
+        self, tmp_path, is_pre_existing,
+    ):
+        body = padded_body(IMPORTANT_CAP, "Important", is_pre_existing)
         assert_passes(check_text(tmp_path, make_verdict(make_finding(body=body))))
 
-    def test_important_body_at_1025_chars_is_flagged_with_measure_and_cap(self, tmp_path):
-        body = padded_body(IMPORTANT_CAP + 1, "IMPORTANT")
+    @pytest.mark.parametrize("is_pre_existing", [False, True])
+    def test_important_body_at_1025_chars_is_flagged_with_measure_and_cap(
+        self, tmp_path, is_pre_existing,
+    ):
+        body = padded_body(IMPORTANT_CAP + 1, "Important", is_pre_existing)
         lines = violations_of(check_text(tmp_path, make_verdict(make_finding(body=body))))
         assert len(lines) == 1
         assert "1025" in lines[0] and "1024" in lines[0]
@@ -72,7 +77,7 @@ class TestLengthBudget:
     def test_fenced_code_block_counts_toward_neither_chars_nor_lines(self, tmp_path):
         code_lines = "\n".join(f"+    fee_{n} = total * rate / 100" for n in range(40))
         suggestion = f"```diff\n{code_lines}\n```"
-        body = make_body(tag="RECOMMENDED", suggestion_text=suggestion)
+        body = make_body(tag="Recommended", suggestion_text=suggestion)
         finding = make_finding(prefix="[Recommended]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
@@ -80,7 +85,7 @@ class TestLengthBudget:
 class TestFindingBoundaries:
     def test_horizontal_rule_ends_the_finding_so_text_after_it_is_not_charged(self, tmp_path):
         appendix = "Appendix. " * 80
-        finding = make_finding(prefix="[Recommended]", body=make_body(tag="RECOMMENDED"))
+        finding = make_finding(prefix="[Recommended]", body=make_body(tag="Recommended"))
         text = make_verdict(finding)
         assert_passes(check_text(tmp_path, f"{text}\n---\n\n{appendix}\n"))
 
@@ -88,7 +93,7 @@ class TestFindingBoundaries:
         self, tmp_path,
     ):
         appendix = "Appendix. " * 80
-        finding = make_finding(prefix="[Recommended]", body=make_body(tag="RECOMMENDED"))
+        finding = make_finding(prefix="[Recommended]", body=make_body(tag="Recommended"))
         text = make_verdict(finding)
         assert_passes(check_text(tmp_path, f"{text}\n## Counts\n\n{appendix}\n"))
 
@@ -131,13 +136,13 @@ class TestAddressVerdictsAnnotations:
     ])
     def test_annotation_line_before_the_tag_is_ignored(self, tmp_path, annotation):
         body = make_body(before_tag=annotation)
-        finding = make_finding(prefix="[Done][Important]", body=body)
+        finding = make_finding(prefix="[Done]🔴 [Important]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
     def test_long_annotation_line_is_not_charged_against_the_budget(self, tmp_path):
         annotation = "APPLIED (fa169db4) - " + "verified on staging. " * 30
-        body = annotation + "\n\n" + padded_body(NON_IMPORTANT_CAP, "RECOMMENDED")
-        finding = make_finding(prefix="[Done][Recommended]", body=body)
+        body = annotation + "\n\n" + padded_body(NON_IMPORTANT_CAP, "Recommended")
+        finding = make_finding(prefix="[Done]🟡 [Recommended]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
 
@@ -149,8 +154,8 @@ class TestMetricsJudgeRecordLine:
         record = "**Record**: " + ", ".join(
             f"`size {spec}:{line} (anonymous)`" for line in (74, 184, 657)
         )
-        body = padded_body(NON_IMPORTANT_CAP, "RECOMMENDED") + "\n\n" + record
-        finding = make_finding(prefix="[Recommended][metrics]", body=body)
+        body = padded_body(NON_IMPORTANT_CAP, "Recommended") + "\n\n" + record
+        finding = make_finding(prefix="🟡 [Recommended][metrics]", body=body)
         assert_passes(check_text(tmp_path, make_verdict(finding)))
 
 
@@ -167,17 +172,17 @@ class TestQualityGateJudgeRuling:
     def test_body_of_512_reviewer_chars_passes_with_judge_ruling_appended_and_513_still_fails(
         self, tmp_path
     ):
-        at_cap = padded_body(NON_IMPORTANT_CAP, "RECOMMENDED")
+        at_cap = padded_body(NON_IMPORTANT_CAP, "Recommended")
         assert_passes(check_text(
             tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=self._judged(at_cap)))))
-        over_cap = padded_body(NON_IMPORTANT_CAP + 1, "RECOMMENDED")
+        over_cap = padded_body(NON_IMPORTANT_CAP + 1, "Recommended")
         lines = violations_of(check_text(
             tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=self._judged(over_cap)))))
         assert len(lines) == 1
         assert "513" in lines[0] and "512" in lines[0]
 
     def test_line_mentioning_the_standards_check_label_mid_line_still_counts(self, tmp_path):
-        at_cap = padded_body(NON_IMPORTANT_CAP, "RECOMMENDED")
+        at_cap = padded_body(NON_IMPORTANT_CAP, "Recommended")
         body = f"{at_cap}\n\nSee the **Standards check**: Fix label below."
         lines = violations_of(check_text(
             tmp_path, make_verdict(make_finding(prefix="[Recommended]", body=body))))
@@ -197,7 +202,7 @@ class TestTestSddLensExemption:
 
     def _auto_review_finding(self, is_suggestion_present):
         body = make_body(
-            tag="RECOMMENDED",
+            tag="Recommended",
             suggestion_label=EN_SUGGESTION if is_suggestion_present else None,
         )
         return f"### 2. [Recommended][auto-review] Fee rate unit\n\n{body}\n"

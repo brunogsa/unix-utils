@@ -3,34 +3,28 @@ body."""
 
 import re
 
-from finding_bodies.parsing import fence_body_text
-
-SEVERITY_TAG_LINE = re.compile(r"^\*\*\[([^\]]+)\]\*\*$")
+from finding_bodies.parsing import LEGACY_HEADING_LAST_DAY, fence_body_text
 
 # Lines appended after review by /address-verdicts or by the
 # quality-gate judge, never part of the comment a reviewer
 # wrote.
 ANNOTATION_PREFIXES = ("APPLIED (", "SKIPPED (", "**Standards check**: ", "**Record**: ")
 
-# The checker judges new verdicts only, so a heading still on
-# the retired HIGH / MEDIUM / LOW scale reads as having no
-# ordinal: no legacy tag is accepted here.
-#
-# A body on a retired tag (MANDATORY, OBRIGATÓRIO, NITPICK,
-# OPTIONAL, OPCIONAL) likewise reads as having no tag.
-ORDINAL_BY_TAG = {
-    "IMPORTANT": "Important",
-    "IMPORTANTE": "Important",
-    "RECOMMENDED": "Recommended",
-    "RECOMENDADO": "Recommended",
-    "NIT": "Nit",
-    "QUESTION": "QUESTION",
-    "PERGUNTA": "QUESTION",
-}
-HEADING_ORDINALS = set(ORDINAL_BY_TAG.values())
-IMPORTANT_TAGS = {"IMPORTANT", "IMPORTANTE"}
-QUESTION_TAGS = {"QUESTION", "PERGUNTA"}
-NIT_TAG = "NIT"
+# Severity name by the six exact tag lines a body may open
+# with. Only the farol characters below match: a farol followed
+# by U+FE0F, another emoji or a retired tag is no tag line.
+SEVERITY_FAROL = {"Important": "🔴", "Recommended": "🟡", "Nit": "🟢"}
+PRE_EXISTING_TAG = "[Pre-Existing]"
+TAG_LINES = {}
+for _severity, _farol in SEVERITY_FAROL.items():
+    TAG_LINES[f"**{_farol} [{_severity}]**"] = _severity
+    TAG_LINES[f"**{_farol} [{_severity}] {PRE_EXISTING_TAG}**"] = _severity
+ALLOWED_TAG_LINES = (
+    "**🔴 [Important]**, **🟡 [Recommended]** or **🟢 [Nit]**"
+)
+HEADING_ORDINALS = set(SEVERITY_FAROL)
+IMPORTANT_TAG = "Important"
+NIT_TAG = "Nit"
 BLOCKQUOTE_PREFIX = "> "
 
 SUGGESTION_LABELS = ("**Suggestion**", "**Sugestão**")
@@ -64,12 +58,11 @@ def _reviewer_lines(finding):
 
 
 def _find_tag(body_lines):
-    """Return (body index, tag) of the first known severity tag
+    """Return (body index, severity) of the first pinned tag
     line outside a code block, or (None, None)."""
     for index, (line, is_fenced) in enumerate(body_lines):
-        match = None if is_fenced else SEVERITY_TAG_LINE.match(line)
-        if match and match.group(1) in ORDINAL_BY_TAG:
-            return index, match.group(1)
+        if not is_fenced and line in TAG_LINES:
+            return index, TAG_LINES[line]
     return None, None
 
 
@@ -78,9 +71,8 @@ def _first_index(prose, labels):
 
 
 def _check_tag_position(body, tag_line_index, tag):
-    tag_names = ", ".join(ORDINAL_BY_TAG)
     if tag is None:
-        return [f"body must open with a severity tag line **[TAG]**, TAG one of {tag_names}; none found"]
+        return [f"body must open with a severity tag line, one of {ALLOWED_TAG_LINES}; none found"]
     opening = [line for line in body[:tag_line_index] if line.strip()]
     is_nit_prefix = (
         tag == NIT_TAG
@@ -90,25 +82,33 @@ def _check_tag_position(body, tag_line_index, tag):
     if not opening or is_nit_prefix:
         return []
     first = opening[0][:QUOTED_LINE_MAX]
-    return [f'body must open with the severity tag line **[{tag}]**; got "{first}"']
+    return [f'body must open with the severity tag line of [{tag}]; got "{first}"']
 
 
 def _check_ordinal(heading_tokens, tag):
     ordinals = [token for token in heading_tokens if token in HEADING_ORDINALS]
-    expected = ORDINAL_BY_TAG.get(tag)
     if not ordinals:
-        needed = f"[{expected}]" if expected else "[Important], [Recommended], [Nit] or [QUESTION]"
+        needed = f"[{tag}]" if tag else "[Important], [Recommended] or [Nit]"
         return [f"heading has no ordinal; it needs {needed}"]
-    if expected and ordinals[0] != expected:
-        return [f"heading ordinal [{ordinals[0]}] must be [{expected}] to match the tag [{tag}]"]
+    if tag and ordinals[0] != tag:
+        return [f"heading ordinal [{ordinals[0]}] must be [{tag}] to match the tag [{tag}]"]
     return []
+
+
+def _check_heading_farol(finding):
+    if not finding.is_expired_legacy_heading:
+        return []
+    return [
+        "heading has no farol before the severity tag; the no-farol"
+        f" form was read through {LEGACY_HEADING_LAST_DAY.isoformat()}"
+    ]
 
 
 def _check_sections(prose, tag):
     suggestion_index = _first_index(prose, SUGGESTION_LABELS)
     tradeoff_index = _first_index(prose, TRADEOFF_LABELS)
     reasons = []
-    if suggestion_index is None and tag not in QUESTION_TAGS:
+    if suggestion_index is None:
         reasons.append(f"missing a {' / '.join(SUGGESTION_LABELS)} line")
     if tradeoff_index is None:
         reasons.append(f"missing a {' / '.join(TRADEOFF_LABELS)} line")
@@ -123,7 +123,7 @@ def _check_sections(prose, tag):
 
 
 def _check_budget(prose, tag):
-    is_important = tag in IMPORTANT_TAGS
+    is_important = tag == IMPORTANT_TAG
     char_cap = IMPORTANT_CHAR_CAP if is_important else CHAR_CAP
     char_count = len("\n".join(prose).strip())
     reasons = []
@@ -182,6 +182,7 @@ def check_finding(finding):
     return (
         _check_tag_position(body, tag_body_index, tag)
         + _check_ordinal(finding.heading_tokens, tag)
+        + _check_heading_farol(finding)
         + _check_sections(prose, tag)
         + _check_budget(prose, tag)
         + _check_citations(prose, finding.path)

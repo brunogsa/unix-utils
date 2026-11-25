@@ -32,12 +32,26 @@ NON_IMPORTANT_CAP = 512
 IMPORTANT_CAP = 1024
 
 
+SEVERITY_FAROL = {"Important": "🔴", "Recommended": "🟡", "Nit": "🟢"}
+PRE_EXISTING_TAG = "[Pre-Existing]"
+
+
+def tag_line(severity: str, is_pre_existing: bool = False) -> str:
+    """The farol tag line of a finding body, e.g.
+    `**🔴 [Important]**`."""
+    suffix = f" {PRE_EXISTING_TAG}" if is_pre_existing else ""
+    return f"**{SEVERITY_FAROL[severity]} [{severity}]{suffix}**"
+
+
 @dataclass
 class BodyParts:
     """The parts of a finding body; a None label or text drops
-    that part."""
+    that part. `raw_tag_line` replaces the generated tag line,
+    for fixtures that test a rejected form."""
 
-    tag: str = "IMPORTANT"
+    tag: str = "Important"
+    is_pre_existing: bool = False
+    raw_tag_line: str | None = None
     summary: str = SUMMARY
     suggestion_label: str | None = EN_SUGGESTION
     tradeoff_label: str | None = EN_TRADEOFF
@@ -46,13 +60,13 @@ class BodyParts:
     tradeoff_text: str = TRADEOFF_TEXT
 
 
-def make_body(tag: str = "IMPORTANT", **overrides) -> str:
+def make_body(tag: str = "Important", **overrides) -> str:
     """Build a finding body from the BodyParts defaults, with
     `overrides` naming the BodyParts fields to change."""
     parts = BodyParts(tag=tag, **overrides)
     pieces = [
         parts.before_tag,
-        f"**[{parts.tag}]**",
+        parts.raw_tag_line or tag_line(parts.tag, parts.is_pre_existing),
         parts.summary,
         parts.suggestion_label,
         parts.suggestion_text if parts.suggestion_label else None,
@@ -64,12 +78,25 @@ def make_body(tag: str = "IMPORTANT", **overrides) -> str:
 
 def make_pt_body(summary: str) -> str:
     return make_body(
-        tag="IMPORTANTE", summary=summary,
+        summary=summary,
         suggestion_label=PT_SUGGESTION, tradeoff_label=PT_TRADEOFF,
     )
 
 
 def make_finding(number=1, prefix="[Important]", body=None, location="src/billing/fees.py:42-48"):
+    """A numbered finding. `prefix` is the heading text before
+    the path; a bare `[Severity]` prefix is written with its
+    farol, `🔴 [Important]`, and any other prefix is kept as
+    given."""
+    body = make_body() if body is None else body
+    severity = prefix.strip("[]")
+    if severity in SEVERITY_FAROL:
+        prefix = f"{SEVERITY_FAROL[severity]} {prefix}"
+    return f"### {number}. {prefix} `{location}`\n\n{body}\n"
+
+
+def make_legacy_finding(number=1, prefix="[Important]", body=None, location="src/billing/fees.py:42-48"):
+    """A finding whose heading has no farol: the legacy form."""
     body = make_body() if body is None else body
     return f"### {number}. {prefix} `{location}`\n\n{body}\n"
 
@@ -105,12 +132,12 @@ def assert_passes(result):
     assert result.stdout == ""
 
 
-def padded_body(length, tag):
+def padded_body(length, tag, is_pre_existing=False):
     """A well-formed body whose stripped text is exactly
     `length` chars."""
-    base = make_body(tag=tag, summary="")
+    base = make_body(tag=tag, is_pre_existing=is_pre_existing, summary="")
     filler = ("The rate unit is wrong. " * 60)[: length - len(base)]
-    return make_body(tag=tag, summary=filler)
+    return make_body(tag=tag, is_pre_existing=is_pre_existing, summary=filler)
 
 
 def make_json_finding(body=None, path="src/billing/fees.py", line=42, severity="high"):
