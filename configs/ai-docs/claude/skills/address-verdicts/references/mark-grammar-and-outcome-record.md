@@ -57,7 +57,9 @@ A legacy mark is still read: a verdict heading tag `[AI!]` or `[AI! <message>]` 
 
   - [Example] Under a floor selection a finding below the floor reads `SKIPPED (user skipped it)` even when it carries an `AI!:` mark - the mark does not count outside the selection.
 
-- Write no outcome line and no record for an unmarked finding the run's selection never reached, or for a finding headed `[Done]` that has no outcome line.
+- Write no outcome line and no record for an unmarked finding in a verdict file whose source the run did not select.
+
+- Write no outcome line and no record for a finding headed `[Done]` that has no outcome line.
   - [Why] Such a finding is still open or already closed, so a record would claim a decision nobody made.
 
 - When the judge's evidence shows a finding marked `AI: <note>` for a later fix is wrong, write `INVALID (<why>)` with that evidence, never a deferral.

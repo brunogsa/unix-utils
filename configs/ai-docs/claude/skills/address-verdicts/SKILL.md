@@ -213,7 +213,7 @@ One line per finding - never a bare id, count, or SHA alone: `<lens>#N (<file>:<
 
 State plainly, every time:
 
-- Every finding not selected in §2 is untouched and carries no annotation.
+- Every finding not selected in §2 reads `SKIPPED (user skipped it)`, except the cases `references/mark-grammar-and-outcome-record.md` leaves with no outcome line.
 - A scout found while applying goes to the TaskList, never into this run.
 
 In marked mode, also report one line per tree branch and stopped subtree, per [`references/stack-mode.md`](references/stack-mode.md).
