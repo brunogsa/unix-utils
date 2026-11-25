@@ -123,6 +123,7 @@ def measure_js_with_jest_stub(tmp_path, monkeypatch, stub, **options):
     install_stub_tool(tmp_path, monkeypatch, "jest", stub)
     global_calls = []
     install_global_collector(monkeypatch, global_calls, GLOBAL_HITS)
+    options.setdefault("policy", GENEROUS_POLICY)
     coverage_run = coverage_run_for(repo, tmp_path, **options)
     records = coverage_records_of(tmp_path, js_target(repo), coverage_run)
     return coverage_run, records, global_calls
@@ -133,7 +134,7 @@ def test_should_read_measurements_as_valid_when_a_repo_tool_exits_non_zero_on_it
 ):
     repo = make_repo(tmp_path, JEST_REPO_FILES)
     install_jest_reporting_cart_coverage(tmp_path, monkeypatch)
-    coverage_run = coverage_run_for(repo, tmp_path)
+    coverage_run = coverage_run_for(repo, tmp_path, policy=GENEROUS_POLICY)
 
     records = coverage_records_of(tmp_path, js_target(repo), coverage_run)
 
@@ -407,7 +408,7 @@ def test_should_run_the_repo_jest_and_name_it_as_the_source_when_the_tool_map_li
     install_jest_reporting_cart_coverage(tmp_path, monkeypatch)
     global_calls = []
     install_global_collector(monkeypatch, global_calls, GLOBAL_HITS)
-    coverage_run = coverage_run_for(repo, tmp_path)
+    coverage_run = coverage_run_for(repo, tmp_path, policy=GENEROUS_POLICY)
 
     records = coverage_records_of(tmp_path, js_target(repo), coverage_run)
 
@@ -425,7 +426,7 @@ def test_should_measure_globally_and_list_a_side_pr_candidate_when_the_repo_has_
     install_jest_reporting_cart_coverage(tmp_path, monkeypatch)
     global_calls = []
     install_global_collector(monkeypatch, global_calls, GLOBAL_HITS)
-    coverage_run = coverage_run_for(repo, tmp_path)
+    coverage_run = coverage_run_for(repo, tmp_path, policy=GENEROUS_POLICY)
 
     coverage_records_of(tmp_path, js_target(repo), coverage_run)
 
@@ -439,7 +440,7 @@ def test_should_measure_globally_and_list_a_side_pr_candidate_when_the_repo_has_
 def test_should_run_the_repo_jest_once_for_every_target_of_the_language(tmp_path, monkeypatch):
     repo = make_repo(tmp_path, {**JEST_REPO_FILES, "src/totals.js": "// covered\n"})
     install_jest_reporting_cart_coverage(tmp_path, monkeypatch)
-    coverage_run = coverage_run_for(repo, tmp_path)
+    coverage_run = coverage_run_for(repo, tmp_path, policy=GENEROUS_POLICY)
     totals = Target(repo / "src/totals.js", "js", None, repo_path="src/totals.js")
 
     cart_records = coverage_records_of(tmp_path, js_target(repo), coverage_run)
@@ -457,7 +458,7 @@ def test_should_read_a_jest_report_naming_the_file_by_absolute_path_as_the_repo_
     install_jest_reporting_cart_coverage(
         tmp_path, monkeypatch, CART_LCOV.replace("SF:src/cart.js", f"SF:{repo}/src/cart.js")
     )
-    coverage_run = coverage_run_for(repo, tmp_path)
+    coverage_run = coverage_run_for(repo, tmp_path, policy=GENEROUS_POLICY)
 
     records = coverage_records_of(tmp_path, js_target(repo), coverage_run)
 
@@ -469,7 +470,7 @@ def test_should_create_no_config_directory_in_the_repo_when_no_base_ref_is_given
     listing_log = tmp_path / "listing.log"
     monkeypatch.setenv("LISTING_LOG", str(listing_log))
     install_stub_tool(tmp_path, monkeypatch, "jest", JEST_LISTING_STUB)
-    coverage_run = coverage_run_for(repo, tmp_path)
+    coverage_run = coverage_run_for(repo, tmp_path, policy=GENEROUS_POLICY)
 
     coverage_records_of(tmp_path, js_target(repo), coverage_run)
 
