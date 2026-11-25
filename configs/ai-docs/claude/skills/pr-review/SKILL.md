@@ -11,13 +11,13 @@ The engine's `auto-review` leg runs the `code-review-pipeline` pipeline, so its 
 
 ## Usage
 
-`/pr-review <pr-url> [--issue <url-or-key>]`
+`/pr-review <pr-url>`
 
-Examples:
-- `/pr-review https://github.com/owner/repo/pull/1597`
-- `/pr-review https://github.com/owner/repo/pull/1597 --issue https://linear.app/acme/issue/ABC-123` - when the PR title and body carry no issue link; a Jira URL or a bare key such as `PROJ-123` works too.
+Example: `/pr-review https://github.com/owner/repo/pull/1597`
 
-Without `--issue`, the pipeline's Wave 1 extracts every Jira and Linear reference from the PR title and body and fetches each one, so a PR that already links its issue needs no flag.
+The skill takes no other argument: Wave 1 extracts every Jira and Linear reference from the PR title and body and fetches each one.
+
+The run applies the same rules to every PR, its own author's included, and reads no PR author field.
 
 ## Execution
 
@@ -90,6 +90,29 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
   - Leave the top-level `body` empty, except that an empty `commentable-lines.txt` puts the context and broken-ref findings there.
 
   - Why: the verdict is the one record of what the run found, so the comments and the verdict never disagree.
+
+- Route each Scout, Side and Harness finding the engine reports by where its fix lands, then post the ones that stay on GitHub.
+  - A Scout, a Side, or a Harness about the PR's own repo posts as a finding in the pending review, and the run commits nothing to the PR's branch.
+
+  - Its tag takes `[Pre-Existing]` after the severity when the defect is already on the default branch.
+    - A defect that the PR's diff or a stack parent's diff introduced stays a plain finding, and its body names the parent PR as the place to fix it.
+
+  - A finding on a line the diff does not touch posts on the first commentable line, and its body names the real location.
+
+  - A Harness stays out of GitHub and goes to the local run report when its fix lands in the developer's personal tooling.
+    - The same holds when the fix lands in a repo that is neither the PR's nor `~/.claude/`, or its location is unknown.
+
+    - When the report cannot be written, print every such item to the terminal and exit non-zero.
+
+    - A Harness naming both the PR's repo and personal tooling posts the PR's-repo half only.
+
+  - Why: the PR's author can act on their own repo, while personal-tooling notes are the reviewer's to fix and would only confuse a teammate.
+
+- Rate the PR's risk with the `review-risk` skill, and treat a missing, failed or out-of-range rating as High.
+  - Name the failed rating and its error in the run report.
+
+- When the PR body has no verification-evidence section, or only its heading, add one finding asking the author for verification evidence, whatever the tier.
+  - A Low-tier PR with no such section still gets a read list of 0 files.
 
 - Take a per-PR lock before the first GitHub write, by creating the directory `/tmp/pr-review-lock-<owner>-<repo>-<pr number>.d` with `mkdir`, and remove it after the last write.
   - A held lock makes the run wait; treat a lock whose directory is over 30 minutes old as stale and remove it.

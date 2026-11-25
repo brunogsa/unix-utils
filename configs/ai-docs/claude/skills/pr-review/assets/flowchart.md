@@ -58,7 +58,7 @@ def pr_review(pr_url, issue_ref=None):                        # 1
 
 ```mermaid
 flowchart TD
-  n1(["1. Invoke /pr-review &lt;pr-url&gt; [--issue &lt;url-or-key&gt;]"]):::start
+  n1(["1. Invoke /pr-review &lt;pr-url&gt;"]):::start
   n2{"2. Guards (wave0-github-guards.md):<br/>PR closed or merged, or already carries<br/>a prior review?"}:::gate
   n2a(["2a. PR closed or merged: print abort: PR state, and stop.<br/>Neither quality-gate nor the guide starts"]):::gate
   n2b["2b. Prior review: print prior review detected,<br/>running a re-review, and go on"]:::state
