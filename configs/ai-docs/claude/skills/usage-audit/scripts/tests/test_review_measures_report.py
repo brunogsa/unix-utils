@@ -596,6 +596,31 @@ class StoreReaderTest(unittest.TestCase):
         )
         self.assertIn("developer minutes p50 12", before_line)
 
+    def test_should_read_the_shipped_stages_and_the_read_time_from_the_stores_so_the_report_prints_each_stages_keep_verdict_when_a_stages_file_sits_beside_the_counts_file(self):
+        stages = [
+            {
+                "name": "one",
+                "ship_date": "2026-12-01",
+                "skills": ["auto-review"],
+            }
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            stores = self._write_stores(Path(folder))
+            stages_path = Path(folder) / "review-stages.json"
+            stages_path.write_text(json.dumps(stages))
+            inputs = report.read_stores(stores, [Path(folder) / "skills"])
+            text = report.render_report(
+                inputs.records, inputs.caps, inputs.pointers,
+                gaps=inputs.gaps,
+            )
+
+        self.assertEqual(
+            inputs.gaps.stages,
+            [keep_rule.Stage("one", "2026-12-01", ["auto-review"])],
+        )
+        self.assertIsNotNone(inputs.gaps.as_of)
+        self.assertIn("stage one keep verdict: ", text)
+
     def test_should_keep_that_prs_captured_counts_when_a_transcript_is_deleted_after_its_capture(self):
         with tempfile.TemporaryDirectory() as folder:
             transcript = Path(folder) / "session-1.jsonl"

@@ -681,6 +681,10 @@ def read_stores(stores, caps_roots):
     baseline file's. No store holds the unlinked runs or the
     INVALID ship date, so they stay None: unlinked runs render
     "unavailable" and the INVALID date rule does not apply.
+
+    The shipped stages come from the stages file beside the
+    counts file (none when it is missing), and as_of is the
+    time of this read.
     """
     counts = learning_store.read_counts(stores.counts_path)
     pointers = _read_pointers_or_none(stores.pointers_folder)
@@ -714,6 +718,10 @@ def read_stores(stores, caps_roots):
         _read_report_caps(collected_caps),
         pointers,
         Gaps(
+            stages=review_stage_keep_rule.read_stages(
+                review_stage_keep_rule.stages_path(stores.counts_path)
+            ),
+            as_of=datetime.now(timezone.utc),
             oldest_transcript=(baseline or {}).get(review_baseline.DATE_KEY),
             last_success=last_success,
             baseline=baseline,

@@ -5,7 +5,8 @@ escape rate is not higher after it than before, and every cap
 of that skill holds. Anything else reverts the stage.
 
 judge_stage reads no file, no clock and no GitHub. The report
-builds the per-skill windows and calls it.
+builds the per-skill windows and calls it; read_stages is the
+one function here that reads a file.
 
 - Stage: name, ship_date (an ISO day or datetime, read as UTC),
   skills (the review skills the stage changes).
@@ -23,7 +24,11 @@ Comparisons use unrounded values. A value equal to its cap
 holds, since S1 defines a breach as strictly above the cap.
 """
 
+import json
 from collections import namedtuple
+from pathlib import Path
+
+STAGES_FILE_NAME = "review-stages.json"
 
 KEPT = "kept"
 REVERTED = "reverted"
@@ -45,6 +50,26 @@ CapRaise = namedtuple(
     "CapRaise",
     ["cap", "measured", "by_developer", "own_commit", "reason"],
 )
+
+
+def stages_path(counts_path):
+    """The stages file sits beside the review counts file."""
+    return Path(counts_path).parent / STAGES_FILE_NAME
+
+
+def read_stages(path):
+    """The shipped stages in the file at path, in file order.
+
+    The file is a JSON list of {"name", "ship_date", "skills"}.
+    A missing file means no stage has shipped: an empty list.
+    """
+    path = Path(path)
+    if not path.exists():
+        return []
+    return [
+        Stage(entry["name"], entry["ship_date"], entry["skills"])
+        for entry in json.loads(path.read_text())
+    ]
 
 
 def _escape_rate_not_higher(before, after):
