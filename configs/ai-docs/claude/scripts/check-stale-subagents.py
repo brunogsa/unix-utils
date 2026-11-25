@@ -3,20 +3,21 @@
 # writing their transcript, or ran past the 32-minute limit.
 #
 # Usage: check-stale-subagents.py --hook < hook-payload.json
+#   check-stale-subagents.py --session-start < payload.json
 #   check-stale-subagents.py --watch --subagents-dir <dir>
 #     --session-id <id>
-#   check-stale-subagents.py --help
 #
-# stdin: --hook only - a UserPromptSubmit/PostToolUse payload.
+# stdin: --hook - a UserPromptSubmit/PostToolUse payload;
+#   --session-start - a SessionStart payload.
 #
-# stdout: --hook - breach lines (UserPromptSubmit) or
-#   hookSpecificOutput JSON (PostToolUse), else nothing;
-#   --watch - new breaches plus the re-arm command, or
-#   "no unfinished subagents left".
+# stdout: --hook - breach lines and the start-the-watcher
+#   line (UserPromptSubmit), or the same lines inside
+#   hookSpecificOutput JSON (PostToolUse); --session-start -
+#   nothing; --watch - new breaches plus the re-arm command.
 #
-# exit: 0 always for --hook, so an error never fails the
-#   turn (it goes to stderr); --watch 0 on report, 2 on bad
-#   arguments.
+# exit: 0 always for --hook and --session-start, so an error
+#   never fails the turn (it goes to stderr); --watch 0 on
+#   report, 2 on bad arguments.
 
 import argparse
 import json
@@ -27,14 +28,18 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 
 STUCK_AFTER = timedelta(minutes=16)
 LONG_AFTER = timedelta(minutes=32)
+ARM_REPEAT_AFTER = timedelta(minutes=2)
+REPORT_CAP = 10
 DEFAULT_POLL_SECONDS = 60
 INTERRUPT_TEXT = "[Request interrupted by user]"
 NO_UNFINISHED_LINE = "no unfinished subagents left"
 DEFAULT_STATE_ROOT = Path.home() / ".claude/state/stale-subagents"
+PROCESS_START_FILE = "process-start"
+ARM_REQUESTED_FILE = "arm-requested"
 UTC_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 TAIL_CHUNK_BYTES = 64 * 1024
 FIRST_LINES_SCANNED = 20
@@ -49,14 +54,29 @@ POLL_SECONDS_VARIABLE = "STALE_SUBAGENTS_POLL_SECONDS"
 class Agent(NamedTuple):
     agent_id: str
     meta: dict
+    meta_path: Path
     transcript: Path
+
+
+class Session(NamedTuple):
+    session_id: str
+    subagents_dir: Path
+    state_dir: Optional[Path]
 
 
 def current_time():
     pinned = os.environ.get(NOW_VARIABLE)
     if pinned is None:
         return datetime.now(timezone.utc)
-    return datetime.strptime(pinned, UTC_TIME_FORMAT).replace(tzinfo=timezone.utc)
+    return parse_utc_stamp(pinned)
+
+
+def parse_utc_stamp(text):
+    return datetime.strptime(text, UTC_TIME_FORMAT).replace(tzinfo=timezone.utc)
+
+
+def modified_at(path):
+    return datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
 
 
 def parse_record(raw_line):
@@ -83,7 +103,7 @@ def read_agents(subagents_dir):
         transcript = subagents_dir / f"agent-{agent_id}.jsonl"
         meta = read_meta(meta_path)
         if meta is not None and transcript.is_file():
-            agents[agent_id] = Agent(agent_id, meta, transcript)
+            agents[agent_id] = Agent(agent_id, meta, meta_path, transcript)
     return agents
 
 
@@ -98,6 +118,15 @@ def first_timestamp(transcript):
             if record and isinstance(record.get("timestamp"), str):
                 return parse_timestamp(record["timestamp"])
     return None
+
+
+def run_started(agent):
+    """When the current run began: a SendMessage resume rewrites
+    meta.json but keeps the first transcript line, so the later
+    of the two marks the resume."""
+    first_line = first_timestamp(agent.transcript)
+    meta_written = modified_at(agent.meta_path)
+    return meta_written if first_line is None else max(first_line, meta_written)
 
 
 def last_parseable_record(data, is_whole_file):
@@ -159,6 +188,25 @@ def latest_write(agent_id, agents, children):
     return datetime.fromtimestamp(newest, timezone.utc)
 
 
+def live_agents(subagents_dir, process_start):
+    """Unfinished, uninterrupted agents with their newest write.
+
+    An agent silent since before this Claude Code process
+    started is an orphan: its process exited and killed it
+    without marking it finished or interrupted."""
+    agents = read_agents(subagents_dir) if subagents_dir.is_dir() else {}
+    children = children_by_parent(agents)
+    live = []
+    for agent in agents.values():
+        if agent.meta.get("finished"):
+            continue
+        newest = latest_write(agent.agent_id, agents, children)
+        is_orphan = process_start is not None and newest < process_start
+        if not is_orphan and not is_interrupted(agent):
+            live.append((agent, newest))
+    return live
+
+
 def whole_minutes(duration):
     return int(duration.total_seconds() // 60)
 
@@ -171,32 +219,19 @@ def classify(idle, runtime):
     return None
 
 
-def find_breaches(subagents_dir, now):
-    if not subagents_dir.is_dir():
-        return []
-    agents = read_agents(subagents_dir)
-    children = children_by_parent(agents)
+def find_breaches(live, now):
     breaches = []
-    for agent in agents.values():
-        if agent.meta.get("finished"):
-            continue
-        idle = max(now - latest_write(agent.agent_id, agents, children), timedelta(0))
-        started = first_timestamp(agent.transcript) or now
-        runtime = max(now - started, timedelta(0))
+    for agent, newest in live:
+        idle = max(now - newest, timedelta(0))
+        runtime = max(now - run_started(agent), timedelta(0))
         kind = classify(idle, runtime)
-        if kind is None or is_interrupted(agent):
+        if kind is None:
             continue
         breaches.append({
             "agent_id": agent.agent_id, "agentType": agent.meta.get("agentType"),
             "description": agent.meta.get("description"), "kind": kind,
             "idle_min": whole_minutes(idle), "runtime_min": whole_minutes(runtime)})
     return breaches
-
-
-def has_running_agents(subagents_dir):
-    agents = read_agents(subagents_dir) if subagents_dir.is_dir() else {}
-    return any(not agent.meta.get("finished") and not is_interrupted(agent)
-               for agent in agents.values())
 
 
 def describe(breach):
@@ -209,6 +244,22 @@ def describe(breach):
     return (f"LONG-RUNNING {who}: running {breach['runtime_min']} min, last "
             f"transcript write {breach['idle_min']} min ago - 32-min soft limit: "
             "consider splitting its scope or check whether it is stuck.")
+
+
+def shown_breaches(breaches):
+    """The breaches one report lists: stuck before long-running,
+    longest idle first, so the cap never hides a stuck agent
+    behind long-running ones."""
+    ordered = sorted(breaches, key=lambda b: (b["kind"] != "stuck", -b["idle_min"], b["agent_id"]))
+    return ordered[:REPORT_CAP]
+
+
+def report_lines(breaches):
+    lines = [describe(breach) for breach in shown_breaches(breaches)]
+    hidden = len(breaches) - REPORT_CAP
+    if hidden > 0:
+        lines.append(f"...and {hidden} more stuck/long subagents")
+    return lines
 
 
 def breach_key(breach):
@@ -226,75 +277,97 @@ def session_state_dir(session_id):
     return Path(os.environ.get(STATE_DIR_VARIABLE) or DEFAULT_STATE_ROOT) / key
 
 
-def load_reported(session_dir):
+def read_stamp(path):
     try:
-        return set(json.loads((session_dir / "reported.json").read_text()))
+        return parse_utc_stamp(path.read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def write_stamp(path, moment):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(moment.strftime(UTC_TIME_FORMAT))
+
+
+def process_start(state_dir):
+    return None if state_dir is None else read_stamp(state_dir / PROCESS_START_FILE)
+
+
+def load_reported(state_dir):
+    try:
+        return set(json.loads((state_dir / "reported.json").read_text()))
     except (OSError, ValueError, TypeError):
         return set()
 
 
-def save_reported(session_dir, reported):
-    session_dir.mkdir(parents=True, exist_ok=True)
-    staging = session_dir / "reported.json.tmp"
+def unreported(state_dir, breaches):
+    reported = load_reported(state_dir)
+    return [breach for breach in breaches if breach_key(breach) not in reported]
+
+
+def mark_reported(state_dir, breaches):
+    if not breaches:
+        return
+    reported = load_reported(state_dir) | {breach_key(b) for b in breaches}
+    state_dir.mkdir(parents=True, exist_ok=True)
+    staging = state_dir / "reported.json.tmp"
     staging.write_text(json.dumps(sorted(reported)))
-    os.replace(staging, session_dir / "reported.json")
+    os.replace(staging, state_dir / "reported.json")
 
 
-def take_new_breaches(session_dir, breaches):
-    """Breaches new to this session, now marked reported."""
-    reported = load_reported(session_dir)
-    fresh = [breach for breach in breaches if breach_key(breach) not in reported]
-    if fresh:
-        save_reported(session_dir, reported | {breach_key(b) for b in fresh})
-    return fresh
+def pidfile(state_dir):
+    return state_dir / "watcher.pid"
 
 
-def pidfile(session_dir):
-    return session_dir / "watcher.pid"
-
-
-def is_watcher_alive(session_dir):
+def is_watcher_alive(state_dir):
     try:
-        pid = int(pidfile(session_dir).read_text().strip())
+        pid = int(pidfile(state_dir).read_text().strip())
         os.kill(pid, 0)
     except (OSError, ValueError):
         return False
     return True
 
 
-def watch_command(subagents_dir, session_id):
+def watch_command(session):
     script = os.path.abspath(__file__)
     return (f"python3 {shlex.quote(script)} --watch --subagents-dir "
-            f"{shlex.quote(str(subagents_dir))} --session-id {shlex.quote(session_id)}")
+            f"{shlex.quote(str(session.subagents_dir))} "
+            f"--session-id {shlex.quote(session.session_id)}")
 
 
-def arm_instruction(subagents_dir, session_id):
-    return ("No stale-subagent watcher runs for this session. Start it NOW as a "
+def arm_lines(live, session, now):
+    """The start-the-watcher line, at most once per 2 minutes
+    while subagents run and no watcher does, so main is not
+    told again on every tool call before it can start one."""
+    if not live or session.state_dir is None or is_watcher_alive(session.state_dir):
+        return []
+    marker = session.state_dir / ARM_REQUESTED_FILE
+    requested = read_stamp(marker)
+    if requested is not None and now - requested < ARM_REPEAT_AFTER:
+        return []
+    write_stamp(marker, now)
+    return ["No stale-subagent watcher runs for this session. Start it NOW as a "
             "Bash command with run_in_background: true, so its exit wakes you when "
-            "a subagent goes stuck or long-running: "
-            f"{watch_command(subagents_dir, session_id)}")
+            f"a subagent goes stuck or long-running: {watch_command(session)}"]
 
 
-def is_background_dispatch(payload):
-    tool_input = payload.get("tool_input") or {}
-    return payload.get("tool_name") == "Agent" and tool_input.get("run_in_background") is True
+def prompt_output(session, now):
+    live = live_agents(session.subagents_dir, process_start(session.state_dir))
+    breaches = find_breaches(live, now)
+    lines = report_lines(breaches)
+    if session.state_dir is not None:
+        mark_reported(session.state_dir, shown_breaches(breaches))
+        lines += arm_lines(live, session, now)
+    return "\n".join(lines) or None
 
 
-def prompt_output(subagents_dir, session_dir, now):
-    breaches = find_breaches(subagents_dir, now)
-    if not breaches:
+def tool_output(session, now):
+    if session.state_dir is None:
         return None
-    if session_dir is not None:
-        take_new_breaches(session_dir, breaches)
-    return "\n".join(describe(breach) for breach in breaches)
-
-
-def tool_output(payload, subagents_dir, session_dir, now):
-    if session_dir is None:
-        return None
-    lines = [describe(b) for b in take_new_breaches(session_dir, find_breaches(subagents_dir, now))]
-    if is_background_dispatch(payload) and not is_watcher_alive(session_dir):
-        lines.append(arm_instruction(subagents_dir, str(payload.get("session_id"))))
+    live = live_agents(session.subagents_dir, process_start(session.state_dir))
+    fresh = unreported(session.state_dir, find_breaches(live, now))
+    mark_reported(session.state_dir, shown_breaches(fresh))
+    lines = report_lines(fresh) + arm_lines(live, session, now)
     if not lines:
         return None
     return json.dumps({"hookSpecificOutput": {
@@ -307,13 +380,15 @@ def hook_output(payload, now):
     transcript_path = str(payload.get("transcript_path") or "")
     if not transcript_path:
         return None
-    subagents_dir = Path(re.sub(r"\.jsonl$", "", transcript_path)) / "subagents"
-    session_dir = session_state_dir(payload.get("session_id"))
+    session = Session(
+        session_id=str(payload.get("session_id")),
+        subagents_dir=Path(re.sub(r"\.jsonl$", "", transcript_path)) / "subagents",
+        state_dir=session_state_dir(payload.get("session_id")))
     event = payload.get("hook_event_name")
     if event == "UserPromptSubmit":
-        return prompt_output(subagents_dir, session_dir, now)
+        return prompt_output(session, now)
     if event == "PostToolUse":
-        return tool_output(payload, subagents_dir, session_dir, now)
+        return tool_output(session, now)
     return None
 
 
@@ -328,33 +403,55 @@ def run_hook():
     return 0
 
 
-def watch_report(subagents_dir, session_id, session_dir):
-    fresh = take_new_breaches(session_dir, find_breaches(subagents_dir, current_time()))
+def record_process_start(payload, now):
+    """Compaction re-fires SessionStart inside the same process,
+    whose subagents are still alive, so it keeps the time the
+    process really started."""
+    if not isinstance(payload, dict) or payload.get("source") == "compact":
+        return
+    state_dir = session_state_dir(payload.get("session_id"))
+    if state_dir is not None:
+        write_stamp(state_dir / PROCESS_START_FILE, now)
+
+
+def run_session_start():
+    try:
+        record_process_start(json.loads(sys.stdin.read()), current_time())
+    except Exception as error:
+        print(f"stale subagent session start skipped: {error}", file=sys.stderr)
+    return 0
+
+
+def watch_report(session):
+    live = live_agents(session.subagents_dir, process_start(session.state_dir))
+    fresh = unreported(session.state_dir, find_breaches(live, current_time()))
     if fresh:
-        lines = [describe(breach) for breach in fresh]
+        mark_reported(session.state_dir, shown_breaches(fresh))
+        lines = report_lines(fresh)
         lines.append("Re-arm the watcher as a Bash command with run_in_background: "
-                     f"true: {watch_command(subagents_dir, session_id)}")
+                     f"true: {watch_command(session)}")
         return "\n".join(lines)
-    if not has_running_agents(subagents_dir):
+    if not live:
         return NO_UNFINISHED_LINE
     return None
 
 
 def run_watch(subagents_dir, session_id):
-    session_dir = session_state_dir(session_id)
-    if session_dir is None:
+    state_dir = session_state_dir(session_id)
+    if state_dir is None:
         print(f"--session-id {session_id!r} names no usable state folder", file=sys.stderr)
         return 2
-    session_dir.mkdir(parents=True, exist_ok=True)
-    pidfile(session_dir).write_text(str(os.getpid()))
+    session = Session(session_id, subagents_dir, state_dir)
+    state_dir.mkdir(parents=True, exist_ok=True)
+    pidfile(state_dir).write_text(str(os.getpid()))
     poll_seconds = float(os.environ.get(POLL_SECONDS_VARIABLE, DEFAULT_POLL_SECONDS))
     try:
-        report = watch_report(subagents_dir, session_id, session_dir)
+        report = watch_report(session)
         while report is None:
             time.sleep(poll_seconds)
-            report = watch_report(subagents_dir, session_id, session_dir)
+            report = watch_report(session)
     finally:
-        pidfile(session_dir).unlink(missing_ok=True)
+        pidfile(state_dir).unlink(missing_ok=True)
     print(report)
     return 0
 
@@ -365,6 +462,8 @@ def parse_arguments():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--hook", action="store_true",
                       help="read a hook payload on stdin (UserPromptSubmit, PostToolUse)")
+    mode.add_argument("--session-start", action="store_true",
+                      help="read a SessionStart payload on stdin and record the process start")
     mode.add_argument("--watch", action="store_true",
                       help="poll until a new breach appears or no subagent is left running")
     parser.add_argument("--subagents-dir", type=Path, help="--watch: the session's subagents folder")
@@ -379,6 +478,8 @@ def main():
     arguments = parse_arguments()
     if arguments.hook:
         return run_hook()
+    if arguments.session_start:
+        return run_session_start()
     return run_watch(arguments.subagents_dir, arguments.session_id)
 
 
