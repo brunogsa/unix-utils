@@ -53,5 +53,19 @@ class StageKeepTest(unittest.TestCase):
         self.assertEqual(_judge(before, after), keep_rule.REVERTED)
 
 
+class CapHoldsTest(unittest.TestCase):
+    def test_should_make_that_cap_hold_when_a_stages_after_month_90th_percentile_run_equals_a_cap(self):
+        before = _window(3, 100, harness_minutes=50)
+        after = _window(3, 100, harness_minutes=60)
+
+        self.assertEqual(_judge(before, after), keep_rule.KEPT)
+
+    def test_should_treat_an_unrounded_60_4_minutes_as_over_a_60_minute_cap_even_though_it_shows_as_60(self):
+        before = _window(3, 100, harness_minutes=50)
+        after = _window(3, 100, harness_minutes=60.4)
+
+        self.assertEqual(_judge(before, after), keep_rule.REVERTED)
+
+
 if __name__ == "__main__":
     unittest.main()
