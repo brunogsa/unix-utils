@@ -45,7 +45,7 @@ bash ~/.claude/skills/code-review-pipeline/scripts/extract-skipped-files.sh \
 # Intent context: one shared step saves every intent source as a .md file
 # under "$work_dir/intent/". The caller writes "$work_dir/intent-manifest.json"
 # with pr {title, body, branch}, tickets [[tracker, KEY]] (from
-# extract-issue-refs.py over the PR title and body, or the explicit Issue ref
+# extract-issue-refs.py --known-prefixes-only over the PR title and body, or the explicit Issue ref
 # from the input header) and parents [{title, body, tickets}] for each stack
 # parent. A harness failure stops the run: no `|| true`.
 ~/.claude/skills/code-review-pipeline/scripts/fetch-issue-context.py \
@@ -57,7 +57,9 @@ The step writes `pr.md`, `parent-<n>.md`, `ticket-<KEY>.md`, plus `project-<name
 
 It takes any work dir, so a skill run outside `/pr-review` (such as `code-review-guide` from `create-pr`) runs the same step into its own work dir and reads the same files.
 
-The step logs one `issue-context:` line per ticket on stderr. A key that neither tracker knows (for example a false-positive key such as `SHA-256`) and a ticket with no project, epic or parent are logged, never a failure.
+The step logs one `issue-context:` line per ticket on stderr. A ticket with no project, epic or parent is logged, never a failure.
+
+`--known-prefixes-only` keeps a bare key only when its prefix is a Linear team key or a Jira project key, so a false positive such as `SHA-256` or `UTF-8` is never fetched and never flagged. A failed key listing exits 3: stop like any harness failure.
 
 A ref the PR itself links (a manifest `tickets` entry) that every tracker asked answers not found is written to `intent/broken-refs.md`, one `## 🟡 [Recommended] <KEY>` entry per ref, with its `Anchor:` line (the first line of `commentable-lines.txt`) and a PT-BR body that says it concerns the PR as a whole.
 

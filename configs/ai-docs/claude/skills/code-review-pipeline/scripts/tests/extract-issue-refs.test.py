@@ -8,6 +8,8 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -145,3 +147,78 @@ def test_a_cap_flag_is_rejected_because_no_cap_exists():
     result = _run("AAA-1 BBB-2", "--max", "1")
     assert result.returncode == 2
     assert result.stdout == ""
+
+
+# Shared intent-fetch step: ref extraction
+
+
+def _make_key_listings(tmp_path, linear_teams, jira_projects, linear_error=None):
+    """Fake `linear team list` and Jira project listing under
+    tmp_path. Each call is logged to linear-listed.log and
+    jira-listed.log. Returns the env."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    rows = "".join(f"{team}  {team.title()} team\n" for team in linear_teams)
+    error_line = f'echo "{linear_error}" >&2; exit 1\n' if linear_error else ""
+    linear = bin_dir / "linear"
+    linear.write_text(
+        "#!/bin/bash\n"
+        f'echo "$@" >> "{tmp_path}/linear-listed.log"\n'
+        f"{error_line}"
+        f"printf '%s' '{rows}'\n",
+        encoding="utf-8",
+    )
+    linear.chmod(0o755)
+    projects = json.dumps([{"key": key} for key in jira_projects])
+    jira_lib = tmp_path / "home/.claude/skills/jira-cli/scripts/jira.sh"
+    jira_lib.parent.mkdir(parents=True)
+    jira_lib.write_text(
+        "jira-api-request() {\n"
+        f'  echo "$@" >> "{tmp_path}/jira-listed.log"\n'
+        f"  echo '{projects}'\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    env = dict(os.environ)
+    env["HOME"] = str(tmp_path / "home")
+    env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+    env["JIRA_URL"] = "https://acme.atlassian.net"
+    return env
+
+
+def _run_known_only(text, env):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--known-prefixes-only"],
+        input=text, capture_output=True, text=True, env=env,
+    )
+
+
+def _call_count(tmp_path, name):
+    log = tmp_path / name
+    return len(log.read_text().splitlines()) if log.exists() else 0
+
+
+class TestSharedIntentFetchRefExtraction:
+    def test_sha_and_utf_in_a_pr_body_are_no_linked_ref_when_neither_tracker_lists_them(self, tmp_path):
+        env = _make_key_listings(tmp_path, ["ABC"], ["PAY"])
+        text = "Hash with SHA-256 over UTF-8 text. Closes ABC-12 and PAY-7."
+        result = _run_known_only(text, env)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.splitlines() == ["unknown ABC-12", "unknown PAY-7"]
+        assert _call_count(tmp_path, "linear-listed.log") == 1
+        assert _call_count(tmp_path, "jira-listed.log") == 1
+
+    def test_stops_with_exit_three_naming_the_key_listing_and_its_error_when_the_linear_team_listing_answers_401(self, tmp_path):
+        env = _make_key_listings(tmp_path, [], [], linear_error="HTTP 401 Unauthorized")
+        result = _run_known_only("Mentions SHA-256", env)
+        assert result.returncode == 3
+        assert "linear team list" in result.stderr
+        assert "401" in result.stderr
+
+    def test_stops_with_exit_three_naming_jira_url_when_it_is_unset_and_linear_lists_no_sha_team(self, tmp_path):
+        env = _make_key_listings(tmp_path, ["ABC"], ["SHA"])
+        env.pop("JIRA_URL")
+        result = _run_known_only("Mentions SHA-256", env)
+        assert result.returncode == 3
+        assert "JIRA_URL" in result.stderr
+        assert _call_count(tmp_path, "jira-listed.log") == 0
