@@ -103,7 +103,7 @@ Trace: <KIND> - re: <html_url of the comment this reply answers>
 
 ## Pending replies
 
-A finding is pending when its verdict-file outcome line has no traced reply on its source thread naming that same kind and answered comment, and its reply is not marked undeliverable. A later run posts every pending reply, even when it applies nothing.
+A finding is pending when its verdict-file outcome line has no traced reply on its source thread naming that same kind and answered comment, its reply is not marked undeliverable, and its outcome is not `SKIPPED (user skipped it)`. A later run posts every pending reply, even when it applies nothing.
 
 - Build the reply from the verdict-file outcome line and its evidence, never from the outcome record or the learning queue.
   - Why: the learning step may have consumed the record, or its day file may be pruned, and the outcome line alone still stands.
