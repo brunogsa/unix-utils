@@ -64,6 +64,14 @@ class LegacyCliCleanupTest(unittest.TestCase):
         for path in paths:
             self.assertFalse(path.is_symlink(), f"{path} remains")
 
+    def test_uninstalls_the_gemini_and_opencode_npm_globals(self):
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.npm_log.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(
+            calls, ["uninstall -g @google/gemini-cli opencode-ai"]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
