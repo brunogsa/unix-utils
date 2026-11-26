@@ -101,6 +101,8 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 - `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the intent sources' text, and `<SESSION_ID>` pushed in.
   - Spawn it N times per "Run count by tier", each run its own agent.
   - Only the first run gathers Wave 1's repo-wide checks; later runs reuse its output files.
+  - Start runs 2..N once run 1's Wave 1 work dir holds `pr.diff`, `changed-files.txt`, `chunks/`, `static-lint.txt`, `static-typecheck.txt`, `tests-unit.txt` and `lens-brief.md`; never wait for run 1 to finish.
+    - [Why] On 2026-11-26, waiting out run 1's 54 minutes, 25 past its Wave 1, cost a High-tier gate 25 minutes.
 
 - **Scope the test-sdd leg** (plan resolved, no `--tasks`) before dispatching it: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Scope the test-sdd leg".
 
