@@ -301,8 +301,7 @@ curl -fsSL https://claude.ai/install.sh | bash
 # Codex CLI via npm, not the Homebrew cask:
 # npm works on macOS and Linux alike
 npm install -g @openai/codex
-npm install -g @google/gemini-cli
-npm install -g opencode-ai
+python3 ~/unix-utils/configs/ai-docs/claude/scripts/run-legacy-cli-cleanup.py
 npm install -g trash-cli
 npm install -g beautiful-mermaid
 
