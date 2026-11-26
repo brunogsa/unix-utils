@@ -472,7 +472,7 @@ def test_intent_step_exits_nonzero_naming_the_file_when_an_intent_write_fails(tm
     blocker.write_text("a file where the work dir should be", encoding="utf-8")
     result, _ = _intent_run(tmp_path, env, STACKED_MANIFEST, intent_dir=blocker / "intent")
     assert result.returncode != 0
-    assert "intent" in result.stderr
+    assert str(blocker) in result.stderr
     assert "intent-fetch failed" in result.stderr
 
 
