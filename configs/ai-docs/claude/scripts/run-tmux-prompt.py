@@ -7,8 +7,11 @@
 #   run-tmux-prompt.py --help
 #
 # stdin: nothing
-# stdout: the pane's full history text, once the marker appears
+#
+# stdout: the pane's full history text, once the marker shows
+#         more often than the prompt itself contains it
 #         (on timeout: the last pane text read)
+#
 # exit: 0 when the marker appeared, 1 on timeout, 2 on bad input
 
 import argparse
@@ -40,15 +43,18 @@ def read_pane_text(target):
     return result.stdout
 
 
-def wait_for_marker(target, marker, timeout_seconds, poll_interval_seconds):
-    """Poll the pane until the marker shows.
+def wait_for_marker(target, marker, timeout_seconds, poll_interval_seconds,
+                    echoed_count=0):
+    """Poll the pane until the marker shows more than
+    echoed_count times: the pane echoes the typed prompt,
+    which may name the marker.
 
     Returns (found, last_text).
     """
     deadline = time.monotonic() + timeout_seconds
     while True:
         pane_text = read_pane_text(target)
-        if marker in pane_text:
+        if pane_text.count(marker) > echoed_count:
             return True, pane_text
         if time.monotonic() >= deadline:
             return False, pane_text
@@ -77,7 +83,8 @@ def main(argv):
     args = parse_args(argv)
     send_prompt(args.target, args.prompt)
     found, pane_text = wait_for_marker(
-        args.target, args.marker, args.timeout, args.poll_interval)
+        args.target, args.marker, args.timeout, args.poll_interval,
+        echoed_count=args.prompt.count(args.marker))
     sys.stdout.write(pane_text)
     if not found:
         print(f"marker {args.marker!r} not seen within {args.timeout} s",

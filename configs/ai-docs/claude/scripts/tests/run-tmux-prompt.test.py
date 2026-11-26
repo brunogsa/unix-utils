@@ -74,7 +74,7 @@ class TestHappyCases:
     def test_sends_prompt_as_literal_text_then_enter_as_separate_key(
             self, fake_tmux):
         run, calls = fake_tmux
-        run([f"codex> working\n{MARKER}\n"])
+        run([f"codex> {PROMPT}\ncodex> working\n{MARKER}\n"])
         sends = [c for c in calls() if c["argv"][0] == "send-keys"]
 
         assert [c["argv"] for c in sends] == [
@@ -86,7 +86,8 @@ class TestHappyCases:
     def test_returns_pane_text_once_marker_appears(self, fake_tmux):
         run, calls = fake_tmux
         still_working = "codex> thinking...\n"
-        finished = f"codex> thinking...\nAnswer ready: {MARKER}\n"
+        finished = (f"codex> {PROMPT}\ncodex> thinking...\n"
+                    f"Answer ready: {MARKER}\n")
         result = run([still_working, still_working, finished],
                      "--poll-interval", "0.05")
 
@@ -100,6 +101,16 @@ class TestHappyCases:
 
 
 class TestFailureScenarios:
+    def test_keeps_waiting_when_only_marker_in_pane_is_the_prompts_own(
+            self, fake_tmux):
+        run, _ = fake_tmux
+        echo_only = f"codex> {PROMPT}\ncodex> thinking...\n"
+        result = run([echo_only], "--timeout", "0.5",
+                     "--poll-interval", "0.05")
+
+        assert result.returncode == 1
+        assert result.stdout == echo_only
+
     def test_exits_non_zero_with_last_pane_text_when_marker_never_appears(
             self, fake_tmux):
         run, _ = fake_tmux
