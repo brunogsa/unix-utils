@@ -12,6 +12,7 @@ whether a link exists or where it resolves.
 import shutil
 import subprocess
 import time
+import uuid
 from pathlib import Path
 
 import pytest
@@ -145,3 +146,40 @@ def wait_for_handoff_text(window, text, timeout):
             has_answered_trust = True
         time.sleep(PANE_POLL_SECONDS)
     return None
+
+
+EXEC_TIMEOUT_SECONDS = 300
+MISSING_SETUP_TOKEN = "MISSING_SETUP"
+MISSING_SETUP_CLAUSE = (
+    f"If you cannot do this because a plugin, login or tool is "
+    f"missing, print {MISSING_SETUP_TOKEN}: followed by what is "
+    "missing, and stop.")
+TUI_ANSWER_TIMEOUT_SECONDS = 300
+
+
+def run_codex_exec(prompt, extra_args=(),
+                   timeout=EXEC_TIMEOUT_SECONDS):
+    """Run one `codex exec`; return its combined output."""
+    result = subprocess.run(
+        ["codex", "exec", *extra_args, prompt],
+        capture_output=True, text=True,
+        timeout=timeout)
+    return result.stdout + result.stderr
+
+
+def skip_when_setup_is_missing(output):
+    for line in output.splitlines():
+        # The prompt echo carries the token too, so match only a
+        # line that starts with it.
+        if line.strip().startswith(f"{MISSING_SETUP_TOKEN}:"):
+            pytest.skip(line.strip())
+
+
+def probe_with_nonce(task_text):
+    """Build a prompt and the answer printed only on success."""
+    nonce = uuid.uuid4().hex[:8]
+    answer = f"OK_{nonce}"
+    prompt = (f"{task_text} Then print the word OK and the text "
+              f"{nonce} joined by an underscore, with no spaces. "
+              f"{MISSING_SETUP_CLAUSE}")
+    return prompt, answer
