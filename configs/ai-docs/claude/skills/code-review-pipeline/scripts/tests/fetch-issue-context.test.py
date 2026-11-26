@@ -315,26 +315,45 @@ def test_outcome_lines_on_stderr_follow_the_input_order_of_three_references(tmp_
     assert positions == sorted(positions)
 
 
+def _read_pid(pid_file):
+    """Return the pid in pid_file, or None while it is missing
+    or empty, as when a kill lands between the shell opening it
+    and writing it."""
+    try:
+        text = pid_file.read_text().strip()
+    except FileNotFoundError:
+        return None
+    return int(text) if text else None
+
+
 def test_timeout_also_kills_the_children_the_linear_cli_spawned(tmp_path):
     _make_jira_helper(tmp_path)
     env = _env(tmp_path, spawn_marker_child=True, slow_first_start=True)
     marker = tmp_path / "child-finished.marker"
     pid_file = tmp_path / "child.pid"
 
-    # A loaded machine can burn the 1 s timeout before the fake
-    # CLI spawns its child, so that run proves nothing about
-    # cleanup. Retry it; a script that leaves the child alive
-    # still fails below, because the pid file exists then.
-    for _ in range(3):
+    # A loaded machine can burn the timeout before the fake CLI
+    # records its child, so that run proves nothing about
+    # cleanup. Under 36 busy loops on 12 cores, 3 runs at 1 s
+    # all missed in 12 of 30 tries.
+    #
+    # Retry with a doubled timeout until one run records it; the
+    # fake waits 30 s on its child, so every run still times
+    # out. A script that leaves the child alive still fails
+    # below, because the pid file exists then.
+    timeout_seconds = 1
+    give_up_at = time.monotonic() + 30
+    child_pid = None
+    while child_pid is None and time.monotonic() < give_up_at:
         started = time.monotonic()
-        result = _run(f"linear {LINEAR_KEY}\n", env, "--timeout", "1")
+        result = _run(f"linear {LINEAR_KEY}\n", env, "--timeout", str(timeout_seconds))
         elapsed = time.monotonic() - started
         assert result.returncode == 1
         assert "timed out" in result.stderr
-        assert elapsed < 4
-        if pid_file.exists():
-            break
-    child_pid = int(pid_file.read_text())
+        assert elapsed < timeout_seconds + 3, elapsed
+        child_pid = _read_pid(pid_file)
+        timeout_seconds *= 2
+    assert child_pid is not None, f"the fake linear CLI never recorded its child's pid in {pid_file} within 30 s"
     deadline = time.monotonic() + 3
     while _is_alive(child_pid) and time.monotonic() < deadline:
         time.sleep(0.02)
