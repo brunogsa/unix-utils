@@ -18,6 +18,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parent.parent / "render-codex-agents.py"
 HARNESS = SCRIPT.parent.parent
 REAL_AGENTS = HARNESS / "agents"
@@ -31,12 +33,24 @@ REVIEWER_BODY = (
 )
 
 
-def write_agent(agents_dir, name, description, body):
+def write_agent(agents_dir, name, description, body, tier_lines="model: sonnet\n"):
     agents_dir.mkdir(parents=True, exist_ok=True)
     (agents_dir / f"{name}.md").write_text(
         f"---\nname: {name}\ndescription: {description}\n"
-        f"model: sonnet\ntools: Bash, Read\n---\n{body}"
+        f"{tier_lines}tools: Bash, Read\n---\n{body}"
     )
+
+
+def render_one(tmp_path, model="sonnet", effort=None):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    tier_lines = (f"model: {model}\n" if model else "") + (
+        f"effort: {effort}\n" if effort else ""
+    )
+    write_agent(agents, "tier-probe", "Probes a tier", "Probe.\n", tier_lines)
+    result = run_script("--agents-dir", str(agents), "--out-dir", str(out))
+    assert result.returncode == 0, result.stderr
+    return tomllib.loads((out / "tier-probe.toml").read_text())
 
 
 def run_script(*args):
@@ -151,3 +165,18 @@ def test_real_tree_check_passes_or_skips_when_the_generated_folder_is_absent():
         f"rendered Codex agents are stale:\n{result.stderr}\n"
         "Re-render with: scripts/render-codex-agents.py"
     )
+
+
+@pytest.mark.parametrize(
+    "claude_model, codex_model",
+    [
+        ("fable", "gpt-6.2-astra"),
+        ("opus", "gpt-6.2-astra"),
+        ("sonnet", "gpt-6.2-sol"),
+        ("haiku", "gpt-6.1-terra"),
+    ],
+)
+def test_maps_each_claude_model_tier_to_its_openai_tier(tmp_path, claude_model, codex_model):
+    rendered = render_one(tmp_path, model=claude_model)
+
+    assert rendered["model"] == codex_model

@@ -43,6 +43,22 @@ def split_frontmatter(text, source):
     return fields, body
 
 
+# Claude tier -> OpenAI tier, by Terminal-Bench score, per the
+# spec's cross-vendor tier map. Luna stays unused.
+MODEL_MAP = {
+    "fable": "gpt-6.2-astra",
+    "opus": "gpt-6.2-astra",
+    "sonnet": "gpt-6.2-sol",
+    "haiku": "gpt-6.1-terra",
+}
+
+
+def codex_model(claude_model, source):
+    if claude_model not in MODEL_MAP:
+        raise ValueError(f"{source}: no Codex model for model {claude_model}")
+    return MODEL_MAP[claude_model]
+
+
 def toml_string(value):
     # A JSON string is a TOML basic string, except raw DEL.
     return json.dumps(value).replace("\x7f", "\\u007f")
@@ -53,11 +69,13 @@ def render_agent(source):
     for required in ("name", "description"):
         if not fields.get(required):
             raise ValueError(f"{source}: frontmatter has no {required}")
-    return (
+    header = (
         f"name = {toml_string(fields['name'])}\n"
         f"description = {toml_string(fields['description'])}\n"
-        f"developer_instructions = {toml_string(body)}\n"
     )
+    if fields.get("model"):
+        header += f"model = {toml_string(codex_model(fields['model'], source))}\n"
+    return header + f"developer_instructions = {toml_string(body)}\n"
 
 
 def render_all(agents_dir):
