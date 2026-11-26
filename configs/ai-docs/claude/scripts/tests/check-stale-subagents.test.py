@@ -268,6 +268,15 @@ class StuckDetectionTest(StaleSubagentsTest):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("", result.stdout)
 
+    def test_should_still_report_as_stuck_a_subagent_idle_past_16_minutes_whose_last_transcript_line_is_a_user_message_that_is_no_interrupt(self):
+        self.write_agent("a3f9c2d8e14b7a605", started_min_ago=239, last_write_min_ago=223,
+                         last_user_text="Continue from the reconciled checklist and report back.")
+
+        result = self.run_hook(self.prompt_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("STUCK subagent a3f9c2d8e14b7a605", result.stdout)
+
     def test_should_not_report_a_parent_or_child_idle_for_30_minutes_while_a_grandchild_wrote_its_transcript_2_minutes_ago(self):
         self.write_agent("a6ae823f37d5e003e", started_min_ago=31, last_write_min_ago=30,
                          description="Auto-review pipeline run 1 retry - opus high")
