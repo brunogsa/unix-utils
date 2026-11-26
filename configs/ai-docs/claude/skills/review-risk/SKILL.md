@@ -66,11 +66,11 @@ The tier lives in the file `risk-tier_<branch-slug>.md` in the working directory
 - [Instruction] Re-rate when quality-gate runs again on a reviewed commit with different concern text, and let the new tier replace the stored one.
   - [Why] A changed input can change the answer, and a stale tier would mislead the guide and the PR page.
 
-- [Instruction] Have create-pr and code-review-guide run `scripts/risk-tier-file.py check --file <path> --sha <commit sha> [--concern <text>]` and use the printed tier on exit 0.
+- [Instruction] Have quality-gate, create-pr and code-review-guide run `scripts/risk-tier-file.py check --file <path> --sha <commit sha> [--concern <text>]` and use the printed tier on exit 0.
   - [Why] Exit 0 means the stored tier, sha and trimmed concern text all match, so the stored tier is current.
 
-- [Instruction] Re-rate the branch through this skill and store the result with `write` when `check` exits 1 with a `re-rate:` line on stderr.
-  - [Why] The line names a missing, unreadable, off-scale, or stale file, and a reader that guessed instead would show a tier nobody rated.
+- [Instruction] Re-rate the branch through this skill and store the result with `write` on any other `check` exit.
+  - [Why] Exit 1 names a missing, unreadable, off-scale, or stale file, exit 2 a bad call, and either leaves no tier to show.
 
 ## Failure and missing rating
 
