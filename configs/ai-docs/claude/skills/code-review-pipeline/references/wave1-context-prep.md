@@ -67,7 +67,7 @@ It writes `project-<name>.md` (Linear project) and `epic-<KEY>.md` (Jira epic or
 
 It takes any work dir, so a skill run outside `/pr-review` (such as `code-review-guide` from `create-pr`) runs the same step into its own work dir and reads the same files.
 
-The step logs one `issue-context:` line per ticket on stderr. A ticket with no project, epic or parent is logged, never a failure.
+The step logs one `issue-context: <KEY> not found, no intent file` line on stderr per ticket no tracker knows. A ticket with no project, epic or parent writes no file and is never a failure.
 
 `--known-prefixes-only` keeps a bare key only when its prefix is a Linear team key or a Jira project key, so a false positive such as `SHA-256` or `UTF-8` is never fetched and never flagged. A failed key listing exits 3: stop like any harness failure.
 
