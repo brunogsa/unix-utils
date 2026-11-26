@@ -64,18 +64,23 @@ teardown_sandbox() {
   [ -n "$sandbox_dir" ] && rm -rf "$sandbox_dir"
 }
 
-# run_hook - invokes the hook, cwd'd into the sandbox repo,
+# run_hook_in - invokes the hook, cwd'd into the given dir,
 # with the given command string wrapped into the PreToolUse
 # JSON shape. Captures exit code into HOOK_EXIT (0 = allowed,
 # 2 = blocked); stderr is discarded, no test asserts on it.
-run_hook() {
-  local command="$1" stdin_json
+run_hook_in() {
+  local dir="$1" command="$2" stdin_json
   stdin_json=$(jq -n --arg c "$command" '{tool_input: {command: $c}}')
   (
-    cd "$sandbox_dir" || exit 1
+    cd "$dir" || exit 1
     printf '%s' "$stdin_json" | "$bash_bin" "$SCRIPT" >/dev/null 2>&1
   )
   HOOK_EXIT=$?
+}
+
+# run_hook - run_hook_in, cwd'd into the sandbox repo.
+run_hook() {
+  run_hook_in "$sandbox_dir" "$1"
 }
 
 it_should_allow_a_plain_rm_of_a_tracked_file() {
@@ -290,17 +295,6 @@ setup_symlink_fixtures() {
 
 teardown_cross_repos() {
   [ -n "$cross_dir" ] && rm -rf "$cross_dir"
-}
-
-# run_hook_in - like run_hook, but cd's into the given dir.
-run_hook_in() {
-  local dir="$1" command="$2" stdin_json
-  stdin_json=$(jq -n --arg c "$command" '{tool_input: {command: $c}}')
-  (
-    cd "$dir" || exit 1
-    printf '%s' "$stdin_json" | "$bash_bin" "$SCRIPT" >/dev/null 2>&1
-  )
-  HOOK_EXIT=$?
 }
 
 it_should_allow_rm_of_a_file_tracked_in_another_repo_than_the_session_cwd() {
