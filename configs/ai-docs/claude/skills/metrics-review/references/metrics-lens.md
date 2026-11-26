@@ -136,9 +136,11 @@ Write `<RUN_DIR>/metrics-judge_<timestamp>.md`. Rule each rendered `**Record**:`
 A finding: the heading the merge routes on, then a line citing each key it rules:
 
 ```
-### N. 🟡 [Recommended][metrics] <title>
+### N. <farol> [<Severity>][metrics] <title>
 **Record**: `<key>`, `<key>`
 ```
+
+The farol and severity are one of 🔴 `[Important]`, 🟡 `[Recommended]` or 🟢 `[Nit]`.
 
 Its body holds the four parts `~/.claude/skills/code-review-pipeline/scripts/check-finding-bodies.py` requires, each label alone on its line: the `**[TAG]**` line matching the heading ordinal; the file, function and evidence; `**Suggestion**`; `**Trade-off of not doing it**`.
 
