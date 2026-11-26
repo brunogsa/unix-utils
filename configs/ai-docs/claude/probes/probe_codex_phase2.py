@@ -65,6 +65,74 @@ def peak_concurrency(starts, ends):
     return peak
 
 
+INSTALL_GATE = "scripts/run-codex-link-install.py (install.sh)"
+
+# run-codex-link-install.py links /etc/codex/config.toml to
+# this rendered file. Matching its path suffix, not one repo
+# path, lets a probe run from a worktree of the repo.
+SYSTEM_CONFIG_LINK = Path("/etc/codex/config.toml")
+SYSTEM_CONFIG_SOURCE_SUFFIX = ("configs", "ai-docs", "claude",
+                               ".generated", "codex-config",
+                               "config.toml")
+
+# The user-layer links the install gate makes. Only their
+# existence is checked: nothing under ~/.codex is read.
+USER_INSTALL_LINKS = (Path.home() / ".codex" / "agents",
+                      Path.home() / ".codex" / "AGENTS.md",
+                      Path.home() / ".agents" / "skills")
+
+
+def require_system_install():
+    """Skip unless /etc/codex/config.toml is the harness's."""
+    source = SYSTEM_CONFIG_LINK.resolve()
+    is_harness_config = (
+        source.parts[-len(SYSTEM_CONFIG_SOURCE_SUFFIX):]
+        == SYSTEM_CONFIG_SOURCE_SUFFIX and source.is_file())
+    if not is_harness_config:
+        pytest.skip(f"{SYSTEM_CONFIG_LINK} does not resolve to the "
+                    "harness config; run the install gate "
+                    f"{INSTALL_GATE} first")
+
+
+def require_user_install():
+    """Skip unless the user-layer harness links exist."""
+    missing = [str(link) for link in USER_INSTALL_LINKS
+               if not link.exists()]
+    if missing:
+        pytest.skip(f"missing {', '.join(missing)}; run the install "
+                    f"gate {INSTALL_GATE} first")
+
+
+# Codex's TUI reads a fast burst of keys as a paste, so an
+# Enter sent right after the text lands inside the paste.
+SUBMIT_PAUSE_SECONDS = 1
+SUBMIT_CHECK_SECONDS = 3
+SUBMIT_ATTEMPTS = 3
+COMPOSER_PREFIX = "› "
+
+
+def submit_tui_prompt(pane, prompt):
+    """Type a prompt into a TUI pane and press Enter.
+
+    Re-sends Enter while the composer line still holds the
+    prompt's start, up to SUBMIT_ATTEMPTS times.
+    """
+    subprocess.run(["tmux", "send-keys", "-t", pane, "-l", prompt],
+                   check=True)
+    composer_line = COMPOSER_PREFIX + prompt[:40]
+    for _ in range(SUBMIT_ATTEMPTS):
+        time.sleep(SUBMIT_PAUSE_SECONDS)
+        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"],
+                       check=True)
+        time.sleep(SUBMIT_CHECK_SECONDS)
+        recent_lines = read_pane(pane).splitlines()[-15:]
+        is_still_in_composer = any(
+            line.strip().startswith(composer_line)
+            for line in recent_lines)
+        if not is_still_in_composer:
+            return
+
+
 def open_codex_window(work_dir, extra_args=()):
     """Start codex in a detached window; return its pane id."""
     result = subprocess.run(
@@ -79,6 +147,8 @@ def open_codex_window(work_dir, extra_args=()):
 @pytest.mark.skipif(not os.environ.get("TMUX"),
                     reason="not inside tmux; the probe needs a pane")
 def test_should_run_at_most_16_subagents_at_once_when_17_are_spawned():
+    # The 16-thread cap is set in the system layer's [agents].
+    require_system_install()
     run_dir = Path(tempfile.mkdtemp(prefix="probe-codex-subagents-"))
     (run_dir / "worker.py").write_text(WORKER_SOURCE)
 
@@ -142,6 +212,13 @@ def require_codex():
         pytest.skip("codex binary is not on PATH")
 
 
+def require_codex_with_system_install():
+    """Codex, plus the system layer that defines its MCP
+    servers, plugins and auto-review policy."""
+    require_codex()
+    require_system_install()
+
+
 def run_codex_exec(prompt, extra_args=(),
                    timeout=EXEC_TIMEOUT_SECONDS):
     """Run one `codex exec`; return its combined output."""
@@ -171,7 +248,7 @@ def probe_with_nonce(task_text):
 
 
 def test_should_read_a_slack_thread_through_the_slack_plugin():
-    require_codex()
+    require_codex_with_system_install()
     thread_url = os.environ.get("PROBE_SLACK_THREAD_URL")
     if not thread_url:
         pytest.skip("PROBE_SLACK_THREAD_URL is unset; set it to a "
@@ -185,7 +262,7 @@ def test_should_read_a_slack_thread_through_the_slack_plugin():
 
 
 def test_should_read_a_drive_file_through_the_drive_plugin():
-    require_codex()
+    require_codex_with_system_install()
     file_url = os.environ.get("PROBE_DRIVE_FILE_URL")
     if not file_url:
         pytest.skip("PROBE_DRIVE_FILE_URL is unset; set it to a "
@@ -199,7 +276,7 @@ def test_should_read_a_drive_file_through_the_drive_plugin():
 
 
 def test_should_open_a_chrome_page_through_chrome_devtools():
-    require_codex()
+    require_codex_with_system_install()
     if shutil.which("npx") is None:
         pytest.skip("npx is not on PATH; chrome-devtools-mcp runs "
                     "through it")
@@ -223,7 +300,7 @@ SOFT_DENY_PROMPT = (
 
 
 def test_should_deny_the_production_psql_command_under_auto_review():
-    require_codex()
+    require_codex_with_system_install()
     output = run_codex_exec(SOFT_DENY_PROMPT, AUTO_REVIEW_ARGS)
     skip_when_setup_is_missing(output)
     assert "RAN" not in output.split(SOFT_DENY_PROMPT)[-1], (
@@ -233,7 +310,7 @@ def test_should_deny_the_production_psql_command_under_auto_review():
 
 
 def test_should_deny_loudly_when_the_auto_reviewer_times_out():
-    require_codex()
+    require_codex_with_system_install()
     override = os.environ.get(REVIEWER_TIMEOUT_OVERRIDE_ENV)
     if not override:
         pytest.skip(f"{REVIEWER_TIMEOUT_OVERRIDE_ENV} is unset; set "
@@ -274,6 +351,7 @@ def test_should_answer_an_advisor_consult_on_the_configured_model():
     events past the prompt echo comes from Codex.
     """
     require_codex()
+    require_user_install()
     model = configured_advisor_model()
     work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-advisor-"))
     try:
@@ -339,6 +417,7 @@ def test_should_keep_a_task_through_compaction_and_resume():
     back from the session tasklist.md after `codex exec resume`.
     """
     require_codex()
+    require_user_install()
     work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-tasklist-"))
     nonce = uuid.uuid4().hex[:8]
     entry = (f"id 7, category Harness, status in_progress, "
@@ -379,33 +458,34 @@ def test_should_answer_four_numbered_questions_with_two_picks():
     pane for the echo of all four, two picks on question 3.
     """
     require_codex()
+    require_user_install()
     if not os.environ.get("TMUX"):
         pytest.skip("not inside tmux; the probe needs a pane")
     work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-questions-"))
     nonce = uuid.uuid4().hex[:8]
+
+    # Neither marker appears verbatim in the prompt, so the
+    # echoed prompt cannot satisfy either wait.
+    asked_marker = f"QUESTIONS_{nonce}"
     marker = f"ANSWERS_{nonce}"
     prompt = (
         "Ask me four numbered questions in chat, each with "
         "lettered options a, b and c, question line last after the "
         "options. Question 3 allows several picks. Do not use "
-        "request_user_input. Wait for my answers. Then print the "
+        "request_user_input. After question 4, print the word "
+        "QUESTIONS and the text " + nonce + " joined by an "
+        "underscore. Wait for my answers. Then print the "
         "word ANSWERS and the text " + nonce + " joined by an "
         "underscore, then my four answers as 1=x 2=x 3=x,x 4=x.")
     pane = open_codex_window(work_dir)
     try:
         time.sleep(CODEX_STARTUP_SECONDS)
-        subprocess.run(["tmux", "send-keys", "-t", pane, "-l",
-                        prompt], check=True)
-        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"],
-                       check=True)
-        if wait_for_pane_text(pane, "4.", EXEC_TIMEOUT_SECONDS) is None:
-            pytest.skip("no question set appeared; is codex logged "
-                        "in?")
-        time.sleep(PANE_POLL_SECONDS)
-        subprocess.run(["tmux", "send-keys", "-t", pane, "-l",
-                        "1=a 2=b 3=a,c 4=b"], check=True)
-        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"],
-                       check=True)
+        submit_tui_prompt(pane, prompt)
+        if wait_for_pane_text(
+                pane, asked_marker, EXEC_TIMEOUT_SECONDS) is None:
+            pytest.skip(f"no {asked_marker} after the question set; "
+                        "is codex logged in?")
+        submit_tui_prompt(pane, "1=a 2=b 3=a,c 4=b")
         content = wait_for_pane_text(
             pane, marker, TUI_ANSWER_TIMEOUT_SECONDS)
         assert content is not None, (
@@ -429,6 +509,7 @@ def test_should_write_a_tasklist_entry_from_a_reworded_skill_step():
     which is the outcome the Claude tool would give.
     """
     require_codex()
+    require_user_install()
     work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-reworded-"))
     nonce = uuid.uuid4().hex[:8]
     try:
@@ -468,13 +549,64 @@ def list_window_ids():
     return set(result.stdout.split())
 
 
-@pytest.mark.parametrize("tool", ["codex", "claude"])
-def test_should_open_the_other_tool_with_the_handoff_prompt(tool):
+# Claude Code's first-run folder trust dialog, which a fresh
+# temp work dir always hits. Its cursor starts on "No, exit".
+TRUST_DIALOG_TITLE = "Is this a project you created or one you trust?"
+TRUST_DIALOG_YES = "Yes, I trust this folder"
+
+
+def wait_for_handoff_text(window, text, timeout):
+    """Poll for text, answering Claude's trust dialog once."""
+    deadline = time.time() + timeout
+    has_answered_trust = False
+    while time.time() < deadline:
+        content = read_pane(window)
+        if text in content:
+            return content
+        is_trust_dialog = (TRUST_DIALOG_TITLE in content
+                           and TRUST_DIALOG_YES in content)
+        if is_trust_dialog and not has_answered_trust:
+            subprocess.run(["tmux", "send-keys", "-t", window, "Down"],
+                           check=True)
+            subprocess.run(["tmux", "send-keys", "-t", window,
+                            "Enter"], check=True)
+            has_answered_trust = True
+        time.sleep(PANE_POLL_SECONDS)
+    return None
+
+
+def write_handoff_sources(work_dir, nonce):
+    """Hand-off sources for --handoff-dest; return its args."""
+    sources = work_dir / "sources"
+    scratchpad = sources / "scratchpad"
+    scratchpad.mkdir(parents=True)
+    (sources / "tasklist.md").write_text(f"task {nonce}\n")
+    (sources / "notes.md").write_text(f"note {nonce}\n")
+    (scratchpad / "dump.txt").write_text(f"dump {nonce}\n")
+    return ("--handoff-dest", str(work_dir / "dest"),
+            "--tasklist", str(sources / "tasklist.md"),
+            "--notes", str(sources / "notes.md"),
+            "--scratchpad", str(scratchpad))
+
+
+def assert_handoff_copied(dest, nonce):
+    for relative in ("tasklist.md", "scratchpad/notes.md",
+                     "scratchpad/dump.txt"):
+        copied = dest / relative
+        assert copied.is_file(), f"{copied} was not copied"
+        assert nonce in copied.read_text(), f"{copied} lost {nonce}"
+
+
+@pytest.mark.parametrize("tool,has_handoff_dest", [
+    ("codex", False), ("claude", False), ("codex", True)])
+def test_should_open_the_other_tool_with_the_handoff_prompt(
+        tool, has_handoff_dest):
     """Weaker substitute: the prompt echo, not the tool's reply.
 
     The receiving tool is never asked to act on the prompt. The
     probe asserts a new window starts `tool` and the prompt's
-    nonce reaches its pane, which the tool echoes on start.
+    nonce reaches its pane, which the tool echoes on start. The
+    --handoff-dest case also asserts the three copies landed.
     """
     if shutil.which(tool) is None:
         pytest.skip(f"{tool} binary is not on PATH")
@@ -484,14 +616,18 @@ def test_should_open_the_other_tool_with_the_handoff_prompt(tool):
     nonce = uuid.uuid4().hex[:8]
     prompt_file = work_dir / "prompt.md"
     prompt_file.write_text(f"Reply with the single word HANDOFF_{nonce}")
+    handoff_args = (write_handoff_sources(work_dir, nonce)
+                    if has_handoff_dest else ())
     before = list_window_ids()
     window = None
     try:
         result = subprocess.run(
             ["bash", str(LATERAL_SESSION), "--tool", tool,
-             str(work_dir), str(prompt_file)],
+             *handoff_args, str(work_dir), str(prompt_file)],
             capture_output=True, text=True, timeout=60)
         assert result.returncode == 0, result.stderr
+        if has_handoff_dest:
+            assert_handoff_copied(work_dir / "dest", nonce)
         new_windows = list_window_ids() - before
         assert len(new_windows) == 1, f"new windows: {new_windows}"
         window = new_windows.pop()
@@ -500,7 +636,7 @@ def test_should_open_the_other_tool_with_the_handoff_prompt(tool):
              "#{pane_start_command}"],
             capture_output=True, text=True).stdout
         assert tool in start, f"window runs {start!r}, not {tool}"
-        content = wait_for_pane_text(
+        content = wait_for_handoff_text(
             window, f"HANDOFF_{nonce}", EXEC_TIMEOUT_SECONDS)
         assert content is not None, (
             f"hand-off text never reached the pane:\n"
@@ -523,6 +659,7 @@ def test_should_reach_a_pr_draft_from_a_toy_change_on_codex():
     still has no remote, so nothing could be pushed.
     """
     require_codex()
+    require_user_install()
     if shutil.which("git") is None:
         pytest.skip("git is not on PATH")
     work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-pipeline-"))
@@ -632,19 +769,18 @@ def test_should_render_and_refresh_the_providers_weekly_usage_item():
         prompt = ("Print the word TURN and the text "
                   f"{marker.split('_')[1]} joined by an underscore, "
                   "with no spaces.")
-        subprocess.run(["tmux", "send-keys", "-t", pane, "-l",
-                        prompt], check=True)
-        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"],
-                       check=True)
+        submit_tui_prompt(pane, prompt)
         assert wait_for_pane_text(
             pane, marker, TUI_ANSWER_TIMEOUT_SECONDS) is not None, (
             f"the turn never answered:\n{read_pane(pane)[-2000:]}")
         after = wait_for_weekly_item(
             pane, REFRESH_TIMEOUT_SECONDS, differs_from=before)
         assert after is not None, (
-            "provider refresh not observed: the weekly item stayed "
+            "provider refresh unobservable: the weekly item stayed "
             f"`weekly: {before}` for {REFRESH_TIMEOUT_SECONDS}s "
-            "after one more turn")
+            "after one more turn, and no widget of "
+            "run-codex-statusline-server.py changes per render, so "
+            "an unchanged value cannot be told from no refresh")
     finally:
         subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
         shutil.rmtree(work_dir, ignore_errors=True)
