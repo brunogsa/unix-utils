@@ -37,6 +37,15 @@ def run_install(home, repo):
     )
 
 
+def link_state(home):
+    paths = [
+        home / ".codex" / "AGENTS.md",
+        home / ".codex" / "agents",
+        home / ".agents" / "skills",
+    ]
+    return {str(p): (p.is_symlink(), p.readlink() if p.is_symlink() else None) for p in paths}
+
+
 def test_should_link_the_codex_instructions_agents_and_skills_to_the_harness_folder(home, repo):
     result = run_install(home, repo)
 
@@ -45,3 +54,16 @@ def test_should_link_the_codex_instructions_agents_and_skills_to_the_harness_fol
     assert (home / ".codex" / "agents").readlink() == repo / AGENTS_SOURCE
     assert (home / ".agents" / "skills").readlink() == repo / SKILLS_SOURCE
     assert (home / ".codex" / "AGENTS.md").read_text() == "# Shared instructions\n"
+
+
+def test_should_change_nothing_on_a_second_run(home, repo):
+    run_install(home, repo)
+    before = link_state(home)
+    mtimes = {p: Path(p).lstat().st_mtime_ns for p in before}
+
+    result = run_install(home, repo)
+
+    assert result.returncode == 0, result.stderr
+    assert link_state(home) == before
+    assert {p: Path(p).lstat().st_mtime_ns for p in before} == mtimes
+    assert list((home / ".codex").glob("*.bak-*")) == []
