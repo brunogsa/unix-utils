@@ -82,3 +82,17 @@ def test_should_replace_a_codex_side_regular_file_with_the_link_again_after_back
     assert len(backups) == 1
     assert backups[0].read_text() == "hand-edited instructions\n"
     assert str(backups[0]) in result.stdout
+
+
+def test_should_keep_the_backup_of_a_replaced_skills_file_and_print_its_path_beside_the_link(home, repo):
+    agents_folder = home / ".agents"
+    agents_folder.mkdir()
+    (agents_folder / "skills").write_text("hand-made skills index\n")
+
+    result = run_install(home, repo)
+
+    assert result.returncode == 0, result.stderr
+    assert (agents_folder / "skills").readlink() == repo / SKILLS_SOURCE
+    (backup,) = agents_folder.glob("skills.bak-*")
+    assert backup.read_text() == "hand-made skills index\n"
+    assert f"backed up {agents_folder / 'skills'} to {backup}" in result.stdout.splitlines()
