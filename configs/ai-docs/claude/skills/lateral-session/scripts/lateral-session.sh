@@ -16,7 +16,8 @@
 #
 # Exits 2 with a `lateral-session: refused` stderr prefix when
 # $TMUX is unset, <repo-dir> does not exist, the tool is
-# unknown; no window opens.
+# unknown or a hand-off source is missing; no window opens and
+# nothing is copied.
 #
 # Fire-and-forget: no stdout, and tmux's exit code and stderr
 # pass through on failure.
@@ -60,6 +61,18 @@ case "$tool" in
 esac
 
 if [ -n "$handoff_dest" ]; then
+  if [ ! -f "$tasklist" ]; then
+    echo "lateral-session: refused - missing hand-off file: ${tasklist:-<--tasklist not passed>}" >&2
+    exit 2
+  fi
+  if [ ! -f "$notes" ]; then
+    echo "lateral-session: refused - missing hand-off file: ${notes:-<--notes not passed>}" >&2
+    exit 2
+  fi
+  if [ ! -d "$scratchpad" ]; then
+    echo "lateral-session: refused - missing hand-off scratchpad: ${scratchpad:-<--scratchpad not passed>}" >&2
+    exit 2
+  fi
   mkdir -p "$handoff_dest/scratchpad" &&
     cp "$tasklist" "$handoff_dest/tasklist.md" &&
     cp -R "$scratchpad/." "$handoff_dest/scratchpad/" &&

@@ -79,6 +79,8 @@ Add these flags when the user hands the current task to the other tool, so the n
 
 The copy finishes before the window opens, so the receiving tool finds the files at start.
 
+A missing tasklist, notes file or scratchpad refuses the launch before the window opens, so a hand-off never starts without its open tasks.
+
 ## Launch
 
 ```
@@ -103,6 +105,7 @@ A start that exits closes its window within ~0.3s and loses the error while `new
 | Exit 2, `lateral-session: refused - not inside tmux` | Refuse. Do not fall back to a subagent. Leave the entry open and tell the user. |
 | Exit 2, `lateral-session: refused - no such dir: <path>` | Name the path looked for. Leave the entry open. |
 | Exit 2, `lateral-session: refused - unknown tool: <name>` | Name the tool passed. Leave the entry open; the tool is `claude` or `codex`. |
+| Exit 2, `lateral-session: refused - missing hand-off file: <path>` | Name the path. The window did not open and nothing was copied. Leave the entry open and write the missing file first. |
 | Any other non-zero exit | Name that it was tmux's `new-window` that failed, quote its stderr, leave the entry open. |
 | User later reports the window closed at once | Re-open the entry. |
 

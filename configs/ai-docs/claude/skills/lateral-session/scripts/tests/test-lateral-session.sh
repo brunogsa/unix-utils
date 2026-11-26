@@ -260,6 +260,33 @@ test_copies_handoff_into_receiving_session_folders() {
     "$(cat "$OUT_DIR/codex-tasklist-seen" 2>/dev/null)"
 }
 
+# should exit 2 naming the missing notes file, open no window
+# and create no session folder when a hand-off file is missing
+test_refuses_before_window_when_handoff_file_missing() {
+  local before err rc missing="$WORK/src/gone-notes.md"
+  make_handoff_sources
+  rm -rf "$WORK/dest"
+  before=$(windows)
+  err=$(TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+    bash "$SCRIPT" --tool codex --handoff-dest "$HANDOFF_DEST" \
+      --tasklist "$WORK/src/tasklist.md" \
+      --notes "$missing" \
+      --scratchpad "$WORK/src/scratchpad" \
+      "$REPO_DIR" "$PROMPT_FILE" 2>&1 >/dev/null)
+  rc=$?
+  check "exit code when hand-off file missing" "2" "$rc"
+  check "stderr prefix when hand-off file missing" \
+    "lateral-session: refused" "${err:0:24}"
+  case "$err" in
+    *"$missing"*) check "stderr names the missing file" ok ok ;;
+    *) check "stderr names the missing file" "$missing" "$err" ;;
+  esac
+  check "no window opened when hand-off file missing" \
+    "$before" "$(windows)"
+  check "no session folder created" "absent" \
+    "$([ -e "$HANDOFF_DEST" ] && echo present || echo absent)"
+}
+
 test_refuses_when_tmux_unset
 test_refuses_when_repo_dir_missing
 test_opens_window_running_claude_with_double_dash_and_prompt
@@ -267,6 +294,7 @@ test_delivers_hostile_30000_byte_prompt_from_awkward_path
 test_passes_through_tmux_failure
 test_launches_codex_when_target_tool_is_codex
 test_copies_handoff_into_receiving_session_folders
+test_refuses_before_window_when_handoff_file_missing
 
 echo "lateral-session: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
