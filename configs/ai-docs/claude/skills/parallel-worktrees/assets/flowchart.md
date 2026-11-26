@@ -129,7 +129,7 @@ flowchart TD
   subgraph perItem["Per item in the set - the whole loop runs before any agent is spawned, so the ledger is complete when the fan-out goes out"]
     direction TB
     n6["6. git worktree add -b parallel/&lt;slug&gt;/t&lt;id&gt; off the base SHA<br/>rather than HEAD: one common base is what makes 12's<br/>ascending-id merge order deterministic"]
-    n7["7. Symlink every untracked artifact the agent must read into<br/>the worktree - the checkout carries tracked files only - and<br/>COPY any .env*, which is worktree-local by design. A symlink<br/>keeps one file; a copy would drift on the next append"]:::state
+    n7["7. Symlink every untracked artifact the agent must read into<br/>the worktree - the checkout carries tracked files only - plus<br/>every gitignored dependency dir the repo's tests or hooks load<br/>(node_modules, found via git ls-files --ignored), and<br/>COPY any .env*, which is worktree-local by design. A symlink<br/>keeps one file; a copy would drift on the next append"]:::state
     n8["8. Mark the item in-flight in the CALLER's ledger, with its<br/>branch and worktree path - BEFORE the spawn, never after.<br/>That mark is the only thing stopping a later round from<br/>dispatching the same item into a second worktree"]:::state
   end
 
