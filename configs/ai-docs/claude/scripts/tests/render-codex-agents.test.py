@@ -187,3 +187,10 @@ def test_carries_the_agent_effort_over_unchanged(tmp_path, effort):
     rendered = render_one(tmp_path, effort=effort)
 
     assert rendered["model_reasoning_effort"] == effort
+
+
+def test_renders_an_agent_with_no_model_or_effort_line_with_neither_key(tmp_path):
+    rendered = render_one(tmp_path, model=None, effort=None)
+
+    assert "model" not in rendered
+    assert "model_reasoning_effort" not in rendered
