@@ -15,6 +15,10 @@ import sys
 USAGE = "usage: run-codex-statusline-server.py [--help]  (JSON-RPC over stdio)"
 STATE_META_KEY = "com.openai/codex-statusline-state"
 NOT_AVAILABLE = "n/a"
+
+# Replaces "<label>: <value>" in the slot of a widget whose
+# reader raised.
+WARNING_MARK = "⚠"
 JSON_MIME_TYPE = "application/json"
 JSONRPC_VERSION = "2.0"
 METHOD_NOT_FOUND = -32601
@@ -78,9 +82,16 @@ def read_widget(label, state):
     return reader(state)
 
 
+def render_widget(label, state):
+    try:
+        return f"{label}: {read_widget(label, state)}"
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return f"{WARNING_MARK} {label}"
+
+
 def build_widget_tree(state):
     children = [
-        {"type": "text", "children": [f"{label}: {read_widget(label, state)}"]}
+        {"type": "text", "children": [render_widget(label, state)]}
         for label in WIDGET_LABELS
     ]
     return {"type": "row", "props": {"gap": ROW_GAP_COLUMNS}, "children": children}

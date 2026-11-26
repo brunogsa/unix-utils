@@ -146,6 +146,30 @@ def read_statusline_widgets(state):
     return ordered_labels, widgets
 
 
+def read_statusline_leaves(state):
+    tree = read_statusline_tree(state)
+    return [child["children"][0] for child in tree["children"]]
+
+
+STATE_WITH_BROKEN_5H_WINDOW = {
+    "account": {
+        "rate_limits": {
+            "primary": {"resets_at": 1789990000},
+            "secondary": {"used_percent": 42.0, "resets_at": 1790000000},
+        },
+    },
+}
+
+
+def test_should_keep_every_other_item_when_one_widget_fails():
+    leaves = read_statusline_leaves(STATE_WITH_BROKEN_5H_WINDOW)
+
+    assert len(leaves) == len(WIDGET_LABELS)
+    assert "weekly: 42%" in leaves
+    assert "tier: n/a" in leaves
+    assert "model: n/a" in leaves
+
+
 def test_should_emit_only_node_shapes_codex_ui_node_decoder_accepts():
     serialized = send_request(
         "resources/read",
