@@ -124,6 +124,19 @@ def test_check_passes_when_every_rendered_agent_matches_its_source(tmp_path):
     assert result.returncode == 0, result.stderr
 
 
+def test_check_fails_on_the_real_agents_when_one_render_is_stale_and_names_the_fix(tmp_path):
+    out = tmp_path / "out"
+    run_script("--out-dir", str(out))
+    stale = sorted(out.glob("*.toml"))[0]
+    stale.write_text(stale.read_text() + "# edited after render\n")
+
+    result = run_script("--check", "--out-dir", str(out))
+
+    assert result.returncode != 0
+    assert f"stale: {stale}" in result.stderr
+    assert "scripts/render-codex-agents.py" in result.stderr
+
+
 def test_real_tree_check_passes_or_skips_when_the_generated_folder_is_absent():
     if not REAL_RENDERED.is_dir():
         print(
