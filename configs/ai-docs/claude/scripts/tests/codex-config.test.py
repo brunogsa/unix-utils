@@ -4,6 +4,12 @@ from pathlib import Path
 CONFIG_PATH = Path(__file__).resolve().parents[2] / "codex" / "config.toml"
 
 
+# The one repo path the source may hold: the harness's own
+# scripts, spelled from $HOME so the install render expands
+# it per machine.
+HARNESS_HOME_PREFIX = "$HOME/unix-utils/configs/ai-docs/"
+
+
 def load_config():
     with CONFIG_PATH.open("rb") as handle:
         return tomllib.load(handle)
@@ -31,6 +37,18 @@ def test_should_show_model_effort_context_weekly_usage_and_thread_cost_with_no_5
         "weekly-limit",
         "estimated-thread-cost",
     ]
+
+
+def test_should_turn_on_the_status_line_provider_and_point_it_at_the_harness_server():
+    config = load_config()
+    provider = config["tui"]["status_line_provider"]
+    server = config["mcp_servers"][provider["server"]]
+
+    assert config["features"]["tui_extensions_statusline"] is True
+    assert provider["tool"] == "statusline"
+    assert server["command"] == (
+        "$HOME/unix-utils/configs/ai-docs/claude/scripts/run-codex-statusline-server.py"
+    )
 
 
 def test_should_search_the_web_live():
@@ -67,7 +85,7 @@ def test_should_hold_no_absolute_path_into_a_work_repo():
     offenders = [
         text
         for text in collect_strings(load_config())
-        if any(token in text for token in forbidden)
+        if any(token in text.replace(HARNESS_HOME_PREFIX, "") for token in forbidden)
     ]
 
     assert offenders == []
@@ -88,7 +106,7 @@ def test_should_hold_no_relative_path_in_an_mcp_or_hook_command():
 def test_should_hold_no_users_home_or_configs_ai_docs_path_leaving_them_to_the_render():
     # The source keeps $HOME-relative forms;
     # the install render expands them.
-    source = CONFIG_PATH.read_text()
+    source = CONFIG_PATH.read_text().replace(HARNESS_HOME_PREFIX, "")
 
     present = [
         prefix
