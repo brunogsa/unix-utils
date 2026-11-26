@@ -55,10 +55,25 @@ def group_paths_by_name(roots):
     return paths_by_name
 
 
+def find_problems(paths_by_name):
+    problems = []
+    for name, paths in paths_by_name.items():
+        contents = {path: path.read_text() for path in paths}
+        if len(set(contents.values())) > 1:
+            files = ", ".join(str(path) for path in paths)
+            problems.append(f"skill '{name}' differs across: {files}")
+    return problems
+
+
 def main(argv):
     args = parse_args(argv)
     roots = args.root or [DEFAULT_ROOT]
     paths_by_name = group_paths_by_name(roots)
+    problems = find_problems(paths_by_name)
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if problems:
+        return 1
     for name in sorted(paths_by_name):
         print(name)
     return 0

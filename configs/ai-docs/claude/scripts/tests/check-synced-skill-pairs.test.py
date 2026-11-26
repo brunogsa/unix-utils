@@ -42,3 +42,19 @@ def test_a_same_name_pair_with_identical_content_is_listed_once_with_no_message(
     assert result.returncode == 0
     assert result.stdout.splitlines() == ["pdf"]
     assert result.stderr == ""
+
+
+def test_a_same_name_pair_whose_content_differs_fails_naming_both_files(tmp_path):
+    first = write_synced_skill(tmp_path, "bucket-a", "pdf", PDF_SKILL)
+    second = write_synced_skill(
+        tmp_path,
+        "bucket-b",
+        "pdf",
+        PDF_SKILL.replace("Read and write", "Merge and split"),
+    )
+
+    result = run_check(tmp_path)
+
+    assert result.returncode == 1
+    assert str(first) in result.stderr
+    assert str(second) in result.stderr
