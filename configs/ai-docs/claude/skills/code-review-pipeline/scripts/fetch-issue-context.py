@@ -449,10 +449,17 @@ def _broken_ref_finding(key, anchor):
     return (
         f"## {BROKEN_REF_SEVERITY} {key}\n\n"
         f"Anchor: {anchor or 'none (no commentable line)'}\n\n"
+        f"**{BROKEN_REF_SEVERITY}**\n\n"
         f"Este comentário diz respeito ao PR como um todo. "
         f"Não encontrei ou não tenho acesso ao ticket {key} que o PR "
-        f"referencia. Confira se a chave está correta e se o tracker "
-        f"está acessível.\n"
+        f"referencia.\n\n"
+        f"**Sugestão**\n\n"
+        f"Confira se a chave está correta e se o tracker está "
+        f"acessível.\n\n"
+        f"**Trade-off de não fazer**\n\n"
+        f"- [-] O contexto de negócio do ticket fica fora da "
+        f"revisão.\n\n"
+        f"- [+] Nenhuma mudança no PR.\n"
     )
 
 

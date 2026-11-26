@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "fetch-issue-context.py"
+CHECKER = Path(__file__).parent.parent / "check-finding-bodies.py"
 
 LINEAR_KEY = "ACME-2117"
 LINEAR_BLOCK = "# ACME-2117: Fix login redirect\n\nUsers land on a blank page."
@@ -650,7 +651,7 @@ def test_intent_step_counts_a_linked_ref_that_a_tracker_answers_not_found_for_as
     assert (intent_dir / f"ticket-{LINEAR_TICKET}.md").exists()
     assert not (intent_dir / "ticket-PAY-99.md").exists()
     finding = (intent_dir / BROKEN_REFS).read_text(encoding="utf-8")
-    assert finding.count("🟡 [Recommended]") == 1
+    assert finding.count("**🟡 [Recommended]**") == 1
     assert "PAY-99" in finding
     assert "não encontrei ou não tenho acesso" in finding.lower()
     assert "src/app.py:3" in finding and "src/app.py:4" not in finding
@@ -675,6 +676,24 @@ def test_intent_step_exits_three_naming_the_missing_jira_token_instead_of_callin
     assert "JIRA_API_TOKEN" in result.stderr
     assert not (intent_dir / BROKEN_REFS).exists()
     assert not (tmp_path / "jira-called.log").exists()
+
+
+def test_broken_ref_entry_body_passes_the_finding_body_checker_with_tag_suggestion_and_trade_off_in_pt_br(tmp_path):
+    env = _make_intent_stubs(tmp_path, {}, jira_errors={"PAY-99": "HTTP 404 Not Found"})
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["jira", "PAY-99"]]))
+    assert result.returncode == 0, result.stderr
+    entry = (intent_dir / BROKEN_REFS).read_text(encoding="utf-8").splitlines()
+    anchor_index = next(i for i, line in enumerate(entry) if line.startswith("Anchor:"))
+    body = "\n".join(entry[anchor_index + 1:]).strip()
+    findings_file = tmp_path / "findings.json"
+    findings_file.write_text(json.dumps([{"path": "none", "line": None, "body": body}]), encoding="utf-8")
+    checked = subprocess.run(
+        [sys.executable, str(CHECKER), "--findings-json", str(findings_file)],
+        capture_output=True, text=True,
+    )
+    assert checked.returncode == 0, checked.stdout
+    assert "**Sugestão**" in body
+    assert "**Trade-off de não fazer**" in body
 
 
 def test_help_says_intent_dir_needs_a_manifest_or_the_follow_ups_only_flag(tmp_path):
