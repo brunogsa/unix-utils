@@ -1,6 +1,7 @@
 approval_policy = "never"
 sandbox_mode = "danger-full-access"
 model_auto_compact_token_limit = 200000
+web_search = "live"
 
 [tui]
 status_line = ["model-with-reasoning", "context-used", "weekly-limit", "estimated-thread-cost"]

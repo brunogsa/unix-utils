@@ -32,3 +32,9 @@ def test_should_show_model_effort_context_weekly_usage_and_thread_cost_with_no_5
         "estimated-thread-cost",
     ]
 
+
+def test_should_search_the_web_live():
+    assert load_config()["web_search"] == "live"
+
+
+
