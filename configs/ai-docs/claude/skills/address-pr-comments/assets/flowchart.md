@@ -4,7 +4,7 @@
 # its size is fixed by the skill's step count, and trimming to the bundled defaults
 # would drop steps from the flow audit or drop a whole rendering.
 # Parked in assets/ and never loaded by the model, so its words cost no context.
-words-budget: 4096
+words-budget: 8192
 lines-budget: 1024
 ---
 
@@ -310,7 +310,10 @@ def address_pr_comments(pr, filters, auto_solve):
         #       Report-only: the check-reviewer-writes.sh hook enforces it.
         dispatch_parallel("code-reviewer", base_ref=batch_base_sha)  # 26a
 
-    stack = check_stack_merged_forward(pr, json=True)      # 26b · Step 9c
+    if not developer_asked_merge_forward:                  # 26g · Step 9c, opt-in only
+        stack = skipped("not asked")                       # 26g · never asked, --auto never turns it on
+    else:
+        stack = check_stack_merged_forward(pr, json=True)  # 26b
     if stack.exit == 1:                                    # 26b
         first = stack.merge_order[0]                       # 26d · direct child only
         if first.parent == pr.head_branch:                 # 26d
@@ -434,7 +437,8 @@ flowchart TD
   n25d1["25d1. Post one signed PT-BR reply per none thread<br/>reason + Evidência: path:line / URL / SHA<br/>retry once, then list the failure in the final report"]:::gate
   n26{"26. Step 9b &middot; Tails toggle on<br/>(step 1d)?"}
   n26a["26a. Dispatch code-reviewer tail pair per opt-in-gates.md<br/>2x code-reviewer, parallel, background<br/>BASE_REF = BATCH_BASE_SHA, no spec/plan<br/>report-only (check-reviewer-writes.sh hook enforces it)"]:::dispatch
-  n26b{"26b. Step 9c &middot; check-stack-merged-forward.py<br/>--json exit code?"}
+  n26g{"26g. Step 9c &middot; developer asked<br/>for a merge forward?<br/>(never asked; --auto alone never)"}:::gate
+  n26b{"26b. check-stack-merged-forward.py<br/>--json exit code?"}
   n26d{"26d. First merge_order pair's parent<br/>is this PR's branch?<br/>(direct child only)"}
   n26c["26c. One task for that pair only"]:::state
   n26f["26f. Report every other pair<br/>deferred - merged on &lt;child&gt;'s own turn"]:::state
@@ -562,8 +566,10 @@ flowchart TD
   n25d1 --> n26
   n25d -->|"no"| n26
   n26 -->|"yes"| n26a
-  n26a --> n26b
-  n26 -->|"no"| n26b
+  n26a --> n26g
+  n26 -->|"no"| n26g
+  n26g -->|"yes"| n26b
+  n26g -->|"no - not asked"| n27
   n26b -->|"exit 1"| n26d
   n26b -->|"exit 0 / 2"| n27
   n26d -->|"yes"| n26c

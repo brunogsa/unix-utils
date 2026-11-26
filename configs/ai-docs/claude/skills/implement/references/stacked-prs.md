@@ -28,7 +28,9 @@ Cross-link the chain in each PR body (e.g. `Stack: #10 ← #11 ← #12 (this PR)
 
 ## Propagate changes by merging parent into child
 
-New commits anywhere in the stack propagate upward with plain merges, parent before child:
+Merge forward only when the developer asks, and then into the direct child only, never down the whole stack: each merge re-validates the child, and the work goes to merging the lowest PR next.
+
+When asked, the commits propagate with a plain merge, parent into child:
 
 ```bash
 git checkout feat-part2

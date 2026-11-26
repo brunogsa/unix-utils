@@ -2,7 +2,9 @@
 
 Step 9c loads this file. Main runs every step here, since subagents can't create tasks, commit or push.
 
-It never asks: the developer's "marks are in" message (or the `--auto` flag) approved the merges and pushes along with this PR's own push.
+Step 9c loads it only when the developer asked for a merge forward, and that request approves this one merge and its push. Never ask for it, and never run it under `--auto` alone.
+
+- Why: in a stack the work goes to merging the lowest PR next, so syncing PRs not yet next costs re-validations for nothing.
 
 ## Detect
 

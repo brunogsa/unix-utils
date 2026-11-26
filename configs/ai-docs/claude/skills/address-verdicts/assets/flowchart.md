@@ -316,11 +316,11 @@ def run_marked_stack(arg):
     #      `git rev-parse --verify origin/<branch>`. The TREE comes from ONE
     #      gh pr list (--limit 1000), never one call per branch: a PR's
     #      parent is its baseRefName, a base heading no open PR is the trunk.
-    #      The tree is every verdict branch, its ancestors up to the trunk
-    #      (so a re-run after a stop still carries forward what the stopped
-    #      run pushed), and its descendants. Walk order: a parent before its
-    #      children, siblings by PR number. A linear stack is a tree with no
-    #      fork.
+    #      The tree is every verdict branch, plus their direct children only
+    #      when the developer asked for a merge forward (never asked, never
+    #      past one level, --auto alone never). Walk order: a parent before
+    #      its children, siblings by PR number. A linear stack is a tree with
+    #      no fork.
     git("fetch", "origin")                                  # 1d
     branch_of = {f: branch_from_header_line(f) for f in files}   # 1d
     prs = gh_pr_list_once(limit=1000)                       # 1d
@@ -378,7 +378,7 @@ def run_marked_stack(arg):
     #       None found: CI is never watched, and the report says so.
     gate = resolve_gate_workflow(trunk=chain.trunk)         # 1g3
 
-    # 1i · Step 3 - per tree branch, in walk order: "Merge forward <branch>",
+    # 1i · Step 3 - per tree branch, in walk order: "Merge forward <branch>" (on request only),
     #      then one entry per lens with marked findings on it (lens order),
     #      then "Validate, push, watch CI <branch>" so it is not done before
     #      the push it names; plus one closing [Reminder] for the report. The
@@ -409,9 +409,9 @@ def run_marked_stack(arg):
         run_build_steps()                                   # 1j
 
         pre_merge_sha = head_sha()
-        if not chain.is_root(branch):                       # 1l
-            # 1m · Merge forward: its parent's new head, one merge commit, on
-            #      every branch except a root (one based on the trunk). The
+        if chain.is_added_child(branch):                    # 1l
+            # 1m · Merge forward, only on request: its parent's new head, one
+            #      merge commit, on each direct child the request added. The
             #      trunk is never merged into the tree.
             merged = git_ok("merge", "--no-edit", chain.parent_of(branch))   # 1m
             if not merged:                                  # 1n
@@ -513,9 +513,10 @@ def apply_scouts(scouts_files, marked, start_branch):
         # 1y4 · git push origin <branch>, NEVER --force; a rejection stops the chain.
         if not git_ok("push"):                              # 1y4
             halt(finding.section_branch, "push", "rejected")   # 1y4
-        # 1y5 · Scouts branches can be stacked: merge up into each open child
-        #       PR and push it plainly. No child: nothing more.
-        for child in open_child_prs(finding.section_branch):    # 1y5
+        # 1y5 · Only on a merge-forward request: scouts branches can be
+        #       stacked, so merge up into each open direct child PR and push
+        #       it plainly. Not asked, or no child: nothing more.
+        for child in (open_child_prs(finding.section_branch) if merge_forward_asked else []):  # 1y5
             git("checkout", child)
             if not git_ok("merge", "--no-edit", finding.section_branch):
                 if merge_in_progress():
@@ -569,7 +570,7 @@ flowchart TD
   n1c{"1c. Step 1 · Is any finding marked [AI!] in any file (quality-gate or scouts)?"}
   n1c2{"1c2. Step 1 · Is any quality-gate finding marked? No = only<br/>verdict_scouts*.md findings are marked, so there is no tree to walk"}
   n1c1(["1c1. STOP - nothing is marked; tag a heading<br/>### N. [AI!][...] first. NEVER fall back to all"])
-  n1d["1d. Step 1 · git fetch origin once, FIRST, so every check below is fresh.<br/>Resolve each file's branch from its first header line (never its<br/>filename, which turned / into -); git rev-parse --verify<br/>origin/&lt;branch&gt; must accept it. Build the tree from ONE<br/>gh pr list --limit 1000, never one call per branch: a PR's parent is<br/>its base, a base heading no open PR is the trunk. The tree is every<br/>verdict branch, its ancestors up to the trunk, and its descendants.<br/>Walk order: parent before children, siblings by PR number"]
+  n1d["1d. Step 1 · git fetch origin once, FIRST, so every check below is fresh.<br/>Resolve each file's branch from its first header line (never its<br/>filename, which turned / into -); git rev-parse --verify<br/>origin/&lt;branch&gt; must accept it. Build the tree from ONE<br/>gh pr list --limit 1000, never one call per branch: a PR's parent is<br/>its base, a base heading no open PR is the trunk. The tree is every<br/>verdict branch, plus their direct children only on a merge-forward request.<br/>Walk order: parent before children, siblings by PR number"]
   n1e{"1e. Step 1 · Is it a valid tree? Stop on an unparsable<br/>header, a branch origin/&lt;branch&gt; rejects, a PR count equal to<br/>the limit (a cut-off list can drop a middle PR), a marked branch<br/>with no open PR, or roots based on two different trunks.<br/>A fork is not a stop"}
   n1e1["1e1. Preflight · Record the starting branch first,<br/>to return to on a clean finish"]
   n1f{"1f. Preflight · Is a tree branch checked out in another<br/>worktree? git refuses that checkout"}
@@ -586,8 +587,8 @@ flowchart TD
     n1i1{"1i1. Step 1 · Is this branch's parent stopped or skipped?<br/>Then this branch is skipped too, since it would build on a head<br/>that never got the parent's fixes. Siblings and other subtrees carry on"}
     n1j["1j. git checkout the branch, then git merge --ff-only<br/>origin/&lt;branch&gt;, then run the repo's documented build steps<br/>(its CLAUDE.md names them), since the previous branch's build<br/>outputs do not match this one's sources. Untracked verdict<br/>files survive the checkout, so step 5's annotations keep<br/>landing in CWD"]
     n1k{"1k. Step 1 · Did the branch diverge from origin?"}
-    n1l{"1l. Step 1 · Is this a root (a branch based on the trunk)?"}
-    n1m["1m. Merge forward: git merge --no-edit its parent's new head,<br/>on every branch except a root.<br/>The trunk is never merged into the tree"]
+    n1l{"1l. Step 1 · Is this a direct child a merge-forward<br/>request added? (opt-in, one level only)"}
+    n1m["1m. Merge forward (on request only): git merge --no-edit<br/>its parent's new head, on each added direct child.<br/>The trunk is never merged into the tree"]
     n1n{"1n. Step 1 · Did the merge fail (a conflict, or a refusal<br/>over local changes)? Read the conflicting files first, then<br/>git merge --abort when in progress"}
     n1o["1o. Re-run the repo's documented build steps, only when<br/>the merge touched the paths they cover"]
     n1p{"1p. Step 1 · Did the merge change anything, and is lint plus<br/>the specs covering the merged diff red? The apply agents<br/>need a green start to tell their own RED from an inherited one"}
@@ -613,7 +614,7 @@ flowchart TD
     n1y2c["1y2c. A branch: git checkout it, then apply through the same<br/>lens loop (nodes 21-18)"]
     n1y3{"1y3. Is lint plus the specs covering this branch's apply commits red?"}
     n1y4{"1y4. git push origin &lt;branch&gt; - NEVER --force. Was it accepted?"}
-    n1y5["1y5. gh pr list --base &lt;branch&gt; --state open. For each open child PR:<br/>git merge --no-edit the branch into it, then git push origin &lt;child branch&gt;<br/>(scouts branches can be stacked). No child: nothing more"]
+    n1y5["1y5. Only on a merge-forward request: gh pr list --base &lt;branch&gt; --state open. For each open child PR:<br/>git merge --no-edit the branch into it, then git push origin &lt;child branch&gt;<br/>(scouts branches can be stacked). No child: nothing more"]
     n1y6{"1y6. More marked scouts findings left?"}
   end
 
@@ -653,8 +654,8 @@ flowchart TD
   n1i1 -->|"no"| n1j --> n1k
   n1k -->|"yes, diverged"| n1z
   n1k -->|"no"| n1l
-  n1l -->|"yes, root"| n1q
-  n1l -->|"no"| n1m --> n1n
+  n1l -->|"no"| n1q
+  n1l -->|"yes"| n1m --> n1n
   n1n -->|"yes, conflicts read, merge aborted"| n1z
   n1n -->|"no"| n1o --> n1p
   n1p -->|"red"| n1z

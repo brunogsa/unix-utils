@@ -45,12 +45,20 @@ Also read every `verdict_scouts*.md` in CWD, with the same `[AI!]` heading test 
   - Check out the branch, apply through §3-§5, validate, then push with `git push origin <branch>`, never force.
   - Why: scouts branches are independent PRs, so merging the trunk-ward neighbor in would drag unrelated changes between them.
 
-- After that push, run `gh pr list --base <branch> --state open`: scouts branches can themselves be stacked.
-  - For each open child PR, merge the branch up into it, as the tree walk does.
+- Only on a merge-forward request (§"Merge forward is opt-in"), after that push, run `gh pr list --base <branch> --state open`, since scouts branches can themselves be stacked.
+  - For each open direct child PR, merge the branch up into it, as the tree walk does.
   - Push the child with `git push origin <child branch>`, never force.
   - With no open child, nothing more.
 
-- Quality-gate files keep the tree walk, merge-up, and CI watch in the rest of this file.
+- Quality-gate files keep the tree walk, opt-in merge-up, and CI watch in the rest of this file.
+
+## Merge forward is opt-in
+
+By default no branch merges another: the tree is only the branches with a verdict file, and steps 2-4 of §"Per branch, top-down" are skipped.
+
+- Why: in a stack the next PR to merge is the lowest one, and each merge re-validates its child (about 6 minutes on the integrator repo).
+
+Only when the developer asked for a merge forward, in the invocation or the conversation, add each verdict branch's direct children to the tree and run steps 2-4 on them alone. Never ask it, never cascade past one level, and `--auto` never turns it on.
 
 ## Resolve each file's branch and the tree
 
@@ -74,9 +82,7 @@ gh pr list --state open --json number,headRefName,baseRefName --limit 1000
 
 - The parent of a PR's branch is its `baseRefName`; a base that heads no open PR is the trunk, so a PR based on it is a root.
 
-- Walk down from each branch that has a verdict file through `baseRefName` to the trunk, then collect every descendant of it (every PR whose base is a collected head).
-
-- The tree is every branch with a verdict file, its ancestors up to the trunk (so fixes already pushed below it still merge forward), and its descendants.
+- The tree is every branch with a verdict file, plus their direct children only on a merge-forward request; order it parent before child through `baseRefName`.
 
 - Siblings (one shared parent) are ordered by PR number, so a re-run walks the same order.
 
@@ -116,7 +122,7 @@ Stop, naming the branches, on any of these:
   - No such workflow → CI is never watched; say so in the report.
 
 - Seed the tasklist per tree branch, in walk order (parent before children, siblings by PR number), replacing §3's one-entry-per-lens rule:
-  - `Merge forward <branch>`, then one entry per lens with marked findings on that branch, in §3's lens order.
+  - `Merge forward <branch>` on a requested merge forward only, then one entry per lens with marked findings on that branch, in §3's lens order.
 
   - Then `Validate, push, watch CI <branch>`, so the entry is not done before the push it names.
 
@@ -139,7 +145,8 @@ Walk the tree parent before children, siblings by PR number. Every "stop" below 
 1. `git checkout <branch>`, then `git merge --ff-only origin/<branch>`. A diverged branch stops its subtree.
    - Then run the repo's documented build steps (its CLAUDE.md names them, e.g. a library build and a generated client).
 
-2. Merge forward: every branch except a root (one based on the trunk) runs `git merge --no-edit <its parent branch>`, recording HEAD before it as the pre-merge SHA.
+2. Merge forward, only on request (§"Merge forward is opt-in"): each added direct child runs `git merge --no-edit <its parent branch>`.
+   - Record HEAD before it as the pre-merge SHA.
    - The parent is at its new head by now, since the walk finished it first.
 
    - The trunk is never merged into the tree.
@@ -175,7 +182,7 @@ Walk the tree parent before children, siblings by PR number. Every "stop" below 
 
 9. Move to the next branch in walk order.
 
-A branch with no marked finding still runs steps 1-4 and 7-8, so a parent's fixes reach every descendant: the merge brings them in, and the push follows whenever the merge changed HEAD.
+A direct child added on a merge-forward request runs steps 1-4 and 7-8 with no marked finding: the merge brings its parent's fixes in, and the push follows whenever the merge changed HEAD.
 
 ## Stop and finish
 
@@ -195,7 +202,7 @@ Every finding line names its verdict file, since `quality-gate#N` repeats across
 Add one line per tree branch to §6's report:
 
 ```
-<branch> (#<pr>) - merged <parent branch> (<sha> | no-op | root) · <n> applied, <m> skipped · pushed <sha> | nothing to push · CI pass | fail | not run (<reason>)
+<branch> (#<pr>) - merged <parent branch> (<sha> | no-op | root | not asked) · <n> applied, <m> skipped · pushed <sha> | nothing to push · CI pass | fail | not run (<reason>)
 ```
 
 Then one line per stopped subtree, naming the stopped branch, its step, its cause, the conflicting files for a merge conflict, and every skipped descendant:

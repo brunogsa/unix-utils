@@ -52,7 +52,7 @@ Examples: `/address-pr-comments 169`, `/address-pr-comments 169 by alice, bob in
 
 ## Scope
 
-One live PR on the current repo's GitHub remote, self-comments included (labeled `(yours)`). Never resolves threads, requests re-review, dismisses reviews, or touches another PR beyond step 9c's merge of this PR into its direct child PR; the user closes threads, `--auto` included.
+One live PR on the current repo's GitHub remote, self-comments included (labeled `(yours)`). Never resolves threads, requests re-review, dismisses reviews, or touches another PR beyond step 9c's opt-in merge of this PR into its direct child PR; the user closes threads, `--auto` included.
 
 ## Execution (Hybrid)
 
@@ -286,9 +286,11 @@ Replies post after step 8's last push, with no prompt under `--auto` too, and re
 
 When the toggle is off, skip to step 9c. Otherwise load [`references/opt-in-gates.md`](references/opt-in-gates.md).
 
-### 9c. Merge the stack forward (main)
+### 9c. Merge forward into the direct child, only when asked (main)
 
-Run `check-stack-merged-forward.py <n> --json`. When it exits 1, load [`references/stack-merge-forward.md`](references/stack-merge-forward.md) and merge this PR's branch into its direct child PR only, without asking. Every later pair is deferred to its own child's turn, per that reference's "How far to walk" section.
+Skip this step unless the developer asked for a merge forward in the invocation or the conversation. Never ask it, and `--auto` never turns it on. Why: in a stack the next PR to merge is the lowest one, so syncing children costs a re-validation each (about 6 minutes on the integrator repo) for PRs not yet next.
+
+When asked, run `check-stack-merged-forward.py <n> --json`. When it exits 1, load [`references/stack-merge-forward.md`](references/stack-merge-forward.md) and merge this PR's branch into its direct child PR only, never further down the stack, per that reference's "How far to walk" section.
 
 ## Step 10: Final report (main)
 
@@ -309,7 +311,7 @@ PR <n> address summary
 - Fix verification: <n> threads checked -> <n> solved, <n> fixed after review (<SHA list>), <n> fix failed (<thread URL list>)
 - Reply failures: <target URL + unposted reply text, or none>
 - Open threads remaining for you to resolve: <link to PR's "Files changed">
-- Stack merged forward: <step 9c's outcome per pair (pushed SHA, STOPPED, deferred), "all merged", or "not stacked">
+- Stack merged forward: <step 9c's outcome per pair (pushed SHA, STOPPED, deferred), "all merged", "not stacked", or "not asked">
 ```
 
 When step 7's repo-green gate ran, append its verdict (`GREEN` / `GREEN-WITH-EXCEPTIONS` + Scout/Unclassifiable lists / `HALT` + surviving red). When step 9b ran, append its two report paths and top findings.
