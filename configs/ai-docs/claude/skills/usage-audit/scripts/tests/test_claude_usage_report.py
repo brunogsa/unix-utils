@@ -2075,24 +2075,26 @@ class TestCodexSessions(unittest.TestCase):
         path.write_text("".join(json.dumps(line) + "\n" for line in lines))
         return path
 
-    def _run_window(self, tmp, codex_root):
-        """Run `--days 7 --json` with one Claude transcript
-        and the given Codex root; return (exit code, stdout,
-        stderr)."""
+    def _run_window(self, tmp, codex_root, *, with_claude=True,
+                    flags=("--json",)):
+        """Run `--days 7` (plus flags) with one Claude
+        transcript unless with_claude is False, and the given
+        Codex root; return (exit code, stdout, stderr)."""
         claude_root = os.path.join(tmp, "projects")
         project_dir = os.path.join(claude_root, "-Users-brunoagostini-work-billing-api")
-        os.makedirs(project_dir)
+        os.makedirs(project_dir, exist_ok=True)
         pinned = cur.parse_ts(self.PINNED_NOW)
-        _write_transcript(project_dir, "sess-claude.jsonl", [
-            _assistant_record("msg_c", "req_c", pinned - 3600,
-                               input_tokens=1_000, output_tokens=500),
-        ])
+        if with_claude:
+            _write_transcript(project_dir, "sess-claude.jsonl", [
+                _assistant_record("msg_c", "req_c", pinned - 3600,
+                                   input_tokens=1_000, output_tokens=500),
+            ])
         out, err = io.StringIO(), io.StringIO()
         code = 0
         with mock.patch.object(cur, "TRANSCRIPTS_ROOT", claude_root), \
              mock.patch.object(cur, "CODEX_SESSIONS_ROOT", codex_root), \
              mock.patch.object(cur.time, "time", return_value=pinned), \
-             mock.patch.object(sys, "argv", ["claude-usage-report.py", "--days", "7", "--json"]), \
+             mock.patch.object(sys, "argv", ["claude-usage-report.py", "--days", "7", *flags]), \
              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
                 cur.main()
@@ -2129,6 +2131,25 @@ class TestCodexSessions(unittest.TestCase):
         codex = json.loads(out)["codex"]
         self.assertEqual(
             (codex["sessions"], codex["total_tokens"], codex["by_day"]), (0, 0, {}))
+
+    def test_counts_codex_usage_in_a_window_with_no_claude_transcripts(self):
+        """A window with only Codex rollouts still reports
+        the Codex sessions and tokens, in --json and text."""
+        with tempfile.TemporaryDirectory() as tmp:
+            codex_root = os.path.join(tmp, "sessions")
+            self._write_rollout(codex_root, "2026/07/21", [
+                self._session_meta_line("2026-07-21T02:00:00Z"),
+                self._token_count_line("2026-07-21T02:30:00Z", last_total=90, running_total=90),
+                self._token_count_line("2026-07-21T04:00:00Z", last_total=40, running_total=130),
+            ])
+            json_code, json_out, _ = self._run_window(
+                tmp, codex_root, with_claude=False)
+            text_code, text_out, _ = self._run_window(
+                tmp, codex_root, with_claude=False, flags=())
+        self.assertEqual((json_code, text_code), (0, 0))
+        codex = json.loads(json_out)["codex"]
+        self.assertEqual((codex["sessions"], codex["total_tokens"]), (1, 130))
+        self.assertIn("Codex: 1 sessions, 130 tokens", text_out)
 
     def test_fails_loudly_naming_a_codex_session_file_in_an_unknown_layout(self):
         """A rollout whose lines are not {timestamp, type,

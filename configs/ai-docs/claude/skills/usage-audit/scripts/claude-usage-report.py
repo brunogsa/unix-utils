@@ -827,10 +827,6 @@ def run_window_report(args):
     """
     since_epoch = time.time() - args.days * 86400
     main_files, subagent_files = find_transcripts(since_epoch)
-    if not main_files and not subagent_files:
-        print(f"No transcripts modified in the last {args.days} days.")
-        return
-
     until_epoch = time.time()
     result = aggregate(main_files, subagent_files, since_epoch, until_epoch)
     try:
