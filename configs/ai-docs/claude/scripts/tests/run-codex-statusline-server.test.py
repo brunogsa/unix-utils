@@ -262,6 +262,14 @@ def test_should_show_the_model_named_in_the_custom_advisor_agent_file():
     assert "advisor: gpt-6.2-astra" in leaves
 
 
+def test_should_warn_only_on_advisor_while_other_widgets_render_when_the_agent_file_is_not_valid_toml():
+    leaves = read_leaves_from_script_copy('model = "gpt-6.2-astra\nname = [unclosed')
+
+    assert leaves[WIDGET_LABELS.index("advisor")] == "⚠ advisor"
+    assert [leaf for leaf in leaves if "⚠" in leaf] == ["⚠ advisor"]
+    assert len(leaves) == len(WIDGET_LABELS)
+
+
 def test_should_show_advisor_as_n_a_when_the_agent_file_has_no_model_key():
     leaves = read_leaves_from_script_copy('name = "custom-advisor"\n')
 
