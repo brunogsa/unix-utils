@@ -30,7 +30,7 @@ awk '/^[[:space:]]*[`][`][`]/{f=!f; next} f{next} /^##+ /{if(h!=""&&!k)print h; 
 
 ## Scouts files
 
-Also read every `verdict_scouts*.md` in CWD, with the same `[AI!]` heading test as above. Its findings use `### N. [AI!...]🟡 [Recommended][scout #id] <target>`, grouped under `## ... \`<branch>\`` section headings.
+Also read every `verdict_scouts*.md` in CWD, with the same `[AI!]` heading test as above. Its findings use `### N. [AI!...]<farol> [<Severity>][scout #id] <target>`, where the farol and severity are 🔴 `[Important]`, 🟡 `[Recommended]` or 🟢 `[Nit]`, grouped under `## ... \`<branch>\`` section headings.
 
 - The branch a finding applies on is the backticked branch in its enclosing `##` heading, never the file name.
   - Why: one scouts file spans many PRs, so the file name carries no branch.
