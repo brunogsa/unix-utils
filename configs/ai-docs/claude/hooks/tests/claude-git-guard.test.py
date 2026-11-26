@@ -268,6 +268,19 @@ def test_blocks_a_chain_whose_C_names_a_home_relative_path(repo, staging_step):
     assert "-C names a ~ path, which the shell expands" in result.stderr, result.stderr
 
 
+def test_blocks_a_single_checkout_of_a_tracked_file_whose_C_names_a_home_relative_path(repo):
+    """The shell expands ~ to a repo in the home folder, while
+    the guard would look for the path under a folder named ~ in
+    the cwd, find nothing there, and let a checkout through that
+    discards the file's changes."""
+    subprocess.run(["git", "-C", str(repo), "add", "notes.txt"], check=True)
+
+    result = run_hook(f"git -C ~/{repo.name} checkout notes.txt", repo)
+
+    assert_blocked(result)
+    assert "-C names a ~ path, which the shell expands" in result.stderr, result.stderr
+
+
 def test_blocks_a_git_hunk_chain_whose_C_names_a_missing_folder_of_the_cwd_repository(repo):
     missing = repo / "missing-folder"
 

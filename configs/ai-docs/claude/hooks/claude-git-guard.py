@@ -330,6 +330,9 @@ def read_git_segment(segment, subcommand):
     options, sub_index = skip_globals(segment, 1)
     if options and (len(options) != 2 or options[0] != "-C"):
         block(f"the only global option allowed is -C <dir>, not {options[0]}", subcommand)
+    if options and options[1].startswith("~"):
+        block("-C names a ~ path, which the shell expands, while this guard cannot tell"
+              " it from a quoted literal ~: write the absolute path after -C", subcommand)
     if sub_index >= len(segment):
         block("git needs a subcommand", subcommand)
     return segment[sub_index], segment[sub_index + 1:], (options[1] if options else None)
@@ -392,9 +395,6 @@ def check_chain(segments, operators, cwd):
     commit_sub, commit_args, commit_dir = read_git_segment(last, "commit")
     if (diff_sub, diff_args) != ("diff", ["--cached", "--quiet"]) or commit_sub != "commit":
         block("the chain must start with git diff --cached --quiet and end with git commit")
-    if (commit_dir or "").startswith("~"):
-        block("-C names a ~ path, which the shell expands, while this guard cannot tell"
-              " it from a quoted literal ~: write the absolute path after -C")
     chain_dir = os.path.normpath(os.path.join(cwd, commit_dir or "."))
     for step in steps:
         staged, stage_dir = read_staging_step(step, commit_dir)
