@@ -52,6 +52,14 @@ for f in glob.glob(S+'/ccstatusline-2.2.34/package/dist/*.js'):
       print(f.split('/')[-1],pat); print(s[max(0,m.start()-50):m.end()+300]); print('====')
 EOF"""
 
+# A python stdin heredoc outside the inert allowlist keeps the
+# strict shell-word reading, which sees no git, $, backtick or
+# glob in these bodies and so still allows them.
+STRICT_READING_GAP = pytest.mark.xfail(
+    strict=True,
+    reason="open decision: deny every quoted python stdin heredoc outside the inert allowlist, or keep the strict reading",
+)
+
 
 @pytest.fixture
 def repo(tmp_path):
@@ -127,6 +135,11 @@ def assert_blocked(result):
         pytest.param(
             "python3 - <<-'EOF' > out.txt\n\tprint([x for x in 'reset'])\n\tEOF",
             id="python script in a tab-stripped quoted heredoc written to a file",
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nimport glob\nfrom collections import Counter\nimport pathlib\n"
+            "print(Counter(open('a.txt', 'rb').read()), pathlib.Path('b').open(mode='r'), ['reset', glob.glob('*')])\nEOF",
+            id="python script importing inert modules and opening files to read beside a glob and reset",
         ),
     ],
 )
@@ -730,6 +743,91 @@ def test_blocks_subject_over_64_characters_with_the_lib_reason(repo):
         ),
         pytest.param(
             "python3 - <<EOF\n$(G=git; $G reset --hard)\nEOF", id="substitution in an unquoted heredoc fed to python"
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nimport subprocess; g=\"gi\"+\"t\"; subprocess.run([g,\"reset\",\"--hard\"])\nEOF",
+            id="python heredoc spawning a git spelled in pieces through subprocess",
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nimport os\nos.system(\"g\"+\"it reset --hard\")\nEOF",
+            id="python heredoc spawning a git spelled in pieces through os.system",
+            marks=STRICT_READING_GAP,
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nimport os\nos.execvp(\"g\"+\"it\", [\"g\"+\"it\", \"reset\", \"--hard\"])\nEOF",
+            id="python heredoc spawning a git spelled in pieces through os.execvp",
+            marks=STRICT_READING_GAP,
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nimport os\nprint(os.popen(\"g\"+\"it reset --hard\").read())\nEOF",
+            id="python heredoc spawning a git spelled in pieces through os.popen",
+            marks=STRICT_READING_GAP,
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nimport pty\npty.spawn([\"g\"+\"it\", \"reset\", \"--hard\"])\nEOF",
+            id="python heredoc spawning a git spelled in pieces through pty.spawn",
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\n__import__(\"sub\"+\"process\").run([\"g\"+\"it\", \"reset\", \"--hard\"])\nEOF",
+            id="python heredoc importing the spawn module by a name spelled in pieces",
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nexec(\"import o\"+\"s; o\"+\"s.system('g'+'it reset --hard')\")\nEOF",
+            id="python heredoc running spawn code built as a string through exec",
+            marks=STRICT_READING_GAP,
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nimport sys\nsys.modules[\"o\"+\"s\"].system(\"g\"+\"it reset --hard\")\nEOF",
+            id="python heredoc reaching the preloaded os module through sys.modules",
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nimport shutil\nprint(shutil.which(\"g\"+\"it\"), [\"reset\"])\nEOF",
+            id="python heredoc importing shutil, outside the inert module list",
+            marks=STRICT_READING_GAP,
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nimport platform\nprint(platform.node(), [\"reset\", \"--hard\"])\nEOF",
+            id="python heredoc importing platform, outside the inert module list",
+            marks=STRICT_READING_GAP,
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nprint(__builtins__, [\"reset\"])\nEOF",
+            id="python heredoc reading __builtins__",
+            marks=STRICT_READING_GAP,
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nprint([].__class__.__mro__, [\"reset\"])\nEOF",
+            id="python heredoc walking dunder attributes",
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nimport importlib\nprint(importlib, [\"reset\"])\nEOF",
+            id="python heredoc importing importlib",
+            marks=STRICT_READING_GAP,
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nprint(compile(\"x\", \"s\", \"eval\"), [\"reset\"])\nEOF",
+            id="python heredoc calling the compile builtin",
+            marks=STRICT_READING_GAP,
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nopen(\"notes.txt\", \"w\").write(str([\"reset\"]))\nEOF",
+            id="python heredoc opening a file to write",
+        ),
+        pytest.param(
+            "python3 - <<'EOF'\nimport pathlib\npathlib.Path(\"aliases\").write_text(str([\"reset\"]))\nEOF",
+            id="python heredoc writing a file through pathlib",
+        ),
+        pytest.param(
+            "python3 -c pass <<'EOF'\n[\"reset\", glob.glob(\"*\")]\nEOF",
+            id="python reader running a -c program keeps its heredoc body as shell words",
+        ),
+        pytest.param(
+            "python3 -m json.tool <<'EOF'\n[\"reset\", glob.glob(\"*\")]\nEOF",
+            id="python reader running a -m module keeps its heredoc body as shell words",
+        ),
+        pytest.param(
+            "python3 scan.py <<'EOF'\n[\"reset\", glob.glob(\"*\")]\nEOF",
+            id="python reader running a script file keeps its heredoc body as shell words",
         ),
         pytest.param(
             "echo \"<<'EOF'\"\ngit push --force origin master", id="heredoc opener inside quotes"
