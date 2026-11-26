@@ -62,8 +62,6 @@ MERGED_VERDICT_BODY = f"""# quality-gate verdict
 
 ### 8. [Done]🔴 [Important][refactor] Already applied extraction
 
-### 9. [QUESTION][Recommended][auto-review] Is the rounding intended?
-
 ### 10. 🔴 [Important][auto-review] Wrong tax base in the invoice total
 
 {SKIP_RULING}
