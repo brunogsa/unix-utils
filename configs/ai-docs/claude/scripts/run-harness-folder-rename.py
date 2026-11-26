@@ -161,6 +161,32 @@ def roll_back(originals):
     run_git("mv", NEW_FOLDER, OLD_FOLDER)
 
 
+def count_hook_commands(node):
+    """Count every "command" entry in a hooks value."""
+    if isinstance(node, dict):
+        own = 1 if "command" in node else 0
+        return own + sum(count_hook_commands(v) for v in node.values())
+    if isinstance(node, list):
+        return sum(count_hook_commands(item) for item in node)
+    return 0
+
+
+def count_harness_inventory(folder):
+    """Skills, agents and hook commands in a folder."""
+    root = REPO_ROOT / folder
+    settings = json.loads((root / "settings.json").read_text(encoding="utf-8"))
+    return {
+        "skills": len(list(root.glob("skills/*/SKILL.md"))),
+        "agents": len(list(root.glob("agents/*.md"))),
+        "hook commands": count_hook_commands(settings.get("hooks", {})),
+    }
+
+
+def print_recorded_counts(before):
+    for kind, count in before.items():
+        print(f"{kind}: before {count}")
+
+
 def run_install(install_cmd):
     return subprocess.run(
         shlex.split(install_cmd), cwd=REPO_ROOT
@@ -197,6 +223,8 @@ def main(argv=None):
         )
         return 1
 
+    before = count_harness_inventory(OLD_FOLDER)
+    print_recorded_counts(before)
     move_harness_folder()
     originals = rewrite_references()
     if run_install(args.install_cmd) != 0:

@@ -245,6 +245,43 @@ class TestRenameStopsWhenProcessListingFails:
         assert not (repo / NEW_FOLDER).exists()
 
 
+def _add_inventory(repo):
+    """Commit 2 skills, 3 agents and 4 hook commands."""
+    for skill in ("alpha", "beta"):
+        _write(repo / OLD_FOLDER / "skills" / skill / "SKILL.md", "# skill\n")
+    _write(repo / OLD_FOLDER / "skills" / "alpha" / "references" / "SKILL.md", "# nested\n")
+    for agent in ("one", "two", "three"):
+        _write(repo / OLD_FOLDER / "agents" / f"{agent}.md", "# agent\n")
+    _write(repo / OLD_FOLDER / "agents" / "notes.txt", "not an agent\n")
+    hooks = {
+        "PreToolUse": [
+            {"matcher": "Bash", "hooks": [
+                {"type": "command", "command": "guard-a.sh"},
+                {"type": "command", "command": "guard-b.sh"},
+            ]},
+            {"matcher": "Edit", "hooks": [{"type": "command", "command": "guard-c.sh"}]},
+        ],
+        "Stop": [{"hooks": [{"type": "command", "command": "stop.sh"}]}],
+    }
+    _write(repo / OLD_FOLDER / "settings.json",
+           json.dumps({**SETTINGS_BASE, "hooks": hooks}, indent=2) + "\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "inventory")
+
+
+class TestRenameRecordsCountsBeforeTheMove:
+    def test_should_record_the_skill_agent_and_hook_command_counts_before_the_move(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        _add_inventory(repo)
+
+        result, _ = _run(repo, tmp_path, install_text=FAILING_INSTALL)
+
+        assert result.returncode == 1
+        assert "skills: before 2" in result.stdout
+        assert "agents: before 3" in result.stdout
+        assert "hook commands: before 4" in result.stdout
+
+
 class TestRenameRollsBackOnFailedInstall:
     def test_should_move_the_folder_back_when_the_stub_install_command_exits_1(self, tmp_path):
         repo = _make_repo(tmp_path)
