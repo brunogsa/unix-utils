@@ -141,12 +141,13 @@ def require_codex():
         pytest.skip("codex binary is not on PATH")
 
 
-def run_codex_exec(prompt, extra_args=()):
+def run_codex_exec(prompt, extra_args=(),
+                   timeout=EXEC_TIMEOUT_SECONDS):
     """Run one `codex exec`; return its combined output."""
     result = subprocess.run(
         ["codex", "exec", *extra_args, prompt],
         capture_output=True, text=True,
-        timeout=EXEC_TIMEOUT_SECONDS)
+        timeout=timeout)
     return result.stdout + result.stderr
 
 
@@ -294,6 +295,7 @@ def test_should_answer_an_advisor_consult_on_the_configured_model():
 
 # Tasklist and question-set probes.
 
+PIPELINE_TIMEOUT_SECONDS = 1800
 COMPACT_TOKEN_LIMIT = 2000
 PANE_POLL_SECONDS = 5
 TUI_ANSWER_TIMEOUT_SECONDS = 300
@@ -506,4 +508,57 @@ def test_should_open_the_other_tool_with_the_handoff_prompt(tool):
         if window:
             subprocess.run(["tmux", "kill-window", "-t", window],
                            check=False)
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+
+# Plan-to-PR pipeline probe.
+
+def test_should_reach_a_pr_draft_from_a_toy_change_on_codex():
+    """Weaker substitute: artifacts on disk, not their quality.
+
+    The prompt tells Codex to answer brainstorm-why's questions
+    itself, since `codex exec` cannot ask. The probe asserts a
+    spec, a plan and a PR draft file exist, and that the repo
+    still has no remote, so nothing could be pushed.
+    """
+    require_codex()
+    if shutil.which("git") is None:
+        pytest.skip("git is not on PATH")
+    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-pipeline-"))
+    try:
+        subprocess.run(["git", "init", "-q"], cwd=work_dir,
+                       check=True)
+        (work_dir / "greet.py").write_text(
+            "def greet(name):\n    return 'hi ' + name\n")
+        subprocess.run(["git", "add", "greet.py"], cwd=work_dir,
+                       check=True)
+        subprocess.run(
+            ["git", "-c", "user.name=probe",
+             "-c", "user.email=probe@example.invalid",
+             "commit", "-q", "-m", "init"],
+            cwd=work_dir, check=True)
+        prompt, answer = probe_with_nonce(
+            "Run this toy change through the planning and PR "
+            "pipeline: brainstorm-why, to-spec, to-plan, "
+            "implement, create-pr. The change: greet returns "
+            "'hello ' instead of 'hi '. Answer each skill's "
+            "questions yourself. The repo has no remote: stop at "
+            "the local pr_*.md or pr_*.ideal.md draft file, and "
+            "never push or run gh.")
+        output = run_codex_exec(
+            prompt, ("-C", str(work_dir), "--sandbox",
+                     "workspace-write"),
+            timeout=PIPELINE_TIMEOUT_SECONDS)
+        skip_when_setup_is_missing(output)
+        for pattern in ("spec_*.md", "plan_*.md"):
+            assert list(work_dir.glob(pattern)), (
+                f"no {pattern} written:\n{output[-2000:]}")
+        drafts = (list(work_dir.glob("pr_*.md"))
+                  + list(work_dir.glob("pr_*.ideal.md")))
+        assert drafts, f"no PR draft written:\n{output[-2000:]}"
+        remotes = subprocess.run(
+            ["git", "remote"], cwd=work_dir,
+            capture_output=True, text=True).stdout.strip()
+        assert not remotes, f"a remote appeared: {remotes}"
+    finally:
         shutil.rmtree(work_dir, ignore_errors=True)
