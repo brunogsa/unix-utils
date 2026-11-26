@@ -412,3 +412,40 @@ def test_should_answer_four_numbered_questions_with_two_picks():
     finally:
         subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
         shutil.rmtree(work_dir, ignore_errors=True)
+
+
+# Reworded skill step probe.
+
+
+def test_should_write_a_tasklist_entry_from_a_reworded_skill_step():
+    """Weaker substitute: one step, not a whole group-A skill.
+
+    The to-plan skill's tasklist step names a Claude-only Task
+    tool. The prompt asks Codex to follow that step; the probe
+    asserts the entry lands in a session tasklist.md on disk,
+    which is the outcome the Claude tool would give.
+    """
+    require_codex()
+    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-reworded-"))
+    nonce = uuid.uuid4().hex[:8]
+    try:
+        prompt, answer = probe_with_nonce(
+            "Follow the to-plan skill step that creates a tasklist "
+            f"entry, for one task titled probe_{nonce}, with the "
+            "tools Codex has for it. Print the absolute path of "
+            "the tasklist file you wrote on a line prefixed "
+            "TASKLIST_PATH:.")
+        output = run_codex_exec(prompt, (
+            "--skip-git-repo-check", "-C", str(work_dir)))
+        skip_when_setup_is_missing(output)
+        tail = output.split(prompt)[-1]
+        assert answer in tail, f"no {answer} in:\n{output[-2000:]}"
+        paths = [line.split("TASKLIST_PATH:", 1)[1].strip()
+                 for line in tail.splitlines()
+                 if line.strip().startswith("TASKLIST_PATH:")]
+        assert paths, f"no TASKLIST_PATH line in:\n{output[-2000:]}"
+        written = Path(paths[-1])
+        assert written.is_file(), f"{written} is not on disk"
+        assert f"probe_{nonce}" in written.read_text()
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
