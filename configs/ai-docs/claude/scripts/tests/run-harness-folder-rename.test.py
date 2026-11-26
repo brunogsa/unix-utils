@@ -31,6 +31,10 @@ mkdir -p "$HOME/.claude"
 ln -sfn "$PWD/configs/ai-docs/agents-cli/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 """
 
+# A process list with no claude process, so a run that is not
+# about the process check never sees one.
+QUIET_PROCESS_LIST = "1 0 /sbin/launchd\n4100 1 /usr/bin/ssh-agent\n"
+
 SETTINGS_BASE = {"hook": f"$HOME/unix-utils/{OLD_FOLDER}/hooks/guard.py"}
 
 GIT_ENV = {
@@ -79,12 +83,23 @@ def _make_stub(tmp_path):
     return stub
 
 
-def _run(repo, tmp_path):
+def _make_fake_ps(tmp_path, listing):
+    """A command that prints a fixed process list."""
+    (tmp_path / "ps-listing.txt").write_text(listing, encoding="utf-8")
+    fake = tmp_path / "fake-ps.sh"
+    fake.write_text(
+        f'#!/bin/sh\ncat "{tmp_path / "ps-listing.txt"}"\n', encoding="utf-8")
+    fake.chmod(0o755)
+    return fake
+
+
+def _run(repo, tmp_path, process_list=QUIET_PROCESS_LIST):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     result = subprocess.run(
         [sys.executable, str(repo / SCRIPT_RELATIVE),
-         "--install-cmd", str(_make_stub(tmp_path))],
+         "--install-cmd", str(_make_stub(tmp_path)),
+         "--ps-cmd", str(_make_fake_ps(tmp_path, process_list))],
         cwd=repo, capture_output=True, text=True,
         env={**os.environ, **GIT_ENV, "HOME": str(home)},
     )
@@ -170,3 +185,18 @@ class TestRenameStopsOnDirtyHarness:
         assert result.returncode != 0
         assert (repo / OLD_FOLDER / "settings.json").is_file()
         assert not (repo / NEW_FOLDER).exists()
+
+
+class TestRenameStopsOnRunningClaude:
+    def test_should_stop_when_the_fake_process_list_holds_a_claude_process_outside_the_script_tree(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        process_list = QUIET_PROCESS_LIST + "52001 1 claude --resume\n"
+
+        result, home = _run(repo, tmp_path, process_list=process_list)
+
+        assert result.returncode != 0
+        assert "claude" in result.stderr
+        assert "52001" in result.stderr
+        assert (repo / OLD_FOLDER / "CLAUDE.md").is_file()
+        assert not (repo / NEW_FOLDER).exists()
+        assert not (home / ".claude").exists()

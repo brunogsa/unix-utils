@@ -4,6 +4,7 @@
 #
 # Usage:
 #   run-harness-folder-rename.py [--install-cmd CMD]
+#       [--ps-cmd CMD]
 #
 # stdin: none.
 # stdout: progress lines; stderr: why the run stopped.
@@ -11,6 +12,7 @@
 #   2 usage error.
 import argparse
 import json
+import os
 import shlex
 import subprocess
 import sys
@@ -68,6 +70,41 @@ def find_dirty_paths():
     return "\n".join(unreviewed)
 
 
+def read_process_table(ps_cmd):
+    """Map pid to (ppid, command) from one process listing."""
+    listing = subprocess.run(
+        [*shlex.split(ps_cmd), "-A", "-o", "pid=,ppid=,command="],
+        capture_output=True, text=True,
+    )
+    table = {}
+    for line in listing.stdout.splitlines():
+        fields = line.split(None, 2)
+        if len(fields) == 3 and fields[0].isdigit() and fields[1].isdigit():
+            table[int(fields[0])] = (int(fields[1]), fields[2])
+    return table
+
+
+def own_process_tree(table):
+    """This script's pid and the ancestors the table reaches."""
+    tree = {os.getpid()}
+    ancestor = os.getppid()
+    while ancestor not in tree:
+        tree.add(ancestor)
+        if ancestor not in table:
+            break
+        ancestor = table[ancestor][0]
+    return tree
+
+
+def find_foreign_claude_processes(ps_cmd):
+    table = read_process_table(ps_cmd)
+    tree = own_process_tree(table)
+    return [
+        f"{pid} {command}" for pid, (_, command) in table.items()
+        if pid not in tree and Path(command.split()[0]).name == "claude"
+    ]
+
+
 def print_clearing_commands(dirty_status):
     guarded = " ".join(GUARDED_PATHS)
     print(
@@ -112,11 +149,24 @@ def main(argv=None):
         "--install-cmd", default="./install.sh",
         help="command that re-links ~/.claude (default ./install.sh)",
     )
+    parser.add_argument(
+        "--ps-cmd", default="ps",
+        help="command that lists processes (default ps)",
+    )
     args = parser.parse_args(argv)
 
     dirty_status = find_dirty_paths()
     if dirty_status:
         print_clearing_commands(dirty_status)
+        return 1
+
+    running = find_foreign_claude_processes(args.ps_cmd)
+    if running:
+        print(
+            "A claude process is still running, so nothing was moved:\n"
+            + "\n".join(running) + "\nClose it, then run this again.",
+            file=sys.stderr,
+        )
         return 1
 
     move_harness_folder()
