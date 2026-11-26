@@ -61,7 +61,7 @@ Report the outcome that happened, and every bucket of ids that had members. Read
   - The in-goal ids deleted, with the merged verdict path where their findings live.
   - The in-goal ids completed as already fixed, with their evidence, never reported as dropped by the merge.
   - The ids kept because the merge dropped them or they failed the id check, each with its reason.
-  - The off-goal ids left in the TaskList for the human, ids only, with no finding text.
+  - The off-goal ids left in the tasklist for the human, ids only, with no finding text.
 
 ## Done marker rules
 

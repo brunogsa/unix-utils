@@ -119,7 +119,7 @@ def quality_gate(arg):
         # 12c · scoped by --tasks (derived by get-plan-tasks-for-branch.py when omitted), passed --out-dir run_dir, dispatched ONLY when a plan resolved.
         ("test-reviewer", "test-sdd",    "test-sdd/SKILL.md",    f"{run_dir}/verdict_test-sdd_{branch}_{ts}.md"),
         # 12d · scout-leg.md: classifies each pending scout in-goal or off-goal;
-        #       dispatched ONLY when open_scouts > 0; report-only, never edits the TaskList.
+        #       dispatched ONLY when open_scouts > 0; report-only, never edits the tasklist.
         ("code-reviewer", "scout",       "references/scout-leg.md", f"{run_dir}/scout-leg_{ts}.md + scout-classification.md"),
         # 12e · the metrics-review skill, run by MAIN, dispatches the lens agent
         #       (metrics-lens.md) with run_dir, BASE_REF and HEAD; runs plan-less too;
@@ -205,7 +205,7 @@ def quality_gate(arg):
                     restore(merged, f"{run_dir}/pre-judge.md")    # 15g · apply test-sdd only; no
                     judge_report = "judge: FAIL (<reason>)"       #       fallback apply of the other lenses
             if judge_checks_passed_on_either_try:            # 15h · file each **Scout task** line in the
-                for line in scout_task_lines(judge_reply):   #       judge's reply as one [Scout] TaskList entry
+                for line in scout_task_lines(judge_reply):   #       judge's reply as one [Scout] tasklist entry
                     task_create(f"[Scout] {line}")
     # ---- 16 · Step 5 - assemble the whole apply list. ----
     apply_list = []
@@ -237,8 +237,8 @@ def quality_gate(arg):
     ledger = skill("address-verdicts",                       # 18b · invoked in this session
                    findings=apply_list, auto=True,            # 18c · explicit ids + file paths, never a severity floor; 18d · --auto
                    test_cmd=test_cmd)                          # 18e · nothing left to infer
-    # 18f · a scout found while applying goes to the TaskList; the scout leg never re-runs.
-    # 18g · it owns the TaskList seeding, lens routing, verify, commit and the [Done] / APPLIED / SKIPPED annotation.
+    # 18f · a scout found while applying goes to the tasklist; the scout leg never re-runs.
+    # 18g · it owns the tasklist seeding, lens routing, verify, commit and the [Done] / APPLIED / SKIPPED annotation.
     # 19 · Step 6.1 - the fix review over every applied commit is DISABLED
     #      since 2026-11-17 (the user is finding out what makes a run slow).
     #      Skipped; the report says "fix review: disabled".
@@ -318,7 +318,7 @@ flowchart TD
     n14c["14c. Main assembles: cat stamp.md tooling leg-failures.md merged-findings.md<br/>| write-atomically.py merged path (leg-failures.md only when a run failed);<br/>a killed write leaves no partial verdict, and a failed write<br/>exits non-zero and prints merged-findings.md to stdout"]:::state
     n14d{"14d. Main verifies without reading the file:<br/>non-empty, body and prose checkers exit 0 (a prose hit<br/>re-dispatches the merge agent ONCE first),<br/>count == k + input counts + one per leg with no finished run - absorbed,<br/>no heading without exactly one lens tag (fence-aware)?"}
     n14e["14e. Pass - MOVE (never delete) the refactor and auto-review files into RUN_DIR.<br/>Record the moved paths for the report"]:::state
-    n14f["14f. Delete each in-goal scout task named by a Scout task line<br/>in the merged file; an in-goal id with no such line stays<br/>in the TaskList and the report names it"]:::state
+    n14f["14f. Delete each in-goal scout task named by a Scout task line<br/>in the merged file; an in-goal id with no such line stays<br/>in the tasklist and the report names it"]:::state
     n14g["14g. Fail - every source file goes back to CWD as this run's output;<br/>the failed merged file moves into RUN_DIR; no scout task is deleted"]:::gate
     n14 -->|"no"| n14a
     n14 -->|"yes"| n14b --> n14c --> n14d
@@ -341,7 +341,7 @@ flowchart TD
     n15a -->|"yes"| n15c --> n15d
     n15d -->|"no"| n15e --> n15f
     n15f -->|"no"| n15g
-    n15h["15h. File each Scout task line in the judge's reply<br/>as one [Scout] TaskList entry"]:::state
+    n15h["15h. File each Scout task line in the judge's reply<br/>as one [Scout] tasklist entry"]:::state
     n15d -->|"yes"| n15h
     n15f -->|"yes"| n15h
   end
@@ -367,8 +367,8 @@ flowchart TD
     n18c["18c. Pass the apply list as EXPLICIT ids with their verdict file paths,<br/>never a severity floor"]
     n18d["18d. Pass --auto: nobody is standing by, on either mode,<br/>so the AI judge rules an ambiguous finding"]:::gate
     n18e["18e. Pass --test-cmd, so its own inference has nothing left to guess"]
-    n18f["18f. A scout found while applying goes to the TaskList;<br/>the scout leg never re-runs in this run, so the run never loops"]:::state
-    n18g["18g. It owns the TaskList seeding, lens routing, verify, commit<br/>and the [Done] / APPLIED / SKIPPED annotation"]:::state
+    n18f["18f. A scout found while applying goes to the tasklist;<br/>the scout leg never re-runs in this run, so the run never loops"]:::state
+    n18g["18g. It owns the tasklist seeding, lens routing, verify, commit<br/>and the [Done] / APPLIED / SKIPPED annotation"]:::state
     n18a --> n18b --> n18c --> n18d --> n18e --> n18f --> n18g
   end
 

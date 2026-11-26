@@ -98,7 +98,7 @@ Don't create a separate RFC artifact; it would duplicate the HLD.
 
 - **Durable docs carry only the alignment altitude** - task *titles*, test/launch *strategy*, success metrics - for estimates, parallelization, and cross-team deps.
 
-- **File paths, commit-sized tasks, and concrete test titles live only in the throwaway plan** - they rot, and they belong with the build (plan + TaskList).
+- **File paths, commit-sized tasks, and concrete test titles live only in the throwaway plan** - they rot, and they belong with the build (plan + tasklist).
 
 - **Code bodies live in neither** the design nor the plan - they live in the repo. The LLD holds interfaces/schemas (the contract); the plan holds file paths and tasks.
 

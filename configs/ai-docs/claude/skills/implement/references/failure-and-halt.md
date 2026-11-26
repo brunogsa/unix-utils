@@ -56,11 +56,11 @@ Set that task to `status: "blocked"` - `reason: "blocked"` for a self-reported b
 
 `status` drives flow (blocked tasks skip the next pick); `reason` keeps the stuck-vs-blocked label for the batch-end report.
 
-`TaskUpdate` its TaskList status to `completed` (the tool has no `blocked` state; the state file's `reason` distinguishes it).
+`tasklist_update` its tasklist status to `completed` (the tool has no `blocked` state; the state file's `reason` distinguishes it).
 
 **Chain-abort the task's dependents, before picking what runs next.** Read each task's `depends_on` from the state file (§2.3) and walk them transitively. It's the field the script uses, so the two never disagree.
 
-Any task depending on the one just marked terminal also gets `status: "blocked"`, `reason: "blocked-upstream"`, and TaskList status `completed`. Flip the plan to `[Blocked]` for the terminal task and every chain-aborted dependent (§6).
+Any task depending on the one just marked terminal also gets `status: "blocked"`, `reason: "blocked-upstream"`, and tasklist status `completed`. Flip the plan to `[Blocked]` for the terminal task and every chain-aborted dependent (§6).
 
 **Pick the next task yourself - the script can't.** `next-task` only follows a `pass` (§5.4) and this task didn't pass. Run `implement-loop-state.py --next-eligible <state-file>` instead - same DAG-eligibility rule as §5.4's `next-task`, without needing a `pass` attempt.
 

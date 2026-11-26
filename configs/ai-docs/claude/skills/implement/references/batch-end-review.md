@@ -71,7 +71,7 @@ What this skill does with the result:
 - Record each verdict file **path** into `.quality_gate.reports`, never its content.
 - Carry its closing report into the package (§8.4), showing which findings landed, skipped, and why.
 - Never file a finding it left unapplied as a `[Scout]` - it stays in its verdict file, which the package names by path.
-  - The human reviews the verdict files directly, so a `[Scout]` per finding only copies them into the TaskList, and one 11-PR series once filed 85 such copies.
+  - The human reviews the verdict files directly, so a `[Scout]` per finding only copies them into the tasklist, and one 11-PR series once filed 85 such copies.
 
 - Treat the `claude-done: quality-gate` line it prints last as the end of its own run only, never of this skill's run: carry on with the next step.
   - A run ends only at the marker naming its owning skill, and this skill prints no marker of its own.
@@ -131,7 +131,7 @@ A unit only reaches this package with every task `[Done]` - anything unfinished 
 - **Missing planned tests** - the `test-sdd` leg's misses, called out on their own line, not buried in the finding list; the gap this batch exists to close, attempted every run.
 
 - **Every recorded `[Scout]` note**, pre-existing issues surfaced along the way (§4.3, §8.3) - this run never fixes one.
-  - Off-goal ones stay in the TaskList for the human; the gate's scout leg turns an in-goal one into a `[scout]` finding.
+  - Off-goal ones stay in the tasklist for the human; the gate's scout leg turns an in-goal one into a `[scout]` finding.
   - Find it in the merged verdict by its `**Scout task**: #<id>` line; the gate may apply it and delete the task.
 
 - **The literal diff range** - print `git diff BATCH_BASE_SHA..HEAD` with the SHA substituted.

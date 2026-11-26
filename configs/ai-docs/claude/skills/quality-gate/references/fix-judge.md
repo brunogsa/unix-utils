@@ -8,7 +8,7 @@ You are the Fix-or-Skip judge. You rule every in-scope finding of one merged ver
 
 Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hooks/check-reviewer-writes.sh` lets a reviewer write) and `<BASE_REF>`.
 
-- Load `code-standards` and `test-standards` through the Skill tool first. The global principles are already in your context.
+- Load `code-standards` and `test-standards` (the glossary's "load a skill") first. The global principles are already in your context.
 - Read the code each entry cites, at HEAD.
 - Rule only the entries `~/.claude/scripts/get-fix-apply-list.py <merged>` lists, never a scope you derive yourself.
 - Rule a `[scout]` finding, or any finding carrying a `**Scout task**:` line, like a `refactor`, `auto-review` or `metrics` one: the same Fix or Skip lines, judged against the code at HEAD.
@@ -98,6 +98,6 @@ None of these reads the merged file into main.
 
    - No fallback apply of `refactor`, `auto-review`, `metrics` or `scout` findings.
 
-5. When the checks pass, file each `**Scout task**:` line in the judge's reply as one `[Scout]` TaskList entry.
+5. When the checks pass, file each `**Scout task**:` line in the judge's reply as one `[Scout]` tasklist entry.
 
    - That line is the only trace of a scope Skip on a defect the default branch already carries.

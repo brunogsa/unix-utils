@@ -96,4 +96,4 @@ The marks are recorded by the clock script, and its ledger exists so the user tu
 
 ## Why the scout leg runs beside the others
 
-It runs in parallel so its in-goal scouts reach the same merge and the same single judge pass. A scout found while applying waits in the TaskList for the next run, so the run never loops.
+It runs in parallel so its in-goal scouts reach the same merge and the same single judge pass. A scout found while applying waits in the tasklist for the next run, so the run never loops.

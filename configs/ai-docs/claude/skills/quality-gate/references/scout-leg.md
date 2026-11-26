@@ -7,7 +7,7 @@ Main hands you `<RUN_DIR>`, `<BASE_REF>`, the spec and plan paths (either may be
 ## Rules
 
 - You are report-only: write only the 2 files under "Output", never edit a source file, and never spawn a nested reviewer.
-  - Reason: you have no task tools, so the TaskList stays main's to change, and a nested reviewer spends a spawn-depth level on a second opinion nobody asked for.
+  - Reason: you have no task tools, so the tasklist stays main's to change, and a nested reviewer spends a spawn-depth level on a second opinion nobody asked for.
 
 - Write both files in `<RUN_DIR>`, never in CWD.
   - Reason: `/address-verdicts` globs `verdict_scouts*.md` in CWD for an older workflow, and the `scout-leg_` prefix keeps it out of that glob.
@@ -22,7 +22,7 @@ The user's rule on scouts, which the global `CLAUDE.md` points here for.
 - **In-goal** (serves this branch's goal): a `[scout]` finding in the merged report, its task removed.
   - The LLM judge may rule on it and apply it, even on auto-solve.
 
-- **Off-goal**: never in any findings report. Its task stays in the TaskList, and the human judges it unless the human asks otherwise.
+- **Off-goal**: never in any findings report. Its task stays in the tasklist, and the human judges it unless the human asks otherwise.
 
 ## Classify each scout
 
@@ -103,13 +103,13 @@ The two paths written, the exported count, and the in-goal and off-goal counts.
 Main runs this right after §4.1's merge passes, never later, and never on the fallback.
   - Reason: on the fallback the scouts stay pending, so the next gate run exports them again, and no human run can apply one twice.
 
-- **Delete** an id (`TaskUpdate` status `deleted`) only when all 3 hold:
+- **Delete** an id (`tasklist_update` status `deleted`) only when all 3 hold:
   - It has a `## #<id>` section in `<RUN_DIR>/open-scouts.md`.
   - `<RUN_DIR>/scout-classification.md` lists it as in-goal.
   - The merged file carries its `**Scout task**: #<id>` line outside code fences.
   - Reason: a task that fails any check may be a mis-typed id or a finding the merge dropped, and deleting it loses the scout for good.
 
-- **Complete** an id classified `in-goal, already fixed` (`TaskUpdate` status `completed`, never `deleted`), with the evidence in its description.
+- **Complete** an id classified `in-goal, already fixed` (`tasklist_update` status `completed`, never `deleted`), with the evidence in its description.
   - Reason: the branch did the work, so the task is done, and a deletion would read as the merge dropping it.
 
 - **Keep** an id that fails a check, and every off-goal id.

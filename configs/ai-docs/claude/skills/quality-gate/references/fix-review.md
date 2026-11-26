@@ -8,7 +8,7 @@ Inputs: the merged path; the applied SHAs; M, the merged file's finding count fr
 awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^APPLIED \(/{sub(/^APPLIED \(/,""); sub(/\).*/,""); print}' <merged>
 ```
 
-The reviewer loads `code-standards` and `test-standards` via the Skill tool and runs `git show` on each SHA. It reviews for:
+The reviewer loads `code-standards` and `test-standards` (the glossary's "load a skill") and runs `git show` on each SHA. It reviews for:
 
 - regressions and standards breaks,
 - metric gaming in metrics fixes (the metrics-lens judgments),

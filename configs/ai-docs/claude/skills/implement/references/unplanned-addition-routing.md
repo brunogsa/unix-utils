@@ -10,7 +10,7 @@ Why: one task per item once left 95 open finding tasks after a single run, and t
 
 | Kind of item | Route |
 |---|---|
-| Wrong or unguarded behavior inside the goal | `TaskCreate` one `[Scout][Important]` task, cite its id on the plan, and fix it inside the goal |
+| Wrong or unguarded behavior inside the goal | `tasklist_add` one `[Scout][Important]` task, cite its id on the plan, and fix it inside the goal |
 | A test never shown red, or an acceptance-criterion clause no test checks | `[Harness][Recommended]` task |
 | A wrong doc, code comment, or title | `[Harness][Recommended]` task |
 | A small fix the next PR touching that file can make in place | Drift - no task |

@@ -27,7 +27,7 @@ A plan with `PR-1` and `PR-2` delivers **two** stacks, each registered separatel
 
 It is opt-in because a stacked unit runs strictly sequentially ("Stacked mode is strictly sequential" below), and no run should pay that wall-clock unless the user asked for the stack.
 
-Run both gates the moment §1.2 reads the request, **before** composing the follow-up `AskUserQuestion` call - their outcome is what decides whether that call asks about the layer order at all.
+Run both gates the moment §1.2 reads the request, **before** composing the follow-up ask-me call - their outcome is what decides whether that call asks about the layer order at all.
 
 This call may still ask, since it runs only on the developer's opt-in.
 

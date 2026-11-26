@@ -72,7 +72,7 @@ def implement(arg):
             else:
                 stack_choice = stacked(layer_order=verdict.stdout)
 
-        # 9 · §1.2 - an AskUserQuestion call, only on this opt-in, still before
+        # 9 · §1.2 - an ask-me call, only on this opt-in, still before
         #     any dispatch: confirm or reorder the topological layer order (ties
         #     lowest-id-first; only another DAG-valid order is accepted), or -
         #     when 7a/8a fired - confirm the forced non-stacked run, naming which
@@ -115,7 +115,7 @@ def implement(arg):
         for task in unit.tasks:
             task_create(f"{unit.label} · {task.id}. {task.title}",
                         status="in_progress" if is_first_of_run(task) else "pending")
-            # TaskList carries status ONLY - attempts, gates and SHAs live in the JSON.
+            # tasklist carries status ONLY - attempts, gates and SHAs live in the JSON.
         for step in BATCH_END_STEPS:      # FOUR separate entries:
             task_create(f"[Reminder] {step}")
             # 16a · 1/4 push the branch(es); record it in the PR entry; draft PR when wanted
@@ -562,7 +562,7 @@ flowchart TD
   n8{"8. Step 1.2 · Gate 2 (checked only once Gate 1<br/>passes) · resolve-task-order.sh &lt;plan-file&gt; &lt;task-ids&gt;<br/>- exit code?"}:::hook
   n8a["8a. Gate 2 fired (exit 1): a task in scope has<br/>2+ in-scope parents (a true join) - surface every<br/>offending task + its parents verbatim"]
   n8b(["8b. Stop (exit 2): usage/parse error -<br/>fix the plan/args and re-invoke, like any<br/>other pre-flight failure"])
-  n9["9. Step 1.2 · An AskUserQuestion call, only on<br/>this opt-in, still before any dispatch: confirm or reorder<br/>resolve-task-order.sh's topological layer order<br/>(ties lowest-id-first; an order putting a task<br/>before an in-scope parent is rejected) - or, when<br/>7a / 8a fired, confirm the forced non-stacked run<br/>naming that gate, which the request cannot override"]:::gate
+  n9["9. Step 1.2 · An ask-me call, only on<br/>this opt-in, still before any dispatch: confirm or reorder<br/>resolve-task-order.sh's topological layer order<br/>(ties lowest-id-first; an order putting a task<br/>before an in-scope parent is rejected) - or, when<br/>7a / 8a fired, confirm the forced non-stacked run<br/>naming that gate, which the request cannot override"]:::gate
   n10["10. Step 1.3 · Re-validate ALL THREE checks ONCE,<br/>before any execution: check-tasks-dag.sh +<br/>check-pr-dag.sh + check-pr-task-projection.py"]:::hook
   n11{"11. All three checks valid?"}
   n11a(["11a. Stop: surface the script's stderr;<br/>fix the plan, re-invoke"])
@@ -576,14 +576,14 @@ flowchart TD
   n14{"14. §1.2's repo-green gate on?"}
   n14a["14a. Load references/full-suite-baseline.md"]:::skill
   n14b["14b. Step 1.6 · Capture the baseline: full lint +<br/>full test suite, once worktree (12b) and<br/>PR-label resolution (13b) have settled;<br/>save the log PATH + failing signatures into<br/>state.baseline (never the log content)"]:::state
-  n15["15. Step 2.1 · TaskList: one entry per task,<br/>ALL PRs upfront in execution order<br/>(subjects prefixed 'PR-2 &middot;');<br/>1st in_progress, rest pending;<br/>status only"]:::state
+  n15["15. Step 2.1 · tasklist: one entry per task,<br/>ALL PRs upfront in execution order<br/>(subjects prefixed 'PR-2 &middot;');<br/>1st in_progress, rest pending;<br/>status only"]:::state
 
   subgraph seedRemind["16. Step 2.2 · After each PR's task entries, seed that batch's [Reminder]s - N of up to 4, per §2.2 - separate entries, never one chain:<br/>a combined entry has one completed flag, so a step-level skip would have nowhere to land."]
     direction TB
-    n16a["16a. Add to TaskList a [Reminder] for<br/>Batch-end (push): push the branch(es); record it in the<br/>PR entry; open the draft PR via pr-creator when wanted"]:::state
-    n16b["16b. Add to TaskList a [Reminder] for<br/>Batch-end (quality-gate tail), auto-fix or<br/>report-only per §1.2 (only when opted in)"]:::state
-    n16c["16c. Add to TaskList a [Reminder] for<br/>Batch-end (repo-green gate), fix-loop until green<br/>(only when opted in)"]:::state
-    n16d["16d. Add to TaskList a [Reminder] for<br/>Batch-end (package): re-push and refresh the PR body when<br/>16b/16c landed commits; package print,<br/>closing review notification"]:::state
+    n16a["16a. Add to tasklist a [Reminder] for<br/>Batch-end (push): push the branch(es); record it in the<br/>PR entry; open the draft PR via pr-creator when wanted"]:::state
+    n16b["16b. Add to tasklist a [Reminder] for<br/>Batch-end (quality-gate tail), auto-fix or<br/>report-only per §1.2 (only when opted in)"]:::state
+    n16c["16c. Add to tasklist a [Reminder] for<br/>Batch-end (repo-green gate), fix-loop until green<br/>(only when opted in)"]:::state
+    n16d["16d. Add to tasklist a [Reminder] for<br/>Batch-end (package): re-push and refresh the PR body when<br/>16b/16c landed commits; package print,<br/>closing review notification"]:::state
     n16a --> n16b --> n16c --> n16d
   end
 
@@ -606,7 +606,7 @@ flowchart TD
     n22d["22d. Opens one worktree + branch per task in this subset<br/>and dispatches one tdd-coder or direct-coder into each -<br/>whichever this lane is (agent-pinned, background, ∥),<br/>marking every task in_progress in THIS state file first -<br/>its ledger is ours, because --eligible-set is what reads<br/>that mark back to skip a task already in flight"]:::dispatch
     n22e["22e. Step 5.1 · Accept each report as it lands, so a failure<br/>re-dispatches - into its OWN worktree - while its siblings<br/>still work. A failure or block is that task's alone"]
     n22f["22f. Once every task in this lane is accepted it merges each<br/>branch back in ascending task-id order (mixed across lanes<br/>where both ran) and removes that worktree per merge,<br/>leaving history identical to a sequential run's"]:::state
-    n23["23. Step 3.4 · Activate a task: TaskUpdate<br/>in_progress + breadcrumb. The checklist key,<br/>if any, is lane-conditional - decided at 24,<br/>not here. Also per task: when get-enabled-modules.py<br/>(run once per run) said linear=true and this task's PR-N<br/>entry has a non-empty **Linear**: field not yet claimed<br/>this run, assign that issue to the user and set it In<br/>Progress per linear-issue-start.md (never moves an issue<br/>past In Progress; reassigns a teammate's; a Linear<br/>failure never halts the run)"]:::state
+    n23["23. Step 3.4 · Activate a task: tasklist_update<br/>in_progress + breadcrumb. The checklist key,<br/>if any, is lane-conditional - decided at 24,<br/>not here. Also per task: when get-enabled-modules.py<br/>(run once per run) said linear=true and this task's PR-N<br/>entry has a non-empty **Linear**: field not yet claimed<br/>this run, assign that issue to the user and set it In<br/>Progress per linear-issue-start.md (never moves an issue<br/>past In Progress; reassigns a teammate's; a Linear<br/>failure never halts the run)"]:::state
     n24{"24. Step 4.0 · Pick the lane, before EVERY dispatch<br/>(including every retry): extract-planned-tests-for-task.sh<br/>&lt;plan-path&gt; &lt;task-N&gt; - exit code / stdout?"}:::hook
     n24a(["24a. Stop: non-zero exit (malformed task section)<br/>- a plan defect, per §1.3's non-zero-exit rule"])
     n24b["24b. Load references/direct-coder-dispatch.md<br/>- empty stdout, direct-coder lane"]:::skill
@@ -623,9 +623,9 @@ flowchart TD
     n28a["28a. Load references/failure-and-halt.md"]:::skill
     n28b["28b. Step 5.2 · Record the attempt<br/>(fail/timeout/blocked/partial + signature)<br/>into the state file"]:::state
     n28c{"28c. Step 5.2 · implement-loop-state.py:<br/>verdict?"}:::hook
-    n28d["28d. Step 5.3 · Mark the task terminal;<br/>chain-abort dependents transitively;<br/>plan [Blocked]; TaskUpdate completed"]:::state
+    n28d["28d. Step 5.3 · Mark the task terminal;<br/>chain-abort dependents transitively;<br/>plan [Blocked]; tasklist_update completed"]:::state
     n28e{"28e. Step 5.3 · Any runnable task left?"}
-    n29["29. Step 5.4 · Advance: state file status=done<br/>(flipped BEFORE the verdict script, which picks by<br/>status - a passed task left pending is re-dispatched);<br/>plan [Done]; TaskCreate [Scout] items; TaskUpdate completed"]:::state
+    n29["29. Step 5.4 · Advance: state file status=done<br/>(flipped BEFORE the verdict script, which picks by<br/>status - a passed task left pending is re-dispatched);<br/>plan [Done]; tasklist_add [Scout] items; tasklist_update completed"]:::state
     n30{"30. Step 5.4 · implement-loop-state.py: verdict?<br/>ONLY this script sends a unit to the gates"}:::hook
     n31["31. Load references/batch-end-review.md"]:::skill
     n32["32. Step 8.1 · First run git branch --show-current as its<br/>own call, then git push -u origin &lt;branch&gt; with that<br/>name written literally -<br/>ALWAYS, on every batch end, whatever pr.wanted says, and<br/>BEFORE either gate: two audited batches sat with the<br/>repo-green gate in_progress and no verdict, stranding 9<br/>and 16 local commits for ~40 hours because push waited<br/>behind it. A stacked unit pushes EVERY layer branch, in<br/>layer order, one push per branch; else just the unit's single<br/>branch. A pushed branch with no PR is the ordinary<br/>outcome, not a half-finished state. Record the SHA it<br/>pushed - step 44 reads it back"]:::gate

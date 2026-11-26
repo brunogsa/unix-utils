@@ -181,7 +181,7 @@ After the agent returns:
    - Do not inline the Suggestion -- the user has the full file open.
 
 3. Tell the user the full report is at `$VERDICT_PATH` and invite them to open it (`tail -f` or editor) for the rich detail.
-4. File each `Scout:` line of the return as its own `[Scout]` TaskCreate entry, carrying its count and paths.
+4. File each `Scout:` line of the return as its own `[Scout]` tasklist entry, carrying its count and paths.
 
 **Stop here - this skill does not apply findings.** The user decides later which to act on.
 

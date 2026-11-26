@@ -28,7 +28,7 @@ See [`references/pr-awareness.md`](references/pr-awareness.md), loaded whenever 
 
 `/implement` is **fully async**: it runs the batch and hands you the finished commits - the only handshake is the batch-end review. Two roles:
 
-- **Orchestrator** (this session) - pre-flight, TaskList, dispatch, post-commit verification, batch-end report. Holds only orchestration state - the **only** role that spawns subagents.
+- **Orchestrator** (this session) - pre-flight, tasklist, dispatch, post-commit verification, batch-end report. Holds only orchestration state - the **only** role that spawns subagents.
 
 - **Task subagent** - one fresh context per task: run its lane's cycle (§4.0), self-verify, commit, report.
   - Re-grounds from durable artifacts (the plan, spec when one exists, `git log`), not session history.
@@ -68,7 +68,7 @@ This skill **never merges or deletes §1.2's worktree**; `parallel-worktrees` ca
 
 **§1.1-§1.6 and §2 run once per invocation**, in that order, before execution; §3 starts each unit.
 
-**TaskCreate a lightweight tracking entry for any §1.4-§1.6 step before running it**, when that step takes non-trivial wall-clock (worktree creation, dependency install/build, baseline capture) - flip it `in_progress`/`completed` around the step.
+**Add a lightweight tasklist tracking entry for any §1.4-§1.6 step before running it**, when that step takes non-trivial wall-clock (worktree creation, dependency install/build, baseline capture) - flip it `in_progress`/`completed` around the step.
 
 ### 1.1. Locate the plan (and spec)
 
@@ -122,7 +122,7 @@ Mid-run `.env` needs are self-served (copied from the original checkout), never 
 
 - **Base branch**: `~/.claude/scripts/resolve-base-ref.sh`'s output.
 
-Ask only what has no default, in one `AskUserQuestion` call:
+Ask only what has no default, in one ask-me call (the glossary's "ask me"):
 
 - **Plan pick**, only when §1.1 found multiple candidates.
 - **Plan path**, only when §1.1 found no plan - if still not provided, stop (§1.1).
@@ -169,9 +169,9 @@ Resolution and per-PR branch creation live in [`references/pr-awareness.md`](ref
 
 Commands, ordering, and result handling live in [`references/full-suite-baseline.md`](references/full-suite-baseline.md), loaded here.
 
-## 2. Seed the whole TaskList upfront, in execution order
+## 2. Seed the whole tasklist upfront, in execution order
 
-Before dispatching anything, create every TaskList entry the run will need, top-to-bottom - the list *is* the run's timeline.
+Before dispatching anything, create every tasklist entry the run will need, top-to-bottom - the list *is* the run's timeline.
 
 Within each batch: **tasks first, then that batch's batch-end reminders**, since reminders fire after the last task lands.
 
@@ -185,7 +185,7 @@ Create one entry for **every** task-id the run resolved - never just the first. 
 
 On a PR-label run, prefix each subject with its owning label: `PR-2 · 5. <task title>`.
 
-The TaskList carries **status only** - attempt counts, gate outcomes, and fix SHAs live in the JSON state file (§2.3).
+The tasklist carries **status only** - attempt counts, gate outcomes, and fix SHAs live in the JSON state file (§2.3).
 
 CLAUDE.md's `metadata` rule yields here: the verdict script and Stop hook are shell processes blind to it.
 
@@ -213,7 +213,7 @@ Prefix each with the owning `PR-N ·` on a PR-label run.
 
 Flip each to `in_progress` when its step starts and `completed` when it lands. The push reminder completes as skipped only when get-push-route.py prints by-hand.
 
-A turned-off step's skip is recorded only in the batch-end package (§8.4), never as a TaskList entry.
+A turned-off step's skip is recorded only in the batch-end package (§8.4), never as a tasklist entry.
 
 Keep the subjects free of run-specific values like `BATCH_BASE_SHA` - a subject needing them couldn't be seeded upfront.
 
@@ -275,7 +275,7 @@ A prefix matching more than one heading means the plan changed underneath the ru
 
 Per task, as it becomes the active one - the only orchestrator work between two dispatches:
 
-- `TaskUpdate` that task to `in_progress`. Task-level status only; sub-steps never become TaskList items.
+- `tasklist_update` that task to `in_progress`. Task-level status only; sub-steps never become tasklist items.
 - Give it a **breadcrumb** - a coarse outline of its sub-steps (e.g. the plan's acceptance-criteria titles).
 - **Claim its Linear issue** per [`references/linear-issue-start.md`](references/linear-issue-start.md); a Linear failure never halts the run.
   - Only when `~/.claude/scripts/get-enabled-modules.py`, run once per run, prints `linear=true`.
@@ -408,7 +408,7 @@ Flip that task to `status: "done"` and `reason: "done"` in the state file - befo
 
 The script picks by `status`, so a passed task left `pending` gets re-dispatched later.
 
-Also flip the plan to `[Done]` (§6), file the subagent's `[Scout]` items per §4.3, and `TaskUpdate` its TaskList status to `completed`.
+Also flip the plan to `[Done]` (§6), file the subagent's `[Scout]` items per §4.3, and `tasklist_update` its tasklist status to `completed`.
 
 Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` and obey the verdict:
 

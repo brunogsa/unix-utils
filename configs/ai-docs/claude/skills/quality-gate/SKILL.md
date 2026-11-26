@@ -63,7 +63,7 @@ Rate the branch with `review-risk` and set the defect-hunting legs' run count N 
 
 **Skip this step entirely when either `--auto` or `--report-only` was passed.** The flag is the answer.
 
-Otherwise ask one `AskUserQuestion`, before resolving files or dispatching anything:
+Otherwise ask the user once (the glossary's "ask me"), before resolving files or dispatching anything:
 
 - **Auto-solve** (recommended default) - a fresh judge rules each finding Fix or Skip, every Fix applies.
 
@@ -148,7 +148,7 @@ Main copies the merged file to `<RUN_DIR>/pre-judge.md`, then dispatches ONE `ag
 
 The judge rules `[scout]` findings like the other lenses', so an in-goal scout is judged and, under auto-solve, applied.
 
-That file's §3 also says how main files each `**Scout task**:` line as a `[Scout]` TaskList entry.
+That file's §3 also says how main files each `**Scout task**:` line as a `[Scout]` tasklist entry.
 
 On §4.1's fallback under auto-solve, apply `test-sdd` only and report `judge: not run (merge fell back)`.
 
@@ -186,7 +186,7 @@ Print the composed list, one line per finding, before applying.
 
 - **Pass `--test-cmd`**, so it has nothing to infer.
 
-- **A scout found while applying goes to the TaskList**, and the next gate run exports it; the scout leg never re-runs in this run.
+- **A scout found while applying goes to the tasklist**, and the next gate run exports it; the scout leg never re-runs in this run.
 
 ### 6.1. One fix review over every applied commit
 
