@@ -2,20 +2,46 @@
 # get-agent-vendor - Print which agent CLI runs this shell.
 #
 # Usage:
-#   get-agent-vendor.py
+#   get-agent-vendor.py [--session-id <id>]
 #
 # stdin: unused
 # stdout: "codex" or "claude"
-# exit: 0 on success
+# exit: 0 on success, 1 on bad input
 
+import argparse
+import json
 import os
 import sys
+from pathlib import Path
+
+# With a Codex marker and CLAUDE_CODE_ENTRYPOINT both set, one
+# tool is nested in the other, so the tool is read from
+# $AGENT_CLI_NESTED_DIR/<session-id>/vendor.json, shaped
+# {"vendor": "codex"|"claude"}.
+#
+# AGENT_CLI_NESTED_DIR defaults to /tmp/agent-cli/nested.
 
 CODEX_MARKERS = ("CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_VERSION")
+CLAUDE_MARKER = "CLAUDE_CODE_ENTRYPOINT"
+NESTED_DIR_VARIABLE = "AGENT_CLI_NESTED_DIR"
+DEFAULT_NESTED_DIR = "/tmp/agent-cli/nested"
+
+
+def read_nested_vendor(session_id):
+    nested_dir = Path(os.environ.get(NESTED_DIR_VARIABLE, DEFAULT_NESTED_DIR))
+    vendor_file = nested_dir / session_id / "vendor.json"
+    return json.loads(vendor_file.read_text())["vendor"]
 
 
 def main():
-    if any(marker in os.environ for marker in CODEX_MARKERS):
+    parser = argparse.ArgumentParser(description="Print which agent CLI runs this shell.")
+    parser.add_argument("--session-id")
+    args = parser.parse_args()
+
+    has_codex_marker = any(marker in os.environ for marker in CODEX_MARKERS)
+    if has_codex_marker and CLAUDE_MARKER in os.environ:
+        print(read_nested_vendor(args.session_id))
+    elif has_codex_marker:
         print("codex")
     else:
         print("claude")

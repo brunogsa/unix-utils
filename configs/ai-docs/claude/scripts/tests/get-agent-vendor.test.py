@@ -9,6 +9,7 @@ Usage:
 configs/ai-docs/claude/scripts/tests/get-agent-vendor.test.py
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -29,9 +30,9 @@ def scrubbed_env(**markers):
     return env
 
 
-def run_vendor(**markers):
+def run_vendor(*args, **markers):
     return subprocess.run(
-        [sys.executable, str(SCRIPT)],
+        [sys.executable, str(SCRIPT), *args],
         env=scrubbed_env(**markers),
         capture_output=True,
         text=True,
@@ -59,5 +60,29 @@ def test_reports_claude_from_a_plain_shell_with_no_marker():
     result = run_vendor()
 
     assert result.stdout.strip() == "claude"
+    assert result.returncode == 0
+
+
+def write_nested_vendor(nested_dir, session_id, vendor):
+    session_dir = nested_dir / session_id
+    session_dir.mkdir(parents=True)
+    (session_dir / "vendor.json").write_text(json.dumps({"vendor": vendor}))
+
+
+@pytest.mark.parametrize("vendor", ["codex", "claude"])
+def test_reports_the_tool_named_in_the_nested_vendor_file_when_both_markers_are_set(
+    tmp_path, vendor
+):
+    write_nested_vendor(tmp_path, "sess-1", vendor)
+
+    result = run_vendor(
+        "--session-id",
+        "sess-1",
+        CODEX_THREAD_ID="t-1",
+        CLAUDE_CODE_ENTRYPOINT="cli",
+        AGENT_CLI_NESTED_DIR=str(tmp_path),
+    )
+
+    assert result.stdout.strip() == vendor
     assert result.returncode == 0
 
