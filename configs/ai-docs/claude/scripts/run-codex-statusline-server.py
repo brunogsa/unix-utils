@@ -44,10 +44,18 @@ def read_weekly_usage(state):
     return f"{round(secondary['used_percent'])}%"
 
 
+def read_five_hour_usage(state):
+    primary = state.get("account", {}).get("rate_limits", {}).get("primary")
+    if primary is None:
+        return NOT_AVAILABLE
+    return f"{round(primary['used_percent'])}%"
+
+
 # A widget with no reader here shows n/a. Tier never gets one:
 # the tier lookup is Claude-only.
 WIDGET_READERS = {
     "weekly": read_weekly_usage,
+    "5h": read_five_hour_usage,
 }
 
 

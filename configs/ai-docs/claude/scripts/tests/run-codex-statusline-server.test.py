@@ -49,13 +49,8 @@ STATE = {
 }
 
 
-def read_statusline_widgets(state):
-    request = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "resources/read",
-        "params": {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: state}},
-    }
+def send_request(method, params):
+    request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
     completed = subprocess.run(
         [sys.executable, str(SCRIPT)],
         input=json.dumps(request) + "\n",
@@ -63,7 +58,14 @@ def read_statusline_widgets(state):
         text=True,
         timeout=10,
     )
-    reply = json.loads(completed.stdout.splitlines()[0])
+    return json.loads(completed.stdout.splitlines()[0])
+
+
+def read_statusline_widgets(state):
+    reply = send_request(
+        "resources/read",
+        {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: state}},
+    )
     content = reply["result"]["contents"][0]
     tree = json.loads(content["text"])
     widgets = {}
@@ -86,3 +88,25 @@ def test_should_show_tier_as_n_a_even_when_the_account_reports_a_plan():
     _, widgets = read_statusline_widgets(STATE)
 
     assert widgets["tier"] == "n/a"
+
+
+def test_should_show_the_5h_slot_from_the_primary_rate_limit_window():
+    state = {
+        "account": {
+            "rate_limits": {
+                "primary": {"used_percent": 17.4, "resets_at": 1789990000},
+                "secondary": {"used_percent": 42.0, "resets_at": 1790000000},
+            },
+        },
+    }
+
+    _, widgets = read_statusline_widgets(state)
+
+    assert widgets["5h"] == "17%"
+
+
+def test_should_show_the_5h_slot_as_n_a_when_the_snapshot_has_no_primary_window():
+    _, widgets = read_statusline_widgets(STATE)
+
+    assert widgets["5h"] == "n/a"
+
