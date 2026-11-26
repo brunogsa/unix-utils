@@ -303,6 +303,15 @@ def test_should_stop_waiting_without_calling_the_waiter_once_the_wait_cap_is_spe
     assert len(timeouts_seen) == 2
 
 
+def test_should_read_a_headroom_wait_script_run_on_a_machine_with_room_as_went_go(monkeypatch):
+    for name in ("HEADROOM_MIN_FREE_DISK_MB", "HEADROOM_MIN_FREE_MEM_MB", "HEADROOM_MIN_FREE_CPU_PCT"):
+        monkeypatch.setenv(name, "0")
+
+    went_go, _ = wait_for_headroom_script(0)
+
+    assert went_go is True
+
+
 def test_should_read_a_failed_headroom_wait_script_run_as_never_went_go_within_seconds(monkeypatch):
     monkeypatch.setenv("HEADROOM_MIN_FREE_DISK_MB", "999999999999")
 
