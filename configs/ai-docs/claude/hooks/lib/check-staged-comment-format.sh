@@ -550,6 +550,13 @@ index = run_git(['-c', 'diff.relative=false', 'diff', '--cached', '--name-only',
 if index.returncode != 0:
     warn_and_allow('could not read the git index, skipping the check')
 
+
+def real_paths_in_listing(listing):
+    """Real paths of the repo-root-relative names in a git --name-only listing."""
+    return {os.path.realpath(os.path.join(repo_root, relative))
+            for relative in listing.splitlines() if relative.strip()}
+
+
 candidates = []
 seen_real_paths = set()
 
@@ -621,9 +628,7 @@ if scope.stages_all:
         warn_and_allow('could not read the files `git commit -a` stages, '
                        'skipping the check')
     add_candidates_listed_by_git(modified.stdout)
-    for relative in modified.stdout.splitlines():
-        if relative.strip():
-            command_real_paths.add(os.path.realpath(os.path.join(repo_root, relative)))
+    command_real_paths.update(real_paths_in_listing(modified.stdout))
 
 
 def read_merge_heads():
@@ -694,15 +699,13 @@ def list_paths_whose_index_differs_from_the_working_tree():
     if unstaged.returncode != 0:
         warn_and_allow('could not compare the index with the working tree, '
                        'skipping the check')
-    return {os.path.realpath(os.path.join(repo_root, relative))
-            for relative in unstaged.stdout.splitlines() if relative.strip()}
+    return real_paths_in_listing(unstaged.stdout)
 
 
 # Only a file the command string never names commits its
 # index blob; when that blob matches the working tree, the
 # working-tree file already gives the same verdict.
-index_real_paths = {os.path.realpath(os.path.join(repo_root, relative))
-                    for relative in index.stdout.splitlines() if relative.strip()}
+index_real_paths = real_paths_in_listing(index.stdout)
 index_only_real_paths = index_real_paths - command_real_paths
 diverging_real_paths = list_paths_whose_index_differs_from_the_working_tree()
 staged_paths = [path for path in candidates
