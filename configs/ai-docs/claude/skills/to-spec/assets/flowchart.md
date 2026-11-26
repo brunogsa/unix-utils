@@ -29,7 +29,7 @@ def to_spec():
         #      Never rebuild the brief from the conversation
         return
 
-    # 4 · Step 2 · ONE AskUserQuestion: qualitative_pass?
+    # 4 · Step 2 · ONE ask-me call: qualitative_pass?
     #     Persist as a boolean to <scratchpad>/sdd_<session_id>.json,
     #     never into the spec. An absent sdd-grill section is not a gap
     ask_toggle()
@@ -45,7 +45,7 @@ def to_spec():
 
     if open_questions_non_empty():  # 7 · entries to settle?
         # 7a · Step 4 · Interview the user on every entry, before any review:
-        #      AskUserQuestion, recommended answer first, self-contained,
+        #      ask-me call, recommended answer first, self-contained,
         #      clustered, max 4 per call, more calls when needed
         interview_user()
         # 7b · Apply each answer through spec-editor: remove the answered entry,
@@ -104,12 +104,12 @@ flowchart TD
   n2["2. Step 1 · Ground from live context, notes.md<br/>and brainstorm-why-brief.md, nothing else"]
   n3{"3. Brief present in the scratchpad?"}
   n3a(["3a. STOP - tell the user brainstorm-why has not run,<br/>offer it. Never rebuild the brief from the conversation"])
-  n4["4. Step 2 · ONE AskUserQuestion: qualitative_pass?<br/>Persist as a boolean to scratchpad/sdd_session.json,<br/>never into the spec. An absent sdd-grill section is not a gap"]:::gate
+  n4["4. Step 2 · ONE ask-me call: qualitative_pass?<br/>Persist as a boolean to scratchpad/sdd_session.json,<br/>never into the spec. An absent sdd-grill section is not a gap"]:::gate
   n5["5. Step 3 · Derive the kebab-case slug yourself,<br/>dispatch spec-writer in the background and wait"]:::dispatch
   n6{"6. Dispatch errored, or spec_slug.md<br/>missing on disk?"}
   n6a(["6a. STOP - report the failure with the agent's error.<br/>Offer nothing: no brainstorm-how, no retry"])
   n7{"7. Spec's Open Questions section has entries?"}
-  n7a["7a. Step 4 · Interview the user on every entry before any review:<br/>AskUserQuestion, recommended answer first, self-contained,<br/>clustered, max 4 per call, more calls when needed"]:::gate
+  n7a["7a. Step 4 · Interview the user on every entry before any review:<br/>ask-me call, recommended answer first, self-contained,<br/>clustered, max 4 per call, more calls when needed"]:::gate
   n7b["7b. Apply each answer through spec-editor: remove the answered entry,<br/>write the decision into the spec. Keep an entry only when the user<br/>explicitly says to keep it open, never on own judgment"]:::dispatch
   n8["8. Step 5 · Read self-review-checks.md, then run<br/>check-deterministic-gates.sh --spec-only"]
   n9{"9. Runner exit code?"}

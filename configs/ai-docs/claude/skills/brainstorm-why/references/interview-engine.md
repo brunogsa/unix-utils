@@ -4,7 +4,7 @@ The shared interview discipline for `brainstorm-why` (problem space) and `brains
 
 A caller skill reads this file and runs it, supplying only a seed and an output path. Everything else here belongs to the engine.
 
-Both callers read this file rather than nesting a shared skill through the Skill tool, because a file read cannot lose control flow the way a nested skill call can. Never invoke this file through the Skill tool.
+Both callers read this file rather than nesting a shared skill through a skill load (the glossary's "load a skill"), because a file read cannot lose control flow the way a nested skill call can. Never invoke this file through a skill load.
 
 ## Build the design tree
 
@@ -22,7 +22,7 @@ Why: a question asked before its prerequisite is settled gets answered against a
 
 ## Ask one numbered question at a time
 
-Number each question, and ask one at a time through `AskUserQuestion`, recommended answer first.
+Number each question, and ask one at a time through an ask-me call (the glossary's "ask me"), recommended answer first.
 
 Give the reasoning for the recommendation in one line, so the user confirms or overrides instead of writing an essay.
 

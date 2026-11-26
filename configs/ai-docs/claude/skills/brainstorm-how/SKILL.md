@@ -26,13 +26,13 @@ An approved `spec_<slug>.md` in CWD is the best seed but is optional.
 Resolve it before step 1:
 
 - **Exactly one `spec_*.md`** → use it, printing the resolved path.
-- **Several** → list them numbered and ask which one via `AskUserQuestion`.
+- **Several** → list them numbered and ask which one in an ask-me call (the glossary's "ask me").
 - **None** → proceed without one, seeding from the settled problem as found in the conversation and any artifacts the user points at (investigation docs, tickets, threads).
   - If the why/what is genuinely still open, say so and suggest `brainstorm-why` instead of interviewing on it.
 
 ## Process
 
-Seed the TaskList per CLAUDE.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
+Seed the tasklist per CLAUDE.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
 
 ### 1. Run the interview
 
@@ -55,7 +55,7 @@ Why the brief matters: `to-plan` hands it to `plan-writer`, so it is a real down
 
 ### 2. Offer `to-plan`
 
-Ask via `AskUserQuestion`, recommended answer first: write the plan with `to-plan`, or something else. Keep a free-text "something else" option always open.
+Ask in an ask-me call, recommended answer first: write the plan with `to-plan`, or something else. Keep a free-text "something else" option always open.
 
 Do not run `to-plan` until the user picks it.
 

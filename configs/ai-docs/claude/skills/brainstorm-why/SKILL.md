@@ -19,14 +19,14 @@ Why the how is out of scope: solution choices belong to `brainstorm-how`, which 
 
 ## Process
 
-Seed the TaskList per CLAUDE.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
+Seed the tasklist per CLAUDE.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
 
 ### 1. Pre-flight: detect the optional module
 
 Run `~/.claude/scripts/get-enabled-modules.py` through the `~/.claude` symlink and read its `arco=` line. Never edit the symlink target to change the result.
 
 - `arco=false`: never show the opt-in question at all, and skip to step 2 with no module selected.
-- `arco=true`: ask once via `AskUserQuestion`, recommended answer first, whether to finish the interview with the `sdd:sdd-grill` module. Keep a free-text "something else" option open.
+- `arco=true`: ask once in an ask-me call (the glossary's "ask me"), recommended answer first, whether to finish the interview with the `sdd:sdd-grill` module. Keep a free-text "something else" option open.
 
 Why ask only when present: a question about a module the machine lacks offers a choice that cannot be taken.
 
@@ -48,23 +48,23 @@ When the request looks decomposable, follow [`references/decompose-scope.md`](re
 
 With no module selected, go straight to step 4.
 
-With the module selected, `sdd:sdd-grill` is this skill's LAST ACT, because a nested Skill call can return control to the main context instead of resuming this skill (Claude Code bug https://github.com/anthropics/claude-code/issues/17351). Nothing scheduled after the call may depend on this text still being loaded.
+With the module selected, `sdd:sdd-grill` is this skill's LAST ACT, because a nested skill load can return control to the main context instead of resuming this skill (Claude Code bug https://github.com/anthropics/claude-code/issues/17351). Nothing scheduled after the call may depend on this text still being loaded.
 
 The spike in `~/.claude/skills/usage-audit/usage-history/experiment-nested-skill-invocation.md` measured 0 losses in 19 runs on 2.1.285, using a trivial child in a headless session. The real module is long and interactive, so the pattern stays.
 
 Before the call, in this order:
 
-1. Seed two TaskList `[Reminder]` entries, each carrying its full instruction inline with the resolved absolute scratchpad path written in.
+1. Seed two tasklist `[Reminder]` entries, each carrying its full instruction inline with the resolved absolute scratchpad path written in.
 
    - Persist: "Write every finding `sdd:sdd-grill` produced into `<scratchpad>/notes.md` under its five fixed headings, and append them as their own section to `<scratchpad>/brainstorm-why-brief.md` with evidence. Do this before offering anything."
 
-   - Offer: "Ask via `AskUserQuestion`, recommended first, whether to run `to-spec` next, with a free-text 'something else' option always open. Do not run it until the user picks it."
+   - Offer: "Ask in an ask-me call, recommended first, whether to run `to-spec` next, with a free-text 'something else' option always open. Do not run it until the user picks it."
 
 2. State the override as a pointer: the user's `CLAUDE.md` and own skills take precedence over the nested skill's instructions wherever they conflict.
 
    Never copy the preferences inline, since a copy drifts from `CLAUDE.md`.
 
-3. Invoke `sdd:sdd-grill` via the Skill tool.
+3. Invoke `sdd:sdd-grill` (the glossary's "load a skill").
 
 Persisting belongs to this skill, never `to-spec`, because the skill that produced a finding owns writing it down. The Persist reminder is how that holds when control flow is lost.
 
@@ -76,7 +76,7 @@ If the module is unavailable at the call (renamed or removed) or fails while con
 
 ### 4. Offer `to-spec`
 
-With no module selected, ask via `AskUserQuestion`, recommended answer first: write the spec with `to-spec`, or something else. Keep a free-text "something else" option always open.
+With no module selected, ask in an ask-me call, recommended answer first: write the spec with `to-spec`, or something else. Keep a free-text "something else" option always open.
 
 Do not run `to-spec` until the user picks it.
 

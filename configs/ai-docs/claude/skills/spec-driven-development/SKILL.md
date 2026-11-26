@@ -15,7 +15,7 @@ The procedure producing them - interview, spec, plan, self-review, handoff - liv
 
 Why the split: `/implement`, `/auto-review`, `/create-pr` consume these docs without authoring one, so the authoring flow is dead weight in their context.
 
-**Callers reach this file by path, not by the Skill tool** - `Read ~/.claude/skills/spec-driven-development/SKILL.md`.
+**Callers reach this file by path, not by a skill load (the glossary's "load a skill")** - `Read ~/.claude/skills/spec-driven-development/SKILL.md`.
 ## Documents
 
 Two living documents in CWD. Templates live in `assets/`, populated from the user's input.
@@ -196,12 +196,12 @@ A toggled-off check or pass is omitted; self-review's output states what was ski
 - **CRITICAL: Keep spec and plan up to date** -- Stale docs degrade `/create-pr`.
   - Both files stay living through implementation; decisions are append-only past the divider on both.
 
-- **The plan's tasks and their sub-steps become items on TaskList** - when running inline.
-  - Under `/implement`, only parent tasks go on the orchestrator's TaskList; each task subagent tracks its own sub-steps in a private checklist file.
+- **The plan's tasks and their sub-steps become items on the tasklist** - when running inline.
+  - Under `/implement`, only parent tasks go on the orchestrator's tasklist; each task subagent tracks its own sub-steps in a private checklist file.
 
 - **Tasks are commit-sized, never smaller**.
 
-- **CRITICAL: Keep task status updated as you go, in both TaskList and the plan** - in the plan, status markers (`[Doing]`/`[Done]`/`[Blocked]`/`[Deferred]`/`[Dropped]`, pending needs none) follow `plan-status-markers` exactly.
+- **CRITICAL: Keep task status updated as you go, in both the tasklist and the plan** - in the plan, status markers (`[Doing]`/`[Done]`/`[Blocked]`/`[Deferred]`/`[Dropped]`, pending needs none) follow `plan-status-markers` exactly.
 
 - **After completing a task note deviations from the original plan**.
 

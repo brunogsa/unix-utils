@@ -15,7 +15,7 @@ Why: the skill that produced a finding owns persisting it, so a `to-spec` that h
 
 The document conventions - naming, template, self-review gates - live in the `spec-driven-development` library.
 
-Read it by path (`~/.claude/skills/spec-driven-development/SKILL.md`); it is a library with no procedure to run, so the Skill tool adds nothing over reading the file.
+Read it by path (`~/.claude/skills/spec-driven-development/SKILL.md`); it is a library with no procedure to run, so a skill load (the glossary's "load a skill") adds nothing over reading the file.
 
 ## Usage
 
@@ -41,7 +41,7 @@ Why: `sdd-grill` is opt-in at `brainstorm-why`, so a scratchpad without its outp
 
 ### 2. Settle the rigor toggle
 
-One `AskUserQuestion` call, recommended answer first, before anything is dispatched:
+One ask-me call (the glossary's "ask me"), recommended answer first, before anything is dispatched:
 
 - **"Qualitative pass?"** - `qualitative_pass`, default yes.
 
@@ -79,14 +79,14 @@ Never interview, answer, or offer to answer an entry under its `### Deferred to 
 
 Why: those are how-questions `brainstorm-how` owns, and settling one here decides the design before its owning stage runs.
 
-Interview the user on every entry before any review runs, with `AskUserQuestion`: recommended answer first, each question self-contained - why it exists, what changes per option, and the thing decided quoted rather than named by id or line.
+Interview the user on every entry before any review runs, with an ask-me call: recommended answer first, each question self-contained - why it exists, what changes per option, and the thing decided quoted rather than named by id or line.
 
 Cluster every question open at the same moment into one call, at most 4 per call, and use more calls when there are more.
 
 Settle each question in the interview by default. Apply each answer through `agent(subAgent=spec-editor, title=Apply spec edits)`: remove the answered entry from `## Open Questions` and write the decision where it belongs in the spec.
 Pass that dispatch the reasoning and every source the question cited, for the decision's `__because__` and the `[Why]` of any rule it sets.
 
-Why: the question's text is gone once `AskUserQuestion` returns, and `spec-editor` sees only what it is handed, so research left in the question is lost.
+Why: the question's text is gone once the ask-me call returns, and `spec-editor` sees only what it is handed, so research left in the question is lost.
 
 Keep an entry in `## Open Questions` only when the user explicitly says to keep it open, typically because they don't know either and it needs discovery. Never keep one on your own judgment.
 

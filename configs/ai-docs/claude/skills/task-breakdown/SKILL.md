@@ -55,7 +55,7 @@ A feature slice too big for one commit splits into **sub-steps** (a.k.a. subtask
 
 ## Placement categories
 
-The five TaskList placement categories - pick by the commit rule, which is the reason each exists:
+The five tasklist placement categories - pick by the commit rule, which is the reason each exists:
 
 | Category | What it is | Commit & placement |
 |---|---|---|

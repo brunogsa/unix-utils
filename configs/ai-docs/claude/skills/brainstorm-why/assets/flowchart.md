@@ -13,11 +13,11 @@ Human-facing overview for auditing the flow at a glance. Non-authoritative - the
 ```mermaid
 flowchart TD
   n1(["1. /brainstorm-why, no arguments<br/>a run always starts from an idea, never a document"]):::start
-  n1a["1a. Seed one TaskList Reminder per step.<br/>Scaffolding only, never a go-ahead to run a step early"]
+  n1a["1a. Seed one tasklist Reminder per step.<br/>Scaffolding only, never a go-ahead to run a step early"]
   n2["2. Step 1 · Run get-enabled-modules.py<br/>and read the arco= line"]
   n3{"3. arco=true?"}
   n3a["3a. No module selected.<br/>Never show the opt-in question"]
-  n3b{"3b. AskUserQuestion, recommended first:<br/>finish with the sdd-grill module?"}
+  n3b{"3b. Ask-me call, recommended first:<br/>finish with the sdd-grill module?"}
   n4["4. Step 2 · Run references/interview-engine.md.<br/>Seed: raw request plus codebase read.<br/>Notes: scratchpad notes.md throughout.<br/>Only why and what questions, never the how"]:::gate
   n4a["4a. Request looks decomposable:<br/>follow references/decompose-scope.md"]
   n5["5. Close criterion met: compose<br/>brainstorm-why-brief.md once"]
@@ -25,7 +25,7 @@ flowchart TD
   n7["7. Seed two Reminders with the resolved scratchpad path inline:<br/>Persist the grill findings into notes.md and the brief,<br/>Offer to-spec. State the CLAUDE.md-wins override as a pointer"]
   n8{"8. Invoke sdd-grill as this skill's LAST ACT.<br/>Module unavailable or failing?"}
   n8a["8a. Tell the user loudly, never abort, never fail closed.<br/>Run this skill's own interview from step 2 to its close,<br/>then complete the Persist and Offer reminders"]:::gate
-  n9(["9. Step 4 · AskUserQuestion, recommended first:<br/>to-spec or something else, free text always open.<br/>Do not run to-spec until the user picks it. No /clear"]):::done
+  n9(["9. Step 4 · ask-me call, recommended first:<br/>to-spec or something else, free text always open.<br/>Do not run to-spec until the user picks it. No /clear"]):::done
 
   n1 --> n1a --> n2 --> n3
   n3 -->|"no"| n3a --> n4

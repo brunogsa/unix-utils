@@ -16,11 +16,11 @@ flowchart TD
   n2{"2. How many spec_*.md in CWD?"}
   n2a["2a. Proceed without a spec: seed from the settled problem<br/>(conversation, investigation docs, tickets, threads).<br/>If why/what is genuinely open, suggest brainstorm-why"]
   n2b["2b. Use it, printing the resolved path"]
-  n2c["2c. List them numbered, ask which one<br/>via AskUserQuestion"]:::gate
-  n3["3. Seed one TaskList Reminder per step.<br/>Scaffolding only, never a go-ahead to run a step early"]
+  n2c["2c. List them numbered, ask which one<br/>in an ask-me call"]:::gate
+  n3["3. Seed one tasklist Reminder per step.<br/>Scaffolding only, never a go-ahead to run a step early"]
   n4["4. Step 1 · Run brainstorm-why/references/interview-engine.md.<br/>No module, no get-enabled-modules.py, no nested Skill call,<br/>never offer sdd-grill-tech.<br/>Seed: the spec when one exists, else the settled-problem sources, plus codebase read.<br/>Only how questions, grounded in the user's own conventions"]:::gate
   n5["5. Close criterion met: compose<br/>brainstorm-how-brief.md once, a real input to to-plan"]
-  n6(["6. Step 2 · AskUserQuestion, recommended first:<br/>to-plan or something else, free text always open.<br/>Do not run to-plan until the user picks it. No /clear"]):::done
+  n6(["6. Step 2 · ask-me call, recommended first:<br/>to-plan or something else, free text always open.<br/>Do not run to-plan until the user picks it. No /clear"]):::done
 
   n1 --> n2
   n2 -->|"none"| n2a --> n3
