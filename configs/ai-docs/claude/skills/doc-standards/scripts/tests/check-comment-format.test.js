@@ -2056,6 +2056,35 @@ describe('python docstrings', () => {
     });
   });
 
+  describe('a docstring line holding a url', () => {
+    const DOCS_URL =
+      'https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/' +
+      'FilterAndPatternSyntaxForMetricFilters.html#logs-metric-filters-dimensions';
+
+    it('should exempt a docstring line holding only a url from the width cap', () => {
+      const file = put(
+        'cited.py',
+        lines(
+          'def collapse(records):',
+          '    """The filter takes at most 3 dimensions:',
+          '',
+          `    ${DOCS_URL}`,
+          '    """',
+          '    return 1',
+        ),
+      );
+      assertAbsent(check(file).out, 'WIDTH');
+    });
+
+    it('should still report a docstring line mixing prose with an over-long url', () => {
+      const file = put(
+        'mixed-url.py',
+        lines('def collapse(records):', `    """See ${DOCS_URL} for the limits."""`, '    return 1'),
+      );
+      assertContains(check(file).out, 'WIDTH 2:');
+    });
+  });
+
   describe('a triple-quoted string that is not a docstring', () => {
     const NOT_DOCSTRINGS = [
       ['assigned to a variable', [`    template = """${AGGREGATOR}"""`]],

@@ -50,7 +50,19 @@ function readUtf8File(file) {
   }
 }
 
-function buildReport({ lang, lines, widthCheckedLines, fullCommentLines, maxChars, maxLines }) {
+function buildReport({
+  lang,
+  lines,
+  widthCheckedLines,
+  fullCommentLines,
+  widthOnlyFullLines,
+  maxChars,
+  maxLines,
+}) {
+  // A docstring line is measured for width like a comment, so a
+  // docstring line holding only a URL gets the same exemption,
+  // yet it stays out of the paragraph and sentence checks.
+  const urlExemptLines = new Set([...fullCommentLines, ...widthOnlyFullLines]);
   const { sentenceBreaks, bulletSpacing, bulletBlanks } = findSentenceAndBulletViolations(
     fullCommentLines,
     lines,
@@ -60,7 +72,7 @@ function buildReport({ lang, lines, widthCheckedLines, fullCommentLines, maxChar
     lang,
     lines,
     fullCommentLines,
-    widthViolations: findWidthViolations(widthCheckedLines, fullCommentLines, lines, maxChars, lang),
+    widthViolations: findWidthViolations(widthCheckedLines, urlExemptLines, lines, maxChars, lang),
     paragraphViolations: findParagraphViolations(fullCommentLines, lines, maxLines, lang),
     codeGaps: findCodeGapViolations(fullCommentLines, lines, lang),
     sentenceBreaks,
@@ -88,6 +100,7 @@ function checkFile(file, { maxChars, maxLines, langOverride, changedOnly, fix })
     lines,
     widthCheckedLines,
     fullCommentLines,
+    widthOnlyFullLines: widthOnlyLines.fullCommentLines,
     maxChars,
     maxLines,
   });
