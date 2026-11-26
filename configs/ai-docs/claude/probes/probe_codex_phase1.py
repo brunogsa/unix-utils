@@ -4,7 +4,8 @@ Each probe starts its own tmux window with a real Codex session,
 types each prompt with submit_tui_prompt and waits for a nonce
 marker in the pane. The file name matches no pytest.ini pattern,
 so a plain test run never starts Codex; a human-attended session
-runs it by naming the file (gate 12).
+runs it by naming the file, once the install has linked
+/etc/codex.
 
 Why live: instruction loading, the footer, approval prompts and
 the window tint exist only inside a running Codex session.

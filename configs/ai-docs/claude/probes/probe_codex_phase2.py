@@ -579,7 +579,7 @@ def test_should_render_and_refresh_the_providers_weekly_usage_item():
 
     The probe turns the provider on through `-c` overrides, so
     nothing under ~/.codex is read or written. Assumed TUI
-    strings, for gate 28 to tune:
+    strings, to tune after a live run:
 
     - the footer shows the item as `weekly: <N>%`, or
       `weekly: n/a` when Codex reports no rate limits;
