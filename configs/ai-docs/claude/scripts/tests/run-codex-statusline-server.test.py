@@ -151,6 +151,20 @@ def test_should_emit_only_node_shapes_codex_ui_node_decoder_accepts():
     validate_ui_tree(json.loads(serialized), serialized)
 
 
+def test_should_answer_resources_read_with_exactly_one_text_content_typed_application_json():
+    reply = send_request(
+        "resources/read",
+        {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
+    )
+
+    contents = reply["result"]["contents"]
+    assert len(contents) == 1
+    assert contents[0]["mimeType"] == "application/json"
+    assert contents[0]["uri"] == STATUSLINE_URI
+    assert isinstance(contents[0]["text"], str)
+    assert "blob" not in contents[0]
+
+
 def test_should_return_every_ccstatusline_widget_with_weekly_usage_first():
     labels, widgets = read_statusline_widgets(STATE)
 
