@@ -86,3 +86,18 @@ def test_reports_the_tool_named_in_the_nested_vendor_file_when_both_markers_are_
     assert result.stdout.strip() == vendor
     assert result.returncode == 0
 
+
+def test_takes_the_session_id_from_codex_session_id_when_the_flag_is_not_given(
+    tmp_path,
+):
+    write_nested_vendor(tmp_path, "codex-sess-7", "claude")
+
+    result = run_vendor(
+        CODEX_SESSION_ID="codex-sess-7",
+        CLAUDE_CODE_ENTRYPOINT="cli",
+        AGENT_CLI_NESTED_DIR=str(tmp_path),
+    )
+
+    assert result.stdout.strip() == "claude"
+    assert result.returncode == 0
+

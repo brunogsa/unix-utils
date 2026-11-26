@@ -25,6 +25,7 @@ CODEX_MARKERS = ("CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_VERSION")
 CLAUDE_MARKER = "CLAUDE_CODE_ENTRYPOINT"
 NESTED_DIR_VARIABLE = "AGENT_CLI_NESTED_DIR"
 DEFAULT_NESTED_DIR = "/tmp/agent-cli/nested"
+SESSION_ID_VARIABLE = "CODEX_SESSION_ID"
 
 
 def read_nested_vendor(session_id):
@@ -40,7 +41,8 @@ def main():
 
     has_codex_marker = any(marker in os.environ for marker in CODEX_MARKERS)
     if has_codex_marker and CLAUDE_MARKER in os.environ:
-        print(read_nested_vendor(args.session_id))
+        session_id = args.session_id or os.environ[SESSION_ID_VARIABLE]
+        print(read_nested_vendor(session_id))
     elif has_codex_marker:
         print("codex")
     else:
