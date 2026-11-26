@@ -14,6 +14,8 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "run-codex-statusline-server.py"
@@ -314,6 +316,58 @@ def test_should_flag_a_widget_reply_past_64_kib_of_json_while_its_text_stays_und
 
     assert not server.exceeds_ui_caps(many_short_leaves)
     assert server.exceeds_ui_caps(padded_props)
+
+
+def test_should_show_a_warning_for_a_slow_widget_within_the_deadline_while_the_others_render():
+    server = load_server_module()
+    release_slow_widget = threading.Event()
+
+    def stuck_reader(state):
+        release_slow_widget.wait(timeout=5)
+        return "late"
+
+    server.WIDGET_READERS["weekly"] = stuck_reader
+    started = time.monotonic()
+    try:
+        tree = server.build_widget_tree(STATE, deadline_seconds=0.3)
+        elapsed = time.monotonic() - started
+    finally:
+        release_slow_widget.set()
+
+    leaves = [child["children"][0] for child in tree["children"]]
+    assert leaves[WIDGET_LABELS.index("weekly")] == "⚠ weekly"
+    assert leaves[WIDGET_LABELS.index("5h")] == "5h: n/a"
+    assert leaves[WIDGET_LABELS.index("tier")] == "tier: n/a"
+    assert elapsed < 2
+
+
+def test_should_run_widget_readers_in_parallel_so_two_slow_ones_cost_one_deadline():
+    server = load_server_module()
+    release = threading.Event()
+
+    def stuck_reader(state):
+        release.wait(timeout=5)
+        return "late"
+
+    server.WIDGET_READERS["weekly"] = stuck_reader
+    server.WIDGET_READERS["5h"] = stuck_reader
+    started = time.monotonic()
+    try:
+        tree = server.build_widget_tree(STATE, deadline_seconds=0.5)
+        elapsed = time.monotonic() - started
+    finally:
+        release.set()
+
+    leaves = [child["children"][0] for child in tree["children"]]
+    assert leaves[WIDGET_LABELS.index("weekly")] == "⚠ weekly"
+    assert leaves[WIDGET_LABELS.index("5h")] == "⚠ 5h"
+    assert elapsed < 0.9
+
+
+def test_should_keep_the_whole_reply_under_codex_five_second_provider_timeout():
+    server = load_server_module()
+
+    assert server.WIDGET_DEADLINE_SECONDS == 4
 
 
 def test_should_return_every_ccstatusline_widget_with_weekly_usage_first():

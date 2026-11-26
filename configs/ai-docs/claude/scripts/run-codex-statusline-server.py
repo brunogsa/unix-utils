@@ -11,6 +11,8 @@
 # exit: 0 when stdin closes, 2 on a usage error.
 import json
 import sys
+import threading
+import time
 import tomllib
 from pathlib import Path
 
@@ -41,6 +43,9 @@ MAX_NODES = 256
 MAX_DEPTH = 16
 MAX_TREE_BYTES = 64 * 1024
 MAX_TEXT_BYTES = 16 * 1024
+
+# Codex gives a provider 5 s; stay under it.
+WIDGET_DEADLINE_SECONDS = 4
 
 # Sits beside scripts/ in configs/ai-docs/claude.
 ADVISOR_AGENT_PATH = (
@@ -165,8 +170,30 @@ def build_widget_node(label, state):
     return node
 
 
-def build_widget_tree(state):
-    children = [build_widget_node(label, state) for label in WIDGET_LABELS]
+def build_widget_tree(state, deadline_seconds=WIDGET_DEADLINE_SECONDS):
+    """Run every widget in its own thread, sharing one deadline.
+
+    A widget still running at the deadline shows a warning; its
+    daemon thread is left behind so the reply is not held up.
+    """
+    results = {}
+
+    def run_widget(label):
+        results[label] = build_widget_node(label, state)
+
+    threads = [
+        threading.Thread(target=run_widget, args=(label,), daemon=True)
+        for label in WIDGET_LABELS
+    ]
+    for thread in threads:
+        thread.start()
+    deadline = time.monotonic() + deadline_seconds
+    for thread in threads:
+        thread.join(max(0, deadline - time.monotonic()))
+    children = [
+        results.get(label) or text_node(warning_text(label))
+        for label in WIDGET_LABELS
+    ]
     return {"type": "row", "props": {"gap": ROW_GAP_COLUMNS}, "children": children}
 
 
