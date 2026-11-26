@@ -76,12 +76,7 @@ printf 'work_dir=%s\nclone=%s\nskill_dir=%s\nrepo=%s\nnumber=%s\nsha=%s\nshort_s
 
 Collect them here, so the writer never fetches anything.
 
-- With `--intent-dir <dir>`, read the `.md` files there as the sources, except `broken-refs.md`, and call no tracker.
-  - Why: `broken-refs.md` holds a finding body for the PR's author, not intent.
-
-  - List ticket, project and epic files first, then the PR's.
-
-  - An empty or missing dir stops the guide with an error naming the dir's path.
+- With `--intent-dir <dir>`, take the sources from that dir per [`references/intent-dir-sources.md`](references/intent-dir-sources.md), and call no tracker. Read it now.
 
 - Find the PR's ticket, in this order:
   - a Linear (`linear.app/...`) or Jira (`atlassian.net/browse/...`) URL in the PR body;
