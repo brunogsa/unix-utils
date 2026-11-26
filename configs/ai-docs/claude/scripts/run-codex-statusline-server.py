@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+# run-codex-statusline-server.py - stdio MCP server that
+# draws Codex's custom status-line widgets.
+#
+# Usage:
+#   run-codex-statusline-server.py
+#   run-codex-statusline-server.py --help
+#
+# stdin: one JSON-RPC request per line, as Codex sends them.
+# stdout: one JSON-RPC reply per request that carries an id.
+# exit: 0 when stdin closes, 2 on a usage error.
+import json
+import sys
+
+USAGE = "usage: run-codex-statusline-server.py [--help]  (JSON-RPC over stdio)"
+STATE_META_KEY = "com.openai/codex-statusline-state"
+NOT_AVAILABLE = "n/a"
+JSON_MIME_TYPE = "application/json"
+JSONRPC_VERSION = "2.0"
+METHOD_NOT_FOUND = -32601
+
+# Weekly usage leads, then the rest in ccstatusline's order.
+WIDGET_LABELS = [
+    "weekly",
+    "weekly-reset",
+    "5h",
+    "5h-reset",
+    "tier",
+    "model",
+    "effort",
+    "advisor",
+    "context-length",
+    "context-percentage",
+    "session-cost",
+    "subagent-cost",
+    "duration",
+    "spend-limit",
+    "extra-usage-used",
+]
+
+
+def read_weekly_usage(state):
+    secondary = state["account"]["rate_limits"]["secondary"]
+    return f"{round(secondary['used_percent'])}%"
+
+
+# A widget with no reader here shows n/a. Tier never gets one:
+# the tier lookup is Claude-only.
+WIDGET_READERS = {
+    "weekly": read_weekly_usage,
+}
+
+
+def read_widget(label, state):
+    reader = WIDGET_READERS.get(label)
+    if reader is None:
+        return NOT_AVAILABLE
+    return reader(state)
+
+
+def build_widget_tree(state):
+    children = [
+        {"type": "text", "text": f"{label}: {read_widget(label, state)}"}
+        for label in WIDGET_LABELS
+    ]
+    return {"type": "row", "children": children}
+
+
+def read_resource(params):
+    state = params.get("_meta", {}).get(STATE_META_KEY, {})
+    tree = build_widget_tree(state)
+    content = {
+        "uri": params["uri"],
+        "mimeType": JSON_MIME_TYPE,
+        "text": json.dumps(tree),
+    }
+    return {"contents": [content]}
+
+
+METHOD_HANDLERS = {
+    "resources/read": read_resource,
+}
+
+
+def handle_request(request):
+    if "id" not in request:
+        return None
+    handler = METHOD_HANDLERS.get(request.get("method"))
+    if handler is None:
+        error = {"code": METHOD_NOT_FOUND, "message": "method not found"}
+        return {"jsonrpc": JSONRPC_VERSION, "id": request["id"], "error": error}
+    result = handler(request.get("params", {}))
+    return {"jsonrpc": JSONRPC_VERSION, "id": request["id"], "result": result}
+
+
+def serve(lines, out):
+    for line in lines:
+        if not line.strip():
+            continue
+        reply = handle_request(json.loads(line))
+        if reply is not None:
+            out.write(json.dumps(reply) + "\n")
+            out.flush()
+
+
+def main():
+    if sys.argv[1:] == ["--help"]:
+        print(USAGE)
+        return 0
+    if len(sys.argv) > 1:
+        print(USAGE, file=sys.stderr)
+        return 2
+    serve(sys.stdin, sys.stdout)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
