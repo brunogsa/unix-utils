@@ -378,6 +378,15 @@
         ]
       },
       {
+        "matcher": "startup|clear|resume|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/session-start-nested-vendor.py"
+          }
+        ]
+      },
+      {
         "matcher": "compact",
         "hooks": [
           {
