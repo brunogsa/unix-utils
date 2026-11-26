@@ -650,6 +650,10 @@ class TestAttributionByVendor:
 
         assert (result.returncode, result.stdout) == (0, "")
 
+    def test_should_withhold_the_verdict_for_any_trailer_when_the_vendor_is_unknown(self):
+        result = _run_attribution_check(ATTRIBUTED_COMMIT, vendor="gemini")
+
+        assert (result.returncode, result.stdout) == (0, "")
 
 
 class TestAttributionAcrossSeveralCommits:
