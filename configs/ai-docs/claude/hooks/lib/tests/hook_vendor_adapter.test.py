@@ -71,3 +71,24 @@ def test_keeps_the_parsed_stdin_payload_for_the_guard_to_read():
     call = adapter.read_hook_call(io.StringIO(CLAUDE_STDIN))
 
     assert call.payload["tool_input"]["command"] == "rm -rf /"
+
+
+def test_turns_an_ask_into_a_codex_deny_that_names_what_the_user_must_approve():
+    call = adapter.read_hook_call(io.StringIO(CODEX_STDIN))
+
+    response = call.answer(decision="ask", reason="git push --force origin main")
+
+    output = response["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny"
+    assert "git push --force origin main" in output["permissionDecisionReason"]
+    assert "approv" in output["permissionDecisionReason"]
+
+
+def test_keeps_an_ask_as_an_ask_for_a_claude_call():
+    call = adapter.read_hook_call(io.StringIO(CLAUDE_STDIN))
+
+    response = call.answer(decision="ask", reason="git push --force origin main")
+
+    output = response["hookSpecificOutput"]
+    assert output["permissionDecision"] == "ask"
+    assert output["permissionDecisionReason"] == "git push --force origin main"

@@ -21,6 +21,9 @@ from dataclasses import dataclass
 VENDOR_CLAUDE = "claude"
 VENDOR_CODEX = "codex"
 
+DECISION_DENY = "deny"
+DECISION_ASK = "ask"
+
 
 @dataclass(frozen=True)
 class HookCall:
@@ -28,7 +31,18 @@ class HookCall:
     payload: dict
 
     def answer(self, decision, reason):
-        """Build the PreToolUse response for this tool."""
+        """Build the PreToolUse response for this tool.
+
+        Codex cannot ask from a hook and would run the tool, so
+        an ask there becomes a deny whose reason names what the
+        user must approve.
+        """
+        if decision == DECISION_ASK and self.vendor == VENDOR_CODEX:
+            decision = DECISION_DENY
+            reason = (
+                "Needs the user's approval, which a Codex hook "
+                f"cannot ask for. Ask the user to approve: {reason}"
+            )
         return {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
