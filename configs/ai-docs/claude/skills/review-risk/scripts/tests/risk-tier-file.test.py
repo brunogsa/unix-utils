@@ -1,0 +1,73 @@
+"""Blackbox CLI tests for risk-tier-file.py.
+
+Each test runs the script as a subprocess against a file
+under tmp_path. Nothing reads or writes the live repo.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT = Path(__file__).parent.parent / "risk-tier-file.py"
+
+FULL_SHA = "0123456789abcdef0123456789abcdef01234567"
+
+CONCERN = "touches invoice totals"
+
+REASONS = ["changes how invoice totals round", "no test covers the new rounding"]
+
+
+def _run(*args):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        capture_output=True,
+        text=True,
+    )
+
+
+def _write(path, concern=CONCERN):
+    return _run(
+        "write",
+        "--file", str(path),
+        "--tier", "Medium",
+        "--sha", FULL_SHA,
+        "--concern", concern,
+        "--reason", REASONS[0],
+        "--reason", REASONS[1],
+    )
+
+
+def _read_back(path):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    fields = {}
+    reasons = []
+    for line in lines:
+        if line.startswith("- "):
+            reasons.append(line[2:])
+        elif ": " in line and not reasons:
+            key, value = line.split(": ", 1)
+            fields[key] = value
+    return {
+        "tier": fields["tier"],
+        "sha": fields["sha"],
+        "concern": json.loads(fields["concern"]),
+        "reasons": reasons,
+    }
+
+
+def test_should_write_the_tier_the_full_sha_the_trimmed_concern_text_and_the_reasons_and_read_each_back_unchanged(tmp_path):
+    risk_file = tmp_path / "risk-tier.md"
+
+    result = _write(risk_file, concern="  touches invoice totals  ")
+
+    assert result.returncode == 0, result.stderr
+    assert _read_back(risk_file) == {
+        "tier": "Medium",
+        "sha": FULL_SHA,
+        "concern": CONCERN,
+        "reasons": REASONS,
+    }
