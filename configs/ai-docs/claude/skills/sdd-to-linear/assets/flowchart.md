@@ -16,13 +16,13 @@ flowchart TD
   n2["2. Step 1 · Run get-enabled-modules.py<br/>and read the linear= line"]
   n3{"3. linear=true?"}
   n3a(["3a. STOP - say the Linear module is absent.<br/>Zero Linear calls"])
-  n3b{"3b. AskUserQuestion, recommended first:<br/>export the plan to Linear?"}
+  n3b{"3b. Ask-me call, recommended first:<br/>export the plan to Linear?"}
   n3c(["3c. STOP - declined means no Linear call anywhere"])
   n4["4. Step 2 · Parse the plan's PR-N headings with their<br/>Tasks, Branch and Linear fields"]
   n5{"5. Any PRs in the PR Breakdown?"}
   n5a(["5a. STOP - zero PRs, zero Linear writes.<br/>Never invent a catch-all issue"])
   n6["6. Step 3 · Read-only taxonomy calls: list_teams, list_initiatives,<br/>list_projects, list_issue_labels, list_milestones.<br/>Never hardcode a label value"]
-  n7["7. ONE AskUserQuestion for initiative, project and team,<br/>unless the plan's document-level Linear line names them"]:::gate
+  n7["7. ONE ask-me call for initiative, project and team,<br/>unless the plan's document-level Linear line names them"]:::gate
   n8["8. Step 4 · Per PR: derive the single Application<br/>and Issue Type labels. Never set Issue Origin.<br/>Milestone only where the PR is a feature"]
   n9{"9. PR tasks span two or more Application values,<br/>or no Issue Type clearly applies?"}
   n9a["9a. Ask which single value, recommended first.<br/>Write that PR only once answered;<br/>keep going with the other PRs meanwhile"]:::gate

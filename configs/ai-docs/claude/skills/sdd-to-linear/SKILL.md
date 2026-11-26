@@ -25,7 +25,7 @@ Run `~/.claude/scripts/get-enabled-modules.py` through the `~/.claude` symlink a
 
 - `linear=false`: never show the opt-in question at all. Say the Linear module is absent and stop, with zero Linear calls.
 
-- `linear=true`: ask once via `AskUserQuestion`, recommended answer first, whether to export the plan to Linear. Keep a free-text "something else" option open.
+- `linear=true`: ask once in an ask-me call (the glossary's "ask me"), recommended answer first, whether to export the plan to Linear. Keep a free-text "something else" option open.
 
 Why ask only when present: a question about a module the machine lacks offers a choice that cannot be taken.
 
@@ -47,7 +47,7 @@ Never hardcode a label value. Derive the candidate values from what `list_issue_
 
 Why: label values change in the workspace, and a value this file named would go stale silently.
 
-Ask the user once, in one `AskUserQuestion` call with a recommended answer first, for the initiative, project and team, unless the plan's document-level `Linear:` line already names them.
+Ask the user once, in one ask-me call with a recommended answer first, for the initiative, project and team, unless the plan's document-level `Linear:` line already names them.
 
 ### 4. Resolve each PR's labels
 

@@ -1,6 +1,6 @@
 ---
 name: reboot-session
-description: "Hand this session's goal to a fresh Claude session in a new tmux window, same folder and branch, carrying its TaskList over. Trigger: /reboot-session, 'this session is too long', 'too many compactions', 'start a fresh session to continue'."
+description: "Hand this session's goal to a fresh Claude session in a new tmux window, same folder and branch, carrying its tasklist over. Trigger: /reboot-session, 'this session is too long', 'too many compactions', 'start a fresh session to continue'."
 ---
 
 # Reboot Session
@@ -37,17 +37,17 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 
 2. **Write down what lives only in your head.**
 
-   - Every piece of state a later step needs becomes a TaskList entry, per the global CLAUDE.md's TaskList rules.
+   - Every piece of state a later step needs becomes a tasklist entry, per the global CLAUDE.md's tasklist rules.
 
      - Example: a local service you pointed at prod values gets a task to restore its local values.
 
    - Every finding or decision not yet in `notes.md` goes there, under its usual heading.
 
-   - Why: only the TaskList and the scratchpad reach the new session; anything else is lost.
+   - Why: only the tasklist and the scratchpad reach the new session; anything else is lost.
 
 3. **Gather the prompt's facts while the tasks still exist.**
 
-   - `TaskGet` each `in_progress` task, for where it stands and its next action.
+   - `tasklist read` each `in_progress` task, for where it stands and its next action.
 
    - Read each task's `metadata`. The offload carries only the subject, status, blockers and description, so any metadata a resumed step needs goes into the prompt's in-flight section.
 
@@ -69,7 +69,7 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 
    - Why the scratchpad: the prompt already sends the new session there, and the repo gets no untracked file.
 
-   - The append failed: stop. No task left the TaskList, so report the failure and launch nothing.
+   - The append failed: stop. No task left the tasklist, so report the failure and launch nothing.
 
 5. **Wait for the offload's `tasklist-sweeper` to finish.** Its completion notification is the signal.
 
@@ -79,7 +79,7 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 
    - Point at files by absolute path; never paste their contents.
 
-   - Name every task by its quoted title, never by a TaskList or local id, since neither id survives the move.
+   - Name every task by its quoted title, never by a tasklist or local id, since neither id survives the move.
 
    - Check the size with `wc -c`. Keep it under 32 KiB, well inside the 128 KiB single-argument cap `lateral-session` names.
 

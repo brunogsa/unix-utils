@@ -22,7 +22,7 @@ Pass `--since <days>` to widen or narrow the window, e.g. a deliberate quarterly
 python3 ~/.claude/skills/improve-from-user/scripts/extract-session-feedback.py --since 30
 ```
 
-- The sweep also carries `AskUserQuestion` answers that correct a recommendation (a non-recommended pick, free text, or notes), which is how `to-spec` and `to-plan` interview corrections are learned.
+- The sweep also carries ask-me answers (the glossary's "ask me") that correct a recommendation (a non-recommended pick, free text, or notes), which is how `to-spec` and `to-plan` interview corrections are learned.
 
 The running session's own transcript is always excluded, even when it otherwise qualifies.
 

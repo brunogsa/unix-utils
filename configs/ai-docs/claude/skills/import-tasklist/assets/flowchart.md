@@ -41,7 +41,7 @@ def import_tasklist(local_ids, file="tasklist.md"):  # file defaults to tasklist
     #     eligible for step 7's resolution and step 8's removal list.
     tracked = [e for e in entries if e.task_id and e.fold_ok]
 
-    # 9 · Step 7a - one fresh TaskList call, made after every entry
+    # 9 · Step 7a - one fresh tasklist call, made after every entry
     #     was attempted, already covers this batch's own new tasks.
     title_to_ids = build_title_map(task_list())
 
@@ -72,17 +72,17 @@ flowchart TD
   n4{"4. Selection empty?"}
   n4a(["4a. Report and stop"])
   n5["5. Step 3 · Per selected entry, extract<br/>status (absent = pending), Depends-on titles (split on '; ') and<br/>description (trailing blank-line separator<br/>stripped, byte-identical to the original)"]
-  n6["6. Step 4 · TaskCreate each entry<br/>(subject = header remainder,<br/>description = extracted text)"]:::state
-  n7["7. Step 5 · TaskUpdate to fold the subject<br/>in to [#&lt;returned-id&gt;] shape, also setting<br/>status in_progress in the same call when the entry says so<br/>(other values stay pending, named in the report);<br/>inspect every result's success field"]
-  n8["8. Step 6 · Track the local id of every entry<br/>where TaskCreate AND its fold-in TaskUpdate<br/>both succeeded"]
+  n6["6. Step 4 · tasklist_add each entry<br/>(subject = header remainder,<br/>description = extracted text)"]:::state
+  n7["7. Step 5 · tasklist_update to fold the subject<br/>in to [#&lt;returned-id&gt;] shape, also setting<br/>status in_progress in the same call when the entry says so<br/>(other values stay pending, named in the report);<br/>inspect every result's success field"]
+  n8["8. Step 6 · Track the local id of every entry<br/>where tasklist_add AND its fold-in tasklist_update<br/>both succeeded"]
 
-  n9["9. Step 7a · Build one title→id-list map<br/>from a single fresh TaskList call, made after<br/>every selected entry has been attempted"]
+  n9["9. Step 7a · Build one title→id-list map<br/>from a single fresh tasklist call, made after<br/>every selected entry has been attempted"]
 
   subgraph resolve["Step 7b-c · Per Depends-on title of each Step-6-tracked entry"]
     direction TB
     n10{"10. Title resolves to exactly one id?"}
     n10a["10a. Unresolved (0 matches) or ambiguous<br/>(2+ matches) - name it in the report,<br/>never guess"]
-    n11["11. TaskUpdate addBlockedBy on<br/>the entry's own task id"]:::state
+    n11["11. tasklist_update addBlockedBy on<br/>the entry's own task id"]:::state
   end
 
   n12["12. Step 8 · Dispatch tasklist-sweeper<br/>(agent-pinned · background), passing<br/>the tasklist file's absolute path and Step 6's ids as the already-imported<br/>removal list"]:::dispatch

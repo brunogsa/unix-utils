@@ -1,11 +1,11 @@
 ---
 name: import-tasklist
-description: "Load tasklist entries (default tasklist.md in CWD, or --file <path>) back into the current session's TaskList. Trigger: /import-tasklist, or when the user asks to reimport, restore, or pull back specific tasklist entries."
+description: "Load tasklist entries (default tasklist.md in CWD, or --file <path>) back into the current session's tasklist. Trigger: /import-tasklist, or when the user asks to reimport, restore, or pull back specific tasklist entries."
 ---
 
 # Import Tasklist
 
-Pulls entries out of a plain markdown backlog file and recreates them as TaskList tasks in the current session - the reverse of `offload-tasklist`.
+Pulls entries out of a plain markdown backlog file and recreates them as tasklist tasks in the current session - the reverse of `offload-tasklist`.
 
 "The tasklist file" below means the path given with `--file`, or `tasklist.md` in CWD when none is given. A relative path resolves against CWD.
 
@@ -59,14 +59,13 @@ Each entry is a Markdown header line, an optional Status line, an optional Depen
 - Named local ids: select exactly the entries whose leading id matches
   one of the given numbers. A named id absent from the file (already
   imported, or never existed) is skipped and reported, not an error.
-- Selection empty (file missing or empty, or none of the named ids resolve):
-  report plainly and stop - no `TaskCreate`, no sweeper spawn.
+- Selection empty (file missing or empty, or none of the named ids resolve): report plainly and stop - no `tasklist_add`, no sweeper spawn.
 
 ## Steps
 
 1. Check whether the tasklist file exists and is non-empty. If not, report there was nothing to import and stop here.
 
-   - Make no `TaskCreate` call and spawn no sweeper.
+   - Make no `tasklist_add` call and spawn no sweeper.
 
 2. Read the file and split it into entries on the header line (the
    entry-boundary rule above). Apply the scope rule to pick the target
@@ -76,66 +75,59 @@ Each entry is a Markdown header line, an optional Status line, an optional Depen
    - `status`: if a `**Status**` line is present, take the text after the label. Absent line means `pending`.
    - Depends-on titles: if a `**Depends on**` line is present, split it
      on `; ` into a list of titles. Absent line means an empty list.
-   - `description`: the text starting right after the `**Description**`
-     label on its own line, continuing verbatim across every following
-     line up to the entry's end, with the trailing one-blank-line
-     separator (Entry format above) stripped off. This is byte-identical
-     to what `offload-tasklist` originally wrote via `TaskGet`.
+   - `description`: the text starting right after the `**Description**` label on its own line, continuing verbatim across every following line up to the entry's end.
 
-4. `TaskCreate` the task. Its initial subject reuses the entry's own
-   local id as the session-local numbering CLAUDE.md's TaskList
-   convention expects: ` <local-id>. [<category>] <title>` - the
-   `[<category>] <title>` portion is already the header line's remainder
-   after its leading `### <local-id>. `. Pass the extracted
-   `description`.
+     - Strip the trailing one-blank-line separator (Entry format above) off.
 
-5. Once `TaskCreate` returns its new id, `TaskUpdate` the subject to
-   fold it in, producing the final shape
-   ` <local-id>. [#<returned-id>][<category>] <title>` - the standard
-   CLAUDE.md convention, with the entry's local id standing in for the
-   ` <id>. ` slot the convention already asks for. `TaskUpdate` returns
-   a result object rather than throwing on failure (`success: false`,
-   with an `error` string) - inspect every call's `success` field;
-   watching only for a thrown error would silently swallow a
-   well-formed fold-in request that still failed, leaving the task's
-   subject stuck at its unfolded ` <local-id>. [<category>] <title>`
-   shape.
+     - The result is byte-identical to what `offload-tasklist` originally wrote via `tasklist read`.
 
-   - When the entry's `status` is `in_progress`, the same `TaskUpdate` call also sets `status: in_progress` - one call, not two.
+4. `tasklist_add` the task, passing the extracted `description`.
+
+   - Its initial subject reuses the entry's own local id as the session-local numbering CLAUDE.md's tasklist convention expects: ` <local-id>. [<category>] <title>`.
+
+   - The `[<category>] <title>` portion is already the header line's remainder after its leading `### <local-id>. `.
+
+5. Once `tasklist_add` returns its new id, `tasklist_update` the subject to fold it in, producing the final shape ` <local-id>. [#<returned-id>][<category>] <title>`.
+
+   - This is the standard CLAUDE.md convention, with the entry's local id standing in for the ` <id>. ` slot the convention already asks for.
+
+   - `tasklist_update` returns a result object rather than throwing on failure (`success: false`, with an `error` string). Inspect every call's `success` field.
+
+   - Watching only for a thrown error would silently swallow a well-formed fold-in request that still failed, leaving the task's subject stuck at its unfolded ` <local-id>. [<category>] <title>` shape.
+
+   - When the entry's `status` is `in_progress`, the same `tasklist_update` call also sets `status: in_progress` - one call, not two.
 
    - Any other non-absent value is unrecognized: leave the task `pending` and report the entry's local id and that value.
 
-6. Track the local id of every entry that was successfully imported (`TaskCreate` returned an id, and its follow-up `TaskUpdate` returned `success: true`).
+6. Track the local id of every entry that was successfully imported (`tasklist_add` returned an id, and its follow-up `tasklist_update` returned `success: true`).
 
-   - An entry whose `TaskCreate` or `TaskUpdate` failed keeps its line in the tasklist file.
+   - An entry whose `tasklist_add` or `tasklist_update` failed keeps its line in the tasklist file.
 
    - It must never appear in step 8's removal list, nor in step 7's dependency resolution.
 
-   - The two failures leave different states behind. A failed `TaskCreate` means no task exists yet, so the entry is the only record left.
+   - The two failures leave different states behind. A failed `tasklist_add` means no task exists yet, so the entry is the only record left.
 
-   - A failed `TaskUpdate` means a task already exists with its subject still unfolded, so the entry and the task now both exist side by side.
+   - A failed `tasklist_update` means a task already exists with its subject still unfolded, so the entry and the task now both exist side by side.
 
-7. For every entry tracked as successful in step 6, resolve its
-   Depends-on titles (from step 3) back into a dependency edge:
-   a. Build one title→id-list map from a single fresh `TaskList` call,
-      made after every selected entry has been attempted (steps 4-5).
-      By then it already covers both a title that was never offloaded
-      (or was already reimported earlier) and this batch's own newly
-      created tasks, whose subjects were folded in back in step 5 - no
-      second source needed. Derive each task's bare `<title>` from its
-      subject the same way step 4 derives one from an entry's header:
-      strip the leading ` <id>. [#<returned-id>]`, then drop the
-      `[<category>]` that remains, keeping only `<title>` - matching
-      how `offload-tasklist` wrote each Depends-on title in the first
-      place. An entry that failed step 4 or 5 never got its subject
-      folded in, so it is never a resolution target even if some other
-      entry's Depends-on line names its title. Append to the list at a
-      title's key rather than overwriting it, since two live tasks can
-      share the same title.
-   b. For each Depends-on title, look it up in that map. If exactly one
-      id is listed, `TaskUpdate addBlockedBy` on the entry's own new
-      task id. Match on the exact title string only - never a fuzzy or
-      partial match.
+7. For every entry tracked as successful in step 6, resolve its Depends-on titles (from step 3) back into a dependency edge:
+
+   a. Build one title→id-list map from a single fresh `tasklist` call, made after every selected entry has been attempted (steps 4-5).
+
+      - By then it already covers a title that was never offloaded (or was already reimported earlier).
+
+      - It also covers this batch's own newly created tasks, whose subjects were folded in back in step 5.
+
+      - Derive each task's bare `<title>` from its subject the same way step 4 derives one from an entry's header: strip the leading ` <id>. [#<returned-id>]`, then drop the `[<category>]` that remains.
+
+      - This matches how `offload-tasklist` wrote each Depends-on title in the first place.
+
+      - An entry that failed step 4 or 5 never got its subject folded in, so it is never a resolution target even if some other entry's Depends-on line names its title.
+
+      - Append to the list at a title's key rather than overwriting it, since two live tasks can share the same title.
+
+   b. For each Depends-on title, look it up in that map. If exactly one id is listed, `tasklist_update addBlockedBy` on the entry's own new task id.
+
+      - Match on the exact title string only - never a fuzzy or partial match.
    c. A title with an empty id list is unresolved. A title whose id
       list holds more than one entry (titles are not guaranteed
       unique) is also unresolved - never guess which one was meant.
@@ -177,27 +169,25 @@ ambiguity that only affects id-based selection.
 - Entries imported: report how many tasks were created, and name any
   requested local id that was skipped because it did not resolve.
 
-- A `TaskCreate` failed for one or more entries: name every such local
-  id and the error. No task was created, so the entry is still the only
-  record - the caller can simply retry it.
+- A `tasklist_add` failed for one or more entries: name every such local id and the error.
 
-- A `TaskUpdate` failed for one or more entries after its `TaskCreate` succeeded: name every such local id and the error.
+  - No task was created, so the entry is still the only record - the caller can simply retry it.
 
-  - Warn that each one now exists in both the tasklist file and the TaskList (with an unfolded subject) until the caller resolves it by hand.
+- A `tasklist_update` failed for one or more entries after its `tasklist_add` succeeded: name every such local id and the error.
+
+  - Warn that each one now exists in both the tasklist file and the tasklist (with an unfolded subject) until the caller resolves it by hand.
 
   - Retrying would create a duplicate task.
 
 - An entry carried a `**Status**` value other than `in_progress`: name its local id and the unrecognized value, and note the task was created as `pending`.
 
-- A Depends-on title did not resolve (step 7c): name the importing
-  entry's local id and the unresolved title. If no task matched, note
-  that the caller must add the dependency back by hand with
-  `TaskUpdate addBlockedBy` once the task it refers to turns up. If
-  more than one task matched, name every matching task id and ask the
-  caller which one to attach the dependency to.
+- A Depends-on title did not resolve (step 7c): name the importing entry's local id and the unresolved title.
 
-- Missing or empty file: report that there was nothing to import. No
-  `TaskCreate` call was made, no sweeper was spawned.
+  - If no task matched, note that the caller must add the dependency back by hand with `tasklist_update addBlockedBy` once the task it refers to turns up.
+
+  - If more than one task matched, name every matching task id and ask the caller which one to attach the dependency to.
+
+- Missing or empty file: report that there was nothing to import. No `tasklist_add` call was made, no sweeper was spawned.
 
 - Empty selection with the file present (named ids given, none
   resolved): report plainly that nothing was imported. No sweeper
@@ -206,21 +196,22 @@ ambiguity that only affects id-based selection.
 ## Hard rules
 
 - Never edit, delete, or rewrite any line already in the tasklist file - this skill only reads it.
-- Never resolve a Depends-on title with a fuzzy or partial match -
-  only an exact string match against step 7a's title→id map counts;
-  report anything else as unresolved instead of guessing.
-- Never call `TaskUpdate addBlockedBy` for an entry before its own
-  `TaskCreate` and subject-fold-in `TaskUpdate` (steps 4-5) have both
-  succeeded - an entry tracked as failed in step 6 has no task id to
-  attach a dependency to.
-- Never spawn `tasklist-sweeper` more than once per invocation, and
-  never before every selected entry has been attempted.
-- Never skip inspecting a `TaskCreate` or `TaskUpdate` result for
-  failure. Neither failure is safe to hand the sweeper: a failed
-  `TaskCreate` leaves no task, so passing that entry's local id would
-  delete its only remaining record; a failed `TaskUpdate` leaves a task
-  that already exists with an unfolded subject, so passing that entry's
-  local id would hide the duplicate the caller still needs to resolve.
+
+- Never resolve a Depends-on title with a fuzzy or partial match - only an exact string match against step 7a's title→id map counts; report anything else as unresolved instead of guessing.
+
+- Never call `tasklist_update addBlockedBy` for an entry before its own `tasklist_add` and subject-fold-in `tasklist_update` (steps 4-5) have both succeeded.
+
+  - An entry tracked as failed in step 6 has no task id to attach a dependency to.
+
+- Never spawn `tasklist-sweeper` more than once per invocation, and never before every selected entry has been attempted.
+
+- Never skip inspecting a `tasklist_add` or `tasklist_update` result for failure.
+
+  - Neither failure is safe to hand the sweeper.
+
+  - A failed `tasklist_add` leaves no task, so passing that entry's local id would delete its only remaining record.
+
+  - A failed `tasklist_update` leaves a task that already exists with an unfolded subject, so passing that entry's local id would hide the duplicate the caller still needs to resolve.
 
 ## Flowchart (human-facing)
 

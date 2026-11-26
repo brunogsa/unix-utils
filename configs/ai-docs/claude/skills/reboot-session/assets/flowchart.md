@@ -15,11 +15,11 @@ def reboot_session():
     if not inside_tmux():                                   # 3 · inside tmux?
         return stop("needs tmux")                           # 3a · offload nothing
 
-    # 4 · Step 2 - head-only state becomes TaskList entries;
+    # 4 · Step 2 - head-only state becomes tasklist entries;
     #     findings and decisions go to notes.md
     flush_head_state()
 
-    # 5 · Step 3 - while the tasks still exist: TaskGet each
+    # 5 · Step 3 - while the tasks still exist: tasklist read each
     #     in_progress task, read metadata the offload drops, note
     #     mid-run skills, git branch/HEAD/status per worktree,
     #     and the user's standing constraints
@@ -62,8 +62,8 @@ flowchart TD
   n2["2. Step 1 · printenv TMUX"]
   n3{"3. Inside tmux?"}
   n3a(["3a. Stop: the reboot needs tmux;<br/>offload nothing"])
-  n4["4. Step 2 · Write head-only state:<br/>TaskList entries, notes.md"]:::state
-  n5["5. Step 3 · Gather prompt facts while tasks exist:<br/>TaskGet in_progress, metadata, mid-run skills,<br/>git branch/HEAD/status per worktree, user constraints"]
+  n4["4. Step 2 · Write head-only state:<br/>tasklist entries, notes.md"]:::state
+  n5["5. Step 3 · Gather prompt facts while tasks exist:<br/>tasklist read in_progress, metadata, mid-run skills,<br/>git branch/HEAD/status per worktree, user constraints"]
   n6["6. Step 4 · offload-tasklist --file scratchpad/reboot-tasklist.md<br/>with every pending + in_progress id,<br/>minus this skill's own Reminders"]:::skill
   n7{"7. Append succeeded?"}
   n7a(["7a. Stop: report the failure;<br/>nothing moved, launch nothing"])

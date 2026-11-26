@@ -18,9 +18,9 @@ def offload_tasklist(ids, file="tasklist.md"):  # file defaults to tasklist.md i
     if not selected:                                        # 3
         return stop("nothing offloaded")                    # 3a · no file write, no sweeper
 
-    # 4 · Step 2 - TaskGet each selected task for its description
+    # 4 · Step 2 - tasklist read each selected task for its description
     #     and "Blocked by: #<id>[, #<id>...]" line; keep this
-    #     TaskList snapshot on hand to resolve blocker ids to titles.
+    #     tasklist snapshot on hand to resolve blocker ids to titles.
     entries = [task_get(t) for t in selected]
 
     # 5 · Step 3 - Write the batch to a scratchpad file, then append it
@@ -33,7 +33,7 @@ def offload_tasklist(ids, file="tasklist.md"):  # file defaults to tasklist.md i
     #     local ids start at 1.
     exit_code = append_entries(file, entries)
     if exit_code != 0:                                      # 6
-        return stop("append failed")                        # 6a · no TaskUpdate, no sweeper
+        return stop("append failed")                        # 6a · no tasklist_update, no sweeper
 
     # 7 · Step 4 - delete every appended task now that its entry landed.
     results = [task_update(t.id, status="deleted") for t in selected]
@@ -54,15 +54,15 @@ def offload_tasklist(ids, file="tasklist.md"):  # file defaults to tasklist.md i
 ```mermaid
 flowchart TD
   n1(["1. /offload-tasklist [--file &lt;path&gt;] [id...]"]):::start
-  n2["2. Step 1 · TaskList to enumerate candidates;<br/>apply scope rule (no args = every pending;<br/>named ids = pending/in_progress only)"]
+  n2["2. Step 1 · tasklist to enumerate candidates;<br/>apply scope rule (no args = every pending;<br/>named ids = pending/in_progress only)"]
   n3{"3. Selection empty?"}
   n3a(["3a. Report nothing offloaded; stop -<br/>no file write, no sweeper spawn"])
-  n4["4. Step 2 · TaskGet each selected task<br/>(description + Blocked-by list);<br/>keep Step 1's TaskList output on hand"]
+  n4["4. Step 2 · tasklist read each selected task<br/>(description + Blocked-by list);<br/>keep Step 1's tasklist output on hand"]
   n5["5. Step 3 · Append one entry per task to<br/>the tasklist file - Write the batch to a scratchpad file,<br/>then Bash cat scratch &gt;&gt; the tasklist file (never Write/Edit it, never a heredoc):<br/>header, Status (only if in_progress), Depends-on resolved from blockers,<br/>Description, one trailing blank-line separator"]:::state
   n6{"6. Append exited 0?"}
-  n6a(["6a. Report write failure; stop -<br/>no TaskUpdate calls, no sweeper spawn"])
-  n7["7. Step 4 · TaskUpdate status=deleted<br/>for each appended task"]
-  n8["8. Step 5 · Inspect every TaskUpdate<br/>result's success field"]
+  n6a(["6a. Report write failure; stop -<br/>no tasklist_update calls, no sweeper spawn"])
+  n7["7. Step 4 · tasklist_update status=deleted<br/>for each appended task"]
+  n8["8. Step 5 · Inspect every tasklist_update<br/>result's success field"]
   n9["9. Step 6 · Dispatch tasklist-sweeper<br/>(agent-pinned · background),<br/>naming the tasklist file's absolute path"]:::dispatch
 
   n1 --> n2 --> n3
