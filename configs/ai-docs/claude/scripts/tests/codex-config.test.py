@@ -1,7 +1,16 @@
+import json
+import re
 import tomllib
 from pathlib import Path
 
 CONFIG_PATH = Path(__file__).resolve().parents[2] / "codex" / "config.toml"
+HOOKS_JSON_PATH = Path(__file__).resolve().parents[2] / "codex" / "hooks.json"
+SESSION_START_SOURCES = ("startup", "resume", "clear", "fork")
+COMPACT_SOURCE = "compact"
+TITLE_REMINDER = "bash ~/.claude/hooks/claude-tmux-title-reminder.sh"
+TITLE_COMPACT_REMINDER = "bash ~/.claude/hooks/claude-tmux-title-compact-reminder.sh"
+TITLE_RESET_COUNTER = "bash ~/.claude/scripts/tmux-window-title.sh --reset-counter"
+TITLE_BUMP_COUNTER = "bash ~/.claude/scripts/tmux-window-title.sh --bump-counter"
 
 
 # The one repo path the source may hold: the harness's own
@@ -178,3 +187,35 @@ def test_should_reach_chrome_devtools_linear_slack_and_drive_through_a_plugin_or
     assert servers["google-drive"]["url"] == "https://drivemcp.googleapis.com/mcp/v1"
     assert servers["google-drive"]["enabled"] is False
 
+
+
+def load_hooks_file():
+    return json.loads(HOOKS_JSON_PATH.read_text(encoding="utf-8"))
+
+
+def session_start_commands(source):
+    """Each SessionStart command whose matcher selects `source`.
+
+    A group with no matcher selects every source, per the Codex
+    hooks guide: https://learn.chatgpt.com/docs/hooks
+    """
+    commands = []
+    for group in load_hooks_file()["hooks"].get("SessionStart", []):
+        matcher = group.get("matcher")
+        if matcher is None or re.fullmatch(matcher, source):
+            commands.extend(hook["command"] for hook in group["hooks"])
+    return commands
+
+
+def test_should_register_the_tmux_title_hook_on_codexs_matching_events():
+    for source in SESSION_START_SOURCES:
+        commands = session_start_commands(source)
+        assert TITLE_REMINDER in commands
+        assert TITLE_RESET_COUNTER in commands
+
+    compact_commands = session_start_commands(COMPACT_SOURCE)
+    assert TITLE_COMPACT_REMINDER in compact_commands
+    assert TITLE_BUMP_COUNTER in compact_commands
+
+    # The start-of-session directive stays off after a compact.
+    assert TITLE_REMINDER not in compact_commands

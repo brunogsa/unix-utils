@@ -1,5 +1,5 @@
 {
-  "description": "Codex hooks: tmux attention tint, nested-vendor ask, and the git, dash and subagent-notes guards, each answering through hook_vendor_adapter. The Grep|Glob guard is not ported: Codex has no Grep or Glob tool.",
+  "description": "Codex hooks: tmux attention tint, nested-vendor ask, and the git, dash and subagent-notes guards, each answering through hook_vendor_adapter. The Grep|Glob guard is not ported: Codex has no Grep or Glob tool. The tmux title hooks run on SessionStart, whose additionalContext output Codex reads as is.",
   "hooks": {
     "PreToolUse": [
       {
@@ -31,6 +31,32 @@
           {
             "type": "command",
             "command": "python3 ~/.claude/hooks/session-start-nested-vendor.py"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|clear|resume|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/claude-tmux-title-reminder.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash ~/.claude/scripts/tmux-window-title.sh --reset-counter"
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/claude-tmux-title-compact-reminder.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash ~/.claude/scripts/tmux-window-title.sh --bump-counter"
           }
         ]
       }
