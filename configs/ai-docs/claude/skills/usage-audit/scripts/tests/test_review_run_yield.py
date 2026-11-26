@@ -26,8 +26,11 @@ def verdict(tier, runs, *findings):
     return head + "\n".join(findings)
 
 
+FAROL = {"Important": "🔴", "Recommended": "🟡", "Nit": "🟢"}
+
+
 def finding(number, severity, found_by):
-    return (f"### {number}. [{severity}][auto-review] "
+    return (f"### {number}. {FAROL[severity]} [{severity}][auto-review] "
             f"`src/handler.py:10-10` ({found_by})\n\nBody text.\n")
 
 

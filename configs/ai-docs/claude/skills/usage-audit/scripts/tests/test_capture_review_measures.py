@@ -1740,7 +1740,7 @@ class RunsInTranscriptReaderTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as cwd:
             (Path(cwd) / verdict_name).write_text(
                 "# Verdict\n\nTier: High\nRuns: 3\n\n## Findings\n\n"
-                "### 1. [Important][auto-review] `src/retry.py:10-10` "
+                "### 1. 🔴 [Important][auto-review] `src/retry.py:10-10` "
                 "(found by 1 of 3 runs (run 2))\n\nBody text.\n")
             self.write_quality_gate_run(
                 cwd, f"Verdict written to {verdict_name}")
