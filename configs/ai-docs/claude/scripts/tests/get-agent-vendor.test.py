@@ -54,3 +54,10 @@ def test_reports_claude_when_only_the_claude_code_marker_is_set():
     assert result.stdout.strip() == "claude"
     assert result.returncode == 0
 
+
+def test_reports_claude_from_a_plain_shell_with_no_marker():
+    result = run_vendor()
+
+    assert result.stdout.strip() == "claude"
+    assert result.returncode == 0
+

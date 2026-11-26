@@ -17,7 +17,7 @@ CODEX_MARKERS = ("CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_VERSION")
 def main():
     if any(marker in os.environ for marker in CODEX_MARKERS):
         print("codex")
-    elif "CLAUDE_CODE_ENTRYPOINT" in os.environ:
+    else:
         print("claude")
     return 0
 
