@@ -282,6 +282,28 @@ class TestRenameRecordsCountsBeforeTheMove:
         assert "hook commands: before 4" in result.stdout
 
 
+class TestRenamePrintsCountsBeforeAndAfter:
+    def test_should_print_each_count_before_and_after_the_move_on_one_line_per_kind(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        _add_inventory(repo)
+
+        result, _ = _run(repo, tmp_path)
+
+        assert result.returncode == 0, result.stderr
+        lines = result.stdout.splitlines()
+        assert "skills: before 2, after 2" in lines
+        assert "agents: before 3, after 3" in lines
+        assert "hook commands: before 4, after 4" in lines
+
+    def test_should_print_no_after_count_when_the_install_fails(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        _add_inventory(repo)
+
+        result, _ = _run(repo, tmp_path, install_text=FAILING_INSTALL)
+
+        assert "after" not in result.stdout
+
+
 class TestRenameRollsBackOnFailedInstall:
     def test_should_move_the_folder_back_when_the_stub_install_command_exits_1(self, tmp_path):
         repo = _make_repo(tmp_path)

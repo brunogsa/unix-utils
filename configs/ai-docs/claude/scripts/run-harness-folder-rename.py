@@ -187,6 +187,11 @@ def print_recorded_counts(before):
         print(f"{kind}: before {count}")
 
 
+def print_counts_beside(before, after):
+    for kind, count in before.items():
+        print(f"{kind}: before {count}, after {after[kind]}")
+
+
 def run_install(install_cmd):
     return subprocess.run(
         shlex.split(install_cmd), cwd=REPO_ROOT
@@ -232,6 +237,7 @@ def main(argv=None):
         print("Install command failed; the move was undone.",
               file=sys.stderr)
         return 1
+    print_counts_beside(before, count_harness_inventory(NEW_FOLDER))
     print(f"Renamed {OLD_FOLDER} to {NEW_FOLDER} and re-linked.")
     return 0
 
