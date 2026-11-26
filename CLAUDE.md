@@ -42,6 +42,8 @@ Run the full suite only in these two cases:
 - Once at the end of a batch of commits, before reporting the batch done.
 - When a change touches what many suites share: `run-tests.py` itself, `pytest.ini`, or a script or library that more than one suite runs.
 
+Once `.generated/` exists, an `agents/*.md` edit turns the suite red until `scripts/render-codex-agents.py` re-runs.
+
 Why: a full run executes every suite in the repo on the human's daily-driver machine, while a targeted run already covers everything the change can break.
 
 `run-tests.py` discovers bash suites by glob, so a new `test-*.sh` under any of the four trees is picked up with no registration step.
@@ -120,16 +122,14 @@ Revisit dropping it only if `~/.ccburn/collect_last.json` still shows `"has_rate
 
 ## Conventions
 
-- **Cross-platform is a MUST; cross-tool is a should-have** -- **Claude Code is the primary tool and MUST work** on both OSes (macOS + Linux).
-  - opencode and Gemini CLI ports are DESIRABLE (should-have) - genuinely wanted, but never required and never ahead of Claude Code.
+- **Cross-platform and Codex are MUSTs** -- **Claude Code is the primary tool and MUST work** on both OSes (macOS + Linux).
+  - Codex is the second supported tool and MUST work too, on both OSes.
+  - OpenCode and Gemini CLI are removed and are no longer ports to keep in step.
   - Cross-platform (MUST): path-based config needs both home-dir forms (`/Users/...` and `/home/...`); prefer OS-agnostic logic. (See the `personal-environment` skill for the symlink/permission gotchas.)
-  - Cross-tool (should-have): opencode/Gemini parity is desirable, not required - pursue it when it's cheap or when actually working in those tools.
-    - Never block, delay, or complicate Claude Code work for it.
+  - Codex (MUST): a change to shared harness config never leaves Codex broken.
+    - Where the two tools differ, Claude Code's behavior wins and Codex gets the nearest equivalent.
 
-    - The worktree-guard port exploring this was cancelled as not-now, not never.
-
-  - Why: a config that breaks on the other OS is a silent hole that surfaces only when work moves there - non-negotiable.
-    - Cross-tool parity is wanted but stays subordinate: it earns effort, just never at Claude Code's expense.
+  - Why: a config that breaks on the other OS or the second tool is a silent hole that surfaces only when work moves there - non-negotiable.
 
 - **Keep `install.sh` in sync** -- `install.sh` is the canonical bootstrap - the source of truth for a fresh-machine setup.
   - When you add/remove an MCP server, npm global, symlink target, config file, OS package, or plugin, mirror the change in `install.sh`.
