@@ -215,10 +215,22 @@ def first_verdict(calls):
     return None
 
 
+def is_codex_apply_patch(payload):
+    # Read from the raw payload, not the adapter: the adapter
+    # may be what crashed.
+    return (
+        isinstance(payload, dict)
+        and "turn_id" in payload
+        and payload.get("tool_name") == "apply_patch"
+    )
+
+
 def main():
+    payload = None
     try:
         raw = sys.stdin.read()
-        if not isinstance(json.loads(raw), dict):
+        payload = json.loads(raw)
+        if not isinstance(payload, dict):
             return
         adapter = load_vendor_adapter()
         call = adapter.read_hook_call(io.StringIO(raw))
@@ -228,8 +240,12 @@ def main():
             # fail closed: Codex may still apply the patch
             deny(f"Patch not checked for dashes: {unknown_marker}")
             return
-    except Exception:
-        # fail open: a hook bug must never block every write
+    except Exception as error:
+        if is_codex_apply_patch(payload):
+            # fail closed: Codex may still apply the patch
+            deny(f"Patch not checked for dashes: {type(error).__name__}: {error}")
+
+        # fail open for Claude, so a bug never blocks writes
         return
     if verdict:
         deny(build_reason(*verdict))
