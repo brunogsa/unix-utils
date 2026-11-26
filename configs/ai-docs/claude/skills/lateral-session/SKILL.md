@@ -101,7 +101,7 @@ A start that exits closes its window within ~0.3s and loses the error while `new
 
 | Result | What I do |
 |---|---|
-| Exit 0 | Close the item's TaskList entry, if it has one. An item with no entry leaves the TaskList unchanged. |
+| Exit 0 | Close the item's tasklist entry, if it has one. An item with no entry leaves the tasklist unchanged. |
 | Exit 2, `lateral-session: refused - not inside tmux` | Refuse. Do not fall back to a subagent. Leave the entry open and tell the user. |
 | Exit 2, `lateral-session: refused - no such dir: <path>` | Name the path looked for. Leave the entry open. |
 | Exit 2, `lateral-session: refused - unknown tool: <name>` | Name the tool passed. Leave the entry open; the tool is `claude` or `codex`. |
