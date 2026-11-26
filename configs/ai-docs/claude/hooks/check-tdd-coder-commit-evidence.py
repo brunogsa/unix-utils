@@ -131,7 +131,20 @@ DIR_CALL_PROGRAM_KEY = re.compile(r"alias\.(?:status|diff|log)", re.IGNORECASE)
 #
 # So any write to one - NAME=, +=, read, unset - is a
 # possible commit. Only a $NAME or ${NAME...} read passes.
-EXPORTED_NAMES = sorted((name for name in os.environ if re.fullmatch(r"[A-Za-z_]\w*", name)), key=len, reverse=True)
+#
+# zsh exports _ too, but the shell rewrites it after every
+# command, so a write to it never reaches a later git. Left
+# in, it would deny any Python that unpacks into _.
+SHELL_REWRITTEN_NAMES = frozenset({"_"})
+EXPORTED_NAMES = sorted(
+    (
+        name
+        for name in os.environ
+        if re.fullmatch(r"[A-Za-z_]\w*", name) and name not in SHELL_REWRITTEN_NAMES
+    ),
+    key=len,
+    reverse=True,
+)
 GIT_ENVIRONMENT_NAMES = "|".join([r"GIT_\w*", "IFS", *EXPORTED_NAMES])
 GIT_ENVIRONMENT_READ = re.compile(
     rf"\$(?:{GIT_ENVIRONMENT_NAMES})(?!\w)|\$\{{[#!]?(?:{GIT_ENVIRONMENT_NAMES})(?!\w)(?!:{{0,2}}=)"

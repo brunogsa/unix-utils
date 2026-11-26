@@ -925,6 +925,17 @@ class TestEnvironmentWriteBeforeAnyProgram:
 
         possible_commit_reason(tmp_path, "PERL5OPT=-Mplanted; ./status.sh", cwd=str(repo))
 
+    # zsh exports _, the previous command's last argument, and
+    # rewrites it after every command, so a write to it never
+    # reaches a later git.
+    def test_should_let_python_code_through_that_names_the_shell_last_argument_variable(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setitem(GIT_ENV, "_", "/usr/bin/python3")
+
+        command = 'python3 -c "_, digits = divmod(10483945000165, 100); print(digits)"'
+        assert check_commit(tmp_path, command=command, cwd=str(git_repo(tmp_path))) is None
+
     @pytest.mark.parametrize(
         "command",
         [
