@@ -33,7 +33,7 @@ Each Bash call starts a fresh shell, so variables never carry over. Step 1 print
 
 The risk tier the guide shows comes from the `review-risk` skill, the one tier source, through the `--risk-tier-file` path.
 
-Run `check` with the guide's own SHA and the trimmed concern text. The guide's own SHA is the head SHA this run reviews, never the PR body's `Reviewed commit:` line.
+Run `check` with the guide's own SHA and the concern text stored in the file's `concern` line, or no `--concern` when it has none. The guide's own SHA is the head SHA this run reviews, never the PR body's `Reviewed commit:` line.
 
 Show the printed tier under its PT-BR label (Baixo, Médio or Alto), and re-rate and store it only when `check` fails, as `review-risk` says. A re-rating that fails or returns nothing for 30 minutes shows Alto and says why.
 
