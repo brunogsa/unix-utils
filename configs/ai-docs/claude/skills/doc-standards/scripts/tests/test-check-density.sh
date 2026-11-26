@@ -212,6 +212,36 @@ it_should_still_flag_a_bullet_holding_two_inline_code_spans() {
     '1' "$CHECK_EXIT"
 }
 
+# record_keys - prints $1 comma-separated record keys, each one
+# code span, the shape the metrics judge writes after
+# "**Record**: " (e.g. `crap <file>:<line> <function>`).
+record_keys() {
+  local count="$1" index
+  for index in $(seq 1 "$count"); do
+    [[ $index -gt 1 ]] && printf ', '
+    printf '`crap configs/ai-docs/claude/hooks/check-codex-session-policy.py:%d read_session_id`' "$index"
+  done
+}
+
+# The metrics-judge coverage checker reads a whole record list
+# from one line, so a long list can't be split.
+it_should_skip_a_record_line_whose_value_is_only_comma_separated_code_spans_at_any_length() {
+  new_fixture record-keys-only.md "$(printf -- '**Record**: %s\n' "$(record_keys 40)")"
+  run_check
+  assert_eq 'should skip a record line whose value is only comma-separated code spans (stdout)' '' "$CHECK_OUT"
+  assert_eq 'should skip a record line whose value is only comma-separated code spans (exit code)' '0' "$CHECK_EXIT"
+}
+
+it_should_still_flag_a_record_line_with_prose_outside_its_code_spans() {
+  new_fixture record-keys-with-prose.md \
+    "$(printf -- '**Record**: %s, all deferred because the tool crashed\n' "$(record_keys 40)")"
+  run_check
+  assert_eq 'should still flag a record line with prose outside its code spans (flagged line number)' \
+    "$(printf '== %s\n1' "$FIXTURE")" "$(printf '%s\n' "$CHECK_OUT" | cut -d: -f1)"
+  assert_eq 'should still flag a record line with prose outside its code spans (exit code)' \
+    '1' "$CHECK_EXIT"
+}
+
 it_should_print_a_header_and_blank_line_between_multiple_hit_files() {
   local dir="$work_dir/plain"
   mkdir -p "$dir"
@@ -550,6 +580,8 @@ it_should_skip_table_rows
 it_should_skip_a_bullet_whose_whole_text_is_one_inline_code_span
 it_should_still_flag_a_bullet_with_prose_beside_its_inline_code_span
 it_should_still_flag_a_bullet_holding_two_inline_code_spans
+it_should_skip_a_record_line_whose_value_is_only_comma_separated_code_spans_at_any_length
+it_should_still_flag_a_record_line_with_prose_outside_its_code_spans
 it_should_print_a_header_and_blank_line_between_multiple_hit_files
 it_should_exit_2_when_no_files_given
 it_should_not_flag_a_prose_line_between_the_two_caps

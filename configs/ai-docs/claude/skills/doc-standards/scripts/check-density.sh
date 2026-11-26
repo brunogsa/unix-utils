@@ -29,6 +29,16 @@
 # A code-span-only line is skipped because it holds a verbatim
 # identifier, such as a test title, that can't be split.
 #
+# Also skips record-key lines: "**Record**: " followed only by
+# comma-separated `...` spans, at any length.
+#
+# A record-key line is skipped because the metrics judge must
+# keep its keys on one line: check-metrics-judge-coverage.py
+# reads them with the single-line regex
+# ^\*\*Record\*\*: (?P<keys>.+)$, so splitting it loses keys.
+#
+# Any prose outside the spans on such a line is still measured.
+#
 # Frontmatter is skipped because its keys are router/tooling
 # metadata, not prose: a `description:` scalar can't obey the
 # "split on a sentence boundary" remedy, and its real cap is the
@@ -145,6 +155,7 @@ check_one_file() {
     /^[[:space:]]*<\/?[a-zA-Z][^>]*>[[:space:]]*$/                { next }
     /^[[:space:]]*([>*+-]|[0-9]+\.)?[[:space:]]*\[[^]]+\]\([^)]+\)[[:space:]]*\.?[[:space:]]*$/ { next }
     /^[[:space:]]*(([-*+]|[0-9]+\.)[[:space:]]+)?`[^`]+`[[:space:]]*$/ { next }
+    /^[[:space:]]*\*\*Record\*\*:[[:space:]]+`[^`]+`([[:space:]]*,[[:space:]]*`[^`]+`)*[[:space:]]*$/ { next }
     {
       is_bullet = ($0 ~ /^[[:space:]]*([-*+]|[0-9]+\.)[[:space:]]/)
       eff_mc = is_bullet ? bc : mc
