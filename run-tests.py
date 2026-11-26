@@ -13,7 +13,7 @@
 # Exit codes:
 #   0 - every suite passed
 #   1 - a suite failed, or a named path is unusable
-#   2 - gate refused after a 5 min wait or is missing; no run
+#   2 - gate NO-GO for 5 min, unmeasurable or missing; no run
 #
 # Three legs run here: the bash suites, the node:test
 # suites, and the repo-root pytest.ini's python suites.
