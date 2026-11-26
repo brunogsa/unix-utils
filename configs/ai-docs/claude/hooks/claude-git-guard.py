@@ -210,8 +210,8 @@ def get_staged_gitignored_path(base_dir):
 
 def check_commit(args, base_dir):
     args = [part for arg in args for part in (arg.split("=", 1) if arg.startswith("--message=") else [arg])]
-    options, positionals, _ = parse_args(args, {"-q"}, {"-m", "--message", "-F", "--file"})
-    has_message = any(option in ("-m", "--message") for option in options)
+    options, positionals, _ = parse_args(args, {"-q"}, COMMIT_MESSAGE_OPTIONS | {"-F", "--file"})
+    has_message = any(option in COMMIT_MESSAGE_OPTIONS for option in options)
     has_file = any(option in ("-F", "--file") for option in options)
     if positionals:
         return "git commit takes no pathspecs; stage with git add in the chain"
