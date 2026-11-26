@@ -30,6 +30,10 @@ UTC_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 NOW = datetime(2026, 11, 25, 17, 5, 0, tzinfo=timezone.utc)
 SESSION_ID = "66fb132b-e95f-4fd1-a69d-d6bcc2d0db9d"
 INTERRUPT_TEXT = "[Request interrupted by user]"
+
+# Claude Code writes this text instead when the user rejects a
+# pending tool call, which also ends the subagent's run.
+TOOL_USE_INTERRUPT_TEXT = "[Request interrupted by user for tool use]"
 STUCK_ACTION = "stop it (TaskStop) and re-dispatch a smaller slice"
 LONG_ACTION = ("32-min soft limit: consider splitting its scope "
                "or check whether it is stuck")
@@ -61,11 +65,15 @@ def api_request_line(agent_id, moment):
             "timestamp": millisecond_stamp(moment)}
 
 
-def interrupt_line(agent_id, moment):
+def user_text_line(agent_id, moment, text):
     return {
         "isSidechain": True, "agentId": agent_id, "type": "user",
         "timestamp": millisecond_stamp(moment),
-        "message": {"role": "user", "content": [{"type": "text", "text": INTERRUPT_TEXT}]}}
+        "message": {"role": "user", "content": [{"type": "text", "text": text}]}}
+
+
+def interrupt_line(agent_id, moment):
+    return user_text_line(agent_id, moment, INTERRUPT_TEXT)
 
 
 def set_mtime(path, moment):
@@ -79,6 +87,9 @@ class AgentFixture(NamedTuple):
     is_finished: bool = False
     is_killed: bool = False
     parent_agent_id: Optional[str] = None
+
+    # Set, the transcript ends in a user message with this text.
+    last_user_text: Optional[str] = None
 
     # A SendMessage resume rewrites meta.json; unset means the
     # meta was last written at dispatch.
@@ -106,7 +117,10 @@ class StaleSubagentsTest(unittest.TestCase):
             meta["parentAgentId"] = fixture.parent_agent_id
         if fixture.is_finished:
             meta["finished"] = True
-        last = (interrupt_line if fixture.is_killed else api_request_line)(agent_id, last_write)
+        if fixture.last_user_text is not None:
+            last = user_text_line(agent_id, last_write, fixture.last_user_text)
+        else:
+            last = (interrupt_line if fixture.is_killed else api_request_line)(agent_id, last_write)
         transcript = self.subagents_dir / f"agent-{agent_id}.jsonl"
         lines = [prompt_line(agent_id, started), last]
         transcript.write_text("".join(json.dumps(line) + "\n" for line in lines))
@@ -239,6 +253,15 @@ class StuckDetectionTest(StaleSubagentsTest):
 
     def test_should_ignore_a_subagent_the_user_interrupted_even_though_it_never_got_marked_finished(self):
         self.write_agent("a056ca614d316507a", started_min_ago=60, last_write_min_ago=22, is_killed=True)
+
+        result = self.run_hook(self.prompt_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("", result.stdout)
+
+    def test_should_ignore_a_subagent_whose_run_ended_when_the_user_rejected_its_tool_call_however_long_ago_it_last_wrote(self):
+        self.write_agent("ada1b75eaabaeeab7", started_min_ago=239, last_write_min_ago=223,
+                         last_user_text=TOOL_USE_INTERRUPT_TEXT)
 
         result = self.run_hook(self.prompt_payload())
 

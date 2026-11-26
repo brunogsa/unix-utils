@@ -35,7 +35,11 @@ LONG_AFTER = timedelta(minutes=32)
 ARM_REPEAT_AFTER = timedelta(minutes=2)
 REPORT_CAP = 10
 DEFAULT_POLL_SECONDS = 60
-INTERRUPT_TEXT = "[Request interrupted by user]"
+
+# Claude Code ends an interrupted run with one of these user
+# texts: the second when the user rejected a pending tool call.
+INTERRUPT_TEXTS = frozenset({"[Request interrupted by user]",
+                             "[Request interrupted by user for tool use]"})
 NO_UNFINISHED_LINE = "no unfinished subagents left"
 DEFAULT_STATE_ROOT = Path.home() / ".claude/state/stale-subagents"
 PROCESS_START_FILE = "process-start"
@@ -207,7 +211,7 @@ def is_interrupted(agent):
     content = (record.get("message") or {}).get("content")
     if record.get("type") != "user" or not isinstance(content, list):
         return False
-    return any(isinstance(part, dict) and part.get("text") == INTERRUPT_TEXT
+    return any(isinstance(part, dict) and part.get("text") in INTERRUPT_TEXTS
                for part in content)
 
 
