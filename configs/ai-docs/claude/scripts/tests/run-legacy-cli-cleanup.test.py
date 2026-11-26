@@ -72,6 +72,15 @@ class LegacyCliCleanupTest(unittest.TestCase):
             calls, ["uninstall -g @google/gemini-cli opencode-ai"]
         )
 
+    def test_keeps_the_opencode_and_gemini_folders(self):
+        self.link(".opencode/skills")
+        self.link(".gemini/GEMINI.md")
+        self.link(".gemini/skills")
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.home / ".opencode").is_dir())
+        self.assertTrue((self.home / ".gemini").is_dir())
+
 
 if __name__ == "__main__":
     unittest.main()
