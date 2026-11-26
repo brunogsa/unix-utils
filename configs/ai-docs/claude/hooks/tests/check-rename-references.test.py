@@ -158,10 +158,9 @@ class TestCheckRenameReferencesCorner:
         repo_covered = tmp_path / "covered"
         repo_uncovered = tmp_path / "uncovered"
         _write(repo_uncovered / "README.md", "See truly-missing-elsewhere.sh\n")
-        _write(
-            repo_covered / "worktrees" / "stacked-prs-pr2" / "myrepo" / "README.md",
-            "See stale-worktree-missing.sh\n",
-        )
+        stale_worktree = repo_covered / "worktrees" / "stacked-prs-pr2"
+        _write(stale_worktree / ".git", f"gitdir: {repo_covered}/.git/worktrees/stacked-prs-pr2\n")
+        _write(stale_worktree / "myrepo" / "README.md", "See stale-worktree-missing.sh\n")
         _write(repo_covered / "README.md", "Nothing missing here.\n")
 
         result = _run("--repo", str(repo_covered), "--settings", _no_settings(tmp_path))

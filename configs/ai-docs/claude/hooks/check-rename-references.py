@@ -57,15 +57,14 @@ DEFAULT_SETTINGS_PATH = SCRIPT_PATH.parent.parent / "settings.json"
 MAC_HOME = "/Users/brunoagostini"
 LINUX_HOME = "/home/brunogsa"
 
-# Standing exclusions: node_modules, the one named stale
-# worktree checkout, plus .git. Nested checkout roots are
-# skipped too, by is_nested_checkout_root below.
+# Standing exclusions: node_modules plus .git. Nested
+# checkout roots are skipped too, by is_nested_checkout_root
+# below.
 #
 # A source-scanning walk has no reason to read
 # version-control internals and skipping it is what keeps
 # the 2-second budget (AC-30) comfortable on a 500-file
 # .git directory.
-STALE_WORKTREE_MARKER = "worktrees/stacked-prs-pr2"
 SCRIPT_EXTENSIONS = (".sh", ".py", ".js")
 
 # Extracts a whole path-like run ending in one of the
@@ -107,15 +106,10 @@ PERMISSION_ENTRY_RE = re.compile(r"^(Edit|Write|Read)\((.+)\)$")
 
 def is_excluded(path: Path) -> bool:
     """Return True when path falls under a standing exclusion
-    (the one named stale worktree checkout, node_modules, or
-    .git), so callers skip it entirely -- never scanned as a
-    source, never counted."""
+    (node_modules or .git), so callers skip it entirely --
+    never scanned as a source, never counted."""
     parts = path.parts
-    if "node_modules" in parts or ".git" in parts:
-        return True
-    if STALE_WORKTREE_MARKER in path.as_posix():
-        return True
-    return False
+    return "node_modules" in parts or ".git" in parts
 
 
 def is_nested_checkout_root(directory: Path) -> bool:
