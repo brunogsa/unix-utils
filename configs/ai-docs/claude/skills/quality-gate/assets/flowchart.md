@@ -20,7 +20,7 @@ Python-shaped for readability only; nothing here runs, and the function names st
 
 ```python
 # 1 · Entry (the §3 legs target 30 minutes or less; the clock script records each phase's start and end):
-#     /quality-gate <spec> <plan> --tasks <ids> --base-ref <ref> --runs <n>
+#     /quality-gate <spec> <plan> --tasks <ids> --base-ref <ref> --intent-dir <dir> --runs <n>
 #     --auto | --report-only, or a batch-end dispatch.
 def quality_gate(arg):
     if arg.retired_auto_solve:                              # 1a · the old flag name passed?
@@ -258,7 +258,7 @@ def quality_gate(arg):
 
 ```mermaid
 flowchart TD
-  n1(["1. The §3 legs target 30 minutes or less; the clock script<br/>records each phase's start and end<br/><br/>/quality-gate &lt;spec&gt; &lt;plan&gt; --tasks &lt;ids&gt; --base-ref &lt;ref&gt;<br/>--runs &lt;n&gt; --auto | --report-only<br/><br/>or another skill's batch-end dispatch"]):::start
+  n1(["1. The §3 legs target 30 minutes or less; the clock script<br/>records each phase's start and end<br/><br/>/quality-gate &lt;spec&gt; &lt;plan&gt; --tasks &lt;ids&gt; --base-ref &lt;ref&gt;<br/>--intent-dir &lt;dir&gt; --runs &lt;n&gt; --auto | --report-only<br/><br/>or another skill's batch-end dispatch"]):::start
   n1a{"1a. The retired --auto-solve passed?"}
   n1b(["1b. STOP before any work: print<br/>--auto-solve is retired; use --auto.<br/>No file changed, nothing dispatched, no queue record"])
   n2{"2. Both --auto and<br/>--report-only passed?"}
