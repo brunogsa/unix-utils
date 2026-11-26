@@ -7,7 +7,9 @@
 # Or, for the guard's attribution check:
 #   python3 check-commit-subject-length.py --attributed '<cmd>'
 # which prints "attributed" when every commit it surely knows
-# carries Co-Authored-By: Claude as a git trailer.
+# carries the calling tool's Co-Authored-By git trailer.
+#
+# CLAUDE_GIT_COMMIT_VENDOR names the tool (unset: Claude Code).
 #
 # It prints "no-commit" when no stage may run one, and nothing
 # otherwise.
