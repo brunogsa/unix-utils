@@ -21,7 +21,7 @@ Each address skill builds one self-contained record per finding once its outcome
 | `severity_source` | `developer`, `reviewer` or `assumed` |
 | `reviewer_severity` | The reviewer's severity, kept beside a developer-given one |
 | `developer_note` | The text after the mark, when one exists |
-| `pr` | The branch's PR; with no PR yet, `repo` and `branch` instead |
+| `pr` | The branch's PR; omitted when the branch has no PR yet, since the script adds `repo` and `branch` and rejects a record that sets them |
 | `captured_at` | When the record is written, UTC `Z` |
 | `session_id` | The id of the Claude Code session that wrote the record |
 
