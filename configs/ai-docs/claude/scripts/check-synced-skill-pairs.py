@@ -58,6 +58,9 @@ def group_paths_by_name(roots):
 def find_problems(paths_by_name):
     problems = []
     for name, paths in paths_by_name.items():
+        if name is None:
+            problems.extend(f"{path}: no frontmatter name" for path in paths)
+            continue
         contents = {path: path.read_text() for path in paths}
         if len(set(contents.values())) > 1:
             files = ", ".join(str(path) for path in paths)

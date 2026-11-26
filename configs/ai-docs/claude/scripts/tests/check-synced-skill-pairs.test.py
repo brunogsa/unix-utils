@@ -58,3 +58,17 @@ def test_a_same_name_pair_whose_content_differs_fails_naming_both_files(tmp_path
     assert result.returncode == 1
     assert str(first) in result.stderr
     assert str(second) in result.stderr
+
+
+def test_a_synced_skill_with_no_frontmatter_name_fails_naming_its_file(tmp_path):
+    nameless = write_synced_skill(
+        tmp_path,
+        "bucket-a",
+        "orphan",
+        "---\ndescription: Has no name.\n---\n\n# orphan\n",
+    )
+
+    result = run_check(tmp_path)
+
+    assert result.returncode == 1
+    assert str(nameless) in result.stderr
