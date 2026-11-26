@@ -106,8 +106,10 @@ def _matching_tier(args):
     if tier not in TIERS:
         raise ReRateNeeded(f'the file\'s tier "{tier}" is not one of {", ".join(TIERS)}')
     file_concern = json.loads(fields["concern"])
-    if sha != args.sha or file_concern != _trim(args.concern):
-        raise ReRateNeeded("the file does not match")
+    if sha != args.sha:
+        raise ReRateNeeded("the file's sha differs from the caller's")
+    if file_concern != _trim(args.concern):
+        raise ReRateNeeded("the file's concern differs from the caller's")
     return tier
 
 

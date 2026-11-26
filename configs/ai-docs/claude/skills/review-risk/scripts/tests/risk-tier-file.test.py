@@ -137,7 +137,7 @@ def _assert_re_rate(result, reason):
     assert result.stdout == ""
 
 
-def test_should_ask_for_a_re_rating_naming_why_when_no_file_is_passed(tmp_path):
+def test_should_ask_for_a_re_rating_naming_why_when_no_file_is_passed():
     result = _run("check", "--sha", FULL_SHA, "--concern", CONCERN)
 
     _assert_re_rate(result, "no file")
@@ -189,6 +189,29 @@ def test_should_ask_for_a_re_rating_naming_the_off_scale_tier_when_the_files_tie
     )
 
     _assert_re_rate(_check(risk_file), tier)
+
+
+OTHER_SHA = "fedcba9876543210fedcba9876543210fedcba98"
+
+
+def test_should_ask_for_a_re_rating_naming_the_sha_when_the_file_names_another_commits_sha(tmp_path):
+    risk_file = tmp_path / "risk-tier.md"
+    _write(risk_file)
+
+    result = _run("check", "--file", str(risk_file), "--sha", OTHER_SHA, "--concern", CONCERN)
+
+    _assert_re_rate(result, "sha")
+    assert "concern" not in result.stderr
+
+
+def test_should_ask_for_a_re_rating_naming_the_concern_when_the_caller_passes_touches_tax_totals_against_another_stored_concern(tmp_path):
+    risk_file = tmp_path / "risk-tier.md"
+    _write(risk_file)
+
+    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", "touches tax totals")
+
+    _assert_re_rate(result, "concern")
+    assert "sha" not in result.stderr
 
 
 CONCURRENT_WRITERS = [
