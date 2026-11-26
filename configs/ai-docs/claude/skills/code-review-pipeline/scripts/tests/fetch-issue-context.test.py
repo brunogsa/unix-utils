@@ -677,6 +677,12 @@ def test_intent_step_exits_three_naming_the_missing_jira_token_instead_of_callin
     assert not (tmp_path / "jira-called.log").exists()
 
 
+def test_help_says_intent_dir_needs_a_manifest_or_the_follow_ups_only_flag(tmp_path):
+    result = _run("", _env(tmp_path), "--help")
+    assert result.returncode == 0
+    assert "needs --manifest or --follow-ups-only" in " ".join(result.stdout.split())
+
+
 def test_intent_step_writes_no_finding_when_only_a_stack_parent_ticket_or_a_jira_epic_is_not_found(tmp_path):
     tickets = {
         JIRA_PARENT_TICKET: {

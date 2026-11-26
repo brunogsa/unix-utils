@@ -156,7 +156,8 @@ def _build_parser():
     parser.add_argument(
         "--intent-dir", metavar="DIR",
         help="write the PR's intent sources as .md files in DIR "
-        "instead of printing snippets; needs --manifest",
+        "instead of printing snippets; needs --manifest or "
+        "--follow-ups-only",
     )
     parser.add_argument(
         "--manifest", metavar="FILE",
