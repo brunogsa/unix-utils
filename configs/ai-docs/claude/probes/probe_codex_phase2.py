@@ -307,10 +307,15 @@ def test_should_keep_a_task_through_compaction_and_resume():
         output = run_codex_resume(read_prompt, base_args[:3])
         skip_when_setup_is_missing(output)
         tail = output.split(read_prompt)[-1]
-        for field in ("7", "Harness", "in_progress", "attempts=3",
+        readback = next(
+            (line for line in tail.splitlines()
+             if line.lstrip().startswith("READBACK")), None)
+        assert readback is not None, f"no READBACK line:\n{output[-2000:]}"
+        assert re.search(r"\b7\b", readback), f"id lost:\n{readback}"
+        for field in ("Harness", "in_progress", "attempts=3",
                       f"token={nonce}"):
-            assert field in tail, (
-                f"{field} lost after resume:\n{output[-2000:]}")
+            assert field in readback, (
+                f"{field} lost after resume:\n{readback}")
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 
