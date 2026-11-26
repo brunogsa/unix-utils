@@ -121,3 +121,50 @@ def test_should_ask_for_a_re_rating_when_the_file_holds_nao_mexer_no_calculo_wit
     assert result.returncode != 0
     assert "re-rate" in result.stderr
     assert result.stdout == ""
+
+
+CONCURRENT_WRITERS = [
+    ("Low", "a" * 40),
+    ("Medium", "b" * 40),
+    ("High", "c" * 40),
+    ("Medium", "d" * 40),
+]
+
+CONCURRENT_ROUNDS = 15
+
+# Long enough that a non-atomic write spans several OS
+# write calls.
+REASONS_PER_WRITER = 4000
+
+
+def _writer_args(path, index, tier, sha):
+    reasons = []
+    for number in range(REASONS_PER_WRITER):
+        reasons += ["--reason", f"writer {index} reason {number}"]
+    return [
+        sys.executable, str(SCRIPT), "write",
+        "--file", str(path),
+        "--tier", tier,
+        "--sha", sha,
+        "--concern", f"concern of writer {index}",
+        *reasons,
+    ]
+
+
+def test_should_leave_one_writers_whole_file_never_a_mix_of_two_when_two_writes_to_the_same_path_run_at_once(tmp_path):
+    expected = {}
+    for index, (tier, sha) in enumerate(CONCURRENT_WRITERS):
+        alone = tmp_path / f"alone-{index}.md"
+        subprocess.run(_writer_args(alone, index, tier, sha), check=True)
+        expected[index] = alone.read_bytes()
+
+    shared = tmp_path / "risk-tier.md"
+    for _ in range(CONCURRENT_ROUNDS):
+        shared.unlink(missing_ok=True)
+        processes = [
+            subprocess.Popen(_writer_args(shared, index, tier, sha))
+            for index, (tier, sha) in enumerate(CONCURRENT_WRITERS)
+        ]
+        assert [process.wait() for process in processes] == [0] * len(processes)
+
+        assert shared.read_bytes() in expected.values()
