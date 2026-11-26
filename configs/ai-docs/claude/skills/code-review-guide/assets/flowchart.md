@@ -55,18 +55,6 @@ def code_review_guide(pr=None, metrics=None):
     #     naming the head branch and newer than the head commit, else none.
     metrics = metrics or newest_fresh_verdict(snap) or None
 
-    # 9 · Find the ticket: URL in the body, else a key in the title,
-    #     else a key in the body, else a key in the branch name.
-    ticket = find_ticket(snap)
-    # 9a · Read it: Linear MCP get_issue, or the jira-cli skill. Reads only.
-    ticket_text = read_ticket(ticket) if ticket else None
-    #      Also its Linear project (name, URL, summary, description),
-    #      or its Jira epic or parent, the same way.
-    project_text = read_project(ticket) if ticket else None
-    # 9b · Ticket, its project, then the PR part built from pr.json with jq,
-    #      in priority order. A .txt file: verbatim source text, not a doc.
-    write("goal-sources.txt", ticket_text, project_text, jq_pr_part(snap))
-
     # 10 · Step 2 - always walk down (gh --repo): child PRs whose base is this head branch.
     children = walk_down(snap, max_levels=10)
     # 11 · Is the base branch the default branch?
@@ -77,12 +65,16 @@ def code_review_guide(pr=None, metrics=None):
 
     # 12 · Any parent or child found?
     if parents or children:
-        # 12a · Append each parent's ticket, project, body and title to
-        #       goal-sources.txt, then write stack.md.
+        # 12a · Write stack.md.
         stack = build_stack(snap, parents, children)
         write("stack.md", stack)
     else:
         stack = None                                                      # 12b
+
+    # 12c · Business-goal sources: use the --intent-dir given; else write
+    #       intent-manifest.json (PR, its tickets, each parent) and run
+    #       fetch-issue-context.py --intent-dir work_dir/intent. Exit 3 stops.
+    intent_dir = intent_dir or fetch_intent(snap, parents)
 
     # 13 · Step 3 - general-purpose, serial, wait for completion, opus high.
     #      Reads rules, template and example; given the clone, merge base,
@@ -173,18 +165,15 @@ flowchart TD
   n7{"7. Snapshot resolved, head commit found?"}
   n7a(["7a. Stop with the error - the guide would<br/>describe code other than the PR's"]):::gate
   n8["8. Metrics: --metrics, else the newest verdict naming the head branch<br/>and newer than the head commit, else none"]
-  n9["9. Find the ticket: URL in the body, else a key in the title,<br/>else a key in the body, else a key in the branch name"]
-  n9a["9a. Read it and its project (with summary), epic or parent:<br/>Linear MCP, or the jira-cli skill. Reads only"]:::skill
-  n9b["9b. goal-sources.txt: ticket, its project, then the PR part from pr.json with jq, in priority order"]:::state
-
   n10["10. Step 2 · Walk down: child PRs whose base is this head branch, 10 levels max"]
   n11{"11. Base branch is the default branch?"}
   n11a["11a. Walk up: open PR, else most recent, 10 levels max"]
   n12{"12. Any parent or child PR found?"}
-  n12a["12a. Append each parent's sources to goal-sources.txt.<br/>stack.md: ordered PR list, this PR marked"]:::state
+  n12a["12a. stack.md: ordered PR list, this PR marked"]:::state
   n12b["12b. Not stacked - no stack block"]
+  n12c["12c. Business-goal sources: the --intent-dir given, else intent-manifest.json<br/>and fetch-issue-context.py --intent-dir work_dir/intent (exit 3 stops)"]:::state
 
-  n13[["13. Step 3 · Dispatch: Write review guide<br/>general-purpose · serial · wait for completion · opus high<br/>given the clone, merge base, diff.patch and a scratch dir<br/>reads rules, template, example - writes guide.md with EST1/EST2<br/>returns the business-goal source used, or none, and whether uncertain"]]:::dispatch
+  n13[["13. Step 3 · Dispatch: Write review guide<br/>general-purpose · serial · wait for completion · opus high<br/>given the clone, merge base, diff.patch, the intent dir and a scratch dir<br/>reads rules, template, example - writes guide.md with EST1/EST2<br/>returns the business-goal source used, or none, and whether uncertain"]]:::dispatch
 
   n14["14. Step 4 · cp guide.md to guide.stamped.md, then stamp-reading-time.py.<br/>Report the stamp and check exit codes"]
   n15{"15. Stamp exit code?"}
@@ -218,11 +207,12 @@ flowchart TD
   n5 -->|"no"| n5a --> n6
   n6 --> n7
   n7 -->|"no"| n7a
-  n7 -->|"yes"| n8 --> n9 --> n9a --> n9b --> n10 --> n11
+  n7 -->|"yes"| n8 --> n10 --> n11
   n11 -->|"no"| n11a --> n12
   n11 -->|"yes"| n12
-  n12 -->|"yes"| n12a --> n13
-  n12 -->|"no"| n12b --> n13
+  n12 -->|"yes"| n12a --> n12c
+  n12 -->|"no"| n12b --> n12c
+  n12c --> n13
   n13 --> n14 --> n15
   n15 -->|"0"| n16
   n15 -->|"1"| n15b
