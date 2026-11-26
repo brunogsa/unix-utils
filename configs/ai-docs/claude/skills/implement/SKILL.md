@@ -112,6 +112,15 @@ Mid-run `.env` needs are self-served (copied from the original checkout), never 
   - Only an explicit developer request loads [`references/stacked-by-task.md`](references/stacked-by-task.md): it owns two gates that can overrule the request, and the layer order.
   - A default run loads nothing from it.
 
+- **PR count over 4**: a warning in the stated block, never a question or a stop - under `--auto` too.
+  - Count the PRs this run opens: in-scope `PR-N` entries, or in-scope tasks when stacked.
+
+  - It recommends running the first 4 PRs (e.g. `/implement PR-1, PR-2, PR-3, PR-4`), merging them, then planning the rest.
+
+  - The run proceeds with every PR unless the developer narrows it.
+
+  - Why: each PR past 4 is one more branch to sync on every change below it, and a 12-PR stack cost hours per sync round.
+
 - **Quality-gate batch-end tail**: yes, with auto-fix yes - decides whether §8.2 runs `/quality-gate`, and with which flag.
   - Auto-fix yes passes `--auto`: a fresh judge rules each finding Fix or Skip, every Fix applies, then one fix review reports on the commits.
   - Auto-fix no passes `--report-only`: only `test-sdd` findings apply and the rest wait for you.

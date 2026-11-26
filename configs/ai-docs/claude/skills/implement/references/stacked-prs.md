@@ -4,7 +4,7 @@ A stack is a chain of branches, each cut from the previous one, with each PR bas
 
 Reach for a stack when a change is too big for one review but later work depends on earlier work.
 
-Keep stacks shallow (2-4 PRs): every extra level adds one more branch to sync on every change below it.
+Keep stacks to 4 PRs at most - ship and merge that part, then stack the rest: every extra level adds one more branch to sync on every change below it. `/implement` warns past 4.
 
 ## Build the chain (bottom-up)
 
