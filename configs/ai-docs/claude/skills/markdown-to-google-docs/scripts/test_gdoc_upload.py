@@ -69,6 +69,28 @@ def run_with_fake_upload(command, *args):
     return upload.call_args.args
 
 
+class CreateTest(unittest.TestCase):
+    def test_puts_the_doc_in_the_folder_when_a_parent_id_is_given(self):
+        method, _, metadata, docx = run_with_fake_upload(
+            _module.cmd_create, "in.docx", "My doc", "folder123")
+
+        self.assertEqual(method, "POST")
+        self.assertEqual(metadata["parents"], ["folder123"])
+        self.assertEqual(metadata["name"], "My doc")
+        self.assertEqual(metadata["mimeType"], _module.GDOC_MIME)
+        self.assertEqual(docx, "in.docx")
+
+    def test_sends_no_parents_key_when_no_parent_id_is_given(self):
+        _, _, metadata, _ = run_with_fake_upload(_module.cmd_create, "in.docx", "My doc")
+
+        self.assertNotIn("parents", metadata)
+
+    def test_asks_drive_to_support_shared_drives(self):
+        _, url, _, _ = run_with_fake_upload(_module.cmd_create, "in.docx", "My doc", "folder123")
+
+        self.assertIn("&supportsAllDrives=true", url)
+
+
 class SharedDriveFlagTest(unittest.TestCase):
     def test_update_asks_drive_to_support_shared_drives(self):
         _, url, _, _ = run_with_fake_upload(_module.cmd_update, FILE_ID, "in.docx")
