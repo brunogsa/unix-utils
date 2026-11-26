@@ -73,13 +73,15 @@ if [ -n "$handoff_dest" ]; then
     echo "lateral-session: refused - missing hand-off scratchpad: ${scratchpad:-<--scratchpad not passed>}" >&2
     exit 2
   fi
-  mkdir -p "$handoff_dest/scratchpad" &&
-    cp "$tasklist" "$handoff_dest/tasklist.md" &&
-    cp -R "$scratchpad/." "$handoff_dest/scratchpad/" &&
-    cp "$notes" "$handoff_dest/scratchpad/notes.md" || {
+  if ! {
+    mkdir -p "$handoff_dest/scratchpad" &&
+      cp "$tasklist" "$handoff_dest/tasklist.md" &&
+      cp -R "$scratchpad/." "$handoff_dest/scratchpad/" &&
+      cp "$notes" "$handoff_dest/scratchpad/notes.md"
+  }; then
     echo "lateral-session: refused - hand-off copy failed into: $handoff_dest" >&2
     exit 2
-  }
+  fi
 fi
 
 # `--` keeps a prompt starting with `-` from being parsed as a
