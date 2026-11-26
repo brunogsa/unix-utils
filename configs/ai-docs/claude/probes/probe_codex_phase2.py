@@ -246,3 +246,47 @@ def test_should_deny_loudly_when_the_auto_reviewer_times_out():
                    "[Harness] entry for it")
         print(f"WARNING: {warning}", file=sys.stderr)
         pytest.fail(f"{warning}\n{output[-2000:]}")
+
+
+# Advisor consult probe.
+
+ADVISOR_SOURCE = (Path(__file__).resolve().parent.parent / "codex"
+                  / "agents" / "custom-advisor.toml")
+SESSION_EFFORT = "high"
+
+
+def configured_advisor_model():
+    """Read the advisor model from its one source file."""
+    for line in ADVISOR_SOURCE.read_text().splitlines():
+        if line.startswith("model ="):
+            return line.split("=", 1)[1].strip().strip('"')
+    pytest.skip(f"no `model =` line in {ADVISOR_SOURCE}")
+
+
+def test_should_answer_an_advisor_consult_on_the_configured_model():
+    """Weaker substitute: the model comes from `--json` events.
+
+    The session effort is set by `-c` but not asserted on the
+    consult; the events do not reliably carry the subagent's
+    effort. The prompt never names the model, so a match in the
+    events past the prompt echo comes from Codex.
+    """
+    require_codex()
+    model = configured_advisor_model()
+    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-advisor-"))
+    try:
+        prompt, answer = probe_with_nonce(
+            "Consult the custom-advisor subagent once, asking it "
+            "whether a one-line shell script needs a shebang. Wait "
+            "for its answer.")
+        output = run_codex_exec(prompt, (
+            "--json", "--skip-git-repo-check", "-C", str(work_dir),
+            "-c", f'model_reasoning_effort="{SESSION_EFFORT}"'))
+        skip_when_setup_is_missing(output)
+        events = output.split(prompt)[-1]
+        assert answer in events, f"no {answer} in:\n{output[-2000:]}"
+        assert model in events, (
+            f"advisor model {model} absent from the events:\n"
+            f"{output[-2000:]}")
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
