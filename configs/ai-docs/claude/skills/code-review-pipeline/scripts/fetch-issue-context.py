@@ -107,6 +107,7 @@ UNKNOWN_LOOKUP_ORDER = (TRACKER_JIRA, TRACKER_LINEAR)
 INTENT_LOOKUP_ORDER = (TRACKER_LINEAR, TRACKER_JIRA)
 
 SKIP_JIRA_UNSET = "JIRA_URL unset"
+SKIP_JIRA_NO_CREDENTIALS = "JIRA_EMAIL or JIRA_API_TOKEN unset"
 SKIP_LINEAR_MISSING = "linear CLI not installed"
 
 # The helper is an existing bash function, so it is sourced
@@ -241,6 +242,11 @@ def _skip_reason(tracker):
     can."""
     if tracker == TRACKER_JIRA and not os.environ.get("JIRA_URL"):
         return SKIP_JIRA_UNSET
+    has_credentials = os.environ.get("JIRA_EMAIL") and os.environ.get(
+        "JIRA_API_TOKEN"
+    )
+    if tracker == TRACKER_JIRA and not has_credentials:
+        return SKIP_JIRA_NO_CREDENTIALS
     if tracker == TRACKER_LINEAR and shutil.which("linear") is None:
         return SKIP_LINEAR_MISSING
     return None

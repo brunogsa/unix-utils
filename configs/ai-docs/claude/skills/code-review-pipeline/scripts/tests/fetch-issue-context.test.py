@@ -24,6 +24,7 @@ LINEAR_BLOCK = "# ACME-2117: Fix login redirect\n\nUsers land on a blank page."
 JIRA_KEY = "PAY-482"
 JIRA_BLOCK = "## Jira Card: PAY-482 - Retry failed charges\n\nCharges retry twice."
 UNKNOWN_KEY = "NOPE-1"
+JIRA_CREDENTIALS = {"JIRA_EMAIL": "dev@example.com", "JIRA_API_TOKEN": "token-for-tests"}
 
 
 def _make_linear(
@@ -118,6 +119,7 @@ def _env(
         env.pop("JIRA_URL", None)
     else:
         env["JIRA_URL"] = jira_url
+        env.update(JIRA_CREDENTIALS)
     return env
 
 
@@ -399,6 +401,7 @@ def _make_intent_stubs(tmp_path, tickets, slow_keys=(), delays=None, errors=None
     env["HOME"] = str(home)
     env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
     env["JIRA_URL"] = "https://acme.atlassian.net"
+    env.update(JIRA_CREDENTIALS)
     return env
 
 
@@ -653,6 +656,17 @@ def test_intent_step_counts_a_linked_ref_that_a_tracker_answers_not_found_for_as
     assert "src/app.py:3" in finding and "src/app.py:4" not in finding
     assert "PR como um todo" in finding
     assert _logged_keys(tmp_path, "jira-called.log") == ["PAY-99"]
+
+
+def test_intent_step_exits_three_naming_the_missing_jira_token_instead_of_calling_a_jira_ref_not_found(tmp_path):
+    env = _make_intent_stubs(tmp_path, {})
+    env.pop("JIRA_API_TOKEN")
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["jira", "PAY-99"]]))
+    assert result.returncode == 3
+    assert "PAY-99" in result.stderr
+    assert "JIRA_API_TOKEN" in result.stderr
+    assert not (intent_dir / BROKEN_REFS).exists()
+    assert not (tmp_path / "jira-called.log").exists()
 
 
 def test_intent_step_writes_no_finding_when_only_a_stack_parent_ticket_or_a_jira_epic_is_not_found(tmp_path):
