@@ -173,6 +173,27 @@ class BuildDocxTest(unittest.TestCase):
         self.assertIn('Target="https://example.com/a%20b"',
                       docx.read("word/_rels/document.xml.rels").decode())
 
+    UAT_TABLE = ("| UAT | ERP | Prioridade |\n|---|---|---|\n"
+                 "| UAT-01 | SAS | Must |\n| UAT-02 | TOTVS | Should |\n")
+
+    def paragraphs(self, docx):
+        """Each docx body paragraph as (xml, its text)."""
+        document = docx.read("word/document.xml").decode()
+        paragraphs_xml = re.findall(r"<w:p>.*?</w:p>", document, re.S)
+        return [(xml, "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", xml)))
+                for xml in paragraphs_xml]
+
+    def test_a_markdown_table_builds_a_docx_with_no_table(self):
+        docx = self.build(self.UAT_TABLE)
+        self.assertNotIn("<w:tbl>", docx.read("word/document.xml").decode())
+
+    def test_the_last_sub_bullet_of_each_table_row_gets_the_list_end_gap(self):
+        docx = self.build(self.UAT_TABLE)
+        list_end_texts = [text for xml, text in self.paragraphs(docx)
+                          if '<w:pStyle w:val="ListEnd" />' in xml]
+        self.assertEqual(list_end_texts,
+                         ["Prioridade: Must", "Prioridade: Should"])
+
 
 class MainPipelineTest(unittest.TestCase):
     """Runs main() in-process with pandoc and unzip faked.
