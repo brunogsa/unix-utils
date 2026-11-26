@@ -23,16 +23,16 @@ def usage_audit(arg=None):
     if arg is not None:                                    # 2
         tell_user("the argument is ignored")               # 2a · then run the standard flow anyway
 
-    # 3 · Step 0 - seed the TaskList BEFORE any script runs. A minutes-long
+    # 3 · Step 0 - seed the tasklist BEFORE any script runs. A minutes-long
     #     backfill plus a multi-turn interview invites a mid-run compaction,
-    #     and the TaskList is the only surface that survives one.
-    TaskCreate("[Reminder] Step 1: find the last committed snapshot day")     # 3a
-    TaskCreate("[Reminder] Step 2: backfill snapshots up to yesterday")       # 3b
-    TaskCreate("[Reminder] Step 3: read the config-change ledger")            # 3c
-    TaskCreate("[Reminder] Step 4: interview the user on inferred intents")   # 3d
-    TaskCreate("[Reminder] Step 5: settle experiments, recommend closures")   # 3e
-    TaskCreate("[Reminder] Step 6: build and open the viewer")                # 3f
-    TaskCreate("[Reminder] Step 7: ask for new experiments, offer to commit") # 3g
+    #     and the tasklist is the only surface that survives one.
+    tasklist_add("[Reminder] Step 1: find the last committed snapshot day")     # 3a
+    tasklist_add("[Reminder] Step 2: backfill snapshots up to yesterday")       # 3b
+    tasklist_add("[Reminder] Step 3: read the config-change ledger")            # 3c
+    tasklist_add("[Reminder] Step 4: interview the user on inferred intents")   # 3d
+    tasklist_add("[Reminder] Step 5: settle experiments, recommend closures")   # 3e
+    tasklist_add("[Reminder] Step 6: build and open the viewer")                # 3f
+    tasklist_add("[Reminder] Step 7: ask for new experiments, offer to commit") # 3g
 
     # 4 · Step 1 - the committed tail, NOT the newest file on disk.
     SINCE = last_line(git("ls-files", "usage-history/snapshots/"))
@@ -111,7 +111,7 @@ flowchart TD
   n2{"2. An argument passed anyway?"}
   n2a["2a. Tell the user the argument is ignored,<br/>then run the standard flow"]
 
-  subgraph n3 ["3. Step 0 · Seed the TaskList before any script runs -<br/>a minutes-long backfill plus a multi-turn interview invites a<br/>mid-run compaction, and only the TaskList survives one"]
+  subgraph n3 ["3. Step 0 · Seed the tasklist before any script runs -<br/>a minutes-long backfill plus a multi-turn interview invites a<br/>mid-run compaction, and only the tasklist survives one"]
     n3a["3a. Add [Reminder] Step 1: find the last committed snapshot day"]:::state
     n3b["3b. Add [Reminder] Step 2: backfill snapshots up to yesterday"]:::state
     n3c["3c. Add [Reminder] Step 3: read the config-change ledger"]:::state

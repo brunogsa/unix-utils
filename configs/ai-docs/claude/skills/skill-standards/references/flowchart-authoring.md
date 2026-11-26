@@ -21,7 +21,7 @@ Both renderings are mandatory and cover the same steps. Write the diagram first 
 
 A human understands the entire skill from the diagram alone, never opening SKILL.md to decode a node.
 
-Spell out every step this skill owns; never collapse a range into a prose pointer ("mirror steps 1-8 as TaskList entries"), and never label a node with a bare section number.
+Spell out every step this skill owns; never collapse a range into a prose pointer ("mirror steps 1-8 as tasklist entries"), and never label a node with a bare section number.
 
 This doesn't contradict collapsing a callee (below): collapse what belongs to *another* file's flow, never this skill's own steps.
 
@@ -49,7 +49,7 @@ Deeper nesting alternates letter/digit (`5c1a`, `5c1a1`), one level per characte
 
 An offshoot that never rejoins still letters this way, even off a plain node.
 
-Number a static sibling set off its subgraph's own id (a TaskList seed at `2` holds `2a`…`2j`).
+Number a static sibling set off its subgraph's own id (a tasklist seed at `2` holds `2a`…`2j`).
 
 A subgraph merely grouping a long stretch (a loop body, a phase) takes no id, numbering its nodes as ordinary main-line/branch nodes.
 
@@ -103,14 +103,14 @@ Each rendering is legible exactly where the other is weakest, and pairing them c
 
 - The trigger/invocation that starts the skill, its steps/phases, and every loop's exit condition.
 - User-interaction points: questions asked (interviews, toggles) and manual gates where the human approves flow to continue.
-- Durable-state writes: scratchpad/run-state updates, plus **one node per TaskList entry**, each with a short why.
+- Durable-state writes: scratchpad/run-state updates, plus **one node per tasklist entry**, each with a short why.
 - Delegation: skills loaded, and every subagent dispatch labeled with agent type, parallel (∥)/serial, and model/effort per the rule below.
 
 - Hooks/scripts that steer the flow (state machines, Stop hooks).
 
-## One node per TaskList entry
+## One node per tasklist entry
 
-Word each node as the entry it creates: `Add to TaskList a [Reminder] for Step 3: interview the user`.
+Word each node as the entry it creates: `Add to the tasklist a [Reminder] for Step 3: interview the user`.
 
 Wrap a statically-known set in a `subgraph` whose label carries the why (seeded upfront, before the first step runs, surviving compaction).
 

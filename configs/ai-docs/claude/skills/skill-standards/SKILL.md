@@ -189,7 +189,7 @@ This specializes the two rules above for any skill: examples are what moves, so 
 - [Instruction] Read [`references/flowchart-authoring.md`](references/flowchart-authoring.md) before writing or regenerating a flowchart.
   - [Why] It carries the node-numbering scheme, collapse rule, classDef legend, and the `mmdc` validation step.
 
-- [Instruction] Never restate a rule the global CLAUDE.md already owns - TaskList seeding for step-shaped skills, the dispatch-line render format.
+- [Instruction] Never restate a rule the global CLAUDE.md already owns - tasklist seeding for step-shaped skills, the dispatch-line render format.
   - [Why] A restated rule drifts from its source on the next edit, leaving two versions and no way to tell which one binds.
 
 ## Shared names and modes

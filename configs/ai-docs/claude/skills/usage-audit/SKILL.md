@@ -19,7 +19,7 @@ The three KPIs (defined in `./usage-history/README.md`): **session time up** (lo
 
   - A long run silently skips the late steps - interview, close, viewer, new experiments - leaving a report with no loop.
 
-### Step 0 - Seed the TaskList before running anything
+### Step 0 - Seed the tasklist before running anything
 
 - **Seed steps 1 through 7 before the first script runs**, per CLAUDE.md's `[Reminder]` category.
 
