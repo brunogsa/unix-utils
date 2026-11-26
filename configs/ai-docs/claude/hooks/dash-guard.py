@@ -239,7 +239,9 @@ def main():
             verdict = first_verdict(call.edit_calls())
         except adapter.UnknownPatchMarker as unknown_marker:
             # fail closed: Codex may still apply the patch
-            deny(f"Patch not checked for dashes: {unknown_marker}")
+            print(json.dumps(call.answer(
+                adapter.DECISION_DENY,
+                f"Patch not checked for dashes: {unknown_marker}")))
             return
     except Exception as error:
         if is_codex_apply_patch(payload):
@@ -249,7 +251,7 @@ def main():
         # fail open for Claude, so a bug never blocks writes
         return
     if verdict:
-        deny(build_reason(*verdict))
+        print(json.dumps(call.answer(adapter.DECISION_DENY, build_reason(*verdict))))
 
 
 if __name__ == "__main__":
