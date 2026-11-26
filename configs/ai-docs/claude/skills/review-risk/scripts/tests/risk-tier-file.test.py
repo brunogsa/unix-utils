@@ -110,3 +110,14 @@ def test_should_match_the_concern_text_nao_mexer_no_calculo_with_accents_with_no
     assert _read_back(risk_file)["concern"] == ACCENTED_CONCERN
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "Medium"
+
+
+def test_should_ask_for_a_re_rating_when_the_file_holds_nao_mexer_no_calculo_with_accents_and_the_caller_passes_it_without(tmp_path):
+    risk_file = tmp_path / "risk-tier.md"
+    _write(risk_file, concern=ACCENTED_CONCERN)
+
+    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", UNACCENTED_CONCERN)
+
+    assert result.returncode != 0
+    assert "re-rate" in result.stderr
+    assert result.stdout == ""
