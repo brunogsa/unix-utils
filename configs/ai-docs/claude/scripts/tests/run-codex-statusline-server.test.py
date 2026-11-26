@@ -8,6 +8,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -263,6 +264,56 @@ def test_should_show_advisor_as_n_a_when_the_agent_file_has_no_model_key():
     leaves = read_leaves_from_script_copy('name = "custom-advisor"\n')
 
     assert "advisor: n/a" in leaves
+
+
+def test_should_show_a_warning_in_place_of_a_widget_whose_reply_passes_the_text_cap_while_the_others_render():
+    oversized_model = "g" * (MAX_TEXT_BYTES + 1)
+
+    leaves = read_leaves_from_script_copy(f'model = "{oversized_model}"\n')
+
+    assert leaves[WIDGET_LABELS.index("advisor")] == "⚠ advisor"
+    assert leaves[WIDGET_LABELS.index("weekly")] == "weekly: 42%"
+    assert leaves[WIDGET_LABELS.index("tier")] == "tier: n/a"
+    assert [leaf for leaf in leaves if "⚠" in leaf] == ["⚠ advisor"]
+
+
+def load_server_module():
+    spec = importlib.util.spec_from_file_location("statusline_server", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def nested_bold(levels):
+    node = "deep"
+    for _ in range(levels):
+        node = {"type": "bold", "children": [node]}
+    return node
+
+
+def test_should_flag_a_widget_reply_past_256_nodes_but_not_one_at_256():
+    server = load_server_module()
+    row_with_255_leaves = {"type": "row", "props": {"gap": 1}, "children": ["a"] * 255}
+    row_with_256_leaves = {"type": "row", "props": {"gap": 1}, "children": ["a"] * 256}
+
+    assert not server.exceeds_ui_caps(row_with_255_leaves)
+    assert server.exceeds_ui_caps(row_with_256_leaves)
+
+
+def test_should_flag_a_widget_reply_past_depth_16_but_not_one_at_depth_16():
+    server = load_server_module()
+
+    assert not server.exceeds_ui_caps(nested_bold(16))
+    assert server.exceeds_ui_caps(nested_bold(17))
+
+
+def test_should_flag_a_widget_reply_past_64_kib_of_json_while_its_text_stays_under_16_kib():
+    server = load_server_module()
+    many_short_leaves = {"type": "bold", "children": ["x" * 8] * 255}
+    padded_props = {"type": "link", "props": {"href": "h" * MAX_TREE_BYTES}, "children": []}
+
+    assert not server.exceeds_ui_caps(many_short_leaves)
+    assert server.exceeds_ui_caps(padded_props)
 
 
 def test_should_return_every_ccstatusline_widget_with_weekly_usage_first():

@@ -35,6 +35,13 @@ STATUSLINE_URI = "ui://harness/statusline"
 # Codex's Row node requires props.gap, in terminal columns.
 ROW_GAP_COLUMNS = 2
 
+# Codex's ui_tree.rs caps (rust-v0.171.0); a widget reply past
+# any of them is replaced by a warning.
+MAX_NODES = 256
+MAX_DEPTH = 16
+MAX_TREE_BYTES = 64 * 1024
+MAX_TEXT_BYTES = 16 * 1024
+
 # Sits beside scripts/ in configs/ai-docs/claude.
 ADVISOR_AGENT_PATH = (
     Path(__file__).resolve().parent.parent
@@ -109,18 +116,57 @@ def read_widget(label, state):
     return reader(state)
 
 
+def warning_text(label):
+    return f"{WARNING_MARK} {label}"
+
+
 def render_widget(label, state):
     try:
         return f"{label}: {read_widget(label, state)}"
     except (KeyError, TypeError, ValueError, AttributeError):
-        return f"{WARNING_MARK} {label}"
+        return warning_text(label)
+
+
+def text_node(text):
+    return {"type": "text", "children": [text]}
+
+
+def count_ui_tree(node, depth):
+    """Return (nodes, deepest depth, text bytes) of a UiNode."""
+    if isinstance(node, str):
+        return 1, depth, len(node.encode())
+    nodes, deepest, text_bytes = 1, depth, 0
+    for child in node.get("children", []):
+        if child is None:
+            continue
+        child_nodes, child_deepest, child_text = count_ui_tree(child, depth + 1)
+        nodes += child_nodes
+        deepest = max(deepest, child_deepest)
+        text_bytes += child_text
+    return nodes, deepest, text_bytes
+
+
+def exceeds_ui_caps(node):
+    """True when a node passes any Codex ui_tree.rs cap."""
+    if len(json.dumps(node).encode()) > MAX_TREE_BYTES:
+        return True
+    nodes, deepest, text_bytes = count_ui_tree(node, 0)
+    return (
+        nodes > MAX_NODES
+        or deepest > MAX_DEPTH
+        or text_bytes > MAX_TEXT_BYTES
+    )
+
+
+def build_widget_node(label, state):
+    node = text_node(render_widget(label, state))
+    if exceeds_ui_caps(node):
+        return text_node(warning_text(label))
+    return node
 
 
 def build_widget_tree(state):
-    children = [
-        {"type": "text", "children": [render_widget(label, state)]}
-        for label in WIDGET_LABELS
-    ]
+    children = [build_widget_node(label, state) for label in WIDGET_LABELS]
     return {"type": "row", "props": {"gap": ROW_GAP_COLUMNS}, "children": children}
 
 
