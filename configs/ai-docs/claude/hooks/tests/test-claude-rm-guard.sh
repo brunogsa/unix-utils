@@ -374,8 +374,22 @@ it_should_allow_rm_through_a_symlink_and_dotdot_of_a_tracked_file() {
   assert_eq "should allow rm through a symlink and .. when the file beside the link's target is tracked, though a same-named file beside the link is untracked" "0" "$HOOK_EXIT"
 }
 
+# Unlike rm, the shell's cd folds `sym/..` lexically, so
+# the rm after it runs in repo A, beside the symlink.
+it_should_block_rm_after_cd_through_a_symlink_and_dotdot_of_an_untracked_file() {
+  run_hook_in "$repo_a" "cd into-b/.. && rm shadow.md"
+  assert_eq "should block rm after cd through a symlink and .. when the file beside the link is untracked, though a same-named file beside the link's target is tracked" "2" "$HOOK_EXIT"
+}
+
+it_should_allow_rm_after_cd_through_a_symlink_and_dotdot_of_a_tracked_file() {
+  run_hook_in "$repo_a" "cd into-b/.. && rm victim.md"
+  assert_eq "should allow rm after cd through a symlink and .. when the file beside the link is tracked, though a same-named file beside the link's target is untracked" "0" "$HOOK_EXIT"
+}
+
 setup_cross_repos
 
+it_should_block_rm_after_cd_through_a_symlink_and_dotdot_of_an_untracked_file
+it_should_allow_rm_after_cd_through_a_symlink_and_dotdot_of_a_tracked_file
 it_should_block_rm_rf_of_a_tracked_dir_symlink_with_a_trailing_slash
 it_should_allow_rm_of_a_tracked_symlink_without_a_trailing_slash
 it_should_block_rm_through_a_symlink_and_dotdot_of_an_untracked_file

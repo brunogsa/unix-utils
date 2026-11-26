@@ -216,8 +216,9 @@ for seg in split_segments(cmd):
         unparseable = True
         continue
     if exe == 'cd':
+        # The shell's cd folds `sym/..` lexically, unlike rm.
         args = targets_of(rest)
-        nc = os.path.expanduser('~') if not args else resolve(cwd, args[0])
+        nc = os.path.expanduser('~') if not args else os.path.normpath(resolve(cwd, args[0]))
         if os.path.isdir(nc):
             cwd = nc
         continue
