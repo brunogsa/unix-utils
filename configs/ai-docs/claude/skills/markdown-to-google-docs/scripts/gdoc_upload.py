@@ -84,7 +84,10 @@ def cmd_create(docx, name, parent_id=None):
 
 def cmd_update(file_id, docx):
     meta = {"mimeType": GDOC_MIME}
-    url = f"https://www.googleapis.com/upload/drive/v3/files/{file_id}?uploadType=multipart&fields=id,name,mimeType,modifiedTime"
+    url = (
+        f"https://www.googleapis.com/upload/drive/v3/files/{file_id}?uploadType=multipart"
+        "&supportsAllDrives=true&fields=id,name,mimeType,modifiedTime"
+    )
     out = multipart_upload("PATCH", url, meta, docx)
     print(json.dumps(out))
 
@@ -101,7 +104,7 @@ def cmd_export(file_id, out_path):
 
 
 def cmd_delete(file_id):
-    url = f"https://www.googleapis.com/drive/v3/files/{file_id}"
+    url = f"https://www.googleapis.com/drive/v3/files/{file_id}?supportsAllDrives=true"
     body = json.dumps({"trashed": True}).encode("utf-8")
     req = urllib.request.Request(url, data=body, method="PATCH")
     req.add_header("Authorization", f"Bearer {token()}")

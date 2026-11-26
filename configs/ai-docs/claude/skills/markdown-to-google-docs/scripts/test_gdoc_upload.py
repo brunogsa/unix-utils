@@ -48,7 +48,7 @@ class DeleteTest(unittest.TestCase):
         request, _ = run_delete(FILE_ID)
 
         self.assertEqual(request.get_method(), "PATCH")
-        self.assertTrue(request.full_url.endswith(f"/files/{FILE_ID}"))
+        self.assertIn(f"/files/{FILE_ID}?", request.full_url)
         self.assertEqual(json.loads(request.data.decode("utf-8")), {"trashed": True})
         self.assertEqual(request.get_header("Content-type"), "application/json")
 
@@ -56,6 +56,29 @@ class DeleteTest(unittest.TestCase):
         _, output = run_delete(FILE_ID)
 
         self.assertEqual(output, f"trashed {FILE_ID}\n")
+
+
+def run_with_fake_upload(command, *args):
+    """Run a command that uploads, with multipart_upload faked.
+
+    Returns the upload's (method, url, metadata, docx_path).
+    """
+    with mock.patch.object(_module, "multipart_upload", return_value={}) as upload, \
+            contextlib.redirect_stdout(io.StringIO()):
+        command(*args)
+    return upload.call_args.args
+
+
+class SharedDriveFlagTest(unittest.TestCase):
+    def test_update_asks_drive_to_support_shared_drives(self):
+        _, url, _, _ = run_with_fake_upload(_module.cmd_update, FILE_ID, "in.docx")
+
+        self.assertIn("supportsAllDrives=true", url)
+
+    def test_trash_asks_drive_to_support_shared_drives(self):
+        request, _ = run_delete(FILE_ID)
+
+        self.assertIn("supportsAllDrives=true", request.full_url)
 
 
 if __name__ == "__main__":
