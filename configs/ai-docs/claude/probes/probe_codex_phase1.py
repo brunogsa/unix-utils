@@ -412,20 +412,31 @@ TASKLIST_ENTRY_START = re.compile(r"^(?=### )", re.MULTILINE)
 
 
 def get_text_without_entry(text, needle):
-    """The tasklist text minus each `### ` entry naming needle.
+    """The tasklist text minus the probe's own lines.
 
-    An entry runs from its `### ` heading to the next one, so
-    entries other writers added meanwhile are kept.
+    A `### ` entry whose heading names needle goes whole; any
+    other line naming needle goes alone, so a user entry the
+    probe's line sits under, or the file header, is kept.
     """
-    entries = TASKLIST_ENTRY_START.split(text)
-    return "".join(entry for entry in entries if needle not in entry)
+    kept = []
+    for entry in TASKLIST_ENTRY_START.split(text):
+        heading = entry.partition("\n")[0]
+        if heading.startswith("### ") and needle in heading:
+            continue
+        kept.append("".join(
+            line for line in entry.splitlines(keepends=True)
+            if needle not in line))
+    return "".join(kept)
 
 
 def remove_tasklist_entry(needle):
     """Drop the probe's own entry, writing through a rename."""
-    if not TASKLIST.exists() or needle not in TASKLIST.read_text():
+    if not TASKLIST.exists():
         return
-    cleaned = get_text_without_entry(TASKLIST.read_text(), needle)
+    text = TASKLIST.read_text()
+    if needle not in text:
+        return
+    cleaned = get_text_without_entry(text, needle)
     staging = TASKLIST.with_name(f".{TASKLIST.name}.probe-tmp")
     staging.write_text(cleaned)
     os.replace(staging, TASKLIST)
