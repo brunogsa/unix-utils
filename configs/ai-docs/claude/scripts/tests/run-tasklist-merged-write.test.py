@@ -48,3 +48,16 @@ def test_writes_swept_content_when_file_unchanged_since_snapshot(tmp_path):
     assert snapshot.stdout == ORIGINAL
     assert write.returncode == 0
     assert path.read_text() == SWEPT
+
+
+def test_keeps_entry_appended_after_snapshot_verbatim_after_swept_content(tmp_path):
+    path = _tasklist(tmp_path)
+    appended = "4. [Scout] added while the sweeper ran\n"
+
+    _run(tmp_path, "--snapshot", str(path))
+    with path.open("a") as handle:
+        handle.write(appended)
+    write = _run(tmp_path, "--write", str(path), stdin=SWEPT)
+
+    assert write.returncode == 0
+    assert path.read_text() == SWEPT + appended

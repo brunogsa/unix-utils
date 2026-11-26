@@ -46,8 +46,10 @@ def take_snapshot(tasklist):
 
 
 def write_swept(tasklist):
+    snapshot = json.loads(state_file_for(tasklist).read_text())
+    grown_tail = tasklist.read_bytes()[snapshot["length"] :]
     swept = sys.stdin.buffer.read()
-    tasklist.write_bytes(swept)
+    tasklist.write_bytes(swept + grown_tail)
     return 0
 
 
