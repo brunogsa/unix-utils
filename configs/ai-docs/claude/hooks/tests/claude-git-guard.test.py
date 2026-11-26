@@ -176,7 +176,28 @@ def test_blocks_any_other_shape(repo, command):
     assert_blocked(run_hook(command, repo))
 
 
-# Chain middle step: git-hunk line selection inside one hunk
+@pytest.mark.parametrize(
+    "steps",
+    [
+        pytest.param("git add notes.txt && rm notes.txt && git-hunk stage 2a70dfa0 -l 4-11",
+                     id="rm between two staging steps"),
+        pytest.param("git add notes.txt && git reset notes.txt && git-hunk stage 2a70dfa0 -l 4-11",
+                     id="git reset between two staging steps"),
+        pytest.param("git-hunk stage 2a70dfa0 -l 4-11 && git add .", id="whole tree added as the second staging step"),
+        pytest.param("git add notes.txt && git-hunk stage 2a70dfa0 --dry-run",
+                     id="dry run that stages nothing as the second staging step"),
+        pytest.param("git add notes.txt && git -C /b add notes.txt", id="second staging step in another repository"),
+    ],
+)
+def test_blocks_a_chain_whose_staging_steps_include_one_outside_the_allowed_forms(repo, steps):
+    assert_blocked(run_hook(f"{DIFF_CHECK} && {steps} && {COMMIT}", repo))
+
+
+def test_blocks_a_chain_of_several_staging_steps_that_skips_the_leading_index_check(repo):
+    assert_blocked(run_hook(f"git add notes.txt && git-hunk stage 2a70dfa0 -l 4-11 && {COMMIT}", repo))
+
+
+# Chain staging step: git-hunk line selection inside one hunk
 
 
 @pytest.mark.parametrize(
