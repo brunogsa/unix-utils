@@ -286,10 +286,10 @@ def get_expanded_token(token: str, shell_variables: dict, context: ScanContext) 
     """Return the token with its leading shell variable, foreign
     home, $HOME or ~ written out, or None when it opens on a
     shell variable with no known value."""
-    token = expand_shell_variable(token, shell_variables, context.native_home)
-    if token is None:
+    expanded = expand_shell_variable(token, shell_variables, context.native_home)
+    if expanded is None:
         return None
-    token = substitute_home(token, context.native_home, context.foreign_home)
+    token = substitute_home(expanded, context.native_home, context.foreign_home)
     if token.startswith("$HOME"):
         return context.native_home + token[len("$HOME"):]
     if token.startswith("~"):
@@ -319,23 +319,23 @@ def resolve_token(token: str, source_file: Path, shell_variables: dict,
     is not this checker's concern at all (resolves outside
     every covered repo, AC-29 -- reported as nothing, not even
     a pass line)."""
-    token = get_expanded_token(token, shell_variables, context)
-    if token is None:
+    expanded = get_expanded_token(token, shell_variables, context)
+    if expanded is None:
         return None
 
-    if token.startswith("/"):
-        resolved = Path(token).resolve(strict=False)
+    if expanded.startswith("/"):
+        resolved = Path(expanded).resolve(strict=False)
         if not in_scope(resolved, context.repos):
             return None
         return (str(resolved), resolved.exists())
 
-    if "/" in token:
-        return resolve_relative_token(token, source_file, context.repos)
+    if "/" in expanded:
+        return resolve_relative_token(expanded, source_file, context.repos)
 
     # bare basename: looked up in the repo-wide index only.
-    if token in context.basename_index:
+    if expanded in context.basename_index:
         return None
-    return (token, False)
+    return (expanded, False)
 
 
 def scan_source(source_file: Path, severity: str, context: ScanContext, findings):
