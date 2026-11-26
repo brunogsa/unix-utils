@@ -83,3 +83,18 @@ class TestHappyCases:
         ]
         assert sends[1]["at"] - sends[0]["at"] >= KEY_ENTER_WAIT_SECONDS
 
+    def test_returns_pane_text_once_marker_appears(self, fake_tmux):
+        run, calls = fake_tmux
+        still_working = "codex> thinking...\n"
+        finished = f"codex> thinking...\nAnswer ready: {MARKER}\n"
+        result = run([still_working, still_working, finished],
+                     "--poll-interval", "0.05")
+
+        captures = [c["argv"] for c in calls()
+                    if c["argv"][0] == "capture-pane"]
+        assert result.returncode == 0
+        assert result.stdout == finished
+        assert len(captures) == 3
+        assert captures[0] == [
+            "capture-pane", "-p", "-S", "-", "-t", PANE_TARGET]
+
