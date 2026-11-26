@@ -12,11 +12,13 @@ Each comment is a snapshot of one head commit, so a re-run posts another comment
 ## Usage
 
 ```
-/code-review-guide [<pr>] [--metrics <path>] [--intent-dir <dir>]
+/code-review-guide [<pr>] [--metrics <path>] [--intent-dir <dir>] [--risk-tier-file <path>]
 ```
 
 - `<pr>`: a PR number, a URL, or `owner/repo#N`. When absent, use the current branch's open PR: `gh pr view --json number`.
   - Outside a clone of the PR's repo, a bare number cannot name the repo, so pass a URL or `owner/repo#N`.
+
+- `--risk-tier-file <path>`: the risk-tier file to read the tier from, per the paragraph before Step 1.
 
 - `--metrics <path>`: a quality-metrics JSON (`measure-quality-metrics.py` output) or a metrics verdict `.md`.
   - When absent, take the newest `verdict_metrics_*.md` or `verdict_quality-gate_*.md` in CWD, but only if it names the PR's head branch and its mtime is newer than the head commit.
@@ -29,7 +31,13 @@ Seed the tasklist per CLAUDE.md's `[Reminder]` category with one entry per step 
 
 Each Bash call starts a fresh shell, so variables never carry over. Step 1 prints the values later steps need; from Step 2 on, write them as literals into every command and subagent prompt. A `<name>` below stands for that printed value.
 
-The risk tier the guide shows comes from the `review-risk` skill, the one tier source. Read the stored tier of the stamped commit and show it under its PT-BR label (Baixo, Médio or Alto); never re-rate. A missing stored tier, or a branch with no stamped commit, shows Alto and says why.
+The risk tier the guide shows comes from the `review-risk` skill, the one tier source, through the `--risk-tier-file` path.
+
+Run `check` with the guide's own SHA and the trimmed concern text. The guide's own SHA is the head SHA this run reviews, never the PR body's `Reviewed commit:` line.
+
+Show the printed tier under its PT-BR label (Baixo, Médio or Alto), and re-rate and store it only when `check` fails, as `review-risk` says. A re-rating that fails or returns nothing for 30 minutes shows Alto and says why.
+
+When no defect-hunting leg finished in any run, the guide still posts the stamped commit and this tier. With no stamped commit it says no commit is reviewed and lists every commit as unreviewed.
 
 ## Step 1 · Resolve the snapshot
 
@@ -118,7 +126,7 @@ Its prompt names these, all by absolute path or literal value:
 
   - Why: a reader of the guide must see which commits no review has covered.
 
-- the stored tier and the trimmed concern text or "no concern text", for the read list built per [`references/read-list.md`](references/read-list.md); read it now;
+- the tier from the `--risk-tier-file` check above and the trimmed concern text or "no concern text", for the read list built per [`references/read-list.md`](references/read-list.md); read it now;
 
 - `<work_dir>/stack.md`, or "not stacked";
 

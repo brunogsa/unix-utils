@@ -6,8 +6,8 @@ The block lives only in the posted guide comment. Neither the local verdict file
 
 ## Inputs
 
-- The tier is the stored one the `review-risk` skill defines, never a re-rating.
-  - A missing stored tier, or no stamped commit, counts as High, as `review-risk` says.
+- The tier is the one `SKILL.md` resolved through the risk-tier file, per the `review-risk` skill.
+  - A failed re-rating counts as High, as `review-risk` says.
 
 - The concern text is the text `review-risk` defines, trimmed as it says.
   - Empty or whitespace-only text counts as no concern text.
