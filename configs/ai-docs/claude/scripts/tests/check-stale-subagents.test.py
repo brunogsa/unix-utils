@@ -210,6 +210,33 @@ class StuckDetectionTest(StaleSubagentsTest):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("", result.stdout)
 
+    def test_should_not_parse_a_finished_subagent_s_meta_again_on_a_later_hook_call_of_the_same_session(self):
+        self.write_agent("a6ae823f37d5e003e", started_min_ago=31, last_write_min_ago=30)
+        self.write_agent("a885c47c7ef41f2b1", started_min_ago=30, last_write_min_ago=2, is_finished=True,
+                         parent_agent_id="a6ae823f37d5e003e")
+        first = self.run_hook(self.tool_payload())
+        meta_path = self.subagents_dir / "agent-a885c47c7ef41f2b1.meta.json"
+        meta_mtime = meta_path.stat().st_mtime
+        meta_path.write_text("not json")
+        os.utime(meta_path, (meta_mtime, meta_mtime))
+
+        second = self.run_hook(self.prompt_payload())
+
+        self.assertEqual("", first.stdout)
+        self.assertEqual(0, second.returncode, second.stderr)
+        self.assertEqual("", second.stdout)
+
+    def test_should_report_a_finished_subagent_again_once_a_resume_rewrites_its_meta_without_the_finished_flag(self):
+        self.write_agent("a1360fa303a2688db", started_min_ago=90, last_write_min_ago=40, is_finished=True)
+        first = self.run_hook(self.tool_payload())
+
+        self.write_agent("a1360fa303a2688db", started_min_ago=90, last_write_min_ago=40,
+                         meta_written_min_ago=3)
+        second = self.run_hook(self.prompt_payload())
+
+        self.assertEqual("", first.stdout)
+        self.assertIn("a1360fa303a2688db", second.stdout)
+
     def test_should_ignore_a_subagent_the_user_interrupted_even_though_it_never_got_marked_finished(self):
         self.write_agent("a056ca614d316507a", started_min_ago=60, last_write_min_ago=22, is_killed=True)
 

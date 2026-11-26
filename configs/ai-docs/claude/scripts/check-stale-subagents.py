@@ -49,6 +49,7 @@ FIRST_LINES_SCANNED = 20
 NOW_VARIABLE = "STALE_SUBAGENTS_NOW"
 STATE_DIR_VARIABLE = "STALE_SUBAGENTS_STATE_DIR"
 POLL_SECONDS_VARIABLE = "STALE_SUBAGENTS_POLL_SECONDS"
+FINISHED_CACHE_FILE = "finished-metas.json"
 
 
 class Agent(NamedTuple):
@@ -95,15 +96,61 @@ def read_meta(meta_path):
     return meta if isinstance(meta, dict) else None
 
 
-def read_agents(subagents_dir):
-    """Every subagent with a readable meta and transcript."""
+def load_finished(state_dir):
+    """{agent_id: [meta mtime in ns, parentAgentId]} for the
+    agents a past call found finished."""
+    try:
+        cached = json.loads((state_dir / FINISHED_CACHE_FILE).read_text())
+    except (OSError, ValueError):
+        return {}
+    return cached if isinstance(cached, dict) else {}
+
+
+def save_finished(state_dir, finished):
+    staging = state_dir / f"{FINISHED_CACHE_FILE}.tmp"
+    try:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        staging.write_text(json.dumps(finished))
+        os.replace(staging, state_dir / FINISHED_CACHE_FILE)
+    except OSError:
+        pass
+
+
+def meta_or_cached(meta_path, meta_mtime, entry):
+    """The agent's meta: the cached finished stub while the
+    meta file is unchanged, else the parsed file."""
+    if isinstance(entry, list) and len(entry) == 2 and entry[0] == meta_mtime:
+        return {"finished": True, "parentAgentId": entry[1]}
+    return read_meta(meta_path)
+
+
+def read_agents(subagents_dir, state_dir=None):
+    """Every subagent with a readable meta and transcript.
+
+    A finished agent's meta is parsed once per session: the
+    cache keeps its parent id for as long as the meta file's
+    mtime is unchanged, since a SendMessage resume rewrites
+    meta.json and so drops the agent from the cache."""
+    cached = {} if state_dir is None else load_finished(state_dir)
+    finished = {}
     agents = {}
     for meta_path in subagents_dir.glob("agent-*.meta.json"):
         agent_id = meta_path.name[len("agent-"):-len(".meta.json")]
         transcript = subagents_dir / f"agent-{agent_id}.jsonl"
-        meta = read_meta(meta_path)
-        if meta is not None and transcript.is_file():
-            agents[agent_id] = Agent(agent_id, meta, meta_path, transcript)
+        if not transcript.is_file():
+            continue
+        try:
+            meta_mtime = meta_path.stat().st_mtime_ns
+        except OSError:
+            continue
+        meta = meta_or_cached(meta_path, meta_mtime, cached.get(agent_id))
+        if meta is None:
+            continue
+        if meta.get("finished"):
+            finished[agent_id] = [meta_mtime, meta.get("parentAgentId")]
+        agents[agent_id] = Agent(agent_id, meta, meta_path, transcript)
+    if state_dir is not None and finished != cached:
+        save_finished(state_dir, finished)
     return agents
 
 
@@ -188,13 +235,13 @@ def latest_write(agent_id, agents, children):
     return datetime.fromtimestamp(newest, timezone.utc)
 
 
-def live_agents(subagents_dir, process_start):
+def live_agents(subagents_dir, process_start, state_dir=None):
     """Unfinished, uninterrupted agents with their newest write.
 
     An agent silent since before this Claude Code process
     started is an orphan: its process exited and killed it
     without marking it finished or interrupted."""
-    agents = read_agents(subagents_dir) if subagents_dir.is_dir() else {}
+    agents = read_agents(subagents_dir, state_dir) if subagents_dir.is_dir() else {}
     children = children_by_parent(agents)
     live = []
     for agent in agents.values():
@@ -352,7 +399,8 @@ def arm_lines(live, session, now):
 
 
 def prompt_output(session, now):
-    live = live_agents(session.subagents_dir, process_start(session.state_dir))
+    live = live_agents(session.subagents_dir, process_start(session.state_dir),
+                       session.state_dir)
     breaches = find_breaches(live, now)
     lines = report_lines(breaches)
     if session.state_dir is not None:
@@ -364,7 +412,8 @@ def prompt_output(session, now):
 def tool_output(session, now):
     if session.state_dir is None:
         return None
-    live = live_agents(session.subagents_dir, process_start(session.state_dir))
+    live = live_agents(session.subagents_dir, process_start(session.state_dir),
+                       session.state_dir)
     fresh = unreported(session.state_dir, find_breaches(live, now))
     mark_reported(session.state_dir, shown_breaches(fresh))
     lines = report_lines(fresh) + arm_lines(live, session, now)
@@ -423,7 +472,8 @@ def run_session_start():
 
 
 def watch_report(session):
-    live = live_agents(session.subagents_dir, process_start(session.state_dir))
+    live = live_agents(session.subagents_dir, process_start(session.state_dir),
+                       session.state_dir)
     fresh = unreported(session.state_dir, find_breaches(live, current_time()))
     if fresh:
         mark_reported(session.state_dir, shown_breaches(fresh))
