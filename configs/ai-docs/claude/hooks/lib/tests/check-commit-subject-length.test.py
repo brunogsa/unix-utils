@@ -645,6 +645,11 @@ class TestAttributionByVendor:
 
         assert (result.returncode, result.stdout) == (0, "")
 
+    def test_should_withhold_the_verdict_for_the_anthropic_trailer_on_a_codex_commit(self):
+        result = _run_attribution_check(ATTRIBUTED_COMMIT, vendor="codex")
+
+        assert (result.returncode, result.stdout) == (0, "")
+
 
 
 class TestAttributionAcrossSeveralCommits:
