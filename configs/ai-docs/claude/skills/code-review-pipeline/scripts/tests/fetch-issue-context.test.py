@@ -658,6 +658,14 @@ def test_intent_step_counts_a_linked_ref_that_a_tracker_answers_not_found_for_as
     assert _logged_keys(tmp_path, "jira-called.log") == ["PAY-99"]
 
 
+def test_intent_step_answers_not_found_for_a_key_whose_number_reads_like_an_http_status_instead_of_retrying_it(tmp_path):
+    env = _make_intent_stubs(tmp_path, {}, errors={"ABC-503": "Issue ABC-503 not found"})
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-503"]]))
+    assert result.returncode == 0, result.stderr
+    assert "ABC-503" in (intent_dir / BROKEN_REFS).read_text(encoding="utf-8")
+    assert _logged_keys(tmp_path, "linear-called.log") == ["ABC-503"]
+
+
 def test_intent_step_exits_three_naming_the_missing_jira_token_instead_of_calling_a_jira_ref_not_found(tmp_path):
     env = _make_intent_stubs(tmp_path, {})
     env.pop("JIRA_API_TOKEN")
