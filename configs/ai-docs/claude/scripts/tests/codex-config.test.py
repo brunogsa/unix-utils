@@ -21,3 +21,14 @@ def test_should_compact_the_main_session_at_200000_tokens():
 
     assert config["model_auto_compact_token_limit"] == 200000
 
+
+def test_should_show_model_effort_context_weekly_usage_and_thread_cost_with_no_5h_item():
+    status_line = load_config()["tui"]["status_line"]
+
+    assert status_line == [
+        "model-with-reasoning",
+        "context-used",
+        "weekly-limit",
+        "estimated-thread-cost",
+    ]
+
