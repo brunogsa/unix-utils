@@ -211,7 +211,23 @@ Rules the schema depends on:
 - The unplanned-tests finding is one per run, listing every unplanned test, at fixed severity `[Nit]`.
   - Its title is exactly `Unplanned tests added by the branch`, which `get-test-sdd-dispatch-list.py` matches to keep it away from `tdd-coder`.
   - The gate is the `Gate: <name>` trailer value the script returns, and `gate unknown` when it has none.
-  - Zero unplanned tests → write no such finding.
+  - Zero unplanned tests → write no such finding and no learning record.
+  - For each unplanned test it lists, also pipe one JSON record on stdin to `~/.claude/scripts/append-learning-record.py`.
+
+  - The record is this object:
+
+    `{"kind":"unplanned_test","finding_id":"unplanned-test:<path>::<title>","catch_position":"unplanned-test","test_path":"<path>","test_title":"<title>","target_phases":["to-spec","to-plan"],"written_by":"test-sdd","captured_at":"<ISO time>","session_id":"<id>"}`
+
+  - `<path>` carries no `:line`, so a test that moves within its file keeps one `finding_id`.
+
+  - `implement` writing the same path and title yields the same `finding_id`, so the later batch learning run counts it once.
+
+  - The record has no severity and no developer note.
+
+  - The batch learning run reads each unplanned test from the store record alone, never from the verdict file, and queues one learning aimed at the to-spec and to-plan phases.
+
+  - A failed append (exit 1 or 2) is reported in the run's printed summary; the run keeps going and the verdict is still written.
+
   - `[Done]` on it means the developer reviewed the tests, not that anything was fixed.
 
 - Findings are numbered from `1`, sequentially, with the number in the heading.
