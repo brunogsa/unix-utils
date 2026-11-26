@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+# run-harness-folder-rename.py - move the harness folder to
+# its agent-neutral name and re-link ~/.claude to it.
+#
+# Usage:
+#   run-harness-folder-rename.py [--install-cmd CMD]
+#
+# stdin: none.
+# stdout: progress lines; stderr: why the run stopped.
+# exit: 0 renamed and installed, 1 stopped or install failed,
+#   2 usage error.
+import argparse
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+
+# Built from parts so this file never matches its own sweep.
+OLD_FOLDER = "configs/ai-docs/" + "claude"
+NEW_FOLDER = "configs/ai-docs/agents-cli"
+OLD_INSTRUCTIONS = f"{OLD_FOLDER}/CLAUDE.md"
+NEW_INSTRUCTIONS = f"{NEW_FOLDER}/AGENTS.md"
+
+
+def run_git(*args, check=True):
+    return subprocess.run(
+        ["git", *args], cwd=REPO_ROOT, capture_output=True,
+        text=True, check=check,
+    )
+
+
+def move_harness_folder():
+    run_git("mv", OLD_FOLDER, NEW_FOLDER)
+    run_git("mv", f"{NEW_FOLDER}/CLAUDE.md", NEW_INSTRUCTIONS)
+
+
+def run_install(install_cmd):
+    return subprocess.run(
+        shlex.split(install_cmd), cwd=REPO_ROOT
+    ).returncode
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--install-cmd", default="./install.sh",
+        help="command that re-links ~/.claude (default ./install.sh)",
+    )
+    args = parser.parse_args(argv)
+
+    move_harness_folder()
+    if run_install(args.install_cmd) != 0:
+        print("Install command failed.", file=sys.stderr)
+        return 1
+    print(f"Renamed {OLD_FOLDER} to {NEW_FOLDER} and re-linked.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

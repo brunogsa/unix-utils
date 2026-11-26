@@ -1,0 +1,105 @@
+"""Blackbox CLI tests for run-harness-folder-rename.py.
+
+Every run happens on a throwaway git repo built under tmp_path,
+with a temp HOME. The script under test is copied into that repo
+at its real relative path, because it finds the repo root from
+its own file location. The install command is a stub written
+by the test, so no test runs the real ./install.sh, touches
+the live ~/.claude, or reads the live process list.
+
+The old harness folder name is built from two parts so the
+script's own reference sweep never rewrites this file.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT_SOURCE = Path(__file__).parent.parent / "run-harness-folder-rename.py"
+OLD_FOLDER = "configs/ai-docs/" + "claude"
+NEW_FOLDER = "configs/ai-docs/agents-cli"
+SCRIPT_RELATIVE = f"{OLD_FOLDER}/scripts/run-harness-folder-rename.py"
+
+STUB_INSTALL = """#!/bin/sh
+mkdir -p "$HOME/.claude"
+ln -sfn "$PWD/configs/ai-docs/agents-cli/AGENTS.md" "$HOME/.claude/CLAUDE.md"
+"""
+
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "Test Author",
+    "GIT_AUTHOR_EMAIL": "author@example.com",
+    "GIT_COMMITTER_NAME": "Test Author",
+    "GIT_COMMITTER_EMAIL": "author@example.com",
+}
+
+
+def _git(repo, *args):
+    return subprocess.run(
+        ["git", *args], cwd=repo, capture_output=True, text=True,
+        env={**os.environ, **GIT_ENV},
+    )
+
+
+def _write(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+
+def _make_repo(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _write(repo / OLD_FOLDER / "CLAUDE.md", "# Global instructions\n")
+    _write(repo / OLD_FOLDER / "settings.json",
+           f'{{"hook": "$HOME/unix-utils/{OLD_FOLDER}/hooks/guard.py"}}\n')
+    _write(repo / "install.sh", f"# link ~/.claude/CLAUDE.md to {OLD_FOLDER}/CLAUDE.md\n")
+    _write(repo / "run-tests.py", f"ROOT = '{OLD_FOLDER}/scripts/tests'\n")
+    _write(repo / ".gitignore", f"{OLD_FOLDER}/scratch/\n")
+    _write(repo / "README.md", f"See {OLD_FOLDER}/CLAUDE.md and {OLD_FOLDER}/skills.\n")
+    _write(repo / "docs" / "notes.md", f"Harness lives in {OLD_FOLDER}.\n")
+    (repo / SCRIPT_RELATIVE).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(SCRIPT_SOURCE, repo / SCRIPT_RELATIVE)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "fixture")
+    return repo
+
+
+def _make_stub(tmp_path):
+    stub = tmp_path / "stub-install.sh"
+    stub.write_text(STUB_INSTALL, encoding="utf-8")
+    stub.chmod(0o755)
+    return stub
+
+
+def _run(repo, tmp_path):
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    result = subprocess.run(
+        [sys.executable, str(repo / SCRIPT_RELATIVE),
+         "--install-cmd", str(_make_stub(tmp_path))],
+        cwd=repo, capture_output=True, text=True,
+        env={**os.environ, **GIT_ENV, "HOME": str(home)},
+    )
+    return result, home
+
+
+class TestRenameMovesHarnessFolder:
+    def test_should_move_the_harness_folder_and_its_claude_md_to_agents_cli_and_agents_md(self, tmp_path):
+        repo = _make_repo(tmp_path)
+
+        result, home = _run(repo, tmp_path)
+
+        assert result.returncode == 0, result.stderr
+        assert not (repo / OLD_FOLDER / "CLAUDE.md").exists()
+        assert (repo / NEW_FOLDER / "AGENTS.md").read_text() == "# Global instructions\n"
+        assert not (repo / NEW_FOLDER / "CLAUDE.md").exists()
+        assert (repo / NEW_FOLDER / "settings.json").is_file()
+        moved = _git(repo, "status", "--porcelain").stdout
+        assert f"{NEW_FOLDER}/AGENTS.md" in moved
+        link = home / ".claude" / "CLAUDE.md"
+        assert link.resolve() == (repo / NEW_FOLDER / "AGENTS.md").resolve()
