@@ -144,6 +144,14 @@ ${HARD_WRAPPED_PROSE}EOF"
   assert_contains "should name the hard-wrap finding on stderr after the heredoc writes x.md" "hard-wrap" "$AFTER_STDERR"
 }
 
+# why: a parallel session's write lands in the same report,
+# and the shared fix line alone would send the model to edit it.
+it_should_warn_that_a_flagged_file_this_command_never_wrote_may_be_another_sessions() {
+  new_fixture
+  run_command_with_hooks "$repo_dir" "cp $scratch_dir/a.md docs/x.md"
+  assert_contains "should tell the model to leave a flagged file it never wrote to its owner" "A flagged file this command never wrote may be another session's: leave it to its owner, do not edit it." "$AFTER_STDERR"
+}
+
 it_should_mark_every_bash_call_before_it_runs() {
   local commands
   commands=$(jq -r '.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[].command' "$SETTINGS")
@@ -183,6 +191,7 @@ it_should_run_the_after_check_once_every_bash_call_fails() {
 it_should_report_a_markdown_file_copied_into_a_directory_the_same_command_created
 it_should_report_a_markdown_file_moved_in_inside_a_directory_the_same_command_created
 it_should_report_a_markdown_file_written_from_a_heredoc
+it_should_warn_that_a_flagged_file_this_command_never_wrote_may_be_another_sessions
 it_should_mark_every_bash_call_before_it_runs
 it_should_run_the_after_check_once_every_bash_call_succeeds
 it_should_report_a_markdown_file_written_by_a_command_that_then_exits_non_zero

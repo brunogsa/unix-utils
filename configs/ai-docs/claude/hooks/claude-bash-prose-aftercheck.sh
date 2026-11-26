@@ -51,6 +51,10 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROSE_HOOK="$script_dir/claude-prose-format-posttool-hook.sh"
 MARKER_DIR="${TMPDIR:-/tmp}/claude-bash-prose-aftercheck"
 
+# why: the prose hook's own fix line says to re-issue the
+# Write/Edit, which must not reach another session's file.
+NOT_OUR_FILE_LINE="A flagged file this command never wrote may be another session's: leave it to its owner, do not edit it."
+
 # CHANGED_SINCE_MARKER_PY reads git's NUL-separated paths and
 # prints, NUL-separated and absolute, those whose mtime or
 # ctime is newer than the marker's. A listed path that no
@@ -99,4 +103,7 @@ done < <(git ls-files -m -o --exclude-standard -z -- ':/' 2>/dev/null \
   | python3 -c "$CHANGED_SINCE_MARKER_PY" "$marker" 2>/dev/null)
 
 rm -f "$marker"
+if [ "$status" -ne 0 ]; then
+  printf '%s\n' "$NOT_OUR_FILE_LINE" >&2
+fi
 exit "$status"
