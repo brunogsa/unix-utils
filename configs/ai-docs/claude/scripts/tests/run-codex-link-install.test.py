@@ -67,3 +67,18 @@ def test_should_change_nothing_on_a_second_run(home, repo):
     assert link_state(home) == before
     assert {p: Path(p).lstat().st_mtime_ns for p in before} == mtimes
     assert list((home / ".codex").glob("*.bak-*")) == []
+
+
+def test_should_replace_a_codex_side_regular_file_with_the_link_again_after_backing_it_up(home, repo):
+    codex_folder = home / ".codex"
+    codex_folder.mkdir()
+    (codex_folder / "AGENTS.md").write_text("hand-edited instructions\n")
+
+    result = run_install(home, repo)
+
+    assert result.returncode == 0, result.stderr
+    assert (codex_folder / "AGENTS.md").readlink() == repo / INSTRUCTIONS_SOURCE
+    backups = list(codex_folder.glob("AGENTS.md.bak-*"))
+    assert len(backups) == 1
+    assert backups[0].read_text() == "hand-edited instructions\n"
+    assert str(backups[0]) in result.stdout
