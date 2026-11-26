@@ -20,7 +20,12 @@ What this does:
      Pandoc then finds the files from any working directory.
   3. Width-constrain every image.
      Wide diagrams would otherwise overflow the page.
-  4. Run pandoc to emit a .docx with all images embedded.
+  4. Run pandoc to emit a .docx with all images embedded,
+     styled by the bundled reference doc and Lua filters
+     unless a flag replaces them.
+  5. Count the media parts in the .docx against the image
+     refs, and exit non-zero when the two differ, since a
+     missing part means the Google Doc would lose an image.
 
 Usage:
   render_and_build.py <input.md>
