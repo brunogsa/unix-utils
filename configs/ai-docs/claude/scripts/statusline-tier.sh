@@ -1242,12 +1242,17 @@ Usage:
   statusline-tier.sh filter     Post-process ccstatusline's RENDERED output
                                  on stdin: round percents, trim edge
                                  padding, and keep only the second row this
-                                 account's tier can populate.
+                                 account's tier can populate. With the
+                                 statusline JSON in STATUSLINE_PAYLOAD, it
+                                 also shows "5h n/a" when that JSON has a
+                                 weekly rate limit but no five-hour one
+                                 (Ultra), where ccstatusline would render
+                                 a fake 0% from the null 5h bucket.
 
 Examples:
   statusline-tier.sh tier
   echo '{"cost":{"total_duration_ms":7500000}}' | statusline-tier.sh duration
-  ccburn collect | ccstatusline | statusline-tier.sh filter
+  ccstatusline <<<"$p" | STATUSLINE_PAYLOAD="$p" statusline-tier.sh filter
 EOF
 }
 

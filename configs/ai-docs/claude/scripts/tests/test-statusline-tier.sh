@@ -1241,6 +1241,55 @@ JSON
 
 it_should_omit_the_pacing_row_for_an_enterprise_account
 
+it_should_show_5h_not_applicable_through_the_statusline_command_for_an_account_with_no_five_hour_limit() {
+  if [ -z "$REAL_CCSTATUSLINE_DIR" ]; then
+    pass_count=$((pass_count + 1))
+    printf 'ok - StatusLineRealRender > ultra > should show 5h n/a through the statusline command for an account with no five-hour limit # SKIP ccstatusline is not installed (run install.sh)\n'
+    return
+  fi
+
+  local sandbox bin_dir resets_7d payload line2
+  sandbox="$(fresh_sandbox)"
+  bin_dir="$sandbox/bin"
+  mkdir -p "$bin_dir" "$sandbox/.claude/scripts" "$sandbox/.config/ccstatusline"
+  ln -s "$SCRIPT_UNDER_TEST" "$sandbox/.claude/scripts/statusline-tier.sh"
+  cp "$CCSTATUSLINE_CONFIG_SRC" "$sandbox/.config/ccstatusline/settings.json"
+  printf '{"subscriptionType":"max"}' >"$sandbox/.claude/.credentials.json"
+  printf '{"advisorModel":"opus"}' >"$sandbox/.claude/settings.json"
+  write_fake_ccburn "$bin_dir"
+  write_fake_security "$bin_dir" "20260730082118Z" \
+    '{"claudeAiOauth":{"subscriptionType":"max"}}'
+
+  # An Ultra account's payload: the weekly window only, with
+  # no five_hour key at all, which ccstatusline renders as a
+  # fake "5h 0%" with a block-timer countdown.
+  resets_7d=$(($(date +%s) + 6 * 86400))
+  payload=$(printf '{"model":{"display_name":"Opus 5.5"},"rate_limits":{"seven_day":{"used_percentage":34,"resets_at":%s}}}' "$resets_7d")
+
+  line2=$(
+    printf '%s' "$payload" | HOME="$sandbox" \
+      PATH="$bin_dir:$REAL_CCSTATUSLINE_DIR:/usr/bin:/bin:/opt/homebrew/bin" \
+      bash -c "$(configured_statusline_command)" \
+      | sed -n '2p' \
+      | sed -E 's/\x1b\[[0-9;]*m//g' \
+      | sed $'s/\xc2\xa0/ /g'
+  )
+
+  # Only the "5h n/a · 7d 34%" prefix is pinned: the bar and
+  # the weekly timer after it move with the clock.
+  local prefix_rendered=no
+  case "$line2" in
+    "5h n/a · 7d 34% "*) prefix_rendered=yes ;;
+  esac
+  assert_eq \
+    "StatusLineRealRender > ultra > should show 5h n/a through the statusline command for an account with no five-hour limit" \
+    "yes" "$prefix_rendered"
+  printf '# ultra render line 2: %s\n' "$line2" >&2
+  rm -rf "$sandbox"
+}
+
+it_should_show_5h_not_applicable_through_the_statusline_command_for_an_account_with_no_five_hour_limit
+
 # A real-binary proof for AC-11/AC-12 (driving the actual
 # installed npm ccstatusline, not the fake) was attempted
 # here and dropped.
