@@ -464,6 +464,19 @@ def test_should_not_count_a_timeout_under_no_go_headroom_as_the_tool_failing():
     assert len(timeouts_seen) == 3
 
 
+def test_should_still_retry_after_a_headroom_wait_that_reports_zero_seconds_waited():
+    verdicts = iter([False, True, True])
+    timeouts_seen = []
+    policy = TimeoutPolicy(
+        headroom_is_go=lambda: next(verdicts), wait_for_headroom=waiter_recording([], seconds_waited=0)
+    )
+
+    result = policy.run(timing_out_then([None, None, MEASURED_COMPLEXITY], timeouts_seen))
+
+    assert result == MEASURED_COMPLEXITY
+    assert len(timeouts_seen) == 3
+
+
 def test_should_send_the_headroom_verdict_line_to_stderr_and_keep_stdout_clean(tmp_path, monkeypatch, capfd):
     stub_headroom_script(tmp_path, monkeypatch, "echo 'HEADROOM=UNKNOWN reason=\"psutil missing\"'; exit 2")
 
