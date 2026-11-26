@@ -319,7 +319,7 @@ class CodexApplyPatchTestCase(DashGuardTestCase):
         reason = self.assert_denied(codex_patch_call(
             f"*** Update File: {self.tmp / 'a.md'}\n@@\n context line\n-Ready\n+Ready {EM} done"
         ))
-        self.assertIn("1", reason)
+        self.assertIn("Found 1 new em/en dash ", reason)
 
     def test_should_deny_an_apply_patch_that_adds_a_file_holding_an_en_dash(self):
         self.assert_denied(codex_patch_call(
