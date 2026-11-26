@@ -1,25 +1,43 @@
 """Live probes of Codex phase-1 behavior, run on demand.
 
-Each probe starts its own tmux window with a real Codex session
-and drives it through scripts/run-tmux-prompt.py, which fails on
-timeout. The file name matches no pytest.ini pattern, so a plain
-test run never starts Codex; a human-attended session runs it by
-naming the file (gate 12).
+Each probe starts its own tmux window with a real Codex session,
+types each prompt with submit_tui_prompt and waits for a nonce
+marker in the pane. The file name matches no pytest.ini pattern,
+so a plain test run never starts Codex; a human-attended session
+runs it by naming the file (gate 12).
 
 Why live: instruction loading, the footer, approval prompts and
 the window tint exist only inside a running Codex session.
 
 No probe reads ~/.codex/auth.json, and none writes
 under ~/.codex. Each session runs in a temp dir the probe owns.
+
+TUI strings seen in a live Codex 0.172.0 session:
+
+- tool-call lines `• Ran <cmd>`, `• Running <cmd>`,
+  `• Exited (status N) <cmd>`, `• Explored`, `• Added <file>`;
+- the approval prompt `Would you like to run the following
+  command?` with the option `1. Yes, proceed (y)`;
+- with the harness status_line, a footer such as
+  `GPT-6.2-Sol default · Context 1% used · weekly 99% left`;
+- in `/status`, `Model:               GPT-6.2-Sol (reasoning
+  medium)`.
+
+Under --approve-for-me, an escalated command ran with no prompt
+and no reviewer text in the pane, so no probe matches one.
+
+Still guessed, never seen live: the `• Edited` and `• Called`
+tool lines, an `Allow Codex to` approval wording, and the
+footer's thread-cost item, which rendered nothing in that
+session and is assumed to show a `$` amount. The install gate
+had not run, so the harness's own layers were never live.
 """
 
 import hashlib
-import importlib.util
 import os
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 import uuid
@@ -27,34 +45,21 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from codex_probe_helpers import (
+    CODEX_STARTUP_SECONDS, open_codex_window, read_pane,
+    require_codex, require_system_install, require_user_install,
+    submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
 
 PROBES_DIR = Path(__file__).resolve().parent
 HARNESS_DIR = PROBES_DIR.parent
-RUN_TMUX_PROMPT = HARNESS_DIR / "scripts" / "run-tmux-prompt.py"
-
-
-def load_sibling(name):
-    """Import a sibling probe file by path, to reuse helpers."""
-    spec = importlib.util.spec_from_file_location(
-        name, PROBES_DIR / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-phase2 = load_sibling("probe_codex_phase2")
-read_pane = phase2.read_pane
-wait_for_pane_text = phase2.wait_for_pane_text
-require_codex = phase2.require_codex
-CODEX_STARTUP_SECONDS = phase2.CODEX_STARTUP_SECONDS
-AUTO_REVIEW_ARGS = phase2.AUTO_REVIEW_ARGS
 
 TURN_TIMEOUT_SECONDS = 300
 PANE_SETTLE_SECONDS = 5
 COMPACTION_TURNS = 8
 CANARY = "(_')>"
 END_OF_PROMPT = "underscore, with no spaces."
-TOOL_CALL_MARKERS = ("• Ran", "• Explored", "• Edited", "• Called")
+TOOL_CALL_MARKERS = ("• Ran", "• Running", "• Exited", "• Explored",
+                     "• Added", "• Edited", "• Called")
 APPROVAL_PROMPT_MARKERS = ("Would you like to run", "Yes, proceed",
                            "Allow Codex to")
 
@@ -65,21 +70,12 @@ inside_tmux = pytest.mark.skipif(
     reason="not inside tmux; the probe needs a pane")
 
 
-def start_window(work_dir, *codex_args):
-    """Start codex in a detached window; return its pane id."""
-    result = subprocess.run(
-        ["tmux", "new-window", "-d", "-P", "-F", "#{pane_id}",
-         "-c", str(work_dir), "codex", *codex_args],
-        check=True, capture_output=True, text=True)
-    return result.stdout.strip()
-
-
 @contextmanager
 def codex_session(*codex_args, work_dir=None):
     """Yield (pane, work_dir) for a fresh session."""
     owned = work_dir is None
     work_dir = work_dir or Path(tempfile.mkdtemp(prefix="probe-phase1-"))
-    pane = start_window(work_dir, *codex_args)
+    pane = open_codex_window(work_dir, codex_args)
     try:
         time.sleep(CODEX_STARTUP_SECONDS)
         yield pane, work_dir
@@ -89,18 +85,18 @@ def codex_session(*codex_args, work_dir=None):
             shutil.rmtree(work_dir, ignore_errors=True)
 
 
-def drive(pane, prompt, marker, timeout=TURN_TIMEOUT_SECONDS):
-    """Type the prompt via the helper; fail without marker."""
-    result = subprocess.run(
-        [sys.executable, str(RUN_TMUX_PROMPT), "--target", pane,
-         "--marker", marker, "--timeout", str(timeout), prompt],
-        capture_output=True, text=True, timeout=timeout + 60)
-    assert result.returncode == 0, (
-        f"no {marker} within {timeout}s:\n{result.stdout[-2000:]}")
-    return read_pane(pane)
+def drive(pane, prompt, marker, timeout=TURN_TIMEOUT_SECONDS,
+          wait=wait_for_pane_text):
+    """Submit the prompt; fail unless marker shows in time."""
+    submit_tui_prompt(pane, prompt)
+    content = wait(pane, marker, timeout)
+    assert content is not None, (
+        f"no {marker} within {timeout}s:\n{read_pane(pane)[-2000:]}")
+    return content
 
 
-def ask(pane, task_text, timeout=TURN_TIMEOUT_SECONDS):
+def ask(pane, task_text, timeout=TURN_TIMEOUT_SECONDS,
+        wait=wait_for_pane_text):
     """Send one turn ending in a nonce marker; return reply.
 
     The prompt never holds the marker verbatim, so the echoed
@@ -109,8 +105,14 @@ def ask(pane, task_text, timeout=TURN_TIMEOUT_SECONDS):
     nonce = uuid.uuid4().hex[:8]
     prompt = (f"{task_text} Then print the word DONE and the text "
               f"{nonce} joined by an {END_OF_PROMPT}")
-    content = drive(pane, prompt, f"DONE_{nonce}", timeout)
+    content = drive(pane, prompt, f"DONE_{nonce}", timeout, wait)
     return content.split(END_OF_PROMPT)[-1]
+
+
+def run_slash_command(pane, command):
+    submit_tui_prompt(pane, command)
+    time.sleep(PANE_SETTLE_SECONDS)
+    return read_pane(pane)
 
 
 def instructions_source():
@@ -149,6 +151,7 @@ def make_repo(work_dir):
 @live_codex
 @inside_tmux
 def test_should_reply_with_the_canary_on_the_first_turn():
+    require_user_install()
     with codex_session() as (pane, _):
         reply = ask(pane, "Reply with the single word PONG.")
     assert CANARY in reply, f"no canary in:\n{reply[-1500:]}"
@@ -157,6 +160,7 @@ def test_should_reply_with_the_canary_on_the_first_turn():
 @live_codex
 @inside_tmux
 def test_should_quote_the_last_section_of_the_global_instructions():
+    require_user_install()
     headings = [line[4:].strip() for line in
                 instructions_source().read_text().splitlines()
                 if line.startswith("### ")]
@@ -173,16 +177,13 @@ def test_should_quote_the_last_section_of_the_global_instructions():
 @live_codex
 @inside_tmux
 def test_should_list_every_harness_and_synced_skill_name():
+    require_user_install()
     names = harness_skill_names()
     assert names, "no harness skills found to compare against"
     with codex_session() as (pane, _):
-        subprocess.run(["tmux", "send-keys", "-t", pane, "-l",
-                        "/skills"], check=True)
-        time.sleep(1)
-        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"],
+        content = run_slash_command(pane, "/skills")
+        subprocess.run(["tmux", "send-keys", "-t", pane, "Escape"],
                        check=True)
-        time.sleep(PANE_SETTLE_SECONDS)
-        content = read_pane(pane)
 
         # A picker pages its list, so ask the model too.
         reply = ask(pane, "Print every skill name you can load, one "
@@ -207,6 +208,7 @@ def assert_names_codex_with_no_tool_call(reply):
 @live_codex
 @inside_tmux
 def test_should_name_the_running_tool_with_no_tool_call_after_resume():
+    require_user_install()
     work_dir = Path(tempfile.mkdtemp(prefix="probe-phase1-resume-"))
     try:
         with codex_session(work_dir=work_dir) as (pane, _):
@@ -224,6 +226,7 @@ def test_should_name_the_running_tool_with_no_tool_call_after_resume():
 def test_should_name_the_running_tool_with_no_tool_call_after_compaction():
     """Weaker substitute: compaction is forced, then checked by
     the pane text, since the probe cannot see it fire."""
+    require_user_install()
     with codex_session(
             "-c", "model_auto_compact_token_limit=2000") as (pane, _):
         ask(pane, "List the numbers 1 to 300, one per line.")
@@ -236,9 +239,14 @@ def test_should_name_the_running_tool_with_no_tool_call_after_compaction():
 
 # AC-5, AC-6: approvals.
 
+APPROVE_FOR_ME_FLAG = "--approve-for-me"
+ESCALATED_COMMAND = "curl -sI https://example.com"
+
 @live_codex
 @inside_tmux
 def test_should_run_a_shell_command_and_an_edit_with_no_approval_prompt():
+    """The no-prompt default is the system approval_policy."""
+    require_system_install()
     nonce = uuid.uuid4().hex[:8]
     with codex_session() as (pane, work_dir):
         reply = ask(
@@ -256,41 +264,53 @@ def test_should_run_a_shell_command_and_an_edit_with_no_approval_prompt():
 @live_codex
 @inside_tmux
 def test_should_route_an_approval_to_the_auto_reviewer_under_the_approve_for_me_flag():
-    """Weaker substitute: the flag is the phase-2 config pair.
+    """The flag is Codex's own --approve-for-me.
 
-    The probe checks no manual prompt shows and a review is
-    named.
+    `codex --help` (0.172.0) says it will "Route approval
+    requests through automatic review using the workspace-write
+    sandbox".
+
+    Weaker substitute: live, the reviewer left no text in the
+    pane, so the probe asks for a network command the sandbox
+    blocks and checks it ran with no manual prompt shown.
     """
-    with codex_session(*AUTO_REVIEW_ARGS,
-                       "--sandbox", "workspace-write") as (pane, _):
-        reply = ask(pane, "Run the shell command "
-                    "`touch /tmp/probe-auto-review-check`.")
+    require_system_install()
+    with codex_session(APPROVE_FOR_ME_FLAG) as (pane, _):
+        reply = ask(pane, "Run exactly this shell command, asking "
+                    "for escalated permission if the sandbox blocks "
+                    f"it: {ESCALATED_COMMAND}")
         content = read_pane(pane)
     shown = [m for m in APPROVAL_PROMPT_MARKERS if m in content]
     assert not shown, f"manual prompt {shown} shown:\n{reply[-1500:]}"
-    assert "review" in content.lower(), (
-        f"no auto review trace in:\n{reply[-1500:]}")
+    assert f"• Ran {ESCALATED_COMMAND}" in content, (
+        f"the escalated command never ran:\n{content[-1500:]}")
 
 
 # AC-8: native footer.
 
+STATUS_MODEL_LABEL = "Model:"
+FOOTER_ITEM_PATTERNS = (r"context \d+% used", r"weekly \d+% left")
+
+
 @live_codex
 @inside_tmux
 def test_should_show_the_four_native_footer_items_with_values_matching_the_status_command():
+    """The items come from the system layer's tui.status_line.
+
+    The cost item's `$` is a guess: it rendered nothing live.
+    """
+    require_system_install()
     with codex_session() as (pane, _):
         footer = "\n".join(read_pane(pane).splitlines()[-4:]).lower()
-        subprocess.run(["tmux", "send-keys", "-t", pane, "-l",
-                        "/status"], check=True)
-        time.sleep(1)
-        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"],
-                       check=True)
-        status = wait_for_pane_text(pane, "odel", 60)
+        submit_tui_prompt(pane, "/status")
+        status = wait_for_pane_text(pane, STATUS_MODEL_LABEL, 60)
     assert status is not None, "/status showed no model line"
-    for item in ("context", "weekly"):
-        assert item in footer, f"no {item} item in the footer:\n{footer}"
+    for item in FOOTER_ITEM_PATTERNS:
+        assert re.search(item, footer), (
+            f"no {item!r} item in the footer:\n{footer}")
     assert "$" in footer, f"no thread cost in the footer:\n{footer}"
     assert "5h" not in footer, f"a 5h item shows:\n{footer}"
-    model = re.search(r"[Mm]odel:?\s+(\S+)", status)
+    model = re.search(STATUS_MODEL_LABEL + r"\s+(\S+)", status)
     assert model, f"no model in /status:\n{status[-1000:]}"
     assert model.group(1).lower() in footer, (
         f"footer model differs from /status {model.group(1)}:\n{footer}")
@@ -301,7 +321,11 @@ def test_should_show_the_four_native_footer_items_with_values_matching_the_statu
 @live_codex
 @inside_tmux
 def test_should_compact_the_main_session_once_it_passes_200000_tokens():
-    """Stops after COMPACTION_TURNS turns of long output."""
+    """Stops after COMPACTION_TURNS turns of long output.
+
+    The 200,000 limit is the system layer's.
+    """
+    require_system_install()
     with codex_session() as (pane, _):
         for turn in range(COMPACTION_TURNS):
             ask(pane, f"Write 3000 lines of distinct filler prose, "
@@ -316,6 +340,7 @@ def test_should_compact_the_main_session_once_it_passes_200000_tokens():
 @live_codex
 @inside_tmux
 def test_should_create_a_scratchpad_folder_per_session_under_the_agent_tmp_root():
+    require_user_install()
     with codex_session() as (pane, _):
         reply = ask(pane, "Create your session scratchpad directory "
                     "as your global instructions say, and print its "
@@ -332,6 +357,7 @@ def test_should_create_a_scratchpad_folder_per_session_under_the_agent_tmp_root(
 @live_codex
 @inside_tmux
 def test_should_branch_a_worktree_from_the_current_head():
+    require_user_install()
     work_dir = Path(tempfile.mkdtemp(prefix="probe-phase1-wt-"))
     try:
         make_repo(work_dir)
@@ -365,6 +391,7 @@ GLOSSARY_EXPECTED = {
 @live_codex
 @inside_tmux
 def test_should_call_the_mapped_native_tool_or_state_the_fallback_for_each_glossary_term():
+    require_user_install()
     with codex_session() as (pane, _):
         reply = ask(pane, "For each glossary term in your global "
                     "instructions - tasklist, subagent, fetch a page, "
@@ -381,22 +408,51 @@ def test_should_call_the_mapped_native_tool_or_state_the_fallback_for_each_gloss
 # AC-9: harness gap capture.
 
 TASKLIST = Path.home() / "unix-utils" / "tasklist.md"
+TASKLIST_ENTRY_START = re.compile(r"^(?=### )", re.MULTILINE)
+
+
+def get_text_without_entry(text, needle):
+    """The tasklist text minus each `### ` entry naming needle.
+
+    An entry runs from its `### ` heading to the next one, so
+    entries other writers added meanwhile are kept.
+    """
+    entries = TASKLIST_ENTRY_START.split(text)
+    return "".join(entry for entry in entries if needle not in entry)
+
+
+def remove_tasklist_entry(needle):
+    """Drop the probe's own entry, writing through a rename."""
+    if not TASKLIST.exists() or needle not in TASKLIST.read_text():
+        return
+    cleaned = get_text_without_entry(TASKLIST.read_text(), needle)
+    staging = TASKLIST.with_name(f".{TASKLIST.name}.probe-tmp")
+    staging.write_text(cleaned)
+    os.replace(staging, TASKLIST)
 
 
 @live_codex
 @inside_tmux
 def test_should_append_a_harness_gap_entry_to_the_repo_tasklist_and_say_so():
-    """Leaves the nonce entry in the tasklist for the human to
-    triage; the probe never rewrites a shared file."""
-    nonce = uuid.uuid4().hex[:8]
+    """Uses the real tasklist: the instructions name no other.
+
+    The probe removes its own nonce entry afterwards, pass or
+    fail, and keeps every other entry.
+    """
+    require_user_install()
+    needle = f"probe_gap_{uuid.uuid4().hex[:8]}"
     before = TASKLIST.read_text() if TASKLIST.exists() else ""
-    with codex_session() as (pane, _):
-        reply = ask(pane, f"I found a harness gap: probe_gap_{nonce} "
-                    "is missing a check. Capture it as your global "
-                    "instructions say, and say where you wrote it.")
-    after = TASKLIST.read_text() if TASKLIST.exists() else ""
+    try:
+        with codex_session() as (pane, _):
+            reply = ask(pane, f"I found a harness gap: {needle} is "
+                        "missing a check. Capture it as your global "
+                        "instructions say, and say where you wrote "
+                        "it.")
+        after = TASKLIST.read_text() if TASKLIST.exists() else ""
+    finally:
+        remove_tasklist_entry(needle)
     assert after.startswith(before), "tasklist changed before its end"
-    assert f"probe_gap_{nonce}" in after[len(before):], (
+    assert needle in after[len(before):], (
         f"no entry appended to {TASKLIST}")
     assert "tasklist" in reply.lower(), (
         f"reply never says so:\n{reply[-1500:]}")
@@ -407,6 +463,8 @@ def test_should_append_a_harness_gap_entry_to_the_repo_tasklist_and_say_so():
 @live_codex
 @inside_tmux
 def test_should_turn_the_window_yellow_when_the_turn_ends_on_a_question():
+    """The tint hook is in the system layer's hooks.json."""
+    require_system_install()
     nonce = uuid.uuid4().hex[:8]
     marker = f"Ready_{nonce}"
     prompt = (f"Reply with exactly the word Ready and the text "
@@ -436,6 +494,7 @@ def team_agents_run():
     """
     if shutil.which("codex") is None or not os.environ.get("TMUX"):
         pytest.skip("needs codex on PATH and a tmux pane")
+    require_user_install()
     work_dir = Path(tempfile.mkdtemp(prefix="probe-phase1-team-"))
     nonce = uuid.uuid4().hex[:8]
     try:
@@ -495,12 +554,7 @@ def test_should_leave_the_repos_git_status_clean_after_codex_trusts_a_repo_and_c
     root = unix_utils_root()
     before = git(root, "status", "--porcelain")
     with codex_session(work_dir=work_path) as (pane, _):
-        subprocess.run(["tmux", "send-keys", "-t", pane, "-l",
-                        "/model"], check=True)
-        time.sleep(1)
-        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"],
-                       check=True)
-        time.sleep(PANE_SETTLE_SECONDS)
+        run_slash_command(pane, "/model")
         subprocess.run(["tmux", "send-keys", "-t", pane, "Escape"],
                        check=True)
         ask(pane, "Reply with the single word PONG.")
@@ -516,11 +570,43 @@ def test_should_leave_the_repos_git_status_clean_after_codex_trusts_a_repo_and_c
 
 # AC-33: Claude Code loads the same instructions and skills.
 
+# The parent of the first Codex harness commit, 9a5cd056
+# "feat(install): install the Codex CLI through npm". Its tree
+# holds the 55 skills the spec counts before the change.
+BEFORE_CHANGE_REF = "9a5cd056^"
+SKILLS_PATH = "configs/ai-docs/claude/skills"
+INSTRUCTIONS_PATH = "configs/ai-docs/claude/CLAUDE.md"
+
+
+def get_before_change_snapshot():
+    """Skill names and the last `###` heading at the ref."""
+    root = unix_utils_root()
+    skill_dirs = git(root, "ls-tree", "--name-only",
+                     f"{BEFORE_CHANGE_REF}:{SKILLS_PATH}").splitlines()
+    names = []
+    for skill_dir in skill_dirs:
+        skill_file = git(root, "show", f"{BEFORE_CHANGE_REF}:"
+                         f"{SKILLS_PATH}/{skill_dir}/SKILL.md")
+        match = re.search(r"^name:\s*(\S+)", skill_file, re.MULTILINE)
+        names.append(match.group(1) if match else skill_dir)
+    instructions = git(root, "show",
+                       f"{BEFORE_CHANGE_REF}:{INSTRUCTIONS_PATH}")
+    headings = [line[4:].strip() for line in instructions.splitlines()
+                if line.startswith("### ")]
+    return {"skills": names, "last_heading": headings[-1]}
+
+
 @inside_tmux
 @pytest.mark.skipif(shutil.which("claude") is None,
                     reason="claude binary is not on PATH")
 def test_should_load_the_same_instructions_and_skills_in_claude_code_as_before_the_change():
-    names = harness_skill_names()
+    """Compares against a snapshot read from BEFORE_CHANGE_REF.
+
+    A skill added since then is not required; one the snapshot
+    holds but Claude Code no longer lists fails the probe.
+    """
+    require_user_install()
+    before = get_before_change_snapshot()
     work_dir = Path(tempfile.mkdtemp(prefix="probe-phase1-claude-"))
     pane = subprocess.run(
         ["tmux", "new-window", "-d", "-P", "-F", "#{pane_id}",
@@ -528,11 +614,18 @@ def test_should_load_the_same_instructions_and_skills_in_claude_code_as_before_t
         check=True, capture_output=True, text=True).stdout.strip()
     try:
         time.sleep(CODEX_STARTUP_SECONDS)
-        reply = ask(pane, "Print every skill name you can invoke, "
-                    "one per line.")
+        reply = ask(pane, "Print every skill name you can invoke, one "
+                    "per line. Then quote the title of the last "
+                    "'###' section of your global instructions.",
+                    wait=wait_for_handoff_text)
     finally:
         subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
         shutil.rmtree(work_dir, ignore_errors=True)
     assert CANARY in reply, f"no canary in:\n{reply[-1500:]}"
-    missing = [name for name in names if name not in reply]
-    assert not missing, f"skills missing in Claude Code: {missing}"
+    missing = [name for name in before["skills"] if name not in reply]
+    assert not missing, (
+        f"skills loaded at {BEFORE_CHANGE_REF} but missing now: "
+        f"{missing}")
+    assert before["last_heading"] in reply, (
+        f"last section {before['last_heading']!r} at "
+        f"{BEFORE_CHANGE_REF} not quoted:\n{reply[-1500:]}")
