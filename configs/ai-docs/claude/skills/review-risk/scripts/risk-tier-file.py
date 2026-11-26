@@ -16,6 +16,10 @@
 # exit: 0 on success, 2 on bad usage, 1 when check asks
 #   for a re-rating.
 #
+#   Bad usage includes a write tier outside Low/Medium/High
+#   or a sha that is not 40 lowercase hex characters; such
+#   a write leaves no file behind.
+#
 #   Re-rating covers no file passed, file missing or
 #   unreadable, no tier or sha line, tier outside
 #   Low/Medium/High, and a mismatch.
@@ -25,6 +29,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -66,6 +71,23 @@ def _run_write(args):
 RE_RATE_EXIT = 1
 
 TIERS = ("Low", "Medium", "High")
+
+
+SHA_PATTERN = re.compile(r"[0-9a-f]{40}")
+
+
+def _tier_word(value):
+    if value not in TIERS:
+        raise argparse.ArgumentTypeError(f'"{value}" is not one of {", ".join(TIERS)}')
+    return value
+
+
+def _full_sha(value):
+    if not SHA_PATTERN.fullmatch(value):
+        raise argparse.ArgumentTypeError(
+            f'sha "{value}" is not 40 lowercase hex characters'
+        )
+    return value
 
 
 class ReRateNeeded(Exception):
@@ -128,8 +150,8 @@ def _build_parser():
 
     write = modes.add_parser("write")
     write.add_argument("--file", required=True)
-    write.add_argument("--tier", required=True)
-    write.add_argument("--sha", required=True)
+    write.add_argument("--tier", required=True, type=_tier_word)
+    write.add_argument("--sha", required=True, type=_full_sha)
     write.add_argument("--concern", default="")
     write.add_argument("--reason", action="append", default=[])
     write.set_defaults(run=_run_write)

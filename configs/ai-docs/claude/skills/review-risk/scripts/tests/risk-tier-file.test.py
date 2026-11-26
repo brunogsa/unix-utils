@@ -259,3 +259,36 @@ def test_should_leave_one_writers_whole_file_never_a_mix_of_two_when_two_writes_
         assert [process.wait() for process in processes] == [0] * len(processes)
 
         assert shared.read_bytes() in expected.values()
+
+
+def _assert_nothing_written(result, directory, target):
+    assert result.returncode != 0
+    assert result.stderr.strip() != ""
+    assert "Traceback" not in result.stderr
+    assert result.stdout == ""
+    assert not target.exists()
+    assert list(directory.iterdir()) == []
+
+
+@pytest.mark.parametrize("tier", ["Critical", "Médio"])
+def test_should_write_no_file_and_exit_non_zero_when_asked_to_write_the_tier_word_critical_or_medio(tmp_path, tier):
+    risk_file = tmp_path / "risk-tier.md"
+
+    result = _run("write", "--file", str(risk_file), "--tier", tier, "--sha", FULL_SHA)
+
+    _assert_nothing_written(result, tmp_path, risk_file)
+    assert tier in result.stderr
+
+
+@pytest.mark.parametrize(
+    "sha",
+    ["0123abc", FULL_SHA.upper(), "g" * 40],
+    ids=["short", "uppercase", "non-hex"],
+)
+def test_should_write_no_file_and_exit_non_zero_when_asked_to_write_a_sha_that_is_short_uppercase_or_not_hex(tmp_path, sha):
+    risk_file = tmp_path / "risk-tier.md"
+
+    result = _run("write", "--file", str(risk_file), "--tier", "Medium", "--sha", sha)
+
+    _assert_nothing_written(result, tmp_path, risk_file)
+    assert "sha" in result.stderr
