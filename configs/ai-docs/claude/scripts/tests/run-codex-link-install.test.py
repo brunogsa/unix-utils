@@ -1,0 +1,47 @@
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parent.parent / "run-codex-link-install.py"
+
+HARNESS = Path("configs/ai-docs/claude")
+INSTRUCTIONS_SOURCE = HARNESS / "CLAUDE.md"
+AGENTS_SOURCE = HARNESS / ".generated" / "codex-agents"
+SKILLS_SOURCE = HARNESS / "skills"
+
+
+@pytest.fixture
+def repo(tmp_path):
+    root = tmp_path / "unix-utils"
+    (root / INSTRUCTIONS_SOURCE).parent.mkdir(parents=True)
+    (root / INSTRUCTIONS_SOURCE).write_text("# Shared instructions\n")
+    (root / AGENTS_SOURCE).mkdir(parents=True)
+    (root / SKILLS_SOURCE).mkdir(parents=True)
+    return root
+
+
+@pytest.fixture
+def home(tmp_path):
+    folder = tmp_path / "home"
+    folder.mkdir()
+    return folder
+
+
+def run_install(home, repo):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--home", str(home), "--repo", str(repo)],
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_should_link_the_codex_instructions_agents_and_skills_to_the_harness_folder(home, repo):
+    result = run_install(home, repo)
+
+    assert result.returncode == 0, result.stderr
+    assert (home / ".codex" / "AGENTS.md").readlink() == repo / INSTRUCTIONS_SOURCE
+    assert (home / ".codex" / "agents").readlink() == repo / AGENTS_SOURCE
+    assert (home / ".agents" / "skills").readlink() == repo / SKILLS_SOURCE
+    assert (home / ".codex" / "AGENTS.md").read_text() == "# Shared instructions\n"
