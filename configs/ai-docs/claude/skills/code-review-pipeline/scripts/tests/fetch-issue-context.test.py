@@ -562,7 +562,10 @@ def test_intent_step_runs_four_fetches_at_a_time(tmp_path):
     result, _ = _intent_run(tmp_path, env, _manifest_of([["linear", key] for key in keys]))
     elapsed = time.monotonic() - started
     assert result.returncode == 0, result.stderr
-    assert elapsed < 9, elapsed
+
+    # Two rounds of four 1 s fetches: a serial pool takes about
+    # 8 s, an unbounded one about 1 s.
+    assert 2 <= elapsed < 4, elapsed
 
 
 def test_intent_step_stops_with_exit_three_naming_the_ticket_when_a_429_repeats_on_its_one_retry(tmp_path):
