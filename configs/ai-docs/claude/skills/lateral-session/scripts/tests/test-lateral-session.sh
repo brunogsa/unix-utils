@@ -25,11 +25,16 @@ exec cat
 STUB
 chmod +x "$STUB_DIR/claude"
 
+# The codex stub also records the hand-off tasklist it finds
+# when it starts, proving the copy landed before the launch.
+HANDOFF_DEST="$WORK/dest/session"
 cat > "$STUB_DIR/codex" <<STUB
 #!/usr/bin/env bash
 pwd > "$OUT_DIR/codex-pwd"
 echo "\$#" > "$OUT_DIR/codex-argc"
 printf '%s' "\${1-}" > "$OUT_DIR/codex-arg1"
+[ -f "$HANDOFF_DEST/tasklist.md" ] &&
+  cp "$HANDOFF_DEST/tasklist.md" "$OUT_DIR/codex-tasklist-seen"
 printf '%s' "\${2-}" > "$OUT_DIR/codex-arg2"
 exec cat
 STUB
@@ -213,12 +218,55 @@ test_launches_codex_when_target_tool_is_codex() {
     "$([ -e "$OUT_DIR/arg1" ] && echo present || echo absent)"
 }
 
+# make_handoff_sources - writes a tasklist, a notes file and a
+# scratchpad holding a file and a nested file under $WORK/src
+make_handoff_sources() {
+  mkdir -p "$WORK/src/scratchpad/findings"
+  printf '1. [Task] finish the parser\n' > "$WORK/src/tasklist.md"
+  printf '## Decisions\n- keep the cache - cheaper\n' \
+    > "$WORK/src/notes.md"
+  printf 'diff of ação\n' > "$WORK/src/scratchpad/diff.txt"
+  printf 'deep finding\n' \
+    > "$WORK/src/scratchpad/findings/a.txt"
+}
+
+# should copy the tasklist, notes and scratchpad files into the
+# receiving session's folders before the receiving tool starts
+test_copies_handoff_into_receiving_session_folders() {
+  local rc
+  make_handoff_sources
+  rm -f "$OUT_DIR"/codex-*
+  TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+    bash "$SCRIPT" --tool codex --handoff-dest "$HANDOFF_DEST" \
+      --tasklist "$WORK/src/tasklist.md" \
+      --notes "$WORK/src/notes.md" \
+      --scratchpad "$WORK/src/scratchpad" \
+      "$REPO_DIR" "$PROMPT_FILE"
+  rc=$?
+  wait_for "$OUT_DIR/codex-arg2"
+  check "exit code with hand-off" "0" "$rc"
+  check "tasklist is in the session folder" \
+    "$(cat "$WORK/src/tasklist.md")" \
+    "$(cat "$HANDOFF_DEST/tasklist.md" 2>/dev/null)"
+  check "notes land in the session scratchpad" \
+    "$(cat "$WORK/src/notes.md")" \
+    "$(cat "$HANDOFF_DEST/scratchpad/notes.md" 2>/dev/null)"
+  check "scratchpad file is copied" "diff of ação" \
+    "$(cat "$HANDOFF_DEST/scratchpad/diff.txt" 2>/dev/null)"
+  check "nested scratchpad file is copied" "deep finding" \
+    "$(cat "$HANDOFF_DEST/scratchpad/findings/a.txt" 2>/dev/null)"
+  check "tasklist was already there when codex started" \
+    "$(cat "$WORK/src/tasklist.md")" \
+    "$(cat "$OUT_DIR/codex-tasklist-seen" 2>/dev/null)"
+}
+
 test_refuses_when_tmux_unset
 test_refuses_when_repo_dir_missing
 test_opens_window_running_claude_with_double_dash_and_prompt
 test_delivers_hostile_30000_byte_prompt_from_awkward_path
 test_passes_through_tmux_failure
 test_launches_codex_when_target_tool_is_codex
+test_copies_handoff_into_receiving_session_folders
 
 echo "lateral-session: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

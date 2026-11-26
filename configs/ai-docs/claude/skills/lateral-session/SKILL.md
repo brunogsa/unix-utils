@@ -65,6 +65,20 @@ The user names the tool the new session runs: "in Codex" or "in Claude", or "in 
 
 - With no `--tool`, the new session runs `claude`.
 
+## Handing the task over
+
+Add these flags when the user hands the current task to the other tool, so the new session starts with the open tasks, `notes.md` and scratchpad files.
+
+- `--handoff-dest <dir>`: the receiving session's folder. For Codex that is `/tmp/agent-cli/codex/<cwd-slug>/<sessionId>/`.
+
+- `--tasklist <file>`: the tasklist to copy, landing as `<dir>/tasklist.md`.
+
+- `--notes <file>`: my `notes.md`, landing as `<dir>/scratchpad/notes.md`.
+
+- `--scratchpad <dir>`: my scratchpad, copied into `<dir>/scratchpad/`.
+
+The copy finishes before the window opens, so the receiving tool finds the files at start.
+
 ## Launch
 
 ```
