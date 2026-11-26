@@ -175,6 +175,31 @@ def test_matches_a_header_line_despite_surrounding_whitespace(header):
     assert _touched_paths(patch) == ["/w/x.md"]
 
 
+@pytest.mark.parametrize(
+    "context_line",
+    [
+        pytest.param(" *** End Patch", id="a context line spelling the end marker"),
+        pytest.param(" *** Update File: /w/b.md", id="a context line spelling an update header"),
+        pytest.param(" *** Org heading", id="a context line spelling no known marker"),
+    ],
+)
+def test_reads_an_update_hunk_context_line_starting_with_stars_as_context_not_a_marker(context_line):
+    patch = f"*** Begin Patch\n*** Update File: /w/a.md\n@@\n{context_line}\n+added\n*** End Patch"
+
+    calls = _codex_patch_call(patch).edit_calls()
+
+    assert calls == [
+        (
+            "Edit",
+            {
+                "file_path": "/w/a.md",
+                "old_string": context_line[1:],
+                "new_string": f"{context_line[1:]}\nadded",
+            },
+        )
+    ]
+
+
 def test_rejects_a_patch_holding_a_marker_it_does_not_know_naming_that_marker():
     patch = "*** Begin Patch\n*** Rename File: /w/a.md\n*** End Patch"
 

@@ -122,12 +122,12 @@ def parse_apply_patch(patch):
     sections = []
     section = None
     for raw_line in patch.splitlines():
-        header = raw_line.strip()
+        header = _marker_candidate(raw_line, section)
         if header.startswith(ADD_FILE_PREFIX):
             section = _new_section("Write", header[len(ADD_FILE_PREFIX):])
             sections.append(section)
         elif header.startswith(UPDATE_FILE_PREFIX):
-            section = _new_section("Edit", header[len(UPDATE_FILE_PREFIX):])
+            section = _new_section("Edit", header[len(UPDATE_FILE_PREFIX):], is_update=True)
             sections.append(section)
         elif header.startswith(DELETE_FILE_PREFIX):
             section = _new_section("Edit", header[len(DELETE_FILE_PREFIX):])
@@ -146,8 +146,18 @@ def parse_apply_patch(patch):
     return [_as_claude_call(section, path) for section in sections for path in section["paths"]]
 
 
-def _new_section(kind, path):
-    return {"kind": kind, "paths": [path], "old": [], "new": []}
+def _marker_candidate(raw_line, section):
+    """The text of a line to compare against the markers.
+
+    Codex trims only the line end inside an update hunk, so an
+    indented "*** ..." there is a context line, not a marker.
+    """
+    is_in_update_hunk = section is not None and section["is_update"]
+    return raw_line.rstrip() if is_in_update_hunk else raw_line.strip()
+
+
+def _new_section(kind, path, is_update=False):
+    return {"kind": kind, "paths": [path], "old": [], "new": [], "is_update": is_update}
 
 
 def _add_hunk_line(section, line):
