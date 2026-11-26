@@ -8,8 +8,8 @@
 #
 # stdin: the swept content, with --write
 # stdout: the file content at snapshot time, with --snapshot
-# exit: 0 on success, 1 when the file changed inside the
-#   snapshot (file left unchanged), 2 on usage error
+# exit: 0 ok, 1 file changed or no state file (file left
+#   unchanged), 2 usage error
 import argparse
 import hashlib
 import json
@@ -46,7 +46,14 @@ def take_snapshot(tasklist):
 
 
 def write_swept(tasklist):
-    snapshot = json.loads(state_file_for(tasklist).read_text())
+    state_file = state_file_for(tasklist)
+    if not state_file.exists():
+        print(
+            f"{state_file}: no snapshot state file, {tasklist} left unchanged",
+            file=sys.stderr,
+        )
+        return 1
+    snapshot = json.loads(state_file.read_text())
     current = tasklist.read_bytes()
     prefix = current[: snapshot["length"]]
     if hashlib.sha256(prefix).hexdigest() != snapshot["sha256"]:

@@ -96,6 +96,24 @@ def test_leaves_file_unchanged_when_file_shrank_since_snapshot(tmp_path):
     assert path.read_text() == shrunk
 
 
+def test_exits_non_zero_naming_state_file_when_write_finds_no_snapshot(tmp_path):
+    path = _tasklist(tmp_path)
+
+    write = _run(tmp_path, "--write", str(path), stdin=SWEPT)
+
+    assert write.returncode != 0
+    assert "Traceback" not in write.stderr
+    assert str(tmp_path / "state") in write.stderr
+
+
+def test_leaves_file_unchanged_when_write_finds_no_snapshot(tmp_path):
+    path = _tasklist(tmp_path)
+
+    _run(tmp_path, "--write", str(path), stdin=SWEPT)
+
+    assert path.read_text() == ORIGINAL
+
+
 def test_leaves_file_unchanged_when_line_inside_snapshot_changed(tmp_path):
     path = _tasklist(tmp_path)
     edited = ORIGINAL.replace("second", "edited")
