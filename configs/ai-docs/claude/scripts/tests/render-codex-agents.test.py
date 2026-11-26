@@ -41,7 +41,7 @@ def write_agent(agents_dir, name, description, body, tier_lines="model: sonnet\n
     )
 
 
-def render_one(tmp_path, model="sonnet", effort=None):
+def render_one(tmp_path, model: str | None = "sonnet", effort: str | None = None):
     agents = tmp_path / "agents"
     out = tmp_path / "out"
     tier_lines = (f"model: {model}\n" if model else "") + (
