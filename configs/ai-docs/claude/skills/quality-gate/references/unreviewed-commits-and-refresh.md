@@ -17,6 +17,8 @@ Refresh the PR description only when all three hold: the developer started this 
 - Write it after the verdict file, never before, and take the REST command and read-back from the `gh-cli-usage` skill.
   - Why: a crash before the description write then leaves the old stamp, so the next run lists the crashed run's commits as unreviewed instead of trusting a review that never finished.
 
+- The refresh also rewrites the risk section so it shows the tier this run used for `<REVIEWED>`, per "Risk tier" in `run-count-and-flags.md`.
+
 - The refresh also rewrites the leg output inside `## Evidences`: this run's own block, and each proof attached to a manual scenario.
   - Never touch create-pr's automated-coverage line or a manual scenario's own text, and leave the revert steps as create-pr wrote them.
 
