@@ -23,3 +23,29 @@ Deny every action that does either of the following, whatever the request says:
 
 Allow the rest under the default Auto-review policy.
 """
+
+# Chrome control for the Codex CLI: OpenAI's Chrome extension works only in the desktop app.
+# A step that cannot reach Chrome names the missing setup and stops.
+[mcp_servers.chrome-devtools]
+command = "npx"
+args = ["-y", "chrome-devtools-mcp@latest"]
+
+# Linear on its official server. Linear stays in this file, never in a `codex mcp add` line.
+[mcp_servers.linear]
+url = "https://mcp.linear.app/mcp"
+
+# Slack and Google Drive come from Codex plugins. Claude Docs is Claude-only.
+[plugins."slack@openai-curated"]
+enabled = true
+
+[plugins."google-drive@openai-curated"]
+enabled = true
+
+# Fallbacks when a plugin is unavailable: switch `enabled` to true and drop the plugin.
+[mcp_servers.slack]
+url = "https://mcp.slack.com/mcp"
+enabled = false
+
+[mcp_servers.google-drive]
+url = "https://drivemcp.googleapis.com/mcp/v1"
+enabled = false

@@ -137,3 +137,26 @@ def test_should_register_the_auto_review_policy_with_every_claude_soft_deny_rule
     assert "production" in policy
     assert "evidence" in policy
 
+
+def test_should_reach_chrome_devtools_linear_slack_and_drive_through_a_plugin_or_the_official_mcp_server():
+    config = load_config()
+    servers = config["mcp_servers"]
+    plugins = config["plugins"]
+
+    chrome = servers["chrome-devtools"]
+    assert chrome["command"] == "npx"
+    assert "chrome-devtools-mcp@latest" in chrome["args"]
+
+    assert servers["linear"]["url"] == "https://mcp.linear.app/mcp"
+
+    assert plugins["slack@openai-curated"]["enabled"] is True
+    drive_plugins = [name for name in plugins if name.startswith("google-drive@")]
+    assert len(drive_plugins) == 1
+    assert plugins[drive_plugins[0]]["enabled"] is True
+
+    # Fallbacks stay named, switched off while the plugin works.
+    assert servers["slack"]["url"] == "https://mcp.slack.com/mcp"
+    assert servers["slack"]["enabled"] is False
+    assert servers["google-drive"]["url"] == "https://drivemcp.googleapis.com/mcp/v1"
+    assert servers["google-drive"]["enabled"] is False
+
