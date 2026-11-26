@@ -45,7 +45,7 @@ This runs before §8.3's repo-green gate so that gate gets the last word, measur
 
 §1.2's auto-fix answer picks the flag: yes passes `--auto`, no `--report-only`.
 
-**Invoke the skill in this session** - `/quality-gate [<spec>] <plan> --tasks <this unit's task-ids> --base-ref <BATCH_BASE_SHA> <--auto | --report-only>`.
+**Invoke the skill in this session** - `/quality-gate [<spec>] <plan> --tasks <this unit's task-ids> --base-ref <BATCH_BASE_SHA> --risk-tier-file risk-tier_<branch-slug>.md <--auto | --report-only>`.
 
 Pass `<spec>` only when §1.1 resolved one - `/quality-gate` matches each path by its `spec_`/`plan_` prefix, so a missing argument needs no placeholder.
 
@@ -185,7 +185,7 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
    - **Then update the PR body**, only when `pr.wanted: true` and §8.1 opened one - via the `pr-creator` dispatch and REST-API path [`batch-end-pr.md`](batch-end-pr.md) owns.
      - The gate commits belong under its **"Unexpected extras"** section.
 
-3. **Post the review guide when §8.1 opened a PR**, re-pushed or not: run `code-review-guide <number>` in main, since `pr-creator` cannot post it as a subagent.
+3. **Post the review guide when §8.1 opened a PR**, re-pushed or not: run `code-review-guide <number> --risk-tier-file risk-tier_<branch-slug>.md` in main, since `pr-creator` cannot post it as a subagent.
    - Why here: the guide snapshots one head commit, and the branch is now final.
 
 4. **Assemble the package** (contents under "The review package") and **print it** to chat, closing with the review notification.
