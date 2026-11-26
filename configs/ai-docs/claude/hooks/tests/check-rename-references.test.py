@@ -22,6 +22,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parent.parent / "check-rename-references.py"
 
 
@@ -429,6 +431,37 @@ class TestCheckRenameReferencesCorner:
 
 
 class TestCheckRenameReferencesFailure:
+    @pytest.mark.parametrize("prefix", ["export ", "local ", "readonly "])
+    def test_should_resolve_a_variable_assigned_behind_a_shell_keyword(self, tmp_path, prefix):
+        repo = tmp_path / "repo"
+        (repo / "scripts").mkdir(parents=True)
+        _write(
+            repo / "install.sh",
+            f"{prefix}codex_scripts='{repo}/scripts'\n"
+            'python3 "$codex_scripts/render-codex-agents.py"\n',
+        )
+
+        result = _run("--repo", str(repo), "--settings", _no_settings(tmp_path))
+
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert _fail_lines(result) == [
+            f"FAIL: {(repo / 'scripts' / 'render-codex-agents.py').resolve()}: "
+            f"referenced from {(repo / 'install.sh').resolve()}"
+        ]
+
+    def test_should_skip_a_variable_whose_value_reads_another_variable(self, tmp_path):
+        repo = tmp_path / "repo"
+        _write(
+            repo / "install.sh",
+            'tool_dir="${base_dir}/scripts"\n'
+            'bash "$tool_dir/missing-script.sh"\n',
+        )
+
+        result = _run("--repo", str(repo), "--settings", _no_settings(tmp_path))
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert result.stdout == ""
+
     def test_should_exit_non_zero_when_a_shell_variable_resolves_to_a_directory_lacking_the_script(self, tmp_path):
         repo = tmp_path / "repo"
         (repo / "scripts").mkdir(parents=True)
