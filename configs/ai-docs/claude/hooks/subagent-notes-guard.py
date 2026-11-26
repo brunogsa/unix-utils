@@ -9,7 +9,8 @@
 # stdin: the PreToolUse JSON payload.
 #
 # stdout: a deny decision as JSON when a subagent targets
-#   <any>/scratchpad/notes.md, nothing otherwise
+#   <any>/scratchpad/notes.md or sends a Codex patch that
+#   cannot be read; nothing otherwise
 #
 # exit: 0 always; the deny lives in the JSON, and malformed
 #   input fails open
