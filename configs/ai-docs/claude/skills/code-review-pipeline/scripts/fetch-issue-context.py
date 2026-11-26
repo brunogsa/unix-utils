@@ -64,8 +64,11 @@ ROLE_STACK_PARENT = "stack parent"
 ROLE_FOLLOW_UP = "follow-up"
 DEADLINE_ERROR = "deadline passed before this ref finished"
 
-# A fetcher's stderr that names one of these is a transient
-# tracker error, not an answer that the ticket does not exist.
+# A fetcher's stderr that names one of these means the tracker
+# never answered (rate limit, auth, server or network error),
+# so it is a harness failure, not proof the ticket does not
+# exist.
+#
 # A status code must not be part of a ticket key like ABC-503.
 TRANSIENT_ERROR = re.compile(
     r"(?<![-\w])(429|401|403|5\d\d)(?![-\w])|rate.?limit|"
