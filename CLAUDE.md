@@ -35,7 +35,7 @@ One command covers the whole repo:
 
 While working, pass the affected test files by name: `./run-tests.py <path> [<path>...]`.
 
-Find them by grepping the four test trees for the changed file's name - a suite that never names the file cannot exercise it.
+Find them by grepping the four test trees, plus every `*.test.py`, `test_*.py` and `*_test.py` file `pytest.ini` collects anywhere in the repo, for the changed file's name - a suite that never names the file cannot exercise it.
 
 Run the full suite only in these two cases:
 
