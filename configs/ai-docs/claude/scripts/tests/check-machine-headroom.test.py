@@ -264,7 +264,7 @@ def test_go_when_sampled_cpu_available_ram_and_free_disk_are_all_above_their_flo
     status = session.run([], session.fake_machine([reading(headroom)]))
     assert (session.out, session.err, status) == (
         [
-            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120"
+            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120"
         ],
         [],
         0,
@@ -277,21 +277,45 @@ def test_no_go_citing_cpu_when_only_the_sampled_cpu_free_share_is_below_16_perce
     status = session.run([], machine)
     assert (session.out, status) == (
         [
-            'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%"'
+            'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%"'
         ],
         1,
     )
 
 
-def test_no_go_citing_ram_when_only_available_memory_is_below_16_percent_of_total(headroom):
+def test_no_go_citing_ram_when_only_available_memory_is_below_2048_mb(headroom):
     session = Session(headroom)
     machine = session.fake_machine([reading(headroom, mem_avail_mb=1920)], quiet_offenders(headroom))
     status = session.run([], machine)
     assert (session.out, status) == (
         [
-            'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 reason="RAM 12.0% free, need >= 16%"'
+            'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 reason="RAM 1920 MB available, need >= 2048 MB"'
         ],
         1,
+    )
+
+
+def test_no_go_citing_ram_on_a_small_machine_that_has_23_percent_available_but_under_2048_mb(headroom):
+    session = Session(headroom)
+    small = reading(headroom, mem_total_mb=8192, mem_avail_mb=1900)
+    status = session.run([], session.fake_machine([small], quiet_offenders(headroom)))
+    assert (session.out, status) == (
+        [
+            'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=8192 mem_avail_mb=1900 mem_free_pct=23.2 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120 reason="RAM 1900 MB available, need >= 2048 MB"'
+        ],
+        1,
+    )
+
+
+def test_goes_on_a_large_machine_with_3000_mb_available_though_that_is_under_10_percent_of_total(headroom):
+    session = Session(headroom)
+    large = reading(headroom, mem_total_mb=32768, mem_avail_mb=3000)
+    status = session.run([], session.fake_machine([large]))
+    assert (session.out, status) == (
+        [
+            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=32768 mem_avail_mb=3000 mem_free_pct=9.2 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120"
+        ],
+        0,
     )
 
 
@@ -301,7 +325,7 @@ def test_no_go_citing_disk_when_only_free_disk_is_below_5120_mb(headroom):
     status = session.run([], machine)
     assert (session.out, status) == (
         [
-            'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=5120 reason="disk 1024 MB free, need >= 5120 MB"'
+            'HEADROOM=NO-GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=5120 reason="disk 1024 MB free, need >= 5120 MB"'
         ],
         1,
     )
@@ -313,7 +337,7 @@ def test_joins_every_failing_gate_reason_with_semicolons_when_cpu_ram_and_disk_a
     status = session.run([], session.fake_machine([failing], quiet_offenders(headroom)))
     assert (session.out, status) == (
         [
-            'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%; RAM 12.0% free, need >= 16%; disk 1024 MB free, need >= 5120 MB"'
+            'HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=5120 reason="CPU 4.4% free, need >= 16%; RAM 1920 MB available, need >= 2048 MB; disk 1024 MB free, need >= 5120 MB"'
         ],
         1,
     )
@@ -322,19 +346,19 @@ def test_joins_every_failing_gate_reason_with_semicolons_when_cpu_ram_and_disk_a
 FLIPPED_CPU_FLOOR = (
     {"HEADROOM_MIN_FREE_CPU_PCT": "4"},
     {"cpu_free_pct": 4.397},
-    "HEADROOM=GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=4 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120",
+    "HEADROOM=GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=4 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120",
 )
 
 FLIPPED_RAM_FLOOR = (
-    {"HEADROOM_MIN_FREE_MEM_PCT": "10"},
+    {"HEADROOM_MIN_FREE_MEM_MB": "1024"},
     {"mem_avail_mb": 1920},
-    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_free_pct=10 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120",
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=1920 mem_free_pct=12.0 min_mem_avail_mb=1024 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=20480 min_disk_mb=5120",
 )
 
 FLIPPED_DISK_FLOOR = (
     {"HEADROOM_MIN_FREE_DISK_MB": "512"},
     {"disk_free_mb": 1024},
-    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=512",
+    "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=1024 min_disk_mb=512",
 )
 
 
@@ -351,15 +375,15 @@ def test_flips_a_default_failing_gate_to_go_when_its_floor_is_lowered_by_environ
     assert (session.out, status) == ([expected_line], 0)
 
 
-def test_goes_when_cpu_and_ram_free_round_to_exactly_16_percent_and_disk_is_exactly_5120_mb(headroom):
-    # 2559 of 16000 MB is 15.99%, printed as 16.0; the gate
-    # compares the printed value, so it passes.
+def test_goes_when_cpu_free_rounds_to_exactly_16_percent_ram_is_exactly_2048_mb_and_disk_is_exactly_5120_mb(headroom):
+    # 15.96 CPU free is printed as 16.0; the gate compares the
+    # printed value, so it passes.
     session = Session(headroom)
-    at_floor = reading(headroom, cpu_free_pct=15.96, mem_avail_mb=2559, disk_free_mb=5120)
+    at_floor = reading(headroom, cpu_free_pct=15.96, mem_avail_mb=2048, disk_free_mb=5120)
     status = session.run([], session.fake_machine([at_floor]))
     assert (session.out, status) == (
         [
-            "HEADROOM=GO cpu_busy_pct=84.0 cpu_free_pct=16.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=2559 mem_free_pct=16.0 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=5120 min_disk_mb=5120"
+            "HEADROOM=GO cpu_busy_pct=84.0 cpu_free_pct=16.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=2048 mem_free_pct=12.8 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=5120 min_disk_mb=5120"
         ],
         0,
     )
@@ -371,7 +395,7 @@ def test_reports_swap_use_and_still_goes_when_swap_is_nearly_full(headroom):
     status = session.run([], session.fake_machine([swapping]))
     assert (session.out, status) == (
         [
-            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_free_pct=16 swap_total_mb=11264 swap_used_mb=10356 swap_used_pct=91.9 disk_free_mb=20480 min_disk_mb=5120"
+            "HEADROOM=GO cpu_busy_pct=51.0 cpu_free_pct=49.0 min_cpu_free_pct=16 mem_total_mb=16000 mem_avail_mb=6000 mem_free_pct=37.5 min_mem_avail_mb=2048 swap_total_mb=11264 swap_used_mb=10356 swap_used_pct=91.9 disk_free_mb=20480 min_disk_mb=5120"
         ],
         0,
     )
@@ -401,7 +425,7 @@ def test_prints_the_verdict_on_stdout_and_the_readable_block_on_stderr_when_no_g
         "HEADROOM=NO-GO ",
         "CPU   95.6% busy, 4.4% free (need >= 16% free) - NO-GO\n"
         "      top: node (pid 202) 109.0%\n"
-        "RAM   10000 of 16000 MB used, 37.5% free (need >= 16% free) - GO\n"
+        "RAM   10000 of 16000 MB used, 37.5% free (need >= 2048 MB available) - GO\n"
         "      top: none\n"
         "Swap  0 of 0 MB used (0.0%) - report only\n"
         "      top: none\n"
@@ -575,7 +599,7 @@ def test_goes_on_macos_when_sampled_idle_available_memory_and_disk_are_above_the
     status = session.run([], machine)
     assert (session.out, status) == (
         [
-            "HEADROOM=GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_free_pct=16 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=102400 min_disk_mb=5120"
+            "HEADROOM=GO cpu_busy_pct=37.6 cpu_free_pct=62.4 min_cpu_free_pct=16 mem_total_mb=16384 mem_avail_mb=6000 mem_free_pct=36.6 min_mem_avail_mb=2048 swap_total_mb=0 swap_used_mb=0 swap_used_pct=0.0 disk_free_mb=102400 min_disk_mb=5120"
         ],
         0,
     )
@@ -663,7 +687,7 @@ def test_prints_each_gate_reading_and_its_top_3_processes_to_stderr_on_linux(hea
     assert session.err_text == (
         "CPU   95.6% busy, 4.4% free (need >= 16% free) - NO-GO\n"
         "      top: node (pid 202) 109.0%, Xprotect Service (pid 303) 86.4%, mds_stores (pid 404) 48.5%\n"
-        "RAM   10000 of 16000 MB used, 37.5% free (need >= 16% free) - GO\n"
+        "RAM   10000 of 16000 MB used, 37.5% free (need >= 2048 MB available) - GO\n"
         "      top: mds_stores (pid 404) 4096 MB, node (pid 202) 1024 MB, idle-ish (pid 101) 200 MB\n"
         "Swap  10356 of 11264 MB used (91.9%) - report only\n"
         "      top: java (pid 505) 2048 MB, node (pid 202) 512 MB\n"
@@ -689,7 +713,7 @@ def test_ranks_macos_ram_by_footprint_and_swap_by_compressed_memory_labelled_so(
     assert session.err_text == (
         "CPU   95.6% busy, 4.4% free (need >= 16% free) - NO-GO\n"
         "      top: node (pid 202) 109.0%, Xprotect Service (pid 303) 86.4%, mds_stores (pid 404) 48.5%\n"
-        "RAM   10384 of 16384 MB used, 36.6% free (need >= 16% free) - GO\n"
+        "RAM   10384 of 16384 MB used, 36.6% free (need >= 2048 MB available) - GO\n"
         "      top by footprint: com.apple.Virtua (pid 35404) 4105 MB, node (pid 202) 743 MB, Google Chrome He (pid 35313) 409 MB\n"
         "Swap  10356 of 11264 MB used (91.9%) - report only\n"
         "      top compressed memory (macOS has no per-process swap): com.apple.Virtua (pid 35404) 6476 MB, jumpcloud-agent (pid 36753) 2048 MB, Google Chrome He (pid 35313) 1715 MB\n"
@@ -955,7 +979,7 @@ def test_runs_through_its_uv_shebang_and_prints_one_verdict_line(headroom):
     done = subprocess.run([str(SCRIPT)], capture_output=True, text=True, timeout=120, env=real_script_env())
     shape = re.fullmatch(
         r"HEADROOM=(GO|NO-GO) cpu_busy_pct=\d+\.\d cpu_free_pct=\d+\.\d min_cpu_free_pct=16"
-        r" mem_total_mb=\d+ mem_avail_mb=\d+ mem_free_pct=\d+\.\d min_mem_free_pct=16"
+        r" mem_total_mb=\d+ mem_avail_mb=\d+ mem_free_pct=\d+\.\d min_mem_avail_mb=2048"
         r" swap_total_mb=\d+ swap_used_mb=\d+ swap_used_pct=\d+\.\d"
         r" disk_free_mb=\d+ min_disk_mb=5120( reason=\".*\")?",
         done.stdout.strip(),

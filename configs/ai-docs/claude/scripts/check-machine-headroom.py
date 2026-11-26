@@ -54,7 +54,7 @@ HELP = USAGE + """
 
 Settings (environment):
   HEADROOM_MIN_FREE_CPU_PCT     free CPU floor, percent (16)
-  HEADROOM_MIN_FREE_MEM_PCT     available RAM floor, percent (16)
+  HEADROOM_MIN_FREE_MEM_MB      available RAM floor, MiB (2048)
   HEADROOM_MIN_FREE_DISK_MB     free disk floor, MiB (5120)
   HEADROOM_CPU_SAMPLE_SECONDS   CPU sample window, 1 to 3600 s (1)
   HEADROOM_JITTER_FRACTION      0 to 1, pins the --wait jitter"""
@@ -67,7 +67,7 @@ MAX_WAIT_DIGITS = 9
 SAMPLE_SECONDS_NAME = "HEADROOM_CPU_SAMPLE_SECONDS"
 SETTING_DEFAULTS = (
     ("HEADROOM_MIN_FREE_CPU_PCT", "16"),
-    ("HEADROOM_MIN_FREE_MEM_PCT", "16"),
+    ("HEADROOM_MIN_FREE_MEM_MB", "2048"),
     ("HEADROOM_MIN_FREE_DISK_MB", "5120"),
     (SAMPLE_SECONDS_NAME, "1"),
 )
@@ -262,9 +262,9 @@ def judge_gates(reading: Reading, figures: Mapping[str, str], settings: Settings
     if float(figures["cpu_free"]) < float(settings.min_cpu):
         gates["cpu"] = "NO-GO"
         reasons.append(f"CPU {figures['cpu_free']}% free, need >= {settings.min_cpu}%")
-    if float(figures["mem_free"]) < float(settings.min_mem):
+    if reading.mem_avail_mb < float(settings.min_mem):
         gates["mem"] = "NO-GO"
-        reasons.append(f"RAM {figures['mem_free']}% free, need >= {settings.min_mem}%")
+        reasons.append(f"RAM {reading.mem_avail_mb} MB available, need >= {settings.min_mem} MB")
     if reading.disk_free_mb < float(settings.min_disk):
         gates["disk"] = "NO-GO"
         reasons.append(f"disk {reading.disk_free_mb} MB free, need >= {settings.min_disk} MB")
@@ -276,7 +276,7 @@ def verdict_fields(reading: Reading, figures: Mapping[str, str], settings: Setti
         f"cpu_busy_pct={figures['cpu_busy']} cpu_free_pct={figures['cpu_free']}"
         f" min_cpu_free_pct={settings.min_cpu}"
         f" mem_total_mb={reading.mem_total_mb} mem_avail_mb={reading.mem_avail_mb}"
-        f" mem_free_pct={figures['mem_free']} min_mem_free_pct={settings.min_mem}"
+        f" mem_free_pct={figures['mem_free']} min_mem_avail_mb={settings.min_mem}"
         f" swap_total_mb={reading.swap_total_mb} swap_used_mb={reading.swap_used_mb}"
         f" swap_used_pct={figures['swap_used']}"
         f" disk_free_mb={reading.disk_free_mb} min_disk_mb={settings.min_disk}"
@@ -317,7 +317,7 @@ def render_block(check: Check, offenders: Offenders) -> str:
             f" (need >= {settings.min_cpu}% free) - {gates['cpu']}",
             f"      top: {offenders.cpu or 'none'}",
             f"RAM   {used_mb} of {reading.mem_total_mb} MB used, {figures['mem_free']}% free"
-            f" (need >= {settings.min_mem}% free) - {gates['mem']}",
+            f" (need >= {settings.min_mem} MB available) - {gates['mem']}",
             f"      {offenders.mem_label}: {offenders.mem or 'none'}",
             f"Swap  {reading.swap_used_mb} of {reading.swap_total_mb} MB used"
             f" ({figures['swap_used']}%) - report only",

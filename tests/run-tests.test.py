@@ -70,13 +70,13 @@ SUITE_TREES = (
 
 GO_LINE = (
     "HEADROOM=GO cpu_busy_pct=40.0 cpu_free_pct=60.0 min_cpu_free_pct=16 "
-    "mem_total_mb=16384 mem_avail_mb=4000 mem_free_pct=24.4 min_mem_free_pct=16 "
+    "mem_total_mb=16384 mem_avail_mb=4000 mem_free_pct=24.4 min_mem_avail_mb=2048"
     "swap_total_mb=9216 swap_used_mb=1000 swap_used_pct=10.9 "
     "disk_free_mb=100000 min_disk_mb=5120"
 )
 NO_GO_LINE = (
     "HEADROOM=NO-GO cpu_busy_pct=95.6 cpu_free_pct=4.4 min_cpu_free_pct=16 "
-    "mem_total_mb=16384 mem_avail_mb=4000 mem_free_pct=24.4 min_mem_free_pct=16 "
+    "mem_total_mb=16384 mem_avail_mb=4000 mem_free_pct=24.4 min_mem_avail_mb=2048"
     "swap_total_mb=9216 swap_used_mb=1000 swap_used_pct=10.9 "
     "disk_free_mb=100000 min_disk_mb=5120 "
     'reason="CPU 4.4% free, need >= 16%"'

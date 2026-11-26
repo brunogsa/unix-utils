@@ -78,7 +78,7 @@ A refused or missing gate exits 2, distinct from exit 1 (a red suite) - that's h
 
 `run-tests.py` calls the gate as `--wait 300`, so exit 2 means it already waited up to 5 minutes for room: retry only after checking what is loading the machine, and never reach for an override by default, since the gate exists to leave the human's machine room.
 
-Only when the user deliberately wants a run on a busy machine, relax the thresholds for that one call with `HEADROOM_MIN_FREE_CPU_PCT`, `HEADROOM_MIN_FREE_MEM_PCT`, or `HEADROOM_MIN_FREE_DISK_MB`.
+Only when the user deliberately wants a run on a busy machine, relax the thresholds for that one call with `HEADROOM_MIN_FREE_CPU_PCT`, `HEADROOM_MIN_FREE_MEM_MB`, or `HEADROOM_MIN_FREE_DISK_MB`.
 
 Known gap: the gate samples CPU for 1 second, so two runs launched in the same instant can both read GO before either has loaded the machine, and the `--wait` jitter spreads only the retries, not that first read - only a lock closes that, and this repo accepts the gap rather than pay for a lock again.
 

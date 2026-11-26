@@ -131,7 +131,7 @@ def test_should_hand_the_waiter_the_wait_budget_left_after_the_time_already_wait
 @pytest.mark.parametrize(
     ("thresholds", "expected_go"),
     [
-        ({"HEADROOM_MIN_FREE_DISK_MB": "0", "HEADROOM_MIN_FREE_MEM_PCT": "0", "HEADROOM_MIN_FREE_CPU_PCT": "0"}, True),
+        ({"HEADROOM_MIN_FREE_DISK_MB": "0", "HEADROOM_MIN_FREE_MEM_MB": "0", "HEADROOM_MIN_FREE_CPU_PCT": "0"}, True),
         ({"HEADROOM_MIN_FREE_DISK_MB": "999999999999"}, False),
     ],
     ids=["go", "no-go"],
