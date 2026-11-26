@@ -71,6 +71,17 @@ def test_should_treat_a_reply_ending_in_a_question_mark_and_trailing_whitespace_
     assert calls == ["notification"]
 
 
+def test_should_exit_0_with_no_output_when_the_session_is_not_inside_tmux(tmp_path):
+    result, calls = run_hook(
+        tmp_path, stop_payload("Shall I proceed?"), in_tmux=False
+    )
+
+    assert result.returncode == 0
+    assert result.stdout == ""
+    assert result.stderr == ""
+    assert calls == []
+
+
 def test_should_mark_the_window_as_done_when_the_last_reply_ends_any_other_way(tmp_path):
     result, calls = run_hook(
         tmp_path, stop_payload("Is it fixed? Yes, the tests pass now.\n")
