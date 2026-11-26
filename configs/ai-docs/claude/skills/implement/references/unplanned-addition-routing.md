@@ -14,9 +14,19 @@ Why: one task per item once left 95 open finding tasks after a single run, and t
 | A test never shown red, or an acceptance-criterion clause no test checks | `[Harness][Recommended]` task |
 | A wrong doc, code comment, or title | `[Harness][Recommended]` task |
 | A small fix the next PR touching that file can make in place | Drift - no task |
-| An unplanned test that works | Dropped |
+| An unplanned test that works | Append one learning-store record for it, as described below the table |
 | An item already fixed | Dropped |
 | A process slip, such as a hand-set RED timestamp or two units in one commit | Dropped |
+
+For a working unplanned test, pipe this JSON object on stdin to `~/.claude/scripts/append-learning-record.py`:
+
+`{"kind":"unplanned_test","finding_id":"unplanned-test:<path>::<title>","catch_position":"unplanned-test","test_path":"<path>","test_title":"<title>","target_phases":["to-spec","to-plan"],"written_by":"implement","captured_at":"<ISO time>","session_id":"<id>"}`
+
+`<path>` carries no `:line`, so a test that moves within its file keeps one `finding_id`, and `test-sdd` writing the same path and title yields the same one, so the later batch learning run counts it once.
+
+The record has no severity and no developer note, because the batch learning run reads each unplanned test from the store record alone and queues one learning aimed at the to-spec and to-plan phases.
+
+A failed append (exit 1 or 2) is reported in the run's summary and the run keeps going.
 
 Any other unplanned addition a chunk made goes into that PR's batch-end package, for the human to close there - never into its own task.
 
