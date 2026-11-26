@@ -1,5 +1,6 @@
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,27 @@ AGENTS_SOURCE = HARNESS / ".generated" / "codex-agents"
 SKILLS_SOURCE = HARNESS / "skills"
 SYSTEM_CONFIG_SOURCE = HARNESS / ".generated" / "codex-config" / "config.toml"
 SYSTEM_HOOKS_SOURCE = HARNESS / "codex" / "hooks.json"
+CONFIG_TEMPLATE = HARNESS / "codex" / "config.toml"
+CONFIG_TEMPLATE_TEXT = """\
+[features]
+subagent_default_context_limits = false
+
+[mcp_servers.notes]
+command = "$HOME/bin/notes-server"
+args = ["--root", "$HOME/notes", "--cache", "$HOME/.cache/notes"]
+
+[mcp_servers.search]
+command = "node"
+args = [
+  "$HOME/search/index.js",
+]
+
+[mcp_servers.linear]
+url = "https://mcp.linear.app/mcp"
+
+[profile]
+note = "$HOME stays in non-MCP tables"
+"""
 
 
 @pytest.fixture
@@ -21,9 +43,8 @@ def repo(tmp_path):
     (root / INSTRUCTIONS_SOURCE).write_text("# Shared instructions\n")
     (root / AGENTS_SOURCE).mkdir(parents=True)
     (root / SKILLS_SOURCE).mkdir(parents=True)
-    (root / SYSTEM_CONFIG_SOURCE).parent.mkdir(parents=True)
-    (root / SYSTEM_CONFIG_SOURCE).write_text("[features]\n")
-    (root / SYSTEM_HOOKS_SOURCE).parent.mkdir(parents=True)
+    (root / CONFIG_TEMPLATE).parent.mkdir(parents=True)
+    (root / CONFIG_TEMPLATE).write_text(CONFIG_TEMPLATE_TEXT)
     (root / SYSTEM_HOOKS_SOURCE).write_text("{}\n")
     return root
 
@@ -160,3 +181,19 @@ def test_should_run_sudo_mkdir_of_the_system_folder_before_writing_the_two_links
     ]
     assert config_link.readlink() == repo / SYSTEM_CONFIG_SOURCE
     assert hooks_link.readlink() == repo / SYSTEM_HOOKS_SOURCE
+
+
+def rendered_config(repo):
+    return tomllib.loads((repo / SYSTEM_CONFIG_SOURCE).read_text())
+
+
+def test_should_render_the_codex_config_with_the_home_folder_in_each_mcp_command(home, repo, run_install):
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    servers = rendered_config(repo)["mcp_servers"]
+    assert servers["notes"]["command"] == f"{home}/bin/notes-server"
+    assert servers["search"]["command"] == "node"
+    assert servers["linear"] == {"url": "https://mcp.linear.app/mcp"}
+    assert rendered_config(repo)["profile"]["note"] == "$HOME stays in non-MCP tables"
+

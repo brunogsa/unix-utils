@@ -34,6 +34,40 @@ SYSTEM_LINKS = (
 )
 
 
+CONFIG_TEMPLATE = HARNESS / "codex" / "config.toml"
+CONFIG_RENDERED = HARNESS / ".generated" / "codex-config" / "config.toml"
+SERVER_TABLE_PREFIX = "[mcp_servers."
+SERVER_VALUE_KEYS = ("command", "args")
+
+
+def render_config(*, template: str, home: Path) -> str:
+    """Expand $HOME in each server table's command and args."""
+    rendered = []
+    in_server_table = False
+    in_args_array = False
+    for line in template.splitlines(keepends=True):
+        stripped = line.strip()
+        if stripped.startswith("["):
+            in_server_table = stripped.startswith(SERVER_TABLE_PREFIX)
+            in_args_array = False
+        elif in_server_table:
+            key = stripped.split("=", 1)[0].strip()
+            if key in SERVER_VALUE_KEYS:
+                in_args_array = key == "args" and "]" not in stripped
+                line = line.replace("$HOME", str(home))
+            elif in_args_array:
+                in_args_array = "]" not in stripped
+                line = line.replace("$HOME", str(home))
+        rendered.append(line)
+    return "".join(rendered)
+
+
+def write_rendered_config(*, repo: Path, home: Path) -> None:
+    rendered = repo / CONFIG_RENDERED
+    rendered.parent.mkdir(parents=True, exist_ok=True)
+    rendered.write_text(render_config(template=(repo / CONFIG_TEMPLATE).read_text(), home=home))
+
+
 def back_up(path: Path) -> Path:
     stamp = datetime.now().strftime("%Y%m%dT%H%M%S%f")
     backup = path.with_name(f"{path.name}.bak-{stamp}")
@@ -78,8 +112,14 @@ def main() -> int:
     parser.add_argument("--sudo", default="sudo")
     args = parser.parse_args()
 
+    template = args.repo / CONFIG_TEMPLATE
+    if not template.exists():
+        print(f"missing link source: {template}", file=sys.stderr)
+        return 1
+    write_rendered_config(repo=args.repo, home=args.home)
+
     links = [(args.home / link, args.repo / source) for link, source in USER_LINKS]
-    sources = links + [(None, args.repo / source) for _, source in SYSTEM_LINKS]
+    sources =links + [(None, args.repo / source) for _, source in SYSTEM_LINKS]
     for _, target in sources:
         if not target.exists():
             print(f"missing link source: {target}", file=sys.stderr)
