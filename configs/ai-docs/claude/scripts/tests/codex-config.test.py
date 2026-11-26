@@ -97,3 +97,10 @@ def test_should_hold_no_users_home_or_configs_ai_docs_path_leaving_them_to_the_r
     ]
 
     assert present == []
+
+
+def test_should_define_no_profile_since_auto_mode_stays_a_launch_flag():
+    config = load_config()
+
+    assert "profile" not in config
+    assert "profiles" not in config
