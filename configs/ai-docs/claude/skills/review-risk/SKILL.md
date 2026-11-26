@@ -28,6 +28,11 @@ The scale is adapted from the Low / Medium / High table in https://claude.dev/bl
 - [Instruction] Weigh the diff, the coupling between the changed files and their callers, and the concern text together, and let the change set the tier, not the author.
   - [Why] Who wrote the change says nothing about what it can break.
 
+- [Instruction] Rate the impact of the source change only: tests, evidence, the PR description and metrics never lower the tier and never appear among its reasons.
+  - [Why] Two PRs that make the same source change carry the same risk, and a rating that rewards good tests or a good description lets a risky change look safe.
+
+  - [Example] Two PRs change one payment handler; only one adds tests, a prod-like E2E run, a description and clean metrics. Both get one tier.
+
 - [Instruction] Always return exactly one of `Low`, `Medium` or `High`.
   - [Why] A downstream skill maps the value to its label and run count, and any other word has no mapping.
 
@@ -50,14 +55,22 @@ Concern text is optional text the developer passes when running a review, such a
 
 ## When to rate and re-rate
 
-- [Instruction] Rate once per reviewed commit and concern text, and store the tier with that commit's stamp.
-  - [Why] create-pr and code-review-guide then show the stored tier without paying for a second rating.
+The tier lives in the file `risk-tier_<branch-slug>.md` in the working directory, managed by `scripts/risk-tier-file.py`. Every rating, a reader's re-rating included, is stored through its `write` mode.
+
+- [Instruction] After every rating, store the result with `scripts/risk-tier-file.py write --file <path> --tier <tier> --sha <commit sha> [--concern <text>] [--reason <text> ...]`.
+  - [Why] The file is the one place every reader looks, so an unstored rating is invisible to create-pr and code-review-guide and forces a second rating.
+
+- [Instruction] Let the last writer win when two ratings of one branch both write the file.
+  - [Why] The file is replaced whole, so a reader never sees a half-written tier.
 
 - [Instruction] Re-rate when quality-gate runs again on a reviewed commit with different concern text, and let the new tier replace the stored one.
   - [Why] A changed input can change the answer, and a stale tier would mislead the guide and the PR page.
 
-- [Instruction] Never re-rate from create-pr or code-review-guide; they read the stored tier only.
-  - [Why] Two raters on one commit can disagree, which is the failure this skill exists to prevent.
+- [Instruction] Have create-pr and code-review-guide run `scripts/risk-tier-file.py check --file <path> --sha <commit sha> [--concern <text>]` and use the printed tier on exit 0.
+  - [Why] Exit 0 means the stored tier, sha and trimmed concern text all match, so the stored tier is current.
+
+- [Instruction] Re-rate the branch through this skill and store the result with `write` when `check` exits 1 with a `re-rate:` line on stderr.
+  - [Why] The line names a missing, unreadable, off-scale, or stale file, and a reader that guessed instead would show a tier nobody rated.
 
 ## Failure and missing rating
 
@@ -68,10 +81,13 @@ Concern text is optional text the developer passes when running a review, such a
   - [Why] Defaulting to Low would skip review on exactly the runs where the rater broke.
 
 - [Instruction] Treat a rating outside Low, Medium and High, such as "Critical" or the PT-BR "Médio", as failed, so the PR is treated as High.
-  - [Why] The rater returns the English scale word only, and a near-match guessed into a tier hides a broken rater.
+  - [Why] The rater returns the English scale word only, and a near-match guessed into a tier hides a broken rater; `write` also exits 2 and stores nothing for such a word.
 
-- [Instruction] Show High, with no re-rating, when a stamped commit has no stored tier.
-  - [Why] A missing tier means the rating never returned, and re-rating in a reader would hide that.
+- [Instruction] Show High in the create-pr risk section when its own re-rating fails.
+  - [Why] A failed re-rating leaves no tier to show, and Low would skip review where the rater broke.
+
+- [Instruction] Show High in the guide when its own re-rating fails, and say the tier is High because the rating failed.
+  - [Why] The reader then knows the High is a default and not a judgment.
 
 - [Instruction] Say the tier is High because no commit is stamped yet when a guide runs on a branch with no stamped commit.
   - [Why] The reader then knows the High is a default and not a judgment.
