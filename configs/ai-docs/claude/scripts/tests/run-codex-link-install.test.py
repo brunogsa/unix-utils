@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -76,18 +77,36 @@ def fake_sudo(tmp_path, sudo_log):
     return script
 
 
-# Unverified shape: the spec gives no doctor reply, so this
-# minimal one is assumed.
-# A list of checks, each with name, status and, when
-# failing, the rejected file.
-DOCTOR_OK = '{"checks": [{"name": "config", "status": "ok"}]}'
+def doctor_check(check_id, status, summary="all good"):
+    category = check_id.split(".")[0]
+    return {
+        "id": check_id,
+        "category": category,
+        "status": status,
+        "summary": summary,
+        "details": {},
+        "remediation": None,
+        "durationMs": 3,
+    }
 
 
-def doctor_rejecting(path):
-    return (
-        '{"checks": [{"name": "config", "status": "fail", '
-        f'"file": "{path}", "message": "invalid key"}}]}}'
+def doctor_reply(*checks, overall="ok"):
+    """Codex 0.172 shape: checks is a dict keyed by check id."""
+    return json.dumps(
+        {
+            "schemaVersion": 1,
+            "generatedAt": "2026-01-01T00:00:00Z",
+            "overallStatus": overall,
+            "codexVersion": "0.172.0",
+            "checks": {check["id"]: check for check in checks},
+        }
     )
+
+
+DOCTOR_OK = doctor_reply(
+    doctor_check("config.load", "ok"),
+    doctor_check("mcp.config", "ok"),
+)
 
 
 @pytest.fixture
@@ -292,15 +311,38 @@ def test_should_never_write_the_codex_user_config_or_add_files_beyond_the_named_
     assert sorted(p.name for p in codex_folder.iterdir()) == ["AGENTS.md", "agents", "config.toml"]
 
 
-def test_should_exit_non_zero_naming_the_rejected_file_when_the_codex_doctor_config_check_fails(
+def test_should_exit_non_zero_naming_the_check_and_its_summary_when_config_load_fails_while_unrelated_checks_warn(
     home, repo, etc, codex_reply, run_install
 ):
-    rejected = etc / "codex" / "hooks.json"
-    codex_reply(doctor_rejecting(rejected), exit_code=1)
+    reply = doctor_reply(
+        doctor_check("config.load", "fail", "invalid key in /etc/codex/hooks.json"),
+        doctor_check("mcp.config", "ok"),
+        doctor_check("security.endpoint", "warning", "endpoint is plain http"),
+        overall="fail",
+    )
+    codex_reply(reply, exit_code=1)
 
     result = run_install()
 
     assert result.returncode != 0
-    assert str(rejected) in result.stderr
+    assert "config.load" in result.stderr
+    assert "invalid key in /etc/codex/hooks.json" in result.stderr
+
+
+def test_should_exit_non_zero_naming_the_check_when_mcp_config_fails(
+    home, repo, etc, codex_reply, run_install
+):
+    reply = doctor_reply(
+        doctor_check("config.load", "ok"),
+        doctor_check("mcp.config", "fail", "server notes needs a command"),
+        overall="fail",
+    )
+    codex_reply(reply, exit_code=1)
+
+    result = run_install()
+
+    assert result.returncode != 0
+    assert "mcp.config" in result.stderr
+    assert "server notes needs a command" in result.stderr
 
 
