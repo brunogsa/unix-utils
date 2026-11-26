@@ -476,6 +476,23 @@ def test_blocks_the_anthropic_noreply_trailer_on_a_codex_commit(repo):
     assert "Co-Authored-By" in result.stderr
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git push --force origin feature-x", id="force push"),
+        pytest.param("git reset --hard HEAD~1", id="hard reset"),
+        pytest.param("git clean -fd", id="clean"),
+    ],
+)
+def test_denies_a_codex_shell_command_the_guard_denies_on_claude(repo, command):
+    claude = run_hook(command, repo)
+    codex = run_hook(command, repo, {**CODEX_PAYLOAD, "hook_event_name": "PreToolUse", "tool_use_id": "call-1"})
+
+    assert_blocked(claude)
+    assert_blocked(codex)
+    assert codex.stderr == claude.stderr
+
+
 def test_blocks_attribution_glued_onto_a_body_line(repo):
     result = run_hook(f'git commit -m "{SUBJECT}" -m "Explain the change. {ATTRIBUTION}"', repo)
     assert_blocked(result)
