@@ -5,10 +5,13 @@
 # Usage:
 #   check-codex-session-policy.py   (Codex SessionStart hook)
 #
-# stdin: the SessionStart hook JSON, with session_id and source.
+# stdin: the SessionStart hook JSON, with session_id, source
+#   and cwd.
 #
 # stdout: one {"systemMessage": ...} JSON line naming each
-#   blocked feature; nothing when none is detected.
+#   blocked feature and any approval or sandbox override in
+#   the repo .codex/config.toml (nearest one at or above cwd,
+#   up to the git root); nothing when none is detected.
 #
 # stderr: why the payload or the marker write was unusable.
 #
@@ -19,6 +22,7 @@
 #   CODEX_HOME                   holds models_cache.json
 #   CODEX_REQUIREMENTS_TOML      admin requirements file
 
+import io
 import json
 import os
 import sys
@@ -31,6 +35,13 @@ FULL_ACCESS_SANDBOX = "danger-full-access"
 NO_PROMPT_APPROVAL = "never"
 ASTRA_MODEL = "gpt-6.2-astra"
 LISTED_VISIBILITY = "list"
+REPO_CONFIG = Path(".codex") / "config.toml"
+OVERRIDE_KEYS = ("approval_policy", "sandbox_mode")
+SANDBOX_TABLE_PREFIX = "sandbox_"
+
+
+def codex_home():
+    return Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
 
 
 def marker_dir():
@@ -108,9 +119,7 @@ def is_astra_unavailable():
     fetch), and the stdin model field, which names only the
     running model.
     """
-    default_home = Path.home() / ".codex"
-    codex_home = Path(os.environ.get("CODEX_HOME", default_home))
-    cache = read_json_object(codex_home / "models_cache.json")
+    cache = read_json_object(codex_home() / "models_cache.json")
     if cache is None:
         return False
     return not any(
@@ -142,14 +151,79 @@ def blocked_features():
     return blocked
 
 
+def find_repo_config(cwd):
+    """Return the nearest repo .codex/config.toml, or None.
+
+    The walk starts at cwd and stops after the git root, so a
+    config above the repo never counts.
+
+    It skips the CODEX_HOME config, which is the user's default
+    and no repo override.
+    """
+    if not isinstance(cwd, str) or not cwd:
+        return None
+    start = Path(cwd)
+    if not start.is_dir():
+        return None
+    user_config = codex_home() / "config.toml"
+    for folder in (start, *start.parents):
+        candidate = folder / REPO_CONFIG
+        if candidate.is_file() and candidate.resolve() != user_config.resolve():
+            return candidate
+        if (folder / ".git").exists():
+            return None
+    return None
+
+
+def repo_config_override_warning(cwd):
+    """Name the approval and sandbox settings the repo sets.
+
+    Returns None when no repo config sets any of them. An
+    unparseable file is named unreadable.
+    """
+    path = find_repo_config(cwd)
+    if path is None:
+        return None
+    config = read_toml(path)
+    if config is None:
+        return f"{path} is unreadable, so its overrides are unknown."
+    overridden = [key for key in OVERRIDE_KEYS if key in config]
+    overridden += [
+        key
+        for key, value in config.items()
+        if key.startswith(SANDBOX_TABLE_PREFIX) and isinstance(value, dict)
+    ]
+    if not overridden:
+        return None
+    return (
+        f"{path} overrides the approval or sandbox default: "
+        + ", ".join(overridden)
+        + "."
+    )
+
+
+def read_cwd(stdin_text):
+    try:
+        payload = json.loads(stdin_text)
+    except json.JSONDecodeError:
+        return None
+    return payload.get("cwd") if isinstance(payload, dict) else None
+
+
 def main():
-    session_id = read_session_id(sys.stdin)
+    raw = sys.stdin.read()
+    session_id = read_session_id(io.StringIO(raw))
     if session_id is not None:
         write_marker(session_id)
+    sentences = []
     blocked = blocked_features()
     if blocked:
-        message = "Workspace policy blocks: " + "; ".join(blocked) + "."
-        print(json.dumps({"systemMessage": message}))
+        sentences.append("Workspace policy blocks: " + "; ".join(blocked) + ".")
+    override = repo_config_override_warning(read_cwd(raw))
+    if override:
+        sentences.append(override)
+    if sentences:
+        print(json.dumps({"systemMessage": " ".join(sentences)}))
     return 0
 
 

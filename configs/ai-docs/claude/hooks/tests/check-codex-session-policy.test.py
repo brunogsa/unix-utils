@@ -251,3 +251,102 @@ def test_should_exit_zero_and_still_warn_when_the_marker_cannot_be_written(tmp_p
 
     assert result.returncode == 0
     assert "full access" in message_of(result)
+
+
+def make_repo(tmp_path, config_text, subdir="src/deep"):
+    """A git repo whose .codex/config.toml holds config_text.
+
+    Returns the cwd a session would start in, below the root.
+    """
+    root = tmp_path / "repo"
+    (root / ".git").mkdir(parents=True)
+    (root / ".codex").mkdir()
+    (root / ".codex" / "config.toml").write_text(config_text)
+    cwd = root / subdir
+    cwd.mkdir(parents=True)
+    return cwd
+
+
+def start_payload_in(cwd):
+    return {**start_payload(), "cwd": str(cwd)}
+
+
+def test_should_name_the_repo_config_overrides_in_the_same_message_as_a_blocked_feature(
+    tmp_path,
+):
+    cwd = make_repo(
+        tmp_path,
+        'approval_policy = "never"\nsandbox_mode = "danger-full-access"\n',
+    )
+    requirements = 'allowed_sandbox_modes = ["read-only"]\n'
+
+    result = run_hook(
+        tmp_path, start_payload_in(cwd), requirements=requirements, models=[listed(ASTRA)]
+    )
+
+    assert result.returncode == 0
+    assert len(result.stdout.strip().splitlines()) == 1
+    message = message_of(result)
+    assert "full access" in message
+    assert "approval_policy" in message
+    assert "sandbox_mode" in message
+    assert ".codex/config.toml" in message
+
+
+def test_should_name_the_sandbox_table_the_repo_config_sets(tmp_path):
+    cwd = make_repo(tmp_path, "[sandbox_workspace_write]\nnetwork_access = true\n")
+
+    result = run_hook(tmp_path, start_payload_in(cwd), models=[listed(ASTRA)])
+
+    assert "sandbox_workspace_write" in message_of(result)
+
+
+def test_should_stay_silent_when_the_repo_config_sets_neither_key_nor_table(tmp_path):
+    cwd = make_repo(tmp_path, 'model = "gpt-6.2-sol"\n')
+
+    result = run_hook(tmp_path, start_payload_in(cwd), models=[listed(ASTRA)])
+
+    assert result.returncode == 0
+    assert result.stdout == ""
+
+
+def test_should_find_the_repo_config_from_a_cwd_below_the_git_root(tmp_path):
+    cwd = make_repo(tmp_path, 'sandbox_mode = "read-only"\n', subdir="a/b/c/d")
+
+    result = run_hook(tmp_path, start_payload_in(cwd), models=[listed(ASTRA)])
+
+    assert "sandbox_mode" in message_of(result)
+
+
+def test_should_ignore_a_config_above_the_git_root(tmp_path):
+    outer = tmp_path / "outer"
+    (outer / ".codex").mkdir(parents=True)
+    (outer / ".codex" / "config.toml").write_text('sandbox_mode = "read-only"\n')
+    inner = outer / "repo"
+    (inner / ".git").mkdir(parents=True)
+
+    result = run_hook(tmp_path, start_payload_in(inner), models=[listed(ASTRA)])
+
+    assert result.stdout == ""
+
+
+def test_should_name_an_unparseable_repo_config_as_unreadable_and_exit_zero(tmp_path):
+    cwd = make_repo(tmp_path, "approval_policy = [")
+
+    result = run_hook(tmp_path, start_payload_in(cwd), models=[listed(ASTRA)])
+
+    assert result.returncode == 0
+    assert "unreadable" in message_of(result)
+    assert ".codex/config.toml" in message_of(result)
+
+
+def test_should_exit_zero_and_skip_the_override_check_when_the_payload_has_no_usable_cwd(
+    tmp_path,
+):
+    for cwd in (None, 7, "", str(tmp_path / "missing")):
+        payload = {**start_payload(), "cwd": cwd}
+
+        result = run_hook(tmp_path, payload, models=[listed(ASTRA)])
+
+        assert result.returncode == 0, cwd
+        assert "approval_policy" not in result.stdout, cwd
