@@ -194,3 +194,48 @@ def test_renders_an_agent_with_no_model_or_effort_line_with_neither_key(tmp_path
 
     assert "model" not in rendered
     assert "model_reasoning_effort" not in rendered
+
+
+def gap_lines(tmp_path, tier_lines, tools_lines):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    agents.mkdir()
+    (agents / "limit-probe.md").write_text(
+        "---\nname: limit-probe\ndescription: Probes limits\n"
+        f"{tier_lines}{tools_lines}---\nProbe.\n"
+    )
+    result = run_script("--agents-dir", str(agents), "--out-dir", str(out))
+    assert result.returncode == 0, result.stderr
+    text = (out / "limit-probe.toml").read_text()
+    tomllib.loads(text)
+    return [line for line in text.split("\n") if line.startswith("# gap:")]
+
+
+def test_names_the_tool_allowlist_as_a_gap_since_codex_has_no_per_agent_tool_list(tmp_path):
+    gaps = gap_lines(tmp_path, "model: sonnet\n", "tools: Bash, Read, Grep\n")
+
+    assert len(gaps) == 1
+    assert "Bash, Read, Grep" in gaps[0]
+    assert "tools" in gaps[0]
+
+
+def test_names_the_denied_tools_as_a_gap_since_codex_cannot_deny_a_tool(tmp_path):
+    gaps = gap_lines(
+        tmp_path, "model: sonnet\n", "disallowedTools: Edit, Write, Agent\n"
+    )
+
+    assert len(gaps) == 1
+    assert "Edit, Write, Agent" in gaps[0]
+    assert "disallowedTools" in gaps[0]
+
+
+def test_names_both_limits_when_an_agent_carries_an_allowlist_and_a_deny_list(tmp_path):
+    gaps = gap_lines(
+        tmp_path, "", "tools: Bash, Read\ndisallowedTools: Workflow\n"
+    )
+
+    assert len(gaps) == 2
+
+
+def test_adds_no_gap_comment_to_an_agent_with_no_tool_limit(tmp_path):
+    assert gap_lines(tmp_path, "model: sonnet\n", "") == []
