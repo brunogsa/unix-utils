@@ -276,8 +276,8 @@ def expand_shell_variable(token: str, shell_variables: dict, native_home: str) -
 @dataclass(frozen=True)
 class ScanContext:
     """The inputs every token resolution in one run shares."""
-    repos: list
-    basename_index: dict
+    repos: list[Path]
+    basename_index: dict[str, Path]
     native_home: str
     foreign_home: str | None
 
