@@ -58,24 +58,17 @@ class MkrefTest(unittest.TestCase):
              str(self.output), *extra],
             capture_output=True, text=True)
 
-    def test_adds_the_table_text_and_list_end_styles(self):
+    def test_adds_the_list_end_style(self):
         result = self.run_mkref()
 
         styles = read_part(self.output, "word/styles.xml")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('w:styleId="TableText"', styles)
         self.assertIn('w:styleId="ListEnd"', styles)
 
     def test_prints_the_output_path(self):
         result = self.run_mkref()
 
         self.assertEqual(result.stdout.strip(), str(self.output))
-
-    def test_sizes_the_table_text_style_from_the_fourth_argument(self):
-        self.run_mkref("21", "30")
-
-        styles = read_part(self.output, "word/styles.xml")
-        self.assertIn('<w:sz w:val="30" />', styles)
 
     def test_sets_the_house_page_margins(self):
         self.run_mkref()

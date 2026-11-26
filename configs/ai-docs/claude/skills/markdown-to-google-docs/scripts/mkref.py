@@ -8,13 +8,13 @@ list, 0.5in side and 0.75in top/bottom margins.
 Usage:
   pandoc -o default-ref.docx \\
     --print-default-data-file reference.docx
-  mkref.py default-ref.docx out.docx [body] [table]
+  mkref.py default-ref.docx out.docx [body]
 
-Sizes are in half-points (21 = 10.5pt). Build with
+The body size is in half-points (21 = 10.5pt). Build with
   pandoc ... --reference-doc out.docx \\
-    --lua-filter tablecell.lua --lua-filter listend.lua
-since only the filters tag table cells as "Table Text" and
-the last paragraph of each list item as "List End".
+    --lua-filter tablebullets.lua --lua-filter listend.lua
+since only listend.lua tags the last paragraph of each list
+item as "List End".
 """
 import re
 import sys
@@ -26,14 +26,7 @@ LINE = 269
 # Twentieths of a point: 120 = 6pt after a paragraph.
 AFTER = 120
 
-EXTRA_STYLES = """<w:style w:type="paragraph" w:customStyle="1" w:styleId="TableText">
-    <w:name w:val="Table Text" />
-    <w:basedOn w:val="Compact" />
-    <w:qFormat />
-    <w:pPr><w:spacing w:before="0" w:after="0" /><w:jc w:val="left" /></w:pPr>
-    <w:rPr><w:sz w:val="{table}" /><w:szCs w:val="{table}" /></w:rPr>
-  </w:style>
-  <w:style w:type="paragraph" w:customStyle="1" w:styleId="ListEnd">
+EXTRA_STYLES = """<w:style w:type="paragraph" w:customStyle="1" w:styleId="ListEnd">
     <w:name w:val="List End" />
     <w:basedOn w:val="Normal" />
     <w:qFormat />
@@ -92,7 +85,7 @@ def heading(xml, font, bold, sz, color, before, after):
                   count=1, flags=re.S)
 
 
-def house_styles(styles, body, table):
+def house_styles(styles, body):
     defaults = re.search(r'<w:docDefaults>.*?</w:docDefaults>', styles, re.S)
     if defaults is None:
         sys.exit("docDefaults not found")
@@ -120,7 +113,7 @@ def house_styles(styles, body, table):
         styles = edit_style(styles, style_id,
                             lambda t, look=look: heading(t, *look))
     return styles.replace("</w:styles>",
-                          EXTRA_STYLES.format(table=table, after=AFTER))
+                          EXTRA_STYLES.format(after=AFTER))
 
 
 def page_setup(document):
@@ -132,10 +125,9 @@ def page_setup(document):
 def main():
     src, dst = sys.argv[1], sys.argv[2]
     body = int(sys.argv[3]) if len(sys.argv) > 3 else 21
-    table = int(sys.argv[4]) if len(sys.argv) > 4 else 18
     zin = zipfile.ZipFile(src)
     edits = {
-        "word/styles.xml": lambda x: house_styles(x, body, table),
+        "word/styles.xml": lambda x: house_styles(x, body),
         "word/document.xml": page_setup,
     }
     with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:

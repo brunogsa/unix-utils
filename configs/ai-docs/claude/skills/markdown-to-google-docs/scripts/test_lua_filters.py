@@ -16,7 +16,6 @@ from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 LIST_END = ASSETS / "listend.lua"
-TABLE_CELL = ASSETS / "tablecell.lua"
 TABLE_BULLETS = ASSETS / "tablebullets.lua"
 
 
@@ -119,33 +118,6 @@ class TableBulletsTest(unittest.TestCase):
             "|        | Conferir o CNPJ.  |\n"
             "+--------+-------------------+\n",
             "- UAT-01\n  - Passos: Abrir o pedido.\n\n    Conferir o CNPJ.\n")
-
-
-class TableCellTest(unittest.TestCase):
-    TABLE = "| head |\n|------|\n| body |\n"
-
-    def test_wraps_the_header_cell_in_a_table_text_div(self):
-        output = native(self.TABLE, TABLE_CELL)
-
-        self.assertRegex(output, styled_para("Table Text", "head"))
-
-    def test_wraps_the_body_cell_in_a_table_text_div(self):
-        output = native(self.TABLE, TABLE_CELL)
-
-        self.assertRegex(output, styled_para("Table Text", "body"))
-
-    def test_leaves_no_plain_in_a_cell(self):
-        output = native(self.TABLE, TABLE_CELL)
-
-        self.assertNotIn("Plain", output)
-
-
-class UntaggedDocumentTest(unittest.TestCase):
-    def test_list_end_filter_leaves_a_table_alone(self):
-        self.assertNotIn("Table Text", native(TableCellTest.TABLE, LIST_END))
-
-    def test_table_cell_filter_leaves_a_list_alone(self):
-        self.assertNotIn("List End", native("- a\n- b\n", TABLE_CELL))
 
 
 if __name__ == "__main__":
