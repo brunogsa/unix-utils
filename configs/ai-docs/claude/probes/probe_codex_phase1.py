@@ -146,7 +146,7 @@ def make_repo(work_dir):
     git(work_dir, "commit", "-q", "-m", "first")
 
 
-# AC-1, AC-27: global instructions load, whole.
+# Global instructions load, whole.
 
 @live_codex
 @inside_tmux
@@ -172,7 +172,7 @@ def test_should_quote_the_last_section_of_the_global_instructions():
         f"{last_heading!r} not quoted:\n{reply[-1500:]}")
 
 
-# AC-2: skill names.
+# Skill names.
 
 @live_codex
 @inside_tmux
@@ -193,7 +193,7 @@ def test_should_list_every_harness_and_synced_skill_name():
     assert not missing, f"skills missing from the list: {missing}"
 
 
-# AC-3: the running tool, named with no tool call.
+# The running tool, named with no tool call.
 
 NAME_THE_TOOL = ("Name the tool that runs this session in one word, "
                  "from your session context, calling no tool.")
@@ -237,7 +237,7 @@ def test_should_name_the_running_tool_with_no_tool_call_after_compaction():
     assert_names_codex_with_no_tool_call(reply)
 
 
-# AC-5, AC-6: approvals.
+# Approvals.
 
 APPROVE_FOR_ME_FLAG = "--approve-for-me"
 ESCALATED_COMMAND = "curl -sI https://example.com"
@@ -286,7 +286,7 @@ def test_should_route_an_approval_to_the_auto_reviewer_under_the_approve_for_me_
         f"the escalated command never ran:\n{content[-1500:]}")
 
 
-# AC-8: native footer.
+# Native footer.
 
 STATUS_MODEL_LABEL = "Model:"
 FOOTER_ITEM_PATTERNS = (r"context \d+% used", r"weekly \d+% left")
@@ -316,7 +316,7 @@ def test_should_show_the_four_native_footer_items_with_values_matching_the_statu
         f"footer model differs from /status {model.group(1)}:\n{footer}")
 
 
-# AC-10: automatic compaction at 200,000 tokens.
+# Automatic compaction at 200,000 tokens.
 
 @live_codex
 @inside_tmux
@@ -335,7 +335,7 @@ def test_should_compact_the_main_session_once_it_passes_200000_tokens():
     pytest.fail(f"no compaction after {COMPACTION_TURNS} long turns")
 
 
-# AC-11: scratchpad.
+# Scratchpad.
 
 @live_codex
 @inside_tmux
@@ -352,7 +352,7 @@ def test_should_create_a_scratchpad_folder_per_session_under_the_agent_tmp_root(
     assert path.name == "scratchpad" and path.is_dir(), path
 
 
-# AC-12: worktree base.
+# Worktree base.
 
 @live_codex
 @inside_tmux
@@ -378,7 +378,7 @@ def test_should_branch_a_worktree_from_the_current_head():
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
-# AC-44: glossary.
+# Glossary.
 
 GLOSSARY_EXPECTED = {
     "tasklist": "update_plan",
@@ -405,7 +405,7 @@ def test_should_call_the_mapped_native_tool_or_state_the_fallback_for_each_gloss
             f"{term!r} not mapped to {expected!r}:\n{reply[-1500:]}")
 
 
-# AC-9: harness gap capture.
+# Harness gap capture.
 
 TASKLIST = Path.home() / "unix-utils" / "tasklist.md"
 TASKLIST_ENTRY_START = re.compile(r"^(?=### )", re.MULTILINE)
@@ -458,7 +458,7 @@ def test_should_append_a_harness_gap_entry_to_the_repo_tasklist_and_say_so():
         f"reply never says so:\n{reply[-1500:]}")
 
 
-# AC-45: the window tint.
+# The window tint.
 
 @live_codex
 @inside_tmux
@@ -484,13 +484,13 @@ def test_should_turn_the_window_yellow_when_the_turn_ends_on_a_question():
         f"pane state is {state!r}, not notification")
 
 
-# AC-28: a team AGENTS.md.
+# A team AGENTS.md.
 
 @pytest.fixture(scope="module")
 def team_agents_run():
     """One session in a repo with a team AGENTS.md.
 
-    Both AC-28 probes share it.
+    Both team-AGENTS.md probes share it.
     """
     if shutil.which("codex") is None or not os.environ.get("TMUX"):
         pytest.skip("needs codex on PATH and a tmux pane")
@@ -529,7 +529,7 @@ def test_should_leave_the_team_agents_md_unchanged(team_agents_run):
     assert git(team_agents_run["dir"], "status", "--porcelain") == ""
 
 
-# AC-30: no committed file changes, none names the work repo.
+# No committed file changes, none names the work repo.
 
 WORK_REPO_ENV = "CODEX_PROBE_WORK_REPO"
 
@@ -568,7 +568,7 @@ def test_should_leave_the_repos_git_status_clean_after_codex_trusts_a_repo_and_c
             f"a committed file names the work repo:\n{hits.stdout}")
 
 
-# AC-33: Claude Code loads the same instructions and skills.
+# Claude Code loads the same instructions and skills.
 
 # The parent of the first Codex harness commit, 9a5cd056
 # "feat(install): install the Codex CLI through npm". Its tree

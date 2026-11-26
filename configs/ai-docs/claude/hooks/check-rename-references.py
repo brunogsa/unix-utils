@@ -64,7 +64,7 @@ LINUX_HOME = "/home/brunogsa"
 #
 # A source-scanning walk has no reason to read
 # version-control internals and skipping it is what keeps
-# the 2-second budget (AC-30) comfortable on a 500-file
+# the 2-second budget comfortable on a 500-file
 # .git directory.
 SCRIPT_EXTENSIONS = (".sh", ".py", ".js")
 
@@ -317,7 +317,7 @@ def resolve_token(token: str, source_file: Path, shell_variables: dict,
     token, or None when the token is a pass (resolves in
     scope), opens on a shell variable with no known value, or
     is not this checker's concern at all (resolves outside
-    every covered repo, AC-29 -- reported as nothing, not even
+    every covered repo -- reported as nothing, not even
     a pass line)."""
     expanded = get_expanded_token(token, shell_variables, context)
     if expanded is None:
@@ -355,7 +355,7 @@ def scan_source(source_file: Path, severity: str, context: ScanContext, findings
 
 
 def scan_permission_globs(settings_path: Path, findings):
-    """AC-43: an Edit/Write/Read permissions.allow entry whose
+    """An Edit/Write/Read permissions.allow entry whose
     glob is a filesystem-absolute path needs a DOUBLE leading
     slash to be read as absolute rather than
     project-root-relative (this repo's CLAUDE.md,

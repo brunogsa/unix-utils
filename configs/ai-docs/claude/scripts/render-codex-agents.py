@@ -73,9 +73,9 @@ def toml_string(value):
     return json.dumps(value).replace("\x7f", "\\u007f")
 
 
-# A Codex agent TOML takes no per-agent tool allow or deny list
-# (spec AC-13, tier table row 4), so each Claude limit is named
-# as a gap comment instead of being dropped.
+# A Codex agent TOML takes no per-agent tool allow or deny list,
+# so each Claude limit is named as a gap comment instead of
+# being dropped.
 TOOL_LIMIT_KEYS = ("tools", "disallowedTools")
 
 

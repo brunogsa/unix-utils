@@ -662,7 +662,7 @@ def test_should_render_and_refresh_the_providers_weekly_usage_item():
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
-# Session hook probes (plan task 16, spec AC-16 and AC-35).
+# Session hook probes.
 #
 # The hooks live in the system layer's hooks.json, so every TUI
 # probe below gates on require_system_install. A marker is
@@ -741,7 +741,7 @@ def test_should_record_whether_post_tool_use_fires_on_a_failing_command(
         record_property):
     """Records the observation; asserts only that it was made.
 
-    AC-16 asks the probe to show whether PostToolUse fires on a
+    The probe shows whether PostToolUse fires on a
     failing shell command, so the outcome is recorded as the
     post_tool_use_fired property and printed, never asserted.
 
