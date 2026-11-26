@@ -154,8 +154,21 @@ def targets_of(rest):
         out.append(a)
     return out
 
+# Never normpath here: it drops a trailing `/` and folds
+# `sym/..` lexically, while rm resolves both via the kernel.
 def resolve(cwd, t):
-    return t if os.path.isabs(t) else os.path.normpath(os.path.join(cwd, t))
+    return os.path.join(cwd, t)
+
+# The path rm acts on. A trailing `/`, `.` or `..` follows
+# the final symlink, so resolve it fully.
+#
+# Otherwise resolve only the parent dirs: rm on a bare
+# symlink name removes the link, not what it points to.
+def kernel_target(raw):
+    name = os.path.basename(raw)
+    if name in ('', '.', '..'):
+        return os.path.realpath(raw)
+    return os.path.join(os.path.realpath(os.path.dirname(raw)), name)
 
 # Return a block-reason string, or None if this target is recoverable/harmless.
 def classify(cwd, target):
@@ -174,7 +187,7 @@ def classify(cwd, target):
         # cwd repo: git run from cwd answers "outside repository"
         # for another repo's path. The parent dir plus a bare
         # name also keeps a nested repo judged by its outer repo.
-        m = os.path.normpath(m)
+        m = kernel_target(m)
         owner_dir, name = os.path.dirname(m), os.path.basename(m)
         if os.path.isdir(m) and not os.path.islink(m):
             # A tracked dir may still hold untracked (non-ignored) files: `??` lines.

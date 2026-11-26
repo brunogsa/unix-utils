@@ -262,6 +262,30 @@ setup_cross_repos() {
   git -C "$repo_b" add .gitignore calendar.anon-map.json \
     clean-dir/kept.txt mixed-dir/kept.txt
   git -C "$repo_b" commit -q -m "init"
+  setup_symlink_fixtures
+}
+
+# Symlinks tracked in repo A, so a path read lexically
+# lands on repo A's files while rm lands somewhere else.
+#
+# - linked-drafts points at a no-repo dir holding an
+#   untracked file.
+#
+# - into-b points at repo B's clean-dir.
+#
+# So into-b/.. is repo B's root, where victim.md is
+# untracked and shadow.md is tracked, unlike repo A.
+setup_symlink_fixtures() {
+  ln -s "$no_repo/drafts" "$repo_a/linked-drafts"
+  ln -s "$repo_b/clean-dir" "$repo_a/into-b"
+  printf 'tracked in repo A\n' > "$repo_a/victim.md"
+  printf 'only copy, in repo B\n' > "$repo_b/victim.md"
+  printf 'only copy, in repo A\n' > "$repo_a/shadow.md"
+  printf 'tracked in repo B\n' > "$repo_b/shadow.md"
+  git -C "$repo_a" add linked-drafts into-b victim.md
+  git -C "$repo_a" commit -q -m "symlinks"
+  git -C "$repo_b" add shadow.md
+  git -C "$repo_b" commit -q -m "shadow"
 }
 
 teardown_cross_repos() {
@@ -326,8 +350,36 @@ it_should_block_rm_r_of_a_directory_holding_an_untracked_file_in_another_repo() 
   assert_eq "should block rm -r of a directory in another repo that holds an untracked file" "2" "$HOOK_EXIT"
 }
 
+# A trailing slash makes rm follow the symlink and wipe
+# the target dir, so the link being tracked is no cover.
+it_should_block_rm_rf_of_a_tracked_dir_symlink_with_a_trailing_slash() {
+  run_hook_in "$repo_a" "rm -rf linked-drafts/"
+  assert_eq "should block rm -rf of a tracked symlink with a trailing slash when its target dir holds an untracked file" "2" "$HOOK_EXIT"
+}
+
+it_should_allow_rm_of_a_tracked_symlink_without_a_trailing_slash() {
+  run_hook_in "$repo_a" "rm linked-drafts"
+  assert_eq "should allow rm of a tracked symlink without a trailing slash, which removes only the link" "0" "$HOOK_EXIT"
+}
+
+# The kernel walks into the symlink before `..`, so the
+# file rm hits sits beside the link's target, not the link.
+it_should_block_rm_through_a_symlink_and_dotdot_of_an_untracked_file() {
+  run_hook_in "$repo_a" "rm into-b/../victim.md"
+  assert_eq "should block rm through a symlink and .. when the file beside the link's target is untracked, though a same-named file beside the link is tracked" "2" "$HOOK_EXIT"
+}
+
+it_should_allow_rm_through_a_symlink_and_dotdot_of_a_tracked_file() {
+  run_hook_in "$repo_a" "rm into-b/../shadow.md"
+  assert_eq "should allow rm through a symlink and .. when the file beside the link's target is tracked, though a same-named file beside the link is untracked" "0" "$HOOK_EXIT"
+}
+
 setup_cross_repos
 
+it_should_block_rm_rf_of_a_tracked_dir_symlink_with_a_trailing_slash
+it_should_allow_rm_of_a_tracked_symlink_without_a_trailing_slash
+it_should_block_rm_through_a_symlink_and_dotdot_of_an_untracked_file
+it_should_allow_rm_through_a_symlink_and_dotdot_of_a_tracked_file
 it_should_allow_rm_of_a_file_tracked_in_another_repo_than_the_session_cwd
 it_should_allow_rm_of_a_file_tracked_in_another_repo_spelled_by_its_resolved_path
 it_should_allow_rm_of_a_file_ignored_in_another_repo_than_the_session_cwd
