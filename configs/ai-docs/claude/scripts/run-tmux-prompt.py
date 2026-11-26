@@ -3,20 +3,23 @@
 #
 # Usage:
 #   run-tmux-prompt.py --target <pane> --marker <text>
-#       [--poll-interval <s>] <prompt>
+#       [--timeout <s>] [--poll-interval <s>] <prompt>
 #   run-tmux-prompt.py --help
 #
 # stdin: nothing
 # stdout: the pane's full history text, once the marker appears
-# exit: 0 on success, 2 on bad input
+#         (on timeout: the last pane text read)
+# exit: 0 when the marker appeared, 1 on timeout, 2 on bad input
 
 import argparse
 import subprocess
 import sys
 import time
 
+DEFAULT_TIMEOUT_SECONDS = 120.0
 DEFAULT_POLL_INTERVAL_SECONDS = 1.0
 ENTER_DELAY_SECONDS = 0.3
+TIMEOUT_EXIT_CODE = 1
 
 
 def send_prompt(target, prompt):
@@ -37,15 +40,18 @@ def read_pane_text(target):
     return result.stdout
 
 
-def wait_for_marker(target, marker, poll_interval_seconds):
+def wait_for_marker(target, marker, timeout_seconds, poll_interval_seconds):
     """Poll the pane until the marker shows.
 
-    Returns the pane text that holds it.
+    Returns (found, last_text).
     """
+    deadline = time.monotonic() + timeout_seconds
     while True:
         pane_text = read_pane_text(target)
         if marker in pane_text:
-            return pane_text
+            return True, pane_text
+        if time.monotonic() >= deadline:
+            return False, pane_text
         time.sleep(poll_interval_seconds)
 
 
@@ -57,6 +63,9 @@ def parse_args(argv):
                         help="tmux target pane, e.g. session:0.0")
     parser.add_argument("--marker", required=True,
                         help="text whose appearance ends the wait")
+    parser.add_argument("--timeout", type=float,
+                        default=DEFAULT_TIMEOUT_SECONDS,
+                        help="seconds to wait for the marker")
     parser.add_argument("--poll-interval", type=float,
                         default=DEFAULT_POLL_INTERVAL_SECONDS,
                         help="seconds between pane reads")
@@ -67,9 +76,13 @@ def parse_args(argv):
 def main(argv):
     args = parse_args(argv)
     send_prompt(args.target, args.prompt)
-    pane_text = wait_for_marker(
-        args.target, args.marker, args.poll_interval)
+    found, pane_text = wait_for_marker(
+        args.target, args.marker, args.timeout, args.poll_interval)
     sys.stdout.write(pane_text)
+    if not found:
+        print(f"marker {args.marker!r} not seen within {args.timeout} s",
+              file=sys.stderr)
+        return TIMEOUT_EXIT_CODE
     return 0
 
 

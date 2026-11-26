@@ -98,3 +98,14 @@ class TestHappyCases:
         assert captures[0] == [
             "capture-pane", "-p", "-S", "-", "-t", PANE_TARGET]
 
+
+class TestFailureScenarios:
+    def test_exits_non_zero_with_last_pane_text_when_marker_never_appears(
+            self, fake_tmux):
+        run, _ = fake_tmux
+        last_screen = "codex> still thinking about the request\n"
+        result = run(["codex> starting\n", last_screen],
+                     "--timeout", "0.5", "--poll-interval", "0.05")
+
+        assert result.returncode != 0
+        assert result.stdout == last_screen
