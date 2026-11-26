@@ -10,6 +10,7 @@ Usage:
 """
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -50,6 +51,59 @@ class ReviewRunYieldTest(unittest.TestCase):
             review_run_yield.read_verdict(run_1_only).adds_unique_important)
         self.assertFalse(
             review_run_yield.read_verdict(nit_from_run_2).adds_unique_important)
+
+    def test_should_leave_a_review_out_of_the_yield_when_a_leg_failures_line_reads_leg_run_1_FAIL_although_run_2_found_an_important_finding(self):
+        text = verdict("Medium", 2, finding(
+            4, "Important", "found by 1 of 2 runs (run 2)")).replace(
+            "## Findings",
+            "refactor run 1: FAIL (timed out)\n\n## Findings")
+
+        read = review_run_yield.read_verdict(text)
+
+        self.assertIsNotNone(read.left_out)
+        self.assertIn("run 1", read.left_out)
+
+    def test_should_keep_a_review_in_the_yield_when_only_a_later_run_of_a_leg_failed(self):
+        text = verdict("Medium", 3, finding(
+            4, "Important", "found by 1 of 3 runs (run 2)")).replace(
+            "## Findings",
+            "refactor run 3: FAIL (timed out)\n\n## Findings")
+
+        read = review_run_yield.read_verdict(text)
+
+        self.assertIsNone(read.left_out)
+        self.assertTrue(read.adds_unique_important)
+
+    def test_should_leave_a_review_out_of_the_yield_and_name_its_path_when_its_verdict_file_is_gone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "verdict_quality-gate_main_2026-11-24_12:13.md"
+
+            read = review_run_yield.read_verdict_file(path)
+
+        self.assertIn(str(path), read.left_out)
+
+    def test_should_leave_a_review_out_of_the_yield_and_name_its_path_when_its_verdict_has_no_tier_or_runs_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            no_tier = Path(folder) / "no-tier.md"
+            no_tier.write_text("# Verdict\n\nRuns: 2\n")
+            no_runs = Path(folder) / "no-runs.md"
+            no_runs.write_text("# Verdict\n\nTier: High\n")
+
+            reads = [review_run_yield.read_verdict_file(path)
+                     for path in (no_tier, no_runs)]
+
+        self.assertIn(str(no_tier), reads[0].left_out)
+        self.assertIn(str(no_runs), reads[1].left_out)
+
+    def test_should_read_a_verdict_file_that_has_a_tier_and_runs_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "verdict.md"
+            path.write_text(verdict("High", 3, finding(
+                4, "Important", "found by 1 of 3 runs (run 3)")))
+
+            read = review_run_yield.read_verdict_file(path)
+
+        self.assertEqual(("High", 3, True, None), tuple(read))
 
 
 if __name__ == "__main__":
