@@ -17,7 +17,7 @@ import quality_metrics_support as support
 
 sys.path.insert(0, str(support.SCRIPTS_DIR))
 
-from quality_metrics import failures, related_e2e_specs, report
+from quality_metrics import cannot_run, failures, related_e2e_specs, report
 
 section = support.verdict_section
 entry_headings = support.verdict_entry_headings
@@ -143,6 +143,43 @@ class TestFailedRelatedSpecsAsk:
         failed_specs = related_e2e_specs.failed_specs_in_jest_results(tmp_path, results_path)
         verdict_path = tmp_path / "tooling.md"
         verdict_path.write_text(_tooling_verdict_for([*failed_specs, *other_failed_specs]))
+
+        result = subprocess.run(
+            [str(support_report.DOC_SCRIPTS_DIR / checker), str(verdict_path)],
+            capture_output=True, text=True,
+        )
+
+        assert (result.returncode, result.stdout) == (0, ""), result.stdout + result.stderr
+
+
+SIXTY_ONE_UNRUNNABLE_FILES = [
+    f"configs/ai-docs/claude/hooks/check-hook-{index:02d}.py" for index in range(1, 62)
+]
+
+
+def _mutation_tool_verdict(paths):
+    ask = cannot_run.cannot_run_ask("mutmut", paths, "Traceback (most recent call last):\n  File x")
+    return report.build_tooling_verdict(empty_report(asks=[ask]))
+
+
+class TestMutationToolCouldNotRunAsk:
+    def test_should_name_the_file_count_in_the_ask_heading_without_any_file_path(self):
+        (heading,) = entry_headings(_mutation_tool_verdict(SIXTY_ONE_UNRUNNABLE_FILES))
+
+        assert heading == (
+            "### 1. [metrics] mutmut (mutation) - mutmut could not run on 61 files:"
+            " Traceback (most recent call last):"
+        )
+
+    def test_should_list_each_file_the_tool_could_not_run_on_as_its_own_bullet(self):
+        entry = _ask_entry(_mutation_tool_verdict(SIXTY_ONE_UNRUNNABLE_FILES))
+
+        assert support.verdict_record_bullets(entry) == [f"- {path}" for path in SIXTY_ONE_UNRUNNABLE_FILES]
+
+    @pytest.mark.parametrize("checker", support_report.PROSE_CHECKERS)
+    def test_should_render_sixty_one_unrunnable_files_the_prose_checker_passes(self, tmp_path, checker):
+        verdict_path = tmp_path / "tooling.md"
+        verdict_path.write_text(_mutation_tool_verdict(SIXTY_ONE_UNRUNNABLE_FILES))
 
         result = subprocess.run(
             [str(support_report.DOC_SCRIPTS_DIR / checker), str(verdict_path)],

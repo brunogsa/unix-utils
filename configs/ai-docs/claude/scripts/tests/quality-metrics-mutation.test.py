@@ -501,7 +501,8 @@ class TestStrykerCannotRun:
 
         [ask] = result["asks"]
         assert (ask["tool"], ask["metric"], ask["choices"]) == ("stryker", "mutation", ["fix now", "defer"])
-        assert "a.js" in ask["reason"] and "b.js" in ask["reason"] and "boom" in ask["reason"]
+        assert sorted(ask["failed_paths"]) == ["a.js", "b.js"]
+        assert "boom" in ask["reason"]
 
     def test_gives_no_ask_when_every_file_ran(self):
         run_batch = crashing_batch(set(), "unused")
@@ -536,12 +537,24 @@ class TestCannotRunAsk:
 
         reason = cannot_run_ask("stryker", ["a.js"], message)["reason"]
 
-        assert reason == "stryker could not run on a.js: 11:05:27 (1) ERROR Stryker it broke"
+        assert reason == "stryker could not run on 1 file: 11:05:27 (1) ERROR Stryker it broke"
 
     def test_falls_back_to_the_first_non_empty_line_without_an_error_level(self):
         reason = cannot_run_ask("mutmut", ["a.py"], "\n\nboom\nlater")["reason"]
 
-        assert reason == "mutmut could not run on a.py: boom"
+        assert reason == "mutmut could not run on 1 file: boom"
+
+    def test_names_the_file_count_but_no_file_path_when_many_files_cannot_run(self):
+        paths = [f"configs/ai-docs/claude/hooks/check-hook-{index:02d}.py" for index in range(1, 62)]
+
+        reason = cannot_run_ask("mutmut", paths, "Traceback (most recent call last):\n  File x")["reason"]
+
+        assert reason == "mutmut could not run on 61 files: Traceback (most recent call last):"
+
+    def test_keeps_every_file_it_could_not_run_on_in_the_ask(self):
+        paths = ["configs/ai-docs/claude/hooks/dash-guard.py", "configs/ai-docs/claude/hooks/claude-git-guard.py"]
+
+        assert cannot_run_ask("mutmut", paths, "boom")["failed_paths"] == paths
 
     def test_says_no_output_for_an_empty_message(self):
         assert cannot_run_ask("mutmut", ["a.py"], "")["reason"].endswith(": no output")

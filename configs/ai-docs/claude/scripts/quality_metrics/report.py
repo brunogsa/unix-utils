@@ -258,12 +258,12 @@ def _asks_section(asks, numbers):
 
 def _describe_ask(ask):
     """The ask's heading text, then one bullet per failed spec
-    it carries, so no spec path ever lengthens the heading."""
+    or failed path it carries, so no path ever lengthens the
+    heading."""
     heading = f"{ask['tool']} ({ask['metric']}) - {ask['reason']}"
-    failed_specs = ask.get("failed_specs", [])
-    if not failed_specs:
-        return heading
-    return "\n\n".join([heading, *_failed_spec_lines(failed_specs)])
+    failed_spec_lines = _failed_spec_lines(ask.get("failed_specs", []))
+    failed_path_bullets = [_bullet(path) for path in ask.get("failed_paths", [])]
+    return "\n\n".join([heading, *failed_spec_lines, *failed_path_bullets])
 
 
 def _failed_spec_lines(failed_specs):

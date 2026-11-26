@@ -161,7 +161,7 @@ class TestMutmutCannotRun:
         assert result["mutation_summary"]["survived"] == 2
         [ask] = result["asks"]
         assert (ask["tool"], ask["metric"], ask["choices"]) == ("mutmut", "mutation", ["fix now", "defer"])
-        assert "pkg/price.py" in ask["reason"] and "pkg/tax.py" in ask["reason"]
+        assert sorted(ask["failed_paths"]) == ["pkg/price.py", "pkg/tax.py"]
 
     def test_gives_a_record_and_an_ask_when_mutmut_crashes_with_no_output(self, tmp_path):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
@@ -178,7 +178,7 @@ class TestMutmutCannotRun:
             True, "mutmut could not run", DEFERRED_LABEL,
         )
         [ask] = result["asks"]
-        assert ask["tool"] == "mutmut" and "pkg/price.py" in ask["reason"]
+        assert (ask["tool"], ask["failed_paths"]) == ("mutmut", ["pkg/price.py"])
 
     @pytest.mark.parametrize("failing", ["results", "show"])
     def test_gives_a_record_and_an_ask_when_reading_the_verdicts_fails(self, tmp_path, failing):

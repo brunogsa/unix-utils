@@ -41,9 +41,17 @@ def _quoted_line(message):
 
 def cannot_run_ask(tool, paths, error):
     """The one ask a tool's failed files raise, quoting the line
-    of the last failure that names the error."""
+    of the last failure that names the error.
+
+    The reason counts the files rather than naming them, since
+    the verdict renders it as a one-line heading. The paths ride
+    in `failed_paths`, which the verdict lists one per
+    bullet."""
+    noun = "file" if len(paths) == 1 else "files"
+    quoted_line = _quoted_line(str(error))
     return {
         "tool": tool, "metric": "mutation",
-        "reason": f"{tool} could not run on {', '.join(paths)}: {_quoted_line(str(error))}",
+        "reason": f"{tool} could not run on {len(paths)} {noun}: {quoted_line}",
+        "failed_paths": list(paths),
         "choices": ["fix now", "defer"],
     }
