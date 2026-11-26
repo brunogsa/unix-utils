@@ -883,3 +883,16 @@ def test_should_allow_a_chain_that_stages_an_executable_script_or_a_non_script_d
     result = run_hook(add_chain("scripts/staged-file"), repo)
 
     assert_allowed(result)
+
+
+def test_should_check_the_execute_bit_of_the_file_in_the_git_C_repository_not_the_cwd(repo, tmp_path_factory):
+    """The cwd holds an executable copy under the same name, so
+    a check reading the cwd instead of -C <dir> would allow."""
+    cwd = tmp_path_factory.mktemp("cwd")
+    write_file(cwd / "get-sync-report.py", SHEBANG_SCRIPT, EXECUTABLE_MODE)
+    script = write_file(repo / "get-sync-report.py", SHEBANG_SCRIPT, DATA_FILE_MODE)
+
+    result = run_hook(add_chain("get-sync-report.py", repo_dir=repo), cwd)
+
+    assert_blocked(result)
+    assert f"chmod +x {script}" in result.stderr
