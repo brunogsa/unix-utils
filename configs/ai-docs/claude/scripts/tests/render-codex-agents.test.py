@@ -180,3 +180,10 @@ def test_maps_each_claude_model_tier_to_its_openai_tier(tmp_path, claude_model, 
     rendered = render_one(tmp_path, model=claude_model)
 
     assert rendered["model"] == codex_model
+
+
+@pytest.mark.parametrize("effort", ["low", "medium", "high", "xhigh", "max"])
+def test_carries_the_agent_effort_over_unchanged(tmp_path, effort):
+    rendered = render_one(tmp_path, effort=effort)
+
+    assert rendered["model_reasoning_effort"] == effort

@@ -75,6 +75,8 @@ def render_agent(source):
     )
     if fields.get("model"):
         header += f"model = {toml_string(codex_model(fields['model'], source))}\n"
+    if fields.get("effort"):
+        header += f"model_reasoning_effort = {toml_string(fields['effort'])}\n"
     return header + f"developer_instructions = {toml_string(body)}\n"
 
 
