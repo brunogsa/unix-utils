@@ -1398,6 +1398,44 @@ it_should_allow_the_commit_when_the_violation_exists_only_in_an_unstaged_working
     "check-staged-comment-format:" "$GATE_STDERR"
 }
 
+# The staged blob is what the commit records, so a violation
+# in it still blocks even when the working tree has since
+# dropped it, and the report points at the staged line.
+it_should_deny_the_commit_when_the_staged_content_itself_breaks_the_comment_format() {
+  local repo real_repo
+  repo=$(new_repo staged-only-violation)
+  real_repo=$(cd "$repo" && pwd -P)
+  write_clean_shell_file "$repo/install.sh"
+  commit_tracked_file "$repo" install.sh
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf '# Greet the operator.\n'
+    printf 'echo hello\n'
+    printf '# this comment line runs well past the sixty-four character width cap\n'
+    printf 'echo deploying\n'
+  } > "$repo/install.sh"
+  git -C "$repo" add install.sh
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf '# Greet the operator.\n'
+    printf 'echo hello\n'
+    printf 'echo one\n'
+    printf 'echo two\n'
+    printf 'echo deploying\n'
+  } > "$repo/install.sh"
+
+  run_gate "$repo" 'git commit -m "x"'
+
+  assert_eq "should block a commit whose staged content violates while the working tree is clean" \
+    1 "$GATE_EXIT"
+  assert_contains "should report the violation at its line in the staged content" \
+    "WIDTH 4:" "$GATE_STDERR"
+  assert_contains "should name the repo file, not a scratch copy, as the offender" \
+    "violations in: $real_repo/install.sh" "$GATE_STDERR"
+  assert_contains "should head the checker report with the repo file" \
+    "== $real_repo/install.sh" "$GATE_STDERR"
+}
+
 it_should_block_a_violation_in_a_file_the_command_stages
 it_should_ignore_a_git_add_quoted_inside_a_commit_message
 it_should_block_a_violation_staged_after_a_leading_cd
@@ -1471,6 +1509,7 @@ it_should_allow_a_clean_three_way_merge_whose_only_violation_the_merged_branch_w
 it_should_block_a_clean_three_way_merge_whose_resolution_adds_a_violation
 it_should_block_a_violation_copied_from_another_branch_without_a_merge_in_progress
 it_should_allow_the_commit_when_the_violation_exists_only_in_an_unstaged_working_tree_line
+it_should_deny_the_commit_when_the_staged_content_itself_breaks_the_comment_format
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]
