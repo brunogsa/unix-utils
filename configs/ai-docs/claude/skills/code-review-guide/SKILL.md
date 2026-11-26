@@ -72,38 +72,6 @@ printf 'work_dir=%s\nclone=%s\nskill_dir=%s\nrepo=%s\nnumber=%s\nsha=%s\nshort_s
 
 - Resolve the metrics per Usage. Note which file was used, or none, for the run report.
 
-### Business-goal sources
-
-Collect them here, so the writer never fetches anything.
-
-- With `--intent-dir <dir>`, take the sources from that dir per [`references/intent-dir-sources.md`](references/intent-dir-sources.md), and call no tracker. Read it now.
-
-- Find the PR's ticket, in this order:
-  - a Linear (`linear.app/...`) or Jira (`atlassian.net/browse/...`) URL in the PR body;
-
-  - a key like `ABC-123` in the PR title;
-
-  - such a key in the PR body;
-
-  - such a key, case-insensitive, in the head branch name.
-
-- Read the ticket: Linear through the Linear MCP `get_issue`, Jira through the `jira-cli` skill. Reads only, never a comment or an update.
-  - A bare key goes to Linear first, then Jira when Linear does not find it.
-
-- Also read the ticket's Linear project, or its Jira epic or parent, the same read-only way.
-  - A ticket often states only the technical task while its project names the business outcome (one said only "add the listing endpoint" while its project named the outcome it served).
-
-  - Read the project's `summary` field as well as its description. The summary often states the goal most plainly.
-
-- Build `<work_dir>/goal-sources.txt` in this order, which is also the priority order: the ticket's title, URL and description; the project's name, URL, summary and description; then the PR's URL, title and body.
-  - The writer takes the business goal from the first source that states one.
-
-  - Write the ticket and project parts with the Write tool, as `.txt`: the file holds verbatim source text, not a doc, and the prose-format hook rejects verbatim `.md` text.
-
-  - Append the PR part from `pr.json` with this command, never by hand, since a body can run to 38 KB.
-
-  - `jq -r '"PR: " + .url, "Título: " + .title, "", .body' <work_dir>/pr.json >> <work_dir>/goal-sources.txt`
-
 ## Step 2 · Stack context
 
 A PR can sit in a stack whatever its base, so children are always looked up; parents only when `<base>` is not `<default>`.
@@ -117,13 +85,13 @@ Pass `--repo "<repo>"` to every `gh pr list` and `gh pr view` here, since the cu
 
   - Stop at the default branch, or after 10 levels; past 10, report the walk as cut short.
 
-- With no parent and no child, the PR is not stacked: write no `stack.md` and skip the rest of this step.
+- With no parent and no child, the PR is not stacked: write no `stack.md`.
 
-- Append each parent's ticket, project, body and title to `<work_dir>/goal-sources.txt`, found and read the same way as in Step 1.
-  - For the PR part, pipe `gh pr view <n> --repo "<repo>" --json url,title,body` into the same `jq -r` filter.
-  - The stack block states the whole stack's goal, so the writer needs every PR's sources.
+- Otherwise write `<work_dir>/stack.md` with the ordered list, from the base of the stack up: `#N title` and URL for each PR, with this PR marked.
 
-- Write `<work_dir>/stack.md` with the ordered list, from the base of the stack up: `#N title` and URL for each PR, with this PR marked.
+### Business-goal sources
+
+Collect them here, so the writer never fetches anything. Take them from the intent dir per [`references/intent-dir-sources.md`](references/intent-dir-sources.md), and call no tracker yourself. Read it now.
 
 ## Step 3 · Write the guide
 
@@ -139,7 +107,7 @@ Its prompt names these, all by absolute path or literal value:
 
 - `<clone>`, the clone it reads code from with `git -C <clone> show <sha>:<path>`;
 
-- `<work_dir>/pr.json`, `<work_dir>/diff.patch` and `<work_dir>/goal-sources.txt`;
+- `<work_dir>/pr.json`, `<work_dir>/diff.patch` and the intent dir;
 
 - the reviewed commit: the SHA on the PR body's `Reviewed commit:` line, or "no stamp" when the body has none;
 
@@ -178,7 +146,7 @@ Report both exit codes, then route per [`references/check-round-routing.md`](ref
 
 Dispatch a separate `general-purpose` subagent, model opus, effort high, description `Verify review guide - opus high`, with no sight of the writer's reasoning. Wait for its completion notification before the next step.
 
-- Give it `<work_dir>/guide.stamped.md`, `<repo>`, `<sha>`, `<merge_base>`, `<clone>`, `<work_dir>/diff.patch` and `<work_dir>/goal-sources.txt`.
+- Give it `<work_dir>/guide.stamped.md`, `<repo>`, `<sha>`, `<merge_base>`, `<clone>`, `<work_dir>/diff.patch` and the intent dir.
   - It reads code only with `git -C <clone> show <sha>:<path>`, and the PR's changes from `diff.patch`, never from a guessed base.
 
   - Its scratch directory is `<work_dir>/verifier-scratch`: every scratch file goes there, none in `/tmp`.
@@ -192,7 +160,9 @@ Dispatch a separate `general-purpose` subagent, model opus, effort high, descrip
 
   - every diagram edge, that the source really calls or affects the target;
 
-  - the business-goal line, against the source it links; an "incerto" or "não encontrado" line, against `goal-sources.txt`, since a false "not found" misleads the reviewer as much as an invented goal.
+  - the business-goal line, against the source it links;
+
+  - an "incerto" or "não encontrado" line, against the intent dir, since a false "not found" misleads the reviewer as much as an invented goal.
 
 - It returns each mismatch with the guide line, the claim, and the `path:line` evidence, or "no mismatches".
 

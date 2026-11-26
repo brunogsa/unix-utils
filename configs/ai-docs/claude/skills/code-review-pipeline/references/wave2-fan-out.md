@@ -7,7 +7,7 @@ Read this only when `SKILL.md`'s Wave 2 path selection chose the fan-out path. T
 Dispatch, in one message, in the background, one `agent(subAgent=code-reviewer, title=Review lens <name>)` per remaining lens. Each prompt carries:
 
 - the resolved preamble placeholders: `diff_path`, `changed_files_path`, `commentable_lines_path`, `repo_root`, `mode`.
-  - The `pr_context` file paths: `pr.json`, `commit-messages.txt`, `issue-context.md` when non-empty; the spec and plan paths in local mode.
+  - The `pr_context` file paths: `pr.json`, `commit-messages.txt`; the spec and plan paths in local mode.
 
 - the `Focus` concern text, or `none` when no focus was given, as the preamble's `focus` placeholder.
 
