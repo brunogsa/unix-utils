@@ -1,0 +1,95 @@
+"""Blackbox CLI tests for render-codex-agents.py.
+
+The script renders each harness agent (agents/*.md) into a
+Codex agent TOML under .generated/codex-agents/. Its --check
+mode names every rendered file that no longer matches its
+source.
+
+Fixtures: each test writes throwaway agent files under
+tmp_path. The real-tree test reads the committed agents and
+the generated folder.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "render-codex-agents.py"
+HARNESS = SCRIPT.parent.parent
+REAL_AGENTS = HARNESS / "agents"
+REAL_RENDERED = HARNESS / ".generated" / "codex-agents"
+REPO_ROOT = HARNESS.parent.parent.parent
+
+REVIEWER_BODY = (
+    "You review a diff for correctness.\n"
+    '\nReport each finding as "path:line - problem".\n'
+    "Never edit files; keep backslashes like C:\\temp intact.\n"
+)
+
+
+def write_agent(agents_dir, name, description, body):
+    agents_dir.mkdir(parents=True, exist_ok=True)
+    (agents_dir / f"{name}.md").write_text(
+        f"---\nname: {name}\ndescription: {description}\n"
+        f"model: sonnet\ntools: Bash, Read\n---\n{body}"
+    )
+
+
+def run_script(*args):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_renders_each_agent_with_its_name_description_and_instructions(tmp_path):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    write_agent(
+        agents,
+        "diff-reviewer",
+        "Reviews a diff: finds bugs, \"quoted\" claims included",
+        REVIEWER_BODY,
+    )
+    write_agent(agents, "note-taker", "Takes notes", "Write notes.\n")
+
+    result = run_script("--agents-dir", str(agents), "--out-dir", str(out))
+
+    assert result.returncode == 0, result.stderr
+    reviewer = tomllib.loads((out / "diff-reviewer.toml").read_text())
+    assert reviewer["name"] == "diff-reviewer"
+    assert reviewer["description"] == 'Reviews a diff: finds bugs, "quoted" claims included'
+    assert reviewer["developer_instructions"] == REVIEWER_BODY
+    notes = tomllib.loads((out / "note-taker.toml").read_text())
+    assert notes["developer_instructions"] == "Write notes.\n"
+
+
+def test_renders_every_real_harness_agent(tmp_path):
+    out = tmp_path / "out"
+    sources = sorted(REAL_AGENTS.glob("*.md"))
+
+    result = run_script("--out-dir", str(out))
+
+    assert result.returncode == 0, result.stderr
+    assert len(sources) == 27
+    for source in sources:
+        rendered = tomllib.loads((out / f"{source.stem}.toml").read_text())
+        assert rendered["name"] == source.stem
+        assert rendered["description"]
+        assert rendered["developer_instructions"].strip()
+
+
+def test_gitignore_ignores_the_generated_folder():
+    result = subprocess.run(
+        ["git", "check-ignore", "configs/ai-docs/claude/.generated/codex-agents/x.toml"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, "the .generated folder is not git-ignored"

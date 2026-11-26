@@ -59,3 +59,7 @@ configs/ai-docs/claude/skills/usage-audit/review-pointers/
 # The store writes the counts file through a temp file beside it;
 # a crash mid-write leaves that temp file behind, never committed.
 configs/ai-docs/claude/skills/usage-audit/usage-history/review-counts.json.tmp-*
+
+# Codex agent TOML rendered by scripts/render-codex-agents.py;
+# rebuilt on install, never committed.
+configs/ai-docs/claude/.generated/
