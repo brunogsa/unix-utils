@@ -9,8 +9,10 @@ Usage:
 """
 
 import json
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "run-codex-statusline-server.py"
@@ -49,14 +51,16 @@ STATE = {
 }
 
 
-def send_request(method, params):
+def send_request(method, params, home=None):
     request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+    env = {**os.environ, "HOME": home} if home else None
     completed = subprocess.run(
         [sys.executable, str(SCRIPT)],
         input=json.dumps(request) + "\n",
         capture_output=True,
         text=True,
         timeout=10,
+        env=env,
     )
     return json.loads(completed.stdout.splitlines()[0])
 
@@ -163,6 +167,21 @@ def test_should_answer_resources_read_with_exactly_one_text_content_typed_applic
     assert contents[0]["uri"] == STATUSLINE_URI
     assert isinstance(contents[0]["text"], str)
     assert "blob" not in contents[0]
+
+
+def test_should_show_advisor_as_n_a_when_the_custom_advisor_agent_file_is_absent():
+    with tempfile.TemporaryDirectory() as home:
+        assert not (Path(home) / ".codex/agents/custom-advisor.toml").exists()
+        reply = send_request(
+            "resources/read",
+            {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
+            home=home,
+        )
+
+    tree = json.loads(reply["result"]["contents"][0]["text"])
+    leaves = [child["children"][0] for child in tree["children"]]
+    advisor = [leaf for leaf in leaves if leaf.startswith("advisor: ")]
+    assert advisor == ["advisor: n/a"]
 
 
 def test_should_return_every_ccstatusline_widget_with_weekly_usage_first():
