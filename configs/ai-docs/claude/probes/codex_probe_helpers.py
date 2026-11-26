@@ -9,6 +9,7 @@ Nothing here reads ~/.codex: the install checks look only at
 whether a link exists or where it resolves.
 """
 
+import importlib.util
 import shutil
 import subprocess
 import time
@@ -16,6 +17,23 @@ import uuid
 from pathlib import Path
 
 import pytest
+
+RUN_TMUX_PROMPT = (Path(__file__).resolve().parent.parent
+                   / "scripts" / "run-tmux-prompt.py")
+
+
+def load_run_tmux_prompt():
+    spec = importlib.util.spec_from_file_location(
+        "run_tmux_prompt", RUN_TMUX_PROMPT)
+    if spec is None or spec.loader is None:
+        raise ImportError(
+            f"cannot build an import spec for {RUN_TMUX_PROMPT}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+run_tmux_prompt = load_run_tmux_prompt()
 
 CODEX_STARTUP_SECONDS = 10
 PANE_POLL_SECONDS = 5
@@ -94,7 +112,9 @@ def wait_for_pane_text(pane, text, timeout):
 
 # Codex's TUI reads a fast burst of keys as a paste, so an
 # Enter sent right after the text lands inside the paste.
-SUBMIT_PAUSE_SECONDS = 1
+# The pause is read from scripts/run-tmux-prompt.py, so the
+# probes and the script share one value.
+SUBMIT_PAUSE_SECONDS = run_tmux_prompt.ENTER_DELAY_SECONDS
 SUBMIT_CHECK_SECONDS = 3
 SUBMIT_ATTEMPTS = 3
 COMPOSER_PREFIX = "› "

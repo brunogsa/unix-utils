@@ -26,13 +26,11 @@ from pathlib import Path
 import pytest
 from codex_probe_helpers import (
     CODEX_STARTUP_SECONDS, EXEC_TIMEOUT_SECONDS, MISSING_SETUP_CLAUSE,
-    PANE_POLL_SECONDS, TUI_ANSWER_TIMEOUT_SECONDS, open_codex_window,
-    probe_with_nonce, read_pane, require_codex, require_system_install,
-    require_user_install, run_codex_exec, skip_when_setup_is_missing,
-    submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
-
-RUN_TMUX_PROMPT = (Path(__file__).resolve().parent.parent
-                   / "scripts" / "run-tmux-prompt.py")
+    PANE_POLL_SECONDS, RUN_TMUX_PROMPT, TUI_ANSWER_TIMEOUT_SECONDS,
+    open_codex_window, probe_with_nonce, read_pane, require_codex,
+    require_system_install, require_user_install, run_codex_exec,
+    skip_when_setup_is_missing, submit_tui_prompt, wait_for_handoff_text,
+    wait_for_pane_text)
 
 MAX_CONCURRENT_SUBAGENTS = 16
 SPAWNED_SUBAGENTS = MAX_CONCURRENT_SUBAGENTS + 1
