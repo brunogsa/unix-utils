@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Make the pandoc reference.docx for the handover docs.
+"""Make the pandoc reference.docx for this skill's Google Docs.
 
-It copies the look of the "[Shaping] Acordo de Vendas" doc
-(Google doc 1XmFxr352N9iePocNg3xRTM_w58K8mGbGdeTLJh23uWc),
-read from its Google docx export on 2026-11-25: Poppins Light
-body, 1.12 line height, 6pt after a paragraph or a list, no
-gap inside a list, 0.5in side and 0.75in top/bottom margins.
+It copies a house style: Poppins Light body, 1.12 line
+height, 6pt after a paragraph or a list, no gap inside a
+list, 0.5in side and 0.75in top/bottom margins.
 
 Usage:
   pandoc -o default-ref.docx \\
