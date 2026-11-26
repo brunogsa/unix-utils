@@ -104,9 +104,13 @@ SkillRun = namedtuple(
         "money_usd",
         "ended_at",
         "submitted_at",
+        "extra_run_yield",
     ],
-    defaults=[None, None],
+    defaults=[None, None, None],
 )
+
+# Risk tiers, in the order their yield lines print.
+YIELD_TIERS = ("Low", "Medium", "High")
 
 Gaps = namedtuple(
     "Gaps",
@@ -588,6 +592,34 @@ def _without_lost_values(record):
     )
 
 
+def _counted_yields(records, tier):
+    """Counted yields of the tier's reviews of 2+ runs."""
+    return [
+        run.extra_run_yield
+        for record in records
+        for run in record.runs or []
+        if run.extra_run_yield is not None
+        and run.extra_run_yield["left_out"] is None
+        and run.extra_run_yield["tier"] == tier
+        and run.extra_run_yield["runs"] >= 2
+    ]
+
+
+def _yield_line(records, tier):
+    """Reviews with an extra-run Important finding over the
+    tier's reviews of 2+ runs; N/A with none. No cap applies."""
+    counted = _counted_yields(records, tier)
+    shown = (
+        "N/A"
+        if not counted
+        else _rate_text(
+            sum(1 for entry in counted if entry["adds_unique_important"]),
+            len(counted),
+        )
+    )
+    return f"extra-run yield {tier}: {shown}"
+
+
 def _lost_records_line(records, pointers):
     labels = [
         _pr_label(record, pointers) for record in records if record.lost
@@ -713,6 +745,7 @@ def render_report(
                 _previous_ship_date(stage, gaps.stages),
             )
         )
+    lines.extend(_yield_line(records, tier) for tier in YIELD_TIERS)
     lines.append(_lost_records_line(records, pointers))
     lines.append(
         _count_text("unlinked runs", _length_or_none(gaps.unlinked_runs))
@@ -766,6 +799,7 @@ def _saved_runs(run_values, pr_url):
                 if saved.get("end") is None
                 else datetime.fromtimestamp(saved["end"], timezone.utc)
             ),
+            extra_run_yield=saved.get("extra_run_yield"),
         )
         for saved in run_values.get(pr_url, {}).values()
     ]

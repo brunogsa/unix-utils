@@ -716,6 +716,100 @@ class StageKeepVerdictTest(unittest.TestCase):
         self.assertIn("stage two keep verdict: reverted", text)
 
 
+def _yield(tier, runs, adds_unique_important=False, left_out=None):
+    return {
+        "tier": tier,
+        "runs": runs,
+        "adds_unique_important": adds_unique_important,
+        "left_out": left_out,
+    }
+
+
+def _reviewed_record(number, extra_run_yield):
+    run = _run("quality-gate")._replace(extra_run_yield=extra_run_yield)
+    return _record(
+        [run],
+        pr_id=f"pr-yield-{number}",
+        escapes=0,
+        skill_escapes={"quality-gate": []},
+    )
+
+
+def _yield_lines(text):
+    return [
+        line for line in text.splitlines()
+        if line.startswith("extra-run yield")
+    ]
+
+
+def _without_yield_lines(text):
+    return [
+        line for line in text.splitlines()
+        if not line.startswith("extra-run yield")
+    ]
+
+
+class ExtraRunYieldTest(unittest.TestCase):
+    def test_should_show_the_high_tiers_extra_run_yield_as_2_of_10_20_percent_when_2_of_10_high_reviews_of_3_runs_hold_an_important_finding_found_by_1_of_3_runs_that_run_1_missed(self):
+        entries = (
+            [_yield("High", 3, adds_unique_important=True)] * 2
+            + [_yield("High", 3)] * 8
+            + [_yield("High", 1)]
+            + [_yield("High", 3, True, left_out="run 1 failed")]
+            + [_yield("Medium", 3, adds_unique_important=True)]
+        )
+        records = [
+            _reviewed_record(number, entry)
+            for number, entry in enumerate(entries)
+        ]
+
+        text = report.render_report(records, CAPS)
+
+        self.assertIn("extra-run yield High: 2/10 (20%)", _yield_lines(text))
+        self.assertIn("extra-run yield Medium: 1/1 (100%)", _yield_lines(text))
+
+    def test_should_show_each_tiers_yield_with_no_cap_beside_it_and_print_the_same_keep_verdicts_with_the_yield_lines_removed_from_the_input(self):
+        records = StageKeepVerdictTest()._records("auto-review", 55)
+        yielding = [
+            record._replace(
+                runs=[
+                    run._replace(
+                        extra_run_yield=_yield("High", 3, True)
+                    )
+                    for run in record.runs
+                ]
+            )
+            for record in records
+        ]
+        stages = [keep_rule.Stage("one", CHANGE_DATE, ["auto-review"])]
+        gaps = report.Gaps(stages=stages, as_of=StageKeepVerdictTest.AS_OF)
+        caps = StageKeepVerdictTest.STAGE_CAPS
+
+        with_yield = report.render_report(yielding, caps, gaps=gaps)
+        without_yield = report.render_report(records, caps, gaps=gaps)
+
+        shown = _yield_lines(with_yield)
+        self.assertEqual(len(shown), 3)
+        for line in shown:
+            self.assertNotIn("cap", line)
+            self.assertNotIn("BREACH", line)
+        self.assertEqual(
+            _without_yield_lines(with_yield),
+            _without_yield_lines(without_yield),
+        )
+        self.assertIn("stage one keep verdict:", with_yield)
+
+    def test_should_show_the_low_tiers_extra_run_yield_as_n_a_never_0_when_every_low_review_in_the_window_ran_once(self):
+        records = [
+            _reviewed_record(number, _yield("Low", 1))
+            for number in range(4)
+        ]
+
+        text = report.render_report(records, CAPS)
+
+        self.assertIn("extra-run yield Low: N/A", _yield_lines(text))
+
+
 class PrPlacedOnceTest(unittest.TestCase):
     SHIP = "2026-12-01T00:00:00Z"
 
