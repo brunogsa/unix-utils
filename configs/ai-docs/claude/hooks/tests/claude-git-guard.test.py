@@ -13,6 +13,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -1087,3 +1088,15 @@ def test_should_check_the_execute_bit_of_the_file_in_the_git_C_repository_not_th
 
     assert_blocked(result)
     assert f"chmod +x {script}" in result.stderr
+
+
+def test_should_deny_with_the_claude_trailer_when_block_runs_before_check(capsys):
+    spec = importlib.util.spec_from_file_location("claude_git_guard_under_test", HOOK)
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+
+    with pytest.raises(SystemExit) as exit_info:
+        guard.block(guard.ATTRIBUTION_RULE)
+
+    assert exit_info.value.code == 2
+    assert "Co-Authored-By: Claude" in capsys.readouterr().err

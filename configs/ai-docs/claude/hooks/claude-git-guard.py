@@ -75,8 +75,9 @@ TRAILER_PLACEHOLDER = "<attribution-trailer>"
 ATTRIBUTION_RULE = (f"git commit needs {TRAILER_PLACEHOLDER} as its own last -m,"
                     " or as the last paragraph of the -F file")
 
-# Set once per call by check(), from the vendor adapter.
-trailer_hint = None
+# Set once per call by check(), from the vendor adapter. The
+# default keeps block() safe when it runs before check().
+trailer_hint = load_lib_module("hook_vendor_adapter").ATTRIBUTION_TRAILER_HINTS["claude"]
 
 FORMS = {
     "commit": [f'git commit [-q] -m "<subject>" [-m "<body>"] -m "{TRAILER_PLACEHOLDER}"',
