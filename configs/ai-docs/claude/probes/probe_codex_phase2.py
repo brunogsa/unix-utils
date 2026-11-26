@@ -24,6 +24,11 @@ import uuid
 from pathlib import Path
 
 import pytest
+from codex_probe_helpers import (
+    CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS, open_codex_window,
+    read_pane, require_codex, require_system_install,
+    require_user_install, submit_tui_prompt, wait_for_handoff_text,
+    wait_for_pane_text)
 
 RUN_TMUX_PROMPT = (Path(__file__).resolve().parent.parent
                    / "scripts" / "run-tmux-prompt.py")
@@ -31,7 +36,6 @@ RUN_TMUX_PROMPT = (Path(__file__).resolve().parent.parent
 MAX_CONCURRENT_SUBAGENTS = 16
 SPAWNED_SUBAGENTS = MAX_CONCURRENT_SUBAGENTS + 1
 SUBAGENT_HOLD_SECONDS = 20
-CODEX_STARTUP_SECONDS = 10
 SESSION_TIMEOUT_SECONDS = 600
 
 WORKER_SOURCE = """\
@@ -63,83 +67,6 @@ def peak_concurrency(starts, ends):
         running += change
         peak = max(peak, running)
     return peak
-
-
-INSTALL_GATE = "scripts/run-codex-link-install.py (install.sh)"
-
-# run-codex-link-install.py links /etc/codex/config.toml to
-# this rendered file. Matching its path suffix, not one repo
-# path, lets a probe run from a worktree of the repo.
-SYSTEM_CONFIG_LINK = Path("/etc/codex/config.toml")
-SYSTEM_CONFIG_SOURCE_SUFFIX = ("configs", "ai-docs", "claude",
-                               ".generated", "codex-config",
-                               "config.toml")
-
-# The user-layer links the install gate makes. Only their
-# existence is checked: nothing under ~/.codex is read.
-USER_INSTALL_LINKS = (Path.home() / ".codex" / "agents",
-                      Path.home() / ".codex" / "AGENTS.md",
-                      Path.home() / ".agents" / "skills")
-
-
-def require_system_install():
-    """Skip unless /etc/codex/config.toml is the harness's."""
-    source = SYSTEM_CONFIG_LINK.resolve()
-    is_harness_config = (
-        source.parts[-len(SYSTEM_CONFIG_SOURCE_SUFFIX):]
-        == SYSTEM_CONFIG_SOURCE_SUFFIX and source.is_file())
-    if not is_harness_config:
-        pytest.skip(f"{SYSTEM_CONFIG_LINK} does not resolve to the "
-                    "harness config; run the install gate "
-                    f"{INSTALL_GATE} first")
-
-
-def require_user_install():
-    """Skip unless the user-layer harness links exist."""
-    missing = [str(link) for link in USER_INSTALL_LINKS
-               if not link.exists()]
-    if missing:
-        pytest.skip(f"missing {', '.join(missing)}; run the install "
-                    f"gate {INSTALL_GATE} first")
-
-
-# Codex's TUI reads a fast burst of keys as a paste, so an
-# Enter sent right after the text lands inside the paste.
-SUBMIT_PAUSE_SECONDS = 1
-SUBMIT_CHECK_SECONDS = 3
-SUBMIT_ATTEMPTS = 3
-COMPOSER_PREFIX = "› "
-
-
-def submit_tui_prompt(pane, prompt):
-    """Type a prompt into a TUI pane and press Enter.
-
-    Re-sends Enter while the composer line still holds the
-    prompt's start, up to SUBMIT_ATTEMPTS times.
-    """
-    subprocess.run(["tmux", "send-keys", "-t", pane, "-l", prompt],
-                   check=True)
-    composer_line = COMPOSER_PREFIX + prompt[:40]
-    for _ in range(SUBMIT_ATTEMPTS):
-        time.sleep(SUBMIT_PAUSE_SECONDS)
-        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"],
-                       check=True)
-        time.sleep(SUBMIT_CHECK_SECONDS)
-        recent_lines = read_pane(pane).splitlines()[-15:]
-        is_still_in_composer = any(
-            line.strip().startswith(composer_line)
-            for line in recent_lines)
-        if not is_still_in_composer:
-            return
-
-
-def open_codex_window(work_dir, extra_args=()):
-    """Start codex in a detached window; return its pane id."""
-    result = subprocess.run(
-        ["tmux", "new-window", "-d", "-P", "-F", "#{pane_id}",
-         "-c", str(work_dir), "codex", *extra_args],
-        check=True, capture_output=True, text=True)
-    return result.stdout.strip()
 
 
 @pytest.mark.skipif(shutil.which("codex") is None,
@@ -205,11 +132,6 @@ MISSING_SETUP_CLAUSE = (
 # The env var holds the config key that shortens the reviewer
 # timeout; the config reference does not document that key.
 REVIEWER_TIMEOUT_OVERRIDE_ENV = "PROBE_CODEX_REVIEWER_TIMEOUT_OVERRIDE"
-
-
-def require_codex():
-    if shutil.which("codex") is None:
-        pytest.skip("codex binary is not on PATH")
 
 
 def require_codex_with_system_install():
@@ -376,7 +298,6 @@ def test_should_answer_an_advisor_consult_on_the_configured_model():
 
 PIPELINE_TIMEOUT_SECONDS = 1800
 COMPACT_TOKEN_LIMIT = 2000
-PANE_POLL_SECONDS = 5
 TUI_ANSWER_TIMEOUT_SECONDS = 300
 
 
@@ -387,25 +308,6 @@ def run_codex_resume(prompt, extra_args=()):
         capture_output=True, text=True,
         timeout=EXEC_TIMEOUT_SECONDS)
     return result.stdout + result.stderr
-
-
-def read_pane(pane):
-    result = subprocess.run(
-        ["tmux", "capture-pane", "-p", "-J", "-S", "-500",
-         "-t", pane],
-        capture_output=True, text=True)
-    return result.stdout
-
-
-def wait_for_pane_text(pane, text, timeout):
-    """Poll until text shows; return the pane, else None."""
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        content = read_pane(pane)
-        if text in content:
-            return content
-        time.sleep(PANE_POLL_SECONDS)
-    return None
 
 
 def test_should_keep_a_task_through_compaction_and_resume():
@@ -547,32 +449,6 @@ def list_window_ids():
         ["tmux", "list-windows", "-a", "-F", "#{window_id}"],
         capture_output=True, text=True)
     return set(result.stdout.split())
-
-
-# Claude Code's first-run folder trust dialog, which a fresh
-# temp work dir always hits. Its cursor starts on "No, exit".
-TRUST_DIALOG_TITLE = "Is this a project you created or one you trust?"
-TRUST_DIALOG_YES = "Yes, I trust this folder"
-
-
-def wait_for_handoff_text(window, text, timeout):
-    """Poll for text, answering Claude's trust dialog once."""
-    deadline = time.time() + timeout
-    has_answered_trust = False
-    while time.time() < deadline:
-        content = read_pane(window)
-        if text in content:
-            return content
-        is_trust_dialog = (TRUST_DIALOG_TITLE in content
-                           and TRUST_DIALOG_YES in content)
-        if is_trust_dialog and not has_answered_trust:
-            subprocess.run(["tmux", "send-keys", "-t", window, "Down"],
-                           check=True)
-            subprocess.run(["tmux", "send-keys", "-t", window,
-                            "Enter"], check=True)
-            has_answered_trust = True
-        time.sleep(PANE_POLL_SECONDS)
-    return None
 
 
 def write_handoff_sources(work_dir, nonce):
