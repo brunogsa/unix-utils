@@ -21,6 +21,10 @@ FULL_SHA = "0123456789abcdef0123456789abcdef01234567"
 
 CONCERN = "touches invoice totals"
 
+RE_RATE_EXIT = 1
+
+BAD_USAGE_EXIT = 2
+
 REASONS = ["changes how invoice totals round", "no test covers the new rounding"]
 
 
@@ -121,12 +125,9 @@ def test_should_ask_for_a_re_rating_when_the_file_holds_nao_mexer_no_calculo_wit
 
     result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", UNACCENTED_CONCERN)
 
-    assert result.returncode != 0
+    assert result.returncode == RE_RATE_EXIT
     assert "re-rate" in result.stderr
     assert result.stdout == ""
-
-
-RE_RATE_EXIT = 1
 
 
 def _assert_re_rate(result, reason):
@@ -276,7 +277,7 @@ def test_should_leave_one_writers_whole_file_never_a_mix_of_two_when_two_writes_
 
 
 def _assert_nothing_written(result, directory, target):
-    assert result.returncode != 0
+    assert result.returncode == BAD_USAGE_EXIT
     assert result.stderr.strip() != ""
     assert "Traceback" not in result.stderr
     assert result.stdout == ""
