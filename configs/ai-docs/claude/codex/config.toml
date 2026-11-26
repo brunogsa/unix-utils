@@ -8,3 +8,6 @@ status_line = ["model-with-reasoning", "context-used", "weekly-limit", "estimate
 
 [agents]
 max_concurrent_threads_per_session = 16
+
+[features]
+subagent_default_context_limits = false

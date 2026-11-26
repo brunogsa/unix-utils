@@ -122,3 +122,7 @@ def test_should_set_no_multi_agent_v2_thread_cap_that_would_override_the_agents_
 
     assert caps == []
 
+
+def test_should_leave_subagent_default_context_limits_off_so_subagents_inherit_the_200000_token_compaction():
+    assert load_config()["features"]["subagent_default_context_limits"] is False
+
