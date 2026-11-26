@@ -104,19 +104,38 @@ def main():
 
     # Each call is checked in its Claude shape: an apply_patch
     # on Codex arrives as one Write or Edit per patched file.
+    try:
+        deny = deny_for_subagent_call(raw, payload)
+    except Exception as error:
+        # fail open for Claude, so a bug never blocks writes
+        if not is_codex_apply_patch(payload):
+            return
+
+        # fail closed: Codex may still apply the patch
+        deny = build_unreadable_patch_deny(f"{type(error).__name__}: {error}")
+    if deny:
+        print(json.dumps(deny))
+
+
+def is_codex_apply_patch(payload):
+    # Read from the raw payload, not the adapter: the adapter
+    # may be what crashed.
+    return "turn_id" in payload and payload.get("tool_name") == "apply_patch"
+
+
+def deny_for_subagent_call(raw, payload):
     adapter = load_vendor_adapter()
     try:
         calls = adapter.read_hook_call(io.StringIO(raw)).edit_calls()
     except adapter.UnknownPatchMarker as unknown_marker:
         # fail closed: Codex may still apply the patch
-        print(json.dumps(build_unreadable_patch_deny(unknown_marker)))
-        return
+        return build_unreadable_patch_deny(unknown_marker)
 
     for _, tool_input in calls:
         file_path = notes_path_in(tool_input)
         if file_path:
-            print(json.dumps(build_deny(file_path, payload.get("agent_type"))))
-            return
+            return build_deny(file_path, payload.get("agent_type"))
+    return None
 
 
 def notes_path_in(tool_input):

@@ -11,6 +11,7 @@ a subagent (https://code.claude.com/docs/en/hooks).
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,32 @@ def run_hook(payload=None, raw=None):
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=stdin_text,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
+CRASH_MESSAGE = "simulated crash reading the call"
+
+
+def run_hook_with_crashing_adapter(payload, workdir):
+    """Run a copy of the hook whose adapter raises a
+    RuntimeError when asked for the call's edits, so the
+    crash needs no real bug."""
+    hooks = Path(workdir) / "hooks"
+    (hooks / "lib").mkdir(parents=True)
+    shutil.copy(HOOK, hooks / HOOK.name)
+    adapter = HOOK.parent / "lib" / "hook_vendor_adapter.py"
+    crashing = adapter.read_text(encoding="utf-8") + (
+        "\n\ndef _crash(self):\n"
+        f"    raise RuntimeError({CRASH_MESSAGE!r})\n"
+        "\n\nHookCall.edit_calls = _crash\n"
+    )
+    (hooks / "lib" / adapter.name).write_text(crashing, encoding="utf-8")
+    return subprocess.run(
+        [sys.executable, str(hooks / HOOK.name)],
+        input=json.dumps(payload),
         capture_output=True,
         text=True,
         timeout=30,
@@ -306,6 +333,30 @@ class CodexApplyPatchTest(SubagentNotesGuardTestCase):
         self.assert_left_to_normal_flow(codex_patch_call(
             f"*** Update File: {MAIN_SESSION_NOTES}\n@@\n-old\n+new"
         ))
+
+
+class CrashFailClosedTest(SubagentNotesGuardTestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+
+    def test_should_deny_a_subagent_codex_apply_patch_when_reading_it_crashes_naming_the_error(self):
+        result = run_hook_with_crashing_adapter(
+            codex_patch_call("*** Update File: /tmp/other.md\n@@\n-old\n+new", SUBAGENT_ID),
+            self._tmp.name,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        assert result.stdout.strip(), "expected a deny decision"
+        decision = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(decision["permissionDecision"], "deny")
+        self.assertIn(CRASH_MESSAGE, decision["permissionDecisionReason"])
+
+    def test_should_let_a_subagent_claude_write_through_when_reading_it_crashes(self):
+        result = run_hook_with_crashing_adapter(
+            write_call("/tmp/other.md", SUBAGENT_ID, SUBAGENT_TYPE), self._tmp.name
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "")
 
 
 if __name__ == "__main__":
