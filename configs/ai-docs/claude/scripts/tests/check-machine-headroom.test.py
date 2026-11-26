@@ -502,7 +502,9 @@ def test_reads_cpu_time_counters_then_sleeps_the_sample_window_once_then_reads_t
     session = Session(headroom)
     psutil = fake_psutil(cpu_times=steady_cpu_times(51.0), memory_mb=(16000, 6000))
     monkeypatch.setitem(sys.modules, "psutil", psutil)
-    sleep = lambda seconds: psutil.events.append(f"sleep:{seconds}")
+    def sleep(seconds):
+        psutil.events.append(f"sleep:{seconds}")
+
     system_machine(headroom, session, platform=platform, sleep=sleep).read(sample_seconds=3.0)
     assert psutil.events == ["cpu-times", "sleep:3.0", "cpu-times"]
 
