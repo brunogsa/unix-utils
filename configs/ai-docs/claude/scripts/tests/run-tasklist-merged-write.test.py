@@ -74,6 +74,28 @@ def test_exits_non_zero_naming_file_when_line_inside_snapshot_changed(tmp_path):
     assert str(path) in write.stderr
 
 
+def test_exits_non_zero_naming_file_when_file_shrank_since_snapshot(tmp_path):
+    path = _tasklist(tmp_path)
+
+    _run(tmp_path, "--snapshot", str(path))
+    path.write_text("1. [Task] first entry\n")
+    write = _run(tmp_path, "--write", str(path), stdin=SWEPT)
+
+    assert write.returncode != 0
+    assert str(path) in write.stderr
+
+
+def test_leaves_file_unchanged_when_file_shrank_since_snapshot(tmp_path):
+    path = _tasklist(tmp_path)
+    shrunk = "1. [Task] first entry\n"
+
+    _run(tmp_path, "--snapshot", str(path))
+    path.write_text(shrunk)
+    _run(tmp_path, "--write", str(path), stdin=SWEPT)
+
+    assert path.read_text() == shrunk
+
+
 def test_leaves_file_unchanged_when_line_inside_snapshot_changed(tmp_path):
     path = _tasklist(tmp_path)
     edited = ORIGINAL.replace("second", "edited")
