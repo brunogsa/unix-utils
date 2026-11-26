@@ -96,7 +96,7 @@ def _load_fix_apply_list_module():
 
 
 class TestSeverityEnumHoldsNoQuestion:
-    def test_should_make_every_copy_of_the_severity_enum_in_code_review_pipeline_and_quality_gate_alike_hold_only_important_recommended_and_nit_so_pr_review_posts_no_question_finding(
+    def test_should_find_question_or_pergunta_only_in_an_allowlisted_file_so_pr_review_posts_no_question_finding(
         self,
     ):
         hit_files = _search_repo_hits()
