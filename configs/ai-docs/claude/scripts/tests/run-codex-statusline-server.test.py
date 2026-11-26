@@ -177,6 +177,14 @@ def test_should_mark_the_failed_widget_with_a_warning():
     assert [leaf for leaf in leaves if "⚠" in leaf] == ["⚠ 5h"]
 
 
+def test_should_show_weekly_and_5h_as_n_a_when_the_usage_fetch_fails():
+    for account in [{}, {"rate_limits": None}, {"rate_limits": "unavailable"}]:
+        leaves = read_statusline_leaves({"account": account})
+
+        assert leaves[WIDGET_LABELS.index("weekly")] == "weekly: n/a", account
+        assert leaves[WIDGET_LABELS.index("5h")] == "5h: n/a", account
+
+
 def test_should_emit_only_node_shapes_codex_ui_node_decoder_accepts():
     serialized = send_request(
         "resources/read",

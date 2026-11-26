@@ -53,13 +53,22 @@ WIDGET_LABELS = [
 ]
 
 
+def read_rate_limits(state):
+    """Rate-limit windows, or None if the fetch failed."""
+    rate_limits = state.get("account", {}).get("rate_limits")
+    return rate_limits if isinstance(rate_limits, dict) else None
+
+
 def read_weekly_usage(state):
-    secondary = state["account"]["rate_limits"]["secondary"]
-    return f"{round(secondary['used_percent'])}%"
+    rate_limits = read_rate_limits(state)
+    if rate_limits is None:
+        return NOT_AVAILABLE
+    return f"{round(rate_limits['secondary']['used_percent'])}%"
 
 
 def read_five_hour_usage(state):
-    primary = state.get("account", {}).get("rate_limits", {}).get("primary")
+    rate_limits = read_rate_limits(state)
+    primary = rate_limits.get("primary") if rate_limits else None
     if primary is None:
         return NOT_AVAILABLE
     return f"{round(primary['used_percent'])}%"
