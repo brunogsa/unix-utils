@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for lateral-session.sh. Runs against a private tmux
 # server so the live tmux is never touched, with a stub
-# `claude` on PATH so the real one can never start.
+# `claude` and `codex` on PATH so a real one can never start.
 
 set -u
 
@@ -25,7 +25,17 @@ exec cat
 STUB
 chmod +x "$STUB_DIR/claude"
 
-# PATH must hold the stub BEFORE the tmux server starts: a
+cat > "$STUB_DIR/codex" <<STUB
+#!/usr/bin/env bash
+pwd > "$OUT_DIR/codex-pwd"
+echo "\$#" > "$OUT_DIR/codex-argc"
+printf '%s' "\${1-}" > "$OUT_DIR/codex-arg1"
+printf '%s' "\${2-}" > "$OUT_DIR/codex-arg2"
+exec cat
+STUB
+chmod +x "$STUB_DIR/codex"
+
+# PATH must hold the stubs BEFORE the tmux server starts: a
 # window's command inherits the server's global environment,
 # not the client's.
 export PATH="$STUB_DIR:$PATH"
@@ -181,11 +191,34 @@ test_passes_through_tmux_failure() {
   esac
 }
 
+# should open the window running codex, not claude, with `--`
+# then the prompt as its 2 args when the target tool is codex
+test_launches_codex_when_target_tool_is_codex() {
+  local rc
+  rm -f "$OUT_DIR"/codex-* "$OUT_DIR/arg1" "$OUT_DIR/arg2"
+  TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+    bash "$SCRIPT" --tool codex "$REPO_DIR" "$PROMPT_FILE"
+  rc=$?
+  wait_for "$OUT_DIR/codex-arg2"
+  check "exit code for codex target" "0" "$rc"
+  check "codex cwd is the repo dir" "$REPO_DIR" \
+    "$(cat "$OUT_DIR/codex-pwd" 2>/dev/null)"
+  check "codex gets exactly 2 args" "2" \
+    "$(cat "$OUT_DIR/codex-argc" 2>/dev/null)"
+  check "codex first arg is --" "--" \
+    "$(cat "$OUT_DIR/codex-arg1" 2>/dev/null)"
+  check "codex second arg is the prompt" "$(cat "$PROMPT_FILE")" \
+    "$(cat "$OUT_DIR/codex-arg2" 2>/dev/null)"
+  check "claude did not start" "absent" \
+    "$([ -e "$OUT_DIR/arg1" ] && echo present || echo absent)"
+}
+
 test_refuses_when_tmux_unset
 test_refuses_when_repo_dir_missing
 test_opens_window_running_claude_with_double_dash_and_prompt
 test_delivers_hostile_30000_byte_prompt_from_awkward_path
 test_passes_through_tmux_failure
+test_launches_codex_when_target_tool_is_codex
 
 echo "lateral-session: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

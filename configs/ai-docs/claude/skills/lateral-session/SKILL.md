@@ -55,10 +55,20 @@ Two narrow exceptions launch a session by design:
 
   - Without that ask, the lateral session works in the repo's own tree, with no worktree lines.
 
+## Choosing the target tool
+
+The user names the tool the new session runs: "in Codex" or "in Claude", or "in the other tool".
+
+- Pass `--tool codex` or `--tool claude` before the repo dir.
+
+- For "the other tool", run `~/.claude/scripts/get-agent-vendor.py` and pass the one it does not print.
+
+- With no `--tool`, the new session runs `claude`.
+
 ## Launch
 
 ```
-~/.claude/skills/lateral-session/scripts/lateral-session.sh <repo-dir> <prompt-file>
+~/.claude/skills/lateral-session/scripts/lateral-session.sh [--tool claude|codex] <repo-dir> <prompt-file>
 ```
 
 - Pass no window name: the lateral session's own title hook names the window.
@@ -78,6 +88,7 @@ A start that exits closes its window within ~0.3s and loses the error while `new
 | Exit 0 | Close the item's TaskList entry, if it has one. An item with no entry leaves the TaskList unchanged. |
 | Exit 2, `lateral-session: refused - not inside tmux` | Refuse. Do not fall back to a subagent. Leave the entry open and tell the user. |
 | Exit 2, `lateral-session: refused - no such dir: <path>` | Name the path looked for. Leave the entry open. |
+| Exit 2, `lateral-session: refused - unknown tool: <name>` | Name the tool passed. Leave the entry open; the tool is `claude` or `codex`. |
 | Any other non-zero exit | Name that it was tmux's `new-window` that failed, quote its stderr, leave the entry open. |
 | User later reports the window closed at once | Re-open the entry. |
 
