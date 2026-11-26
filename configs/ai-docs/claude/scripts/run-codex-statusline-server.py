@@ -52,7 +52,9 @@ def read_five_hour_usage(state):
 
 
 # A widget with no reader here shows n/a. Tier never gets one:
-# the tier lookup is Claude-only.
+# the tier lookup is Claude-only. Duration, subagent-cost,
+# spend-limit and extra-usage-used get none either: Codex's
+# state has no field for them.
 WIDGET_READERS = {
     "weekly": read_weekly_usage,
     "5h": read_five_hour_usage,

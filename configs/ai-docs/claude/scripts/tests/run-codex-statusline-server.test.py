@@ -110,3 +110,14 @@ def test_should_show_the_5h_slot_as_n_a_when_the_snapshot_has_no_primary_window(
 
     assert widgets["5h"] == "n/a"
 
+
+def test_should_show_duration_subagent_cost_spend_limit_and_extra_usage_used_as_n_a():
+    state = {
+        **STATE,
+        "thread": {**STATE["thread"], "usage": {"cost": {"total_cost_usd": 1.37}}},
+    }
+
+    _, widgets = read_statusline_widgets(state)
+
+    for label in ["duration", "subagent-cost", "spend-limit", "extra-usage-used"]:
+        assert widgets[label] == "n/a", label
