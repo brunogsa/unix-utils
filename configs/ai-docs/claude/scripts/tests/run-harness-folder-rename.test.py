@@ -206,6 +206,33 @@ class TestRenameStopsOnRunningClaude:
         assert not (home / ".claude").exists()
 
 
+class TestRenameIgnoresClaudeProcessesThatAreNotSessions:
+    def test_should_not_stop_on_the_claude_in_chrome_native_host(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        process_list = (
+            QUIET_PROCESS_LIST
+            + "52002 1 /Users/someone/.local/bin/claude --chrome-native-host\n"
+        )
+
+        result, _ = _run(repo, tmp_path, process_list=process_list)
+
+        assert result.returncode == 0, result.stderr
+        assert (repo / NEW_FOLDER / "AGENTS.md").is_file()
+
+    def test_should_still_stop_on_a_claude_session_started_with_a_permissions_flag(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        process_list = (
+            QUIET_PROCESS_LIST
+            + "52003 1 claude --allow-dangerously-skip-permissions\n"
+        )
+
+        result, _ = _run(repo, tmp_path, process_list=process_list)
+
+        assert result.returncode != 0
+        assert "52003" in result.stderr
+        assert not (repo / NEW_FOLDER).exists()
+
+
 def _run_with_ps_cmd(repo, tmp_path, ps_cmd):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)

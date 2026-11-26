@@ -109,12 +109,24 @@ def own_process_tree(table):
     return tree
 
 
+CHROME_NATIVE_HOST_FLAG = "--chrome-native-host"
+
+
+def is_claude_session(command):
+    """True for a claude process that is a session."""
+    words = command.split()
+    return (
+        Path(words[0]).name == "claude"
+        and CHROME_NATIVE_HOST_FLAG not in words[1:]
+    )
+
+
 def find_foreign_claude_processes(ps_cmd):
     table = read_process_table(ps_cmd)
     tree = own_process_tree(table)
     return [
         f"{pid} {command}" for pid, (_, command) in table.items()
-        if pid not in tree and Path(command.split()[0]).name == "claude"
+        if pid not in tree and is_claude_session(command)
     ]
 
 
