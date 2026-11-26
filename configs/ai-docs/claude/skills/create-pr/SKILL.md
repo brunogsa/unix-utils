@@ -7,7 +7,7 @@ description: "Create or update a GitHub PR with a rich description. Auto-detects
 
 ## Usage
 
-`/create-pr [<parent>]` - no flags; the optional `<parent>` (PR number or branch) stacks this PR on it (resolved in step 1).
+`/create-pr [<parent>] [--risk-tier-file <path>]` - the optional `<parent>` (PR number or branch) stacks this PR on it (resolved in step 1); `--risk-tier-file` names the risk-tier file the risk section reads, per [`references/risk-and-evidence-rendering.md`](references/risk-and-evidence-rendering.md).
 
 ## PR body budget rules
 
@@ -87,7 +87,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 - `agent(subAgent=pr-writer, title=Compose ideal PR description)` in the background, waiting for it - step 3 reads the file it writes.
   - Give it the changes digest, the resolved spec/plan paths, the manual-evidence path and ticket ID (each "none" when unresolved), the appendix section list, the output path `./pr_<slug>_pr<N>.ideal.md`, and any resolved `<parent>`.
 
-  - Also give it the stored risk tier, which the `--risk` gate checks.
+  - Also give it the risk tier resolved per `references/risk-and-evidence-rendering.md`, which the `--risk` gate checks.
 
   - It loads this skill and `doc-standards` itself, runs the extractors, and runs all four gates before returning - none of that belongs in the dispatch prompt.
 

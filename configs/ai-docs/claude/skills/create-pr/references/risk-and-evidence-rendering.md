@@ -4,9 +4,10 @@ Read before writing the risk block or `## Evidences`. Checked by `scripts/check-
 
 ## The risk block, checked with `--risk <tier>`
 
-- **CRITICAL: Read the tier stored with the reviewed commit's stamp; never rate it again** -- the `review-risk` skill owns the rating and says where the stamp holds it.
-  - Two raters on one commit can disagree, which is the failure that skill exists to prevent.
-  - A stamped commit with no stored tier, or a branch with no stamped commit, shows High - the rule is `review-risk`'s.
+- **CRITICAL: Run `risk-tier-file.py check` on the `--risk-tier-file` path with the PR head's full SHA and the trimmed concern text** -- the `review-risk` skill owns the check, the re-rating and the file.
+  - On exit 0 show the printed tier and do not re-rate; on any other exit, or with no flag, re-rate through `review-risk` and store it with `write`.
+
+  - A re-rating that fails or returns nothing for 30 minutes shows High, with the reason in the reasons text - the rule is `review-risk`'s.
 
 - **One collapsed block, the first thing under the `## Evidences` heading** -- it costs 1 rendered line, whatever it holds.
 
