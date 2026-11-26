@@ -144,3 +144,34 @@ def test_looks_for_the_vendor_file_under_the_default_nested_directory():
     assert "/tmp/agent-cli/nested/sess-absent-default-dir/vendor.json" in result.stderr
     assert "Traceback" not in result.stderr
 
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        json.dumps({"vendor": "gemini"}),
+        "{not valid json",
+        json.dumps({"tool": "codex"}),
+    ],
+    ids=["unknown tool name", "invalid JSON", "vendor key missing"],
+)
+def test_fails_naming_the_file_when_it_names_neither_codex_nor_claude(
+    tmp_path, content
+):
+    session_dir = tmp_path / "sess-bad"
+    session_dir.mkdir()
+    vendor_file = session_dir / "vendor.json"
+    vendor_file.write_text(content)
+
+    result = run_vendor(
+        "--session-id",
+        "sess-bad",
+        CODEX_THREAD_ID="t-1",
+        CLAUDE_CODE_ENTRYPOINT="cli",
+        AGENT_CLI_NESTED_DIR=str(tmp_path),
+    )
+
+    assert result.returncode != 0
+    assert str(vendor_file) in result.stderr
+    assert "Traceback" not in result.stderr
+    assert result.stdout == ""
+

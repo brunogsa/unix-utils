@@ -28,6 +28,9 @@ DEFAULT_NESTED_DIR = "/tmp/agent-cli/nested"
 SESSION_ID_VARIABLE = "CODEX_SESSION_ID"
 
 
+VENDORS = ("codex", "claude")
+
+
 class NestedVendorError(Exception):
     pass
 
@@ -40,9 +43,16 @@ def nested_vendor_file(session_id):
 def read_nested_vendor(session_id):
     vendor_file = nested_vendor_file(session_id)
     try:
-        return json.loads(vendor_file.read_text())["vendor"]
+        vendor = json.loads(vendor_file.read_text())["vendor"]
     except FileNotFoundError:
         raise NestedVendorError(f"{vendor_file} does not exist") from None
+    except (ValueError, KeyError, TypeError):
+        vendor = None
+    if vendor not in VENDORS:
+        raise NestedVendorError(
+            f'{vendor_file} must hold {{"vendor": "codex"}} or {{"vendor": "claude"}}'
+        )
+    return vendor
 
 
 def main():
