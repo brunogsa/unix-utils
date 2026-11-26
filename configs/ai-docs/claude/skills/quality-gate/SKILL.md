@@ -30,7 +30,7 @@ The phases are each §3 leg with its own end, §4.1, §4.2, and §6 with each `/
 ## Usage
 
 ```
-/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--intent-dir <dir>] [--runs <n>] [--auto] [--report-only]
+/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--intent-dir <dir>] [--runs <n>] [--risk-tier-file <path>] [--auto] [--report-only]
 ```
 
 - `spec` / `plan` - paths in either order, recognised by their `spec_`/`plan_` filename prefix. Omit either to discover it in CWD.
@@ -49,13 +49,13 @@ The phases are each §3 leg with its own end, §4.1, §4.2, and §6 with each `/
   - A skill caller that already asked its human passes it, so §1 never stalls a batch.
 
 - `--auto-solve` is retired: stop before any work, change no file, dispatch no finding, and write no queue record, with the error `--auto-solve is retired; use --auto`.
-  - A caller still passing the old name learns the new one at once, instead of it being read as an unknown extra flag.
+  - A caller still passing the old name learns the new one at once, not as an unknown extra flag.
 
-See [`references/more-examples.md`](references/more-examples.md) for example invocations, only when the flags above leave a case unclear.
+See [`references/more-examples.md`](references/more-examples.md) for example invocations when a flag case is unclear.
 
 ## Run count by tier
 
-Rate the branch with `review-risk` and set the defect-hunting legs' run count N from the tier, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Risk tier" and its "Run count by tier" table; read it before §3.
+Read the tier from the risk-tier file (re-rate with `review-risk` only when `check` fails) and set the defect-hunting legs' run count N from the tier, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Risk tier" and its "Run count by tier" table; read it before §3.
 
 ## 1. Ask about auto-solve - first, before anything else
 
@@ -91,14 +91,14 @@ Then export the pending scouts: `~/.claude/scripts/export-open-scouts.py <SESSIO
 
 With no git, skip the export. Settle each outcome per [`scout-leg.md`](references/scout-leg.md) "Export outcomes".
 
-Before starting each leg, retry or checker run, wait for a GO from `~/.claude/scripts/check-machine-headroom.py --wait` per [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Machine headroom"; read that file now for it and for the three legs listed after the metrics leg below.
+Before starting each leg, retry or checker run, wait for a GO from `~/.claude/scripts/check-machine-headroom.py --wait` per [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Machine headroom"; read that file now for it and the three legs after the metrics leg.
 
 Spawn each leg as its own agent, all in the **same turn**, all in the background.
 
 - `agent(subAgent=code-reviewer, title=Refactor-lens review)` - invokes and executes the `refactor` skill with `<BASE_REF>` as its `--base-ref`.
 
 - `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the intent sources' text, and `<SESSION_ID>` pushed in.
-  - Spawn it N times per "Run count by tier", once the rating has set N, each run its own agent.
+  - Spawn it N times per "Run count by tier", each run its own agent.
   - Only the first run gathers Wave 1's repo-wide checks; later runs reuse its output files.
 
 - **Scope the test-sdd leg** (plan resolved, no `--tasks`) before dispatching it: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Scope the test-sdd leg".
