@@ -312,6 +312,24 @@ def test_should_read_a_failed_headroom_wait_script_run_as_never_went_go_within_s
     assert seconds_waited < 30
 
 
+def test_should_read_a_headroom_wait_script_that_cannot_start_as_never_went_go(tmp_path, monkeypatch):
+    monkeypatch.setattr(failures_module, "HEADROOM_SCRIPT", tmp_path / "missing.py")
+
+    went_go, _ = wait_for_headroom_script(0)
+
+    assert went_go is False
+
+
+def test_should_read_a_headroom_wait_script_killed_past_its_budget_as_never_went_go(tmp_path, monkeypatch):
+    stub_headroom_script(tmp_path, monkeypatch, "exec sleep 10")
+    monkeypatch.setattr(failures_module, "HEADROOM_WAIT_SLACK_SECONDS", 1)
+
+    went_go, seconds_waited = wait_for_headroom_script(0)
+
+    assert went_go is False
+    assert seconds_waited < 8
+
+
 def test_should_emit_no_second_ask_for_a_tool_already_deferred_in_this_batch(tmp_path):
     repo = make_repo(tmp_path, {"calc.py": "def add(first, second):\n    return first + second\n"})
     base_sha = head_of(repo)
