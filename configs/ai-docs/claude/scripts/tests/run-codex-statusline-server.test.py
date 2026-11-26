@@ -208,19 +208,61 @@ def test_should_answer_resources_read_with_exactly_one_text_content_typed_applic
     assert "blob" not in contents[0]
 
 
-def test_should_show_advisor_as_n_a_when_the_custom_advisor_agent_file_is_absent():
-    with tempfile.TemporaryDirectory() as home:
-        assert not (Path(home) / ".codex/agents/custom-advisor.toml").exists()
-        reply = send_request(
-            "resources/read",
-            {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
-            home=home,
-        )
+ADVISOR_TOML_RELATIVE_PATH = Path("codex/agents/custom-advisor.toml")
 
+
+def read_leaves_from_script_copy(advisor_toml_text):
+    """Run a script copy in a temp tree shaped like the repo.
+
+    The script finds the advisor file relative to itself, so
+    the copy sees only the toml this test writes (none when
+    advisor_toml_text is None).
+    """
+    with tempfile.TemporaryDirectory() as root:
+        scripts_dir = Path(root) / "scripts"
+        scripts_dir.mkdir()
+        script_copy = scripts_dir / SCRIPT.name
+        script_copy.write_text(SCRIPT.read_text())
+        if advisor_toml_text is not None:
+            toml_path = Path(root) / ADVISOR_TOML_RELATIVE_PATH
+            toml_path.parent.mkdir(parents=True)
+            toml_path.write_text(advisor_toml_text)
+        request = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "resources/read",
+            "params": {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
+        }
+        completed = subprocess.run(
+            [sys.executable, str(script_copy)],
+            input=json.dumps(request) + "\n",
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    reply = json.loads(completed.stdout.splitlines()[0])
     tree = json.loads(reply["result"]["contents"][0]["text"])
-    leaves = [child["children"][0] for child in tree["children"]]
-    advisor = [leaf for leaf in leaves if leaf.startswith("advisor: ")]
-    assert advisor == ["advisor: n/a"]
+    return [child["children"][0] for child in tree["children"]]
+
+
+def test_should_show_advisor_as_n_a_when_the_custom_advisor_agent_file_is_absent():
+    leaves = read_leaves_from_script_copy(None)
+
+    assert [leaf for leaf in leaves if leaf.startswith("advisor: ")] == ["advisor: n/a"]
+
+
+def test_should_show_the_model_named_in_the_custom_advisor_agent_file():
+    leaves = read_leaves_from_script_copy(
+        'name = "custom-advisor"\nmodel = "gpt-6.2-astra"\n'
+    )
+
+    assert "advisor: gpt-6.2-astra" in leaves
+
+
+def test_should_show_advisor_as_n_a_when_the_agent_file_has_no_model_key():
+    leaves = read_leaves_from_script_copy('name = "custom-advisor"\n')
+
+    assert "advisor: n/a" in leaves
 
 
 def test_should_return_every_ccstatusline_widget_with_weekly_usage_first():

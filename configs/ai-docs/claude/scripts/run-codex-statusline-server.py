@@ -11,6 +11,8 @@
 # exit: 0 when stdin closes, 2 on a usage error.
 import json
 import sys
+import tomllib
+from pathlib import Path
 
 USAGE = "usage: run-codex-statusline-server.py [--help]  (JSON-RPC over stdio)"
 STATE_META_KEY = "com.openai/codex-statusline-state"
@@ -32,6 +34,12 @@ STATUSLINE_URI = "ui://harness/statusline"
 
 # Codex's Row node requires props.gap, in terminal columns.
 ROW_GAP_COLUMNS = 2
+
+# Sits beside scripts/ in configs/ai-docs/claude.
+ADVISOR_AGENT_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "codex/agents/custom-advisor.toml"
+)
 
 # Weekly usage leads, then the rest in ccstatusline's order.
 WIDGET_LABELS = [
@@ -74,6 +82,15 @@ def read_five_hour_usage(state):
     return f"{round(primary['used_percent'])}%"
 
 
+def read_advisor_model(state):
+    """The agent file's `model`, or n/a without one."""
+    if not ADVISOR_AGENT_PATH.is_file():
+        return NOT_AVAILABLE
+    with ADVISOR_AGENT_PATH.open("rb") as agent_file:
+        model = tomllib.load(agent_file).get("model")
+    return model if isinstance(model, str) and model else NOT_AVAILABLE
+
+
 # A widget with no reader here shows n/a. Tier never gets one:
 # the tier lookup is Claude-only. Duration, subagent-cost,
 # spend-limit and extra-usage-used get none either: Codex's
@@ -81,6 +98,7 @@ def read_five_hour_usage(state):
 WIDGET_READERS = {
     "weekly": read_weekly_usage,
     "5h": read_five_hour_usage,
+    "advisor": read_advisor_model,
 }
 
 
