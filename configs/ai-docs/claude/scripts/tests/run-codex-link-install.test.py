@@ -10,6 +10,8 @@ HARNESS = Path("configs/ai-docs/claude")
 INSTRUCTIONS_SOURCE = HARNESS / "CLAUDE.md"
 AGENTS_SOURCE = HARNESS / ".generated" / "codex-agents"
 SKILLS_SOURCE = HARNESS / "skills"
+SYSTEM_CONFIG_SOURCE = HARNESS / ".generated" / "codex-config" / "config.toml"
+SYSTEM_HOOKS_SOURCE = HARNESS / "codex" / "hooks.json"
 
 
 @pytest.fixture
@@ -19,6 +21,10 @@ def repo(tmp_path):
     (root / INSTRUCTIONS_SOURCE).write_text("# Shared instructions\n")
     (root / AGENTS_SOURCE).mkdir(parents=True)
     (root / SKILLS_SOURCE).mkdir(parents=True)
+    (root / SYSTEM_CONFIG_SOURCE).parent.mkdir(parents=True)
+    (root / SYSTEM_CONFIG_SOURCE).write_text("[features]\n")
+    (root / SYSTEM_HOOKS_SOURCE).parent.mkdir(parents=True)
+    (root / SYSTEM_HOOKS_SOURCE).write_text("{}\n")
     return root
 
 
@@ -29,12 +35,39 @@ def home(tmp_path):
     return folder
 
 
-def run_install(home, repo):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "--home", str(home), "--repo", str(repo)],
-        capture_output=True,
-        text=True,
-    )
+@pytest.fixture
+def etc(tmp_path):
+    return tmp_path / "etc"
+
+
+@pytest.fixture
+def sudo_log(tmp_path):
+    return tmp_path / "sudo.log"
+
+
+@pytest.fixture
+def fake_sudo(tmp_path, sudo_log):
+    """Stand-in for sudo: log argv, then run the command."""
+    script = tmp_path / "fake-sudo"
+    script.write_text(f'#!/bin/sh\necho "$*" >> {sudo_log}\nexec "$@"\n')
+    script.chmod(0o755)
+    return script
+
+
+@pytest.fixture
+def run_install(home, repo, etc, fake_sudo):
+    def run():
+        return subprocess.run(
+            [
+                sys.executable, str(SCRIPT),
+                "--home", str(home), "--repo", str(repo),
+                "--etc", str(etc), "--sudo", str(fake_sudo),
+            ],
+            capture_output=True,
+            text=True,
+        )
+
+    return run
 
 
 def link_state(home):
@@ -46,8 +79,8 @@ def link_state(home):
     return {str(p): (p.is_symlink(), p.readlink() if p.is_symlink() else None) for p in paths}
 
 
-def test_should_link_the_codex_instructions_agents_and_skills_to_the_harness_folder(home, repo):
-    result = run_install(home, repo)
+def test_should_link_the_codex_instructions_agents_and_skills_to_the_harness_folder(home, repo, run_install):
+    result = run_install()
 
     assert result.returncode == 0, result.stderr
     assert (home / ".codex" / "AGENTS.md").readlink() == repo / INSTRUCTIONS_SOURCE
@@ -56,12 +89,12 @@ def test_should_link_the_codex_instructions_agents_and_skills_to_the_harness_fol
     assert (home / ".codex" / "AGENTS.md").read_text() == "# Shared instructions\n"
 
 
-def test_should_change_nothing_on_a_second_run(home, repo):
-    run_install(home, repo)
+def test_should_change_nothing_on_a_second_run(home, repo, run_install):
+    run_install()
     before = link_state(home)
     mtimes = {p: Path(p).lstat().st_mtime_ns for p in before}
 
-    result = run_install(home, repo)
+    result = run_install()
 
     assert result.returncode == 0, result.stderr
     assert link_state(home) == before
@@ -69,12 +102,12 @@ def test_should_change_nothing_on_a_second_run(home, repo):
     assert list((home / ".codex").glob("*.bak-*")) == []
 
 
-def test_should_replace_a_codex_side_regular_file_with_the_link_again_after_backing_it_up(home, repo):
+def test_should_replace_a_codex_side_regular_file_with_the_link_again_after_backing_it_up(home, repo, run_install):
     codex_folder = home / ".codex"
     codex_folder.mkdir()
     (codex_folder / "AGENTS.md").write_text("hand-edited instructions\n")
 
-    result = run_install(home, repo)
+    result = run_install()
 
     assert result.returncode == 0, result.stderr
     assert (codex_folder / "AGENTS.md").readlink() == repo / INSTRUCTIONS_SOURCE
@@ -84,15 +117,28 @@ def test_should_replace_a_codex_side_regular_file_with_the_link_again_after_back
     assert str(backups[0]) in result.stdout
 
 
-def test_should_keep_the_backup_of_a_replaced_skills_file_and_print_its_path_beside_the_link(home, repo):
+def test_should_keep_the_backup_of_a_replaced_skills_file_and_print_its_path_beside_the_link(home, repo, run_install):
     agents_folder = home / ".agents"
     agents_folder.mkdir()
     (agents_folder / "skills").write_text("hand-made skills index\n")
 
-    result = run_install(home, repo)
+    result = run_install()
 
     assert result.returncode == 0, result.stderr
     assert (agents_folder / "skills").readlink() == repo / SKILLS_SOURCE
     (backup,) = agents_folder.glob("skills.bak-*")
     assert backup.read_text() == "hand-made skills index\n"
     assert f"backed up {agents_folder / 'skills'} to {backup}" in result.stdout.splitlines()
+
+
+def test_should_skip_sudo_when_both_system_links_already_point_at_the_harness(
+    home, repo, etc, sudo_log, run_install
+):
+    (etc / "codex").mkdir(parents=True)
+    (etc / "codex" / "config.toml").symlink_to(repo / SYSTEM_CONFIG_SOURCE)
+    (etc / "codex" / "hooks.json").symlink_to(repo / SYSTEM_HOOKS_SOURCE)
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    assert not sudo_log.exists()

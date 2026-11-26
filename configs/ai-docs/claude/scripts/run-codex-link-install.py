@@ -4,13 +4,16 @@
 #
 # Usage:
 #   run-codex-link-install.py --home <dir> --repo <dir>
+#       [--etc <dir>] [--sudo <cmd>]
 #   run-codex-link-install.py --help
 #
 # stdin: unused
 # stdout: one line per link made, plus each backup path
-# exit: 0 on success, 1 on a missing source, 2 on bad arguments
+# exit: 0 on success, 1 on a missing source or failed sudo step,
+#       2 on bad arguments
 
 import argparse
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +25,12 @@ USER_LINKS = (
     (Path(".codex/AGENTS.md"), HARNESS / "CLAUDE.md"),
     (Path(".codex/agents"), HARNESS / ".generated" / "codex-agents"),
     (Path(".agents/skills"), HARNESS / "skills"),
+)
+
+# (path under the system folder, source under the repo root)
+SYSTEM_LINKS = (
+    (Path("codex/config.toml"), HARNESS / ".generated" / "codex-config" / "config.toml"),
+    (Path("codex/hooks.json"), HARNESS / "codex" / "hooks.json"),
 )
 
 
@@ -45,18 +54,43 @@ def ensure_link(*, link: Path, target: Path) -> None:
     print(f"linked {link} -> {target}")
 
 
+def is_linked(*, link: Path, target: Path) -> bool:
+    return link.is_symlink() and link.readlink() == target
+
+
+def link_system_layer(*, etc: Path, repo: Path, sudo: str) -> None:
+    wanted = [(etc / link, repo / source) for link, source in SYSTEM_LINKS]
+    if all(is_linked(link=link, target=target) for link, target in wanted):
+        return
+
+    # Only a missing or wrong link needs root.
+    subprocess.run([sudo, "mkdir", "-p", str(etc / "codex")], check=True)
+    for link, target in wanted:
+        subprocess.run([sudo, "ln", "-sfn", str(target), str(link)], check=True)
+        print(f"linked {link} -> {target}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home", type=Path, required=True)
     parser.add_argument("--repo", type=Path, required=True)
+    parser.add_argument("--etc", type=Path, default=Path("/etc"))
+    parser.add_argument("--sudo", default="sudo")
     args = parser.parse_args()
 
-    for relative_link, relative_source in USER_LINKS:
-        target = args.repo / relative_source
+    links = [(args.home / link, args.repo / source) for link, source in USER_LINKS]
+    sources = links + [(None, args.repo / source) for _, source in SYSTEM_LINKS]
+    for _, target in sources:
         if not target.exists():
             print(f"missing link source: {target}", file=sys.stderr)
             return 1
-        ensure_link(link=args.home / relative_link, target=target)
+    for link, target in links:
+        ensure_link(link=link, target=target)
+    try:
+        link_system_layer(etc=args.etc, repo=args.repo, sudo=args.sudo)
+    except subprocess.CalledProcessError as error:
+        print(f"system link step failed: {error}", file=sys.stderr)
+        return 1
     return 0
 
 
