@@ -28,10 +28,21 @@ DEFAULT_NESTED_DIR = "/tmp/agent-cli/nested"
 SESSION_ID_VARIABLE = "CODEX_SESSION_ID"
 
 
-def read_nested_vendor(session_id):
+class NestedVendorError(Exception):
+    pass
+
+
+def nested_vendor_file(session_id):
     nested_dir = Path(os.environ.get(NESTED_DIR_VARIABLE, DEFAULT_NESTED_DIR))
-    vendor_file = nested_dir / session_id / "vendor.json"
-    return json.loads(vendor_file.read_text())["vendor"]
+    return nested_dir / session_id / "vendor.json"
+
+
+def read_nested_vendor(session_id):
+    vendor_file = nested_vendor_file(session_id)
+    try:
+        return json.loads(vendor_file.read_text())["vendor"]
+    except FileNotFoundError:
+        raise NestedVendorError(f"{vendor_file} does not exist") from None
 
 
 def main():
@@ -49,7 +60,11 @@ def main():
                 file=sys.stderr,
             )
             return 1
-        print(read_nested_vendor(session_id))
+        try:
+            print(read_nested_vendor(session_id))
+        except NestedVendorError as error:
+            print(error, file=sys.stderr)
+            return 1
     elif has_codex_marker:
         print("codex")
     else:

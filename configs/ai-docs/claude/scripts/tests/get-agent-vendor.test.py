@@ -116,3 +116,31 @@ def test_fails_naming_both_id_sources_when_both_markers_are_set_and_no_id_is_giv
     assert "CODEX_SESSION_ID" in result.stderr
     assert result.stdout == ""
 
+
+def test_fails_naming_the_missing_vendor_file_when_the_session_has_none(tmp_path):
+    result = run_vendor(
+        "--session-id",
+        "sess-absent",
+        CODEX_THREAD_ID="t-1",
+        CLAUDE_CODE_ENTRYPOINT="cli",
+        AGENT_CLI_NESTED_DIR=str(tmp_path),
+    )
+
+    assert result.returncode != 0
+    assert str(tmp_path / "sess-absent" / "vendor.json") in result.stderr
+    assert "Traceback" not in result.stderr
+    assert result.stdout == ""
+
+
+def test_looks_for_the_vendor_file_under_the_default_nested_directory():
+    result = run_vendor(
+        "--session-id",
+        "sess-absent-default-dir",
+        CODEX_THREAD_ID="t-1",
+        CLAUDE_CODE_ENTRYPOINT="cli",
+    )
+
+    assert result.returncode != 0
+    assert "/tmp/agent-cli/nested/sess-absent-default-dir/vendor.json" in result.stderr
+    assert "Traceback" not in result.stderr
+
