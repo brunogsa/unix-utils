@@ -18,9 +18,12 @@ from pathlib import Path
 TINT_SCRIPT = Path(__file__).resolve().parent / "claude-tmux-notification.sh"
 WAITING_STATE = "notification"
 DONE_STATE = "done"
+PERMISSION_EVENT = "PermissionRequest"
 
 
-def pick_state(*, last_message):
+def pick_state(*, event_name, last_message):
+    if event_name == PERMISSION_EVENT:
+        return WAITING_STATE
     if last_message.strip().endswith("?"):
         return WAITING_STATE
     return DONE_STATE
@@ -33,6 +36,7 @@ def main():
     try:
         payload = json.load(sys.stdin)
         state = pick_state(
+            event_name=payload.get("hook_event_name", ""),
             last_message=payload.get("last_assistant_message") or "",
         )
         subprocess.run(

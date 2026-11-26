@@ -64,3 +64,13 @@ def test_should_mark_the_window_as_done_when_the_last_reply_ends_any_other_way(t
 
     assert result.returncode == 0
     assert calls == ["done"]
+
+
+def test_should_mark_the_window_as_waiting_on_a_permission_request(tmp_path):
+    result, calls = run_hook(
+        tmp_path,
+        {"hook_event_name": "PermissionRequest", "tool_name": "Bash"},
+    )
+
+    assert result.returncode == 0
+    assert calls == ["notification"]
