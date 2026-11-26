@@ -13,6 +13,7 @@ TITLE_RESET_COUNTER = "bash ~/.claude/scripts/tmux-window-title.sh --reset-count
 TITLE_BUMP_COUNTER = "bash ~/.claude/scripts/tmux-window-title.sh --bump-counter"
 IMPLEMENT_COMPACT_REMINDER = "bash ~/.claude/hooks/claude-implement-compact-reminder.sh"
 SKILL_RELOAD = "bash ~/.claude/hooks/claude-compact-skill-reload.sh"
+TITLE_RELEASE_OWNER = "bash ~/.claude/scripts/tmux-window-title.sh --release-owner"
 
 
 # The one repo path the source may hold: the harness's own
@@ -256,3 +257,22 @@ def test_should_register_the_compaction_re_ground_hook_on_codexs_matching_events
     # The two jobs Codex has no event for stay named gaps.
     assert "PostToolUseFailure" in description
     assert "StopFailure" in description
+
+
+def test_should_release_the_title_owner_on_codexs_session_end_within_its_3_second_cap():
+    # Codex sends SessionEnd reason "other" only, which
+    # --release-owner treats as a process exit, so it frees the
+    # window.
+
+    # Codex runs it synchronously: the default timeout is 1 s
+    # and the cap is 3 s, per
+    # https://learn.chatgpt.com/docs/hooks.md
+    hooks_file = load_hooks_file()
+    groups = hooks_file["hooks"].get("SessionEnd", [])
+    hooks = [hook for group in groups for hook in group["hooks"]]
+
+    release = [hook for hook in hooks if hook["command"] == TITLE_RELEASE_OWNER]
+
+    assert len(release) == 1
+    assert release[0]["timeout"] == 3
+    assert "SessionEnd" in hooks_file["description"]
