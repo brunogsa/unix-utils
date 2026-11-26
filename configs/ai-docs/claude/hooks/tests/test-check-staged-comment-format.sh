@@ -1436,6 +1436,41 @@ it_should_deny_the_commit_when_the_staged_content_itself_breaks_the_comment_form
     "== $real_repo/install.sh" "$GATE_STDERR"
 }
 
+# `git rm --cached` stages a deletion yet leaves the file on
+# disk, so a gate that lints whatever the index lists would
+# judge the now-untracked working copy, which the commit
+# never records.
+it_should_allow_a_commit_that_only_untracks_a_violating_file() {
+  local repo
+  repo=$(new_repo untrack-only)
+  write_violating_shell_file "$repo/legacy.sh"
+  commit_tracked_file "$repo" legacy.sh
+  git -C "$repo" rm -q --cached legacy.sh
+
+  run_gate "$repo" 'git commit -m "untrack legacy.sh"'
+
+  assert_eq "should allow a commit whose only staged change untracks a violating file" \
+    0 "$GATE_EXIT"
+  assert_not_contains "should not report the untracked working copy" \
+    "legacy.sh" "$GATE_STDERR"
+}
+
+# A path the command string re-adds commits its working-tree
+# version again, so the untracking above must not exempt it.
+it_should_block_a_violating_file_the_command_re_adds_after_untracking_it() {
+  local repo
+  repo=$(new_repo untrack-readd)
+  write_violating_shell_file "$repo/legacy.sh"
+  commit_tracked_file "$repo" legacy.sh
+  git -C "$repo" rm -q --cached legacy.sh
+
+  run_gate "$repo" 'git add legacy.sh && git commit -m "x"'
+
+  assert_eq "should block a commit whose git add re-stages a violating file" \
+    1 "$GATE_EXIT"
+  assert_contains "should name the re-added file" "legacy.sh" "$GATE_STDERR"
+}
+
 it_should_block_a_violation_in_a_file_the_command_stages
 it_should_ignore_a_git_add_quoted_inside_a_commit_message
 it_should_block_a_violation_staged_after_a_leading_cd
@@ -1510,6 +1545,8 @@ it_should_block_a_clean_three_way_merge_whose_resolution_adds_a_violation
 it_should_block_a_violation_copied_from_another_branch_without_a_merge_in_progress
 it_should_allow_the_commit_when_the_violation_exists_only_in_an_unstaged_working_tree_line
 it_should_deny_the_commit_when_the_staged_content_itself_breaks_the_comment_format
+it_should_allow_a_commit_that_only_untracks_a_violating_file
+it_should_block_a_violating_file_the_command_re_adds_after_untracking_it
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]

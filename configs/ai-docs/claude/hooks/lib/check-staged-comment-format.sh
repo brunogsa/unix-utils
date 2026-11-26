@@ -544,7 +544,8 @@ repo_root = toplevel.stdout.strip()
 # diff.relative=true would make git answer relative to the
 # subdirectory the commit runs in, and the repo-root join
 # below would then name a file that does not exist.
-index = run_git(['-c', 'diff.relative=false', 'diff', '--cached', '--name-only'],
+index = run_git(['-c', 'diff.relative=false', 'diff', '--cached', '--name-only',
+                 '--diff-filter=d'],
                 scope.directory)
 if index.returncode != 0:
     warn_and_allow('could not read the git index, skipping the check')
@@ -707,7 +708,8 @@ diverging_real_paths = list_paths_whose_index_differs_from_the_working_tree()
 staged_paths = [path for path in candidates
                 if os.path.realpath(path) in index_only_real_paths & diverging_real_paths]
 
-# A staged deletion leaves nothing on disk to lex.
+# A staged deletion is no longer in the index listing, so a file
+# left on disk by `git rm --cached` is not lexed as if committed.
 files = [path for path in candidates
          if path not in staged_paths and os.path.isfile(path)]
 
