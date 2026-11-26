@@ -304,6 +304,16 @@ class CodexApplyPatchTestCase(DashGuardTestCase):
             f"*** Update File: {self.tmp / 'a.md'}\n@@\n-Ready {EM} old\n+Ready {EM} new"
         ))
 
+    def test_should_deny_a_dash_added_under_a_header_with_leading_whitespace(self):
+        self.assert_denied(codex_patch_call(
+            f"  *** Add File: {self.tmp / 'new.md'}\n+pages 3{EN}5"
+        ))
+
+    def test_should_deny_a_dash_added_to_the_target_of_a_moved_file(self):
+        self.assert_denied(codex_patch_call(
+            f"*** Update File: {self.tmp / 'a.md'}\n*** Move to: {self.tmp / 'b.md'}\n@@\n-old\n+new {EM} text"
+        ))
+
     def test_should_allow_an_apply_patch_without_dashes(self):
         self.assert_allowed(codex_patch_call(
             f"*** Update File: {self.tmp / 'a.md'}\n@@\n-old\n+new"

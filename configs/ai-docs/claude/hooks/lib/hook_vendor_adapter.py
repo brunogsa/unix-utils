@@ -101,12 +101,16 @@ MARKER_PREFIX = "*** "
 def parse_apply_patch(patch):
     """Turn apply_patch text into Write and Edit calls.
 
-    A deleted file yields an Edit with empty text.
+    Every touched path yields a call:
+    - an added file, a Write
+    - an updated file, an Edit
+    - a moved file, an Edit for its source, one for its target
+    - a deleted file, an Edit with empty text
     """
     sections = []
     section = None
     for raw_line in patch.splitlines():
-        header = raw_line
+        header = raw_line.strip()
         if header.startswith(ADD_FILE_PREFIX):
             section = _new_section("Write", header[len(ADD_FILE_PREFIX):])
             sections.append(section)
@@ -118,7 +122,7 @@ def parse_apply_patch(patch):
             sections.append(section)
         elif header.startswith(MOVE_TO_PREFIX):
             if section is not None:
-                section["paths"] = [header[len(MOVE_TO_PREFIX):]]
+                section["paths"].append(header[len(MOVE_TO_PREFIX):])
         elif header.startswith(MARKER_PREFIX):
             section = None
         elif section is not None:
