@@ -27,7 +27,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 import pytest
 
-from quality_metrics.failures import TimeoutPolicy
+from quality_metrics.failures import ASK_CHOICES, TimeoutPolicy
 from quality_metrics.functions import is_over_limit
 from quality_metrics.touched import Target
 
@@ -210,6 +210,45 @@ def test_should_give_the_repo_test_run_one_4_minute_try_while_other_tools_keep_t
     assert attempt_timeouts_in(tmp_path) == [240]
     assert coverage_run.policy is not None
     assert coverage_run.policy.timeout_seconds == 120
+
+
+def changed_cart_specs(count):
+    """`count` spec files, keyed by repo-relative path.
+
+    Changed specs join the jest run as they are, so no related
+    spec listing runs before it.
+    """
+    return {f"src/cart-{number}.spec.js": "// spec\n" for number in range(1, count + 1)}
+
+
+def time_out_a_jest_run_of_changed_specs(tmp_path, monkeypatch, spec_count, runs=1):
+    """The coverage runs, `runs` of them over one repo, whose
+    jest run of `spec_count` changed specs times out."""
+    spec_files = changed_cart_specs(spec_count)
+    repo = make_repo(tmp_path, {**JEST_REPO_FILES, **spec_files})
+    install_repo_tool_that_always_times_out(tmp_path, monkeypatch)
+    install_global_collector(monkeypatch, [], GLOBAL_HITS)
+    coverage_runs = []
+    for _ in range(runs):
+        coverage_run = coverage_run_for(
+            repo, tmp_path, policy=headroom_policy(), changed_files=dict.fromkeys(spec_files, "js"),
+        )
+        coverage_records_of(tmp_path, js_target(repo), coverage_run)
+        coverage_runs.append(coverage_run)
+    return coverage_runs
+
+
+def test_should_ask_about_the_repo_jest_run_only_once_it_times_out_a_second_time_for_the_same_repo_and_base(
+    tmp_path, monkeypatch
+):
+    first_run, second_run = time_out_a_jest_run_of_changed_specs(tmp_path, monkeypatch, 3, runs=2)
+
+    assert first_run.asks == []
+    assert second_run.asks == [{
+        "kind": "ask", "tool": "jest", "metric": "coverage",
+        "reason": "repo jest coverage run timed out twice at its 240s budget, running 3 specs",
+        "choices": list(ASK_CHOICES), "budget_seconds": 240, "spec_count": 3,
+    }]
 
 
 def test_should_wait_for_headroom_before_starting_the_repo_test_run(tmp_path, monkeypatch):

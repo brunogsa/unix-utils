@@ -28,6 +28,7 @@ from quality_metrics.go_coverage import collect_go
 from quality_metrics.javascript_coverage import collect_javascript, declares_npm_test
 from quality_metrics.python_coverage import collect_python
 from quality_metrics.related_e2e_specs import failed_specs_reason
+from quality_metrics.repo_test_timeouts import TIMEOUTS_BEFORE_ASK, count_repo_test_timeout, repeated_timeout_reason
 from quality_metrics.sourcing import (
     FALL_THROUGH_REASONS,
     JEST,
@@ -35,6 +36,7 @@ from quality_metrics.sourcing import (
     NO_HEADROOM,
     RED_BUILD_EXIT_CLASSES,
     REPO_COVERAGE_RUNNERS,
+    TIMEOUT,
     RepoToolFailure,
     global_tool_for,
     run_repo_coverage_under_policy,
@@ -85,6 +87,10 @@ class CoverageRun:
     failed or could not run always reads as deferred coverage,
     never as the figure the other specs measured; with a tool
     map, its ask names those specs.
+
+    A repo test run that times out a second time for the same
+    session, repo and base asks too, naming its budget and spec
+    count; its coverage still comes from the global collector.
 
     `sources` gets one entry per language measured, naming the
     tool and the repo gap; `asks` gets one entry per ask raised.
@@ -164,6 +170,8 @@ class CoverageRun:
                     RED_BUILD, failure.exit_class, source, None, failure.error_line, failure.workspace,
                 )
             self.mutation_opt_out_reason = MUTATION_OPT_OUT_REASONS.get(failure.exit_class)
+            if failure.exit_class == TIMEOUT:
+                self._ask_once_the_repo_test_run_timed_out_again(tool, failure)
             reason = FALL_THROUGH_REASONS[failure.exit_class]
             return self._measure_globally(language, f"repo {tool} {reason}", tree, failure.exit_class)
         self._keep_only_killed_once_started(run["exit_class"])
@@ -189,6 +197,24 @@ class CoverageRun:
         ask = ask_unless_deferred(self.tool_map, tool, "coverage", reason)
         if ask is not None:
             add_ask_once(self, {**ask, "failed_specs": list(failed_specs)})
+
+    def _ask_once_the_repo_test_run_timed_out_again(self, tool, failure):
+        """One tooling ask naming the budget and the spec count,
+        once the repo test run timed out TIMEOUTS_BEFORE_ASK
+        times for this session, repo and base.
+
+        The coverage still falls through to the global tool, so
+        the ask changes no score. No ask is raised with no tool
+        map to ask through, or once the ask is deferred.
+        """
+        if self.tool_map is None:
+            return
+        if count_repo_test_timeout(self.tool_map, tool) < TIMEOUTS_BEFORE_ASK:
+            return
+        reason = repeated_timeout_reason(tool, failure.budget_seconds, failure.spec_count)
+        ask = ask_unless_deferred(self.tool_map, tool, "coverage", reason)
+        if ask is not None:
+            add_ask_once(self, {**ask, "budget_seconds": failure.budget_seconds, "spec_count": failure.spec_count})
 
     def _reclaimer(self):
         reclaim_leaked_processes = self.reclaim_leaked_processes

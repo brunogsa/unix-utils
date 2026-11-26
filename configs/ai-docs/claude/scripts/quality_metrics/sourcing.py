@@ -28,7 +28,7 @@ from quality_metrics.gate_inputs import (
     write_base_ref_coverage_config,
     write_base_ref_workspace_config,
 )
-from quality_metrics.jest_specs import is_spec_candidate_source, specs_by_stem, specs_named_after
+from quality_metrics.jest_specs import is_spec_candidate_source, is_test_file, specs_by_stem, specs_named_after
 from quality_metrics.related_e2e_specs import (
     e2e_specs_importing,
     every_spec_failed,
@@ -173,13 +173,30 @@ class RepoToolFailure(ToolError):
     why, `error_line` quotes the tool's own error when one
     was found, and `workspace` names the repo-relative directory
     the failing run started from when the tool runs per
-    workspace."""
+    workspace.
+
+    Only a RepoTestTimedOut sets `budget_seconds` and
+    `spec_count`; any other failure leaves both None."""
+
+    budget_seconds = None
+    spec_count = None
 
     def __init__(self, exit_class, detail, error_line=None, workspace=None):
         super().__init__(f"{exit_class}: {detail}")
         self.exit_class = exit_class
         self.error_line = error_line
         self.workspace = workspace
+
+
+class RepoTestTimedOut(RepoToolFailure):
+    """The repo test run ran out of its `budget_seconds`;
+    `spec_count` is the specs it ran, None when no spec list
+    was passed."""
+
+    def __init__(self, detail, budget_seconds, spec_count=None, workspace=None):
+        super().__init__(TIMEOUT, detail, workspace=workspace)
+        self.budget_seconds = budget_seconds
+        self.spec_count = spec_count
 
 
 class NoGlobalToolError(ToolError):
@@ -553,15 +570,22 @@ def _run_unit_specs(workspace_jest, changed_paths, report_dir):
     if scope == []:
         return {"exit_class": PASSED, "hits_by_file": {}}
     scope_flags = [] if scope is None else ["--runTestsByPath", *scope]
-    result = run_command(
-        [
-            "jest", "--coverage", "--passWithNoTests",
-            "--coverageReporters=lcov", f"--coverageDirectory={report_dir}",
-            f"--maxWorkers={_declared_max_workers(run_dir)}",
-            *workspace_jest.config_flags, *ignore_flags, *scope_flags,
-        ],
-        cwd=run_dir, env=env, timeout=timeout_seconds,
-    )
+    spec_count = None if scope is None else len([path for path in scope if is_test_file(path)])
+    try:
+        result = run_command(
+            [
+                "jest", "--coverage", "--passWithNoTests",
+                "--coverageReporters=lcov", f"--coverageDirectory={report_dir}",
+                f"--maxWorkers={_declared_max_workers(run_dir)}",
+                *workspace_jest.config_flags, *ignore_flags, *scope_flags,
+            ],
+            cwd=run_dir, env=env, timeout=timeout_seconds,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise RepoTestTimedOut(
+            str(error), budget_seconds=timeout_seconds, spec_count=spec_count,
+            workspace=workspace_jest.workspace,
+        ) from error
     exit_class = classify_exit(result)
     if exit_class not in MEASURING_EXIT_CLASSES:
         raise RepoToolFailure(
@@ -769,8 +793,10 @@ def run_repo_coverage_under_policy(tool, repo, policy, base_ref=None, changed_pa
         )
     except RunNeverStarted as error:
         raise RepoToolFailure(NO_HEADROOM, str(error)) from error
-    except (subprocess.TimeoutExpired, ToolTimedOutTwice) as error:
-        raise RepoToolFailure(TIMEOUT, str(error)) from error
+    except subprocess.TimeoutExpired as error:
+        raise RepoTestTimedOut(str(error), budget_seconds=error.timeout) from error
+    except ToolTimedOutTwice as error:
+        raise RepoTestTimedOut(str(error), budget_seconds=REPO_TEST_TIMEOUT_SECONDS) from error
     except RepoToolFailure:
         raise
     except ToolError as error:
