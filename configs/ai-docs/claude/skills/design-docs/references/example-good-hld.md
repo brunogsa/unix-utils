@@ -8,7 +8,7 @@ lines-budget: 1024
 
 # HLD - Sync de Acordos: PIC Acme → ERPs 1.0 (Fase 1)
 
-Issue raiz: [ACME-2930](https://acme.atlassian.net/browse/ACME-2930).  
+Issue raiz: [ACME-123](https://example.atlassian.net/browse/ACME-123).  
 Prazo Fase 1: 06/Jul/2026
 
 ---
@@ -946,7 +946,7 @@ sequenceDiagram
 
 #### R-02 - Overwrite do Endereço (faturamento e entrega) vindo do Sync de Clientes pode corromper Acordos sincados.
 
-- *Mitigação*: fonte da verdade é o Acordo; CRM bloqueia edição; trava (PATCH/read-before-write) implementada no épico de Clientes - [ACME-2957](https://acme.atlassian.net/browse/ACME-2957).
+- *Mitigação*: fonte da verdade é o Acordo; CRM bloqueia edição; trava (PATCH/read-before-write) implementada no épico de Clientes - [ACME-456](https://example.atlassian.net/browse/ACME-456).
 
 #### R-03 - Callback ao PIC indisponível; operador não é notificado.
 
