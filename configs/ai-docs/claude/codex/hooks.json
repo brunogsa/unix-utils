@@ -1,0 +1,35 @@
+{
+  "description": "Codex lifecycle hooks: tmux attention tint and nested-vendor ask.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/session-start-nested-vendor.py"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/post-codex-tmux-state.py"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/post-codex-tmux-state.py"
+          }
+        ]
+      }
+    ]
+  }
+}
