@@ -55,7 +55,12 @@ def parallel_worktrees(candidates, files_by_item, base_sha, slug):
         #     artifact the agent must read is brought in by hand. Symlink, so
         #     an append in one tree is visible in the others; .env* is copied
         #     instead, being worktree-local by design and never shared state.
+        #
+        #     Gitignored dependency dirs the repo's tests or hooks load
+        #     (node_modules, from git ls-files --ignored) are symlinked too,
+        #     keeping one install instead of a copy or a fresh npm install.
         symlink_into(item.worktree, caller.untracked_shared_artifacts)
+        symlink_into(item.worktree, ignored_dependency_dirs(original_checkout))
         copy_into(item.worktree, glob(".env*"))
 
         # 8 · BEFORE the spawn, never after. This mark is the only thing
