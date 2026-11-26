@@ -1,0 +1,50 @@
+"""Blackbox CLI tests for run-tasklist-merged-write.py.
+
+Each test runs the script as a subprocess against a tasklist
+file under tmp_path, with the snapshot state folder redirected
+there too.
+
+Usage:
+  pytest configs/ai-docs/claude/scripts/tests/\
+run-tasklist-merged-write.test.py
+"""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT = Path(__file__).parent.parent / "run-tasklist-merged-write.py"
+
+ORIGINAL = "1. [Task] first entry\n2. [Task] second entry\n3. [Task] third entry\n"
+
+SWEPT = "1. [Task] first entry\n2. [Task] third entry\n"
+
+
+def _run(tmp_path, *args, stdin=""):
+    env = {**os.environ, "TASKLIST_WRITE_STATE_DIR": str(tmp_path / "state")}
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+
+def _tasklist(tmp_path, content=ORIGINAL):
+    path = tmp_path / "tasklist.md"
+    path.write_text(content)
+    return path
+
+
+def test_writes_swept_content_when_file_unchanged_since_snapshot(tmp_path):
+    path = _tasklist(tmp_path)
+
+    snapshot = _run(tmp_path, "--snapshot", str(path))
+    write = _run(tmp_path, "--write", str(path), stdin=SWEPT)
+
+    assert snapshot.returncode == 0
+    assert snapshot.stdout == ORIGINAL
+    assert write.returncode == 0
+    assert path.read_text() == SWEPT
