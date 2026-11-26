@@ -41,6 +41,16 @@ class ReviewRunYieldTest(unittest.TestCase):
             4, "Important", "found by 1 of 3 runs (run 2)"))
         self.assertTrue(review_run_yield.read_verdict(text).adds_unique_important)
 
+    def test_should_mark_no_unique_finding_when_the_only_found_by_1_of_3_runs_finding_names_run_1_or_the_finding_is_a_nit(self):
+        run_1_only = verdict("High", 3, finding(
+            4, "Important", "found by 1 of 3 runs (run 1)"))
+        nit_from_run_2 = verdict("High", 3, finding(
+            4, "Nit", "found by 1 of 3 runs (run 2)"))
+        self.assertFalse(
+            review_run_yield.read_verdict(run_1_only).adds_unique_important)
+        self.assertFalse(
+            review_run_yield.read_verdict(nit_from_run_2).adds_unique_important)
+
 
 if __name__ == "__main__":
     unittest.main()
