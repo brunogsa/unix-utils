@@ -8,7 +8,8 @@
 # stdin: the PreToolUse JSON payload.
 #
 # stdout: a deny decision as JSON when a net-new U+2014 or
-#   U+2013 is found, nothing otherwise
+#   U+2013 is found, or a Codex patch cannot be read;
+#   nothing otherwise
 #
 # exit: 0 always; the deny lives in the JSON, and malformed
 #   input fails open
