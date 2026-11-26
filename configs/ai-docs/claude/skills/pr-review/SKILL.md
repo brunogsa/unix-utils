@@ -143,13 +143,13 @@ After the posts, the review is PENDING on GitHub. Open `<pr-url>/files` to filte
 
 ## Review guide
 
-Check the stamp first, per `~/.claude/skills/quality-gate/references/re-review.md` section 2. When the head is already reviewed, start neither the guide nor `/quality-gate`.
+Check the stamp first, per `~/.claude/skills/quality-gate/references/re-review.md` section 2. When the head is already reviewed, start no `/quality-gate`, and start the guide only when no PR comment holds `Guia de review</strong> · commit <code><short SHA>`.
 
 Otherwise start `/code-review-guide <pr-url> --intent-dir <work dir>/intent` in this session, with no `--metrics`, in the same turn that starts `/quality-gate`, so the two run in parallel.
 
 It posts its own collapsed PT-BR guide as a new PR comment, one snapshot per head commit, and prints that comment's URL.
 
-- Skip it when the closed/merged guard in "Execution" stopped the run, or a re-review found the head already reviewed.
+- Skip it when the closed/merged guard in "Execution" stopped the run, or a re-review found the head reviewed and its guide posted.
   - A repeat would only add a second snapshot of the same commit.
 
 - Run it here, never inside the engine's legs: the skill dispatches its own writer and verifier subagents and needs this session's clone of the PR's repo.

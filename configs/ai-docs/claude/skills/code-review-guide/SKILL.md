@@ -144,6 +144,8 @@ Its prompt names these, all by absolute path or literal value:
 - the reviewed commit: the SHA on the PR body's `Reviewed commit:` line, or "no stamp" when the body has none;
 
 - the unreviewed list: the `git -C <clone> log --format='%h %s' <that SHA>..<sha>` output;
+  - A failed `git log` read is a harness failure that stops the post, never an empty list.
+
   - The writer names that SHA as reviewed in the guide and lists those commits as unreviewed, with `none` for an empty list.
 
   - Why: a reader of the guide must see which commits no review has covered.
