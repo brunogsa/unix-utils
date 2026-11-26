@@ -46,6 +46,10 @@ def main():
             capture_output=True,
             check=True,
         )
+    except subprocess.CalledProcessError as error:
+        reason = (error.stderr or "").strip() or repr(error)
+        print(f"post-codex-tmux-state: {reason}", file=sys.stderr)
+        return 1
     except Exception as error:
         print(f"post-codex-tmux-state: {error!r}", file=sys.stderr)
         return 1

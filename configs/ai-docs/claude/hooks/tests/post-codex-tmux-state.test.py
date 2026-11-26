@@ -99,6 +99,14 @@ def test_should_exit_1_never_2_when_the_tmux_script_fails(tmp_path):
     assert result.stderr.startswith("post-codex-tmux-state:")
 
 
+def test_should_explain_on_stderr_when_the_tmux_script_fails(tmp_path):
+    result, _ = run_hook(
+        tmp_path, stop_payload("All done."), fake_script=FAILING_FAKE_SCRIPT
+    )
+
+    assert "tmux: no server running" in result.stderr
+
+
 def test_should_mark_the_window_as_done_when_the_last_reply_ends_any_other_way(tmp_path):
     result, calls = run_hook(
         tmp_path, stop_payload("Is it fixed? Yes, the tests pass now.\n")
