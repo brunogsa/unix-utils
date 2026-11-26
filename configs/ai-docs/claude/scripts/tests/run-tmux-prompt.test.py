@@ -100,6 +100,21 @@ class TestHappyCases:
             "capture-pane", "-p", "-S", "-", "-t", PANE_TARGET]
 
 
+class TestEchoedPrompt:
+    def test_returns_once_pane_shows_marker_one_more_time_than_prompt(
+            self, fake_tmux):
+        run, calls = fake_tmux
+        echo_only = f"codex> {PROMPT}\ncodex> thinking...\n"
+        answered = f"{echo_only}Answer ready: {MARKER}\n"
+        result = run([echo_only, echo_only, answered],
+                     "--poll-interval", "0.05")
+
+        captures = [c for c in calls() if c["argv"][0] == "capture-pane"]
+        assert result.returncode == 0
+        assert result.stdout == answered
+        assert len(captures) == 3
+
+
 class TestFailureScenarios:
     def test_keeps_waiting_when_only_marker_in_pane_is_the_prompts_own(
             self, fake_tmux):
