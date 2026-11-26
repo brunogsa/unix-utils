@@ -340,6 +340,58 @@ def test_should_name_an_unparseable_repo_config_as_unreadable_and_exit_zero(tmp_
     assert ".codex/config.toml" in message_of(result)
 
 
+def write_config(folder, text):
+    (folder / ".codex").mkdir(parents=True, exist_ok=True)
+    (folder / ".codex" / "config.toml").write_text(text)
+
+
+def test_should_name_the_root_config_override_when_the_cwd_folder_config_sets_only_an_unrelated_key(
+    tmp_path,
+):
+    cwd = make_repo(tmp_path, 'sandbox_mode = "danger-full-access"\n', subdir="src")
+    write_config(cwd, 'model = "gpt-6.2-sol"\n')
+
+    result = run_hook(tmp_path, start_payload_in(cwd), models=[listed(ASTRA)])
+
+    assert result.returncode == 0
+    message = message_of(result)
+    assert str(tmp_path / "repo" / ".codex" / "config.toml") in message
+    assert "sandbox_mode" in message
+
+
+def test_should_name_each_config_between_the_cwd_and_the_git_root_that_sets_an_override(
+    tmp_path,
+):
+    cwd = make_repo(tmp_path, 'sandbox_mode = "read-only"\n', subdir="src/deep")
+    write_config(tmp_path / "repo" / "src", 'approval_policy = "never"\n')
+    write_config(cwd, "[sandbox_workspace_write]\nnetwork_access = true\n")
+
+    result = run_hook(tmp_path, start_payload_in(cwd), models=[listed(ASTRA)])
+
+    assert len(result.stdout.strip().splitlines()) == 1
+    message = message_of(result)
+    assert str(tmp_path / "repo" / ".codex" / "config.toml") in message
+    assert str(tmp_path / "repo" / "src" / ".codex" / "config.toml") in message
+    assert str(cwd / ".codex" / "config.toml") in message
+    for key in ("sandbox_mode", "approval_policy", "sandbox_workspace_write"):
+        assert key in message
+
+
+def test_should_name_an_unreadable_parent_config_and_still_name_the_override_in_the_cwd_config(
+    tmp_path,
+):
+    cwd = make_repo(tmp_path, "approval_policy = [", subdir="src")
+    write_config(cwd, 'sandbox_mode = "read-only"\n')
+
+    result = run_hook(tmp_path, start_payload_in(cwd), models=[listed(ASTRA)])
+
+    assert result.returncode == 0
+    message = message_of(result)
+    assert "unreadable" in message
+    assert str(tmp_path / "repo" / ".codex" / "config.toml") in message
+    assert "sandbox_mode" in message
+
+
 def test_should_exit_zero_and_skip_the_override_check_when_the_payload_has_no_usable_cwd(
     tmp_path,
 ):

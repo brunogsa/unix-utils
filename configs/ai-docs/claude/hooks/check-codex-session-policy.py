@@ -10,8 +10,8 @@
 #
 # stdout: one {"systemMessage": ...} JSON line naming each
 #   blocked feature and any approval or sandbox override in
-#   the repo .codex/config.toml (nearest one at or above cwd,
-#   up to the git root); nothing when none is detected.
+#   every repo .codex/config.toml from cwd up to the git root;
+#   nothing when none is detected.
 #
 # stderr: why the payload or the marker write was unusable.
 #
@@ -151,8 +151,11 @@ def blocked_features():
     return blocked
 
 
-def find_repo_config(cwd):
-    """Return the nearest repo .codex/config.toml, or None.
+def find_repo_configs(cwd):
+    """Return every repo .codex/config.toml, cwd first.
+
+    Codex loads each one from the git root down to cwd, so a
+    config in a folder between them can hold an override too.
 
     The walk starts at cwd and stops after the git root, so a
     config above the repo never counts.
@@ -161,29 +164,23 @@ def find_repo_config(cwd):
     and no repo override.
     """
     if not isinstance(cwd, str) or not cwd:
-        return None
+        return []
     start = Path(cwd)
     if not start.is_dir():
-        return None
+        return []
     user_config = codex_home() / "config.toml"
+    found = []
     for folder in (start, *start.parents):
         candidate = folder / REPO_CONFIG
         if candidate.is_file() and candidate.resolve() != user_config.resolve():
-            return candidate
+            found.append(candidate)
         if (folder / ".git").exists():
-            return None
-    return None
+            break
+    return found
 
 
-def repo_config_override_warning(cwd):
-    """Name the approval and sandbox settings the repo sets.
-
-    Returns None when no repo config sets any of them. An
-    unparseable file is named unreadable.
-    """
-    path = find_repo_config(cwd)
-    if path is None:
-        return None
+def override_sentence(path):
+    """Name what one repo config overrides, else None."""
     config = read_toml(path)
     if config is None:
         return f"{path} is unreadable, so its overrides are unknown."
@@ -200,6 +197,17 @@ def repo_config_override_warning(cwd):
         + ", ".join(overridden)
         + "."
     )
+
+
+def repo_config_override_warning(cwd):
+    """Name each repo config that overrides approval or sandbox.
+
+    An unparseable config is named too. Returns None when no
+    repo config does either.
+    """
+    sentences = [override_sentence(path) for path in find_repo_configs(cwd)]
+    named = [sentence for sentence in sentences if sentence]
+    return " ".join(named) if named else None
 
 
 def read_cwd(stdin_text):
