@@ -9,15 +9,16 @@ description: >-
   or "fill this google doc with the content of [file].md". Triggers even when the
   user doesn't say "Mermaid" - it handles plain Markdown too, and renders any
   ```mermaid``` blocks and relative image references it finds. The output is a native
-  Google Doc (headings, bold, lists, tables, code blocks) with every diagram as a real
-  embedded image, created fresh or written into an existing doc in place.
+  Google Doc (headings, bold, lists, code blocks; tables become bullets and sub-bullets)
+  with every diagram as a real embedded image, created fresh or written into an existing
+  doc in place.
 ---
 
 # Markdown → Google Docs (with rendered Mermaid + images)
 
 ## What this solves and why the obvious paths fail
 
-The goal: a Markdown file becomes a native Google Doc that looks hand-made - real heading styles, tables, code blocks, and every diagram as an embedded image.
+The goal: a Markdown file becomes a native Google Doc that looks hand-made - real heading styles, code blocks, tables turned into bullets and sub-bullets, and every diagram as an embedded image.
 
 Three tempting shortcuts are dead ends; don't waste time rediscovering them:
 
@@ -75,18 +76,22 @@ The command above applies three bundled assets, so every doc looks the same with
 
   - 6pt after a paragraph or a list, and no gap inside a list.
 
-- `assets/tablecell.lua` - wraps every table cell in the "Table Text" paragraph style.
-  - Google Docs keeps a paragraph style, but the docx writer styles a plain cell block as Compact.
+- `assets/tablebullets.lua` - turns every table into bullets, so the doc contains no tables.
+  - Each row becomes a top-level bullet holding its first cell; each other column becomes a sub-bullet `<header>: <value>`, skipping empty cells.
+
+  - A table caption becomes a paragraph before the list.
+
+  - A Google Docs table is hard to read and edit at doc width, and its rows don't scan like a list.
 
 - `assets/listend.lua` - tags the last paragraph of each top-level list item, sub-bullets included, as "List End".
   - A gap then follows each item and none falls inside it.
 
-The filters run in that order: tablecell, then listend.
+The filters run in that order: tablebullets, then listend.
 
 - **Override:** `--reference-doc PATH` and repeatable `--lua-filter PATH` replace the matching default rather than append to it.
   - A path that is not a file exits with `house-style file not found: ...`.
 
-- **Regenerate the reference doc:** run `pandoc -o default-ref.docx --print-default-data-file reference.docx`, then `python3 <skill>/scripts/mkref.py default-ref.docx out.docx [body] [table]`, with sizes in half-points.
+- **Regenerate the reference doc:** run `pandoc -o default-ref.docx --print-default-data-file reference.docx`, then `python3 <skill>/scripts/mkref.py default-ref.docx out.docx [body]`, with the body size in half-points.
 
 ### 2. Ask the user how to deliver (it's their call)
 
@@ -130,13 +135,13 @@ Get `<fileId>` from the Google Doc URL: `.../document/d/<fileId>/edit`.
 
 ### 5. Verify the result and clean up
 
-Export the final doc and confirm content landed - diagrams, headings, tables, key text:
+Export the final doc and confirm content landed - diagrams, headings, key text, and no tables:
 
 ```bash
 python3 <skill>/scripts/gdoc_upload.py export <fileId> <scratchpad>/final.html
-grep -o '<img ' <scratchpad>/final.html | wc -l          # = expected diagram count
+grep -o '<img ' <scratchpad>/final.html | wc -l          # = expected diagram count; use -o | wc -l, NOT grep -c
 grep -oE '<h[1-6]' <scratchpad>/final.html | sort | uniq -c
-grep -o '<table' <scratchpad>/final.html | wc -l          # use -o | wc -l, NOT grep -c
+grep -o '<table' <scratchpad>/final.html | wc -l          # expected 0: every table became bullets
 ```
 
 Delete any scratch docs you created during verification so the user's Drive stays clean.
@@ -147,7 +152,7 @@ Delete any scratch docs you created during verification so the user's Drive stay
 
 - **`grep -c` counts matching *lines*, not matches.**
 
-  - Google's HTML export is often one giant line, so `grep -c '<table'` reports `1` for a doc with many tables.
+  - Google's HTML export is often one giant line, so `grep -c '<img '` reports `1` for a doc with many diagrams.
 
   - Always use `grep -o PATTERN | wc -l` when counting things inside an exported Doc.
 
