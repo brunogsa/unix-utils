@@ -12,7 +12,7 @@ Function names stand for the assistant's actions, not real APIs.
 def publish(md):                                   # 1 · user wants a .md published as a Google Doc
     check_dependencies()                           # 2 · mmdc, pandoc, gcloud with Drive scope
     # 3 · Step 1 · render mermaid to PNG, resolve relative images, run pandoc
-    # with the house style: reference.docx, then tablecell.lua, then listend.lua
+    # with the house style: reference.docx, then tablebullets.lua, then listend.lua
     # (--reference-doc / --lua-filter replace a default)
     docx = render_and_build(md)
     if embedded_media(docx) != image_refs(md):     # 4 · media check
@@ -38,7 +38,7 @@ def publish(md):                                   # 1 · user wants a .md publi
 flowchart TD
   n1(["1. User wants a .md file published as a Google Doc"]):::start
   n2["2. Check dependencies: mmdc, pandoc, gcloud with Drive scope"]
-  n3["3. Step 1 · Run render_and_build.py with no style flags.<br/>Renders each mermaid block to PNG, resolves relative images, runs pandoc in the house style:<br/>reference.docx, then tablecell.lua, then listend.lua.<br/>--reference-doc / --lua-filter replace a default"]:::hook
+  n3["3. Step 1 · Run render_and_build.py with no style flags.<br/>Renders each mermaid block to PNG, resolves relative images, runs pandoc in the house style:<br/>reference.docx, then tablebullets.lua, then listend.lua.<br/>--reference-doc / --lua-filter replace a default"]:::hook
   n4{"4. Embedded media in the docx equal the image refs?"}
   n4a(["4a. Build exits non-zero: fix the missing image ref, then rebuild"]):::done
   n5{"5. Step 2 · Ask the user how to deliver"}:::gate
