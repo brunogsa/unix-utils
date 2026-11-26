@@ -254,6 +254,52 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
 ## Tool Use
 
+### Running tool (Claude Code or Codex)
+
+This file is the shared instructions for both tools. Claude Code loads it as `CLAUDE.md`; Codex loads it as `AGENTS.md`. Its text names Claude Code and its tools throughout.
+
+- [Instruction] Name the running tool from your session context, with no tool call.
+  - [Why] The shared text names Claude Code throughout, so a Codex model can wrongly answer "Claude Code".
+
+- [Instruction] When the SessionStart hook injects the nested-vendor ask (both markers set), ask the user which tool runs this session.
+
+- [Instruction] Write the answer as `{"vendor": "codex"}` or `{"vendor": "claude"}` to `/tmp/agent-cli/nested/<session-id>/vendor.json`.
+  - [Why] A tool nested in the other tool cannot be told from the environment, and `scripts/get-agent-vendor.py` reads that file first to name the tool for every harness script.
+
+  - [Example] The hook (`hooks/session-start-nested-vendor.py`) injects the full path with the session id filled in; write to that exact path.
+
+- [Instruction] Pass `HEAD` as the base of every Codex worktree.
+  - [Why] Claude's `worktree.baseRef = "head"` branches from the current commit, so Codex must branch from the same point or the two tools start work from different code.
+
+- [Instruction] When the user names a glossary term, call that tool's row entry for your tool.
+
+- [Instruction] State the named fallback when the Codex column gives one.
+  - [Why] Codex has no tool by the Claude name, so an unmapped term gets a wrong call or a silent skip.
+
+  - [Example] Glossary, Claude tool then Codex tool or fallback:
+
+    | Term | Claude Code | Codex |
+    |---|---|---|
+    | tasklist | the Task tools | `update_plan`, for display only; the list is not persisted, so say so loudly (the gap is the phase-2 tasklist store) |
+    | ask me / interview me | AskUserQuestion | numbered options in chat, question line last after the options; leave `request_user_input` unused so every question can tint the tmux window |
+    | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
+    | subagent | `Agent` | `spawn_agent` |
+    | edit a file | Edit and Write | `apply_patch` |
+    | web search | WebSearch | `web_search` |
+    | fetch a page | WebFetch | fallback: `curl -sL <url>`, since Codex has no fetch tool |
+    | publish a page | Artifact | fallback: a self-contained HTML file |
+
+- [Instruction] In a Codex session during phase 1, append each harness gap to `~/unix-utils/tasklist.md` as one `[Harness]` entry in the file's entry format.
+  - [Why] Codex has no live tasklist until phase 2, so the gap would vanish with the session.
+
+- [Instruction] Name the gap and the fallback file in your reply.
+  - [Why] The gap would otherwise vanish with the session, since Codex has no tasklist to hold it.
+
+  - [Example] Append for a gap the user reports ("X misbehaves on Codex") and for one you hit yourself, such as `AskUserQuestion` on Codex; do not wait to be told.
+
+- [Instruction] When that append fails, print the full `[Harness]` entry in the reply under a loud warning.
+  - [Why] The user can then paste the entry later, so a failed write never loses the gap.
+
 ### Skills & standards loading
 
 - [Instruction] Load every `*-standards` skill whose trigger fires (`agent/code/doc/test/commit/debug/skill-standards`) - one change can fire several; when in doubt, load it.
@@ -334,6 +380,10 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
 - [Instruction] **Write every note-worthy item to its surface the moment it appears - never carry it in working memory.**
   - [Why] AI memory is lossy and silently so - unwritten items vanish on compaction or session end.
+
+- [Instruction] When no scratchpad is named, make `/tmp/agent-cli/codex/<cwd-slug>/<sessionId>/scratchpad`.
+  - [Example] Codex names none, so this applies; Claude Code names one, so this does nothing.
+  - [Why] Codex has no scratchpad concept, and without a named folder its scratch lands in the repo or CWD.
 
 - [Instruction] Persist to `notes.md` only state expensive to reconstruct - counts, verdicts, decisions, rejected approaches - pointing at large payloads and references (path, line range, link) instead of copying them in.
   - [Why] An unneeded note buries the notes that matter, and a copied payload goes stale where a pointer re-reads fresh.
