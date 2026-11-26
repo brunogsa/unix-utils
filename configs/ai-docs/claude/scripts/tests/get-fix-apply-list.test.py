@@ -14,6 +14,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parent.parent / "get-fix-apply-list.py"
 
 FIX_RULING = "**Standards check**: Fix\n"
@@ -218,6 +220,54 @@ class TestEntriesTheFixStepApplies:
 
         assert completed.returncode == 1
         assert "missing.md" in completed.stderr
+
+
+PRE_EXISTING_HEADINGS = [
+    "🟢 [Nit][refactor][Pre-Existing] Rename the parser helper",
+    "🟢 [Nit][refactor][LINTER GAP][Pre-Existing] Unused import in billing/load.py",
+    "🔴 [Important][metrics][Pre-Existing] Split `load_rows` by column type",
+    "🟡 [Recommended][auto-review][Pre-Existing] Null dereference in the loader",
+    "🟡 [Recommended][scout][Pre-Existing] Stale retry comment in the parser",
+]
+
+SKIP_WITHOUT_SKIPPED_LINE = (
+    '**Standards check**: Skip - "Split a function past the limit"; '
+    "considered fix: extract the date parsing\n"
+)
+
+
+def _pre_existing_verdict(heading, ruling):
+    return (
+        "## Findings\n\n"
+        f"### 1. {heading}\n\n{ruling}\n"
+        f"### 2. 🔴 [Important][refactor] Split the parser\n\n{FIX_RULING}"
+    )
+
+
+class TestPreExistingFinding:
+    @pytest.mark.parametrize("heading", PRE_EXISTING_HEADINGS)
+    def test_should_leave_a_pre_existing_finding_off_the_list_even_when_the_judge_ruled_fix(
+        self, tmp_path, heading
+    ):
+        verdict = _write(tmp_path, _pre_existing_verdict(heading, FIX_RULING))
+
+        completed = _run(verdict)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == ["2"]
+
+    @pytest.mark.parametrize("heading", PRE_EXISTING_HEADINGS)
+    def test_should_not_check_the_ruling_of_a_pre_existing_finding_since_it_is_never_applied(
+        self, tmp_path, heading
+    ):
+        verdict = _write(
+            tmp_path, _pre_existing_verdict(heading, SKIP_WITHOUT_SKIPPED_LINE)
+        )
+
+        completed = _run(verdict, "--check")
+
+        assert completed.returncode == 0, completed.stdout
+        assert completed.stdout == ""
 
 
 class TestFencedTextInsideAnEntryBody:
