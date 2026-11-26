@@ -2122,6 +2122,14 @@ class TestCodexSessions(unittest.TestCase):
         self.assertEqual(codex["total_tokens"], 130)
         self.assertEqual(codex["sessions"], 1)
 
+    def test_reports_zero_codex_usage_when_the_sessions_folder_does_not_exist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code, out, _ = self._run_window(tmp, os.path.join(tmp, "no-such-sessions"))
+        self.assertEqual(code, 0)
+        codex = json.loads(out)["codex"]
+        self.assertEqual(
+            (codex["sessions"], codex["total_tokens"], codex["by_day"]), (0, 0, {}))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
