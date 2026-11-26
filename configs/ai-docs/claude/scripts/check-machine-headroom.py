@@ -41,7 +41,7 @@ import time
 import traceback
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
 DEFAULT_WAIT_SECONDS = 540
 FIRST_WAIT_SECONDS = 8
@@ -130,7 +130,7 @@ class Check:
 
 @dataclass
 class Runtime:
-    machine: object
+    machine: Any
     sleep: Callable[[float], None]
     now: Callable[[], int]
     clock_text: Callable[[int], str]
@@ -217,6 +217,8 @@ def parse_top_rows(text: str, *, column: str) -> Rows:
         fields = line.split()
         if seen_header and len(fields) >= 4:
             match = TOP_ROW.fullmatch(line)
+            if match is None:
+                continue
             pid, name, mem, compressed = match.groups()
             megabytes = int(top_mebibytes(mem if column == "mem" else compressed))
             rows.append((megabytes, f"{name} (pid {pid}) {megabytes} MB"))
@@ -308,6 +310,8 @@ def check_once(*, machine, settings: Settings) -> Check:
 
 
 def render_block(check: Check, offenders: Offenders) -> str:
+    # Only a measured check is rendered, so both are set.
+    assert check.reading is not None and check.settings is not None
     reading, settings = check.reading, check.settings
     figures, gates = check.figures, check.gates
     used_mb = reading.mem_total_mb - reading.mem_avail_mb
