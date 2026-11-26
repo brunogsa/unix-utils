@@ -326,7 +326,7 @@ def read_git_segment(segment, subcommand):
     None) of a segment that starts with git.
 
     Blocks any global option other than one -C <dir>, and any
-    word starting with ~.
+    word starting with ~ except a git commit -m message.
     """
     if not segment or segment[0] != "git":
         block("a guarded git command must run on its own, starting with the word git", subcommand)
