@@ -24,11 +24,18 @@ echo "$1" >> "$FAKE_TMUX_LOG"
 """
 
 
-def run_hook(tmp_path, payload, in_tmux=True):
+FAILING_FAKE_SCRIPT = """#!/bin/bash
+echo "$1" >> "$FAKE_TMUX_LOG"
+echo "tmux: no server running" >&2
+exit 2
+"""
+
+
+def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT):
     hook = tmp_path / "post-codex-tmux-state.py"
     shutil.copy(HOOK_SOURCE, hook)
     fake = tmp_path / "claude-tmux-notification.sh"
-    fake.write_text(FAKE_SCRIPT)
+    fake.write_text(fake_script)
     fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
     log = tmp_path / "calls.log"
     env = {k: v for k, v in os.environ.items() if k != "TMUX"}
@@ -80,6 +87,16 @@ def test_should_exit_0_with_no_output_when_the_session_is_not_inside_tmux(tmp_pa
     assert result.stdout == ""
     assert result.stderr == ""
     assert calls == []
+
+
+def test_should_exit_1_never_2_when_the_tmux_script_fails(tmp_path):
+    result, calls = run_hook(
+        tmp_path, stop_payload("All done."), fake_script=FAILING_FAKE_SCRIPT
+    )
+
+    assert calls == ["done"]
+    assert result.returncode == 1
+    assert result.stderr.startswith("post-codex-tmux-state:")
 
 
 def test_should_mark_the_window_as_done_when_the_last_reply_ends_any_other_way(tmp_path):
