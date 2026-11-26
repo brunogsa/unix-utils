@@ -362,7 +362,8 @@ def test_should_answer_four_numbered_questions_with_two_picks():
         assert content is not None, (
             f"no {marker} in the pane:\n{read_pane(pane)[-2000:]}")
         tail = content.split(marker)[-1]
-        assert "3=a,c" in tail, f"multi-pick lost:\n{tail[-1000:]}"
+        for answer in ("1=a", "2=b", "3=a,c", "4=b"):
+            assert answer in tail, f"{answer} lost:\n{tail[-1000:]}"
     finally:
         subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
         shutil.rmtree(work_dir, ignore_errors=True)
