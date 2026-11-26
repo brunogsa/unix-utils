@@ -217,6 +217,129 @@ it_should_block_an_unterminated_double_quote_that_contains_rm() {
   assert_eq "should fail closed and block a command with an unterminated double quote mentioning rm" "2" "$HOOK_EXIT"
 }
 
+# Cross-repo fixtures: the session cwd sits in repo A while
+# the rm target lives in repo B, or in no repo at all.
+#
+# A real incident: with cwd in one repo, rm of a file tracked
+# in another repo was blocked, because every git check ran in
+# the session cwd and never asked the repo owning the target.
+#
+# mktemp's path is used as given, so on macOS it reaches the
+# repos through the /var -> /private/var symlink, while git
+# answers in the resolved spelling.
+cross_dir=""
+repo_a=""
+repo_b=""
+no_repo=""
+
+init_repo() {
+  git -C "$1" init -q
+  git -C "$1" config user.email "test@example.com"
+  git -C "$1" config user.name "Test"
+}
+
+setup_cross_repos() {
+  cross_dir=$(mktemp -d)
+  repo_a="$cross_dir/repo-a"
+  repo_b="$cross_dir/repo-b"
+  no_repo="$cross_dir/no-repo"
+  mkdir -p "$repo_a" "$repo_b/clean-dir" "$repo_b/mixed-dir" "$no_repo/drafts"
+  init_repo "$repo_a"
+  init_repo "$repo_b"
+  printf 'a readme\n' > "$repo_a/README.md"
+  printf 'draft in repo A\n' > "$repo_a/untracked-a.md"
+  printf '*.log\n' > "$repo_b/.gitignore"
+  printf '{"alice": "user-1"}\n' > "$repo_b/calendar.anon-map.json"
+  printf 'build output\n' > "$repo_b/build.log"
+  printf 'draft in repo B\n' > "$repo_b/untracked-b.md"
+  printf 'kept\n' > "$repo_b/clean-dir/kept.txt"
+  printf 'kept\n' > "$repo_b/mixed-dir/kept.txt"
+  printf 'only copy\n' > "$repo_b/mixed-dir/new.txt"
+  printf 'only copy\n' > "$no_repo/notes.md"
+  printf 'only copy\n' > "$no_repo/drafts/idea.md"
+  git -C "$repo_a" add README.md
+  git -C "$repo_a" commit -q -m "init"
+  git -C "$repo_b" add .gitignore calendar.anon-map.json \
+    clean-dir/kept.txt mixed-dir/kept.txt
+  git -C "$repo_b" commit -q -m "init"
+}
+
+teardown_cross_repos() {
+  [ -n "$cross_dir" ] && rm -rf "$cross_dir"
+}
+
+# run_hook_in - like run_hook, but cd's into the given dir.
+run_hook_in() {
+  local dir="$1" command="$2" stdin_json
+  stdin_json=$(jq -n --arg c "$command" '{tool_input: {command: $c}}')
+  (
+    cd "$dir" || exit 1
+    printf '%s' "$stdin_json" | "$bash_bin" "$SCRIPT" >/dev/null 2>&1
+  )
+  HOOK_EXIT=$?
+}
+
+it_should_allow_rm_of_a_file_tracked_in_another_repo_than_the_session_cwd() {
+  run_hook_in "$repo_a" "rm $repo_b/calendar.anon-map.json"
+  assert_eq "should allow rm of a file tracked in another repo than the session's cwd repo" "0" "$HOOK_EXIT"
+}
+
+it_should_allow_rm_of_a_file_tracked_in_another_repo_spelled_by_its_resolved_path() {
+  local physical_b
+  physical_b="$(cd "$repo_b" && pwd -P)"
+  run_hook_in "$repo_a" "rm $physical_b/calendar.anon-map.json"
+  assert_eq "should allow rm of a file tracked in another repo when the path is spelled with symlinks resolved" "0" "$HOOK_EXIT"
+}
+
+it_should_allow_rm_of_a_file_ignored_in_another_repo_than_the_session_cwd() {
+  run_hook_in "$repo_a" "rm $repo_b/build.log"
+  assert_eq "should allow rm of a file git-ignored in another repo than the session's cwd repo" "0" "$HOOK_EXIT"
+}
+
+it_should_allow_rm_r_of_a_fully_tracked_directory_in_another_repo() {
+  run_hook_in "$repo_a" "rm -r $repo_b/clean-dir"
+  assert_eq "should allow rm -r of a directory in another repo whose files are all tracked" "0" "$HOOK_EXIT"
+}
+
+it_should_block_rm_of_an_untracked_file_in_another_repo_than_the_session_cwd() {
+  run_hook_in "$repo_a" "rm $repo_b/untracked-b.md"
+  assert_eq "should block rm of an untracked, non-ignored file in another repo than the session's cwd repo" "2" "$HOOK_EXIT"
+}
+
+it_should_block_rm_of_an_untracked_file_in_the_session_cwd_repo_by_absolute_path() {
+  run_hook_in "$repo_a" "rm $repo_a/untracked-a.md"
+  assert_eq "should block rm of an untracked file in the session's cwd repo named by absolute path" "2" "$HOOK_EXIT"
+}
+
+it_should_block_rm_of_a_file_outside_any_repo_while_the_cwd_is_a_repo() {
+  run_hook_in "$repo_a" "rm $no_repo/notes.md"
+  assert_eq "should block rm of a file in a directory no git repo owns, even with the cwd in a repo" "2" "$HOOK_EXIT"
+}
+
+it_should_block_rm_r_of_a_directory_outside_any_repo_while_the_cwd_is_a_repo() {
+  run_hook_in "$repo_a" "rm -r $no_repo/drafts"
+  assert_eq "should block rm -r of a directory no git repo owns, even with the cwd in a repo" "2" "$HOOK_EXIT"
+}
+
+it_should_block_rm_r_of_a_directory_holding_an_untracked_file_in_another_repo() {
+  run_hook_in "$repo_a" "rm -r $repo_b/mixed-dir"
+  assert_eq "should block rm -r of a directory in another repo that holds an untracked file" "2" "$HOOK_EXIT"
+}
+
+setup_cross_repos
+
+it_should_allow_rm_of_a_file_tracked_in_another_repo_than_the_session_cwd
+it_should_allow_rm_of_a_file_tracked_in_another_repo_spelled_by_its_resolved_path
+it_should_allow_rm_of_a_file_ignored_in_another_repo_than_the_session_cwd
+it_should_allow_rm_r_of_a_fully_tracked_directory_in_another_repo
+it_should_block_rm_of_an_untracked_file_in_another_repo_than_the_session_cwd
+it_should_block_rm_of_an_untracked_file_in_the_session_cwd_repo_by_absolute_path
+it_should_block_rm_of_a_file_outside_any_repo_while_the_cwd_is_a_repo
+it_should_block_rm_r_of_a_directory_outside_any_repo_while_the_cwd_is_a_repo
+it_should_block_rm_r_of_a_directory_holding_an_untracked_file_in_another_repo
+
+teardown_cross_repos
+
 setup_sandbox
 
 it_should_allow_a_plain_rm_of_a_tracked_file

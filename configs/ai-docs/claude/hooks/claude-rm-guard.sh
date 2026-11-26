@@ -170,16 +170,24 @@ def classify(cwd, target):
     for m in matches:
         if not os.path.lexists(m):
             continue  # nothing there to delete
+        # Ask the repo that owns the target, not the session's
+        # cwd repo: git run from cwd answers "outside repository"
+        # for another repo's path. The parent dir plus a bare
+        # name also keeps a nested repo judged by its outer repo.
+        m = os.path.normpath(m)
+        owner_dir, name = os.path.dirname(m), os.path.basename(m)
         if os.path.isdir(m) and not os.path.islink(m):
             # A tracked dir may still hold untracked (non-ignored) files: `??` lines.
-            r = git(['status', '--porcelain', '--', m], cwd)
+            r = git(['status', '--porcelain', '--', name], owner_dir)
+            if r.returncode != 0:
+                return 'no git repo could vouch for directory: %s' % m
             for line in r.stdout.splitlines():
                 if line.startswith('??'):
                     return 'directory holds untracked (non-ignored) files with no git copy: %s' % m
         else:
-            if git(['ls-files', '--error-unmatch', '--', m], cwd).returncode == 0:
+            if git(['ls-files', '--error-unmatch', '--', name], owner_dir).returncode == 0:
                 continue  # tracked -> recoverable
-            if git(['check-ignore', '-q', '--', m], cwd).returncode == 0:
+            if git(['check-ignore', '-q', '--', name], owner_dir).returncode == 0:
                 continue  # ignored -> disposable
             return 'untracked (non-ignored) file has no git copy: %s' % m
     return None
