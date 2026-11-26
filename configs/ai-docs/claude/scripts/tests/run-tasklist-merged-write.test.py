@@ -114,6 +114,26 @@ def test_leaves_file_unchanged_when_write_finds_no_snapshot(tmp_path):
     assert path.read_text() == ORIGINAL
 
 
+def test_keeps_default_state_folder_under_harness_generated_folder(tmp_path):
+    harness = tmp_path / "harness"
+    scripts = harness / "scripts"
+    scripts.mkdir(parents=True)
+    script_copy = scripts / SCRIPT.name
+    script_copy.write_text(SCRIPT.read_text())
+    path = _tasklist(tmp_path)
+    env = {k: v for k, v in os.environ.items() if k != "TASKLIST_WRITE_STATE_DIR"}
+
+    subprocess.run(
+        [sys.executable, str(script_copy), "--snapshot", str(path)],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+    state_files = list((harness / ".generated" / "tasklist-merged-write").glob("*.json"))
+    assert len(state_files) == 1
+
+
 def test_leaves_file_unchanged_when_line_inside_snapshot_changed(tmp_path):
     path = _tasklist(tmp_path)
     edited = ORIGINAL.replace("second", "edited")

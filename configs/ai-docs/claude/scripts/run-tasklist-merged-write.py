@@ -19,9 +19,9 @@ from pathlib import Path
 
 STATE_DIR_ENV = "TASKLIST_WRITE_STATE_DIR"
 
-HARNESS_ROOT = Path(__file__).resolve().parents[4]
+HARNESS_DIR = Path(__file__).resolve().parents[1]
 
-DEFAULT_STATE_DIR = HARNESS_ROOT / ".generated" / "tasklist-merged-write"
+DEFAULT_STATE_DIR = HARNESS_DIR / ".generated" / "tasklist-merged-write"
 
 
 def state_file_for(tasklist):
