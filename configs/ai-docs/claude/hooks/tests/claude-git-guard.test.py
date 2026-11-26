@@ -463,6 +463,13 @@ def test_accepts_the_openai_noreply_trailer_on_a_codex_commit(repo):
     assert_allowed(run_hook(command, repo, CODEX_PAYLOAD))
 
 
+def test_blocks_the_openai_noreply_trailer_on_a_claude_code_commit(repo):
+    command = f'git commit -m "{SUBJECT}" -m "{OPENAI_ATTRIBUTION}"'
+    result = run_hook(command, repo)
+    assert_blocked(result)
+    assert "Co-Authored-By" in result.stderr
+
+
 def test_blocks_attribution_glued_onto_a_body_line(repo):
     result = run_hook(f'git commit -m "{SUBJECT}" -m "Explain the change. {ATTRIBUTION}"', repo)
     assert_blocked(result)

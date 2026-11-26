@@ -640,6 +640,11 @@ class TestAttributionByVendor:
 
         assert (result.returncode, result.stdout) == (0, checker.ATTRIBUTED_VERDICT)
 
+    def test_should_withhold_the_verdict_for_the_openai_trailer_on_a_claude_code_commit(self):
+        result = _run_attribution_check(OPENAI_COMMIT, vendor="claude")
+
+        assert (result.returncode, result.stdout) == (0, "")
+
 
 
 class TestAttributionAcrossSeveralCommits:
