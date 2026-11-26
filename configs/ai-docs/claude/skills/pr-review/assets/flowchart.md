@@ -31,9 +31,8 @@ def pr_review(pr_url):                                         # 1
         return "stop: nothing posted, failure named"           #      no leg, no guide, no GitHub write
     # when no source states the business need, one context finding joins the findings to post
 
-    # 3c · rate the tier first and store it in the risk-tier file in the clone;
-    #      a missing, failed or out-of-range rating is stored as High
-    tier_file = rate_and_store_risk(clone, default="High")     # 3c
+    # 3c · rate the tier first and store it in the clone's risk-tier file
+    tier_file = rate_and_store_risk(clone, default="High")
 
     # 4 · when the stamp shows the head already reviewed, neither starts;
     #     otherwise both start in the same turn and run in parallel
