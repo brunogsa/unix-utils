@@ -1848,6 +1848,74 @@ it_should_report_expected_percent_as_zero_at_a_rolling_window_reset
 it_should_report_session_duration_in_whole_hours_from_the_session_start_time
 
 # ============================================================
+# describe("StatusLineFiveHourLimit")
+# ============================================================
+
+# An Ultra account has no 5-hour limit, so Claude Code's
+# statusline JSON carries rate_limits.seven_day and no
+# five_hour key; a Max account carries both.
+
+# five_hour_absent_status - five_hour_limit_absent's exit
+# status for <payload>, printed as "status=<N>".
+#
+# The status is printed rather than folded into true/false,
+# so a missing function (127) can never read as "false".
+five_hour_absent_status() {
+  local payload="$1"
+  STATUSLINE_PAYLOAD="$payload" \
+    bash -c 'source "$0"; five_hour_limit_absent; echo "status=$?"' "$SCRIPT_UNDER_TEST"
+}
+
+it_should_report_no_five_hour_limit_when_the_payload_carries_only_the_weekly_window() {
+  local actual
+  actual="$(five_hour_absent_status \
+    '{"rate_limits":{"seven_day":{"used_percentage":34,"resets_at":1796277600}}}')"
+  assert_eq \
+    "StatusLineFiveHourLimit > happy > should report no five-hour limit when the payload carries only the weekly window" \
+    "status=0" "$actual"
+}
+
+it_should_report_a_five_hour_limit_when_the_payload_carries_both_windows() {
+  local actual
+  actual="$(five_hour_absent_status \
+    '{"rate_limits":{"five_hour":{"used_percentage":42,"resets_at":1796220000},"seven_day":{"used_percentage":34,"resets_at":1796277600}}}')"
+  assert_eq \
+    "StatusLineFiveHourLimit > happy > should report a five-hour limit when the payload carries both windows" \
+    "status=1" "$actual"
+}
+
+it_should_not_report_the_limit_absent_when_the_payload_carries_no_rate_limits() {
+  local actual
+  actual="$(five_hour_absent_status \
+    '{"model":{"display_name":"Opus 5.5"},"cost":{"total_cost_usd":1.23}}')"
+  assert_eq \
+    "StatusLineFiveHourLimit > corner > should not report the limit absent when the payload carries no rate limits (Enterprise, or before the first API response)" \
+    "status=1" "$actual"
+}
+
+it_should_not_report_the_limit_absent_when_the_payload_is_empty() {
+  local actual
+  actual="$(five_hour_absent_status '')"
+  assert_eq \
+    "StatusLineFiveHourLimit > failure > should not report the limit absent when the payload is empty" \
+    "status=1" "$actual"
+}
+
+it_should_not_report_the_limit_absent_when_the_payload_is_not_valid_json() {
+  local actual
+  actual="$(five_hour_absent_status '{"rate_limits":{"seven_day":')"
+  assert_eq \
+    "StatusLineFiveHourLimit > failure > should not report the limit absent when the payload is cut off mid-JSON" \
+    "status=1" "$actual"
+}
+
+it_should_report_no_five_hour_limit_when_the_payload_carries_only_the_weekly_window
+it_should_report_a_five_hour_limit_when_the_payload_carries_both_windows
+it_should_not_report_the_limit_absent_when_the_payload_carries_no_rate_limits
+it_should_not_report_the_limit_absent_when_the_payload_is_empty
+it_should_not_report_the_limit_absent_when_the_payload_is_not_valid_json
+
+# ============================================================
 # describe("StatusLineSpendLimit")
 # ============================================================
 

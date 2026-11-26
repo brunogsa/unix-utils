@@ -391,6 +391,27 @@ resolve_tier() {
   printf '%s\n' "$fresh_tier"
 }
 
+# five_hour_limit_absent - succeeds when this render's
+# statusline JSON, passed in STATUSLINE_PAYLOAD, carries the
+# weekly rate-limit window but no five-hour one.
+#
+# That is the Ultra plan's shape: it has no 5-hour limit, so
+# Claude Code sends rate_limits.seven_day alone.
+#
+# An empty, unparseable or rate_limits-free payload fails,
+# so a payload that never arrived keeps the row as rendered.
+five_hour_limit_absent() {
+  local payload="${STATUSLINE_PAYLOAD:-}"
+  [ -z "$payload" ] && return 1
+
+  if printf '%s' "$payload" \
+    | jq -e '.rate_limits | type == "object" and has("seven_day") and (has("five_hour") | not)' \
+      >/dev/null 2>&1; then
+    return 0
+  fi
+  return 1
+}
+
 # ----------------------------------------------------------
 # Rendered-output filter
 # ----------------------------------------------------------
