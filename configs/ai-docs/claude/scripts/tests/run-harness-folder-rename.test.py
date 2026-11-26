@@ -31,6 +31,10 @@ mkdir -p "$HOME/.claude"
 ln -sfn "$PWD/configs/ai-docs/agents-cli/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 """
 
+FAILING_INSTALL = """#!/bin/sh
+exit 1
+"""
+
 # A process list with no claude process, so a run that is not
 # about the process check never sees one.
 QUIET_PROCESS_LIST = "1 0 /sbin/launchd\n4100 1 /usr/bin/ssh-agent\n"
@@ -76,9 +80,9 @@ def _make_repo(tmp_path):
     return repo
 
 
-def _make_stub(tmp_path):
+def _make_stub(tmp_path, text=STUB_INSTALL):
     stub = tmp_path / "stub-install.sh"
-    stub.write_text(STUB_INSTALL, encoding="utf-8")
+    stub.write_text(text, encoding="utf-8")
     stub.chmod(0o755)
     return stub
 
@@ -93,12 +97,12 @@ def _make_fake_ps(tmp_path, listing):
     return fake
 
 
-def _run(repo, tmp_path, process_list=QUIET_PROCESS_LIST):
+def _run(repo, tmp_path, install_text=STUB_INSTALL, process_list=QUIET_PROCESS_LIST):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     result = subprocess.run(
         [sys.executable, str(repo / SCRIPT_RELATIVE),
-         "--install-cmd", str(_make_stub(tmp_path)),
+         "--install-cmd", str(_make_stub(tmp_path, install_text)),
          "--ps-cmd", str(_make_fake_ps(tmp_path, process_list))],
         cwd=repo, capture_output=True, text=True,
         env={**os.environ, **GIT_ENV, "HOME": str(home)},
@@ -200,3 +204,16 @@ class TestRenameStopsOnRunningClaude:
         assert (repo / OLD_FOLDER / "CLAUDE.md").is_file()
         assert not (repo / NEW_FOLDER).exists()
         assert not (home / ".claude").exists()
+
+
+class TestRenameRollsBackOnFailedInstall:
+    def test_should_move_the_folder_back_when_the_stub_install_command_exits_1(self, tmp_path):
+        repo = _make_repo(tmp_path)
+
+        result, _ = _run(repo, tmp_path, install_text=FAILING_INSTALL)
+
+        assert result.returncode == 1
+        assert not (repo / NEW_FOLDER).exists()
+        assert (repo / OLD_FOLDER / "CLAUDE.md").read_text() == "# Global instructions\n"
+        assert OLD_FOLDER in (repo / "README.md").read_text()
+        assert _git(repo, "status", "--porcelain").stdout == ""

@@ -127,14 +127,25 @@ def move_harness_folder():
 def rewrite_references():
     """Rewrite every tracked file git grep lists for the old
     folder, listing at run time so a new reference is never
-    missed."""
+    missed. Returns each file's text from before the rewrite."""
     listed = run_git("grep", "-lI", "-F", OLD_FOLDER, check=False)
+    originals = {}
     for relative in listed.stdout.splitlines():
         path = REPO_ROOT / relative
         text = path.read_text(encoding="utf-8")
+        originals[path] = text
         text = text.replace(OLD_INSTRUCTIONS, NEW_INSTRUCTIONS)
         text = text.replace(OLD_FOLDER, NEW_FOLDER)
         path.write_text(text, encoding="utf-8")
+    return originals
+
+
+def roll_back(originals):
+    """Undo the rewrite, then the move, in reverse order."""
+    for path, text in originals.items():
+        path.write_text(text, encoding="utf-8")
+    run_git("mv", NEW_INSTRUCTIONS, f"{NEW_FOLDER}/CLAUDE.md")
+    run_git("mv", NEW_FOLDER, OLD_FOLDER)
 
 
 def run_install(install_cmd):
@@ -170,9 +181,11 @@ def main(argv=None):
         return 1
 
     move_harness_folder()
-    rewrite_references()
+    originals = rewrite_references()
     if run_install(args.install_cmd) != 0:
-        print("Install command failed.", file=sys.stderr)
+        roll_back(originals)
+        print("Install command failed; the move was undone.",
+              file=sys.stderr)
         return 1
     print(f"Renamed {OLD_FOLDER} to {NEW_FOLDER} and re-linked.")
     return 0
