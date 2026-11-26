@@ -3,9 +3,11 @@
 # Jira or Linear issue reference and print it as markdown.
 #
 # Usage:
-#   extract-issue-refs.py < text | fetch-issue-context.py
-#   fetch-issue-context.py --intent-dir DIR \
-#     (--manifest FILE | --follow-ups-only)
+#   extract-issue-refs.py < text | fetch-issue-context.py;
+#
+#   fetch-issue-context.py [--timeout S] --intent-dir DIR \
+#     (--manifest FILE [--commentable-lines FILE] |
+#      --follow-ups-only) [--deadline S]
 #
 # stdin: "<jira|linear|unknown> <KEY>" lines
 # stdout: the fetched markdown, in input order
