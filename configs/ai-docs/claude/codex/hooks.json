@@ -35,6 +35,14 @@
         ]
       },
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/check-codex-session-policy.py"
+          }
+        ]
+      },
+      {
         "matcher": "startup|clear|resume|fork",
         "hooks": [
           {
