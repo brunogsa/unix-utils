@@ -174,13 +174,13 @@ def _check(risk_file):
 def test_should_ask_for_a_re_rating_naming_the_missing_line_when_the_file_has_no_sha_line(tmp_path):
     risk_file = _hand_written(tmp_path, ["tier: Medium", f"concern: {json.dumps(CONCERN)}"])
 
-    _assert_re_rate(_check(risk_file), "sha")
+    _assert_re_rate(_check(risk_file), "the file has no sha line")
 
 
 def test_should_ask_for_a_re_rating_naming_the_missing_line_when_the_file_has_no_tier_line(tmp_path):
     risk_file = _hand_written(tmp_path, [f"sha: {FULL_SHA}", f"concern: {json.dumps(CONCERN)}"])
 
-    _assert_re_rate(_check(risk_file), "tier")
+    _assert_re_rate(_check(risk_file), "the file has no tier line")
 
 
 def test_should_ask_for_a_re_rating_naming_the_missing_line_when_the_file_has_no_concern_line(tmp_path):
