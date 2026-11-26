@@ -179,6 +179,16 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
   - [Example] `[Nit]` when behavior is unchanged and nothing is outdated: structure, naming, duplication, readability, or wording that could read better.
 
+### PR stacks
+
+- [Instruction] In a PR stack, work only on the lowest unmerged PR until it lacks only human action, then move to the next PR - never work two PRs in parallel.
+  - [Why] Each PR is self-contained, so merging the next one ships value; a 12-PR stack kept in sync cost hours per round.
+
+  - [Example] Ready: no conflicts with its base, CI green, every review comment replied to or fixed, `/quality-gate --auto` run on it. Left to humans: the approval and resolving the threads.
+
+- [Instruction] Merge a stack forward only when I ask, and then into the direct child only, never the whole stack.
+  - [Why] Each merge re-validates the child, about 6 minutes on the integrator repo, for PRs that are not next to merge.
+
 ### Robust, in-scope work
 
 - [Instruction] **Handle failures, corner cases, unexpected states** -- applies to code paths, user flows, scripts, processes, integrations - anything you build.
