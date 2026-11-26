@@ -31,7 +31,7 @@ exit 2
 """
 
 
-def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT):
+def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT, raw_stdin=None):
     hook = tmp_path / "post-codex-tmux-state.py"
     shutil.copy(HOOK_SOURCE, hook)
     fake = tmp_path / "claude-tmux-notification.sh"
@@ -44,7 +44,7 @@ def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT):
         env["TMUX"] = "/tmp/tmux-501/default,1234,0"
     result = subprocess.run(
         [sys.executable, str(hook)],
-        input=json.dumps(payload),
+        input=json.dumps(payload) if raw_stdin is None else raw_stdin,
         capture_output=True,
         text=True,
         env=env,
@@ -105,6 +105,13 @@ def test_should_explain_on_stderr_when_the_tmux_script_fails(tmp_path):
     )
 
     assert "tmux: no server running" in result.stderr
+
+
+def test_should_exit_1_never_2_when_stdin_is_not_json(tmp_path):
+    result, calls = run_hook(tmp_path, None, raw_stdin="this is not json {")
+
+    assert result.returncode == 1
+    assert calls == []
 
 
 def test_should_mark_the_window_as_done_when_the_last_reply_ends_any_other_way(tmp_path):
