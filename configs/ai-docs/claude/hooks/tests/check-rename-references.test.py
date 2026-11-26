@@ -371,7 +371,81 @@ class TestCheckRenameReferencesCorner:
         assert "FAIL" not in result.stdout
 
 
+    def test_should_resolve_a_shell_variable_path_through_its_assignment_in_the_same_install_sh(self, tmp_path):
+        repo = tmp_path / "repo"
+        _write(repo / "scripts" / "render-codex-agents.py")
+        _write(
+            repo / "install.sh",
+            f'codex_scripts="{repo}/scripts"\n'
+            'python3 "$codex_scripts/render-codex-agents.py"\n'
+            'python3 "${codex_scripts}/render-codex-agents.py"\n',
+        )
+
+        result = _run("--repo", str(repo), "--settings", _no_settings(tmp_path))
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert result.stdout == ""
+
+    def test_should_expand_a_leading_tilde_in_a_shell_variable_assignment_to_the_home_directory(self, tmp_path):
+        home = tmp_path / "home"
+        repo = home / "repo"
+        _write(repo / "scripts" / "run-codex-link-install.py")
+        _write(
+            repo / "install.sh",
+            "codex_scripts=~/repo/scripts\n"
+            'python3 "$codex_scripts/run-codex-link-install.py"\n',
+        )
+
+        result = _run(
+            "--repo", str(repo), "--settings", _no_settings(tmp_path),
+            "--native-home", str(home),
+        )
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert result.stdout == ""
+
+    def test_should_skip_a_shell_variable_path_whose_variable_is_never_assigned_in_that_file(self, tmp_path):
+        repo = tmp_path / "repo"
+        _write(repo / "install.sh", 'python3 "$other/missing-script.py"\n')
+
+        result = _run("--repo", str(repo), "--settings", _no_settings(tmp_path))
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert result.stdout == ""
+
+    def test_should_skip_a_shell_variable_path_whose_variable_is_assigned_two_different_values(self, tmp_path):
+        repo = tmp_path / "repo"
+        _write(
+            repo / "install.sh",
+            f"tool_dir={repo}/first\n"
+            f"tool_dir={repo}/second\n"
+            'bash "$tool_dir/missing-script.sh"\n',
+        )
+
+        result = _run("--repo", str(repo), "--settings", _no_settings(tmp_path))
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert result.stdout == ""
+
+
 class TestCheckRenameReferencesFailure:
+    def test_should_exit_non_zero_when_a_shell_variable_resolves_to_a_directory_lacking_the_script(self, tmp_path):
+        repo = tmp_path / "repo"
+        (repo / "scripts").mkdir(parents=True)
+        _write(
+            repo / "install.sh",
+            f"codex_scripts='{repo}/scripts'\n"
+            'python3 "$codex_scripts/render-codex-agents.py"\n',
+        )
+
+        result = _run("--repo", str(repo), "--settings", _no_settings(tmp_path))
+
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert _fail_lines(result) == [
+            f"FAIL: {(repo / 'scripts' / 'render-codex-agents.py').resolve()}: "
+            f"referenced from {(repo / 'install.sh').resolve()}"
+        ]
+
     def test_should_exit_non_zero_listing_every_dangling_reference_by_full_path_not_only_the_first(self, tmp_path):
         repo = tmp_path / "repo"
         _write(

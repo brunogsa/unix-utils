@@ -48,6 +48,7 @@ import json
 import os
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 SCRIPT_PATH = Path(__file__).resolve()
@@ -97,9 +98,30 @@ SCRIPT_EXTENSIONS = (".sh", ".py", ".js")
 # Requiring the run to open on an actual path-shaped
 # character closes both without narrowing any of the
 # legitimate absolute/tilde/$HOME/relative forms above.
+#
+# The optional '${name}/' prefix keeps a braced shell
+# variable in the token, since '{' and '}' are not
+# path-chars and the match would otherwise start after '}'.
 TOKEN_RE = re.compile(
-    r"(?<![\w./~$-])(?:\.{1,2}/)?[\w~$/][\w./~$-]*\.(?:sh|py|js)(?![\w])"
+    r"(?<![\w./~$-])(?:\.{1,2}/|\$\{\w+\}/)?[\w~$/][\w./~$-]*\.(?:sh|py|js)(?![\w])"
 )
+
+# A token opening on a shell variable: '$name/...' or
+# '${name}/...'. Group 1 is the braced name, group 2 the
+# bare one.
+SHELL_VARIABLE_PREFIX_RE = re.compile(r"^\$(?:\{(\w+)\}|(\w+))/")
+
+# A shell assignment such as 'codex_scripts=~/repo/scripts',
+# optionally behind export/local/readonly. Group 2 is the
+# value's first shell word: a quoted string or an unquoted
+# run.
+SHELL_ASSIGNMENT_RE = re.compile(
+    r"^[ \t]*(?:(?:export|local|readonly)[ \t]+)?([A-Za-z_]\w*)="
+    r"(\"[^\"\n]*\"|'[^'\n]*'|[^\s;#]*)",
+    re.MULTILINE,
+)
+HOME_VARIABLE_PREFIXES = ("${HOME}", "$HOME")
+QUOTE_CHARS = ("'", '"')
 
 PERMISSION_ENTRY_RE = re.compile(r"^(Edit|Write|Read)\((.+)\)$")
 
@@ -202,52 +224,125 @@ def in_scope(path: Path, repos) -> bool:
     return False
 
 
-def resolve_token(token: str, source_file: Path, repos, basename_index,
-                   native_home: str, foreign_home: str | None):
+def get_assigned_value(raw_value: str) -> str | None:
+    """Return an assignment's value with its quotes stripped and
+    a leading ${HOME} written as $HOME, or None when the value
+    reads any other shell variable, whose runtime value this
+    checker cannot know."""
+    value = raw_value
+    if len(value) >= 2 and value[0] in QUOTE_CHARS and value[-1] == value[0]:
+        value = value[1:-1]
+    for prefix in HOME_VARIABLE_PREFIXES:
+        if value.startswith(prefix):
+            value = "$HOME" + value[len(prefix):]
+            break
+    remainder = value[len("$HOME"):] if value.startswith("$HOME") else value
+    if "$" in remainder:
+        return None
+    return value
+
+
+def get_shell_variables(text: str) -> dict:
+    """Map each shell variable the text assigns exactly one
+    known value to that value. A variable assigned two
+    different values, or a value reading another variable,
+    is left out, since which one applies is a runtime fact."""
+    values_by_name = {}
+    for match in SHELL_ASSIGNMENT_RE.finditer(text):
+        values = values_by_name.setdefault(match.group(1), set())
+        values.add(get_assigned_value(match.group(2)))
+    return {
+        name: next(iter(values))
+        for name, values in values_by_name.items()
+        if len(values) == 1 and None not in values
+    }
+
+
+def expand_shell_variable(token: str, shell_variables: dict, native_home: str) -> str | None:
+    """Return the token with a leading '$name/' or '${name}/'
+    replaced by the variable's assigned value ($HOME by the home
+    directory), the token unchanged when it opens on no
+    variable, or None when the variable has no known value."""
+    match = SHELL_VARIABLE_PREFIX_RE.match(token)
+    if not match:
+        return token
+    name = match.group(1) or match.group(2)
+    value = native_home if name == "HOME" else shell_variables.get(name)
+    if value is None:
+        return None
+    return value + "/" + token[match.end():]
+
+
+@dataclass(frozen=True)
+class ScanContext:
+    """The inputs every token resolution in one run shares."""
+    repos: list
+    basename_index: dict
+    native_home: str
+    foreign_home: str | None
+
+
+def get_expanded_token(token: str, shell_variables: dict, context: ScanContext) -> str | None:
+    """Return the token with its leading shell variable, foreign
+    home, $HOME or ~ written out, or None when it opens on a
+    shell variable with no known value."""
+    token = expand_shell_variable(token, shell_variables, context.native_home)
+    if token is None:
+        return None
+    token = substitute_home(token, context.native_home, context.foreign_home)
+    if token.startswith("$HOME"):
+        return context.native_home + token[len("$HOME"):]
+    if token.startswith("~"):
+        return context.native_home + token[1:]
+    return token
+
+
+def resolve_relative_token(token: str, source_file: Path, repos):
+    """Return (report_key, exists) for a relative token, tried
+    against the source file's directory and then each repo
+    root, or None when it lands outside every covered repo."""
+    for base in [source_file.parent, *repos]:
+        candidate = (base / token).resolve(strict=False)
+        if candidate.exists():
+            return (str(candidate), True) if in_scope(candidate, repos) else None
+    fallback = (source_file.parent / token).resolve(strict=False)
+    if not in_scope(fallback, repos):
+        return None
+    return (str(fallback), False)
+
+
+def resolve_token(token: str, source_file: Path, shell_variables: dict,
+                   context: ScanContext):
     """Return (report_key, exists) for a dangling/defective
     token, or None when the token is a pass (resolves in
-    scope) or is not this checker's concern at all (resolves
-    outside every covered repo, AC-29 -- reported as nothing,
-    not even a pass line)."""
-    token = substitute_home(token, native_home, foreign_home)
-
-    if token.startswith("$HOME"):
-        token = native_home + token[len("$HOME"):]
-    elif token.startswith("~"):
-        token = native_home + token[1:]
+    scope), opens on a shell variable with no known value, or
+    is not this checker's concern at all (resolves outside
+    every covered repo, AC-29 -- reported as nothing, not even
+    a pass line)."""
+    token = get_expanded_token(token, shell_variables, context)
+    if token is None:
+        return None
 
     if token.startswith("/"):
         resolved = Path(token).resolve(strict=False)
-        if not in_scope(resolved, repos):
+        if not in_scope(resolved, context.repos):
             return None
         return (str(resolved), resolved.exists())
 
     if "/" in token:
-        for base in [source_file.parent, *repos]:
-            candidate = (base / token).resolve(strict=False)
-            if candidate.exists():
-                if not in_scope(candidate, repos):
-                    return None
-                return (str(candidate), True)
-        fallback = (source_file.parent / token).resolve(strict=False)
-        if not in_scope(fallback, repos):
-            return None
-        return (str(fallback), False)
+        return resolve_relative_token(token, source_file, context.repos)
 
     # bare basename: looked up in the repo-wide index only.
-    if token in basename_index:
+    if token in context.basename_index:
         return None
     return (token, False)
 
 
-def scan_source(source_file: Path, severity: str, repos, basename_index,
-                 native_home: str, foreign_home: str | None, findings):
+def scan_source(source_file: Path, severity: str, context: ScanContext, findings):
     text = source_file.read_text(encoding="utf-8", errors="replace")
+    shell_variables = get_shell_variables(text)
     for match in TOKEN_RE.finditer(text):
-        result = resolve_token(
-            match.group(0), source_file, repos, basename_index,
-            native_home, foreign_home,
-        )
+        result = resolve_token(match.group(0), source_file, shell_variables, context)
         if result is None:
             continue
         key, exists = result
@@ -287,27 +382,23 @@ def scan_permission_globs(settings_path: Path, findings):
 
 
 def run_scan(repos, settings_path: Path, native_home: str, foreign_home: str | None):
-    basename_index = build_basename_index(repos)
+    context = ScanContext(
+        repos=repos,
+        basename_index=build_basename_index(repos),
+        native_home=native_home,
+        foreign_home=foreign_home,
+    )
     findings = {}
 
     if settings_path.is_file():
-        scan_source(
-            settings_path, "FAIL", repos, basename_index,
-            native_home, foreign_home, findings,
-        )
+        scan_source(settings_path, "FAIL", context, findings)
         scan_permission_globs(settings_path, findings)
 
     for repo_root in repos:
         for install_sh in find_install_scripts(repo_root):
-            scan_source(
-                install_sh, "FAIL", repos, basename_index,
-                native_home, foreign_home, findings,
-            )
+            scan_source(install_sh, "FAIL", context, findings)
         for markdown_file in find_markdown_files(repo_root):
-            scan_source(
-                markdown_file, "WARN", repos, basename_index,
-                native_home, foreign_home, findings,
-            )
+            scan_source(markdown_file, "WARN", context, findings)
 
     return findings
 
