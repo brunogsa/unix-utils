@@ -135,10 +135,24 @@ def test_normalizes_an_apply_patch_into_claude_shaped_write_and_edit_calls():
 
     calls = _codex_patch_call(patch).edit_calls()
 
+    edit_a = {"file_path": "/w/a.md", "old_string": "keep\nold", "new_string": "keep\nnew"}
     assert calls == [
         ("Write", {"file_path": "/w/new.md", "content": "first\nsecond"}),
-        ("Edit", {"file_path": "/w/b.md", "old_string": "keep\nold", "new_string": "keep\nnew"}),
+        ("Edit", {**edit_a, "file_path": "/w/b.md"}),
+        ("Edit", {"file_path": "/w/gone.md", "old_string": "", "new_string": ""}),
     ]
+
+
+def _touched_paths(patch):
+    return [tool_input["file_path"] for _, tool_input in _codex_patch_call(patch).edit_calls()]
+
+
+def test_reports_a_deleted_file_as_touched():
+    patch = "*** Begin Patch\n*** Delete File: /w/scratchpad/notes.md\n*** End Patch"
+
+    assert _touched_paths(patch) == ["/w/scratchpad/notes.md"]
+
+
 
 
 def test_passes_a_claude_call_through_as_its_own_tool_name_and_input():

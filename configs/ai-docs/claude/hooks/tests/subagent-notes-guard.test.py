@@ -270,6 +270,11 @@ class CodexApplyPatchTest(SubagentNotesGuardTestCase):
             SUBAGENT_ID,
         ))
 
+    def test_should_deny_a_subagent_deleting_the_main_session_notes_file(self):
+        self.assert_denied(codex_patch_call(
+            f"*** Delete File: {MAIN_SESSION_NOTES}", SUBAGENT_ID
+        ))
+
     def test_should_leave_a_subagent_patch_of_another_file_alone(self):
         self.assert_left_to_normal_flow(codex_patch_call(
             "*** Update File: /tmp/work/code-reviewer-notes.md\n@@\n-old\n+new", SUBAGENT_ID

@@ -94,30 +94,40 @@ APPLY_PATCH_TOOL = "apply_patch"
 ADD_FILE_PREFIX = "*** Add File: "
 UPDATE_FILE_PREFIX = "*** Update File: "
 MOVE_TO_PREFIX = "*** Move to: "
-FILE_SECTION_PREFIX = "*** "
+DELETE_FILE_PREFIX = "*** Delete File: "
+MARKER_PREFIX = "*** "
 
 
 def parse_apply_patch(patch):
     """Turn apply_patch text into Write and Edit calls.
 
-    A deleted file yields no call, as it adds no text to check.
+    A deleted file yields an Edit with empty text.
     """
-    calls = []
+    sections = []
     section = None
-    for line in patch.splitlines():
-        if line.startswith(ADD_FILE_PREFIX):
-            section = {"kind": "Write", "path": line[len(ADD_FILE_PREFIX):], "old": [], "new": []}
-            calls.append(section)
-        elif line.startswith(UPDATE_FILE_PREFIX):
-            section = {"kind": "Edit", "path": line[len(UPDATE_FILE_PREFIX):], "old": [], "new": []}
-            calls.append(section)
-        elif line.startswith(MOVE_TO_PREFIX) and section:
-            section["path"] = line[len(MOVE_TO_PREFIX):]
-        elif line.startswith(FILE_SECTION_PREFIX):
+    for raw_line in patch.splitlines():
+        header = raw_line
+        if header.startswith(ADD_FILE_PREFIX):
+            section = _new_section("Write", header[len(ADD_FILE_PREFIX):])
+            sections.append(section)
+        elif header.startswith(UPDATE_FILE_PREFIX):
+            section = _new_section("Edit", header[len(UPDATE_FILE_PREFIX):])
+            sections.append(section)
+        elif header.startswith(DELETE_FILE_PREFIX):
+            section = _new_section("Edit", header[len(DELETE_FILE_PREFIX):])
+            sections.append(section)
+        elif header.startswith(MOVE_TO_PREFIX):
+            if section is not None:
+                section["paths"] = [header[len(MOVE_TO_PREFIX):]]
+        elif header.startswith(MARKER_PREFIX):
             section = None
         elif section is not None:
-            _add_hunk_line(section, line)
-    return [_as_claude_call(section) for section in calls]
+            _add_hunk_line(section, raw_line)
+    return [_as_claude_call(section, path) for section in sections for path in section["paths"]]
+
+
+def _new_section(kind, path):
+    return {"kind": kind, "paths": [path], "old": [], "new": []}
 
 
 def _add_hunk_line(section, line):
@@ -130,13 +140,13 @@ def _add_hunk_line(section, line):
         section["new"].append(line[1:])
 
 
-def _as_claude_call(section):
+def _as_claude_call(section, path):
     if section["kind"] == "Write":
-        return ("Write", {"file_path": section["path"], "content": "\n".join(section["new"])})
+        return ("Write", {"file_path": path, "content": "\n".join(section["new"])})
     return (
         "Edit",
         {
-            "file_path": section["path"],
+            "file_path": path,
             "old_string": "\n".join(section["old"]),
             "new_string": "\n".join(section["new"]),
         },
