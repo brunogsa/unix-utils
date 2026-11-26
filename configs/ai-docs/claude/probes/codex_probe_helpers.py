@@ -1,9 +1,9 @@
 """Helpers shared by the live Codex probe files.
 
 The file name matches no pytest.ini pattern, so pytest never
-collects it as a suite. Both probe files import it by putting
-this directory on sys.path, since pytest.ini sets
---import-mode=importlib.
+collects it as a suite. The probe files import it because
+probes/conftest.py puts this directory on sys.path, which
+--import-mode=importlib in pytest.ini leaves off.
 
 Nothing here reads ~/.codex: the install checks look only at
 whether a link exists or where it resolves.
