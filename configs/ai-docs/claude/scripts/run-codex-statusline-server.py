@@ -18,6 +18,13 @@ NOT_AVAILABLE = "n/a"
 JSON_MIME_TYPE = "application/json"
 JSONRPC_VERSION = "2.0"
 METHOD_NOT_FOUND = -32601
+SERVER_NAME = "harness-statusline"
+SERVER_VERSION = "1.0.0"
+DEFAULT_PROTOCOL_VERSION = "2025-06-18"
+
+# Same name as `tool` in config.toml's status_line_provider.
+STATUSLINE_TOOL_NAME = "statusline"
+STATUSLINE_URI = "ui://harness/statusline"
 
 # Weekly usage leads, then the rest in ccstatusline's order.
 WIDGET_LABELS = [
@@ -87,7 +94,28 @@ def read_resource(params):
     return {"contents": [content]}
 
 
+def initialize(params):
+    return {
+        "protocolVersion": params.get("protocolVersion", DEFAULT_PROTOCOL_VERSION),
+        "capabilities": {"tools": {}, "resources": {}},
+        "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+    }
+
+
+def list_tools(params):
+    entrypoint = {"type": "statusline", "resourceUri": STATUSLINE_URI}
+    tool = {
+        "name": STATUSLINE_TOOL_NAME,
+        "description": "Draws the harness status-line widgets.",
+        "inputSchema": {"type": "object", "properties": {}},
+        "_meta": {"openai/ui": {"entrypoints": [entrypoint]}},
+    }
+    return {"tools": [tool]}
+
+
 METHOD_HANDLERS = {
+    "initialize": initialize,
+    "tools/list": list_tools,
     "resources/read": read_resource,
 }
 

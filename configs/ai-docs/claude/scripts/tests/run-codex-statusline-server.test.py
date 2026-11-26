@@ -121,3 +121,28 @@ def test_should_show_duration_subagent_cost_spend_limit_and_extra_usage_used_as_
 
     for label in ["duration", "subagent-cost", "spend-limit", "extra-usage-used"]:
         assert widgets[label] == "n/a", label
+
+
+def test_should_list_the_statusline_entrypoint_under_meta_openai_ui_entrypoints_in_its_tools_list_reply():
+    reply = send_request("tools/list", {})
+
+    tools = reply["result"]["tools"]
+    assert len(tools) == 1
+    entrypoints = tools[0]["_meta"]["openai/ui"]["entrypoints"]
+    assert entrypoints == [{"type": "statusline", "resourceUri": STATUSLINE_URI}]
+
+
+def test_should_answer_initialize_with_a_tools_capability_and_server_info():
+    reply = send_request(
+        "initialize",
+        {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "codex-tui", "version": "0.0.0"},
+        },
+    )
+
+    result = reply["result"]
+    assert result["protocolVersion"] == "2025-06-18"
+    assert "tools" in result["capabilities"]
+    assert result["serverInfo"]["name"] == "harness-statusline"
