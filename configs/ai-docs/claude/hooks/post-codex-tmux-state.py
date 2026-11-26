@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+# post-codex-tmux-state.py - Tint the tmux window for Codex.
+#
+# Usage:
+#   post-codex-tmux-state.py
+#
+# stdin: the Codex hook event JSON
+# stdout: nothing
+# exit: 0 on success or outside tmux, 1 on any failure
+#       (never 2, which makes Codex re-prompt the model)
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+TINT_SCRIPT = Path(__file__).resolve().parent / "claude-tmux-notification.sh"
+WAITING_STATE = "notification"
+DONE_STATE = "done"
+
+
+def pick_state(*, last_message):
+    if last_message.strip().endswith("?"):
+        return WAITING_STATE
+    return DONE_STATE
+
+
+def main():
+    if not os.environ.get("TMUX"):
+        return 0
+
+    try:
+        payload = json.load(sys.stdin)
+        state = pick_state(
+            last_message=payload.get("last_assistant_message") or "",
+        )
+        subprocess.run(
+            [str(TINT_SCRIPT), state],
+            input=json.dumps(payload),
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+    except Exception as error:
+        print(f"post-codex-tmux-state: {error!r}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

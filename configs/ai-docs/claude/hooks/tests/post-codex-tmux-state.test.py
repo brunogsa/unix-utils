@@ -1,0 +1,57 @@
+"""pytest suite for post-codex-tmux-state.py.
+
+The hook is copied next to a fake claude-tmux-notification.sh,
+the only boundary faked: the fake appends the state it was
+called with to a log file, so each case reads back what the
+real tint script would have been told.
+"""
+
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+HOOKS_DIR = Path(__file__).resolve().parent.parent
+HOOK_SOURCE = HOOKS_DIR / "post-codex-tmux-state.py"
+
+FAKE_SCRIPT = """#!/bin/bash
+echo "$1" >> "$FAKE_TMUX_LOG"
+"""
+
+
+def run_hook(tmp_path, payload, in_tmux=True):
+    hook = tmp_path / "post-codex-tmux-state.py"
+    shutil.copy(HOOK_SOURCE, hook)
+    fake = tmp_path / "claude-tmux-notification.sh"
+    fake.write_text(FAKE_SCRIPT)
+    fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+    log = tmp_path / "calls.log"
+    env = {k: v for k, v in os.environ.items() if k != "TMUX"}
+    env["FAKE_TMUX_LOG"] = str(log)
+    if in_tmux:
+        env["TMUX"] = "/tmp/tmux-501/default,1234,0"
+    result = subprocess.run(
+        [sys.executable, str(hook)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    calls = log.read_text().split() if log.exists() else []
+    return result, calls
+
+
+def stop_payload(message):
+    return {"hook_event_name": "Stop", "last_assistant_message": message}
+
+
+def test_should_mark_the_window_as_waiting_when_the_trimmed_last_reply_ends_with_a_question_mark(tmp_path):
+    result, calls = run_hook(
+        tmp_path, stop_payload("I can split it in two commits.\nShall I proceed?  \n")
+    )
+
+    assert result.returncode == 0
+    assert calls == ["notification"]
