@@ -153,7 +153,7 @@ class CoverageRun:
         # __post_init__ always fills the policy in.
         assert self.policy is not None
         try:
-            policy = replace(self.policy,on_no_headroom=self._reclaimer())
+            policy = replace(self.policy, on_no_headroom=self._reclaimer())
             run = run_repo_coverage_under_policy(
                 tool, run_dir, policy, self.base_ref, changed_paths,
             )
