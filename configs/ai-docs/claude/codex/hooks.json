@@ -1,5 +1,5 @@
 {
-  "description": "Codex hooks: tmux attention tint, nested-vendor ask, and the git, dash and subagent-notes guards, each answering through hook_vendor_adapter. The Grep|Glob guard is not ported: Codex has no Grep or Glob tool. The tmux title hooks run on SessionStart, whose additionalContext output Codex reads as is. The canary has no hook: the global instructions carry it, and Codex loads them as ~/.codex/AGENTS.md.",
+  "description": "Codex hooks: tmux attention tint, nested-vendor ask, and the git, dash and subagent-notes guards, each answering through hook_vendor_adapter. The Grep|Glob guard is not ported: Codex has no Grep or Glob tool. The tmux title hooks and the implement compaction reminder run on SessionStart, whose additionalContext output Codex reads as is. The canary has no hook: the global instructions carry it, and Codex loads them as ~/.codex/AGENTS.md. Named gaps, with no Codex event: PostToolUseFailure (the Bash prose aftercheck on a failed command) and StopFailure (resume on an API error). The compaction skill-reload hook (claude-compact-skill-reload) is a gap too: it reads Skill tool calls from a Claude transcript, which a Codex transcript never holds.",
   "hooks": {
     "PreToolUse": [
       {
@@ -50,6 +50,10 @@
       {
         "matcher": "compact",
         "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/claude-implement-compact-reminder.sh"
+          },
           {
             "type": "command",
             "command": "bash ~/.claude/hooks/claude-tmux-title-compact-reminder.sh"

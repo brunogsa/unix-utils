@@ -11,6 +11,8 @@ TITLE_REMINDER = "bash ~/.claude/hooks/claude-tmux-title-reminder.sh"
 TITLE_COMPACT_REMINDER = "bash ~/.claude/hooks/claude-tmux-title-compact-reminder.sh"
 TITLE_RESET_COUNTER = "bash ~/.claude/scripts/tmux-window-title.sh --reset-counter"
 TITLE_BUMP_COUNTER = "bash ~/.claude/scripts/tmux-window-title.sh --bump-counter"
+IMPLEMENT_COMPACT_REMINDER = "bash ~/.claude/hooks/claude-implement-compact-reminder.sh"
+SKILL_RELOAD = "bash ~/.claude/hooks/claude-compact-skill-reload.sh"
 
 
 # The one repo path the source may hold: the harness's own
@@ -232,3 +234,25 @@ def test_should_register_the_canary_hook_on_codexs_matching_events():
     assert "canary" not in json.dumps(hooks_file["hooks"]).lower()
     assert "canary" in hooks_file["description"]
     assert "AGENTS.md" in hooks_file["description"]
+
+
+def test_should_register_the_compaction_re_ground_hook_on_codexs_matching_events():
+    commands = session_start_commands(COMPACT_SOURCE)
+    description = load_hooks_file()["description"]
+
+    assert IMPLEMENT_COMPACT_REMINDER in commands
+
+    # Only the compact source: a fresh session has nothing to
+    # re-ground.
+    for source in SESSION_START_SOURCES:
+        assert IMPLEMENT_COMPACT_REMINDER not in session_start_commands(source)
+
+    # The skill-reload hook greps a Claude transcript for Skill
+    # tool calls, which a Codex transcript never holds, so it
+    # would run and do nothing. It is a named gap instead.
+    assert SKILL_RELOAD not in commands
+    assert "claude-compact-skill-reload" in description
+
+    # The two jobs Codex has no event for stay named gaps.
+    assert "PostToolUseFailure" in description
+    assert "StopFailure" in description
