@@ -182,6 +182,20 @@ def test_should_ask_for_a_re_rating_naming_the_missing_line_when_the_file_has_no
     _assert_re_rate(_check(risk_file), "tier")
 
 
+def test_should_ask_for_a_re_rating_naming_the_missing_line_when_the_file_has_no_concern_line(tmp_path):
+    risk_file = _hand_written(tmp_path, ["tier: Medium", f"sha: {FULL_SHA}"])
+
+    _assert_re_rate(_check(risk_file), "the file has no concern line")
+
+
+def test_should_ask_for_a_re_rating_saying_the_concern_line_is_not_json_when_the_concern_line_holds_plain_text(tmp_path):
+    risk_file = _hand_written(
+        tmp_path, ["tier: Medium", f"sha: {FULL_SHA}", f"concern: {CONCERN}"]
+    )
+
+    _assert_re_rate(_check(risk_file), "the file's concern line is not JSON")
+
+
 @pytest.mark.parametrize("tier", ["Critical", "Médio"])
 def test_should_ask_for_a_re_rating_naming_the_off_scale_tier_when_the_files_tier_word_is_critical_or_medio(tmp_path, tier):
     risk_file = _hand_written(

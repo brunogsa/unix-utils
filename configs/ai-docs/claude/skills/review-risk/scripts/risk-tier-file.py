@@ -121,13 +121,20 @@ def _require_line(fields, key):
     return fields[key]
 
 
+def _parse_concern(line):
+    try:
+        return json.loads(line)
+    except json.JSONDecodeError:
+        raise ReRateNeeded("the file's concern line is not JSON") from None
+
+
 def _matching_tier(args):
     fields = _read_fields(args.file)
     tier = _require_line(fields, "tier")
     sha = _require_line(fields, "sha")
     if tier not in TIERS:
         raise ReRateNeeded(f'the file\'s tier "{tier}" is not one of {", ".join(TIERS)}')
-    file_concern = json.loads(fields["concern"])
+    file_concern = _parse_concern(_require_line(fields, "concern"))
     if sha != args.sha:
         raise ReRateNeeded("the file's sha differs from the caller's")
     if file_concern != _trim(args.concern):
