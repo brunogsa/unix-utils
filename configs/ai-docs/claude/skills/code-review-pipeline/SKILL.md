@@ -192,6 +192,9 @@ Post the review to GitHub (pending) or write local review artifact. Implementati
 
 Print a terminal summary using `references/wave6-summary-template.md`. Both modes share the structure; only the output path / review URL differ.
 
+- Before printing, run the command in that template's `Doc-standards flags` section and fill the summary's `Doc-standards flags` block from the file it writes.
+  - Why: a lens cannot return flags, and filling the block by judgment made it appear in one run of three.
+
 When the pipeline owns the run (a direct run, not the leg of `pr-review` or `auto-review`), print this as the last line of the main-session output, alone on its own line, with nothing after it:
 
 `<!-- claude-done: code-review-pipeline[ scope=<base>..<head>] -->`
