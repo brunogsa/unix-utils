@@ -81,6 +81,22 @@ class LegacyCliCleanupTest(unittest.TestCase):
         self.assertTrue((self.home / ".opencode").is_dir())
         self.assertTrue((self.home / ".gemini").is_dir())
 
+    def test_keeps_a_regular_gemini_md_and_prints_it_as_a_manual_step(self):
+        gemini_md = self.home / ".gemini" / "GEMINI.md"
+        gemini_md.parent.mkdir()
+        gemini_md.write_text("my own notes", encoding="utf-8")
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            gemini_md.read_text(encoding="utf-8"), "my own notes"
+        )
+        manual_steps = [
+            line for line in result.stdout.splitlines()
+            if line.startswith("manual step:")
+        ]
+        self.assertEqual(len(manual_steps), 1, result.stdout)
+        self.assertIn(str(gemini_md), manual_steps[0])
+
 
 if __name__ == "__main__":
     unittest.main()
