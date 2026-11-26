@@ -36,9 +36,12 @@ def split_frontmatter(text, source):
     end = lines.index(FRONTMATTER_FENCE, 1)
     fields = {}
     for line in lines[1:end]:
+        if not line.strip() or line.startswith((" ", "-", "#")):
+            continue
         key, separator, value = line.partition(":")
-        if separator and not line.startswith((" ", "-")):
-            fields[key.strip()] = value.strip()
+        if not separator:
+            raise ValueError(f"{source}: malformed frontmatter line: {line}")
+        fields[key.strip()] = value.strip()
     body = "\n".join(lines[end + 1 :])
     return fields, body
 

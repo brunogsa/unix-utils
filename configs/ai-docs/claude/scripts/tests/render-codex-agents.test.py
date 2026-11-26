@@ -239,3 +239,25 @@ def test_names_both_limits_when_an_agent_carries_an_allowlist_and_a_deny_list(tm
 
 def test_adds_no_gap_comment_to_an_agent_with_no_tool_limit(tmp_path):
     assert gap_lines(tmp_path, "model: sonnet\n", "") == []
+
+
+@pytest.mark.parametrize(
+    "broken_text",
+    [
+        "---\nname: broken-agent\ndescription: Never closes\nBody text.\n",
+        "---\nname: broken-agent\ndescription: Has a stray line\nmodel sonnet\n---\nBody.\n",
+    ],
+    ids=["unterminated-frontmatter-block", "line-with-no-key-and-colon"],
+)
+def test_exits_non_zero_naming_the_agent_whose_frontmatter_cannot_be_read(
+    tmp_path, broken_text
+):
+    agents = tmp_path / "agents"
+    write_agent(agents, "good-agent", "Reads fine", "Fine.\n")
+    (agents / "broken-agent.md").write_text(broken_text)
+
+    result = run_script("--agents-dir", str(agents), "--out-dir", str(tmp_path / "out"))
+
+    assert result.returncode != 0
+    assert "broken-agent.md" in result.stderr
+    assert "good-agent.md" not in result.stderr
