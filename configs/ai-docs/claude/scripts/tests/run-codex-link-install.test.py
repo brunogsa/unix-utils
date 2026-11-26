@@ -197,3 +197,17 @@ def test_should_render_the_codex_config_with_the_home_folder_in_each_mcp_command
     assert servers["linear"] == {"url": "https://mcp.linear.app/mcp"}
     assert rendered_config(repo)["profile"]["note"] == "$HOME stays in non-MCP tables"
 
+
+def test_should_leave_no_home_variable_in_the_mcp_commands_and_arguments_of_the_rendered_copy(
+    home, repo, run_install
+):
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    servers = rendered_config(repo)["mcp_servers"]
+    assert servers["notes"]["args"] == ["--root", f"{home}/notes", "--cache", f"{home}/.cache/notes"]
+    assert servers["search"]["args"] == [f"{home}/search/index.js"]
+    for server in servers.values():
+        assert "$HOME" not in server.get("command", "")
+        assert all("$HOME" not in argument for argument in server.get("args", []))
+
