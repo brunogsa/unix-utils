@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from typing import cast
 
 import pytest
 import yaml
@@ -28,6 +29,7 @@ from quality_metrics_support import (
 from quality_metrics.collection import CoverageRun
 from quality_metrics.failures import function_tool_failure_records
 from quality_metrics.functions import FunctionToolError
+from quality_metrics.tool_map import LazyToolMap
 
 
 # entangled_tests has no script module: the code-reviewer lens
@@ -177,7 +179,7 @@ class TestDeferredMetrics:
         self, tmp_path
     ):
         error = FunctionToolError("lizard", "lizard crashed with a traceback")
-        coverage_run = CoverageRun(tmp_path, tool_map=NothingDeferredToolMap())
+        coverage_run = CoverageRun(tmp_path, tool_map=cast(LazyToolMap, NothingDeferredToolMap()))
         records = function_tool_failure_records(
             target("src/deferred.py"), ["nesting"], error, coverage_run
         )
@@ -200,7 +202,7 @@ class TestDeferredMetrics:
         self, tmp_path, metric, title
     ):
         error = FunctionToolError("lizard", "lizard crashed with a traceback")
-        coverage_run = CoverageRun(tmp_path, tool_map=NothingDeferredToolMap())
+        coverage_run = CoverageRun(tmp_path, tool_map=cast(LazyToolMap, NothingDeferredToolMap()))
         records = function_tool_failure_records(
             target("src/deferred.py"), [metric], error, coverage_run
         )

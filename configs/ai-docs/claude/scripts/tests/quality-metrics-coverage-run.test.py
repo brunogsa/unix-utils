@@ -208,6 +208,7 @@ def test_should_give_the_repo_test_run_one_4_minute_try_while_other_tools_keep_t
     coverage_records_of(tmp_path, js_target(repo), coverage_run)
 
     assert attempt_timeouts_in(tmp_path) == [240]
+    assert coverage_run.policy is not None
     assert coverage_run.policy.timeout_seconds == 120
 
 

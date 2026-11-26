@@ -10,7 +10,6 @@
 #
 # stdout: unittest results
 # exit: 0 when every test passes, 1 otherwise
-import re
 import subprocess
 import unittest
 from pathlib import Path

@@ -176,6 +176,7 @@ class TestStrykerReport:
             tools=StrykerTools(list_tests=lambda tree, path: [], run=never_run),
         )
 
+        assert result is not None
         assert result.killed == 0
         assert [(s["file"], s["line"], s["status"]) for s in result.survivors] == [
             ("src/orphan.js", 4, "no related test"),
@@ -226,6 +227,7 @@ class TestStrykerReport:
             tools=StrykerTools(list_tests=lambda tree, path: ["/src/types.test.ts"], run=ran_nothing),
         )
 
+        assert result is not None
         assert result.killed == 0
         assert [(s["file"], s["line"], s["status"]) for s in result.survivors] == [
             ("src/types.ts", 1, "no related test"),

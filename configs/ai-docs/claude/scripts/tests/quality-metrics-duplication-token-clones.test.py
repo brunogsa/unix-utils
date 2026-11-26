@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from typing import cast
 
 import pytest
 import yaml
@@ -145,7 +146,7 @@ class TestTokenClonesInLanguagesWithoutSimilarity:
 def duplication_only_declaration(tmp_path):
     # Keeps the shipped extension mapping, drops knip and tsc:
     # they need a package.json and tsconfig.json this lacks.
-    declaration = yaml.safe_load(SHIPPED_DECLARATION.read_text())
+    declaration = cast(dict, yaml.safe_load(SHIPPED_DECLARATION.read_text()))
     declaration["per_unit"] = []
     for entry in declaration["languages"].values():
         entry["metrics"] = ["code_duplication"]
