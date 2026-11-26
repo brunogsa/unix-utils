@@ -211,3 +211,14 @@ def test_should_leave_no_home_variable_in_the_mcp_commands_and_arguments_of_the_
         assert "$HOME" not in server.get("command", "")
         assert all("$HOME" not in argument for argument in server.get("args", []))
 
+
+def test_should_point_the_system_config_link_at_the_rendered_copy_not_the_template(
+    home, repo, etc, run_install
+):
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    link = etc / "codex" / "config.toml"
+    assert link.readlink() == repo / SYSTEM_CONFIG_SOURCE
+    assert f"{home}/bin/notes-server" in link.read_text()
+
