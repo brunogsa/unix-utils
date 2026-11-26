@@ -90,3 +90,16 @@ def test_warns_on_stderr_when_stdin_is_not_json():
     result = run_hook("not json at all", **BOTH_MARKERS)
 
     assert "not a json object" in result.stderr.lower()
+
+
+def test_exits_0_when_stdin_has_no_session_id():
+    result = run_hook({"hook_event_name": "SessionStart"}, **BOTH_MARKERS)
+
+    assert result.returncode == 0
+    assert result.stdout == ""
+
+
+def test_warns_on_stderr_when_stdin_has_no_session_id():
+    result = run_hook({"hook_event_name": "SessionStart"}, **BOTH_MARKERS)
+
+    assert "no session_id" in result.stderr

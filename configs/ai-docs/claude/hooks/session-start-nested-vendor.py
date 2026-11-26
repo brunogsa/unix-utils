@@ -14,9 +14,7 @@
 # stderr: a warning when stdin is not a JSON object or the
 #   payload has no session_id
 #
-# exit: 0 on success and when stdin is not a JSON object, so
-#   a bad payload never blocks session start; 1 when the
-#   payload has no session_id
+# exit: 0 always, so a bad payload never blocks session start
 
 import importlib.util
 import json
@@ -76,7 +74,7 @@ def main():
     session_id = payload.get("session_id")
     if not session_id:
         print("SessionStart payload has no session_id", file=sys.stderr)
-        return 1
+        return 0
     vendor_file = vendor_script.nested_vendor_file(session_id)
     print(
         json.dumps(
