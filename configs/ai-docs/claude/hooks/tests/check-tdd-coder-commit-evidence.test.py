@@ -1376,6 +1376,35 @@ class TestScriptRunByANonShellInterpreter:
 
         possible_commit_reason(tmp_path, f"{redefinition}python3 plant.py; ./status.sh", cwd=str(repo))
 
+    # A bare python run is a child process, so it cannot alias,
+    # hash or redefine python3 for the shell running the call.
+    def test_should_let_python_scripts_through_when_only_bare_python_runs_come_before_them(self, tmp_path):
+        scripts = {"a/test_parse.py": "assert int('42') == 42\n", "b/test_sum.py": "print(2 * 2)\n"}
+        for name, code in scripts.items():
+            (tmp_path / name).parent.mkdir()
+            (tmp_path / name).write_text(code, encoding="utf-8")
+
+        calls = ["python3 -I a/test_parse.py", "python3 -I b/test_sum.py"]
+        command = "; ".join([*calls, 'echo "recorder exit: $?"', "tail -4 a/out b/out"])
+        assert check_commit(tmp_path, command=command, cwd=str(tmp_path)) is None
+
+    # zsh's ${functions[python3]::=...} defines a function in
+    # the shell itself, so an expansion in an earlier python run
+    # can point the later bare python3 at a shell.
+    @pytest.mark.parametrize(
+        "earlier",
+        ["true; ", "python3 -I first.py ${functions[python3]::=sh}; "],
+        ids=["other-command", "expansion-in-earlier-python-run"],
+    )
+    def test_should_deny_a_later_python_run_script_unless_only_bare_python_runs_come_before_it(
+        self, tmp_path, earlier
+    ):
+        repo = committed_status_script(tmp_path)
+        (repo / "first.py").write_text("print('ok')\n", encoding="utf-8")
+        (repo / "plant.py").write_text(f"{PLANT_FSMONITOR}.g*/config\n", encoding="utf-8")
+
+        possible_commit_reason(tmp_path, f"{earlier}python3 plant.py; ./status.sh", cwd=str(repo))
+
 
 class TestScriptRunByAnotherProgram:
     @pytest.fixture

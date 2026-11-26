@@ -865,11 +865,30 @@ def get_interpreter_script(words: list[str], index: int, interpreter: str) -> ob
     elif get_interpreter(operand, False) is not None:
         return None
 
-    # Any word before it may be an alias, function, hash -p or
-    # PATH change that points the bare name at sh, so only the
-    # call's first word is trusted to be the real interpreter.
-    is_bare_non_shell = index == 0 and interpreter in NON_SHELL_INTERPRETERS and "/" not in words[index]
-    return NonShellScript(operand) if is_bare_non_shell else operand
+    is_bare_non_shell = interpreter in NON_SHELL_INTERPRETERS and "/" not in words[index]
+    is_trusted = is_bare_non_shell and runs_only_bare_non_shell_before(words, index)
+    return NonShellScript(operand) if is_trusted else operand
+
+
+def is_bare_non_shell_run(word: str) -> bool:
+    return "/" not in word and get_interpreter(word, True) in NON_SHELL_INTERPRETERS
+
+
+def runs_only_bare_non_shell_before(words: list[str], index: int) -> bool:
+    # Any other earlier command may be an alias, function, hash
+    # -p or PATH change that points the bare name at sh.
+    #
+    # A bare python, ruby or node run is a child process, so it
+    # cannot change the shell, but a $ or backtick in its words
+    # still can, as zsh's ${functions[python3]::=sh} does.
+    earlier = words[:index]
+    is_command_start = index == 0 or is_command_end(words[index - 1])
+    has_expansion = any("$" in word or "`" in word for word in earlier)
+    segment_starts = [
+        word for position, word in enumerate(earlier) if position == 0 or is_command_end(earlier[position - 1])
+    ]
+    are_bare_non_shell_runs = all(is_bare_non_shell_run(word) for word in segment_starts)
+    return is_command_start and not has_expansion and are_bare_non_shell_runs
 
 
 def get_interpreters(words: list[str], positions: set[int]) -> list[tuple[int, str]]:
