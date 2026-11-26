@@ -10,17 +10,7 @@ The body describes the pre-gate diff; §8.4 refreshes it once the quality-gate a
 
 ## Rate the tier first
 
-Before the `pr-creator` dispatch below, rate the branch's risk tier once with the `review-risk` skill, over the whole branch diff against §1.2's base.
-
-- Store the rating with its `write` mode in `risk-tier_<branch-slug>.md` in CWD, with `git rev-parse HEAD` as the full SHA.
-  - A missing, failed or out-of-range rating is stored as High.
-
-  - Why: the consumers read this one file, so none of them rates again and they cannot disagree.
-
-- Pass `--risk-tier-file <that path>` in the `pr-creator` dispatch prompt and to `code-review-guide`.
-
-- §8.2's `/quality-gate` invocation and §8.4's refresh pass the same file by the same flag.
-  - Why: a refresh after fix commits runs `check` with the new SHA, so the rating is redone only when the stored one no longer matches.
+Before the `pr-creator` dispatch below, follow [`batch-end-risk-tier.md`](batch-end-risk-tier.md): it rates the branch once, stores the rating in `risk-tier_<branch-slug>.md`, and passes that file by `--risk-tier-file` to `pr-creator`, `code-review-guide`, §8.2 and §8.4.
 
 ## Open the PR (opt-in)
 
@@ -34,7 +24,7 @@ It composes the body and creates (or updates) the PR - the orchestrator never wr
 
 - **CRITICAL: `pr-creator`, never `core:pr-creator`** - the agent list carries both; `core:pr-creator` is a different, unrelated agent (a generic GitHub PR opener with no create-pr-skill awareness).
 
-  It ignores every requirement this section enumerates - picking it silently drops this whole section's contract.
+  It ignores every requirement below.
 
 **The branch is already on the remote - §8.1's step 1 pushed it before this section is reached.**
 
@@ -42,7 +32,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
 
 - **CRITICAL: re-read this whole section immediately before dispatching - never execute it from a compacted-summary recollection.**
 
-  A paraphrase like "generate the body via a subagent, following create-pr conventions" silently drops every enumerated specific below.
+  A paraphrase like "follow create-pr conventions" drops every specific below.
 
 - Never dispatch a reviewer agent (`code-reviewer`, `spec-reviewer`, `plan-reviewer`, or `test-reviewer`) for this: their shared write-guard hook allows only `verdict_*.md` and `/tmp` writes, denying the `pr_*.final.md` write in CWD.
 
@@ -55,9 +45,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
   - Check `.github/PULL_REQUEST_TEMPLATE.md` / `.github/pull_request_template.md` first; if present it's the base structure - keep every section/checkbox, fill with rich content, never replace it.
   - The body's section list and order are `create-pr`'s, owned by [`pr-template.md`](../../create-pr/references/pr-template.md).
 
-    This is the one item the prompt does NOT re-enumerate: the agent loads that file with its own skill.
-
-    A copy here would drift, then silently outrank the original.
+    The prompt does NOT re-enumerate this item, since a copy here would drift and outrank the original.
     - Drop a section only when it is genuinely N/A for this batch, never silently.
 
     - Plan-only run (§1.1 resolved no spec) → the acceptance criteria the template puts in the appendix come verbatim from each covered task's `## Task Details` entry, same formatting.
@@ -70,7 +58,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
     Verify each with `git ls-files <name>`; substitute the value or drop it.
   - **Create the draft PR only - never push, never force-push**: `gh pr create --draft --title "<title>" --body-file <file> --base <base-branch>`. Never auto-merge.
 
-    - State this in the dispatch prompt explicitly: left unsaid, the agent pushes by default, since its own skill covers the whole flow.
+    - State this in the dispatch prompt: left unsaid, the agent pushes by default.
 
     - **`<base-branch>` is the parent PR's branch for a dependent PR; §1.2's base branch, with a leading `origin/` stripped, for a zero-parent PR or a plain `<task-ids>` run.**
 
@@ -88,7 +76,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
 
     - Every PR-label run needs this `--base`, dependent or not.
 
-      Without it, `gh pr create` falls back to `branch.<name>.gh-merge-base` or the repo's default branch - never to a parent's branch by any ancestry heuristic.
+      Without it, `gh pr create` falls back to `branch.<name>.gh-merge-base` or the repo's default branch, never a parent's branch.
     - **Branch already has an open PR** (`gh pr create` errors that one exists) → not a failure.
 
       Fall back to the REST-API body-update path below, targeting that PR number, so a rerun updates its own open PR instead of erroring.
