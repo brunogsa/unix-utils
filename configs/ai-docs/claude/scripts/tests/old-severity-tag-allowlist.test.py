@@ -49,7 +49,7 @@ OLD_BARE_BODY_TAG = r"\[(?:IMPORTANT|RECOMMENDED)\]"
 OLD_PLACEHOLDER = r"\[<?SEV(?:ERITY)?>?\]|<SEV(?:ERITY)?>"
 
 # A test `prefix=` value that opens with a bare severity tag.
-OLD_PREFIX_VALUE = rf"prefix=f?\"\[(?:Important|Recommended|Nit|\{{[^}}]+\}})"
+OLD_PREFIX_VALUE = r"prefix=f?\"\[(?:Important|Recommended|Nit|\{[^}]+\})"
 
 OLD_FORM_PATTERN = re.compile(
     "|".join(
