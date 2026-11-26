@@ -2006,5 +2006,122 @@ class TestReviewMeasuresMode(unittest.TestCase):
                 "with the capture's non-zero code")
 
 
+class TestCodexSessions(unittest.TestCase):
+    """The ad-hoc window report reads Codex rollout files under
+    the Codex sessions root beside the Claude transcripts.
+
+    Rollout layout (openai/codex,
+    codex-rs/app-server/tests/common/rollout.rs):
+    sessions/YYYY/MM/DD/rollout-<ts>-<id>.jsonl, one JSON
+    object per line shaped {timestamp, type, payload}.
+    A token_count event carries payload.info.last_token_usage
+    (that response's tokens) and
+    payload.info.total_token_usage (the running total).
+
+    The clock is pinned to 2026-07-22T12:00:00Z and TZ to
+    America/Sao_Paulo (UTC-3), so the 7-day window and the local
+    day buckets are the same on any machine.
+    """
+
+    PINNED_NOW = "2026-07-22T12:00:00Z"
+    _original_tz = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls._original_tz = os.environ.get("TZ")
+        os.environ["TZ"] = "America/Sao_Paulo"
+        time.tzset()
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._original_tz is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = cls._original_tz
+        time.tzset()
+
+    @staticmethod
+    def _token_count_line(timestamp, *, last_total, running_total):
+        """One rollout line for a token_count event."""
+        usage = {"input_tokens": 0, "cached_input_tokens": 0,
+                 "output_tokens": 0, "reasoning_output_tokens": 0}
+        return {
+            "timestamp": timestamp,
+            "type": "event_msg",
+            "payload": {
+                "type": "token_count",
+                "info": {
+                    "total_token_usage": {**usage, "total_tokens": running_total},
+                    "last_token_usage": {**usage, "total_tokens": last_total},
+                    "model_context_window": 200000,
+                },
+                "rate_limits": None,
+            },
+        }
+
+    @staticmethod
+    def _session_meta_line(timestamp):
+        return {
+            "timestamp": timestamp,
+            "type": "session_meta",
+            "payload": {"id": "0198a1b2-7c3d-7e4f-8a9b-0c1d2e3f4a5b",
+                        "timestamp": timestamp, "cwd": "/work/billing-api"},
+        }
+
+    def _write_rollout(self, sessions_root, day_dir, lines):
+        folder = Path(sessions_root) / day_dir
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / "rollout-2026-07-20T23-00-00-0198a1b2.jsonl"
+        path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+        return path
+
+    def _run_window(self, tmp, codex_root):
+        """Run `--days 7 --json` with one Claude transcript
+        and the given Codex root; return (exit code, stdout,
+        stderr)."""
+        claude_root = os.path.join(tmp, "projects")
+        project_dir = os.path.join(claude_root, "-Users-brunoagostini-work-billing-api")
+        os.makedirs(project_dir)
+        pinned = cur.parse_ts(self.PINNED_NOW)
+        _write_transcript(project_dir, "sess-claude.jsonl", [
+            _assistant_record("msg_c", "req_c", pinned - 3600,
+                               input_tokens=1_000, output_tokens=500),
+        ])
+        out, err = io.StringIO(), io.StringIO()
+        code = 0
+        with mock.patch.object(cur, "TRANSCRIPTS_ROOT", claude_root), \
+             mock.patch.object(cur, "CODEX_SESSIONS_ROOT", codex_root), \
+             mock.patch.object(cur.time, "time", return_value=pinned), \
+             mock.patch.object(sys, "argv", ["claude-usage-report.py", "--days", "7", "--json"]), \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                cur.main()
+            except SystemExit as exc:
+                code = exc.code
+        return code, out.getvalue(), err.getvalue()
+
+    def test_counts_codex_tokens_on_the_local_day_a_23_30_session_happened(self):
+        """02:30Z is 23:30 the evening before at UTC-3, so that
+        response's tokens belong to the earlier local day; a
+        response at 04:00Z lands on the next local day."""
+        with tempfile.TemporaryDirectory() as tmp:
+            codex_root = os.path.join(tmp, "sessions")
+            self._write_rollout(codex_root, "2026/07/21", [
+                self._session_meta_line("2026-07-21T02:00:00Z"),
+                self._token_count_line("2026-07-21T02:30:00Z", last_total=90, running_total=90),
+                self._token_count_line("2026-07-21T04:00:00Z", last_total=40, running_total=130),
+            ])
+            code, out, _ = self._run_window(tmp, codex_root)
+        self.assertEqual(code, 0)
+        codex = json.loads(out)["codex"]
+        self.assertEqual(
+            codex["by_day"],
+            {"2026-07-20": {"sessions": 1, "total_tokens": 90},
+             "2026-07-21": {"sessions": 1, "total_tokens": 40}},
+            msg="the 23:30 local response counts on 2026-07-20, not on the UTC day 2026-07-21")
+        self.assertEqual(codex["total_tokens"], 130)
+        self.assertEqual(codex["sessions"], 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -116,12 +116,17 @@ from usage_report_scan import (
     attribute_subagent, collect_agent_spawns,
     find_spawn_by_tool_use_id, match_spawn, read_sidecar,
     scan_transcript, sidecar_path, span_owner)
+from usage_report_codex import read_codex_usage
 from usage_report_aggregate import (
     aggregate, build_payload, derived_metrics, merge_common,
     new_marginal_counters, session_duration, session_repo_class,
     skill_halves)
 
 TRANSCRIPTS_ROOT = os.path.expanduser("~/.claude/projects")
+
+# Codex writes one rollout .jsonl per session under
+# YYYY/MM/DD/ folders here.
+CODEX_SESSIONS_ROOT = os.path.expanduser("~/.codex/sessions")
 
 # The skills and agents folders whose frontmatter declares the
 # review caps.
@@ -808,23 +813,37 @@ def main():
         print(json.dumps(build_payload(result, args.top), indent=2))
         return
 
-    # Ad-hoc window: a human-readable read of recent activity.
-    # It deliberately cannot snapshot - an overlapping,
-    # variable-length window is exactly the unit the per-day
-    # record replaced.
+    run_window_report(args)
+
+
+def run_window_report(args):
+    """Ad-hoc window: a human-readable read of recent
+    activity, Claude transcripts and Codex rollouts side by
+    side.
+
+    It deliberately cannot snapshot - an overlapping,
+    variable-length window is exactly the unit the per-day
+    record replaced.
+    """
     since_epoch = time.time() - args.days * 86400
     main_files, subagent_files = find_transcripts(since_epoch)
     if not main_files and not subagent_files:
         print(f"No transcripts modified in the last {args.days} days.")
         return
 
-    result = aggregate(main_files, subagent_files, since_epoch, time.time())
+    until_epoch = time.time()
+    result = aggregate(main_files, subagent_files, since_epoch, until_epoch)
+    codex = read_codex_usage(CODEX_SESSIONS_ROOT, since_epoch, until_epoch)
     if args.json:
-        print(json.dumps(build_payload(result, args.top), indent=2))
+        payload = build_payload(result, args.top)
+        payload["codex"] = codex
+        print(json.dumps(payload, indent=2))
     else:
         print(f"window: last {args.days} days · files: {len(main_files)} main + "
               f"{len(subagent_files)} subagent\n")
         render_text(result, args.top)
+        print(f"\nCodex: {codex['sessions']} sessions, "
+              f"{codex['total_tokens']:,} tokens")
 
 
 if __name__ == "__main__":
