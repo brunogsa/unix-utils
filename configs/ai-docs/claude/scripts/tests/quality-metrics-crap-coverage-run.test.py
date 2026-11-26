@@ -5,7 +5,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from quality_metrics_support import commit_all, head_of, make_repo, run_measure
+from quality_metrics_support import (
+    commit_all, head_of, install_global_collector, load_measure_script, make_repo, run_measure,
+)
 from quality_metrics_crap_coverage_support import (
     DECLARATION_TEXT,
     RUN_DECLARATION_TEXT,
@@ -227,3 +229,37 @@ class TestWorkingTreeDifferingFromHeadRef:
         assert result.returncode == 2
         assert result.stdout == ""
         assert "HEAD" in result.stderr
+
+    def test_should_refuse_an_edited_later_file_before_the_coverage_run_starts_for_an_earlier_clean_file(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        # invoice_totals.py sorts first and is clean, so a
+        # per-file check would start the test run for it before
+        # reaching the edited shipping.py.
+        repo = make_repo(tmp_path, {
+            "invoice_totals.py": SOURCE_BASE,
+            "shipping.py": "def shipping_fee(weight):\n    return 0\n",
+        })
+        base = head_of(repo)
+        (repo / "invoice_totals.py").write_text(SOURCE_CHANGED)
+        (repo / "shipping.py").write_text(UNRELATED_SOURCE)
+        commit_all(repo, "discount a positive rate and charge by weight")
+        (repo / "shipping.py").write_text(UNRELATED_SOURCE + "\n\ndef later_edit():\n    return 1\n")
+        declaration_path = tmp_path / "quality-metrics.yaml"
+        declaration_path.write_text(RUN_DECLARATION_TEXT)
+        coverage_calls = []
+        install_global_collector(monkeypatch, coverage_calls)
+        monkeypatch.chdir(repo)
+
+        exit_code = load_measure_script().main([
+            "--diff", f"{base}...HEAD", "--declaration", str(declaration_path),
+        ])
+
+        output = capsys.readouterr()
+        assert coverage_calls == []
+        assert exit_code == 2
+        assert output.out == ""
+        assert output.err == (
+            "measure-quality-metrics: shipping.py in the working tree differs from HEAD; "
+            "check out HEAD clean to measure its coverage or duplication\n"
+        )

@@ -43,6 +43,7 @@ from quality_metrics.measuring import (
     MeasureSetup,
     measure_files,
     range_ends,
+    require_clean_working_tree,
     resolved_since,
 )
 from quality_metrics.mutation_run import run_mutation
@@ -81,6 +82,7 @@ def main(arguments):
         mode = declaring.PER_UNIT_MODE if options.per_unit else declaring.BATCH_END_MODE
         touched_by_file = _targets_from(options)
         head_ref = range_ends(options.diff)[1] if options.diff else None
+        require_clean_working_tree(declaration, mode, touched_by_file, head_ref)
         changed_files = _changed_files_by_language(declaration, touched_by_file)
         coverage_run = _coverage_run_for(options, judged_against, head_ref, changed_files)
         layer_map = (

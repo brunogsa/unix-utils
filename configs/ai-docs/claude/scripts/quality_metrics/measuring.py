@@ -120,7 +120,7 @@ def _measure_file(setup, path, touched_lines, head_ref, directory):
         return None
     if language is None:
         return []
-    source = _source_path(setup, language, path, head_ref, directory)
+    source = _source_path(path, head_ref, directory)
     target = Target(
         source, language, touched_lines, repo_path=path,
         tool_policy=setup.coverage_run.policy,
@@ -133,14 +133,28 @@ def _measure_file(setup, path, touched_lines, head_ref, directory):
     return found
 
 
-def _source_path(setup, language, path, head_ref, directory):
+def _source_path(path, head_ref, directory):
     """The file to measure: the working tree's, or a copy
     at `head_ref`."""
     if not head_ref:
         return Path(path)
-    if _reads_working_tree(setup.declaration, setup.mode, language, path):
-        _require_worktree_at(head_ref, path)
     return _copy_at(head_ref, path, directory)
+
+
+def require_clean_working_tree(declaration, mode, touched_by_file, head_ref):
+    """Fail closed before any tool runs: each file whose
+    coverage or duplication reads the working tree must
+    match `head_ref`.
+
+    Called before measuring, so one edited file is refused at
+    once, not after a test run for an earlier file.
+    """
+    if not head_ref:
+        return
+    for path in touched_by_file:
+        language = _language_or_none(declaration, path)
+        if language is not None and _reads_working_tree(declaration, mode, language, path):
+            _require_worktree_at(head_ref, path)
 
 
 def _reads_working_tree(declaration, mode, language, path):
