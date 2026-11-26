@@ -105,7 +105,28 @@ it_should_fail_when_any_claude_hud_marketplace_plugin_or_symlink_step_survives()
     "0" "$any_claude_hud"
 }
 
+# pytest_site_packages_block - the install.sh lines that run
+# only once the pipx pytest site-packages dir resolved: from
+# its `if [[ -d ... ]]` guard up to the matching `else`.
+pytest_site_packages_block() {
+  awk '
+    /^if \[\[ -d "\$pytest_site_packages" \]\]; then$/ { inside = 1; next }
+    inside && /^(else|fi)$/ { exit }
+    inside { print }
+  ' "$INSTALL_SH"
+}
+
+it_should_link_pytest_site_packages_where_the_scripts_tree_pyright_config_looks_only_when_it_resolved() {
+  local link_count
+  link_count=$(pytest_site_packages_block \
+    | grep -c '^ *ln -sfn "\$pytest_site_packages" ~/unix-utils/configs/ai-docs/claude/scripts/\.pytest-site-packages$')
+  assert_eq \
+    "InstallScriptContract > happy > should link the pipx pytest site-packages into the scripts tree, where its pyright config looks, only when that dir resolved" \
+    "1" "$link_count"
+}
+
 it_should_install_ccstatusline_and_ccburn_as_npm_globals
+it_should_link_pytest_site_packages_where_the_scripts_tree_pyright_config_looks_only_when_it_resolved
 it_should_fail_when_the_orphaned_codeburn_npm_global_install_line_survives
 it_should_install_or_symlink_statusline_tier_sh_via_install_sh
 it_should_stay_a_no_op_on_re_run_for_the_section_claude_hud_previously_occupied

@@ -438,6 +438,11 @@ if [[ -d "$pytest_site_packages" ]]; then
 }
 EOF
     echo "pyrightconfig.json -> $pytest_site_packages"
+
+    # The scripts tree's committed pyrightconfig.json shadows
+    # this root one for files under it and cannot name this
+    # path either, so it points at this gitignored link.
+    ln -sfn "$pytest_site_packages" ~/unix-utils/configs/ai-docs/claude/scripts/.pytest-site-packages
 else
     # Unresolvable rather than silently wrong: a stale config
     # would keep reporting the import error it exists to fix.
