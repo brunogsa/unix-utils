@@ -8,8 +8,8 @@
 # whether CPU, RAM and disk have room for a heavy command.
 #
 # Usage: check-machine-headroom.py [--wait [MAX_SECONDS]]
-# --wait re-checks with backoff until GO or MAX_SECONDS
-# (default 540) of wall clock have passed.
+# --wait re-checks with backoff while NO-GO, until GO,
+# UNKNOWN or MAX_SECONDS (default 540) of wall clock.
 #
 # stdout: one line, HEADROOM=GO|NO-GO|UNKNOWN then fields.
 # stderr: on NO-GO, each gate with its top offenders, and
