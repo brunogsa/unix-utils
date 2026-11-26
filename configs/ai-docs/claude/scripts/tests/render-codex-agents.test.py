@@ -284,3 +284,16 @@ def test_copies_a_codex_only_agent_source_verbatim(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert (out / "second-opinion.toml").read_text() == source_text
+
+
+def test_renders_the_advisor_agent_from_its_codex_only_source_with_no_effort_of_its_own(
+    tmp_path,
+):
+    out = tmp_path / "out"
+
+    result = run_script("--out-dir", str(out))
+
+    assert result.returncode == 0, result.stderr
+    advisor = tomllib.loads((out / "custom-advisor.toml").read_text())
+    assert advisor["model"] == "gpt-6.2-astra"
+    assert "model_reasoning_effort" not in advisor
