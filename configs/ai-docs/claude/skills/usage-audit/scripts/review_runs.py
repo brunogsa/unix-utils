@@ -211,6 +211,8 @@ def capture_run_values(folder, pr_url, runs):
             "no_done_marker": not marked_run.done_marker_found,
             "developer_minutes": minutes.developer,
             "harness_minutes": minutes.harness,
+            **({"extra_run_yield": run["extra_run_yield"]}
+               if "extra_run_yield" in run else {}),
         }
     text = json.dumps(saved, sort_keys=True) + "\n"
     learning_store().replace_whole_file(path, text)

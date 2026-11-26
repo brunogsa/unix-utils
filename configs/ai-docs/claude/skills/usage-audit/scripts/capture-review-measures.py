@@ -33,6 +33,7 @@ github_reader = importlib.import_module("github_reader")
 
 review_comment_catches = importlib.import_module("review_comment_catches")
 review_runs = importlib.import_module("review_runs")
+review_run_yield = importlib.import_module("review_run_yield")
 
 # The GitHub readers live in github_reader.py; these names
 # stay reachable here for the scripts and tests that reach
@@ -71,6 +72,9 @@ REVIEW_SKILLS = (
     "auto-review", "pr-review", "code-review-pipeline", "quality-gate",
     "metrics-review")
 PR_REVIEW_SKILL = "pr-review"
+QUALITY_GATE_SKILL = "quality-gate"
+VERDICT_PATH_PATTERN = re.compile(
+    r"[^\s`'\"()<>]*verdict_quality-gate_[^\s`'\"()<>]*\.md")
 PR_URL_PATTERN = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/pull/\d+")
 
 NO_CLASSIFIER_REASON = "no comment classifier is configured"
@@ -458,6 +462,30 @@ def skills_invoked(path):
     return invoked
 
 
+def verdict_path_named_in(path, cwd):
+    """The last quality-gate verdict path the transcript prints,
+    made absolute against cwd; None when it prints none."""
+    named = None
+    for record in usage_report_core.iter_records(path):
+        for text in record_texts(record):
+            for match in VERDICT_PATH_PATTERN.finditer(text):
+                named = match.group(0)
+    if named is None:
+        return None
+    return Path(cwd or ".") / named
+
+
+def extra_run_yield_of(*, path, cwd):
+    """The extra-run yield of the quality-gate run in the
+    transcript, as the dict a run saves; left_out says why a run
+    that cannot count does not."""
+    verdict_path = verdict_path_named_in(path, cwd)
+    if verdict_path is None:
+        return {"tier": None, "runs": None, "adds_unique_important": False,
+                "left_out": f"{path}: the transcript names no verdict file"}
+    return review_run_yield.read_verdict_file(verdict_path)._asdict()
+
+
 def runs_in_transcript(*, path, prs, repo_of_cwd):
     """The review runs the transcript holds, as the dicts
     review_runs.capture_run_values saves.
@@ -482,6 +510,9 @@ def runs_in_transcript(*, path, prs, repo_of_cwd):
                 prs=prs, repo_of_cwd=repo_of_cwd),
             "transcript": str(path), "skill": skill,
             "start": found.start, "end": run_end}
+        if skill == QUALITY_GATE_SKILL:
+            run["extra_run_yield"] = extra_run_yield_of(
+                path=path, cwd=invocation.get("cwd"))
         repo, branch = repo_and_branch_of(invocation, repo_of_cwd)
         if run["pr_url"] is not None:
             runs.append(run)

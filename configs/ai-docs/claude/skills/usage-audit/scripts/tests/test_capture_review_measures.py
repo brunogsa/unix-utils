@@ -1726,6 +1726,55 @@ class RunsInTranscriptReaderTest(unittest.TestCase):
 
         self.assertEqual(parse_ts("2026-11-22T09:20:00Z"), run["end"])
 
+    def write_quality_gate_run(self, cwd, final_report):
+        records = [
+            {**transcript_record("user", "09:00", "/quality-gate"),
+             "gitBranch": HEAD_BRANCH, "cwd": str(cwd)},
+            transcript_record("assistant", "09:30", [
+                {"type": "text", "text": final_report}])]
+        self.transcript.write_text(
+            "".join(json.dumps(record) + "\n" for record in records))
+
+    def test_should_record_each_quality_gate_run_s_tier_run_count_and_whether_runs_2_to_N_added_a_unique_important_finding_when_it_reads_the_verdict_file_that_run_s_transcript_names(self):
+        verdict_name = "verdict_quality-gate_main_2026-11-22_09:30.md"
+        with tempfile.TemporaryDirectory() as cwd:
+            (Path(cwd) / verdict_name).write_text(
+                "# Verdict\n\nTier: High\nRuns: 3\n\n## Findings\n\n"
+                "### 1. [Important][auto-review] `src/retry.py:10-10` "
+                "(found by 1 of 3 runs (run 2))\n\nBody text.\n")
+            self.write_quality_gate_run(
+                cwd, f"Verdict written to {verdict_name}")
+
+            [run] = self.runs_for([open_pr()])
+
+            self.assertEqual({
+                "tier": "High", "runs": 3, "adds_unique_important": True,
+                "left_out": None}, run["extra_run_yield"])
+            runs_folder = Path(cwd) / "run-values"
+            runs_folder.mkdir()
+            review_runs.capture_run_values(runs_folder, pr_url(7), [run])
+            [saved] = review_runs.pr_record(runs_folder, pr_url(7))
+
+        self.assertEqual(run["extra_run_yield"], saved["extra_run_yield"])
+
+    def test_should_record_the_run_as_left_out_of_the_yield_naming_the_verdict_path_when_the_verdict_file_the_transcript_names_is_gone(self):
+        verdict_name = "verdict_quality-gate_main_2026-11-22_09:30.md"
+        with tempfile.TemporaryDirectory() as cwd:
+            self.write_quality_gate_run(cwd, f"Verdict written to {verdict_name}")
+
+            [run] = self.runs_for([open_pr()])
+
+        left_out = run["extra_run_yield"]["left_out"]
+        self.assertIn(str(Path(cwd) / verdict_name), left_out)
+
+    def test_should_record_the_run_as_left_out_of_the_yield_when_the_transcript_names_no_verdict_file(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            self.write_quality_gate_run(cwd, "report with no verdict path")
+
+            [run] = self.runs_for([open_pr()])
+
+        self.assertIn("verdict", run["extra_run_yield"]["left_out"])
+
 
 class RepoOfFolderTest(unittest.TestCase):
     def repo_for(self, remote_url, returncode=0):
