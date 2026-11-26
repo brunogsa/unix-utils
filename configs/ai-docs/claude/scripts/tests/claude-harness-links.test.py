@@ -15,11 +15,12 @@ Usage:
 """
 
 import importlib.util
-import subprocess
 from pathlib import Path
 
 _RENAME_SUITE = Path(__file__).parent / "run-harness-folder-rename.test.py"
 _spec = importlib.util.spec_from_file_location("rename_suite", _RENAME_SUITE)
+if _spec is None or _spec.loader is None:
+    raise ImportError(f"cannot load the rename suite from {_RENAME_SUITE}")
 rename_suite = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rename_suite)
 
@@ -33,6 +34,14 @@ for entry in skills scripts agents hooks settings.json; do
     ln -sfn "$target/$entry" "$HOME/.claude/$entry"
 done
 """
+
+
+# A stub install that leaves the old folder named in a
+# tracked file, as a reference the rewrite missed would.
+OLD_NAME_LEAKING_INSTALL = LINKING_INSTALL + (
+    "printf '%s\\n' \"see " + rename_suite.OLD_FOLDER
+    + "/skills\" >> \"$PWD/README.md\"\n"
+)
 
 
 def _make_linkable_repo(tmp_path):
@@ -75,3 +84,14 @@ class TestClaudeHomeLinks:
 
         assert link.resolve() == (
             repo / rename_suite.NEW_FOLDER / "AGENTS.md").resolve()
+
+
+class TestRenameVerifiesTheEndState:
+    def test_should_fail_and_name_each_tracked_file_that_still_names_the_old_harness_folder(self, tmp_path):
+        repo = _make_linkable_repo(tmp_path)
+
+        result, _ = rename_suite._run(
+            repo, tmp_path, install_text=OLD_NAME_LEAKING_INSTALL)
+
+        assert result.returncode == 1
+        assert "README.md" in result.stderr

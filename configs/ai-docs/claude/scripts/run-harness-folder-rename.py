@@ -153,9 +153,8 @@ def rewrite_references():
     """Rewrite every tracked file git grep lists for the old
     folder, listing at run time so a new reference is never
     missed. Returns each file's text from before the rewrite."""
-    listed = run_git("grep", "-lI", "-F", OLD_FOLDER, check=False)
     originals = {}
-    for relative in listed.stdout.splitlines():
+    for relative in find_files_naming_old_folder():
         path = REPO_ROOT / relative
         text = path.read_text(encoding="utf-8")
         originals[path] = text
@@ -210,6 +209,11 @@ def run_install(install_cmd):
     ).returncode
 
 
+def find_files_naming_old_folder():
+    listed = run_git("grep", "-lI", "-F", OLD_FOLDER, check=False)
+    return listed.stdout.splitlines()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -248,6 +252,14 @@ def main(argv=None):
         roll_back(originals)
         print("Install command failed; the move was undone.",
               file=sys.stderr)
+        return 1
+    leftovers = find_files_naming_old_folder()
+    if leftovers:
+        print(
+            f"Tracked files still name {OLD_FOLDER}:\n"
+            + "\n".join(leftovers),
+            file=sys.stderr,
+        )
         return 1
     print_counts_beside(before, count_harness_inventory(NEW_FOLDER))
     print(f"Renamed {OLD_FOLDER} to {NEW_FOLDER} and re-linked.")
