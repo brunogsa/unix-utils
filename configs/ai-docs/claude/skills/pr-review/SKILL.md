@@ -48,7 +48,16 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
 - Run `git -C <work dir>/repo fetch --unshallow origin "+refs/heads/<baseRefName>:refs/remotes/origin/<baseRefName>"`, with `<baseRefName>` from `pr.json`, before starting `/quality-gate`.
   - Why: the shallow clone is single-branch, so a PR against a non-default branch has no base ref, and depth 50 can hide the merge base of an older branch.
 
-- Run `/quality-gate --report-only` with the clone as CWD, `--base-ref` set to `origin/<baseRefName>`, and `--intent-dir <work dir>/intent`.
+- Rate the PR's risk with the `review-risk` skill before starting `/quality-gate` or the guide.
+  - Rate the diff of the PR's head against `origin/<baseRefName>`.
+
+  - Store it with `write` in `<work dir>/repo/risk-tier_pr-<pr number>.md`, with the full head SHA from `pr.json`.
+
+  - Treat a missing, failed or out-of-range rating as High, store that High, and name the failed rating and its error in the run report.
+
+  - Why: both consumers read the one stored rating, so neither rates again and they cannot disagree.
+
+- Run `/quality-gate --report-only` with the clone as CWD, `--base-ref` set to `origin/<baseRefName>`, `--intent-dir <work dir>/intent`, and `--risk-tier-file <work dir>/repo/risk-tier_pr-<pr number>.md`.
   - Why: the intent fetch already ran, so a second ticket fetch by the engine would double the tracker calls, and its failure could disagree with the first.
 
   - The clone's code is unreviewed, so on a pr-review run no leg executes it: the verification-evidence leg reads only the PR's CI results, and the auto-review leg skips its repo-wide checks.
@@ -110,9 +119,6 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
 
   - Why: the PR's author can act on their own repo, while personal-tooling notes are the reviewer's to fix and would only confuse a teammate.
 
-- Rate the PR's risk with the `review-risk` skill, and treat a missing, failed or out-of-range rating as High.
-  - Name the failed rating and its error in the run report.
-
 - When the PR body has no verification-evidence section, or only its heading, add one finding asking the author for verification evidence, whatever the tier.
   - A Low-tier PR with no such section still gets a read list of 0 files.
 
@@ -145,7 +151,7 @@ After the posts, the review is PENDING on GitHub. Open `<pr-url>/files` to filte
 
 Check the stamp first, per `~/.claude/skills/quality-gate/references/re-review.md` section 2. When the head is already reviewed, start no `/quality-gate`, and start the guide only when no PR comment holds `Guia de review</strong> · commit <code><short SHA>`.
 
-Otherwise start `/code-review-guide <pr-url> --intent-dir <work dir>/intent` in this session, with no `--metrics`, in the same turn that starts `/quality-gate`, so the two run in parallel.
+Otherwise start `/code-review-guide <pr-url> --intent-dir <work dir>/intent --risk-tier-file <work dir>/repo/risk-tier_pr-<pr number>.md` in this session, with no `--metrics`, in the same turn that starts `/quality-gate`, so the two run in parallel.
 
 It posts its own collapsed PT-BR guide as a new PR comment, one snapshot per head commit, and prints that comment's URL.
 
