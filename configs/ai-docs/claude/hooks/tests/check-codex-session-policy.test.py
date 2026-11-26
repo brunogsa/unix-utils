@@ -310,6 +310,19 @@ def test_should_stay_silent_when_the_repo_config_sets_neither_key_nor_table(tmp_
     assert result.stdout == ""
 
 
+def test_should_not_name_the_user_default_config_as_a_repo_override(tmp_path):
+    cwd = make_repo(tmp_path, 'sandbox_mode = "read-only"\n')
+
+    # run_hook points CODEX_HOME at tmp_path/codex-home, so make
+    # that path resolve to the repo's own .codex folder.
+    (tmp_path / "codex-home").symlink_to(tmp_path / "repo" / ".codex")
+
+    result = run_hook(tmp_path, start_payload_in(cwd), models=[listed(ASTRA)])
+
+    assert result.returncode == 0
+    assert result.stdout == ""
+
+
 def test_should_find_the_repo_config_from_a_cwd_below_the_git_root(tmp_path):
     cwd = make_repo(tmp_path, 'sandbox_mode = "read-only"\n', subdir="a/b/c/d")
 
