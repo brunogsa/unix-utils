@@ -33,7 +33,7 @@ def scrubbed_env(**markers):
 def run_hook(payload, **markers):
     return subprocess.run(
         [sys.executable, str(HOOK)],
-        input=json.dumps(payload),
+        input=payload if isinstance(payload, str) else json.dumps(payload),
         env=scrubbed_env(**markers),
         capture_output=True,
         text=True,
@@ -69,3 +69,24 @@ def test_injects_nothing_when_at_most_one_marker_is_set(markers):
 
     assert result.returncode == 0
     assert result.stdout == ""
+
+
+BOTH_MARKERS = {"CODEX_THREAD_ID": "t-1", "CLAUDE_CODE_ENTRYPOINT": "cli"}
+
+
+@pytest.mark.parametrize(
+    "stdin",
+    ["not json at all", "", '["a", "list"]'],
+    ids=["text", "empty", "JSON that is not an object"],
+)
+def test_exits_0_when_stdin_is_not_json(stdin):
+    result = run_hook(stdin, **BOTH_MARKERS)
+
+    assert result.returncode == 0
+    assert result.stdout == ""
+
+
+def test_warns_on_stderr_when_stdin_is_not_json():
+    result = run_hook("not json at all", **BOTH_MARKERS)
+
+    assert "not a json object" in result.stderr.lower()
