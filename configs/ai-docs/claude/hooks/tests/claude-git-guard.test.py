@@ -220,7 +220,7 @@ def test_blocks_any_other_git_hunk_stage_in_the_chain(repo, middle):
     assert_blocked(run_hook(f"{DIFF_CHECK} && {middle} && {COMMIT}", repo))
 
 
-# Chain middle step: the shell must not rewrite what it stages
+# Chain staging step: the shell must not rewrite what it stages
 
 
 @pytest.mark.parametrize(
@@ -296,6 +296,20 @@ def test_block_message_names_the_line_selection_form_of_the_chain(repo):
     result = run_hook(f"{DIFF_CHECK} || git-hunk stage 2a70dfa0 -l 4-11 && {COMMIT}", repo)
     assert_blocked(result)
     assert "git-hunk stage <id> -l <lines>" in result.stderr, result.stderr
+
+
+# Chain staging steps: several &&-joined steps feed one commit
+
+
+def test_allows_a_chain_that_stages_whole_files_then_selected_lines_of_another_file(repo):
+    command = f"{DIFF_CHECK} && git add notes.txt docs/guide.md && git-hunk stage 2a70dfa0 -l 4-11 && {COMMIT}"
+    assert_allowed(run_hook(command, repo))
+
+
+def test_block_message_says_the_chain_takes_several_staging_steps(repo):
+    result = run_hook(f"{DIFF_CHECK} || git add notes.txt && {COMMIT}", repo)
+    assert_blocked(result)
+    assert "[&& <step> ...]" in result.stderr, result.stderr
 
 
 # Per-subcommand allowed forms

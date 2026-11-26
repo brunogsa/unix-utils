@@ -85,7 +85,7 @@ A second paragraph goes inside the same quotes." -m "Co-Authored-By: Claude Sonn
 
 - [Example]
 ```bash
-# The git guard allows exactly this chain. git diff --cached --quiet exits 1 when
+# The git guard allows only this chain shape. git diff --cached --quiet exits 1 when
 # anyone's files are already staged, so the chain stops before it stages anything:
 # then follow the stale-index rule below: wait 4 seconds, unstage, run the chain again.
 git diff --cached --quiet && git add configs/foo.txt && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
@@ -94,7 +94,15 @@ git diff --cached --quiet && git add configs/foo.txt && git commit -q -m "fix(sy
 # `git commit <path>` would recommit the path's whole working-tree version and
 # silently undo the split:
 git diff --cached --quiet && git-hunk stage a1b2c3 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+
+# One commit that needs whole files plus some lines of another hunk joins several
+# staging steps with &&, each one git add <paths> or git-hunk stage - git-hunk's
+# -l takes exactly one hunk, so each partial hunk gets its own step:
+git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 4-11 && git-hunk stage d4e5f6 -l 2,5 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
+
+- [Instruction] When TDD units share one test-file hunk, stage each unit's lines with a `git-hunk stage <id> -l <lines>` step in that unit's chain.
+  - [Why] The delete-commit-restore split records commits whose test file nobody ever ran.
 
 - [Instruction] When the chain stops on files you did not stage that are still staged 4 seconds later, run `git restore --staged <those paths>`, then run the chain again.
   - [Why] Waiting on another session's staged files can deadlock; unstaging keeps its working-tree edit for the owner to restage.

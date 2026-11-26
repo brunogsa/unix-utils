@@ -64,8 +64,8 @@ WHOLE_TREE = {".", "./"}
 PROTECTED_BRANCHES = {"main", "master", "head"}
 BRANCH_LISTING = {"-a", "--all", "-r", "--remotes", "-l", "--list", "-v", "-vv", "--verbose",
                   "--show-current", "--merged", "--no-merged", "--contains"}
-COMMIT_CHAIN = ("git diff --cached --quiet && git add <paths>"
-                " (or git-hunk stage <ids> | git-hunk stage <id> -l <lines>) && git commit ...")
+COMMIT_CHAIN = ("git diff --cached --quiet && <step> [&& <step> ...] && git commit ...,"
+                " each <step> one of: git add <paths> | git-hunk stage <ids> | git-hunk stage <id> -l <lines>")
 
 # git-hunk stage options that pick lines inside one hunk.
 LINE_SELECTION_OPTIONS = {"-l", "--include-matching", "--exclude-matching"}
@@ -398,27 +398,39 @@ def check_words_are_literal(tokens, text, subcommand):
               subcommand)
 
 
+def read_staging_step(step, commit_dir):
+    """Return the paths or hunk ids one staging step of the
+    chain stages, and the -C dir it runs in.
+
+    git-hunk takes no -C and stages in the shell's cwd, yet its
+    step is reported as the commit's dir, so the same -C check
+    never catches a cwd in another repo. Blocks a step outside
+    the allowed forms."""
+    if step[:2] == ["git-hunk", "stage"]:
+        return get_hunk_stage_operands(step[2:]), commit_dir
+    add_sub, staged, stage_dir = read_git_segment(step, "commit")
+    if add_sub != "add" or any(path.startswith("-") or path in WHOLE_TREE for path in staged):
+        block("each staging step of the chain must be git add <paths>, git-hunk stage <ids>"
+              " or git-hunk stage <id> -l <lines>, never . or another option")
+    return staged, stage_dir
+
+
 def check_chain(segments, operators, cwd):
-    if operators != ["&&", "&&"]:
+    if any(operator != "&&" for operator in operators):
         block(f"the only chain allowed is: {COMMIT_CHAIN}")
-    first, middle, last = segments
+    first, *steps, last = segments
     diff_sub, diff_args, diff_dir = read_git_segment(first, "commit")
     commit_sub, commit_args, commit_dir = read_git_segment(last, "commit")
     if (diff_sub, diff_args) != ("diff", ["--cached", "--quiet"]) or commit_sub != "commit":
         block("the chain must start with git diff --cached --quiet and end with git commit")
-    if middle[:2] == ["git-hunk", "stage"]:
-        stage_dir, staged = commit_dir, get_hunk_stage_operands(middle[2:])
-    else:
-        add_sub, staged, stage_dir = read_git_segment(middle, "commit")
-        if add_sub != "add" or any(path.startswith("-") or path in WHOLE_TREE for path in staged):
-            block("the chain's middle step must be git add <paths>, git-hunk stage <ids>"
-                  " or git-hunk stage <id> -l <lines>, never . or another option")
-    if not staged or any(arg.startswith("-") for arg in staged) or len({diff_dir, stage_dir, commit_dir}) != 1:
-        block("the chain stages named paths or hunks, and every git step uses the same -C <dir>")
     chain_dir = os.path.normpath(os.path.join(cwd, commit_dir or "."))
-    check_staged_paths_are_not_gitignored(staged, chain_dir)
-    if middle[0] == "git":
-        check_staged_scripts_are_executable(staged, chain_dir)
+    for step in steps:
+        staged, stage_dir = read_staging_step(step, commit_dir)
+        if not staged or any(arg.startswith("-") for arg in staged) or len({diff_dir, stage_dir, commit_dir}) != 1:
+            block("the chain stages named paths or hunks, and every git step uses the same -C <dir>")
+        check_staged_paths_are_not_gitignored(staged, chain_dir)
+        if step[0] == "git":
+            check_staged_scripts_are_executable(staged, chain_dir)
     check_form("commit", commit_args, chain_dir)
 
 
@@ -656,7 +668,7 @@ def check_shape(command, segments, operators, first_guarded, cwd):
     if "$" in command or "`" in command:
         block("no $ or backtick anywhere in a guarded git command; put such a message in a -F file",
               first_guarded)
-    if operators and len(segments) != 3:
+    if operators and len(segments) < 3:
         block(f"a guarded git command runs alone, or as: {COMMIT_CHAIN}", first_guarded)
     if operators:
         check_chain(segments, operators, cwd)

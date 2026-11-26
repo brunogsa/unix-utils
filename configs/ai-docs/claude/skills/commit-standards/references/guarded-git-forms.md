@@ -31,6 +31,9 @@ git diff --cached --quiet && git add configs/foo.txt && git commit -q -m "fix(sy
 # commit chain staging only some lines of one hunk: one hunk id, then one of -l <lines>, --include-matching <pat> or --exclude-matching <pat>
 git diff --cached --quiet && git-hunk stage 2a70dfa0 -l 4-11 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
+# commit chain with several staging steps: any mix of git add <paths> and git-hunk stage steps, each joined by &&
+git diff --cached --quiet && git add configs/foo.py && git-hunk stage 2a70dfa0 -l 4-11 && git-hunk stage d4e5f6 -l 2,5 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+
 # push: origin plus one plain branch name, never main, master or HEAD
 git push -u origin feat/abc-805-blank-business-model
 git push --force-with-lease origin feat/abc-805-blank-business-model
