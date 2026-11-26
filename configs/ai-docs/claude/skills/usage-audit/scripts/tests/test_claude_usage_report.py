@@ -2130,6 +2130,19 @@ class TestCodexSessions(unittest.TestCase):
         self.assertEqual(
             (codex["sessions"], codex["total_tokens"], codex["by_day"]), (0, 0, {}))
 
+    def test_fails_loudly_naming_a_codex_session_file_in_an_unknown_layout(self):
+        """A rollout whose lines are not {timestamp, type,
+        payload} objects must stop the report, never read as
+        zero usage."""
+        with tempfile.TemporaryDirectory() as tmp:
+            codex_root = os.path.join(tmp, "sessions")
+            bad = self._write_rollout(codex_root, "2026/07/21", [
+                {"ts": "2026-07-21T02:30:00Z", "usage": {"tokens": 90}},
+            ])
+            code, _, err = self._run_window(tmp, codex_root)
+        self.assertNotEqual(code, 0)
+        self.assertIn(str(bad), err)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

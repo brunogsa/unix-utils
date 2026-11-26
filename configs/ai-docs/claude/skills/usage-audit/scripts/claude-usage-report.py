@@ -116,7 +116,7 @@ from usage_report_scan import (
     attribute_subagent, collect_agent_spawns,
     find_spawn_by_tool_use_id, match_spawn, read_sidecar,
     scan_transcript, sidecar_path, span_owner)
-from usage_report_codex import read_codex_usage
+from usage_report_codex import CodexLayoutError, read_codex_usage
 from usage_report_aggregate import (
     aggregate, build_payload, derived_metrics, merge_common,
     new_marginal_counters, session_duration, session_repo_class,
@@ -833,7 +833,11 @@ def run_window_report(args):
 
     until_epoch = time.time()
     result = aggregate(main_files, subagent_files, since_epoch, until_epoch)
-    codex = read_codex_usage(CODEX_SESSIONS_ROOT, since_epoch, until_epoch)
+    try:
+        codex = read_codex_usage(CODEX_SESSIONS_ROOT, since_epoch, until_epoch)
+    except CodexLayoutError as error:
+        print(str(error), file=sys.stderr)
+        sys.exit(1)
     if args.json:
         payload = build_payload(result, args.top)
         payload["codex"] = codex
