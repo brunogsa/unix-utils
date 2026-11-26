@@ -170,6 +170,13 @@ def test_should_keep_every_other_item_when_one_widget_fails():
     assert "model: n/a" in leaves
 
 
+def test_should_mark_the_failed_widget_with_a_warning():
+    leaves = read_statusline_leaves(STATE_WITH_BROKEN_5H_WINDOW)
+
+    assert leaves[WIDGET_LABELS.index("5h")] == "⚠ 5h"
+    assert [leaf for leaf in leaves if "⚠" in leaf] == ["⚠ 5h"]
+
+
 def test_should_emit_only_node_shapes_codex_ui_node_decoder_accepts():
     serialized = send_request(
         "resources/read",
