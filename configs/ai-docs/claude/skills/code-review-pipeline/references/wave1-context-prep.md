@@ -45,8 +45,9 @@ bash ~/.claude/skills/code-review-pipeline/scripts/extract-skipped-files.sh \
 # Intent context: one shared step saves every intent source as a .md file
 # under "$work_dir/intent/". The caller writes "$work_dir/intent-manifest.json"
 # with pr {title, body, branch}, tickets [[tracker, KEY]] (from
-# extract-issue-refs.py --known-prefixes-only over the PR title and body
-# from the input header) and parents [{title, body, tickets}] for each stack
+# `jq -r '.title, .body' "$work_dir/pr.json" | extract-issue-refs.py
+# --known-prefixes-only`, never the PR text pasted into a shell command)
+# and parents [{title, body, tickets}] for each stack
 # parent. A harness failure stops the run: no `|| true`. Exit 4 is not one,
 # see below.
 ~/.claude/skills/code-review-pipeline/scripts/fetch-issue-context.py \
