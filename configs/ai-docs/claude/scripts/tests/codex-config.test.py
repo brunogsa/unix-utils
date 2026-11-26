@@ -109,3 +109,16 @@ def test_should_define_no_profile_since_auto_mode_stays_a_launch_flag():
 def test_should_cap_subagents_at_16_at_a_time_under_the_agents_table():
     assert load_config()["agents"]["max_concurrent_threads_per_session"] == 16
 
+
+def test_should_set_no_multi_agent_v2_thread_cap_that_would_override_the_agents_table():
+    multi_agent_v2 = load_config().get("features", {}).get("multi_agent_v2", {})
+
+    # A bare `multi_agent_v2 = true` is a bool: no cap.
+    caps = (
+        [key for key in multi_agent_v2 if "thread" in key or "concurren" in key]
+        if isinstance(multi_agent_v2, dict)
+        else []
+    )
+
+    assert caps == []
+
