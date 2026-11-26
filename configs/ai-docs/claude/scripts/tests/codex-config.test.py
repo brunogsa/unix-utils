@@ -219,3 +219,16 @@ def test_should_register_the_tmux_title_hook_on_codexs_matching_events():
 
     # The start-of-session directive stays off after a compact.
     assert TITLE_REMINDER not in compact_commands
+
+
+def test_should_register_the_canary_hook_on_codexs_matching_events():
+    # Claude Code has no canary hook: the rule lives in the
+    # global instructions, which Codex loads as AGENTS.md.
+    #
+    # A hook would repeat that rule, so none is registered and
+    # the description says where the canary comes from.
+    hooks_file = load_hooks_file()
+
+    assert "canary" not in json.dumps(hooks_file["hooks"]).lower()
+    assert "canary" in hooks_file["description"]
+    assert "AGENTS.md" in hooks_file["description"]

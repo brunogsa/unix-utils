@@ -1,5 +1,5 @@
 {
-  "description": "Codex hooks: tmux attention tint, nested-vendor ask, and the git, dash and subagent-notes guards, each answering through hook_vendor_adapter. The Grep|Glob guard is not ported: Codex has no Grep or Glob tool. The tmux title hooks run on SessionStart, whose additionalContext output Codex reads as is.",
+  "description": "Codex hooks: tmux attention tint, nested-vendor ask, and the git, dash and subagent-notes guards, each answering through hook_vendor_adapter. The Grep|Glob guard is not ported: Codex has no Grep or Glob tool. The tmux title hooks run on SessionStart, whose additionalContext output Codex reads as is. The canary has no hook: the global instructions carry it, and Codex loads them as ~/.codex/AGENTS.md.",
   "hooks": {
     "PreToolUse": [
       {
