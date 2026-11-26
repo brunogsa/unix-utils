@@ -47,3 +47,10 @@ def test_reports_codex_when_only_a_codex_marker_is_set(marker):
     assert result.stdout.strip() == "codex"
     assert result.returncode == 0
 
+
+def test_reports_claude_when_only_the_claude_code_marker_is_set():
+    result = run_vendor(CLAUDE_CODE_ENTRYPOINT="cli")
+
+    assert result.stdout.strip() == "claude"
+    assert result.returncode == 0
+
