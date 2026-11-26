@@ -457,6 +457,20 @@ KEEP_EVERY_ROW=0
 # and both rows carry custom-text labels ("5h", "in", "of")
 # that always render.
 #
+# Third, on an account with no 5-hour limit (Ultra), it
+# rewrites the pacing row's 5h half to "5h n/a".
+#
+# - Claude Code sends no rate_limits.five_hour there, and
+#   ccstatusline maps the usage API's null bucket to 0%, so
+#   the row reads a fake "5h 0% <empty bar> in <timer>".
+#
+# - The check reads each render's own payload, never the
+#   tier name, so it follows a Max/Ultra switch on the next
+#   render with no cached state.
+#
+# - A row with no "·" separator is left as rendered, since
+#   there is then no safe end for the 5h half.
+#
 # The tier comes from resolve_tier - the same cached read
 # the `tier` subcommand uses - rather than from matching the
 # rendered "[Enterprise]" token.
@@ -465,7 +479,7 @@ KEEP_EVERY_ROW=0
 # that label's format changes, and it has already changed
 # twice.
 filter_rendered_lines() {
-  local tier drop_row="$KEEP_EVERY_ROW"
+  local tier drop_row="$KEEP_EVERY_ROW" is_five_hour_limit_absent=""
 
   tier="$(resolve_tier)" || tier=""
 
@@ -487,9 +501,19 @@ filter_rendered_lines() {
     drop_row="$SPEND_ROW_LINE_NUMBER"
   fi
 
+  five_hour_limit_absent && is_five_hour_limit_absent=1
+
+  # The n/a rewrite keeps the "5h" label widget's own color
+  # code and every byte from the space before "·" onwards,
+  # so the 7d half renders exactly as ccstatusline drew it.
   STATUSLINE_DROP_ROW_LINE="$drop_row" \
+    STATUSLINE_PACING_ROW_LINE="$PACING_ROW_LINE_NUMBER" \
+    STATUSLINE_FIVE_HOUR_LIMIT_ABSENT="$is_five_hour_limit_absent" \
     perl -ne '
       next if $. == $ENV{STATUSLINE_DROP_ROW_LINE};
+      if ($ENV{STATUSLINE_FIVE_HOUR_LIMIT_ABSENT} && $. == $ENV{STATUSLINE_PACING_ROW_LINE}) {
+        s/(\x1b\[[0-9;]*m5h)((?:\x1b\[[0-9;]*m)*).*?((?:\x20|\xc2\xa0)+(?:\x1b\[[0-9;]*m)*\xc2\xb7)/$1 n\/a$2$3/;
+      }
       s/(\d+\.\d+)%/int($1+0.5)."%"/ge;
       s/^((?:\x1b\[[0-9;]*m)*)\xc2\xa0+/$1/;
       s/\xc2\xa0(?=(?:\x1b\[[0-9;]*m)*$)//g;

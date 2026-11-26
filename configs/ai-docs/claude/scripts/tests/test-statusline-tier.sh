@@ -3475,5 +3475,201 @@ it_should_report_the_main_sessions_advisor_rather_than_a_subagents
 it_should_fall_back_to_the_configured_advisor_before_the_first_reply_lands
 it_should_keep_reading_the_advisor_when_the_live_transcripts_last_line_is_half_written
 
+# ============================================================
+# describe("StatusLinePacingRowFilter")
+# ============================================================
+
+# The rows below are recorded from the real ccstatusline
+# 2.2.27 for the committed config, byte for byte: each widget
+# is "ESC[0m<color><text>ESC[39mESC[0m", widgets are joined
+# by a no-break space, and "·" is the 5h/7d separator.
+#
+# A recorded row rather than a live render, because the live
+# "in <timer>" text moves with the clock.
+PACING_ESC=$'\x1b'
+PACING_NBSP=$'\xc2\xa0'
+PACING_LABEL_COLOR="${PACING_ESC}[38;2;211;215;207m"
+PACING_VALUE_COLOR="${PACING_ESC}[38;2;114;159;207m"
+PACING_FIVE_HOUR_BAR='░░░░░░░░░│░'
+PACING_WEEKLY_BAR='│▓▓░░░░░░░░'
+
+# pacing_widget - one rendered widget: <color> <text>.
+pacing_widget() {
+  printf '%s[0m%s%s%s[39m%s[0m' "$PACING_ESC" "$1" "$2" "$PACING_ESC" "$PACING_ESC"
+}
+
+# pacing_weekly_segment - the rendered "· 7d <pct> <bar> in
+# <timer>" half of the row, from the separator onwards.
+pacing_weekly_segment() {
+  local weekly_percent="$1"
+  printf '%s%s%s%s%s%s%s%s%s%s%s' \
+    "$(pacing_widget "$PACING_LABEL_COLOR" '·')" "$PACING_NBSP" \
+    "$(pacing_widget "$PACING_LABEL_COLOR" '7d')" "$PACING_NBSP" \
+    "$(pacing_widget "$PACING_VALUE_COLOR" "$weekly_percent")" "$PACING_NBSP" \
+    "$(pacing_widget "$PACING_VALUE_COLOR" "$PACING_WEEKLY_BAR")" "$PACING_NBSP" \
+    "$(pacing_widget "$PACING_LABEL_COLOR" 'in')" "$PACING_NBSP" \
+    "$(pacing_widget "$PACING_VALUE_COLOR" '6d 14hr 52m')"
+}
+
+# pacing_five_hour_segment - the rendered "5h <pct> <bar> in
+# <timer>" half of the row, up to the separator.
+pacing_five_hour_segment() {
+  local five_hour_percent="$1" timer="$2"
+  printf '%s%s%s%s%s%s%s%s%s' \
+    "$(pacing_widget "$PACING_LABEL_COLOR" '5h')" "$PACING_NBSP" \
+    "$(pacing_widget "$PACING_VALUE_COLOR" "$five_hour_percent")" "$PACING_NBSP" \
+    "$(pacing_widget "$PACING_VALUE_COLOR" "$PACING_FIVE_HOUR_BAR")" "$PACING_NBSP" \
+    "$(pacing_widget "$PACING_LABEL_COLOR" 'in')" "$PACING_NBSP" \
+    "$(pacing_widget "$PACING_VALUE_COLOR" "$timer")"
+}
+
+# pacing_row - the whole pacing row, with the leading pad
+# widget ccstatusline's `defaultPaddingSide: left` emits.
+pacing_row() {
+  local five_hour_percent="$1" timer="$2" weekly_percent="$3"
+  printf '%s[0m%s%s%s%s' "$PACING_ESC" "$PACING_NBSP" \
+    "$(pacing_five_hour_segment "$five_hour_percent" "$timer")" "$PACING_NBSP" \
+    "$(pacing_weekly_segment "$weekly_percent")"
+}
+
+PACING_ULTRA_PAYLOAD='{"rate_limits":{"seven_day":{"used_percentage":34,"resets_at":1796277600}}}'
+PACING_MAX_PAYLOAD='{"rate_limits":{"five_hour":{"used_percentage":42,"resets_at":1796220000},"seven_day":{"used_percentage":34,"resets_at":1796277600}}}'
+
+# filter_three_rows <tier> <pacing-row> [<payload>] - runs
+# the tier/pacing/spend rows through filter_rendered_lines
+# as a <tier> account, with STATUSLINE_PAYLOAD set to
+# <payload> when one is given and unset otherwise.
+filter_three_rows() {
+  local tier="$1" row="$2" sandbox
+  sandbox="$(fresh_sandbox)"
+  printf '{"subscriptionType":"%s"}' "$tier" >"$sandbox/credentials.json"
+  {
+    printf '[Max] Opus 5.5 $1.23\n'
+    printf '%s\n' "$row"
+    printf '$209.01 of $1000\n'
+  } | if [ "$#" -ge 3 ]; then
+    STATUSLINE_PAYLOAD="$3" \
+      STATUSLINE_CREDENTIALS_FILE="$sandbox/credentials.json" \
+      STATUSLINE_TIER_CACHE="$sandbox/tier-cache" \
+      bash -c 'source "$0"; filter_rendered_lines' "$SCRIPT_UNDER_TEST"
+  else
+    env -u STATUSLINE_PAYLOAD \
+      STATUSLINE_CREDENTIALS_FILE="$sandbox/credentials.json" \
+      STATUSLINE_TIER_CACHE="$sandbox/tier-cache" \
+      bash -c 'source "$0"; filter_rendered_lines' "$SCRIPT_UNDER_TEST"
+  fi
+  rm -rf "$sandbox"
+}
+
+# visible_text - strips ANSI colors and turns no-break
+# spaces into plain ones, leaving what the user reads.
+visible_text() {
+  sed -E 's/\x1b\[[0-9;]*m//g' | sed $'s/\xc2\xa0/ /g'
+}
+
+it_should_show_the_five_hour_figures_as_not_applicable_on_an_account_with_no_five_hour_limit() {
+  local actual
+  actual="$(filter_three_rows max "$(pacing_row '0.0%' '52m' '34.0%')" "$PACING_ULTRA_PAYLOAD" \
+    | sed -n '2p' | visible_text)"
+  assert_eq \
+    "StatusLinePacingRowFilter > happy > should show 5h n/a in place of the fake 0% bar and timer on an account with no five-hour limit" \
+    "5h n/a · 7d 34% $PACING_WEEKLY_BAR in 6d 14hr 52m" "$actual"
+}
+
+it_should_keep_the_5h_label_color_when_showing_not_applicable() {
+  local actual colored=no
+  actual="$(filter_three_rows max "$(pacing_row '0.0%' '52m' '34.0%')" "$PACING_ULTRA_PAYLOAD" | sed -n '2p')"
+  case "$actual" in
+    *"${PACING_LABEL_COLOR}5h n/a"*) colored=yes ;;
+  esac
+  assert_eq \
+    "StatusLinePacingRowFilter > happy > should print 5h n/a in the 5h label's own color" \
+    "yes" "$colored"
+}
+
+it_should_leave_the_weekly_segment_byte_for_byte_when_showing_not_applicable() {
+  local actual expected_tail untouched=no
+  actual="$(filter_three_rows max "$(pacing_row '0.0%' '52m' '34.0%')" "$PACING_ULTRA_PAYLOAD" | sed -n '2p')"
+  expected_tail="n/a${PACING_ESC}[39m${PACING_ESC}[0m$PACING_NBSP$(pacing_weekly_segment '34%')"
+  case "$actual" in
+    *"$expected_tail") untouched=yes ;;
+  esac
+  assert_eq \
+    "StatusLinePacingRowFilter > happy > should leave the 7d segment and the space before its separator byte for byte" \
+    "yes" "$untouched"
+}
+
+it_should_keep_the_five_hour_figures_on_an_account_with_a_five_hour_limit() {
+  local actual
+  actual="$(filter_three_rows max "$(pacing_row '42.0%' '52m' '34.0%')" "$PACING_MAX_PAYLOAD" \
+    | sed -n '2p' | visible_text)"
+  assert_eq \
+    "StatusLinePacingRowFilter > happy > should keep the 5h percent, bar and timer on an account with a five-hour limit" \
+    "5h 42% $PACING_FIVE_HOUR_BAR in 52m · 7d 34% $PACING_WEEKLY_BAR in 6d 14hr 52m" "$actual"
+}
+
+it_should_follow_a_plan_switch_on_the_very_next_render() {
+  local sandbox actual
+  sandbox="$(fresh_sandbox)"
+  printf '{"subscriptionType":"max"}' >"$sandbox/credentials.json"
+
+  # Both renders run in one shell through the same sourced
+  # function, so any state left by the Ultra render would
+  # leak into the Max one.
+  actual="$(
+    STATUSLINE_CREDENTIALS_FILE="$sandbox/credentials.json" \
+      STATUSLINE_TIER_CACHE="$sandbox/tier-cache" \
+      bash -c '
+        source "$0"
+        printf "%s\n" "$1" | STATUSLINE_PAYLOAD="$2" filter_rendered_lines | sed -n 2p
+        printf "%s\n" "$3" | STATUSLINE_PAYLOAD="$4" filter_rendered_lines | sed -n 2p
+      ' "$SCRIPT_UNDER_TEST" \
+      "$(printf 'tier\n%s' "$(pacing_row '0.0%' '52m' '34.0%')")" "$PACING_ULTRA_PAYLOAD" \
+      "$(printf 'tier\n%s' "$(pacing_row '42.0%' '52m' '34.0%')")" "$PACING_MAX_PAYLOAD" \
+      | visible_text
+  )"
+  assert_eq \
+    "StatusLinePacingRowFilter > corner > should show 5h n/a on an Ultra render and the real 5h figures on the Max render right after it" \
+    "5h n/a · 7d 34% $PACING_WEEKLY_BAR in 6d 14hr 52m
+5h 42% $PACING_FIVE_HOUR_BAR in 52m · 7d 34% $PACING_WEEKLY_BAR in 6d 14hr 52m" "$actual"
+  rm -rf "$sandbox"
+}
+
+it_should_keep_the_five_hour_figures_when_no_payload_reaches_the_filter() {
+  local actual
+  actual="$(filter_three_rows max "$(pacing_row '0.0%' '52m' '34.0%')" | sed -n '2p' | visible_text)"
+  assert_eq \
+    "StatusLinePacingRowFilter > failure > should keep the 5h figures unchanged when no statusline payload reaches the filter" \
+    "5h 0% $PACING_FIVE_HOUR_BAR in 52m · 7d 34% $PACING_WEEKLY_BAR in 6d 14hr 52m" "$actual"
+}
+
+it_should_keep_a_pacing_row_with_no_separator_unchanged() {
+  local row actual
+  row="$(printf '%s[0m%s%s' "$PACING_ESC" "$PACING_NBSP" "$(pacing_five_hour_segment '0.0%' '52m')")"
+  actual="$(filter_three_rows max "$row" "$PACING_ULTRA_PAYLOAD" | sed -n '2p' | visible_text)"
+  assert_eq \
+    "StatusLinePacingRowFilter > failure > should leave a pacing row with no 5h/7d separator unchanged rather than guess where the 5h figures end" \
+    "5h 0% $PACING_FIVE_HOUR_BAR in 52m" "$actual"
+}
+
+it_should_still_drop_the_pacing_row_for_an_enterprise_account() {
+  local actual
+  actual="$(filter_three_rows enterprise "$(pacing_row '0.0%' '52m' '34.0%')" "$PACING_ULTRA_PAYLOAD" \
+    | visible_text)"
+  assert_eq \
+    "StatusLinePacingRowFilter > corner > should still drop the pacing row for an Enterprise account" \
+    '[Max] Opus 5.5 $1.23
+$209.01 of $1000' "$actual"
+}
+
+it_should_show_the_five_hour_figures_as_not_applicable_on_an_account_with_no_five_hour_limit
+it_should_keep_the_5h_label_color_when_showing_not_applicable
+it_should_leave_the_weekly_segment_byte_for_byte_when_showing_not_applicable
+it_should_keep_the_five_hour_figures_on_an_account_with_a_five_hour_limit
+it_should_follow_a_plan_switch_on_the_very_next_render
+it_should_keep_the_five_hour_figures_when_no_payload_reaches_the_filter
+it_should_keep_a_pacing_row_with_no_separator_unchanged
+it_should_still_drop_the_pacing_row_for_an_enterprise_account
+
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]
