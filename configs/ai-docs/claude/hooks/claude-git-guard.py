@@ -62,6 +62,7 @@ REDIRECT_OPERATORS = {"<", ">", ">>", "<<", "<<<", "<>", ">|", "&>", "&>>", ">&"
 WRAPPERS = {"sh", "bash", "zsh", "eval"}
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE = {".", "./"}
+COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
 PROTECTED_BRANCHES = {"main", "master", "head"}
 BRANCH_LISTING = {"-a", "--all", "-r", "--remotes", "-l", "--list", "-v", "-vv", "--verbose",
                   "--show-current", "--merged", "--no-merged", "--contains"}
@@ -323,19 +324,35 @@ def read_git_segment(segment, subcommand):
     """Return the subcommand, its args and the -C dir (or
     None) of a segment that starts with git.
 
-    Blocks any global option other than one -C <dir>.
+    Blocks any global option other than one -C <dir>, and any
+    word starting with ~.
     """
     if not segment or segment[0] != "git":
         block("a guarded git command must run on its own, starting with the word git", subcommand)
     options, sub_index = skip_globals(segment, 1)
     if options and (len(options) != 2 or options[0] != "-C"):
         block(f"the only global option allowed is -C <dir>, not {options[0]}", subcommand)
-    if options and options[1].startswith("~"):
-        block("-C names a ~ path, which the shell expands, while this guard cannot tell"
-              " it from a quoted literal ~: write the absolute path after -C", subcommand)
     if sub_index >= len(segment):
         block("git needs a subcommand", subcommand)
+    home_path = get_home_path_word(segment[1:], segment[sub_index])
+    if home_path:
+        block(f"{home_path} starts with ~, a home path the shell expands, while this guard cannot"
+              " tell it from a quoted literal ~: write the absolute path", subcommand)
     return segment[sub_index], segment[sub_index + 1:], (options[1] if options else None)
+
+
+def get_home_path_word(words, subcommand):
+    """The first word starting with ~, or None.
+
+    The guard checks each path against the cwd, so a ~ path it
+    cannot expand looks missing and lets a discarding command
+    through. A git commit -m message is text git stores, never
+    a path, so it is skipped.
+    """
+    skipped_after = COMMIT_MESSAGE_OPTIONS if subcommand == "commit" else set()
+    previous_words = [None, *words[:-1]]
+    return next((word for word, previous in zip(words, previous_words)
+                 if word.startswith("~") and previous not in skipped_after), None)
 
 
 def check_form(subcommand, args, base_dir):

@@ -30,6 +30,7 @@ COMMIT = f'git commit -m "{SUBJECT}" {TRAILER}'
 DIFF_CHECK = "git diff --cached --quiet"
 ADD_CHAIN = f"{DIFF_CHECK} && git add notes.txt && {COMMIT}"
 HUNK_CHAIN = f"{DIFF_CHECK} && git-hunk stage a1b2c3 d4e5f6 && {COMMIT}"
+HOME_PATH_RULE = "starts with ~, a home path the shell expands"
 
 # The command the old bash guard denied as a commit missing its
 # attribution, although it runs no git at all: its `$?` sent it
@@ -265,20 +266,34 @@ def test_blocks_a_chain_whose_C_names_a_home_relative_path(repo, staging_step):
     result = run_hook(command, repo)
 
     assert_blocked(result)
-    assert "-C names a ~ path, which the shell expands" in result.stderr, result.stderr
+    assert HOME_PATH_RULE in result.stderr, result.stderr
 
 
-def test_blocks_a_single_checkout_of_a_tracked_file_whose_C_names_a_home_relative_path(repo):
-    """The shell expands ~ to a repo in the home folder, while
-    the guard would look for the path under a folder named ~ in
-    the cwd, find nothing there, and let a checkout through that
-    discards the file's changes."""
+@pytest.mark.parametrize("command_template", [
+    pytest.param("git -C ~/{repo} checkout notes.txt", id="checkout whose -C names a home path"),
+    pytest.param("git checkout ~/{repo}/notes.txt", id="checkout of a home-path file"),
+    pytest.param("git restore ~/{repo}/notes.txt", id="restore of a home-path file"),
+])
+def test_blocks_a_single_command_that_discards_a_tracked_file_named_by_a_home_relative_path(
+        repo, command_template):
+    """The shell expands ~ to the home folder, while the guard
+    would look for the path under a folder named ~ in the cwd,
+    find nothing there, and let a command through that discards
+    the file's changes."""
     subprocess.run(["git", "-C", str(repo), "add", "notes.txt"], check=True)
 
-    result = run_hook(f"git -C ~/{repo.name} checkout notes.txt", repo)
+    result = run_hook(command_template.format(repo=repo.name), repo)
 
     assert_blocked(result)
-    assert "-C names a ~ path, which the shell expands" in result.stderr, result.stderr
+    assert HOME_PATH_RULE in result.stderr, result.stderr
+
+
+def test_allows_a_commit_whose_message_starts_a_line_with_a_home_relative_path(repo):
+    """A quoted -m message is text git stores, never a path the
+    shell expands, so a ~ at its start names no file."""
+    command = f'{DIFF_CHECK} && git add notes.txt && git commit -m "{SUBJECT}" -m "~/notes.txt holds the draft" {TRAILER}'
+
+    assert_allowed(run_hook(command, repo))
 
 
 def test_blocks_a_git_hunk_chain_whose_C_names_a_missing_folder_of_the_cwd_repository(repo):
