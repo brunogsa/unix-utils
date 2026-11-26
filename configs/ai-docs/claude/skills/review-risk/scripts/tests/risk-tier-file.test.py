@@ -182,6 +182,15 @@ def test_should_ask_for_a_re_rating_naming_the_missing_line_when_the_file_has_no
     _assert_re_rate(_check(risk_file), "tier")
 
 
+@pytest.mark.parametrize("tier", ["Critical", "Médio"])
+def test_should_ask_for_a_re_rating_naming_the_off_scale_tier_when_the_files_tier_word_is_critical_or_medio(tmp_path, tier):
+    risk_file = _hand_written(
+        tmp_path, [f"tier: {tier}", f"sha: {FULL_SHA}", f"concern: {json.dumps(CONCERN)}"]
+    )
+
+    _assert_re_rate(_check(risk_file), tier)
+
+
 CONCURRENT_WRITERS = [
     ("Low", "a" * 40),
     ("Medium", "b" * 40),

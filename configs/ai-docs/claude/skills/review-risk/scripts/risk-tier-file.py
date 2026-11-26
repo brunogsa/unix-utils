@@ -17,7 +17,8 @@
 #   for a re-rating.
 #
 #   Re-rating covers no file passed, file missing or
-#   unreadable, no tier or sha line, and a mismatch.
+#   unreadable, no tier or sha line, tier outside
+#   Low/Medium/High, and a mismatch.
 #
 #   stderr names the reason after "re-rate:".
 
@@ -64,6 +65,9 @@ def _run_write(args):
 
 RE_RATE_EXIT = 1
 
+TIERS = ("Low", "Medium", "High")
+
+
 class ReRateNeeded(Exception):
     """The file cannot vouch for a tier; says why."""
 
@@ -99,6 +103,8 @@ def _matching_tier(args):
     fields = _read_fields(args.file)
     tier = _require_line(fields, "tier")
     sha = _require_line(fields, "sha")
+    if tier not in TIERS:
+        raise ReRateNeeded(f'the file\'s tier "{tier}" is not one of {", ".join(TIERS)}')
     file_concern = json.loads(fields["concern"])
     if sha != args.sha or file_concern != _trim(args.concern):
         raise ReRateNeeded("the file does not match")
