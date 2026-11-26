@@ -145,7 +145,7 @@ def test_should_reach_chrome_devtools_linear_slack_and_drive_through_a_plugin_or
 
     chrome = servers["chrome-devtools"]
     assert chrome["command"] == "npx"
-    assert "chrome-devtools-mcp@latest" in chrome["args"]
+    assert "chrome-devtools-mcp@1.13.0" in chrome["args"]
 
     assert servers["linear"]["url"] == "https://mcp.linear.app/mcp"
 

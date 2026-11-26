@@ -26,9 +26,10 @@ Allow the rest under the default Auto-review policy.
 
 # Chrome control for the Codex CLI: OpenAI's Chrome extension works only in the desktop app.
 # A step that cannot reach Chrome names the missing setup and stops.
+# Pinned: an unpinned `npx -y` runs whatever version is newest as remote code.
 [mcp_servers.chrome-devtools]
 command = "npx"
-args = ["-y", "chrome-devtools-mcp@latest"]
+args = ["-y", "chrome-devtools-mcp@1.13.0"]
 
 # Linear on its official server. Linear stays in this file, never in a `codex mcp add` line.
 [mcp_servers.linear]
