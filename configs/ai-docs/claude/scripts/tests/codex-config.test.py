@@ -85,4 +85,15 @@ def test_should_hold_no_relative_path_in_an_mcp_or_hook_command():
     assert offenders == []
 
 
+def test_should_hold_no_users_home_or_configs_ai_docs_path_leaving_them_to_the_render():
+    # The source keeps $HOME-relative forms;
+    # the install render expands them.
+    source = CONFIG_PATH.read_text()
 
+    present = [
+        prefix
+        for prefix in ["/Users/", "/home/", "configs/ai-docs/"]
+        if prefix in source
+    ]
+
+    assert present == []
