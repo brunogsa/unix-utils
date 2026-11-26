@@ -14,6 +14,7 @@ the probe off ~/.codex, which holds credentials.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -64,11 +65,11 @@ def peak_concurrency(starts, ends):
     return peak
 
 
-def open_codex_window(work_dir):
+def open_codex_window(work_dir, extra_args=()):
     """Start codex in a detached window; return its pane id."""
     result = subprocess.run(
         ["tmux", "new-window", "-d", "-P", "-F", "#{pane_id}",
-         "-c", str(work_dir), "codex"],
+         "-c", str(work_dir), "codex", *extra_args],
         check=True, capture_output=True, text=True)
     return result.stdout.strip()
 
@@ -561,4 +562,89 @@ def test_should_reach_a_pr_draft_from_a_toy_change_on_codex():
             capture_output=True, text=True).stdout.strip()
         assert not remotes, f"a remote appeared: {remotes}"
     finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+
+# Status-line provider probe.
+
+STATUSLINE_SERVER = (Path(__file__).resolve().parent.parent
+                     / "scripts" / "run-codex-statusline-server.py")
+STATUSLINE_OVERRIDES = (
+    "-c", 'tui.status_line_provider={server="harness-statusline", '
+          'tool="statusline"}',
+    "-c", "features.tui_extensions_statusline=true",
+    "-c", f'mcp_servers.harness-statusline.command='
+          f'"{STATUSLINE_SERVER}"')
+WEEKLY_ITEM_PATTERN = re.compile(r"weekly: (\d+%|n/a)")
+FOOTER_TIMEOUT_SECONDS = 60
+REFRESH_TIMEOUT_SECONDS = 120
+
+
+def read_weekly_item(pane):
+    """The footer's weekly value such as 12%, or None."""
+    matches = WEEKLY_ITEM_PATTERN.findall(read_pane(pane))
+    return matches[-1] if matches else None
+
+
+def wait_for_weekly_item(pane, timeout, differs_from=None):
+    """Poll for the weekly value, new if asked; return it."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        value = read_weekly_item(pane)
+        if value is not None and value != differs_from:
+            return value
+        time.sleep(PANE_POLL_SECONDS)
+    return None
+
+
+def test_should_render_and_refresh_the_providers_weekly_usage_item():
+    """Weaker substitute: a changed value stands for a refresh.
+
+    The probe turns the provider on through `-c` overrides, so
+    nothing under ~/.codex is read or written. Assumed TUI
+    strings, for gate 28 to tune:
+
+    - the footer shows the item as `weekly: <N>%`, or
+      `weekly: n/a` when Codex reports no rate limits;
+    - the widget text comes from WIDGET_LABELS in
+      scripts/run-codex-statusline-server.py;
+    - the footer is inside the last 500 lines `tmux
+      capture-pane` returns;
+    - one short turn moves the rounded weekly percentage.
+
+    A re-render that leaves the value unchanged cannot be told
+    from no refresh, so that case fails with a message saying
+    the refresh was not observed. It never skips: the keep or
+    revert decision for the provider rests on this probe.
+    """
+    require_codex()
+    if not os.environ.get("TMUX"):
+        pytest.skip("not inside tmux; the probe needs a pane")
+    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-statusline-"))
+    marker = f"TURN_{uuid.uuid4().hex[:8]}"
+    pane = open_codex_window(work_dir, STATUSLINE_OVERRIDES)
+    try:
+        time.sleep(CODEX_STARTUP_SECONDS)
+        before = wait_for_weekly_item(pane, FOOTER_TIMEOUT_SECONDS)
+        assert before is not None, (
+            "no `weekly: <N>%` item in the footer within "
+            f"{FOOTER_TIMEOUT_SECONDS}s:\n{read_pane(pane)[-2000:]}")
+        prompt = ("Print the word TURN and the text "
+                  f"{marker.split('_')[1]} joined by an underscore, "
+                  "with no spaces.")
+        subprocess.run(["tmux", "send-keys", "-t", pane, "-l",
+                        prompt], check=True)
+        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"],
+                       check=True)
+        assert wait_for_pane_text(
+            pane, marker, TUI_ANSWER_TIMEOUT_SECONDS) is not None, (
+            f"the turn never answered:\n{read_pane(pane)[-2000:]}")
+        after = wait_for_weekly_item(
+            pane, REFRESH_TIMEOUT_SECONDS, differs_from=before)
+        assert after is not None, (
+            "provider refresh not observed: the weekly item stayed "
+            f"`weekly: {before}` for {REFRESH_TIMEOUT_SECONDS}s "
+            "after one more turn")
+    finally:
+        subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
         shutil.rmtree(work_dir, ignore_errors=True)
