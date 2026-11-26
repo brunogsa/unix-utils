@@ -70,7 +70,7 @@ It prints `image refs: N; embedded media in docx: M` and exits non-zero when the
 
 The command above applies three bundled assets, so every doc looks the same without hand-tuning:
 
-- `assets/reference.docx` - pandoc reference doc copied from the "[Shaping] Acordo de Vendas" Google Doc.
+- `assets/reference.docx` - pandoc reference doc copied from a house-style Google Doc.
   - Poppins Light body, 1.12 line height, and 0.5in side and 0.75in top/bottom margins.
 
   - 6pt after a paragraph or a list, and no gap inside a list.
