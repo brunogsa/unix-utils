@@ -1062,6 +1062,16 @@ def test_should_deny_a_chain_that_stages_a_shebang_script_lacking_the_execute_bi
     assert f"chmod +x {script}" in result.stderr
 
 
+def test_should_deny_a_chain_that_stages_a_directory_holding_a_shebang_script_lacking_the_execute_bit(repo):
+    script = write_file(repo / "scripts/nested/get-sync-report.py", SHEBANG_SCRIPT, DATA_FILE_MODE)
+
+    result = run_hook(add_chain("scripts"), repo)
+
+    assert_blocked(result)
+    assert "scripts/nested/get-sync-report.py" in result.stderr
+    assert f"chmod +x {script}" in result.stderr
+
+
 @pytest.mark.parametrize(
     "text, mode",
     [

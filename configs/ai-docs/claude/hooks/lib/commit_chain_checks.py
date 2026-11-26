@@ -75,14 +75,29 @@ def is_non_executable_script(path):
         return False
 
 
+def list_files_git_add_stages(full_path):
+    """The file itself, or every file under a directory operand,
+    since git add stages them all. A symlinked directory is one
+    entry git records without following it; .git holds no
+    staged files."""
+    if not os.path.isdir(full_path) or os.path.islink(full_path):
+        return [full_path]
+    files = []
+    for root, directories, names in os.walk(full_path):
+        directories[:] = [name for name in directories if name != ".git"]
+        files.extend(os.path.join(root, name) for name in names)
+    return files
+
+
 def get_non_executable_script_rule(staged, base_dir):
     """A shebang script git would record as 100644 gives every
     caller of it permission denied."""
     for operand in staged:
         full_path = os.path.normpath(os.path.join(base_dir, operand))
-        if is_non_executable_script(full_path):
-            return (f"{operand} starts with a #! shebang but lacks the execute bit;"
-                    f" run chmod +x {full_path}, then re-run the chain")
+        for path in list_files_git_add_stages(full_path):
+            if is_non_executable_script(path):
+                return (f"{os.path.relpath(path, base_dir)} starts with a #! shebang but lacks"
+                        f" the execute bit; run chmod +x {path}, then re-run the chain")
     return None
 
 
