@@ -34,6 +34,10 @@ configs/ai-docs/claude/scripts/quality_metrics/node_tools/package-lock.json
 # Pyright does not expand ${env:HOME} inside pyrightconfig.json, so no
 # committed literal resolves on both macOS and Linux.
 pyrightconfig.json
+# The scripts/ config is nearer to its test files than the root one, so it
+# shadows the root's pytest path. It reaches pytest through this per-machine
+# symlink to the pipx pytest site-packages, which embeds the home path.
+configs/ai-docs/claude/scripts/.pytest-site-packages
 # These two hold only repo-relative extraPaths, so they resolve on both OSes.
 !configs/ai-docs/claude/scripts/pyrightconfig.json
 !configs/ai-docs/claude/skills/implement/scripts/pyrightconfig.json
