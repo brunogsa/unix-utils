@@ -449,3 +449,61 @@ def test_should_write_a_tasklist_entry_from_a_reworded_skill_step():
         assert f"probe_{nonce}" in written.read_text()
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
+
+
+# Lateral-session hand-off probe.
+
+LATERAL_SESSION = (Path(__file__).resolve().parent.parent / "skills"
+                   / "lateral-session" / "scripts"
+                   / "lateral-session.sh")
+
+
+def list_window_ids():
+    result = subprocess.run(
+        ["tmux", "list-windows", "-a", "-F", "#{window_id}"],
+        capture_output=True, text=True)
+    return set(result.stdout.split())
+
+
+@pytest.mark.parametrize("tool", ["codex", "claude"])
+def test_should_open_the_other_tool_with_the_handoff_prompt(tool):
+    """Weaker substitute: the prompt echo, not the tool's reply.
+
+    The receiving tool is never asked to act on the prompt. The
+    probe asserts a new window starts `tool` and the prompt's
+    nonce reaches its pane, which the tool echoes on start.
+    """
+    if shutil.which(tool) is None:
+        pytest.skip(f"{tool} binary is not on PATH")
+    if not os.environ.get("TMUX"):
+        pytest.skip("not inside tmux; lateral-session refuses")
+    work_dir = Path(tempfile.mkdtemp(prefix="probe-lateral-"))
+    nonce = uuid.uuid4().hex[:8]
+    prompt_file = work_dir / "prompt.md"
+    prompt_file.write_text(f"Reply with the single word HANDOFF_{nonce}")
+    before = list_window_ids()
+    window = None
+    try:
+        result = subprocess.run(
+            ["bash", str(LATERAL_SESSION), "--tool", tool,
+             str(work_dir), str(prompt_file)],
+            capture_output=True, text=True, timeout=60)
+        assert result.returncode == 0, result.stderr
+        new_windows = list_window_ids() - before
+        assert len(new_windows) == 1, f"new windows: {new_windows}"
+        window = new_windows.pop()
+        start = subprocess.run(
+            ["tmux", "display-message", "-p", "-t", window,
+             "#{pane_start_command}"],
+            capture_output=True, text=True).stdout
+        assert tool in start, f"window runs {start!r}, not {tool}"
+        content = wait_for_pane_text(
+            window, f"HANDOFF_{nonce}", EXEC_TIMEOUT_SECONDS)
+        assert content is not None, (
+            f"hand-off text never reached the pane:\n"
+            f"{read_pane(window)[-2000:]}")
+    finally:
+        if window:
+            subprocess.run(["tmux", "kill-window", "-t", window],
+                           check=False)
+        shutil.rmtree(work_dir, ignore_errors=True)
