@@ -36,6 +36,10 @@ SETTINGS_PATH = f"{OLD_FOLDER}/settings.json"
 SESSION_KEYS = ("model", "effortLevel", "advisorModel")
 
 
+class ProcessListingError(Exception):
+    """The process listing failed, so nothing was checked."""
+
+
 def run_git(*args, check=True):
     return subprocess.run(
         ["git", *args], cwd=REPO_ROOT, capture_output=True,
@@ -72,10 +76,19 @@ def find_dirty_paths():
 
 def read_process_table(ps_cmd):
     """Map pid to (ppid, command) from one process listing."""
-    listing = subprocess.run(
-        [*shlex.split(ps_cmd), "-A", "-o", "pid=,ppid=,command="],
-        capture_output=True, text=True,
-    )
+    command = [*shlex.split(ps_cmd), "-A", "-o", "pid=,ppid=,command="]
+    try:
+        listing = subprocess.run(command, capture_output=True, text=True)
+    except OSError as error:
+        raise ProcessListingError(
+            f"Could not run the process listing command "
+            f"'{ps_cmd}': {error}"
+        ) from error
+    if listing.returncode != 0:
+        raise ProcessListingError(
+            f"The process listing command '{ps_cmd}' exited "
+            f"{listing.returncode}: {listing.stderr.strip()}"
+        )
     table = {}
     for line in listing.stdout.splitlines():
         fields = line.split(None, 2)
@@ -171,7 +184,11 @@ def main(argv=None):
         print_clearing_commands(dirty_status)
         return 1
 
-    running = find_foreign_claude_processes(args.ps_cmd)
+    try:
+        running = find_foreign_claude_processes(args.ps_cmd)
+    except ProcessListingError as error:
+        print(f"{error}\nNothing was moved.", file=sys.stderr)
+        return 1
     if running:
         print(
             "A claude process is still running, so nothing was moved:\n"

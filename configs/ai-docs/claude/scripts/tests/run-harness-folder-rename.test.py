@@ -206,6 +206,45 @@ class TestRenameStopsOnRunningClaude:
         assert not (home / ".claude").exists()
 
 
+def _run_with_ps_cmd(repo, tmp_path, ps_cmd):
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    return subprocess.run(
+        [sys.executable, str(repo / SCRIPT_RELATIVE),
+         "--install-cmd", str(_make_stub(tmp_path)),
+         "--ps-cmd", ps_cmd],
+        cwd=repo, capture_output=True, text=True,
+        env={**os.environ, **GIT_ENV, "HOME": str(home)},
+    )
+
+
+class TestRenameStopsWhenProcessListingFails:
+    def test_should_stop_when_the_process_listing_command_exits_non_zero(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        failing = tmp_path / "failing-ps.sh"
+        failing.write_text("#!/bin/sh\nexit 3\n", encoding="utf-8")
+        failing.chmod(0o755)
+
+        result = _run_with_ps_cmd(repo, tmp_path, str(failing))
+
+        assert result.returncode == 1
+        assert str(failing) in result.stderr
+        assert (repo / OLD_FOLDER / "CLAUDE.md").is_file()
+        assert not (repo / NEW_FOLDER).exists()
+
+    def test_should_stop_when_the_process_listing_command_does_not_exist(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        missing = str(tmp_path / "no-such-ps")
+
+        result = _run_with_ps_cmd(repo, tmp_path, missing)
+
+        assert result.returncode == 1
+        assert missing in result.stderr
+        assert "Traceback" not in result.stderr
+        assert (repo / OLD_FOLDER / "CLAUDE.md").is_file()
+        assert not (repo / NEW_FOLDER).exists()
+
+
 class TestRenameRollsBackOnFailedInstall:
     def test_should_move_the_folder_back_when_the_stub_install_command_exits_1(self, tmp_path):
         repo = _make_repo(tmp_path)
