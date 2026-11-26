@@ -15,9 +15,33 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "run-legacy-cli-cleanup.py"
 
-# Appends its arguments to a log file next to itself.
+INSTALLED_PACKAGES = ["@google/gemini-cli", "opencode-ai"]
+
+# Keeps the installed packages in a state file next to itself.
+# `ls` prints them as npm's JSON; `uninstall` logs the call and
+# drops the named packages from the state.
 FAKE_NPM = """#!/bin/sh
-echo "$@" >> "$(dirname "$0")/npm-calls.log"
+dir="$(dirname "$0")"
+state="$dir/npm-installed.txt"
+case "$1" in
+ls)
+  printf '{"dependencies":{'
+  sep=""
+  while read -r pkg; do
+    printf '%s"%s":{}' "$sep" "$pkg"
+    sep=","
+  done < "$state"
+  printf '}}\\n'
+  ;;
+uninstall)
+  echo "$@" >> "$dir/npm-calls.log"
+  shift 2
+  for pkg in "$@"; do
+    grep -vx -- "$pkg" "$state" > "$state.new"
+    mv "$state.new" "$state"
+  done
+  ;;
+esac
 """
 
 
@@ -34,6 +58,9 @@ class LegacyCliCleanupTest(unittest.TestCase):
         self.fake_npm.write_text(FAKE_NPM, encoding="utf-8")
         self.fake_npm.chmod(0o755)
         self.npm_log = root / "npm-calls.log"
+        (root / "npm-installed.txt").write_text(
+            "\n".join(INSTALLED_PACKAGES) + "\n", encoding="utf-8"
+        )
 
     def link(self, relative):
         path = self.home / relative
@@ -96,6 +123,26 @@ class LegacyCliCleanupTest(unittest.TestCase):
         ]
         self.assertEqual(len(manual_steps), 1, result.stdout)
         self.assertIn(str(gemini_md), manual_steps[0])
+
+    def test_changes_nothing_on_a_second_run(self):
+        self.link(".opencode/skills")
+        self.link(".gemini/GEMINI.md")
+        self.link(".gemini/skills")
+        self.assertEqual(self.run_script().returncode, 0)
+        tree_after_first = sorted(
+            str(path) for path in self.home.rglob("*")
+        )
+        npm_calls_after_first = self.npm_log.read_text(encoding="utf-8")
+        second = self.run_script()
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(
+            sorted(str(path) for path in self.home.rglob("*")),
+            tree_after_first,
+        )
+        self.assertEqual(
+            self.npm_log.read_text(encoding="utf-8"),
+            npm_calls_after_first,
+        )
 
 
 if __name__ == "__main__":

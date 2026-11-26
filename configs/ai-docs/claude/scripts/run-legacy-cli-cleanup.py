@@ -10,6 +10,7 @@
 #   path that is not a symlink.
 # exit: 0 cleaned, 1 npm uninstall failed, 2 usage error.
 import argparse
+import json
 import shlex
 import subprocess
 import sys
@@ -33,13 +34,32 @@ def remove_link_or_report(path):
         print(f"manual step: {path} is not a symlink, remove it by hand")
 
 
+def list_installed_npm_globals(npm_cmd):
+    # `npm ls` exits 1 when it reports problems, so read the
+    # JSON on stdout and ignore the exit code.
+    command = [*shlex.split(npm_cmd), "ls", "-g", "--depth=0", "--json"]
+    result = subprocess.run(command, capture_output=True, text=True)
+    try:
+        return set(json.loads(result.stdout).get("dependencies", {}))
+    except json.JSONDecodeError:
+        print(f"cannot read npm ls output: {result.stdout!r}",
+              file=sys.stderr)
+        return None
+
+
 def uninstall_npm_globals(npm_cmd):
-    command = [*shlex.split(npm_cmd), "uninstall", "-g", *NPM_PACKAGES]
+    installed = list_installed_npm_globals(npm_cmd)
+    if installed is None:
+        return False
+    packages = [pkg for pkg in NPM_PACKAGES if pkg in installed]
+    if not packages:
+        return True
+    command = [*shlex.split(npm_cmd), "uninstall", "-g", *packages]
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode != 0:
         print(result.stderr, file=sys.stderr, end="")
         return False
-    print(f"uninstalled npm globals {' '.join(NPM_PACKAGES)}")
+    print(f"uninstalled npm globals {' '.join(packages)}")
     return True
 
 
