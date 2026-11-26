@@ -1,8 +1,8 @@
 """Tell which tool called a guard hook and answer in its format.
 
 A guard reads its stdin once through read_hook_call, then
-answers through the returned call, so it never branches on the
-vendor itself.
+answers through the returned call; a guard whose answer text
+differs per tool reads call.vendor or vendor_of().
 """
 
 import json
