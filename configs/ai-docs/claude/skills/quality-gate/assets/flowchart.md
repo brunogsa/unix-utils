@@ -110,12 +110,12 @@ def quality_gate(arg):
                calls=3)
     # 11c · check the --risk-tier-file file; use its tier on a match, otherwise re-rate
     #       with review-risk and store it with write; a failed re-rating counts as High.
-    #       The tier sets N, the legs' run count (--runs overrides), and leg 12k's evidence depth.
+    #       The tier sets N, the run count of the legs that repeat - 12a, 12b, 12k - (--runs overrides), and leg 12k's evidence depth.
     tier = tier_from_file(risk_tier_file, reviewed_sha, concern) or rate_and_store(branch_diff, default="High")
     # Independent report-only passes, no ordering between them. Each leg IS
     # the fresh-context reviewer, so none of them spawns a nested one.
     legs = dispatch_parallel(background=True, legs=[
-        ("code-reviewer", "refactor",    "refactor/SKILL.md",    f"verdict_refactor_{branch}_{ts}.md"),      # 12a · leg dispatch
+        ("code-reviewer", "refactor",    "refactor/SKILL.md",    f"verdict_refactor_{branch}_{ts}.md"),      # 12a · leg dispatch, N runs after the 11c rating
         ("code-reviewer", "auto-review", "auto-review/SKILL.md", f"verdict_auto-review_{branch}_{ts}.md"),   # 12b · leg dispatch
         # 12c · scoped by --tasks (derived by get-plan-tasks-for-branch.py when omitted), passed --out-dir run_dir, dispatched ONLY when a plan resolved.
         ("test-reviewer", "test-sdd",    "test-sdd/SKILL.md",    f"{run_dir}/verdict_test-sdd_{branch}_{ts}.md"),
@@ -132,7 +132,7 @@ def quality_gate(arg):
         ("main",          "change-coupling", "code-review-pipeline/scripts/find-change-coupling.py", "stdout"),
         # 12j · applied like the other legs, except [Pre-Existing] findings.
         ("code-reviewer", "agents-md-compliance", "code-review-pipeline/references/agents-md-compliance-leg.md", f"{run_dir}/agents-md-compliance_{ts}.md"),
-        # 12k · report-only; waits for the 11c rating; also writes the evidence section main copies into the CWD.
+        # 12k · report-only; N runs after the 11c rating; each writes an evidence section, main copies them into the CWD once after all return.
         ("code-reviewer", "verification-evidence", "code-review-pipeline/references/verification-evidence-leg.md", f"{run_dir}/verification-evidence_{ts}.md + evidence-section_{ts}.md"),
     ] if in_git else [metrics_leg_only])
     # 12f · hook: check-reviewer-writes. Each leg is told /tmp is writable.
@@ -291,17 +291,17 @@ flowchart TD
   n11{"11. Count is 0?"}
   n11a["11a. Do not dispatch the scout leg; the report reads<br/>scout leg: not run (no pending scout), or (no task directory for session id)"]
   n11b{"11b. check-machine-headroom.py exits 0 (GO)?<br/>Run it with --wait (backoff), up to 3 calls (30 minutes),<br/>then count the held leg or run as one failed run"}:::gate
-  n11c["11c. Check the --risk-tier-file file: use its tier on a match,<br/>otherwise re-rate with review-risk and store it with write;<br/>a failed re-rating counts as High.<br/>The tier sets N, the run count of the defect-hunting legs (--runs overrides it),<br/>and the evidence depth of 12k"]:::skill
+  n11c["11c. Check the --risk-tier-file file: use its tier on a match,<br/>otherwise re-rate with review-risk and store it with write;<br/>a failed re-rating counts as High.<br/>The tier sets N, the run count of the legs that repeat: 12a, 12b, 12k (--runs overrides it),<br/>and the evidence depth of 12k. stamp.md gets Tier and Runs lines"]:::skill
   subgraph legs["12. Step 3 · Dispatch every leg in the SAME turn - independent report-only passes. Each leg IS the fresh-context reviewer, so none spawns a nested one."]
     direction TB
-    n12a["12a. code-reviewer · reads refactor/SKILL.md (no --metrics)<br/>(agent-pinned, background, ∥)<br/>→ verdict_refactor_&lt;ts&gt;.md"]:::dispatch
+    n12a["12a. code-reviewer · reads refactor/SKILL.md (no --metrics)<br/>N runs after 11c (agent-pinned, background, ∥)<br/>→ verdict_refactor_&lt;ts&gt;.md"]:::dispatch
     n12b["12b. code-reviewer · reads auto-review/SKILL.md (no --metrics)<br/>(agent-pinned, background, ∥)<br/>→ verdict_auto-review_&lt;ts&gt;.md"]:::dispatch
     n12c["12c. test-reviewer · reads test-sdd/SKILL.md, scoped by --tasks<br/>(omitted: main derives it; non-zero exit = no leg, FAIL), --out-dir RUN_DIR<br/>(agent-pinned, background, ∥) → RUN_DIR/verdict_test-sdd_&lt;ts&gt;.md<br/>ONLY when a plan resolved"]:::dispatch
     n12d["12d. code-reviewer · follows references/scout-leg.md<br/>(agent-pinned, background, ∥): classifies each pending scout in-goal or off-goal,<br/>report-only → RUN_DIR/scout-leg_&lt;ts&gt;.md + scout-classification.md<br/>ONLY when the export count is above 0"]:::dispatch
     n12e["12e. Main runs the metrics-review skill (no-git or not, plan or no plan),<br/>which dispatches the read-only metrics-tool-inspector (Explore) only when the<br/>tool map has no entry for this repo, then a code-reviewer following<br/>metrics-lens.md with RUN_DIR, BASE_REF, HEAD (background, ∥)<br/>→ RUN_DIR/verdict_metrics_&lt;ts&gt;.md + metrics-judge_&lt;ts&gt;.md.<br/>Main runs check-metrics-judge-coverage.py; non-zero after one re-dispatch fails the leg"]:::dispatch
     n12i["12i. Main runs find-change-coupling.py (change-coupling leg, no agent, ∥)<br/>→ stdout; report-only"]:::dispatch
     n12j["12j. code-reviewer · follows agents-md-compliance-leg.md<br/>(agent-pinned, background, ∥) → RUN_DIR/agents-md-compliance_&lt;ts&gt;.md;<br/>applied like the other legs, except Pre-Existing findings"]:::dispatch
-    n12k["12k. code-reviewer · follows verification-evidence-leg.md, waits for the 11c rating<br/>(agent-pinned, background, ∥) → RUN_DIR/verification-evidence_&lt;ts&gt;.md<br/>+ evidence-section_&lt;ts&gt;.md; report-only"]:::dispatch
+    n12k["12k. code-reviewer · follows verification-evidence-leg.md, N runs after the 11c rating<br/>(agent-pinned, background, ∥) → RUN_DIR/verification-evidence_&lt;ts&gt;.md<br/>+ evidence-section_&lt;ts&gt;.md; report-only"]:::dispatch
   end
   n12f["12f. Hook: check-reviewer-writes.<br/>Each leg is told /tmp is writable"]:::hook
   n12g{"12g. Does a leg report a tooling ask?<br/>MAIN fixes the tool, never the subagent"}
@@ -412,7 +412,7 @@ flowchart TD
   n11 -->|"yes"| n11a
   n11 -->|"no"| n11b
   n11a --> n11b
-  n11b --> n12a
+  n11c --> n12a
   n11b --> n11c
   n11c --> n12b
   n11c --> n12k

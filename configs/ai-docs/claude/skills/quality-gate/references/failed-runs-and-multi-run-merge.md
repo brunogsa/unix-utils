@@ -10,26 +10,28 @@ Read this in §4 when a leg run fails or never returns, and in §4.1 when N is a
 
   - When the retry finishes, its file joins the leg's other runs, and §4.1 merges all N.
 
-- A defect-hunting leg whose retry fails too merges its finished runs, and `found by <m> of <N> runs` counts only those.
+- A leg that repeats N times (defect-hunting, `refactor`, verification evidence) whose retry fails too merges its finished runs, and `found by <m> of <N> runs` counts only those.
   - Write the failed leg, its run number and why it failed into `<RUN_DIR>/leg-failures.md`, one line each.
     - Why: the human must see which run was lost, since its findings are missing from the count.
 
-  - Every other defect-hunting leg still merges over all N runs.
+  - Every other leg that repeats still merges over all N runs.
 
 - A leg with no finished run, its retry included, is an Important finding in the verdict naming the leg and saying its checks were not reviewed.
-  - This is also the case at N=1 for a defect-hunting leg whose one run and retry both fail.
+  - This is also the case at N=1 for a leg that repeats whose one run and retry both fail.
     - Why: the leg's checks never ran, and a verdict without that finding would read as if they passed.
 
   - Every other leg's findings still count, and the review does not fail while any leg finished.
 
 ## Merge rules for several runs
 
-When N is above 1, each run's `auto-review` file is a source, and the merge agent also gets this rule:
-- It matches defect-hunting findings across runs by defect, never by line or wording, so one bug reported at two lines is one finding and two defects at one line stay two.
+When N is above 1, each run's `auto-review`, `refactor` and verification-evidence file is a source, and the merge agent also gets this rule:
+- It matches findings of a leg that repeats across runs by defect, never by line or wording.
+  - One bug reported at two lines is one finding, and two defects at one line stay two.
 
 - It records on each such finding `found by <m> of <N> runs`, where m is how many runs found it, in the verdict and the inline comments.
+  - A `refactor` finding only run 2 reports reads `found by 1 of 2 runs`.
 
-- It shows no count for a finding from a leg that runs once, such as `metrics`, and none when N is 1.
+- It shows no count for a finding from a leg that runs once (`test-sdd`, `scout`, `metrics`, `agents-md-compliance`), and none when N is 1.
 
 Give the merge agent each leg §4 found with no finished run too: it writes one Important finding for each, naming the leg and saying its checks were not reviewed, tagged with that leg's tag.
 - Why: the merge agent alone writes numbered findings, and the tag check below needs each one tagged.

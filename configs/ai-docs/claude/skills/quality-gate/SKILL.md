@@ -55,7 +55,7 @@ See [`references/more-examples.md`](references/more-examples.md) for example inv
 
 ## Run count by tier
 
-Read the tier from the risk-tier file (re-rate with `review-risk` only when `check` fails) and set the defect-hunting legs' run count N from the tier, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Risk tier" and its "Run count by tier" table; read it before §3.
+Read the tier from the risk-tier file (re-rate with `review-risk` only when `check` fails) and set the run count N of the legs that repeat (defect-hunting, `refactor`, verification evidence) from the tier, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Risk tier" and its "Run count by tier" table; read it before §3.
 
 ## 1. Ask about auto-solve - first, before anything else
 
@@ -96,6 +96,7 @@ Before starting each leg, retry or checker run, wait for a GO from `~/.claude/sc
 Spawn each leg as its own agent, all in the **same turn**, all in the background.
 
 - `agent(subAgent=code-reviewer, title=Refactor-lens review)` - invokes and executes the `refactor` skill with `<BASE_REF>` as its `--base-ref`.
+  - Spawn it N times per "Run count by tier", each run its own agent, after the rating.
 
 - `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the intent sources' text, and `<SESSION_ID>` pushed in.
   - Spawn it N times per "Run count by tier", each run its own agent.

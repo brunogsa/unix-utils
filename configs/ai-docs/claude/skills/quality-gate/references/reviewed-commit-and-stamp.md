@@ -16,6 +16,8 @@ Write `<RUN_DIR>/stamp.md` first, as the one line `Reviewed commit: <REVIEWED>` 
 
 - Why: a finding read next to a later head must show which commit it judged.
 
+Below the reviewed-commit line sit `Tier: <tier>` and `Runs: <N>`, per `run-count-and-flags.md` "Risk tier"; a reader of the stamp takes the commit from the `Reviewed commit:` line alone and ignores the other lines.
+
 Read the PR description's stamp before the legs start, when an open PR exists (`gh pr view --json body`), and add the line `Unreviewed before this run: <short SHA> <subject>` to `stamp.md` for each commit `git log --format='%h %s' <description stamp>..<REVIEWED>` prints. Accept the stamp only when it is exactly 40 lowercase hex characters; any other value counts as a missing stamp.
 - A full review re-reviews those commits, such as a crashed run's fix commits, and a re-review's new diff holds them.
 

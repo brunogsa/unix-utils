@@ -32,12 +32,18 @@ Before starting each leg, retry or checker run, run `~/.claude/scripts/check-mac
   - Its findings are judged and applied like the other legs' findings.
 
 - `agent(subAgent=code-reviewer, title=Verification-evidence check)` - follows [`verification-evidence-leg.md`](../../code-review-pipeline/references/verification-evidence-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the branch name and the risk tier pushed in.
+  - Spawn it N times per "Run count by tier", each run its own agent, after the rating.
+
+  - Each run writes its own `verification-evidence_<ts>.md` and `evidence-section_<ts>.md`.
+
   - Its findings are report-only, since a missing run or a red checker is not a code fix.
 
   - The leg writes its evidence section to `<RUN_DIR>/evidence-section_<ts>.md`, because the `code-reviewer` agent cannot write the CWD.
-    - Main then writes that section into the CWD `evidence_<branch-slug>.md`, where `<branch-slug>` is the branch name with each `/` turned into `-`.
+    - Main waits for all N runs to return, then writes their sections into the CWD `evidence_<branch-slug>.md`, where `<branch-slug>` is the branch name with each `/` turned into `-`.
 
-    - Main writes only the leg's own section, naming the commit the leg ran at, replacing it on each run and keeping every other section, such as manual scenarios.
+    - Main writes the runs' sections once, as one write, never one write per run.
+
+    - Main writes only the leg's own sections, naming the commit the leg ran at, replacing them on each review and keeping every other section, such as manual scenarios.
 
     - A run with `--report-only` that a `/pr-review` caller started writes no evidence file: the evidence stays in the verdict.
 
