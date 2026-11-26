@@ -80,3 +80,9 @@ def test_should_return_every_ccstatusline_widget_with_weekly_usage_first():
 
     assert labels == WIDGET_LABELS
     assert widgets["weekly"] == "42%"
+
+
+def test_should_show_tier_as_n_a_even_when_the_account_reports_a_plan():
+    _, widgets = read_statusline_widgets(STATE)
+
+    assert widgets["tier"] == "n/a"
