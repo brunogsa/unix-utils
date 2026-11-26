@@ -108,9 +108,10 @@ def quality_gate(arg):
     #       then count one failed run.
     wait_until(lambda: sh_rc("~/.claude/scripts/check-machine-headroom.py --wait")[0] == 0,
                calls=3)
-    # 11c · review-risk rates the branch diff (tier Low/Medium/High);
-    #       the tier sets N, the legs' run count (--runs overrides), and leg 12k's evidence depth.
-    tier = review_risk(branch_diff)
+    # 11c · check the --risk-tier-file file; use its tier on a match, otherwise re-rate
+    #       with review-risk and store it with write; a failed re-rating counts as High.
+    #       The tier sets N, the legs' run count (--runs overrides), and leg 12k's evidence depth.
+    tier = tier_from_file(risk_tier_file, reviewed_sha, concern) or rate_and_store(branch_diff, default="High")
     # Independent report-only passes, no ordering between them. Each leg IS
     # the fresh-context reviewer, so none of them spawns a nested one.
     legs = dispatch_parallel(background=True, legs=[
@@ -290,7 +291,7 @@ flowchart TD
   n11{"11. Count is 0?"}
   n11a["11a. Do not dispatch the scout leg; the report reads<br/>scout leg: not run (no pending scout), or (no task directory for session id)"]
   n11b{"11b. check-machine-headroom.py exits 0 (GO)?<br/>Run it with --wait (backoff), up to 3 calls (30 minutes),<br/>then count the held leg or run as one failed run"}:::gate
-  n11c["11c. review-risk rates the branch diff: Tier Low, Medium or High, written to stamp.md.<br/>The tier sets N, the run count of the defect-hunting legs (--runs overrides it),<br/>and the evidence depth of 12k"]:::skill
+  n11c["11c. Check the --risk-tier-file file: use its tier on a match,<br/>otherwise re-rate with review-risk and store it with write;<br/>a failed re-rating counts as High.<br/>The tier sets N, the run count of the defect-hunting legs (--runs overrides it),<br/>and the evidence depth of 12k"]:::skill
   subgraph legs["12. Step 3 · Dispatch every leg in the SAME turn - independent report-only passes. Each leg IS the fresh-context reviewer, so none spawns a nested one."]
     direction TB
     n12a["12a. code-reviewer · reads refactor/SKILL.md (no --metrics)<br/>(agent-pinned, background, ∥)<br/>→ verdict_refactor_&lt;ts&gt;.md"]:::dispatch
