@@ -1,0 +1,71 @@
+"""Blackbox tests for the session-start-nested-vendor.py hook.
+
+Each test runs the real hook as a subprocess with a SessionStart
+JSON payload on stdin and a child env scrubbed of agent markers,
+so results do not depend on which tool runs the suite.
+
+Usage:
+  ./run-tests.py configs/ai-docs/claude/hooks/tests/\
+session-start-nested-vendor.test.py
+"""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HOOK = Path(__file__).resolve().parent.parent / "session-start-nested-vendor.py"
+
+
+def scrubbed_env(**markers):
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith(("CODEX_", "CLAUDE"))
+    }
+    env.update(markers)
+    return env
+
+
+def run_hook(payload, **markers):
+    return subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=json.dumps(payload),
+        env=scrubbed_env(**markers),
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_asks_the_model_to_record_the_vendor_in_the_session_file_when_both_markers_are_set(
+    tmp_path,
+):
+    result = run_hook(
+        {"session_id": "sess-42", "hook_event_name": "SessionStart"},
+        CODEX_THREAD_ID="t-1",
+        CLAUDE_CODE_ENTRYPOINT="cli",
+        AGENT_CLI_NESTED_DIR=str(tmp_path),
+    )
+
+    assert result.returncode == 0
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert output["hookEventName"] == "SessionStart"
+    context = output["additionalContext"]
+    assert "ask the user which tool" in context.lower()
+    assert str(tmp_path / "sess-42" / "vendor.json") in context
+    assert '{"vendor"' in context
+
+
+@pytest.mark.parametrize(
+    "markers",
+    [{"CODEX_THREAD_ID": "t-1"}, {"CLAUDE_CODE_ENTRYPOINT": "cli"}, {}],
+    ids=["only a Codex marker", "only the Claude Code marker", "no marker"],
+)
+def test_stays_silent_unless_both_markers_are_set(markers):
+    result = run_hook({"session_id": "sess-42"}, **markers)
+
+    assert result.returncode == 0
+    assert result.stdout == ""
