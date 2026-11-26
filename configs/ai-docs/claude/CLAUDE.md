@@ -300,6 +300,9 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] When that append fails, print the full `[Harness]` entry in the reply under a loud warning.
   - [Why] The user can then paste the entry later, so a failed write never loses the gap.
 
+- [Instruction] In a Codex session, consult the `custom-advisor` subagent before committing to an approach, when stuck, and before declaring a task done.
+  - [Why] Codex has no `advisor` tool, so the Claude advisor rules map to this subagent, which runs the configured model at the session's effort.
+
 ### Skills & standards loading
 
 - [Instruction] Load every `*-standards` skill whose trigger fires (`agent/code/doc/test/commit/debug/skill-standards`) - one change can fire several; when in doubt, load it.
