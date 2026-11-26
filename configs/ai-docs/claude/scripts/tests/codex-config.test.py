@@ -49,6 +49,18 @@ def collect_strings(node):
             yield from collect_strings(item)
 
 
+def collect_commands(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "command" and isinstance(value, str):
+                yield value
+            else:
+                yield from collect_commands(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from collect_commands(item)
+
+
 def test_should_hold_no_absolute_path_into_a_work_repo():
     forbidden = ["/Users/", "/home/", "configs/ai-docs/"]
 
@@ -56,6 +68,18 @@ def test_should_hold_no_absolute_path_into_a_work_repo():
         text
         for text in collect_strings(load_config())
         if any(token in text for token in forbidden)
+    ]
+
+    assert offenders == []
+
+
+def test_should_hold_no_relative_path_in_an_mcp_or_hook_command():
+    # Codex resolves a relative path against /etc/codex,
+    # so a relative command never finds its script.
+    offenders = [
+        command
+        for command in collect_commands(load_config())
+        if "/" in command and not command.startswith(("/", "$HOME/"))
     ]
 
     assert offenders == []
