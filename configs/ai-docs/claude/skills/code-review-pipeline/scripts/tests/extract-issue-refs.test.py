@@ -223,6 +223,14 @@ class TestSharedIntentFetchRefExtraction:
         assert result.stdout.splitlines() == ["unknown ABC-12"]
         assert _call_count(tmp_path, "jira-listed.log") == 0
 
+    def test_stops_with_exit_three_naming_the_jira_project_list_when_the_listing_is_not_json(self, tmp_path):
+        env = _make_key_listings(tmp_path, [], [])
+        jira_lib = tmp_path / "home/.claude/skills/jira-cli/scripts/jira.sh"
+        jira_lib.write_text("jira-api-request() {\n  echo 'not json'\n}\n", encoding="utf-8")
+        result = _run_known_only("Mentions SHA-256", env)
+        assert result.returncode == 3
+        assert "jira project list" in result.stderr
+
     def test_stops_with_exit_three_naming_jira_url_when_it_is_unset_and_linear_lists_no_sha_team(self, tmp_path):
         env = _make_key_listings(tmp_path, ["ABC"], ["SHA"])
         env.pop("JIRA_URL")
