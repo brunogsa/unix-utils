@@ -346,3 +346,36 @@ def test_should_exit_non_zero_naming_the_check_when_mcp_config_fails(
     assert "server notes needs a command" in result.stderr
 
 
+def test_should_pass_when_only_checks_unrelated_to_config_warn_and_the_overall_status_is_warning(
+    home, repo, etc, codex_reply, run_install
+):
+    reply = doctor_reply(
+        doctor_check("config.load", "ok"),
+        doctor_check("mcp.config", "ok"),
+        doctor_check("security.endpoint", "warning", "endpoint is plain http"),
+        doctor_check("state.rollout_db_parity", "warning", "rollout db is behind"),
+        overall="warning",
+    )
+    codex_reply(reply, exit_code=0)
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_should_pass_when_an_unrelated_check_fails_and_both_config_checks_are_ok(
+    home, repo, etc, codex_reply, run_install
+):
+    reply = doctor_reply(
+        doctor_check("config.load", "ok"),
+        doctor_check("mcp.config", "ok"),
+        doctor_check("auth.credentials", "fail", "no login stored"),
+        overall="fail",
+    )
+    codex_reply(reply, exit_code=1)
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+
+
