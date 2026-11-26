@@ -408,7 +408,8 @@ def test_should_name_an_unreadable_parent_config_and_still_name_the_override_in_
 def test_should_exit_zero_and_skip_the_override_check_when_the_payload_has_no_usable_cwd(
     tmp_path,
 ):
-    for cwd in (None, 7, "", str(tmp_path / "missing")):
+    missing = make_repo(tmp_path, 'approval_policy = "never"\n') / "missing"
+    for cwd in (None, 7, "", str(missing)):
         payload = {**start_payload(), "cwd": cwd}
 
         result = run_hook(tmp_path, payload, models=[listed(ASTRA)])
