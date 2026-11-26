@@ -48,17 +48,13 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
 - Run `git -C <work dir>/repo fetch --unshallow origin "+refs/heads/<baseRefName>:refs/remotes/origin/<baseRefName>"`, with `<baseRefName>` from `pr.json`, before starting `/quality-gate`.
   - Why: the shallow clone is single-branch, so a PR against a non-default branch has no base ref, and depth 50 can hide the merge base of an older branch.
 
-- Rate the PR's risk with the `review-risk` skill before starting `/quality-gate` or the guide.
-  - Rate the diff of the PR's head against `origin/<baseRefName>`.
+- Rate the PR's risk with the `review-risk` skill before starting `/quality-gate` or the guide, over the diff of the head against `origin/<baseRefName>`.
+  - Store it with `write` in `<work dir>/repo/risk-tier_pr-<pr number>.md`, with the full head SHA from `pr.json`, and name a failed rating and its error in the run report.
 
-  - Store it with `write` in `<work dir>/repo/risk-tier_pr-<pr number>.md`, with the full head SHA from `pr.json`.
-
-  - Treat a missing, failed or out-of-range rating as High, store that High, and name the failed rating and its error in the run report.
-
-  - Why: both consumers read the one stored rating, so neither rates again and they cannot disagree.
+  - Why: both consumers read the one stored rating, so neither rates again.
 
 - Run `/quality-gate --report-only` with the clone as CWD, `--base-ref` set to `origin/<baseRefName>`, `--intent-dir <work dir>/intent`, and `--risk-tier-file <work dir>/repo/risk-tier_pr-<pr number>.md`.
-  - Why: the intent fetch already ran, so a second ticket fetch by the engine would double the tracker calls, and its failure could disagree with the first.
+  - Why: the intent fetch already ran, so a second fetch by the engine would double the tracker calls.
 
   - The clone's code is unreviewed, so on a pr-review run no leg executes it: the verification-evidence leg reads only the PR's CI results, and the auto-review leg skips its repo-wide checks.
     - Why: the PR's author may be anyone, and running their lint config, package scripts or tests would run their code on the reviewer's machine with the reviewer's credentials in reach.
@@ -101,7 +97,7 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
   - Why: the verdict is the one record of what the run found, so the comments and the verdict never disagree.
 
 - Route each Scout, Side and Harness finding the engine reports by where its fix lands, then post the ones that stay on GitHub.
-  - Today the scout leg reports Scouts and the metrics leg reports Harness findings; no leg reports a Side yet, so the Side rule below waits for one.
+  - No leg reports a Side yet, so the Side rule below waits for one.
 
   - A Scout, a Side, or a Harness about the PR's own repo posts as a finding in the pending review, and the run commits nothing to the PR's branch.
 
@@ -128,7 +124,7 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
   - Why: `mkdir` is atomic on macOS and Linux alike, and without it two runs on one PR interleave their writes.
 
 - Inside the lock, fetch the PR's existing review comments and skip each finding whose comment is already there.
-  - Why: a second concurrent run, or a rerun after a dropped network, would otherwise post the same comment twice.
+  - Why: a concurrent run or a rerun would otherwise post the same comment twice.
 
 - When a prior review of this pipeline is still PENDING, add this run's comments to that pending review instead of creating a second one, and never delete it.
   - Why: GitHub keeps one pending review per author, so a second create fails and drops this batch, while a delete would drop the first one.
