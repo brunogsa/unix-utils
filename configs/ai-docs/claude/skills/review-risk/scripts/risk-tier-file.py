@@ -69,7 +69,7 @@ def _read_fields(path):
 def _run_check(args):
     fields = _read_fields(Path(args.file))
     file_concern = json.loads(fields["concern"])
-    if fields["sha"] != args.sha or file_concern != args.concern:
+    if fields["sha"] != args.sha or file_concern != _trim(args.concern):
         print("re-rate: the file does not match", file=sys.stderr)
         return 1
     print(fields["tier"])

@@ -81,3 +81,15 @@ def test_should_print_the_files_tier_and_exit_0_when_the_files_sha_and_trimmed_c
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "Medium"
+
+
+def test_should_match_concern_text_that_differs_from_the_files_only_in_leading_and_trailing_whitespace(tmp_path):
+    risk_file = tmp_path / "risk-tier.md"
+    _write(risk_file)
+
+    result = _run(
+        "check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", " touches invoice totals \n"
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "Medium"
