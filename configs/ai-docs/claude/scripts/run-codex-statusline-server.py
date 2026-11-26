@@ -26,6 +26,9 @@ DEFAULT_PROTOCOL_VERSION = "2025-06-18"
 STATUSLINE_TOOL_NAME = "statusline"
 STATUSLINE_URI = "ui://harness/statusline"
 
+# Codex's Row node requires props.gap, in terminal columns.
+ROW_GAP_COLUMNS = 2
+
 # Weekly usage leads, then the rest in ccstatusline's order.
 WIDGET_LABELS = [
     "weekly",
@@ -77,10 +80,10 @@ def read_widget(label, state):
 
 def build_widget_tree(state):
     children = [
-        {"type": "text", "text": f"{label}: {read_widget(label, state)}"}
+        {"type": "text", "children": [f"{label}: {read_widget(label, state)}"]}
         for label in WIDGET_LABELS
     ]
-    return {"type": "row", "children": children}
+    return {"type": "row", "props": {"gap": ROW_GAP_COLUMNS}, "children": children}
 
 
 def read_resource(params):

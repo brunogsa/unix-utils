@@ -61,20 +61,94 @@ def send_request(method, params):
     return json.loads(completed.stdout.splitlines()[0])
 
 
-def read_statusline_widgets(state):
+def read_statusline_tree(state):
     reply = send_request(
         "resources/read",
         {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: state}},
     )
     content = reply["result"]["contents"][0]
-    tree = json.loads(content["text"])
+    return json.loads(content["text"])
+
+
+# Mirrors Codex's UiNode decoder at tag rust-v0.171.0, in
+# codex-rs/tui/src/ui_tree.rs: node kinds with serde
+# deny_unknown_fields at :30-60, text props at :62-76, link and
+# row props at :85-91 and :108-128, row wrap at :131-137.
+#
+# The size caps are in ui_tree/decode.rs:17-48.
+#
+# A leaf string is a bare JSON string (ui_tree.rs:58-59,
+# untagged). Text keeps its string leaves in `children`, and has
+# no `text` field.
+MAX_GAP = (1 << 53) - 1
+MAX_TREE_BYTES = 64 * 1024
+MAX_NODES = 256
+MAX_DEPTH = 16
+MAX_TEXT_BYTES = 16 * 1024
+NODE_PROPS = {
+    "text": ({"color", "weight", "italic", "underline"}, False),
+    "link": ({"href", "title"}, True),
+    "row": ({"gap", "background", "wrap"}, True),
+    "bold": (set(), None),
+    "italic": (set(), None),
+    "underline": (set(), None),
+}
+
+
+def validate_ui_tree(tree, serialized):
+    assert len(serialized.encode()) <= MAX_TREE_BYTES
+    counts = {"nodes": 0, "text_bytes": 0}
+    if tree is not None:
+        validate_ui_node(tree, 0, counts)
+    assert counts["nodes"] <= MAX_NODES
+    assert counts["text_bytes"] <= MAX_TEXT_BYTES
+
+
+def validate_ui_node(node, depth, counts):
+    assert depth <= MAX_DEPTH
+    counts["nodes"] += 1
+    if isinstance(node, str):
+        counts["text_bytes"] += len(node.encode())
+        return
+    assert isinstance(node, dict), node
+    kind = node.get("type")
+    assert kind in NODE_PROPS, f"unknown node type {kind!r}"
+    allowed_props, props_required = NODE_PROPS[kind]
+    assert set(node) <= {"type", "props", "children"}, set(node)
+    assert isinstance(node.get("children"), list), "children is required"
+    props = node.get("props")
+    if props_required is None:
+        assert props is None, f"{kind} takes no props"
+    else:
+        assert not props_required or props is not None, f"{kind} needs props"
+        assert set(props or {}) <= allowed_props, set(props) - allowed_props
+    if kind == "row":
+        gap = props["gap"]
+        assert isinstance(gap, int) and not isinstance(gap, bool)
+        assert 0 <= gap <= MAX_GAP
+    for child in node["children"]:
+        if child is not None:
+            validate_ui_node(child, depth + 1, counts)
+
+
+def read_statusline_widgets(state):
+    tree = read_statusline_tree(state)
     widgets = {}
     ordered_labels = []
     for child in tree["children"]:
-        label, value = child["text"].split(": ", 1)
+        label, value = child["children"][0].split(": ", 1)
         widgets[label] = value
         ordered_labels.append(label)
     return ordered_labels, widgets
+
+
+def test_should_emit_only_node_shapes_codex_ui_node_decoder_accepts():
+    serialized = send_request(
+        "resources/read",
+        {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
+    )["result"]["contents"][0]["text"]
+
+    validate_ui_tree(json.loads(serialized), serialized)
 
 
 def test_should_return_every_ccstatusline_widget_with_weekly_usage_first():
