@@ -7,7 +7,8 @@ Read this when `--intent-dir`, `--runs` or `--risk-tier-file` is passed, when a 
 - `--intent-dir <dir>` - a directory of intent files an earlier fetch already wrote, such as `/pr-review`'s `<work dir>/intent`; `references/intent-sources.md` §1 reads its `.md` files and fetches nothing.
   - Why: a second fetch doubles tracker calls, and its failure could disagree with the first.
 
-- `--runs <n>` - how many times each leg that repeats N times runs (the defect-hunting legs, `refactor` and verification evidence), instead of the tier default in "Run count by tier".
+- `--runs <n>` - how many times each leg that repeats N times runs (the defect-hunting legs, `refactor` and verification evidence), instead of the default of 1 in "Run count by tier".
+  - Pass it only when the developer explicitly asks for more than one run; never raise N on your own because of the tier.
   - `<n>` is an integer from 1 to 3, never clamped.
     - Anything else (`-1`, `0`, `4`, `2.5`, `two`) exits non-zero with an error naming the allowed range 1-3.
 
@@ -34,7 +35,7 @@ The branch's risk tier comes from the `review-risk` skill, the one tier source; 
 
   - On any other exit, or with no flag, re-rate through `review-risk` over the whole branch diff and store it with `write`.
 
-  - Why: a stored tier of another commit or another concern text would set N from a rating nobody made for this run.
+  - Why: a stored tier of another commit or another concern text would set the evidence depth from a rating nobody made for this run.
 
 - When the re-rating fails or returns nothing for 30 minutes, count the tier as High and say why in the verdict.
 
@@ -62,15 +63,25 @@ The `review-risk` skill's "Concern text" section owns how concern text is trimme
 
 The defect-hunting legs are the eight lens legs (correctness and security among them) plus bug hunt, all run by the `auto-review` leg. They, the `refactor` leg and the verification-evidence leg run N times; `test-sdd`, `scout`, `metrics` and `agents-md-compliance` run once per review.
 
-The `--runs` flag sets N; without it the tier sets N and the depth below:
+N is 1 for every tier unless the developer explicitly asks for more runs with `--runs <n>`; the tier still sets the depth below:
+
+<!-- Cost cap, set 2026-11-26. The old per-tier N (Low 1, Medium 2, High 3) cost too much money.
+
+The multi-run support stays: `--runs`, parallel runs 2..N, and the `found by <m> of <N> runs` merge.
+
+To restore the per-tier default, put 2 and 3 back in the Medium and High rows. -->
 
 | Tier | N | Evidence the review requires | Files `code-review-guide` lists |
 |---|---|---|---|
 | Low | 1 | CI's badges count for the checkers CI runs; any other checker is pasted verbatim | none |
-| Medium | 2 | one real run of the changed path, pasted verbatim | at most 2 |
-| High | 3 | a prod-like E2E run of every scenario, external services mocked | at most 4 |
+| Medium | 1 | one real run of the changed path, pasted verbatim | at most 2 |
+| High | 1 | a prod-like E2E run of every scenario, external services mocked | at most 4 |
 
-- The defect-hunting legs, the `refactor` leg and the verification-evidence leg wait for the rating, since it sets N and the evidence depth. The legs that run once start without waiting.
+- Why N is 1: running each reviewer leg 2 or 3 times cost too much money.
+
+- The defect-hunting legs, the `refactor` leg and the verification-evidence leg wait for the rating, since it sets the evidence depth.
+
+- The legs that run once start without waiting.
 
 - Each run is its own fresh invocation of its leg, an agent of its own. The run count never reaches `code-review-pipeline`, `refactor` or the evidence leg's reference.
 

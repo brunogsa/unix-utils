@@ -7,7 +7,7 @@ description: "Rate a branch's risk tier (Low, Medium or High) from its whole dif
 
 Rate one branch's change as Low, Medium or High, and write the concern text line that goes with it. Every skill that shows or acts on a tier reads this one rating, so they never disagree.
 
-The scale is adapted from the Low / Medium / High table in https://claude.dev/blog/solving-code-review-at-anthropic/. That blog's tiers set how many humans approve; here a tier sets the default run count, how much the developer reads, and whether a prod-like end-to-end check is required.
+The scale is adapted from the Low / Medium / High table in https://claude.dev/blog/solving-code-review-at-anthropic/. That blog's tiers set how many humans approve; here a tier sets how much the developer reads, and whether a prod-like end-to-end check is required.
 
 ## The scale
 

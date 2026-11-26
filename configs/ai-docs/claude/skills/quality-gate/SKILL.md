@@ -55,7 +55,7 @@ See [`references/more-examples.md`](references/more-examples.md) for example inv
 
 ## Run count by tier
 
-Read the tier from the risk-tier file (re-rate with `review-risk` only when `check` fails) and set the run count N of the legs that repeat (defect-hunting, `refactor`, verification evidence) from the tier, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Risk tier" and its "Run count by tier" table; read it before §3.
+Read the tier from the risk-tier file (re-rate with `review-risk` only when `check` fails) and set the run count N of the legs that repeat (defect-hunting, `refactor`, verification evidence) to 1 at every tier unless the developer explicitly passes `--runs` (a cost cap; the multi-run support stays), per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Risk tier" and its "Run count by tier" table; read it before §3.
 
 ## 1. Ask about auto-solve - first, before anything else
 
