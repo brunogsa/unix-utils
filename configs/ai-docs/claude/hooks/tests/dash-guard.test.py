@@ -304,6 +304,12 @@ class CodexApplyPatchTestCase(DashGuardTestCase):
             f"*** Update File: {self.tmp / 'a.md'}\n@@\n-Ready {EM} old\n+Ready {EM} new"
         ))
 
+    def test_should_deny_an_apply_patch_with_an_unknown_marker_naming_it(self):
+        reason = self.assert_denied(codex_patch_call(
+            f"*** Rename File: {self.tmp / 'a.md'}\n*** Add File: {self.tmp / 'b.md'}\n+plain"
+        ))
+        self.assertIn("Rename File", reason)
+
     def test_should_deny_a_dash_added_under_a_header_with_leading_whitespace(self):
         self.assert_denied(codex_patch_call(
             f"  *** Add File: {self.tmp / 'new.md'}\n+pages 3{EN}5"

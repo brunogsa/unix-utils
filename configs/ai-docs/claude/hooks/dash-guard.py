@@ -220,8 +220,14 @@ def main():
         raw = sys.stdin.read()
         if not isinstance(json.loads(raw), dict):
             return
-        call = load_vendor_adapter().read_hook_call(io.StringIO(raw))
-        verdict = first_verdict(call.edit_calls())
+        adapter = load_vendor_adapter()
+        call = adapter.read_hook_call(io.StringIO(raw))
+        try:
+            verdict = first_verdict(call.edit_calls())
+        except adapter.UnknownPatchMarker as unknown_marker:
+            # fail closed: Codex may still apply the patch
+            deny(f"Patch not checked for dashes: {unknown_marker}")
+            return
     except Exception:
         # fail open: a hook bug must never block every write
         return

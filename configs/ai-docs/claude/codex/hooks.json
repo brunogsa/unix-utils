@@ -16,11 +16,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/dash-guard.py"
+            "command": "python3 ~/.claude/hooks/dash-guard.py || exit 2"
           },
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/subagent-notes-guard.py"
+            "command": "python3 ~/.claude/hooks/subagent-notes-guard.py || exit 2"
           }
         ]
       }

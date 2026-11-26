@@ -291,6 +291,12 @@ class CodexApplyPatchTest(SubagentNotesGuardTestCase):
             f"*** Delete File: {MAIN_SESSION_NOTES}\r", SUBAGENT_ID
         ))
 
+    def test_should_deny_a_subagent_patch_with_an_unknown_marker_naming_it(self):
+        reason = self.assert_denied(codex_patch_call(
+            "*** Rename File: /tmp/a.md\n*** Add File: /tmp/b.md\n+x", SUBAGENT_ID
+        ))
+        self.assertIn("Rename File", reason)
+
     def test_should_leave_a_subagent_patch_of_another_file_alone(self):
         self.assert_left_to_normal_flow(codex_patch_call(
             "*** Update File: /tmp/work/code-reviewer-notes.md\n@@\n-old\n+new", SUBAGENT_ID

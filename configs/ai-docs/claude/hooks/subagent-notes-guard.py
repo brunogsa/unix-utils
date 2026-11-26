@@ -67,6 +67,21 @@ def build_deny(file_path, agent_type):
     }
 
 
+def build_unreadable_patch_deny(unknown_marker):
+    reason = (
+        f"Patch not checked against the main session's notes.md: "
+        f"{unknown_marker}. Use only Add File, Update File, "
+        f"Delete File and Move to markers."
+    )
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
+    }
+
+
 def main():
     # Unparseable hook input fails open on purpose: it names
     # no caller and no path, and denying it would block every
@@ -90,7 +105,14 @@ def main():
     # Each call is checked in its Claude shape: an apply_patch
     # on Codex arrives as one Write or Edit per patched file.
     adapter = load_vendor_adapter()
-    for _, tool_input in adapter.read_hook_call(io.StringIO(raw)).edit_calls():
+    try:
+        calls = adapter.read_hook_call(io.StringIO(raw)).edit_calls()
+    except adapter.UnknownPatchMarker as unknown_marker:
+        # fail closed: Codex may still apply the patch
+        print(json.dumps(build_unreadable_patch_deny(unknown_marker)))
+        return
+
+    for _, tool_input in calls:
         file_path = notes_path_in(tool_input)
         if file_path:
             print(json.dumps(build_deny(file_path, payload.get("agent_type"))))

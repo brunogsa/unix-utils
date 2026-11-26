@@ -175,6 +175,27 @@ def test_matches_a_header_line_despite_surrounding_whitespace(header):
     assert _touched_paths(patch) == ["/w/x.md"]
 
 
+def test_rejects_a_patch_holding_a_marker_it_does_not_know_naming_that_marker():
+    patch = "*** Begin Patch\n*** Rename File: /w/a.md\n*** End Patch"
+
+    with pytest.raises(adapter.UnknownPatchMarker, match="Rename File"):
+        _codex_patch_call(patch).edit_calls()
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "*** End of File",
+        "*** Begin Patch",
+        "*** End Patch",
+    ],
+)
+def test_accepts_every_marker_the_apply_patch_grammar_defines(marker):
+    patch = f"*** Begin Patch\n*** Update File: /w/a.md\n@@\n-x\n+y\n{marker}\n*** End Patch"
+
+    assert _touched_paths(patch) == ["/w/a.md"]
+
+
 def test_passes_a_claude_call_through_as_its_own_tool_name_and_input():
     call = adapter.read_hook_call(io.StringIO(CLAUDE_STDIN))
 

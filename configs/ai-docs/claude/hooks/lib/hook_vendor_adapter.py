@@ -96,6 +96,16 @@ UPDATE_FILE_PREFIX = "*** Update File: "
 MOVE_TO_PREFIX = "*** Move to: "
 DELETE_FILE_PREFIX = "*** Delete File: "
 MARKER_PREFIX = "*** "
+END_OF_FILE_MARKER = "*** End of File"
+PATCH_BOUNDARY_MARKERS = ("*** Begin Patch", "*** End Patch")
+
+
+class UnknownPatchMarker(ValueError):
+    """A patch line starts with "*** " but is no known marker.
+
+    Codex may still apply what that line introduces, so a
+    guard that cannot read it must deny the patch.
+    """
 
 
 def parse_apply_patch(patch):
@@ -106,6 +116,8 @@ def parse_apply_patch(patch):
     - an updated file, an Edit
     - a moved file, an Edit for its source, one for its target
     - a deleted file, an Edit with empty text
+
+    Raises UnknownPatchMarker on a marker line it does not know.
     """
     sections = []
     section = None
@@ -123,8 +135,12 @@ def parse_apply_patch(patch):
         elif header.startswith(MOVE_TO_PREFIX):
             if section is not None:
                 section["paths"].append(header[len(MOVE_TO_PREFIX):])
-        elif header.startswith(MARKER_PREFIX):
+        elif header in PATCH_BOUNDARY_MARKERS:
             section = None
+        elif header == END_OF_FILE_MARKER:
+            pass
+        elif header.startswith(MARKER_PREFIX):
+            raise UnknownPatchMarker(f"unknown apply_patch marker: {header!r}")
         elif section is not None:
             _add_hunk_line(section, raw_line)
     return [_as_claude_call(section, path) for section in sections for path in section["paths"]]
