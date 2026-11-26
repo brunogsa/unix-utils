@@ -17,13 +17,15 @@ from pathlib import Path
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 LIST_END = ASSETS / "listend.lua"
 TABLE_CELL = ASSETS / "tablecell.lua"
+TABLE_BULLETS = ASSETS / "tablebullets.lua"
 
 
-def native(markdown, lua_filter):
-    """Pandoc's native AST for markdown, through one filter."""
+def native(markdown, lua_filter=None):
+    """Pandoc's native AST for markdown, through one filter
+    when one is given."""
+    filter_args = ["--lua-filter", str(lua_filter)] if lua_filter else []
     result = subprocess.run(
-        ["pandoc", "-f", "markdown", "-t", "native",
-         "--lua-filter", str(lua_filter)],
+        ["pandoc", "-f", "markdown", "-t", "native", *filter_args],
         input=markdown, capture_output=True, text=True, check=True)
     return result.stdout
 
@@ -57,6 +59,66 @@ class ListEndTest(unittest.TestCase):
         output = native("> - a\n> - b\n", LIST_END)
 
         self.assertNotIn("List End", output)
+
+
+class TableBulletsTest(unittest.TestCase):
+    """Each test compares the filtered table's AST with the AST
+    of the bullets written out by hand."""
+
+    UAT_HEADER = "| UAT | ERP | Prioridade |\n|---|---|---|\n"
+
+    def assertBecomesBullets(self, table, bullets):
+        self.assertEqual(native(table, TABLE_BULLETS), native(bullets))
+
+    def test_turns_each_row_into_a_bullet_with_one_header_named_sub_bullet_per_other_column(self):
+        self.assertBecomesBullets(
+            self.UAT_HEADER
+            + "| UAT-01 | SAS | Must |\n| UAT-02 | TOTVS | Should |\n",
+            "- UAT-01\n  - ERP: SAS\n  - Prioridade: Must\n"
+            "- UAT-02\n  - ERP: TOTVS\n  - Prioridade: Should\n")
+
+    def test_skips_the_sub_bullet_of_an_empty_cell(self):
+        self.assertBecomesBullets(
+            self.UAT_HEADER + "| UAT-01 |  | Must |\n",
+            "- UAT-01\n  - Prioridade: Must\n")
+
+    def test_a_row_whose_other_cells_are_all_empty_gets_no_sub_bullets(self):
+        self.assertBecomesBullets(
+            self.UAT_HEADER + "| UAT-03 |  |  |\n",
+            "- UAT-03\n")
+
+    def test_a_table_with_no_body_rows_leaves_only_its_caption(self):
+        self.assertBecomesBullets(
+            self.UAT_HEADER + "\n: Casos de aceite\n",
+            "Casos de aceite\n")
+
+    def test_a_headerless_table_sub_bullet_is_just_the_cell_content(self):
+        self.assertBecomesBullets(
+            "-------  ------\nUAT-01   SAS\n-------  ------\n",
+            "- UAT-01\n  - SAS\n")
+
+    def test_keeps_code_bold_and_links_inside_cells(self):
+        self.assertBecomesBullets(
+            "| UAT | ERP | Pedido |\n|---|---|---|\n"
+            "| **UAT-01** | `SAS` | [Pedido 4512](https://example.com/pedidos/4512) |\n",
+            "- **UAT-01**\n  - ERP: `SAS`\n"
+            "  - Pedido: [Pedido 4512](https://example.com/pedidos/4512)\n")
+
+    def test_turns_the_caption_into_a_paragraph_before_the_list(self):
+        self.assertBecomesBullets(
+            self.UAT_HEADER + "| UAT-01 | SAS | Must |\n\n: Casos de aceite\n",
+            "Casos de aceite\n\n- UAT-01\n  - ERP: SAS\n  - Prioridade: Must\n")
+
+    def test_keeps_every_paragraph_of_a_multi_paragraph_cell(self):
+        self.assertBecomesBullets(
+            "+--------+-------------------+\n"
+            "| UAT    | Passos            |\n"
+            "+========+===================+\n"
+            "| UAT-01 | Abrir o pedido.   |\n"
+            "|        |                   |\n"
+            "|        | Conferir o CNPJ.  |\n"
+            "+--------+-------------------+\n",
+            "- UAT-01\n  - Passos: Abrir o pedido.\n\n    Conferir o CNPJ.\n")
 
 
 class TableCellTest(unittest.TestCase):
