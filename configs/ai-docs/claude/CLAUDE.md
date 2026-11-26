@@ -292,6 +292,11 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] In a Codex session, keep the tasklist in `/tmp/agent-cli/codex/<cwd-slug>/<sessionId>/tasklist.md`, in the repo tasklist's entry format plus a `**Metadata**:` line.
   - [Why] `update_plan` is not persisted, so the file holds each task's id, category, status and metadata.
 
+- [Instruction] In a Codex session, warn the user that hooks are blocked when `/tmp/agent-cli/session-start/<session-id>.ok` is missing, where `<session-id>` is the session's own id.
+  - [Why] The SessionStart policy check writes that marker on every start and resume, so a missing one means Codex never ran the hooks and every guard is silently off.
+
+  - [Example] Hooks disabled, the project untrusted, or a workspace policy each leave the marker missing.
+
 - [Instruction] Re-read that `tasklist.md` after a compaction and on resume.
   - [Why] Recall after either is a summary, while the file reads back verbatim.
 
