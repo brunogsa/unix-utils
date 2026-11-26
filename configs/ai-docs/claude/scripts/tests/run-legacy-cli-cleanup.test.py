@@ -144,6 +144,12 @@ class LegacyCliCleanupTest(unittest.TestCase):
             npm_calls_after_first,
         )
 
+    def test_exits_zero_on_a_second_run(self):
+        self.link(".gemini/skills")
+        self.assertEqual(self.run_script().returncode, 0)
+        second = self.run_script()
+        self.assertEqual(second.returncode, 0, second.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
