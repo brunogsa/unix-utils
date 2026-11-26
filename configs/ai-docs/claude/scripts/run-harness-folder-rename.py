@@ -10,6 +10,7 @@
 # exit: 0 renamed and installed, 1 stopped or install failed,
 #   2 usage error.
 import argparse
+import json
 import shlex
 import subprocess
 import sys
@@ -27,6 +28,11 @@ NEW_INSTRUCTIONS = f"{NEW_FOLDER}/AGENTS.md"
 # along without anyone having reviewed it.
 GUARDED_PATHS = [OLD_FOLDER, "install.sh", "run-tests.py", ".gitignore"]
 
+# /model, /effort and /advisor rewrite these three settings.json
+# keys on purpose, so a diff in only them is expected noise.
+SETTINGS_PATH = f"{OLD_FOLDER}/settings.json"
+SESSION_KEYS = ("model", "effortLevel", "advisorModel")
+
 
 def run_git(*args, check=True):
     return subprocess.run(
@@ -35,9 +41,31 @@ def run_git(*args, check=True):
     )
 
 
+def without_session_keys(settings_text):
+    settings = json.loads(settings_text)
+    for key in SESSION_KEYS:
+        settings.pop(key, None)
+    return settings
+
+
+def is_session_only_settings_change(status_line):
+    if status_line[:2] != " M" or status_line[3:] != SETTINGS_PATH:
+        return False
+    committed = run_git("show", f"HEAD:{SETTINGS_PATH}").stdout
+    working = (REPO_ROOT / SETTINGS_PATH).read_text(encoding="utf-8")
+    try:
+        return without_session_keys(committed) == without_session_keys(working)
+    except json.JSONDecodeError:
+        return False
+
+
 def find_dirty_paths():
     status = run_git("status", "--porcelain", "--", *GUARDED_PATHS)
-    return status.stdout
+    unreviewed = [
+        line for line in status.stdout.splitlines()
+        if not is_session_only_settings_change(line)
+    ]
+    return "\n".join(unreviewed)
 
 
 def print_clearing_commands(dirty_status):

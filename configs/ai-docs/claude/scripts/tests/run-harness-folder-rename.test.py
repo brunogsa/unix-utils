@@ -14,6 +14,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -29,6 +30,8 @@ STUB_INSTALL = """#!/bin/sh
 mkdir -p "$HOME/.claude"
 ln -sfn "$PWD/configs/ai-docs/agents-cli/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 """
+
+SETTINGS_BASE = {"hook": f"$HOME/unix-utils/{OLD_FOLDER}/hooks/guard.py"}
 
 GIT_ENV = {
     "GIT_AUTHOR_NAME": "Test Author",
@@ -56,7 +59,7 @@ def _make_repo(tmp_path):
     _git(repo, "init", "-q")
     _write(repo / OLD_FOLDER / "CLAUDE.md", "# Global instructions\n")
     _write(repo / OLD_FOLDER / "settings.json",
-           f'{{"hook": "$HOME/unix-utils/{OLD_FOLDER}/hooks/guard.py"}}\n')
+           json.dumps(SETTINGS_BASE, indent=2) + "\n")
     _write(repo / "install.sh", f"# link ~/.claude/CLAUDE.md to {OLD_FOLDER}/CLAUDE.md\n")
     _write(repo / "run-tests.py", f"ROOT = '{OLD_FOLDER}/scripts/tests'\n")
     _write(repo / ".gitignore", f"{OLD_FOLDER}/scratch/\n")
@@ -144,3 +147,26 @@ class TestRenameStopsOnDirtyHarness:
         assert "install.sh" in output
         assert "git commit" in output
         assert "git restore" in output
+
+    def test_should_run_when_settings_json_differs_only_in_the_model_effort_level_and_advisor_model_keys(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        session_choices = {"model": "opus", "effortLevel": "high", "advisorModel": "sonnet"}
+        _write(repo / OLD_FOLDER / "settings.json",
+               json.dumps({**SETTINGS_BASE, **session_choices}, indent=4) + "\n")
+
+        result, _ = _run(repo, tmp_path)
+
+        assert result.returncode == 0, result.stderr
+        moved = json.loads((repo / NEW_FOLDER / "settings.json").read_text())
+        assert moved["model"] == "opus"
+
+    def test_should_stop_when_settings_json_also_differs_in_another_key(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        _write(repo / OLD_FOLDER / "settings.json",
+               json.dumps({**SETTINGS_BASE, "model": "opus", "theme": "dark"}) + "\n")
+
+        result, _ = _run(repo, tmp_path)
+
+        assert result.returncode != 0
+        assert (repo / OLD_FOLDER / "settings.json").is_file()
+        assert not (repo / NEW_FOLDER).exists()
