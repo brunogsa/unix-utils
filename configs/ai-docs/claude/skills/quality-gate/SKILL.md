@@ -16,7 +16,7 @@ Seven legs, each a fresh-context reviewer; §4.1 merges them into one verdict in
 | `auto-review` | correctness, edge cases, contract and spec conformance | `[auto-review]` |
 | `test-sdd` | planned tests the plan declared but the repo lacks | `[test-sdd]` |
 | `scout` | pending `[Scout]` tasks that belong to this branch, judged fresh | `[scout]` |
-| `claude-md-compliance` | the diff against the repo's CLAUDE.md and AGENTS.md rules at the base commit | its own findings file |
+| `agents-md-compliance` | the diff against the repo's CLAUDE.md and AGENTS.md rules at the base commit | its own findings file |
 | `verification-evidence` | checkers and the tier's real run, run by the leg itself | its own findings file |
 
 The §3 legs target 30 minutes or less, never a reason to cut a gate short; judge, apply and total sit outside that.
@@ -128,7 +128,7 @@ Run only commands whose flags exist on both BSD (macOS) and GNU (Linux); see [`r
 
 ## 4. Collect the reports
 
-When each leg returns, confirm its file exists and is non-empty: `refactor` and `auto-review` in CWD, `test-sdd`, `scout` (`scout-leg_<ts>.md` and `scout-classification.md`, each counting), `claude-md-compliance` (`claude-md-compliance_<ts>.md`), `verification-evidence` (`verification-evidence_<ts>.md`) and `metrics` in `<RUN_DIR>` (`verdict_{metrics,quality-gate_no-git}_*.md` plus `metrics-judge_*.md`).
+When each leg returns, confirm its file exists and is non-empty: `refactor` and `auto-review` in CWD, `test-sdd`, `scout` (`scout-leg_<ts>.md` and `scout-classification.md`, each counting), `agents-md-compliance` (`agents-md-compliance_<ts>.md`), `verification-evidence` (`verification-evidence_<ts>.md`) and `metrics` in `<RUN_DIR>` (`verdict_{metrics,quality-gate_no-git}_*.md` plus `metrics-judge_*.md`).
 - **A leg's file is missing or empty** → re-dispatch once; still missing → flag it in the summary and let the other legs stand.
 
 - A leg run that fails counts as one failed run; re-dispatch it once, alone, and record a lost run in `<RUN_DIR>/leg-failures.md`.

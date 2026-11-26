@@ -131,7 +131,7 @@ def quality_gate(arg):
         # 12i · change-coupling: MAIN runs find-change-coupling.py, no agent; report-only.
         ("main",          "change-coupling", "code-review-pipeline/scripts/find-change-coupling.py", "stdout"),
         # 12j · applied like the other legs, except [Pre-Existing] findings.
-        ("code-reviewer", "claude-md-compliance", "code-review-pipeline/references/claude-md-compliance-leg.md", f"{run_dir}/claude-md-compliance_{ts}.md"),
+        ("code-reviewer", "agents-md-compliance", "code-review-pipeline/references/agents-md-compliance-leg.md", f"{run_dir}/agents-md-compliance_{ts}.md"),
         # 12k · report-only; waits for the 11c rating; also writes the evidence section main copies into the CWD.
         ("code-reviewer", "verification-evidence", "code-review-pipeline/references/verification-evidence-leg.md", f"{run_dir}/verification-evidence_{ts}.md + evidence-section_{ts}.md"),
     ] if in_git else [metrics_leg_only])
@@ -300,7 +300,7 @@ flowchart TD
     n12d["12d. code-reviewer · follows references/scout-leg.md<br/>(agent-pinned, background, ∥): classifies each pending scout in-goal or off-goal,<br/>report-only → RUN_DIR/scout-leg_&lt;ts&gt;.md + scout-classification.md<br/>ONLY when the export count is above 0"]:::dispatch
     n12e["12e. Main runs the metrics-review skill (no-git or not, plan or no plan),<br/>which dispatches the read-only metrics-tool-inspector (Explore) only when the<br/>tool map has no entry for this repo, then a code-reviewer following<br/>metrics-lens.md with RUN_DIR, BASE_REF, HEAD (background, ∥)<br/>→ RUN_DIR/verdict_metrics_&lt;ts&gt;.md + metrics-judge_&lt;ts&gt;.md.<br/>Main runs check-metrics-judge-coverage.py; non-zero after one re-dispatch fails the leg"]:::dispatch
     n12i["12i. Main runs find-change-coupling.py (change-coupling leg, no agent, ∥)<br/>→ stdout; report-only"]:::dispatch
-    n12j["12j. code-reviewer · follows claude-md-compliance-leg.md<br/>(agent-pinned, background, ∥) → RUN_DIR/claude-md-compliance_&lt;ts&gt;.md;<br/>applied like the other legs, except Pre-Existing findings"]:::dispatch
+    n12j["12j. code-reviewer · follows agents-md-compliance-leg.md<br/>(agent-pinned, background, ∥) → RUN_DIR/agents-md-compliance_&lt;ts&gt;.md;<br/>applied like the other legs, except Pre-Existing findings"]:::dispatch
     n12k["12k. code-reviewer · follows verification-evidence-leg.md, waits for the 11c rating<br/>(agent-pinned, background, ∥) → RUN_DIR/verification-evidence_&lt;ts&gt;.md<br/>+ evidence-section_&lt;ts&gt;.md; report-only"]:::dispatch
   end
   n12f["12f. Hook: check-reviewer-writes.<br/>Each leg is told /tmp is writable"]:::hook

@@ -44,7 +44,7 @@ The branch's risk tier comes from the `review-risk` skill, the one tier source; 
 
 The `review-risk` skill's "Concern text" section owns how concern text is trimmed and when it counts as none; apply it as written.
 
-- Push the trimmed concern text into every leg as its `Focus` input: `refactor`, each `auto-review` run, `test-sdd`, `scout`, `metrics`, `claude-md-compliance` and `verification-evidence`.
+- Push the trimmed concern text into every leg as its `Focus` input: `refactor`, each `auto-review` run, `test-sdd`, `scout`, `metrics`, `agents-md-compliance` and `verification-evidence`.
   - A leg steered by it still reviews the whole diff; the focus decides what it looks at first, never what it skips.
 
 - With no concern text, push no `Focus` to any leg.

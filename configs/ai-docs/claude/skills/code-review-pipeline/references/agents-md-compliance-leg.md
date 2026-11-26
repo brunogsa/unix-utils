@@ -1,8 +1,8 @@
-# CLAUDE.md compliance leg
+# AGENTS.md compliance leg
 
 This leg judges a diff against the repo's written rules, and checks that those rules still match the code. It edits no source file: it writes only its findings file.
 
-Write the findings to `<RUN_DIR>/claude-md-compliance_<ts>.md`, one file per run, even for the no-finding result below. Quality-gate's §4 confirms that file exists and is non-empty.
+Write the findings to `<RUN_DIR>/agents-md-compliance_<ts>.md`, one file per run, even for the no-finding result below. Quality-gate's §4 confirms that file exists and is non-empty.
 
 ## 1. Read the rules at the base commit
 
@@ -17,7 +17,7 @@ Write the findings to `<RUN_DIR>/claude-md-compliance_<ts>.md`, one file per run
 
   - Why: the base commit's copy means a PR cannot relax a rule and then pass its own review.
 
-- A repo with none on any changed path gets no finding. Report `claude-md-compliance leg: no CLAUDE.md or AGENTS.md on a changed path`.
+- A repo with none on any changed path gets no finding. Report `agents-md-compliance leg: no CLAUDE.md or AGENTS.md on a changed path`.
   - That line is a result, not a failure.
 
 ## 2. Raise three kinds of finding
