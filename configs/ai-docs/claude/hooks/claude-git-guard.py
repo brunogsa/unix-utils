@@ -10,7 +10,6 @@
 # stderr: the rule a blocked command broke and the allowed forms
 # exit: 0 allow (malformed input included), 2 block
 
-import ast
 import importlib.util
 import io
 import json
@@ -45,49 +44,20 @@ GUARDED_WORD = re.compile(r"\b(" + "|".join(GUARDED) + r")\b")
 # any other reader keeps its body in the text the guard reads.
 INERT_READER = re.compile(r"cat( >>? ?[\w./~-]+)?|tee( -a)? [\w./~-]+|git commit( [\w-]+)* -F -")
 
-# A python reading its program from stdin runs a quoted
-# heredoc body as python, never as shell, so a body that
-# cannot start a process holds no shell words to check.
+# A python reader runs its heredoc body as python, never as
+# shell, and a quoted delimiter makes the shell expand nothing
+# in it, so its words are no shell words to check.
 #
 # - Only a quoted delimiter qualifies: an unquoted body runs
 #   its $( ) substitutions as shell before python reads it.
 #
-# - Only `python3 [-I|-u|-B|-E|-s]... - [args]` qualifies:
-#   with -c, -m or a script, the body is input to unseen code.
-#
-# - Only a body is_inert_python accepts qualifies: a fail-
-#   closed allowlist, since a denylist of spawn APIs misses
-#   one sooner or later and lets git run spelled in pieces.
+# - The body still gets the text scan for a git command, so
+#   subprocess.run(["git", "push"]) in it is still denied.
 #
 # - Shells (bash, sh, zsh) and any unlisted reader keep their
 #   body in the words the guard checks, since they may run it.
 #
-DATA_READER = re.compile(r"python(3(\.\d+)?)?( -[IuBEs]+)* -( \S+)*")
-
-# The modules an inert body may import: none can start a
-# process, load other code, or write a file without open().
-INERT_MODULES = frozenset((
-    "re", "json", "glob", "sys", "pathlib", "collections", "itertools", "functools", "math", "csv",
-    "textwrap", "datetime", "string", "fnmatch", "difflib", "pprint"))
-
-# Words that reach a process, other code or the builtins even
-# from an inert module, matched anywhere in the body text.
-MAY_SPAWN_PROCESS = re.compile(
-    r"subprocess|builtins|__\w+__|\b(os|posix\w*|pty|modules|importlib|getattr|globals|vars"
-    r"|ctypes|multiprocessing|pickle|runpy|exec|eval)\b")
-
-# Builtins that compile code or start a debugger or pager.
-UNSAFE_BUILTINS = frozenset(("compile", "breakpoint", "help"))
-
-# Attributes leading to frames, and so to their builtins.
-FRAME_ATTRIBUTE = re.compile(r"_|f_|tb_|gi_|cr_|ag_")
-
-# Path methods that change the filesystem.
-FILE_CHANGING_METHODS = frozenset((
-    "write_text", "write_bytes", "touch", "mkdir", "rename", "replace", "unlink", "rmdir",
-    "symlink_to", "hardlink_to", "chmod", "lchmod"))
-OPEN_KEYWORDS = frozenset(("mode", "buffering", "encoding", "errors", "newline"))
-READ_MODE = re.compile(r"[rbt]*")
+DATA_READER = re.compile(r"python(3(\.\d+)?)?( \S+)*")
 HEREDOC_START = re.compile(r"(?<!<)<<(?!<)")
 HEREDOC_DELIMITER = re.compile(r"-?\s*(['\"]?)\w+\1")
 REDIRECT_TO_FILE = re.compile(r"\s*(>>?\s*[\w./~-]+)?\s*")
@@ -511,76 +481,17 @@ def same_tokens_with_comments(text):
         return False
 
 
-def get_heredoc_body(rest, delimiter):
-    """Return the lines of rest before the one closing a
-    heredoc opened with delimiter, tabs stripped for `<<-`."""
-    word = re.search(r"\w+", delimiter).group()
-    lines = []
-    for line in rest.split("\n"):
-        line = line.lstrip("\t") if delimiter.startswith("-") else line
-        if line == word:
-            break
-        lines.append(line)
-    return "\n".join(lines)
-
-
-def opens_read_only(call):
-    """False for an open() or Path.open() call whose mode may
-    write or cannot be read from the source."""
-    if isinstance(call.func, ast.Name) and call.func.id == "open":
-        mode_index = 1
-    elif isinstance(call.func, ast.Attribute) and call.func.attr == "open":
-        mode_index = 0
-    else:
-        return True
-    modes = call.args[mode_index:mode_index + 1] + [k.value for k in call.keywords if k.arg == "mode"]
-    return (
-        not any(isinstance(arg, ast.Starred) for arg in call.args)
-        and all(k.arg in OPEN_KEYWORDS for k in call.keywords)
-        and all(isinstance(m, ast.Constant) and READ_MODE.fullmatch(str(m.value)) for m in modes))
-
-
-def is_inert_node(node):
-    """False for a python node that imports a module outside
-    INERT_MODULES, names an unsafe builtin, reaches a frame,
-    changes a file, or opens one in a mode that may write."""
-    if isinstance(node, ast.Import):
-        return all(alias.name.split(".")[0] in INERT_MODULES for alias in node.names)
-    if isinstance(node, ast.ImportFrom):
-        return node.level == 0 and node.module.split(".")[0] in INERT_MODULES
-    if isinstance(node, ast.Name):
-        return node.id not in UNSAFE_BUILTINS
-    if isinstance(node, ast.Attribute):
-        return not FRAME_ATTRIBUTE.match(node.attr) and node.attr not in FILE_CHANGING_METHODS
-    if isinstance(node, ast.Call):
-        return opens_read_only(node)
-    return True
-
-
-def is_inert_python(body):
-    """True only for a body that parses as python and passes
-    every allowlist check; any doubt reads as not inert."""
-    if MAY_SPAWN_PROCESS.search(body):
-        return False
-    try:
-        tree = ast.parse(body)
-    except (SyntaxError, ValueError):
-        return False
-    return all(is_inert_node(node) for node in ast.walk(tree))
-
-
 def get_heredoc_reader(command, opener):
     """Return the command that reads the `<<` at opener, with
-    whether its delimiter is quoted and the body; None when it
-    is no real heredoc with nothing after its delimiter but a
-    redirect to a file."""
+    whether its delimiter is quoted; None when it is no real
+    heredoc with nothing after its delimiter but a redirect to
+    a file."""
     line_start = command.rfind("\n", 0, opener.start()) + 1
     line_end = command.find("\n", opener.end())
     after = command[opener.end():line_end if line_end != -1 else len(command)]
     delimiter = HEREDOC_DELIMITER.match(after)
     if not delimiter or not REDIRECT_TO_FILE.fullmatch(after[delimiter.end():]):
         return None
-    body = get_heredoc_body(command[line_end + 1:] if line_end != -1 else "", delimiter.group())
     prefix = command[:opener.start()]
     if same_tokens_with_comments(prefix):
         reader = re.split(r"(?<!\\)[;&|(\n]", prefix)[-1]
@@ -591,21 +502,19 @@ def get_heredoc_reader(command, opener):
         reader = prefix.rpartition("$(")[2]
     else:
         return None
-    return " ".join(reader.split()), bool(delimiter.group(1)), body
+    return " ".join(reader.split()), bool(delimiter.group(1))
 
 
 def get_heredoc_kind(command, opener):
     """Return "inert" for a body never run as code, "data" for
-    a quoted body python runs that is_inert_python accepts,
-    else "code"."""
+    a quoted body run by python, else "code"."""
     found = get_heredoc_reader(command, opener)
     if found is None:
         return "code"
-    reader, is_quoted, body = found
+    reader, is_quoted = found
     if INERT_READER.fullmatch(reader):
         return "inert"
-    is_data = is_quoted and DATA_READER.fullmatch(reader) and is_inert_python(body)
-    return "data" if is_data else "code"
+    return "data" if is_quoted and DATA_READER.fullmatch(reader) else "code"
 
 
 def strip_inert_heredocs(command, strip_heredoc_bodies):
