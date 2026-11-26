@@ -219,7 +219,7 @@ class MainPipelineTest(unittest.TestCase):
         self.assertEqual(self.pandoc_calls(), [
             ["pandoc", "-f", "markdown-implicit_figures-raw_html",
              "--reference-doc", str(ASSETS / "reference.docx"),
-             "--lua-filter", str(ASSETS / "tablecell.lua"),
+             "--lua-filter", str(ASSETS / "tablebullets.lua"),
              "--lua-filter", str(ASSETS / "listend.lua"),
              self.out_md, "-o", self.out_docx]])
 
@@ -230,7 +230,7 @@ class MainPipelineTest(unittest.TestCase):
         self.assertEqual(self.pandoc_calls(), [
             ["pandoc", "-f", "markdown-implicit_figures-raw_html",
              "--reference-doc", str(reference_doc),
-             "--lua-filter", str(ASSETS / "tablecell.lua"),
+             "--lua-filter", str(ASSETS / "tablebullets.lua"),
              "--lua-filter", str(ASSETS / "listend.lua"),
              self.out_md, "-o", self.out_docx]])
 

@@ -72,7 +72,7 @@ CODE_RE = re.compile(
 # is given. Paths resolve from this file, so any home works.
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 BUNDLED_REFERENCE_DOC = ASSETS_DIR / "reference.docx"
-BUNDLED_LUA_FILTERS = [ASSETS_DIR / "tablecell.lua",
+BUNDLED_LUA_FILTERS = [ASSETS_DIR / "tablebullets.lua",
                        ASSETS_DIR / "listend.lua"]
 
 
@@ -139,7 +139,7 @@ def parse_args():
                          "(default: bundled assets/reference.docx)")
     ap.add_argument("--lua-filter", action="append", default=None,
                     help="pandoc Lua filter; repeat to run several, in order "
-                         "(default: bundled tablecell.lua, then listend.lua)")
+                         "(default: bundled tablebullets.lua, then listend.lua)")
     return ap.parse_args()
 
 
