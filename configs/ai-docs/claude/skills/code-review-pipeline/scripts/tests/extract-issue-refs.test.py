@@ -215,6 +215,14 @@ class TestSharedIntentFetchRefExtraction:
         assert "linear team list" in result.stderr
         assert "401" in result.stderr
 
+    def test_skips_the_jira_listing_when_linear_lists_every_prefix_even_with_jira_url_unset(self, tmp_path):
+        env = _make_key_listings(tmp_path, ["ABC"], ["PAY"])
+        env.pop("JIRA_URL")
+        result = _run_known_only("Closes ABC-12", env)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.splitlines() == ["unknown ABC-12"]
+        assert _call_count(tmp_path, "jira-listed.log") == 0
+
     def test_stops_with_exit_three_naming_jira_url_when_it_is_unset_and_linear_lists_no_sha_team(self, tmp_path):
         env = _make_key_listings(tmp_path, ["ABC"], ["SHA"])
         env.pop("JIRA_URL")
