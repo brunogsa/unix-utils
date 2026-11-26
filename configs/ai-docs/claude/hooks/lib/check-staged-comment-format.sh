@@ -27,6 +27,17 @@
 # It stays a union rather than a replacement because an
 # index partly staged beforehand is equally real.
 #
+# A file only the index names - staged earlier, say by
+# `git apply --cached` - commits its index blob, so when the
+# working tree has moved past that blob, the blob is judged.
+#
+# Another session's unstaged line in that file is then no
+# part of the verdict, and each row names its staged line.
+#
+# The blob is checked from a scratch repo sharing this one's
+# objects, index and HEAD, so --changed-only still scopes it
+# against HEAD the way get-changed-lines.sh scopes any file.
+#
 # A pathspec is relative to the directory its own `git add`
 # runs in, so a leading `cd <dir> &&` is followed, and a
 # `git -C <dir> add` is read, before any of them resolves.
@@ -104,13 +115,16 @@ export STAGED_FORMAT_CMD="$CMD"
 export CHECK_COMMENT_FORMAT_JS="${CHECK_COMMENT_FORMAT_JS:-$CLAUDE_HOOKS_LIB_DIR/../../skills/doc-standards/scripts/check-comment-format.js}"
 
 python3 - <<'PYEOF'
+import atexit
 import collections
 import importlib.util
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 
 # strip_heredoc_bodies() and the quote-aware pipeline
 # splitter live in parse-shell-command.py, shared with the
@@ -167,6 +181,8 @@ GIT_REPOSITORY_VARIABLES = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE')
 ENVIRONMENT_ASSIGNMENT_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*=')
 
 WARNING_PREFIX = 'check-staged-comment-format:'
+
+SCRATCH_REPO_PREFIX = 'staged-comment-format-'
 
 # Everything the command string says about the files the
 # commit will hold: the `git add` and `git commit` pathspecs,
@@ -608,9 +624,6 @@ if scope.stages_all:
         if relative.strip():
             command_real_paths.add(os.path.realpath(os.path.join(repo_root, relative)))
 
-# A staged deletion leaves nothing on disk to lex.
-files = [path for path in candidates if os.path.isfile(path)]
-
 
 def read_merge_heads():
     """Commits a stopped `git merge` is bringing in, or an empty list when no merge is in progress.
@@ -668,16 +681,111 @@ if merge_heads:
     index_blobs = read_blobs_by_path(['ls-files', '--stage', '-z'], 1, stage_column=2)
     merged_trees = [read_blobs_by_path(['ls-tree', '-r', '-z', '--full-tree', head], 2)
                     for head in merge_heads]
-    files = [path for path in files
-             if os.path.realpath(path) in command_real_paths
-             or not is_unchanged_from_merged_branch(path, index_blobs, merged_trees)]
+    candidates = [path for path in candidates
+                  if os.path.realpath(path) in command_real_paths
+                  or not is_unchanged_from_merged_branch(path, index_blobs, merged_trees)]
 
-if not files:
+
+def list_paths_whose_index_differs_from_the_working_tree():
+    """Real paths whose index blob differs from the working-tree file, an unstaged deletion included."""
+    unstaged = run_git(['-c', 'diff.relative=false', 'diff', '--name-only'],
+                       scope.directory)
+    if unstaged.returncode != 0:
+        warn_and_allow('could not compare the index with the working tree, '
+                       'skipping the check')
+    return {os.path.realpath(os.path.join(repo_root, relative))
+            for relative in unstaged.stdout.splitlines() if relative.strip()}
+
+
+# Only a file the command string never names commits its
+# index blob; when that blob matches the working tree, the
+# working-tree file already gives the same verdict.
+index_real_paths = {os.path.realpath(os.path.join(repo_root, relative))
+                    for relative in index.stdout.splitlines() if relative.strip()}
+index_only_real_paths = index_real_paths - command_real_paths
+diverging_real_paths = list_paths_whose_index_differs_from_the_working_tree()
+staged_paths = [path for path in candidates
+                if os.path.realpath(path) in index_only_real_paths & diverging_real_paths]
+
+# A staged deletion leaves nothing on disk to lex.
+files = [path for path in candidates
+         if path not in staged_paths and os.path.isfile(path)]
+
+if not files and not staged_paths:
     sys.exit(0)
 
 checker = os.environ['CHECK_COMMENT_FORMAT_JS']
 if not os.path.isfile(checker):
     warn_and_allow('comment checker not found at %s' % checker)
+
+
+def run_scratch_git(args, scratch, stdin_text=None):
+    """Runs git in the scratch repo and returns its stdout, warning and allowing when it fails."""
+    completed = subprocess.run(['git'] + args, cwd=scratch, input=stdin_text,
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               text=True)
+    if completed.returncode != 0:
+        warn_and_allow('could not copy the staged files into a scratch repo '
+                       '(git %s failed), skipping the check' % args[0])
+    return completed.stdout
+
+
+def read_git_path(name):
+    """Absolute path of a file or directory inside this repo's git dir, a linked worktree's own index included."""
+    git_path = run_git(['rev-parse', '--git-path', name], repo_root)
+    if git_path.returncode != 0:
+        warn_and_allow('could not locate the git %s, skipping the check' % name)
+    return resolve(repo_root, git_path.stdout.strip())
+
+
+def create_scratch_repo():
+    """A scratch repo whose objects, index, HEAD and merge heads are this repo's, with an empty working tree."""
+    scratch = tempfile.mkdtemp(prefix=SCRATCH_REPO_PREFIX)
+    atexit.register(shutil.rmtree, scratch, True)
+    run_scratch_git(['init', '-q'], scratch)
+    scratch_git_dir = resolve(scratch, run_scratch_git(['rev-parse', '--git-dir'], scratch).strip())
+    with open(os.path.join(scratch_git_dir, 'objects', 'info', 'alternates'), 'w') as handle:
+        handle.write(read_git_path('objects') + '\n')
+    shutil.copyfile(read_git_path('index'), os.path.join(scratch_git_dir, 'index'))
+    head = run_git(['rev-parse', '--verify', '-q', 'HEAD'], repo_root)
+    if head.returncode == 0:
+        run_scratch_git(['update-ref', 'HEAD', head.stdout.strip()], scratch)
+    if merge_heads:
+        with open(os.path.join(scratch_git_dir, 'MERGE_HEAD'), 'w') as handle:
+            handle.write(''.join(merge_head + '\n' for merge_head in merge_heads))
+    return scratch
+
+
+def copy_staged_files(paths):
+    """Scratch copies of the given files as the index holds them, each mapped to the repo path it stands for.
+
+    Every other index entry is marked skip-worktree, so the scratch repo's diff against HEAD reads it from the index rather than as a deletion, and a rename still pairs with its source.
+    """
+    scratch = create_scratch_repo()
+    real_root = os.path.realpath(repo_root)
+    relatives = [os.path.relpath(os.path.realpath(path), real_root) for path in paths]
+    run_scratch_git(['checkout-index', '-f', '--'] + relatives, scratch)
+    copied = set(relatives)
+    listed = run_scratch_git(['ls-files', '-z'], scratch).split('\0')
+    others = [entry for entry in listed if entry and entry not in copied]
+    run_scratch_git(['update-index', '-z', '--skip-worktree', '--stdin'], scratch,
+                    stdin_text=''.join(entry + '\0' for entry in others))
+    return {os.path.join(scratch, relative): path
+            for relative, path in zip(relatives, paths)}
+
+
+staged_copies = copy_staged_files(staged_paths) if staged_paths else {}
+
+
+def name_repo_files_in_report(report):
+    """The checker report with each scratch copy's `== <file>` header naming the repo file instead."""
+    lines = []
+    for line in report.splitlines(keepends=True):
+        if line.startswith('== '):
+            checked_file = line[3:].rstrip('\n')
+            line = '== %s\n' % staged_copies.get(checked_file, checked_file)
+        lines.append(line)
+    return ''.join(lines)
 
 # --skip-unknown keeps a staged .md or .json from failing
 # the run for the files that do lex, and --changed-only
@@ -685,7 +793,8 @@ if not os.path.isfile(checker):
 # verdict for a one-line edit to it.
 try:
     checked = subprocess.run(
-        ['node', checker, '--skip-unknown', '--changed-only'] + files,
+        ['node', checker, '--skip-unknown', '--changed-only']
+        + files + list(staged_copies),
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 except OSError as error:
     warn_and_allow('could not run the comment checker: %s' % error)
@@ -701,11 +810,12 @@ if checked.returncode != 1:
     warn_and_allow('comment checker exited %d without a verdict, skipping'
                    % checked.returncode)
 
-offenders = [line[3:].strip() for line in checked.stdout.splitlines()
+report = name_repo_files_in_report(checked.stdout)
+offenders = [line[3:].strip() for line in report.splitlines()
              if line.startswith('== ')]
-sys.stderr.write(checked.stdout)
+sys.stderr.write(report)
 sys.stderr.write(checked.stderr)
 sys.stderr.write('%s comment-format violations in: %s\n'
-                 % (WARNING_PREFIX, ', '.join(offenders or files)))
+                 % (WARNING_PREFIX, ', '.join(offenders or files + staged_paths)))
 sys.exit(1)
 PYEOF

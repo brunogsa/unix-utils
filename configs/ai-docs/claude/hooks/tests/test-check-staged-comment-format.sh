@@ -1376,6 +1376,28 @@ it_should_block_a_violation_copied_from_another_branch_without_a_merge_in_progre
     1 "$GATE_EXIT"
 }
 
+# A file staged earlier, through `git add` or
+# `git apply --cached`, commits its index blob, so another
+# session's unstaged edit to that same file is no part of
+# the commit and must not decide it.
+it_should_allow_the_commit_when_the_violation_exists_only_in_an_unstaged_working_tree_line() {
+  local repo
+  repo=$(new_repo staged-only-clean)
+  write_clean_shell_file "$repo/install.sh"
+  commit_tracked_file "$repo" install.sh
+  printf '\n# Report the finished install.\necho installed\n' >> "$repo/install.sh"
+  git -C "$repo" add install.sh
+  printf '# this comment line runs well past the sixty-four character width cap\n' \
+    >> "$repo/install.sh"
+
+  run_gate "$repo" 'git commit -m "x"'
+
+  assert_eq "should allow a commit whose staged lines are clean while an unstaged line violates" \
+    0 "$GATE_EXIT"
+  assert_not_contains "should reach a verdict rather than warn and step aside" \
+    "check-staged-comment-format:" "$GATE_STDERR"
+}
+
 it_should_block_a_violation_in_a_file_the_command_stages
 it_should_ignore_a_git_add_quoted_inside_a_commit_message
 it_should_block_a_violation_staged_after_a_leading_cd
@@ -1448,6 +1470,7 @@ it_should_block_a_merge_commit_dash_a_whose_unstaged_edit_differs_from_the_merge
 it_should_allow_a_clean_three_way_merge_whose_only_violation_the_merged_branch_wrote
 it_should_block_a_clean_three_way_merge_whose_resolution_adds_a_violation
 it_should_block_a_violation_copied_from_another_branch_without_a_merge_in_progress
+it_should_allow_the_commit_when_the_violation_exists_only_in_an_unstaged_working_tree_line
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]
