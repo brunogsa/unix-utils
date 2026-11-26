@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK_SOURCE = HOOKS_DIR / "post-codex-tmux-state.py"
 
@@ -51,6 +53,18 @@ def stop_payload(message):
 def test_should_mark_the_window_as_waiting_when_the_trimmed_last_reply_ends_with_a_question_mark(tmp_path):
     result, calls = run_hook(
         tmp_path, stop_payload("I can split it in two commits.\nShall I proceed?  \n")
+    )
+
+    assert result.returncode == 0
+    assert calls == ["notification"]
+
+
+@pytest.mark.parametrize("ending", ["?\t\n", "? \r\n", "?\n\n\n"])
+def test_should_treat_a_reply_ending_in_a_question_mark_and_trailing_whitespace_as_a_question(
+    tmp_path, ending
+):
+    result, calls = run_hook(
+        tmp_path, stop_payload("Want me to run the full suite" + ending)
     )
 
     assert result.returncode == 0
