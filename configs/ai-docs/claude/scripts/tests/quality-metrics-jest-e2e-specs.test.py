@@ -285,6 +285,7 @@ class TestE2eSpecsThatFailOrCannotRun:
         jest_stub(e2e_fails=True)
         coverage_run = coverage_run_for(repo, tmp_path, changed_files={"src/fees.js": "js"})
         tool_map = coverage_run.tool_map
+        assert tool_map is not None
         record_deferred_tool(tool_map.repo, tool_map.base_sha, "jest", tool_map.session_id, tool_map.map_dir)
         target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
 
@@ -470,6 +471,7 @@ def timed_e2e_runs(monkeypatch, spec_that_hangs=None):
     def run_command(command, *args, timeout=None, **options):
         if "--runInBand" not in command:
             return tools.run_command(command, *args, timeout=timeout, **options)
+        assert timeout is not None, "every e2e jest run carries a timeout"
         spec_names = [Path(spec).name for spec in command[command.index("--runTestsByPath") + 1:]]
         if spec_that_hangs in spec_names or E2E_SPEC_RUN_SECONDS * len(spec_names) > timeout:
             raise subprocess.TimeoutExpired(command, timeout)

@@ -149,8 +149,11 @@ class CoverageRun:
             if COLLECTORS.get(changed_language) is collector
         )
         run_dir = self._repo_tool_run_dir(tool, tree, changed_paths)
+
+        # __post_init__ always fills the policy in.
+        assert self.policy is not None
         try:
-            policy = replace(self.policy, on_no_headroom=self._reclaimer())
+            policy = replace(self.policy,on_no_headroom=self._reclaimer())
             run = run_repo_coverage_under_policy(
                 tool, run_dir, policy, self.base_ref, changed_paths,
             )
@@ -188,11 +191,12 @@ class CoverageRun:
             add_ask_once(self, {**ask, "failed_specs": list(failed_specs)})
 
     def _reclaimer(self):
-        if self.reclaim_leaked_processes is None:
+        reclaim_leaked_processes = self.reclaim_leaked_processes
+        if reclaim_leaked_processes is None:
             return None
 
         def reclaim():
-            self.leaked_processes = self.reclaim_leaked_processes(self.repo_dir)
+            self.leaked_processes = reclaim_leaked_processes(self.repo_dir)
 
         return reclaim
 
