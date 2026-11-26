@@ -43,6 +43,21 @@ GUARDED_WORD = re.compile(r"\b(" + "|".join(GUARDED) + r")\b")
 # The only heredoc readers whose body is never run as code;
 # any other reader keeps its body in the text the guard reads.
 INERT_READER = re.compile(r"cat( >>? ?[\w./~-]+)?|tee( -a)? [\w./~-]+|git commit( [\w-]+)* -F -")
+
+# A python reader runs its heredoc body as python, never as
+# shell, and a quoted delimiter makes the shell expand nothing
+# in it, so its words are no shell words to check.
+#
+# - Only a quoted delimiter qualifies: an unquoted body runs
+#   its $( ) substitutions as shell before python reads it.
+#
+# - The body still gets the text scan for a git command, so
+#   subprocess.run(["git", "push"]) in it is still denied.
+#
+# - Shells (bash, sh, zsh) and any unlisted reader keep their
+#   body in the words the guard checks, since they may run it.
+#
+DATA_READER = re.compile(r"python(3(\.\d+)?)?( \S+)*")
 HEREDOC_START = re.compile(r"(?<!<)<<(?!<)")
 HEREDOC_DELIMITER = re.compile(r"-?\s*(['\"]?)\w+\1")
 REDIRECT_TO_FILE = re.compile(r"\s*(>>?\s*[\w./~-]+)?\s*")
@@ -466,16 +481,17 @@ def same_tokens_with_comments(text):
         return False
 
 
-def heredoc_is_inert(command, opener):
-    """True only when the `<<` at opener is a real heredoc read
-    by cat, tee or git commit -F -, with nothing after its
-    delimiter but a redirect to a file."""
+def get_heredoc_reader(command, opener):
+    """Return the command that reads the `<<` at opener, with
+    whether its delimiter is quoted; None when it is no real
+    heredoc with nothing after its delimiter but a redirect to
+    a file."""
     line_start = command.rfind("\n", 0, opener.start()) + 1
     line_end = command.find("\n", opener.end())
     after = command[opener.end():line_end if line_end != -1 else len(command)]
     delimiter = HEREDOC_DELIMITER.match(after)
     if not delimiter or not REDIRECT_TO_FILE.fullmatch(after[delimiter.end():]):
-        return False
+        return None
     prefix = command[:opener.start()]
     if same_tokens_with_comments(prefix):
         reader = re.split(r"(?<!\\)[;&|(\n]", prefix)[-1]
@@ -485,17 +501,32 @@ def heredoc_is_inert(command, opener):
     elif same_tokens_with_comments(prefix + '"') and "$(" in command[line_start:opener.start()]:
         reader = prefix.rpartition("$(")[2]
     else:
-        return False
-    return bool(INERT_READER.fullmatch(" ".join(reader.split())))
+        return None
+    return " ".join(reader.split()), bool(delimiter.group(1))
+
+
+def get_heredoc_kind(command, opener):
+    """Return "inert" for a body never run as code, "data" for
+    a quoted body run by python, else "code"."""
+    found = get_heredoc_reader(command, opener)
+    if found is None:
+        return "code"
+    reader, is_quoted = found
+    if INERT_READER.fullmatch(reader):
+        return "inert"
+    return "data" if is_quoted and DATA_READER.fullmatch(reader) else "code"
 
 
 def strip_inert_heredocs(command, strip_heredoc_bodies):
-    """Return the command with its heredoc bodies dropped, and
-    False; or the command whole, and True, when any heredoc
-    may not be inert, so a body that runs as code is read."""
-    if all(heredoc_is_inert(command, opener) for opener in HEREDOC_START.finditer(command)):
-        return strip_heredoc_bodies(command), False
-    return command, True
+    """Return the text to tokenize, and the text to scan for a
+    git command hidden in a heredoc body, or None.
+
+    Bodies are dropped from the tokens only when every heredoc
+    is inert or data; a data body is still scanned as text."""
+    kinds = {get_heredoc_kind(command, opener) for opener in HEREDOC_START.finditer(command)}
+    if "code" in kinds:
+        return command, command
+    return strip_heredoc_bodies(command), command if "data" in kinds else None
 
 
 def may_run_git(command):
@@ -646,7 +677,7 @@ def substitution_bodies(text):
         yield body if same_tokens_with_comments(body) else text[match.end():]
 
 
-def check_text(text, kept_heredocs):
+def check_text(text, heredoc_text):
     """Blocks a guarded git command hidden from the tokens: in
     a backtick or $( ) substitution, or in a heredoc body
     that may run as code."""
@@ -655,7 +686,7 @@ def check_text(text, kept_heredocs):
         is_rewritten = GUARDED_WORD.search(plain) and any(char in body for char in REWRITTEN_CHARS)
         if UNPARSED_GUARDED.search(plain) or is_rewritten:
             block("a guarded git command inside a backtick or $( ) substitution; run git directly", None)
-    if kept_heredocs and UNPARSED_GUARDED.search(dequote(text)):
+    if heredoc_text and UNPARSED_GUARDED.search(dequote(heredoc_text)):
         block("a guarded git command inside a heredoc that may run as code; run git directly", None)
 
 
@@ -675,7 +706,7 @@ def check(command, cwd, vendor):
     if not may_run_git(command):
         return
     strip_heredoc_bodies = load_strip_heredoc_bodies()
-    text, kept_heredocs = strip_inert_heredocs(command, strip_heredoc_bodies)
+    text, heredoc_text = strip_inert_heredocs(command, strip_heredoc_bodies)
     text = text.strip()
     try:
         tokens = tokenize(text)
@@ -683,7 +714,7 @@ def check(command, cwd, vendor):
         if unparsed_is_risky(text):
             block("this command does not parse (an unbalanced quote?); run the git command on its own")
         return
-    check_text(text, kept_heredocs)
+    check_text(text, heredoc_text)
     segments, operators = split_segments(tokens)
     check_tokens(tokens, segments, text, strip_heredoc_bodies)
     found = guarded_subcommands(tokens)

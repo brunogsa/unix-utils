@@ -39,6 +39,19 @@ MEASURE_METRICS_COMMAND = (
     "cd <dir> && timeout 300 python3 measure-quality-metrics.py ... > out.json 2> out.err; rc=$?"
 )
 
+# A read-only command the guard once denied: its python body,
+# fed through a quoted heredoc, holds a glob-like `[r'...` and
+# the word reset, which the guard read as shell words.
+PYTHON_HEREDOC_SEARCH_COMMAND = """S=/private/tmp/x/pkgs; python3 -I - "$S" <<'EOF'
+import re,glob,sys
+S=sys.argv[1]
+for f in glob.glob(S+'/ccstatusline-2.2.34/package/dist/*.js'):
+  s=open(f).read()
+  for pat in [r'"session-usage": ',r'USAGE_HIDE_RULE = ',r'"reset-timer": ']:
+    for m in list(re.finditer(pat,s))[:2]:
+      print(f.split('/')[-1],pat); print(s[max(0,m.start()-50):m.end()+300]); print('====')
+EOF"""
+
 
 @pytest.fixture
 def repo(tmp_path):
@@ -103,6 +116,18 @@ def assert_blocked(result):
         pytest.param("grep -rn git configs", id="git as a search word"),
         pytest.param("sudo git status", id="sudo before an unguarded git"),
         pytest.param("wc -w <<< 'git commit -m x'", id="herestring that mentions git commit"),
+        pytest.param(PYTHON_HEREDOC_SEARCH_COMMAND, id="python script in a quoted heredoc naming reset beside globs"),
+        pytest.param(
+            "python3 - \"$S\" <<'EOF'\nprint(\"reset\")\nEOF", id="python script in a quoted heredoc printing reset"
+        ),
+        pytest.param(
+            'python3 - <<"EOF"\nfor p in glob.glob("*.js"): print("reset", p)\nEOF',
+            id="python script in a double-quoted heredoc naming reset beside a glob",
+        ),
+        pytest.param(
+            "python3 - <<-'EOF' > out.txt\n\tprint([x for x in 'reset'])\n\tEOF",
+            id="python script in a tab-stripped quoted heredoc written to a file",
+        ),
     ],
 )
 def test_allows_commands_that_run_no_guarded_git(repo, command):
@@ -697,6 +722,14 @@ def test_blocks_subject_over_64_characters_with_the_lib_reason(repo):
         pytest.param(
             "python3 <<'EOF'\nimport subprocess\nsubprocess.run(['git', 'push', '-f', 'origin', 'master'])\nEOF",
             id="heredoc fed to python",
+        ),
+        pytest.param("bash <<'EOF'\ngit reset --hard\nEOF", id="hard reset in a heredoc fed to bash"),
+        pytest.param("bash <<'EOF'\n$G reset --hard\nEOF", id="variable command name in a heredoc fed to bash"),
+        pytest.param(
+            "python3 - <<'EOF' | bash\nprint('$G reset --hard')\nEOF", id="python heredoc whose output is piped to bash"
+        ),
+        pytest.param(
+            "python3 - <<EOF\n$(G=git; $G reset --hard)\nEOF", id="substitution in an unquoted heredoc fed to python"
         ),
         pytest.param(
             "echo \"<<'EOF'\"\ngit push --force origin master", id="heredoc opener inside quotes"
