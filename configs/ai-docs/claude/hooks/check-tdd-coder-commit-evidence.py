@@ -80,6 +80,7 @@ def load_module(name: str, path: Path) -> ModuleType:
 report_files = load_module("check_tdd_coder_report_files", HOOKS_DIR / "check-tdd-coder-report-files.py")
 parse_shell_command = load_module("parse_shell_command", HOOKS_DIR / "lib" / "parse-shell-command.py")
 suppression_patterns = load_module("suppression_patterns", HOOKS_DIR / "lib" / "suppression_patterns.py")
+vendor_adapter = load_module("hook_vendor_adapter", HOOKS_DIR / "lib" / "hook_vendor_adapter.py")
 
 EVIDENCE_PATH = "/tmp/tdd-coder_evidences_{label}.txt"
 RED_HEADER = "=== RED <timestamp> ==="
@@ -367,14 +368,20 @@ EMPTY_INDEX_CHECK = ["git", "diff", "--cached", "--quiet"]
 # paths when the shell runs it, and a # can hide the rest of
 # a line from the word split but not from the shell.
 UNREADABLE_WORD = re.compile(r"[*?\[\]{}~$`\\]")
-PROSE_GUIDANCE = (
-    "A prose-only call needs no evidence: the git guard's chain "
-    "`git diff --cached --quiet && git add <paths> && git commit -m <message>`, or one plain "
-    f"`git add [--] <paths>`, whose every path is a literal {' or '.join(suppression_patterns.PROSE_SUFFIXES)} "
-    "file, with at least one -m or --message on the commit, no other option but -q, no pathspec "
-    "after git commit, and no other separator, redirect, glob, $, backtick, backslash or #. "
-    "The git guard also needs a subject of at most 64 characters and Co-Authored-By: Claude ... as the last -m"
-)
+
+
+def get_prose_guidance(vendor: str) -> str:
+    trailer = vendor_adapter.ATTRIBUTION_TRAILER_HINTS[vendor]
+    return (
+        "A prose-only call needs no evidence: the git guard's chain "
+        "`git diff --cached --quiet && git add <paths> && git commit -m <message>`, or one plain "
+        f"`git add [--] <paths>`, whose every path is a literal {' or '.join(suppression_patterns.PROSE_SUFFIXES)} "
+        "file, with at least one -m or --message on the commit, no other option but -q, no pathspec "
+        "after git commit, and no other separator, redirect, glob, $, backtick, backslash or #. "
+        f"The git guard also needs a subject of at most 64 characters and {trailer} as the last -m"
+    )
+
+
 
 # Only the agent's file writes bind its run label: a Bash
 # string or a Read can name any other run's files at will.
@@ -1181,11 +1188,11 @@ def get_evidence_problem(evidence_path: Path) -> str | None:
     return None
 
 
-def print_deny(problem: str) -> None:
+def print_deny(problem: str, vendor: str) -> None:
     reason = (
         f"tdd-coder commits only after its evidence file holds a confirmed {RED_HEADER} entry "
         f"followed by a confirmed {GREEN_HEADER} entry, appended as each run is read, "
-        f"never reconstructed afterwards: {problem}. {SCREEN_GUIDANCE}. {PROSE_GUIDANCE}."
+        f"never reconstructed afterwards: {problem}. {SCREEN_GUIDANCE}. {get_prose_guidance(vendor)}."
     )
     output = {
         "hookSpecificOutput": {
@@ -1321,7 +1328,7 @@ def main() -> int:
 
     problem = get_screened_problem(payload, command)
     if problem is not None:
-        print_deny(problem)
+        print_deny(problem, vendor_adapter.vendor_of(payload))
     return 0
 
 

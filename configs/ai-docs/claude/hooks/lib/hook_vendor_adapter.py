@@ -22,6 +22,14 @@ from dataclasses import dataclass
 VENDOR_CLAUDE = "claude"
 VENDOR_CODEX = "codex"
 
+# What a deny message tells each tool's commit to end with;
+# the check that accepts it lives in
+# check-commit-subject-length.py.
+ATTRIBUTION_TRAILER_HINTS = {
+    VENDOR_CLAUDE: "Co-Authored-By: Claude ...",
+    VENDOR_CODEX: "Co-Authored-By: <model name> <noreply@openai.com>",
+}
+
 DECISION_DENY = "deny"
 DECISION_ASK = "ask"
 
@@ -144,8 +152,12 @@ def read_hook_call(stdin):
         payload = None
     if not isinstance(payload, dict):
         _block_loudly(raw)
-    vendor = VENDOR_CODEX if "turn_id" in payload else VENDOR_CLAUDE
-    return HookCall(vendor=vendor, payload=payload)
+    return HookCall(vendor=vendor_of(payload), payload=payload)
+
+
+def vendor_of(payload):
+    """Name the tool that sent an already-parsed payload."""
+    return VENDOR_CODEX if "turn_id" in payload else VENDOR_CLAUDE
 
 
 def _block_loudly(raw):

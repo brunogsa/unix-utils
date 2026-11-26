@@ -69,8 +69,15 @@ COMMIT_CHAIN = ("git diff --cached --quiet && git add <paths>"
 
 # git-hunk stage options that pick lines inside one hunk.
 LINE_SELECTION_OPTIONS = {"-l", "--include-matching", "--exclude-matching"}
-ATTRIBUTION_RULE = ("git commit needs Co-Authored-By: Claude ... as its own last -m,"
+
+# Deny texts name the trailer through this placeholder, which
+# block() swaps for the calling tool's own trailer.
+TRAILER_PLACEHOLDER = "<attribution-trailer>"
+ATTRIBUTION_RULE = (f"git commit needs {TRAILER_PLACEHOLDER} as its own last -m,"
                     " or as the last paragraph of the -F file")
+
+# Set once per call by check(), from the vendor adapter.
+trailer_hint = None
 
 # Gitignored folders holding work-repo data; a public commit
 # must never carry them.
@@ -82,7 +89,7 @@ GITIGNORED_FOLDERS = ("/skills/improve-from-user/learning-store",
 SHEBANG = b"#!"
 
 FORMS = {
-    "commit": ['git commit [-q] -m "<subject>" [-m "<body>"] -m "Co-Authored-By: Claude ..."',
+    "commit": [f'git commit [-q] -m "<subject>" [-m "<body>"] -m "{TRAILER_PLACEHOLDER}"',
                "git commit [-q] -F <file>   (--message/--message=/--file also work; no other option)",
                COMMIT_CHAIN],
     "push": ["git push [-u|--set-upstream] [--force-with-lease] origin <branch>",
@@ -107,7 +114,8 @@ def block(rule, subcommand: str | None = "commit"):
     forms = FORMS.get(subcommand, []) if subcommand else []
     allowed = ["Allowed forms:", *(f"  {form}" for form in forms), f"  {OTHER_DIRECTORY_FORM}"] if forms else []
     lines = [f"git guard: {rule}.", *allowed, FOOTER]
-    print("\n".join(lines), file=sys.stderr)
+    text = "\n".join(lines).replace(TRAILER_PLACEHOLDER, trailer_hint)
+    print(text, file=sys.stderr)
     sys.exit(2)
 
 
@@ -693,6 +701,8 @@ def check_tokens(tokens, segments, text, strip_heredoc_bodies):
 
 
 def check(command, cwd, vendor):
+    global trailer_hint
+    trailer_hint = load_vendor_adapter().ATTRIBUTION_TRAILER_HINTS[vendor]
     command = command.replace("\\\n", "")
     if not may_run_git(command):
         return

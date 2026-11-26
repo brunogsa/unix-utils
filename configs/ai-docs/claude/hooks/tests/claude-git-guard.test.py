@@ -476,6 +476,19 @@ def test_blocks_the_anthropic_noreply_trailer_on_a_codex_commit(repo):
     assert "Co-Authored-By" in result.stderr
 
 
+def test_tells_a_codex_commit_to_use_the_openai_noreply_trailer(repo):
+    result = run_hook(f'git commit -m "{SUBJECT}"', repo, CODEX_PAYLOAD)
+    assert_blocked(result)
+    assert "<noreply@openai.com>" in result.stderr
+    assert "Claude" not in result.stderr
+
+
+def test_tells_a_claude_code_commit_to_use_the_claude_trailer(repo):
+    result = run_hook(f'git commit -m "{SUBJECT}"', repo)
+    assert_blocked(result)
+    assert "Co-Authored-By: Claude" in result.stderr
+
+
 @pytest.mark.parametrize(
     "command",
     [
