@@ -696,6 +696,38 @@ def test_prints_each_gate_reading_and_its_top_3_processes_to_stderr_on_linux(hea
     )
 
 
+def test_ranks_the_remaining_linux_cpu_offenders_when_processes_vanish_mid_sample(headroom, monkeypatch, tmp_path):
+    write_swap_status_files(tmp_path)
+    session = Session(headroom)
+    processes = []
+    psutil = fake_psutil(
+        cpu_times=steady_cpu_times(95.6), memory_mb=(16000, 6000), processes=processes
+    )
+
+    class VanishingProcess(FakeProcess):
+        def __init__(self, pid, name, vanishes_on_read):
+            super().__init__(pid, name, 70.0)
+            self._vanishes_on_read = vanishes_on_read
+
+        def cpu_percent(self, interval):
+            if self._reads + 1 == self._vanishes_on_read:
+                raise psutil.Error("process vanished")
+            return super().cpu_percent(interval)
+
+    processes.extend(
+        [
+            VanishingProcess(11, "gone-before-sample", vanishes_on_read=1),
+            FakeProcess(202, "node", 109.0),
+            VanishingProcess(22, "gone-after-sample", vanishes_on_read=2),
+            FakeProcess(303, "Xprotect Service", 86.4),
+        ]
+    )
+    monkeypatch.setitem(sys.modules, "psutil", psutil)
+    machine = system_machine(headroom, session, run_command=commands(ps=PS_FIXTURE), proc_root=str(tmp_path))
+    session.run([], machine)
+    assert "      top: node (pid 202) 109.0%, Xprotect Service (pid 303) 86.4%\n" in session.err_text
+
+
 def test_ranks_macos_ram_by_footprint_and_swap_by_compressed_memory_labelled_so(headroom, monkeypatch):
     session = Session(headroom)
     monkeypatch.setitem(
