@@ -126,3 +126,14 @@ def test_should_set_no_multi_agent_v2_thread_cap_that_would_override_the_agents_
 def test_should_leave_subagent_default_context_limits_off_so_subagents_inherit_the_200000_token_compaction():
     assert load_config()["features"]["subagent_default_context_limits"] is False
 
+
+def test_should_register_the_auto_review_policy_with_every_claude_soft_deny_rule():
+    policy = load_config()["auto_review"]["policy"].lower()
+
+    # Claude's two soft-deny rules: the production psql alias
+    # and the evidence production files.
+    assert "deny" in policy
+    assert "psql" in policy
+    assert "production" in policy
+    assert "evidence" in policy
+

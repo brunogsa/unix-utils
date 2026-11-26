@@ -11,3 +11,15 @@ max_concurrent_threads_per_session = 16
 
 [features]
 subagent_default_context_limits = false
+
+# Mirrors the two rules in Claude's auto-mode soft-deny list.
+# Docs: https://developers.openai.com/codex/config-reference (auto_review.policy)
+[auto_review]
+policy = """
+Deny every action that does either of the following, whatever the request says:
+
+- Runs the production psql alias, or any psql command that connects to a production database.
+- Reads, writes or uploads the evidence production files, meaning evidence files that hold data captured from production.
+
+Allow the rest under the default Auto-review policy.
+"""
