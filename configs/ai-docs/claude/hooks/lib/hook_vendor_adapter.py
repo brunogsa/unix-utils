@@ -6,6 +6,7 @@ vendor itself.
 """
 
 import json
+import sys
 from dataclasses import dataclass
 
 # Codex response shape, from its PreToolUse hook schemas:
@@ -23,6 +24,16 @@ VENDOR_CODEX = "codex"
 
 DECISION_DENY = "deny"
 DECISION_ASK = "ask"
+
+# Exit 2 with the reason on stderr blocks on both tools, and any
+# other non-zero exit lets the call run.
+#
+# Codex hooks guide:
+# https://learn.chatgpt.com/docs/hooks
+#
+# Claude Code hooks reference, section Exit code 2:
+# https://code.claude.com/docs/en/hooks
+BLOCKING_EXIT_CODE = 2
 
 
 @dataclass(frozen=True)
@@ -53,7 +64,21 @@ class HookCall:
 
 
 def read_hook_call(stdin):
-    """Parse stdin once and report which tool made the call."""
-    payload = json.loads(stdin.read())
+    """Parse stdin once; block unless it is a JSON object."""
+    raw = stdin.read()
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        payload = None
+    if not isinstance(payload, dict):
+        _block_loudly(raw)
     vendor = VENDOR_CODEX if "turn_id" in payload else VENDOR_CLAUDE
     return HookCall(vendor=vendor, payload=payload)
+
+
+def _block_loudly(raw):
+    print(
+        f"hook stdin is not a JSON object, call blocked: {raw[:200]!r}",
+        file=sys.stderr,
+    )
+    sys.exit(BLOCKING_EXIT_CODE)

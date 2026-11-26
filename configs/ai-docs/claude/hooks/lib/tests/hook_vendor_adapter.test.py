@@ -12,6 +12,8 @@ import io
 import json
 from pathlib import Path
 
+import pytest
+
 LIB_PATH = Path(__file__).parent.parent / "hook_vendor_adapter.py"
 
 CLAUDE_STDIN = json.dumps(
@@ -92,3 +94,24 @@ def test_keeps_an_ask_as_an_ask_for_a_claude_call():
     output = response["hookSpecificOutput"]
     assert output["permissionDecision"] == "ask"
     assert output["permissionDecisionReason"] == "git push --force origin main"
+
+
+@pytest.mark.parametrize(
+    "stdin_text",
+    [
+        pytest.param("not json at all", id="plain text"),
+        pytest.param("", id="empty stdin"),
+        pytest.param('{"tool_name": "Bash"', id="truncated JSON"),
+        pytest.param('["Bash"]', id="JSON that is not an object"),
+    ],
+)
+def test_blocks_loudly_with_exit_2_and_a_stderr_reason_when_stdin_is_not_a_json_object(
+    stdin_text, capsys
+):
+    with pytest.raises(SystemExit) as exit_info:
+        adapter.read_hook_call(io.StringIO(stdin_text))
+
+    captured = capsys.readouterr()
+    assert exit_info.value.code == 2
+    assert captured.out == ""
+    assert "not a JSON object" in captured.err
