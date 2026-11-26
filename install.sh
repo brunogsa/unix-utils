@@ -302,6 +302,15 @@ curl -fsSL https://claude.ai/install.sh | bash
 # npm works on macOS and Linux alike
 npm install -g @openai/codex
 python3 ~/unix-utils/configs/ai-docs/claude/scripts/run-legacy-cli-cleanup.py
+
+# Codex side: render the agent TOMLs first, since
+# ~/.codex/agents links to the rendered folder; the link
+# script asks for sudo only when an /etc/codex link is
+# missing or wrong
+codex_scripts=~/unix-utils/configs/ai-docs/claude/scripts
+python3 "$codex_scripts/render-codex-agents.py"
+python3 "$codex_scripts/run-codex-link-install.py" \
+  --home "$HOME" --repo ~/unix-utils
 npm install -g trash-cli
 npm install -g beautiful-mermaid
 
