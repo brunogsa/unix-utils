@@ -1538,6 +1538,14 @@ class ReviewSubmitReaderTest(unittest.TestCase):
         self.assertEqual([], api.paths)
 
 
+class HeadroomScriptTest(unittest.TestCase):
+    def test_should_name_an_executable_headroom_script_in_the_store_scripts_folder(self):
+        script = review_runs.STORE_SCRIPTS / capture.HEADROOM_SCRIPT_NAME
+
+        self.assertTrue(script.is_file(), f"{script} is not a file")
+        self.assertTrue(os.access(script, os.X_OK), f"{script} is not executable")
+
+
 class GhRunnerTest(unittest.TestCase):
     def answer(self, stdout, returncode=0):
         calls = []
