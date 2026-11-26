@@ -52,7 +52,7 @@ Examples: `/address-pr-comments 169`, `/address-pr-comments 169 by alice, bob in
 
 ## Scope
 
-One live PR on the current repo's GitHub remote, self-comments included (labeled `(yours)`). Never resolves threads, requests re-review, dismisses reviews, or touches another PR beyond step 9c's merge of this PR into its child PRs; the user closes threads, `--auto` included.
+One live PR on the current repo's GitHub remote, self-comments included (labeled `(yours)`). Never resolves threads, requests re-review, dismisses reviews, or touches another PR beyond step 9c's merge of this PR into its direct child PR; the user closes threads, `--auto` included.
 
 ## Execution (Hybrid)
 
@@ -288,7 +288,7 @@ When the toggle is off, skip to step 9c. Otherwise load [`references/opt-in-gate
 
 ### 9c. Merge the stack forward (main)
 
-Run `check-stack-merged-forward.py <n> --json`. When it exits 1, load [`references/stack-merge-forward.md`](references/stack-merge-forward.md) and merge each pair it lists into its child PR, without asking. The walk stops at the first child with fixes still pending and defers the rest, per that reference's "How far to walk" section.
+Run `check-stack-merged-forward.py <n> --json`. When it exits 1, load [`references/stack-merge-forward.md`](references/stack-merge-forward.md) and merge this PR's branch into its direct child PR only, without asking. Every later pair is deferred to its own child's turn, per that reference's "How far to walk" section.
 
 ## Step 10: Final report (main)
 
@@ -309,7 +309,7 @@ PR <n> address summary
 - Fix verification: <n> threads checked -> <n> solved, <n> fixed after review (<SHA list>), <n> fix failed (<thread URL list>)
 - Reply failures: <target URL + unposted reply text, or none>
 - Open threads remaining for you to resolve: <link to PR's "Files changed">
-- Stack merged forward: <step 9c's outcome per pair (pushed SHA, STOPPED, skipped, deferred), "all merged", or "not stacked">
+- Stack merged forward: <step 9c's outcome per pair (pushed SHA, STOPPED, deferred), "all merged", or "not stacked">
 ```
 
 When step 7's repo-green gate ran, append its verdict (`GREEN` / `GREEN-WITH-EXCEPTIONS` + Scout/Unclassifiable lists / `HALT` + surviving red). When step 9b ran, append its two report paths and top findings.

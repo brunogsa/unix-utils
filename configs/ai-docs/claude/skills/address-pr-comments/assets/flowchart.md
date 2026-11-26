@@ -312,17 +312,15 @@ def address_pr_comments(pr, filters, auto_solve):
 
     stack = check_stack_merged_forward(pr, json=True)      # 26b · Step 9c
     if stack.exit == 1:                                    # 26b
-        seed_tasks(stack.merge_order)                      # 26c · one task per pair
-        for pair in stack.merge_order:                     # 26d · top of the stack first
-            if pending_fixes_before(pair.child):           # 26f · layer by layer
-                defer_rest(pair)                           # 26f · reported "deferred - fixes pending on <child>"
-                break
-            # 26d · per stack-merge-forward.md: fetch, child's clean
+        first = stack.merge_order[0]                       # 26d · direct child only
+        if first.parent == pr.head_branch:                 # 26d
+            seed_task(first)                               # 26c · one task, this pair only
+            # 26e · per stack-merge-forward.md: fetch, child's clean
             #       worktree or a temp one, merge --no-edit, validate,
             #       push (never --force), mark the pair's task done.
-            if not merge_validate_push(pair):              # 26e
-                break                                      # 26e · conflict / red / dirty / rejected:
-                                                           #       later pairs stay open, reported skipped
+            merge_validate_push(first)                     # 26e · conflict / red / dirty / rejected: STOPPED
+        defer_rest(stack.merge_order, pr.head_branch)      # 26f · every other pair:
+                                                           #       "deferred - merged on <child>'s own turn"
 
     # 27 · Step 10 - applied / sites skipped / answered / dropped / no reply
     #      (per plan) / drift commits / fix verification counts / reply failures (target URL + unposted
@@ -437,12 +435,11 @@ flowchart TD
   n26{"26. Step 9b &middot; Tails toggle on<br/>(step 1d)?"}
   n26a["26a. Dispatch code-reviewer tail pair per opt-in-gates.md<br/>2x code-reviewer, parallel, background<br/>BASE_REF = BATCH_BASE_SHA, no spec/plan<br/>report-only (check-reviewer-writes.sh hook enforces it)"]:::dispatch
   n26b{"26b. Step 9c &middot; check-stack-merged-forward.py<br/>--json exit code?"}
-  n26c["26c. One task per merge_order pair<br/>top of the stack first"]:::state
-  n26d{"26d. Next pair in<br/>merge_order?"}
-  n26f{"26f. Fix pending on the PR itself or<br/>an earlier pair's child?<br/>(tasklist task on that branch, own scope,<br/>or user said more fixes come)"}
-  n26f1["26f1. End the walk there<br/>report later pairs deferred -<br/>fixes pending on &lt;child&gt;"]:::state
+  n26d{"26d. First merge_order pair's parent<br/>is this PR's branch?<br/>(direct child only)"}
+  n26c["26c. One task for that pair only"]:::state
+  n26f["26f. Report every other pair<br/>deferred - merged on &lt;child&gt;'s own turn"]:::state
   n26e{"26e. Merged, validated and pushed?<br/>per stack-merge-forward.md<br/>child's clean worktree or a temp one<br/>merge --no-edit, never --force / rebase"}:::gate
-  n27["27. Step 10: Print final summary<br/>applied / sites skipped / answered / dropped /<br/>no reply (per plan) / drift commits /<br/>fix verification counts (solved / fixed after review / fix failed) /<br/>reply failures (target URL + unposted text) / open-threads link<br/>+ repo-green verdict (if it ran)<br/>+ tails report paths and top findings (if they ran)<br/>+ stack merged forward: pushed SHA / STOPPED / skipped per pair<br/>--auto: (judge) tags, ruling counts, none replies posted;<br/>no thread is ever resolved"]
+  n27["27. Step 10: Print final summary<br/>applied / sites skipped / answered / dropped /<br/>no reply (per plan) / drift commits /<br/>fix verification counts (solved / fixed after review / fix failed) /<br/>reply failures (target URL + unposted text) / open-threads link<br/>+ repo-green verdict (if it ran)<br/>+ tails report paths and top findings (if they ran)<br/>+ stack merged forward: pushed SHA / STOPPED / deferred per pair<br/>--auto: (judge) tags, ruling counts, none replies posted;<br/>no thread is ever resolved"]
 
   n1 --> n2
   n2 --> n2a
@@ -567,16 +564,13 @@ flowchart TD
   n26 -->|"yes"| n26a
   n26a --> n26b
   n26 -->|"no"| n26b
-  n26b -->|"exit 1"| n26c
+  n26b -->|"exit 1"| n26d
   n26b -->|"exit 0 / 2"| n27
-  n26c --> n26d
-  n26d -->|"next pair"| n26f
-  n26f -->|"no"| n26e
-  n26f -->|"yes"| n26f1
-  n26f1 --> n27
-  n26e -->|"yes"| n26d
-  n26e -->|"no"| n27
-  n26d -->|"none left"| n27
+  n26d -->|"yes"| n26c
+  n26c --> n26e
+  n26d -->|"no"| n26f
+  n26e -->|"yes / no (STOPPED)"| n26f
+  n26f --> n27
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
