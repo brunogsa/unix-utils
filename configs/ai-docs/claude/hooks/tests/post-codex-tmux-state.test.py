@@ -55,3 +55,12 @@ def test_should_mark_the_window_as_waiting_when_the_trimmed_last_reply_ends_with
 
     assert result.returncode == 0
     assert calls == ["notification"]
+
+
+def test_should_mark_the_window_as_done_when_the_last_reply_ends_any_other_way(tmp_path):
+    result, calls = run_hook(
+        tmp_path, stop_payload("Is it fixed? Yes, the tests pass now.\n")
+    )
+
+    assert result.returncode == 0
+    assert calls == ["done"]
