@@ -73,8 +73,9 @@ TOOL_TIMEOUT_SECONDS = 120
 REPO_TEST_TIMEOUT_SECONDS = 240
 HEADROOM_MAX_WAIT_SECONDS = 600
 
-# The script's own wait ends at its budget; this slack only
-# covers its last check, which samples CPU for about a second.
+# The script's --wait stops at its budget, but the call also
+# pays the uv start (a first run installs psutil), the last
+# CPU sample and, on NO-GO, the ps/top offender listing.
 HEADROOM_WAIT_SLACK_SECONDS = 60
 GENUINE_TIMEOUTS_ALLOWED = 2
 
