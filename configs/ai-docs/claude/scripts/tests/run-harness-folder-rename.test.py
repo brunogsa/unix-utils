@@ -103,3 +103,20 @@ class TestRenameMovesHarnessFolder:
         assert f"{NEW_FOLDER}/AGENTS.md" in moved
         link = home / ".claude" / "CLAUDE.md"
         assert link.resolve() == (repo / NEW_FOLDER / "AGENTS.md").resolve()
+
+
+class TestRenameRewritesReferences:
+    def test_should_rewrite_every_tracked_reference_to_the_old_folder_that_git_grep_lists_at_run_time(self, tmp_path):
+        repo = _make_repo(tmp_path)
+
+        result, _ = _run(repo, tmp_path)
+
+        assert result.returncode == 0, result.stderr
+        leftover = _git(repo, "grep", "-l", OLD_FOLDER)
+        assert leftover.stdout == ""
+        assert (repo / "README.md").read_text() == (
+            f"See {NEW_FOLDER}/AGENTS.md and {NEW_FOLDER}/skills.\n"
+        )
+        assert NEW_FOLDER in (repo / ".gitignore").read_text()
+        assert NEW_FOLDER in (repo / "docs" / "notes.md").read_text()
+        assert NEW_FOLDER in (repo / NEW_FOLDER / "settings.json").read_text()

@@ -36,6 +36,19 @@ def move_harness_folder():
     run_git("mv", f"{NEW_FOLDER}/CLAUDE.md", NEW_INSTRUCTIONS)
 
 
+def rewrite_references():
+    """Rewrite every tracked file git grep lists for the old
+    folder, listing at run time so a new reference is never
+    missed."""
+    listed = run_git("grep", "-lI", "-F", OLD_FOLDER, check=False)
+    for relative in listed.stdout.splitlines():
+        path = REPO_ROOT / relative
+        text = path.read_text(encoding="utf-8")
+        text = text.replace(OLD_INSTRUCTIONS, NEW_INSTRUCTIONS)
+        text = text.replace(OLD_FOLDER, NEW_FOLDER)
+        path.write_text(text, encoding="utf-8")
+
+
 def run_install(install_cmd):
     return subprocess.run(
         shlex.split(install_cmd), cwd=REPO_ROOT
@@ -51,6 +64,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     move_harness_folder()
+    rewrite_references()
     if run_install(args.install_cmd) != 0:
         print("Install command failed.", file=sys.stderr)
         return 1
