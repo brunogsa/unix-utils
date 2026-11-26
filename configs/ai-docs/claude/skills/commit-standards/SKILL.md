@@ -104,6 +104,11 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 - [Instruction] When TDD units share one test-file hunk, stage each unit's lines with a `git-hunk stage <id> -l <lines>` step in that unit's chain.
   - [Why] The delete-commit-restore split records commits whose test file nobody ever ran.
 
+- [Instruction] Run a chain with a `git-hunk stage` step from inside the repository it commits, since git-hunk has no `-C` and the guard denies a `-C` naming another repository.
+  - [Why] git-hunk stages in the cwd's repository, so the commit misses those lines and leaves them staged there.
+
+  - [Example] A subagent whose cwd resets to the main repo cannot line-stage a worktree, so it stages whole files with `git add`.
+
 - [Instruction] When the chain stops on files you did not stage that are still staged 4 seconds later, run `git restore --staged <those paths>`, then run the chain again.
   - [Why] Waiting on another session's staged files can deadlock; unstaging keeps its working-tree edit for the owner to restage.
 

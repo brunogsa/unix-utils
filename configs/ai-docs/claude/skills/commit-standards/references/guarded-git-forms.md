@@ -34,6 +34,9 @@ git diff --cached --quiet && git-hunk stage 2a70dfa0 -l 4-11 && git commit -q -m
 # commit chain with several staging steps: any mix of git add <paths> and git-hunk stage steps, each joined by &&
 git diff --cached --quiet && git add configs/foo.py && git-hunk stage 2a70dfa0 -l 4-11 && git-hunk stage d4e5f6 -l 2,5 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
+# git-hunk has no -C and stages in the repository of the shell's cwd, so a chain with a git-hunk step
+# runs from inside the repository it commits; -C on its git steps may only name that same repository
+
 # push: origin plus one plain branch name, never main, master or HEAD
 git push -u origin feat/abc-805-blank-business-model
 git push --force-with-lease origin feat/abc-805-blank-business-model
@@ -80,6 +83,7 @@ Each row's reason is the guard's own: it keeps lost work, a peer's staged files 
 | `cd /repo && git commit ...`, `W=/repo; git -C $W ...` | `git -C /repo commit ...` with the literal path |
 | `git add f && git commit ...` | The chain, starting with `git diff --cached --quiet` |
 | `git add .`, `git add -A` in the chain | Named paths |
+| A chain with a `git-hunk stage` step whose `-C <dir>` is another repository than the cwd's, e.g. a worktree named from the main repo | The chain run from inside `<dir>` with no `-C`, or `git add <paths>` for whole files; a subagent whose cwd resets to the main repo cannot line-stage a worktree, so it stages whole files or leaves the split to a session whose cwd is that worktree |
 | An unquoted `*`, `?`, `[` or `{` in any guarded command or chain step, e.g. `git add configs/*`, `-l {1,2}`, `git push origin {feat/a,main}`, `git reset -- configs/*` | Literal paths and hunk ids, or a quoted pattern such as `--include-matching "foo*"` |
 | `git commit -a`, `--amend`, `--no-edit`, a pathspec | A new commit on named paths through the chain |
 | `git commit --no-verify`, `--no-gpg-sign` | Never run through the guard; when the user asks for one, tell them to run it themselves |

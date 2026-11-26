@@ -221,6 +221,49 @@ def test_allows_line_selection_in_a_chain_that_names_its_repository_with_C(repo)
     assert_allowed(run_hook(command, repo))
 
 
+def hunk_chain_naming(repo_dir):
+    """A line-selection commit chain whose git steps all run
+    through -C <repo_dir>, while its git-hunk step has no -C."""
+    return (
+        f"git -C {repo_dir} diff --cached --quiet && git-hunk stage 2a70dfa0 -l 4-11"
+        f' && git -C {repo_dir} commit -q -m "{SUBJECT}" {TRAILER}'
+    )
+
+
+@pytest.mark.parametrize("cwd_is_a_repository", [
+    pytest.param(True, id="cwd inside another repository"),
+    pytest.param(False, id="cwd inside no repository at all"),
+])
+def test_blocks_a_git_hunk_chain_run_from_a_cwd_outside_the_C_repository(repo, tmp_path_factory,
+                                                                          cwd_is_a_repository):
+    """git-hunk stages in the repository of the shell's cwd, so
+    this chain would stage there and commit the -C one without
+    those lines."""
+    cwd = tmp_path_factory.mktemp("cwd")
+    if cwd_is_a_repository:
+        subprocess.run(["git", "init", "-q", str(cwd)], check=True)
+
+    result = run_hook(hunk_chain_naming(repo), cwd)
+
+    assert_blocked(result)
+    assert "git-hunk has no -C and stages in the repository of the shell's cwd" in result.stderr, result.stderr
+    assert "run the chain from that repository with no -C, or stage with git add" in result.stderr, result.stderr
+
+
+def test_allows_a_git_hunk_chain_run_from_a_subfolder_of_the_C_repository(repo):
+    subfolder = repo / "docs"
+    subfolder.mkdir()
+
+    assert_allowed(run_hook(hunk_chain_naming(repo), subfolder))
+
+
+def test_allows_a_git_hunk_chain_whose_C_path_is_a_symlink_to_the_cwd_repository(repo, tmp_path_factory):
+    link = tmp_path_factory.mktemp("links") / "repo-link"
+    link.symlink_to(repo, target_is_directory=True)
+
+    assert_allowed(run_hook(hunk_chain_naming(link), repo))
+
+
 def test_allows_a_chain_that_stages_selected_lines_of_two_different_hunks(repo):
     command = f"{DIFF_CHECK} && git-hunk stage 2a70dfa0 -l 4-11 && git-hunk stage d4e5f6 -l 2,5 && {COMMIT}"
     assert_allowed(run_hook(command, repo))

@@ -91,7 +91,9 @@ SHEBANG = b"#!"
 FORMS = {
     "commit": [f'git commit [-q] -m "<subject>" [-m "<body>"] -m "{TRAILER_PLACEHOLDER}"',
                "git commit [-q] -F <file>   (--message/--message=/--file also work; no other option)",
-               COMMIT_CHAIN],
+               COMMIT_CHAIN,
+               "(git-hunk has no -C and stages in the cwd's repository: a chain with a git-hunk step"
+               " runs from the repository it commits)"],
     "push": ["git push [-u|--set-upstream] [--force-with-lease] origin <branch>",
              "(one plain branch name: no ':', '+' or '-' prefix, never main, master or HEAD)"],
     "reset": ["git reset [--soft|--mixed] [-q] [<ref>] [--] [<paths>]"],
@@ -402,10 +404,9 @@ def read_staging_step(step, commit_dir):
     """Return the paths or hunk ids one staging step of the
     chain stages, and the -C dir it runs in.
 
-    git-hunk takes no -C and stages in the shell's cwd, yet its
-    step is reported as the commit's dir, so the same -C check
-    never catches a cwd in another repo. Blocks a step outside
-    the allowed forms."""
+    git-hunk takes no -C, so its step reports the commit's
+    dir; check_chain then checks the cwd sits in that repo.
+    Blocks a step outside the allowed forms."""
     if step[:2] == ["git-hunk", "stage"]:
         return get_hunk_stage_operands(step[2:]), commit_dir
     add_sub, staged, stage_dir = read_git_segment(step, "commit")
@@ -431,7 +432,25 @@ def check_chain(segments, operators, cwd):
         check_staged_paths_are_not_gitignored(staged, chain_dir)
         if step[0] == "git":
             check_staged_scripts_are_executable(staged, chain_dir)
+        else:
+            check_git_hunk_stages_in_chain_repo(cwd, chain_dir)
     check_form("commit", commit_args, chain_dir)
+
+
+def get_resolved_repo_root(directory):
+    """Resolve symlinks first, so a linked path still walks
+    up to its repository's .git."""
+    return find_repo_root(os.path.realpath(directory))
+
+
+def check_git_hunk_stages_in_chain_repo(cwd, chain_dir):
+    """Blocks a git-hunk step whose cwd sits outside the repo
+    the chain commits, since git-hunk stages in the cwd's
+    repo and the commit would leave those lines staged
+    there."""
+    if get_resolved_repo_root(cwd) != get_resolved_repo_root(chain_dir):
+        block(f"git-hunk has no -C and stages in the repository of the shell's cwd, not in {chain_dir}:"
+              " run the chain from that repository with no -C, or stage with git add")
 
 
 def check_staged_paths_are_not_gitignored(staged, base_dir):
