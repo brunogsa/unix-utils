@@ -25,6 +25,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 import pytest
 
+import quality_metrics.failures as failures_module
 from quality_metrics.failures import (
     HEADROOM_MAX_WAIT_SECONDS,
     TOOL_TIMEOUT_SECONDS,
@@ -78,6 +79,14 @@ def waiter_recording(budgets, went_go=True, seconds_waited=5):
         return went_go, seconds_waited
 
     return wait
+
+
+def stub_headroom_script(tmp_path, monkeypatch, body):
+    """Point the headroom wait at a sh script running `body`."""
+    script = tmp_path / "stub-headroom.sh"
+    script.write_text(f"#!/bin/sh\n{body}\n")
+    script.chmod(0o755)
+    monkeypatch.setattr(failures_module, "HEADROOM_SCRIPT", script)
 
 
 def repo_with_crashing_jest(tmp_path, monkeypatch):
@@ -426,6 +435,17 @@ def test_should_not_count_a_timeout_under_no_go_headroom_as_the_tool_failing():
 
     assert result == MEASURED_COMPLEXITY
     assert len(timeouts_seen) == 3
+
+
+def test_should_send_the_headroom_verdict_line_to_stderr_and_keep_stdout_clean(tmp_path, monkeypatch, capfd):
+    stub_headroom_script(tmp_path, monkeypatch, "echo 'HEADROOM=UNKNOWN reason=\"psutil missing\"'; exit 2")
+
+    went_go, _ = wait_for_headroom_script(0)
+
+    captured = capfd.readouterr()
+    assert went_go is False
+    assert "psutil missing" in captured.err
+    assert captured.out == ""
 
 
 def test_should_return_the_text_of_a_latin_1_file_shown_from_a_revision_instead_of_failing_to_decode_it(tmp_path):

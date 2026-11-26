@@ -9,6 +9,7 @@ A deferred tool scores pessimistically and never holds a commit.
 """
 
 import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -108,7 +109,8 @@ def wait_for_headroom_script(budget_seconds):
     `budget_seconds`.
 
     stderr is inherited so the script's retry lines reach the
-    terminal live; stdout (the verdict line) is captured.
+    terminal live; the verdict line, which holds an UNKNOWN
+    reason, goes to stderr too and this stdout stays clean.
     Any non-zero exit, UNKNOWN (2) and a launch failure
     included, reads as not GO: UNKNOWN returns at once, so
     never loop around this call.
@@ -118,7 +120,7 @@ def wait_for_headroom_script(budget_seconds):
         returncode = subprocess.run(
             [str(HEADROOM_SCRIPT), "--wait", str(int(budget_seconds))],
             stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
+            stdout=sys.stderr,
             timeout=budget_seconds + HEADROOM_WAIT_SLACK_SECONDS,
         ).returncode
     except (OSError, subprocess.TimeoutExpired):
