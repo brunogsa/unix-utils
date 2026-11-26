@@ -57,6 +57,25 @@ def _run_write(args):
     return 0
 
 
+def _read_fields(path):
+    fields = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        key, separator, value = line.partition(": ")
+        if separator and key in ("tier", "sha", "concern"):
+            fields.setdefault(key, value)
+    return fields
+
+
+def _run_check(args):
+    fields = _read_fields(Path(args.file))
+    file_concern = json.loads(fields["concern"])
+    if fields["sha"] != args.sha or file_concern != args.concern:
+        print("re-rate: the file does not match", file=sys.stderr)
+        return 1
+    print(fields["tier"])
+    return 0
+
+
 def _build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
@@ -68,6 +87,12 @@ def _build_parser():
     write.add_argument("--concern", default="")
     write.add_argument("--reason", action="append", default=[])
     write.set_defaults(run=_run_write)
+
+    check = modes.add_parser("check")
+    check.add_argument("--file", required=True)
+    check.add_argument("--sha", required=True)
+    check.add_argument("--concern", default="")
+    check.set_defaults(run=_run_check)
 
     return parser
 

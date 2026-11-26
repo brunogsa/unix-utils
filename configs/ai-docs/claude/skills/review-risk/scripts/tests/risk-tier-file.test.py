@@ -71,3 +71,13 @@ def test_should_write_the_tier_the_full_sha_the_trimmed_concern_text_and_the_rea
         "concern": CONCERN,
         "reasons": REASONS,
     }
+
+
+def test_should_print_the_files_tier_and_exit_0_when_the_files_sha_and_trimmed_concern_text_both_match_the_callers(tmp_path):
+    risk_file = tmp_path / "risk-tier.md"
+    _write(risk_file)
+
+    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", CONCERN)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "Medium"
