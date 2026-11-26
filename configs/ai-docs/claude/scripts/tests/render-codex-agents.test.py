@@ -261,3 +261,26 @@ def test_exits_non_zero_naming_the_agent_whose_frontmatter_cannot_be_read(
     assert result.returncode != 0
     assert "broken-agent.md" in result.stderr
     assert "good-agent.md" not in result.stderr
+
+
+def test_copies_a_codex_only_agent_source_verbatim(tmp_path):
+    codex_agents = tmp_path / "codex-agents"
+    codex_agents.mkdir()
+    source_text = (
+        "# kept as written, comment included\n"
+        'name = "second-opinion"\n'
+        'description = "Gives a second opinion"\n'
+        'model = "gpt-6.2-astra"\n'
+        'developer_instructions = """\nAnswer briefly.\n"""\n'
+    )
+    (codex_agents / "second-opinion.toml").write_text(source_text)
+    out = tmp_path / "out"
+
+    result = run_script(
+        "--agents-dir", str(tmp_path / "no-agents"),
+        "--codex-agents-dir", str(codex_agents),
+        "--out-dir", str(out),
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (out / "second-opinion.toml").read_text() == source_text

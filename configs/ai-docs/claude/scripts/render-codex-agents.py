@@ -2,12 +2,18 @@
 # render-codex-agents.py - Render agents to Codex agent TOML.
 #
 # Usage:
-#   render-codex-agents.py [--agents-dir D] [--out-dir D]
+#   render-codex-agents.py [--agents-dir D]
+#       [--codex-agents-dir D] [--out-dir D]
+#
 #   render-codex-agents.py --check [--agents-dir D]
-#       [--out-dir D]
+#       [--codex-agents-dir D] [--out-dir D]
 #
 # Default dirs come from this file's location, not a name.
 # Agents are read from agents/*.md.
+#
+# Codex-only agents are read from codex/agents/*.toml and
+# copied verbatim.
+#
 # Output goes to .generated/codex-agents/<name>.toml.
 #
 # stdin: unused.
@@ -98,11 +104,13 @@ def render_agent(source):
     return header + f"developer_instructions = {toml_string(body)}\n"
 
 
-def render_all(agents_dir):
+def render_all(agents_dir, codex_agents_dir):
     rendered = {}
     for source in sorted(agents_dir.glob("*.md")):
         fields, _ = split_frontmatter(source.read_text(), source)
         rendered[f"{fields.get('name', source.stem)}.toml"] = render_agent(source)
+    for source in sorted(codex_agents_dir.glob("*.toml")):
+        rendered[source.name] = source.read_text()
     return rendered
 
 
@@ -120,11 +128,14 @@ def main():
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--agents-dir", type=Path, default=HARNESS / "agents")
     parser.add_argument(
+        "--codex-agents-dir", type=Path, default=HARNESS / "codex" / "agents"
+    )
+    parser.add_argument(
         "--out-dir", type=Path, default=HARNESS / ".generated" / "codex-agents"
     )
     args = parser.parse_args()
     try:
-        rendered = render_all(args.agents_dir)
+        rendered = render_all(args.agents_dir, args.codex_agents_dir)
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
