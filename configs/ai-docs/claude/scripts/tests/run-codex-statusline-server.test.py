@@ -9,6 +9,7 @@ Usage:
 """
 
 import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -372,10 +373,51 @@ def test_should_run_widget_readers_in_parallel_so_two_slow_ones_cost_one_deadlin
     assert elapsed < 0.9
 
 
-def test_should_keep_the_whole_reply_under_codex_five_second_provider_timeout():
+# Codex drops a provider reply after 5 s.
+CODEX_PROVIDER_TIMEOUT_SECONDS = 5
+
+# Time the reply may spend past the widget deadline.
+REPLY_OVERHEAD_SECONDS = 0.5
+
+
+def test_should_write_the_whole_statusline_reply_within_the_widget_deadline_plus_overhead_when_one_widget_never_returns():
+    server = load_server_module()
+    release_stuck_widget = threading.Event()
+
+    def stuck_reader(state):
+        release_stuck_widget.wait(timeout=10)
+        return "late"
+
+    server.WIDGET_READERS["weekly"] = stuck_reader
+    server.WIDGET_DEADLINE_SECONDS = 0.3
+    request = {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "method": "resources/read",
+        "params": {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
+    }
+    out = io.StringIO()
+    started = time.monotonic()
+    try:
+        server.serve([json.dumps(request) + "\n"], out)
+        elapsed = time.monotonic() - started
+    finally:
+        release_stuck_widget.set()
+
+    reply = json.loads(out.getvalue().splitlines()[0])
+    tree = json.loads(reply["result"]["contents"][0]["text"])
+    leaves = [child["children"][0] for child in tree["children"]]
+    assert leaves[WIDGET_LABELS.index("weekly")] == "⚠ weekly"
+    assert elapsed < 0.3 + REPLY_OVERHEAD_SECONDS
+
+
+def test_should_keep_the_widget_deadline_plus_reply_overhead_under_codex_five_second_provider_timeout():
     server = load_server_module()
 
-    assert server.WIDGET_DEADLINE_SECONDS == 4
+    assert (
+        server.WIDGET_DEADLINE_SECONDS + REPLY_OVERHEAD_SECONDS
+        < CODEX_PROVIDER_TIMEOUT_SECONDS
+    )
 
 
 def test_should_return_every_ccstatusline_widget_with_weekly_usage_first():

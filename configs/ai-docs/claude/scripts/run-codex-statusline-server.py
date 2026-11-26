@@ -199,7 +199,7 @@ def build_widget_tree(state, deadline_seconds=WIDGET_DEADLINE_SECONDS):
 
 def read_resource(params):
     state = params.get("_meta", {}).get(STATE_META_KEY, {})
-    tree = build_widget_tree(state)
+    tree = build_widget_tree(state, deadline_seconds=WIDGET_DEADLINE_SECONDS)
     content = {
         "uri": params["uri"],
         "mimeType": JSON_MIME_TYPE,
