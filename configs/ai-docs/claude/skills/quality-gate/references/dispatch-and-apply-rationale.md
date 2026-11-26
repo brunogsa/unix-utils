@@ -28,7 +28,7 @@ Duplicating its loop here would let two copies of the lens routing, commit rule,
 
 This skill sits in `/implement`'s main session for the same reason.
 
-A permission prompt only renders in the main session. Its per-lens apply agents are already fresh-context subagents.
+`/address-verdicts` runs in this session, never in a subagent, because a permission prompt only renders in the main session. Its per-lens apply agents are already fresh-context subagents.
 
 Wrapping it in another subagent would spend one of the four spawn-depth levels on a layer that decides nothing.
 
