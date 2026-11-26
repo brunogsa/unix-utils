@@ -1,0 +1,85 @@
+"""Tests for scripts/run-tmux-prompt.py, the helper that types a
+prompt into a tmux pane, presses Enter, and waits for a marker.
+
+`tmux` is faked at the subprocess boundary: a stub executable
+placed first on PATH logs every call and replays scripted pane
+captures, so no real tmux server is involved.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parent.parent / "run-tmux-prompt.py"
+PANE_TARGET = "codex-probe:0.0"
+PROMPT = "Summarize 'README.md'; then run `ls -la` and reply DONE-4471"
+MARKER = "DONE-4471"
+KEY_ENTER_WAIT_SECONDS = 0.3
+
+FAKE_TMUX = f"""#!{sys.executable}
+import json, os, sys, time
+from pathlib import Path
+
+state = Path(os.environ["FAKE_TMUX_DIR"])
+with open(state / "calls.jsonl", "a") as log:
+    log.write(json.dumps({{"argv": sys.argv[1:], "at": time.time()}}) + "\\n")
+if sys.argv[1] == "capture-pane":
+    captures = json.loads((state / "captures.json").read_text())
+    counter = state / "capture-count"
+    index = int(counter.read_text()) if counter.exists() else 0
+    counter.write_text(str(index + 1))
+    sys.stdout.write(captures[min(index, len(captures) - 1)])
+"""
+
+
+@pytest.fixture
+def fake_tmux(tmp_path):
+    """Install the stub tmux; return a runner for the script and
+    a reader for the calls the stub logged."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "tmux"
+    stub.write_text(FAKE_TMUX)
+    stub.chmod(0o755)
+    state = tmp_path / "state"
+    state.mkdir()
+
+    def run(captures, *extra_args):
+        (state / "captures.json").write_text(json.dumps(captures))
+        env = {
+            **os.environ,
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "FAKE_TMUX_DIR": str(state),
+        }
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "--target", PANE_TARGET,
+             "--marker", MARKER, *extra_args, PROMPT],
+            capture_output=True, text=True, env=env, timeout=30)
+
+    def calls():
+        lines = (state / "calls.jsonl").read_text().splitlines()
+        return [json.loads(line) for line in lines]
+
+    return run, calls
+
+
+class TestHappyCases:
+    def test_sends_prompt_as_literal_text_then_enter_as_separate_key(
+            self, fake_tmux):
+        run, calls = fake_tmux
+        run([f"codex> working\n{MARKER}\n"])
+        sends = [c for c in calls() if c["argv"][0] == "send-keys"]
+
+        assert [c["argv"] for c in sends] == [
+            ["send-keys", "-t", PANE_TARGET, "-l", PROMPT],
+            ["send-keys", "-t", PANE_TARGET, "Enter"],
+        ]
+        assert sends[1]["at"] - sends[0]["at"] >= KEY_ENTER_WAIT_SECONDS
+
