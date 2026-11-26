@@ -372,3 +372,22 @@ class TestFailureScenarios:
 
         assert result.returncode == 1
         assert "not a git work tree" in result.stderr
+
+    def test_should_name_the_repo_a_symlink_points_into_when_the_directory_is_not_a_git_repo(
+        self, tmp_path
+    ):
+        # The ~/.claude shape: a plain directory whose
+        # entries are symlinks into a repo checked out
+        # somewhere else.
+        real_repo = tmp_path / "dotfiles-repo"
+        (real_repo / "configs" / "scripts").mkdir(parents=True)
+        run_git(real_repo, "init", "-b", "main")
+        links = tmp_path / "home-config"
+        links.mkdir()
+        (links / "scripts").symlink_to(real_repo / "configs" / "scripts")
+
+        result = get_report(links)
+
+        assert result.returncode == 1
+        assert "not a git work tree" in result.stderr
+        assert str(real_repo.resolve()) in result.stderr

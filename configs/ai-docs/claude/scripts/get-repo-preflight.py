@@ -17,6 +17,9 @@
 #         The long status and log sections come last so a
 #         capped tool result truncates them, never the commands.
 #
+# stderr: on exit 1, the work trees the directory's symlinks
+#         point into, when any do.
+#
 # exit: 0 when the report printed,
 #       1 when the working directory is not a git work tree
 import argparse
@@ -96,6 +99,39 @@ def find_repo_root(cwd: Path) -> Path | None:
     if not toplevel or not toplevel.strip():
         return None
     return Path(toplevel.strip())
+
+
+def find_linked_repo_roots(directory: Path) -> list[Path]:
+    """Return the work trees the directory's symlinked entries
+    point into, sorted and without repeats."""
+    try:
+        entries = list(directory.iterdir())
+    except OSError:
+        return []
+
+    roots: set[Path] = set()
+    for entry in entries:
+        if not entry.is_symlink():
+            continue
+        target = entry.resolve()
+        probe = target if target.is_dir() else target.parent
+        if not probe.is_dir():
+            continue
+        root = find_repo_root(probe)
+        if root is not None:
+            roots.add(root)
+    return sorted(roots)
+
+
+def describe_missing_work_tree(cwd: Path) -> str:
+    """Return the not-a-work-tree message, naming the repo a
+    symlinked config dir such as ~/.claude really lives in."""
+    message = f"{cwd} is not a git work tree"
+    linked_roots = find_linked_repo_roots(cwd)
+    if not linked_roots:
+        return message
+    joined_roots = ", ".join(str(root) for root in linked_roots)
+    return f"{message}; its symlinks point into: {joined_roots}"
 
 
 def get_branch_name(cwd: Path) -> str:
@@ -394,7 +430,7 @@ def main() -> int:
     cwd = Path.cwd()
     root = find_repo_root(cwd)
     if root is None:
-        print(f"{cwd} is not a git work tree", file=sys.stderr)
+        print(describe_missing_work_tree(cwd), file=sys.stderr)
         return 1
 
     preflight = gather_preflight(
