@@ -169,10 +169,13 @@ class CoverageRun:
                 return _Measured(
                     RED_BUILD, failure.exit_class, source, None, failure.error_line, failure.workspace,
                 )
-            self.mutation_opt_out_reason = MUTATION_OPT_OUT_REASONS.get(failure.exit_class)
+            opt_out_reason = MUTATION_OPT_OUT_REASONS.get(failure.exit_class)
+            self.mutation_opt_out_reason = (
+                None if opt_out_reason is None else opt_out_reason.format(budget_seconds=failure.budget_seconds)
+            )
             if failure.exit_class == TIMEOUT:
                 self._ask_once_the_repo_test_run_timed_out_again(tool, failure)
-            reason = FALL_THROUGH_REASONS[failure.exit_class]
+            reason = FALL_THROUGH_REASONS[failure.exit_class].format(budget_seconds=failure.budget_seconds)
             return self._measure_globally(language, f"repo {tool} {reason}", tree, failure.exit_class)
         self._keep_only_killed_once_started(run["exit_class"])
         failed_specs = run.get("failed_related_specs", [])

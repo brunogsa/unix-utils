@@ -6,6 +6,7 @@ and the gap is a side-PR candidate.
 """
 
 import json
+import math
 import os
 import re
 import shlex
@@ -84,10 +85,11 @@ NO_TESTS = "no_tests"
 MEASURING_EXIT_CLASSES = (PASSED, REPO_THRESHOLD)
 
 # Why each failure sends the metric to the global tool, worded
-# for the side-PR candidate.
+# for the side-PR candidate. `{budget_seconds}` takes the
+# budget the failed run had.
 FALL_THROUGH_REASONS = {
     CRASH: "crashed",
-    TIMEOUT: f"timed out at {REPO_TEST_TIMEOUT_SECONDS}s",
+    TIMEOUT: "timed out at {budget_seconds}s",
     NO_HEADROOM: "never started: machine headroom stayed NO-GO",
     WROTE_NO_COVERAGE: "wrote no coverage data",
     UNCLASSIFIED: "exited non-zero with no recognized cause",
@@ -96,7 +98,7 @@ FALL_THROUGH_REASONS = {
 # Why a failed repo test run opts mutation out, which reruns
 # those tests once per mutant.
 MUTATION_OPT_OUT_REASONS = {
-    TIMEOUT: f"the repo test run timed out at {REPO_TEST_TIMEOUT_SECONDS}s",
+    TIMEOUT: "the repo test run timed out at {budget_seconds}s",
     NO_HEADROOM: "the repo test run never started, as machine headroom stayed NO-GO",
 }
 
@@ -115,6 +117,14 @@ JEST_DEFAULT_IGNORE_PATTERNS = ("/node_modules/",)
 # `--maxWorkers N` (jestjs.io/docs/cli#--maxworkersnumstring).
 DEFAULT_JEST_MAX_WORKERS = "2"
 MAX_WORKERS_PATTERN = re.compile(r"--maxWorkers[= ](\S+)")
+
+# The seconds one jest worker spends per spec on a loaded
+# machine, which sizes a coverage run of a spec list.
+#
+# The arco2-integrator CLAUDE.md records a full local core run
+# of about 36 min at `--maxWorkers=2` over 486 unit specs:
+# 2160 s x 2 workers / 486 specs = 8.9 s.
+REPO_TEST_SECONDS_PER_SPEC = 9
 
 # A shell word assigning a variable, such as `TZ=UTC`.
 ENV_ASSIGNMENT_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -571,19 +581,23 @@ def _run_unit_specs(workspace_jest, changed_paths, report_dir):
         return {"exit_class": PASSED, "hits_by_file": {}}
     scope_flags = [] if scope is None else ["--runTestsByPath", *scope]
     spec_count = None if scope is None else len([path for path in scope if is_test_file(path)])
+    max_workers = _declared_max_workers(run_dir)
+    budget_seconds = _coverage_run_budget_seconds(
+        floor_seconds=timeout_seconds, spec_count=spec_count, max_workers=max_workers,
+    )
     try:
         result = run_command(
             [
                 "jest", "--coverage", "--passWithNoTests",
                 "--coverageReporters=lcov", f"--coverageDirectory={report_dir}",
-                f"--maxWorkers={_declared_max_workers(run_dir)}",
+                f"--maxWorkers={max_workers}",
                 *workspace_jest.config_flags, *ignore_flags, *scope_flags,
             ],
-            cwd=run_dir, env=env, timeout=timeout_seconds,
+            cwd=run_dir, env=env, timeout=budget_seconds,
         )
     except subprocess.TimeoutExpired as error:
         raise RepoTestTimedOut(
-            str(error), budget_seconds=timeout_seconds, spec_count=spec_count,
+            str(error), budget_seconds=budget_seconds, spec_count=spec_count,
             workspace=workspace_jest.workspace,
         ) from error
     exit_class = classify_exit(result)
@@ -594,6 +608,21 @@ def _run_unit_specs(workspace_jest, changed_paths, report_dir):
             workspace=workspace_jest.workspace,
         )
     return {"exit_class": exit_class, "hits_by_file": _lcov_hits(workspace_jest, report_dir)}
+
+
+def _coverage_run_budget_seconds(*, floor_seconds, spec_count, max_workers):
+    """The seconds a jest coverage run of `spec_count` specs
+    gets: REPO_TEST_SECONDS_PER_SPEC for each spec a worker
+    runs, never under `floor_seconds`.
+
+    A whole-suite run, with no spec count, keeps the floor. A
+    `max_workers` that is no whole number, such as `50%`, counts
+    as one worker, so the budget errs long.
+    """
+    if spec_count is None:
+        return floor_seconds
+    workers = max(int(max_workers), 1) if max_workers.isdigit() else 1
+    return max(floor_seconds, math.ceil(spec_count / workers) * REPO_TEST_SECONDS_PER_SPEC)
 
 
 def _related_e2e_run_failures(workspace_jest, specs, result, results_path):
@@ -778,7 +807,8 @@ REPO_COVERAGE_RUNNERS = {JEST: run_repo_jest, PYTEST_COV: run_repo_pytest_cov}
 def run_repo_coverage_under_policy(tool, repo, policy, base_ref=None, changed_paths=()):
     """The repo `tool`'s coverage run for the changed paths,
     started once headroom reads GO and given one try of
-    REPO_TEST_TIMEOUT_SECONDS; `policy` keeps its own timeout
+    REPO_TEST_TIMEOUT_SECONDS, which a jest run of a spec list
+    raises with its spec count; `policy` keeps its own timeout
     and retry for every other tool.
 
     Raises RepoToolFailure naming how the tool failed: a

@@ -251,6 +251,27 @@ def test_should_ask_about_the_repo_jest_run_only_once_it_times_out_a_second_time
     }]
 
 
+def test_should_give_a_repo_jest_run_of_many_specs_a_budget_scaled_to_their_count_per_worker(
+    tmp_path, monkeypatch
+):
+    time_out_a_jest_run_of_changed_specs(tmp_path, monkeypatch, 100)
+
+    # 100 specs over jest's default 2 workers, at 9 s per spec.
+    assert attempt_timeouts_in(tmp_path) == [450]
+
+
+def test_should_keep_the_4_minute_budget_for_a_repo_jest_run_of_few_specs(tmp_path, monkeypatch):
+    time_out_a_jest_run_of_changed_specs(tmp_path, monkeypatch, 3)
+
+    assert attempt_timeouts_in(tmp_path) == [240]
+
+
+def test_should_name_the_scaled_budget_when_a_repo_jest_run_of_many_specs_times_out(tmp_path, monkeypatch):
+    (coverage_run,) = time_out_a_jest_run_of_changed_specs(tmp_path, monkeypatch, 100)
+
+    assert coverage_run.sources[0]["side_pr_candidate"] == "repo jest timed out at 450s"
+
+
 def test_should_wait_for_headroom_before_starting_the_repo_test_run(tmp_path, monkeypatch):
     budgets = []
     policy = TimeoutPolicy(
