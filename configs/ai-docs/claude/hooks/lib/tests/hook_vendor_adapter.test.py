@@ -1,7 +1,7 @@
 """Unit tests for lib/hook_vendor_adapter.py.
 
 The module is loaded by path through importlib, the same way
-the guards will load it from their own file location.
+the guards load it from their own file location.
 
 Usage:
   ./run-tests.py <this file>
