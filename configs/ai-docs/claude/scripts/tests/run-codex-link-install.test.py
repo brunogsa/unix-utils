@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import tomllib
@@ -75,9 +76,40 @@ def fake_sudo(tmp_path, sudo_log):
     return script
 
 
+# Unverified shape: the spec gives no doctor reply, so this
+# minimal one is assumed.
+# A list of checks, each with name, status and, when
+# failing, the rejected file.
+DOCTOR_OK = '{"checks": [{"name": "config", "status": "ok"}]}'
+
+
+def doctor_rejecting(path):
+    return (
+        '{"checks": [{"name": "config", "status": "fail", '
+        f'"file": "{path}", "message": "invalid key"}}]}}'
+    )
+
+
 @pytest.fixture
-def run_install(home, repo, etc, fake_sudo):
+def codex_reply(tmp_path):
+    """A fake codex on PATH; the real binary never runs."""
+    folder = tmp_path / "fake-bin"
+    folder.mkdir()
+    script = folder / "codex"
+
+    def set_reply(reply, exit_code=0):
+        script.write_text(f"#!/bin/sh\ncat <<'EOF'\n{reply}\nEOF\nexit {exit_code}\n")
+        script.chmod(0o755)
+
+    set_reply(DOCTOR_OK)
+    set_reply.folder = folder
+    return set_reply
+
+
+@pytest.fixture
+def run_install(home, repo, etc, fake_sudo, codex_reply):
     def run():
+        env = {**os.environ, "PATH": f"{codex_reply.folder}:{os.environ['PATH']}"}
         return subprocess.run(
             [
                 sys.executable, str(SCRIPT),
@@ -86,6 +118,7 @@ def run_install(home, repo, etc, fake_sudo):
             ],
             capture_output=True,
             text=True,
+            env=env,
         )
 
     return run
@@ -221,4 +254,20 @@ def test_should_point_the_system_config_link_at_the_rendered_copy_not_the_templa
     link = etc / "codex" / "config.toml"
     assert link.readlink() == repo / SYSTEM_CONFIG_SOURCE
     assert f"{home}/bin/notes-server" in link.read_text()
+
+
+def test_should_link_hooks_json_beside_config_toml_straight_to_the_harness_hooks_file(
+    home, repo, etc, run_install
+):
+    (etc / "codex").mkdir(parents=True)
+    (etc / "codex" / "config.toml").symlink_to(repo / SYSTEM_CONFIG_SOURCE)
+    (etc / "codex" / "hooks.json").symlink_to(repo / "stale-hooks.json")
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    hooks_link = etc / "codex" / "hooks.json"
+    assert hooks_link.parent == (etc / "codex" / "config.toml").parent
+    assert hooks_link.readlink() == repo / HARNESS / "codex" / "hooks.json"
+
 
