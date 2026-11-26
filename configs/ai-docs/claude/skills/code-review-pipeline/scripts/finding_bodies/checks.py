@@ -6,9 +6,11 @@ import re
 from finding_bodies.parsing import LEGACY_HEADING_LAST_DAY, fence_body_text
 
 # Lines appended after review by /address-verdicts or by the
-# quality-gate judge, never part of the comment a reviewer
-# wrote.
-ANNOTATION_PREFIXES = ("APPLIED (", "SKIPPED (", "**Standards check**: ", "**Record**: ")
+# quality-gate judge, including its INVALID ruling, never part
+# of the comment a reviewer wrote.
+ANNOTATION_PREFIXES = (
+    "APPLIED (", "SKIPPED (", "INVALID (", "**Standards check**: ", "**Record**: ",
+)
 
 # Severity name by the six exact tag lines a body may open
 # with. Only the farol characters below match: a farol followed

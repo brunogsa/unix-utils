@@ -182,6 +182,28 @@ class TestQualityGateJudgeRuling:
         assert len(lines) == 1
         assert "513" in lines[0] and "512" in lines[0]
 
+    INVALID_WHY = (
+        "the cited line already divides the rate by 100 before billing, so the "
+        "fee is never overcharged; src/billing/fees.py:42 shows the division "
+        "and tests/billing/test_fees.py covers a 2.5% rate against a 1058.33 total"
+    )
+
+    def test_important_body_at_1024_reviewer_chars_passes_with_judge_invalid_ruling_appended(
+        self, tmp_path
+    ):
+        at_cap = padded_body(IMPORTANT_CAP, "Important")
+        body = f"{at_cap}\n\nINVALID ({self.INVALID_WHY})"
+        assert_passes(check_text(tmp_path, make_verdict(make_finding(body=body))))
+
+    def test_invalid_ruling_text_without_its_prefix_still_counts_against_the_important_cap(
+        self, tmp_path
+    ):
+        at_cap = padded_body(IMPORTANT_CAP, "Important")
+        body = f"{at_cap}\n\nRuled invalid ({self.INVALID_WHY})"
+        lines = violations_of(check_text(tmp_path, make_verdict(make_finding(body=body))))
+        assert len(lines) == 1
+        assert "1024" in lines[0]
+
     def test_line_mentioning_the_standards_check_label_mid_line_still_counts(self, tmp_path):
         at_cap = padded_body(NON_IMPORTANT_CAP, "Recommended")
         body = f"{at_cap}\n\nSee the **Standards check**: Fix label below."
