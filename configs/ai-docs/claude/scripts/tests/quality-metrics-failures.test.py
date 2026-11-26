@@ -4,6 +4,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -165,7 +166,11 @@ FUNCTION_TOOL_METRICS = [
 
 def nothing_deferred_coverage_run(repo_dir):
     """A run with a tool map whose batch deferred no tool."""
-    return CoverageRun(repo_dir, tool_map=NothingDeferredToolMap())
+
+    # The fake duck-types the one member these paths read:
+    # entry()["deferred"].
+    fake = cast(LazyToolMap, NothingDeferredToolMap())
+    return CoverageRun(repo_dir, tool_map=fake)
 
 
 @pytest.mark.parametrize("metric", FUNCTION_TOOL_METRICS)
