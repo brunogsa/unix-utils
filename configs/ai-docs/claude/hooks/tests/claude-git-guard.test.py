@@ -50,8 +50,8 @@ def repo(tmp_path):
     return tmp_path
 
 
-def run_hook(command, cwd):
-    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+def run_hook(command, cwd, extra_payload=None):
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd), **(extra_payload or {})}
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=json.dumps(payload),
@@ -451,6 +451,16 @@ def test_blocks_commit_without_attribution_trailer(repo):
     result = run_hook(f'git commit -m "{SUBJECT}"', repo)
     assert_blocked(result)
     assert "Co-Authored-By" in result.stderr
+
+
+# Only a Codex payload carries a turn_id.
+CODEX_PAYLOAD = {"turn_id": "turn-7"}
+OPENAI_ATTRIBUTION = "Co-Authored-By: GPT-6 Codex <noreply@openai.com>"
+
+
+def test_accepts_the_openai_noreply_trailer_on_a_codex_commit(repo):
+    command = f'git commit -m "{SUBJECT}" -m "{OPENAI_ATTRIBUTION}"'
+    assert_allowed(run_hook(command, repo, CODEX_PAYLOAD))
 
 
 def test_blocks_attribution_glued_onto_a_body_line(repo):

@@ -53,7 +53,15 @@ TRAILER_PARSER_TIMEOUT_SECONDS = 10
 NO_COMMIT_VERDICT = "no-commit"
 
 # A --trailer value may use = where a message trailer uses :.
-ATTRIBUTION_TRAILER = re.compile(r"co-authored-by\s*[:=].*claude", re.IGNORECASE)
+ATTRIBUTION_TRAILERS = {
+    "claude": re.compile(r"co-authored-by\s*[:=].*claude", re.IGNORECASE),
+    "codex": re.compile(r"co-authored-by\s*[:=].*<noreply@openai\.com>", re.IGNORECASE),
+}
+
+# The git guard names the calling tool here; an unset value
+# reads as Claude Code.
+COMMIT_VENDOR_ENV = "CLAUDE_GIT_COMMIT_VENDOR"
+DEFAULT_VENDOR = "claude"
 
 # An & that is no &&, >& or &> redirect.
 LONE_AMPERSAND = re.compile(r"(?<![&>])&(?![&>])")
@@ -160,9 +168,16 @@ def compute_subjects(command, cwd=None):
 
 
 def _has_attribution_trailer(commit, cwd):
-    """True when git records Co-Authored-By: Claude as a trailer
-    of this commit, not as text glued onto a body line."""
-    if any(ATTRIBUTION_TRAILER.match(value) for value in commit.trailers):
+    """True when git records the calling tool's Co-Authored-By
+    as a trailer of this commit, not as text glued onto a body
+    line."""
+    vendor = os.environ.get(COMMIT_VENDOR_ENV) or DEFAULT_VENDOR
+
+    # An unknown vendor has no trailer to accept, so it denies.
+    attribution_trailer = ATTRIBUTION_TRAILERS.get(vendor)
+    if attribution_trailer is None:
+        return False
+    if any(attribution_trailer.match(value) for value in commit.trailers):
         return True
     parsed = subprocess.run(
         TRAILER_PARSER,
@@ -173,7 +188,7 @@ def _has_attribution_trailer(commit, cwd):
         timeout=TRAILER_PARSER_TIMEOUT_SECONDS,
     )
     trailer_lines = parsed.stdout.decode("utf-8", "replace").splitlines()
-    return any(ATTRIBUTION_TRAILER.match(line) for line in trailer_lines)
+    return any(attribution_trailer.match(line) for line in trailer_lines)
 
 
 def _deny_reason(subject):

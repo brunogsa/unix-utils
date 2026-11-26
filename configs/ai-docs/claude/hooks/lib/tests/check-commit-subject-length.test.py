@@ -615,16 +615,31 @@ class TestMessageFileInAssignedVariable:
         assert (result.returncode, result.stdout) == (0, "")
 
 
-def _run_attribution_check(command):
+VENDOR_ENV = "CLAUDE_GIT_COMMIT_VENDOR"
+OPENAI_ATTRIBUTION = "Co-Authored-By: GPT-6 Codex <noreply@openai.com>"
+
+
+def _run_attribution_check(command, vendor=None):
+    env = {**os.environ, VENDOR_ENV: vendor} if vendor else None
     return subprocess.run(
         [sys.executable, str(CHECKER), checker.ATTRIBUTED_FLAG, command],
         capture_output=True,
         text=True,
         check=False,
+        env=env,
     )
 
 
 ATTRIBUTED_COMMIT = f'git commit --allow-empty -m "{SHORT_SUBJECT}" -m "{ATTRIBUTION}"'
+OPENAI_COMMIT = f'git commit --allow-empty -m "{SHORT_SUBJECT}" -m "{OPENAI_ATTRIBUTION}"'
+
+
+class TestAttributionByVendor:
+    def test_should_attribute_the_openai_noreply_trailer_on_a_codex_commit(self):
+        result = _run_attribution_check(OPENAI_COMMIT, vendor="codex")
+
+        assert (result.returncode, result.stdout) == (0, checker.ATTRIBUTED_VERDICT)
+
 
 
 class TestAttributionAcrossSeveralCommits:

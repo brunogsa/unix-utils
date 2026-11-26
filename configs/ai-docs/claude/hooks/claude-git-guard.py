@@ -11,6 +11,7 @@
 # exit: 0 allow (malformed input included), 2 block
 
 import importlib.util
+import io
 import json
 import os
 import re
@@ -23,6 +24,15 @@ from itertools import dropwhile
 from pathlib import Path
 
 LIB_DIR = Path(__file__).resolve().parent / "lib"
+
+
+def load_vendor_adapter():
+    spec = importlib.util.spec_from_file_location(
+        "hook_vendor_adapter", LIB_DIR / "hook_vendor_adapter.py")
+    adapter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adapter)
+    return adapter
+
 FOOTER = "See the commit-standards skill."
 GUARDED = ("commit", "push", "reset", "clean", "checkout", "restore", "branch", "worktree")
 MAY_NAME_GIT = re.compile(r"\b(git|aigitcommit)\b")
@@ -438,17 +448,17 @@ def check_staged_scripts_are_executable(staged, base_dir):
                   f" run chmod +x {full_path}, then re-run the chain")
 
 
-def run_lib(args, cwd):
-    env = {**os.environ, "CLAUDE_GIT_COMMIT_CWD": cwd}
+def run_lib(args, cwd, vendor):
+    env = {**os.environ, "CLAUDE_GIT_COMMIT_CWD": cwd, "CLAUDE_GIT_COMMIT_VENDOR": vendor}
     return subprocess.run([sys.executable, str(LIB_DIR / "check-commit-subject-length.py"), *args],
                           env=env, capture_output=True, text=True)
 
 
-def check_commit_content(command, cwd):
-    attribution = run_lib(["--attributed", command], cwd)
+def check_commit_content(command, cwd, vendor):
+    attribution = run_lib(["--attributed", command], cwd, vendor)
     if attribution.returncode != 0 or attribution.stdout.strip() != "attributed":
         block(ATTRIBUTION_RULE)
-    subject = run_lib([command], cwd)
+    subject = run_lib([command], cwd, vendor)
     if subject.returncode == 0 and subject.stdout.strip():
         block(subject.stdout.strip().rstrip("."))
     try:
@@ -682,7 +692,7 @@ def check_tokens(tokens, segments, text, strip_heredoc_bodies):
     check_git_words(tokens)
 
 
-def check(command, cwd):
+def check(command, cwd, vendor):
     command = command.replace("\\\n", "")
     if not may_run_git(command):
         return
@@ -704,18 +714,21 @@ def check(command, cwd):
     check_words_are_literal(tokens, text, found[0])
     check_shape(command, segments, operators, found[0], os.path.abspath(cwd or "."))
     if "commit" in found:
-        check_commit_content(command, cwd or "")
+        check_commit_content(command, cwd or "", vendor)
 
 
 def main():
+    raw = sys.stdin.read()
     try:
-        payload = json.load(sys.stdin)
+        payload = json.loads(raw)
     except ValueError:
         return 0
+    adapter = load_vendor_adapter()
+    vendor = adapter.read_hook_call(io.StringIO(raw)).vendor if isinstance(payload, dict) else adapter.VENDOR_CLAUDE
     tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if isinstance(command, str) and command:
-        check(command, payload.get("cwd"))
+        check(command, payload.get("cwd"), vendor)
     return 0
 
 
