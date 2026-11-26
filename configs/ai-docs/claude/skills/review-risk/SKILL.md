@@ -89,11 +89,6 @@ The tier lives in the file `risk-tier_<branch-slug>.md` in the working directory
 - [Instruction] Show High in the guide when its own re-rating fails, and say the tier is High because the rating failed.
   - [Why] The reader then knows the High is a default and not a judgment.
 
-- [Instruction] Say the tier is High because no commit is stamped yet when a guide runs on a branch with no stamped commit.
-  - [Why] The reader then knows the High is a default and not a judgment.
-
 ## Readers
 
-- quality-gate runs the rating and stores the tier with the commit's stamp.
-- code-review-guide shows the stored tier under its PT-BR label (Baixo, Médio or Alto).
-- create-pr shows the same stored tier on the PR page.
+- quality-gate, code-review-guide and create-pr each run `check`, and re-rate and `write` only when it fails.
