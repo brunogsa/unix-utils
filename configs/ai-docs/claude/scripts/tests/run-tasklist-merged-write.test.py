@@ -61,3 +61,25 @@ def test_keeps_entry_appended_after_snapshot_verbatim_after_swept_content(tmp_pa
 
     assert write.returncode == 0
     assert path.read_text() == SWEPT + appended
+
+
+def test_exits_non_zero_naming_file_when_line_inside_snapshot_changed(tmp_path):
+    path = _tasklist(tmp_path)
+
+    _run(tmp_path, "--snapshot", str(path))
+    path.write_text(ORIGINAL.replace("second", "edited"))
+    write = _run(tmp_path, "--write", str(path), stdin=SWEPT)
+
+    assert write.returncode != 0
+    assert str(path) in write.stderr
+
+
+def test_leaves_file_unchanged_when_line_inside_snapshot_changed(tmp_path):
+    path = _tasklist(tmp_path)
+    edited = ORIGINAL.replace("second", "edited")
+
+    _run(tmp_path, "--snapshot", str(path))
+    path.write_text(edited)
+    _run(tmp_path, "--write", str(path), stdin=SWEPT)
+
+    assert path.read_text() == edited

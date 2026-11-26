@@ -47,7 +47,15 @@ def take_snapshot(tasklist):
 
 def write_swept(tasklist):
     snapshot = json.loads(state_file_for(tasklist).read_text())
-    grown_tail = tasklist.read_bytes()[snapshot["length"] :]
+    current = tasklist.read_bytes()
+    prefix = current[: snapshot["length"]]
+    if hashlib.sha256(prefix).hexdigest() != snapshot["sha256"]:
+        print(
+            f"{tasklist}: changed since the snapshot, left unchanged",
+            file=sys.stderr,
+        )
+        return 1
+    grown_tail = current[snapshot["length"] :]
     swept = sys.stdin.buffer.read()
     tasklist.write_bytes(swept + grown_tail)
     return 0
