@@ -271,3 +271,24 @@ def test_should_link_hooks_json_beside_config_toml_straight_to_the_harness_hooks
     assert hooks_link.readlink() == repo / HARNESS / "codex" / "hooks.json"
 
 
+def test_should_never_write_the_codex_user_config_or_add_files_beyond_the_named_links(
+    home, repo, run_install
+):
+    codex_folder = home / ".codex"
+    codex_folder.mkdir()
+    user_config = codex_folder / "config.toml"
+    user_config.write_bytes(b'[projects."/work/repo"]\ntrust_level = "trusted"\nmodel = "gpt-x"\n')
+    before_bytes = user_config.read_bytes()
+    before_mtime = user_config.stat().st_mtime_ns
+
+    first = run_install()
+    second = run_install()
+
+    assert first.returncode == 0, first.stderr
+    assert second.returncode == 0, second.stderr
+    assert user_config.read_bytes() == before_bytes
+    assert user_config.stat().st_mtime_ns == before_mtime
+    assert not user_config.is_symlink()
+    assert sorted(p.name for p in codex_folder.iterdir()) == ["AGENTS.md", "agents", "config.toml"]
+
+
