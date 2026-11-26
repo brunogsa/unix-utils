@@ -28,8 +28,12 @@ When N is above 1, each run's `auto-review`, `refactor` and verification-evidenc
 - It matches findings of a leg that repeats across runs by defect, never by line or wording.
   - One bug reported at two lines is one finding, and two defects at one line stay two.
 
-- It records on each such finding `found by <m> of <N> runs`, where m is how many runs found it, in the verdict and the inline comments.
-  - A `refactor` finding only run 2 reports reads `found by 1 of 2 runs`.
+- It records `found by <m> of <N> runs (run <i>[, <j>])` on each such finding, in the verdict and the inline comments.
+  - m counts the runs that found it, and the parentheses name them.
+
+  - A `refactor` finding only run 2 reports reads `found by 1 of 2 runs (run 2)`.
+
+  - Why: the usage-audit yield report counts a finding as an extra run's catch only when run 1 is missing from that list.
 
 - It shows no count for a finding from a leg that runs once (`test-sdd`, `scout`, `metrics`, `agents-md-compliance`), and none when N is 1.
 
