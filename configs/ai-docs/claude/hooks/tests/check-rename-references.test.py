@@ -169,6 +169,38 @@ class TestCheckRenameReferencesCorner:
         assert result.returncode == 0, result.stdout + result.stderr
         assert result.stdout == ""
 
+    def test_should_not_evaluate_a_reference_sitting_only_inside_a_nested_git_worktree_checkout(self, tmp_path):
+        # A git worktree checkout's root holds a '.git' FILE
+        # (not a directory) pointing back at the main repo.
+        #
+        # Agent worktrees live under .claude/worktrees/<name>/
+        # inside the covered repo, each a full repo copy, so
+        # scanning them re-reads the repo once per worktree.
+        repo = tmp_path / "repo"
+        worktree = repo / ".claude" / "worktrees" / "agent-a1b02199652d07e10"
+        _write(worktree / ".git", f"gitdir: {repo}/.git/worktrees/agent-a1b02199652d07e10\n")
+        _write(worktree / "README.md", "See only-in-agent-worktree-missing.sh\n")
+        _write(repo / "README.md", "Nothing missing here.\n")
+
+        result = _run("--repo", str(repo), "--settings", _no_settings(tmp_path))
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert result.stdout == ""
+
+    def test_should_report_a_basename_whose_only_copy_sits_inside_a_nested_git_worktree_checkout(self, tmp_path):
+        repo = tmp_path / "repo"
+        worktree = repo / ".claude" / "worktrees" / "scout-suite-fix"
+        _write(worktree / ".git", f"gitdir: {repo}/.git/worktrees/scout-suite-fix\n")
+        _write(worktree / "hooks" / "deleted-on-master.sh")
+        _write(repo / "README.md", "Run deleted-on-master.sh first.\n")
+
+        result = _run("--repo", str(repo), "--settings", _no_settings(tmp_path))
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        warn_lines = _warn_lines(result)
+        assert len(warn_lines) == 1, result.stdout
+        assert warn_lines[0].split(":", 2)[1].strip() == "deleted-on-master.sh"
+
     def test_should_not_read_perf_check_sh_as_a_reference_to_check_sh(self, tmp_path):
         repo = tmp_path / "repo"
         _write(repo / "hooks" / "check.sh")

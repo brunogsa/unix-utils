@@ -45,6 +45,7 @@
 #   error.
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -57,7 +58,8 @@ MAC_HOME = "/Users/brunoagostini"
 LINUX_HOME = "/home/brunogsa"
 
 # Standing exclusions: node_modules, the one named stale
-# worktree checkout, plus .git.
+# worktree checkout, plus .git. Nested checkout roots are
+# skipped too, by is_nested_checkout_root below.
 #
 # A source-scanning walk has no reason to read
 # version-control internals and skipping it is what keeps
@@ -116,6 +118,30 @@ def is_excluded(path: Path) -> bool:
     return False
 
 
+def is_nested_checkout_root(directory: Path) -> bool:
+    """Return True when directory holds its own .git entry -- a
+    file for a git worktree checkout, a directory for a nested
+    clone -- so it is a separate repo copy, such as an agent
+    worktree under .claude/worktrees/, not part of the covered
+    repo. Scanning one would re-read the whole repo per copy
+    and report references that only exist in that copy."""
+    return (directory / ".git").exists()
+
+
+def iter_in_scope_files(repo_root: Path):
+    """Yield every file under repo_root, never descending into a
+    standing exclusion or a nested checkout root."""
+    for dirpath, dirnames, filenames in os.walk(repo_root):
+        current = Path(dirpath)
+        dirnames[:] = [
+            name for name in dirnames
+            if not is_excluded(current / name)
+            and not is_nested_checkout_root(current / name)
+        ]
+        for name in filenames:
+            yield current / name
+
+
 def default_repos():
     repos = [UNIX_UTILS_ROOT]
     oh_my_zsh = Path.home() / "oh-my-zsh"
@@ -139,13 +165,15 @@ def default_foreign_home(native_home: str) -> str | None:
 
 def find_markdown_files(repo_root: Path):
     return sorted(
-        p for p in repo_root.rglob("*.md") if p.is_file() and not is_excluded(p)
+        p for p in iter_in_scope_files(repo_root)
+        if p.suffix == ".md" and p.is_file()
     )
 
 
 def find_install_scripts(repo_root: Path):
     return sorted(
-        p for p in repo_root.rglob("install.sh") if p.is_file() and not is_excluded(p)
+        p for p in iter_in_scope_files(repo_root)
+        if p.name == "install.sh" and p.is_file()
     )
 
 
@@ -158,12 +186,8 @@ def build_basename_index(repos):
     still exists somewhere else in the repo."""
     index = {}
     for repo_root in repos:
-        for path in repo_root.rglob("*"):
-            if (
-                path.is_file()
-                and path.suffix in SCRIPT_EXTENSIONS
-                and not is_excluded(path)
-            ):
+        for path in iter_in_scope_files(repo_root):
+            if path.suffix in SCRIPT_EXTENSIONS and path.is_file():
                 index.setdefault(path.name, path.resolve())
     return index
 
