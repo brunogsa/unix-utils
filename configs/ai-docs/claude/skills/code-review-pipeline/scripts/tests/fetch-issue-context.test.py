@@ -27,6 +27,15 @@ JIRA_BLOCK = "## Jira Card: PAY-482 - Retry failed charges\n\nCharges retry twic
 UNKNOWN_KEY = "NOPE-1"
 JIRA_CREDENTIALS = {"JIRA_EMAIL": "dev@example.com", "JIRA_API_TOKEN": "token-for-tests"}
 
+# The self-deadline tests pair a stub that sleeps far past the
+# --deadline with one that answers at once.
+#
+# On a loaded machine (load average 30-53) the instant stub
+# took over 1.5 s to finish, so the deadline must leave it a
+# wide margin while staying well short of the slow stub's sleep.
+SELF_DEADLINE_SECONDS = "8"
+SLOW_FETCH_SECONDS = 30
+
 
 def _make_linear(
     tmp_path, sleep_seconds=0, fail_after_output=False, spawn_marker_child=False, slow_first_start=False,
@@ -344,15 +353,16 @@ JIRA_PARENT_TICKET = "PAY-7"
 JIRA_EPIC = "PAY-1"
 
 
-def _make_intent_stubs(tmp_path, tickets, slow_keys=(), delays=None, errors=None, jira_errors=None):
+def _make_intent_stubs(tmp_path, tickets, delays=None, errors=None, jira_errors=None):
     """Fake `linear`, `gh` and Jira helper under tmp_path.
 
     tickets maps a key to {"tracker": "linear"|"jira",
     "text": markdown, "project": {name, description} or None}.
     The project applies to linear only.
 
-    A key in slow_keys stalls 30 s so the per-ref timeout fires.
-    delays maps a key to the seconds its fetch stalls.
+    delays maps a key to the seconds its fetch stalls;
+    SLOW_FETCH_SECONDS outlasts any timeout or deadline a
+    test sets.
     errors maps a key to the stderr text its fetch fails with,
     on both trackers.
     jira_errors does the same for the Jira helper only.
@@ -370,8 +380,6 @@ def _make_intent_stubs(tmp_path, tickets, slow_keys=(), delays=None, errors=None
         if ticket["tracker"] == "linear":
             payload = {"identifier": key, "project": ticket.get("project")}
             (data / f"{key}.json").write_text(json.dumps(payload), encoding="utf-8")
-    for key in slow_keys:
-        (data / f"{key}.slow").write_text("30", encoding="utf-8")
     for key, seconds in (delays or {}).items():
         (data / f"{key}.slow").write_text(str(seconds), encoding="utf-8")
     for key, message in (errors or {}).items():
@@ -498,7 +506,7 @@ def test_intent_step_runs_into_any_work_dir_and_writes_the_same_files(tmp_path):
 
 
 def test_intent_step_exits_nonzero_naming_the_ticket_and_the_error_when_a_ref_times_out_after_its_retry(tmp_path):
-    env = _make_intent_stubs(tmp_path, STACKED_TICKETS, slow_keys=[LINEAR_TICKET])
+    env = _make_intent_stubs(tmp_path, STACKED_TICKETS, delays={LINEAR_TICKET: SLOW_FETCH_SECONDS})
     started = time.monotonic()
     result, _ = _intent_run(tmp_path, env, STACKED_MANIFEST, None, "--timeout", "1")
     elapsed = time.monotonic() - started
@@ -777,15 +785,18 @@ def test_intent_step_exits_two_for_a_manifest_key_that_is_not_a_plain_issue_key(
 
 def test_intent_step_exits_three_naming_the_unfinished_tickets_when_the_self_deadline_passes(tmp_path):
     tickets = {"ABC-1": _linear_ticket("ABC-1"), "ABC-2": _linear_ticket("ABC-2")}
-    env = _make_intent_stubs(tmp_path, tickets, slow_keys=["ABC-2"])
+    env = _make_intent_stubs(tmp_path, tickets, delays={"ABC-2": SLOW_FETCH_SECONDS})
     started = time.monotonic()
-    result, _ = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]]), None, "--deadline", "1.5")
+    result, _ = _intent_run(
+        tmp_path, env, _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]]), None,
+        "--deadline", SELF_DEADLINE_SECONDS,
+    )
     elapsed = time.monotonic() - started
     assert result.returncode == 3
     assert "deadline" in result.stderr
     assert "ABC-2" in result.stderr
     assert "ABC-1" not in result.stderr
-    assert elapsed < 8, elapsed
+    assert elapsed < SLOW_FETCH_SECONDS, elapsed
 
 
 # --- Failed sources and the two fetch passes ------------------
@@ -832,8 +843,11 @@ def test_intent_step_exits_three_and_records_the_linked_ticket_when_its_fetch_fa
 
 def test_intent_step_records_the_linked_ticket_with_the_deadline_error_when_the_self_deadline_passes_on_it(tmp_path):
     tickets = {"ABC-1": _linear_ticket("ABC-1"), "ABC-2": _linear_ticket("ABC-2")}
-    env = _make_intent_stubs(tmp_path, tickets, slow_keys=["ABC-2"])
-    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]]), None, "--deadline", "1.5")
+    env = _make_intent_stubs(tmp_path, tickets, delays={"ABC-2": SLOW_FETCH_SECONDS})
+    result, intent_dir = _intent_run(
+        tmp_path, env, _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]]), None,
+        "--deadline", SELF_DEADLINE_SECONDS,
+    )
     assert result.returncode == 3, result.stderr
     [failure] = _failed_sources(intent_dir)
     assert failure["role"] == "linked ticket"
@@ -843,9 +857,10 @@ def test_intent_step_records_the_linked_ticket_with_the_deadline_error_when_the_
 
 def test_intent_step_exits_four_and_records_the_stack_parent_when_only_its_ticket_is_unfinished_at_the_self_deadline(tmp_path):
     tickets = {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET), JIRA_PARENT_TICKET: _linear_ticket(JIRA_PARENT_TICKET)}
-    env = _make_intent_stubs(tmp_path, tickets, slow_keys=[JIRA_PARENT_TICKET])
+    env = _make_intent_stubs(tmp_path, tickets, delays={JIRA_PARENT_TICKET: SLOW_FETCH_SECONDS})
     result, intent_dir = _intent_run(
-        tmp_path, env, _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET), None, "--deadline", "1.5"
+        tmp_path, env, _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET), None,
+        "--deadline", SELF_DEADLINE_SECONDS,
     )
     assert result.returncode == STACK_PARENT_EXIT, result.stderr
     assert (intent_dir / "pr.md").exists()
@@ -912,8 +927,8 @@ def test_follow_ups_pass_exits_three_naming_the_ticket_and_records_the_follow_up
 def test_follow_ups_pass_exits_three_and_appends_the_follow_up_when_the_self_deadline_passes_keeping_the_first_pass_entries(tmp_path):
     env = _make_intent_stubs(tmp_path, STACKED_TICKETS, jira_errors={JIRA_PARENT_TICKET: "HTTP 503 Service Unavailable"})
     _, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
-    (tmp_path / "data" / f"{LINEAR_TICKET}.slow").write_text("30", encoding="utf-8")
-    result = _run("", env, "--intent-dir", str(intent_dir), "--follow-ups-only", "--deadline", "1.5")
+    (tmp_path / "data" / f"{LINEAR_TICKET}.slow").write_text(str(SLOW_FETCH_SECONDS), encoding="utf-8")
+    result = _run("", env, "--intent-dir", str(intent_dir), "--follow-ups-only", "--deadline", SELF_DEADLINE_SECONDS)
     assert result.returncode == 3, result.stderr
     roles = [(f["role"], f["ref"]) for f in _failed_sources(intent_dir)]
     assert roles == [("stack parent", JIRA_PARENT_TICKET), ("follow-up", f"project of {LINEAR_TICKET}")]
