@@ -123,3 +123,18 @@ def test_check_passes_when_every_rendered_agent_matches_its_source(tmp_path):
 
     assert result.returncode == 0, result.stderr
 
+
+def test_real_tree_check_passes_or_skips_when_the_generated_folder_is_absent():
+    if not REAL_RENDERED.is_dir():
+        print(
+            f"SKIP: {REAL_RENDERED} does not exist yet; "
+            "gate 11's install builds it first"
+        )
+        return
+
+    result = run_script("--check")
+
+    assert result.returncode == 0, (
+        f"rendered Codex agents are stale:\n{result.stderr}\n"
+        "Re-render with: scripts/render-codex-agents.py"
+    )
