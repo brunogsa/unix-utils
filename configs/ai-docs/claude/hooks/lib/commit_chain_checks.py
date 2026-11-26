@@ -93,16 +93,31 @@ def find_repo_root(base_dir):
     return base_dir
 
 
-def get_resolved_repo_root(directory):
-    """Resolve symlinks first, so a linked path still walks
-    up to its repository's .git."""
-    return find_repo_root(os.path.realpath(directory))
+def get_real_repo_root(directory):
+    """Return the root of the repo holding an existing
+    directory, or None.
+
+    Symlinks resolve first, so a linked path still walks up to
+    its repo's .git. A missing directory never falls back to a
+    parent, since git -C on it fails instead of using that
+    parent."""
+    resolved = Path(os.path.realpath(directory))
+    if not resolved.is_dir():
+        return None
+    for parent in (resolved, *resolved.parents):
+        if (parent / ".git").exists():
+            return str(parent)
+    return None
 
 
 def get_git_hunk_repo_rule(cwd, chain_dir):
     """git-hunk stages in the cwd's repo, so a cwd outside the
     repo the chain commits leaves those lines staged there."""
-    if get_resolved_repo_root(cwd) != get_resolved_repo_root(chain_dir):
+    chain_root = get_real_repo_root(chain_dir)
+    if chain_root is None:
+        return (f"{chain_dir} is not an existing directory inside a repository:"
+                " name the repository the chain commits after -C")
+    if get_real_repo_root(cwd) != chain_root:
         return (f"git-hunk has no -C and stages in the repository of the shell's cwd, not in {chain_dir}:"
                 " run the chain from that repository with no -C, or stage with git add")
     return None

@@ -250,6 +250,33 @@ def test_blocks_a_git_hunk_chain_run_from_a_cwd_outside_the_C_repository(repo, t
     assert "run the chain from that repository with no -C, or stage with git add" in result.stderr, result.stderr
 
 
+@pytest.mark.parametrize("staging_step", [
+    pytest.param("git-hunk stage 2a70dfa0 -l 4-11", id="git-hunk step"),
+    pytest.param("git -C ~/other add notes.txt", id="git add step"),
+])
+def test_blocks_a_chain_whose_C_names_a_home_relative_path(repo, staging_step):
+    """The shell expands ~ to a repo in the home folder, while
+    the guard would read it as a folder named ~ under the cwd
+    and so check the cwd's repo in place of the one git
+    commits."""
+    command = (f"git -C ~/other diff --cached --quiet && {staging_step}"
+               f' && git -C ~/other commit -q -m "{SUBJECT}" {TRAILER}')
+
+    result = run_hook(command, repo)
+
+    assert_blocked(result)
+    assert "-C names a ~ path, which the shell expands" in result.stderr, result.stderr
+
+
+def test_blocks_a_git_hunk_chain_whose_C_names_a_missing_folder_of_the_cwd_repository(repo):
+    missing = repo / "missing-folder"
+
+    result = run_hook(hunk_chain_naming(missing), repo)
+
+    assert_blocked(result)
+    assert f"{missing} is not an existing directory inside a repository" in result.stderr, result.stderr
+
+
 def test_allows_a_git_hunk_chain_run_from_a_subfolder_of_the_C_repository(repo):
     subfolder = repo / "docs"
     subfolder.mkdir()

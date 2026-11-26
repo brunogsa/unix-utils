@@ -392,6 +392,9 @@ def check_chain(segments, operators, cwd):
     commit_sub, commit_args, commit_dir = read_git_segment(last, "commit")
     if (diff_sub, diff_args) != ("diff", ["--cached", "--quiet"]) or commit_sub != "commit":
         block("the chain must start with git diff --cached --quiet and end with git commit")
+    if (commit_dir or "").startswith("~"):
+        block("-C names a ~ path, which the shell expands, while this guard cannot tell"
+              " it from a quoted literal ~: write the absolute path after -C")
     chain_dir = os.path.normpath(os.path.join(cwd, commit_dir or "."))
     for step in steps:
         staged, stage_dir = read_staging_step(step, commit_dir)
