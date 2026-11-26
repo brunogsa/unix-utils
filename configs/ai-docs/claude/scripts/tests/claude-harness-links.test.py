@@ -44,6 +44,11 @@ OLD_NAME_LEAKING_INSTALL = LINKING_INSTALL + (
 )
 
 
+AGENTS_FILE_INSTALL = LINKING_INSTALL + (
+    "printf 'x\\n' > \"$HOME/.claude/AGENTS.md\"\n"
+)
+
+
 def _make_linkable_repo(tmp_path):
     """A fixture repo with every entry the stub links."""
     repo = rename_suite._make_repo(tmp_path)
@@ -95,3 +100,12 @@ class TestRenameVerifiesTheEndState:
 
         assert result.returncode == 1
         assert "README.md" in result.stderr
+
+    def test_should_fail_and_name_an_agents_md_file_in_the_claude_home_folder(self, tmp_path):
+        repo = _make_linkable_repo(tmp_path)
+
+        result, home = rename_suite._run(
+            repo, tmp_path, install_text=AGENTS_FILE_INSTALL)
+
+        assert result.returncode == 1
+        assert str(home / ".claude" / "AGENTS.md") in result.stderr

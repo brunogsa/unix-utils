@@ -261,6 +261,14 @@ def main(argv=None):
             file=sys.stderr,
         )
         return 1
+    claude_agents_md = Path.home() / ".claude" / "AGENTS.md"
+    if claude_agents_md.exists():
+        print(
+            f"{claude_agents_md} exists; only CLAUDE.md may link "
+            "the shared instructions there.",
+            file=sys.stderr,
+        )
+        return 1
     print_counts_beside(before, count_harness_inventory(NEW_FOLDER))
     print(f"Renamed {OLD_FOLDER} to {NEW_FOLDER} and re-linked.")
     return 0
