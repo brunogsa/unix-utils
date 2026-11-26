@@ -67,3 +67,11 @@ class TestClaudeHomeLinks:
             assert link.is_symlink(), link
             assert link.resolve().exists(), f"dangling: {link}"
             assert link.resolve().is_relative_to(new_folder), link
+
+    def test_should_point_the_claude_global_instructions_link_at_the_shared_agents_md(self, tmp_path):
+        repo, home = _run_rename(tmp_path)
+
+        link = home / ".claude" / "CLAUDE.md"
+
+        assert link.resolve() == (
+            repo / rename_suite.NEW_FOLDER / "AGENTS.md").resolve()
