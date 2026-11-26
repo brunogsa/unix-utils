@@ -365,7 +365,7 @@ npm install --prefix ~/unix-utils/configs/ai-docs/claude/skills/doc-standards/sc
 # whichever versions the user wants for their own work.
 npm install --prefix ~/unix-utils/configs/ai-docs/claude/scripts/quality_metrics/node_tools
 
-# AI setup: Claude Code e OpenCode configuration
+# AI setup: Claude Code configuration
 npm install -g ccstatusline
 npm install -g ccburn
 
@@ -523,10 +523,6 @@ fi
 mkdir -p ~/.config/ccstatusline
 ln -sf ~/unix-utils/configs/ai-docs/claude/ccstatusline/settings.json ~/.config/ccstatusline/settings.json
 
-mkdir -p ~/.opencode
-rm -fr ~/.opencode/commands ~/.opencode/skills
-ln -sf ~/unix-utils/configs/ai-docs/claude/skills ~/.opencode/
-
 # Claude MCP configuration (optional, requires API keys)
 if [ -n "$ANTHROPIC_API_KEY" ]; then
     cat <<EOF > ~/.claude/config.json
@@ -564,13 +560,5 @@ echo "[MANUAL] Run :Lazy sync in neovim to install claudecode.nvim"
 
 rm -fr ~/.claude/hooks
 ln -sf ~/unix-utils/configs/ai-docs/claude/hooks ~/.claude/
-
-# AI setup: Gemini CLI configuration (shares CLAUDE.md + skills
-# with Claude Code)
-mkdir -p ~/.gemini
-rm -f ~/.gemini/GEMINI.md
-rm -fr ~/.gemini/skills
-ln -sf ~/unix-utils/configs/ai-docs/claude/CLAUDE.md ~/.gemini/GEMINI.md
-ln -sf ~/unix-utils/configs/ai-docs/claude/skills ~/.gemini/
 
 echo "Installation complete for $OS!"
