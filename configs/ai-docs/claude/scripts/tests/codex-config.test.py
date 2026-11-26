@@ -37,4 +37,28 @@ def test_should_search_the_web_live():
     assert load_config()["web_search"] == "live"
 
 
+def collect_strings(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, dict):
+        for key, value in node.items():
+            yield from collect_strings(key)
+            yield from collect_strings(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from collect_strings(item)
+
+
+def test_should_hold_no_absolute_path_into_a_work_repo():
+    forbidden = ["/Users/", "/home/", "configs/ai-docs/"]
+
+    offenders = [
+        text
+        for text in collect_strings(load_config())
+        if any(token in text for token in forbidden)
+    ]
+
+    assert offenders == []
+
+
 
