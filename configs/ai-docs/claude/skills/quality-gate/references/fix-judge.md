@@ -97,3 +97,7 @@ None of these reads the merged file into main.
      - Fix the judge, then re-run `/quality-gate`.
 
    - No fallback apply of `refactor`, `auto-review`, `metrics` or `scout` findings.
+
+5. When the checks pass, file each `**Scout task**:` line in the judge's reply as one `[Scout]` TaskList entry.
+
+   - That line is the only trace of a scope Skip on a defect the default branch already carries.
