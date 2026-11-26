@@ -16,7 +16,6 @@ import json
 import os
 import re
 import shlex
-import stat
 import subprocess
 import sys
 from collections.abc import Set as AbstractSet
@@ -26,12 +25,14 @@ from pathlib import Path
 LIB_DIR = Path(__file__).resolve().parent / "lib"
 
 
-def load_vendor_adapter():
-    spec = importlib.util.spec_from_file_location(
-        "hook_vendor_adapter", LIB_DIR / "hook_vendor_adapter.py")
-    adapter = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(adapter)
-    return adapter
+def load_lib_module(name):
+    spec = importlib.util.spec_from_file_location(name, LIB_DIR / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+chain_checks = load_lib_module("commit_chain_checks")
 
 FOOTER = "See the commit-standards skill."
 GUARDED = ("commit", "push", "reset", "clean", "checkout", "restore", "branch", "worktree")
@@ -67,9 +68,6 @@ BRANCH_LISTING = {"-a", "--all", "-r", "--remotes", "-l", "--list", "-v", "-vv",
 COMMIT_CHAIN = ("git diff --cached --quiet && <step> [&& <step> ...] && git commit ...,"
                 " each <step> one of: git add <paths> | git-hunk stage <ids> | git-hunk stage <id> -l <lines>")
 
-# git-hunk stage options that pick lines inside one hunk.
-LINE_SELECTION_OPTIONS = {"-l", "--include-matching", "--exclude-matching"}
-
 # Deny texts name the trailer through this placeholder, which
 # block() swaps for the calling tool's own trailer.
 TRAILER_PLACEHOLDER = "<attribution-trailer>"
@@ -78,15 +76,6 @@ ATTRIBUTION_RULE = (f"git commit needs {TRAILER_PLACEHOLDER} as its own last -m,
 
 # Set once per call by check(), from the vendor adapter.
 trailer_hint = None
-
-# Gitignored folders holding work-repo data; a public commit
-# must never carry them.
-GITIGNORED_FOLDERS = ("/skills/improve-from-user/learning-store",
-                      "/skills/improve-from-user/run-values",
-                      "/skills/usage-audit/review-pointers")
-
-# The first bytes that mark a file as a script meant to run.
-SHEBANG = b"#!"
 
 FORMS = {
     "commit": [f'git commit [-q] -m "<subject>" [-m "<body>"] -m "{TRAILER_PLACEHOLDER}"',
@@ -213,7 +202,7 @@ def get_staged_gitignored_path(base_dir):
     if staged.returncode != 0:
         return None
     for path in filter(None, staged.stdout.split("\0")):
-        if any(folder + "/" in f"/{path}/" for folder in GITIGNORED_FOLDERS):
+        if any(folder + "/" in f"/{path}/" for folder in chain_checks.GITIGNORED_FOLDERS):
             return path
     return None
 
@@ -252,20 +241,13 @@ def check_push(args, _base_dir):
     return None
 
 
-def find_repo_root(base_dir):
-    for directory in (base_dir, *Path(base_dir).parents):
-        if (Path(directory) / ".git").exists():
-            return os.path.normpath(directory)
-    return base_dir
-
-
 def pathspec_is_safe(path, base_dir):
     """True when a path names part of the tree, never the whole
     repository, its parent, or a pathspec pattern."""
     if path.startswith(":") or any(char in path for char in "*?["):
         return False
     target = os.path.normpath(os.path.join(base_dir, path))
-    relative = os.path.relpath(target, find_repo_root(base_dir))
+    relative = os.path.relpath(target, chain_checks.find_repo_root(base_dir))
     return target != base_dir and relative != "." and not relative.startswith("..")
 
 
@@ -369,20 +351,6 @@ def check_single(segment, first_guarded, cwd):
     check_form(subcommand, args, os.path.normpath(os.path.join(cwd, git_dir or ".")))
 
 
-def get_hunk_stage_operands(args):
-    """Return the hunk ids or paths git-hunk stage gets.
-
-    Drop one line-selection option and its value when it follows
-    exactly one operand; any other option stays, for the caller
-    to refuse."""
-    if len(args) != 3:
-        return args
-    operand, option, value = args
-    if option in LINE_SELECTION_OPTIONS and not value.startswith("-"):
-        return [operand]
-    return args
-
-
 def check_words_are_literal(tokens, text, subcommand):
     """Blocks a glob or brace pattern the shell would expand in
     any word of a guarded git command, since git would then get
@@ -408,7 +376,7 @@ def read_staging_step(step, commit_dir):
     dir; check_chain then checks the cwd sits in that repo.
     Blocks a step outside the allowed forms."""
     if step[:2] == ["git-hunk", "stage"]:
-        return get_hunk_stage_operands(step[2:]), commit_dir
+        return chain_checks.get_hunk_stage_operands(step[2:]), commit_dir
     add_sub, staged, stage_dir = read_git_segment(step, "commit")
     if add_sub != "add" or any(path.startswith("-") or path in WHOLE_TREE for path in staged):
         block("each staging step of the chain must be git add <paths>, git-hunk stage <ids>"
@@ -429,62 +397,11 @@ def check_chain(segments, operators, cwd):
         staged, stage_dir = read_staging_step(step, commit_dir)
         if not staged or any(arg.startswith("-") for arg in staged) or len({diff_dir, stage_dir, commit_dir}) != 1:
             block("the chain stages named paths or hunks, and every git step uses the same -C <dir>")
-        check_staged_paths_are_not_gitignored(staged, chain_dir)
-        if step[0] == "git":
-            check_staged_scripts_are_executable(staged, chain_dir)
-        else:
-            check_git_hunk_stages_in_chain_repo(cwd, chain_dir)
+        rule = chain_checks.get_staging_step_rule(staged=staged, is_git_add=step[0] == "git",
+                                                  cwd=cwd, chain_dir=chain_dir)
+        if rule:
+            block(rule)
     check_form("commit", commit_args, chain_dir)
-
-
-def get_resolved_repo_root(directory):
-    """Resolve symlinks first, so a linked path still walks
-    up to its repository's .git."""
-    return find_repo_root(os.path.realpath(directory))
-
-
-def check_git_hunk_stages_in_chain_repo(cwd, chain_dir):
-    """Blocks a git-hunk step whose cwd sits outside the repo
-    the chain commits, since git-hunk stages in the cwd's
-    repo and the commit would leave those lines staged
-    there."""
-    if get_resolved_repo_root(cwd) != get_resolved_repo_root(chain_dir):
-        block(f"git-hunk has no -C and stages in the repository of the shell's cwd, not in {chain_dir}:"
-              " run the chain from that repository with no -C, or stage with git add")
-
-
-def check_staged_paths_are_not_gitignored(staged, base_dir):
-    for operand in staged:
-        full_path = os.path.normpath(os.path.join(base_dir, operand)) + "/"
-        if any(folder + "/" in full_path for folder in GITIGNORED_FOLDERS):
-            block(f"{operand} is inside a gitignored runtime folder"
-                  " that holds work-repo data; never stage it")
-
-
-def is_non_executable_script(path):
-    """True for a regular file that starts with a #! shebang but
-    lacks the owner-execute bit. A missing path, a directory or
-    a symlink is never one: git add reports the first two, and
-    git records no mode bits for a symlink."""
-    try:
-        mode = os.lstat(path).st_mode
-        if not stat.S_ISREG(mode) or mode & stat.S_IXUSR:
-            return False
-        with open(path, "rb") as file:
-            return file.read(len(SHEBANG)) == SHEBANG
-    except OSError:
-        return False
-
-
-def check_staged_scripts_are_executable(staged, base_dir):
-    """Blocks staging a shebang script git would record as
-    100644, since every caller of it then gets permission
-    denied."""
-    for operand in staged:
-        full_path = os.path.normpath(os.path.join(base_dir, operand))
-        if is_non_executable_script(full_path):
-            block(f"{operand} starts with a #! shebang but lacks the execute bit;"
-                  f" run chmod +x {full_path}, then re-run the chain")
 
 
 def run_lib(args, cwd, vendor):
@@ -733,7 +650,7 @@ def check_tokens(tokens, segments, text, strip_heredoc_bodies):
 
 def check(command, cwd, vendor):
     global trailer_hint
-    trailer_hint = load_vendor_adapter().ATTRIBUTION_TRAILER_HINTS[vendor]
+    trailer_hint = load_lib_module("hook_vendor_adapter").ATTRIBUTION_TRAILER_HINTS[vendor]
     command = command.replace("\\\n", "")
     if not may_run_git(command):
         return
@@ -764,7 +681,7 @@ def main():
         payload = json.loads(raw)
     except ValueError:
         return 0
-    adapter = load_vendor_adapter()
+    adapter = load_lib_module("hook_vendor_adapter")
     vendor = adapter.read_hook_call(io.StringIO(raw)).vendor if isinstance(payload, dict) else adapter.VENDOR_CLAUDE
     tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
     command = tool_input.get("command") if isinstance(tool_input, dict) else None

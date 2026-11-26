@@ -1,0 +1,108 @@
+"""Check what one staging step of the guarded commit chain
+stages.
+
+The git guard (claude-git-guard.py) loads this module and blocks
+with the rule a check returns; each check returns None when the
+step may run.
+"""
+
+import os
+import stat
+from pathlib import Path
+
+# git-hunk stage options that pick lines inside one hunk.
+LINE_SELECTION_OPTIONS = {"-l", "--include-matching", "--exclude-matching"}
+
+# Gitignored folders holding work-repo data; a public commit
+# must never carry them.
+GITIGNORED_FOLDERS = ("/skills/improve-from-user/learning-store",
+                      "/skills/improve-from-user/run-values",
+                      "/skills/usage-audit/review-pointers")
+
+# The first bytes that mark a file as a script meant to run.
+SHEBANG = b"#!"
+
+
+def get_hunk_stage_operands(args):
+    """Return the hunk ids or paths git-hunk stage gets.
+
+    Drop one line-selection option and its value when it follows
+    exactly one operand; any other option stays, for the caller
+    to refuse."""
+    if len(args) != 3:
+        return args
+    operand, option, value = args
+    if option in LINE_SELECTION_OPTIONS and not value.startswith("-"):
+        return [operand]
+    return args
+
+
+def get_staging_step_rule(*, staged, is_git_add, cwd, chain_dir):
+    """Return the rule a staging step breaks, or None.
+
+    staged holds the step's paths or hunk ids; a git add step's
+    scripts need the execute bit, and a git-hunk step must run
+    in the repo the chain commits."""
+    rule = get_gitignored_operand_rule(staged, chain_dir)
+    if rule is None and is_git_add:
+        rule = get_non_executable_script_rule(staged, chain_dir)
+    if rule is None and not is_git_add:
+        rule = get_git_hunk_repo_rule(cwd, chain_dir)
+    return rule
+
+
+def get_gitignored_operand_rule(staged, base_dir):
+    for operand in staged:
+        full_path = os.path.normpath(os.path.join(base_dir, operand)) + "/"
+        if any(folder + "/" in full_path for folder in GITIGNORED_FOLDERS):
+            return (f"{operand} is inside a gitignored runtime folder"
+                    " that holds work-repo data; never stage it")
+    return None
+
+
+def is_non_executable_script(path):
+    """True for a regular file that starts with a #! shebang but
+    lacks the owner-execute bit. A missing path, a directory or
+    a symlink is never one: git add reports the first two, and
+    git records no mode bits for a symlink."""
+    try:
+        mode = os.lstat(path).st_mode
+        if not stat.S_ISREG(mode) or mode & stat.S_IXUSR:
+            return False
+        with open(path, "rb") as file:
+            return file.read(len(SHEBANG)) == SHEBANG
+    except OSError:
+        return False
+
+
+def get_non_executable_script_rule(staged, base_dir):
+    """A shebang script git would record as 100644 gives every
+    caller of it permission denied."""
+    for operand in staged:
+        full_path = os.path.normpath(os.path.join(base_dir, operand))
+        if is_non_executable_script(full_path):
+            return (f"{operand} starts with a #! shebang but lacks the execute bit;"
+                    f" run chmod +x {full_path}, then re-run the chain")
+    return None
+
+
+def find_repo_root(base_dir):
+    for directory in (base_dir, *Path(base_dir).parents):
+        if (Path(directory) / ".git").exists():
+            return os.path.normpath(directory)
+    return base_dir
+
+
+def get_resolved_repo_root(directory):
+    """Resolve symlinks first, so a linked path still walks
+    up to its repository's .git."""
+    return find_repo_root(os.path.realpath(directory))
+
+
+def get_git_hunk_repo_rule(cwd, chain_dir):
+    """git-hunk stages in the cwd's repo, so a cwd outside the
+    repo the chain commits leaves those lines staged there."""
+    if get_resolved_repo_root(cwd) != get_resolved_repo_root(chain_dir):
+        return (f"git-hunk has no -C and stages in the repository of the shell's cwd, not in {chain_dir}:"
+                " run the chain from that repository with no -C, or stage with git add")
+    return None
