@@ -9,10 +9,11 @@
 #
 # stdin: unused
 # stdout: one line per link made, plus each backup path
-# exit: 0 on success, 1 on a missing source or failed sudo step,
-#       2 on bad arguments
+# exit: 0 on success, 1 on a missing source, failed sudo step or
+#       a config file codex doctor rejects, 2 on bad arguments
 
 import argparse
+import json
 import subprocess
 import sys
 from datetime import datetime
@@ -104,6 +105,23 @@ def link_system_layer(*, etc: Path, repo: Path, sudo: str) -> None:
         print(f"linked {link} -> {target}")
 
 
+def rejected_config_files(*, codex: str) -> list[str]:
+    """Files that failing doctor config checks name.
+
+    A doctor run with no JSON reply counts as rejected too,
+    so the install never passes unchecked.
+    """
+    try:
+        reply = subprocess.run([codex, "doctor", "--json"], capture_output=True, text=True)
+        checks = json.loads(reply.stdout)["checks"]
+    except (OSError, ValueError, KeyError) as error:
+        return [f"codex doctor gave no usable reply: {error}"]
+    failed = [check for check in checks if check.get("name") == "config" and check.get("status") != "ok"]
+    if reply.returncode != 0 and not failed:
+        return [f"codex doctor exited {reply.returncode}"]
+    return [check.get("file", "unnamed file") for check in failed]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home", type=Path, required=True)
@@ -131,7 +149,10 @@ def main() -> int:
     except subprocess.CalledProcessError as error:
         print(f"system link step failed: {error}", file=sys.stderr)
         return 1
-    return 0
+    rejected = rejected_config_files(codex="codex")
+    for name in rejected:
+        print(f"codex doctor rejected: {name}", file=sys.stderr)
+    return 1 if rejected else 0
 
 
 if __name__ == "__main__":

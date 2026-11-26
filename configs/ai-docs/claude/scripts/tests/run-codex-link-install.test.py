@@ -292,3 +292,15 @@ def test_should_never_write_the_codex_user_config_or_add_files_beyond_the_named_
     assert sorted(p.name for p in codex_folder.iterdir()) == ["AGENTS.md", "agents", "config.toml"]
 
 
+def test_should_exit_non_zero_naming_the_rejected_file_when_the_codex_doctor_config_check_fails(
+    home, repo, etc, codex_reply, run_install
+):
+    rejected = etc / "codex" / "hooks.json"
+    codex_reply(doctor_rejecting(rejected), exit_code=1)
+
+    result = run_install()
+
+    assert result.returncode != 0
+    assert str(rejected) in result.stderr
+
+
