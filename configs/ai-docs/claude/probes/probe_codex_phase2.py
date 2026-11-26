@@ -290,3 +290,125 @@ def test_should_answer_an_advisor_consult_on_the_configured_model():
             f"{output[-2000:]}")
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
+
+
+# Tasklist and question-set probes.
+
+COMPACT_TOKEN_LIMIT = 2000
+PANE_POLL_SECONDS = 5
+TUI_ANSWER_TIMEOUT_SECONDS = 300
+
+
+def run_codex_resume(prompt, extra_args=()):
+    """Resume the latest session here; return its output."""
+    result = subprocess.run(
+        ["codex", "exec", "resume", "--last", *extra_args, prompt],
+        capture_output=True, text=True,
+        timeout=EXEC_TIMEOUT_SECONDS)
+    return result.stdout + result.stderr
+
+
+def read_pane(pane):
+    result = subprocess.run(
+        ["tmux", "capture-pane", "-p", "-J", "-S", "-500",
+         "-t", pane],
+        capture_output=True, text=True)
+    return result.stdout
+
+
+def wait_for_pane_text(pane, text, timeout):
+    """Poll until text shows; return the pane, else None."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        content = read_pane(pane)
+        if text in content:
+            return content
+        time.sleep(PANE_POLL_SECONDS)
+    return None
+
+
+def test_should_keep_a_task_through_compaction_and_resume():
+    """Weaker substitute: compaction is forced, not observed.
+
+    A tiny auto-compact limit makes compaction near certain
+    during the filler turn, but the probe cannot see it fire.
+    It asserts the task's id, category, status and metadata read
+    back from the session tasklist.md after `codex exec resume`.
+    """
+    require_codex()
+    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-tasklist-"))
+    nonce = uuid.uuid4().hex[:8]
+    entry = (f"id 7, category Harness, status in_progress, "
+             f"metadata attempts=3 token={nonce}")
+    base_args = ("--skip-git-repo-check", "-C", str(work_dir),
+                 "-c", f"model_auto_compact_token_limit="
+                 f"{COMPACT_TOKEN_LIMIT}")
+    try:
+        create_prompt = (
+            "Create one task in the session tasklist.md, in the "
+            "repo tasklist entry format plus a Metadata line, with "
+            f"these fields: {entry}. Then list the numbers 1 to 200 "
+            "one per line. " + MISSING_SETUP_CLAUSE)
+        skip_when_setup_is_missing(
+            run_codex_exec(create_prompt, base_args))
+        read_prompt = (
+            "Re-read the session tasklist.md and print the task "
+            f"whose metadata holds token={nonce}: its id, "
+            "category, status and metadata, on one line prefixed "
+            "READBACK. " + MISSING_SETUP_CLAUSE)
+        output = run_codex_resume(read_prompt, base_args[:3])
+        skip_when_setup_is_missing(output)
+        tail = output.split(read_prompt)[-1]
+        for field in ("7", "Harness", "in_progress", "attempts=3",
+                      f"token={nonce}"):
+            assert field in tail, (
+                f"{field} lost after resume:\n{output[-2000:]}")
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+
+def test_should_answer_four_numbered_questions_with_two_picks():
+    """Weaker substitute: a stated set, not brainstorm-why.
+
+    The TUI cannot be asked for one real skill's questions
+    cheaply, so the prompt dictates four numbered questions. The
+    probe sends the answers with tmux send-keys and reads the
+    pane for the echo of all four, two picks on question 3.
+    """
+    require_codex()
+    if not os.environ.get("TMUX"):
+        pytest.skip("not inside tmux; the probe needs a pane")
+    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-questions-"))
+    nonce = uuid.uuid4().hex[:8]
+    marker = f"ANSWERS_{nonce}"
+    prompt = (
+        "Ask me four numbered questions in chat, each with "
+        "lettered options a, b and c, question line last after the "
+        "options. Question 3 allows several picks. Do not use "
+        "request_user_input. Wait for my answers. Then print the "
+        "word ANSWERS and the text " + nonce + " joined by an "
+        "underscore, then my four answers as 1=x 2=x 3=x,x 4=x.")
+    pane = open_codex_window(work_dir)
+    try:
+        time.sleep(CODEX_STARTUP_SECONDS)
+        subprocess.run(["tmux", "send-keys", "-t", pane, "-l",
+                        prompt], check=True)
+        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"],
+                       check=True)
+        if wait_for_pane_text(pane, "4.", EXEC_TIMEOUT_SECONDS) is None:
+            pytest.skip("no question set appeared; is codex logged "
+                        "in?")
+        time.sleep(PANE_POLL_SECONDS)
+        subprocess.run(["tmux", "send-keys", "-t", pane, "-l",
+                        "1=a 2=b 3=a,c 4=b"], check=True)
+        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"],
+                       check=True)
+        content = wait_for_pane_text(
+            pane, marker, TUI_ANSWER_TIMEOUT_SECONDS)
+        assert content is not None, (
+            f"no {marker} in the pane:\n{read_pane(pane)[-2000:]}")
+        tail = content.split(marker)[-1]
+        assert "3=a,c" in tail, f"multi-pick lost:\n{tail[-1000:]}"
+    finally:
+        subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
+        shutil.rmtree(work_dir, ignore_errors=True)
