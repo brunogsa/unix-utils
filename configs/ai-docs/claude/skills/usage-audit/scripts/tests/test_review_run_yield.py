@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Tests for review_run_yield.py - the extra-run yield read
+from a quality-gate verdict.
+
+Fixtures: verdict text written inline; nothing here reads a
+real verdict file.
+
+Usage:
+  ./run-tests.py <path to this file>
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+load_script = __import__("script_loader").load_script
+
+review_run_yield = load_script("review_run_yield", "review_run_yield.py")
+
+
+def verdict(tier, runs, *findings):
+    head = f"# Verdict\n\nTier: {tier}\nRuns: {runs}\n\n## Findings\n\n"
+    return head + "\n".join(findings)
+
+
+class ReviewRunYieldTest(unittest.TestCase):
+    def test_should_read_the_tier_from_the_verdicts_tier_line_and_the_run_count_from_its_runs_line(self):
+        read = review_run_yield.read_verdict(verdict("High", 3))
+        self.assertEqual("High", read.tier)
+        self.assertEqual(3, read.runs)
+
+
+if __name__ == "__main__":
+    unittest.main()
