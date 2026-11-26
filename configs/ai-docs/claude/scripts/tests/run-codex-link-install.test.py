@@ -142,3 +142,21 @@ def test_should_skip_sudo_when_both_system_links_already_point_at_the_harness(
 
     assert result.returncode == 0, result.stderr
     assert not sudo_log.exists()
+
+
+def test_should_run_sudo_mkdir_of_the_system_folder_before_writing_the_two_links(
+    home, repo, etc, sudo_log, run_install
+):
+    config_link = etc / "codex" / "config.toml"
+    hooks_link = etc / "codex" / "hooks.json"
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    assert sudo_log.read_text().splitlines() == [
+        f"mkdir -p {etc / 'codex'}",
+        f"ln -sfn {repo / SYSTEM_CONFIG_SOURCE} {config_link}",
+        f"ln -sfn {repo / SYSTEM_HOOKS_SOURCE} {hooks_link}",
+    ]
+    assert config_link.readlink() == repo / SYSTEM_CONFIG_SOURCE
+    assert hooks_link.readlink() == repo / SYSTEM_HOOKS_SOURCE
