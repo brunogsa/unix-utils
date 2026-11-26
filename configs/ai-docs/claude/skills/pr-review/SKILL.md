@@ -92,6 +92,8 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
   - Why: the verdict is the one record of what the run found, so the comments and the verdict never disagree.
 
 - Route each Scout, Side and Harness finding the engine reports by where its fix lands, then post the ones that stay on GitHub.
+  - Today the scout leg reports Scouts and the metrics leg reports Harness findings; no leg reports a Side yet, so the Side rule below waits for one.
+
   - A Scout, a Side, or a Harness about the PR's own repo posts as a finding in the pending review, and the run commits nothing to the PR's branch.
 
   - Its tag takes `[Pre-Existing]` after the severity when the defect is already on the default branch.
