@@ -41,7 +41,14 @@ def main():
 
     has_codex_marker = any(marker in os.environ for marker in CODEX_MARKERS)
     if has_codex_marker and CLAUDE_MARKER in os.environ:
-        session_id = args.session_id or os.environ[SESSION_ID_VARIABLE]
+        session_id = args.session_id or os.environ.get(SESSION_ID_VARIABLE)
+        if not session_id:
+            print(
+                f"both agent markers are set; pass --session-id or set "
+                f"{SESSION_ID_VARIABLE} so the nested vendor.json can be found",
+                file=sys.stderr,
+            )
+            return 1
         print(read_nested_vendor(session_id))
     elif has_codex_marker:
         print("codex")

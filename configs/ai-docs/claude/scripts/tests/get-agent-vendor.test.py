@@ -101,3 +101,18 @@ def test_takes_the_session_id_from_codex_session_id_when_the_flag_is_not_given(
     assert result.stdout.strip() == "claude"
     assert result.returncode == 0
 
+
+def test_fails_naming_both_id_sources_when_both_markers_are_set_and_no_id_is_given(
+    tmp_path,
+):
+    result = run_vendor(
+        CODEX_THREAD_ID="t-1",
+        CLAUDE_CODE_ENTRYPOINT="cli",
+        AGENT_CLI_NESTED_DIR=str(tmp_path),
+    )
+
+    assert result.returncode != 0
+    assert "--session-id" in result.stderr
+    assert "CODEX_SESSION_ID" in result.stderr
+    assert result.stdout == ""
+
