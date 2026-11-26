@@ -353,6 +353,47 @@ JIRA_PARENT_TICKET = "PAY-7"
 JIRA_EPIC = "PAY-1"
 
 
+def _enable_in_flight_probe(tmp_path, expected_at_once, total_calls):
+    """Make the fake `linear` from _make_intent_stubs count how
+    many of its copies run at once, appending each count to
+    in-flight.log; returns that log's path.
+
+    Each copy holds until expected_at_once copies run together,
+    or every call has started, so a loaded machine that starts
+    processes late still shows the full overlap. The wait gives
+    up after about 5 s, so a serial pool fails on a count of 1
+    instead of hanging.
+
+    A count taken again after the fetch's delay catches a pool
+    that runs more than expected_at_once."""
+    (tmp_path / "in-flight").mkdir(exist_ok=True)
+    (tmp_path / "in-flight-barrier").write_text(f"{expected_at_once} {total_calls}\n", encoding="utf-8")
+    return tmp_path / "in-flight.log"
+
+
+def _in_flight_probe(tmp_path):
+    """Bash for the fake `linear`, inert unless
+    _enable_in_flight_probe wrote its barrier file; returns the
+    (before-delay, after-delay) halves."""
+    barrier = tmp_path / "in-flight-barrier"
+    in_flight = tmp_path / "in-flight"
+    started_log = tmp_path / "started.log"
+    count = f'$(( $(ls "{in_flight}" | wc -l) ))'
+    record = f'echo "{count}" >> "{tmp_path}/in-flight.log"\n'
+    before = (
+        f'if [ -e "{barrier}" ]; then\n'
+        f'read -r at_once total < "{barrier}"\n'
+        f'touch "{in_flight}/$$"\necho "$$" >> "{started_log}"\n'
+        "waited=0\n"
+        f'while [ "{count}" -lt "$at_once" ] '
+        f'&& [ "$(( $(wc -l < "{started_log}") ))" -lt "$total" ] '
+        '&& [ "$waited" -lt 100 ]; do sleep 0.05; waited=$((waited + 1)); done\n'
+        f"{record}fi\n"
+    )
+    after = f'if [ -e "{barrier}" ]; then\n{record}rm -f "{in_flight}/$$"\nfi\n'
+    return before, after
+
+
 def _make_intent_stubs(tmp_path, tickets, delays=None, errors=None, jira_errors=None):
     """Fake `linear`, `gh` and Jira helper under tmp_path.
 
@@ -369,7 +410,10 @@ def _make_intent_stubs(tmp_path, tickets, delays=None, errors=None, jira_errors=
     The fakes append each call's args to linear-called.log and
     jira-called.log.
     gh only records its call in gh-called.log, so a test can
-    assert no GitHub issue was fetched. Returns the env."""
+    assert no GitHub issue was fetched.
+    _enable_in_flight_probe makes the fake `linear` log how
+    many of its copies overlap.
+    Returns the env."""
     home = tmp_path / "home"
     data = tmp_path / "data"
     data.mkdir(exist_ok=True)
@@ -389,11 +433,14 @@ def _make_intent_stubs(tmp_path, tickets, delays=None, errors=None, jira_errors=
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     linear = bin_dir / "linear"
+    probe_before, probe_after = _in_flight_probe(tmp_path)
     linear.write_text(
         "#!/bin/bash\n"
         'key="$3"\n'
         f'echo "$@" >> "{tmp_path}/linear-called.log"\n'
+        f"{probe_before}"
         f'[ -e "{data}/$key.slow" ] && sleep "$(cat "{data}/$key.slow")"\n'
+        f"{probe_after}"
         f'[ -e "{data}/$key.err" ] && {{ cat "{data}/$key.err" >&2; exit 1; }}\n'
         f'[ -e "{data}/$key.jira" ] && exit 1\n'
         'ext=md; for a in "$@"; do [ "$a" = "--json" ] && ext=json; done\n'
@@ -578,14 +625,15 @@ def test_intent_step_runs_four_fetches_at_a_time(tmp_path):
     keys = [f"ABC-{n}" for n in range(1, 9)]
     tickets = {key: _linear_ticket(key) for key in keys}
     env = _make_intent_stubs(tmp_path, tickets, delays={key: 1 for key in keys})
-    started = time.monotonic()
+    in_flight_log = _enable_in_flight_probe(tmp_path, 4, len(keys))
     result, _ = _intent_run(tmp_path, env, _manifest_of([["linear", key] for key in keys]))
-    elapsed = time.monotonic() - started
     assert result.returncode == 0, result.stderr
 
-    # Two rounds of four 1 s fetches: a serial pool takes about
-    # 8 s, an unbounded one about 1 s.
-    assert 2 <= elapsed < 4, elapsed
+    # Counted, not timed: under load a pool of four took up to
+    # 7 s, close to the serial 8 s. A serial pool peaks at 1,
+    # and an unbounded one passes 4 during the 1 s delay.
+    counts = [int(line) for line in in_flight_log.read_text().split()]
+    assert max(counts) == 4, counts
 
 
 def test_intent_step_stops_with_exit_three_naming_the_ticket_when_a_429_repeats_on_its_one_retry(tmp_path):
