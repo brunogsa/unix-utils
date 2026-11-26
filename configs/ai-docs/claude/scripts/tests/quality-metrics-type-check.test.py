@@ -83,15 +83,61 @@ def test_typescript_error_in_a_changed_file_gives_a_record(tmp_path):
     assert "not assignable" in records[0]["errors"][0]["message"]
 
 
-def test_typescript_file_the_tsconfig_does_not_include_is_a_tool_error(tmp_path):
+SRC_ONLY_TS_CONFIG = (
+    '{"compilerOptions": {"strict": true, "noEmit": true}, "include": ["src/**/*"]}\n'
+)
+TS_TYPE_ERROR = 'export const count: number = "seven";\n'
+
+
+def test_typescript_error_in_a_spec_the_tsconfig_include_leaves_out_is_still_reported(tmp_path):
     _write(tmp_path, {
-        "tsconfig.json": TS_CONFIG,
+        "tsconfig.json": SRC_ONLY_TS_CONFIG,
         "src/ok.ts": "export const one = 1;\n",
-        "other/new.ts": "export const two = 2;\n",
+        "test/a.spec.ts": TS_TYPE_ERROR,
     })
 
-    with pytest.raises(ToolError, match="new.ts"):
-        type_error_records(tmp_path, [_target(tmp_path / "other/new.ts")])
+    records = type_error_records(tmp_path, [_target(tmp_path / "test/a.spec.ts")])
+
+    assert records[0]["value"] == 1
+    assert records[0]["errors"][0]["line"] == 1
+    assert records[0]["errors"][0]["rule"] == "TS2322"
+
+
+def test_clean_spec_the_tsconfig_include_leaves_out_reads_zero(tmp_path):
+    _write(tmp_path, {
+        "tsconfig.json": SRC_ONLY_TS_CONFIG,
+        "src/ok.ts": "export const one = 1;\n",
+        "test/a.spec.ts": "export const two: number = 2;\n",
+    })
+
+    records = type_error_records(tmp_path, [_target(tmp_path / "test/a.spec.ts")])
+
+    assert records[0]["value"] == 0
+    assert records[0]["errors"] == []
+
+
+def test_listed_and_left_out_files_changed_together_each_get_their_own_errors(tmp_path):
+    _write(tmp_path, {
+        "tsconfig.json": SRC_ONLY_TS_CONFIG,
+        "src/bad.ts": TS_TYPE_ERROR,
+        "test/a.spec.ts": "export const two: number = 2;\n",
+    })
+
+    records = type_error_records(
+        tmp_path, [_target(tmp_path / "src/bad.ts"), _target(tmp_path / "test/a.spec.ts")],
+    )
+
+    assert [record["value"] for record in records] == [1, 0]
+
+
+def test_typescript_file_tsc_cannot_list_even_on_its_own_is_a_tool_error(tmp_path):
+    _write(tmp_path, {
+        "tsconfig.json": SRC_ONLY_TS_CONFIG,
+        "src/ok.ts": "export const one = 1;\n",
+    })
+
+    with pytest.raises(ToolError, match="deleted.spec.ts"):
+        type_error_records(tmp_path, [_target(tmp_path / "test/deleted.spec.ts")])
 
 
 GO_VET_FAILURE = {

@@ -7,6 +7,7 @@ for Python, tsc for TypeScript, `go vet` for Go.
 import json
 import re
 import shutil
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -138,18 +139,65 @@ def _tsc_binary(tree):
 
 
 def _run_tsc(tree, project, files):
+    """Errors per file from one tsc run over the project's own
+    tsconfig.json, plus one run over a generated config for
+    the files that tsconfig's `include` leaves out."""
     if project is None:
         raise ToolError(f"no tsconfig.json above {files[0].name}")
-    command = [
-        str(_tsc_binary(tree)), "-p", str(project / TS_PROJECT_FILE),
-        "--noEmit", "--pretty", "false", "--listFiles",
-    ]
-    result = run_command(command, cwd=project)
-    lines = result.stdout.splitlines()
-    listed = {_resolved(line) for line in lines if line.startswith("/")}
+    lines = _tsc_output_lines(tree=tree, project=project, config=project / TS_PROJECT_FILE)
+    listed = _listed_files(lines)
+    listed_targets = [path for path in files if path in listed]
+    left_out_targets = [path for path in files if path not in listed]
+    errors = _ts_errors_by_file(lines=lines, project=project, files=listed_targets)
+    if left_out_targets:
+        errors.update(_run_tsc_on_left_out_files(tree=tree, project=project, files=left_out_targets))
+    return errors
+
+
+def _run_tsc_on_left_out_files(tree, project, files):
+    """Type-check files the project's tsconfig.json does not
+    list, such as a spec outside `include` that only ts-jest
+    compiles.
+
+    The generated config extends the project's one, so its
+    compiler options hold, and lives in a temp directory, never
+    inside the checked tree. A file even it cannot list still
+    raises ToolError, so the gap never reads as clean.
+    """
+    project_config = project / TS_PROJECT_FILE
+    with tempfile.TemporaryDirectory() as directory:
+        config = Path(directory) / TS_PROJECT_FILE
+        config.write_text(json.dumps({
+            "extends": str(project_config),
+            "files": [str(path) for path in files],
+            "include": [],
+        }))
+        lines = _tsc_output_lines(tree=tree, project=project, config=config)
+    listed = _listed_files(lines)
     for path in files:
         if path not in listed:
-            raise ToolError(f"{path.name} is not in the files {project / TS_PROJECT_FILE} lists")
+            raise ToolError(
+                f"{path.name} is not in the files {project_config} lists,"
+                " nor in a generated config that lists it by name"
+            )
+    return _ts_errors_by_file(lines=lines, project=project, files=files)
+
+
+def _tsc_output_lines(tree, project, config):
+    command = [
+        str(_tsc_binary(tree)), "-p", str(config),
+        "--noEmit", "--pretty", "false", "--listFiles",
+    ]
+    return run_command(command, cwd=project).stdout.splitlines()
+
+
+def _listed_files(lines):
+    return {_resolved(line) for line in lines if line.startswith("/")}
+
+
+def _ts_errors_by_file(lines, project, files):
+    """Errors tsc reported for each of `files`; tsc prints error
+    paths relative to its working directory, `project`."""
     errors = {path: [] for path in files}
     for line in lines:
         match = TS_ERROR_LINE.match(line)
