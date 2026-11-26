@@ -192,7 +192,7 @@ Print the composed list, one line per finding, before applying.
 
 **Disabled since 2026-11-17: skip this step, and §7 reports `fix review: disabled`.** It is off while the user finds what slows a run. Delete this notice once the user reviews §7's timings and re-enables it.
 
-Once re-enabled, follow [`references/fix-judge.md`](references/fix-judge.md) §4 for when to skip, the dispatch, and the checks.
+Once re-enabled, follow [`references/fix-review.md`](references/fix-review.md) for when to skip, the dispatch, and the checks.
 
 ### 6.2. List the fix commits as unreviewed and refresh the description
 
