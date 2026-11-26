@@ -280,8 +280,8 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
     | Term | Claude Code | Codex |
     |---|---|---|
-    | tasklist | the Task tools | `update_plan`, for display only; the list is not persisted, so say so loudly (the gap is the phase-2 tasklist store) |
-    | ask me / interview me | AskUserQuestion | numbered options in chat, question line last after the options; leave `request_user_input` unused so every question can tint the tmux window |
+    | tasklist | the Task tools | `update_plan` for display, backed by the session `tasklist.md` |
+    | ask me / interview me | AskUserQuestion | numbered options in chat, several picks where the skill allows, question line last after the options; leave `request_user_input` unused so every question can tint the tmux window |
     | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
     | subagent | `Agent` | `spawn_agent` |
     | edit a file | Edit and Write | `apply_patch` |
@@ -289,16 +289,15 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
     | fetch a page | WebFetch | fallback: `curl -sL <url>`, since Codex has no fetch tool |
     | publish a page | Artifact | fallback: a self-contained HTML file |
 
-- [Instruction] In a Codex session during phase 1, append each harness gap to `~/unix-utils/tasklist.md` as one `[Harness]` entry in the file's entry format.
-  - [Why] Codex has no live tasklist until phase 2, so the gap would vanish with the session.
+- [Instruction] In a Codex session, keep the tasklist in `/tmp/agent-cli/codex/<cwd-slug>/<sessionId>/tasklist.md`, in the repo tasklist's entry format plus a `**Metadata**:` line.
+  - [Why] `update_plan` is not persisted, so the file holds each task's id, category, status and metadata.
 
-- [Instruction] Name the gap and the fallback file in your reply.
-  - [Why] The gap would otherwise vanish with the session, since Codex has no tasklist to hold it.
+- [Instruction] Re-read that `tasklist.md` after a compaction and on resume.
+  - [Why] Recall after either is a summary, while the file reads back verbatim.
 
-  - [Example] Append for a gap the user reports ("X misbehaves on Codex") and for one you hit yourself, such as `AskUserQuestion` on Codex; do not wait to be told.
-
-- [Instruction] When that append fails, print the full `[Harness]` entry in the reply under a loud warning.
-  - [Why] The user can then paste the entry later, so a failed write never loses the gap.
+- [Instruction] Capture each harness gap, user-reported or self-found, as one `[Harness]` entry in the session `tasklist.md`.
+  - [Example] Fall back to `~/unix-utils/tasklist.md` if that write fails, then to chat under a loud warning with the full entry.
+  - [Why] Each step catches the failure of the one before, so a gap never vanishes with the session.
 
 - [Instruction] In a Codex session, consult the `custom-advisor` subagent before committing to an approach, when stuck, and before declaring a task done.
   - [Why] Codex has no `advisor` tool, so the Claude advisor rules map to this subagent, which runs the configured model at the session's effort.
