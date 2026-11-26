@@ -18,15 +18,17 @@
 # exit: 0 GO, 1 NO-GO or --wait budget spent, 2 UNKNOWN
 # (unmeasurable or bad usage).
 #
-# Known differences from the bash version:
+# Edge cases:
 #
-# - macOS RAM = inactive + free (purgeable 0.4 MB): errs NO-GO.
+# - macOS available RAM = inactive + free pages, so it errs
+#   toward NO-GO.
 #
-# - Linux no MemAvailable: psutil estimates (bash: UNKNOWN).
+# - Linux with no MemAvailable: psutil's own estimate.
 #
-# - No uv (127) / offline first run: no HEADROOM=, so not GO.
+# - No uv (exit 127) or offline first run: no HEADROOM= line,
+#   so the caller must not read it as GO.
 #
-# - CPU sample window under 1 s: UNKNOWN (bash took any > 0).
+# - HEADROOM_CPU_SAMPLE_SECONDS under 1: UNKNOWN.
 
 from __future__ import annotations
 
