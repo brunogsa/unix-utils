@@ -868,3 +868,18 @@ def test_should_deny_a_chain_that_stages_a_shebang_script_lacking_the_execute_bi
     assert_blocked(result)
     assert "scripts/get-sync-report.py" in result.stderr
     assert f"chmod +x {script}" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "text, mode",
+    [
+        pytest.param(SHEBANG_SCRIPT, EXECUTABLE_MODE, id="an executable shebang script"),
+        pytest.param("baseline: 42 findings\n", DATA_FILE_MODE, id="a data file with no shebang at 644"),
+    ],
+)
+def test_should_allow_a_chain_that_stages_an_executable_script_or_a_non_script_data_file(repo, text, mode):
+    write_file(repo / "scripts/staged-file", text, mode)
+
+    result = run_hook(add_chain("scripts/staged-file"), repo)
+
+    assert_allowed(result)
