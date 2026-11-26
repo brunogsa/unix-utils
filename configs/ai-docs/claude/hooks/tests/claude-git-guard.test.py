@@ -200,6 +200,11 @@ def test_allows_line_selection_in_a_chain_that_names_its_repository_with_C(repo)
     assert_allowed(run_hook(command, repo))
 
 
+def test_allows_a_chain_that_stages_selected_lines_of_two_different_hunks(repo):
+    command = f"{DIFF_CHECK} && git-hunk stage 2a70dfa0 -l 4-11 && git-hunk stage d4e5f6 -l 2,5 && {COMMIT}"
+    assert_allowed(run_hook(command, repo))
+
+
 @pytest.mark.parametrize(
     "middle",
     [
