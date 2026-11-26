@@ -21,7 +21,7 @@ SCRIPT = Path(__file__).resolve().parent.parent / "run-tmux-prompt.py"
 PANE_TARGET = "codex-probe:0.0"
 PROMPT = "Summarize 'README.md'; then run `ls -la` and reply DONE-4471"
 MARKER = "DONE-4471"
-KEY_ENTER_WAIT_SECONDS = 0.3
+KEY_ENTER_WAIT_SECONDS = 1
 
 FAKE_TMUX = f"""#!{sys.executable}
 import json, os, sys, time
