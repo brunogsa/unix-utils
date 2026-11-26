@@ -120,3 +120,27 @@ class TestRenameRewritesReferences:
         assert NEW_FOLDER in (repo / ".gitignore").read_text()
         assert NEW_FOLDER in (repo / "docs" / "notes.md").read_text()
         assert NEW_FOLDER in (repo / NEW_FOLDER / "settings.json").read_text()
+
+
+class TestRenameStopsOnDirtyHarness:
+    def test_should_stop_when_a_tracked_harness_file_is_dirty(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        (repo / OLD_FOLDER / "CLAUDE.md").write_text("# edited, not committed\n")
+
+        result, home = _run(repo, tmp_path)
+
+        assert result.returncode != 0
+        assert (repo / OLD_FOLDER / "CLAUDE.md").is_file()
+        assert not (repo / NEW_FOLDER).exists()
+        assert not (home / ".claude").exists()
+
+    def test_should_print_the_clearing_commands_when_a_tracked_harness_file_is_dirty(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        (repo / "install.sh").write_text("# edited, not committed\n")
+
+        result, _ = _run(repo, tmp_path)
+
+        output = result.stdout + result.stderr
+        assert "install.sh" in output
+        assert "git commit" in output
+        assert "git restore" in output

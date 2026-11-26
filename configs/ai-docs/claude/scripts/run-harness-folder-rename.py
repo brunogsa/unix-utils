@@ -23,11 +23,34 @@ NEW_FOLDER = "configs/ai-docs/agents-cli"
 OLD_INSTRUCTIONS = f"{OLD_FOLDER}/CLAUDE.md"
 NEW_INSTRUCTIONS = f"{NEW_FOLDER}/AGENTS.md"
 
+# A change to any of these paths is work the move would carry
+# along without anyone having reviewed it.
+GUARDED_PATHS = [OLD_FOLDER, "install.sh", "run-tests.py", ".gitignore"]
+
 
 def run_git(*args, check=True):
     return subprocess.run(
         ["git", *args], cwd=REPO_ROOT, capture_output=True,
         text=True, check=check,
+    )
+
+
+def find_dirty_paths():
+    status = run_git("status", "--porcelain", "--", *GUARDED_PATHS)
+    return status.stdout
+
+
+def print_clearing_commands(dirty_status):
+    guarded = " ".join(GUARDED_PATHS)
+    print(
+        "Tracked harness files are dirty, so nothing was moved:\n"
+        f"{dirty_status}\n"
+        "Keep the changes:\n"
+        f"  git add -A -- {guarded} && git commit\n"
+        "Or discard them:\n"
+        f"  git restore -- {guarded}\n"
+        "Then run this script again.",
+        file=sys.stderr,
     )
 
 
@@ -62,6 +85,11 @@ def main(argv=None):
         help="command that re-links ~/.claude (default ./install.sh)",
     )
     args = parser.parse_args(argv)
+
+    dirty_status = find_dirty_paths()
+    if dirty_status:
+        print_clearing_commands(dirty_status)
+        return 1
 
     move_harness_folder()
     rewrite_references()
