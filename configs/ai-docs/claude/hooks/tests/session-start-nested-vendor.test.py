@@ -64,7 +64,7 @@ def test_asks_the_model_to_record_the_vendor_in_the_session_file_when_both_marke
     [{"CODEX_THREAD_ID": "t-1"}, {"CLAUDE_CODE_ENTRYPOINT": "cli"}, {}],
     ids=["only a Codex marker", "only the Claude Code marker", "no marker"],
 )
-def test_stays_silent_unless_both_markers_are_set(markers):
+def test_injects_nothing_when_at_most_one_marker_is_set(markers):
     result = run_hook({"session_id": "sess-42"}, **markers)
 
     assert result.returncode == 0
