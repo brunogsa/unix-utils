@@ -29,13 +29,13 @@ Não substitui o LLD (Low Level Design) por ERP 1.0 - cada um terá o seu, detal
 
 ## 1. Contexto
 
-O Programa de Integração de Contratos (PIC) Acme é o sistema interno para cadastro/atualização de Acordos de Vendas (contrato comercial entre Acme e Escola).
+O Programa de Integração de Contratos (PIC) Acme é o sistema interno para cadastro/atualização de Acordos de Vendas (contrato comercial entre Acme e Cliente).
 
 É a versão evoluída do PIC 1.0 (sistema original), também chamada de PIC 1.9.
 
 Tem UI mais amigável e validações que reduzem erro humano.
 
-Hoje, integra **diretamente e de forma síncrona** com 3 ERPs 1.0: Protheus Omicron, Sigma, Rho.
+Hoje, integra **diretamente e de forma síncrona** com 3 ERPs 1.0: ERP legado A, B e C.
 
 As outras marcas (ASD B2B/B2C, Zeta, Eta, Theta, Iota, Kappa, Lambda, Mu / Nu) usam outros ERPs 1.0 legados: SGE, Oracle EBS, SAPB1, Raízes.
 
@@ -43,15 +43,15 @@ Nesses, Acordos são cadastrados manualmente em UIs com uma UX confusa (SAPB1 é
 
 Resultado: alta margem de erro humano, entregas em endereço errado, divergências entre sistemas, retrabalho.
 
-O PIC 2.0 (também chamado de **rePIC** - sistema 2.0 final para Acordos) está sendo construído, mas **não estará pronto a tempo do V1 Excelente (Agosto/2027)**.
+O PIC 2.0 (sistema 2.0 final para Acordos) está sendo construído, mas **não estará pronto a tempo do V1 Excelente (Agosto/2027)**.
 
-A estratégia acordada: evoluir o PIC 1.0 → PIC 1.9 para atender todas as marcas que faltam, fazendo o sync para os ERPs 1.0 via Integrador.
+A estratégia acordada: evoluir o PIC 1.0 → PIC 1.9 para atender todas as marcas que faltam, fazendo o sync para os ERPs 1.0 via Conector de Integração.
 
-Quando o rePIC lançar, **a maior parte do esforço feito aqui é reaproveitável**.
+Quando o PIC 2.0 lançar, **a maior parte do esforço feito aqui é reaproveitável**.
 
-### 1.1. O Integrador como ponte 1.0 ↔ 2.0 (e por que isso molda este Sync)
+### 1.1. O Conector de Integração como ponte 1.0 ↔ 2.0 (e por que isso molda este Sync)
 
-O Integrador é o **facade strangler-fig** e a **camada anticorrupção** entre o ecossistema 1.0 (ERPs legados) e o 2.0 (CRM, rePIC, OMS, Loja Meu Acme etc).
+O Conector de Integração é o **facade strangler-fig** e a **camada anticorrupção** entre o ecossistema 1.0 (ERPs legados) e o 2.0 (CRM, PIC 2.0, Sistema de Pedidos, Loja Online 2.0 etc).
 
 Para a migração acontecer de forma faseada, ele sincroniza dados nos **dois sentidos**, em diferentes fluxos.
 
@@ -60,32 +60,32 @@ Escreve 2.0 → 1.0 para manter o legado funcionando, e lê 1.0 → 2.0 o dado q
 ```mermaid
 flowchart LR
   PIC["PIC Acme<br/>(fonte da verdade: Acordo)"]
-  CRM["CRM 2.0<br/>(fonte da verdade: Escola)"]
-  INT["Integrador<br/>(anticorrupção 1.0↔2.0)"]
+  CRM["CRM 2.0<br/>(fonte da verdade: Cliente)"]
+  INT["Conector de Integração<br/>(anticorrupção 1.0↔2.0)"]
   ERP[("ERPs 1.0<br/>SGE / EBS / SAPB1 / Raízes")]
-  CONS["Consumidores 2.0<br/>(Lojas 2.0, OMS etc)"]
+  CONS["Consumidores 2.0<br/>(Lojas 2.0, Sistema de Pedidos etc)"]
 
   PIC -->|"Sync de Acordos (ESTE HLD)"| INT
-  CRM -->|"Sync de Escolas (épico à parte, já em prod)"| INT
-  INT -->|"escrita 2.0 → 1.0 <br>escolas e acordos"| ERP
+  CRM -->|"Sync de Clientes (épico à parte, já em prod)"| INT
+  INT -->|"escrita 2.0 → 1.0 <br>clientes e acordos"| ERP
   ERP -->|"leitura 1.0 → 2.0 (read-back) <br> acordos"| INT
   INT -->|"Acordos 1.0 normalizados"| CONS
 ```
 
-**Dois fluxos de escrita** nos ERPs 1.0 fazem upsert no mesmo registro de Escola/Acordo:
+**Dois fluxos de escrita** nos ERPs 1.0 fazem upsert no mesmo registro de Cliente/Acordo:
 
 - **Sync de Acordos** (PIC Acme → ERPs 1.0) - escopo deste HLD.
-- **Sync de Escolas** (CRM 2.0 → ERPs 1.0) - épico separado, já em produção (Protheus Omicron/Rho/Sigma + SAPB1).
+- **Sync de Clientes** (CRM 2.0 → ERPs 1.0) - épico separado, já em produção (ERPs legados A/B/C + SAPB1).
 
 Esses fluxos **compartilham campos** no ERP 1.0 - em especial os **endereços (faturamento e entrega)**, escritos por ambos.
 
-Além disso, o Integrador **lê de volta** (read-back) campos de Escola e de Acordo dos ERPs 1.0 para servir 2.0.
+Além disso, o Conector de Integração **lê de volta** (read-back) campos de Cliente e de Acordo dos ERPs 1.0 para servir 2.0.
 
 Duas consequências imediatas:
 
-1. **Fonte da verdade dos endereços precisa ser o Acordo**, não o cadastro de Escola - o Sync de Escolas não pode sobrescrever o endereço que o Acordo gravou.
+1. **Fonte da verdade dos endereços precisa ser o Acordo**, não o cadastro de Cliente - o Sync de Clientes não pode sobrescrever o endereço que o Acordo gravou.
 
-2. **Os campos que 2.0 precisa do Acordo, hoje vindo dos ERPs 1.0 via Integrador, são mandatórios no Sync de Acordos.**
+2. **Os campos que 2.0 precisa do Acordo, hoje vindo dos ERPs 1.0 via Conector de Integração, são mandatórios no Sync de Acordos.**
   - Se 2.0 lê um campo, o Sync de Acordos tem de garantir que ele foi gravado, caso contrário o read-back devolve incompleto.
 
 ---
@@ -103,30 +103,30 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
 1. [MUST] Sync de **criação e atualização** de Acordos do PIC Acme → 4 ERPs 1.0: **SGE, Oracle EBS, SAPB1, Raízes**.
 2. [MUST] Quebra de Acordo multimarca em 1 POST por marca (feito pelo PIC).
 
-3. [MUST] Roteamento no Integrador por `(brandSlug, tipoContrato)` → ERP
+3. [MUST] Roteamento no Conector de Integração por `(brandSlug, tipoContrato)` → ERP
   - 1 use case por ERP atendendo N marcas.
   - Marcas ASD (SPE, Beta, Gama, Epsilon) roteiam para SGE quando B2C e para Oracle EBS quando B2B; mapeamento completo no apêndice.
 
-4. [MUST] Tradução de/para por ERP (modo ativo - Integrador entende ativamente o que ERP tem disponível para tradução).
-5. [MUST] Callback HTTP do Integrador → PIC Acme com status (sucesso/erro + mensagem) para refletir na UI do operador.
-6. [MUST] Persistência do **Institution ID** (ID da Escola no CGI - futuro sistema fonte da verdade para Escolas/Instituições) no ERP 1.0 junto com o Acordo.
+4. [MUST] Tradução de/para por ERP (modo ativo - Conector de Integração entende ativamente o que ERP tem disponível para tradução).
+5. [MUST] Callback HTTP do Conector de Integração → PIC Acme com status (sucesso/erro + mensagem) para refletir na UI do operador.
+6. [MUST] Persistência do **Institution ID** (ID do Cliente no CGI - futuro sistema fonte da verdade para Clientes/Instituições) no ERP 1.0 junto com o Acordo.
 
 7. [MUST] Suporte a retry manual pelo operador via UI do PIC (para erros de negócio).
 8. **Acordos com Intermediador** (`tipoContrato = Comercializador`):
-  - [MUST] Cada Acordo persistido no ERP 1.0 tem exatamente 1 endereço de entrega: PIC envia 1 POST por escola atendida.
+  - [MUST] Cada Acordo persistido no ERP 1.0 tem exatamente 1 endereço de entrega: PIC envia 1 POST por cliente atendido.
   - Preservar endereços já cadastrados em upsert é responsabilidade de cada Tradutor (read-before-write ou PATCH conforme o ERP) e detalhado em seus LLDs.
 
 9. [SHOULD] Erros cadastrados na tabela `errors_callbacks` para visualização no Painel de Erros
 
-10. [MUST] **Fonte da verdade do endereço é o Acordo**: faturamento e entrega vêm do Acordo, nunca do cadastro de Escola - o Sync de Escolas não pode sobrescrevê-los.
+10. [MUST] **Fonte da verdade do endereço é o Acordo**: faturamento e entrega vêm do Acordo, nunca do cadastro de Cliente - o Sync de Clientes não pode sobrescrevê-los.
   - Trava será implementada em outro épico.
 
-11. [MUST] **Infos obrigatórias do Acordo no ERP 1.0** - o que o 2.0 lê de volta via Integrador; sempre gravadas (lista única para os 4 ERPs).
+11. [MUST] **Infos obrigatórias do Acordo no ERP 1.0** - o que o 2.0 lê de volta via Conector de Integração; sempre gravadas (lista única para os 4 ERPs).
   - Os demais campos do PIC são best-effort, alinhado com os times dos ERPs 1.0.
   - São obrigatórias:
     - Número do Contrato
     - Marca
-    - CNPJ da Escola
+    - CNPJ do Cliente
     - Tem interveniente?
     - Ano Coleção
     - Séries contratadas e alunado
@@ -143,20 +143,20 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
 
 **Fora de escopo:**
 
-1. Sync de Acordos PIC Acme → 3 Protheus (Omicron, Sigma, Rho) - Fase 2.
+1. Sync de Acordos PIC Acme → 3 ERPs legados (A, B, C) - Fase 2.
 
-2. Sync de Escolas CRM 2.0 → PIC Acme
+2. Sync de Clientes CRM 2.0 → PIC Acme
   - Incluindo Inscrição Estadual (`stateTaxId`), Nome Fantasia (`tradeName`), Marca (`brandSlug`), ID CGI (`institutionId`)
   - Outra tarefa da Fase 1.
 
 3. Sync de "Endereço de Entrega" PIC Acme → CRM 2.0.
 4. Sync de Pré-clientes (para amostra) - Será priorizado depois, isoladamente.
-5. **Inativação, exclusão e expiração** de Acordos via Integrador. Negócios confirmou que não realiza essas operações.
+5. **Inativação, exclusão e expiração** de Acordos via Conector de Integração. Negócios confirmou que não realiza essas operações.
 
 ### 2.2. Não-Funcional e Técnico
 
 1. **Disponibilidade & Confiabilidade**:
-  - [MUST] Criações e atualizações de Acordos nunca são perdidas, apesar de indisponibilidades pontuais (ERPs 1.0 ou Integrador).
+  - [MUST] Criações e atualizações de Acordos nunca são perdidas, apesar de indisponibilidades pontuais (ERPs 1.0 ou Conector de Integração).
 
   - [MUST] Cada ERP 1.0 tem fila e DLQ dedicadas (bulkhead - instabilidade num ERP não contamina os demais).
 
@@ -195,7 +195,7 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
   - Métrica de Sucesso: SLA de incidente no fluxo < 7 dias
 
 4. **Segurança / Autenticação**:
-  - [MUST] Webhook PIC→Integrador autenticado (via header `X-API-Key`); Callback Integrador→PIC via header `X-API-Key`.
+  - [MUST] Webhook PIC→Conector de Integração autenticado (via header `X-API-Key`); Callback Conector de Integração→PIC via header `X-API-Key`.
 
   - [MUST] Validação síncrona do schema do payload na entrada, seguro contra injection indireto nos ERPs 1.0.
 
@@ -207,7 +207,7 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
   - Métrica de Sucesso: Latência da Notificação de Erro < 30 min por ERP 1.0.
 
 6. **Reusabilidade**:
-  - [SHOULD] Maximizar a reusabilidade para que o rePIC reaproveite ao máximo.
+  - [SHOULD] Maximizar a reusabilidade para que o PIC 2.0 reaproveite ao máximo.
 
 7. **Anti-OLD e anti-DUPLICADO**:
   - [MUST][CRITICAL] Nunca criar/atualizar com versão/alteração anterior à já salva.
@@ -224,7 +224,7 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
 
   - [MUST] Callback carrega timestamp; PIC ordena por timestamp (não pela ordem de entrega) e descarta duplicados.
 
-  - [MUST] Após sucesso registrado, o Integrador nunca emite erro subsequente para o mesmo `(contrato, versão)`, exceto em atualização vindas do PIC.
+  - [MUST] Após sucesso registrado, o Conector de Integração nunca emite erro subsequente para o mesmo `(contrato, versão)`, exceto em atualização vindas do PIC.
 
 9. **Tratamento de erro**:
   - [MUST] Toda falha gera callback ao PIC - operador nunca fica no escuro. Descarte (duplicado ou antigo) não é falha; acontece silenciosamente sem callback.
@@ -241,35 +241,35 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
 
 ### 3.1. Use Cases / JTBDs (Jobs To Be Done)
 
-- **UC-ASIS-1** - Operador PIC cadastra/atualiza Acordo (marcas Protheus) e vê reflexo no ERP.
-  - *Hoje*: UI do PIC → POST síncrono ao Protheus. Status visível na UI.
+- **UC-ASIS-1** - Operador PIC cadastra/atualiza Acordo (marcas dos ERPs legados A/B/C) e vê reflexo no ERP.
+  - *Hoje*: UI do PIC → POST síncrono ao ERP legado. Status visível na UI.
 
 - **UC-ASIS-2** - Operador PIC retenta sync que falhou.
   - *Hoje*: botão "retry" na UI do PIC. Síncrono.
 
-- **UC-ASIS-3** - Operador das marcas não-Protheus (SGE/EBS/SAPB1/Raízes) cadastra/atualiza Acordo direto no ERP.
+- **UC-ASIS-3** - Operador das marcas fora dos ERPs legados A/B/C (SGE/EBS/SAPB1/Raízes) cadastra/atualiza Acordo direto no ERP.
   - *Hoje*: cadastro manual no ERP legado. Sem PIC. Alta margem de erro.
 
-- **UC-ASIS-4** - Time de Integração mantém Sync de Escolas CRM 2.0 → ERPs 1.0.
-  - *Hoje*: Online no Protheus Omicron/Sigma/Rho + SAPB1.
-  - Faltam SGE/EBS/Raízes. Modo hub disponível (ERP exporta endpoint padronizado, Integrador apenas roteia)
+- **UC-ASIS-4** - Time de Integração mantém Sync de Clientes CRM 2.0 → ERPs 1.0.
+  - *Hoje*: Online no ERPs legados A/B/C + SAPB1.
+  - Faltam SGE/EBS/Raízes. Modo hub disponível (ERP exporta endpoint padronizado, Conector de Integração apenas roteia)
 
 ---
 
 ## 4. Visão de Longo Prazo
 
-1. **PIC 2.0 (rePIC) substitui PIC 1.9** (horizonte: pós-Agosto/2027).
+1. **PIC 2.0 substitui PIC 1.9** (horizonte: pós-Agosto/2027).
 
-2. **Fase 2** migra os 3 Protheus (Omicron/Sigma/Rho) do sync direto PIC→Protheus para PIC→Integrador→Protheus.
+2. **Fase 2** migra os 3 ERPs legados (A/B/C) do sync direto PIC→ERP legado para PIC→Conector de Integração→ERP legado.
   - Habilita 100% de reuso no PIC 2.0
   - Unifica o fluxo entre todos os ERPs.
   - Ganha robustez: async, controle de vazão, retry, observabilidade etc.
 
 3. **PIC 2.0 direto com CRM 2.0**:
-  - Como ambos são 2.0, faz pouco sentido usar o Integrador entre eles - comunicação direta.
-  - O Integrador continua sendo a ponte 2.0 → 1.0.
+  - Como ambos são 2.0, faz pouco sentido usar o Conector de Integração entre eles - comunicação direta.
+  - O Conector de Integração continua sendo a ponte 2.0 → 1.0.
 
-![Visão TO-BE: PIC 1.9 → Integrador → ERPs 1.0 (Fase 1), com Fase 2 absorvendo os 3 Protheus e horizonte rePIC + CRM 2.0](./assets/sync-agreements-pic1.9_tobe.drawio.png)
+![Visão TO-BE: PIC 1.9 → Conector de Integração → ERPs 1.0 (Fase 1), com Fase 2 absorvendo os 3 ERPs legados e horizonte PIC 2.0 + CRM 2.0](./assets/sync-agreements-pic1.9_tobe.drawio.png)
 
 ---
 
@@ -284,7 +284,7 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
   - *Sucesso*: UI do PIC mostra status por marca; mensagem clara em caso de erro.
 
 - **UC-TOBE-3** - Operador PIC retenta manualmente sync que falhou, após corrigir cadastros etc.
-  - *Sucesso*: botão de retry na UI dispara novo POST ao Integrador, sem duplicatas.
+  - *Sucesso*: botão de retry na UI dispara novo POST ao Conector de Integração, sem duplicatas.
 
 ### 5.2. Perguntas em Aberto
 
@@ -297,15 +297,15 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 #### P-01 - `versaoId` é inteiro monotônico incremental por contrato (PIC contract, `versaoId.min: 1`).
 
 - Identifica unicamente a versão de um Acordo no PIC.
-- Fonte única; o Integrador não gera versões; ERPs 1.0 não persistem essa info.
+- Fonte única; o Conector de Integração não gera versões; ERPs 1.0 não persistem essa info.
 
 #### P-02 - No PIC 1.9, qualquer alteração no Acordo incrementa `versaoId`.
 
-- **Cai no futuro** por dois vetores: (a) Fulano - updates sem nova assinatura não incrementam versão; (b) rePIC - updates sem nova versão por design.
+- **Cai no futuro** por dois vetores: (a) Fulano - updates sem nova assinatura não incrementam versão; (b) PIC 2.0 - updates sem nova versão por design.
 
 - Em ambos, o evento chega com mesmo `versaoId` e `dataAlteracao` mais recente.
 
-#### P-03 - [SHOULD] Integrador gera receipt timestamp na entrada (API Gateway), separado dos critérios de dedup.
+#### P-03 - [SHOULD] Conector de Integração gera receipt timestamp na entrada (API Gateway), separado dos critérios de dedup.
 
 - Serve para observabilidade (recebimento→ERP, debug, métricas), **não** para dedup/anti-OLD.
 - Dedup usa `dataAlteracao` do PIC, porque o operador pode clicar "Sync" muito depois da edição no PIC.
@@ -313,34 +313,34 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 
 #### P-04 - PIC envia 1 POST por (marca, endereço de entrega).
 
-- Cada POST traz exatamente 1 marca e exatamente 1 endereço de entrega e faturamento; o Integrador roteia por `(marca, tipoContrato)`.
-- Acordo com Intermediador atendendo N escolas → PIC envia N POSTs distintos, um por escola/endereço atendido.
-- Não há lógica de splitting no Integrador.
+- Cada POST traz exatamente 1 marca e exatamente 1 endereço de entrega e faturamento; o Conector de Integração roteia por `(marca, tipoContrato)`.
+- Acordo com Intermediador atendendo N clientes → PIC envia N POSTs distintos, um por cliente/endereço atendido.
+- Não há lógica de splitting no Conector de Integração.
 
 #### P-05 - Em falha parcial multimarca, PIC 1.9 retenta o conjunto inteiro.
 
-- Idempotência por `versaoId` no Integrador garante que marcas já com sucesso são descartadas adequadamente.
+- Idempotência por `versaoId` no Conector de Integração garante que marcas já com sucesso são descartadas adequadamente.
 
 #### P-06 - `tipoContrato` ∈ `{Venda Padrão, Loja Virtual, Comercializador}` (PIC contract enum).
 
-- **Venda Padrão** = B2B direto (Acordo entre Acme e a Escola).
+- **Venda Padrão** = B2B direto (Acordo entre Acme e o Cliente).
 - **Loja Virtual** = B2C (Acordo entre Acme e consumidor final via loja online).
-- **Comercializador** = B2B via Intermediador (a.k.a. Interveniente) - Acordo entre Acme e uma entidade que contrata material em nome de N escolas. Sempre B2B; não existe Intermediador no modelo B2C.
+- **Comercializador** = B2B via Intermediador (a.k.a. Interveniente) - Acordo entre Acme e uma entidade que contrata material em nome de N clientes. Sempre B2B; não existe Intermediador no modelo B2C.
 
 - Implicação para roteamento `(brandSlug, tipoContrato)`: Comercializador é variante de B2B, então mapeia para o **mesmo ERP destino** do `Venda Padrão` da marca.
 
-- Os quirks de payload (Intermediador como conta no ERP, endereços de entrega por escola atendida) ficam no LLD por ERP.
+- Os quirks de payload (Intermediador como conta no ERP, endereços de entrega por cliente atendido) ficam no LLD por ERP.
 
 #### P-07 - ERPs 1.0 são idempotentes em PUT por `agreementId` (`idContratoERP`)
 
 - Reenvio do mesmo Acordo após erro de rede não cria duplicata no ERP.
-- O Integrador é incapaz de garantir integridade na base dos ERPs 1.0 em case de partição de rede.
+- O Conector de Integração é incapaz de garantir integridade na base dos ERPs 1.0 em case de partição de rede.
 
-#### P-08 - `create` antes do `update`: se um `update` chegar sem que o `create` correspondente tenha efetivado, o Integrador trata como upsert (cria).
+#### P-08 - `create` antes do `update`: se um `update` chegar sem que o `create` correspondente tenha efetivado, o Conector de Integração trata como upsert (cria).
 
-- Evita falhas reais em race conditions PIC→Integrador→ERP.
+- Evita falhas reais em race conditions PIC→Conector de Integração→ERP.
 
-#### P-09 - Premissas sobre o contrato PIC→Integrador para a Fase 1. Até confirmação formal do time PIC, o design adota:
+#### P-09 - Premissas sobre o contrato PIC→Conector de Integração para a Fase 1. Até confirmação formal do time PIC, o design adota:
 
 - **CNPJ**: tipo `string` 14 dígitos numéricos (regex `^[0-9]{14}$`), apesar do exemplo do PIC mostrar integer em alguns lugares.
 
@@ -349,25 +349,25 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
   - Risco aceito: se o PIC enviar timestamp errado, podemos descartar um evento legítimo.
 
 - **Callback ao PIC contém `timestamp`**: string ISO 8601 UTC; PIC ordena callbacks por este campo, não pela ordem de entrega (não garantida).
-- **`status = "Rascunho" em Acordos`**: aceito pelo schema (enum válido), mas descartado pelo Integrador - não sincroniza ao ERP, sem callback.
-  - Premissa: PIC não emite Rascunho ao Integrador; se emitir, será descartado ou gerará 400 (Bad Request).
+- **`status = "Rascunho" em Acordos`**: aceito pelo schema (enum válido), mas descartado pelo Conector de Integração - não sincroniza ao ERP, sem callback.
+  - Premissa: PIC não emite Rascunho ao Conector de Integração; se emitir, será descartado ou gerará 400 (Bad Request).
 
 - **Marcas Alfa e Delta**: Alfa é alias de SPE (mesmo destino de roteamento); Delta é selo de literatura dentro do Gama (idem).
 - Os dois resolvem para um Tradutor existente; não há Tradutor dedicado. SPE = Alfa, Delta = Gama.
 - **`materiais[].suplementar`**: quando preenchido, segue o **mesmo schema de um item de `materiais`** (estrutura recursiva).
 - **`Kit.bimestre`**: integer `1..4` (1º a 4º bimestre).
 
-#### P-10 - Validações cruzadas são responsabilidade do PIC, não do Integrador
+#### P-10 - Validações cruzadas são responsabilidade do PIC, não do Conector de Integração
 
 - Semântica correta de `segmento e serie`, `marca do evento e marca do material`, soma de rateios = 100, `valorLiquido = bruto − desconto`, etc.
-- Integrador valida somente a **estrutura** do payload (shape, mandatórios etc) e propaga ao ERP sem validar semântica e regras de negócio inter-campo.
+- Conector de Integração valida somente a **estrutura** do payload (shape, mandatórios etc) e propaga ao ERP sem validar semântica e regras de negócio inter-campo.
 - Se uma regra cruzada falhar no ERP, o erro é tratado como Data Quality - ônus do operador corrigir no PIC.
 
 #### P-11 - Sync nunca acontece sem `materiais` definidos (`min_items=1`).
 
 - Antes da Fase 1, especulava-se que Acordos pudessem ser assinados antes de o material ser definido.
-- Negócio confirmou que isso **não ocorre**: um Acordo só é enviado ao Integrador após `materiais` estar preenchido.
-- Integrador rejeita payload com `materiais` vazio (`400 Bad Request`); operador corrige no PIC e retenta.
+- Negócio confirmou que isso **não ocorre**: um Acordo só é enviado ao Conector de Integração após `materiais` estar preenchido.
+- Conector de Integração rejeita payload com `materiais` vazio (`400 Bad Request`); operador corrige no PIC e retenta.
 - Demais campos nullable/optional permanecem como tal:
   - `contratoAnterior` (null no 1º ano)
   - `endereco.complemento` (OPCIONAL)
@@ -378,16 +378,16 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 
 - O callback ao PIC exige `idContratoERP` em caso de sucesso; logo, assume-se que todos os ERPs 1.0 o devolvem na resposta.
 
-#### P-13 - Todo POST/PUT do Integrador aos ERPs 1.0 são síncronos (nenhum assíncrono).
+#### P-13 - Todo POST/PUT do Conector de Integração aos ERPs 1.0 são síncronos (nenhum assíncrono).
 
 - A chamada HTTP bloqueia até o ERP responder; sucesso/erro e `idContratoERP` voltam na própria resposta.
 - Pela documentação atual dos 4 ERPs 1.0 da Fase 1 (SGE, Oracle EBS, SAPB1, Raízes), nenhum expõe upsert assíncrono.
-- O que conhecemos hoje de Protheus também é síncrono.
+- O que conhecemos hoje dos ERPs legados A/B/C também é síncrono.
 - Isso simplifica bastante a solução.
 
 #### P-14 - Este design é baseado no contrato do PIC 1.9.
 
-- A migração para o PIC 2.0 (rePIC) potencialmente exigirá alguns ajustes: provavelmente nos endpoints de callback e roteamento (ajustes pequenos).
+- A migração para o PIC 2.0 potencialmente exigirá alguns ajustes: provavelmente nos endpoints de callback e roteamento (ajustes pequenos).
 
 #### P-15 - O PIC aceita qualquer transição de status nos callbacks para o mesmo `(versaoId, marca)` - alinhado com o time PIC.
 
@@ -396,37 +396,37 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 
 #### P-16 - O payload do PIC é auto-contido: todos os dados para traduzir ao formato de qualquer ERP 1.0 chegam no próprio payload, independente do `tipoContrato`.
 
-- O Integrador não enriquece de outras fontes - apenas **traduz** (de/para) e **orquestra**.
+- O Conector de Integração não enriquece de outras fontes - apenas **traduz** (de/para) e **orquestra**.
 
 ### 5.4. Decisões
 
 #### D-01 - Fluxo Async com Callback (ao invés de Sync HTTP)
 
-**Decisão**: Async + Callback HTTP do Integrador → PIC Acme.
+**Decisão**: Async + Callback HTTP do Conector de Integração → PIC Acme.
 
 **Por quê**:
 - Disponibilidade exige que o sync aconteça apesar de indisponibilidade dos ERPs 1.0. Síncrono falha quando o ERP está fora; async + retry resolve.
 - PIC tem requisito funcional de mostrar status na UI → callback supre isso.
-- Já existe a fundação disso no Integrador, reutilizaremos.
+- Já existe a fundação disso no Conector de Integração, reutilizaremos.
 
 **Descartado**:
-- Sync HTTP direto (como o PIC↔Protheus hoje): falha no requisito de disponibilidade, não escala para 4+ ERPs.
-- Polling do PIC ao Integrador por status (ao invés de callback): chato pro PIC implementar, mais latente, desperdiça chamadas.
+- Sync HTTP direto (como o PIC↔ERP legado hoje): falha no requisito de disponibilidade, não escala para 4+ ERPs.
+- Polling do PIC ao Conector de Integração por status (ao invés de callback): chato pro PIC implementar, mais latente, desperdiça chamadas.
 
-#### D-02 - Anti-OLD usa `(versaoId, dataAlteracao)` do PIC, não timestamp do Integrador
+#### D-02 - Anti-OLD usa `(versaoId, dataAlteracao)` do PIC, não timestamp do Conector de Integração
 
 **Decisão**: Para decidir se um evento recebido é "mais novo" que o último sucesso gravado, o dedup compara o par `(versaoId, dataAlteracao)` - ambos do payload PIC.
 
-Apesar do Integrador gerar um timestamp próprio no API Gateway ao receber o evento pela primeira vez, por observabilidade, esse timestamp **não** entra no anti-OLD.
+Apesar do Conector de Integração gerar um timestamp próprio no API Gateway ao receber o evento pela primeira vez, por observabilidade, esse timestamp **não** entra no anti-OLD.
 
 
 **Por quê**:
-- **`versaoId` sozinho não basta no futuro**: Fulano citou cenários e rePIC podem gerar eventos legítimos com mesmo `versaoId` e `dataAlteracao` mais recente.
+- **`versaoId` sozinho não basta no futuro**: Fulano citou cenários e PIC 2.0 podem gerar eventos legítimos com mesmo `versaoId` e `dataAlteracao` mais recente.
   - Comparar os dois já cobre esse caso desde o início.
 
 - **`dataAlteracao` representa "quando a versão foi alterada no PIC"**, não "quando o operador clicou em Sync na UI do PIC".
   - Operador pode disparar Sync horas depois da edição.
-  - Receipt-time do Integrador não distingue "qual a versão mais nova", apenas qual chegou mais recentemente.
+  - Receipt-time do Conector de Integração não distingue "qual a versão mais nova", apenas qual chegou mais recentemente.
 
 - O PIC é o dono da versão e da alteração; faz sentido que ele seja a fonte do critério.
 
@@ -434,9 +434,9 @@ Apesar do Integrador gerar um timestamp próprio no API Gateway ao receber o eve
 
 **Descartado**:
 
-- **Comparar só `versaoId`**: frágil ao cenário Fulano/rePIC.
+- **Comparar só `versaoId`**: frágil ao cenário Fulano/PIC 2.0.
 
-- **Comparar pelo receipt timestamp do Integrador**: não distingue updates anteriores reenviados manualmente pelo operador.
+- **Comparar pelo receipt timestamp do Conector de Integração**: não distingue updates anteriores reenviados manualmente pelo operador.
 
 #### D-03 - Descarte de duplicatas e eventos antigos via DynamoDB
 
@@ -447,7 +447,7 @@ Antes de chamar o ERP 1.0, o use case lê 1× (query, não scan) e compara o eve
 1. Se `event.versaoId > stored.versaoId` → **aceita** (versão nova).
 2. Se `event.versaoId < stored.versaoId` → **descarta** (versão antiga, independentemente do `dataAlteracao`).
 3. Se `event.versaoId == stored.versaoId` → **tiebreaker por `dataAlteracao`**: aceita se mais recente, descarta se ≤.
-  - Cobre o cenário Fulano/rePIC - updates sem nova assinatura/versão, onde dois eventos compartilham `versaoId` legitimamente.
+  - Cobre o cenário Fulano/PIC 2.0 - updates sem nova assinatura/versão, onde dois eventos compartilham `versaoId` legitimamente.
 
 Após sucesso no ERP, atualiza ambos os campos no DB, então notifica o PIC.
 
@@ -459,9 +459,11 @@ O dedup é reavaliado a cada consumo de fila (ingestão por ERP).
 - Não há relacionamento aqui, que favoreceria um DB relacional.
 
 **Descartado**:
-- **Dedup por timestamp interno do Integrador** (receipt-time): operador pode clicar Sync horas depois da edição; receipt-time não diferencia "qual a versão mais nova", mas sim qual foi sincronizada mais recentemente.
+- **Dedup por timestamp interno do Conector de Integração** (receipt-time): o operador pode clicar Sync horas depois da edição.
 
-- **Dedup só por `versaoId`** (sem tiebreaker): frágil ao cenário Fulano/rePIC (updates sem nova versão; dois eventos legítimos compartilham `versaoId`).
+  - Receipt-time não diferencia "qual a versão mais nova", mas sim qual foi sincronizada mais recentemente.
+
+- **Dedup só por `versaoId`** (sem tiebreaker): frágil ao cenário Fulano/PIC 2.0 (updates sem nova versão; dois eventos legítimos compartilham `versaoId`).
   - O tiebreaker custa um campo a mais no item e nada no caminho feliz.
 
 - **Tabela relacional**: mais lenta, sem benefício no caso.
@@ -477,13 +479,13 @@ O dedup é reavaliado a cada consumo de fila (ingestão por ERP).
   - N retentativas com backoff exponencial + jitter.
   - Esgotamento → callback de erro + DLQ.
 
-- **Técnico inesperado (a.k.a. bug Integrador)**:
+- **Técnico inesperado (a.k.a. bug Conector de Integração)**:
   - Sem retentativas.
   - Callback de erro + DLQ.
   - Re-drive após fix deve limpar DLQ.
 
 **Princípios transversais**:
-- **Todo erro emite callback ao PIC**, inclusive bugs no Integrador.
+- **Todo erro emite callback ao PIC**, inclusive bugs no Conector de Integração.
 - SLA de notificação ao operador (≤ 30 min) exige visibilidade independente da causa.
 - **Redrive seguro**: itens que o operador já retentou com sucesso via UI são descartados silenciosamente quando re-drivados da DLQ
   - O dedup cuida disso.
@@ -500,7 +502,7 @@ O dedup é reavaliado a cada consumo de fila (ingestão por ERP).
 
 #### D-05 - Callback desacoplado do `errors-callback` genérico
 
-**Decisão**: O **cliente HTTP** do callback ao PIC é dedicado, **não** reaproveita o cliente `errors-callback` genérico do Integrador.
+**Decisão**: O **cliente HTTP** do callback ao PIC é dedicado, **não** reaproveita o cliente `errors-callback` genérico do Conector de Integração.
 
 A **tabela** `errors_callbacks` é usada para persistir erros do fluxo e produtizar o Painel de Erros - diferente do cliente HTTP.
 
@@ -514,46 +516,46 @@ A **tabela** `errors_callbacks` é usada para persistir erros do fluxo e produti
 
 **Por quê**:
 - **Time pressure**: ao receber a iniciativa, já não havia janela para customizar endpoints padronizados (modo hub) nos legados.
-- Internalizar o esforço no Integrador remove dependência externa de prazo.
+- Internalizar o esforço no Conector de Integração remove dependência externa de prazo.
 
 **Descartado**:
 - Modo hub implementado nos ERPs: cronograma apertado, dependência externa adicional inviável.
 
-#### D-07 - Institution ID: mandatório em Acordos, FF (feature flag) em Escolas
+#### D-07 - Institution ID: mandatório em Acordos, FF (feature flag) em Clientes
 
-**Decisão**: O `institutionId` (ID da Escola no CGI) é tratado de duas formas distintas:
+**Decisão**: O `institutionId` (ID do Cliente no CGI) é tratado de duas formas distintas:
 
-- **Sync de Acordos (PIC Acme → Integrador → ERPs 1.0)**: campo **mandatório** no payload do webhook.
-  - Integrador valida na entrada; payload sem `institutionId` é rejeitado.
+- **Sync de Acordos (PIC Acme → Conector de Integração → ERPs 1.0)**: campo **mandatório** no payload do webhook.
+  - Conector de Integração valida na entrada; payload sem `institutionId` é rejeitado.
 
-- **Sync de Escolas (CRM 2.0 → EventBridge → Integrador → ERPs 1.0)**: campo introduzido atrás de **feature flag**, desligada por padrão.
-  - Quando a FF for habilitada, Integrador passa a validar e rejeitar eventos sem `institutionId`.
+- **Sync de Clientes (CRM 2.0 → EventBridge → Conector de Integração → ERPs 1.0)**: campo introduzido atrás de **feature flag**, desligada por padrão.
+  - Quando a FF for habilitada, Conector de Integração passa a validar e rejeitar eventos sem `institutionId`.
 
 **Por quê**:
 
-- CGI é a futura fonte da verdade para Escolas/Instituições.
-- Capturar o ID desde já garante rastreabilidade futura entre Acordo e Escola.
+- CGI é a futura fonte da verdade para Clientes/Instituições.
+- Capturar o ID desde já garante rastreabilidade futura entre Acordo e Cliente.
 - Fluxo de Acordos é novo - podemos exigir o campo sem quebrar nada.
-- Fluxo de Escolas é antigo - exigir agora quebraria mensagens existentes; FF deixa virar sob controle.
+- Fluxo de Clientes é antigo - exigir agora quebraria mensagens existentes; FF deixa virar sob controle.
 
 **Descartado**:
 
-- Exigir em ambos os fluxos sem FF: quebra produção do Sync de Escolas até CRM se adequar.
+- Exigir em ambos os fluxos sem FF: quebra produção do Sync de Clientes até CRM se adequar.
 - Adiar em ambos: perde a chance de capturar o ID já nas integrações novas.
 - FF nos dois lados: complexidade extra sem ganho - Acordos é greenfield.
 
 #### D-08 - Tradução direta PIC → ERP (sem formato intermediário)
 
-**Decisão**: Cada use case por ERP traduz **direto do payload PIC 1.9 para o formato do ERP 1.0 de destino**, sem passar por um formato intermediário do Integrador.
+**Decisão**: Cada use case por ERP traduz **direto do payload PIC 1.9 para o formato do ERP 1.0 de destino**, sem passar por um formato intermediário do Conector de Integração.
 
 **Por quê**:
 - **Time pressure / complexidade**: introduzir um formato intermediário é complexidade significativa para a janela atual.
   - Exigiria absorver campos PIC-específicos na canônica `SalesAgreement` existente
   - Risco alto para Fase 1.
 
-- **Trade-off de reuso aceito**: quando o rePIC entrar, vamos ter um **esforço pequeno** para suportar a nova interface HTTP.
+- **Trade-off de reuso aceito**: quando o PIC 2.0 entrar, vamos ter um **esforço pequeno** para suportar a nova interface HTTP.
   - Pequeno comparado ao risco de cronograma de fazer o canônico agora.
-  - Existe a alternativa do rePIC implementar o mesmo formato do PIC 1.9 (somente ajuste de config nesse caso).
+  - Existe a alternativa do PIC 2.0 implementar o mesmo formato do PIC 1.9 (somente ajuste de config nesse caso).
 
 #### D-09 - Implementação em 2 camadas: Fundação + N Tradutores
 
@@ -597,7 +599,7 @@ O Tradutor chama o ERP 1.0 diretamente via HTTP síncrono; a Fundação emite o 
 
 - As filas FIFO por ERP já existem para bulkhead; reaproveitá-las para vazão evita infra nova.
 
-- O `MessageGroupId = schoolDocNumber#agreementId#brandSlug` ordena por chave e mantém 1 mensagem em voo por grupo no caminho feliz, mas não serializa sob falha (redelivery após crash pode gerar processamento concorrente).
+- O `MessageGroupId = customerDocNumber#agreementId#brandSlug` ordena por chave e mantém 1 mensagem em voo por grupo no caminho feliz, mas não serializa sob falha (redelivery após crash pode gerar processamento concorrente).
 
 - O processamento 1-a-1 por chave e o anti-OLD ficam garantidos pelo lock, não pela FIFO.
 
@@ -612,7 +614,7 @@ A garantia de anti-OLD sob concorrência (nunca gravar uma versão anterior depo
 
 Ver: [Controle de concorrência e anti-OLD no Sync de Acordos PIC 1.9](../adrs/7%20-%20Controle%20de%20concorr%C3%AAncia%20e%20anti-OLD%20no%20Sync%20de%20Acordos%20PIC%201.9.md).
 
-**Decisão**: lease-lock no DynamoDB (chave `schoolDocNumber#agreementId#brandSlug`) + re-check do anti-OLD dentro do lock antes do PUT ao ERP; lease via atributo de timestamp expirável.
+**Decisão**: lease-lock no DynamoDB (chave `customerDocNumber#agreementId#brandSlug`) + re-check do anti-OLD dentro do lock antes do PUT ao ERP; lease via atributo de timestamp expirável.
 
 **Descartados**:
 - Version guard otimista (janela de corrida maior para um invariante crítico).
@@ -622,9 +624,9 @@ Ver: [Controle de concorrência e anti-OLD no Sync de Acordos PIC 1.9](../adrs/7
 
 Alguns ERPs 1.0 exigem 2+ requisições HTTP para sincronizar um Acordo por completo.
 
-Em geral, persistir a entidade "escola" e a entidade "acordo" em chamadas separadas; às vezes o header do Acordo numa requisição e os SKUs em outra.
+Em geral, persistir a entidade "cliente" e a entidade "acordo" em chamadas separadas; às vezes o header do Acordo numa requisição e os SKUs em outra.
 
-Nesses casos o Integrador pode ter um **sucesso parcial**: parte das chamadas efetiva e outra falha. Aceitamos esse cenário como um risco conhecido e o registramos na seção de Riscos.
+Nesses casos o Conector de Integração pode ter um **sucesso parcial**: parte das chamadas efetiva e outra falha. Aceitamos esse cenário como um risco conhecido e o registramos na seção de Riscos.
 
 **Decisão**: Não implementar o padrão SAGA (compensation requests) agora. Em vez disso, mitigar o sucesso parcial com 5 medidas combinadas.
 
@@ -642,7 +644,7 @@ Nesses casos o Integrador pode ter um **sucesso parcial**: parte das chamadas ef
 
 3. **Todo ERP 1.0 idempotente em todas as chamadas**: retry e redrive reprocessam o evento inteiro e re-executam chamadas já bem-sucedidas sem duplicar registro nem gerar erro.
 
-4. **Retry do Integrador aos ERPs 1.0**: retentativas reduzem sucessos parciais causados por erros transitórios (partição de rede, timeout etc).
+4. **Retry do Conector de Integração aos ERPs 1.0**: retentativas reduzem sucessos parciais causados por erros transitórios (partição de rede, timeout etc).
 5. **Sucesso parcial = erro do fluxo**: se qualquer chamada da série falha, o `last_success` no DynamoDB não é atualizado e o PIC recebe callback de erro.
   - Coerente com o tratamento de erro já definido antes, e habilita retries/redrives.
 
@@ -653,32 +655,32 @@ A idempotência (3) é o que impede que as chamadas já efetivadas dupliquem reg
 **Descartado**:
 - **SAGA com compensações**: complexidade alta e dependência de endpoints/docs do legado que ainda não existem; fora da janela da Fase 1.
 
-#### D-13 - Fonte da verdade do endereço é o Acordo; Sync de Escolas não sobrescreve
+#### D-13 - Fonte da verdade do endereço é o Acordo; Sync de Clientes não sobrescreve
 
 **Contexto**: Faturamento e entrega são gravados no mesmo registro do ERP 1.0 por dois fluxos que fazem upsert.
 
-São eles: o Sync de Acordos (este HLD) e o Sync de Escolas (CRM 2.0, épico à parte, já em prod).
+São eles: o Sync de Acordos (este HLD) e o Sync de Clientes (CRM 2.0, épico à parte, já em prod).
 
-**Decisão**: O **Acordo é a fonte da verdade** dos endereços de faturamento e de entrega. O Sync de Escolas **não pode sobrescrever** os endereços que um Acordo já gravou.
+**Decisão**: O **Acordo é a fonte da verdade** dos endereços de faturamento e de entrega. O Sync de Clientes **não pode sobrescrever** os endereços que um Acordo já gravou.
 
 - A **decisão** é declarada aqui.
-- Mas a **trava** (read-before-write ou PATCH em vez de PUT, preservando os campos de endereço) é implementada no **épico do Sync de Escolas**, não nesta Fase 1.
+- Mas a **trava** (read-before-write ou PATCH em vez de PUT, preservando os campos de endereço) é implementada no **épico do Sync de Clientes**, não nesta Fase 1.
 
 **Por quê**:
-- O endereço de entrega correto é definido no Acordo (por escola atendida); o cadastro genérico de Escola no CRM pode divergir.
+- O endereço de entrega correto é definido no Acordo (por cliente atendido); o cadastro genérico de Cliente no CRM pode divergir.
 
-- Sem a trava, um Sync de Escolas posterior sobrescreve o endereço do Acordo → entrega em endereço errado, exatamente o problema que esta iniciativa resolve.
+- Sem a trava, um Sync de Clientes posterior sobrescreve o endereço do Acordo → entrega em endereço errado, exatamente o problema que esta iniciativa resolve.
 
 #### D-14 - Campos mínimos syncados no ERP 1.0 (obrigatórios vs best-effort)
 
-**Contexto**: O Integrador lê de volta certos campos dos ERPs 1.0 para servir 2.0.
+**Contexto**: O Conector de Integração lê de volta certos campos dos ERPs 1.0 para servir 2.0.
 
 Se um campo é lido de volta, ele precisa ter sido gravado - senão o read-back volta incompleto e quebra o consumidor 2.0.
 
 **Decisão**: Os campos do Acordo gravados no ERP 1.0 têm dois níveis de garantia:
 
 
-- **Obrigatórios (read-back)** - o conjunto lido de volta pelo Integrador para servir 2.0, idêntico para os 4 ERPs. **Sempre gravados.**
+- **Obrigatórios (read-back)** - o conjunto lido de volta pelo Conector de Integração para servir 2.0, idêntico para os 4 ERPs. **Sempre gravados.**
   - Se um ERP 1.0 não tem campo nativo para um obrigatório, um campo custom/extensão precisa ser adicionado ao ERP 1.0 - e alinhado com o time de 1.0.
 
 - **Best-effort** - os demais campos que o PIC fornece no payload.
@@ -696,20 +698,22 @@ O ideal é gravar **tudo** que o PIC envia. O que cada ERP 1.0 consegue (ou não
 **Descartado**:
 - **Exigir 100% dos campos PIC em todo ERP**: irrealista - nem todo campo existe no legado; ou precisa existir.
 
-#### D-15 - Sync de Endereço de Entrega PIC → CRM 2.0 fica fora do Integrador
+#### D-15 - Sync de Endereço de Entrega PIC → CRM 2.0 fica fora do Conector de Integração
 
 **Contexto**: O endereço de entrega nasce no Acordo (PIC) e o CRM 2.0 também o quer.
 
-Esse é um fluxo 1.0 → 2.0 - exatamente o tipo de integração que o Integrador costuma intermediar.
+Esse é um fluxo 1.0 → 2.0 - exatamente o tipo de integração que o Conector de Integração costuma intermediar.
 
-**Decisão**: Na Fase 1, esse sync **não passa pelo Integrador**.
+**Decisão**: Na Fase 1, esse sync **não passa pelo Conector de Integração**.
 
-O PIC envia o endereço de entrega direto ao CRM (Salesforce) via SF Composite API; se a chamada falhar, o cadastro fica manual por operação.
+O PIC envia o endereço de entrega direto ao CRM via API Composite; se a chamada falhar, o cadastro fica manual por operação.
 
 **Por quê**:
-- **Sem capacity na Fase 1**: absorver mais um fluxo no Integrador agora estoura a janela do V1 Excelente.
+- **Sem capacity na Fase 1**: absorver mais um fluxo no Conector de Integração agora estoura a janela do V1 Excelente.
 
-- **O rePIC (2.0) implementará essa integração direto com o CRM 2.0**: ambos são 2.0, então o Integrador não precisa ser a ponte - fazê-lo aqui seria descartado no rePIC.
+- **O PIC 2.0 implementará essa integração direto com o CRM 2.0**: ambos são 2.0, então o Conector de Integração não precisa ser a ponte.
+
+  - Fazê-lo aqui seria descartado no PIC 2.0.
 
 - O fallback manual cobre o caso de a SF Composite API falhar, então nenhum endereço se perde silenciosamente.
 
@@ -767,7 +771,7 @@ sequenceDiagram
   participant DDB as DynamoDB
   participant ERP as ERP 1.0
 
-  Note over PIC,MW: Acordo multimarca: o PIC quebra em N POSTs (1 por marca). Sem splitting no Integrador (P-04).
+  Note over PIC,MW: Acordo multimarca: o PIC quebra em N POSTs (1 por marca). Sem splitting no Conector de Integração (P-04).
   PIC->>MW: POST /sync-agreements (marca=SPE, Venda Padrão)
   PIC->>MW: POST /sync-agreements (marca=Theta)
   Note right of PIC: N POSTs em paralelo - cada um responde 202 Accepted em < 500ms
@@ -855,7 +859,7 @@ sequenceDiagram
   ORQ->>DDB: delete lock
 ```
 
-##### 5.5.2.4. Bug no Integrador - DLQ + redrive
+##### 5.5.2.4. Bug no Conector de Integração - DLQ + redrive
 
 Erro técnico inesperado (bug nosso): sem retry, callback de erro + DLQ.
 
@@ -873,7 +877,7 @@ sequenceDiagram
   participant DDB as DynamoDB
   participant PIC as PIC 1.9
 
-  Note over DLQ,PIC: Bug do Integrador (ex.: exceção inesperada na tradução). Lock já adquirido - anti-OLD passou.
+  Note over DLQ,PIC: Bug do Conector de Integração (ex.: exceção inesperada na tradução). Lock já adquirido - anti-OLD passou.
   DLQ->>ORQ: entrega evento
   ORQ->>TR: delega tradução + sync
   TR-->>ORQ: exceção inesperada (bug) - sem chamada ao ERP
@@ -921,7 +925,7 @@ sequenceDiagram
 
   Note over ORQ,PIC: ERP exige 2+ requisições. Chamadas em série - dado crítico (endereço de entrega) por último.
   ORQ->>TR: delega tradução + sync
-  TR->>ERP: chamada 1: escola + cabeçalho do acordo
+  TR->>ERP: chamada 1: cliente + cabeçalho do acordo
   ERP-->>TR: 2XX (efetivou - sucesso parcial)
   TR->>ERP: chamada 2: endereço de entrega (dado crítico, por último)
   ERP-->>TR: 5XX | erro (falhou)
@@ -940,9 +944,9 @@ sequenceDiagram
 
 - *Mitigação*: priorizar Raízes por último; se atrasar, Fase 1 entrega sem Raízes (desliza pra Fase 2).
 
-#### R-02 - Overwrite do Endereço (faturamento e entrega) vindo do Sync de Escolas pode corromper Acordos sincados.
+#### R-02 - Overwrite do Endereço (faturamento e entrega) vindo do Sync de Clientes pode corromper Acordos sincados.
 
-- *Mitigação*: fonte da verdade é o Acordo; CRM bloqueia edição; trava (PATCH/read-before-write) implementada no épico de Escolas - [ACME-2957](https://acme.atlassian.net/browse/ACME-2957).
+- *Mitigação*: fonte da verdade é o Acordo; CRM bloqueia edição; trava (PATCH/read-before-write) implementada no épico de Clientes - [ACME-2957](https://acme.atlassian.net/browse/ACME-2957).
 
 #### R-03 - Callback ao PIC indisponível; operador não é notificado.
 
@@ -960,7 +964,7 @@ sequenceDiagram
 
 #### R-05 - Alguns ERPs 1.0 exigem 2+ requisições HTTP para sincronizar um Acordo completo.
 
-- Ex.: persistir a escola e o acordo separadamente, ou o header do acordo numa chamada e os SKUs em outra.
+- Ex.: persistir a cliente e o acordo separadamente, ou o header do acordo numa chamada e os SKUs em outra.
 - Isso abre espaço para **sucesso parcial**: parte das chamadas efetiva e outra falha.
 - *Mitigado*: optamos por não fazer SAGA na Fase 1 e endereçar o risco com 5 medidas combinadas.
 - *Como*, 5 medidas combinadas:
@@ -981,7 +985,7 @@ sequenceDiagram
 
 #### R-08 - Classificação de erro depende do status HTTP do ERP, que muitos legados não implementam corretamente.
 
-- O Integrador decide o comportamento do retry/DLQ pela classe do erro.
+- O Conector de Integração decide o comportamento do retry/DLQ pela classe do erro.
 - Essa classe é inferida em boa parte do status HTTP do ERP.
 
 - Mas muitos legados não respeitam a semântica HTTP: um `4XX` pode ser de fato um técnico transitório, e um `5XX` pode ser um Data Quality.
@@ -999,38 +1003,38 @@ sequenceDiagram
 ### 6.1. Terminologia
 
 - **PIC** - Programa de Integração de Contratos. Sistema interno da Acme para cadastro/atualização de Acordos.
-- **PIC Acme / PIC 1.9** - Evolução do PIC 1.0 para cobrir as marcas não-Protheus. Ainda é um sistema 1.0 da ótica de arquitetura.
-- **PIC 2.0 / rePIC** - Sistema 2.0 final para Acordos. Em construção; não estará pronto para o V1 Excelente (Ago/2027).
+- **PIC Acme / PIC 1.9** - Evolução do PIC 1.0 para cobrir as demais marcas. Ainda é um sistema 1.0 da ótica de arquitetura.
+- **PIC 2.0** - Sistema 2.0 final para Acordos. Em construção; não estará pronto para o V1 Excelente (Ago/2027).
 - **V1 Excelente** - Iniciativa cross-time da Acme para entregar uma versão 1 de qualidade alta dos sistemas alvo até Ago/2027.
-- **ERPs 1.0** - Sistemas legados: SGE, Oracle EBS, SAPB1, Raízes, Protheus (Omicron, Sigma, Rho).
-- **Siglas de marca** (Slack, 16/Jun, Mariana N.T.M.):
+- **ERPs 1.0** - Sistemas legados: SGE, Oracle EBS, SAPB1, Raízes, ERP legado A, B e C.
+- **Siglas de marca** (definidas com o time de negócio):
   - **ASD** - Alfa Soluções Didáticas. Grupo trazido pela Acme quando comprou a Alfa. Engloba SPE, Beta, Epsilon, Gama.
   - **SPE** - Sistema Alfa de Ensino (core do ASD). É o que aparece na operação como "Alfa".
   - **Beta** (a.k.a. CQT internamente) - core do ASD.
   - **Epsilon** - Epsilon English (plus do ASD).
   - **Gama** - Literatura (plus do ASD). **Delta** é selo de literatura interno ao Gama.
   - **Zeta** - Sistema Zeta (core, de ensino). Quando a Acme comprou o Zeta, trouxe junto o **Eta**.
-  - **Eta** - Pearson Global School (bilíngue, plus do grupo Zeta).
+  - **Eta** - programa de ensino bilíngue (plus do grupo Zeta).
   - **Theta** - sistema de ensino do portfólio Acme; slug no payload: `Theta` (acentuado).
   - **Iota** - Programa Iota; programa de competências socioemocionais.
-  - **Kappa** - Escola Kappa; programa socioemocional; adquirido pela Acme.
+  - **Kappa** - programa socioemocional; adquirido pela Acme.
   - **Lambda** - sistema de ensino do portfólio Acme.
-  - **Nu** - plataforma adaptativa de IA para escolas; adquirida pela Acme.
+  - **Nu** - plataforma adaptativa de IA para clientes; adquirida pela Acme.
   - **Mu** - programa de cultura maker e inovação curricular; adquirido pela Acme.
   - **Alfa** - alias operacional de SPE (mesmo destino de roteamento; ver SPE).
 
-- **Integrador** - Serviço middleware da Acme que orquestra integrações entre sistemas 2.0 (CRM, PIC, MDG) e 1.0 (ERPs legados).
-- **Modo Hub** - Padrão do Integrador onde o ERP exporta endpoint padronizado e o Integrador apenas roteia.
-- **Modo Ativo** - Padrão do Integrador onde cada ERP tem contrato próprio e o Integrador implementa o de/para.
-- **Acordo / Sales Agreement** - Contrato de venda entre Acme e Escola. Entidade central deste sync.
-- **Acordo Multimarca** - Acordo que cobre >1 marca. O PIC quebra em N POSTs (1 por marca) ao Integrador.
+- **Conector de Integração** - Serviço middleware da Acme que orquestra integrações entre sistemas 2.0 (CRM, PIC, MDG) e 1.0 (ERPs legados).
+- **Modo Hub** - Padrão do Conector de Integração onde o ERP exporta endpoint padronizado e o Conector de Integração apenas roteia.
+- **Modo Ativo** - Padrão do Conector de Integração onde cada ERP tem contrato próprio e o Conector de Integração implementa o de/para.
+- **Acordo / Sales Agreement** - Contrato de venda entre Acme e Cliente. Entidade central deste sync.
+- **Acordo Multimarca** - Acordo que cobre >1 marca. O PIC quebra em N POSTs (1 por marca) ao Conector de Integração.
 - **De/Para** - Mapeamento de campos entre o formato 2.0 (PIC/CRM) e o formato 1.0 (ERP legado).
-- **Intermediador (a.k.a. Interveniente)** - Entidade que pode ter N endereços de entrega (1 por escola que atende).
-  - Representado como conta nos ERPs 1.0, mesmo padrão das Escolas. Em alguns ERPs admite múltiplos registros.
+- **Intermediador (a.k.a. Interveniente)** - Entidade que pode ter N endereços de entrega (1 por cliente que atende).
+  - Representado como conta nos ERPs 1.0, mesmo padrão dos Clientes. Em alguns ERPs admite múltiplos registros.
 
-- **MDG** - Sistema interno de Master Data Governance (catálogo de Produtos). Fonte da verdade de produtos consumida pelo Integrador e propagada aos ERPs 1.0.
-- **CGI** - Sistema novo (ainda não pronto) que será a futura fonte da verdade para Escolas/Instituições da Acme.
-- **Institution ID** - ID da Escola/Instituição no CGI. Carregado no payload de Acordo (mandatório) e no evento de Escola (atrás de FF).
+- **MDG** - Sistema interno de Master Data Governance (catálogo de Produtos). Fonte da verdade de produtos, propagada aos ERPs 1.0 pelo Conector de Integração.
+- **CGI** - Sistema novo (ainda não pronto) que será a futura fonte da verdade para Clientes/Instituições da Acme.
+- **Institution ID** - ID do Cliente/Instituição no CGI. Carregado no payload de Acordo (mandatório) e no evento de Cliente (atrás de FF).
 
 ### 6.2. Mapeamento `(brandSlug, tipoContrato)` → ERP 1.0
 
@@ -1043,7 +1047,7 @@ Tabela canônica de roteamento da Fundação. Adicionar novo ERP = nova linha + 
 | Zeta, Eta | qualquer | **Oracle EBS** |
 | Theta, Iota, Kappa, Lambda | qualquer | **SAP B1** |
 | Mu, Nu | qualquer | **Raízes** |
-| Omicron, Sigma, Rho | qualquer | **Protheus** (fora do escopo da Fase 1; sync direto PIC→Protheus permanece) |
+| ERP legado A, B, C | qualquer | **ERP legado A/B/C** (fora do escopo da Fase 1; sync direto PIC→ERP legado permanece) |
 
 Notas:
 - Alfa resolve para o mesmo Tradutor de SPE; Delta resolve para o mesmo Tradutor de Gama (aliases comerciais, sem Tradutor dedicado).
@@ -1060,14 +1064,14 @@ Security baseline (caracteres bloqueados por default no middleware): `; , . * \ 
 
 `_` não é bloqueado; campos com hífen/ponto/etc. legítimos declaram `allowed_chars` no contrato.
 
-#### 6.3.1. Webhook inbound - `POST {integrador_base}/v1/webhooks/cross/picacme/sync-agreements`
+#### 6.3.1. Webhook inbound - `POST {conector_base}/v1/webhooks/cross/pic/sync-agreements`
 
 Disparado pelo PIC ao consolidar um Acordo. Acordo multimarca = 1 POST por marca. **Auth**: header `X-API-Key: $STATIC_TOKEN`. 401 se ausente/inválido.
 
 ```jsonc
 {
   // string | required | enum [create, update] | informacional/log apenas;
-  // Integrador trata sempre como upsert (não diverge comportamento entre create
+  // Conector de Integração trata sempre como upsert (não diverge comportamento entre create
   // e update)
   "operacao": "create",
 
@@ -1092,7 +1096,7 @@ Disparado pelo PIC ao consolidar um Acordo. Acordo multimarca = 1 POST por marca
 
   // string ISO 8601 UTC | required | última alteração no PIC; tiebreaker do
   // dedup dentro do mesmo versaoId - NÃO confundir com receipt timestamp do
-  // Integrador
+  // Conector de Integração
   "dataAlteracao": "2027-02-14T18:22:05.123Z",
 
   "duracao": 1,  // integer | required | duração em anos
@@ -1104,19 +1108,19 @@ Disparado pelo PIC ao consolidar um Acordo. Acordo multimarca = 1 POST por marca
   // tipoContrato)
   "tipoContrato": "Venda Padrão",
 
-  // string | required | enum [Omicron, Sigma, Rho, SPE, Epsilon, Gama, Beta,
+  // string | required | enum [ERP-A, ERP-B, ERP-C, SPE, Epsilon, Gama, Beta,
   // Lambda, Theta, Kappa, Iota, Zeta, Eta, Alfa, Nu, Mu, Delta] |
   // Multimarca = N POSTs (1/marca); Alfa roteia como SPE, Delta como Gama;
-  // Omicron/Sigma/Rho fora do escopo Fase 1
+  // ERP-A/ERP-B/ERP-C fora do escopo Fase 1
   "marca": "SPE",
 
-  // string | required | ID da Escola no CGI; persistido no ERP 1.0 junto com o
+  // string | required | ID do Cliente no CGI; persistido no ERP 1.0 junto com o
   // Acordo
   "institutionId": "ESC-000123",
 
-  // object | required | dados da Escola titular (mesma estrutura que
+  // object | required | dados do Cliente titular (mesma estrutura que
   // "mediador")
-  "escola": {
+  "cliente": {
     // string | required | max 255 | razão social
     "nome": "Colégio Exemplo S.A.",
 
@@ -1137,7 +1141,7 @@ Disparado pelo PIC ao consolidar um Acordo. Acordo multimarca = 1 POST por marca
   },
 
   "mediador": {
-    /* mesma estrutura de "escola"; required (pode espelhar a Escola quando
+    /* mesma estrutura de "cliente"; required (pode espelhar o Cliente quando
        não há intermediador) */
   },
 
@@ -1147,7 +1151,7 @@ Disparado pelo PIC ao consolidar um Acordo. Acordo multimarca = 1 POST por marca
     // destinatário)]
     "condicaoExpedicao": "C",
 
-    // string | required | enum [E=Escola, M=Mediador, O=Outra Unidade]
+    // string | required | enum [E=Cliente, M=Mediador, O=Outra Unidade]
     "local": "E",
 
     "endereco": { /* mesma estrutura de enderecoPrincipal */ }
@@ -1155,7 +1159,7 @@ Disparado pelo PIC ao consolidar um Acordo. Acordo multimarca = 1 POST por marca
 
   "frete": {  // object | required
 
-    // string | required | enum [E=pago pela Escola, S=pago pela Acme, T=Tabela]
+    // string | required | enum [E=pago pelo Cliente, S=pago pela Acme, T=Tabela]
     "tipoNormal": "S",
 
     "tipoComplementar": "S",  // string | required | mesmo enum de tipoNormal
@@ -1297,7 +1301,7 @@ Disparado pelo PIC ao consolidar um Acordo. Acordo multimarca = 1 POST por marca
 
 #### 6.3.2. Callback outbound - `POST {pic_api_base}/contract_callback/{versaoId}`
 
-Enviado pelo Integrador ao PIC ao final do processamento (sucesso ou esgotamento de retries).
+Enviado pelo Conector de Integração ao PIC ao final do processamento (sucesso ou esgotamento de retries).
 
 Multimarca = um callback por marca (1:1 com o inbound).
 
@@ -1335,7 +1339,7 @@ Origem de cada info obrigatória do Acordo no payload PIC. O mapeamento exato ca
 |---|---|
 | Número do Contrato | `id` |
 | Marca | `marca` |
-| CNPJ da Escola | `escola.cpfCnpj`, `cnpjFilialFaturamento`, `cnpjFilialExpedicao` |
+| CNPJ do Cliente | `cliente.cpfCnpj`, `cnpjFilialFaturamento`, `cnpjFilialExpedicao` |
 | Tem interveniente? | `tipoContrato = Comercializador` + `mediador` |
 | Ano Coleção | `anoVigencia` |
 | Séries contratadas e alunado | `materiais[].serie`, `materiais[].quantidadeVenda` |
