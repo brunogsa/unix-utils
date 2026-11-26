@@ -6,6 +6,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from finding_bodies_support import (
     PT_NIT_PREFIX,
     PT_SUGGESTION,
     PT_TRADEOFF,
+    SCRIPT,
     assert_passes,
     check_text,
     make_body,
@@ -72,6 +74,17 @@ class TestExitCodesAndFiles:
         lines = violations_of(run_script(clean, failing))
         assert len(lines) == 1
         assert lines[0].startswith(f"{failing}: ")
+
+    def test_clean_file_passes_when_run_in_isolated_mode_from_another_directory(self, tmp_path):
+        # Isolated mode (-I) leaves the script's own
+        # directory off sys.path, and the reviewer legs
+        # run this check that way.
+        clean = write_file(tmp_path, make_verdict(make_finding()))
+        result = subprocess.run(
+            [sys.executable, "-I", str(SCRIPT), str(clean)],
+            capture_output=True, text=True, encoding="utf-8", cwd=tmp_path,
+        )
+        assert_passes(result)
 
 
 class TestInternalRuleCitations:

@@ -26,7 +26,10 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 from typing import NoReturn
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from finding_bodies.checks import check_finding, check_json_body
 from finding_bodies.parsing import parse_findings

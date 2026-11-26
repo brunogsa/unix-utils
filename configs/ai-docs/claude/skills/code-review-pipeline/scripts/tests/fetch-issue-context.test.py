@@ -249,6 +249,18 @@ def test_help_exits_zero_with_usage_on_stdout(tmp_path):
     assert "usage" in result.stdout.lower()
 
 
+def test_help_exits_zero_when_run_in_isolated_mode_from_another_directory(tmp_path):
+    # Isolated mode (-I) leaves the script's own directory off
+    # sys.path; the script reads downloaded ticket text, so it
+    # is run that way.
+    result = subprocess.run(
+        [sys.executable, "-I", str(SCRIPT), "--help"],
+        capture_output=True, text=True, env=_env(tmp_path), cwd=tmp_path,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "usage" in result.stdout.lower()
+
+
 def test_non_positive_timeout_exits_two_with_empty_stdout(tmp_path):
     for value in ("0", "-1"):
         result = _run(f"linear {LINEAR_KEY}\n", _env(tmp_path), "--timeout", value)

@@ -43,6 +43,9 @@
 
 import argparse
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from issue_context.fetchers import fetch_reference, parse_references
 from issue_context.intent_fetch import IntentFetchError
