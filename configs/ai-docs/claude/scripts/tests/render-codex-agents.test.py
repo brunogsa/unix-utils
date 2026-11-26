@@ -93,3 +93,33 @@ def test_gitignore_ignores_the_generated_folder():
     )
 
     assert result.returncode == 0, "the .generated folder is not git-ignored"
+
+
+def test_check_names_each_rendered_agent_that_no_longer_matches_its_source(tmp_path):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY)
+    write_agent(agents, "note-taker", "Takes notes", "Write notes.\n")
+    write_agent(agents, "planner", "Plans work", "Plan it.\n")
+    run_script("--agents-dir", str(agents), "--out-dir", str(out))
+    write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY + "Also check tests.\n")
+    (out / "planner.toml").unlink()
+
+    result = run_script("--check", "--agents-dir", str(agents), "--out-dir", str(out))
+
+    assert result.returncode != 0
+    assert "diff-reviewer.toml" in result.stderr
+    assert "planner.toml" in result.stderr
+    assert "note-taker.toml" not in result.stderr
+
+
+def test_check_passes_when_every_rendered_agent_matches_its_source(tmp_path):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY)
+    run_script("--agents-dir", str(agents), "--out-dir", str(out))
+
+    result = run_script("--check", "--agents-dir", str(agents), "--out-dir", str(out))
+
+    assert result.returncode == 0, result.stderr
+

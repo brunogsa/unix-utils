@@ -3,6 +3,8 @@
 #
 # Usage:
 #   render-codex-agents.py [--agents-dir D] [--out-dir D]
+#   render-codex-agents.py --check [--agents-dir D]
+#       [--out-dir D]
 #
 # Default dirs come from this file's location, not a name.
 # Agents are read from agents/*.md.
@@ -10,9 +12,12 @@
 #
 # stdin: unused.
 #
-# stdout: one line per rendered file.
+# stdout: one line per rendered file (render mode only).
 #
-# exit: 0 on success, 2 on bad input.
+# exit: 0 on success or when every rendered file is current.
+# 1 when --check finds a missing or stale rendered file,
+# each named on stderr.
+# 2 on bad input.
 
 import argparse
 import json
@@ -21,6 +26,7 @@ from pathlib import Path
 
 HARNESS = Path(__file__).resolve().parent.parent
 FRONTMATTER_FENCE = "---"
+RERENDER_COMMAND = "scripts/render-codex-agents.py"
 
 
 def split_frontmatter(text, source):
@@ -62,8 +68,18 @@ def render_all(agents_dir):
     return rendered
 
 
+def find_stale(rendered, out_dir):
+    stale = []
+    for filename, expected in rendered.items():
+        path = out_dir / filename
+        if not path.is_file() or path.read_text() != expected:
+            stale.append(path)
+    return stale
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
     parser.add_argument("--agents-dir", type=Path, default=HARNESS / "agents")
     parser.add_argument(
         "--out-dir", type=Path, default=HARNESS / ".generated" / "codex-agents"
@@ -74,6 +90,13 @@ def main():
     except (OSError, ValueError) as error:
         print(error, file=sys.stderr)
         return 2
+    if args.check:
+        stale = find_stale(rendered, args.out_dir)
+        for path in stale:
+            print(f"stale: {path}", file=sys.stderr)
+        if stale:
+            print(f"re-render with: {RERENDER_COMMAND}", file=sys.stderr)
+        return 1 if stale else 0
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for filename, content in rendered.items():
         (args.out_dir / filename).write_text(content)
