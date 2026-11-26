@@ -6,7 +6,7 @@ Loaded by main at Step 0, before any other step. Probe read-only - run nothing y
 - Lint/test runners, with 1c's table.
 - The branch pair - 1b's `PR_BRANCH`/`CUR_BRANCH` commands - and `git worktree list`, to find another worktree holding `PR_BRANCH`.
 
-Then ask via `AskUserQuestion`, only the questions whose condition holds - never a freeform chat message.
+Then ask the user (the glossary's "ask me"), only the questions whose condition holds - never a freeform chat message.
 
 Each option gets a `description` (what picking it does) and a `preview` (the detail behind "what you mean" - dirty-file list, runner candidates, what the gate runs) so the user checks detail without a round trip. Recommended option always first, labeled "(Recommended)".
 
@@ -29,7 +29,7 @@ Row 4 is independent of row 2 - a "yes" here never re-runs row 2's file-scoped 1
 
 ## Batching rule
 
-`AskUserQuestion` caps at 4 per call. Send the first 4 rows whose condition holds, in the table's order, in one call; send the rest as an immediate second call, before doing anything else.
+The ask-me call caps at 4 questions per call. Send the first 4 rows whose condition holds, in the table's order, in one call; send the rest as an immediate second call, before doing anything else.
 
 Rows 2, 4 and 5 always hold, so a second call happens whenever 2 or more of rows 0, 1 and 3 hold.
 

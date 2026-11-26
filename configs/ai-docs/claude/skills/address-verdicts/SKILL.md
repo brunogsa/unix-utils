@@ -85,7 +85,7 @@ An auto-review-lens finding also needs a test command, for RED-then-GREEN (§4).
 
 A missing test command under `--auto` skips only findings that need one - refactor-lens findings still apply, since that agent brings its own green-before-and-after check.
 
-## 3. Seed the whole TaskList upfront - one entry per lens, never one per finding
+## 3. Seed the whole tasklist upfront - one entry per lens, never one per finding
 
 Before applying, create one entry per lens that contributed a finding to §2's selection - the list is the run's whole timeline, so nothing appears later.
 
@@ -217,7 +217,7 @@ One line per finding - never a bare id, count, or SHA alone: `<lens>#N (<file>:<
 State plainly, every time:
 
 - Every finding not selected in §2 reads `SKIPPED (user skipped it)`, except the cases `references/outcome-record.md` (Unmarked and unselected findings) leaves with no outcome line.
-- A scout found while applying goes to the TaskList, never into this run.
+- A scout found while applying goes to the tasklist, never into this run.
 
 In marked mode, also report one line per tree branch and stopped subtree, per [`references/stack-mode.md`](references/stack-mode.md).
 

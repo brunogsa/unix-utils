@@ -1,6 +1,6 @@
 ---
 name: address-ai-comments
-description: "Sweep AI!/AI?/AI: markers in code/docs into verdict-file findings inline in the main session, turn clusters into TaskList tasks, execute, strip the marker when done. Triggers: 'raise/gather/check/find/see the AI?/AI!/AI: comments I left on [path]', or /address-ai-comments [path(s)]."
+description: "Sweep AI!/AI?/AI: markers in code/docs into verdict-file findings inline in the main session, turn clusters into tasklist tasks, execute, strip the marker when done. Triggers: 'raise/gather/check/find/see the AI?/AI!/AI: comments I left on [path]', or /address-ai-comments [path(s)]."
 ---
 
 # Address AI Comments
@@ -67,7 +67,7 @@ See "When a subagent might still help" below for the one case worth revisiting.
 
    - Be exhaustive: don't stop at the first few hits, don't skip content past a default read window - read whole files when the target is a single file.
 
-3. **Freeze, then launch the learn run, then create one TaskList task per cluster** you identified - don't file a task per raw marker if several belong to one theme.
+3. **Freeze, then launch the learn run, then create one tasklist task per cluster** you identified - don't file a task per raw marker if several belong to one theme.
    - When step 2 found at least 1 marker, freeze first: copy every file that holds a marker into the snapshot dir, per [`improve-from-user/references/lateral-learn.md`](../improve-from-user/references/lateral-learn.md) "Code context".
 
    - Write `<scratchpad>/feedback_ai-markers_<ts>.md` in the feedback-file mode format, opening with `Document:` (the target paths), `Repo:` and `References:` (the snapshot copies).
@@ -81,7 +81,7 @@ See "When a subagent might still help" below for the one case worth revisiting.
      - **Outcome**: `still open`.
      - **Lesson drawn**: a first draft.
 
-   - Launch `/improve-from-user feedback in <absolute feedback file>` per `lateral-learn.md`, in the same message as the TaskList creation below, and never wait on the window.
+   - Launch `/improve-from-user feedback in <absolute feedback file>` per `lateral-learn.md`, in the same message as the tasklist creation below, and never wait on the window.
 
    - All of this happens before step 4 strips any marker, and zero markers launch nothing.
 
@@ -93,7 +93,7 @@ See "When a subagent might still help" below for the one case worth revisiting.
 
    - Put the cluster's file:line references and each marker's original text in the task's `metadata` field, not the description.
    - The description stays a concise, human-readable summary of the cluster's theme - metadata carries the machine-checkable state.
-   - Populate the full TaskList before investigating or executing any single cluster.
+   - Populate the full tasklist before investigating or executing any single cluster.
 
      A cluster that reads as quick to verify (a one-grep answer, an obvious fix) still tempts sliding straight into execution.
 

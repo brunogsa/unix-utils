@@ -20,13 +20,13 @@ Python-shaped for readability only; nothing here runs, and the function names st
 ```python
 # 1 · Entry: /code-review-guide [<pr>] [--metrics <path>]
 def code_review_guide(pr=None, metrics=None):
-    # 2 · Seed one TaskList [Reminder] per step; scaffolding, never a go-ahead.
-    TaskCreate("[Reminder] Step 1: resolve the snapshot")                 # 2a
-    TaskCreate("[Reminder] Step 2: stack context")                        # 2b
-    TaskCreate("[Reminder] Step 3: write the guide")                      # 2c
-    TaskCreate("[Reminder] Step 4: deterministic checks")                 # 2d
-    TaskCreate("[Reminder] Step 5: fresh-context verification")           # 2e
-    TaskCreate("[Reminder] Step 6: post")                                 # 2f
+    # 2 · Seed one tasklist [Reminder] per step; scaffolding, never a go-ahead.
+    tasklist_add("[Reminder] Step 1: resolve the snapshot")                 # 2a
+    tasklist_add("[Reminder] Step 2: stack context")                        # 2b
+    tasklist_add("[Reminder] Step 3: write the guide")                      # 2c
+    tasklist_add("[Reminder] Step 4: deterministic checks")                 # 2d
+    tasklist_add("[Reminder] Step 5: fresh-context verification")           # 2e
+    tasklist_add("[Reminder] Step 6: post")                                 # 2f
 
     # 3 · Step 1 - the PR's repo: from a PR URL or owner/repo#N, else from
     #     the repo CWD is a clone of.
@@ -147,7 +147,7 @@ def code_review_guide(pr=None, metrics=None):
 flowchart TD
   n1(["1. /code-review-guide [pr] [--metrics path]"]):::start
 
-  subgraph n2["2. Seed one TaskList Reminder per step - scaffolding, never a go-ahead"]
+  subgraph n2["2. Seed one tasklist Reminder per step - scaffolding, never a go-ahead"]
     n2a["2a. [Reminder] Step 1: resolve the snapshot"]:::state
     n2b["2b. [Reminder] Step 2: stack context"]:::state
     n2c["2c. [Reminder] Step 3: write the guide"]:::state

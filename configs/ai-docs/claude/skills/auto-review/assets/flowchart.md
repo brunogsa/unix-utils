@@ -60,7 +60,7 @@ def auto_review(base_ref_arg=None, metrics=False):                            # 
 
     # 9 · runtime-sized set: one entry per file the summary's
     #     doc-standards-flags block lists; the isolated pipeline cannot
-    #     reach the user's TaskList, so this session files them
+    #     reach the user's tasklist, so this session files them
     for flagged in report.doc_standards_flags:
         task_create(f"[Scout] {flagged.file}: {flagged.what_is_off_standard}")
 
@@ -90,7 +90,7 @@ flowchart TD
   n6["6. Dispatch code-reviewer, title Run code-review pipeline<br/>(agent-pinned · background · serial):<br/>Mode local · Base ref · Language English · spec/plan paths ·<br/>Metrics on only with --metrics (else Wave 1 skips the script)<br/>in the prompt body; it reads code-review-pipeline/SKILL.md<br/>and runs Waves 0-6 in fresh context"]:::dispatch
   n7["7. Wait for its completion notification<br/>(never poll)"]
   n8["8. Print from its report: verdict path<br/>./verdict_auto-review_&lt;branch&gt;_&lt;timestamp&gt;.md,<br/>per-severity counts, skipped files, Wave 6 summary"]
-  n9["9. Add to TaskList one [Scout] per file in the summary's<br/>doc-standards-flags block, naming the file and what is<br/>off standard -- the isolated pipeline cannot file them"]:::state
+  n9["9. Add to tasklist one [Scout] per file in the summary's<br/>doc-standards-flags block, naming the file and what is<br/>off standard -- the isolated pipeline cannot file them"]:::state
   n10(["10. Stop: report only. Applying findings<br/>is /address-verdicts' job"])
 
   n1 --> n2

@@ -25,7 +25,7 @@ Each comment is a snapshot of one head commit, so a re-run posts another comment
 
 It runs from any directory. Inside a clone of the PR's repo it reuses that clone; elsewhere Step 1 clones the repo under `<work_dir>`. The callers `create-pr` and `pr-review` run inside the clone, so they pass nothing extra.
 
-Seed the TaskList per CLAUDE.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
+Seed the tasklist per CLAUDE.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
 
 Each Bash call starts a fresh shell, so variables never carry over. Step 1 prints the values later steps need; from Step 2 on, write them as literals into every command and subagent prompt. A `<name>` below stands for that printed value.
 

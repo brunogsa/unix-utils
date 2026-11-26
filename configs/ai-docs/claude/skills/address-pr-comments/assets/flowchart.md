@@ -43,7 +43,7 @@ def address_pr_comments(pr, filters, auto_solve):
         pr_branch, cur_branch = gh_pr_head_ref(pr), git("branch", "--show-current")
         held_elsewhere = other_worktree_holds(pr_branch)   # from git worktree list
 
-        # 4 · Step 0 - AskUserQuestion, asking only the conditions that hold;
+        # 4 · Step 0 - ask-me call, asking only the conditions that hold;
         #     4 per call, so a 5th or 6th question goes in an immediate second call.
         answers = ask_in_batches_of_4(
             "Switch this checkout to the PR branch?"
@@ -147,14 +147,14 @@ def address_pr_comments(pr, filters, auto_solve):
     # 12b · same message as step 4, never waits on the window; once per run.
     launch_learn_run(f"/improve-from-user PR {owner_repo}#{pr}")   # 12b
 
-    # 13 · Step 4 - TaskList BEFORE any chat or edit, so it survives compaction.
+    # 13 · Step 4 - tasklist BEFORE any chat or edit, so it survives compaction.
     #      One parent [Task] per cluster, one [Sub-Step] per marker with
     #      metadata.mark = AI! | AI | AI?. Parent metadata holds
     #      comment_ids, thread_ids, urls. An answer-only cluster still gets a [Task].
     for c in clusters:
-        parent = TaskCreate(f"[Task] {c.title}", metadata=c.ids_and_urls)
+        parent = tasklist_add(f"[Task] {c.title}", metadata=c.ids_and_urls)
         for marker in c.markers:
-            TaskCreate(f"[Sub-Step] {marker}", metadata={"mark": marker.mark})
+            tasklist_add(f"[Sub-Step] {marker}", metadata={"mark": marker.mark})
 
     if auto_solve:                                         # 13a
         # 13a1 · no debate and no Plan subagent: each user AI? replies with the
@@ -180,7 +180,7 @@ def address_pr_comments(pr, filters, auto_solve):
         elif reply.names_a_conclusion:                     # 15b
             # "change X" / "tell the reviewer Y" / "drop it" - no GitHub round-trip
             record_planned_command_or_reply(reply)         # 15b1 · persisted to the run-state file
-            TaskCreate("[Sub-Step] <conclusion>", parent=c.task)  # 15b1 · its own sub-step
+            tasklist_add("[Sub-Step] <conclusion>", parent=c.task)  # 15b1 · its own sub-step
         if reply.says_question_is_clear:                   # 15c
             mark_sub_step_done(reply.question)             # 15c1
         # 15 · handle the reply first, then leave only when it changed no
@@ -233,7 +233,7 @@ def address_pr_comments(pr, filters, auto_solve):
         #       `Addresses:` (comment URLs) and `Sites:` (edited sites).
         sha = git("commit")                                # 19e
         # 19f · both surfaces updated: the [Task]'s metadata and the run-state file.
-        TaskUpdate(c.task, metadata={"action": c.action, "commit_sha": sha,
+        tasklist_update(c.task, metadata={"action": c.action, "commit_sha": sha,
                                      "status": "done"})
         state.write(c)
         mark_done(c.command_sub_steps)                     # 19f · after capturing the SHA
@@ -265,7 +265,7 @@ def address_pr_comments(pr, filters, auto_solve):
         for v in verdicts.not_solved:
             if v.code_gap:
                 sha = dispatch(same_agent_as_step_7, follow_up_commit=True)  # 22a · never amend
-                v.cluster.commit_shas.append(sha)          # 22a · TaskList metadata + run-state file
+                v.cluster.commit_shas.append(sha)          # 22a · tasklist metadata + run-state file
             else:
                 state.rewrite_reply(v.cluster)             # 22a · reply gap only
 
@@ -343,7 +343,7 @@ flowchart TD
   n2a{"2a. --auto passed?"}
   n2a1["2a1. Load references/auto-solve-judge.md; ask nothing<br/>defaults: abort off the PR branch, on a dirty tree,<br/>or when HEAD is not the PR head commit;<br/>no baseline, no repo-green gate, no tails"]:::skill
   n3["3. Step 0: git status --porcelain;<br/>probe lint/test runner markers;<br/>compare PR head branch to current branch;<br/>git worktree list (all read-only)"]
-  n4["4. Step 0: AskUserQuestion, 4 per call<br/>(only conditions that hold; a 5th/6th goes in a second call)<br/><br/>- Switch this checkout to the PR branch?<br/>(if not on it and no other worktree holds it)<br/>- Dirty tree -&gt; commit now? (if dirty)<br/>- Green baseline check? (default no)<br/>- Runner pick (if ambiguous/none)<br/>- Repo-green gate after changes? (default no)<br/>- Tails after this batch? (default no)"]:::gate
+  n4["4. Step 0: ask-me call, 4 per call<br/>(only conditions that hold; a 5th/6th goes in a second call)<br/><br/>- Switch this checkout to the PR branch?<br/>(if not on it and no other worktree holds it)<br/>- Dirty tree -&gt; commit now? (if dirty)<br/>- Green baseline check? (default no)<br/>- Runner pick (if ambiguous/none)<br/>- Repo-green gate after changes? (default no)<br/>- Tails after this batch? (default no)"]:::gate
   n5["5. Persist step-0 answers to<br/>run-state file - survives compaction"]:::state
   n6{"6. Step 1a &middot; Branch answer stop_here,<br/>or working tree dirty?<br/>(1a-1d run sequentially, fail-fast on first failure;<br/>persisted step-0 answers decide)"}
   n6a["6a. Abort before committing anything:<br/>user chose not to switch branch"]
@@ -388,7 +388,7 @@ flowchart TD
   n12a1["12a1. Skip steps 4-8: post the none replies (as 25d1),<br/>then print the step-10 summary"]
   n12a2["12a2. Stop - no candidate comments"]
   n12b["12b. Step 3: launch lateral learn run<br/>/improve-from-user PR &lt;OWNER_REPO&gt;#&lt;n&gt;<br/>same message as step 4, never wait on the window"]:::dispatch
-  n13["13. Step 4: Create the TaskList (before any chat or edit)<br/>one parent [Task] per cluster<br/>one [Sub-Step] per marker, metadata.mark = AI! | AI | AI?<br/>parent metadata: comment_ids, thread_ids, urls<br/>(an answer-only cluster still gets a [Task])"]:::state
+  n13["13. Step 4: Create the tasklist (before any chat or edit)<br/>one parent [Task] per cluster<br/>one [Sub-Step] per marker, metadata.mark = AI! | AI | AI?<br/>parent metadata: comment_ids, thread_ids, urls<br/>(an answer-only cluster still gets a [Task])"]:::state
   n13a{"13a. --auto passed?"}
   n13a1["13a1. No debate, no Plan subagent:<br/>each user AI? replies with the answer main wrote into the verdict file,<br/>each judge AI? posts its question to ME,<br/>each AI! is applied as proposed;<br/>persist cluster order + reply texts as the plan"]:::state
   n14["14. Step 5: ONE chat message<br/>answer EVERY marked AI? from the finding and the code first,<br/>then challenge each AI! that looks wrong, over-reaching,<br/>or already handled<br/>each tied to path:line;<br/>lists every apply cluster's Rule + Sites;<br/>asks for no approval (the marks-are-in message gave it)"]:::gate
@@ -439,7 +439,7 @@ flowchart TD
   n26b{"26b. Step 9c &middot; check-stack-merged-forward.py<br/>--json exit code?"}
   n26c["26c. One task per merge_order pair<br/>top of the stack first"]:::state
   n26d{"26d. Next pair in<br/>merge_order?"}
-  n26f{"26f. Fix pending on the PR itself or<br/>an earlier pair's child?<br/>(TaskList task on that branch, own scope,<br/>or user said more fixes come)"}
+  n26f{"26f. Fix pending on the PR itself or<br/>an earlier pair's child?<br/>(tasklist task on that branch, own scope,<br/>or user said more fixes come)"}
   n26f1["26f1. End the walk there<br/>report later pairs deferred -<br/>fixes pending on &lt;child&gt;"]:::state
   n26e{"26e. Merged, validated and pushed?<br/>per stack-merge-forward.md<br/>child's clean worktree or a temp one<br/>merge --no-edit, never --force / rebase"}:::gate
   n27["27. Step 10: Print final summary<br/>applied / sites skipped / answered / dropped /<br/>no reply (per plan) / drift commits /<br/>fix verification counts (solved / fixed after review / fix failed) /<br/>reply failures (target URL + unposted text) / open-threads link<br/>+ repo-green verdict (if it ran)<br/>+ tails report paths and top findings (if they ran)<br/>+ stack merged forward: pushed SHA / STOPPED / skipped per pair<br/>--auto: (judge) tags, ruling counts, none replies posted;<br/>no thread is ever resolved"]

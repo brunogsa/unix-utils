@@ -22,13 +22,13 @@ Python-shaped for readability only; nothing here runs, and the function names st
 ```python
 # 1 · Entry: /create-pr - no flags.
 def create_pr():
-    # 2 · Seed the TaskList before step 1 runs. A skipped step then stays visible
+    # 2 · Seed the tasklist before step 1 runs. A skipped step then stays visible
     #     as pending across a compaction, which the steps alone do not survive.
     #     Steps 1-4 only: step 5 runs only if the user asks after the push.
-    TaskCreate("[Reminder] Step 1: gather context")                       # 2a
-    TaskCreate("[Reminder] Step 2: compose the ideal description")        # 2b
-    TaskCreate("[Reminder] Step 3: compose the repo description")        # 2c
-    TaskCreate("[Reminder] Step 4: create the draft PR")                  # 2d
+    tasklist_add("[Reminder] Step 1: gather context")                       # 2a
+    tasklist_add("[Reminder] Step 2: compose the ideal description")        # 2b
+    tasklist_add("[Reminder] Step 3: compose the repo description")        # 2c
+    tasklist_add("[Reminder] Step 4: create the draft PR")                  # 2d
 
     # 3 · Step 1 - none found means authoring from the changes digest alone.
     sources = glob("spec_*.md", "plan_*.md", top_level_of=CWD)
@@ -61,7 +61,7 @@ def create_pr():
     #     the session, the branch name, and every matched spec/plan.
     ticket = resolve_ticket()  # references/ticket-id.md; None while (D) is open
     if ambiguous(sources, evidence, ticket):
-        # 6a · ONE AskUserQuestion carrying (A), (B), (C) and (D) as four
+        # 6a · ONE ask-me call carrying (A), (B), (C) and (D) as four
         #      SEPARATE questions. They resolve different things - which
         #      source file to read, which plan slice this is, which artifact
         #      backs the manual evidence, which ticket names the PR - so
@@ -204,7 +204,7 @@ def create_pr():
 flowchart TD
   n1(["1. /create-pr - no flags"]):::start
 
-  subgraph n2["2. Seed the TaskList before step 1 runs - a skipped step then stays<br/>visible as pending across a compaction, which the steps alone do not survive.<br/>Steps 1-4 only: step 5 runs only if the user asks after the push"]
+  subgraph n2["2. Seed the tasklist before step 1 runs - a skipped step then stays<br/>visible as pending across a compaction, which the steps alone do not survive.<br/>Steps 1-4 only: step 5 runs only if the user asks after the push"]
     n2a["2a. [Reminder] Step 1: gather context"]:::state
     n2b["2b. [Reminder] Step 2: compose the ideal description<br/>- density, page fit, and evidence"]:::state
     n2c["2c. [Reminder] Step 3: compose the repo description<br/>- density and body size"]:::state
@@ -217,7 +217,7 @@ flowchart TD
   n5[["5. Dispatch: Gather PR changes digest<br/>changes-gatherer · agent-pinned · background, NOT awaited<br/>dispatched the moment the base branch resolves (parent override applied),<br/>so the interview below runs CONCURRENTLY with it - writes the full commit<br/>log + diff to a session-scratchpad artifact and returns only the digest, diffed against<br/>the resolved base so a stacked PR digests only its own delta"]]:::dispatch
 
   n6{"6. Anything left ambiguous?<br/>(A) several spec/plan files matched<br/>(B) several PR-N entries in the plan's PR Breakdown<br/>(C) several evidence_*.md matched<br/>(D) zero, 2+, or an unsure ticket ID candidate, collected from a<br/>caller-passed ID, the session, the branch name, and every spec/plan"}
-  n6a["6a. ONE AskUserQuestion carrying (A), (B), (C) and (D) as four SEPARATE<br/>questions - they resolve different things (which source file to read,<br/>which plan slice this is, which artifact backs the manual evidence,<br/>which ticket names the PR), so one merged question would force several<br/>answers into one choice"]:::gate
+  n6a["6a. ONE ask-me call carrying (A), (B), (C) and (D) as four SEPARATE<br/>questions - they resolve different things (which source file to read,<br/>which plan slice this is, which artifact backs the manual evidence,<br/>which ticket names the PR), so one merged question would force several<br/>answers into one choice"]:::gate
   n7["7. Create ./pr_&lt;slug&gt;_pr&lt;N&gt;.ideal.md right away, with an HTML comment<br/>logging each answer - spec, PR-N, base, the resolved evidence artifact<br/>or 'none', and the resolved ticket or 'none' - this skill's durable<br/>record, surviving a mid-flow compaction"]:::state
   n8["8. Derive the appendix's section list - never ask for it:<br/>the resolved spec/plan MINUS every section the body renders.<br/>The list is handed to step 2's agent, which extracts sections with<br/>extract-md-sections.sh and diagrams with extract-mermaid-blocks.sh -<br/>a re-summarized section or re-drawn diagram diverges silently"]
   n9["9. Step 1's last act · Collect the changes-gatherer digest - step 2<br/>cannot start without it, so wait here if it's still running. By this point<br/>it has had the whole interview to run in, so a wait that used to cost its<br/>full duration usually costs nothing"]

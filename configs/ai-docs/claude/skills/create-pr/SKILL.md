@@ -17,7 +17,7 @@ Read it before drafting or reviewing a PR body; `pr-writer` and `pr-finalizer` l
 
 ## Process
 
-**Seed the TaskList before step 1 runs** -- steps 1-4 only, per CLAUDE.md's `[Reminder]` category.
+**Seed the tasklist before step 1 runs** -- steps 1-4 only, per CLAUDE.md's `[Reminder]` category.
 
 - Step 5 gets no entry -- both its entry points are conditional, so a pending reminder would usually never complete.
 
@@ -67,7 +67,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
   - The digest is what step 2 authors from, so the raw diff never enters the main session's context.
 
-- **Ask (A), (B), (C), and (D) together, as separate questions, in one pre-flight `AskUserQuestion` call**.
+- **Ask (A), (B), (C), and (D) together, as separate questions, in one pre-flight ask-me call (the glossary's "ask me")**.
   - Skip any that auto-resolved, and the call itself when all did.
   - Each resolves a different thing, so merging forces one answer to cover several.
 

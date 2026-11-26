@@ -124,9 +124,9 @@ Print the file path, per-severity counts, skipped files, and the Wave 6 summary.
 
 Multiple runs accumulate as separate files - the branch segment keeps runs from different branches distinguishable, and the timestamp preserves order when the user runs several reviews on the same branch in one CWD.
 
-List one scout per file in that summary's `Doc-standards flags` block in your report, naming the file, what is off standard and a fix-or-skip prior. The caller (main) files each as a `[Scout]` TaskList entry, since a `code-reviewer` leg has no task tools.
+List one scout per file in that summary's `Doc-standards flags` block in your report, naming the file, what is off standard and a fix-or-skip prior. The caller (main) files each as a `[Scout]` tasklist entry, since a `code-reviewer` leg has no task tools.
 
-The pipeline always runs isolated here, so its own TaskList write never reaches the user - this session is the first that can raise those flags, and repairing a flagged line stays the user's call.
+The pipeline always runs isolated here, so its own tasklist write never reaches the user - this session is the first that can raise those flags, and repairing a flagged line stays the user's call.
 
 ### Severity in the verdict headings
 

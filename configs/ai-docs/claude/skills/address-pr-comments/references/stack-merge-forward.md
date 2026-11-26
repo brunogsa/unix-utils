@@ -21,7 +21,7 @@ Run `~/.claude/scripts/check-stack-merged-forward.py <n> --repo <owner/repo> --j
 Before the first merge, find the first child in `merge_order` with fixes pending, and walk only up to and including it.
 
 - A fix is pending on a branch when any of these holds:
-  - A pending TaskList task (Scout, Task, Harness) lands its fix on that branch.
+  - A pending tasklist task (Scout, Task, Harness) lands its fix on that branch.
 
   - This run's own scope still has a pending fix for the PR itself - then merge nothing yet.
 
@@ -33,7 +33,7 @@ Before the first merge, find the first child in `merge_order` with fixes pending
 
 Each pair re-validates its child (about 6 minutes on the integrator repo), so cascading after each layer's fixes pays every later pair once per layer; fixing a layer, then merging into its direct child, pays each pair once.
 
-## Seed the TaskList
+## Seed the tasklist
 
 Before the first merge, create one task per `merge_order` entry, in that order: `Merge forward <parent> into <child> (#<child_pr>)`.
 

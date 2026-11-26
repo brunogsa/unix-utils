@@ -95,9 +95,9 @@ A workflow scoped to `pull_request: branches: [main]` never runs the full gate o
 
 Watching it would wait on the few unrelated checks that run, and read their pass as the gate's.
 
-## Why one TaskList entry per branch and lens in marked mode
+## Why one tasklist entry per branch and lens in marked mode
 
-The one-entry-per-lens rule assumes one branch; a stack applies each lens once per branch, at a different point in the timeline, so per-branch entries keep the TaskList in working order.
+The one-entry-per-lens rule assumes one branch; a stack applies each lens once per branch, at a different point in the timeline, so per-branch entries keep the tasklist in working order.
 
 ## Why the learn step runs before the first apply, over every file at once
 

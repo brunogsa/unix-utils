@@ -45,7 +45,7 @@ def address_ai_comments(arg):
     state.append(clusters)
 
     # 6a · Step 3 - freeze BEFORE any marker is stripped, then launch; same message as the
-    #      TaskList creation, never waits on the window. Zero markers launch nothing.
+    #      tasklist creation, never waits on the window. Zero markers launch nothing.
     if hits:                                               # 6a
         snapshot = copy_files_holding_markers(hits)
         feedback = write_feedback_file(targets, snapshot, hits)   # feedback-file mode format
@@ -54,7 +54,7 @@ def address_ai_comments(arg):
 
     # 7 · Step 3 - the FULL list is populated before any cluster executes.
     for c in clusters:
-        TaskCreate(description=c.theme, metadata={"refs": c.file_lines, "text": c.markers})
+        tasklist_add(description=c.theme, metadata={"refs": c.file_lines, "text": c.markers})
 
     # 8 · Step 4 pass 1 (Q&A): every AI? across the whole run, answered before any AI! is touched.
     while questions_remaining(clusters):                   # 8
@@ -109,7 +109,7 @@ flowchart TD
   n6["6. Cluster markers into themes;<br/>append classification + theme to run-state file as produced"]:::state
   n5d[["5d. (optional, not default) Dispatch subagents in parallel (∥)<br/>pin: general-purpose · haiku · low<br/>one per subdirectory, mechanical locate+classify only"]]:::dispatch
   n6a["6a. Step 3 · Freeze + launch learn run (at least 1 marker):<br/>copy every marker-holding file to the snapshot dir, write<br/>feedback_ai-markers_&lt;ts&gt;.md (feedback-file mode), persist its path in run-state,<br/>launch /improve-from-user feedback in &lt;file&gt;<br/>same message as step 7, never wait on the window"]:::dispatch
-  n7["7. Step 3 · Create one TaskList task per cluster -<br/>metadata: file:line refs + marker text;<br/>description: theme summary.<br/>Populate full list before executing any"]:::state
+  n7["7. Step 3 · Create one tasklist task per cluster -<br/>metadata: file:line refs + marker text;<br/>description: theme summary.<br/>Populate full list before executing any"]:::state
   n8{"8. Step 4 pass 1 (Q&A) · AI? markers remaining<br/>across every cluster?"}
   n8a2["8a2. Step 4b · AI?: answer in the verdict-file finding, never in the code file"]
   n8b["8b. Delete the marker from source once resolved"]

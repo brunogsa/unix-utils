@@ -91,7 +91,7 @@ Stop, naming the branches, on any of these:
 
 - `git worktree list` showing a tree branch checked out in another worktree → stop, since git refuses that checkout.
 
-- Ask every pre-flight question in one `AskUserQuestion`: §2's questions for every marked finding across every file.
+- Ask every pre-flight question in one ask-me call: §2's questions for every marked finding across every file.
 
 - Launch the learn run before the first checkout, following `~/.claude/skills/improve-from-user/references/lateral-learn.md`: the verdict-marks mode, `/improve-from-user verdict marks on <every verdict_quality-gate_*.md, absolute paths>`.
   - Do not ask and do not wait: carry on with the chain in the same message.
@@ -115,7 +115,7 @@ Stop, naming the branches, on any of these:
 
   - No such workflow → CI is never watched; say so in the report.
 
-- Seed the TaskList per tree branch, in walk order (parent before children, siblings by PR number), replacing §3's one-entry-per-lens rule:
+- Seed the tasklist per tree branch, in walk order (parent before children, siblings by PR number), replacing §3's one-entry-per-lens rule:
   - `Merge forward <branch>`, then one entry per lens with marked findings on that branch, in §3's lens order.
 
   - Then `Validate, push, watch CI <branch>`, so the entry is not done before the push it names.

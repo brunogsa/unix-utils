@@ -88,7 +88,7 @@ def address_verdicts(arg):
             #       and is asked alone otherwise.
             resolve(ask(ambiguity))                        # 8a2
 
-    # 9 · Step 3 - group findings by lens; ONE TaskList entry per lens that
+    # 9 · Step 3 - group findings by lens; ONE tasklist entry per lens that
     #     contributed at least one finding, NEVER one per finding - seeded in
     #     the FIXED order test-sdd, auto-review, refactor, metrics, scout (also step 4's
     #     dispatch order - each stage hands the next a stronger test safety
@@ -246,7 +246,7 @@ def close_with_report(arg, findings):
     #      CI result, one line per stopped subtree (branch, step, cause,
     #      conflicting files, skipped descendants), plus every [AI!] tag
     #      ignored in a non-quality-gate file. A scout found while applying
-    #      goes to the TaskList, never into this run.
+    #      goes to the tasklist, never into this run.
     ledger = compose_ledger(findings, suite)                # 19
 
     if arg.invoked_by_skill:                                # 20
@@ -341,7 +341,7 @@ def run_marked_stack(arg):
         halt("(preflight)", "worktree check", "branch checked out elsewhere")  # 1f
 
     # 1h · Step 2 - ALL questions for ALL marked findings, in one
-    #      AskUserQuestion: a question asked mid-chain blocks a run that has
+    #      ask-me call: a question asked mid-chain blocks a run that has
     #      already pushed half the stack.
     answers = ask_all_questions_upfront(marked)             # 1h
 
@@ -545,8 +545,8 @@ flowchart TD
   n8a{"8a. Was --auto passed?"}
   n8a1["8a1. The AI judge rules the ambiguity on that finding:<br/>APPLIED, SKIPPED (why it declined or could not decide)<br/>with evidence below, or INVALID - then carry on with the rest.<br/>A skip is final until the human deletes its line,<br/>where a wrong guess lands a commit nobody asked for.<br/>A missing test command skips only the findings that need<br/>one - refactor-lens findings still apply, since that<br/>agent brings its own green-before-and-after check"]
   n8a2["8a2. Ask ONE question, carrying your recommended reading.<br/>Never guess past an ambiguity - a wrong guess silently<br/>works the wrong finding. The test-command ask bundles<br/>into this one when it already fires, else is asked alone"]:::gate
-  n9["9. Step 3 · Group findings by lens. Add to TaskList ONE<br/>[Task] entry per contributing lens - NEVER one per<br/>finding - shaped 'Apply all N &lt;lens&gt; findings', seeded<br/>in the FIXED order test-sdd, auto-review, refactor, metrics, scout<br/>(also step 4's dispatch order - each stage hands the<br/>next a stronger test safety net). First entry<br/>in_progress, every other one pending. A real run<br/>yields 30-50 findings but at most 5 entries. A merged-file<br/>finding joins the entry its heading lens tag names;<br/>none of the five tags is an ambiguity (ask, or SKIPPED (no lens tag))"]:::state
-  n10["10. Step 3 · Add to TaskList one closing [Reminder]<br/>entry for step 6's report, so a mid-run compaction<br/>cannot silently skip the wrap-up"]:::state
+  n9["9. Step 3 · Group findings by lens. Add to tasklist ONE<br/>[Task] entry per contributing lens - NEVER one per<br/>finding - shaped 'Apply all N &lt;lens&gt; findings', seeded<br/>in the FIXED order test-sdd, auto-review, refactor, metrics, scout<br/>(also step 4's dispatch order - each stage hands the<br/>next a stronger test safety net). First entry<br/>in_progress, every other one pending. A real run<br/>yields 30-50 findings but at most 5 entries. A merged-file<br/>finding joins the entry its heading lens tag names;<br/>none of the five tags is an ambiguity (ask, or SKIPPED (no lens tag))"]:::state
+  n10["10. Step 3 · Add to tasklist one closing [Reminder]<br/>entry for step 6's report, so a mid-run compaction<br/>cannot silently skip the wrap-up"]:::state
   n21{"21. Step 4 · Classify each finding in this entry by what it EDITS,<br/>not by which lens found it. The per-lens routing below is only<br/>the default for a code finding - a non-code target overrides it"}
   n22["22. NOT written at all: a test-sdd finding whose planned test<br/>covers prose is annotated SKIPPED (tests prose, which CLAUDE.md<br/>forbids). The forbidden test wins"]
   n23["23. Dispatch direct-coder (agent-pinned, background, serial) for a<br/>doc, spec, plan, prompt-markdown, SKILL.md, agent file, comment,<br/>rename, file move, config or frontmatter value, whichever lens<br/>reported it. A test over prose costs more to author and maintain<br/>than the regressions it would catch. A lens with only non-code<br/>findings dispatches its own agent zero times - correct, not a failure"]:::dispatch
@@ -573,13 +573,13 @@ flowchart TD
   n1e{"1e. Step 1 · Is it a valid tree? Stop on an unparsable<br/>header, a branch origin/&lt;branch&gt; rejects, a PR count equal to<br/>the limit (a cut-off list can drop a middle PR), a marked branch<br/>with no open PR, or roots based on two different trunks.<br/>A fork is not a stop"}
   n1e1["1e1. Preflight · Record the starting branch first,<br/>to return to on a clean finish"]
   n1f{"1f. Preflight · Is a tree branch checked out in another<br/>worktree? git refuses that checkout"}
-  n1h["1h. Step 2 · Ask ALL questions for ALL marked findings, upfront,<br/>in one AskUserQuestion.<br/>A question asked mid-chain blocks a run that has already<br/>pushed half the stack"]:::gate
+  n1h["1h. Step 2 · Ask ALL questions for ALL marked findings, upfront,<br/>in one ask-me call.<br/>A question asked mid-chain blocks a run that has already<br/>pushed half the stack"]:::gate
   n1h2["1h2. Preflight · No ask, no wait: launch ONE learn run, the verdict-marks mode over<br/>every verdict_quality-gate_*.md (absolute paths), in a lateral<br/>session per improve-from-user/references/lateral-learn.md. One run<br/>over every file, so clustering sees recurrence across branches.<br/>Carry on to the chain in the same message.<br/>Unless any verdict file already has a [Done] heading: launch nothing, say so in one line"]:::skill
   n1g["1g. Preflight · Record the tracked modifications as the<br/>NEVER-STAGE list. Never stash them (the stash<br/>stack is shared across worktrees), never discard them, stage explicit<br/>file paths only, and every dispatch prompt carries the list since<br/>a subagent's git add -A would sweep them in"]
   n1g1{"1g1. Preflight · Does a never-stage file differ between<br/>any two tree branches? checkout refuses to carry it"}
   n1g2["1g2. Preflight · Run the repo's documented pre-test setup once<br/>(its CLAUDE.md names it, e.g. start and migrate a test DB)"]
   n1g3["1g3. Preflight · Resolve the gate workflow: the one whose<br/>on.pull_request.branches lists the trunk. A workflow with no<br/>branches filter is never the gate. None found = CI is never<br/>watched, and the report says so"]
-  n1i["1i. Step 3 · Add to TaskList, per tree branch in walk order:<br/>'Merge forward &lt;branch&gt;', then one entry per lens with marked<br/>findings (lens order), then 'Validate, push, watch CI &lt;branch&gt;';<br/>plus one closing [Reminder]. Runtime-sized, so one node.<br/>Progress (pre-merge SHA, branch-start SHA, pushed SHA, CI run id<br/>and result) goes in task metadata the moment it happens"]:::state
+  n1i["1i. Step 3 · Add to tasklist, per tree branch in walk order:<br/>'Merge forward &lt;branch&gt;', then one entry per lens with marked<br/>findings (lens order), then 'Validate, push, watch CI &lt;branch&gt;';<br/>plus one closing [Reminder]. Runtime-sized, so one node.<br/>Progress (pre-merge SHA, branch-start SHA, pushed SHA, CI run id<br/>and result) goes in task metadata the moment it happens"]:::state
 
   subgraph chain_loop["Per tree branch, top-down - any failure stops that branch's subtree, never the walk"]
     direction TB
@@ -630,7 +630,7 @@ flowchart TD
   n18{"18. Step 4 · More seeded lens entries left,<br/>in the fixed order?"}
   n18a{"18a. Step 4 · Which flow is this?<br/>Quality-gate marked mode = this branch's lens loop is done, so control<br/>returns to the tree walk; scouts = control returns to the scouts loop;<br/>single-branch = go straight to the report"}
   n19a["19a. Step 6 · Outside marked mode, run the test command once, after<br/>the last lens's dispatch returned and step 5 annotated it; full output<br/>to a session-scratchpad file. Red is reported with each failing test and the commit<br/>range, never fixed. No test command = reported as a failure,<br/>never as clean"]:::dispatch
-  n19["19. Step 6 · Compose the ledger: applied findings with<br/>their SHAs, skipped findings with their reasons, and<br/>anything that failed to apply with exactly what<br/>it needs to retry. Each finding line names its verdict file.<br/>Marked mode adds one line per tree branch: merged-from,<br/>applied/skipped counts, pushed sha, CI result, one line per stopped<br/>subtree (branch, step, cause, conflicting files, skipped descendants),<br/>plus every [AI!] tag ignored in a non-quality-gate file.<br/>A scout found while applying goes to the TaskList, never into this run"]
+  n19["19. Step 6 · Compose the ledger: applied findings with<br/>their SHAs, skipped findings with their reasons, and<br/>anything that failed to apply with exactly what<br/>it needs to retry. Each finding line names its verdict file.<br/>Marked mode adds one line per tree branch: merged-from,<br/>applied/skipped counts, pushed sha, CI result, one line per stopped<br/>subtree (branch, step, cause, conflicting files, skipped descendants),<br/>plus every [AI!] tag ignored in a non-quality-gate file.<br/>A scout found while applying goes to the tasklist, never into this run"]
   n20{"20. Step 6 · Who invoked this run?"}
   n20a(["20a. Print it, and state plainly EVERY time: every finding<br/>step 2 did not select is untouched and carries no<br/>annotation. Marked mode also says every finding still<br/>tagged [AI!] is retried by the next marked run, and deleting<br/>the tag drops it - except one carrying a SKIPPED line,<br/>which stays out until the human deletes that line"])
   n20b(["20b. Hand the same ledger back to the caller rather than<br/>only printing it - the caller composes the report the<br/>human actually reads, and can only name what it was told"])

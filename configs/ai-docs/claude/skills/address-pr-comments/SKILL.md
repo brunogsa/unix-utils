@@ -1,6 +1,6 @@
 ---
 name: address-pr-comments
-description: "Address PR review comments in unresolved threads, or resolved ones it never replied to, end-to-end: fetch (filter by author/file) → semantic cluster → TaskList → Q&A debate → subagent plan → commit-per-cluster → batch push → AI-signed inline replies."
+description: "Address PR review comments in unresolved threads, or resolved ones it never replied to, end-to-end: fetch (filter by author/file) → semantic cluster → tasklist → Q&A debate → subagent plan → commit-per-cluster → batch push → AI-signed inline replies."
 ---
 
 # Address PR Comments
@@ -62,7 +62,7 @@ If step 3 reports zero candidate comments, stop before step 4.
 
 After the developer's "marks are in" message the run asks nothing (the user may be away); a rule below decides each later fork.
 
-## Run-state file + TaskList state
+## Run-state file + tasklist state
 
 At skill start, create `<scratchpad>/address-pr-comments_<session_id>_<ts>.json` as this run's working-state file (`<ts>` = `date +%Y%m%d-%H%M%S`).
 
@@ -74,7 +74,7 @@ Put machine-checkable state (`action`, `commit_sha`, `status`, `mark`) in each s
 
 ## Step 0: Pre-flight interview (main - before any other step)
 
-Ask via `AskUserQuestion` up to 6 candidate questions (branch switch, dirty tree, baseline, checker cmd, green gate, tails) - only those whose condition holds, never freeform chat; past 4, use a second call. Probes, conditions, wording, options, batching: [`references/preflight-interview.md`](references/preflight-interview.md) - load it now.
+Ask the user (the glossary's "ask me") up to 6 candidate questions (branch switch, dirty tree, baseline, checker cmd, green gate, tails) - only those whose condition holds, never freeform chat; past 4, use a second call. Probes, conditions, wording, options, batching: [`references/preflight-interview.md`](references/preflight-interview.md) - load it now.
 
 ## Step 1: Validate preconditions (main)
 
@@ -160,9 +160,9 @@ Return ONLY the proposal block - never the raw fetched JSON.
 
 Under `--auto` the cluster pass in `references/auto-solve-judge.md` runs 3f-3g in place of this dispatch.
 
-## Step 4: Create the TaskList (main)
+## Step 4: Create the tasklist (main)
 
-The marks pass returns per-cluster data in `references/cluster-and-propose.md`'s 3g format - main never relays it raw. Right after it returns, before any chat or edit, create the TaskList so the ledger survives compaction.
+The marks pass returns per-cluster data in `references/cluster-and-propose.md`'s 3g format - main never relays it raw. Right after it returns, before any chat or edit, create the tasklist so the ledger survives compaction.
 
 - One parent `[Task]` per cluster, titled with the cluster's short title.
 - Under it, one `[Sub-Step]` per finding the developer marked, with `metadata.mark` = `AI!`, `AI` or `AI?`.
@@ -234,7 +234,7 @@ For each `apply` cluster, **in the plan's order**:
 
    Leave a blank line between the `Addresses:` label and its first URL - commitlint reads a URL's `#discussion_r…` fragment as an issue reference that starts the footer, and warns `footer-leading-blank` when no blank line precedes it.
 
-4. Capture the commit SHA into the cluster's TaskList metadata and the run-state file as a list, since the fix verification below can add commits, and step 9's reply links every one.
+4. Capture the commit SHA into the cluster's tasklist metadata and the run-state file as a list, since the fix verification below can add commits, and step 9's reply links every one.
 
    Mark the cluster's command sub-steps done.
 
@@ -264,7 +264,7 @@ It runs once, with and without `--auto`. It never loops: no second verification 
 
    - Code gap: dispatch the agent step 7's fix used (`tdd-coder` for behavior, `refactor` for structure, `direct-coder` for prose/config) for a follow-up commit.
 
-   - Never amend or rebase. Add the new SHA to the cluster's commit list in the TaskList metadata and the run-state file.
+   - Never amend or rebase. Add the new SHA to the cluster's commit list in the tasklist metadata and the run-state file.
 
    - Reply gap only: rewrite the reply text in the run-state file.
 
