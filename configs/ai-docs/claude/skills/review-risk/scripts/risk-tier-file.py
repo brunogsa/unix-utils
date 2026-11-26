@@ -17,7 +17,7 @@
 #   for a re-rating.
 #
 #   Re-rating covers no file passed, file missing or
-#   unreadable, and a mismatch.
+#   unreadable, no tier or sha line, and a mismatch.
 #
 #   stderr names the reason after "re-rate:".
 
@@ -89,12 +89,20 @@ def _read_fields(file):
     return fields
 
 
+def _require_line(fields, key):
+    if key not in fields:
+        raise ReRateNeeded(f"the file has no {key} line")
+    return fields[key]
+
+
 def _matching_tier(args):
     fields = _read_fields(args.file)
+    tier = _require_line(fields, "tier")
+    sha = _require_line(fields, "sha")
     file_concern = json.loads(fields["concern"])
-    if fields["sha"] != args.sha or file_concern != _trim(args.concern):
+    if sha != args.sha or file_concern != _trim(args.concern):
         raise ReRateNeeded("the file does not match")
-    return fields["tier"]
+    return tier
 
 
 def _run_check(args):

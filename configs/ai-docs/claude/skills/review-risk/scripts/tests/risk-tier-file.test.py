@@ -160,6 +160,28 @@ def test_should_ask_for_a_re_rating_naming_why_when_the_file_is_unreadable(tmp_p
     _assert_re_rate(result, "unreadable")
 
 
+def _hand_written(tmp_path, lines):
+    risk_file = tmp_path / "risk-tier.md"
+    risk_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return risk_file
+
+
+def _check(risk_file):
+    return _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", CONCERN)
+
+
+def test_should_ask_for_a_re_rating_naming_the_missing_line_when_the_file_has_no_sha_line(tmp_path):
+    risk_file = _hand_written(tmp_path, ["tier: Medium", f"concern: {json.dumps(CONCERN)}"])
+
+    _assert_re_rate(_check(risk_file), "sha")
+
+
+def test_should_ask_for_a_re_rating_naming_the_missing_line_when_the_file_has_no_tier_line(tmp_path):
+    risk_file = _hand_written(tmp_path, [f"sha: {FULL_SHA}", f"concern: {json.dumps(CONCERN)}"])
+
+    _assert_re_rate(_check(risk_file), "tier")
+
+
 CONCURRENT_WRITERS = [
     ("Low", "a" * 40),
     ("Medium", "b" * 40),
