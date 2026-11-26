@@ -149,7 +149,7 @@ class TestHeadingOrdinal:
         assert "[Recommended]" in lines[0] and "[Important]" in lines[0]
 
     def test_heading_with_no_ordinal_is_flagged(self, tmp_path):
-        text = make_verdict(make_finding(prefix="[Done]"))
+        text = make_verdict(make_finding(prefix="[Done]🔴 "))
         lines = violations_of(check_text(tmp_path, text))
         assert len(lines) == 1
         assert "ordinal" in lines[0]
@@ -164,7 +164,7 @@ class TestHeadingOrdinal:
     ):
         before_tag = NIT_PREFIX if ordinal == "Nit" else None
         body = make_body(tag=ordinal, before_tag=before_tag)
-        finding = make_finding(prefix=f"[{legacy_ordinal}]", body=body)
+        finding = make_finding(prefix=f"🔴 [{legacy_ordinal}]", body=body)
         lines = violations_of(check_text(tmp_path, make_verdict(finding)))
         assert len(lines) == 1
         assert f"heading has no ordinal; it needs [{ordinal}]" in lines[0]
