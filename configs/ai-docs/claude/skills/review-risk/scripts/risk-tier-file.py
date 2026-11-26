@@ -5,7 +5,7 @@
 #   risk-tier-file.py write --file <path> --tier <T> --sha <SHA>
 #       [--concern <text>] [--reason <text> ...]
 #
-#   risk-tier-file.py check --file <path> --sha <SHA>
+#   risk-tier-file.py check [--file <path>] --sha <SHA>
 #       [--concern <text>]
 #
 # stdin: none.
@@ -13,8 +13,13 @@
 # stdout: check prints the file's tier when the sha and the
 #   trimmed concern text both match.
 #
-# exit: 0 on success, 1 when check finds a mismatch,
-#   2 on bad usage.
+# exit: 0 on success, 2 on bad usage, 1 when check asks
+#   for a re-rating.
+#
+#   Re-rating covers no file passed, file missing or
+#   unreadable, and a mismatch.
+#
+#   stderr names the reason after "re-rate:".
 
 import argparse
 import json
@@ -57,22 +62,47 @@ def _run_write(args):
     return 0
 
 
-def _read_fields(path):
+RE_RATE_EXIT = 1
+
+class ReRateNeeded(Exception):
+    """The file cannot vouch for a tier; says why."""
+
+
+def _read_text(file):
+    if file is None:
+        raise ReRateNeeded("no file was passed")
+    path = Path(file)
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise ReRateNeeded(f"the file is missing: {file}") from None
+    except (OSError, UnicodeDecodeError) as error:
+        raise ReRateNeeded(f"the file is unreadable: {file} ({error})") from None
+
+
+def _read_fields(file):
     fields = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in _read_text(file).splitlines():
         key, separator, value = line.partition(": ")
         if separator and key in ("tier", "sha", "concern"):
             fields.setdefault(key, value)
     return fields
 
 
-def _run_check(args):
-    fields = _read_fields(Path(args.file))
+def _matching_tier(args):
+    fields = _read_fields(args.file)
     file_concern = json.loads(fields["concern"])
     if fields["sha"] != args.sha or file_concern != _trim(args.concern):
-        print("re-rate: the file does not match", file=sys.stderr)
-        return 1
-    print(fields["tier"])
+        raise ReRateNeeded("the file does not match")
+    return fields["tier"]
+
+
+def _run_check(args):
+    try:
+        print(_matching_tier(args))
+    except ReRateNeeded as reason:
+        print(f"re-rate: {reason}", file=sys.stderr)
+        return RE_RATE_EXIT
     return 0
 
 
@@ -89,7 +119,7 @@ def _build_parser():
     write.set_defaults(run=_run_write)
 
     check = modes.add_parser("check")
-    check.add_argument("--file", required=True)
+    check.add_argument("--file", default=None)
     check.add_argument("--sha", required=True)
     check.add_argument("--concern", default="")
     check.set_defaults(run=_run_check)

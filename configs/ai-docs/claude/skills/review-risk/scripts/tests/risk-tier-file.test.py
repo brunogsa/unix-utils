@@ -8,9 +8,12 @@ Usage:
 """
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 SCRIPT = Path(__file__).parent.parent / "risk-tier-file.py"
 
@@ -121,6 +124,40 @@ def test_should_ask_for_a_re_rating_when_the_file_holds_nao_mexer_no_calculo_wit
     assert result.returncode != 0
     assert "re-rate" in result.stderr
     assert result.stdout == ""
+
+
+RE_RATE_EXIT = 1
+
+
+def _assert_re_rate(result, reason):
+    assert result.returncode == RE_RATE_EXIT
+    assert "re-rate" in result.stderr
+    assert reason in result.stderr
+    assert "Traceback" not in result.stderr
+    assert result.stdout == ""
+
+
+def test_should_ask_for_a_re_rating_naming_why_when_no_file_is_passed(tmp_path):
+    result = _run("check", "--sha", FULL_SHA, "--concern", CONCERN)
+
+    _assert_re_rate(result, "no file")
+
+
+def test_should_ask_for_a_re_rating_naming_why_when_the_file_is_missing(tmp_path):
+    result = _run("check", "--file", str(tmp_path / "absent.md"), "--sha", FULL_SHA, "--concern", CONCERN)
+
+    _assert_re_rate(result, "missing")
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads any file")
+def test_should_ask_for_a_re_rating_naming_why_when_the_file_is_unreadable(tmp_path):
+    risk_file = tmp_path / "risk-tier.md"
+    _write(risk_file)
+    risk_file.chmod(0o000)
+
+    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", CONCERN)
+
+    _assert_re_rate(result, "unreadable")
 
 
 CONCURRENT_WRITERS = [
