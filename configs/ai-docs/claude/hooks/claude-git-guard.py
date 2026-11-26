@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shlex
+import stat
 import subprocess
 import sys
 from collections.abc import Set as AbstractSet
@@ -66,6 +67,9 @@ ATTRIBUTION_RULE = ("git commit needs Co-Authored-By: Claude ... as its own last
 GITIGNORED_FOLDERS = ("/skills/improve-from-user/learning-store",
                       "/skills/improve-from-user/run-values",
                       "/skills/usage-audit/review-pointers")
+
+# The first bytes that mark a file as a script meant to run.
+SHEBANG = b"#!"
 
 FORMS = {
     "commit": ['git commit [-q] -m "<subject>" [-m "<body>"] -m "Co-Authored-By: Claude ..."',
@@ -395,6 +399,8 @@ def check_chain(segments, operators, cwd):
         block("the chain stages named paths or hunks, and every git step uses the same -C <dir>")
     chain_dir = os.path.normpath(os.path.join(cwd, commit_dir or "."))
     check_staged_paths_are_not_gitignored(staged, chain_dir)
+    if middle[0] == "git":
+        check_staged_scripts_are_executable(staged, chain_dir)
     check_form("commit", commit_args, chain_dir)
 
 
@@ -404,6 +410,32 @@ def check_staged_paths_are_not_gitignored(staged, base_dir):
         if any(folder + "/" in full_path for folder in GITIGNORED_FOLDERS):
             block(f"{operand} is inside a gitignored runtime folder"
                   " that holds work-repo data; never stage it")
+
+
+def is_non_executable_script(path):
+    """True for a regular file that starts with a #! shebang but
+    lacks the owner-execute bit. A missing path, a directory or
+    a symlink is never one: git add reports the first two, and
+    git records no mode bits for a symlink."""
+    try:
+        mode = os.lstat(path).st_mode
+        if not stat.S_ISREG(mode) or mode & stat.S_IXUSR:
+            return False
+        with open(path, "rb") as file:
+            return file.read(len(SHEBANG)) == SHEBANG
+    except OSError:
+        return False
+
+
+def check_staged_scripts_are_executable(staged, base_dir):
+    """Blocks staging a shebang script git would record as
+    100644, since every caller of it then gets permission
+    denied."""
+    for operand in staged:
+        full_path = os.path.normpath(os.path.join(base_dir, operand))
+        if is_non_executable_script(full_path):
+            block(f"{operand} starts with a #! shebang but lacks the execute bit;"
+                  f" run chmod +x {full_path}, then re-run the chain")
 
 
 def run_lib(args, cwd):

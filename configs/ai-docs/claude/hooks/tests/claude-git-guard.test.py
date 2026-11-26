@@ -836,3 +836,35 @@ def test_should_allow_a_claude_commit_when_the_index_holds_only_paths_outside_th
     result = run_hook(COMMIT, repo)
 
     assert_allowed(result)
+
+
+# Execute bit on staged shebang scripts
+
+SHEBANG_SCRIPT = "#!/usr/bin/env python3\nprint('sync done')\n"
+EXECUTABLE_MODE = 0o755
+DATA_FILE_MODE = 0o644
+
+
+def write_file(path, text, mode):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    path.chmod(mode)
+    return path
+
+
+def add_chain(staged_path, repo_dir=None):
+    """The commit chain staging one path, with every git step
+    run through -C <repo_dir> when one is given."""
+    git = f"git -C {repo_dir}" if repo_dir else "git"
+    commit = COMMIT.replace("git", git, 1)
+    return f"{git} diff --cached --quiet && {git} add {staged_path} && {commit}"
+
+
+def test_should_deny_a_chain_that_stages_a_shebang_script_lacking_the_execute_bit(repo):
+    script = write_file(repo / "scripts/get-sync-report.py", SHEBANG_SCRIPT, DATA_FILE_MODE)
+
+    result = run_hook(add_chain("scripts/get-sync-report.py"), repo)
+
+    assert_blocked(result)
+    assert "scripts/get-sync-report.py" in result.stderr
+    assert f"chmod +x {script}" in result.stderr
