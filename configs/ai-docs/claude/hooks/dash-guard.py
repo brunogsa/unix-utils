@@ -13,11 +13,14 @@
 # exit: 0 always; the deny lives in the JSON, and malformed
 #   input fails open
 
+import importlib.util
+import io
 import json
 import re
 import sys
 from pathlib import Path
 
+LIB_DIR = Path(__file__).resolve().parent / "lib"
 EM_DASH = "\u2014"
 EN_DASH = "\u2013"
 DASH_PATTERN = re.compile(f"[{EM_DASH}{EN_DASH}]")
@@ -194,14 +197,31 @@ def deny(reason):
     }))
 
 
+def load_vendor_adapter():
+    spec = importlib.util.spec_from_file_location(
+        "hook_vendor_adapter", LIB_DIR / "hook_vendor_adapter.py")
+    adapter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adapter)
+    return adapter
+
+
+def first_verdict(calls):
+    for tool_name, tool_input in calls:
+        if not isinstance(tool_name, str) or not isinstance(tool_input, dict):
+            continue
+        verdict = check_tool_call(tool_name, tool_input)
+        if verdict:
+            return verdict
+    return None
+
+
 def main():
     try:
-        payload = json.load(sys.stdin)
-        tool_name = payload.get("tool_name")
-        tool_input = payload.get("tool_input")
-        if not isinstance(tool_name, str) or not isinstance(tool_input, dict):
+        raw = sys.stdin.read()
+        if not isinstance(json.loads(raw), dict):
             return
-        verdict = check_tool_call(tool_name, tool_input)
+        call = load_vendor_adapter().read_hook_call(io.StringIO(raw))
+        verdict = first_verdict(call.edit_calls())
     except Exception:
         # fail open: a hook bug must never block every write
         return

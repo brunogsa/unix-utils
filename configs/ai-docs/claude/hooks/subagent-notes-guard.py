@@ -14,10 +14,14 @@
 # exit: 0 always; the deny lives in the JSON, and malformed
 #   input fails open
 
+import importlib.util
+import io
 import json
 import os
 import sys
+from pathlib import Path
 
+LIB_DIR = Path(__file__).resolve().parent / "lib"
 NOTES_FILENAME = "notes.md"
 SCRATCHPAD_DIRNAME = "scratchpad"
 PATH_FIELDS = ("file_path", "notebook_path")
@@ -67,8 +71,9 @@ def main():
     # Unparseable hook input fails open on purpose: it names
     # no caller and no path, and denying it would block every
     # Write/Edit in every session, main included.
+    raw = sys.stdin.read()
     try:
-        payload = json.loads(sys.stdin.read())
+        payload = json.loads(raw)
     except (json.JSONDecodeError, UnicodeDecodeError):
         return
 
@@ -79,18 +84,38 @@ def main():
     # also set on a main session started with --agent,
     # which owns the file.
     is_subagent_call = bool(payload.get("agent_id"))
-    tool_input = payload.get("tool_input")
-    if not is_subagent_call or not isinstance(tool_input, dict):
+    if not is_subagent_call:
         return
 
+    # Each call is checked in its Claude shape: an apply_patch
+    # on Codex arrives as one Write or Edit per patched file.
+    adapter = load_vendor_adapter()
+    for _, tool_input in adapter.read_hook_call(io.StringIO(raw)).edit_calls():
+        file_path = notes_path_in(tool_input)
+        if file_path:
+            print(json.dumps(build_deny(file_path, payload.get("agent_type"))))
+            return
+
+
+def notes_path_in(tool_input):
     # NotebookEdit names its target notebook_path; every other
     # write-capable tool names it file_path. Each field is
     # checked, so one present field never hides another.
+    if not isinstance(tool_input, dict):
+        return None
     for field in PATH_FIELDS:
         file_path = tool_input.get(field)
         if isinstance(file_path, str) and is_main_session_notes(file_path):
-            print(json.dumps(build_deny(file_path, payload.get("agent_type"))))
-            return
+            return file_path
+    return None
+
+
+def load_vendor_adapter():
+    spec = importlib.util.spec_from_file_location(
+        "hook_vendor_adapter", LIB_DIR / "hook_vendor_adapter.py")
+    adapter = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(adapter)
+    return adapter
 
 
 if __name__ == "__main__":

@@ -235,5 +235,51 @@ class NoFailOpenOnTheNotesFileTest(SubagentNotesGuardTestCase):
                 )
 
 
+def codex_patch_call(patch_body, agent_id=None):
+    """A Codex apply_patch PreToolUse payload.
+
+    The patch text sits in tool_input.command, per
+    https://learn.chatgpt.com/docs/hooks
+    """
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "turn_id": "turn-7",
+        "tool_name": "apply_patch",
+        "tool_input": {"command": f"*** Begin Patch\n{patch_body}\n*** End Patch"},
+    }
+    if agent_id is not None:
+        payload["agent_id"] = agent_id
+        payload["agent_type"] = SUBAGENT_TYPE
+    return payload
+
+
+class CodexApplyPatchTest(SubagentNotesGuardTestCase):
+    def test_should_deny_a_subagent_patching_the_main_session_notes_file(self):
+        self.assert_denied(codex_patch_call(
+            f"*** Update File: {MAIN_SESSION_NOTES}\n@@\n-old\n+new", SUBAGENT_ID
+        ))
+
+    def test_should_deny_a_subagent_adding_the_main_session_notes_file(self):
+        self.assert_denied(codex_patch_call(
+            f"*** Add File: {MAIN_SESSION_NOTES}\n+# Findings", SUBAGENT_ID
+        ))
+
+    def test_should_deny_a_subagent_moving_a_file_onto_the_main_session_notes_file(self):
+        self.assert_denied(codex_patch_call(
+            f"*** Update File: /tmp/other.md\n*** Move to: {MAIN_SESSION_NOTES}\n@@\n-old\n+new",
+            SUBAGENT_ID,
+        ))
+
+    def test_should_leave_a_subagent_patch_of_another_file_alone(self):
+        self.assert_left_to_normal_flow(codex_patch_call(
+            "*** Update File: /tmp/work/code-reviewer-notes.md\n@@\n-old\n+new", SUBAGENT_ID
+        ))
+
+    def test_should_leave_the_main_session_patching_its_own_notes_alone(self):
+        self.assert_left_to_normal_flow(codex_patch_call(
+            f"*** Update File: {MAIN_SESSION_NOTES}\n@@\n-old\n+new"
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()

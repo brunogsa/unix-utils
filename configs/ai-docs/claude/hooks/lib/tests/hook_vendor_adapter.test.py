@@ -115,3 +115,33 @@ def test_blocks_loudly_with_exit_2_and_a_stderr_reason_when_stdin_is_not_a_json_
     assert exit_info.value.code == 2
     assert captured.out == ""
     assert "not a JSON object" in captured.err
+
+
+def _codex_patch_call(command):
+    return adapter.HookCall(
+        vendor="codex",
+        payload={"turn_id": "t", "tool_name": "apply_patch", "tool_input": {"command": command}},
+    )
+
+
+def test_normalizes_an_apply_patch_into_claude_shaped_write_and_edit_calls():
+    patch = (
+        "*** Begin Patch\n"
+        "*** Add File: /w/new.md\n+first\n+second\n"
+        "*** Update File: /w/a.md\n*** Move to: /w/b.md\n@@ header\n keep\n-old\n+new\n"
+        "*** Delete File: /w/gone.md\n"
+        "*** End Patch"
+    )
+
+    calls = _codex_patch_call(patch).edit_calls()
+
+    assert calls == [
+        ("Write", {"file_path": "/w/new.md", "content": "first\nsecond"}),
+        ("Edit", {"file_path": "/w/b.md", "old_string": "keep\nold", "new_string": "keep\nnew"}),
+    ]
+
+
+def test_passes_a_claude_call_through_as_its_own_tool_name_and_input():
+    call = adapter.read_hook_call(io.StringIO(CLAUDE_STDIN))
+
+    assert call.edit_calls() == [("Bash", {"command": "rm -rf /"})]

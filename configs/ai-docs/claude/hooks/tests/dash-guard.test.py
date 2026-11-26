@@ -273,5 +273,42 @@ class FailOpenTestCase(DashGuardTestCase):
                              "tool_input": {"old_string": 3, "new_string": ["x"]}})
 
 
+def codex_patch_call(patch_body):
+    """A Codex apply_patch PreToolUse payload.
+
+    The patch text sits in tool_input.command, per
+    https://learn.chatgpt.com/docs/hooks
+    """
+    return {
+        "hook_event_name": "PreToolUse",
+        "turn_id": "turn-7",
+        "tool_name": "apply_patch",
+        "tool_input": {"command": f"*** Begin Patch\n{patch_body}\n*** End Patch"},
+    }
+
+
+class CodexApplyPatchTestCase(DashGuardTestCase):
+    def test_should_deny_an_apply_patch_update_that_adds_an_em_dash(self):
+        reason = self.assert_denied(codex_patch_call(
+            f"*** Update File: {self.tmp / 'a.md'}\n@@\n context line\n-Ready\n+Ready {EM} done"
+        ))
+        self.assertIn("1", reason)
+
+    def test_should_deny_an_apply_patch_that_adds_a_file_holding_an_en_dash(self):
+        self.assert_denied(codex_patch_call(
+            f"*** Add File: {self.tmp / 'new.md'}\n+pages 3{EN}5"
+        ))
+
+    def test_should_allow_an_apply_patch_that_keeps_the_dash_count_unchanged(self):
+        self.assert_allowed(codex_patch_call(
+            f"*** Update File: {self.tmp / 'a.md'}\n@@\n-Ready {EM} old\n+Ready {EM} new"
+        ))
+
+    def test_should_allow_an_apply_patch_without_dashes(self):
+        self.assert_allowed(codex_patch_call(
+            f"*** Update File: {self.tmp / 'a.md'}\n@@\n-old\n+new"
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
