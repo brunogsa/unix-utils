@@ -93,3 +93,20 @@ def test_should_match_concern_text_that_differs_from_the_files_only_in_leading_a
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "Medium"
+
+
+ACCENTED_CONCERN = "não mexer no cálculo"
+
+UNACCENTED_CONCERN = "nao mexer no calculo"
+
+
+def test_should_match_the_concern_text_nao_mexer_no_calculo_with_accents_with_no_character_dropped_or_replaced(tmp_path):
+    risk_file = tmp_path / "risk-tier.md"
+
+    written = _write(risk_file, concern=ACCENTED_CONCERN)
+    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", ACCENTED_CONCERN)
+
+    assert written.returncode == 0, written.stderr
+    assert _read_back(risk_file)["concern"] == ACCENTED_CONCERN
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "Medium"
