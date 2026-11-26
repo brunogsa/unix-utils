@@ -104,3 +104,8 @@ def test_should_define_no_profile_since_auto_mode_stays_a_launch_flag():
 
     assert "profile" not in config
     assert "profiles" not in config
+
+
+def test_should_cap_subagents_at_16_at_a_time_under_the_agents_table():
+    assert load_config()["agents"]["max_concurrent_threads_per_session"] == 16
+
