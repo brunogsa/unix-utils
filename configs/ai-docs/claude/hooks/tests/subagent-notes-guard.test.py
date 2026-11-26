@@ -350,6 +350,8 @@ class CrashFailClosedTest(SubagentNotesGuardTestCase):
         decision = json.loads(result.stdout)["hookSpecificOutput"]
         self.assertEqual(decision["permissionDecision"], "deny")
         self.assertIn(CRASH_MESSAGE, decision["permissionDecisionReason"])
+        self.assertIn("report", decision["permissionDecisionReason"])
+        self.assertNotIn("Use only", decision["permissionDecisionReason"])
 
     def test_should_let_a_subagent_claude_write_through_when_reading_it_crashes(self):
         result = run_hook_with_crashing_adapter(

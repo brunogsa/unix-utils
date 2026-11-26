@@ -68,11 +68,10 @@ def build_deny(file_path, agent_type):
     }
 
 
-def build_unreadable_patch_deny(unknown_marker):
+def build_unreadable_patch_deny(problem, remedy):
     reason = (
         f"Patch not checked against the main session's notes.md: "
-        f"{unknown_marker}. Use only Add File, Update File, "
-        f"Delete File and Move to markers."
+        f"{problem}. {remedy}"
     )
     return {
         "hookSpecificOutput": {
@@ -113,7 +112,11 @@ def main():
             return
 
         # fail closed: Codex may still apply the patch
-        deny = build_unreadable_patch_deny(f"{type(error).__name__}: {error}")
+        deny = build_unreadable_patch_deny(
+            f"{type(error).__name__}: {error}",
+            "The guard crashed reading the patch; report this "
+            "to the user and do not rewrite the patch.",
+        )
     if deny:
         print(json.dumps(deny))
 
@@ -130,7 +133,11 @@ def deny_for_subagent_call(raw, payload):
         calls = adapter.read_hook_call(io.StringIO(raw)).edit_calls()
     except adapter.UnknownPatchMarker as unknown_marker:
         # fail closed: Codex may still apply the patch
-        return build_unreadable_patch_deny(unknown_marker)
+        return build_unreadable_patch_deny(
+            unknown_marker,
+            "Use only Add File, Update File, Delete File and Move "
+            "to markers.",
+        )
 
     for _, tool_input in calls:
         file_path = notes_path_in(tool_input)
