@@ -53,9 +53,9 @@ from the diff; pull full files only when you need broader context to decide.
 Load these before reviewing and apply them strictly:
 1. Read ~/.claude/skills/code-review-pipeline/references/review-principles.md
 2. Read ~/.claude/skills/code-review-pipeline/references/review-checklists.md
-3. Invoke `code-standards` via the Skill tool - every lens below cites it,
-   so load it once, up front. Not Read, per CLAUDE.md's "Skill tool over
-   Read for matching skills".
+3. Load `code-standards` with a skill load (the glossary's "load a skill") -
+   every lens below cites it, so load it once, up front, rather than reading
+   its file.
 Plus any CLAUDE.md files at {repo_root} or in parent directories of changed files.
 
 Two lenses also cite a second standard - `testing-and-type-design` cites

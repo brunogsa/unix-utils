@@ -348,7 +348,7 @@ flowchart TD
   n6{"6. Step 1a &middot; Branch answer stop_here,<br/>or working tree dirty?<br/>(1a-1d run sequentially, fail-fast on first failure;<br/>persisted step-0 answers decide)"}
   n6a["6a. Abort before committing anything:<br/>user chose not to switch branch"]
   n6b["6b. Dirty-tree answer commit_now"]
-  n6b1["6b1. Load commit-standards<br/>(Skill tool)"]:::skill
+  n6b1["6b1. Load commit-standards<br/>(skill load)"]:::skill
   n6b2["6b2. Commit the dirty files<br/>on the current branch, before any switch"]
   n6c["6c. Dirty-tree answer stop_here"]
   n6c1["6c1. Abort: user chose to stop"]
@@ -362,7 +362,7 @@ flowchart TD
   n8{"8. Step 1c &middot; Baseline check<br/>opted in (step 0)?"}
   n8a["8a. Step 1c &middot; Run lint then test"]
   n8b{"8b. Step 1c &middot; Lint and test green?"}
-  n8b1["8b1. Load debug-standards<br/>(Skill tool)"]:::skill
+  n8b1["8b1. Load debug-standards<br/>(skill load)"]:::skill
   n8b2["8b2. Abort: fix pre-existing<br/>breakage first"]
   n9["9. Step 1d: read persisted tails answer<br/>(not a pass/fail check; default no)"]:::state
   n10["10. Step 2: Resolve owner/repo<br/>and own gh login"]
@@ -407,10 +407,10 @@ flowchart TD
   n18b{"18b. Repo-green gate<br/>toggle on (step 0)?"}
   n18b1["18b1. Dispatch repo-green-runner<br/>mode=baseline (background)<br/><br/>Fixes nothing; records log path,<br/>failure signatures, suite inventory<br/>for the gate below to diff against"]:::dispatch
   n19{"19. Step 7 &middot; More apply clusters<br/>to commit? (plan's order)"}
-  n19a["19a. Load code-standards / test-standards /<br/>doc-standards as applicable<br/>(Skill tool)"]:::skill
+  n19a["19a. Load code-standards / test-standards /<br/>doc-standards as applicable<br/>(skill load)"]:::skill
   n19b["19b. Edit every site of the cluster (not only the commented lines),<br/>each located by content, not line number;<br/>a site whose content no longer matches is skipped<br/>and listed in the final report"]
   n19c["19c. Stage only files relevant to the cluster"]
-  n19d["19d. Load commit-standards<br/>(Skill tool)"]:::skill
+  n19d["19d. Load commit-standards<br/>(skill load)"]:::skill
   n19e["19e. Commit: type(scope): cluster title<br/>body: blank line, then Addresses: (comment URLs)<br/>+ Sites: (edited sites)"]
   n19f["19f. Update cluster's [Task] metadata<br/>+ run-state file<br/>(action, commit_sha, status)<br/>then mark the cluster's command sub-steps done"]:::state
   n19g{"19g. Edits touched files<br/>outside cluster scope?"}

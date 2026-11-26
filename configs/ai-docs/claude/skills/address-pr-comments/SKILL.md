@@ -228,7 +228,7 @@ For each `apply` cluster, **in the plan's order**:
 
 2. Stage **only** files relevant to this cluster - see `commit-standards` for the `git add` rules.
 
-3. Commit using `commit-standards` (via Skill tool), titling it `<type>(<scope>): <cluster title>`.
+3. Commit using `commit-standards` (via a skill load, the glossary's "load a skill"), titling it `<type>(<scope>): <cluster title>`.
 
    Its body lists the cluster's comment URLs under an `Addresses:` block and its edited sites under a `Sites:` block.
 
