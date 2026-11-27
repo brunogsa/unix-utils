@@ -424,3 +424,22 @@ def test_should_drop_it_and_add_one_dropped_line_for_it_if_the_confirmation_pass
     assert "dropped by the confirmation at 0.7" in dropped_lines[0]
 
 
+def test_should_treat_every_finding_as_new_if_no_prior_verdict_file_exists_on_a_re_run(tmp_path):
+    leg = [_finding(f"Nit {n}", 0.95 - n / 100, line=n,
+                    content=f"line_{n}();") for n in range(1, 7)]
+    legs_path = tmp_path / "legs.json"
+    legs_path.write_text(json.dumps({"legs": [leg]}))
+    missing_verdict = tmp_path / "deleted-verdict.md"
+
+    completed = subprocess.run(
+        [sys.executable, str(SCRIPT), str(legs_path),
+         "--verdict", str(missing_verdict)],
+        capture_output=True, text=True,
+    )
+
+    result = _result(completed)
+    assert _titles(result["findings"]) == [f"Nit {n}" for n in range(1, 5)]
+    assert [d["title"] for d in result["dropped"]] == ["Nit 5", "Nit 6"]
+    assert all(d["stage"] == "nit cap" for d in result["dropped"])
+    written = missing_verdict.read_text()
+    assert written.count("dropped by the nit cap") == 2

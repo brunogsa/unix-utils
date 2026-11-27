@@ -31,6 +31,9 @@
 # it came from) gets " - **Item**: <item>" at the end of its
 # Dropped line. Deleting the item is the caller's job.
 #
+# A --verdict file that does not exist counts as no prior
+# verdict: every finding is new and the file is created.
+#
 # Findings from different legs with the same title and first
 # site merge into one, at the higher confidence. Findings of
 # one leg never merge, so two distinct Nits of one leg that
@@ -134,6 +137,8 @@ def cap_nits(kept):
 
 def read_earlier_nit_cap_drops(verdict_path):
     drops = set()
+    if not Path(verdict_path).exists():
+        return frozenset()
     for line in Path(verdict_path).read_text().splitlines():
         match = DROPPED_LINE_PATTERN.match(line)
         if match and match["stage"] == STAGE_NIT_CAP:
@@ -185,8 +190,9 @@ def select_findings(legs, earlier_drops=frozenset()):
 def append_dropped_section(*, verdict_path, lines):
     if not lines:
         return
-    text = Path(verdict_path).read_text()
-    if not text.endswith("\n"):
+    path = Path(verdict_path)
+    text = path.read_text() if path.exists() else ""
+    if text and not text.endswith("\n"):
         text += "\n"
     section = "\n".join([DROPPED_HEADING, "", *lines])
     Path(verdict_path).write_text(f"{text}\n{section}\n")
