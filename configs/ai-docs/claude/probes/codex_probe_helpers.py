@@ -21,8 +21,8 @@ from pathlib import Path
 
 import pytest
 
-RUN_TMUX_PROMPT = (Path(__file__).resolve().parent.parent
-                   / "scripts" / "run-tmux-prompt.py")
+HARNESS_DIR = Path(__file__).resolve().parent.parent
+RUN_TMUX_PROMPT = HARNESS_DIR / "scripts" / "run-tmux-prompt.py"
 
 
 def load_run_tmux_prompt():

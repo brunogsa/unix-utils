@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 from codex_probe_helpers import (
-    EXEC_TIMEOUT_SECONDS, MISSING_SETUP_CLAUSE,
+    EXEC_TIMEOUT_SECONDS, HARNESS_DIR, MISSING_SETUP_CLAUSE,
     PANE_POLL_SECONDS, RUN_TMUX_PROMPT, TUI_ANSWER_TIMEOUT_SECONDS,
     codex_session, git, nonce_marker, probe_with_nonce, read_pane, require_codex,
     require_system_install, require_tmux, require_user_install,
@@ -211,8 +211,8 @@ def test_should_deny_loudly_when_the_auto_reviewer_times_out():
 
 # Advisor consult probe.
 
-ADVISOR_SOURCE = (Path(__file__).resolve().parent.parent / "codex"
-                  / "agents" / "custom-advisor.toml")
+ADVISOR_SOURCE = (HARNESS_DIR / "codex" / "agents"
+                  / "custom-advisor.toml")
 SESSION_EFFORT = "high"
 
 
@@ -391,9 +391,8 @@ def test_should_write_a_tasklist_entry_from_a_reworded_skill_step():
 
 # Lateral-session hand-off probe.
 
-LATERAL_SESSION = (Path(__file__).resolve().parent.parent / "skills"
-                   / "lateral-session" / "scripts"
-                   / "lateral-session.sh")
+LATERAL_SESSION = (HARNESS_DIR / "skills" / "lateral-session"
+                   / "scripts" / "lateral-session.sh")
 
 
 def list_window_ids():
@@ -523,8 +522,8 @@ def test_should_reach_a_pr_draft_from_a_toy_change_on_codex():
 
 # Status-line provider probe.
 
-STATUSLINE_SERVER = (Path(__file__).resolve().parent.parent
-                     / "scripts" / "run-codex-statusline-server.py")
+STATUSLINE_SERVER = (HARNESS_DIR / "scripts"
+                     / "run-codex-statusline-server.py")
 STATUSLINE_OVERRIDES = (
     "-c", 'tui.status_line_provider={server="harness-statusline", '
           'tool="statusline"}',

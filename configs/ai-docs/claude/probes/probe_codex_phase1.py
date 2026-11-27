@@ -46,13 +46,12 @@ from pathlib import Path
 
 import pytest
 from codex_probe_helpers import (
-    codex_session, git, make_repo, nonce_marker, read_pane,
+    HARNESS_DIR, codex_session, git, make_repo, nonce_marker, read_pane,
     require_codex, require_system_install, require_tmux,
     require_user_install,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
 
 PROBES_DIR = Path(__file__).resolve().parent
-HARNESS_DIR = PROBES_DIR.parent
 
 TURN_TIMEOUT_SECONDS = 300
 PANE_SETTLE_SECONDS = 5
