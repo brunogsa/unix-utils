@@ -16,6 +16,7 @@ HOOKS_JSON = Path(__file__).resolve().parents[2] / "codex" / "hooks.json"
 GIT_GUARD_COMMAND = "python3 ~/.claude/hooks/claude-git-guard.py || exit 2"
 DASH_GUARD_COMMAND = "python3 ~/.claude/hooks/dash-guard.py || exit 2"
 NOTES_GUARD_COMMAND = "python3 ~/.claude/hooks/subagent-notes-guard.py || exit 2"
+TYPE_CAST_GUARD_COMMAND = "python3 ~/.claude/hooks/type-cast-guard.py || exit 2"
 EXPLORE_MANDATE_SCRIPT = "claude-explore-mandate-hook.sh"
 
 
@@ -43,6 +44,10 @@ def test_runs_the_dash_and_subagent_notes_guards_on_a_codex_apply_patch_edit():
 
     assert DASH_GUARD_COMMAND in commands
     assert NOTES_GUARD_COMMAND in commands
+
+
+def test_runs_the_type_cast_guard_on_a_codex_apply_patch_edit():
+    assert TYPE_CAST_GUARD_COMMAND in commands_for_matcher("PreToolUse", "apply_patch")
 
 
 def test_blocks_the_call_when_a_codex_apply_patch_guard_crashes():
