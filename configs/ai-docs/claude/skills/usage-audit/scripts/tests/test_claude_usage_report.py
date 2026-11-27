@@ -2194,6 +2194,42 @@ class TestCodexSessions(unittest.TestCase):
         self.assertEqual(codex["total_tokens"], 130)
         self.assertNotIn("2026-07-10", codex["by_day"])
 
+    def test_skips_a_codex_token_count_that_carries_no_usage_yet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            codex_root = os.path.join(tmp, "sessions")
+            no_usage = self._token_count_line(
+                "2026-07-21T02:00:00Z", last_total=0, running_total=0)
+            no_usage["payload"]["info"] = None
+            self._write_rollout(codex_root, "2026/07/21", [
+                no_usage,
+                self._token_count_line("2026-07-21T15:00:00Z", last_total=40, running_total=40),
+            ])
+            code, out, _ = self._run_window(tmp, codex_root)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["codex"]["total_tokens"], 40)
+
+    def test_fails_loudly_naming_a_codex_token_count_with_no_response_total(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            codex_root = os.path.join(tmp, "sessions")
+            line = self._token_count_line(
+                "2026-07-21T15:00:00Z", last_total=40, running_total=40)
+            del line["payload"]["info"]["last_token_usage"]
+            bad = self._write_rollout(codex_root, "2026/07/21", [line])
+            code, _, err = self._run_window(tmp, codex_root)
+        self.assertNotEqual(code, 0)
+        self.assertIn(str(bad), err)
+
+    def test_fails_loudly_naming_a_codex_session_file_with_a_line_that_is_not_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            codex_root = os.path.join(tmp, "sessions")
+            folder = Path(codex_root) / "2026/07/21"
+            folder.mkdir(parents=True)
+            bad = folder / "rollout-2026-07-21T15-00-00-0198a1b2.jsonl"
+            bad.write_text("not json\n")
+            code, _, err = self._run_window(tmp, codex_root)
+        self.assertNotEqual(code, 0)
+        self.assertIn(str(bad), err)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
