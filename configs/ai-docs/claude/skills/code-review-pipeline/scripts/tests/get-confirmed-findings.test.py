@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parent.parent / "get-confirmed-findings.py"
 APPLY_LIST_SCRIPT = Path(__file__).parents[4] / "scripts/get-fix-apply-list.py"
 
@@ -26,6 +28,11 @@ def _finding(title, confidence, line=1, content="const a = 1;",
         "confidence": confidence,
         "sites": [{"path": "src/a.ts", "line": line, "content": content}],
     }
+
+
+def _in_file(finding, path):
+    finding["sites"][0]["path"] = path
+    return finding
 
 
 def _run(tmp_path, legs, skipped=(), verdict_text=None):
@@ -182,3 +189,34 @@ def test_should_keep_the_nit_covering_more_sites_when_nits_tie_on_confidence_at_
             "Nit 95", "Nit 90", "Nit 88", "Three-site nit",
         ]
         assert [d["title"] for d in result["dropped"]] == ["One-site nit"]
+
+
+@pytest.mark.parametrize(
+    "winner, loser",
+    [
+        (("src/a.py", 10, "Magic number"), ("src/b.py", 4, "Magic number")),
+        (("src/B.py", 4, "Magic number"), ("src/a.py", 10, "Magic number")),
+        (("src/a.py", 9, "Magic number"), ("src/a.py", 10, "Magic number")),
+        (("src/a.py", 10, "Alpha rename"), ("src/a.py", 10, "Beta rename")),
+    ],
+    ids=["path order", "uppercase before lowercase", "line as a number",
+         "title order"],
+)
+def test_should_keep_the_one_whose_first_site_s_path_sorts_first_by_unicode_codepoint_then_its_line_as_a_number_then_its_title_by_codepoint_when_nits_tie_on_confidence_and_sites_at_the_fourth_slot(tmp_path, winner, loser):
+    top_three = [
+        _in_file(_finding("Nit 95", 0.95, line=1), "src/z.py"),
+        _in_file(_finding("Nit 90", 0.90, line=2), "src/z.py"),
+        _in_file(_finding("Nit 88", 0.88, line=3), "src/z.py"),
+    ]
+    loser_first = [
+        _in_file(_finding(title, 0.85, line=line, content="tied();"), path)
+        for path, line, title in (loser, winner)
+    ]
+
+    result = _result(_run(tmp_path, [top_three + loser_first]))
+
+    kept = result["findings"][3]
+    assert (kept["sites"][0]["path"], kept["sites"][0]["line"],
+            kept["title"]) == winner
+    assert [(d["path"], d["line"], d["title"]) for d in result["dropped"]] == [loser]
+

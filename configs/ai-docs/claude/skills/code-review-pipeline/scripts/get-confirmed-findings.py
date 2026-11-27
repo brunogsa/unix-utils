@@ -75,7 +75,14 @@ def split_by_confirmation(findings):
 
 
 def rank_key(finding):
-    return (-finding["confidence"], -len(finding["sites"]))
+    first_site = finding["sites"][0]
+    return (
+        -finding["confidence"],
+        -len(finding["sites"]),
+        first_site["path"],
+        first_site["line"],
+        finding["title"],
+    )
 
 
 def cap_nits(kept):
