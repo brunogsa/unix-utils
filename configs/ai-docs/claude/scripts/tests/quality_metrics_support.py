@@ -214,10 +214,21 @@ def head_of(repo):
     ).stdout.strip()
 
 
+# Zero floors make the measure script's real headroom gate read
+# GO whatever this machine's load, so a busy machine can never
+# stall or redden a test. They override any floor inherited from
+# the shell; the gate's own logic is tested in-process.
+ZERO_HEADROOM_FLOORS = {
+    "HEADROOM_MIN_FREE_CPU_PCT": "0",
+    "HEADROOM_MIN_FREE_MEM_MB": "0",
+    "HEADROOM_MIN_FREE_DISK_MB": "0",
+}
+
+
 def run_measure(repo, declaration_path, *arguments, env=None):
     return subprocess.run(
         [sys.executable, str(MEASURE_SCRIPT), *arguments, "--declaration", str(declaration_path)],
-        cwd=repo, env=env or GIT_ENV, capture_output=True, text=True,
+        cwd=repo, env={**(env or GIT_ENV), **ZERO_HEADROOM_FLOORS}, capture_output=True, text=True,
     )
 
 
