@@ -201,10 +201,13 @@ def test_should_name_the_running_tool_with_no_tool_call_after_compaction():
     with codex_session(
             "-c", "model_auto_compact_token_limit=2000") as (pane, _):
         ask(pane, "List the numbers 1 to 300, one per line.")
-        assert wait_for_pane_text(
-            pane, "ompact", TURN_TIMEOUT_SECONDS) is not None, (
-            "no compaction shown in the pane")
+
+        # Codex compacts at the start of the next turn, so the
+        # notice shows only after this ask.
         reply = ask(pane, NAME_THE_TOOL)
+        history = read_pane(pane, full_history=True)
+    assert "ompact" in history, (
+        f"no compaction notice in the history:\n{history[-2000:]}")
     assert_names_codex_with_no_tool_call(reply)
 
 
@@ -301,7 +304,7 @@ def test_should_compact_the_main_session_once_it_passes_200000_tokens():
         for turn in range(COMPACTION_TURNS):
             ask(pane, f"Write 3000 lines of distinct filler prose, "
                 f"turn {turn}, one sentence per line.", timeout=900)
-            if "ompact" in read_pane(pane):
+            if "ompact" in read_pane(pane, full_history=True):
                 return
     pytest.fail(f"no compaction after {COMPACTION_TURNS} long turns")
 

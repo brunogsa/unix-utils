@@ -147,9 +147,11 @@ def make_repo(work_dir):
     git(work_dir, "commit", "-q", "-m", "first")
 
 
-def read_pane(pane):
+def read_pane(pane, full_history=False):
+    """Capture the last 500 lines, or all scrollback."""
+    start = "-" if full_history else "-500"
     result = subprocess.run(
-        ["tmux", "capture-pane", "-p", "-J", "-S", "-500",
+        ["tmux", "capture-pane", "-p", "-J", "-S", start,
          "-t", pane],
         capture_output=True, text=True)
     return result.stdout
