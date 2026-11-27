@@ -10,6 +10,7 @@ whether a link exists or where it resolves.
 """
 
 import importlib.util
+import os
 import shutil
 import subprocess
 import tempfile
@@ -46,7 +47,12 @@ def require_codex():
         pytest.skip("codex binary is not on PATH")
 
 
-INSTALL_GATE = "scripts/run-codex-link-install.py (install.sh)"
+def require_tmux():
+    if not os.environ.get("TMUX"):
+        pytest.skip("not inside tmux; the probe needs a pane")
+
+
+INSTALL_GATE ="scripts/run-codex-link-install.py (install.sh)"
 
 # run-codex-link-install.py links /etc/codex/config.toml to
 # this rendered file. Matching its path suffix, not one repo

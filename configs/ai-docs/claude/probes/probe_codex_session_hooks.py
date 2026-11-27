@@ -9,7 +9,6 @@ Why live: the hooks run inside Codex's own session lifecycle,
 so only a real session can show they fire.
 """
 
-import os
 import shutil
 import subprocess
 import tempfile
@@ -17,11 +16,10 @@ import time
 import uuid
 from pathlib import Path
 
-import pytest
 from codex_probe_helpers import (
     CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS,
     TUI_ANSWER_TIMEOUT_SECONDS, codex_session, probe_with_nonce,
-    read_pane, require_codex, require_system_install,
+    read_pane, require_codex, require_system_install, require_tmux,
     require_user_install, run_codex_exec,
     skip_when_setup_is_missing, submit_tui_prompt,
     wait_for_pane_text)
@@ -78,11 +76,6 @@ def answer_one_tui_turn(pane):
     assert content is not None, (
         f"the turn never answered:\n{read_pane(pane)[-2000:]}")
     return content
-
-
-def require_tmux():
-    if not os.environ.get("TMUX"):
-        pytest.skip("not inside tmux; the probe needs a pane")
 
 
 POST_TOOL_USE_HOOKS_TEMPLATE = """\

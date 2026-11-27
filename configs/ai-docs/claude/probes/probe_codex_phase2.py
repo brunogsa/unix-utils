@@ -28,7 +28,8 @@ from codex_probe_helpers import (
     EXEC_TIMEOUT_SECONDS, MISSING_SETUP_CLAUSE,
     PANE_POLL_SECONDS, RUN_TMUX_PROMPT, TUI_ANSWER_TIMEOUT_SECONDS,
     codex_session, probe_with_nonce, read_pane, require_codex,
-    require_system_install, require_user_install, run_codex_exec,
+    require_system_install, require_tmux, require_user_install,
+    run_codex_exec,
     skip_when_setup_is_missing, submit_tui_prompt, wait_for_handoff_text,
     wait_for_pane_text)
 
@@ -68,12 +69,10 @@ def peak_concurrency(starts, ends):
     return peak
 
 
-@pytest.mark.skipif(shutil.which("codex") is None,
-                    reason="codex binary is not on PATH")
-@pytest.mark.skipif(not os.environ.get("TMUX"),
-                    reason="not inside tmux; the probe needs a pane")
 def test_should_run_at_most_16_subagents_at_once_when_17_are_spawned():
     # The 16-thread cap is set in the system layer's [agents].
+    require_codex()
+    require_tmux()
     require_system_install()
     run_dir = Path(tempfile.mkdtemp(prefix="probe-codex-subagents-"))
     (run_dir / "worker.py").write_text(WORKER_SOURCE)
@@ -327,9 +326,8 @@ def test_should_answer_four_numbered_questions_with_two_picks():
     pane for the echo of all four, two picks on question 3.
     """
     require_codex()
+    require_tmux()
     require_user_install()
-    if not os.environ.get("TMUX"):
-        pytest.skip("not inside tmux; the probe needs a pane")
     nonce = uuid.uuid4().hex[:8]
 
     # Neither marker appears verbatim in the prompt, so the
@@ -448,8 +446,7 @@ def test_should_open_the_other_tool_with_the_handoff_prompt(
     """
     if shutil.which(tool) is None:
         pytest.skip(f"{tool} binary is not on PATH")
-    if not os.environ.get("TMUX"):
-        pytest.skip("not inside tmux; lateral-session refuses")
+    require_tmux()
     work_dir = Path(tempfile.mkdtemp(prefix="probe-lateral-"))
     nonce = uuid.uuid4().hex[:8]
     prompt_file = work_dir / "prompt.md"
@@ -593,8 +590,7 @@ def test_should_render_and_refresh_the_providers_weekly_usage_item():
     revert decision for the provider rests on this probe.
     """
     require_codex()
-    if not os.environ.get("TMUX"):
-        pytest.skip("not inside tmux; the probe needs a pane")
+    require_tmux()
     marker = f"TURN_{uuid.uuid4().hex[:8]}"
     with codex_session(*STATUSLINE_OVERRIDES,
                        prefix="probe-codex-statusline-") as (pane, _):

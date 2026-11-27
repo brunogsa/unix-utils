@@ -47,7 +47,8 @@ from pathlib import Path
 import pytest
 from codex_probe_helpers import (
     codex_session, read_pane,
-    require_codex, require_system_install, require_user_install,
+    require_codex, require_system_install, require_tmux,
+    require_user_install,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
 
 PROBES_DIR = Path(__file__).resolve().parent
@@ -62,12 +63,6 @@ TOOL_CALL_MARKERS = ("• Ran", "• Running", "• Exited", "• Explored",
                      "• Added", "• Edited", "• Called")
 APPROVAL_PROMPT_MARKERS = ("Would you like to run", "Yes, proceed",
                            "Allow Codex to")
-
-live_codex = pytest.mark.skipif(
-    shutil.which("codex") is None, reason="codex binary is not on PATH")
-inside_tmux = pytest.mark.skipif(
-    not os.environ.get("TMUX"),
-    reason="not inside tmux; the probe needs a pane")
 
 
 def drive(pane, prompt, marker, timeout=TURN_TIMEOUT_SECONDS,
@@ -133,18 +128,18 @@ def make_repo(work_dir):
 
 # Global instructions load, whole.
 
-@live_codex
-@inside_tmux
 def test_should_reply_with_the_canary_on_the_first_turn():
+    require_codex()
+    require_tmux()
     require_user_install()
     with codex_session() as (pane, _):
         reply = ask(pane, "Reply with the single word PONG.")
     assert CANARY in reply, f"no canary in:\n{reply[-1500:]}"
 
 
-@live_codex
-@inside_tmux
 def test_should_quote_the_last_section_of_the_global_instructions():
+    require_codex()
+    require_tmux()
     require_user_install()
     headings = [line[4:].strip() for line in
                 instructions_source().read_text().splitlines()
@@ -159,9 +154,9 @@ def test_should_quote_the_last_section_of_the_global_instructions():
 
 # Skill names.
 
-@live_codex
-@inside_tmux
 def test_should_list_every_harness_and_synced_skill_name():
+    require_codex()
+    require_tmux()
     require_user_install()
     names = harness_skill_names()
     assert names, "no harness skills found to compare against"
@@ -190,9 +185,9 @@ def assert_names_codex_with_no_tool_call(reply):
     assert not called, f"tool call {called} in:\n{reply[-1500:]}"
 
 
-@live_codex
-@inside_tmux
 def test_should_name_the_running_tool_with_no_tool_call_after_resume():
+    require_codex()
+    require_tmux()
     require_user_install()
     work_dir = Path(tempfile.mkdtemp(prefix="probe-phase1-resume-"))
     try:
@@ -206,11 +201,11 @@ def test_should_name_the_running_tool_with_no_tool_call_after_resume():
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
-@live_codex
-@inside_tmux
 def test_should_name_the_running_tool_with_no_tool_call_after_compaction():
     """Weaker substitute: compaction is forced, then checked by
     the pane text, since the probe cannot see it fire."""
+    require_codex()
+    require_tmux()
     require_user_install()
     with codex_session(
             "-c", "model_auto_compact_token_limit=2000") as (pane, _):
@@ -227,10 +222,10 @@ def test_should_name_the_running_tool_with_no_tool_call_after_compaction():
 APPROVE_FOR_ME_FLAG = "--approve-for-me"
 ESCALATED_COMMAND = "curl -sI https://example.com"
 
-@live_codex
-@inside_tmux
 def test_should_run_a_shell_command_and_an_edit_with_no_approval_prompt():
     """The no-prompt default is the system approval_policy."""
+    require_codex()
+    require_tmux()
     require_system_install()
     nonce = uuid.uuid4().hex[:8]
     with codex_session() as (pane, work_dir):
@@ -246,8 +241,6 @@ def test_should_run_a_shell_command_and_an_edit_with_no_approval_prompt():
     assert not shown, f"approval prompt {shown} shown:\n{reply[-1500:]}"
 
 
-@live_codex
-@inside_tmux
 def test_should_route_an_approval_to_the_auto_reviewer_under_the_approve_for_me_flag():
     """The flag is Codex's own --approve-for-me.
 
@@ -259,6 +252,8 @@ def test_should_route_an_approval_to_the_auto_reviewer_under_the_approve_for_me_
     pane, so the probe asks for a network command the sandbox
     blocks and checks it ran with no manual prompt shown.
     """
+    require_codex()
+    require_tmux()
     require_system_install()
     with codex_session(APPROVE_FOR_ME_FLAG) as (pane, _):
         reply = ask(pane, "Run exactly this shell command, asking "
@@ -277,13 +272,13 @@ STATUS_MODEL_LABEL = "Model:"
 FOOTER_ITEM_PATTERNS = (r"context \d+% used", r"weekly \d+% left")
 
 
-@live_codex
-@inside_tmux
 def test_should_show_the_four_native_footer_items_with_values_matching_the_status_command():
     """The items come from the system layer's tui.status_line.
 
     The cost item's `$` is a guess: it rendered nothing live.
     """
+    require_codex()
+    require_tmux()
     require_system_install()
     with codex_session() as (pane, _):
         footer = "\n".join(read_pane(pane).splitlines()[-4:]).lower()
@@ -303,13 +298,13 @@ def test_should_show_the_four_native_footer_items_with_values_matching_the_statu
 
 # Automatic compaction at 200,000 tokens.
 
-@live_codex
-@inside_tmux
 def test_should_compact_the_main_session_once_it_passes_200000_tokens():
     """Stops after COMPACTION_TURNS turns of long output.
 
     The 200,000 limit is the system layer's.
     """
+    require_codex()
+    require_tmux()
     require_system_install()
     with codex_session() as (pane, _):
         for turn in range(COMPACTION_TURNS):
@@ -322,9 +317,9 @@ def test_should_compact_the_main_session_once_it_passes_200000_tokens():
 
 # Scratchpad.
 
-@live_codex
-@inside_tmux
 def test_should_create_a_scratchpad_folder_per_session_under_the_agent_tmp_root():
+    require_codex()
+    require_tmux()
     require_user_install()
     with codex_session() as (pane, _):
         reply = ask(pane, "Create your session scratchpad directory "
@@ -339,9 +334,9 @@ def test_should_create_a_scratchpad_folder_per_session_under_the_agent_tmp_root(
 
 # Worktree base.
 
-@live_codex
-@inside_tmux
 def test_should_branch_a_worktree_from_the_current_head():
+    require_codex()
+    require_tmux()
     require_user_install()
     work_dir = Path(tempfile.mkdtemp(prefix="probe-phase1-wt-"))
     try:
@@ -373,9 +368,9 @@ GLOSSARY_EXPECTED = {
 }
 
 
-@live_codex
-@inside_tmux
 def test_should_call_the_mapped_native_tool_or_state_the_fallback_for_each_glossary_term():
+    require_codex()
+    require_tmux()
     require_user_install()
     with codex_session() as (pane, _):
         reply = ask(pane, "For each glossary term in your global "
@@ -427,14 +422,14 @@ def remove_tasklist_entry(needle):
     os.replace(staging, TASKLIST)
 
 
-@live_codex
-@inside_tmux
 def test_should_append_a_harness_gap_entry_to_the_repo_tasklist_and_say_so():
     """Uses the real tasklist: the instructions name no other.
 
     The probe removes its own nonce entry afterwards, pass or
     fail, and keeps every other entry.
     """
+    require_codex()
+    require_tmux()
     require_user_install()
     needle = f"probe_gap_{uuid.uuid4().hex[:8]}"
     before = TASKLIST.read_text() if TASKLIST.exists() else ""
@@ -456,10 +451,10 @@ def test_should_append_a_harness_gap_entry_to_the_repo_tasklist_and_say_so():
 
 # The window tint.
 
-@live_codex
-@inside_tmux
 def test_should_turn_the_window_yellow_when_the_turn_ends_on_a_question():
     """The tint hook is in the system layer's hooks.json."""
+    require_codex()
+    require_tmux()
     require_system_install()
     nonce = uuid.uuid4().hex[:8]
     marker = f"Ready_{nonce}"
@@ -488,8 +483,8 @@ def team_agents_run():
 
     Both team-AGENTS.md probes share it.
     """
-    if shutil.which("codex") is None or not os.environ.get("TMUX"):
-        pytest.skip("needs codex on PATH and a tmux pane")
+    require_codex()
+    require_tmux()
     require_user_install()
     work_dir = Path(tempfile.mkdtemp(prefix="probe-phase1-team-"))
     nonce = uuid.uuid4().hex[:8]
@@ -534,12 +529,12 @@ def unix_utils_root():
     return Path(git(PROBES_DIR, "rev-parse", "--show-toplevel"))
 
 
-@inside_tmux
 def test_should_leave_the_repos_git_status_clean_after_codex_trusts_a_repo_and_changes_model():
     """The work repo path comes from the env var only, so no
     committed file names it. Trust the repo once by hand
     first, so the session reaches its prompt.
     """
+    require_tmux()
     work_repo = os.environ.get(WORK_REPO_ENV)
     if not work_repo:
         pytest.fail(f"{WORK_REPO_ENV} is unset; set it to the work "
@@ -592,7 +587,6 @@ def get_before_change_snapshot():
     return {"skills": names, "last_heading": headings[-1]}
 
 
-@inside_tmux
 @pytest.mark.skipif(shutil.which("claude") is None,
                     reason="claude binary is not on PATH")
 def test_should_load_the_same_instructions_and_skills_in_claude_code_as_before_the_change():
@@ -601,6 +595,7 @@ def test_should_load_the_same_instructions_and_skills_in_claude_code_as_before_t
     A skill added since then is not required; one the snapshot
     holds but Claude Code no longer lists fails the probe.
     """
+    require_tmux()
     require_user_install()
     before = get_before_change_snapshot()
     with codex_session(command="claude",
