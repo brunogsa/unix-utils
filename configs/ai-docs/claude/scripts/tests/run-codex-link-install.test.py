@@ -407,3 +407,15 @@ def test_should_exit_non_zero_naming_a_config_check_the_doctor_reply_leaves_out(
     assert present_check not in result.stderr
 
 
+@pytest.mark.parametrize("stdout", ["not json", '{"status": "ok"}'])
+def test_should_exit_non_zero_when_codex_doctor_gives_no_usable_reply(
+    codex_reply, run_install, stdout
+):
+    codex_reply(stdout)
+
+    result = run_install()
+
+    assert result.returncode != 0
+    assert "codex doctor gave no usable reply" in result.stderr
+
+
