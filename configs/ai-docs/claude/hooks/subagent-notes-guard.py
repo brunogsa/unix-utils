@@ -51,34 +51,30 @@ def is_main_session_notes(file_path):
     return names_scratchpad_notes(resolved)
 
 
+def deny_with(reason):
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
+    }
+
+
 def build_deny(file_path, agent_type):
     own_notes = f"{agent_type or 'subagent'}-notes.md"
-    reason = (
+    return deny_with(
         f"Subagents must not write {file_path}: that notes.md is the main "
         f"session's working notes. Keep yours in your own work dir, or in "
         f"{own_notes} beside it."
     )
-    return {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason,
-        }
-    }
 
 
 def build_unreadable_patch_deny(problem, remedy):
-    reason = (
+    return deny_with(
         f"Patch not checked against the main session's notes.md: "
         f"{problem}. {remedy}"
     )
-    return {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason,
-        }
-    }
 
 
 def main():
