@@ -33,12 +33,12 @@ function markTouchedAndFullCommentLines(commentRanges, lines, lineStarts) {
   return { widthTouchedLines, fullCommentLines };
 }
 
-function findWidthViolations(widthTouchedLines, fullCommentLines, lines, maxChars, lang) {
+function findWidthViolations({ widthTouchedLines, urlExemptLines, lines, maxChars, lang }) {
   const violations = [];
   for (const l of [...widthTouchedLines].sort((a, b) => a - b)) {
     const lineText = lines[l] ?? '';
     const isBareUrl =
-      fullCommentLines.has(l) && BARE_URL_RE.test(commentText(lineText, lang).trim());
+      urlExemptLines.has(l) && BARE_URL_RE.test(commentText(lineText, lang).trim());
     if (lineText.length > maxChars && !isBareUrl) {
       violations.push({ line: l + 1, chars: lineText.length });
     }
