@@ -47,6 +47,7 @@ from pathlib import Path
 import pytest
 from codex_probe_helpers import (
     HARNESS_DIR, codex_session, git, make_repo, nonce_marker, read_pane,
+    claude_session,
     require_codex, require_system_install, require_tmux,
     require_user_install,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
@@ -650,8 +651,7 @@ def test_should_load_the_same_instructions_and_skills_in_claude_code_as_before_t
     require_tmux()
     require_user_install()
     before = get_before_change_snapshot()
-    with codex_session(command="claude",
-                       prefix="probe-phase1-claude-") as (pane, _):
+    with claude_session(prefix="probe-phase1-claude-") as (pane, _):
         reply = ask(pane, "Print every skill name you can invoke, one "
                     "per line. Then quote the title of the last "
                     "'###' section of your global instructions.",

@@ -231,17 +231,18 @@ TRUST_DIALOG_TITLE = "Is this a project you created or one you trust?"
 TRUST_DIALOG_YES = "Yes, I trust this folder"
 
 
-def wait_for_handoff_text(window, text, timeout):
-    """Poll for text, answering Claude's trust dialog once.
+def wait_answering_trust(window, is_shown, timeout):
+    """Poll until is_shown(pane) holds, answering trust once.
 
-    Raises PaneGoneError at once when the window is gone.
+    Returns the pane text, else None at the timeout. Raises
+    PaneGoneError at once when the window is gone.
     """
     deadline = time.time() + timeout
     has_answered_trust = False
     while time.time() < deadline:
         fail_if_pane_gone(window)
         content = read_pane(window)
-        if text in content:
+        if is_shown(content):
             return content
         is_trust_dialog = (TRUST_DIALOG_TITLE in content
                            and TRUST_DIALOG_YES in content)
@@ -253,6 +254,52 @@ def wait_for_handoff_text(window, text, timeout):
             has_answered_trust = True
         time.sleep(PANE_POLL_SECONDS)
     return None
+
+
+def wait_for_handoff_text(window, text, timeout):
+    """Poll for text, answering Claude's trust dialog once."""
+    return wait_answering_trust(
+        window, lambda content: text in content, timeout)
+
+
+# Claude Code draws its composer as a "❯" line right under a
+# rule of "─". The trust dialog's cursor line also starts with
+# "❯", but sits under prose, never under a rule.
+CLAUDE_COMPOSER_RULE_CHAR = "─"
+CLAUDE_COMPOSER_PREFIX = "❯"
+CLAUDE_COMPOSER_TIMEOUT_SECONDS = 120
+
+
+def is_claude_composer_shown(content):
+    lines = content.splitlines()
+    return any(
+        above.strip() and set(above.strip()) == {CLAUDE_COMPOSER_RULE_CHAR}
+        and line.startswith(CLAUDE_COMPOSER_PREFIX)
+        for above, line in zip(lines, lines[1:]))
+
+
+def wait_for_claude_composer(pane):
+    """Trust the folder, then wait for Claude's composer.
+
+    A prompt typed while the trust dialog is up lands on its
+    "No, exit" cursor, and the Enter that submits it exits
+    Claude.
+    """
+    content = wait_answering_trust(pane, is_claude_composer_shown,
+                                   CLAUDE_COMPOSER_TIMEOUT_SECONDS)
+    if content is None:
+        raise AssertionError(
+            f"Claude's composer never showed in pane {pane} within "
+            f"{CLAUDE_COMPOSER_TIMEOUT_SECONDS}s:\n{read_pane(pane)}")
+
+
+@contextmanager
+def claude_session(work_dir=None, prefix="probe-session-"):
+    """Yield (pane, work_dir) for Claude, ready for a prompt."""
+    with codex_session(work_dir=work_dir, prefix=prefix,
+                       command="claude") as (pane, work_dir):
+        wait_for_claude_composer(pane)
+        yield pane, work_dir
 
 
 EXEC_TIMEOUT_SECONDS = 300
