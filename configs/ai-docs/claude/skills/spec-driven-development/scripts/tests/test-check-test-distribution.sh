@@ -37,7 +37,7 @@ assert_eq() {
 # literal text.
 assert_contains() {
   local description="$1" haystack="$2" needle="$3"
-  if printf '%s\n' "$haystack" | grep -qF -- "$needle"; then
+  if grep -qF -- "$needle" <<<"$haystack"; then
     pass_count=$((pass_count + 1))
     printf 'ok - %s\n' "$description"
   else
@@ -319,6 +319,62 @@ describe("checkTestDistribution", () => {
     "$VERDICT_ERR" "T9"
 }
 
+# long_prose - prints ~280KB of plain prose, far past the
+# 64KB pipe buffer.
+#
+# A fixture that big keeps a `printf | grep -q` writer still
+# writing when grep quits on an early match.
+long_prose() {
+  awk 'BEGIN { for (i = 1; i <= 3000; i++) printf "Rollout note %d: the legacy consumer keeps draining its backlog meanwhile.\n", i }'
+}
+
+# Regression: under pipefail, grep -q quitting on an early
+# match broke the pipe its printf writer still wrote to, so a
+# real task read as missing (a T26 the plan defines was
+# reported as invented on 1 of 3 runs of a 31-task plan).
+it_should_pass_in_annotated_form_when_a_t_token_names_an_early_task_of_a_very_long_task_breakdown() {
+  local fixture design tasks
+  design='```
+describe("checkTestDistribution", () => {
+  // Happy cases
+  it("should report every designed test as distributed when the two regions agree");   // T1
+});
+```'
+  tasks=$(awk 'BEGIN { for (i = 1; i <= 50000; i++) printf "### %d. Ship rollout slice %d\n\n", i, i }')
+  fixture=$(write_plan "annotated-long-breakdown" "$design" "$tasks")
+  run_script "$fixture"
+  assert_eq "should pass in annotated form when a T<n> token names an early task of a very long Task Breakdown" \
+    "0" "$VERDICT_EXIT"
+}
+
+# Regression: the same broken pipe made an N/A escape followed
+# by a long explanation read as no escape at all.
+it_should_pass_when_the_test_design_is_the_n_a_escape_followed_by_a_very_long_explanation() {
+  local fixture
+  fixture=$(write_plan "n-a-long-explanation" \
+    "$(printf 'N/A - no spec, and no executable behavior.\n\n%s' "$(long_prose)")" \
+    '### 1. Rewrite the note-taking rules
+
+**Tests (planned)**: N/A - documentation-only edit.')
+  run_script "$fixture"
+  assert_eq "should pass when the Test Design is the N/A escape followed by a very long explanation" "0" "$VERDICT_EXIT"
+}
+
+# Regression: the same broken pipe hid a task's planned tests
+# when its body ran long, so the N/A conjunction passed.
+it_should_fail_when_the_test_design_is_the_n_a_escape_but_a_task_with_a_very_long_body_still_plans_a_real_test() {
+  local fixture
+  fixture=$(write_plan "n-a-design-long-task-body" \
+    'N/A - no spec, and no executable behavior.' \
+    "$(printf '### 1. Add the deduplication helper\n\n**Tests (planned)**:\n- "should drop a repeated event id"\n\n**Notes**:\n\n%s' "$(long_prose)")")
+  run_script "$fixture"
+  assert_eq "should fail when the Test Design is the N/A escape but a task with a very long body still plans a real test" \
+    "1" "$VERDICT_EXIT"
+}
+
+it_should_pass_in_annotated_form_when_a_t_token_names_an_early_task_of_a_very_long_task_breakdown
+it_should_pass_when_the_test_design_is_the_n_a_escape_followed_by_a_very_long_explanation
+it_should_fail_when_the_test_design_is_the_n_a_escape_but_a_task_with_a_very_long_body_still_plans_a_real_test
 it_should_pass_when_the_test_design_section_is_the_n_a_escape_with_a_reason
 it_should_pass_when_the_test_design_is_the_n_a_escape_and_a_task_has_no_tests_planned_field
 it_should_fail_when_the_test_design_is_the_n_a_escape_but_a_task_still_plans_a_real_test

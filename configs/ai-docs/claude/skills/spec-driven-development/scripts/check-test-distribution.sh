@@ -139,7 +139,10 @@ if ! set_a=$("$design_extract" "$plan" 2>"$design_err"); then
   # escape matches - so a missing Test Design still fails.
   design_body=$("$section_slice" "$plan" "##" '^Test Design[[:space:]]*$' | sed '/^[[:space:]]*$/d')
 
-  if printf '%s' "$design_body" | grep -qiE '^N/A([^a-zA-Z]|$)'; then
+  # Here-string, not printf | grep -q: grep -q quits on the
+  # first match, and under pipefail the printf it cut off
+  # makes a match read as a miss.
+  if grep -qiE '^N/A([^a-zA-Z]|$)' <<<"$design_body"; then
     # The verdict is deferred, not granted: the escape is a
     # claim about BOTH regions, so it stands only once set B
     # below is known to be empty too.
@@ -193,7 +196,7 @@ if [ "$is_annotated" = true ]; then
   invented=""
   for tok in $all_t_tokens; do
     n="${tok#T}"
-    if ! printf '%s\n' "$task_nums" | grep -qxF "$n"; then
+    if ! grep -qxF -- "$n" <<<"$task_nums"; then
       invented="$invented $tok"
     fi
   done
@@ -224,7 +227,7 @@ for n in $task_nums; do
   # a task without it plans no test.
   if [ "$is_design_na" = true ]; then
     task_body=$("$section_slice" "$plan" "###" "^${n}[.]")
-    if ! printf '%s\n' "$task_body" | grep -qF '**Tests (planned)**:'; then
+    if ! grep -qF '**Tests (planned)**:' <<<"$task_body"; then
       continue
     fi
   fi
