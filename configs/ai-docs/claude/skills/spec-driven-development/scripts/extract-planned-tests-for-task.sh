@@ -118,7 +118,10 @@ fi
 # Within the section, capture content under
 # `**Tests (planned)**:` until the next bold heading, next
 # ### heading, or section divider.
-tests_block=$(printf '%s\n' "$section" | awk '
+#
+# Here-string, not printf | awk: awk exits at the block's end,
+# and under pipefail the printf it cut off fails the script.
+tests_block=$(awk '
   /^\*\*Tests \(planned\)\*\*:/ {
     in_block = 1
     rest = $0
@@ -136,10 +139,14 @@ tests_block=$(printf '%s\n' "$section" | awk '
     if ($0 ~ /^---$/) exit
     print
   }
-')
+' <<<"$section")
 
 # Did the bullet exist at all?
-if ! printf '%s\n' "$section" | grep -q '^\*\*Tests (planned)\*\*:'; then
+#
+# Here-string, not printf | grep -q: grep -q quits on the
+# first match, and under pipefail the printf it cut off makes
+# a match read as a miss.
+if ! grep -q '^\*\*Tests (planned)\*\*:' <<<"$section"; then
   echo "error: '**Tests (planned)**:' bullet missing in task $task_n" >&2
   exit 1
 fi

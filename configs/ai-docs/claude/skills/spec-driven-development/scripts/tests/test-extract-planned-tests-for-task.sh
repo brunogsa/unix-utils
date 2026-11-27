@@ -230,6 +230,21 @@ No Tests (planned) bullet needed - the T1 annotations above name this task.')
     "$VERDICT_OUT"
 }
 
+# Regression: under pipefail, grep -q quitting on an early
+# match broke the pipe its printf writer still wrote to, so a
+# present bullet read as missing in a task body past the 64KB
+# pipe buffer (~280KB of prose here).
+it_should_print_the_planned_titles_when_the_task_body_runs_very_long_after_the_tests_planned_bullet_in_list_form() {
+  local fixture prose
+  prose=$(awk 'BEGIN { for (i = 1; i <= 3000; i++) printf "Rollout note %d: the legacy consumer keeps draining its backlog meanwhile.\n", i }')
+  fixture=$(write_plan "list-form-long-body" "$LIST_FORM_DESIGN" \
+    "$(printf '### 1. Wire the gate\n\n**Tests (planned)**:\n- "should accept a valid path"\n\n**Notes**:\n\n%s' "$prose")")
+  run_script "$fixture" "1"
+  assert_eq "should print the planned titles when the task body runs very long after the Tests (planned) bullet in list form" \
+    "should accept a valid path" "$VERDICT_OUT"
+}
+
+it_should_print_the_planned_titles_when_the_task_body_runs_very_long_after_the_tests_planned_bullet_in_list_form
 it_should_filter_test_design_by_t_n_and_print_bare_titles_in_annotated_form
 it_should_print_a_parameterized_it_each_title_written_without_a_cases_list_when_it_carries_the_tasks_t_n
 it_should_keep_printing_plain_it_titles_around_a_bare_title_it_each_in_test_design_order
