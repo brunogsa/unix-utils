@@ -320,7 +320,7 @@ def test_should_never_write_the_codex_user_config_or_add_files_beyond_the_named_
 
 
 def test_should_exit_non_zero_naming_the_check_and_its_summary_when_config_load_fails_while_unrelated_checks_warn(
-    home, repo, etc, codex_reply, run_install
+    codex_reply, run_install
 ):
     reply = doctor_reply(
         doctor_check("config.load", "fail", "invalid key in /etc/codex/hooks.json"),
@@ -338,7 +338,7 @@ def test_should_exit_non_zero_naming_the_check_and_its_summary_when_config_load_
 
 
 def test_should_exit_non_zero_naming_the_check_when_mcp_config_fails(
-    home, repo, etc, codex_reply, run_install
+    codex_reply, run_install
 ):
     reply = doctor_reply(
         doctor_check("config.load", "ok"),
