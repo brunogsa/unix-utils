@@ -20,8 +20,8 @@ Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comm
 Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
 
 ```python
-# 1 · Entry: /create-pr - no flags.
-def create_pr():
+# 1 · Entry: /create-pr [<parent>] [--risk-tier-file <path>]
+def create_pr(parent=None, risk_tier_file=None):
     # 2 · Seed the tasklist before step 1 runs. A skipped step then stays visible
     #     as pending across a compaction, which the steps alone do not survive.
     #     Steps 1-4 only: step 5 runs only if the user asks after the push.
@@ -202,7 +202,7 @@ def create_pr():
 
 ```mermaid
 flowchart TD
-  n1(["1. /create-pr - no flags"]):::start
+  n1(["1. /create-pr [parent] [--risk-tier-file path]"]):::start
 
   subgraph n2["2. Seed the tasklist before step 1 runs - a skipped step then stays<br/>visible as pending across a compaction, which the steps alone do not survive.<br/>Steps 1-4 only: step 5 runs only if the user asks after the push"]
     n2a["2a. [Reminder] Step 1: gather context"]:::state
