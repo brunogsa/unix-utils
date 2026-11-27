@@ -287,7 +287,34 @@ test_refuses_before_window_when_handoff_file_missing() {
     "$([ -e "$HANDOFF_DEST" ] && echo present || echo absent)"
 }
 
+# should exit 2 with a `lateral-session: refused` stderr prefix
+# within 3 seconds when a value flag is the last argument,
+# instead of looping on it forever
+test_refuses_value_flag_without_value() {
+  local err rc pid i
+  TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+    bash "$SCRIPT" --tool 2>"$WORK/flag-stderr" >/dev/null &
+  pid=$!
+  for i in $(seq 1 30); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -9 "$pid" 2>/dev/null
+    wait "$pid" 2>/dev/null
+    rc="hung"
+  else
+    wait "$pid" 2>/dev/null
+    rc=$?
+  fi
+  err=$(cat "$WORK/flag-stderr")
+  check "exit code for a flag with no value" "2" "$rc"
+  check "stderr prefix for a flag with no value" \
+    "lateral-session: refused" "${err:0:24}"
+}
+
 test_refuses_when_tmux_unset
+test_refuses_value_flag_without_value
 test_refuses_when_repo_dir_missing
 test_opens_window_running_claude_with_double_dash_and_prompt
 test_delivers_hostile_30000_byte_prompt_from_awkward_path

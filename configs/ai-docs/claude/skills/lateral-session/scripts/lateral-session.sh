@@ -16,8 +16,8 @@
 #
 # Exits 2 with a `lateral-session: refused` stderr prefix when
 # $TMUX is unset, <repo-dir> does not exist, the tool is
-# unknown or a hand-off source is missing; no window opens and
-# nothing is copied.
+# unknown, a hand-off source is missing or a value flag has no
+# value; no window opens and nothing is copied.
 #
 # Fire-and-forget: no stdout, and tmux's exit code and stderr
 # pass through on failure.
@@ -30,11 +30,21 @@ scratchpad=""
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --tool) tool="${2-}"; shift 2 ;;
-    --handoff-dest) handoff_dest="${2-}"; shift 2 ;;
-    --tasklist) tasklist="${2-}"; shift 2 ;;
-    --notes) notes="${2-}"; shift 2 ;;
-    --scratchpad) scratchpad="${2-}"; shift 2 ;;
+    --tool|--handoff-dest|--tasklist|--notes|--scratchpad)
+      # `shift 2` shifts nothing on one argument, so a value
+      # flag with no value would match itself forever.
+      if [ "$#" -lt 2 ]; then
+        echo "lateral-session: refused - $1 needs a value" >&2
+        exit 2
+      fi
+      ;;
+  esac
+  case "$1" in
+    --tool) tool="$2"; shift 2 ;;
+    --handoff-dest) handoff_dest="$2"; shift 2 ;;
+    --tasklist) tasklist="$2"; shift 2 ;;
+    --notes) notes="$2"; shift 2 ;;
+    --scratchpad) scratchpad="$2"; shift 2 ;;
     *) break ;;
   esac
 done
