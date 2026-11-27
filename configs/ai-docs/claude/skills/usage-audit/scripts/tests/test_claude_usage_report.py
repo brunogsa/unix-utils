@@ -155,6 +155,31 @@ def _write_transcript(dir_path, filename, records):
     return path
 
 
+class PinnedSaoPauloTimezone:
+    """Mixin: pins TZ to America/Sao_Paulo (UTC-3) for the whole
+    class and restores the prior TZ afterwards, so local day
+    buckets are the same on any machine.
+    """
+
+    _original_tz = None
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._original_tz = os.environ.get("TZ")
+        os.environ["TZ"] = "America/Sao_Paulo"
+        time.tzset()
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._original_tz is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = cls._original_tz
+        time.tzset()
+        super().tearDownClass()
+
+
 class TestPricingRates(unittest.TestCase):
     """Pure unit tests of message_rates() - the branch that
     picks which price tuple a message bills at, given its
@@ -197,27 +222,11 @@ class TestPricingRates(unittest.TestCase):
 
 
 @unittest.skipUnless(hasattr(time, "tzset"), "requires POSIX tzset (macOS/Linux)")
-class TestBillingCorrectness(unittest.TestCase):
+class TestBillingCorrectness(PinnedSaoPauloTimezone, unittest.TestCase):
     """Regression coverage for the two billing bugs described
     in this script's module docstring, plus the day-attribution
     and subagent-rollup invariants those bugs depend on.
     """
-
-    _original_tz = None
-
-    @classmethod
-    def setUpClass(cls):
-        cls._original_tz = os.environ.get("TZ")
-        os.environ["TZ"] = "America/Sao_Paulo"
-        time.tzset()
-
-    @classmethod
-    def tearDownClass(cls):
-        if cls._original_tz is None:
-            os.environ.pop("TZ", None)
-        else:
-            os.environ["TZ"] = cls._original_tz
-        time.tzset()
 
     def test_a_response_written_as_three_content_block_records_bills_exactly_once(self):
         """A response Claude Code writes as N transcript
@@ -2006,7 +2015,7 @@ class TestReviewMeasuresMode(unittest.TestCase):
                 "with the capture's non-zero code")
 
 
-class TestCodexSessions(unittest.TestCase):
+class TestCodexSessions(PinnedSaoPauloTimezone, unittest.TestCase):
     """The ad-hoc window report reads Codex rollout files under
     the Codex sessions root beside the Claude transcripts.
 
@@ -2024,21 +2033,6 @@ class TestCodexSessions(unittest.TestCase):
     """
 
     PINNED_NOW = "2026-07-22T12:00:00Z"
-    _original_tz = None
-
-    @classmethod
-    def setUpClass(cls):
-        cls._original_tz = os.environ.get("TZ")
-        os.environ["TZ"] = "America/Sao_Paulo"
-        time.tzset()
-
-    @classmethod
-    def tearDownClass(cls):
-        if cls._original_tz is None:
-            os.environ.pop("TZ", None)
-        else:
-            os.environ["TZ"] = cls._original_tz
-        time.tzset()
 
     @staticmethod
     def _token_count_line(timestamp, *, last_total, running_total):
