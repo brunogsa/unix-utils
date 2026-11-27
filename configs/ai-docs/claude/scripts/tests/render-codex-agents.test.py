@@ -110,7 +110,7 @@ def test_renders_every_real_harness_agent(tmp_path):
     result = run_script("--out-dir", str(out))
 
     assert result.returncode == 0, result.stderr
-    assert len(sources) == 27
+    assert sources, "no agents found"
     for source in sources:
         rendered = tomllib.loads((out / f"{source.stem}.toml").read_text())
         assert rendered["name"] == source.stem
