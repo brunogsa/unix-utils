@@ -388,3 +388,22 @@ def test_should_pass_when_an_unrelated_check_fails_and_both_config_checks_are_ok
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.parametrize(
+    ("reply", "absent_check", "present_check"),
+    [
+        (doctor_reply(doctor_check("mcp.config", "ok")), "config.load", "mcp.config"),
+        (doctor_reply(doctor_check("config.load", "ok")), "mcp.config", "config.load"),
+    ],
+)
+def test_should_exit_non_zero_naming_a_config_check_the_doctor_reply_leaves_out(
+    codex_reply, run_install, reply, absent_check, present_check
+):
+    codex_reply(reply)
+
+    result = run_install()
+
+    assert result.returncode != 0
+    assert f"{absent_check}: missing from codex doctor --json" in result.stderr
+    assert present_check not in result.stderr
+
+

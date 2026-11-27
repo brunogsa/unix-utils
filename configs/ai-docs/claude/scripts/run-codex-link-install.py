@@ -116,7 +116,7 @@ PASSING_STATUSES = ("ok", "warning")
 
 
 def rejected_config_checks(*, codex: str) -> list[str]:
-    """Failing doctor config checks, each as "id: summary".
+    """One message per failing or missing doctor config check.
 
     A doctor run with no usable JSON reply counts as rejected,
     so the install never passes unchecked.
@@ -125,9 +125,11 @@ def rejected_config_checks(*, codex: str) -> list[str]:
         reply = subprocess.run([codex, "doctor", "--json"], capture_output=True, text=True)
         checks = json.loads(reply.stdout)["checks"]
         failed = [
-            f"{check_id}: {checks[check_id]['summary']}"
+            f"codex doctor rejected {check_id}: {checks[check_id]['summary']}"
+            if check_id in checks
+            else f"codex doctor rejected {check_id}: missing from codex doctor --json"
             for check_id in CONFIG_CHECK_IDS
-            if check_id in checks and checks[check_id]["status"] not in PASSING_STATUSES
+            if check_id not in checks or checks[check_id]["status"] not in PASSING_STATUSES
         ]
     except (OSError, ValueError, KeyError, TypeError) as error:
         return [f"codex doctor gave no usable reply: {error!r}"]
@@ -165,7 +167,7 @@ def main() -> int:
         return 1
     rejected = rejected_config_checks(codex="codex")
     for name in rejected:
-        print(f"codex doctor rejected: {name}", file=sys.stderr)
+        print(name, file=sys.stderr)
     return 1 if rejected else 0
 
 
