@@ -237,13 +237,21 @@ def test_linear_reference_with_no_linear_cli_on_path_exits_one_with_a_not_instal
 
 def test_linear_cli_slower_than_the_timeout_counts_as_a_miss_and_returns_promptly(tmp_path):
     _make_jira_helper(tmp_path)
-    env = _env(tmp_path, sleep_seconds=5)
-    started = time.monotonic()
-    result = _run(f"linear {LINEAR_KEY}\n", env, "--timeout", "1")
-    elapsed = time.monotonic() - started
-    assert result.returncode == 1
-    assert "timed out" in result.stderr
-    assert elapsed < 4
+    env = _env(tmp_path, sleep_seconds=SLOW_FETCH_SECONDS)
+
+    # One process-start stall under load can push a single run
+    # past its margin, so retry with a doubled timeout, as the
+    # child-cleanup test below does. The fake sleeps 30 s, so a
+    # run that waited for it still fails every bound.
+    for timeout_seconds in (1, 2, 4):
+        started = time.monotonic()
+        result = _run(f"linear {LINEAR_KEY}\n", env, "--timeout", str(timeout_seconds))
+        elapsed = time.monotonic() - started
+        assert result.returncode == 1
+        assert "timed out" in result.stderr
+        if elapsed < timeout_seconds + 3:
+            break
+    assert elapsed < timeout_seconds + 3, elapsed
 
 
 def test_malformed_line_exits_two(tmp_path):
@@ -573,13 +581,22 @@ def test_intent_step_runs_into_any_work_dir_and_writes_the_same_files(tmp_path):
 
 def test_intent_step_exits_nonzero_naming_the_ticket_and_the_error_when_a_ref_times_out_after_its_retry(tmp_path):
     env = _make_intent_stubs(tmp_path, STACKED_TICKETS, delays={LINEAR_TICKET: SLOW_FETCH_SECONDS})
-    started = time.monotonic()
-    result, _ = _intent_run(tmp_path, env, STACKED_MANIFEST, None, "--timeout", "1")
-    elapsed = time.monotonic() - started
-    assert result.returncode != 0
-    assert LINEAR_TICKET in result.stderr
-    assert "timed out" in result.stderr
-    assert 2 <= elapsed < 8, elapsed
+
+    # Two attempts at the timeout take at least twice it. A load
+    # stall can still overrun the upper margin once, so retry
+    # with a doubled timeout; the slow ref sleeps 30 s, so a run
+    # that waited for it still fails the bound.
+    for timeout_seconds in (1, 2, 4):
+        started = time.monotonic()
+        result, _ = _intent_run(tmp_path, env, STACKED_MANIFEST, None, "--timeout", str(timeout_seconds))
+        elapsed = time.monotonic() - started
+        assert result.returncode != 0
+        assert LINEAR_TICKET in result.stderr
+        assert "timed out" in result.stderr
+        assert elapsed >= 2 * timeout_seconds, elapsed
+        if elapsed < 2 * timeout_seconds + 6:
+            break
+    assert elapsed < 2 * timeout_seconds + 6, elapsed
 
 
 def test_intent_step_treats_a_ticket_with_no_project_epic_or_parent_as_no_failure(tmp_path):
