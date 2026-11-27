@@ -56,7 +56,7 @@
   {
     "start": "2026-04-13 16:00",
     "day": "Monday",
-    "summary": "[OO] Médico Esposa",
+    "summary": "[OO] Personal appointment",
     "duration_min": 120
   },
   {
@@ -152,7 +152,7 @@
   {
     "start": "2026-04-14 19:30",
     "day": "Tuesday",
-    "summary": "[OO] Psiquiatra",
+    "summary": "[OO] Personal appointment",
     "duration_min": 60
   },
   {
@@ -194,7 +194,7 @@
   {
     "start": "2026-04-15 12:00",
     "day": "Wednesday",
-    "summary": "[OO] Psico",
+    "summary": "[OO] Personal appointment",
     "duration_min": 60
   },
   {
