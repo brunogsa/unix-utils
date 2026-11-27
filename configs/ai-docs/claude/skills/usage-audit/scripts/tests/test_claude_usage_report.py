@@ -1824,7 +1824,7 @@ class TestSnapshotHidesSessionNames(unittest.TestCase):
     SESSION_FILE = "5d0c9a2e-7b41-4c8e-9f3a-2e6b1d8c4a70.jsonl"
 
     def _top_session(self, project, cwd, title, extra_records=(),
-                     day=DAY):
+                     day: str | None = DAY):
         """The top_sessions row one session gets in a payload:
         a committed snapshot when `day` is set, ad-hoc output
         when it is None."""
