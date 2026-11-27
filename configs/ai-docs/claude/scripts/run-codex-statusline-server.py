@@ -89,6 +89,7 @@ SECONDS_PER_MINUTE = 60
 MINUTES_PER_HOUR = 60
 SECONDS_PER_HOUR = SECONDS_PER_MINUTE * MINUTES_PER_HOUR
 DURATION_ICON = "⏱"
+ESTIMATE_MARK = "~"
 
 # Codex writes one rollout file per thread, named
 # sessions/YYYY/MM/DD/rollout-<timestamp>-<thread id>.jsonl, and
@@ -97,6 +98,29 @@ DURATION_ICON = "⏱"
 CODEX_SESSIONS_ROOT = Path.home() / ".codex" / "sessions"
 THREAD_ID_PATTERN = re.compile(r"[0-9a-fA-F-]+")
 
+# USD per 1M tokens: (input, cached input, output), standard
+# tier, up to 272K input tokens. Read from
+# https://developers.openai.com/api/docs/pricing on 2026-11-27.
+#
+# That page prices no cache writes, so the estimate bills them
+# as plain input, and it lists a higher rate past 272K input
+# tokens that the estimate ignores.
+MODEL_PRICES_PER_MILLION_USD = {
+    "gpt-6.2-astra": (8.00, 0.40, 40.00),
+    "gpt-6.2-sol": (2.00, 0.10, 10.00),
+    "gpt-6-astra": (10.00, 1.00, 50.00),
+    "gpt-6.1-sol": (2.00, 0.10, 10.00),
+    "gpt-6.1-terra": (1.00, 0.05, 5.00),
+    "gpt-6-luna": (0.10, 0.01, 0.50),
+    "gpt-6-sol": (2.00, 0.20, 10.00),
+    "gpt-5.6-sol": (4.00, 0.40, 20.00),
+    "gpt-5.6-terra": (2.00, 0.20, 12.00),
+    "gpt-5.6-luna": (0.20, 0.02, 1.20),
+    "gpt-5.5": (5.00, 0.50, 30.00),
+    "gpt-5.4": (2.50, 0.25, 15.00),
+    "gpt-5.4-mini": (0.75, 0.075, 4.50),
+    "gpt-5.4-nano": (0.20, 0.02, 1.25),
+}
 MINUTES_PER_DAY = 24 * 60
 TOKENS_PER_THOUSAND = 1_000
 TOKENS_PER_MILLION = 1_000_000
@@ -151,12 +175,37 @@ def read_context(state):
     return [plain_span(" ".join(parts))] if len(parts) > 1 else None
 
 
-def read_session_cost(state):
-    cost = state.get("thread", {}).get("usage", {}).get("cost", {})
-    total_cost_usd = cost.get("total_cost_usd")
-    if total_cost_usd is None:
+def estimate_cost_usd(model_id, token_counts):
+    """None when the model has no known price."""
+    prices = MODEL_PRICES_PER_MILLION_USD.get(model_id)
+    if prices is None:
         return None
-    return [(f"${total_cost_usd:.2f}", COST_COLOR)]
+    input_price, cached_price, output_price = prices
+    cached_tokens = token_counts["cache_read_input_tokens"]
+    uncached_tokens = token_counts["total_input_tokens"] - cached_tokens
+    cost_micros = (
+        uncached_tokens * input_price
+        + cached_tokens * cached_price
+        + token_counts["output_tokens"] * output_price
+    )
+    return cost_micros / TOKENS_PER_MILLION
+
+
+def read_session_cost(state):
+    """The cost Codex reports, else a `~` estimate from token
+    counts, else `$n/a` for a model with no known price."""
+    thread = state.get("thread", {})
+    usage = thread.get("usage", {})
+    total_cost_usd = usage.get("cost", {}).get("total_cost_usd")
+    if total_cost_usd is not None:
+        return [(f"${total_cost_usd:.2f}", COST_COLOR)]
+    token_counts = usage.get("total")
+    if not token_counts:
+        return None
+    estimate = estimate_cost_usd(thread.get("model", {}).get("id"), token_counts)
+    if estimate is None:
+        return [(f"${NOT_AVAILABLE}", COST_COLOR)]
+    return [(f"{ESTIMATE_MARK}${estimate:.2f}", COST_COLOR)]
 
 
 def read_rollout_start_epoch(thread_id):

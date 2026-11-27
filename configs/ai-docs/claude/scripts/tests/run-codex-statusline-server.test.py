@@ -614,6 +614,31 @@ def test_should_answer_initialize_with_a_tools_capability_and_server_info():
     assert result["serverInfo"]["name"] == "harness-statusline"
 
 
+def subscription_state():
+    """Codex sends token counts and credits, no total_cost_usd,
+    and only a 7-day window, as on a subscription account."""
+    seven_day_snapshot = {
+        "limit_id": "codex",
+        "limit_name": None,
+        "primary_limit": {
+            "used_percent": 9.0,
+            "window_minutes": 10080,
+            "resets_at": WEEKLY_RESET,
+        },
+        "secondary_limit": None,
+    }
+    state = build_state(account={"rate_limits": [seven_day_snapshot]})
+    state["thread"]["usage"]["cost"] = {"total_credits": 12.5}
+    state["thread"]["usage"]["total"] = {
+        "total_input_tokens": 1_000_000,
+        "cache_read_input_tokens": 600_000,
+        "cache_write_input_tokens": 0,
+        "other_input_tokens": 400_000,
+        "output_tokens": 100_000,
+    }
+    return state
+
+
 def first_line_of(tmp_path, state, **clock_options):
     return render_text(tmp_path, state, **clock_options).split("\n")[0]
 
@@ -640,3 +665,39 @@ def test_should_show_a_duration_of_n_a_when_the_rollout_first_line_has_no_timest
     first_line = first_line_of(tmp_path, STATE, session_start="")
 
     assert first_line.endswith(" · ⏱ n/a")
+
+
+def test_should_prefix_an_estimated_cost_with_a_tilde_and_color_it_green(tmp_path):
+    leaves = colored_leaves(render(tmp_path, subscription_state()))
+
+    assert ("~$7.44", "green") in leaves
+
+
+def test_should_prefer_the_cost_codex_reports_over_an_estimate_and_print_no_tilde(
+    tmp_path,
+):
+    state = subscription_state()
+    state["thread"]["usage"]["cost"] = {"total_cost_usd": 0.35}
+
+    first_line = first_line_of(tmp_path, state)
+
+    assert " · $0.35 · " in first_line
+    assert "~" not in first_line
+
+
+def test_should_show_a_cost_of_n_a_when_the_model_has_no_known_price(tmp_path):
+    state = subscription_state()
+    state["thread"]["model"]["id"] = "gpt-9-unreleased"
+
+    first_line = first_line_of(tmp_path, state)
+
+    assert " · $n/a · " in first_line
+
+
+def test_should_show_a_cost_of_n_a_when_codex_names_no_model_id_to_price(tmp_path):
+    state = subscription_state()
+    del state["thread"]["model"]["id"]
+
+    first_line = first_line_of(tmp_path, state)
+
+    assert " · $n/a · " in first_line
