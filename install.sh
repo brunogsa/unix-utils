@@ -301,6 +301,9 @@ curl -fsSL https://claude.ai/install.sh | bash
 # Codex CLI via npm, not the Homebrew cask:
 # npm works on macOS and Linux alike
 npm install -g @openai/codex
+
+# Undo the OpenCode and Gemini CLI setup an earlier install.sh
+# left behind.
 python3 ~/unix-utils/configs/ai-docs/claude/scripts/run-legacy-cli-cleanup.py
 
 # Codex side: render the agent TOMLs first, since
