@@ -48,6 +48,10 @@ def _write(path, concern=CONCERN):
     )
 
 
+def _check(risk_file, sha=FULL_SHA, concern=CONCERN):
+    return _run("check", "--file", str(risk_file), "--sha", sha, "--concern", concern)
+
+
 def _read_back(path):
     lines = path.read_text(encoding="utf-8").splitlines()
     fields = {}
@@ -84,7 +88,7 @@ def test_should_print_the_files_tier_and_exit_0_when_the_files_sha_and_trimmed_c
     risk_file = tmp_path / "risk-tier.md"
     _write(risk_file)
 
-    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", CONCERN)
+    result = _check(risk_file)
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "Medium"
@@ -94,9 +98,7 @@ def test_should_match_concern_text_that_differs_from_the_files_only_in_leading_a
     risk_file = tmp_path / "risk-tier.md"
     _write(risk_file)
 
-    result = _run(
-        "check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", " touches invoice totals \n"
-    )
+    result = _check(risk_file, concern=" touches invoice totals \n")
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "Medium"
@@ -111,7 +113,7 @@ def test_should_match_the_concern_text_nao_mexer_no_calculo_with_accents_with_no
     risk_file = tmp_path / "risk-tier.md"
 
     written = _write(risk_file, concern=ACCENTED_CONCERN)
-    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", ACCENTED_CONCERN)
+    result = _check(risk_file, concern=ACCENTED_CONCERN)
 
     assert written.returncode == 0, written.stderr
     assert _read_back(risk_file)["concern"] == ACCENTED_CONCERN
@@ -123,7 +125,7 @@ def test_should_ask_for_a_re_rating_when_the_file_holds_nao_mexer_no_calculo_wit
     risk_file = tmp_path / "risk-tier.md"
     _write(risk_file, concern=ACCENTED_CONCERN)
 
-    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", UNACCENTED_CONCERN)
+    result = _check(risk_file, concern=UNACCENTED_CONCERN)
 
     assert result.returncode == RE_RATE_EXIT
     assert "re-rate" in result.stderr
@@ -145,7 +147,7 @@ def test_should_ask_for_a_re_rating_naming_why_when_no_file_is_passed():
 
 
 def test_should_ask_for_a_re_rating_naming_why_when_the_file_is_missing(tmp_path):
-    result = _run("check", "--file", str(tmp_path / "absent.md"), "--sha", FULL_SHA, "--concern", CONCERN)
+    result = _check(tmp_path / "absent.md")
 
     _assert_re_rate(result, "missing")
 
@@ -156,7 +158,7 @@ def test_should_ask_for_a_re_rating_naming_why_when_the_file_is_unreadable(tmp_p
     _write(risk_file)
     risk_file.chmod(0o000)
 
-    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", CONCERN)
+    result = _check(risk_file)
 
     _assert_re_rate(result, "unreadable")
 
@@ -172,10 +174,6 @@ def _hand_written(tmp_path, lines):
     risk_file = tmp_path / "risk-tier.md"
     risk_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return risk_file
-
-
-def _check(risk_file):
-    return _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", CONCERN)
 
 
 def test_should_ask_for_a_re_rating_naming_the_missing_line_when_the_file_has_no_sha_line(tmp_path):
@@ -220,7 +218,7 @@ def test_should_ask_for_a_re_rating_naming_the_sha_when_the_file_names_another_c
     risk_file = tmp_path / "risk-tier.md"
     _write(risk_file)
 
-    result = _run("check", "--file", str(risk_file), "--sha", OTHER_SHA, "--concern", CONCERN)
+    result = _check(risk_file, sha=OTHER_SHA)
 
     _assert_re_rate(result, "sha")
     assert "concern" not in result.stderr
@@ -230,7 +228,7 @@ def test_should_ask_for_a_re_rating_naming_the_concern_when_the_caller_passes_to
     risk_file = tmp_path / "risk-tier.md"
     _write(risk_file)
 
-    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", "touches tax totals")
+    result = _check(risk_file, concern="touches tax totals")
 
     _assert_re_rate(result, "concern")
     assert "sha" not in result.stderr
