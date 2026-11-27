@@ -18,6 +18,8 @@ import threading
 import time
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parent.parent / "run-codex-statusline-server.py"
 STATE_META_KEY = "com.openai/codex-statusline-state"
 STATUSLINE_URI = "ui://harness/statusline"
@@ -286,13 +288,23 @@ def load_server_module():
     return module
 
 
-def test_should_flag_a_widget_reply_past_64_kib_of_json_while_its_text_stays_under_16_kib():
+@pytest.mark.parametrize(
+    ("reply", "exceeds"),
+    [
+        ({"type": "text", "children": ["x" * 8]}, False),
+        (
+            {"type": "text", "props": {"color": "h" * MAX_TREE_BYTES}, "children": ["x"]},
+            True,
+        ),
+    ],
+    ids=["under 64 KiB of json", "past 64 KiB of json"],
+)
+def test_should_flag_a_widget_reply_past_64_kib_of_json_while_its_text_stays_under_16_kib(
+    reply, exceeds
+):
     server = load_server_module()
-    short_text = {"type": "text", "children": ["x" * 8]}
-    padded_props = {"type": "text", "props": {"color": "h" * MAX_TREE_BYTES}, "children": ["x"]}
 
-    assert not server.exceeds_ui_caps(short_text)
-    assert server.exceeds_ui_caps(padded_props)
+    assert bool(server.exceeds_ui_caps(reply)) is exceeds
 
 
 def test_should_show_a_warning_for_a_slow_widget_within_the_deadline_while_the_others_render():
