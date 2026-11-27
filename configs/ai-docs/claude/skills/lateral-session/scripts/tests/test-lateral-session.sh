@@ -287,6 +287,81 @@ test_refuses_before_window_when_handoff_file_missing() {
     "$([ -e "$HANDOFF_DEST" ] && echo present || echo absent)"
 }
 
+# assert_refused <label> <window-count-before> <stderr>
+# <exit-code> - checks the refusal contract: exit 2, the
+# `lateral-session: refused` prefix and no new window.
+assert_refused() {
+  check "exit code for $1" "2" "$4"
+  check "stderr prefix for $1" \
+    "lateral-session: refused" "${3:0:24}"
+  check "no window opened for $1" "$2" "$(windows)"
+}
+
+# should exit 2 and open no window when the target tool is
+# unknown
+test_refuses_unknown_target_tool() {
+  local before err rc
+  before=$(windows)
+  err=$(TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+    bash "$SCRIPT" --tool gemini "$REPO_DIR" "$PROMPT_FILE" \
+    2>&1 >/dev/null)
+  rc=$?
+  assert_refused "unknown tool" "$before" "$err" "$rc"
+}
+
+# should exit 2 and open no window when --handoff-dest is
+# given with a missing tasklist file
+test_refuses_when_handoff_tasklist_missing() {
+  local before err rc
+  make_handoff_sources
+  before=$(windows)
+  err=$(TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+    bash "$SCRIPT" --handoff-dest "$WORK/dest-a" \
+      --tasklist "$WORK/src/gone-tasklist.md" \
+      --notes "$WORK/src/notes.md" \
+      --scratchpad "$WORK/src/scratchpad" \
+      "$REPO_DIR" "$PROMPT_FILE" 2>&1 >/dev/null)
+  rc=$?
+  assert_refused "missing tasklist" "$before" "$err" "$rc"
+}
+
+# should exit 2 and open no window when --handoff-dest is
+# given with a missing scratchpad dir
+test_refuses_when_handoff_scratchpad_missing() {
+  local before err rc
+  make_handoff_sources
+  before=$(windows)
+  err=$(TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+    bash "$SCRIPT" --handoff-dest "$WORK/dest-b" \
+      --tasklist "$WORK/src/tasklist.md" \
+      --notes "$WORK/src/notes.md" \
+      --scratchpad "$WORK/src/gone-scratchpad" \
+      "$REPO_DIR" "$PROMPT_FILE" 2>&1 >/dev/null)
+  rc=$?
+  assert_refused "missing scratchpad" "$before" "$err" "$rc"
+}
+
+# should exit 2 and open no window when the hand-off copy
+# fails because the destination sits under a regular file
+test_refuses_when_handoff_copy_fails() {
+  local before err rc
+  make_handoff_sources
+  printf 'not a dir' > "$WORK/blocker"
+  before=$(windows)
+  err=$(TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+    bash "$SCRIPT" --handoff-dest "$WORK/blocker/session" \
+      --tasklist "$WORK/src/tasklist.md" \
+      --notes "$WORK/src/notes.md" \
+      --scratchpad "$WORK/src/scratchpad" \
+      "$REPO_DIR" "$PROMPT_FILE" 2>&1 >/dev/null)
+  rc=$?
+
+  # mkdir's own error precedes the refusal line, so match
+  # the refusal line itself.
+  err=$(printf '%s\n' "$err" | grep -m1 '^lateral-session: refused')
+  assert_refused "failed copy" "$before" "$err" "$rc"
+}
+
 # should exit 2 with a `lateral-session: refused` stderr prefix
 # within 3 seconds when a value flag is the last argument,
 # instead of looping on it forever
@@ -315,6 +390,10 @@ test_refuses_value_flag_without_value() {
 
 test_refuses_when_tmux_unset
 test_refuses_value_flag_without_value
+test_refuses_unknown_target_tool
+test_refuses_when_handoff_tasklist_missing
+test_refuses_when_handoff_scratchpad_missing
+test_refuses_when_handoff_copy_fails
 test_refuses_when_repo_dir_missing
 test_opens_window_running_claude_with_double_dash_and_prompt
 test_delivers_hostile_30000_byte_prompt_from_awkward_path
