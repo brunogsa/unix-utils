@@ -69,7 +69,10 @@ The user names the tool the new session runs: "in Codex" or "in Claude", or "in 
 
 Add these flags when the user hands the current task to the other tool, so the new session starts with the open tasks, `notes.md` and scratchpad files.
 
-- `--handoff-dest <dir>`: the receiving session's folder. For Codex that is `/tmp/agent-cli/codex/<cwd-slug>/<sessionId>/`.
+- `--handoff-dest <dir>`: a hand-off folder I create, for example `<my scratchpad>/handoff/`.
+  - The sender cannot know the receiving session's own id, so never aim at `/tmp/agent-cli/codex/<cwd-slug>/<sessionId>/`: Codex picks that id at start and would never read the copy.
+
+  - The prompt's first line tells the new session to adopt it: "Read `<dir>/tasklist.md` as your tasklist and `<dir>/scratchpad/notes.md` as your notes before anything else."
 
 - `--tasklist <file>`: the tasklist to copy, landing as `<dir>/tasklist.md`.
 
@@ -77,7 +80,7 @@ Add these flags when the user hands the current task to the other tool, so the n
 
 - `--scratchpad <dir>`: my scratchpad, copied into `<dir>/scratchpad/`.
 
-The copy finishes before the window opens, so the receiving tool finds the files at start.
+The copy finishes before the window opens, so the files are in the hand-off folder when the new session starts.
 
 A missing tasklist, notes file or scratchpad refuses the launch before the window opens, so a hand-off never starts without its open tasks.
 
