@@ -205,7 +205,7 @@ def test_real_tree_check_passes_or_skips_when_the_generated_folder_is_absent():
     if not REAL_RENDERED.is_dir():
         pytest.skip(
             f"{REAL_RENDERED} does not exist yet; "
-            "gate 11's install builds it first"
+            "./install.sh renders it, or run scripts/render-codex-agents.py"
         )
 
     result = run_script("--check")
