@@ -47,7 +47,23 @@ local function row_item(row, labels)
   return item
 end
 
+-- Cells pair with header labels by position, so a merged cell
+-- would shift every later cell under the wrong header.
+local function refuse_merged_cells(rows)
+  for _, row in ipairs(rows) do
+    for _, cell in ipairs(row.cells) do
+      if cell.row_span > 1 or cell.col_span > 1 then
+        error('tablebullets.lua: a table has merged cells; '
+          .. 'split them, since each cell becomes one labelled '
+          .. 'bullet')
+      end
+    end
+  end
+end
+
 function Table(t)
+  refuse_merged_cells(t.head.rows)
+  for _, body in ipairs(t.bodies) do refuse_merged_cells(body.body) end
   local labels = header_labels(t)
   local items = {}
   for _, body in ipairs(t.bodies) do

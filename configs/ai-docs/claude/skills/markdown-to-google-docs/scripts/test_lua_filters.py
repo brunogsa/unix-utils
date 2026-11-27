@@ -119,6 +119,23 @@ class TableBulletsTest(unittest.TestCase):
             "+--------+-------------------+\n",
             "- UAT-01\n  - Passos: Abrir o pedido.\n\n    Conferir o CNPJ.\n")
 
+    def test_fails_the_build_on_a_table_with_a_merged_cell(self):
+        merged = (
+            "+-----+-----+-----+\n"
+            "| A   | B   | C   |\n"
+            "+=====+=====+=====+\n"
+            "| a1  | b1  | c1  |\n"
+            "+-----+-----+-----+\n"
+            "| a2  | b2  | c2  |\n"
+            "+     +-----+-----+\n"
+            "|     | b3  | c3  |\n"
+            "+-----+-----+-----+\n")
+
+        with self.assertRaises(subprocess.CalledProcessError) as raised:
+            native(merged, TABLE_BULLETS)
+
+        self.assertIn("merged cells", raised.exception.stderr)
+
     def test_puts_the_label_on_its_own_line_when_a_cell_starts_with_a_list(self):
         output = native(
             "+-----+--------+\n"
