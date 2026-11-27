@@ -76,7 +76,7 @@ class EslintUnavailable(Exception):
 
 
 class NewCasts(NamedTuple):
-    count: int
+    added: int
     lines: tuple
     text_scan_reason: str | None
 
@@ -256,14 +256,14 @@ def check_tool_call(tool_name, tool_input, cwd):
 
 
 def build_reason(found):
-    noun = "cast" if found.count == 1 else "casts"
+    noun = "cast" if found.added == 1 else "casts"
     where = (
         f" at line {', line '.join(str(line) for line in found.lines)}" if found.lines else "")
     scan_note = (
         f" Counted by a text scan, because {found.text_scan_reason}."
         if found.text_scan_reason else "")
     return (
-        f"Found {found.count} new type {noun}{where} (`x as T`, `x as unknown as T` or `<T>x`)."
+        f"Found {found.added} new type {noun}{where} (`x as T`, `x as unknown as T` or `<T>x`)."
         f"{scan_note} A cast stops the compiler from checking the value's shape. "
         "Type the value instead: narrow it with a type guard, parse or validate it at the "
         "boundary (for example with zod), annotate it at its source, use a generic, or check "
