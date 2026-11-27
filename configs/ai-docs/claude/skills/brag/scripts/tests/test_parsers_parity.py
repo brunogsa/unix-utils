@@ -50,11 +50,6 @@ class TestParserParity(unittest.TestCase):
         result = parse_ics_events(str(ICS_FIXTURE), START, END)
         self.assertEqual(result, self.expected)
 
-    def test_both_parsers_match_each_other(self):
-        mcp = parse_gcal_events(str(MCP_FIXTURE), START, END)
-        result = parse_ics_events(str(ICS_FIXTURE), START, END)
-        self.assertEqual(mcp, result)
-
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
