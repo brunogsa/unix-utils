@@ -289,8 +289,15 @@ def test_adds_no_gap_comment_to_an_agent_with_no_tool_limit(tmp_path):
     [
         "---\nname: broken-agent\ndescription: Never closes\nBody text.\n",
         "---\nname: broken-agent\ndescription: Has a stray line\nmodel sonnet\n---\nBody.\n",
+        "---\nname: broken-agent\ndescription: Unknown tier\nmodel: mythos\n---\nBody.\n",
+        "---\nname: broken-agent\nmodel: sonnet\n---\nBody.\n",
     ],
-    ids=["unterminated-frontmatter-block", "line-with-no-key-and-colon"],
+    ids=[
+        "unterminated-frontmatter-block",
+        "line-with-no-key-and-colon",
+        "model-with-no-codex-tier",
+        "frontmatter-with-no-description",
+    ],
 )
 def test_exits_non_zero_naming_the_agent_whose_frontmatter_cannot_be_read(
     tmp_path, broken_text
