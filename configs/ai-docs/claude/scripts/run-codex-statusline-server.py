@@ -107,6 +107,9 @@ def read_advisor_model(state):
 # the tier lookup is Claude-only. Duration, subagent-cost,
 # spend-limit and extra-usage-used get none either: Codex's
 # state has no field for them.
+#
+# The remaining widgets have no reader yet, though Codex's
+# state carries their values.
 WIDGET_READERS = {
     "weekly": read_weekly_usage,
     "5h": read_five_hour_usage,
