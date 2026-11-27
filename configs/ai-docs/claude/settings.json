@@ -225,6 +225,10 @@
         "hooks": [
           {
             "type": "command",
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/type-cast-guard.py"
             "command": "python3 ~/.claude/hooks/subagent-notes-guard.py"
           }
         ]
