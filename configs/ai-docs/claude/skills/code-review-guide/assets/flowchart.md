@@ -18,8 +18,8 @@ Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comm
 Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
 
 ```python
-# 1 · Entry: /code-review-guide [<pr>] [--metrics <path>]
-def code_review_guide(pr=None, metrics=None):
+# 1 · Entry: /code-review-guide [<pr>] [--metrics <path>] [--intent-dir <dir>] [--risk-tier-file <path>]
+def code_review_guide(pr=None, metrics=None, intent_dir=None, risk_tier_file=None):
     # 2 · Seed one tasklist [Reminder] per step; scaffolding, never a go-ahead.
     tasklist_add("[Reminder] Step 1: resolve the snapshot")                 # 2a
     tasklist_add("[Reminder] Step 2: stack context")                        # 2b
@@ -75,6 +75,10 @@ def code_review_guide(pr=None, metrics=None):
     #       intent-manifest.json (PR, its tickets, each parent) and run
     #       fetch-issue-context.py --intent-dir work_dir/intent. Exit 3 stops.
     intent_dir = intent_dir or fetch_intent(snap, parents)
+
+    # 12d · Risk tier: risk-tier-file.py check on risk_tier_file with the
+    #       head SHA and the stored concern; re-rate only when check fails.
+    tier = read_risk_tier(risk_tier_file, snap)
 
     # 13 · Step 3 - general-purpose, serial, wait for completion, opus high.
     #      Reads rules, template and example; given the clone, merge base,
@@ -145,7 +149,7 @@ def code_review_guide(pr=None, metrics=None):
 
 ```mermaid
 flowchart TD
-  n1(["1. /code-review-guide [pr] [--metrics path]"]):::start
+  n1(["1. /code-review-guide [pr] [--metrics path] [--intent-dir dir] [--risk-tier-file path]"]):::start
 
   subgraph n2["2. Seed one tasklist Reminder per step - scaffolding, never a go-ahead"]
     n2a["2a. [Reminder] Step 1: resolve the snapshot"]:::state
@@ -172,6 +176,7 @@ flowchart TD
   n12a["12a. stack.md: ordered PR list, this PR marked"]:::state
   n12b["12b. Not stacked - no stack block"]
   n12c["12c. Business-goal sources: the --intent-dir given, else intent-manifest.json<br/>and fetch-issue-context.py --intent-dir work_dir/intent (exit 3 stops)"]:::state
+  n12d["12d. Risk tier: risk-tier-file.py check on the --risk-tier-file with the head SHA and stored concern,<br/>re-rate only when check fails"]:::state
 
   n13[["13. Step 3 · Dispatch: Write review guide<br/>general-purpose · serial · wait for completion · opus high<br/>given the clone, merge base, diff.patch, the intent dir and a scratch dir<br/>reads rules, template, example - writes guide.md with EST1/EST2<br/>returns the business-goal source used, or none, and whether uncertain"]]:::dispatch
 
@@ -212,7 +217,7 @@ flowchart TD
   n11 -->|"yes"| n12
   n12 -->|"yes"| n12a --> n12c
   n12 -->|"no"| n12b --> n12c
-  n12c --> n13
+  n12c --> n12d --> n13
   n13 --> n14 --> n15
   n15 -->|"0"| n16
   n15 -->|"1"| n15b
