@@ -18,7 +18,6 @@
 #   input fails open
 
 import importlib.util
-import io
 import json
 import os
 import re
@@ -319,7 +318,7 @@ def main():
         if not isinstance(payload, dict):
             return
         adapter = load_vendor_adapter()
-        call = adapter.read_hook_call(io.StringIO(raw))
+        call = adapter.hook_call_of(payload)
         try:
             verdict = first_verdict(call.edit_calls(), payload.get("cwd"))
         except adapter.UnknownPatchMarker as unknown_marker:
