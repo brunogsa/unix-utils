@@ -415,6 +415,27 @@ class TestRenameRollsBackWhenInstallExitsZeroButLeavesDanglingLinks:
         assert result.returncode == 0, result.stderr
 
 
+LEFTOVER_INSTALL = f"""#!/bin/sh
+mkdir -p "$HOME/.claude"
+ln -sfn "$PWD/configs/ai-docs/agents-cli/AGENTS.md" "$HOME/.claude/CLAUDE.md"
+echo "{OLD_FOLDER}" > late-note.txt
+git add late-note.txt
+"""
+
+LEAD_AFTER_THE_MOVE = "The folder was moved and installed, but"
+
+
+class TestRenameExitMessagesSayTheFolderWasAlreadyMoved:
+    def test_should_say_the_folder_was_moved_and_installed_when_tracked_files_still_name_the_old_folder(self, tmp_path):
+        repo = _make_repo(tmp_path)
+
+        result, _ = _run(repo, tmp_path, install_text=LEFTOVER_INSTALL)
+
+        assert result.returncode == 1
+        assert LEAD_AFTER_THE_MOVE in result.stderr
+        assert "late-note.txt" in result.stderr
+
+
 INSTALL_SH_LINK = re.compile(
     r"^ln .*configs/ai-docs/[^/ ]+/(?:CLAUDE|AGENTS)\.md (\S+)$", re.MULTILINE
 )
