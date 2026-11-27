@@ -41,7 +41,7 @@ def _trim(concern):
     return (concern or "").strip()
 
 
-def _render(tier, sha, concern, reasons):
+def _render(*, tier, sha, concern, reasons):
     lines = [
         f"tier: {tier}",
         f"sha: {sha}",
@@ -55,7 +55,9 @@ def _render(tier, sha, concern, reasons):
 
 
 def _run_write(args):
-    text = _render(args.tier, args.sha, args.concern, args.reason)
+    text = _render(
+        tier=args.tier, sha=args.sha, concern=args.concern, reasons=args.reason
+    )
     target = Path(args.file)
     write_text_atomically(target, text, f".{target.name}.")
     return 0
