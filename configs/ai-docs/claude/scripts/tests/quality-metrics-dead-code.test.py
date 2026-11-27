@@ -6,11 +6,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from quality_metrics_support import SCRIPTS_DIR
+from quality_metrics_support import SCRIPTS_DIR, make_repo
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+import pytest
+
+from quality_metrics import dead_code
 from quality_metrics.dead_code import dead_code_records
+from quality_metrics.static_run import StaticRun, type_check_target
+from quality_metrics.tools import ToolError
 from quality_metrics.touched import Target
 
 GO_MODULE = "module example\n\ngo 1.21\n"
@@ -169,3 +174,40 @@ def test_deadcode_without_a_main_package_flags_every_changed_go_file(tmp_path):
         assert record["limit"] == 0
         assert record["pessimistic"] is True
         assert record["tool"] == "deadcode"
+
+
+CRASHING_KNIP_STUB = "#!/bin/sh\necho 'Error: Cannot find module knip/dist/cli.js' >&2\nexit 2\n"
+
+
+class TestOneToolFailingInAMixedChange:
+    """A change touching Python and JS files runs vulture and
+    knip in one measuring run."""
+
+    @pytest.fixture
+    def run_with_crashing_knip(self, tmp_path, monkeypatch):
+        repo = make_repo(tmp_path, {
+            "cart.py": "def unused_cart_total():\n    return 1\n",
+            "web/package.json": '{"name": "checkout-web", "version": "1.0.0"}\n',
+            "web/checkout.js": "module.exports = { checkout: 1 };\n",
+        })
+        bin_dir = tmp_path / "node_bin"
+        bin_dir.mkdir()
+        (bin_dir / "knip").write_text(CRASHING_KNIP_STUB)
+        (bin_dir / "knip").chmod(0o755)
+        monkeypatch.setattr(dead_code, "NODE_TOOLS_BIN", bin_dir)
+        static_run = StaticRun(repo, "HEAD", None, {"cart.py": "python", "web/checkout.js": "js"})
+        yield repo, static_run
+        static_run.close()
+
+    def test_keeps_the_vulture_findings_of_a_python_file_when_knip_crashes(self, run_with_crashing_knip):
+        repo, static_run = run_with_crashing_knip
+
+        records = static_run.dead_code_records_for(type_check_target(repo / "cart.py", "python"))
+
+        assert [(record["name"], record["tool"]) for record in records] == [("unused_cart_total", "vulture")]
+
+    def test_fails_a_js_file_with_the_knip_error_when_knip_crashes(self, run_with_crashing_knip):
+        repo, static_run = run_with_crashing_knip
+
+        with pytest.raises(ToolError, match="knip"):
+            static_run.dead_code_records_for(type_check_target(repo / "web/checkout.js", "js"))

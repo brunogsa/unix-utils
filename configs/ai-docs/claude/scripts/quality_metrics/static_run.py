@@ -18,7 +18,11 @@ from quality_metrics.touched import Target, WHOLE_FILE
 # pyright and tsc read these; the base ref's text wins.
 CONFIG_NAMES = ("pyrightconfig.json", "pyproject.toml", "tsconfig*.json")
 TYPE_CHECKED_LANGUAGES = ("python", "ts", "go")
-DEAD_CODE_LANGUAGES = ("python", "js", "ts", "go")
+
+# Each dead_code tool runs, and fails, on its own: a knip crash
+# must not cost the Python files their vulture records. js and
+# ts share one knip run per package.
+DEAD_CODE_TOOLS = {"python": "vulture", "js": "knip", "ts": "knip", "go": "deadcode"}
 VENV_DIRECTORY = ".venv"
 
 
@@ -36,7 +40,7 @@ class StaticRun:
         self.changed_files = changed_files
         self._stack = ExitStack()
         self._type_outcome = None
-        self._dead_code_outcome = None
+        self._dead_code_outcomes = {}
         self._checked_tree = None
 
     def close(self):
@@ -51,29 +55,34 @@ class StaticRun:
         return [] if record is None else [{**record, "file": str(target.path)}]
 
     def dead_code_records_for(self, target):
-        """The `dead_code` records of `target`'s file."""
-        outcome = self._dead_code()
+        """The `dead_code` records of `target`'s file; raises
+        only the ToolError of the tool reading its language."""
+        tool = DEAD_CODE_TOOLS.get(target.language)
+        if tool is None:
+            return []
+        outcome = self._dead_code(tool)
         if isinstance(outcome, ToolError):
             raise outcome
         name = repo_relative(self.repo_dir, target.repo_path)
         return [{**record, "file": str(target.path)} for record in outcome.get(name, [])]
 
-    def _dead_code(self):
-        """Records by repo path, or the ToolError the tools
-        raised, kept so every file reads the same failure."""
-        if self._dead_code_outcome is None:
+    def _dead_code(self, tool):
+        """`tool`'s records by repo path, or the ToolError it
+        raised, kept so every file it reads gets the same
+        failure."""
+        if tool not in self._dead_code_outcomes:
             try:
-                self._dead_code_outcome = self._find_dead_code()
+                self._dead_code_outcomes[tool] = self._find_dead_code(tool)
             except ToolError as error:
-                self._dead_code_outcome = error
-        return self._dead_code_outcome
+                self._dead_code_outcomes[tool] = error
+        return self._dead_code_outcomes[tool]
 
-    def _find_dead_code(self):
+    def _find_dead_code(self, tool):
         tree = self._tree()
         targets = [
             type_check_target(tree / name, language)
             for name, language in self.changed_files.items()
-            if language in DEAD_CODE_LANGUAGES and (tree / name).is_file()
+            if DEAD_CODE_TOOLS.get(language) == tool and (tree / name).is_file()
         ]
         records_by_name = {}
         for record in dead_code.dead_code_records(tree, targets):
