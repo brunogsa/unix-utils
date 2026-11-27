@@ -32,26 +32,26 @@ flowchart LR
 Integrator["<b>Conector de Integração</b><br/>fachada de estrangulamento entre Plataforma 1.0 e 2.0;<br/>camada anti-corrupção;<br/>encolhe conforme 1.0 desidrata.<br/><br/><b>Responsabilidades:</b><br/>- Publica upserts de Acordos e Produtos (ERPs 1.0 e Cadastro Mestre → Sistema de Pedidos, Configurador, Portal B2B)<br/>- Sincroniza Clientes (CRM → ERPs 1.0, filtrando por marca contratada)<br/>- Roteamento de Pedidos de Lojas 1.0 e Portal B2C 2.0 → Sistema de Pedidos (B2B push, B2C push, B2B polling de plataformas de pedidos)<br/>- Faturamento de Pedidos/Remessas/Devoluções de Lojas 2.0 em ERPs 1.0 (Sistema de Pedidos → ERPs 1.0; notifica Documento Fiscal de volta ao Sistema de Pedidos)<br/>- Cancelamentos<br/>- Expõe API de Erros (consumida pelo Painel de Erros e pelo módulo Admin B2B)"]:::system
 
 subgraph MARCAA["Marca A 1.0"]
-erpA["ERP legado A<br/>ERP<br/>(Fonte da Verdade: Contrato)"]
+erpA["ERP legado A<br/>ERP<br/>(Fonte da Verdade: Acordo)"]
 storeA["Loja Online Marca A<br/>Loja B2C"]
 ordersA["Plataforma de Pedidos Marca A<br/>Loja B2B"]
 end
 
 subgraph MARCAB["Marca B 1.0"]
-erpB["ERP legado B<br/>ERP<br/>(Fonte da Verdade: Contrato)"]
+erpB["ERP legado B<br/>ERP<br/>(Fonte da Verdade: Acordo)"]
 ecomB["E-commerce Marca B<br/>Loja B2C (sem cross-sell)"]
 storeB["Loja Online Marca B<br/>Loja B2C (com cross-sell)"]
 ordersB["Plataforma de Pedidos Marca B<br/>Loja B2B"]
 end
 
 subgraph MARCAC["Marca C 1.0"]
-erpC["ERP legado C<br/>ERP<br/>(Fonte da Verdade: Contrato)"]
+erpC["ERP legado C<br/>ERP<br/>(Fonte da Verdade: Acordo)"]
 ecomC["E-commerce Marca C<br/>Loja B2C"]
 b2bC["Loja B2B 1.0"]
 end
 
 subgraph MARCAD["Marca D 1.0"]
-erpD["ERP legado D<br/>ERP Marca D<br/>(Fonte da Verdade: Contrato)"]
+erpD["ERP legado D<br/>ERP Marca D<br/>(Fonte da Verdade: Acordo)"]
 end
 
 subgraph Modern["Plataforma 2.0"]
@@ -89,7 +89,7 @@ Integrator -->|"consulta pedidos B2B e remessas B2C; notifica Documento Fiscal e
 
 %% Marca C 1.0
 Integrator -->|"lê Acordos e Produtos; sincroniza Clientes e Produtos; envia Pedidos"| erpC
-erpC -->|"notifica mudanças em Contrato"| Integrator
+erpC -->|"notifica mudanças em Acordo"| Integrator
 ecomC -->|"envia pedidos B2C"| Integrator
 Integrator -->|"notifica erros de pedido"| ecomC
 Integrator -->|"consulta pedidos B2B e remessas B2C; notifica Documento Fiscal emitido"| b2bC
@@ -100,7 +100,7 @@ Integrator -->|"lê Acordos e Produtos; sincroniza Clientes e Produtos; envia Pe
 %% Plataforma 2.0 - apenas edges que tocam o Conector de Integração
 crm -->|"publica eventos de upsert de Clientes (por marca contratada)"| Integrator
 Integrator -->|"lê Clientes e marcas contratadas por cada Cliente"| crm
-mdm -->|"publica eventos de upsert de Produtos (info geral; preço/desconto/quantidade vêm do Contrato)"| Integrator
+mdm -->|"publica eventos de upsert de Produtos (info geral; preço/desconto/quantidade vêm do Acordo)"| Integrator
 orders -->|"envia Pedidos, Remessas e Devoluções (B2B/B2C) e notificações de Documento Fiscal - para Lojas 2.0 cuja fatura é emitida em ERP 1.0"| Integrator
 Integrator -->|"publica eventos de upsert de Acordos e Produtos; envia Pedidos; notifica Documento Fiscal emitido"| orders
 Integrator -->|"publica eventos de upsert de Acordos e Produtos"| config
