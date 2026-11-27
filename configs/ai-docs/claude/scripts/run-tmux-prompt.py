@@ -6,7 +6,7 @@
 #       [--timeout <s>] [--poll-interval <s>] <prompt>
 #   run-tmux-prompt.py --help
 #
-# stdin: nothing
+# stdin: nothing.
 #
 # stdout: the pane's full history text, once the marker shows
 #         more often than the prompt itself contains it
