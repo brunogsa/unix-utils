@@ -544,6 +544,26 @@ class TestCannotRunAsk:
 
         assert reason == "mutmut could not run on 1 file: boom"
 
+    def test_quotes_the_final_exception_of_a_chained_traceback_printed_after_progress_output(self):
+        message = (
+            "Generating mutants\n"
+            "Traceback (most recent call last):\n"
+            '  File "/tools/mutmut/__main__.py", line 1022, in run\n'
+            "    stats = load_stats()\n"
+            "KeyError: 'mutants'\n"
+            "\n"
+            "During handling of the above exception, another exception occurred:\n"
+            "\n"
+            "Traceback (most recent call last):\n"
+            '  File "/tools/mutmut/__main__.py", line 1030, in run\n'
+            "    raise FileNotFoundError(path)\n"
+            "FileNotFoundError: mutants/src/cart.py\n"
+        )
+
+        reason = cannot_run_ask("mutmut", ["src/cart.py"], message)["reason"]
+
+        assert reason == "mutmut could not run on 1 file: FileNotFoundError: mutants/src/cart.py"
+
     def test_names_the_file_count_but_no_file_path_when_many_files_cannot_run(self):
         paths = [f"configs/ai-docs/claude/hooks/check-hook-{index:02d}.py" for index in range(1, 62)]
 

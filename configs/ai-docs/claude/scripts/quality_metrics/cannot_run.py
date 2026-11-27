@@ -27,16 +27,34 @@ def cannot_run_record(path, ranges, status):
 
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 ERROR_LOG_LEVEL = re.compile(r"\bERROR\b")
+TRACEBACK_HEADER = "Traceback (most recent call last):"
 
 
 def _quoted_line(message):
-    """The line of `message` that names the error: the first
-    Stryker ERROR-level log line, else the first non-empty line,
-    with ANSI colour codes removed."""
-    lines = [ANSI_ESCAPE.sub("", line).strip() for line in message.splitlines()]
-    lines = [line for line in lines if line]
-    error_lines = [line for line in lines if ERROR_LOG_LEVEL.search(line)]
-    return (error_lines or lines or ["no output"])[0]
+    """The line of `message` that names the error, with ANSI
+    colour codes removed.
+
+    - The first Stryker ERROR-level log line, when one exists.
+    - Else a Python traceback's final exception line.
+    - Else the first non-empty line.
+    """
+    lines = [ANSI_ESCAPE.sub("", line).rstrip() for line in message.splitlines()]
+    lines = [line for line in lines if line.strip()]
+    error_lines = [line.strip() for line in lines if ERROR_LOG_LEVEL.search(line)]
+    if error_lines:
+        return error_lines[0]
+    if TRACEBACK_HEADER in lines:
+        return _final_exception_line(lines)
+    return (lines or ["no output"])[0].strip()
+
+
+def _final_exception_line(lines):
+    """The last unindented line after the last traceback
+    header: frames are indented, the exception line is not."""
+    last_header = len(lines) - 1 - lines[::-1].index(TRACEBACK_HEADER)
+    after_header = lines[last_header:]
+    unindented = [line for line in after_header if not line[0].isspace()]
+    return unindented[-1]
 
 
 def cannot_run_ask(tool, paths, error):
