@@ -77,7 +77,7 @@ def back_up(path: Path) -> Path:
 
 
 def ensure_link(*, link: Path, target: Path) -> None:
-    if link.is_symlink() and link.readlink() == target:
+    if is_linked(link=link, target=target):
         return
     link.parent.mkdir(parents=True, exist_ok=True)
     if link.is_symlink():
