@@ -143,6 +143,8 @@ When each leg returns, confirm its file exists and is non-empty: `refactor` and 
 
 With no leg file, skip this step; otherwise follow [`references/merge-and-verify-verdict.md`](references/merge-and-verify-verdict.md): merge, assemble, verify, then settle the scout tasks on Pass.
 
+On Pass, [`references/item-lifecycle.md`](references/item-lifecycle.md) then drains the run's Scout, Side and Harness TaskList items into findings or `SKIPPED (<reason>)` lines; read it for the lock, offload and delete rules.
+
 ### 4.2. Judge each finding Fix or Skip - auto-solve only
 
 Runs on auto-solve when §4.1 passed. Report-only and §4.1's fallback skip it.
