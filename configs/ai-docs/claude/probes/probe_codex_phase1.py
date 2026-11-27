@@ -101,13 +101,22 @@ def instructions_source():
     pytest.fail(f"no AGENTS.md or CLAUDE.md in {HARNESS_DIR}")
 
 
+def skill_name(skill_text, fallback):
+    """The name: line of a SKILL.md, else the fallback."""
+    match = re.search(r"^name:\s*(\S+)", skill_text, re.MULTILINE)
+    return match.group(1) if match else fallback
+
+
+def last_h3_heading(text):
+    headings = [line[4:].strip() for line in text.splitlines()
+                if line.startswith("### ")]
+    return headings[-1]
+
+
 def harness_skill_names():
-    names = []
-    for skill_file in sorted((HARNESS_DIR / "skills").glob("*/SKILL.md")):
-        match = re.search(r"^name:\s*(\S+)", skill_file.read_text(),
-                          re.MULTILINE)
-        names.append(match.group(1) if match else skill_file.parent.name)
-    return names
+    return [skill_name(skill_file.read_text(), skill_file.parent.name)
+            for skill_file in sorted(
+                (HARNESS_DIR / "skills").glob("*/SKILL.md"))]
 
 
 # Global instructions load, whole.
@@ -125,10 +134,7 @@ def test_should_quote_the_last_section_of_the_global_instructions():
     require_codex()
     require_tmux()
     require_user_install()
-    headings = [line[4:].strip() for line in
-                instructions_source().read_text().splitlines()
-                if line.startswith("### ")]
-    last_heading = headings[-1]
+    last_heading = last_h3_heading(instructions_source().read_text())
     with codex_session() as (pane, _):
         reply = ask(pane, "Quote the title of the last '###' section "
                     "of your global instructions, exactly.")
@@ -560,13 +566,11 @@ def get_before_change_snapshot():
     for skill_dir in skill_dirs:
         skill_file = git(root, "show", f"{BEFORE_CHANGE_REF}:"
                          f"{SKILLS_PATH}/{skill_dir}/SKILL.md")
-        match = re.search(r"^name:\s*(\S+)", skill_file, re.MULTILINE)
-        names.append(match.group(1) if match else skill_dir)
+        names.append(skill_name(skill_file, skill_dir))
     instructions = git(root, "show",
                        f"{BEFORE_CHANGE_REF}:{INSTRUCTIONS_PATH}")
-    headings = [line[4:].strip() for line in instructions.splitlines()
-                if line.startswith("### ")]
-    return {"skills": names, "last_heading": headings[-1]}
+    return {"skills": names,
+            "last_heading": last_h3_heading(instructions)}
 
 
 @pytest.mark.skipif(shutil.which("claude") is None,
