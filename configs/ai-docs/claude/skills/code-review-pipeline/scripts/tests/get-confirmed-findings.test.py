@@ -322,3 +322,18 @@ def test_should_drop_the_finding_whatever_its_confidence_when_the_confirmation_r
     assert len(dropped_lines) == 1
     assert "dropped by the confirmation" in dropped_lines[0]
 
+
+def test_should_drop_it_never_rounding_the_confidence_up_to_0_80_if_the_confirmation_pass_rates_a_finding_at_0_795(tmp_path):
+    borderline = _finding("Retry reuses the cached record", 0.795, line=9,
+                          content="cache.get(id);", severity="Recommended")
+
+    result = _result(_run(tmp_path, [[borderline]], verdict_text="## Findings\n"))
+
+    assert result["findings"] == []
+    assert [d["stage"] for d in result["dropped"]] == ["confirmation"]
+    written = (tmp_path / "verdict.md").read_text()
+    dropped_lines = [line for line in written.split("## Dropped")[1].splitlines()
+                     if "Retry reuses the cached record" in line]
+    assert len(dropped_lines) == 1
+    assert "dropped by the confirmation" in dropped_lines[0]
+    assert "0.795" in dropped_lines[0]

@@ -25,6 +25,8 @@
 #   "verdict": "drop" when the confirmation drops it at any
 #   confidence.
 #
+# A drop by the confirmation names the confidence it rated.
+#
 # Findings from different legs with the same title and first
 # site merge into one, at the higher confidence.
 #
@@ -65,9 +67,12 @@ def hash_cited_line(content):
 def build_dropped_entry(*, finding, stage):
     site = finding["sites"][0]
     line_hash = hash_cited_line(site["content"])
+    stage_label = stage
+    if stage == STAGE_CONFIRMATION:
+        stage_label = f"{stage} at {finding['confidence']}"
     text = (
         f"- {finding['title']} - {site['path']}:{site['line']}"
-        f" - dropped by the {stage} - line {line_hash}"
+        f" - dropped by the {stage_label} - line {line_hash}"
     )
     return {
         "title": finding["title"],
