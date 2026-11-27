@@ -36,6 +36,7 @@ printf '%s' "\${1-}" > "$OUT_DIR/codex-arg1"
 [ -f "$HANDOFF_DEST/tasklist.md" ] &&
   cp "$HANDOFF_DEST/tasklist.md" "$OUT_DIR/codex-tasklist-seen"
 printf '%s' "\${2-}" > "$OUT_DIR/codex-arg2"
+printf '%s' "\${3-}" > "$OUT_DIR/codex-arg3"
 exec cat
 STUB
 chmod +x "$STUB_DIR/codex"
@@ -196,24 +197,27 @@ test_passes_through_tmux_failure() {
   esac
 }
 
-# should open the window running codex, not claude, with `--`
-# then the prompt as its 2 args when the target tool is codex
+# should open the window running codex, not claude, with
+# `--no-daemon`, `--`, then the prompt as its 3 args when the
+# target tool is codex
 test_launches_codex_when_target_tool_is_codex() {
   local rc
   rm -f "$OUT_DIR"/codex-* "$OUT_DIR/arg1" "$OUT_DIR/arg2"
   TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
     bash "$SCRIPT" --tool codex "$REPO_DIR" "$PROMPT_FILE"
   rc=$?
-  wait_for "$OUT_DIR/codex-arg2"
+  wait_for "$OUT_DIR/codex-arg3"
   check "exit code for codex target" "0" "$rc"
   check "codex cwd is the repo dir" "$REPO_DIR" \
     "$(cat "$OUT_DIR/codex-pwd" 2>/dev/null)"
-  check "codex gets exactly 2 args" "2" \
+  check "codex gets exactly 3 args" "3" \
     "$(cat "$OUT_DIR/codex-argc" 2>/dev/null)"
-  check "codex first arg is --" "--" \
+  check "codex first arg is --no-daemon" "--no-daemon" \
     "$(cat "$OUT_DIR/codex-arg1" 2>/dev/null)"
-  check "codex second arg is the prompt" "$(cat "$PROMPT_FILE")" \
+  check "codex second arg is --" "--" \
     "$(cat "$OUT_DIR/codex-arg2" 2>/dev/null)"
+  check "codex third arg is the prompt" "$(cat "$PROMPT_FILE")" \
+    "$(cat "$OUT_DIR/codex-arg3" 2>/dev/null)"
   check "claude did not start" "absent" \
     "$([ -e "$OUT_DIR/arg1" ] && echo present || echo absent)"
 }

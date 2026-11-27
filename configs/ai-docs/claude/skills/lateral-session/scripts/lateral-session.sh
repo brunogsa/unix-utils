@@ -83,6 +83,11 @@ fi
 # `--` keeps a prompt starting with `-` from being parsed as a
 # tool option. The prompt travels by file path in the window
 # environment, so its bytes never pass through tmux quoting.
+
+# Hooks inherit the daemon's env, so a daemon-backed session
+# tints or titles the wrong pane.
+tool_command="$tool"
+[ "$tool" = codex ] && tool_command="codex --no-daemon"
 exec tmux new-window -c "$repo_dir" \
   -e "LATERAL_PROMPT_FILE=$prompt_file" \
-  "$tool -- \"\$(cat \"\$LATERAL_PROMPT_FILE\")\""
+  "$tool_command -- \"\$(cat \"\$LATERAL_PROMPT_FILE\")\""
