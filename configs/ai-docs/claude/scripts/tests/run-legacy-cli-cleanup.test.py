@@ -144,6 +144,27 @@ class LegacyCliCleanupTest(unittest.TestCase):
             npm_calls_after_first,
         )
 
+    def test_exits_one_when_npm_ls_prints_no_json(self):
+        self.fake_npm.write_text(
+            "#!/bin/sh\necho 'npm ERR! not json'\n", encoding="utf-8"
+        )
+        result = self.run_script()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("cannot read npm ls output", result.stderr)
+
+    def test_exits_one_and_prints_npm_stderr_when_the_uninstall_fails(self):
+        self.fake_npm.write_text(
+            FAKE_NPM.replace(
+                "uninstall)\n",
+                "uninstall)\n  echo 'npm ERR! EACCES' >&2\n  exit 1\n",
+            ),
+            encoding="utf-8",
+        )
+        result = self.run_script()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("npm ERR! EACCES", result.stderr)
+        self.assertNotIn("uninstalled npm globals", result.stdout)
+
     def test_exits_zero_on_a_second_run(self):
         self.link(".gemini/skills")
         self.assertEqual(self.run_script().returncode, 0)
