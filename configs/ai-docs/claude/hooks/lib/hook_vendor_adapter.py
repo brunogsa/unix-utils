@@ -8,6 +8,7 @@ differs per tool reads call.vendor or vendor_of().
 import json
 import sys
 from dataclasses import dataclass
+from typing import NoReturn
 
 # Codex response shape, from its PreToolUse hook schemas:
 # https://raw.githubusercontent.com/openai/codex/main/codex-rs/hooks/schema/generated/pre-tool-use.command.output.schema.json
@@ -200,7 +201,7 @@ def vendor_of(payload):
     return VENDOR_CODEX if "turn_id" in payload else VENDOR_CLAUDE
 
 
-def _block_loudly(raw):
+def _block_loudly(raw) -> NoReturn:
     print(
         f"hook stdin is not a JSON object, call blocked: {raw[:200]!r}",
         file=sys.stderr,
