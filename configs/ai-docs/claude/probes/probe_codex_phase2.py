@@ -25,9 +25,9 @@ from pathlib import Path
 
 import pytest
 from codex_probe_helpers import (
-    CODEX_STARTUP_SECONDS, EXEC_TIMEOUT_SECONDS, MISSING_SETUP_CLAUSE,
+    EXEC_TIMEOUT_SECONDS, MISSING_SETUP_CLAUSE,
     PANE_POLL_SECONDS, RUN_TMUX_PROMPT, TUI_ANSWER_TIMEOUT_SECONDS,
-    open_codex_window, probe_with_nonce, read_pane, require_codex,
+    codex_session, probe_with_nonce, read_pane, require_codex,
     require_system_install, require_user_install, run_codex_exec,
     skip_when_setup_is_missing, submit_tui_prompt, wait_for_handoff_text,
     wait_for_pane_text)
@@ -90,28 +90,26 @@ def test_should_run_at_most_16_subagents_at_once_when_17_are_spawned():
         "subagent as soon as a slot frees. When all have finished, "
         f"print the word DONE and the text {nonce} joined by an "
         "underscore, with no spaces.")
-    pane = open_codex_window(run_dir)
     try:
-        time.sleep(CODEX_STARTUP_SECONDS)
-        result = subprocess.run(
-            [sys.executable, str(RUN_TMUX_PROMPT), "--target", pane,
-             "--marker", marker, "--timeout",
-             str(SESSION_TIMEOUT_SECONDS), prompt],
-            capture_output=True, text=True,
-            timeout=SESSION_TIMEOUT_SECONDS + 60)
-        assert result.returncode == 0, (
-            f"no {marker} within {SESSION_TIMEOUT_SECONDS}s:\n"
-            f"{result.stdout[-2000:]}")
-        starts = read_stamps(run_dir, "start")
-        ends = read_stamps(run_dir, "end")
-        assert len(ends) == SPAWNED_SUBAGENTS, (
-            f"{len(ends)} of {SPAWNED_SUBAGENTS} subagents finished")
-        peak = peak_concurrency(starts, ends)
-        assert peak <= MAX_CONCURRENT_SUBAGENTS, (
-            f"peak concurrency {peak} exceeds "
-            f"{MAX_CONCURRENT_SUBAGENTS}")
+        with codex_session(work_dir=run_dir) as (pane, _):
+            result = subprocess.run(
+                [sys.executable, str(RUN_TMUX_PROMPT), "--target", pane,
+                 "--marker", marker, "--timeout",
+                 str(SESSION_TIMEOUT_SECONDS), prompt],
+                capture_output=True, text=True,
+                timeout=SESSION_TIMEOUT_SECONDS + 60)
+            assert result.returncode == 0, (
+                f"no {marker} within {SESSION_TIMEOUT_SECONDS}s:\n"
+                f"{result.stdout[-2000:]}")
+            starts = read_stamps(run_dir, "start")
+            ends = read_stamps(run_dir, "end")
+            assert len(ends) == SPAWNED_SUBAGENTS, (
+                f"{len(ends)} of {SPAWNED_SUBAGENTS} subagents finished")
+            peak = peak_concurrency(starts, ends)
+            assert peak <= MAX_CONCURRENT_SUBAGENTS, (
+                f"peak concurrency {peak} exceeds "
+                f"{MAX_CONCURRENT_SUBAGENTS}")
     finally:
-        subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
         shutil.rmtree(run_dir, ignore_errors=True)
 
 
@@ -332,7 +330,6 @@ def test_should_answer_four_numbered_questions_with_two_picks():
     require_user_install()
     if not os.environ.get("TMUX"):
         pytest.skip("not inside tmux; the probe needs a pane")
-    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-questions-"))
     nonce = uuid.uuid4().hex[:8]
 
     # Neither marker appears verbatim in the prompt, so the
@@ -348,9 +345,7 @@ def test_should_answer_four_numbered_questions_with_two_picks():
         "underscore. Wait for my answers. Then print the "
         "word ANSWERS and the text " + nonce + " joined by an "
         "underscore, then my four answers as 1=x 2=x 3=x,x 4=x.")
-    pane = open_codex_window(work_dir)
-    try:
-        time.sleep(CODEX_STARTUP_SECONDS)
+    with codex_session(prefix="probe-codex-questions-") as (pane, _):
         submit_tui_prompt(pane, prompt)
         if wait_for_pane_text(
                 pane, asked_marker, EXEC_TIMEOUT_SECONDS) is None:
@@ -364,9 +359,6 @@ def test_should_answer_four_numbered_questions_with_two_picks():
         tail = content.split(marker)[-1]
         for answer in ("1=a", "2=b", "3=a,c", "4=b"):
             assert answer in tail, f"{answer} lost:\n{tail[-1000:]}"
-    finally:
-        subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
-        shutil.rmtree(work_dir, ignore_errors=True)
 
 
 # Reworded skill step probe.
@@ -603,11 +595,9 @@ def test_should_render_and_refresh_the_providers_weekly_usage_item():
     require_codex()
     if not os.environ.get("TMUX"):
         pytest.skip("not inside tmux; the probe needs a pane")
-    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-statusline-"))
     marker = f"TURN_{uuid.uuid4().hex[:8]}"
-    pane = open_codex_window(work_dir, STATUSLINE_OVERRIDES)
-    try:
-        time.sleep(CODEX_STARTUP_SECONDS)
+    with codex_session(*STATUSLINE_OVERRIDES,
+                       prefix="probe-codex-statusline-") as (pane, _):
         before = wait_for_weekly_item(pane, FOOTER_TIMEOUT_SECONDS)
         assert before is not None, (
             "no `weekly: <N>%` item in the footer within "
@@ -627,6 +617,3 @@ def test_should_render_and_refresh_the_providers_weekly_usage_item():
             "after one more turn, and no widget of "
             "run-codex-statusline-server.py changes per render, so "
             "an unchanged value cannot be told from no refresh")
-    finally:
-        subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
-        shutil.rmtree(work_dir, ignore_errors=True)

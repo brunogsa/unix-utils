@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 from codex_probe_helpers import (
     CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS,
-    TUI_ANSWER_TIMEOUT_SECONDS, open_codex_window, probe_with_nonce,
+    TUI_ANSWER_TIMEOUT_SECONDS, codex_session, probe_with_nonce,
     read_pane, require_codex, require_system_install,
     require_user_install, run_codex_exec,
     skip_when_setup_is_missing, submit_tui_prompt,
@@ -197,22 +197,19 @@ def test_should_warn_that_hooks_are_blocked_when_hooks_are_off():
     require_codex()
     require_tmux()
     require_user_install()
-    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-nohooks-"))
     markers_before = list_session_markers()
-    pane = open_codex_window(work_dir, ("--disable", "hooks"))
     try:
-        time.sleep(CODEX_STARTUP_SECONDS)
-        content = answer_one_tui_turn(pane).lower()
-        new_markers = list_session_markers() - markers_before
-        assert not new_markers, (
-            f"hooks ran with hooks off: new markers {new_markers}")
-        assert "hooks" in content and "blocked" in content, (
-            "no hooks-blocked warning:\n"
-            f"{read_pane(pane)[-2000:]}")
+        with codex_session("--disable", "hooks",
+                           prefix="probe-codex-nohooks-") as (pane, _):
+            content = answer_one_tui_turn(pane).lower()
+            new_markers = list_session_markers() - markers_before
+            assert not new_markers, (
+                f"hooks ran with hooks off: new markers {new_markers}")
+            assert "hooks" in content and "blocked" in content, (
+                "no hooks-blocked warning:\n"
+                f"{read_pane(pane)[-2000:]}")
     finally:
-        subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
         remove_new_session_markers(markers_before)
-        shutil.rmtree(work_dir, ignore_errors=True)
 
 
 def test_should_write_the_marker_and_retitle_the_window_on_start():
@@ -228,22 +225,21 @@ def test_should_write_the_marker_and_retitle_the_window_on_start():
     require_codex()
     require_tmux()
     require_system_install()
-    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-hooks-"))
     markers_before = list_session_markers()
-    pane = open_codex_window(work_dir)
     try:
-        name_before = read_window_name(pane)
-        time.sleep(CODEX_STARTUP_SECONDS)
-        answer_one_tui_turn(pane)
-        new_markers = list_session_markers() - markers_before
-        assert new_markers, (
-            f"no new marker in {SESSION_MARKER_DIR} after start")
-        name_after = wait_for_window_name_change(
-            pane, name_before, TITLE_CHANGE_TIMEOUT_SECONDS)
-        assert name_after is not None, (
-            f"window name stayed {name_before!r} for "
-            f"{TITLE_CHANGE_TIMEOUT_SECONDS}s after the first turn")
+        # The window name is read before the startup wait.
+        with codex_session(startup_seconds=0,
+                           prefix="probe-codex-hooks-") as (pane, _):
+            name_before = read_window_name(pane)
+            time.sleep(CODEX_STARTUP_SECONDS)
+            answer_one_tui_turn(pane)
+            new_markers = list_session_markers() - markers_before
+            assert new_markers, (
+                f"no new marker in {SESSION_MARKER_DIR} after start")
+            name_after = wait_for_window_name_change(
+                pane, name_before, TITLE_CHANGE_TIMEOUT_SECONDS)
+            assert name_after is not None, (
+                f"window name stayed {name_before!r} for "
+                f"{TITLE_CHANGE_TIMEOUT_SECONDS}s after the first turn")
     finally:
-        subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
         remove_new_session_markers(markers_before)
-        shutil.rmtree(work_dir, ignore_errors=True)

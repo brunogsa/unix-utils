@@ -42,12 +42,11 @@ import subprocess
 import tempfile
 import time
 import uuid
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from codex_probe_helpers import (
-    CODEX_STARTUP_SECONDS, open_codex_window, read_pane,
+    CODEX_STARTUP_SECONDS, codex_session, read_pane,
     require_codex, require_system_install, require_user_install,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
 
@@ -69,21 +68,6 @@ live_codex = pytest.mark.skipif(
 inside_tmux = pytest.mark.skipif(
     not os.environ.get("TMUX"),
     reason="not inside tmux; the probe needs a pane")
-
-
-@contextmanager
-def codex_session(*codex_args, work_dir=None):
-    """Yield (pane, work_dir) for a fresh session."""
-    owned = work_dir is None
-    work_dir = work_dir or Path(tempfile.mkdtemp(prefix="probe-phase1-"))
-    pane = open_codex_window(work_dir, codex_args)
-    try:
-        time.sleep(CODEX_STARTUP_SECONDS)
-        yield pane, work_dir
-    finally:
-        subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
-        if owned:
-            shutil.rmtree(work_dir, ignore_errors=True)
 
 
 def drive(pane, prompt, marker, timeout=TURN_TIMEOUT_SECONDS,

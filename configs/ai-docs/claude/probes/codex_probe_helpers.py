@@ -12,8 +12,10 @@ whether a link exists or where it resolves.
 import importlib.util
 import shutil
 import subprocess
+import tempfile
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -89,6 +91,27 @@ def open_codex_window(work_dir, extra_args=()):
          "-c", str(work_dir), "codex", *extra_args],
         check=True, capture_output=True, text=True)
     return result.stdout.strip()
+
+
+@contextmanager
+def codex_session(*codex_args, work_dir=None,
+                  startup_seconds=CODEX_STARTUP_SECONDS,
+                  prefix="probe-session-"):
+    """Yield (pane, work_dir) for a fresh codex window.
+
+    A work_dir the caller passes stays the caller's to remove;
+    one made here, named from prefix, is removed on exit.
+    """
+    owned = work_dir is None
+    work_dir = work_dir or Path(tempfile.mkdtemp(prefix=prefix))
+    pane = open_codex_window(work_dir, codex_args)
+    try:
+        time.sleep(startup_seconds)
+        yield pane, work_dir
+    finally:
+        subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
+        if owned:
+            shutil.rmtree(work_dir, ignore_errors=True)
 
 
 def read_pane(pane):
