@@ -28,15 +28,16 @@ USER_LINKS = (
     (Path(".agents/skills"), HARNESS / "skills"),
 )
 
+CONFIG_RENDERED = HARNESS / ".generated" / "codex-config" / "config.toml"
+
 # (path under the system folder, source under the repo root)
 SYSTEM_LINKS = (
-    (Path("codex/config.toml"), HARNESS / ".generated" / "codex-config" / "config.toml"),
+    (Path("codex/config.toml"), CONFIG_RENDERED),
     (Path("codex/hooks.json"), HARNESS / "codex" / "hooks.json"),
 )
 
 
 CONFIG_TEMPLATE = HARNESS / "codex" / "config.toml"
-CONFIG_RENDERED = HARNESS / ".generated" / "codex-config" / "config.toml"
 SERVER_TABLE_PREFIX = "[mcp_servers."
 SERVER_VALUE_KEYS = ("command", "args")
 
