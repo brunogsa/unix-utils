@@ -119,25 +119,30 @@ DOCTOR_OK = doctor_reply(
 
 
 @pytest.fixture
-def codex_reply(tmp_path):
-    """A fake codex on PATH; the real binary never runs."""
+def fake_bin(tmp_path):
     folder = tmp_path / "fake-bin"
     folder.mkdir()
-    script = folder / "codex"
+    return folder
+
+
+@pytest.fixture
+def codex_reply(fake_bin):
+    """A fake codex on PATH; the real binary never runs."""
+    script = fake_bin / "codex"
 
     def set_reply(reply, exit_code=0):
         script.write_text(f"#!/bin/sh\ncat <<'EOF'\n{reply}\nEOF\nexit {exit_code}\n")
         script.chmod(0o755)
 
     set_reply(DOCTOR_OK)
-    set_reply.folder = folder
     return set_reply
 
 
 @pytest.fixture
-def run_install(home, repo, etc, fake_sudo, codex_reply):
+def run_install(home, repo, etc, fake_sudo, fake_bin, codex_reply):
+    # codex_reply is listed so the fake codex exists first.
     def run():
-        env = {**os.environ, "PATH": f"{codex_reply.folder}:{os.environ['PATH']}"}
+        env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}"}
         return subprocess.run(
             [
                 sys.executable, str(SCRIPT),
