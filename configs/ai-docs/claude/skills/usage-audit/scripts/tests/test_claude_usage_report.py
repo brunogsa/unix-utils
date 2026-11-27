@@ -155,7 +155,7 @@ def _write_transcript(dir_path, filename, records):
     return path
 
 
-class PinnedSaoPauloTimezone:
+class PinnedSaoPauloTimezone(unittest.TestCase):
     """Mixin: pins TZ to America/Sao_Paulo (UTC-3) for the whole
     class and restores the prior TZ afterwards, so local day
     buckets are the same on any machine.
