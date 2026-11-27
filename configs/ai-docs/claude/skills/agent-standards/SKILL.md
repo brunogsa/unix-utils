@@ -156,7 +156,7 @@ Any other exemption is a deliberate edit to that script's `DESC_BUDGET_EXEMPT` l
   - [Why] Write silently intercepts a basename starting, case-insensitive, with report/findings/analysis/summary, ending .md.
   - [Example] Interception raises no error and substitutes a "return as text" message. Blocked: `report_x.md`, `Findings.md`, `ANALYSIS.md`. Allowed: other extensions (`.txt`, `.html`), non-reserved stems (`verdict_`, `plan_`, `spec_`).
 
-- [Instruction] Never instruct a subagent to file or update a task - it has no tasklist tools (`tasklist_add`/`tasklist_update`); take the item back in its report and file it yourself.
+- [Instruction] Never instruct a subagent to file or update a task - it has no task tools (`TaskCreate`, `TaskUpdate`, the Codex tasklist file); take the item back from its report.
   - [Why] The harness gives it no task tools, so the instruction fails silently and the item is simply never filed.
 
 ## Waiting on a subagent
