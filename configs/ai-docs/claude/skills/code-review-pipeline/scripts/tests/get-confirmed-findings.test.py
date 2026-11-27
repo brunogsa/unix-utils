@@ -337,3 +337,26 @@ def test_should_drop_it_never_rounding_the_confidence_up_to_0_80_if_the_confirma
     assert len(dropped_lines) == 1
     assert "dropped by the confirmation" in dropped_lines[0]
     assert "0.795" in dropped_lines[0]
+
+
+def test_should_match_the_dropped_line_by_title_path_and_line_content_and_keep_the_nit_dropped_when_a_re_run_shifts_a_dropped_nit_s_cited_line_without_changing_its_content(tmp_path):
+    earlier_line = (
+        "- Unused prop - ui/form.tsx:12 - dropped by the nit cap - line "
+        + hashlib.sha256(b"<Form legacy />").hexdigest()[:12]
+    )
+    verdict_text = "## Findings\n\n## Dropped\n\n" + earlier_line + "\n"
+    shifted = _in_file(
+        _finding("Unused prop", 0.99, line=15, content="<Form legacy />"),
+        "ui/form.tsx",
+    )
+    changed = _in_file(
+        _finding("Unused prop", 0.99, line=15, content="<Form modern />"),
+        "ui/form.tsx",
+    )
+
+    kept_dropped = _result(_run(tmp_path, [[shifted]], verdict_text=verdict_text))
+    raised_again = _result(_run(tmp_path, [[changed]], verdict_text=verdict_text))
+
+    assert kept_dropped["findings"] == []
+    assert kept_dropped["dropped"] == []
+    assert _titles(raised_again["findings"]) == ["Unused prop"]
