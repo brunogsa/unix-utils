@@ -113,7 +113,7 @@ def read_earlier_nit_cap_drops(verdict_path):
         match = DROPPED_LINE_PATTERN.match(line)
         if match and match["stage"] == STAGE_NIT_CAP:
             drops.add((match["title"], match["path"], match["line_hash"]))
-    return drops
+    return frozenset(drops)
 
 
 def is_earlier_nit_cap_drop(finding, earlier_drops):
