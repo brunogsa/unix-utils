@@ -84,7 +84,7 @@ def iter_token_counts(path):
                 yield epoch, tokens
 
 
-def read_codex_usage(sessions_root, since_epoch, until_epoch):
+def read_codex_usage(*, sessions_root, since_epoch, until_epoch):
     """Codex tokens per local day for events inside the window.
 
     {"sessions": N, "total_tokens": N,

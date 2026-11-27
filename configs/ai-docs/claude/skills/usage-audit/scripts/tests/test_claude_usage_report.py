@@ -2230,6 +2230,10 @@ class TestCodexSessions(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertIn(str(bad), err)
 
+    def test_rejects_a_codex_window_given_by_position_so_a_swap_cannot_read_as_zero_usage(self):
+        with self.assertRaises(TypeError):
+            cur.read_codex_usage("/no/such/sessions", 0.0, 1.0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

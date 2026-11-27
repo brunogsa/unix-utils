@@ -830,7 +830,9 @@ def run_window_report(args):
     until_epoch = time.time()
     result = aggregate(main_files, subagent_files, since_epoch, until_epoch)
     try:
-        codex = read_codex_usage(CODEX_SESSIONS_ROOT, since_epoch, until_epoch)
+        codex = read_codex_usage(
+            sessions_root=CODEX_SESSIONS_ROOT,
+            since_epoch=since_epoch, until_epoch=until_epoch)
     except CodexLayoutError as error:
         print(str(error), file=sys.stderr)
         sys.exit(1)
