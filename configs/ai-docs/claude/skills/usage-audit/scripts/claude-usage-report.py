@@ -105,23 +105,26 @@ if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
 from usage_report_core import (
-    AB_MARKER_RE, BUILTIN_SILENT_COMMANDS, COMMAND_NAME_RE,
-    FAMILY_PRICES, FAST_MODE_MODELS, FAST_MODE_PRICES,
-    INTERRUPT_SENTINEL, MODEL_DATE_SUFFIX_RE, MODEL_PRICES,
-    PERSONAL_ENV, REPO_CLASSES, SONNET_5_INTRO_LAST_DAY,
-    SONNET_5_INTRO_PRICES, TOKEN_KINDS, billing_id, cache_writes,
-    first_text, is_human_message, iter_records,
-    iter_text_payloads, local_day, message_cost, message_rates,
-    model_key, parse_ts, price_family, repo_class)
+    FAST_MODE_PRICES, INTERRUPT_SENTINEL, MODEL_PRICES,
+    SONNET_5_INTRO_LAST_DAY, SONNET_5_INTRO_PRICES, TOKEN_KINDS,
+    is_human_message, iter_records, local_day, message_rates,
+    parse_ts)
 from usage_report_scan import (
-    attribute_subagent, collect_agent_spawns,
-    find_spawn_by_tool_use_id, match_spawn, read_sidecar,
-    scan_transcript, sidecar_path, span_owner)
+    attribute_subagent, collect_agent_spawns, match_spawn)
 from usage_report_codex import CodexLayoutError, read_codex_usage
 from usage_report_aggregate import (
-    aggregate, build_payload, derived_metrics, merge_common,
-    new_marginal_counters, session_duration, session_repo_class,
-    skill_halves)
+    aggregate, build_payload, derived_metrics)
+
+# Names this file never reads itself but re-exports: the tests
+# and audit-session's extract-session-timeline.py load this
+# file by path and read them off the loaded module.
+__all__ = [
+    "FAST_MODE_PRICES", "INTERRUPT_SENTINEL", "MODEL_PRICES",
+    "SONNET_5_INTRO_LAST_DAY", "SONNET_5_INTRO_PRICES",
+    "attribute_subagent", "collect_agent_spawns",
+    "is_human_message", "iter_records", "match_spawn",
+    "message_rates", "parse_ts",
+]
 
 TRANSCRIPTS_ROOT = os.path.expanduser("~/.claude/projects")
 
