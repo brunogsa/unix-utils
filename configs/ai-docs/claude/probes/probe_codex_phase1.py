@@ -19,19 +19,18 @@ TUI strings seen in a live Codex 0.172.0 session:
   `• Exited (status N) <cmd>`, `• Explored`, `• Added <file>`;
 - the approval prompt `Would you like to run the following
   command?` with the option `1. Yes, proceed (y)`;
-- with the harness status_line, a footer such as
-  `GPT-6.2-Sol default · Context 1% used · weekly 99% left`;
-- in `/status`, `Model:               GPT-6.2-Sol (reasoning
-  medium)`.
+- after a turn, the harness HUD's two footer lines, such as
+  `GPT-6.2-Astra high gpt-6.2-astra · Ctx 36.2k 10% · ~$0.14 ·
+  ⏱ 0h` over `5h n/a · 7d 16% ▓▓░│░░░░░░ in 4d 20hr 35m`;
+- in `/status`, `Model:               GPT-6.2-Astra (reasoning
+  high, summaries auto)`, `Context window:      90% left
+  (36.2K used / 258K)` and `Weekly limit: [...] 84% left`.
 
 Under --approve-for-me, an escalated command ran with no prompt
 and no reviewer text in the pane, so no probe matches one.
 
 Still guessed, never seen live: the `• Edited` and `• Called`
-tool lines, an `Allow Codex to` approval wording, and the
-footer's thread-cost item, which rendered nothing in that
-session and is assumed to show a `$` amount. The install gate
-had not run, so the harness's own layers were never live.
+tool lines, and an `Allow Codex to` approval wording.
 """
 
 import hashlib
@@ -41,6 +40,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import tomllib
 import uuid
 from pathlib import Path
 
@@ -50,7 +50,8 @@ from codex_probe_helpers import (
     find_codex_rollout, git, injected_skill_names, nonce_marker,
     read_pane, remove_worktrees_from, unix_utils_root,
     claude_reply_blocks, claude_session, write_filler_file,
-    parse_ctx_tokens,
+    parse_ctx_tokens, parse_hud_footer, parse_status_panel,
+    statusline_server,
     require_codex, require_system_install, require_tmux,
     require_user_install, synced_skill_names, turned_off_skill_names,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
@@ -308,34 +309,59 @@ def test_should_route_an_approval_to_the_auto_reviewer_under_the_approve_for_me_
         f"the escalated command never ran:\n{content[-1500:]}")
 
 
-# Native footer.
+# Harness HUD footer: the system layer's tui.status_line,
+# drawn by scripts/run-codex-statusline-server.py.
 
-STATUS_MODEL_LABEL = "Model:"
-FOOTER_ITEM_PATTERNS = (r"context \d+% used", r"weekly \d+% left")
+HUD_TIMEOUT_SECONDS = 60
 
 
-def test_should_show_the_four_native_footer_items_with_values_matching_the_status_command():
-    """The items come from the system layer's tui.status_line.
+def wait_for_parsed_pane(pane, parse, timeout):
+    """Poll until parse reads the pane; return the result, else
+    None."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        parsed = parse(read_pane(pane))
+        if parsed is not None:
+            return parsed
+        time.sleep(PANE_POLL_SECONDS)
+    return None
 
-    The cost item's `$` is a guess: it rendered nothing live.
-    """
+
+def expected_hud_advisor():
+    """The advisor model the HUD shows third, or None when the
+    custom-advisor agent file is missing."""
+    agent_path = statusline_server.ADVISOR_AGENT_PATH
+    if not agent_path.is_file():
+        return None
+    return tomllib.loads(agent_path.read_text()).get("model")
+
+
+def test_should_show_the_hud_footer_with_model_effort_context_and_weekly_limit_matching_the_status_command():
     require_codex()
     require_tmux()
     require_system_install()
     with codex_session() as (pane, _):
-        footer = "\n".join(read_pane(pane).splitlines()[-4:]).lower()
+        ask(pane, "Say hello.")
+        footer_seen = wait_for_parsed_pane(
+            pane, parse_hud_footer, HUD_TIMEOUT_SECONDS)
         submit_tui_prompt(pane, "/status")
-        status = wait_for_pane_text(pane, STATUS_MODEL_LABEL, 60)
-    assert status is not None, "/status showed no model line"
-    for item in FOOTER_ITEM_PATTERNS:
-        assert re.search(item, footer), (
-            f"no {item!r} item in the footer:\n{footer}")
-    assert "$" in footer, f"no thread cost in the footer:\n{footer}"
-    assert "5h" not in footer, f"a 5h item shows:\n{footer}"
-    model = re.search(STATUS_MODEL_LABEL + r"\s+(\S+)", status)
-    assert model, f"no model in /status:\n{status[-1000:]}"
-    assert model.group(1).lower() in footer, (
-        f"footer model differs from /status {model.group(1)}:\n{footer}")
+        status = wait_for_parsed_pane(
+            pane, parse_status_panel, HUD_TIMEOUT_SECONDS)
+        content = read_pane(pane)
+    tail = content[-1500:]
+    assert footer_seen, f"no full HUD footer after a turn:\n{tail}"
+    assert status, f"/status never rendered:\n{tail}"
+    footer = parse_hud_footer(content)
+    assert footer, f"the HUD footer left the pane after /status:\n{tail}"
+    hud = (footer["model"], footer["effort"], footer["advisor"],
+           footer["ctx_tokens"].lower(), 100 - footer["ctx_percent"],
+           100 - footer["weekly_percent"])
+    expected = (status["model"], status["effort"], expected_hud_advisor(),
+                status["ctx_used_tokens"].lower(),
+                status["ctx_left_percent"], status["weekly_left_percent"])
+    assert hud == expected, (
+        f"HUD {hud} differs from /status and the advisor file "
+        f"{expected}:\n{tail}")
 
 
 # Automatic compaction at 200,000 tokens.

@@ -408,6 +408,72 @@ def parse_ctx_tokens(text):
     return round(float(number) * TOKENS_PER_SUFFIX[suffix])
 
 
+statusline_server = load_script(
+    "run_codex_statusline_server",
+    SCRIPTS_DIR / "run-codex-statusline-server.py")
+
+# The HUD's two footer lines, built from the separators and
+# marks the status-line server renders them with.
+HUD_GROUP = re.escape(statusline_server.GROUP_SEPARATOR)
+HUD_NOT_AVAILABLE = re.escape(statusline_server.NOT_AVAILABLE)
+HUD_LINE_1_PATTERN = re.compile(
+    r"(?P<model>\S+) (?P<effort>\S+)(?: (?P<advisor>\S+))?"
+    + HUD_GROUP
+    + r"Ctx (?P<ctx_tokens>\d+(?:\.\d+)?[kM]?) (?P<ctx_percent>\d+)%"
+    + HUD_GROUP
+    + rf"(?P<cost>{re.escape(statusline_server.ESTIMATE_MARK)}?"
+    + rf"\$(?:\d+\.\d{{2}}|{HUD_NOT_AVAILABLE}))"
+    + HUD_GROUP
+    + re.escape(statusline_server.DURATION_ICON)
+    + rf" (?P<duration>\d+h|{HUD_NOT_AVAILABLE})")
+HUD_LINE_2_PATTERN = re.compile(
+    re.escape(statusline_server.FIVE_HOUR_LABEL)
+    + rf" (?P<five_hour>{HUD_NOT_AVAILABLE}|\d+%.*?)"
+    + HUD_GROUP
+    + r"7d (?P<weekly_percent>\d+)%")
+HUD_PERCENT_FIELDS = ("ctx_percent", "weekly_percent")
+
+
+def parse_hud_footer(pane_text):
+    """The items of the last full HUD footer in the pane, else
+    None: before a turn reports context use, line 1 lacks Ctx
+    and the cost."""
+    lines = [line.strip() for line in pane_text.splitlines()]
+    for index in range(len(lines) - 2, -1, -1):
+        line_1 = HUD_LINE_1_PATTERN.fullmatch(lines[index])
+        line_2 = HUD_LINE_2_PATTERN.match(lines[index + 1])
+        if line_1 and line_2:
+            footer = {**line_1.groupdict(), **line_2.groupdict()}
+            for field in HUD_PERCENT_FIELDS:
+                footer[field] = int(footer[field])
+            return footer
+    return None
+
+
+# Codex's /status panel, as Codex 0.172.0 renders it.
+STATUS_PATTERNS = (
+    re.compile(r"Model:\s+(?P<model>\S+) \(reasoning (?P<effort>\w+)"),
+    re.compile(r"Context window:\s+(?P<ctx_left_percent>\d+)% left "
+               r"\((?P<ctx_used_tokens>\S+) used / "),
+    re.compile(r"Weekly limit:.*?(?P<weekly_left_percent>\d+)% left"),
+)
+STATUS_PERCENT_FIELDS = ("ctx_left_percent", "weekly_left_percent")
+
+
+def parse_status_panel(pane_text):
+    """The /status model, effort, context use and weekly limit,
+    else None until every one of those lines has rendered."""
+    status = {}
+    for pattern in STATUS_PATTERNS:
+        matches = list(pattern.finditer(pane_text))
+        if not matches:
+            return None
+        status.update(matches[-1].groupdict())
+    for field in STATUS_PERCENT_FIELDS:
+        status[field] = int(status[field])
+    return status
+
+
 # Claude Code never loads a skill its settings.json
 # skillOverrides sets to this value.
 SKILL_OVERRIDE_OFF = "off"

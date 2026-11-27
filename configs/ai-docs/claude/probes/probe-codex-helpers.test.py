@@ -586,6 +586,95 @@ def test_should_leave_a_synced_skill_with_no_frontmatter_name_unnamed(
     assert codex_probe_helpers.synced_skill_names(roots=[tmp_path]) == set()
 
 
+# The harness HUD footer and Codex's /status panel. Lines
+# copied from a live Codex 0.172.0 pane, trailing spaces kept.
+
+HUD_LINE_1 = ("  GPT-6.2-Astra high gpt-6.2-astra · Ctx 36.2k 10% · ~$0.14"
+              " · ⏱ 0h")
+HUD_LINE_2 = "  5h n/a · 7d 16% ▓▓░│░░░░░░ in 4d 20hr 34m"
+STATUS_PANE = """\
+/status
+  >_ OpenAI Codex (v0.172.0)
+  Visit https://chatgpt.com/settings/usage for up-to-date
+  information on rate limits and credits
+  Model:               GPT-6.2-Astra (reasoning high, summaries auto)
+  Model provider:      openai
+  Session:             01a21f0a-33bd-77a0-92ab-a8bfc49408a7
+  Context window:      90% left (36.2K used / 258K)
+  Weekly limit:        [█████████████████░░░] 84% left (resets 15:40 on 2 Dec)
+› Ask Codex to do anything
+"""
+
+
+def hud_pane(line_1=HUD_LINE_1, line_2=HUD_LINE_2):
+    return (f"• (_')> Hello.\n  DONE_1eb9934b\n› Ask Codex to do anything\n"
+            f"{line_1}   \n{line_2}\n  ← for agents · ? for shortcuts\n")
+
+
+def test_should_read_each_hud_footer_item_from_the_pane():
+    footer = codex_probe_helpers.parse_hud_footer(hud_pane())
+
+    assert footer == {
+        "model": "GPT-6.2-Astra", "effort": "high",
+        "advisor": "gpt-6.2-astra", "ctx_tokens": "36.2k",
+        "ctx_percent": 10, "cost": "~$0.14", "duration": "0h",
+        "five_hour": "n/a", "weekly_percent": 16}
+
+
+@pytest.mark.parametrize("cost, duration", [
+    ("$1.20", "3h"),
+    ("$n/a", "n/a"),
+])
+def test_should_read_a_reported_or_unpriced_cost_and_a_known_or_unknown_duration(
+        cost, duration):
+    line_1 = (f"  GPT-6.2-Astra high gpt-6.2-astra · Ctx 36.2k 10% · {cost}"
+              f" · ⏱ {duration}")
+
+    footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1))
+
+    assert (footer["cost"], footer["duration"]) == (cost, duration)
+
+
+def test_should_read_no_advisor_when_the_hud_shows_only_the_model_and_effort():
+    line_1 = "  GPT-6.2-Astra high · Ctx 36.2k 10% · ~$0.14 · ⏱ 0h"
+
+    footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1))
+
+    assert (footer["model"], footer["effort"], footer["advisor"]) == (
+        "GPT-6.2-Astra", "high", None)
+
+
+def test_should_read_the_weekly_percent_after_a_5h_slot_holding_a_window():
+    line_2 = ("  5h 42% ▓▓▓▓│░░░░░ in 2hr 10m · 7d 16% ▓▓░│░░░░░░ in 4d 20hr"
+              " 34m")
+
+    footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_2=line_2))
+
+    assert (footer["five_hour"], footer["weekly_percent"]) == (
+        "42% ▓▓▓▓│░░░░░ in 2hr 10m", 16)
+
+
+def test_should_read_no_hud_footer_before_a_turn_reports_context_use():
+    line_1 = "  GPT-6.2-Astra high gpt-6.2-astra · ⏱ n/a"
+
+    assert codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1)) is None
+
+
+def test_should_read_the_model_effort_context_and_weekly_limit_from_the_status_panel():
+    status = codex_probe_helpers.parse_status_panel(STATUS_PANE)
+
+    assert status == {
+        "model": "GPT-6.2-Astra", "effort": "high",
+        "ctx_left_percent": 90, "ctx_used_tokens": "36.2K",
+        "weekly_left_percent": 84}
+
+
+def test_should_read_no_status_panel_before_its_weekly_limit_line_renders():
+    pane = STATUS_PANE.split("  Weekly limit:")[0]
+
+    assert codex_probe_helpers.parse_status_panel(pane) is None
+
+
 # Compaction filler.
 
 def test_should_write_filler_of_the_asked_size_that_can_never_read_as_a_compaction_notice(
