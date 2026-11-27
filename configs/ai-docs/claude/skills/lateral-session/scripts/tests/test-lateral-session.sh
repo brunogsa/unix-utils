@@ -366,11 +366,11 @@ test_refuses_when_handoff_copy_fails() {
 # within 3 seconds when a value flag is the last argument,
 # instead of looping on it forever
 test_refuses_value_flag_without_value() {
-  local err rc pid i
+  local err rc pid
   TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
     bash "$SCRIPT" --tool 2>"$WORK/flag-stderr" >/dev/null &
   pid=$!
-  for i in $(seq 1 30); do
+  for _ in $(seq 1 30); do
     kill -0 "$pid" 2>/dev/null || break
     sleep 0.1
   done
