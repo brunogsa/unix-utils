@@ -178,8 +178,13 @@ check_category() {
     # Only reachable when NO real row was found -- see the
     # header comment on why the escape can't disarm rows
     # already present.
-    if printf '%s\n' "$fenced_free" | grep -qE \
-        "^[[:space:]]*(-[[:space:]]+)?\\*\\*DECISION:\\*\\* Skip ${name} checklist because [^[:space:]]"; then
+    #
+    # Here-string, not printf | grep -q: grep -q quits on the
+    # first match, and under pipefail the printf it cut off
+    # makes a match read as a miss.
+    if grep -qE \
+        "^[[:space:]]*(-[[:space:]]+)?\\*\\*DECISION:\\*\\* Skip ${name} checklist because [^[:space:]]" \
+        <<<"$fenced_free"; then
       echo "OK: $name checklist opted out (DECISION marker)."
       return 0
     fi
@@ -207,8 +212,8 @@ check_category() {
     else
       value=$(printf '%s\n' "$scan" | awk -F'\t' -v l="$label" \
         '$1 == "MATCH" && $2 == l { print $3 }')
-      if ! printf '%s' "$value" \
-          | grep -qE '^covered \(.+\)$|^N/A - [^[:space:]]+$'; then
+      if ! grep -qE '^covered \(.+\)$|^N/A - [^[:space:]]+$' \
+          <<<"$value"; then
         echo "  - malformed: $label -> \"$value\"" >&2
         any_bad=1
       fi

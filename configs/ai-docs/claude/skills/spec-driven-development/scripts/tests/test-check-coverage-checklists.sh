@@ -287,6 +287,23 @@ it_should_fail_closed_when_a_tilde_fence_is_left_open_at_eof() {
   assert_eq "should fail closed when a ~~~ fence is left open at EOF (exit code)" "2" "$VERDICT_EXIT"
 }
 
+# Regression: under pipefail, grep -q quitting on an early
+# match broke the pipe its printf writer still wrote to, so an
+# opt-out marker followed by a checklist body past the 64KB
+# pipe buffer (~280KB of prose here) read as no opt-out.
+it_should_pass_when_the_whole_checklist_opt_out_marker_is_followed_by_a_very_long_explanation() {
+  local fixture prose
+  prose=$(awk 'BEGIN { for (i = 1; i <= 3000; i++) printf "Rollout note %d: the legacy consumer keeps draining its backlog meanwhile.\n", i }')
+  fixture=$(write_spec "opt-out-long" \
+    "$(printf '**DECISION:** Skip boundary checklist because this is a one-line config change.\n\n%s' "$prose")" \
+    '- validation error (4xx): covered (AC-3)
+- downstream timeout / never-responds: N/A - irrelevant
+- duplicate delivery (at-least-once redelivery): N/A - irrelevant')
+  run_script "$fixture"
+  assert_eq "should pass when the whole-checklist opt-out marker is followed by a very long explanation" "0" "$VERDICT_EXIT"
+}
+
+it_should_pass_when_the_whole_checklist_opt_out_marker_is_followed_by_a_very_long_explanation
 it_should_pass_when_both_checklists_instantiate_every_taxonomy_row
 it_should_fail_when_one_taxonomy_row_is_missing_from_a_checklist
 it_should_fail_when_a_row_has_malformed_grammar
