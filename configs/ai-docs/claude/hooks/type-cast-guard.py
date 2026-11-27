@@ -285,6 +285,8 @@ def deny(reason):
 def load_vendor_adapter():
     spec = importlib.util.spec_from_file_location(
         "hook_vendor_adapter", LIB_DIR / "hook_vendor_adapter.py")
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load hook_vendor_adapter from {LIB_DIR}")
     adapter = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(adapter)
     return adapter
