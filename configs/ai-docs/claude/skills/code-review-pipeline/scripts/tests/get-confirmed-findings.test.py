@@ -120,3 +120,31 @@ def test_should_write_them_under_a_dropped_heading_after_the_last_finding_when_t
         capture_output=True, text=True,
     )
     assert apply_list.stdout.split() == ["3"]
+
+
+def test_should_make_its_dropped_line_name_the_stage_that_dropped_it_when_the_review_drops_a_finding(tmp_path):
+    leg = [
+        _finding("Nit one", 0.95, line=1),
+        _finding("Nit two", 0.92, line=2),
+        _finding("Nit three", 0.90, line=3),
+        _finding("Nit four", 0.88, line=4),
+        _finding("Nit over the cap", 0.85, line=5, content="over();"),
+        _finding("Finding at seventy", 0.70, line=6, content="seventy();",
+                 severity="Recommended"),
+    ]
+    skipped = ["Candidate at sixty-five - dropped by the protect self-drop"]
+
+    completed = _run(tmp_path, [leg], skipped=skipped, verdict_text="## Findings\n")
+
+    assert completed.returncode == 0, completed.stderr
+    section = (tmp_path / "verdict.md").read_text().split("## Dropped")[1]
+    stage_by_title = {}
+    for title, stage in [("Nit over the cap", "nit cap"),
+                         ("Finding at seventy", "confirmation"),
+                         ("Candidate at sixty-five", "protect self-drop")]:
+        lines = [line for line in section.splitlines() if title in line]
+        assert len(lines) == 1
+        stage_by_title[title] = stage in lines[0]
+    assert all(stage_by_title.values()), stage_by_title
+
+
