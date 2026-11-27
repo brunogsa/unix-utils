@@ -12,6 +12,8 @@ from quality_metrics_support import (
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+import pytest
+
 declaring = importlib.import_module("quality_metrics.declaration")
 measuring = importlib.import_module("quality_metrics.measuring")
 type_check = importlib.import_module("quality_metrics.type_check")
@@ -40,12 +42,31 @@ def write_declaration(tmp_path):
     return path
 
 
+def require_pyright():
+    """Fail with the fix when pyright is not installed.
+
+    Without it the measure script exits 2 with no JSON, which
+    reads as a JSONDecodeError far from its cause. It fails
+    rather than skips, so a missing tool never scores better
+    than a red test.
+    """
+    pyright = type_check.NODE_TOOLS_BIN / "pyright"
+    if pyright.exists():
+        return
+    node_tools = type_check.NODE_TOOLS_BIN.parent.parent
+    pytest.fail(
+        f"pyright is missing at {pyright}: run ./install.sh,"
+        f" or npm ci --prefix {node_tools}"
+    )
+
+
 def records_of(result, key, metric):
     return [item for item in json.loads(result.stdout)[key] if item["metric"] == metric]
 
 
 class TestUnusedCodeAtBatchEnd:
     def test_should_report_an_unused_import_as_an_open_violation_and_exit_1(self, tmp_path):
+        require_pyright()
         repo = make_repo(tmp_path, {"cart.py": CLEAN_MODULE})
         (repo / "cart.py").write_text(UNUSED_IMPORT_MODULE)
 
@@ -61,6 +82,7 @@ class TestTypeErrorsAtDiff:
     def test_should_list_the_pyright_error_of_a_changed_file_and_none_for_an_unchanged_one(
         self, tmp_path
     ):
+        require_pyright()
         repo = make_repo(
             tmp_path,
             {"cart.py": CLEAN_MODULE, "legacy.py": TYPE_ERROR_MODULE},
@@ -98,6 +120,7 @@ class TestMissingTool:
     def test_should_flag_unused_code_pessimistically_and_ask_when_ruff_is_missing(
         self, tmp_path, monkeypatch, capsys
     ):
+        require_pyright()
         repo = self.prepare(tmp_path, monkeypatch)
         install_stub_tool(tmp_path, monkeypatch, "uvx", MISSING_TOOL_STUB)
 
@@ -185,6 +208,22 @@ class TestTypeCastsEslintCrash:
         assert code == 1
         assert [(item["value"], item["pessimistic"]) for item in flagged] == [(1, True)]
         assert ("eslint", "type_casts") in [(ask["tool"], ask["metric"]) for ask in report["asks"]]
+
+
+class TestPyrightPrerequisite:
+    def test_should_fail_naming_the_missing_pyright_and_both_ways_to_install_it(
+        self, tmp_path, monkeypatch
+    ):
+        node_tools = tmp_path / "node_tools"
+        monkeypatch.setattr(type_check, "NODE_TOOLS_BIN", node_tools / "node_modules/.bin")
+
+        with pytest.raises(pytest.fail.Exception) as failure:
+            require_pyright()
+
+        message = str(failure.value)
+        assert str(node_tools / "node_modules/.bin/pyright") in message
+        assert "./install.sh" in message
+        assert f"npm ci --prefix {node_tools}" in message
 
 
 class TestBaseSidePass:
