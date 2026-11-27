@@ -198,3 +198,25 @@ def test_should_fail_a_claude_session_whose_composer_never_shows(
     with pytest.raises(AssertionError, match="composer never showed"):
         with codex_probe_helpers.claude_session(work_dir=tmp_path):
             pass
+
+
+@pytest.mark.parametrize(
+    ("footer", "tokens"),
+    [
+        ("opus · Ctx 36.2k 10% · $0.59", 36200),
+        ("opus · Ctx 1.2M 80% · $9.10", 1200000),
+        ("opus · Ctx 512 1% · $0.01", 512),
+    ],
+)
+def test_should_read_the_context_tokens_from_the_hud_footer(footer, tokens):
+    assert codex_probe_helpers.parse_ctx_tokens(footer) == tokens
+
+
+def test_should_read_no_context_tokens_from_a_footer_without_a_ctx_item():
+    footer = "gpt-6.2-astra high gpt-6.2-astra\n7d 12% ▓░│░░░░░░░ in 4d"
+
+    assert codex_probe_helpers.parse_ctx_tokens(footer) is None
+
+
+def test_should_read_no_context_tokens_when_the_ctx_item_holds_only_a_percent():
+    assert codex_probe_helpers.parse_ctx_tokens("opus · Ctx 10% · $0.59") is None

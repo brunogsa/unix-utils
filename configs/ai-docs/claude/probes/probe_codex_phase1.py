@@ -48,6 +48,7 @@ import pytest
 from codex_probe_helpers import (
     HARNESS_DIR, codex_session, git, make_repo, nonce_marker, read_pane,
     claude_session,
+    parse_ctx_tokens,
     require_codex, require_system_install, require_tmux,
     require_user_install,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
@@ -56,7 +57,10 @@ PROBES_DIR = Path(__file__).resolve().parent
 
 TURN_TIMEOUT_SECONDS = 300
 PANE_SETTLE_SECONDS = 5
-COMPACTION_TURNS = 8
+COMPACTION_LIMIT_TOKENS = 200_000
+COMPACTION_MARGIN_TOKENS = 10_000
+COMPACTION_TARGET_TOKENS = COMPACTION_LIMIT_TOKENS + COMPACTION_MARGIN_TOKENS
+COMPACTION_TURN_CAP = 16
 CANARY = "(_')>"
 END_OF_PROMPT = "underscore, with no spaces."
 TOOL_CALL_MARKERS = ("• Ran", "• Running", "• Exited", "• Explored",
@@ -327,20 +331,40 @@ def test_should_show_the_four_native_footer_items_with_values_matching_the_statu
 # Automatic compaction at 200,000 tokens.
 
 def test_should_compact_the_main_session_once_it_passes_200000_tokens():
-    """Stops after COMPACTION_TURNS turns of long output.
+    """Loads long turns until the HUD's Ctx reading passes the
+    limit plus a margin, then one more turn, since Codex
+    compacts at the start of the next turn.
 
-    The 200,000 limit is the system layer's.
+    Passes only on a compaction notice plus a Ctx reading that
+    dropped below its peak. The 200,000 limit is the system
+    layer's.
     """
     require_codex()
     require_tmux()
     require_system_install()
+    readings = []
+    peak = 0
+    is_compacted = has_dropped = False
     with codex_session() as (pane, _):
-        for turn in range(COMPACTION_TURNS):
+        for turn in range(COMPACTION_TURN_CAP):
+            was_past_target = peak > COMPACTION_TARGET_TOKENS
             ask(pane, f"Write 3000 lines of distinct filler prose, "
                 f"turn {turn}, one sentence per line.", timeout=900)
-            if "ompact" in read_pane(pane, full_history=True):
+            reading = parse_ctx_tokens(read_pane(pane))
+            readings.append(reading)
+            if reading is not None:
+                peak = max(peak, reading)
+                has_dropped = has_dropped or reading < peak
+            is_compacted = "ompact" in read_pane(pane, full_history=True)
+            if is_compacted and has_dropped:
                 return
-    pytest.fail(f"no compaction after {COMPACTION_TURNS} long turns")
+            if was_past_target:
+                break
+    pytest.fail(
+        f"after {len(readings)} long turns: compaction notice "
+        f"{is_compacted}, Ctx reading dropped {has_dropped}; last Ctx "
+        f"reading {readings[-1]}, peak {peak}, target "
+        f"{COMPACTION_TARGET_TOKENS}; every reading {readings}")
 
 
 # Scratchpad.

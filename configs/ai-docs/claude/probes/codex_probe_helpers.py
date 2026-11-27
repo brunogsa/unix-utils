@@ -11,6 +11,7 @@ whether a link exists or where it resolves.
 
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -300,6 +301,23 @@ def claude_session(work_dir=None, prefix="probe-session-"):
                        command="claude") as (pane, work_dir):
         wait_for_claude_composer(pane)
         yield pane, work_dir
+
+
+# The HUD footer's context item, as
+# scripts/run-codex-statusline-server.py renders it: "Ctx",
+# the used tokens with an optional k or M suffix, then the
+# percent. A percent-only item carries no token count.
+CTX_TOKENS_PATTERN = re.compile(r"Ctx (\d+(?:\.\d+)?)([kM]?)(?![\d.%])")
+TOKENS_PER_SUFFIX = {"": 1, "k": 1_000, "M": 1_000_000}
+
+
+def parse_ctx_tokens(text):
+    """The last Ctx token count in text, else None."""
+    matches = CTX_TOKENS_PATTERN.findall(text)
+    if not matches:
+        return None
+    number, suffix = matches[-1]
+    return round(float(number) * TOKENS_PER_SUFFIX[suffix])
 
 
 EXEC_TIMEOUT_SECONDS = 300
