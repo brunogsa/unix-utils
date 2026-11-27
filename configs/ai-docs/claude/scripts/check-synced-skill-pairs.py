@@ -71,6 +71,11 @@ def find_problems(paths_by_name):
 def main(argv):
     args = parse_args(argv)
     roots = args.root or [DEFAULT_ROOT]
+    missing_roots = [root for root in roots if not root.is_dir()]
+    for root in missing_roots:
+        print(f"{root}: synced skill root does not exist", file=sys.stderr)
+    if missing_roots:
+        return 1
     paths_by_name = group_paths_by_name(roots)
     problems = find_problems(paths_by_name)
     for problem in problems:

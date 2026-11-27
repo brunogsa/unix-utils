@@ -33,6 +33,16 @@ def run_check(root):
     )
 
 
+def test_a_root_folder_that_does_not_exist_fails_naming_it(tmp_path):
+    missing_root = tmp_path / "never-synced"
+
+    result = run_check(missing_root)
+
+    assert result.returncode == 1
+    assert str(missing_root) in result.stderr
+    assert result.stdout == ""
+
+
 def test_a_same_name_pair_with_identical_content_is_listed_once_with_no_message(tmp_path):
     write_synced_skill(tmp_path, "bucket-a", "pdf", PDF_SKILL)
     write_synced_skill(tmp_path, "bucket-b", "pdf", PDF_SKILL)
