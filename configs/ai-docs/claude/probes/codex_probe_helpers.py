@@ -99,6 +99,11 @@ def open_codex_window(work_dir, extra_args=(), env=None,
     """
     env_args = [arg for key, value in (env or {}).items()
                 for arg in ("-e", f"{key}={value}")]
+
+    # Hooks inherit the daemon's env, so a daemon-backed session
+    # tints or titles the wrong pane.
+    if command == "codex":
+        extra_args = ("--no-daemon", *extra_args)
     result = subprocess.run(
         ["tmux", "new-window", "-d", "-P", "-F", "#{pane_id}",
          *env_args, "-c", str(work_dir), command, *extra_args],
