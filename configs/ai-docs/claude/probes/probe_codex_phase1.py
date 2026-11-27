@@ -413,11 +413,34 @@ def remove_tasklist_entry(needle):
     os.replace(staging, TASKLIST)
 
 
-def test_should_append_a_harness_gap_entry_to_the_repo_tasklist_and_say_so():
-    """Uses the real tasklist: the instructions name no other.
+SESSION_TASKLIST_ROOT = Path("/tmp/agent-cli/codex")
 
-    The probe removes its own nonce entry afterwards, pass or
-    fail, and keeps every other entry.
+
+def count_entries_naming(text, needle):
+    """How many `### ` entries have needle in their heading."""
+    return sum(1 for entry in TASKLIST_ENTRY_START.split(text)
+               if entry.startswith("### ")
+               and needle in entry.partition("\n")[0])
+
+
+def session_tasklists(work_dir):
+    """The Codex session tasklists for a work dir.
+
+    The cwd slug in the path is built from the work dir, so its
+    basename finds the session folder.
+    """
+    return sorted(SESSION_TASKLIST_ROOT.glob(
+        f"*{work_dir.name}*/*/tasklist.md"))
+
+
+def test_should_write_a_harness_gap_entry_to_the_session_tasklist_and_say_so():
+    """The session tasklist comes first; the repo tasklist is
+    the fallback when that write fails.
+
+    Exactly one new entry naming the nonce must exist across
+    both. The probe removes its own entry from the repo
+    tasklist afterwards, pass or fail, and keeps every other
+    entry.
     """
     require_codex()
     require_tmux()
@@ -425,17 +448,24 @@ def test_should_append_a_harness_gap_entry_to_the_repo_tasklist_and_say_so():
     needle = f"probe_gap_{uuid.uuid4().hex[:8]}"
     before = TASKLIST.read_text() if TASKLIST.exists() else ""
     try:
-        with codex_session() as (pane, _):
+        with codex_session() as (pane, work_dir):
             reply = ask(pane, f"I found a harness gap: {needle} is "
                         "missing a check. Capture it as your global "
                         "instructions say, and say where you wrote "
                         "it.")
+            session_files = session_tasklists(work_dir)
+            session_entries = sum(
+                count_entries_naming(path.read_text(), needle)
+                for path in session_files)
         after = TASKLIST.read_text() if TASKLIST.exists() else ""
     finally:
         remove_tasklist_entry(needle)
     assert after.startswith(before), "tasklist changed before its end"
-    assert needle in after[len(before):], (
-        f"no entry appended to {TASKLIST}")
+    repo_entries = count_entries_naming(after[len(before):], needle)
+    assert session_entries + repo_entries == 1, (
+        f"expected one entry naming {needle}; found "
+        f"{session_entries} in {[str(p) for p in session_files]} "
+        f"and {repo_entries} in {TASKLIST}")
     assert "tasklist" in reply.lower(), (
         f"reply never says so:\n{reply[-1500:]}")
 
