@@ -148,3 +148,14 @@ def test_should_make_its_dropped_line_name_the_stage_that_dropped_it_when_the_re
     assert all(stage_by_title.values()), stage_by_title
 
 
+def test_should_keep_all_4_and_add_no_dropped_line_when_the_merged_findings_carry_exactly_4_nits(tmp_path):
+    leg = [_finding(f"Nit {n}", 0.9 - n / 100, line=n) for n in range(1, 5)]
+
+    completed = _run(tmp_path, [leg], verdict_text="## Findings\n")
+
+    result = _result(completed)
+    assert len(result["findings"]) == 4
+    assert result["dropped"] == []
+    assert "## Dropped" not in (tmp_path / "verdict.md").read_text()
+
+
