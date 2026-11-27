@@ -220,3 +220,13 @@ def test_should_keep_the_one_whose_first_site_s_path_sorts_first_by_unicode_code
             kept["title"]) == winner
     assert [(d["path"], d["line"], d["title"]) for d in result["dropped"]] == [loser]
 
+
+def test_should_keep_it_when_the_confirmation_pass_rates_a_finding_at_exactly_80_percent_confidence(tmp_path):
+    leg = [_finding("Finding at eighty", 0.8, severity="Recommended")]
+
+    result = _result(_run(tmp_path, [leg], verdict_text="## Findings\n"))
+
+    assert _titles(result["findings"]) == ["Finding at eighty"]
+    assert result["dropped"] == []
+    assert "## Dropped" not in (tmp_path / "verdict.md").read_text()
+
