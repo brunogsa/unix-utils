@@ -11,7 +11,18 @@
 #   hooks/; nothing otherwise.
 #
 # exit: 0 always; the deny lives in the JSON, and malformed
-#   input fails open.
+#   input or an internal error fails open.
+#
+# Best effort only: the shell can still build a protected
+# path this text match never sees. These forms pass:
+#
+# - A glob: cat ~/.ss?/id_rsa reaches ~/.ssh.
+# - A backslash escape: cat ~/.s\sh/id_rsa reaches ~/.ssh.
+# - A cd through a glob, then a bare filename:
+#   cd ~/.ss* && cat id_rsa reaches ~/.ssh.
+#
+# The hard boundary is the Read(...) deny list in
+# settings.json, which Claude Code enforces itself.
 
 import json
 import os
