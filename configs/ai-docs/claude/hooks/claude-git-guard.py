@@ -71,14 +71,10 @@ COMMIT_CHAIN = ("git diff --cached --quiet && <step> [&& <step> ...] && git comm
                 " each <step> one of: git add <paths> | git-hunk stage <ids> | git-hunk stage <id> -l <lines>")
 
 # Deny texts name the trailer through this placeholder, which
-# block() swaps for the calling tool's own trailer.
+# main() swaps for the calling tool's own trailer.
 TRAILER_PLACEHOLDER = "<attribution-trailer>"
 ATTRIBUTION_RULE = (f"git commit needs {TRAILER_PLACEHOLDER} as its own last -m,"
                     " or as the last paragraph of the -F file")
-
-# Set once per call by check(), from the vendor adapter. The
-# default keeps block() safe when it runs before check().
-trailer_hint = load_lib_module("hook_vendor_adapter").ATTRIBUTION_TRAILER_HINTS["claude"]
 
 FORMS = {
     "commit": [f'git commit [-q] -m "<subject>" [-m "<body>"] -m "{TRAILER_PLACEHOLDER}"',
@@ -104,13 +100,15 @@ FORMS = {
 OTHER_DIRECTORY_FORM = "git -C <dir> <any form above>   (for another directory; never cd <dir> && git ...)"
 
 
+class Blocked(Exception):
+    """Raised by block(); main() adds the trailer, exits 2."""
+
+
 def block(rule, subcommand: str | None = "commit"):
     forms = FORMS.get(subcommand, []) if subcommand else []
     allowed = ["Allowed forms:", *(f"  {form}" for form in forms), f"  {OTHER_DIRECTORY_FORM}"] if forms else []
     lines = [f"git guard: {rule}.", *allowed, FOOTER]
-    text = "\n".join(lines).replace(TRAILER_PLACEHOLDER, trailer_hint)
-    print(text, file=sys.stderr)
-    sys.exit(2)
+    raise Blocked("\n".join(lines))
 
 
 def tokenize(command, commenters="", punctuation_chars=OPERATOR_CHARS):
@@ -671,8 +669,6 @@ def check_tokens(tokens, segments, text, strip_heredoc_bodies):
 
 
 def check(command, cwd, vendor):
-    global trailer_hint
-    trailer_hint = load_lib_module("hook_vendor_adapter").ATTRIBUTION_TRAILER_HINTS[vendor]
     command = command.replace("\\\n", "")
     if not may_run_git(command):
         return
@@ -708,7 +704,12 @@ def main():
     tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if isinstance(command, str) and command:
-        check(command, payload.get("cwd"), vendor)
+        try:
+            check(command, payload.get("cwd"), vendor)
+        except Blocked as blocked:
+            trailer_hint = adapter.ATTRIBUTION_TRAILER_HINTS[vendor]
+            print(str(blocked).replace(TRAILER_PLACEHOLDER, trailer_hint), file=sys.stderr)
+            return 2
     return 0
 
 

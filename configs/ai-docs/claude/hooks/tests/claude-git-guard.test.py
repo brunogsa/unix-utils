@@ -1100,13 +1100,12 @@ def test_should_check_the_execute_bit_of_the_file_in_the_git_C_repository_not_th
     assert f"chmod +x {script}" in result.stderr
 
 
-def test_should_deny_with_the_claude_trailer_when_block_runs_before_check(capsys):
+def test_should_raise_blocked_with_the_trailer_placeholder_left_for_main_to_fill():
     spec = importlib.util.spec_from_file_location("claude_git_guard_under_test", HOOK)
     guard = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(guard)
 
-    with pytest.raises(SystemExit) as exit_info:
+    with pytest.raises(guard.Blocked) as blocked:
         guard.block(guard.ATTRIBUTION_RULE)
 
-    assert exit_info.value.code == 2
-    assert "Co-Authored-By: Claude" in capsys.readouterr().err
+    assert guard.TRAILER_PLACEHOLDER in str(blocked.value)
