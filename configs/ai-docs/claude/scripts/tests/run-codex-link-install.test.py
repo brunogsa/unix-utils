@@ -295,8 +295,7 @@ def test_should_link_hooks_json_beside_config_toml_straight_to_the_harness_hooks
 
     assert result.returncode == 0, result.stderr
     hooks_link = etc / "codex" / "hooks.json"
-    assert hooks_link.parent == (etc / "codex" / "config.toml").parent
-    assert hooks_link.readlink() == repo / HARNESS / "codex" / "hooks.json"
+    assert hooks_link.readlink() == repo / SYSTEM_HOOKS_SOURCE
 
 
 def test_should_never_write_the_codex_user_config_or_add_files_beyond_the_named_links(
