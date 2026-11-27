@@ -189,23 +189,23 @@ def load_server_module():
     return module
 
 
-def load_server_with_fixed_clock(tmp_path, advisor_toml=ADVISOR_TOML):
+def load_server_with_fixed_clock(tmp_path, advisor_toml: str | None = ADVISOR_TOML):
     """The server with its clock at NOW and a temp advisor."""
     server = load_server_module()
-    server.current_time = lambda: NOW
+    setattr(server, "current_time", lambda: NOW)
     advisor_path = tmp_path / "custom-advisor.toml"
     if advisor_toml is not None:
         advisor_path.write_text(advisor_toml)
-    server.ADVISOR_AGENT_PATH = advisor_path
+    setattr(server, "ADVISOR_AGENT_PATH", advisor_path)
     return server
 
 
-def render(tmp_path, state, advisor_toml=ADVISOR_TOML):
+def render(tmp_path, state, advisor_toml: str | None = ADVISOR_TOML):
     server = load_server_with_fixed_clock(tmp_path, advisor_toml)
     return server.build_widget_tree(state)
 
 
-def render_text(tmp_path, state, advisor_toml=ADVISOR_TOML):
+def render_text(tmp_path, state, advisor_toml: str | None = ADVISOR_TOML):
     return flatten_text(render(tmp_path, state, advisor_toml))
 
 
@@ -292,6 +292,63 @@ def test_should_warn_in_place_of_a_widget_whose_window_is_malformed_while_the_re
     text = render_text(tmp_path, state)
 
     assert text == f"{LINE_ONE}\n⚠ 5h · 7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
+
+
+def render_second_line(tmp_path, primary_limit, secondary_limit):
+    limit = build_state()["account"]["rate_limits"][0]
+    limit["primary_limit"] = primary_limit
+    limit["secondary_limit"] = secondary_limit
+    state = build_state(account={"rate_limits": [limit]})
+    return render_text(tmp_path, state).split("\n")[1]
+
+
+def test_should_label_a_lone_seven_day_primary_window_7d_never_5h(tmp_path):
+    seven_day_window = {
+        "used_percent": 17.4,
+        "window_minutes": 10080,
+        "resets_at": FIVE_HOUR_RESET,
+    }
+
+    second_line = render_second_line(tmp_path, seven_day_window, None)
+
+    assert second_line == "7d 17% ▓▓░░░░░░░│ in 2hr 10m"
+
+
+def test_should_label_a_one_day_window_1d(tmp_path):
+    one_day_window = {
+        "used_percent": 40.0,
+        "window_minutes": 1440,
+        "resets_at": NOW + 3 * 3600,
+    }
+
+    second_line = render_second_line(tmp_path, one_day_window, None)
+
+    assert second_line.startswith("1d 40% ")
+
+
+def test_should_show_the_shorter_window_first_when_primary_is_the_longer_one(tmp_path):
+    seven_day_window = {
+        "used_percent": 9.0,
+        "window_minutes": 10080,
+        "resets_at": WEEKLY_RESET,
+    }
+    five_hour_window = {
+        "used_percent": 17.4,
+        "window_minutes": 300,
+        "resets_at": FIVE_HOUR_RESET,
+    }
+
+    second_line = render_second_line(tmp_path, seven_day_window, five_hour_window)
+
+    assert second_line == LINE_TWO
+
+
+def test_should_warn_instead_of_guessing_a_label_when_a_window_has_no_length(tmp_path):
+    lengthless_window = {"used_percent": 17.4, "resets_at": FIVE_HOUR_RESET}
+
+    second_line = render_second_line(tmp_path, lengthless_window, None)
+
+    assert second_line == "⚠ 5h"
 
 
 def test_should_warn_only_on_advisor_when_the_agent_file_is_not_valid_toml(tmp_path):

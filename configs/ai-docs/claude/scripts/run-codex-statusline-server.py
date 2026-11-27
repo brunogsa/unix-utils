@@ -179,38 +179,67 @@ def format_usage_bar(used_percent, elapsed_fraction):
     return "".join(cells)
 
 
-def format_usage_window(label, window):
+def format_window_length(window_minutes):
+    """Compact duration: 300 -> 5h, 10080 -> 7d, 1440 -> 1d."""
+    if window_minutes % MINUTES_PER_DAY == 0:
+        return f"{window_minutes // MINUTES_PER_DAY}d"
+    if window_minutes % MINUTES_PER_HOUR == 0:
+        return f"{window_minutes // MINUTES_PER_HOUR}h"
+    return f"{window_minutes}m"
+
+
+def format_usage_window(window):
+    """Raises ValueError when the window has no length, so the
+    widget shows a warning rather than a guessed label."""
     used_percent = window["used_percent"]
     resets_at = window.get("resets_at")
     window_minutes = window.get("window_minutes")
-    text = f"{label} {round(used_percent)}%"
+    if not window_minutes:
+        raise ValueError("rate-limit window carries no window_minutes")
+    text = f"{format_window_length(window_minutes)} {round(used_percent)}%"
     if resets_at is None:
         return text
     seconds_left = resets_at - current_time()
-    elapsed_fraction = None
-    if window_minutes:
-        window_seconds = window_minutes * SECONDS_PER_MINUTE
-        elapsed_fraction = 1 - seconds_left / window_seconds
+    window_seconds = window_minutes * SECONDS_PER_MINUTE
+    elapsed_fraction = 1 - seconds_left / window_seconds
     bar = format_usage_bar(used_percent, elapsed_fraction)
     return f"{text} {bar} in {format_countdown(seconds_left)}"
 
 
-def read_usage_window(state, label, window_key):
+def order_windows_shortest_first(snapshot):
+    """Present windows, shortest first, as the Claude HUD shows
+    them. When any window has no length, keep Codex's own order
+    so the lengthless one warns in its own slot."""
+    windows = [
+        window
+        for window in (
+            snapshot.get("primary_limit"), snapshot.get("secondary_limit")
+        )
+        if window is not None
+    ]
+    if all(window.get("window_minutes") for window in windows):
+        return sorted(windows, key=lambda window: window["window_minutes"])
+    return windows
+
+
+def read_usage_window(state, slot_label, position):
+    """Slot 0 is the shorter window, slot 1 the longer one; the
+    slot label shows only on n/a or a warning."""
     snapshot = find_rate_limit_snapshot(state)
     if snapshot is None:
-        return [plain_span(f"{label} {NOT_AVAILABLE}")]
-    window = snapshot.get(window_key)
-    if window is None:
+        return [plain_span(f"{slot_label} {NOT_AVAILABLE}")]
+    windows = order_windows_shortest_first(snapshot)
+    if position >= len(windows):
         return None
-    return [plain_span(format_usage_window(label, window))]
+    return [plain_span(format_usage_window(windows[position]))]
 
 
-def read_five_hour_usage(state):
-    return read_usage_window(state, "5h", "primary_limit")
+def read_shorter_window_usage(state):
+    return read_usage_window(state, "5h", 0)
 
 
-def read_weekly_usage(state):
-    return read_usage_window(state, "7d", "secondary_limit")
+def read_longer_window_usage(state):
+    return read_usage_window(state, "7d", 1)
 
 
 # A reader returns the widget's (text, color) spans, or None
@@ -222,8 +251,8 @@ WIDGET_READERS = {
     "advisor": read_advisor,
     "context": read_context,
     "cost": read_session_cost,
-    "5h": read_five_hour_usage,
-    "weekly": read_weekly_usage,
+    "5h": read_shorter_window_usage,
+    "weekly": read_longer_window_usage,
 }
 
 
