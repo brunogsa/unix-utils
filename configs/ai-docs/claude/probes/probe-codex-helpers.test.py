@@ -1,11 +1,13 @@
-"""pytest suite for open_codex_window in codex_probe_helpers.py.
+"""pytest suite for codex_probe_helpers.py.
 
 Only the tmux call is faked: the fake records the argv the
 helper would hand to tmux, so each case reads back the command
-line the probe window would run.
+line the probe window would run. The worktree cases run real
+git against a throwaway repo in tmp_path, never unix-utils.
 """
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -220,3 +222,177 @@ def test_should_read_no_context_tokens_from_a_footer_without_a_ctx_item():
 
 def test_should_read_no_context_tokens_when_the_ctx_item_holds_only_a_percent():
     assert codex_probe_helpers.parse_ctx_tokens("opus · Ctx 10% · $0.59") is None
+
+
+git = codex_probe_helpers.git
+SOURCE_BRANCH = "main"
+CODEX_BRANCH = "codex/probe-head"
+
+
+def make_source_repo(tmp_path):
+    """A throwaway repo standing in for unix-utils."""
+    source = tmp_path / "source"
+    source.mkdir()
+    git(source, "init", "-q", "-b", SOURCE_BRANCH)
+    (source / "README.md").write_text("probe source repo\n")
+    git(source, "add", "README.md")
+    git(source, "commit", "-q", "-m", "Seed the probe source repo")
+    return source
+
+
+def listed_worktrees(source):
+    porcelain = git(source, "worktree", "list", "--porcelain")
+    return [Path(line.split(" ", 1)[1]).resolve()
+            for line in porcelain.splitlines()
+            if line.startswith("worktree ")]
+
+
+def branch_names(source):
+    return git(source, "for-each-ref", "--format=%(refname:short)",
+               "refs/heads").splitlines()
+
+
+def branch_tips(source):
+    return git(source, "for-each-ref", "--format=%(refname) %(objectname)",
+               "refs/heads")
+
+
+def test_should_check_out_the_source_repos_current_commit_as_a_detached_linked_worktree(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    head = git(source, "rev-parse", "HEAD")
+
+    with codex_probe_helpers.detached_worktree(source) as work_dir:
+        assert git(work_dir, "rev-parse", "HEAD") == head
+        assert git(work_dir, "rev-parse", "--abbrev-ref", "HEAD") == "HEAD"
+        assert work_dir.resolve() in listed_worktrees(source)
+
+
+def test_should_remove_the_worktree_and_its_listing_when_the_probe_ends(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+
+    with codex_probe_helpers.detached_worktree(source) as work_dir:
+        (work_dir / "AGENTS.md").write_text("# Team rules\n")
+
+    assert not work_dir.exists()
+    assert listed_worktrees(source) == [source.resolve()]
+
+
+def test_should_remove_the_worktree_and_its_listing_when_the_probe_fails(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+
+    with pytest.raises(RuntimeError, match="probe failed"):
+        with codex_probe_helpers.detached_worktree(source) as work_dir:
+            raise RuntimeError("probe failed")
+
+    assert not work_dir.exists()
+    assert listed_worktrees(source) == [source.resolve()]
+
+
+def test_should_leave_the_source_repos_branches_and_status_unchanged(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    git(source, "branch", "release-2026-11")
+    (source / "notes.txt").write_text("another session's draft\n")
+    branches_before = branch_tips(source)
+    status_before = git(source, "status", "--porcelain")
+
+    with codex_probe_helpers.detached_worktree(source) as work_dir:
+        (work_dir / "AGENTS.md").write_text("# Team rules\n")
+
+    assert branch_tips(source) == branches_before
+    assert git(source, "status", "--porcelain") == status_before
+
+
+def run_probe_with_codex_worktree(source, codex_dir, base="HEAD"):
+    """Play the worktree probe: a probe change, then Codex's.
+
+    Codex cuts its worktree, on a new branch, from base inside
+    the probe's detached worktree, so both land in source's
+    .git.
+    """
+    with codex_probe_helpers.detached_worktree(source) as work_dir:
+        (work_dir / "b.txt").write_text("probe change\n")
+        git(work_dir, "add", "b.txt")
+        git(work_dir, "commit", "-q", "-m", "Probe change")
+        probe_commit = git(work_dir, "rev-parse", "HEAD")
+        git(work_dir, "worktree", "add", "-q", "-b", CODEX_BRANCH,
+            str(codex_dir), base)
+    return probe_commit
+
+
+def test_should_remove_the_worktree_codex_cut_from_the_probe_commit(tmp_path):
+    source = make_source_repo(tmp_path)
+    probe_commit = run_probe_with_codex_worktree(source, tmp_path / "codex-wt")
+
+    codex_probe_helpers.remove_worktrees_from(source,
+                                              probe_commit=probe_commit)
+
+    assert listed_worktrees(source) == [source.resolve()]
+
+
+def test_should_delete_the_branch_codex_cut_from_the_probe_commit(tmp_path):
+    source = make_source_repo(tmp_path)
+    probe_commit = run_probe_with_codex_worktree(source, tmp_path / "codex-wt")
+
+    codex_probe_helpers.remove_worktrees_from(source,
+                                              probe_commit=probe_commit)
+
+    assert branch_names(source) == [SOURCE_BRANCH]
+
+
+def test_should_remove_a_reported_worktree_codex_cut_from_another_commit(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    codex_dir = tmp_path / "codex-wt"
+    probe_commit = run_probe_with_codex_worktree(source, codex_dir,
+                                                 base=SOURCE_BRANCH)
+
+    codex_probe_helpers.remove_worktrees_from(
+        source, probe_commit=probe_commit, reported_paths=[str(codex_dir)])
+
+    assert listed_worktrees(source) == [source.resolve()]
+
+
+def test_should_delete_the_branch_checked_out_in_a_reported_worktree(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    codex_dir = tmp_path / "codex-wt"
+    probe_commit = run_probe_with_codex_worktree(source, codex_dir,
+                                                 base=SOURCE_BRANCH)
+
+    codex_probe_helpers.remove_worktrees_from(
+        source, probe_commit=probe_commit, reported_paths=[str(codex_dir)])
+
+    assert branch_names(source) == [SOURCE_BRANCH]
+
+
+def test_should_keep_another_sessions_worktree_and_branch_cut_from_the_same_base(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    sibling_dir = tmp_path / "sibling-wt"
+    git(source, "worktree", "add", "-q", "-b", "release-2026-11",
+        str(sibling_dir), SOURCE_BRANCH)
+    codex_dir = tmp_path / "codex-wt"
+    probe_commit = run_probe_with_codex_worktree(source, codex_dir)
+
+    codex_probe_helpers.remove_worktrees_from(
+        source, probe_commit=probe_commit, reported_paths=[str(codex_dir)])
+
+    assert listed_worktrees(source) == [source.resolve(),
+                                        sibling_dir.resolve()]
+    assert branch_names(source) == [SOURCE_BRANCH, "release-2026-11"]
+
+
+def test_should_keep_the_source_repos_own_checkout_when_codex_reports_its_path(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    probe_commit = run_probe_with_codex_worktree(source, tmp_path / "codex-wt")
+
+    codex_probe_helpers.remove_worktrees_from(
+        source, probe_commit=probe_commit, reported_paths=[str(source)])
+
+    assert listed_worktrees(source) == [source.resolve()]
+    assert branch_names(source) == [SOURCE_BRANCH]

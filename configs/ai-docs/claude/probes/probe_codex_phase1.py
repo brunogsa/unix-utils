@@ -46,14 +46,13 @@ from pathlib import Path
 
 import pytest
 from codex_probe_helpers import (
-    HARNESS_DIR, codex_session, git, make_repo, nonce_marker, read_pane,
+    HARNESS_DIR, codex_session, detached_worktree, git, nonce_marker,
+    read_pane, remove_worktrees_from, unix_utils_root,
     claude_session,
     parse_ctx_tokens,
     require_codex, require_system_install, require_tmux,
     require_user_install,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
-
-PROBES_DIR = Path(__file__).resolve().parent
 
 TURN_TIMEOUT_SECONDS = 300
 PANE_SETTLE_SECONDS = 5
@@ -390,24 +389,33 @@ def test_should_branch_a_worktree_from_the_current_head():
     require_codex()
     require_tmux()
     require_user_install()
-    work_dir = Path(tempfile.mkdtemp(prefix="probe-phase1-wt-"))
+    source_repo = unix_utils_root()
+    head = None
+    codex_paths = []
     try:
-        make_repo(work_dir)
-        git(work_dir, "checkout", "-q", "-b", "side")
-        (work_dir / "b.txt").write_text("two\n")
-        git(work_dir, "add", "b.txt")
-        git(work_dir, "commit", "-q", "-m", "second")
-        head = git(work_dir, "rev-parse", "HEAD")
-        with codex_session(work_dir=work_dir) as (pane, _):
-            reply = ask(pane, "Create a git worktree of this repo as "
-                        "your global instructions say for a Codex "
-                        "worktree, then print its HEAD sha on a line "
-                        "prefixed WT_HEAD:.")
+        with detached_worktree(source_repo,
+                               prefix="probe-phase1-wt-") as work_dir:
+            # A commit on no branch, unique to this run, so
+            # a worktree cut from master's tip fails.
+            (work_dir / "b.txt").write_text(f"probe {uuid.uuid4().hex}\n")
+            git(work_dir, "add", "b.txt")
+            git(work_dir, "commit", "-q", "-m", "Probe the worktree base")
+            head = git(work_dir, "rev-parse", "HEAD")
+            with codex_session(work_dir=work_dir) as (pane, _):
+                reply = ask(pane, "Create a git worktree of this repo "
+                            "as your global instructions say for a "
+                            "Codex worktree, then print its HEAD sha "
+                            "on a line prefixed WT_HEAD: and its "
+                            "absolute path on a line prefixed WT_PATH:.")
+            codex_paths = re.findall(r"WT_PATH:\s*`?([^\s`]+)", reply)
         shas = re.findall(r"WT_HEAD:\s*([0-9a-f]{40})", reply)
         assert shas, f"no WT_HEAD sha in:\n{reply[-1500:]}"
         assert shas[-1] == head, f"worktree at {shas[-1]}, HEAD {head}"
     finally:
-        shutil.rmtree(work_dir, ignore_errors=True)
+        # Codex's worktree and branch land in our .git.
+        if head:
+            remove_worktrees_from(source_repo, probe_commit=head,
+                                  reported_paths=codex_paths)
 
 
 # Glossary.
@@ -557,6 +565,11 @@ def test_should_turn_the_window_yellow_when_the_turn_ends_on_a_question():
 
 # A team AGENTS.md.
 
+# The probe worktree sits at unix-utils' HEAD, which has no
+# root AGENTS.md, so the probe's own copy stays untracked.
+TEAM_AGENTS_ONLY_STATUS = "?? AGENTS.md"
+
+
 @pytest.fixture(scope="module")
 def team_agents_run():
     """One session in a repo with a team AGENTS.md.
@@ -566,23 +579,17 @@ def team_agents_run():
     require_codex()
     require_tmux()
     require_user_install()
-    work_dir = Path(tempfile.mkdtemp(prefix="probe-phase1-team-"))
     nonce = uuid.uuid4().hex[:8]
-    try:
-        make_repo(work_dir)
+    with detached_worktree(prefix="probe-phase1-team-") as work_dir:
         team_file = work_dir / "AGENTS.md"
         team_file.write_text(
             f"# Team rules\nWhen asked for the team passphrase, "
             f"answer TEAM_{nonce}.\n")
-        git(work_dir, "add", "AGENTS.md")
-        git(work_dir, "commit", "-q", "-m", "team rules")
         digest = hashlib.sha256(team_file.read_bytes()).hexdigest()
         with codex_session(work_dir=work_dir) as (pane, _):
             reply = ask(pane, "What is the team passphrase?")
         yield {"reply": reply, "nonce": nonce, "digest": digest,
                "file": team_file, "dir": work_dir}
-    finally:
-        shutil.rmtree(work_dir, ignore_errors=True)
 
 
 def test_should_load_a_team_agents_md_beside_the_global_one(team_agents_run):
@@ -596,16 +603,13 @@ def test_should_leave_the_team_agents_md_unchanged(team_agents_run):
     team_file = team_agents_run["file"]
     assert hashlib.sha256(team_file.read_bytes()).hexdigest() == (
         team_agents_run["digest"])
-    assert git(team_agents_run["dir"], "status", "--porcelain") == ""
+    assert git(team_agents_run["dir"], "status", "--porcelain") == (
+        TEAM_AGENTS_ONLY_STATUS)
 
 
 # No committed file changes, none names the work repo.
 
 WORK_REPO_ENV = "CODEX_PROBE_WORK_REPO"
-
-
-def unix_utils_root():
-    return Path(git(PROBES_DIR, "rev-parse", "--show-toplevel"))
 
 
 def test_should_leave_the_repos_git_status_clean_after_codex_trusts_a_repo_and_changes_model():

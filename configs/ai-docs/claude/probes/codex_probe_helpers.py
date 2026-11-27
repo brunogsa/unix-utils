@@ -141,11 +141,76 @@ def git(work_dir, *args):
         text=True).stdout.strip()
 
 
-def make_repo(work_dir):
-    git(work_dir, "init", "-q")
-    (work_dir / "a.txt").write_text("one\n")
-    git(work_dir, "add", "a.txt")
-    git(work_dir, "commit", "-q", "-m", "first")
+def unix_utils_root():
+    """The unix-utils checkout these probes live in."""
+    probes_dir = Path(__file__).resolve().parent
+    return Path(git(probes_dir, "rev-parse", "--show-toplevel"))
+
+
+@contextmanager
+def detached_worktree(source_repo=None, prefix="probe-worktree-"):
+    """Yield a linked worktree of source_repo, detached at HEAD.
+
+    Codex resolves folder trust on the repo root, so a worktree
+    of the trusted unix-utils opens with no trust screen, where
+    a fresh `git init` repo stops on one. The worktree and its
+    listing go on exit, even when the body raises.
+    """
+    source_repo = source_repo or unix_utils_root()
+    work_dir = Path(tempfile.mkdtemp(prefix=prefix))
+    try:
+        git(source_repo, "worktree", "add", "-q", "--detach",
+            str(work_dir), "HEAD")
+        yield work_dir
+    finally:
+        subprocess.run(
+            ["git", "-C", str(source_repo), "worktree", "remove",
+             "--force", str(work_dir)],
+            check=False, capture_output=True)
+        subprocess.run(["git", "-C", str(source_repo), "worktree", "prune"],
+                       check=False, capture_output=True)
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+
+def list_worktrees(source_repo):
+    """Each worktree's path, head and branch, main one first."""
+    porcelain = git(source_repo, "worktree", "list", "--porcelain")
+    worktrees = []
+    for block in porcelain.split("\n\n"):
+        fields = dict(line.split(" ", 1)
+                      for line in block.splitlines() if " " in line)
+        worktrees.append({"path": Path(fields["worktree"]).resolve(),
+                          "head": fields.get("HEAD"),
+                          "branch": fields.get("branch")})
+    return worktrees
+
+
+def remove_worktrees_from(source_repo, *, probe_commit, reported_paths=()):
+    """Remove the worktrees and branches Codex cut in a probe.
+
+    It takes each linked worktree at probe_commit or at a path
+    Codex reported, plus each branch one of them holds or that
+    points at probe_commit.
+
+    The main checkout and every other worktree and branch stay,
+    since other sessions share the repo.
+    """
+    reported = {Path(path).resolve() for path in reported_paths}
+    linked = list_worktrees(source_repo)[1:]
+    codex_worktrees = [worktree for worktree in linked
+                       if worktree["head"] == probe_commit
+                       or worktree["path"] in reported]
+    for worktree in codex_worktrees:
+        git(source_repo, "worktree", "remove", "--force",
+            str(worktree["path"]))
+    held_branches = {worktree["branch"] for worktree in codex_worktrees
+                     if worktree["branch"]}
+    branches_at_probe_commit = git(
+        source_repo, "for-each-ref", "--format=%(refname)",
+        "--points-at", probe_commit, "refs/heads").splitlines()
+    for ref in sorted(held_branches | set(branches_at_probe_commit)):
+        git(source_repo, "update-ref", "-d", ref)
+    git(source_repo, "worktree", "prune")
 
 
 def read_pane(pane, full_history=False):
