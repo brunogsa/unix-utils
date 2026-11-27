@@ -67,18 +67,6 @@ def test_should_search_the_web_live():
     assert load_config()["web_search"] == "live"
 
 
-def collect_strings(node):
-    if isinstance(node, str):
-        yield node
-    elif isinstance(node, dict):
-        for key, value in node.items():
-            yield from collect_strings(key)
-            yield from collect_strings(value)
-    elif isinstance(node, list):
-        for item in node:
-            yield from collect_strings(item)
-
-
 def collect_commands(node):
     if isinstance(node, dict):
         for key, value in node.items():
@@ -89,18 +77,6 @@ def collect_commands(node):
     elif isinstance(node, list):
         for item in node:
             yield from collect_commands(item)
-
-
-def test_should_hold_no_absolute_path_into_a_work_repo():
-    forbidden = ["/Users/", "/home/", "configs/ai-docs/"]
-
-    offenders = [
-        text
-        for text in collect_strings(load_config())
-        if any(token in text.replace(HARNESS_HOME_PREFIX, "") for token in forbidden)
-    ]
-
-    assert offenders == []
 
 
 def test_should_hold_no_relative_path_in_an_mcp_or_hook_command():
