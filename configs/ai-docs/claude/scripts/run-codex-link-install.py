@@ -101,6 +101,10 @@ def link_system_layer(*, etc: Path, repo: Path, sudo: str) -> None:
     # Only a missing or wrong link needs root.
     subprocess.run([sudo, "mkdir", "-p", str(etc / "codex")], check=True)
     for link, target in wanted:
+        if link.exists() and not link.is_symlink():
+            backup = link.with_name(f"{link.name}.bak-{datetime.now():%Y%m%dT%H%M%S%f}")
+            subprocess.run([sudo, "mv", str(link), str(backup)], check=True)
+            print(f"backed up {link} to {backup}")
         subprocess.run([sudo, "ln", "-sfn", str(target), str(link)], check=True)
         print(f"linked {link} -> {target}")
 

@@ -447,3 +447,18 @@ def test_should_prefix_each_failing_check_with_codex_doctor_rejected(
     )
 
 
+@pytest.mark.parametrize("name", ["config.toml", "hooks.json"])
+def test_should_back_up_a_regular_system_file_before_linking_over_it(
+    home, repo, etc, run_install, name
+):
+    (etc / "codex").mkdir(parents=True)
+    system_file = etc / "codex" / name
+    system_file.write_text("admin-managed settings\n")
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    assert system_file.is_symlink()
+    (backup,) = (etc / "codex").glob(f"{name}.bak-*")
+    assert backup.read_text() == "admin-managed settings\n"
+    assert f"backed up {system_file} to {backup}" in result.stdout.splitlines()
