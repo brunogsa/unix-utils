@@ -251,7 +251,7 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
   - *Hoje*: cadastro manual no ERP legado. Sem PIC. Alta margem de erro.
 
 - **UC-ASIS-4** - Time de Integração mantém Sync de Clientes CRM 2.0 → ERPs 1.0.
-  - *Hoje*: Online no ERPs legados A/B/C + SAPB1.
+  - *Hoje*: Online nos ERPs legados A/B/C + SAPB1.
   - Faltam SGE/EBS/Raízes. Modo hub disponível (ERP exporta endpoint padronizado, Conector de Integração apenas roteia)
 
 ---
@@ -964,7 +964,7 @@ sequenceDiagram
 
 #### R-05 - Alguns ERPs 1.0 exigem 2+ requisições HTTP para sincronizar um Acordo completo.
 
-- Ex.: persistir a cliente e o acordo separadamente, ou o header do acordo numa chamada e os SKUs em outra.
+- Ex.: persistir o cliente e o acordo separadamente, ou o header do acordo numa chamada e os SKUs em outra.
 - Isso abre espaço para **sucesso parcial**: parte das chamadas efetiva e outra falha.
 - *Mitigado*: optamos por não fazer SAGA na Fase 1 e endereçar o risco com 5 medidas combinadas.
 - *Como*, 5 medidas combinadas:
