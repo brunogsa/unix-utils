@@ -419,3 +419,31 @@ def test_should_exit_non_zero_when_codex_doctor_gives_no_usable_reply(
     assert "codex doctor gave no usable reply" in result.stderr
 
 
+def test_should_not_call_a_doctor_that_gave_no_usable_reply_a_rejection(
+    home, repo, etc, codex_reply, run_install
+):
+    codex_reply("not json")
+
+    result = run_install()
+
+    assert "rejected" not in result.stderr
+
+
+def test_should_prefix_each_failing_check_with_codex_doctor_rejected(
+    home, repo, etc, codex_reply, run_install
+):
+    reply = doctor_reply(
+        doctor_check("config.load", "fail", "invalid key in /etc/codex/hooks.json"),
+        doctor_check("mcp.config", "ok"),
+        overall="fail",
+    )
+    codex_reply(reply, exit_code=1)
+
+    result = run_install()
+
+    assert (
+        "codex doctor rejected config.load: invalid key in /etc/codex/hooks.json"
+        in result.stderr.splitlines()
+    )
+
+
