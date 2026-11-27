@@ -71,7 +71,9 @@ def main():
     has_codex_marker = any(marker in os.environ for marker in markers)
     if not (has_codex_marker and vendor_script.CLAUDE_MARKER in os.environ):
         return 0
-    session_id = payload.get("session_id")
+    session_id = os.environ.get(vendor_script.SESSION_ID_VARIABLE) or payload.get(
+        "session_id"
+    )
     if not session_id:
         print("SessionStart payload has no session_id", file=sys.stderr)
         return 0

@@ -59,6 +59,21 @@ def test_asks_the_model_to_record_the_vendor_in_the_session_file_when_both_marke
     assert '{"vendor"' in context
 
 
+def test_names_the_file_by_the_outer_codex_session_id_that_the_vendor_script_reads(
+    tmp_path,
+):
+    result = run_hook(
+        {"session_id": "claude-sess-7"},
+        CODEX_SESSION_ID="codex-sess-9",
+        CLAUDE_CODE_ENTRYPOINT="cli",
+        AGENT_CLI_NESTED_DIR=str(tmp_path),
+    )
+
+    context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert str(tmp_path / "codex-sess-9" / "vendor.json") in context
+    assert "claude-sess-7" not in context
+
+
 @pytest.mark.parametrize(
     "markers",
     [{"CODEX_THREAD_ID": "t-1"}, {"CLAUDE_CODE_ENTRYPOINT": "cli"}, {}],
