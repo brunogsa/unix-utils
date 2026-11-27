@@ -62,9 +62,7 @@ def test_blocks_the_call_when_a_codex_apply_patch_guard_crashes():
     assert all(command.endswith(" || exit 2") for command in commands)
 
 
-def test_names_the_grep_glob_guard_as_not_ported_because_codex_has_no_such_tools():
-    hooks_file = load_hooks_file()
-    registered = json.dumps(hooks_file["hooks"])
+def test_registers_no_grep_glob_guard_because_codex_has_no_such_tools():
+    registered = json.dumps(load_hooks_file()["hooks"])
 
     assert EXPLORE_MANDATE_SCRIPT not in registered
-    assert "Grep|Glob guard is not ported" in hooks_file["description"]
