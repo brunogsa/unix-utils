@@ -46,7 +46,8 @@ from pathlib import Path
 
 import pytest
 from codex_probe_helpers import (
-    HARNESS_DIR, codex_session, detached_worktree, git, nonce_marker,
+    HARNESS_DIR, PANE_POLL_SECONDS, codex_session, detached_worktree,
+    find_codex_rollout, git, injected_skill_names, nonce_marker,
     read_pane, remove_worktrees_from, unix_utils_root,
     claude_session,
     parse_ctx_tokens,
@@ -100,31 +101,24 @@ def run_slash_command(pane, command):
     return read_pane(pane)
 
 
-PICKER_FOOTER = "esc close"
-PICKER_CLOSE_ATTEMPTS = 5
+SESSION_LOG_WAIT_SECONDS = 60
 
 
-def close_picker(pane):
-    """Press Escape until the picker's footer is gone.
+def wait_for_injected_skill_names(work_dir):
+    """Return the skill names Codex injected into this session.
 
-    One Escape can leave the picker open, and the next prompt
-    then never reaches the model. Fails with the pane text if
-    the footer stays after PICKER_CLOSE_ATTEMPTS presses.
+    Read from the session rollout, not the pane: the TUI wraps
+    long lines, so a pane capture can split a name apart.
     """
-    for _ in range(PICKER_CLOSE_ATTEMPTS):
-        subprocess.run(["tmux", "send-keys", "-t", pane, "Escape"],
-                       check=True)
-        time.sleep(PANE_SETTLE_SECONDS)
-
-        # The footer sits at the bottom, so older scrollback
-        # cannot hold the check open.
-        shown = [line for line in read_pane(pane).splitlines()
-                 if line.strip()]
-        recent = "\n".join(shown[-15:])
-        if PICKER_FOOTER not in recent:
-            return
-    pytest.fail(f"picker still open after {PICKER_CLOSE_ATTEMPTS} "
-                f"Escape presses:\n{read_pane(pane)}")
+    deadline = time.monotonic() + SESSION_LOG_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        rollout = find_codex_rollout(work_dir)
+        names = injected_skill_names(rollout) if rollout else set()
+        if names:
+            return names
+        time.sleep(PANE_POLL_SECONDS)
+    pytest.fail(f"no injected skills list in a rollout for {work_dir} "
+                f"within {SESSION_LOG_WAIT_SECONDS}s")
 
 
 def instructions_source():
@@ -185,20 +179,13 @@ def test_should_list_every_harness_and_synced_skill_name():
     require_user_install()
     names = harness_skill_names()
     assert names, "no harness skills found to compare against"
-    with codex_session() as (pane, _):
-        content = run_slash_command(pane, "/skills")
-        close_picker(pane)
-
-        # A picker pages its list, so ask the model too. One
-        # comma-separated line keeps every name on screen, where
-        # one name per line scrolled the first names away.
-        ask(pane, "Print every skill name you can load as one "
-            "comma-separated line.")
-        history = read_pane(pane, full_history=True)
-    reply = history.split(END_OF_PROMPT)[-1]
-    shown = content + reply
-    missing = [name for name in names if name not in shown]
-    assert not missing, f"skills missing from the list: {missing}"
+    with codex_session() as (pane, work_dir):
+        # Codex writes the rollout only once a turn runs.
+        ask(pane, "Say hello.")
+        injected = wait_for_injected_skill_names(work_dir)
+    missing = [name for name in names if name not in injected]
+    assert not missing, (
+        f"skills Codex left out of its injected list: {missing}")
 
 
 # The running tool, named with no tool call.

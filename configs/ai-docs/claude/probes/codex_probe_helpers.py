@@ -5,11 +5,13 @@ collects it as a suite. The probe files import it because
 probes/conftest.py puts this directory on sys.path, which
 --import-mode=importlib in pytest.ini leaves off.
 
-Nothing here reads ~/.codex: the install checks look only at
-whether a link exists or where it resolves.
+Under ~/.codex, only the session rollouts in ~/.codex/sessions
+are read. The install checks look only at whether a link exists
+or where it resolves.
 """
 
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -430,3 +432,82 @@ def probe_with_nonce(task_text):
     clause, answer = nonce_marker("OK")
     prompt = f"{task_text} Then print {clause}. {MISSING_SETUP_CLAUSE}"
     return prompt, answer
+
+
+CODEX_SESSIONS_DIR = Path.home() / ".codex" / "sessions"
+SKILLS_LIST_START = "<skills_instructions>"
+SKILLS_LIST_END = "</skills_instructions>"
+AVAILABLE_SKILLS_HEADING = "### Available skills"
+NEXT_HEADING = "\n### "
+SKILL_BULLET = "- "
+SKILL_NAME_END = ": "
+
+
+def read_complete_jsonl(path):
+    """Return the records of every line already written in full.
+
+    A live session may still be writing the last line, so a
+    final line with no newline yet is left out, not parsed.
+    """
+    text = path.read_text()
+    lines = text.splitlines()
+    if not text.endswith("\n"):
+        lines = lines[:-1]
+    return [json.loads(line) for line in lines if line.strip()]
+
+
+def find_codex_rollout(work_dir, sessions_root=CODEX_SESSIONS_DIR):
+    """Return the rollout of the session started in work_dir.
+
+    Returns None when no Codex session started there. Codex
+    records the resolved cwd (/private/var/... on macOS, where
+    mkdtemp returns /var/...), so both sides are resolved first.
+    """
+    wanted = Path(work_dir).resolve()
+    rollouts = sorted(sessions_root.rglob("rollout-*.jsonl"),
+                      key=lambda path: path.stat().st_mtime, reverse=True)
+    for rollout in rollouts:
+        first_records = read_complete_jsonl(rollout)[:1]
+        is_ours = bool(first_records) and (
+            first_records[0].get("type") == "session_meta"
+            and Path(first_records[0]["payload"]["cwd"]).resolve() == wanted)
+        if is_ours:
+            return rollout
+    return None
+
+
+def message_texts(record):
+    content = record.get("payload", {}).get("content")
+    if not isinstance(content, list):
+        return []
+    return [item.get("text", "") for item in content if isinstance(item, dict)]
+
+
+def listed_skill_names(text):
+    start = text.find(SKILLS_LIST_START)
+    if start == -1:
+        return set()
+    end = text.find(SKILLS_LIST_END, start)
+    skills_block = text[start:end if end != -1 else len(text)]
+    _, _, available = skills_block.partition(AVAILABLE_SKILLS_HEADING)
+    available_list = available.split(NEXT_HEADING, 1)[0]
+    bullets = [line[len(SKILL_BULLET):] for line in available_list.splitlines()
+               if line.startswith(SKILL_BULLET)]
+
+    # A name such as pages:write-page holds a colon, so only
+    # ": " ends it.
+    return {bullet.split(SKILL_NAME_END, 1)[0] for bullet in bullets}
+
+
+def injected_skill_names(rollout_path):
+    """Return every skill name Codex listed to the model.
+
+    This is the list Codex itself injected, read from its
+    rollout, so a name the model left out of a reply still
+    counts.
+    """
+    names = set()
+    for record in read_complete_jsonl(rollout_path):
+        for text in message_texts(record):
+            names |= listed_skill_names(text)
+    return names

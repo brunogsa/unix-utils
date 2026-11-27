@@ -6,6 +6,7 @@ line the probe window would run. The worktree cases run real
 git against a throwaway repo in tmp_path, never unix-utils.
 """
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -396,3 +397,87 @@ def test_should_keep_the_source_repos_own_checkout_when_codex_reports_its_path(
 
     assert listed_worktrees(source) == [source.resolve()]
     assert branch_names(source) == [SOURCE_BRANCH]
+
+
+# Codex session rollouts. Shapes copied from a live 0.172.0
+# rollout under ~/.codex/sessions.
+
+def write_jsonl(path, records):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(record) + "\n" for record in records))
+    return path
+
+
+def session_meta(cwd):
+    return {"type": "session_meta",
+            "payload": {"session_id": "01a21ede-24c7", "cwd": str(cwd),
+                        "originator": "codex-tui",
+                        "cli_version": "0.172.0"}}
+
+
+def developer_message(text):
+    return {"type": "response_item",
+            "payload": {"type": "message", "role": "developer",
+                        "content": [{"type": "input_text", "text": text}]}}
+
+
+INJECTED_SKILLS_TEXT = """Any skills will be listed under "### Available skills".
+- plugin-intro: a bullet before the skills list
+<skills_instructions>
+## Skills
+A skill is a set of local instructions to follow.
+### Skill roots
+- `r0` = `/Users/someone/unix-utils/configs/ai-docs/claude/skills`
+### Available skills
+- debug-sync-agreement-flow: Trace a contract through the PIC: ERP sync. (file: r0/debug-sync-agreement-flow/SKILL.md)
+- improve-from-user: Mine current session, a PR's comments (file: r0/improve-from-user/SKILL.md)
+- pages:write-page: Create or edit requested Page/Space content (file: r2/write-page/SKILL.md)
+</skills_instructions>
+<permissions instructions>
+- not-a-skill: a bullet after the skills list
+</permissions instructions>"""
+
+
+def test_should_read_each_skill_name_codex_injected_into_the_session(tmp_path):
+    rollout = write_jsonl(tmp_path / "rollout.jsonl", [
+        session_meta(tmp_path), developer_message(INJECTED_SKILLS_TEXT)])
+
+    names = codex_probe_helpers.injected_skill_names(rollout)
+
+    assert names == {"debug-sync-agreement-flow", "improve-from-user",
+                     "pages:write-page"}
+
+
+def test_should_read_no_skill_names_before_codex_injects_its_skills_list(
+        tmp_path):
+    rollout = write_jsonl(tmp_path / "rollout.jsonl", [
+        session_meta(tmp_path), developer_message("<permissions instructions>")])
+
+    assert codex_probe_helpers.injected_skill_names(rollout) == set()
+
+
+def test_should_find_the_rollout_of_the_session_started_in_the_work_dir_through_a_symlinked_path(
+        tmp_path):
+    work_dir = tmp_path / "probe-session-qdqo_ucml"
+    work_dir.mkdir()
+    linked_work_dir = tmp_path / "linked"
+    linked_work_dir.symlink_to(work_dir)
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/27/rollout-a.jsonl",
+                [session_meta(tmp_path / "another-session")])
+    ours = write_jsonl(sessions / "2026/11/27/rollout-b.jsonl",
+                       [session_meta(work_dir.resolve())])
+
+    found = codex_probe_helpers.find_codex_rollout(linked_work_dir, sessions)
+
+    assert found == ours
+
+
+def test_should_find_no_rollout_when_no_session_started_in_the_work_dir(
+        tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/27/rollout-a.jsonl",
+                [session_meta(tmp_path / "another-session")])
+
+    assert codex_probe_helpers.find_codex_rollout(
+        tmp_path / "probe-session-x", sessions) is None
