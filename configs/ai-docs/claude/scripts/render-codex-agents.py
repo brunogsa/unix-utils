@@ -122,7 +122,16 @@ def find_stale(rendered, out_dir):
         path = out_dir / filename
         if not path.is_file() or path.read_text() != expected:
             stale.append(path)
-    return stale
+    return stale + find_orphans(rendered, out_dir)
+
+
+def find_orphans(rendered, out_dir):
+    # A render whose source is gone would stay a live agent.
+    return [
+        path
+        for path in sorted(out_dir.glob("*.toml"))
+        if path.name not in rendered
+    ]
 
 
 def main():
@@ -149,6 +158,8 @@ def main():
             print(f"re-render with: {RERENDER_COMMAND}", file=sys.stderr)
         return 1 if stale else 0
     args.out_dir.mkdir(parents=True, exist_ok=True)
+    for orphan in find_orphans(rendered, args.out_dir):
+        orphan.unlink()
     for filename, content in rendered.items():
         (args.out_dir / filename).write_text(content)
         print(args.out_dir / filename)

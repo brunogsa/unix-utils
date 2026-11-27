@@ -140,6 +140,36 @@ def test_check_names_each_rendered_agent_that_no_longer_matches_its_source(tmp_p
     assert "note-taker.toml" not in result.stderr
 
 
+def test_check_names_a_rendered_agent_whose_source_was_deleted(tmp_path):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY)
+    write_agent(agents, "note-taker", "Takes notes", "Write notes.\n")
+    run_script("--agents-dir", str(agents), "--out-dir", str(out))
+    (agents / "note-taker.md").unlink()
+
+    result = run_script("--check", "--agents-dir", str(agents), "--out-dir", str(out))
+
+    assert result.returncode != 0
+    assert "note-taker.toml" in result.stderr
+    assert "diff-reviewer.toml" not in result.stderr
+
+
+def test_render_removes_a_rendered_agent_whose_source_was_deleted(tmp_path):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY)
+    write_agent(agents, "note-taker", "Takes notes", "Write notes.\n")
+    run_script("--agents-dir", str(agents), "--out-dir", str(out))
+    (agents / "note-taker.md").unlink()
+
+    result = run_script("--agents-dir", str(agents), "--out-dir", str(out))
+
+    assert result.returncode == 0, result.stderr
+    assert not (out / "note-taker.toml").exists()
+    assert (out / "diff-reviewer.toml").is_file()
+
+
 def test_check_passes_when_every_rendered_agent_matches_its_source(tmp_path):
     agents = tmp_path / "agents"
     out = tmp_path / "out"
