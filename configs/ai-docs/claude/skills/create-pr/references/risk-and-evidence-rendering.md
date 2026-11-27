@@ -4,7 +4,9 @@ Read before writing the risk block or `## Evidences`. Checked by `scripts/check-
 
 ## The risk block, checked with `--risk <tier>`
 
-- **CRITICAL: Run `risk-tier-file.py check` on the `--risk-tier-file` path with the PR head's full SHA and the trimmed concern text** -- the `review-risk` skill owns the check, the re-rating and the file.
+- **CRITICAL: Run `risk-tier-file.py check` on the `--risk-tier-file` path with the PR head's full SHA and the concern text stored in the file's `concern` line, or no `--concern` when it has none**.
+  - The `review-risk` skill owns the check, the re-rating and the file.
+
   - On exit 0 show the printed tier and do not re-rate; on any other exit, or with no flag, re-rate through `review-risk` and store it with `write`.
 
   - A re-rating that fails or returns nothing for 30 minutes shows High, with the reason in the reasons text - the rule is `review-risk`'s.
