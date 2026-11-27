@@ -76,4 +76,4 @@ function parseArgs(argv) {
   return { maxChars, maxLines, lang, fix, changedOnly, contentLoss, skipUnknown, files };
 }
 
-module.exports = { USAGE, parseArgs };
+module.exports = { parseArgs };
