@@ -31,9 +31,16 @@
 # newline, subshell, redirect, substitution, or a cd, pushd,
 # popd or env -C token anywhere makes it count as home.
 #
-# A word naming home itself (tar -C ~ ...) does the same, and a
-# relative word is resolved against cwd, so ../.npmrc from a
-# folder just below home is caught.
+# Text holding a home marker anywhere (a tilde, $HOME, ${HOME}
+# or the home path, as in tar --directory=$HOME) does the same,
+# and so does any word with a .. segment: a false deny that
+# keeps the guard failing closed.
+#
+# Otherwise a relative word is resolved against cwd with
+# symlinks followed, so a repo link to home is caught.
+#
+# Known gaps, still best effort: a glob or a variable other
+# than HOME that moves the command, such as cd $PROJECT_DIR.
 #
 # The hard boundary is the Read(...) deny list in
 # settings.json, which Claude Code enforces itself.
@@ -53,6 +60,7 @@ from pathlib import Path
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "settings.json"
 READ_RULE = re.compile(r"^Read\((~/[^*)]+?)(?:/\*\*?)?\)$")
 HOME_FORMS = (r"${HOME}", "$HOME")
+HOME_MARKERS = ("~",) + HOME_FORMS
 SHELL_QUOTING = ("'", '"', "\\")
 ANY_ACCOUNT_HOME = re.compile(r"^/(?:Users|home)/[^/]+/")
 
@@ -146,29 +154,51 @@ def is_plain_single_command(command):
     """True for one simple command with no directory change,
     separator, newline, subshell or redirect, so a relative name
     in it resolves against the payload's cwd. Anything shlex
-    cannot split counts as not plain, and so does a word naming
-    the home folder itself (tar -C ~ ...), since an option may
-    move the command there."""
+    cannot split counts as not plain. So does any text with a
+    home marker (a tilde, $HOME, ${HOME} or the home path),
+    since an option may move the command there (tar -C ~,
+    git --git-dir=~/.git), and any word with a .. segment."""
     words = shell_words(command)
+    unquoted = without_quoting(command)
     has_shell_syntax = any(set(word) <= SHELL_PUNCTUATION for word in words)
     has_substitution = any(mark in command for mark in ("$(", "`", "\n"))
-    names_home_folder = any(normalized_word(word) == home_dir() for word in words)
+    has_home_marker = any(mark in unquoted for mark in HOME_MARKERS + (home_dir(),))
+    has_dot_dot = any(".." in word.split("/") for word in words)
     return (
         bool(words)
         and not has_shell_syntax
         and not has_substitution
-        and not names_home_folder
-        and not DIRECTORY_CHANGE.search(without_quoting(command))
+        and not has_home_marker
+        and not has_dot_dot
+        and not DIRECTORY_CHANGE.search(unquoted)
     )
 
 
 def resolved_against_cwd(words, cwd):
     """The relative words as absolute paths below the payload's
-    cwd, so cat ../../.npmrc from two folders below home names
-    the home folder's .npmrc."""
-    if cwd is None or not os.path.isabs(cwd):
+    cwd, with symlinks followed, so a link to home in a repo
+    names the home folder. None when a path cannot be resolved
+    or the cwd is not absolute: the guard then fails closed."""
+    if cwd is None:
         return []
-    return [os.path.normpath(os.path.join(cwd, word)) for word in words if not os.path.isabs(word)]
+    if not os.path.isabs(cwd):
+        return None
+    real_home = os.path.realpath(home_dir())
+    try:
+        resolved = [os.path.realpath(os.path.join(cwd, word)) for word in words if not os.path.isabs(word)]
+    except (OSError, ValueError):
+        return None
+    return [home_dir() + path[len(real_home):] if path.startswith(real_home + "/") else path for path in resolved]
+
+
+def unresolved_tails(word):
+    """The parts of a word after each slash when the word's
+    start cannot be worked out (~x/.npmrc, ../webapp/.npmrc),
+    so a protected name at its end is still seen."""
+    if not (word.startswith("~") or ".." in word.split("/")):
+        return []
+    parts = word.split("/")
+    return ["/".join(parts[start:]) for start in range(1, len(parts))]
 
 
 def part_run_from_home(command, cwd):
@@ -186,12 +216,15 @@ def first_protected_path_in(command, cwd=None):
     normalized = with_home_as_tilde(without_quoting(command))
     words = [normalized_word(word) for word in shell_words(command)]
     home_part = part_run_from_home(command, cwd)
+    below_cwd_words = resolved_against_cwd(shell_words(command), cwd)
+    if below_cwd_words is None:
+        home_part, below_cwd_words = command, []
     home_normalized = ""
     home_words = []
     if home_part is not None:
         home_normalized = with_home_as_tilde(without_quoting(home_part))
         home_words = [normalized_word(word) for word in shell_words(home_part)]
-    below_cwd_words = resolved_against_cwd(words, cwd)
+        home_words += [tail for word in home_words for tail in unresolved_tails(word)]
     for path in protected_paths():
         # The tail alone (.ssh for ~/.ssh) catches a relative
         # read after cd ~; the left bound still skips a tail

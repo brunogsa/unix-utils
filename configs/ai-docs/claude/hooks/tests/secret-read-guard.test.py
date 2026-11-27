@@ -50,9 +50,9 @@ def guard_copy(tmp_path):
     return hooks / GUARD.name, write_settings
 
 
-def run_guard(script, payload=None, raw=None):
+def run_guard(script, payload=None, raw=None, home=FAKE_HOME):
     stdin_text = raw if raw is not None else json.dumps(payload)
-    env = {**os.environ, "HOME": FAKE_HOME}
+    env = {**os.environ, "HOME": home}
     return subprocess.run(
         [sys.executable, str(script)],
         input=stdin_text,
@@ -246,6 +246,13 @@ def test_denies_a_secret_that_resolves_under_home_even_when_the_shell_starts_in_
         ("rsync --chdir ${HOME} .git-credentials /tmp", REPO_DIR),
         ("cat .npmrc $HOME", REPO_DIR),
         (f"tar -C {FAKE_HOME} -cf - .npmrc", REPO_DIR),
+        ("git --git-dir=~/.git show HEAD:.npmrc", REPO_DIR),
+        ("tar --directory=$HOME -cf - .npmrc", REPO_DIR),
+        ("tar --directory=${HOME} -cf - .npmrc", REPO_DIR),
+        (f"tar --directory={FAKE_HOME} -cf - .npmrc", REPO_DIR),
+        ("tar -C~ -cf - .npmrc", REPO_DIR),
+        ("cat -- ~x/.npmrc", REPO_DIR),
+        ("cat ../webapp/.npmrc", REPO_DIR),
     ],
 )
 def test_denies_a_relative_name_that_resolves_under_home_from_a_folder_below_it(guard_copy, command, cwd):
@@ -257,10 +264,31 @@ def test_denies_a_relative_name_that_resolves_under_home_from_a_folder_below_it(
     assert decision["permissionDecision"] == "deny"
 
 
-def test_lets_a_relative_name_through_that_resolves_to_a_folder_inside_a_repo(guard_copy):
+def test_denies_a_relative_name_that_reaches_home_through_a_symlink_in_the_repo(guard_copy, tmp_path):
     script, _ = guard_copy
+    real_home = tmp_path / "account"
+    repo = tmp_path / "repo"
+    real_home.mkdir()
+    repo.mkdir()
+    (repo / "homelink").symlink_to(real_home)
 
-    result = run_guard(script, bash_call("cat ../webapp/.npmrc", cwd=REPO_DIR))
+    result = run_guard(script, bash_call("cat homelink/.npmrc", cwd=str(repo)), home=str(real_home))
+
+    decision = decision_of(result)
+    assert decision is not None
+    assert decision["permissionDecision"] == "deny"
+
+
+def test_lets_a_relative_name_through_when_the_repo_symlink_leads_outside_home(guard_copy, tmp_path):
+    script, _ = guard_copy
+    real_home = tmp_path / "account"
+    repo = tmp_path / "repo"
+    elsewhere = tmp_path / "elsewhere"
+    for folder in (real_home, repo, elsewhere):
+        folder.mkdir()
+    (repo / "otherlink").symlink_to(elsewhere)
+
+    result = run_guard(script, bash_call("cat otherlink/.npmrc", cwd=str(repo)), home=str(real_home))
 
     assert result.stdout.strip() == ""
 
