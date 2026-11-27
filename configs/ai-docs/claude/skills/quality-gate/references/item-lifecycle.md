@@ -54,9 +54,8 @@ Then route by kind and by where the defect lives:
 
 - **Side that is a work request with no defect**: never a finding. Append it to `tasklist.md` through `offload-tasklist` and report `offloaded: work request #<id>`.
 
-- **Harness**: a finding at its mark for now, tagged `[Harness]` after it, such as `[Important][Harness][scout]`.
-  - Today every Harness item is raised, never fixed in this run.
-  - On a teammate's PR in a work repo, a work-repo Harness is posted as a finding and never auto-fixed.
+- **Harness**: fixed in this run, or a finding tagged `[Harness]`, per [`harness-fixes.md`](harness-fixes.md).
+  - A work-repo Harness is posted as a finding, never auto-fixed.
   - Only a personal-tooling Harness fix is committed, and only in the personal harness repo, never on the PR's branch.
 
 Every other item becomes a finding that is confirmed once like any leg's findings, given a confidence the nit cap can rank, and tagged `[scout]`.
