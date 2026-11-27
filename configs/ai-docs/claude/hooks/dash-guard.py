@@ -198,12 +198,16 @@ def deny(reason):
     }))
 
 
-def load_vendor_adapter():
+def load_lib_module(name):
     spec = importlib.util.spec_from_file_location(
-        "hook_vendor_adapter", LIB_DIR / "hook_vendor_adapter.py")
-    adapter = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(adapter)
-    return adapter
+        name, LIB_DIR / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# Loaded apart from the adapter, which may be what crashed.
+is_codex_apply_patch = load_lib_module("codex_apply_patch").is_codex_apply_patch
 
 
 def first_verdict(calls):
@@ -216,16 +220,6 @@ def first_verdict(calls):
     return None
 
 
-def is_codex_apply_patch(payload):
-    # Read from the raw payload, not the adapter: the adapter
-    # may be what crashed.
-    return (
-        isinstance(payload, dict)
-        and "turn_id" in payload
-        and payload.get("tool_name") == "apply_patch"
-    )
-
-
 def main():
     payload = None
     try:
@@ -233,7 +227,7 @@ def main():
         payload = json.loads(raw)
         if not isinstance(payload, dict):
             return
-        adapter = load_vendor_adapter()
+        adapter = load_lib_module("hook_vendor_adapter")
         call = adapter.read_hook_call(io.StringIO(raw))
         try:
             verdict = first_verdict(call.edit_calls())

@@ -57,6 +57,7 @@ def run_hook_with_crashing_adapter(payload, workdir):
     hooks = Path(workdir) / "hooks"
     (hooks / "lib").mkdir(parents=True)
     shutil.copy(HOOK, hooks / HOOK.name)
+    shutil.copy(HOOK.parent / "lib" / "codex_apply_patch.py", hooks / "lib")
     adapter = HOOK.parent / "lib" / "hook_vendor_adapter.py"
     crashing = adapter.read_text(encoding="utf-8") + (
         "\n\ndef _crash(self):\n"

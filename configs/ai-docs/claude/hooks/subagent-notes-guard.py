@@ -121,14 +121,8 @@ def main():
         print(json.dumps(deny))
 
 
-def is_codex_apply_patch(payload):
-    # Read from the raw payload, not the adapter: the adapter
-    # may be what crashed.
-    return "turn_id" in payload and payload.get("tool_name") == "apply_patch"
-
-
 def deny_for_subagent_call(raw, payload):
-    adapter = load_vendor_adapter()
+    adapter = load_lib_module("hook_vendor_adapter")
     try:
         calls = adapter.read_hook_call(io.StringIO(raw)).edit_calls()
     except adapter.UnknownPatchMarker as unknown_marker:
@@ -159,12 +153,16 @@ def notes_path_in(tool_input):
     return None
 
 
-def load_vendor_adapter():
+def load_lib_module(name):
     spec = importlib.util.spec_from_file_location(
-        "hook_vendor_adapter", LIB_DIR / "hook_vendor_adapter.py")
-    adapter = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(adapter)
-    return adapter
+        name, LIB_DIR / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# Loaded apart from the adapter, which may be what crashed.
+is_codex_apply_patch = load_lib_module("codex_apply_patch").is_codex_apply_patch
 
 
 if __name__ == "__main__":
