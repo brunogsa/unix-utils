@@ -264,11 +264,7 @@ COMPACT_TOKEN_LIMIT = 2000
 
 def run_codex_resume(prompt, extra_args=()):
     """Resume the latest session here; return its output."""
-    result = subprocess.run(
-        ["codex", "exec", "resume", "--last", *extra_args, prompt],
-        capture_output=True, text=True,
-        timeout=EXEC_TIMEOUT_SECONDS)
-    return result.stdout + result.stderr
+    return run_codex_exec(prompt, ("resume", "--last", *extra_args))
 
 
 def test_should_keep_a_task_through_compaction_and_resume():
