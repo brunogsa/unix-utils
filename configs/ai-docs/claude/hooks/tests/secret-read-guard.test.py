@@ -8,7 +8,7 @@ the way the real hook sits beside the real one, so the deny
 list under test is the fixture's.
 
 The guard feeds Codex, whose PreToolUse deny shape is at
-https://learn.chatgpt.com/docs/hooks
+https://developers.openai.com/codex/hooks
 
 Usage:
   ./run-tests.py <this file>

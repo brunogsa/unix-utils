@@ -32,9 +32,9 @@ from pathlib import Path
 
 # A Codex profile with deny-read cannot extend
 # danger-full-access, so a hook stands in:
-# https://learn.chatgpt.com/docs/config-file/config-reference
+# https://developers.openai.com/codex/permissions
 #
-# Deny shape: https://learn.chatgpt.com/docs/hooks
+# Deny shape: https://developers.openai.com/codex/hooks
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "settings.json"
 READ_RULE = re.compile(r"^Read\((~/[^*)]+?)(?:/\*\*?)?\)$")
 HOME_FORMS = (r"${HOME}", "$HOME")
