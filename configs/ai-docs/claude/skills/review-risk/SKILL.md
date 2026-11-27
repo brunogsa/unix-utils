@@ -55,7 +55,7 @@ Concern text is optional text the developer passes when running a review, such a
 
 ## When to rate and re-rate
 
-The tier lives in the file `risk-tier_<branch-slug>.md` in the working directory, managed by `scripts/risk-tier-file.py`. Every rating, a reader's re-rating included, is stored through its `write` mode.
+The tier lives in the risk-tier file the caller names (`risk-tier_<branch-slug>.md` in CWD by default; `/pr-review` uses `risk-tier_pr-<pr number>.md` in its clone), managed by `scripts/risk-tier-file.py`. Every rating, a reader's re-rating included, is stored through its `write` mode.
 
 - [Instruction] After every rating, store the result with `scripts/risk-tier-file.py write --file <path> --tier <tier> --sha <commit sha> [--concern <text>] [--reason <text> ...]`.
   - [Why] The file is the one place every reader looks, so an unstored rating is invisible to create-pr and code-review-guide and forces a second rating.
