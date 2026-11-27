@@ -252,3 +252,31 @@ def test_should_keep_that_nit_dropped_and_cap_only_the_run_s_new_nits_when_a_re_
     written = (tmp_path / "verdict.md").read_text()
     assert written.count(earlier_line) == 1
 
+
+def test_should_make_the_dropped_section_hold_one_count_line_for_them_and_no_per_item_line_when_the_review_leaves_off_diff_issues_unraised(tmp_path):
+    legs_path = tmp_path / "legs.json"
+    off_diff_items = [
+        {"title": "Legacy helper naming", "path": "billing/tax.py", "line": 88},
+        {"title": "Old retry loop", "path": "billing/retry.py", "line": 14},
+        {"title": "Stale comment", "path": "billing/notes.py", "line": 3},
+        {"title": "Unchecked cast", "path": "ui/legacy.tsx", "line": 40},
+        {"title": "Dead branch", "path": "ui/legacy.tsx", "line": 77},
+    ]
+    legs_path.write_text(json.dumps({"legs": [[]], "off_diff": off_diff_items}))
+    verdict_path = tmp_path / "verdict.md"
+    verdict_path.write_text("## Findings\n")
+
+    completed = subprocess.run(
+        [sys.executable, str(SCRIPT), str(legs_path),
+         "--verdict", str(verdict_path)],
+        capture_output=True, text=True,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    written = verdict_path.read_text()
+    section = written.split("## Dropped")[1]
+    assert section.splitlines().count("- 5 off-diff issues not raised") == 1
+    assert len([line for line in section.splitlines() if line.strip()]) == 1
+    for item in off_diff_items:
+        assert item["title"] not in written
+        assert item["path"] not in written

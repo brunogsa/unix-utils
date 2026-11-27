@@ -17,13 +17,15 @@
 #
 # exit: 0 on success, 2 on a bad flag or unreadable input.
 #
-# legs.json: {"legs": [[finding, ...], ...], "skipped": [...]}.
+# legs.json: {"legs": [[finding, ...], ...], "skipped": [...],
+#   "off_diff": [...]}.
 #
 # finding: {"title", "severity", "confidence",
 #   "sites": [{"path", "line", "content"}]}.
 #
 # With --verdict, a "## Dropped" section holding every Dropped
-# line and every skipped line goes after the last finding.
+# line, every skipped line and one count line for the off_diff
+# items (never one line per item) goes after the last finding.
 #
 # A Nit the verdict file's Dropped section already lists as
 # dropped by the nit cap, with the same title, path and line
@@ -167,6 +169,9 @@ def main(argv):
     if args.verdict:
         lines = [entry["text"] for entry in dropped]
         lines += [f"- {line}" for line in data.get("skipped", [])]
+        off_diff_count = len(data.get("off_diff", []))
+        if off_diff_count:
+            lines.append(f"- {off_diff_count} off-diff issues not raised")
         append_dropped_section(verdict_path=args.verdict, lines=lines)
     print(json.dumps({"findings": findings, "dropped": dropped}))
     return 0
