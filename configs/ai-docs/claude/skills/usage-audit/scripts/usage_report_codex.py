@@ -93,6 +93,11 @@ def read_codex_usage(sessions_root, since_epoch, until_epoch):
     day_sessions = {}
     day_tokens = {}
     for path in iter_rollout_paths(sessions_root):
+        # A rollout last written before the window holds no
+        # event inside it, so its layout never decides this
+        # report.
+        if os.path.getmtime(path) < since_epoch:
+            continue
         for epoch, tokens in iter_token_counts(path):
             if not since_epoch <= epoch <= until_epoch:
                 continue

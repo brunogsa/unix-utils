@@ -2164,6 +2164,22 @@ class TestCodexSessions(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertIn(str(bad), err)
 
+    def test_ignores_a_codex_session_file_last_written_before_the_window_even_in_an_old_layout(self):
+        """A rollout last written before the window holds no
+        event inside it, so its layout never decides this
+        report (two pre-envelope rollouts made the whole
+        7-day report fail)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            codex_root = os.path.join(tmp, "sessions")
+            old = self._write_rollout(codex_root, "2025/06/07", [
+                {"id": "0198a1b2", "timestamp": "2025-06-07T07:54:38Z"},
+            ])
+            before_window = cur.parse_ts(self.PINNED_NOW) - 30 * 86400
+            os.utime(old, (before_window, before_window))
+            code, out, _ = self._run_window(tmp, codex_root)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["codex"]["total_tokens"], 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
