@@ -119,6 +119,21 @@ class TableBulletsTest(unittest.TestCase):
             "+--------+-------------------+\n",
             "- UAT-01\n  - Passos: Abrir o pedido.\n\n    Conferir o CNPJ.\n")
 
+    def test_puts_the_label_on_its_own_line_when_a_cell_starts_with_a_list(self):
+        output = native(
+            "+-----+--------+\n"
+            "| UAT | Passos |\n"
+            "+=====+========+\n"
+            "| U-1 | - a    |\n"
+            "|     | - b    |\n"
+            "+-----+--------+\n",
+            TABLE_BULLETS)
+
+        self.assertRegex(
+            output,
+            r'Plain \[ Str "Passos:" , Space \]\s+, BulletList\s+'
+            r'\[ \[ Plain \[ Str "a" \] \] , \[ Plain \[ Str "b" \] \] \]')
+
 
 if __name__ == "__main__":
     unittest.main()
