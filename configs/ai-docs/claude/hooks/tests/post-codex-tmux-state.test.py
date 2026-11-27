@@ -31,7 +31,21 @@ exit 2
 """
 
 
-def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT, raw_stdin=None):
+KNOWN_PANE = "%1"
+STALE_PANE = "%19"
+
+# Answers like tmux display-message: only KNOWN_PANE exists.
+FAKE_TMUX = f"""#!/bin/bash
+[ "$1" = "display-message" ] || exit 2
+[ "$4" = "{KNOWN_PANE}" ] && echo "$4" && exit 0
+echo "can't find pane: $4" >&2
+exit 1
+"""
+
+
+def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT,
+             pane=None):
+    """Run the hook; a str payload is sent as raw stdin text."""
     hook = tmp_path / "post-codex-tmux-state.py"
     shutil.copy(HOOK_SOURCE, hook)
     fake = tmp_path / "claude-tmux-notification.sh"
@@ -40,11 +54,20 @@ def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT, raw_stdin
     log = tmp_path / "calls.log"
     env = {k: v for k, v in os.environ.items() if k != "TMUX"}
     env["FAKE_TMUX_LOG"] = str(log)
+    env.pop("TMUX_PANE", None)
     if in_tmux:
         env["TMUX"] = "/tmp/tmux-501/default,1234,0"
+    if pane:
+        env["TMUX_PANE"] = pane
+        bin_dir = tmp_path / "bin"
+        bin_dir.mkdir()
+        fake_tmux = bin_dir / "tmux"
+        fake_tmux.write_text(FAKE_TMUX)
+        fake_tmux.chmod(fake_tmux.stat().st_mode | stat.S_IXUSR)
+        env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     result = subprocess.run(
         [sys.executable, str(hook)],
-        input=json.dumps(payload) if raw_stdin is None else raw_stdin,
+        input=payload if isinstance(payload, str) else json.dumps(payload),
         capture_output=True,
         text=True,
         env=env,
@@ -108,14 +131,14 @@ def test_should_explain_on_stderr_when_the_tmux_script_fails(tmp_path):
 
 
 def test_should_exit_1_never_2_when_stdin_is_not_json(tmp_path):
-    result, calls = run_hook(tmp_path, None, raw_stdin="this is not json {")
+    result, calls = run_hook(tmp_path, "this is not json {")
 
     assert result.returncode == 1
     assert calls == []
 
 
 def test_should_explain_on_stderr_when_stdin_is_not_json(tmp_path):
-    result, _ = run_hook(tmp_path, None, raw_stdin="this is not json {")
+    result, _ = run_hook(tmp_path, "this is not json {")
 
     assert result.stderr.startswith("post-codex-tmux-state:")
     assert "JSONDecodeError" in result.stderr
@@ -138,3 +161,37 @@ def test_should_mark_the_window_as_waiting_on_a_permission_request(tmp_path):
 
     assert result.returncode == 0
     assert calls == ["notification"]
+
+
+def test_should_skip_the_tint_and_exit_0_with_a_note_when_the_pane_is_unknown_to_tmux(tmp_path):
+    result, calls = run_hook(
+        tmp_path, stop_payload("All done."), pane=STALE_PANE
+    )
+
+    assert result.returncode == 0
+    assert calls == []
+    assert result.stderr.strip() == (
+        f"post-codex-tmux-state: pane {STALE_PANE} not found "
+        "(stale daemon env?), skipping tint"
+    )
+
+
+def test_should_tint_the_window_when_the_pane_is_known_to_tmux(tmp_path):
+    result, calls = run_hook(
+        tmp_path, stop_payload("All done."), pane=KNOWN_PANE
+    )
+
+    assert result.returncode == 0
+    assert calls == ["done"]
+
+
+def test_should_exit_1_when_the_tint_script_fails_on_a_known_pane(tmp_path):
+    result, calls = run_hook(
+        tmp_path,
+        stop_payload("All done."),
+        fake_script=FAILING_FAKE_SCRIPT,
+        pane=KNOWN_PANE,
+    )
+
+    assert calls == ["done"]
+    assert result.returncode == 1

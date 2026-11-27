@@ -29,8 +29,28 @@ def pick_state(*, event_name, last_message):
     return DONE_STATE
 
 
+def pane_is_unknown_to_tmux(pane):
+    probe = subprocess.run(
+        ["tmux", "display-message", "-p", "-t", pane, "#{pane_id}"],
+        capture_output=True,
+        text=True,
+    )
+    return probe.returncode != 0
+
+
 def main():
     if not os.environ.get("TMUX"):
+        return 0
+
+    # Hooks inherit the daemon's env, so a daemon-backed
+    # session carries a TMUX_PANE that may no longer exist.
+    pane = os.environ.get("TMUX_PANE")
+    if pane and pane_is_unknown_to_tmux(pane):
+        print(
+            f"post-codex-tmux-state: pane {pane} not found "
+            "(stale daemon env?), skipping tint",
+            file=sys.stderr,
+        )
         return 0
 
     try:
