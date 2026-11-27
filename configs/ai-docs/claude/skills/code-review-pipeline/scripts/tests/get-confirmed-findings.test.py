@@ -1,0 +1,122 @@
+"""Blackbox CLI tests for get-confirmed-findings.py.
+
+Every case writes the legs' confirmed findings as JSON in
+tmp_path, runs the script, and reads stdout, the rewritten
+verdict file and the exit code back.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT = Path(__file__).parent.parent / "get-confirmed-findings.py"
+APPLY_LIST_SCRIPT = Path(__file__).parents[4] / "scripts/get-fix-apply-list.py"
+
+
+def _finding(title, confidence, line=1, content="const a = 1;",
+             severity="Nit"):
+    return {
+        "title": title,
+        "severity": severity,
+        "confidence": confidence,
+        "sites": [{"path": "src/a.ts", "line": line, "content": content}],
+    }
+
+
+def _run(tmp_path, legs, skipped=(), verdict_text=None):
+    legs_path = tmp_path / "legs.json"
+    legs_path.write_text(json.dumps({"legs": legs, "skipped": list(skipped)}))
+    command = [sys.executable, str(SCRIPT), str(legs_path)]
+    if verdict_text is not None:
+        verdict_path = tmp_path / "verdict.md"
+        verdict_path.write_text(verdict_text)
+        command += ["--verdict", str(verdict_path)]
+    return subprocess.run(command, capture_output=True, text=True)
+
+
+def _result(completed):
+    assert completed.returncode == 0, completed.stderr
+    return json.loads(completed.stdout)
+
+
+def _titles(findings):
+    return [finding["title"] for finding in findings]
+
+
+def test_should_keep_the_4_ranked_highest_and_move_each_other_nit_to_the_dropped_section_when_the_merged_findings_carry_more_than_4_nits(tmp_path):
+    leg = [
+        _finding("Nit one", 0.95, line=1),
+        _finding("Nit two", 0.90, line=2),
+        _finding("Nit three", 0.88, line=3),
+        _finding("Nit four", 0.86, line=4),
+        _finding("Nit five", 0.82, line=5, content="return fifth;"),
+    ]
+
+    result = _result(_run(tmp_path, [leg]))
+
+    assert _titles(result["findings"]) == [
+        "Nit one", "Nit two", "Nit three", "Nit four",
+    ]
+    assert len(result["dropped"]) == 1
+    dropped = result["dropped"][0]
+    assert dropped["title"] == "Nit five"
+    assert (dropped["path"], dropped["line"]) == ("src/a.ts", 5)
+    assert dropped["stage"] == "nit cap"
+    assert "Nit five" in dropped["text"]
+    assert "src/a.ts:5" in dropped["text"]
+    assert "nit cap" in dropped["text"]
+
+
+def test_should_rank_only_findings_the_confirmation_pass_kept_when_the_legs_findings_merge(tmp_path):
+    first_leg = [_finding("Nit a", 0.95, line=1), _finding("Nit b", 0.92, line=2),
+                 _finding("Nit c", 0.90, line=3)]
+    second_leg = [_finding("Nit d", 0.85, line=4),
+                  _finding("Doubted nit", 0.60, line=5, content="doubted();")]
+
+    result = _result(_run(tmp_path, [first_leg, second_leg]))
+
+    assert _titles(result["findings"]) == ["Nit a", "Nit b", "Nit c", "Nit d"]
+    assert [d["title"] for d in result["dropped"]] == ["Doubted nit"]
+    assert result["dropped"][0]["stage"] == "confirmation"
+    expected_hash = hashlib.sha256(b"doubted();").hexdigest()[:12]
+    assert result["dropped"][0]["line_hash"] == expected_hash
+    assert expected_hash in result["dropped"][0]["text"]
+
+
+def test_should_write_them_under_a_dropped_heading_after_the_last_finding_when_the_verdict_file_carries_dropped_or_item_skipped_lines(tmp_path):
+    verdict_text = (
+        "## Findings\n"
+        "\n"
+        "### 3. [Recommended][auto-review] Retry reuses the cached record\n"
+        "\n"
+        "The retry reads the stale record.\n"
+    )
+    leg = [_finding("Doubted nit", 0.50, line=7, content="stale();")]
+    skipped = ["SKIPPED (already fixed) Side #9 - Rename the helper"]
+
+    completed = _run(tmp_path, [leg], skipped=skipped, verdict_text=verdict_text)
+
+    assert completed.returncode == 0, completed.stderr
+    written = (tmp_path / "verdict.md").read_text()
+    lines = written.splitlines()
+    heading_index = lines.index("## Dropped")
+    assert heading_index > lines.index(
+        "### 3. [Recommended][auto-review] Retry reuses the cached record"
+    )
+    section = lines[heading_index + 1:]
+    assert any("Doubted nit" in line for line in section)
+    assert any(line.endswith("SKIPPED (already fixed) Side #9 - Rename the helper")
+               for line in section)
+    finding_lines = lines[:heading_index]
+    assert not any("Doubted nit" in line or "SKIPPED" in line
+                   for line in finding_lines)
+    apply_list = subprocess.run(
+        [sys.executable, str(APPLY_LIST_SCRIPT), str(tmp_path / "verdict.md")],
+        capture_output=True, text=True,
+    )
+    assert apply_list.stdout.split() == ["3"]

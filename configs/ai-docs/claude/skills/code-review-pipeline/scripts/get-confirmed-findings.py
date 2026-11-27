@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+# get-confirmed-findings.py - Keep the confirmed findings of
+# the review legs, cap the Nits and write the Dropped section.
+#
+# Usage:
+#   get-confirmed-findings.py <legs.json> [--verdict <file>]
+#
+# stdin: none.
+#
+# stdout: JSON {"findings": [...], "dropped": [...]}, findings
+#   in emit order.
+#
+#   Each dropped entry holds title, path, line, stage,
+#   line_hash (12 hex of the cited line) and its line text.
+#
+# stderr: why the input could not be used.
+#
+# exit: 0 on success, 2 on a bad flag or unreadable input.
+#
+# legs.json: {"legs": [[finding, ...], ...], "skipped": [...]}.
+#
+# finding: {"title", "severity", "confidence",
+#   "sites": [{"path", "line", "content"}]}.
+#
+# With --verdict, a "## Dropped" section holding every Dropped
+# line and every skipped line goes after the last finding.
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+MIN_CONFIDENCE = 0.8
+NIT_CAP = 4
+NIT_SEVERITY = "Nit"
+STAGE_CONFIRMATION = "confirmation"
+STAGE_NIT_CAP = "nit cap"
+DROPPED_HEADING = "## Dropped"
+LINE_HASH_LENGTH = 12
+EXIT_BAD_INPUT = 2
+
+
+def hash_cited_line(content):
+    return hashlib.sha256(content.encode()).hexdigest()[:LINE_HASH_LENGTH]
+
+
+def build_dropped_entry(*, finding, stage):
+    site = finding["sites"][0]
+    line_hash = hash_cited_line(site["content"])
+    text = (
+        f"- {finding['title']} - {site['path']}:{site['line']}"
+        f" - dropped by the {stage} - line {line_hash}"
+    )
+    return {
+        "title": finding["title"],
+        "path": site["path"],
+        "line": site["line"],
+        "stage": stage,
+        "line_hash": line_hash,
+        "text": text,
+    }
+
+
+def split_by_confirmation(findings):
+    kept, dropped = [], []
+    for finding in findings:
+        if finding["confidence"] < MIN_CONFIDENCE:
+            dropped.append(
+                build_dropped_entry(finding=finding, stage=STAGE_CONFIRMATION)
+            )
+        else:
+            kept.append(finding)
+    return kept, dropped
+
+
+def cap_nits(kept):
+    nits = [f for f in kept if f["severity"] == NIT_SEVERITY]
+    ranked = sorted(nits, key=lambda finding: -finding["confidence"])
+    over_cap = ranked[NIT_CAP:]
+    over_cap_ids = {id(finding) for finding in over_cap}
+    remaining = [f for f in kept if id(f) not in over_cap_ids]
+    dropped = [
+        build_dropped_entry(finding=finding, stage=STAGE_NIT_CAP)
+        for finding in over_cap
+    ]
+    return remaining, dropped
+
+
+def select_findings(legs):
+    merged = [finding for leg in legs for finding in leg]
+    kept, confirmation_drops = split_by_confirmation(merged)
+    remaining, cap_drops = cap_nits(kept)
+    return remaining, confirmation_drops + cap_drops
+
+
+def append_dropped_section(*, verdict_path, lines):
+    if not lines:
+        return
+    text = Path(verdict_path).read_text()
+    if not text.endswith("\n"):
+        text += "\n"
+    section = "\n".join([DROPPED_HEADING, "", *lines])
+    Path(verdict_path).write_text(f"{text}\n{section}\n")
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(
+        description="Keep confirmed findings, cap Nits, list Dropped."
+    )
+    parser.add_argument("legs_json")
+    parser.add_argument("--verdict")
+    return parser.parse_args(argv)
+
+
+def main(argv):
+    args = parse_args(argv)
+    try:
+        data = json.loads(Path(args.legs_json).read_text())
+    except (OSError, ValueError) as error:
+        print(f"{args.legs_json}: {error}", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    findings, dropped = select_findings(data["legs"])
+    if args.verdict:
+        lines = [entry["text"] for entry in dropped]
+        lines += [f"- {line}" for line in data.get("skipped", [])]
+        append_dropped_section(verdict_path=args.verdict, lines=lines)
+    print(json.dumps({"findings": findings, "dropped": dropped}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
