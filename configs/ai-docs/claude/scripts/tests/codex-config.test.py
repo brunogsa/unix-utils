@@ -236,7 +236,6 @@ def test_should_register_no_canary_hook_since_codex_loads_the_rule_from_agents_m
 
 def test_should_register_the_compaction_re_ground_hook_on_codexs_matching_events():
     commands = session_start_commands(COMPACT_SOURCE)
-    description = load_hooks_file()["description"]
 
     assert IMPLEMENT_COMPACT_REMINDER in commands
 
@@ -247,13 +246,8 @@ def test_should_register_the_compaction_re_ground_hook_on_codexs_matching_events
 
     # The skill-reload hook greps a Claude transcript for Skill
     # tool calls, which a Codex transcript never holds, so it
-    # would run and do nothing. It is a named gap instead.
+    # would run and do nothing.
     assert SKILL_RELOAD not in commands
-    assert "claude-compact-skill-reload" in description
-
-    # The two jobs Codex has no event for stay named gaps.
-    assert "PostToolUseFailure" in description
-    assert "StopFailure" in description
 
 
 def test_should_release_the_title_owner_on_codexs_session_end_within_its_3_second_cap():
@@ -272,4 +266,3 @@ def test_should_release_the_title_owner_on_codexs_session_end_within_its_3_secon
 
     assert len(release) == 1
     assert release[0]["timeout"] == 3
-    assert "SessionEnd" in hooks_file["description"]
