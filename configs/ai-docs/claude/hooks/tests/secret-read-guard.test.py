@@ -201,6 +201,12 @@ def test_denies_a_relative_secret_name_when_the_shell_sits_in_the_home_folder(gu
         "cd $HOME; cat .git-credentials",
         f"cd {FAKE_HOME} && cat ./.npmrc",
         "cat ~/.npmrc",
+        "cd ~\ncat .npmrc",
+        "pushd ~ && cat .npmrc",
+        "cd -P ~ && cat .npmrc",
+        "cd ~ 2>/dev/null; cat .git-credentials",
+        "cd ../.. && cat .npmrc",
+        "popd; cat ./.npmrc",
     ],
 )
 def test_denies_a_secret_that_resolves_under_home_even_when_the_shell_starts_in_a_repo(guard_copy, command):

@@ -25,10 +25,11 @@
 #
 # A bare name such as .npmrc counts only where it resolves
 # under home: the payload's cwd (Claude Code and Codex both
-# send it) is home or absent, or a cd to home precedes it.
+# send it) is home or absent, or a cd, pushd or popd
+# precedes it.
 #
-# A cd to any other folder is not tracked, so a cwd outside
-# home plus cd ../.. into home passes.
+# Any directory change counts, wherever it leads, so the
+# guard fails closed.
 #
 # The hard boundary is the Read(...) deny list in
 # settings.json, which Claude Code enforces itself.
@@ -127,26 +128,22 @@ def names_path(command, path):
     return re.search(pattern, command) is not None
 
 
-def cd_home_pattern():
-    """A cd that lands in home: a bare cd, cd ~, cd $HOME (read
-    as ~ by then) or cd /Users/<me>, which has no trailing slash
-    for with_home_as_tilde to rewrite."""
-    home = re.escape(home_dir())
-    target = rf"\s+[\"']?(?:~|{home})/?[\"']?"
-    return re.compile(rf"(?<![\w./~-])cd(?:{target})?\s*(?=[;&|)]|$)")
+# A directory change at a command position: the start of the
+# command or after a separator or newline. Any target counts,
+# since where cd ../.. or pushd lands is not worked out here.
+DIRECTORY_CHANGE = re.compile(r"(?:^|[;&|(\n])\s*(?:cd|pushd|popd)(?![\w./-])")
 
 
 def part_run_from_home(command, cwd):
-    """The part of the command whose relative names resolve
+    """The part of the command whose relative names may resolve
     under home: all of it when the payload's cwd is home or
     absent (an unknown folder counts as home, so the guard
-    fails closed), the part after the first cd to home
-    otherwise, None when the shell stays outside home."""
+    fails closed), the part after the first directory change
+    otherwise, None when the shell never leaves its folder."""
     if cwd is None or os.path.normpath(cwd) == home_dir():
         return command
-    with_tilde = with_home_as_tilde(command)
-    cd_home = cd_home_pattern().search(with_tilde)
-    return with_tilde[cd_home.end():] if cd_home else None
+    directory_change = DIRECTORY_CHANGE.search(command)
+    return command[directory_change.end():] if directory_change else None
 
 
 def first_protected_path_in(command, cwd=None):
