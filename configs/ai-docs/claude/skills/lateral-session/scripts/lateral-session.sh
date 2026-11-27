@@ -28,15 +28,19 @@ tasklist=""
 notes=""
 scratchpad=""
 
+# refuse <reason> - the one exit path for a refused call: the
+# stderr prefix and exit 2 are what callers and the test match.
+refuse() {
+  echo "lateral-session: refused - $1" >&2
+  exit 2
+}
+
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --tool|--handoff-dest|--tasklist|--notes|--scratchpad)
       # `shift 2` shifts nothing on one argument, so a value
       # flag with no value would match itself forever.
-      if [ "$#" -lt 2 ]; then
-        echo "lateral-session: refused - $1 needs a value" >&2
-        exit 2
-      fi
+      [ "$#" -ge 2 ] || refuse "$1 needs a value"
       ;;
   esac
   case "$1" in
@@ -52,46 +56,28 @@ done
 repo_dir="${1-}"
 prompt_file="${2-}"
 
-if [ -z "${TMUX:-}" ]; then
-  echo "lateral-session: refused - not inside tmux" >&2
-  exit 2
-fi
+[ -n "${TMUX:-}" ] || refuse "not inside tmux"
 
-if [ ! -d "$repo_dir" ]; then
-  echo "lateral-session: refused - no such dir: $repo_dir" >&2
-  exit 2
-fi
+[ -d "$repo_dir" ] || refuse "no such dir: $repo_dir"
 
 case "$tool" in
   claude|codex) ;;
-  *)
-    echo "lateral-session: refused - unknown tool: $tool" >&2
-    exit 2
-    ;;
+  *) refuse "unknown tool: $tool" ;;
 esac
 
 if [ -n "$handoff_dest" ]; then
-  if [ ! -f "$tasklist" ]; then
-    echo "lateral-session: refused - missing hand-off file: ${tasklist:-<--tasklist not passed>}" >&2
-    exit 2
-  fi
-  if [ ! -f "$notes" ]; then
-    echo "lateral-session: refused - missing hand-off file: ${notes:-<--notes not passed>}" >&2
-    exit 2
-  fi
-  if [ ! -d "$scratchpad" ]; then
-    echo "lateral-session: refused - missing hand-off scratchpad: ${scratchpad:-<--scratchpad not passed>}" >&2
-    exit 2
-  fi
-  if ! {
+  [ -f "$tasklist" ] ||
+    refuse "missing hand-off file: ${tasklist:-<--tasklist not passed>}"
+  [ -f "$notes" ] ||
+    refuse "missing hand-off file: ${notes:-<--notes not passed>}"
+  [ -d "$scratchpad" ] ||
+    refuse "missing hand-off scratchpad: ${scratchpad:-<--scratchpad not passed>}"
+  {
     mkdir -p "$handoff_dest/scratchpad" &&
       cp "$tasklist" "$handoff_dest/tasklist.md" &&
       cp -R "$scratchpad/." "$handoff_dest/scratchpad/" &&
       cp "$notes" "$handoff_dest/scratchpad/notes.md"
-  }; then
-    echo "lateral-session: refused - hand-off copy failed into: $handoff_dest" >&2
-    exit 2
-  fi
+  } || refuse "hand-off copy failed into: $handoff_dest"
 fi
 
 # `--` keeps a prompt starting with `-` from being parsed as a
