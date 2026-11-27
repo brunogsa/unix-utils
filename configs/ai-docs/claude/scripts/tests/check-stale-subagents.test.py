@@ -72,10 +72,6 @@ def user_text_line(agent_id, moment, text):
         "message": {"role": "user", "content": [{"type": "text", "text": text}]}}
 
 
-def interrupt_line(agent_id, moment):
-    return user_text_line(agent_id, moment, INTERRUPT_TEXT)
-
-
 def set_mtime(path, moment):
     os.utime(path, (moment.timestamp(), moment.timestamp()))
 
