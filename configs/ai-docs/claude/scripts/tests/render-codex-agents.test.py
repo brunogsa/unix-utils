@@ -203,11 +203,10 @@ def test_check_fails_on_the_real_agents_when_one_render_is_stale_and_names_the_f
 
 def test_real_tree_check_passes_or_skips_when_the_generated_folder_is_absent():
     if not REAL_RENDERED.is_dir():
-        print(
-            f"SKIP: {REAL_RENDERED} does not exist yet; "
+        pytest.skip(
+            f"{REAL_RENDERED} does not exist yet; "
             "gate 11's install builds it first"
         )
-        return
 
     result = run_script("--check")
 
