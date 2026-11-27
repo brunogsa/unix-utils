@@ -32,6 +32,20 @@ Verify without reading the merged file into main:
 
 **Pass** → move (never delete) the `refactor` and `auto-review` files into `<RUN_DIR>`, so `/address-verdicts` can't apply one finding from both the merged file and its source. Record the moved paths for §7.
 
+Then drop the unconfirmed findings. Write each leg's findings to `<RUN_DIR>/legs.json` as `{"legs": [[finding, ...], ...], "skipped": [...], "off_diff": [...]}`.
+
+Run `~/.claude/skills/code-review-pipeline/scripts/get-confirmed-findings.py <RUN_DIR>/legs.json --verdict <merged path>` once.
+
+- Each finding carries `title`, `severity`, `confidence` and `sites` (`path`, `line`, `content`).
+
+- Add `verdict: drop` when its confirmation dropped it, and `item` such as `#30` when it came from a TaskList item.
+
+- The script prints the kept and dropped findings as JSON and appends the `## Dropped` section to the verdict file.
+
+- A dropped item-derived finding's line ends with its `**Item**: #<id>` line.
+
+- A re-run passes the same `--verdict` file, so a Nit the nit cap dropped earlier stays dropped. A missing verdict file counts as no prior verdict.
+
 Then settle the scout tasks as [`scout-leg.md`](scout-leg.md) "Settle the tasks" says: delete each in-goal one the merged file carries, complete each already fixed, keep the rest, and write `<RUN_DIR>/scout-outcomes.md`.
 
 **Fail** → follow [`merge-check-failure.md`](merge-check-failure.md), which restores the sources and leaves the scout tasks pending.

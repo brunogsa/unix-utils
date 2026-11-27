@@ -73,6 +73,8 @@ These lines, and any dropped item-derived finding, go under `## Dropped`.
 
 ## Write each outcome
 
+`get-confirmed-findings.py` writes the Dropped line of an item-derived finding, ending in its `**Item**: #<task-id>` line, when the finding carries an `item` field. It never touches the TaskList: the deletion rules below still apply to that line.
+
 Every outcome carries one `**Item**: #<task-id>` line outside code fences: a finding, a `SKIPPED (...)` line, a Dropped line, an `offloaded: work request` line, or a done entry under `## Items done` after every finding.
 
 ## Offload before deleting
