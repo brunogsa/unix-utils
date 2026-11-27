@@ -311,8 +311,9 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
   - [Why] Recall after either is a summary, while the file reads back verbatim.
 
 - [Instruction] Capture each harness gap, user-reported or self-found, as one `[Harness]` entry in the session `tasklist.md`.
-  - [Example] Fall back to `~/unix-utils/tasklist.md` if that write fails, then to chat under a loud warning with the full entry.
   - [Why] Each step catches the failure of the one before, so a gap never vanishes with the session.
+
+- [Instruction] When that `tasklist.md` write fails, fall back to `~/unix-utils/tasklist.md`, then to chat under a loud warning with the full entry.
 
 - [Instruction] In a Codex session, consult the `custom-advisor` subagent before committing to an approach, when stuck, and before declaring a task done.
   - [Why] Codex has no `advisor` tool, so the Claude advisor rules map to this subagent, which runs the configured model at the session's effort.
