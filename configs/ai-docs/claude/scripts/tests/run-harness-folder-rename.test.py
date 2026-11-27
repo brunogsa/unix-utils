@@ -386,6 +386,35 @@ class TestRenameRollsBackWhenInstallLeavesAnAgentsMdLink:
         assert "move was undone" in result.stderr
 
 
+class TestRenameRollsBackWhenInstallExitsZeroButLeavesDanglingLinks:
+    def test_should_move_the_folder_back_and_re_run_install_when_a_claude_home_link_still_names_the_old_folder(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        calls, install = _counting_install(
+            tmp_path,
+            f'ln -sfn "$PWD/{OLD_FOLDER}/skills" "$HOME/.claude/skills"',
+        )
+
+        result, home = _run(repo, tmp_path, install_text=install)
+
+        assert result.returncode == 1
+        assert not (repo / NEW_FOLDER).exists()
+        assert (repo / OLD_FOLDER / "CLAUDE.md").is_file()
+        assert len(calls.read_text().splitlines()) == 2
+        assert "move was undone" in result.stderr
+        assert "Renamed" not in result.stdout
+
+    def test_should_not_flag_a_claude_home_link_that_points_into_the_new_folder(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        _, install = _counting_install(
+            tmp_path,
+            'ln -sfn "$PWD/configs/ai-docs/agents-cli/AGENTS.md" "$HOME/.claude/CLAUDE.md"',
+        )
+
+        result, _ = _run(repo, tmp_path, install_text=install)
+
+        assert result.returncode == 0, result.stderr
+
+
 INSTALL_SH_LINK = re.compile(
     r"^ln .*configs/ai-docs/[^/ ]+/(?:CLAUDE|AGENTS)\.md (\S+)$", re.MULTILINE
 )
