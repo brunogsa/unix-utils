@@ -85,7 +85,10 @@ dangling=$(printf '%s\n' "$input" | awk -F'\t' '
     }
   }
 ' | while IFS=$'\t' read -r label dep; do
-  if ! printf '%s\n' "$labels" | grep -qxF "$dep"; then
+  # Here-string, not printf | grep -q: grep -q quits on the
+  # first match, and under pipefail the printf it cut off
+  # makes a match read as a miss.
+  if ! grep -qxF -- "$dep" <<<"$labels"; then
     echo "$label -> $dep"
   fi
 done)

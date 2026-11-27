@@ -261,6 +261,19 @@ it_should_report_a_blank_line_between_depends_on_and_its_bullet_as_a_plan_findin
   assert_contains "should report a blank line between Depends on and its bullet as a plan finding (names the unparsable task)" "unparsable **Depends on** field in: Task 1" "$VERDICT_ERR"
 }
 
+# Regression: under pipefail, grep -q quitting on an early
+# match broke the pipe its printf writer still wrote to, so a
+# real task read as a dangling reference once the task ids
+# outgrew the 64KB pipe buffer (50000 ids, ~290KB here).
+it_should_pass_when_a_task_depends_on_an_early_task_of_a_very_long_task_breakdown() {
+  local fixture tasks
+  tasks=$(awk 'BEGIN { print "### 1. Wire the gate\n\n**Depends on**: none\n"; print "### 2. Report the diffs\n\n**Depends on**:\n- Task 1\n"; for (i = 3; i <= 50000; i++) printf "### %d. Ship rollout slice %d\n\n**Depends on**: none\n\n", i, i }')
+  fixture=$(write_plan "long-breakdown" "$tasks")
+  run_script "$fixture"
+  assert_eq "should pass when a task depends on an early task of a very long Task Breakdown" "0" "$VERDICT_EXIT"
+}
+
+it_should_pass_when_a_task_depends_on_an_early_task_of_a_very_long_task_breakdown
 it_should_pass_when_every_task_dependency_resolves_to_a_real_non_cyclic_task_id
 it_should_pass_when_no_task_declares_a_depends_on_entry_fully_independent_task_list
 it_should_reject_a_task_that_names_its_dependencies_inline_instead_of_as_task_bullets
