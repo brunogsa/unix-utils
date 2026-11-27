@@ -55,6 +55,25 @@ def test_vulture_reports_only_the_changed_file(tmp_path):
     }
 
 
+def test_vulture_skips_test_functions_pytest_collects_but_reports_unused_helpers(tmp_path_factory):
+    # tmp_path sits under a test_* directory, which vulture's
+    # own test-file rule matches, so the probe tree gets a
+    # neutral name.
+    tree = tmp_path_factory.mktemp("probe_tree")
+    _write(tree, {
+        "probe_codex_replies.py": (
+            "def unused_probe_helper():\n    return 1\n\n\n"
+            "def test_should_reply_with_the_canary():\n    assert True\n\n\n"
+            "class TestCodexReplies:\n"
+            "    def test_should_quote_the_last_section(self):\n        assert True\n"
+        ),
+    })
+
+    records = dead_code_records(tree, [_target(tree / "probe_codex_replies.py")])
+
+    assert [(r["name"], r["kind"]) for r in records] == [("unused_probe_helper", "function")]
+
+
 def test_knip_reports_unused_exports_and_files_but_not_public_ones(tmp_path):
     _write(tmp_path, {
         "package.json": '{"name": "fixture", "version": "1.0.0"}\n',

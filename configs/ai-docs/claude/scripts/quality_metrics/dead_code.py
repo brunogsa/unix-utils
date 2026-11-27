@@ -20,6 +20,12 @@ DEAD_CODE_VALUE = 1
 JS_SUFFIXES = (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts")
 VULTURE_VERSION = "vulture@2.16"
 VULTURE_FOUND_DEAD_CODE = 3
+
+# pytest collects functions named test* and classes named Test*
+# (its default python_functions and python_classes), so a probe
+# file only pytest calls holds no dead test.
+PYTEST_COLLECTED_NAMES = "test*,Test*"
+
 VULTURE_LINE = re.compile(r"^(.+?):(\d+): unused (.+?) '(.+)' \(\d+% confidence\)$")
 KNIP_ISSUES = "files,exports,nsExports,types,nsTypes,enumMembers,namespaceMembers"
 KNIP_KINDS = {
@@ -106,7 +112,10 @@ def _vulture_findings(tree):
         # An empty config keeps the branch's own whitelist out.
         empty_config = Path(scratch) / "empty.toml"
         empty_config.write_text("")
-        command = ["uvx", VULTURE_VERSION, *files, "--config", str(empty_config)]
+        command = [
+            "uvx", VULTURE_VERSION, *files, "--config", str(empty_config),
+            "--ignore-names", PYTEST_COLLECTED_NAMES,
+        ]
         result = run_command(command, cwd=tree)
     if result.returncode not in (0, VULTURE_FOUND_DEAD_CODE):
         raise ToolError(f"vulture failed in {tree}: {result.stderr.strip()}")
