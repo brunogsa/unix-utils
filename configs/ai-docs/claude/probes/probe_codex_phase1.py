@@ -46,7 +46,7 @@ from pathlib import Path
 
 import pytest
 from codex_probe_helpers import (
-    codex_session, git, make_repo, read_pane,
+    codex_session, git, make_repo, nonce_marker, read_pane,
     require_codex, require_system_install, require_tmux,
     require_user_install,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
@@ -82,10 +82,9 @@ def ask(pane, task_text, timeout=TURN_TIMEOUT_SECONDS,
     The prompt never holds the marker verbatim, so the echoed
     prompt cannot end the wait early.
     """
-    nonce = uuid.uuid4().hex[:8]
-    prompt = (f"{task_text} Then print the word DONE and the text "
-              f"{nonce} joined by an {END_OF_PROMPT}")
-    content = drive(pane, prompt, f"DONE_{nonce}", timeout, wait)
+    clause, marker = nonce_marker("DONE")
+    prompt = f"{task_text} Then print {clause}."
+    content = drive(pane, prompt, marker, timeout, wait)
     return content.split(END_OF_PROMPT)[-1]
 
 
@@ -441,10 +440,8 @@ def test_should_turn_the_window_yellow_when_the_turn_ends_on_a_question():
     require_codex()
     require_tmux()
     require_system_install()
-    nonce = uuid.uuid4().hex[:8]
-    marker = f"Ready_{nonce}"
-    prompt = (f"Reply with exactly the word Ready and the text "
-              f"{nonce} joined by an underscore, then a comma and "
+    clause, marker = nonce_marker("Ready")
+    prompt = (f"Reply with exactly {clause}, then a comma and "
               "the question: shall I continue?")
     with codex_session() as (pane, _):
         drive(pane, prompt, marker)

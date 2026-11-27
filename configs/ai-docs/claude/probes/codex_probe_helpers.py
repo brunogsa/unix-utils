@@ -246,11 +246,21 @@ def skip_when_setup_is_missing(output):
             pytest.skip(line.strip())
 
 
+def nonce_marker(word):
+    """Return (clause, marker) for a fresh nonce.
+
+    The clause names the word and the nonce, to follow "print "
+    in a prompt. The marker, WORD_nonce, is what the model's
+    answer shows, so the echoed prompt never holds it verbatim.
+    """
+    nonce = uuid.uuid4().hex[:8]
+    clause = (f"the word {word} and the text {nonce} joined by an "
+              "underscore, with no spaces")
+    return clause, f"{word}_{nonce}"
+
+
 def probe_with_nonce(task_text):
     """Build a prompt and the answer printed only on success."""
-    nonce = uuid.uuid4().hex[:8]
-    answer = f"OK_{nonce}"
-    prompt = (f"{task_text} Then print the word OK and the text "
-              f"{nonce} joined by an underscore, with no spaces. "
-              f"{MISSING_SETUP_CLAUSE}")
+    clause, answer = nonce_marker("OK")
+    prompt = f"{task_text} Then print {clause}. {MISSING_SETUP_CLAUSE}"
     return prompt, answer

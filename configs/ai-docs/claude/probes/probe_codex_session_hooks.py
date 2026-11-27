@@ -13,15 +13,14 @@ import shutil
 import subprocess
 import tempfile
 import time
-import uuid
 from pathlib import Path
 
 from codex_probe_helpers import (
     CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS,
-    TUI_ANSWER_TIMEOUT_SECONDS, codex_session, git, probe_with_nonce,
-    read_pane, require_codex, require_system_install, require_tmux,
-    require_user_install, run_codex_exec,
-    skip_when_setup_is_missing, submit_tui_prompt,
+    TUI_ANSWER_TIMEOUT_SECONDS, codex_session, git, nonce_marker,
+    probe_with_nonce, read_pane, require_codex,
+    require_system_install, require_tmux, require_user_install,
+    run_codex_exec, skip_when_setup_is_missing, submit_tui_prompt,
     wait_for_pane_text)
 
 
@@ -67,11 +66,9 @@ def wait_for_window_name_change(pane, name_before, timeout):
 
 def answer_one_tui_turn(pane):
     """Submit a nonce prompt; return the answered pane."""
-    nonce = uuid.uuid4().hex[:8]
-    submit_tui_prompt(pane, "Print the word TURN and the text "
-                      f"{nonce} joined by an underscore, with no "
-                      "spaces.")
-    content = wait_for_pane_text(pane, f"TURN_{nonce}",
+    clause, marker = nonce_marker("TURN")
+    submit_tui_prompt(pane, f"Print {clause}.")
+    content = wait_for_pane_text(pane, marker,
                                  TUI_ANSWER_TIMEOUT_SECONDS)
     assert content is not None, (
         f"the turn never answered:\n{read_pane(pane)[-2000:]}")

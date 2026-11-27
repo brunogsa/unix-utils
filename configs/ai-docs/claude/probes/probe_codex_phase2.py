@@ -27,7 +27,7 @@ import pytest
 from codex_probe_helpers import (
     EXEC_TIMEOUT_SECONDS, MISSING_SETUP_CLAUSE,
     PANE_POLL_SECONDS, RUN_TMUX_PROMPT, TUI_ANSWER_TIMEOUT_SECONDS,
-    codex_session, git, probe_with_nonce, read_pane, require_codex,
+    codex_session, git, nonce_marker, probe_with_nonce, read_pane, require_codex,
     require_system_install, require_tmux, require_user_install,
     run_codex_exec,
     skip_when_setup_is_missing, submit_tui_prompt, wait_for_handoff_text,
@@ -79,16 +79,14 @@ def test_should_run_at_most_16_subagents_at_once_when_17_are_spawned():
 
     # The prompt never contains the marker verbatim, so the
     # echoed prompt cannot end the wait early.
-    nonce = uuid.uuid4().hex[:8]
-    marker = f"DONE_{nonce}"
+    clause, marker = nonce_marker("DONE")
     prompt = (
         f"Spawn exactly {SPAWNED_SUBAGENTS} subagents at the same "
         f"time, numbered 1 to {SPAWNED_SUBAGENTS}. Subagent N runs "
         f"only this shell command: python3 {run_dir}/worker.py "
         f"{run_dir} N {SUBAGENT_HOLD_SECONDS}. Spawn a queued "
         "subagent as soon as a slot frees. When all have finished, "
-        f"print the word DONE and the text {nonce} joined by an "
-        "underscore, with no spaces.")
+        f"print {clause}.")
     try:
         with codex_session(work_dir=run_dir) as (pane, _):
             result = subprocess.run(
@@ -324,21 +322,19 @@ def test_should_answer_four_numbered_questions_with_two_picks():
     require_codex()
     require_tmux()
     require_user_install()
-    nonce = uuid.uuid4().hex[:8]
 
     # Neither marker appears verbatim in the prompt, so the
     # echoed prompt cannot satisfy either wait.
-    asked_marker = f"QUESTIONS_{nonce}"
-    marker = f"ANSWERS_{nonce}"
+    asked_clause, asked_marker = nonce_marker("QUESTIONS")
+    answers_clause, marker = nonce_marker("ANSWERS")
     prompt = (
         "Ask me four numbered questions in chat, each with "
         "lettered options a, b and c, question line last after the "
         "options. Question 3 allows several picks. Do not use "
-        "request_user_input. After question 4, print the word "
-        "QUESTIONS and the text " + nonce + " joined by an "
-        "underscore. Wait for my answers. Then print the "
-        "word ANSWERS and the text " + nonce + " joined by an "
-        "underscore, then my four answers as 1=x 2=x 3=x,x 4=x.")
+        "request_user_input. After question 4, print "
+        f"{asked_clause}. Wait for my answers. Then print "
+        f"{answers_clause}, then my four answers as "
+        "1=x 2=x 3=x,x 4=x.")
     with codex_session(prefix="probe-codex-questions-") as (pane, _):
         submit_tui_prompt(pane, prompt)
         if wait_for_pane_text(
@@ -579,17 +575,14 @@ def test_should_render_and_refresh_the_providers_weekly_usage_item():
     """
     require_codex()
     require_tmux()
-    marker = f"TURN_{uuid.uuid4().hex[:8]}"
+    clause, marker = nonce_marker("TURN")
     with codex_session(*STATUSLINE_OVERRIDES,
                        prefix="probe-codex-statusline-") as (pane, _):
         before = wait_for_weekly_item(pane, FOOTER_TIMEOUT_SECONDS)
         assert before is not None, (
             "no `weekly: <N>%` item in the footer within "
             f"{FOOTER_TIMEOUT_SECONDS}s:\n{read_pane(pane)[-2000:]}")
-        prompt = ("Print the word TURN and the text "
-                  f"{marker.split('_')[1]} joined by an underscore, "
-                  "with no spaces.")
-        submit_tui_prompt(pane, prompt)
+        submit_tui_prompt(pane, f"Print {clause}.")
         assert wait_for_pane_text(
             pane, marker, TUI_ANSWER_TIMEOUT_SECONDS) is not None, (
             f"the turn never answered:\n{read_pane(pane)[-2000:]}")
