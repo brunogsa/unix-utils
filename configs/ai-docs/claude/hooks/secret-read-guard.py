@@ -31,6 +31,10 @@
 # newline, subshell, redirect, substitution, or a cd, pushd,
 # popd or env -C token anywhere makes it count as home.
 #
+# A word naming home itself (tar -C ~ ...) does the same, and a
+# relative word is resolved against cwd, so ../.npmrc from a
+# folder just below home is caught.
+#
 # The hard boundary is the Read(...) deny list in
 # settings.json, which Claude Code enforces itself.
 
@@ -142,16 +146,29 @@ def is_plain_single_command(command):
     """True for one simple command with no directory change,
     separator, newline, subshell or redirect, so a relative name
     in it resolves against the payload's cwd. Anything shlex
-    cannot split counts as not plain."""
+    cannot split counts as not plain, and so does a word naming
+    the home folder itself (tar -C ~ ...), since an option may
+    move the command there."""
     words = shell_words(command)
     has_shell_syntax = any(set(word) <= SHELL_PUNCTUATION for word in words)
     has_substitution = any(mark in command for mark in ("$(", "`", "\n"))
+    names_home_folder = any(normalized_word(word) == home_dir() for word in words)
     return (
         bool(words)
         and not has_shell_syntax
         and not has_substitution
+        and not names_home_folder
         and not DIRECTORY_CHANGE.search(without_quoting(command))
     )
+
+
+def resolved_against_cwd(words, cwd):
+    """The relative words as absolute paths below the payload's
+    cwd, so cat ../../.npmrc from two folders below home names
+    the home folder's .npmrc."""
+    if cwd is None or not os.path.isabs(cwd):
+        return []
+    return [os.path.normpath(os.path.join(cwd, word)) for word in words if not os.path.isabs(word)]
 
 
 def part_run_from_home(command, cwd):
@@ -174,6 +191,7 @@ def first_protected_path_in(command, cwd=None):
     if home_part is not None:
         home_normalized = with_home_as_tilde(without_quoting(home_part))
         home_words = [normalized_word(word) for word in shell_words(home_part)]
+    below_cwd_words = resolved_against_cwd(words, cwd)
     for path in protected_paths():
         # The tail alone (.ssh for ~/.ssh) catches a relative
         # read after cd ~; the left bound still skips a tail
@@ -182,7 +200,8 @@ def first_protected_path_in(command, cwd=None):
         is_in_text = names_path(normalized, path) or names_path(home_normalized, home_relative)
         is_in_words = any(word_names_path(word, home_relative, False) for word in words)
         is_relative_from_home = any(word_names_path(word, home_relative, True) for word in home_words)
-        if is_in_text or is_in_words or is_relative_from_home:
+        is_below_cwd = any(word_names_path(word, home_relative, False) for word in below_cwd_words)
+        if is_in_text or is_in_words or is_relative_from_home or is_below_cwd:
             return path
     return None
 

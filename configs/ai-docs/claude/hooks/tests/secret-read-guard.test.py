@@ -234,6 +234,37 @@ def test_denies_a_secret_that_resolves_under_home_even_when_the_shell_starts_in_
     assert decision["permissionDecision"] == "deny"
 
 
+@pytest.mark.parametrize(
+    ("command", "cwd"),
+    [
+        ("cat ../../.npmrc", REPO_DIR),
+        ("cat ../.npmrc", f"{FAKE_HOME}/projects"),
+        ("cat ../../.ssh/id_rsa", REPO_DIR),
+        ("tar -C ~ -cf - .npmrc", REPO_DIR),
+        ("git -C ~ show :.npmrc", REPO_DIR),
+        ("make -C $HOME -f .npmrc", REPO_DIR),
+        ("rsync --chdir ${HOME} .git-credentials /tmp", REPO_DIR),
+        ("cat .npmrc $HOME", REPO_DIR),
+        (f"tar -C {FAKE_HOME} -cf - .npmrc", REPO_DIR),
+    ],
+)
+def test_denies_a_relative_name_that_resolves_under_home_from_a_folder_below_it(guard_copy, command, cwd):
+    script, _ = guard_copy
+
+    decision = decision_of(run_guard(script, bash_call(command, cwd=cwd)))
+
+    assert decision is not None
+    assert decision["permissionDecision"] == "deny"
+
+
+def test_lets_a_relative_name_through_that_resolves_to_a_folder_inside_a_repo(guard_copy):
+    script, _ = guard_copy
+
+    result = run_guard(script, bash_call("cat ../webapp/.npmrc", cwd=REPO_DIR))
+
+    assert result.stdout.strip() == ""
+
+
 def test_names_the_protected_path_in_the_deny_reason(guard_copy):
     script, _ = guard_copy
 
