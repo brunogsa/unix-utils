@@ -179,13 +179,25 @@ class TestTestSddFindingsSentToTddCoder:
             "### 5. [AI!: do it]🔴 [Important][test-sdd] Missing planned test - task 6",
         ]
 
-    def test_should_list_a_finding_tagged_pre_existing_after_its_severity_tag(
+    # The rule this pins: a [Pre-Existing] finding from any
+    # leg never enters the apply list - skills/quality-gate/
+    # references/leg-dispatch-details.md.
+    def test_should_keep_a_merged_test_sdd_finding_tagged_pre_existing_off_the_dispatch_list(
+        self, tmp_path
+    ):
+        _assert_nothing_dispatched(
+            tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md",
+            '### 1. 🔴 [Important][test-sdd][Pre-Existing] Missing planned test - task 3: "old gap"\n',
+        )
+
+    def test_should_list_only_the_finding_the_branch_introduced_when_another_finding_is_tagged_pre_existing(
         self, tmp_path
     ):
         verdict = tmp_path / "verdict_test-sdd_master_2026-11-15_10:00.md"
         verdict.write_text(
             "## Findings\n\n"
-            '### 1. 🔴 [Important][Pre-Existing] Missing planned test - task 3: "old gap"\n',
+            '### 1. 🔴 [Important][Pre-Existing] Missing planned test - task 3: "old gap"\n\n'
+            '### 2. 🟡 [Recommended] Missing planned test - task 5: "rejects a blank CNPJ"\n',
             encoding="utf-8",
         )
 
@@ -193,7 +205,7 @@ class TestTestSddFindingsSentToTddCoder:
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [
-            '### 1. 🔴 [Important][Pre-Existing] Missing planned test - task 3: "old gap"',
+            '### 2. 🟡 [Recommended] Missing planned test - task 5: "rejects a blank CNPJ"',
         ]
 
     def test_should_keep_listing_findings_after_an_indented_fence_line_since_only_a_fence_at_column_zero_opens_a_code_block(

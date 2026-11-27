@@ -12,8 +12,9 @@
 # stdin: none.
 #
 # stdout: heading line of each finding to dispatch, verbatim,
-#   one per line in file order; SKIPPED and INVALID findings
-#   are left out; empty when none qualify.
+#   one per line in file order; SKIPPED, INVALID and
+#   [Pre-Existing] findings are left out; empty when none
+#   qualify.
 #
 # stderr: one line per heading with no farol once its legacy
 #   read has ended; that heading is not listed.
@@ -66,6 +67,11 @@ FINDING_HEADING = re.compile(
 
 BRACKET_TAG = re.compile(r"\[([^\]]*)\]")
 
+# A [Pre-Existing] finding from any leg never enters the apply
+# list (skills/quality-gate/references/leg-dispatch-details.md),
+# as in get-fix-apply-list.py.
+EXCLUDED_TAGS = {"Pre-Existing"}
+
 # Any finding heading, dispatchable or not: it ends the
 # previous finding's body.
 FINDING_START = re.compile(r"^### \d+\. ")
@@ -105,6 +111,8 @@ def read_verdict(path):
 
 def is_dispatchable_heading(heading):
     if heading["title"] == UNPLANNED_TESTS_FINDING_TITLE:
+        return False
+    if set(BRACKET_TAG.findall(heading["tags"])) & EXCLUDED_TAGS:
         return False
     return is_test_sdd_finding(heading)
 
