@@ -22,7 +22,6 @@
 #   CODEX_HOME                   holds models_cache.json
 #   CODEX_REQUIREMENTS_TOML      admin requirements file
 
-import io
 import json
 import os
 import sys
@@ -48,14 +47,18 @@ def marker_dir():
     return Path(os.environ.get("AGENT_CLI_SESSION_START_DIR", DEFAULT_MARKER_DIR))
 
 
-def read_session_id(stdin):
-    """Return the stdin session_id, or None after saying why."""
-    raw = stdin.read()
+def parse_payload(raw):
+    """Return the stdin JSON object, or None."""
     try:
         payload = json.loads(raw)
     except json.JSONDecodeError:
-        payload = None
-    session_id = payload.get("session_id") if isinstance(payload, dict) else None
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def read_session_id(raw, payload):
+    """Return the session_id, or None after saying why."""
+    session_id = payload.get("session_id") if payload else None
     if not isinstance(session_id, str) or not session_id:
         print(f"SessionStart stdin has no session_id: {raw!r}", file=sys.stderr)
         return None
@@ -210,24 +213,17 @@ def repo_config_override_warning(cwd):
     return " ".join(named) if named else None
 
 
-def read_cwd(stdin_text):
-    try:
-        payload = json.loads(stdin_text)
-    except json.JSONDecodeError:
-        return None
-    return payload.get("cwd") if isinstance(payload, dict) else None
-
-
 def main():
     raw = sys.stdin.read()
-    session_id = read_session_id(io.StringIO(raw))
+    payload = parse_payload(raw)
+    session_id = read_session_id(raw, payload)
     if session_id is not None:
         write_marker(session_id)
     sentences = []
     blocked = blocked_features()
     if blocked:
         sentences.append("Workspace policy blocks: " + "; ".join(blocked) + ".")
-    override = repo_config_override_warning(read_cwd(raw))
+    override = repo_config_override_warning(payload.get("cwd") if payload else None)
     if override:
         sentences.append(override)
     if sentences:
