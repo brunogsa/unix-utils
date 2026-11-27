@@ -30,12 +30,16 @@ def pick_state(*, event_name, last_message):
 
 
 def pane_is_unknown_to_tmux(pane):
-    probe = subprocess.run(
-        ["tmux", "display-message", "-p", "-t", pane, "#{pane_id}"],
+    # display-message exits 0 with empty output for an unknown
+    # pane, so membership in the live pane list decides instead.
+    listing = subprocess.run(
+        ["tmux", "list-panes", "-a", "-F", "#{pane_id}"],
         capture_output=True,
         text=True,
     )
-    return probe.returncode != 0
+    if listing.returncode != 0:
+        return False
+    return pane not in listing.stdout.split()
 
 
 def main():

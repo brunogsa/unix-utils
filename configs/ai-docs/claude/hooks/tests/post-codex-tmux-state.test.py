@@ -34,12 +34,19 @@ exit 2
 KNOWN_PANE = "%1"
 STALE_PANE = "%19"
 
-# Answers like tmux display-message: only KNOWN_PANE exists.
+# Models tmux 3.x: only KNOWN_PANE exists.
+# display-message on an unknown pane prints an empty line and
+# still exits 0; list-panes -a prints one live pane id per line.
 FAKE_TMUX = f"""#!/bin/bash
-[ "$1" = "display-message" ] || exit 2
-[ "$4" = "{KNOWN_PANE}" ] && echo "$4" && exit 0
-echo "can't find pane: $4" >&2
-exit 1
+if [ "$1" = "list-panes" ]; then
+  echo "{KNOWN_PANE}"
+  exit 0
+fi
+if [ "$1" = "display-message" ]; then
+  [ "$4" = "{KNOWN_PANE}" ] && echo "$4" || echo
+  exit 0
+fi
+exit 2
 """
 
 
