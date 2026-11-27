@@ -59,7 +59,7 @@ ADVISOR_AGENT_PATH = (
 # field for them (StatuslineState, statusline_state.rs).
 WIDGET_LAYOUT = [
     [("model", "effort", "advisor"), ("context",), ("cost",)],
-    [("5h",), ("weekly",)],
+    [("short limit",), ("long limit",)],
 ]
 WIDGET_LABELS = [
     label
@@ -222,12 +222,16 @@ def order_windows_shortest_first(snapshot):
     return windows
 
 
-def read_usage_window(state, slot_label, position):
-    """Slot 0 is the shorter window, slot 1 the longer one; the
-    slot label shows only on n/a or a warning."""
+def read_usage_window(state, position):
+    """Slot 0 is the shorter window, slot 1 the longer one.
+
+    With no snapshot the windows are unknown, so slot 0
+    shows one duration-free n/a and slot 1 shows nothing."""
     snapshot = find_rate_limit_snapshot(state)
     if snapshot is None:
-        return [plain_span(f"{slot_label} {NOT_AVAILABLE}")]
+        if position == 0:
+            return [plain_span(f"limits {NOT_AVAILABLE}")]
+        return None
     windows = order_windows_shortest_first(snapshot)
     if position >= len(windows):
         return None
@@ -235,11 +239,11 @@ def read_usage_window(state, slot_label, position):
 
 
 def read_shorter_window_usage(state):
-    return read_usage_window(state, "5h", 0)
+    return read_usage_window(state, 0)
 
 
 def read_longer_window_usage(state):
-    return read_usage_window(state, "7d", 1)
+    return read_usage_window(state, 1)
 
 
 # A reader returns the widget's (text, color) spans, or None
@@ -251,8 +255,8 @@ WIDGET_READERS = {
     "advisor": read_advisor,
     "context": read_context,
     "cost": read_session_cost,
-    "5h": read_shorter_window_usage,
-    "weekly": read_longer_window_usage,
+    "short limit": read_shorter_window_usage,
+    "long limit": read_longer_window_usage,
 }
 
 

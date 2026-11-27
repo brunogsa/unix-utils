@@ -262,12 +262,14 @@ def test_should_drop_the_advisor_when_the_agent_file_has_no_model_key(tmp_path):
     [{}, {"rate_limits": None}, {"rate_limits": "unavailable"}, {"rate_limits": []}],
     ids=["no key", "null", "not a list", "no snapshot"],
 )
-def test_should_show_5h_and_7d_as_n_a_when_the_usage_fetch_fails(tmp_path, account):
+def test_should_show_one_limits_n_a_naming_no_duration_when_the_usage_fetch_fails(
+    tmp_path, account
+):
     state = build_state(account=account)
 
     second_line = render_text(tmp_path, state).split("\n")[1]
 
-    assert second_line == "5h n/a · 7d n/a"
+    assert second_line == "limits n/a"
 
 
 def test_should_drop_the_weekly_segment_when_the_snapshot_has_no_secondary_window(
@@ -291,7 +293,7 @@ def test_should_warn_in_place_of_a_widget_whose_window_is_malformed_while_the_re
 
     text = render_text(tmp_path, state)
 
-    assert text == f"{LINE_ONE}\n⚠ 5h · 7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
+    assert text == f"{LINE_ONE}\n⚠ short limit · 7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
 
 
 def render_second_line(tmp_path, primary_limit, secondary_limit):
@@ -348,7 +350,18 @@ def test_should_warn_instead_of_guessing_a_label_when_a_window_has_no_length(tmp
 
     second_line = render_second_line(tmp_path, lengthless_window, None)
 
-    assert second_line == "⚠ 5h"
+    assert second_line == "⚠ short limit"
+
+
+def test_should_not_name_5h_anywhere_when_a_lone_seven_day_window_has_no_used_percent(
+    tmp_path,
+):
+    seven_day_window = {"window_minutes": 10080, "resets_at": FIVE_HOUR_RESET}
+
+    second_line = render_second_line(tmp_path, seven_day_window, None)
+
+    assert second_line == "⚠ short limit"
+    assert "5h" not in second_line
 
 
 def test_should_warn_only_on_advisor_when_the_agent_file_is_not_valid_toml(tmp_path):
@@ -420,7 +433,7 @@ def test_should_show_a_warning_for_a_slow_widget_within_the_deadline_while_the_o
         release_slow_widget.wait(timeout=5)
         return "late"
 
-    server.WIDGET_READERS["weekly"] = stuck_reader
+    server.WIDGET_READERS["long limit"] = stuck_reader
     started = time.monotonic()
     try:
         tree = server.build_widget_tree(STATE, deadline_seconds=0.3)
@@ -429,7 +442,7 @@ def test_should_show_a_warning_for_a_slow_widget_within_the_deadline_while_the_o
         release_slow_widget.set()
 
     assert flatten_text(tree) == (
-        f"{LINE_ONE}\n5h 17% ▓▓░░░│░░░░ in 2hr 10m · ⚠ weekly"
+        f"{LINE_ONE}\n5h 17% ▓▓░░░│░░░░ in 2hr 10m · ⚠ long limit"
     )
     assert elapsed < 2
 
@@ -444,8 +457,8 @@ def test_should_run_widget_readers_in_parallel_so_two_slow_ones_cost_one_deadlin
         release.wait(timeout=5)
         return "late"
 
-    server.WIDGET_READERS["weekly"] = stuck_reader
-    server.WIDGET_READERS["5h"] = stuck_reader
+    server.WIDGET_READERS["long limit"] = stuck_reader
+    server.WIDGET_READERS["short limit"] = stuck_reader
     started = time.monotonic()
     try:
         tree = server.build_widget_tree(STATE, deadline_seconds=0.5)
@@ -453,7 +466,7 @@ def test_should_run_widget_readers_in_parallel_so_two_slow_ones_cost_one_deadlin
     finally:
         release.set()
 
-    assert flatten_text(tree).split("\n")[1] == "⚠ 5h · ⚠ weekly"
+    assert flatten_text(tree).split("\n")[1] == "⚠ short limit · ⚠ long limit"
     assert elapsed < 0.9
 
 
@@ -474,7 +487,7 @@ def test_should_write_the_whole_statusline_reply_within_the_widget_deadline_plus
         release_stuck_widget.wait(timeout=10)
         return "late"
 
-    server.WIDGET_READERS["weekly"] = stuck_reader
+    server.WIDGET_READERS["long limit"] = stuck_reader
     setattr(server, "WIDGET_DEADLINE_SECONDS", 0.3)
     request = {
         "jsonrpc": "2.0",
@@ -492,7 +505,7 @@ def test_should_write_the_whole_statusline_reply_within_the_widget_deadline_plus
 
     reply = json.loads(out.getvalue().splitlines()[0])
     tree = json.loads(reply["result"]["contents"][0]["text"])
-    assert "⚠ weekly" in flatten_text(tree)
+    assert "⚠ long limit" in flatten_text(tree)
     assert elapsed < 0.3 + REPLY_OVERHEAD_SECONDS
 
 
