@@ -49,7 +49,7 @@ from codex_probe_helpers import (
     HARNESS_DIR, PANE_POLL_SECONDS, codex_session, detached_worktree,
     find_codex_rollout, git, injected_skill_names, nonce_marker,
     read_pane, remove_worktrees_from, unix_utils_root,
-    claude_session,
+    claude_session, write_filler_file,
     parse_ctx_tokens,
     require_codex, require_system_install, require_tmux,
     require_user_install,
@@ -60,7 +60,13 @@ PANE_SETTLE_SECONDS = 5
 COMPACTION_LIMIT_TOKENS = 200_000
 COMPACTION_MARGIN_TOKENS = 10_000
 COMPACTION_TARGET_TOKENS = COMPACTION_LIMIT_TOKENS + COMPACTION_MARGIN_TOKENS
-COMPACTION_TURN_CAP = 16
+
+# About 40,000 tokens of digits a turn: the turn that crosses
+# the 200,000 limit then stays under the 258,400-token context
+# window, and the target needs about 5 turns.
+COMPACTION_FILLER_BYTES = 120_000
+COMPACTION_TOOL_OUTPUT_TOKENS = 50_000
+COMPACTION_TURN_CAP = 8
 CANARY = "(_')>"
 END_OF_PROMPT = "underscore, with no spaces."
 TOOL_CALL_MARKERS = ("• Ran", "• Running", "• Exited", "• Explored",
@@ -323,7 +329,16 @@ def test_should_compact_the_main_session_once_it_passes_200000_tokens():
 
     Passes only on a compaction notice plus a Ctx reading that
     dropped below its peak. The 200,000 limit is the system
-    layer's.
+    layer's, and no override lowers it.
+
+    Each turn has Codex cat a fresh filler file into its
+    context. The tool output limit is raised for this session
+    only, since Codex otherwise keeps about 12,500 characters
+    of each output.
+
+    The prompt forbids trimming: in code mode the model's own
+    script decides what output reaches its context, and asked
+    for one line it returned only that line.
     """
     require_codex()
     require_tmux()
@@ -331,11 +346,20 @@ def test_should_compact_the_main_session_once_it_passes_200000_tokens():
     readings = []
     peak = 0
     is_compacted = has_dropped = False
-    with codex_session() as (pane, _):
+    tool_output_override = (
+        f"tool_output_token_limit={COMPACTION_TOOL_OUTPUT_TOKENS}")
+    with codex_session("-c", tool_output_override) as (pane, work_dir):
         for turn in range(COMPACTION_TURN_CAP):
             was_past_target = peak > COMPACTION_TARGET_TOKENS
-            ask(pane, f"Write 3000 lines of distinct filler prose, "
-                f"turn {turn}, one sentence per line.", timeout=900)
+            filler = Path(work_dir) / f"filler_{turn}.txt"
+            write_filler_file(filler, turn=turn,
+                              size_bytes=COMPACTION_FILLER_BYTES)
+            ask(pane, f"Run the shell command `cat {filler.name}` "
+                f"exactly once, with max_output_tokens "
+                f"{COMPACTION_TOOL_OUTPUT_TOKENS}, and return its "
+                "complete output to yourself unfiltered: no tail, "
+                "split, slice or other trimming in the script. Then "
+                "reply with only the count of lines you read.")
             reading = parse_ctx_tokens(read_pane(pane))
             readings.append(reading)
             if reading is not None:

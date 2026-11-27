@@ -481,3 +481,16 @@ def test_should_find_no_rollout_when_no_session_started_in_the_work_dir(
 
     assert codex_probe_helpers.find_codex_rollout(
         tmp_path / "probe-session-x", sessions) is None
+
+
+# Compaction filler.
+
+def test_should_write_filler_of_the_asked_size_that_can_never_read_as_a_compaction_notice(
+        tmp_path):
+    path = tmp_path / "filler_3.txt"
+
+    codex_probe_helpers.write_filler_file(path, turn=3, size_bytes=200_000)
+
+    text = path.read_text()
+    assert len(text.encode()) >= 200_000
+    assert set(text) <= set("0123456789 \n")

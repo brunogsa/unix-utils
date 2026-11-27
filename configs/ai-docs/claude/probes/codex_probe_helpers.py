@@ -511,3 +511,19 @@ def injected_skill_names(rollout_path):
         for text in message_texts(record):
             names |= listed_skill_names(text)
     return names
+
+
+FILLER_LINE_WIDTH = 64
+
+
+def write_filler_file(path, *, turn, size_bytes):
+    """Write at least size_bytes of filler unique to this turn.
+
+    It holds only digits, spaces and newlines, so no word in it
+    can ever match the compaction notice the probe looks for.
+    """
+    line_count = -(-size_bytes // FILLER_LINE_WIDTH)
+    digits_width = FILLER_LINE_WIDTH - len(f"{turn} \n")
+    lines = [f"{turn} {index * 7919 + turn:0{digits_width}d}\n"
+             for index in range(line_count)]
+    path.write_text("".join(lines))
