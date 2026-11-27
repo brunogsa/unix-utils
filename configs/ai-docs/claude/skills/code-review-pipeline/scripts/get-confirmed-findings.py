@@ -24,10 +24,15 @@
 #
 # With --verdict, a "## Dropped" section holding every Dropped
 # line and every skipped line goes after the last finding.
+#
+# A Nit the verdict file's Dropped section already lists as
+# dropped by the nit cap, with the same title, path and line
+# hash, stays dropped and takes no slot.
 
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -38,6 +43,10 @@ STAGE_CONFIRMATION = "confirmation"
 STAGE_NIT_CAP = "nit cap"
 DROPPED_HEADING = "## Dropped"
 LINE_HASH_LENGTH = 12
+DROPPED_LINE_PATTERN = re.compile(
+    r"^- (?P<title>.+) - (?P<path>\S+):(?P<line>\d+)"
+    r" - dropped by the (?P<stage>.+) - line (?P<line_hash>[0-9a-f]{12})$"
+)
 EXIT_BAD_INPUT = 2
 
 
@@ -98,8 +107,28 @@ def cap_nits(kept):
     return remaining, dropped
 
 
-def select_findings(legs):
-    merged = [finding for leg in legs for finding in leg]
+def read_earlier_nit_cap_drops(verdict_path):
+    drops = set()
+    for line in Path(verdict_path).read_text().splitlines():
+        match = DROPPED_LINE_PATTERN.match(line)
+        if match and match["stage"] == STAGE_NIT_CAP:
+            drops.add((match["title"], match["path"], match["line_hash"]))
+    return drops
+
+
+def is_earlier_nit_cap_drop(finding, earlier_drops):
+    site = finding["sites"][0]
+    key = (finding["title"], site["path"], hash_cited_line(site["content"]))
+    return finding["severity"] == NIT_SEVERITY and key in earlier_drops
+
+
+def select_findings(legs, earlier_drops=frozenset()):
+    merged = [
+        finding
+        for leg in legs
+        for finding in leg
+        if not is_earlier_nit_cap_drop(finding, earlier_drops)
+    ]
     kept, confirmation_drops = split_by_confirmation(merged)
     remaining, cap_drops = cap_nits(kept)
     return remaining, confirmation_drops + cap_drops
@@ -131,7 +160,10 @@ def main(argv):
     except (OSError, ValueError) as error:
         print(f"{args.legs_json}: {error}", file=sys.stderr)
         return EXIT_BAD_INPUT
-    findings, dropped = select_findings(data["legs"])
+    earlier_drops = (
+        read_earlier_nit_cap_drops(args.verdict) if args.verdict else frozenset()
+    )
+    findings, dropped = select_findings(data["legs"], earlier_drops)
     if args.verdict:
         lines = [entry["text"] for entry in dropped]
         lines += [f"- {line}" for line in data.get("skipped", [])]

@@ -230,3 +230,25 @@ def test_should_keep_it_when_the_confirmation_pass_rates_a_finding_at_exactly_80
     assert result["dropped"] == []
     assert "## Dropped" not in (tmp_path / "verdict.md").read_text()
 
+
+def test_should_keep_that_nit_dropped_and_cap_only_the_run_s_new_nits_when_a_re_run_leaves_a_dropped_nit_s_lines_unchanged(tmp_path):
+    earlier_line = (
+        "- Unused prop - ui/form.tsx:12 - dropped by the nit cap - line "
+        + hashlib.sha256(b"<Form legacy />").hexdigest()[:12]
+    )
+    verdict_text = "## Findings\n\n## Dropped\n\n" + earlier_line + "\n"
+    earlier_nit = _in_file(
+        _finding("Unused prop", 0.99, line=12, content="<Form legacy />"),
+        "ui/form.tsx",
+    )
+    new_nits = [_finding(f"New nit {n}", 0.9 - n / 100, line=n)
+                for n in range(1, 5)]
+
+    result = _result(_run(tmp_path, [[earlier_nit] + new_nits],
+                          verdict_text=verdict_text))
+
+    assert _titles(result["findings"]) == [f"New nit {n}" for n in range(1, 5)]
+    assert result["dropped"] == []
+    written = (tmp_path / "verdict.md").read_text()
+    assert written.count(earlier_line) == 1
+
