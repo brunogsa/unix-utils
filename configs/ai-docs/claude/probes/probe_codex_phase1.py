@@ -52,7 +52,7 @@ from codex_probe_helpers import (
     claude_reply_blocks, claude_session, write_filler_file,
     parse_ctx_tokens,
     require_codex, require_system_install, require_tmux,
-    require_user_install, turned_off_skill_names,
+    require_user_install, synced_skill_names, turned_off_skill_names,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
 
 TURN_TIMEOUT_SECONDS = 300
@@ -164,9 +164,10 @@ def last_h3_heading(text):
 
 
 def harness_skill_names():
-    return [skill_name(skill_file.read_text(), skill_file.parent.name)
-            for skill_file in sorted(
-                (HARNESS_DIR / "skills").glob("*/SKILL.md"))]
+    own_names = [skill_name(skill_file.read_text(), skill_file.parent.name)
+                 for skill_file in sorted(
+                     (HARNESS_DIR / "skills").glob("*/SKILL.md"))]
+    return own_names + sorted(synced_skill_names())
 
 
 # Global instructions load, whole.

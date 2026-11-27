@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -25,21 +26,41 @@ from pathlib import Path
 import pytest
 
 HARNESS_DIR = Path(__file__).resolve().parent.parent
-RUN_TMUX_PROMPT = HARNESS_DIR / "scripts" / "run-tmux-prompt.py"
+SCRIPTS_DIR = HARNESS_DIR / "scripts"
+RUN_TMUX_PROMPT = SCRIPTS_DIR / "run-tmux-prompt.py"
+CHECK_SYNCED_SKILL_PAIRS = SCRIPTS_DIR / "check-synced-skill-pairs.py"
 
 
-def load_run_tmux_prompt():
-    spec = importlib.util.spec_from_file_location(
-        "run_tmux_prompt", RUN_TMUX_PROMPT)
+def load_script(module_name, script_path):
+    """Import a hyphen-named harness script as a module.
+
+    Its own imports of sibling scripts resolve against
+    SCRIPTS_DIR, as they do when the script runs.
+    """
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.append(str(SCRIPTS_DIR))
+    spec = importlib.util.spec_from_file_location(module_name, script_path)
     if spec is None or spec.loader is None:
-        raise ImportError(
-            f"cannot build an import spec for {RUN_TMUX_PROMPT}")
+        raise ImportError(f"cannot build an import spec for {script_path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-run_tmux_prompt = load_run_tmux_prompt()
+run_tmux_prompt = load_script("run_tmux_prompt", RUN_TMUX_PROMPT)
+check_synced_skill_pairs = load_script(
+    "check_synced_skill_pairs", CHECK_SYNCED_SKILL_PAIRS)
+
+
+def synced_skill_names(roots=(check_synced_skill_pairs.DEFAULT_ROOT,)):
+    """Each frontmatter name under the synced skill roots, once.
+
+    The names come from check-synced-skill-pairs.py, the
+    harness's own reader of the synced tree. A skill with no
+    name is that checker's to report, so it is left out here.
+    """
+    paths_by_name = check_synced_skill_pairs.group_paths_by_name(roots)
+    return {name for name in paths_by_name if name is not None}
 
 CODEX_STARTUP_SECONDS = 10
 PANE_POLL_SECONDS = 5

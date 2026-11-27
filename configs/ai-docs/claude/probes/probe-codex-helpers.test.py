@@ -557,6 +557,35 @@ def test_should_name_no_skill_off_when_the_settings_hold_no_skill_overrides():
     assert codex_probe_helpers.turned_off_skill_names(settings_text) == set()
 
 
+# Synced skills: one bucket per synced account, each holding
+# <name>/SKILL.md, laid out as under skills/synced.
+
+def write_synced_skill(root, bucket, skill_dir, frontmatter_name):
+    skill_file = root / bucket / skill_dir / "SKILL.md"
+    skill_file.parent.mkdir(parents=True)
+    name_line = f"name: {frontmatter_name}\n" if frontmatter_name else ""
+    skill_file.write_text(f"---\n{name_line}description: A skill.\n---\n")
+
+
+def test_should_name_each_synced_skill_once_however_many_buckets_hold_it(
+        tmp_path):
+    write_synced_skill(tmp_path, "19205fdd_cd5a8c8e", "pptx", "pptx")
+    write_synced_skill(tmp_path, "906ecd05_b8b84961", "pptx", "pptx")
+    write_synced_skill(tmp_path, "906ecd05_b8b84961", "deep-research",
+                       "deep-research")
+
+    names = codex_probe_helpers.synced_skill_names(roots=[tmp_path])
+
+    assert names == {"pptx", "deep-research"}
+
+
+def test_should_leave_a_synced_skill_with_no_frontmatter_name_unnamed(
+        tmp_path):
+    write_synced_skill(tmp_path, "19205fdd_cd5a8c8e", "docx", None)
+
+    assert codex_probe_helpers.synced_skill_names(roots=[tmp_path]) == set()
+
+
 # Compaction filler.
 
 def test_should_write_filler_of_the_asked_size_that_can_never_read_as_a_compaction_notice(
