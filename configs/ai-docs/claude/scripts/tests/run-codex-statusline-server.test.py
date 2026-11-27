@@ -2,7 +2,10 @@
 
 The script is a stdio MCP server that Codex's status-line
 provider calls. These tests speak JSON-RPC to it over a pipe,
-as Codex does, and read the widget row it returns.
+as Codex does, and read the footer tree it returns. The
+fixture state has the shape of Codex's StatuslineState
+(codex-rs/tui/src/chatwidget/statusline_state.rs at tag
+rust-v0.172.0), whose rate limits are a list of snapshots.
 
 Usage:
   ./run-tests.py <this file>
@@ -24,36 +27,52 @@ SCRIPT = Path(__file__).resolve().parent.parent / "run-codex-statusline-server.p
 STATE_META_KEY = "com.openai/codex-statusline-state"
 STATUSLINE_URI = "ui://harness/statusline"
 
-# Weekly usage leads, then the rest in ccstatusline's order.
-WIDGET_LABELS = [
-    "weekly",
-    "weekly-reset",
-    "5h",
-    "5h-reset",
-    "tier",
-    "model",
-    "effort",
-    "advisor",
-    "context-length",
-    "context-percentage",
-    "session-cost",
-    "subagent-cost",
-    "duration",
-    "spend-limit",
-    "extra-usage-used",
-]
+NOW = 1_790_000_000
+FIVE_HOUR_RESET = NOW + 2 * 3600 + 10 * 60
+WEEKLY_RESET = NOW + 5 * 86400 + 9 * 3600 + 47 * 60
 
-STATE = {
-    "account": {
-        "rate_limits": {
-            "secondary": {"used_percent": 42.0, "resets_at": 1790000000},
+
+def build_state(**overrides):
+    state = {
+        "account": {
+            "rate_limits": [
+                {
+                    "limit_id": "codex",
+                    "limit_name": None,
+                    "primary_limit": {
+                        "used_percent": 17.4,
+                        "window_minutes": 300,
+                        "resets_at": FIVE_HOUR_RESET,
+                    },
+                    "secondary_limit": {
+                        "used_percent": 9.0,
+                        "window_minutes": 10080,
+                        "resets_at": WEEKLY_RESET,
+                    },
+                }
+            ],
         },
-        "plan_type": "pro",
-    },
-    "thread": {
-        "model": {"display_name": "GPT-6.2 Astra", "reasoning_level": "high"},
-    },
-}
+        "thread": {
+            "model": {"display_name": "GPT-6.2 Astra", "reasoning_level": "high"},
+            "usage": {
+                "context": {
+                    "context_window_size": 200000,
+                    "used_tokens": 155500,
+                    "used_percentage": 78,
+                },
+                "cost": {"total_cost_usd": 1.37},
+            },
+        },
+    }
+    state.update(overrides)
+    return state
+
+
+STATE = build_state()
+ADVISOR_TOML = 'name = "custom-advisor"\nmodel = "gpt-6.2-astra"\n'
+
+LINE_ONE = "GPT-6.2 Astra high gpt-6.2-astra · Ctx 155.5k 78% · $1.37"
+LINE_TWO = "5h 17% ▓▓░░░│░░░░ in 2hr 10m · 7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
 
 
 def send_request(method, params, script=SCRIPT):
@@ -68,25 +87,47 @@ def send_request(method, params, script=SCRIPT):
     return json.loads(completed.stdout.splitlines()[0])
 
 
-def read_statusline_tree(state):
+def read_statusline_tree(state, script=SCRIPT):
     reply = send_request(
         "resources/read",
         {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: state}},
+        script=script,
     )
     content = reply["result"]["contents"][0]
     return json.loads(content["text"])
 
 
-# Mirrors Codex's UiNode decoder at tag rust-v0.171.0, in
+def flatten_text(node):
+    """A node's string leaves in order, as the footer shows."""
+    if node is None:
+        return ""
+    if isinstance(node, str):
+        return node
+    return "".join(flatten_text(child) for child in node["children"])
+
+
+def colored_leaves(node):
+    """(text, color) for every text node that sets a color."""
+    if not isinstance(node, dict):
+        return []
+    found = []
+    color = (node.get("props") or {}).get("color")
+    if color is not None:
+        found.append((flatten_text(node), color))
+    for child in node["children"]:
+        found.extend(colored_leaves(child))
+    return found
+
+
+# Mirrors Codex's UiNode decoder at tag rust-v0.172.0, in
 # codex-rs/tui/src/ui_tree.rs: node kinds with serde
-# deny_unknown_fields at :30-60, text props at :62-76, link and
-# row props at :85-91 and :108-128, row wrap at :131-137.
+# deny_unknown_fields, text props (color, weight, italic,
+# underline), link and row props, row wrap.
 #
-# The size caps are in ui_tree/decode.rs:17-48.
+# The size caps are in ui_tree/decode.rs.
 #
-# A leaf string is a bare JSON string (ui_tree.rs:58-59,
-# untagged). Text keeps its string leaves in `children`, and has
-# no `text` field.
+# A leaf string is a bare JSON string (untagged). Text keeps
+# its string leaves in `children`, and has no `text` field.
 MAX_GAP = (1 << 53) - 1
 MAX_TREE_BYTES = 64 * 1024
 MAX_NODES = 256
@@ -139,54 +180,136 @@ def validate_ui_node(node, depth, counts):
             validate_ui_node(child, depth + 1, counts)
 
 
-def read_statusline_widgets(state):
-    tree = read_statusline_tree(state)
-    widgets = {}
-    ordered_labels = []
-    for child in tree["children"]:
-        label, value = child["children"][0].split(": ", 1)
-        widgets[label] = value
-        ordered_labels.append(label)
-    return ordered_labels, widgets
+def load_server_module():
+    spec = importlib.util.spec_from_file_location("statusline_server", SCRIPT)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {SCRIPT}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-def read_statusline_leaves(state):
-    tree = read_statusline_tree(state)
-    return [child["children"][0] for child in tree["children"]]
+def load_server_with_fixed_clock(tmp_path, advisor_toml=ADVISOR_TOML):
+    """The server with its clock at NOW and a temp advisor."""
+    server = load_server_module()
+    server.current_time = lambda: NOW
+    advisor_path = tmp_path / "custom-advisor.toml"
+    if advisor_toml is not None:
+        advisor_path.write_text(advisor_toml)
+    server.ADVISOR_AGENT_PATH = advisor_path
+    return server
 
 
-STATE_WITH_BROKEN_5H_WINDOW = {
-    "account": {
-        "rate_limits": {
-            "primary": {"resets_at": 1789990000},
-            "secondary": {"used_percent": 42.0, "resets_at": 1790000000},
-        },
-    },
-}
+def render(tmp_path, state, advisor_toml=ADVISOR_TOML):
+    server = load_server_with_fixed_clock(tmp_path, advisor_toml)
+    return server.build_widget_tree(state)
 
 
-def test_should_keep_every_other_item_when_one_widget_fails():
-    leaves = read_statusline_leaves(STATE_WITH_BROKEN_5H_WINDOW)
-
-    assert len(leaves) == len(WIDGET_LABELS)
-    assert "weekly: 42%" in leaves
-    assert "tier: n/a" in leaves
-    assert "model: n/a" in leaves
+def render_text(tmp_path, state, advisor_toml=ADVISOR_TOML):
+    return flatten_text(render(tmp_path, state, advisor_toml))
 
 
-def test_should_mark_the_failed_widget_with_a_warning():
-    leaves = read_statusline_leaves(STATE_WITH_BROKEN_5H_WINDOW)
+def test_should_render_the_two_claude_hud_lines_from_a_real_codex_state(tmp_path):
+    text = render_text(tmp_path, STATE)
 
-    assert leaves[WIDGET_LABELS.index("5h")] == "⚠ 5h"
-    assert [leaf for leaf in leaves if "⚠" in leaf] == ["⚠ 5h"]
+    assert text == f"{LINE_ONE}\n{LINE_TWO}"
 
 
-def test_should_show_weekly_and_5h_as_n_a_when_the_usage_fetch_fails():
-    for account in [{}, {"rate_limits": None}, {"rate_limits": "unavailable"}]:
-        leaves = read_statusline_leaves({"account": account})
+def test_should_color_the_model_cyan_and_the_session_cost_green(tmp_path):
+    leaves = colored_leaves(render(tmp_path, STATE))
 
-        assert leaves[WIDGET_LABELS.index("weekly")] == "weekly: n/a", account
-        assert leaves[WIDGET_LABELS.index("5h")] == "5h: n/a", account
+    assert ("GPT-6.2 Astra", "cyan") in leaves
+    assert ("$1.37", "green") in leaves
+
+
+def test_should_print_values_with_no_label_prefix(tmp_path):
+    text = render_text(tmp_path, STATE)
+
+    for label in ["weekly:", "5h:", "model:", "effort:", "advisor:", "context-length"]:
+        assert label not in text
+
+
+def test_should_drop_the_context_and_cost_segments_instead_of_printing_n_a_when_codex_sends_neither(
+    tmp_path,
+):
+    state = build_state(
+        thread={"model": {"display_name": "GPT-6.2 Astra", "reasoning_level": "high"}}
+    )
+
+    first_line = render_text(tmp_path, state).split("\n")[0]
+
+    assert first_line == "GPT-6.2 Astra high gpt-6.2-astra"
+
+
+def test_should_drop_the_advisor_instead_of_printing_n_a_when_the_agent_file_is_absent(
+    tmp_path,
+):
+    first_line = render_text(tmp_path, STATE, advisor_toml=None).split("\n")[0]
+
+    assert first_line == "GPT-6.2 Astra high · Ctx 155.5k 78% · $1.37"
+
+
+def test_should_drop_the_advisor_when_the_agent_file_has_no_model_key(tmp_path):
+    first_line = render_text(
+        tmp_path, STATE, advisor_toml='name = "custom-advisor"\n'
+    ).split("\n")[0]
+
+    assert first_line == "GPT-6.2 Astra high · Ctx 155.5k 78% · $1.37"
+
+
+@pytest.mark.parametrize(
+    "account",
+    [{}, {"rate_limits": None}, {"rate_limits": "unavailable"}, {"rate_limits": []}],
+    ids=["no key", "null", "not a list", "no snapshot"],
+)
+def test_should_show_5h_and_7d_as_n_a_when_the_usage_fetch_fails(tmp_path, account):
+    state = build_state(account=account)
+
+    second_line = render_text(tmp_path, state).split("\n")[1]
+
+    assert second_line == "5h n/a · 7d n/a"
+
+
+def test_should_drop_the_weekly_segment_when_the_snapshot_has_no_secondary_window(
+    tmp_path,
+):
+    limit = build_state()["account"]["rate_limits"][0]
+    limit["secondary_limit"] = None
+    state = build_state(account={"rate_limits": [limit]})
+
+    second_line = render_text(tmp_path, state).split("\n")[1]
+
+    assert second_line == "5h 17% ▓▓░░░│░░░░ in 2hr 10m"
+
+
+def test_should_warn_in_place_of_a_widget_whose_window_is_malformed_while_the_rest_render(
+    tmp_path,
+):
+    limit = build_state()["account"]["rate_limits"][0]
+    limit["primary_limit"] = {"resets_at": FIVE_HOUR_RESET}
+    state = build_state(account={"rate_limits": [limit]})
+
+    text = render_text(tmp_path, state)
+
+    assert text == f"{LINE_ONE}\n⚠ 5h · 7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
+
+
+def test_should_warn_only_on_advisor_when_the_agent_file_is_not_valid_toml(tmp_path):
+    text = render_text(
+        tmp_path, STATE, advisor_toml='model = "gpt-6.2-astra\nname = [unclosed'
+    )
+
+    assert text == f"GPT-6.2 Astra high ⚠ advisor · Ctx 155.5k 78% · $1.37\n{LINE_TWO}"
+
+
+def test_should_warn_in_place_of_a_widget_whose_reply_passes_the_text_cap_while_the_others_render(
+    tmp_path,
+):
+    oversized_model = "g" * (MAX_TEXT_BYTES + 1)
+
+    text = render_text(tmp_path, STATE, advisor_toml=f'model = "{oversized_model}"\n')
+
+    assert text == f"GPT-6.2 Astra high ⚠ advisor · Ctx 155.5k 78% · $1.37\n{LINE_TWO}"
 
 
 def test_should_emit_only_node_shapes_codex_ui_node_decoder_accepts():
@@ -206,86 +329,9 @@ def test_should_answer_resources_read_with_exactly_one_text_content_typed_applic
 
     contents = reply["result"]["contents"]
     assert len(contents) == 1
-    assert contents[0]["mimeType"] == "application/json"
     assert contents[0]["uri"] == STATUSLINE_URI
+    assert contents[0]["mimeType"] == "application/json"
     assert isinstance(contents[0]["text"], str)
-    assert "blob" not in contents[0]
-
-
-ADVISOR_TOML_RELATIVE_PATH = Path("codex/agents/custom-advisor.toml")
-
-
-def read_leaves_from_script_copy(advisor_toml_text):
-    """Run a script copy in a temp tree shaped like the repo.
-
-    The script finds the advisor file relative to itself, so
-    the copy sees only the toml this test writes (none when
-    advisor_toml_text is None).
-    """
-    with tempfile.TemporaryDirectory() as root:
-        scripts_dir = Path(root) / "scripts"
-        scripts_dir.mkdir()
-        script_copy = scripts_dir / SCRIPT.name
-        script_copy.write_text(SCRIPT.read_text())
-        if advisor_toml_text is not None:
-            toml_path = Path(root) / ADVISOR_TOML_RELATIVE_PATH
-            toml_path.parent.mkdir(parents=True)
-            toml_path.write_text(advisor_toml_text)
-        reply = send_request(
-            "resources/read",
-            {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
-            script=script_copy,
-        )
-    tree = json.loads(reply["result"]["contents"][0]["text"])
-    return [child["children"][0] for child in tree["children"]]
-
-
-def test_should_show_advisor_as_n_a_when_the_custom_advisor_agent_file_is_absent():
-    leaves = read_leaves_from_script_copy(None)
-
-    assert [leaf for leaf in leaves if leaf.startswith("advisor: ")] == ["advisor: n/a"]
-
-
-def test_should_show_the_model_named_in_the_custom_advisor_agent_file():
-    leaves = read_leaves_from_script_copy(
-        'name = "custom-advisor"\nmodel = "gpt-6.2-astra"\n'
-    )
-
-    assert "advisor: gpt-6.2-astra" in leaves
-
-
-def test_should_warn_only_on_advisor_while_other_widgets_render_when_the_agent_file_is_not_valid_toml():
-    leaves = read_leaves_from_script_copy('model = "gpt-6.2-astra\nname = [unclosed')
-
-    assert leaves[WIDGET_LABELS.index("advisor")] == "⚠ advisor"
-    assert [leaf for leaf in leaves if "⚠" in leaf] == ["⚠ advisor"]
-    assert len(leaves) == len(WIDGET_LABELS)
-
-
-def test_should_show_advisor_as_n_a_when_the_agent_file_has_no_model_key():
-    leaves = read_leaves_from_script_copy('name = "custom-advisor"\n')
-
-    assert "advisor: n/a" in leaves
-
-
-def test_should_show_a_warning_in_place_of_a_widget_whose_reply_passes_the_text_cap_while_the_others_render():
-    oversized_model = "g" * (MAX_TEXT_BYTES + 1)
-
-    leaves = read_leaves_from_script_copy(f'model = "{oversized_model}"\n')
-
-    assert leaves[WIDGET_LABELS.index("advisor")] == "⚠ advisor"
-    assert leaves[WIDGET_LABELS.index("weekly")] == "weekly: 42%"
-    assert leaves[WIDGET_LABELS.index("tier")] == "tier: n/a"
-    assert [leaf for leaf in leaves if "⚠" in leaf] == ["⚠ advisor"]
-
-
-def load_server_module():
-    spec = importlib.util.spec_from_file_location("statusline_server", SCRIPT)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {SCRIPT}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 @pytest.mark.parametrize(
@@ -307,8 +353,10 @@ def test_should_flag_a_widget_reply_past_64_kib_of_json_while_its_text_stays_und
     assert bool(server.exceeds_ui_caps(reply)) is exceeds
 
 
-def test_should_show_a_warning_for_a_slow_widget_within_the_deadline_while_the_others_render():
-    server = load_server_module()
+def test_should_show_a_warning_for_a_slow_widget_within_the_deadline_while_the_others_render(
+    tmp_path,
+):
+    server = load_server_with_fixed_clock(tmp_path)
     release_slow_widget = threading.Event()
 
     def stuck_reader(state):
@@ -323,15 +371,16 @@ def test_should_show_a_warning_for_a_slow_widget_within_the_deadline_while_the_o
     finally:
         release_slow_widget.set()
 
-    leaves = [child["children"][0] for child in tree["children"]]
-    assert leaves[WIDGET_LABELS.index("weekly")] == "⚠ weekly"
-    assert leaves[WIDGET_LABELS.index("5h")] == "5h: n/a"
-    assert leaves[WIDGET_LABELS.index("tier")] == "tier: n/a"
+    assert flatten_text(tree) == (
+        f"{LINE_ONE}\n5h 17% ▓▓░░░│░░░░ in 2hr 10m · ⚠ weekly"
+    )
     assert elapsed < 2
 
 
-def test_should_run_widget_readers_in_parallel_so_two_slow_ones_cost_one_deadline():
-    server = load_server_module()
+def test_should_run_widget_readers_in_parallel_so_two_slow_ones_cost_one_deadline(
+    tmp_path,
+):
+    server = load_server_with_fixed_clock(tmp_path)
     release = threading.Event()
 
     def stuck_reader(state):
@@ -347,9 +396,7 @@ def test_should_run_widget_readers_in_parallel_so_two_slow_ones_cost_one_deadlin
     finally:
         release.set()
 
-    leaves = [child["children"][0] for child in tree["children"]]
-    assert leaves[WIDGET_LABELS.index("weekly")] == "⚠ weekly"
-    assert leaves[WIDGET_LABELS.index("5h")] == "⚠ 5h"
+    assert flatten_text(tree).split("\n")[1] == "⚠ 5h · ⚠ weekly"
     assert elapsed < 0.9
 
 
@@ -360,8 +407,10 @@ CODEX_PROVIDER_TIMEOUT_SECONDS = 5
 REPLY_OVERHEAD_SECONDS = 0.5
 
 
-def test_should_write_the_whole_statusline_reply_within_the_widget_deadline_plus_overhead_when_one_widget_never_returns():
-    server = load_server_module()
+def test_should_write_the_whole_statusline_reply_within_the_widget_deadline_plus_overhead_when_one_widget_never_returns(
+    tmp_path,
+):
+    server = load_server_with_fixed_clock(tmp_path)
     release_stuck_widget = threading.Event()
 
     def stuck_reader(state):
@@ -386,8 +435,7 @@ def test_should_write_the_whole_statusline_reply_within_the_widget_deadline_plus
 
     reply = json.loads(out.getvalue().splitlines()[0])
     tree = json.loads(reply["result"]["contents"][0]["text"])
-    leaves = [child["children"][0] for child in tree["children"]]
-    assert leaves[WIDGET_LABELS.index("weekly")] == "⚠ weekly"
+    assert "⚠ weekly" in flatten_text(tree)
     assert elapsed < 0.3 + REPLY_OVERHEAD_SECONDS
 
 
@@ -398,52 +446,6 @@ def test_should_keep_the_widget_deadline_plus_reply_overhead_under_codex_five_se
         server.WIDGET_DEADLINE_SECONDS + REPLY_OVERHEAD_SECONDS
         < CODEX_PROVIDER_TIMEOUT_SECONDS
     )
-
-
-def test_should_return_every_ccstatusline_widget_with_weekly_usage_first():
-    labels, widgets = read_statusline_widgets(STATE)
-
-    assert labels == WIDGET_LABELS
-    assert widgets["weekly"] == "42%"
-
-
-def test_should_show_tier_as_n_a_even_when_the_account_reports_a_plan():
-    _, widgets = read_statusline_widgets(STATE)
-
-    assert widgets["tier"] == "n/a"
-
-
-def test_should_show_the_5h_slot_from_the_primary_rate_limit_window():
-    state = {
-        "account": {
-            "rate_limits": {
-                "primary": {"used_percent": 17.4, "resets_at": 1789990000},
-                "secondary": {"used_percent": 42.0, "resets_at": 1790000000},
-            },
-        },
-    }
-
-    _, widgets = read_statusline_widgets(state)
-
-    assert widgets["5h"] == "17%"
-
-
-def test_should_show_the_5h_slot_as_n_a_when_the_snapshot_has_no_primary_window():
-    _, widgets = read_statusline_widgets(STATE)
-
-    assert widgets["5h"] == "n/a"
-
-
-def test_should_show_duration_subagent_cost_spend_limit_and_extra_usage_used_as_n_a():
-    state = {
-        **STATE,
-        "thread": {**STATE["thread"], "usage": {"cost": {"total_cost_usd": 1.37}}},
-    }
-
-    _, widgets = read_statusline_widgets(state)
-
-    for label in ["duration", "subagent-cost", "spend-limit", "extra-usage-used"]:
-        assert widgets[label] == "n/a", label
 
 
 def send_lines(lines):

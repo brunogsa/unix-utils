@@ -20,9 +20,12 @@ USAGE = "usage: run-codex-statusline-server.py [--help]  (JSON-RPC over stdio)"
 STATE_META_KEY = "com.openai/codex-statusline-state"
 NOT_AVAILABLE = "n/a"
 
-# Replaces "<label>: <value>" in the slot of a widget whose
-# reader raised.
+# Replaces a widget's text when its reader raised or ran out
+# of time.
 WARNING_MARK = "⚠"
+WARNING_COLOR = "yellow"
+MODEL_COLOR = "cyan"
+COST_COLOR = "green"
 JSON_MIME_TYPE = "application/json"
 JSONRPC_VERSION = "2.0"
 METHOD_NOT_FOUND = -32601
@@ -34,10 +37,7 @@ DEFAULT_PROTOCOL_VERSION = "2025-06-18"
 STATUSLINE_TOOL_NAME = "statusline"
 STATUSLINE_URI = "ui://harness/statusline"
 
-# Codex's Row node requires props.gap, in terminal columns.
-ROW_GAP_COLUMNS = 2
-
-# Codex's ui_tree.rs byte caps (rust-v0.171.0); a widget reply
+# Codex's ui_tree.rs byte caps (rust-v0.172.0); a widget reply
 # past either is replaced by a warning.
 MAX_TREE_BYTES = 64 * 1024
 MAX_TEXT_BYTES = 16 * 1024
@@ -51,110 +51,247 @@ ADVISOR_AGENT_PATH = (
     / "codex/agents/custom-advisor.toml"
 )
 
-# Weekly usage leads, then the rest in ccstatusline's order.
-WIDGET_LABELS = [
-    "weekly",
-    "weekly-reset",
-    "5h",
-    "5h-reset",
-    "tier",
-    "model",
-    "effort",
-    "advisor",
-    "context-length",
-    "context-percentage",
-    "session-cost",
-    "subagent-cost",
-    "duration",
-    "spend-limit",
-    "extra-usage-used",
+# Claude's HUD layout: widgets in a group share a space, groups
+# share " · ", and each inner list is one footer line.
+#
+# Claude's tier, duration, subagent-cost, spend-limit and
+# extra-usage-used widgets are absent: Codex's state carries no
+# field for them (StatuslineState, statusline_state.rs).
+WIDGET_LAYOUT = [
+    [("model", "effort", "advisor"), ("context",), ("cost",)],
+    [("5h",), ("weekly",)],
 ]
+WIDGET_LABELS = [
+    label
+    for line in WIDGET_LAYOUT
+    for group in line
+    for label in group
+]
+GROUP_SEPARATOR = " · "
+WIDGET_SEPARATOR = " "
+LINE_SEPARATOR = "\n"
+
+BAR_CELLS = 10
+BAR_FILLED = "▓"
+BAR_EMPTY = "░"
+BAR_CURSOR = "│"
+SECONDS_PER_MINUTE = 60
+MINUTES_PER_HOUR = 60
+MINUTES_PER_DAY = 24 * 60
+TOKENS_PER_THOUSAND = 1_000
+TOKENS_PER_MILLION = 1_000_000
 
 
-def read_rate_limits(state):
-    """Rate-limit windows, or None if the fetch failed."""
-    rate_limits = state.get("account", {}).get("rate_limits")
-    return rate_limits if isinstance(rate_limits, dict) else None
+def current_time():
+    return time.time()
 
 
-def read_weekly_usage(state):
-    rate_limits = read_rate_limits(state)
-    if rate_limits is None:
-        return NOT_AVAILABLE
-    return f"{round(rate_limits['secondary']['used_percent'])}%"
+def plain_span(text):
+    return (text, None)
+
+
+def read_model(state):
+    model = state.get("thread", {}).get("model", {})
+    name = model.get("display_name")
+    return [(name, MODEL_COLOR)] if name else None
+
+
+def read_effort(state):
+    model = state.get("thread", {}).get("model", {})
+    effort = model.get("reasoning_level")
+    return [plain_span(effort)] if effort else None
+
+
+def read_advisor(state):
+    """The agent file's `model`, or nothing without one."""
+    if not ADVISOR_AGENT_PATH.is_file():
+        return None
+    with ADVISOR_AGENT_PATH.open("rb") as agent_file:
+        model = tomllib.load(agent_file).get("model")
+    return [plain_span(model)] if isinstance(model, str) and model else None
+
+
+def format_token_count(tokens):
+    if tokens >= TOKENS_PER_MILLION:
+        return f"{tokens / TOKENS_PER_MILLION:.1f}M"
+    if tokens >= TOKENS_PER_THOUSAND:
+        return f"{tokens / TOKENS_PER_THOUSAND:.1f}k"
+    return str(tokens)
+
+
+def read_context(state):
+    context = state.get("thread", {}).get("usage", {}).get("context", {})
+    used_tokens = context.get("used_tokens")
+    used_percentage = context.get("used_percentage")
+    parts = ["Ctx"]
+    if used_tokens is not None:
+        parts.append(format_token_count(used_tokens))
+    if used_percentage is not None:
+        parts.append(f"{round(used_percentage)}%")
+    return [plain_span(" ".join(parts))] if len(parts) > 1 else None
+
+
+def read_session_cost(state):
+    cost = state.get("thread", {}).get("usage", {}).get("cost", {})
+    total_cost_usd = cost.get("total_cost_usd")
+    if total_cost_usd is None:
+        return None
+    return [(f"${total_cost_usd:.2f}", COST_COLOR)]
+
+
+def find_rate_limit_snapshot(state):
+    """Codex's own snapshot, or None when there is none."""
+    snapshots = state.get("account", {}).get("rate_limits")
+    if not isinstance(snapshots, list) or not snapshots:
+        return None
+    codex_snapshots = [
+        snapshot for snapshot in snapshots
+        if snapshot.get("limit_id") == "codex"
+    ]
+    return (codex_snapshots or snapshots)[0]
+
+
+def format_countdown(seconds_left):
+    minutes_left = max(0, int(seconds_left)) // SECONDS_PER_MINUTE
+    days, minutes_of_day = divmod(minutes_left, MINUTES_PER_DAY)
+    hours, minutes = divmod(minutes_of_day, MINUTES_PER_HOUR)
+    parts = []
+    if days:
+        parts.append(f"{days}d")
+    if days or hours:
+        parts.append(f"{hours}hr")
+    parts.append(f"{minutes}m")
+    return " ".join(parts)
+
+
+def format_usage_bar(used_percent, elapsed_fraction):
+    """Fill shows usage; the cursor shows elapsed time."""
+    filled_cells = min(BAR_CELLS, round(used_percent / 10))
+    cursor_cell = None
+    if elapsed_fraction is not None:
+        cursor_cell = min(BAR_CELLS - 1, max(0, int(elapsed_fraction * 10)))
+    cells = []
+    for cell in range(BAR_CELLS):
+        if cell == cursor_cell:
+            cells.append(BAR_CURSOR)
+        else:
+            cells.append(BAR_FILLED if cell < filled_cells else BAR_EMPTY)
+    return "".join(cells)
+
+
+def format_usage_window(label, window):
+    used_percent = window["used_percent"]
+    resets_at = window.get("resets_at")
+    window_minutes = window.get("window_minutes")
+    text = f"{label} {round(used_percent)}%"
+    if resets_at is None:
+        return text
+    seconds_left = resets_at - current_time()
+    elapsed_fraction = None
+    if window_minutes:
+        window_seconds = window_minutes * SECONDS_PER_MINUTE
+        elapsed_fraction = 1 - seconds_left / window_seconds
+    bar = format_usage_bar(used_percent, elapsed_fraction)
+    return f"{text} {bar} in {format_countdown(seconds_left)}"
+
+
+def read_usage_window(state, label, window_key):
+    snapshot = find_rate_limit_snapshot(state)
+    if snapshot is None:
+        return [plain_span(f"{label} {NOT_AVAILABLE}")]
+    window = snapshot.get(window_key)
+    if window is None:
+        return None
+    return [plain_span(format_usage_window(label, window))]
 
 
 def read_five_hour_usage(state):
-    rate_limits = read_rate_limits(state)
-    primary = rate_limits.get("primary") if rate_limits else None
-    if primary is None:
-        return NOT_AVAILABLE
-    return f"{round(primary['used_percent'])}%"
+    return read_usage_window(state, "5h", "primary_limit")
 
 
-def read_advisor_model(state):
-    """The agent file's `model`, or n/a without one."""
-    if not ADVISOR_AGENT_PATH.is_file():
-        return NOT_AVAILABLE
-    with ADVISOR_AGENT_PATH.open("rb") as agent_file:
-        model = tomllib.load(agent_file).get("model")
-    return model if isinstance(model, str) and model else NOT_AVAILABLE
+def read_weekly_usage(state):
+    return read_usage_window(state, "7d", "secondary_limit")
 
 
-# A widget with no reader here shows n/a. Tier never gets one:
-# the tier lookup is Claude-only. Duration, subagent-cost,
-# spend-limit and extra-usage-used get none either: Codex's
-# state has no field for them.
-#
-# The remaining widgets have no reader yet, though Codex's
-# state carries their values.
+# A reader returns the widget's (text, color) spans, or None
+# when Codex sends no value for it, so the widget is dropped
+# instead of printing n/a.
 WIDGET_READERS = {
-    "weekly": read_weekly_usage,
+    "model": read_model,
+    "effort": read_effort,
+    "advisor": read_advisor,
+    "context": read_context,
+    "cost": read_session_cost,
     "5h": read_five_hour_usage,
-    "advisor": read_advisor_model,
+    "weekly": read_weekly_usage,
 }
 
 
-def read_widget(label, state):
-    reader = WIDGET_READERS.get(label)
-    if reader is None:
-        return NOT_AVAILABLE
-    return reader(state)
+def warning_spans(label):
+    return [(f"{WARNING_MARK} {label}", WARNING_COLOR)]
 
 
-def warning_text(label):
-    return f"{WARNING_MARK} {label}"
-
-
-def render_widget(label, state):
+def read_widget_spans(label, state):
     try:
-        return f"{label}: {read_widget(label, state)}"
+        return WIDGET_READERS[label](state) or []
     except (KeyError, TypeError, ValueError, AttributeError):
-        return warning_text(label)
+        return warning_spans(label)
 
 
-def text_node(text):
-    return {"type": "text", "children": [text]}
+def span_node(span):
+    text, color = span
+    if color is None:
+        return text
+    return {"type": "text", "props": {"color": color}, "children": [text]}
+
+
+def text_node(children):
+    return {"type": "text", "children": children}
+
+
+def collect_text(node):
+    if isinstance(node, str):
+        return node
+    return "".join(collect_text(child) for child in node["children"])
 
 
 def exceeds_ui_caps(node):
     """True when a text node passes a ui_tree.rs byte cap.
 
-    A widget reply is one text node with one string, so the
-    node-count and depth caps cannot be reached.
+    A widget reply is a few flat text nodes, so the node-count
+    and depth caps cannot be reached.
     """
-    text_bytes = len(node["children"][0].encode())
+    text_bytes = len(collect_text(node).encode())
     return (
         len(json.dumps(node).encode()) > MAX_TREE_BYTES
         or text_bytes > MAX_TEXT_BYTES
     )
 
 
-def build_widget_node(label, state):
-    node = text_node(render_widget(label, state))
-    if exceeds_ui_caps(node):
-        return text_node(warning_text(label))
-    return node
+def read_widget_within_caps(label, state):
+    spans = read_widget_spans(label, state)
+    if exceeds_ui_caps(text_node([span_node(span) for span in spans])):
+        return warning_spans(label)
+    return spans
+
+
+def join_spans(span_lists, separator):
+    joined = []
+    for spans in span_lists:
+        if joined:
+            joined.append(plain_span(separator))
+        joined.extend(spans)
+    return joined
+
+
+def layout_line(line, spans_by_label):
+    groups = []
+    for group in line:
+        widget_spans = [spans_by_label[label] for label in group]
+        groups.append(join_spans(
+            [spans for spans in widget_spans if spans], WIDGET_SEPARATOR
+        ))
+    return join_spans([group for group in groups if group], GROUP_SEPARATOR)
 
 
 def build_widget_tree(state, deadline_seconds=WIDGET_DEADLINE_SECONDS):
@@ -166,7 +303,7 @@ def build_widget_tree(state, deadline_seconds=WIDGET_DEADLINE_SECONDS):
     results = {}
 
     def run_widget(label):
-        results[label] = build_widget_node(label, state)
+        results[label] = read_widget_within_caps(label, state)
 
     threads = [
         threading.Thread(target=run_widget, args=(label,), daemon=True)
@@ -177,11 +314,17 @@ def build_widget_tree(state, deadline_seconds=WIDGET_DEADLINE_SECONDS):
     deadline = time.monotonic() + deadline_seconds
     for thread in threads:
         thread.join(max(0, deadline - time.monotonic()))
-    children = [
-        results.get(label) or text_node(warning_text(label))
+    spans_by_label = {
+        label: results.get(label) or warning_spans(label)
+        if label not in results else results[label]
         for label in WIDGET_LABELS
+    }
+    lines = [layout_line(line, spans_by_label) for line in WIDGET_LAYOUT]
+    children = [
+        span_node(span)
+        for span in join_spans([line for line in lines if line], LINE_SEPARATOR)
     ]
-    return {"type": "row", "props": {"gap": ROW_GAP_COLUMNS}, "children": children}
+    return text_node(children)
 
 
 def read_resource(params):
