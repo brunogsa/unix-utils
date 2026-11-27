@@ -85,7 +85,6 @@ class AgentFixture(NamedTuple):
     last_write_min_ago: int
     description: str = "Review lens correctness - opus high"
     is_finished: bool = False
-    is_killed: bool = False
     parent_agent_id: Optional[str] = None
 
     # Set, the transcript ends in a user message with this text.
@@ -120,7 +119,7 @@ class StaleSubagentsTest(unittest.TestCase):
         if fixture.last_user_text is not None:
             last = user_text_line(agent_id, last_write, fixture.last_user_text)
         else:
-            last = (interrupt_line if fixture.is_killed else api_request_line)(agent_id, last_write)
+            last = api_request_line(agent_id, last_write)
         transcript = self.subagents_dir / f"agent-{agent_id}.jsonl"
         lines = [prompt_line(agent_id, started), last]
         transcript.write_text("".join(json.dumps(line) + "\n" for line in lines))
@@ -252,7 +251,8 @@ class StuckDetectionTest(StaleSubagentsTest):
         self.assertIn("a1360fa303a2688db", second.stdout)
 
     def test_should_ignore_a_subagent_the_user_interrupted_even_though_it_never_got_marked_finished(self):
-        self.write_agent("a056ca614d316507a", started_min_ago=60, last_write_min_ago=22, is_killed=True)
+        self.write_agent("a056ca614d316507a", started_min_ago=60, last_write_min_ago=22,
+                         last_user_text=INTERRUPT_TEXT)
 
         result = self.run_hook(self.prompt_payload())
 
@@ -475,7 +475,8 @@ class HookEventsTest(StaleSubagentsTest):
 
     def test_should_not_ask_for_a_watcher_when_every_subagent_has_finished_or_was_interrupted(self):
         self.write_agent("a1360fa303a2688db", started_min_ago=90, last_write_min_ago=40, is_finished=True)
-        self.write_agent("a056ca614d316507a", started_min_ago=60, last_write_min_ago=22, is_killed=True)
+        self.write_agent("a056ca614d316507a", started_min_ago=60, last_write_min_ago=22,
+                         last_user_text=INTERRUPT_TEXT)
 
         result = self.run_hook(self.background_dispatch_payload())
 
@@ -549,7 +550,8 @@ class WatchModeTest(StaleSubagentsTest):
 
     def test_should_exit_saying_no_unfinished_subagents_are_left_when_only_finished_and_interrupted_ones_remain(self):
         self.write_agent("a1360fa303a2688db", started_min_ago=90, last_write_min_ago=40, is_finished=True)
-        self.write_agent("a056ca614d316507a", started_min_ago=60, last_write_min_ago=22, is_killed=True)
+        self.write_agent("a056ca614d316507a", started_min_ago=60, last_write_min_ago=22,
+                         last_user_text=INTERRUPT_TEXT)
 
         result = self.run_watch()
 
