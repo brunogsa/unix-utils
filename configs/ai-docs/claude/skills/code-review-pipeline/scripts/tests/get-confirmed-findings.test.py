@@ -360,3 +360,24 @@ def test_should_match_the_dropped_line_by_title_path_and_line_content_and_keep_t
     assert kept_dropped["findings"] == []
     assert kept_dropped["dropped"] == []
     assert _titles(raised_again["findings"]) == ["Unused prop"]
+
+
+def test_should_keep_the_one_its_leg_emitted_first_and_keep_both_as_distinct_findings_below_the_cap_when_two_distinct_nits_tie_on_confidence_sites_path_line_and_title_at_the_fourth_slot(tmp_path):
+    others = [_finding(f"Other nit {n}", 0.95 - n / 100, line=20 + n)
+              for n in range(1, 4)]
+    first = _finding("Magic number", 0.85, line=10, content="x = 42")
+    second = _finding("Magic number", 0.85, line=10, content="y = 42")
+
+    capped = [_result(_run(tmp_path, [others + [first, second]]))
+              for _ in range(2)]
+    below_cap = _result(_run(tmp_path, [[first, second]]))
+
+    for result in capped:
+        kept = [f for f in result["findings"] if f["title"] == "Magic number"]
+        assert [f["sites"][0]["content"] for f in kept] == ["x = 42"]
+        assert [d["title"] for d in result["dropped"]] == ["Magic number"]
+        assert result["dropped"][0]["stage"] == "nit cap"
+    assert [f["sites"][0]["content"] for f in below_cap["findings"]] == [
+        "x = 42", "y = 42",
+    ]
+    assert below_cap["dropped"] == []

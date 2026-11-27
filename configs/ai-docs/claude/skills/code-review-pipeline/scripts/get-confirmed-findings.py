@@ -28,7 +28,9 @@
 # A drop by the confirmation names the confidence it rated.
 #
 # Findings from different legs with the same title and first
-# site merge into one, at the higher confidence.
+# site merge into one, at the higher confidence. Findings of
+# one leg never merge, so two distinct Nits of one leg that
+# share title and first site stay two findings.
 #
 # With --verdict, a "## Dropped" section holding every Dropped
 # line, every skipped line and one count line for the off_diff
@@ -138,25 +140,36 @@ def is_earlier_nit_cap_drop(finding, earlier_drops):
     return finding["severity"] == NIT_SEVERITY and key in earlier_drops
 
 
-def merge_same_finding_across_legs(findings):
-    by_identity = {}
-    for finding in findings:
-        site = finding["sites"][0]
-        identity = (finding["title"], site["path"], site["line"])
-        earlier = by_identity.get(identity)
-        if earlier is None or finding["confidence"] > earlier["confidence"]:
-            by_identity[identity] = finding
-    return list(by_identity.values())
+def merge_same_finding_across_legs(legs):
+    merged = []
+    slot_by_identity = {}
+    for leg_index, leg in enumerate(legs):
+        for finding in leg:
+            site = finding["sites"][0]
+            identity = (finding["title"], site["path"], site["line"])
+            slot = slot_by_identity.get(identity)
+            if slot is None:
+                slot_by_identity[identity] = len(merged)
+                merged.append((leg_index, finding))
+                continue
+            first_leg_index, earlier = merged[slot]
+            if first_leg_index == leg_index:
+                merged.append((leg_index, finding))
+            elif finding["confidence"] > earlier["confidence"]:
+                merged[slot] = (first_leg_index, finding)
+    return [finding for _, finding in merged]
 
 
 def select_findings(legs, earlier_drops=frozenset()):
-    raised = [
-        finding
+    raised_legs = [
+        [
+            finding
+            for finding in leg
+            if not is_earlier_nit_cap_drop(finding, earlier_drops)
+        ]
         for leg in legs
-        for finding in leg
-        if not is_earlier_nit_cap_drop(finding, earlier_drops)
     ]
-    merged = merge_same_finding_across_legs(raised)
+    merged = merge_same_finding_across_legs(raised_legs)
     kept, confirmation_drops = split_by_confirmation(merged)
     remaining, cap_drops = cap_nits(kept)
     return remaining, confirmation_drops + cap_drops
