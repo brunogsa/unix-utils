@@ -30,6 +30,8 @@ STATUSLINE_URI = "ui://harness/statusline"
 NOW = 1_790_000_000
 FIVE_HOUR_RESET = NOW + 2 * 3600 + 10 * 60
 WEEKLY_RESET = NOW + 5 * 86400 + 9 * 3600 + 47 * 60
+THREAD_ID = "019b3c52-7e1a-7d44-8f0b-2c6a91d4e5f3"
+THREE_HOURS_AND_A_MINUTE = 3 * 3600 + 60
 
 
 def build_state(**overrides):
@@ -53,7 +55,12 @@ def build_state(**overrides):
             ],
         },
         "thread": {
-            "model": {"display_name": "GPT-6.2 Astra", "reasoning_level": "high"},
+            "id": THREAD_ID,
+            "model": {
+                "id": "gpt-6.2-astra",
+                "display_name": "GPT-6.2 Astra",
+                "reasoning_level": "high",
+            },
             "usage": {
                 "context": {
                     "context_window_size": 200000,
@@ -71,7 +78,7 @@ def build_state(**overrides):
 STATE = build_state()
 ADVISOR_TOML = 'name = "custom-advisor"\nmodel = "gpt-6.2-astra"\n'
 
-LINE_ONE = "GPT-6.2 Astra high gpt-6.2-astra · Ctx 155.5k 78% · $1.37"
+LINE_ONE = "GPT-6.2 Astra high gpt-6.2-astra · Ctx 155.5k 78% · $1.37 · ⏱ 3h"
 LINE_TWO = "5h 17% ▓▓░░░│░░░░ in 2hr 10m · 7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
 
 
@@ -189,10 +196,40 @@ def load_server_module():
     return module
 
 
-def load_server_with_fixed_clock(tmp_path, advisor_toml: str | None = ADVISOR_TOML):
-    """The server with its clock at NOW and a temp advisor."""
+def write_rollout(sessions_root, thread_id, start_iso):
+    """A rollout file named the way Codex names it.
+
+    Path: sessions/YYYY/MM/DD/rollout-<ts>-<thread id>.jsonl,
+    opening with a timestamped line."""
+    day_dir = sessions_root / "2026" / "11" / "27"
+    day_dir.mkdir(parents=True)
+    first_line = {"timestamp": start_iso, "type": "session_meta", "payload": {"id": thread_id}}
+    rollout = day_dir / f"rollout-2026-11-27T10-00-00-{thread_id}.jsonl"
+    rollout.write_text(json.dumps(first_line) + "\n" + json.dumps({"timestamp": start_iso}) + "\n")
+
+
+def iso_utc(epoch):
+    return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(epoch))
+
+
+def load_server_with_fixed_clock(
+    tmp_path,
+    advisor_toml: str | None = ADVISOR_TOML,
+    session_start: int | str | None = NOW - THREE_HOURS_AND_A_MINUTE,
+):
+    """The server with its clock at NOW and a temp advisor.
+
+    Its sessions root is a temp dir holding the session's
+    rollout, or no rollout when session_start is None."""
     server = load_server_module()
     setattr(server, "current_time", lambda: NOW)
+    sessions_root = tmp_path / "sessions"
+    sessions_root.mkdir()
+    if session_start is not None:
+        is_raw_stamp = isinstance(session_start, str)
+        start_iso = session_start if is_raw_stamp else iso_utc(session_start)
+        write_rollout(sessions_root, THREAD_ID, start_iso)
+    setattr(server, "CODEX_SESSIONS_ROOT", sessions_root)
     advisor_path = tmp_path / "custom-advisor.toml"
     if advisor_toml is not None:
         advisor_path.write_text(advisor_toml)
@@ -200,13 +237,13 @@ def load_server_with_fixed_clock(tmp_path, advisor_toml: str | None = ADVISOR_TO
     return server
 
 
-def render(tmp_path, state, advisor_toml: str | None = ADVISOR_TOML):
-    server = load_server_with_fixed_clock(tmp_path, advisor_toml)
+def render(tmp_path, state, advisor_toml: str | None = ADVISOR_TOML, **clock_options):
+    server = load_server_with_fixed_clock(tmp_path, advisor_toml, **clock_options)
     return server.build_widget_tree(state)
 
 
-def render_text(tmp_path, state, advisor_toml: str | None = ADVISOR_TOML):
-    return flatten_text(render(tmp_path, state, advisor_toml))
+def render_text(tmp_path, state, advisor_toml: str | None = ADVISOR_TOML, **clock_options):
+    return flatten_text(render(tmp_path, state, advisor_toml, **clock_options))
 
 
 def test_should_render_the_two_claude_hud_lines_from_a_real_codex_state(tmp_path):
@@ -238,7 +275,7 @@ def test_should_drop_the_context_and_cost_segments_instead_of_printing_n_a_when_
 
     first_line = render_text(tmp_path, state).split("\n")[0]
 
-    assert first_line == "GPT-6.2 Astra high gpt-6.2-astra"
+    assert first_line == "GPT-6.2 Astra high gpt-6.2-astra · ⏱ n/a"
 
 
 def test_should_drop_the_advisor_instead_of_printing_n_a_when_the_agent_file_is_absent(
@@ -246,7 +283,7 @@ def test_should_drop_the_advisor_instead_of_printing_n_a_when_the_agent_file_is_
 ):
     first_line = render_text(tmp_path, STATE, advisor_toml=None).split("\n")[0]
 
-    assert first_line == "GPT-6.2 Astra high · Ctx 155.5k 78% · $1.37"
+    assert first_line == "GPT-6.2 Astra high · Ctx 155.5k 78% · $1.37 · ⏱ 3h"
 
 
 def test_should_drop_the_advisor_when_the_agent_file_has_no_model_key(tmp_path):
@@ -254,7 +291,7 @@ def test_should_drop_the_advisor_when_the_agent_file_has_no_model_key(tmp_path):
         tmp_path, STATE, advisor_toml='name = "custom-advisor"\n'
     ).split("\n")[0]
 
-    assert first_line == "GPT-6.2 Astra high · Ctx 155.5k 78% · $1.37"
+    assert first_line == "GPT-6.2 Astra high · Ctx 155.5k 78% · $1.37 · ⏱ 3h"
 
 
 @pytest.mark.parametrize(
@@ -369,7 +406,9 @@ def test_should_warn_only_on_advisor_when_the_agent_file_is_not_valid_toml(tmp_p
         tmp_path, STATE, advisor_toml='model = "gpt-6.2-astra\nname = [unclosed'
     )
 
-    assert text == f"GPT-6.2 Astra high ⚠ advisor · Ctx 155.5k 78% · $1.37\n{LINE_TWO}"
+    assert text == (
+        f"GPT-6.2 Astra high ⚠ advisor · Ctx 155.5k 78% · $1.37 · ⏱ 3h\n{LINE_TWO}"
+    )
 
 
 def test_should_warn_in_place_of_a_widget_whose_reply_passes_the_text_cap_while_the_others_render(
@@ -379,7 +418,9 @@ def test_should_warn_in_place_of_a_widget_whose_reply_passes_the_text_cap_while_
 
     text = render_text(tmp_path, STATE, advisor_toml=f'model = "{oversized_model}"\n')
 
-    assert text == f"GPT-6.2 Astra high ⚠ advisor · Ctx 155.5k 78% · $1.37\n{LINE_TWO}"
+    assert text == (
+        f"GPT-6.2 Astra high ⚠ advisor · Ctx 155.5k 78% · $1.37 · ⏱ 3h\n{LINE_TWO}"
+    )
 
 
 def test_should_emit_only_node_shapes_codex_ui_node_decoder_accepts():
@@ -571,3 +612,31 @@ def test_should_answer_initialize_with_a_tools_capability_and_server_info():
     assert result["protocolVersion"] == "2025-06-18"
     assert "tools" in result["capabilities"]
     assert result["serverInfo"]["name"] == "harness-statusline"
+
+
+def first_line_of(tmp_path, state, **clock_options):
+    return render_text(tmp_path, state, **clock_options).split("\n")[0]
+
+
+def test_should_floor_the_session_duration_to_whole_hours_as_the_claude_hud_does(
+    tmp_path,
+):
+    first_line = first_line_of(tmp_path, STATE, session_start=NOW - 59 * 60)
+
+    assert first_line.endswith(" · ⏱ 0h")
+
+
+def test_should_show_a_duration_of_n_a_when_no_rollout_file_holds_the_thread_id(
+    tmp_path,
+):
+    first_line = first_line_of(tmp_path, STATE, session_start=None)
+
+    assert first_line.endswith(" · $1.37 · ⏱ n/a")
+
+
+def test_should_show_a_duration_of_n_a_when_the_rollout_first_line_has_no_timestamp(
+    tmp_path,
+):
+    first_line = first_line_of(tmp_path, STATE, session_start="")
+
+    assert first_line.endswith(" · ⏱ n/a")

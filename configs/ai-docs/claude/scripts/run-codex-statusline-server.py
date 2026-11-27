@@ -10,10 +10,12 @@
 # stdout: one JSON-RPC reply per request that carries an id.
 # exit: 0 when stdin closes, 2 on a usage error.
 import json
+import re
 import sys
 import threading
 import time
 import tomllib
+from datetime import datetime
 from pathlib import Path
 
 USAGE = "usage: run-codex-statusline-server.py [--help]  (JSON-RPC over stdio)"
@@ -54,11 +56,19 @@ ADVISOR_AGENT_PATH = (
 # Claude's HUD layout: widgets in a group share a space, groups
 # share " · ", and each inner list is one footer line.
 #
-# Claude's tier, duration, subagent-cost, spend-limit and
-# extra-usage-used widgets are absent: Codex's state carries no
-# field for them (StatuslineState, statusline_state.rs).
+# Claude's tier, subagent-cost, spend-limit and extra-usage-used
+# widgets are absent: Codex's state carries no field for them
+# (StatuslineState, statusline_state.rs).
+#
+# Duration is kept although the state has no start-time field:
+# it is read from the session's rollout file instead.
 WIDGET_LAYOUT = [
-    [("model", "effort", "advisor"), ("context",), ("cost",)],
+    [
+        ("model", "effort", "advisor"),
+        ("context",),
+        ("cost",),
+        ("duration",),
+    ],
     [("short limit",), ("long limit",)],
 ]
 WIDGET_LABELS = [
@@ -77,6 +87,16 @@ BAR_EMPTY = "░"
 BAR_CURSOR = "│"
 SECONDS_PER_MINUTE = 60
 MINUTES_PER_HOUR = 60
+SECONDS_PER_HOUR = SECONDS_PER_MINUTE * MINUTES_PER_HOUR
+DURATION_ICON = "⏱"
+
+# Codex writes one rollout file per thread, named
+# sessions/YYYY/MM/DD/rollout-<timestamp>-<thread id>.jsonl, and
+# every line carries a top-level "timestamp"
+# (usage_report_codex.py reads the same layout).
+CODEX_SESSIONS_ROOT = Path.home() / ".codex" / "sessions"
+THREAD_ID_PATTERN = re.compile(r"[0-9a-fA-F-]+")
+
 MINUTES_PER_DAY = 24 * 60
 TOKENS_PER_THOUSAND = 1_000
 TOKENS_PER_MILLION = 1_000_000
@@ -137,6 +157,36 @@ def read_session_cost(state):
     if total_cost_usd is None:
         return None
     return [(f"${total_cost_usd:.2f}", COST_COLOR)]
+
+
+def read_rollout_start_epoch(thread_id):
+    """Epoch of the first line of the thread's rollout file, or
+    None when there is no such file or no usable timestamp."""
+    if not THREAD_ID_PATTERN.fullmatch(thread_id):
+        return None
+    pattern = f"*/*/*/rollout-*-{thread_id}.jsonl"
+    rollout_paths = sorted(CODEX_SESSIONS_ROOT.glob(pattern))
+    if not rollout_paths:
+        return None
+    try:
+        with rollout_paths[0].open() as rollout_file:
+            stamp = json.loads(rollout_file.readline())["timestamp"]
+        return datetime.fromisoformat(stamp).timestamp()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def read_session_duration(state):
+    """Whole hours since the session began, floored as the
+    Claude HUD floors them; n/a without a known start."""
+    thread_id = state.get("thread", {}).get("id")
+    start_epoch = None
+    if isinstance(thread_id, str):
+        start_epoch = read_rollout_start_epoch(thread_id)
+    if start_epoch is None:
+        return [plain_span(f"{DURATION_ICON} {NOT_AVAILABLE}")]
+    elapsed_seconds = max(0, int(current_time() - start_epoch))
+    return [plain_span(f"{DURATION_ICON} {elapsed_seconds // SECONDS_PER_HOUR}h")]
 
 
 def find_rate_limit_snapshot(state):
@@ -255,6 +305,7 @@ WIDGET_READERS = {
     "advisor": read_advisor,
     "context": read_context,
     "cost": read_session_cost,
+    "duration": read_session_duration,
     "short limit": read_shorter_window_usage,
     "long limit": read_longer_window_usage,
 }
