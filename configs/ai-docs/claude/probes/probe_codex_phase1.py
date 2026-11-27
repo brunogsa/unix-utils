@@ -93,6 +93,33 @@ def run_slash_command(pane, command):
     return read_pane(pane)
 
 
+PICKER_FOOTER = "esc close"
+PICKER_CLOSE_ATTEMPTS = 5
+
+
+def close_picker(pane):
+    """Press Escape until the picker's footer is gone.
+
+    One Escape can leave the picker open, and the next prompt
+    then never reaches the model. Fails with the pane text if
+    the footer stays after PICKER_CLOSE_ATTEMPTS presses.
+    """
+    for _ in range(PICKER_CLOSE_ATTEMPTS):
+        subprocess.run(["tmux", "send-keys", "-t", pane, "Escape"],
+                       check=True)
+        time.sleep(PANE_SETTLE_SECONDS)
+
+        # The footer sits at the bottom, so older scrollback
+        # cannot hold the check open.
+        shown = [line for line in read_pane(pane).splitlines()
+                 if line.strip()]
+        recent = "\n".join(shown[-15:])
+        if PICKER_FOOTER not in recent:
+            return
+    pytest.fail(f"picker still open after {PICKER_CLOSE_ATTEMPTS} "
+                f"Escape presses:\n{read_pane(pane)}")
+
+
 def instructions_source():
     for name in ("AGENTS.md", "CLAUDE.md"):
         if (HARNESS_DIR / name).is_file():
@@ -153,8 +180,7 @@ def test_should_list_every_harness_and_synced_skill_name():
     assert names, "no harness skills found to compare against"
     with codex_session() as (pane, _):
         content = run_slash_command(pane, "/skills")
-        subprocess.run(["tmux", "send-keys", "-t", pane, "Escape"],
-                       check=True)
+        close_picker(pane)
 
         # A picker pages its list, so ask the model too.
         reply = ask(pane, "Print every skill name you can load, one "
