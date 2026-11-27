@@ -69,7 +69,11 @@ fi
 # for a different field set; the two stay in step by hand rather
 # than by import, so that neither skill's checks depend on the
 # other skill being installed.
-if printf '%s\n' "$section" | grep -qE '^###[[:space:]].*PR-[0-9]+'; then
+#
+# Here-string, not printf | grep -q: grep -q quits on the
+# first match, and under pipefail the printf it cut off makes
+# a match read as a miss.
+if grep -qE '^###[[:space:]].*PR-[0-9]+' <<<"$section"; then
   entry_boundary="heading"
 else
   entry_boundary="bold-span"
@@ -144,7 +148,7 @@ if [ -z "$edges" ]; then
   #
   # Testing the body would let that line wave the whole list
   # through unvalidated.
-  if printf '%s' "$trimmed" | grep -qiE '^N/A([^a-zA-Z]|$)'; then
+  if grep -qiE '^N/A([^a-zA-Z]|$)' <<<"$trimmed"; then
     echo "OK: PR Breakdown has nothing to validate (reads 'N/A - ...')."
     exit 0
   fi

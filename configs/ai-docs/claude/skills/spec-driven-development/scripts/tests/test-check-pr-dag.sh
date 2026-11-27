@@ -184,6 +184,38 @@ it_should_detect_a_cycle_between_two_prs_written_as_headings() {
   assert_eq "should detect a cycle between two PRs written as headings" "1" "$VERDICT_EXIT"
 }
 
+# long_prose - prints ~280KB of plain prose, far past the
+# 64KB pipe buffer.
+#
+# A fixture that big keeps a `printf | grep -q` writer still
+# writing when grep quits on an early match.
+long_prose() {
+  awk 'BEGIN { for (i = 1; i <= 3000; i++) printf "Rollout note %d: the legacy consumer keeps draining its backlog meanwhile.\n", i }'
+}
+
+# Regression: under pipefail, grep -q quitting on an early
+# match broke the pipe its printf writer still wrote to, so a
+# heading-per-PR section read as having no PR heading.
+it_should_pass_when_a_heading_per_pr_plan_runs_very_long_after_its_first_pr_heading() {
+  local fixture
+  fixture=$(write_plan "heading-grammar-long" \
+    "$(printf '### PR-1. Naming and validators\n\n**Depends on**: none\n\n%s' "$(long_prose)")")
+  run_script "$fixture"
+  assert_eq "should pass when a plan writing one heading per PR runs very long after its first PR heading" "0" "$VERDICT_EXIT"
+}
+
+# Regression: the same broken pipe made an N/A escape followed
+# by a long explanation read as no escape at all.
+it_should_pass_when_the_n_a_escape_is_followed_by_a_very_long_explanation() {
+  local fixture
+  fixture=$(write_plan "n-a-long-explanation" \
+    "$(printf 'N/A - sole-maintainer repo commits directly to master.\n\n%s' "$(long_prose)")")
+  run_script "$fixture"
+  assert_eq "should pass when the N/A - <reason> escape is followed by a very long explanation" "0" "$VERDICT_EXIT"
+}
+
+it_should_pass_when_a_heading_per_pr_plan_runs_very_long_after_its_first_pr_heading
+it_should_pass_when_the_n_a_escape_is_followed_by_a_very_long_explanation
 it_should_pass_when_every_pr_dependency_resolves_to_a_real_non_cyclic_pr_label
 it_should_pass_when_a_heading_per_pr_plans_dependencies_all_resolve
 it_should_detect_a_cycle_between_two_prs_written_as_headings
