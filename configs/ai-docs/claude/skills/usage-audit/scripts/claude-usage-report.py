@@ -826,9 +826,9 @@ def run_window_report(args):
     variable-length window is exactly the unit the per-day
     record replaced.
     """
-    since_epoch = time.time() - args.days * 86400
-    main_files, subagent_files = find_transcripts(since_epoch)
     until_epoch = time.time()
+    since_epoch = until_epoch - args.days * 86400
+    main_files, subagent_files = find_transcripts(since_epoch)
     result = aggregate(main_files, subagent_files, since_epoch, until_epoch)
     try:
         codex = read_codex_usage(
