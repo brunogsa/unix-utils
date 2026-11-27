@@ -97,6 +97,7 @@ def test_denies_a_command_that_names_a_protected_path(guard_copy, command):
 
     assert result.returncode == 0, result.stderr
     decision = decision_of(result)
+    assert decision is not None
     assert decision["permissionDecision"] == "deny"
     assert decision["hookEventName"] == "PreToolUse"
 
@@ -135,6 +136,7 @@ def test_names_the_protected_path_in_the_deny_reason(guard_copy):
 
     decision = decision_of(run_guard(script, bash_call("cat ~/.config/gh/hosts.yml")))
 
+    assert decision is not None
     assert "~/.config/gh" in decision["permissionDecisionReason"]
 
 
@@ -161,7 +163,9 @@ def test_reads_the_protected_paths_from_the_settings_file_beside_it(guard_copy):
     script, write_settings = guard_copy
     write_settings(["Read(~/.vault/**)"])
 
-    assert decision_of(run_guard(script, bash_call("cat ~/.vault/token")))["permissionDecision"] == "deny"
+    vault_decision = decision_of(run_guard(script, bash_call("cat ~/.vault/token")))
+    assert vault_decision is not None
+    assert vault_decision["permissionDecision"] == "deny"
     assert decision_of(run_guard(script, bash_call("cat ~/.ssh/id_rsa"))) is None
 
 
