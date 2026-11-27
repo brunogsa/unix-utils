@@ -20,6 +20,11 @@ Main dispatches the read-only inspector before the leg, never the leg itself.
 
 - Give the leg the checked report in its prompt, so its judge findings can cite it.
 
+## 1a. Measure the real checkout
+
+Run `measure-quality-metrics.py` against the real checkout, never against a fresh `git clone` of the repo.
+- [Why] The script already builds its own temp tree and links each `node_modules` into it, while a clone lacks the gitignored `node_modules`, so 6 metric groups read pessimistic.
+
 ## 2. Tooling asks
 
 A subagent never asks the human. The leg returns each tooling problem as an `ask` record (`tooling_ask` in `quality_metrics/failures.py`): the `tool`, its `metric`, the `reason`, and `choices` of `fix now` and `defer`. A missing or crashed global tool and a changed code file whose language has no declaration entry both arrive this way.
