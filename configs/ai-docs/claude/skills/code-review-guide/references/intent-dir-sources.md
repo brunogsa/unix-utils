@@ -11,7 +11,7 @@ The guide reads its business-goal sources from one intent dir: `.md` files, none
 Run this after Step 2's stack walk, since the manifest needs the parents.
 
 - Write `<work_dir>/intent-manifest.json` with `pr` `{title, body, branch}` from `pr.json`, `tickets` `[[tracker, KEY]]` and `parents` `[{title, body, tickets}]`, one per stack parent.
-  - Take the tickets from `jq -r '.title, .body' <work_dir>/pr.json | ~/.claude/skills/code-review-pipeline/scripts/extract-issue-refs.py --known-prefixes-only`, never the PR text pasted into a shell command.
+  - Take the tickets from `jq -r '.title, .body, (.headRefName | ascii_upcase)' <work_dir>/pr.json | ~/.claude/skills/code-review-pipeline/scripts/extract-issue-refs.py --known-prefixes-only`, never the PR text pasted into a shell command.
 
 - Run `~/.claude/skills/code-review-pipeline/scripts/fetch-issue-context.py --intent-dir <work_dir>/intent --manifest <work_dir>/intent-manifest.json`.
 
