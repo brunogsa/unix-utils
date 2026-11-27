@@ -42,9 +42,9 @@ Run the full suite only in these two cases:
 - Once at the end of a batch of commits, before reporting the batch done.
 - When a change touches what many suites share: `run-tests.py` itself, `pytest.ini`, or a script or library that more than one suite runs.
 
-Once `.generated/` exists, an `agents/*.md` edit turns the suite red until `scripts/render-codex-agents.py` re-runs.
-
 Why: a full run executes every suite in the repo on the human's daily-driver machine, while a targeted run already covers everything the change can break.
+
+Once `configs/ai-docs/claude/.generated/` exists, an edit to `configs/ai-docs/claude/agents/*.md` turns the suite red until `configs/ai-docs/claude/scripts/render-codex-agents.py` re-runs.
 
 `run-tests.py` discovers bash suites by glob, so a new `test-*.sh` under any of the four trees is picked up with no registration step.
 
