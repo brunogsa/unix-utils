@@ -414,10 +414,10 @@ def remove_comments(text: str) -> str | None:
 
 
 def get_shell_words(text: str) -> list[str] | None:
-    text = remove_comments(text)
-    if text is None:
+    uncommented = remove_comments(text)
+    if uncommented is None:
         return None
-    lexer = shlex.shlex(text, posix=True, punctuation_chars=SHELL_PUNCTUATION)
+    lexer = shlex.shlex(uncommented, posix=True, punctuation_chars=SHELL_PUNCTUATION)
     lexer.commenters = ""
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
@@ -698,7 +698,7 @@ def read_command_substitution_body(text: str, index: int, bodies: list[str]) -> 
     return end + 1
 
 
-def read_double_quoted(text: str, index: int, bodies: list[str]) -> int | None:
+def read_double_quoted(text: str, index: int | None, bodies: list[str]) -> int | None:
     while index is not None and index < len(text) and text[index] != '"':
         index = read_substitution_or_escape(text, index, bodies)
     return None if index is None or index >= len(text) else index + 1
@@ -871,7 +871,10 @@ def get_interpreter_script(words: list[str], index: int, interpreter: str) -> ob
         return None
     elif operand is None:
         return get_stdin_script(words, index, arguments)
-    elif get_interpreter(operand, False) is not None:
+
+    # get_operand returns only NO_SCRIPT, None or a word.
+    assert isinstance(operand, str)
+    if get_interpreter(operand, False) is not None:
         return None
 
     is_bare_non_shell = interpreter in NON_SHELL_INTERPRETERS and "/" not in words[index]
@@ -1011,8 +1014,9 @@ def is_committed_unchanged(path: Path) -> bool:
     # command, so a planted git config cannot act through them.
     committed = run_git(str(path.parent), "rev-parse", "--verify", "--quiet", f"HEAD:./{path.name}")
     current = run_git(str(path.parent), "hash-object", "--no-filters", "--", path.name)
-    results = [committed, current]
-    is_known = all(result is not None and result.returncode == 0 for result in results)
+    if committed is None or current is None:
+        return False
+    is_known = committed.returncode == 0 and current.returncode == 0
     return is_known and committed.stdout.strip() == current.stdout.strip()
 
 
@@ -1307,8 +1311,9 @@ def get_commit_problem(payload: dict, command: str) -> str | None:
 def get_tdd_coder_command(payload: dict | None) -> str | None:
     # A nested Explore's call can reach this agent's hooks, and
     # main never carries tdd-coder as its agent_type.
-    is_tdd_coder = payload is not None and payload.get("agent_type") == report_files.AGENT_TYPE
-    tool_input = payload.get("tool_input") if is_tdd_coder else None
+    if payload is None or payload.get("agent_type") != report_files.AGENT_TYPE:
+        return None
+    tool_input = payload.get("tool_input")
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     return command if isinstance(command, str) else None
 
@@ -1325,7 +1330,7 @@ def get_screened_problem(payload: dict, command: str) -> str | None:
 def main() -> int:
     payload = read_payload()
     command = get_tdd_coder_command(payload)
-    if command is None:
+    if payload is None or command is None:
         return 0
 
     problem = get_screened_problem(payload, command)
