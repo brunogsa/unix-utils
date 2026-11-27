@@ -15,6 +15,9 @@
 #   1 when another owner holds a live lock or the owner
 #   holds none;
 #
+#   3 from check only: another owner took the item over, so
+#   the caller lost its lock (stderr: "lost lock: #<item>");
+#
 #   2 on bad arguments or an unreadable lock file
 
 import argparse
@@ -103,7 +106,7 @@ def verb_take(path, args, is_live):
     return 0
 
 
-def verb_beat(path, args, is_live):
+def verb_beat(path, args, _is_live):
     lock = read_lock(path)
     if lock is None or lock["owner"] != args.owner:
         return 1
@@ -112,11 +115,19 @@ def verb_beat(path, args, is_live):
 
 
 def verb_check(path, args, is_live):
-    lock = live_lock(path, is_live, args.now)
-    return 0 if lock is not None and lock["owner"] == args.owner else 1
+    """Exit 0 for a live lock the caller owns, 3 when another
+    owner took the item over, 1 when the caller holds none.
+    Never writes, so a woken owner cannot take its lock back."""
+    lock = read_lock(path)
+    if lock is None:
+        return 1
+    if lock["owner"] != args.owner:
+        print(f"lost lock: #{args.item}", file=sys.stderr)
+        return 3
+    return 0 if is_live(lock, args.now) else 1
 
 
-def verb_release(path, args, is_live):
+def verb_release(path, args, _is_live):
     lock = read_lock(path)
     if lock is None:
         return 0

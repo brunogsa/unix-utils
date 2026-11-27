@@ -105,6 +105,27 @@ class LockTaskTest(unittest.TestCase):
 
         self.assertEqual(next_run.returncode, 1, next_run.stderr)
 
+    def test_should_write_and_commit_nothing_for_that_item_and_report_lost_lock_id_if_a_lock_s_owner_wakes_from_a_laptop_sleep_longer_than_30_minutes_and_finds_its_lock_taken(self):
+        run_lock("take", self.store, "12", "run-a", now=NOW)
+        woke_at = NOW + STALE_AFTER_SECONDS + 60
+        run_lock("take", self.store, "12", "run-b", now=woke_at)
+
+        recheck = run_lock("check", self.store, "12", "run-a", now=woke_at)
+
+        self.assertEqual(recheck.returncode, 3, recheck.stderr)
+        self.assertIn("lost lock: #12", recheck.stderr)
+        held = json.loads((self.store / "12.json").read_text())
+        self.assertEqual(held, {"item": "12", "owner": "run-b", "heartbeat": woke_at})
+
+    def test_should_not_report_a_lost_lock_when_the_lock_expired_and_nobody_took_it(self):
+        run_lock("take", self.store, "12", "run-a", now=NOW)
+        woke_at = NOW + STALE_AFTER_SECONDS + 60
+
+        recheck = run_lock("check", self.store, "12", "run-a", now=woke_at)
+
+        self.assertEqual(recheck.returncode, 1, recheck.stderr)
+        self.assertNotIn("lost lock", recheck.stderr)
+
     def test_should_keep_a_lock_alive_past_30_minutes_when_its_owner_renews_the_heartbeat(self):
         run_lock("take", self.store, "12", "run-a", now=NOW)
         renewed_at = NOW + STALE_AFTER_SECONDS - 1
