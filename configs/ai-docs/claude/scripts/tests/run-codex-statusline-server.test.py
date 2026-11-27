@@ -126,8 +126,9 @@ def validate_ui_node(node, depth, counts):
         assert props is None, f"{kind} takes no props"
     else:
         assert not props_required or props is not None, f"{kind} needs props"
-        assert set(props or {}) <= allowed_props, set(props) - allowed_props
+        assert set(props or {}) <= allowed_props, set(props or {}) - allowed_props
     if kind == "row":
+        assert props is not None
         gap = props["gap"]
         assert isinstance(gap, int) and not isinstance(gap, bool)
         assert 0 <= gap <= MAX_GAP
@@ -278,6 +279,8 @@ def test_should_show_a_warning_in_place_of_a_widget_whose_reply_passes_the_text_
 
 def load_server_module():
     spec = importlib.util.spec_from_file_location("statusline_server", SCRIPT)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {SCRIPT}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -354,7 +357,7 @@ def test_should_write_the_whole_statusline_reply_within_the_widget_deadline_plus
         return "late"
 
     server.WIDGET_READERS["weekly"] = stuck_reader
-    server.WIDGET_DEADLINE_SECONDS = 0.3
+    setattr(server, "WIDGET_DEADLINE_SECONDS", 0.3)
     request = {
         "jsonrpc": "2.0",
         "id": 7,
