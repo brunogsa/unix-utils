@@ -172,6 +172,14 @@ def roll_back(originals):
     run_git("mv", NEW_FOLDER, OLD_FOLDER)
 
 
+def undo_move_after_install(originals, install_cmd, reason):
+    """Undo the move, then re-run the install so ~/.claude links
+    to the old folder again."""
+    roll_back(originals)
+    run_install(install_cmd)
+    print(f"{reason}\nThe move was undone.", file=sys.stderr)
+
+
 def count_hook_commands(node):
     """Count every "command" entry in a hooks value."""
     if isinstance(node, dict):
@@ -207,6 +215,39 @@ def run_install(install_cmd):
     return subprocess.run(
         shlex.split(install_cmd), cwd=REPO_ROOT
     ).returncode
+
+
+def find_stale_claude_links():
+    """~/.claude links that name the old folder or point at
+    nothing, which an install that exits 0 can leave."""
+    claude_home = Path.home() / ".claude"
+    if not claude_home.is_dir():
+        return []
+    stale = []
+    for link in claude_home.iterdir():
+        if not link.is_symlink():
+            continue
+        target = str(link.readlink())
+        if "configs/ai-docs/" in target and (
+            OLD_FOLDER in target or not link.exists()
+        ):
+            stale.append(link)
+    return stale
+
+
+def describe_wrong_claude_links():
+    """What an install left wrong in ~/.claude, or None."""
+    claude_agents_md = Path.home() / ".claude" / "AGENTS.md"
+    if claude_agents_md.exists():
+        return (
+            f"{claude_agents_md} exists; only CLAUDE.md may link "
+            "the shared instructions there."
+        )
+    stale_links = find_stale_claude_links()
+    if stale_links:
+        stale_list = "\n".join(map(str, stale_links))
+        return f"These ~/.claude links name the old folder:\n{stale_list}"
+    return None
 
 
 def find_files_naming_old_folder():
@@ -255,19 +296,15 @@ def main(argv=None):
         print("Install command failed; the move was undone.",
               file=sys.stderr)
         return 1
+    link_problem = describe_wrong_claude_links()
+    if link_problem:
+        undo_move_after_install(originals, args.install_cmd, link_problem)
+        return 1
     leftovers = find_files_naming_old_folder()
     if leftovers:
         print(
-            f"Tracked files still name {OLD_FOLDER}:\n"
-            + "\n".join(leftovers),
-            file=sys.stderr,
-        )
-        return 1
-    claude_agents_md = Path.home() / ".claude" / "AGENTS.md"
-    if claude_agents_md.exists():
-        print(
-            f"{claude_agents_md} exists; only CLAUDE.md may link "
-            "the shared instructions there.",
+            f"The folder was moved and installed, but tracked files "
+            f"still name {OLD_FOLDER}:\n" + "\n".join(leftovers),
             file=sys.stderr,
         )
         return 1

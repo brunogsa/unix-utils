@@ -16,12 +16,14 @@ Usage:
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 SCRIPT_SOURCE = Path(__file__).parent.parent / "run-harness-folder-rename.py"
+REPO_ROOT = Path(__file__).resolve().parents[5]
 OLD_FOLDER = "configs/ai-docs/" + "claude"
 NEW_FOLDER = "configs/ai-docs/agents-cli"
 SCRIPT_RELATIVE = f"{OLD_FOLDER}/scripts/run-harness-folder-rename.py"
@@ -351,3 +353,48 @@ class TestRenameRollsBackOnFailedInstall:
         assert (repo / OLD_FOLDER / "CLAUDE.md").read_text() == "# Global instructions\n"
         assert OLD_FOLDER in (repo / "README.md").read_text()
         assert _git(repo, "status", "--porcelain").stdout == ""
+
+
+def _counting_install(tmp_path, first_run_body, later_runs_body=""):
+    """An install stub that logs each call and runs a different
+    body on the first call than on later ones."""
+    calls = tmp_path / "install-calls.log"
+    return calls, (
+        "#!/bin/sh\n"
+        f'echo run >> "{calls}"\n'
+        'mkdir -p "$HOME/.claude"\n'
+        f'if [ "$(wc -l < "{calls}")" -eq 1 ]; then\n{first_run_body}\n'
+        f"else\n{later_runs_body or ':'}\nfi\n"
+    )
+
+
+class TestRenameRollsBackWhenInstallLeavesAnAgentsMdLink:
+    def test_should_move_the_folder_back_and_re_run_install_when_the_install_makes_a_second_link_in_the_claude_home(self, tmp_path):
+        repo = _make_repo(tmp_path)
+        calls, install = _counting_install(
+            tmp_path,
+            'ln -sfn "$PWD/configs/ai-docs/agents-cli/AGENTS.md" "$HOME/.claude/AGENTS.md"',
+        )
+
+        result, _ = _run(repo, tmp_path, install_text=install)
+
+        assert result.returncode == 1
+        assert not (repo / NEW_FOLDER).exists()
+        assert (repo / OLD_FOLDER / "CLAUDE.md").read_text() == "# Global instructions\n"
+        assert _git(repo, "status", "--porcelain").stdout == ""
+        assert len(calls.read_text().splitlines()) == 2
+        assert "move was undone" in result.stderr
+
+
+INSTALL_SH_LINK = re.compile(
+    r"^ln .*configs/ai-docs/[^/ ]+/(?:CLAUDE|AGENTS)\.md (\S+)$", re.MULTILINE
+)
+
+
+class TestInstallShNamesTheInstructionsLink:
+    def test_should_name_claude_md_as_the_link_destination_so_the_rename_rewrite_cannot_change_its_basename(self):
+        install_sh = (REPO_ROOT / "install.sh").read_text(encoding="utf-8")
+
+        destinations = INSTALL_SH_LINK.findall(install_sh)
+
+        assert destinations == ["~/.claude/CLAUDE.md"]
