@@ -375,7 +375,7 @@ flowchart TD
   end
 
   n19["19. Step 6.1 · Fix review over every applied commit:<br/>DISABLED since 2026-11-17. Skip it; the report says<br/>fix review: disabled"]:::gate
-  n19a["19a. Step 6.2 · With a recorded REVIEWED: append ## Unreviewed commits to the verdict.<br/>Refresh the PR description only when the developer ran /quality-gate<br/>themselves, an open PR exists and they confirm;<br/>their own --auto confirms: push the fix commits, then write;<br/>leave it alone when it holds a later stamp"]:::state
+  n19a["19a. Step 6.2 · With a recorded REVIEWED: append ## Unreviewed commits to the verdict.<br/>Refresh the PR description only when the developer ran /quality-gate<br/>themselves, an open PR exists and they confirm;<br/>their own --auto confirms: push the fix commits, then write;<br/>leave it alone when it holds a later stamp;<br/>re-read the PR state before the push: merged or closed pushes nothing<br/>and opens §7 with a warning; any unpushed fix commit is a §7 warning"]:::state
   n20(["20. Step 7 · Close with a report that opens with the clock script's report<br/>(phase, start, end, minutes; slowest phase named). Then read<br/>references/final-report.md and report each item it lists: verdict paths,<br/>metrics results, findings by outcome, judge and fix-review status,<br/>what /address-verdicts skipped or failed, and the scout leg"])
   n1 --> n1a
   n1a -->|"yes"| n1b

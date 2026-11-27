@@ -41,6 +41,21 @@ Refresh the PR description only when all three hold: the developer started this 
 
   - Why: an older run that finishes last would otherwise move the stamp back onto a commit the newer run already reviewed past.
 
-- A skill caller's run, an absent PR or a declined confirmation pushes nothing, writes no description, exits as it would anyway, and the verdict lists the pending refresh.
+- Right before the push, re-read the PR state with `gh api repos/{owner}/{repo}/pulls/<n> --jq '{state, merged, merge_commit_sha}'`.
+  - Why: the gate can run for over an hour, so a PR open at the start can be merged or closed by the time §6.2 runs.
+
+- When that read shows the PR merged or closed, push nothing and write no description.
+  - Why: a push to a merged PR's branch never reaches the base, and a quiet "pending" reads as nothing lost.
+
+  - §7 opens with the merged-or-closed warning in `final-report.md` and offers a follow-up PR from the base branch, never creating it.
+
+  - This outcome is distinct from "no PR exists": that PR shipped, or was dropped, without the fixes.
+
+- A skill caller's run, an absent PR, a declined confirmation or a failed push writes no description, and the verdict lists the pending refresh.
+
+- Whenever fix commits stay unpushed, §7 states it as a warning, never as a neutral "pending".
+  - Why: the developer reads the report and merges, and "pending" never told them the fixes were missing from the PR.
+
+  - The warning names the count of local-only commits and says that merging the PR now ships without them.
 
 - A push by hand runs none of this, so the description's stamp keeps the old SHA and the PR head differing from it shows the stale state.

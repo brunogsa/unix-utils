@@ -44,7 +44,16 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
 
 - The §6.2 description refresh outcome, one of:
   - `pushed <old SHA>..<new SHA> to <branch>; description written (Reviewed commit: <REVIEWED>, <n> unreviewed commits)`, on the developer's own `--auto` or a confirmed prompt.
-  - `description refresh: pending (<reason>)`, for a skill caller's run, a declined prompt, an absent PR, or a later stamp already on the description.
+  - `description refresh: pending (<reason>)`, for a later stamp already on the description, or an absent PR with no fix commit.
+
+  - `WARNING: <n> fix commits exist only on the local branch; merging the PR now ships without them (<reason>)`.
+    - It covers a skill caller's run, a declined prompt, a failed push, or an absent PR.
+
+  - `WARNING: PR #<pr> merged (or closed) at <sha> without these <n> fix commits, which exist only on the local branch; offer: a follow-up PR from the base branch`.
+    - It is §7's first line, used when §6.2's re-read finds the PR merged or closed.
+
+  - Why: the developer reads this report and merges, so an outcome that leaves fixes off the PR must say so loudly, never as a neutral "pending".
+
   - The push and the write publish to the PR with no prompt under `--auto`, so this line is the developer's only record of what reached the PR.
 
 - The statement that unannotated findings are untouched; tagging them `[AI!]` works them via a later `/address-verdicts` run.
