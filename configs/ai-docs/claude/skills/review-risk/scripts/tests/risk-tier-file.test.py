@@ -288,6 +288,18 @@ def test_should_print_a_description_for_the_script_when_asked_for_help():
     assert "Write and match-check a risk-tier file." in result.stdout
 
 
+def test_should_leave_no_temp_file_behind_when_the_write_fails_midway(tmp_path):
+    risk_file = tmp_path / "risk-tier.md"
+
+    # A lone surrogate cannot be encoded, so the write fails
+    # after the temp file exists.
+    result = _write(risk_file, concern="\udcff")
+
+    assert result.returncode != 0
+    assert not risk_file.exists()
+    assert list(tmp_path.iterdir()) == []
+
+
 def _assert_nothing_written(result, directory, target):
     assert result.returncode == BAD_USAGE_EXIT
     assert result.stderr.strip() != ""

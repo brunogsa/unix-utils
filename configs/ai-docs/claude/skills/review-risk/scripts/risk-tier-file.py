@@ -28,11 +28,13 @@
 
 import argparse
 import json
-import os
 import re
 import sys
-import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+
+from quality_metrics.atomic_write import write_text_atomically
 
 
 def _trim(concern):
@@ -52,19 +54,10 @@ def _render(tier, sha, concern, reasons):
     return "\n".join(lines) + "\n"
 
 
-def _replace_atomically(path, text):
-    # Same-directory temp file keeps os.replace atomic.
-    handle, temp_name = tempfile.mkstemp(
-        dir=path.parent, prefix=path.name, suffix=".tmp"
-    )
-    with os.fdopen(handle, "w", encoding="utf-8") as temp_file:
-        temp_file.write(text)
-    os.replace(temp_name, path)
-
-
 def _run_write(args):
     text = _render(args.tier, args.sha, args.concern, args.reason)
-    _replace_atomically(Path(args.file), text)
+    target = Path(args.file)
+    write_text_atomically(target, text, f".{target.name}.")
     return 0
 
 
