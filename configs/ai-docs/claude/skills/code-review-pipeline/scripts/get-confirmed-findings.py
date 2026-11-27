@@ -21,7 +21,12 @@
 #   "off_diff": [...]}.
 #
 # finding: {"title", "severity", "confidence",
-#   "sites": [{"path", "line", "content"}]}.
+#   "sites": [{"path", "line", "content"}]}, plus
+#   "verdict": "drop" when the confirmation drops it at any
+#   confidence.
+#
+# Findings from different legs with the same title and first
+# site merge into one, at the higher confidence.
 #
 # With --verdict, a "## Dropped" section holding every Dropped
 # line, every skipped line and one count line for the off_diff
@@ -124,13 +129,25 @@ def is_earlier_nit_cap_drop(finding, earlier_drops):
     return finding["severity"] == NIT_SEVERITY and key in earlier_drops
 
 
+def merge_same_finding_across_legs(findings):
+    by_identity = {}
+    for finding in findings:
+        site = finding["sites"][0]
+        identity = (finding["title"], site["path"], site["line"])
+        earlier = by_identity.get(identity)
+        if earlier is None or finding["confidence"] > earlier["confidence"]:
+            by_identity[identity] = finding
+    return list(by_identity.values())
+
+
 def select_findings(legs, earlier_drops=frozenset()):
-    merged = [
+    raised = [
         finding
         for leg in legs
         for finding in leg
         if not is_earlier_nit_cap_drop(finding, earlier_drops)
     ]
+    merged = merge_same_finding_across_legs(raised)
     kept, confirmation_drops = split_by_confirmation(merged)
     remaining, cap_drops = cap_nits(kept)
     return remaining, confirmation_drops + cap_drops

@@ -280,3 +280,25 @@ def test_should_make_the_dropped_section_hold_one_count_line_for_them_and_no_per
     for item in off_diff_items:
         assert item["title"] not in written
         assert item["path"] not in written
+
+
+def test_should_give_it_one_slot_at_the_higher_of_the_two_confidences_when_two_legs_raise_the_same_nit(tmp_path):
+    shared_in_security_leg = _in_file(
+        _finding("Unused prop", 0.85, line=12, content="<Form legacy />"),
+        "ui/form.tsx",
+    )
+    shared_in_bug_leg = _in_file(
+        _finding("Unused prop", 0.92, line=12, content="<Form legacy />"),
+        "ui/form.tsx",
+    )
+    other_nits = [_finding(f"Other nit {n}", 0.9 - n / 100, line=n)
+                  for n in range(1, 4)]
+
+    result = _result(_run(tmp_path, [[shared_in_security_leg] + other_nits,
+                                      [shared_in_bug_leg]]))
+
+    assert len(result["findings"]) == 4
+    shared = [f for f in result["findings"] if f["title"] == "Unused prop"]
+    assert len(shared) == 1
+    assert shared[0]["confidence"] == 0.92
+    assert result["dropped"] == []
