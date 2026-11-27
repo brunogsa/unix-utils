@@ -62,7 +62,13 @@ ln -s <original-checkout-path>/<file> <worktree-path>/<file>
 
 Symlink rather than copy: a copy drifts the moment either side appends to the file, where the symlink keeps every worktree reading and writing the same one.
 
-Symlink every gitignored dependency directory the repo's own tests or hooks load from inside the repo, such as a `node_modules` folder, the same way - list them with `git -C <original-checkout-path> ls-files --others --ignored --exclude-standard --directory | grep node_modules/`.
+Symlink every gitignored dependency directory the repo's own tests or hooks load from inside the repo, such as a `node_modules` folder, the same way, stripping the trailing slash the listing prints, since BSD `ln -s` exits 1 on it:
+
+```bash
+git -C <original-checkout-path> ls-files --others --ignored --exclude-standard --directory \
+  | grep 'node_modules/$' | sed 's:/$::' \
+  | while read -r dir; do ln -s "<original-checkout-path>/$dir" "<worktree-path>/$dir"; done
+```
 
 Without it, a script that needs that dependency exits without a verdict in the worktree, so its tests fail there while passing in the main tree. A symlink rather than a copy or a fresh `npm install` keeps one install and costs nothing.
 
