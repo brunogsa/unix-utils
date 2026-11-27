@@ -157,10 +157,35 @@ def read_pane(pane, full_history=False):
     return result.stdout
 
 
+class PaneGoneError(AssertionError):
+    """The pane being waited on no longer exists."""
+
+
+def pane_exists(pane):
+    """True when tmux still lists the pane.
+
+    Membership in list-panes is the test: display-message on a
+    dead pane exits 0 with empty output on this tmux.
+    """
+    result = subprocess.run(
+        ["tmux", "list-panes", "-a", "-F", "#{pane_id}"],
+        capture_output=True, text=True)
+    return pane in result.stdout.split()
+
+
+def fail_if_pane_gone(pane):
+    if not pane_exists(pane):
+        raise PaneGoneError(f"pane gone: {pane} no longer exists")
+
+
 def wait_for_pane_text(pane, text, timeout):
-    """Poll until text shows; return the pane, else None."""
+    """Poll until text shows; return the pane, else None.
+
+    Raises PaneGoneError at once when the pane is gone.
+    """
     deadline = time.time() + timeout
     while time.time() < deadline:
+        fail_if_pane_gone(pane)
         content = read_pane(pane)
         if text in content:
             return content
@@ -207,10 +232,14 @@ TRUST_DIALOG_YES = "Yes, I trust this folder"
 
 
 def wait_for_handoff_text(window, text, timeout):
-    """Poll for text, answering Claude's trust dialog once."""
+    """Poll for text, answering Claude's trust dialog once.
+
+    Raises PaneGoneError at once when the window is gone.
+    """
     deadline = time.time() + timeout
     has_answered_trust = False
     while time.time() < deadline:
+        fail_if_pane_gone(window)
         content = read_pane(window)
         if text in content:
             return content

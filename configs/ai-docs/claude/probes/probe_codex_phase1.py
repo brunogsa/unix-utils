@@ -69,8 +69,11 @@ def drive(pane, prompt, marker, timeout=TURN_TIMEOUT_SECONDS,
     """Submit the prompt; fail unless marker shows in time."""
     submit_tui_prompt(pane, prompt)
     content = wait(pane, marker, timeout)
-    assert content is not None, (
-        f"no {marker} within {timeout}s:\n{read_pane(pane)[-2000:]}")
+    if content is None:
+        scrollback = read_pane(pane, full_history=True)
+        shown = "\n".join(line for line in scrollback.splitlines()
+                          if line.strip())
+        pytest.fail(f"no {marker} within {timeout}s:\n{shown}")
     return content
 
 
