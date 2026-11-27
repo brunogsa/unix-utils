@@ -50,12 +50,16 @@ configs/ai-docs/claude/skills/synced/
 configs/ai-docs/claude/skills/.trash/
 # Raw review records and saved run values carry work-repo data, so
 # a public repo never holds them; claude-git-guard.py refuses these
-# two folders too.
+# two folders too, and the two lock folders below.
 configs/ai-docs/claude/skills/improve-from-user/learning-store/
 configs/ai-docs/claude/skills/improve-from-user/run-values/
 # The id secret and the pointers file sit here; the guard refuses
 # this folder as well.
 configs/ai-docs/claude/skills/usage-audit/review-pointers/
+# Lock files name the work-repo items and runs holding them; the guard
+# refuses both folders as well.
+configs/ai-docs/claude/skills/quality-gate/task-review-locks/
+configs/ai-docs/claude/skills/watch-pr/watch-locks/
 # The store writes the counts file through a temp file beside it;
 # a crash mid-write leaves that temp file behind, never committed.
 configs/ai-docs/claude/skills/usage-audit/usage-history/review-counts.json.tmp-*

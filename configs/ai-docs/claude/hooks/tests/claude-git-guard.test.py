@@ -989,6 +989,14 @@ def test_allows_a_comment_format_violation_when_the_format_gate_is_not_installed
             id="the id secret inside review-pointers",
         ),
         pytest.param(
+            "configs/ai-docs/claude/skills/quality-gate/task-review-locks/12.json",
+            id="a lock file inside the quality-gate task review locks",
+        ),
+        pytest.param(
+            "configs/ai-docs/claude/skills/watch-pr/watch-locks/pr-101.json",
+            id="a lock file inside the watch-pr watch locks",
+        ),
+        pytest.param(
             "./configs/ai-docs/claude/skills/improve-from-user/learning-store/../learning-store/2026-11-23.jsonl",
             id="a learning store path spelled with dot segments",
         ),

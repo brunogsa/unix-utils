@@ -17,7 +17,9 @@ LINE_SELECTION_OPTIONS = {"-l", "--include-matching", "--exclude-matching"}
 # must never carry them.
 GITIGNORED_FOLDERS = ("/skills/improve-from-user/learning-store",
                       "/skills/improve-from-user/run-values",
-                      "/skills/usage-audit/review-pointers")
+                      "/skills/usage-audit/review-pointers",
+                      "/skills/quality-gate/task-review-locks",
+                      "/skills/watch-pr/watch-locks")
 
 # The first bytes that mark a file as a script meant to run.
 SHEBANG = b"#!"
