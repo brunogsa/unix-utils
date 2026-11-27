@@ -6,7 +6,7 @@
 #   check-synced-skill-pairs.py [--root DIR]...
 #
 # stdin: none
-# stdout: each synced skill name once, sorted
+# stdout: each synced skill name once, sorted, only on exit 0
 # stderr: one line per differing pair or nameless skill
 # exit: 0 when every same-name pair is identical, 1 otherwise
 
