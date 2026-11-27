@@ -271,7 +271,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] Name the running tool from your session context, with no tool call.
   - [Why] The shared text names Claude Code throughout, so a Codex model can wrongly answer "Claude Code".
 
-- [Instruction] When the SessionStart hook injects the nested-vendor ask (both markers set), ask the user which tool runs this session.
+- [Instruction] When the SessionStart hook injects the nested-vendor ask (a Codex env var such as `CODEX_THREAD_ID` and `CLAUDE_CODE_ENTRYPOINT` both set), ask the user which tool runs this session.
 
 - [Instruction] Write the answer as `{"vendor": "codex"}` or `{"vendor": "claude"}` to `/tmp/agent-cli/nested/<session-id>/vendor.json`.
   - [Why] A tool nested in the other tool cannot be told from the environment, and `scripts/get-agent-vendor.py` reads that file first to name the tool for every harness script.
