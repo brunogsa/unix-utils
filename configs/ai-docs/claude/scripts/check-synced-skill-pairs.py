@@ -14,6 +14,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from skill_caps import read_frontmatter
+
 SKILL_FILE = "SKILL.md"
 DEFAULT_ROOT = Path(__file__).resolve().parent.parent / "skills" / "synced"
 
@@ -33,24 +35,11 @@ def parse_args(argv):
     return parser.parse_args(argv)
 
 
-def read_frontmatter_name(text):
-    lines = text.splitlines()
-    if not lines or lines[0] != "---":
-        return None
-    for line in lines[1:]:
-        if line == "---":
-            return None
-        key, _, value = line.partition(":")
-        if key == "name" and value.strip():
-            return value.strip().strip("\"'")
-    return None
-
-
 def group_paths_by_name(roots):
     paths_by_name = {}
     for root in roots:
         for path in sorted(root.rglob(SKILL_FILE)):
-            name = read_frontmatter_name(path.read_text())
+            name = read_frontmatter(path).get("name", "").strip("\"'") or None
             paths_by_name.setdefault(name, []).append(path)
     return paths_by_name
 
