@@ -387,6 +387,18 @@ def parse_ctx_tokens(text):
     return round(float(number) * TOKENS_PER_SUFFIX[suffix])
 
 
+# Claude Code never loads a skill its settings.json
+# skillOverrides sets to this value.
+SKILL_OVERRIDE_OFF = "off"
+
+
+def turned_off_skill_names(settings_text):
+    """Skill names a Claude Code settings.json turns off."""
+    overrides = json.loads(settings_text).get("skillOverrides", {})
+    return {name for name, value in overrides.items()
+            if value == SKILL_OVERRIDE_OFF}
+
+
 EXEC_TIMEOUT_SECONDS = 300
 MISSING_SETUP_TOKEN = "MISSING_SETUP"
 MISSING_SETUP_CLAUSE = (

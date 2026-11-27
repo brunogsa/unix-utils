@@ -52,7 +52,7 @@ from codex_probe_helpers import (
     claude_reply_blocks, claude_session, write_filler_file,
     parse_ctx_tokens,
     require_codex, require_system_install, require_tmux,
-    require_user_install,
+    require_user_install, turned_off_skill_names,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
 
 TURN_TIMEOUT_SECONDS = 300
@@ -673,23 +673,32 @@ def test_should_leave_the_repos_git_status_clean_after_codex_trusts_a_repo_and_c
 # Claude Code loads the same instructions and skills.
 
 # The parent of the first Codex harness commit, 9a5cd056
-# "feat(install): install the Codex CLI through npm". Its tree
-# holds the 55 skills the spec counts before the change.
+# "feat(install): install the Codex CLI through npm".
 BEFORE_CHANGE_REF = "9a5cd056^"
 SKILLS_PATH = "configs/ai-docs/claude/skills"
 INSTRUCTIONS_PATH = "configs/ai-docs/claude/CLAUDE.md"
+SETTINGS_PATH = "configs/ai-docs/claude/settings.json"
 
 
 def get_before_change_snapshot():
-    """Skill names and the last `###` heading at the ref."""
+    """The skill names Claude Code loaded at the ref, and the
+    last `###` heading of its instructions.
+
+    A skill the ref's settings.json turns off was never loaded,
+    so it is left out.
+    """
     root = unix_utils_root()
     skill_dirs = git(root, "ls-tree", "--name-only",
                      f"{BEFORE_CHANGE_REF}:{SKILLS_PATH}").splitlines()
+    turned_off = turned_off_skill_names(
+        git(root, "show", f"{BEFORE_CHANGE_REF}:{SETTINGS_PATH}"))
     names = []
     for skill_dir in skill_dirs:
         skill_file = git(root, "show", f"{BEFORE_CHANGE_REF}:"
                          f"{SKILLS_PATH}/{skill_dir}/SKILL.md")
-        names.append(skill_name(skill_file, skill_dir))
+        name = skill_name(skill_file, skill_dir)
+        if name not in turned_off:
+            names.append(name)
     instructions = git(root, "show",
                        f"{BEFORE_CHANGE_REF}:{INSTRUCTIONS_PATH}")
     return {"skills": names,

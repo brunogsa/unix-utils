@@ -537,6 +537,26 @@ def test_should_return_no_claude_reply_when_no_transcript_belongs_to_the_work_di
         tmp_path / "probe-phase1-claude-ta4l_3v8i", projects) == []
 
 
+# Claude Code skill overrides. Shape copied from
+# configs/ai-docs/claude/settings.json.
+
+def test_should_name_only_the_skills_claude_code_settings_turn_off():
+    settings_text = json.dumps({
+        "model": "sonnet",
+        "skillOverrides": {"english-coach": "off",
+                           "gh-answer-claude-mentions": "off",
+                           "brag": "user-invocable-only"}})
+
+    assert codex_probe_helpers.turned_off_skill_names(settings_text) == {
+        "english-coach", "gh-answer-claude-mentions"}
+
+
+def test_should_name_no_skill_off_when_the_settings_hold_no_skill_overrides():
+    settings_text = json.dumps({"model": "sonnet"})
+
+    assert codex_probe_helpers.turned_off_skill_names(settings_text) == set()
+
+
 # Compaction filler.
 
 def test_should_write_filler_of_the_asked_size_that_can_never_read_as_a_compaction_notice(
