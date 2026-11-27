@@ -295,35 +295,12 @@ def load_server_module():
     return module
 
 
-def nested_bold(levels):
-    node = "deep"
-    for _ in range(levels):
-        node = {"type": "bold", "children": [node]}
-    return node
-
-
-def test_should_flag_a_widget_reply_past_256_nodes_but_not_one_at_256():
-    server = load_server_module()
-    row_with_255_leaves = {"type": "row", "props": {"gap": 1}, "children": ["a"] * 255}
-    row_with_256_leaves = {"type": "row", "props": {"gap": 1}, "children": ["a"] * 256}
-
-    assert not server.exceeds_ui_caps(row_with_255_leaves)
-    assert server.exceeds_ui_caps(row_with_256_leaves)
-
-
-def test_should_flag_a_widget_reply_past_depth_16_but_not_one_at_depth_16():
-    server = load_server_module()
-
-    assert not server.exceeds_ui_caps(nested_bold(16))
-    assert server.exceeds_ui_caps(nested_bold(17))
-
-
 def test_should_flag_a_widget_reply_past_64_kib_of_json_while_its_text_stays_under_16_kib():
     server = load_server_module()
-    many_short_leaves = {"type": "bold", "children": ["x" * 8] * 255}
-    padded_props = {"type": "link", "props": {"href": "h" * MAX_TREE_BYTES}, "children": []}
+    short_text = {"type": "text", "children": ["x" * 8]}
+    padded_props = {"type": "text", "props": {"color": "h" * MAX_TREE_BYTES}, "children": ["x"]}
 
-    assert not server.exceeds_ui_caps(many_short_leaves)
+    assert not server.exceeds_ui_caps(short_text)
     assert server.exceeds_ui_caps(padded_props)
 
 

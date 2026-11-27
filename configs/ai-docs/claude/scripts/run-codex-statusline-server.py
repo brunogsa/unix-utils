@@ -37,10 +37,8 @@ STATUSLINE_URI = "ui://harness/statusline"
 # Codex's Row node requires props.gap, in terminal columns.
 ROW_GAP_COLUMNS = 2
 
-# Codex's ui_tree.rs caps (rust-v0.171.0); a widget reply past
-# any of them is replaced by a warning.
-MAX_NODES = 256
-MAX_DEPTH = 16
+# Codex's ui_tree.rs byte caps (rust-v0.171.0); a widget reply
+# past either is replaced by a warning.
 MAX_TREE_BYTES = 64 * 1024
 MAX_TEXT_BYTES = 16 * 1024
 
@@ -139,29 +137,15 @@ def text_node(text):
     return {"type": "text", "children": [text]}
 
 
-def count_ui_tree(node, depth):
-    """Return (nodes, deepest depth, text bytes) of a UiNode."""
-    if isinstance(node, str):
-        return 1, depth, len(node.encode())
-    nodes, deepest, text_bytes = 1, depth, 0
-    for child in node.get("children", []):
-        if child is None:
-            continue
-        child_nodes, child_deepest, child_text = count_ui_tree(child, depth + 1)
-        nodes += child_nodes
-        deepest = max(deepest, child_deepest)
-        text_bytes += child_text
-    return nodes, deepest, text_bytes
-
-
 def exceeds_ui_caps(node):
-    """True when a node passes any Codex ui_tree.rs cap."""
-    if len(json.dumps(node).encode()) > MAX_TREE_BYTES:
-        return True
-    nodes, deepest, text_bytes = count_ui_tree(node, 0)
+    """True when a text node passes a ui_tree.rs byte cap.
+
+    A widget reply is one text node with one string, so the
+    node-count and depth caps cannot be reached.
+    """
+    text_bytes = len(node["children"][0].encode())
     return (
-        nodes > MAX_NODES
-        or deepest > MAX_DEPTH
+        len(json.dumps(node).encode()) > MAX_TREE_BYTES
         or text_bytes > MAX_TEXT_BYTES
     )
 
