@@ -90,6 +90,8 @@ MINUTES_PER_HOUR = 60
 SECONDS_PER_HOUR = SECONDS_PER_MINUTE * MINUTES_PER_HOUR
 DURATION_ICON = "⏱"
 ESTIMATE_MARK = "~"
+FIVE_HOUR_WINDOW_MINUTES = 300
+FIVE_HOUR_LABEL = "5h"
 
 # Codex writes one rollout file per thread, named
 # sessions/YYYY/MM/DD/rollout-<timestamp>-<thread id>.jsonl, and
@@ -321,20 +323,38 @@ def order_windows_shortest_first(snapshot):
     return windows
 
 
-def read_usage_window(state, position):
-    """Slot 0 is the shorter window, slot 1 the longer one.
+def select_slot_window(windows, position):
+    """Slot 0 takes only a window of exactly 300 minutes, slot 1
+    the shortest other one.
 
-    With no snapshot the windows are unknown, so slot 0
-    shows one duration-free n/a and slot 1 shows nothing."""
+    When any window has no length, none can be told from the 5h
+    one, so Codex's own order decides and the lengthless one
+    warns in its slot."""
+    if not all(window.get("window_minutes") for window in windows):
+        return windows[position] if position < len(windows) else None
+    five_hour = [
+        window for window in windows
+        if window["window_minutes"] == FIVE_HOUR_WINDOW_MINUTES
+    ]
+    others = [
+        window for window in windows
+        if window["window_minutes"] != FIVE_HOUR_WINDOW_MINUTES
+    ]
+    slot_windows = [five_hour[:1], others[:1]][position]
+    return slot_windows[0] if slot_windows else None
+
+
+def read_usage_window(state, position):
+    """Slot 0 is the 5h slot, so it reads `5h n/a` without a
+    300-minute window; slot 1 shows nothing without a window."""
     snapshot = find_rate_limit_snapshot(state)
-    if snapshot is None:
-        if position == 0:
-            return [plain_span(f"limits {NOT_AVAILABLE}")]
-        return None
-    windows = order_windows_shortest_first(snapshot)
-    if position >= len(windows):
-        return None
-    return [plain_span(format_usage_window(windows[position]))]
+    windows = order_windows_shortest_first(snapshot) if snapshot else []
+    window = select_slot_window(windows, position)
+    if window is not None:
+        return [plain_span(format_usage_window(window))]
+    if position == 0:
+        return [plain_span(f"{FIVE_HOUR_LABEL} {NOT_AVAILABLE}")]
+    return None
 
 
 def read_shorter_window_usage(state):

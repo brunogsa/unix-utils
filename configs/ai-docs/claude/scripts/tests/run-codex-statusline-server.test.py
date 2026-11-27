@@ -299,14 +299,14 @@ def test_should_drop_the_advisor_when_the_agent_file_has_no_model_key(tmp_path):
     [{}, {"rate_limits": None}, {"rate_limits": "unavailable"}, {"rate_limits": []}],
     ids=["no key", "null", "not a list", "no snapshot"],
 )
-def test_should_show_one_limits_n_a_naming_no_duration_when_the_usage_fetch_fails(
+def test_should_show_only_the_5h_n_a_slot_when_the_usage_fetch_fails(
     tmp_path, account
 ):
     state = build_state(account=account)
 
     second_line = render_text(tmp_path, state).split("\n")[1]
 
-    assert second_line == "limits n/a"
+    assert second_line == "5h n/a"
 
 
 def test_should_drop_the_weekly_segment_when_the_snapshot_has_no_secondary_window(
@@ -350,7 +350,7 @@ def test_should_label_a_lone_seven_day_primary_window_7d_never_5h(tmp_path):
 
     second_line = render_second_line(tmp_path, seven_day_window, None)
 
-    assert second_line == "7d 17% ▓▓░░░░░░░│ in 2hr 10m"
+    assert second_line == "5h n/a · 7d 17% ▓▓░░░░░░░│ in 2hr 10m"
 
 
 def test_should_label_a_one_day_window_1d(tmp_path):
@@ -362,7 +362,7 @@ def test_should_label_a_one_day_window_1d(tmp_path):
 
     second_line = render_second_line(tmp_path, one_day_window, None)
 
-    assert second_line.startswith("1d 40% ")
+    assert second_line.startswith("5h n/a · 1d 40% ")
 
 
 def test_should_show_the_shorter_window_first_when_primary_is_the_longer_one(tmp_path):
@@ -390,15 +390,14 @@ def test_should_warn_instead_of_guessing_a_label_when_a_window_has_no_length(tmp
     assert second_line == "⚠ short limit"
 
 
-def test_should_not_name_5h_anywhere_when_a_lone_seven_day_window_has_no_used_percent(
+def test_should_never_fill_the_5h_slot_with_a_lone_seven_day_window_that_has_no_used_percent(
     tmp_path,
 ):
     seven_day_window = {"window_minutes": 10080, "resets_at": FIVE_HOUR_RESET}
 
     second_line = render_second_line(tmp_path, seven_day_window, None)
 
-    assert second_line == "⚠ short limit"
-    assert "5h" not in second_line
+    assert second_line == "5h n/a · ⚠ long limit"
 
 
 def test_should_warn_only_on_advisor_when_the_agent_file_is_not_valid_toml(tmp_path):
@@ -643,6 +642,17 @@ def first_line_of(tmp_path, state, **clock_options):
     return render_text(tmp_path, state, **clock_options).split("\n")[0]
 
 
+def test_should_print_a_subscription_payload_with_an_estimated_cost_a_5h_n_a_slot_and_the_weekly_window(
+    tmp_path,
+):
+    text = render_text(tmp_path, subscription_state())
+
+    assert text == (
+        "GPT-6.2 Astra high gpt-6.2-astra · Ctx 155.5k 78% · ~$7.44 · ⏱ 3h\n"
+        "5h n/a · 7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
+    )
+
+
 def test_should_floor_the_session_duration_to_whole_hours_as_the_claude_hud_does(
     tmp_path,
 ):
@@ -701,3 +711,15 @@ def test_should_show_a_cost_of_n_a_when_codex_names_no_model_id_to_price(tmp_pat
     first_line = first_line_of(tmp_path, state)
 
     assert " · $n/a · " in first_line
+
+
+def test_should_fill_the_5h_slot_only_with_a_window_of_exactly_300_minutes(tmp_path):
+    five_hours_and_a_minute = {
+        "used_percent": 20.0,
+        "window_minutes": 301,
+        "resets_at": FIVE_HOUR_RESET,
+    }
+
+    second_line = render_second_line(tmp_path, five_hours_and_a_minute, None)
+
+    assert second_line.startswith("5h n/a · 301m 20% ")
