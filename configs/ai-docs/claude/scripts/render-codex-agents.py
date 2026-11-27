@@ -104,14 +104,14 @@ def render_agent(source):
     if fields.get("effort"):
         header += f"model_reasoning_effort = {toml_string(fields['effort'])}\n"
     header += tool_limit_gaps(fields)
-    return header + f"developer_instructions = {toml_string(body)}\n"
+    return fields["name"], header + f"developer_instructions = {toml_string(body)}\n"
 
 
 def render_all(agents_dir, codex_agents_dir):
     rendered = {}
     for source in sorted(agents_dir.glob("*.md")):
-        fields, _ = split_frontmatter(source.read_text(), source)
-        rendered[f"{fields.get('name', source.stem)}.toml"] = render_agent(source)
+        name, toml = render_agent(source)
+        rendered[f"{name}.toml"] = toml
     for source in sorted(codex_agents_dir.glob("*.toml")):
         rendered[source.name] = source.read_text()
     return rendered
