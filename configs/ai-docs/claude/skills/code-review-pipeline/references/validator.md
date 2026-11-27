@@ -78,6 +78,12 @@ Do **not** adjust just for style - only when the current anchor actually mislead
 
 ---
 
+## Confidence floor
+
+A finding whose own confidence is under 80% is dropped with one Dropped line, never raised as a question. The separate per-leg confirmation of each verdict file is described in `quality-gate/references/confirmation-pass.md`.
+
+---
+
 ## Hard rules
 
 - Don't touch severity, body, or scope_tag. Wave 2's lens owns those.
