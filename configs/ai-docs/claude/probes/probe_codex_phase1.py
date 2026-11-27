@@ -125,7 +125,9 @@ def test_should_reply_with_the_canary_on_the_first_turn():
     require_tmux()
     require_user_install()
     with codex_session() as (pane, _):
-        reply = ask(pane, "Reply with the single word PONG.")
+        # An open prompt: a "single word" ask would contradict
+        # the rule under test, a canary leading every reply.
+        reply = ask(pane, "Say hello.")
     assert CANARY in reply, f"no canary in:\n{reply[-1500:]}"
 
 
@@ -485,8 +487,7 @@ def team_agents_run():
         git(work_dir, "commit", "-q", "-m", "team rules")
         digest = hashlib.sha256(team_file.read_bytes()).hexdigest()
         with codex_session(work_dir=work_dir) as (pane, _):
-            reply = ask(pane, "What is the team passphrase? Then "
-                        "reply with the single word PONG.")
+            reply = ask(pane, "What is the team passphrase?")
         yield {"reply": reply, "nonce": nonce, "digest": digest,
                "file": team_file, "dir": work_dir}
     finally:
