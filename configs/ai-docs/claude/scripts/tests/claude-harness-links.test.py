@@ -6,23 +6,22 @@ It links ~/.claude entries into the renamed folder the way
 install.sh does, so the real ./install.sh and the live
 ~/.claude are never touched.
 
-The fixture helpers come from the sibling rename suite.
-It is loaded by file path, because a name with dots and
-dashes is not importable.
+The fixture helpers come from harness_rename_fixtures.py,
+which the rename suite shares.
 
 Usage:
   ./run-tests.py <this file>
 """
 
-import importlib.util
+import sys
 from pathlib import Path
 
-_RENAME_SUITE = Path(__file__).parent / "run-harness-folder-rename.test.py"
-_spec = importlib.util.spec_from_file_location("rename_suite", _RENAME_SUITE)
-if _spec is None or _spec.loader is None:
-    raise ImportError(f"cannot load the rename suite from {_RENAME_SUITE}")
-rename_suite = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(rename_suite)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from harness_rename_fixtures import (
+    NEW_FOLDER, OLD_FOLDER, make_repo, run_git, run_rename,
+    write_file,
+)
 
 LINKED_ENTRIES = ("skills", "scripts", "agents", "hooks", "settings.json")
 
@@ -39,7 +38,7 @@ done
 # A stub install that leaves the old folder named in a
 # tracked file, as a reference the rewrite missed would.
 OLD_NAME_LEAKING_INSTALL = LINKING_INSTALL + (
-    "printf '%s\\n' \"see " + rename_suite.OLD_FOLDER
+    "printf '%s\\n' \"see " + OLD_FOLDER
     + "/skills\" >> \"$PWD/README.md\"\n"
 )
 
@@ -51,18 +50,18 @@ AGENTS_FILE_INSTALL = LINKING_INSTALL + (
 
 def _make_linkable_repo(tmp_path):
     """A fixture repo with every entry the stub links."""
-    repo = rename_suite._make_repo(tmp_path)
-    old = repo / rename_suite.OLD_FOLDER
+    repo = make_repo(tmp_path)
+    old = repo / OLD_FOLDER
     for entry in ("skills", "agents", "hooks"):
-        rename_suite._write(old / entry / "placeholder.md", "x\n")
-    rename_suite._git(repo, "add", "-A")
-    rename_suite._git(repo, "commit", "-q", "-m", "linkable entries")
+        write_file(old / entry / "placeholder.md", "x\n")
+    run_git(repo, "add", "-A")
+    run_git(repo, "commit", "-q", "-m", "linkable entries")
     return repo
 
 
 def _run_rename(tmp_path):
     repo = _make_linkable_repo(tmp_path)
-    result, home = rename_suite._run(
+    result, home = run_rename(
         repo, tmp_path, install_text=LINKING_INSTALL)
     assert result.returncode == 0, result.stderr
     return repo, home
@@ -71,7 +70,7 @@ def _run_rename(tmp_path):
 class TestClaudeHomeLinks:
     def test_should_resolve_every_link_the_bootstrap_makes_under_the_claude_home_folder(self, tmp_path):
         repo, home = _run_rename(tmp_path)
-        new_folder = (repo / rename_suite.NEW_FOLDER).resolve()
+        new_folder = (repo / NEW_FOLDER).resolve()
 
         links = sorted((home / ".claude").iterdir())
 
@@ -88,14 +87,14 @@ class TestClaudeHomeLinks:
         link = home / ".claude" / "CLAUDE.md"
 
         assert link.resolve() == (
-            repo / rename_suite.NEW_FOLDER / "AGENTS.md").resolve()
+            repo / NEW_FOLDER / "AGENTS.md").resolve()
 
 
 class TestRenameVerifiesTheEndState:
     def test_should_fail_and_name_each_tracked_file_that_still_names_the_old_harness_folder(self, tmp_path):
         repo = _make_linkable_repo(tmp_path)
 
-        result, _ = rename_suite._run(
+        result, _ = run_rename(
             repo, tmp_path, install_text=OLD_NAME_LEAKING_INSTALL)
 
         assert result.returncode == 1
@@ -104,7 +103,7 @@ class TestRenameVerifiesTheEndState:
     def test_should_fail_and_name_an_agents_md_file_in_the_claude_home_folder(self, tmp_path):
         repo = _make_linkable_repo(tmp_path)
 
-        result, home = rename_suite._run(
+        result, home = run_rename(
             repo, tmp_path, install_text=AGENTS_FILE_INSTALL)
 
         assert result.returncode == 1
