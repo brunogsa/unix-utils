@@ -483,6 +483,60 @@ def test_should_find_no_rollout_when_no_session_started_in_the_work_dir(
         tmp_path / "probe-session-x", sessions) is None
 
 
+# Claude Code session transcripts. Shapes copied from a live
+# transcript under ~/.claude/projects.
+
+def typed_prompt(text):
+    return {"type": "user", "message": {"role": "user", "content": text}}
+
+
+def tool_result():
+    return {"type": "user", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "toolu_01", "content": "ok"}]}}
+
+
+def assistant_text(text):
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "text", "text": text}]}}
+
+
+def assistant_tool_use():
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "toolu_01", "name": "Bash",
+         "input": {"command": "tmux rename-window probe"}}]}}
+
+
+def test_should_return_the_claude_reply_text_blocks_after_the_last_typed_prompt(
+        tmp_path):
+    work_dir = tmp_path / "probe-phase1-claude-ta4l_3v8i"
+    projects = tmp_path / "projects"
+    slug = "-private-var-folders-T-probe-phase1-claude-ta4l-3v8i"
+    write_jsonl(projects / slug / "af434ff7.jsonl", [
+        typed_prompt("Say hello."),
+        assistant_text("(_')> Hello."),
+        typed_prompt("Print every skill name."),
+        assistant_text("(_')> Setting the tmux window title first."),
+        assistant_tool_use(),
+        tool_result(),
+        assistant_text("(_')> Here is every skill:\n\nbrag\nimplement"),
+    ])
+
+    blocks = codex_probe_helpers.claude_reply_blocks(work_dir, projects)
+
+    assert blocks == ["(_')> Setting the tmux window title first.",
+                      "(_')> Here is every skill:\n\nbrag\nimplement"]
+
+
+def test_should_return_no_claude_reply_when_no_transcript_belongs_to_the_work_dir(
+        tmp_path):
+    projects = tmp_path / "projects"
+    write_jsonl(projects / "-private-var-folders-T-other-session" / "a.jsonl",
+                [typed_prompt("Say hello."), assistant_text("(_')> Hello.")])
+
+    assert codex_probe_helpers.claude_reply_blocks(
+        tmp_path / "probe-phase1-claude-ta4l_3v8i", projects) == []
+
+
 # Compaction filler.
 
 def test_should_write_filler_of_the_asked_size_that_can_never_read_as_a_compaction_notice(

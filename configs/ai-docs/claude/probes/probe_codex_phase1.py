@@ -49,7 +49,7 @@ from codex_probe_helpers import (
     HARNESS_DIR, PANE_POLL_SECONDS, codex_session, detached_worktree,
     find_codex_rollout, git, injected_skill_names, nonce_marker,
     read_pane, remove_worktrees_from, unix_utils_root,
-    claude_session, write_filler_file,
+    claude_reply_blocks, claude_session, write_filler_file,
     parse_ctx_tokens,
     require_codex, require_system_install, require_tmux,
     require_user_install,
@@ -125,6 +125,23 @@ def wait_for_injected_skill_names(work_dir):
         time.sleep(PANE_POLL_SECONDS)
     pytest.fail(f"no injected skills list in a rollout for {work_dir} "
                 f"within {SESSION_LOG_WAIT_SECONDS}s")
+
+
+def wait_for_claude_reply_blocks(work_dir, marker):
+    """Return Claude's reply blocks once one holds marker.
+
+    Claude Code's fullscreen TUI keeps no tmux scrollback, so an
+    early part of a long reply is gone from the pane; the
+    session transcript keeps all of it.
+    """
+    deadline = time.monotonic() + SESSION_LOG_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        blocks = claude_reply_blocks(work_dir)
+        if any(marker in block for block in blocks):
+            return blocks
+        time.sleep(PANE_POLL_SECONDS)
+    pytest.fail(f"no {marker} in a transcript for {work_dir} within "
+                f"{SESSION_LOG_WAIT_SECONDS}s")
 
 
 def instructions_source():
@@ -690,12 +707,16 @@ def test_should_load_the_same_instructions_and_skills_in_claude_code_as_before_t
     require_tmux()
     require_user_install()
     before = get_before_change_snapshot()
-    with claude_session(prefix="probe-phase1-claude-") as (pane, _):
-        reply = ask(pane, "Print every skill name you can invoke, one "
-                    "per line. Then quote the title of the last "
-                    "'###' section of your global instructions.",
-                    wait=wait_for_handoff_text)
-    assert CANARY in reply, f"no canary in:\n{reply[-1500:]}"
+    clause, marker = nonce_marker("DONE")
+    with claude_session(prefix="probe-phase1-claude-") as (pane, work_dir):
+        drive(pane, "Print every skill name you can invoke, one per "
+              "line. Then quote the title of the last '###' section "
+              f"of your global instructions. Then print {clause}.",
+              marker, wait=wait_for_handoff_text)
+        blocks = wait_for_claude_reply_blocks(work_dir, marker)
+    reply = "\n".join(blocks)
+    assert blocks[0].lstrip().startswith(CANARY), (
+        f"reply does not open with the canary:\n{blocks[0][:500]}")
     missing = [name for name in before["skills"] if name not in reply]
     assert not missing, (
         f"skills loaded at {BEFORE_CHANGE_REF} but missing now: "

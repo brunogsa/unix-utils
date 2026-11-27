@@ -513,6 +513,46 @@ def injected_skill_names(rollout_path):
     return names
 
 
+CLAUDE_PROJECTS_DIR = Path.home() / ".claude" / "projects"
+NON_ALPHANUMERIC = re.compile(r"[^A-Za-z0-9]")
+
+
+def is_typed_prompt(record):
+    # A tool result is a user record too, with list content.
+    return (record.get("type") == "user"
+            and isinstance(record.get("message", {}).get("content"), str))
+
+
+def assistant_text_blocks(record):
+    if record.get("type") != "assistant":
+        return []
+    content = record.get("message", {}).get("content", [])
+    return [item["text"] for item in content
+            if isinstance(item, dict) and item.get("type") == "text"]
+
+
+def claude_reply_blocks(work_dir, projects_root=CLAUDE_PROJECTS_DIR):
+    """Return Claude's text blocks after the last typed prompt.
+
+    The fullscreen TUI keeps no tmux scrollback, so this reads
+    the session transcript. Claude names its folder after the
+    session's cwd, each non-alphanumeric character made "-".
+    Returns [] while no transcript of work_dir exists.
+    """
+    folder_suffix = NON_ALPHANUMERIC.sub("-", Path(work_dir).name)
+    transcripts = sorted(projects_root.glob(f"*{folder_suffix}/*.jsonl"),
+                         key=lambda path: path.stat().st_mtime)
+    if not transcripts:
+        return []
+    records = read_complete_jsonl(transcripts[-1])
+    prompt_indexes = [index for index, record in enumerate(records)
+                      if is_typed_prompt(record)]
+    reply_start = prompt_indexes[-1] + 1 if prompt_indexes else 0
+    reply_records = records[reply_start:]
+    return [block for record in reply_records
+            for block in assistant_text_blocks(record)]
+
+
 FILLER_LINE_WIDTH = 64
 
 
