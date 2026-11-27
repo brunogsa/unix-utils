@@ -2180,6 +2180,20 @@ class TestCodexSessions(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out)["codex"]["total_tokens"], 0)
 
+    def test_leaves_out_codex_tokens_older_than_the_window(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            codex_root = os.path.join(tmp, "sessions")
+            self._write_rollout(codex_root, "2026/07/21", [
+                self._session_meta_line("2026-07-10T11:00:00Z"),
+                self._token_count_line("2026-07-10T12:00:00Z", last_total=500, running_total=500),
+                self._token_count_line("2026-07-21T15:00:00Z", last_total=130, running_total=630),
+            ])
+            code, out, _ = self._run_window(tmp, codex_root)
+        self.assertEqual(code, 0)
+        codex = json.loads(out)["codex"]
+        self.assertEqual(codex["total_tokens"], 130)
+        self.assertNotIn("2026-07-10", codex["by_day"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
