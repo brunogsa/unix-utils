@@ -283,6 +283,13 @@ def test_should_leave_one_writers_whole_file_never_a_mix_of_two_when_two_writes_
         assert shared.read_bytes() in expected.values()
 
 
+def test_should_print_a_description_for_the_script_when_asked_for_help():
+    result = _run("--help")
+
+    assert result.returncode == 0
+    assert "Write and match-check a risk-tier file." in result.stdout
+
+
 def _assert_nothing_written(result, directory, target):
     assert result.returncode == BAD_USAGE_EXIT
     assert result.stderr.strip() != ""

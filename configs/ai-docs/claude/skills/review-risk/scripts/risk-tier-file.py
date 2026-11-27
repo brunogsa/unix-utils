@@ -152,7 +152,9 @@ def _run_check(args):
 
 
 def _build_parser():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Write and match-check a risk-tier file."
+    )
     modes = parser.add_subparsers(dest="mode", required=True)
 
     write = modes.add_parser("write")
