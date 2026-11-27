@@ -172,7 +172,7 @@ def test_lets_through_a_file_whose_name_only_contains_a_protected_name(guard_cop
         "cat .npmrc",
         "cat ./.npmrc",
         "cat .git-credentials",
-        "cat .npmrc && cd ~",
+        "grep registry .npmrc",
     ],
 )
 def test_lets_a_repo_file_named_like_a_secret_through_when_the_shell_sits_in_a_repo(guard_copy, command):
@@ -207,6 +207,22 @@ def test_denies_a_relative_secret_name_when_the_shell_sits_in_the_home_folder(gu
         "cd ~ 2>/dev/null; cat .git-credentials",
         "cd ../.. && cat .npmrc",
         "popd; cat ./.npmrc",
+        "builtin cd ~; cat .npmrc",
+        "command cd ~ && cat .npmrc",
+        "env -C ~ cat .npmrc",
+        "env --chdir=~ cat .npmrc",
+        "bash -c 'cd ~; cat .npmrc'",
+        "{ cd ~; cat .npmrc; }",
+        "cat .npmrc && cd ~",
+        "echo hi; cat .npmrc",
+        "(cat .npmrc)",
+        "\\cd ~; cat .npmrc",
+        '"cd" ~; cat .npmrc',
+        "$(cd ~; cat .npmrc)",
+        "if true; then cd ~; fi; cat .npmrc",
+        '"env" -C ~ cat .npmrc',
+        "e'n'v --chdir=~ cat .npmrc",
+        "! cat .npmrc",
     ],
 )
 def test_denies_a_secret_that_resolves_under_home_even_when_the_shell_starts_in_a_repo(guard_copy, command):

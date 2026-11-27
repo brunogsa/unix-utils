@@ -25,11 +25,11 @@
 #
 # A bare name such as .npmrc counts only where it resolves
 # under home: the payload's cwd (Claude Code and Codex both
-# send it) is home or absent, or a cd, pushd or popd
-# precedes it.
+# send it) is home or absent.
 #
-# Any directory change counts, wherever it leads, so the
-# guard fails closed.
+# Only a plain single command keeps its cwd. A separator,
+# newline, subshell, redirect, substitution, or a cd, pushd,
+# popd or env -C token anywhere makes it count as home.
 #
 # The hard boundary is the Read(...) deny list in
 # settings.json, which Claude Code enforces itself.
@@ -128,22 +128,41 @@ def names_path(command, path):
     return re.search(pattern, command) is not None
 
 
-# A directory change at a command position: the start of the
-# command or after a separator or newline. Any target counts,
-# since where cd ../.. or pushd lands is not worked out here.
-DIRECTORY_CHANGE = re.compile(r"(?:^|[;&|(\n])\s*(?:cd|pushd|popd)(?![\w./-])")
+# A directory change anywhere in the text: a cd, pushd or popd
+# token, or env -C / env --chdir. Where it leads is not worked
+# out, and a quoted or nested one (bash -c 'cd ~') counts too.
+DIRECTORY_CHANGE = re.compile(
+    r"(?<![\w./-])(?:cd|pushd|popd)(?![\w./-])"
+    r"|(?<![\w./-])env\s(?:\S+\s)*?(?:-C|--chdir)(?![\w-])"
+)
+SHELL_PUNCTUATION = set(";&|()<>`{}!")
+
+
+def is_plain_single_command(command):
+    """True for one simple command with no directory change,
+    separator, newline, subshell or redirect, so a relative name
+    in it resolves against the payload's cwd. Anything shlex
+    cannot split counts as not plain."""
+    words = shell_words(command)
+    has_shell_syntax = any(set(word) <= SHELL_PUNCTUATION for word in words)
+    has_substitution = any(mark in command for mark in ("$(", "`", "\n"))
+    return (
+        bool(words)
+        and not has_shell_syntax
+        and not has_substitution
+        and not DIRECTORY_CHANGE.search(without_quoting(command))
+    )
 
 
 def part_run_from_home(command, cwd):
     """The part of the command whose relative names may resolve
     under home: all of it when the payload's cwd is home or
-    absent (an unknown folder counts as home, so the guard
-    fails closed), the part after the first directory change
-    otherwise, None when the shell never leaves its folder."""
+    absent or the command is not a plain single command (the
+    guard fails closed), None when a plain command runs from a
+    folder outside home."""
     if cwd is None or os.path.normpath(cwd) == home_dir():
         return command
-    directory_change = DIRECTORY_CHANGE.search(command)
-    return command[directory_change.end():] if directory_change else None
+    return None if is_plain_single_command(command) else command
 
 
 def first_protected_path_in(command, cwd=None):
