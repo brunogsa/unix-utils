@@ -11,7 +11,18 @@ Append `## Unreviewed commits` with that list to the verdict, rewriting it throu
 
 ## Refresh the PR description
 
-Refresh the PR description only when all three hold: the developer started this run with their own `/quality-gate` command, never through a skill caller such as `/pr-review`; an open PR exists for the branch (`gh pr view --json number,body`); and the developer confirms the write when asked.
+Refresh the PR description only when all three hold: the developer started this run with their own `/quality-gate` command, never through a skill caller such as `/pr-review` or `/implement`'s batch-end tail; an open PR exists for the branch (`gh pr view --json number,body`); and the developer confirmed.
+- With `--auto` in the developer's own `/quality-gate` command, that flag is the confirmation: push the branch's fix commits and write the refreshed description without asking, and §7 lists both.
+  - Why: `--auto` never prompts, so asking left the refresh with no outcome and the PR stale; the developer typing `--auto` is the consent the prompt would have collected.
+
+- Without `--auto`, ask the developer once to confirm the push and the write together, and do neither on a decline.
+  - Why: the description lists commits as unreviewed on the PR, so writing it without pushing them describes a head the PR does not have.
+
+- A skill caller's `--auto` never counts as the confirmation, since the developer did not type it on this command: the refresh stays pending.
+  - Why: `/implement` passes `--auto` from an interview answer about auto-fixing, which never asked the developer to publish to the PR.
+
+- The push is this step's own, not `address-verdicts`': `address-verdicts` keeps its rule of never pushing outside stack mode, and §6 still calls it that way.
+
 - The refresh rewrites `## Unreviewed commits`: its first line `Reviewed commit: <REVIEWED>`, then the list. Every other section stays as it is, except the evidence rewrite below.
 
 - Write it after the verdict file, never before, and take the REST command and read-back from the `gh-cli-usage` skill.
@@ -30,6 +41,6 @@ Refresh the PR description only when all three hold: the developer started this 
 
   - Why: an older run that finishes last would otherwise move the stamp back onto a commit the newer run already reviewed past.
 
-- A skill caller's run, an absent PR or a declined confirmation writes no description, exits as it would anyway, and the verdict lists the pending refresh.
+- A skill caller's run, an absent PR or a declined confirmation pushes nothing, writes no description, exits as it would anyway, and the verdict lists the pending refresh.
 
 - A push by hand runs none of this, so the description's stamp keeps the old SHA and the PR head differing from it shows the stale state.

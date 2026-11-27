@@ -42,6 +42,11 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
 
 - Findings the fix judge ruled INVALID, each with its why.
 
+- The §6.2 description refresh outcome, one of:
+  - `pushed <old SHA>..<new SHA> to <branch>; description written (Reviewed commit: <REVIEWED>, <n> unreviewed commits)`, on the developer's own `--auto` or a confirmed prompt.
+  - `description refresh: pending (<reason>)`, for a skill caller's run, a declined prompt, an absent PR, or a later stamp already on the description.
+  - The push and the write publish to the PR with no prompt under `--auto`, so this line is the developer's only record of what reached the PR.
+
 - The statement that unannotated findings are untouched; tagging them `[AI!]` works them via a later `/address-verdicts` run.
 
 ## Scout leg

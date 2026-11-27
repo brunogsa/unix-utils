@@ -199,7 +199,7 @@ Once re-enabled, follow [`references/fix-review.md`](references/fix-review.md) f
 
 ### 6.2. List the fix commits as unreviewed and refresh the description
 
-Runs after §6, or after §4.2 when §6 had nothing to apply, and only with a recorded `<REVIEWED>`. Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md).
+Runs after §6, or after §4.2 when §6 had nothing to apply, and only with a recorded `<REVIEWED>`. The developer's own `--auto` is the confirmation for pushing the fix commits and writing the description, so neither prompts. Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md).
 
 ## 7. Close with a report
 
