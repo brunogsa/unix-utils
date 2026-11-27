@@ -13,7 +13,8 @@
 #     One calendar day.
 #
 #   claude-usage-report.py [--days N] [--top N]
-#     Ad-hoc rolling window (never snapshots).
+#     Ad-hoc rolling window (never snapshots), with Codex
+#     token totals read from ~/.codex/sessions.
 #
 #   claude-usage-report.py --json
 #     Machine-readable aggregates.
