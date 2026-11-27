@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import uuid
 from pathlib import Path
 
@@ -218,10 +219,10 @@ SESSION_EFFORT = "high"
 
 def configured_advisor_model():
     """Read the advisor model from its one source file."""
-    for line in ADVISOR_SOURCE.read_text().splitlines():
-        if line.startswith("model ="):
-            return line.split("=", 1)[1].strip().strip('"')
-    pytest.skip(f"no `model =` line in {ADVISOR_SOURCE}")
+    model = tomllib.loads(ADVISOR_SOURCE.read_text()).get("model")
+    if model is None:
+        pytest.skip(f"no `model =` line in {ADVISOR_SOURCE}")
+    return model
 
 
 def test_should_answer_an_advisor_consult_on_the_configured_model():
