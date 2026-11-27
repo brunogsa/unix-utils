@@ -35,6 +35,15 @@ class NestedVendorError(Exception):
     pass
 
 
+def has_codex_marker(environ=os.environ):
+    return any(marker in environ for marker in CODEX_MARKERS)
+
+
+def is_nested_session(environ=os.environ):
+    """True when a Codex marker and Claude's are both set."""
+    return has_codex_marker(environ) and CLAUDE_MARKER in environ
+
+
 def nested_vendor_file(session_id):
     nested_dir = Path(os.environ.get(NESTED_DIR_VARIABLE, DEFAULT_NESTED_DIR))
     return nested_dir / session_id / "vendor.json"
@@ -60,8 +69,7 @@ def main():
     parser.add_argument("--session-id")
     args = parser.parse_args()
 
-    has_codex_marker = any(marker in os.environ for marker in CODEX_MARKERS)
-    if has_codex_marker and CLAUDE_MARKER in os.environ:
+    if is_nested_session():
         session_id = args.session_id or os.environ.get(SESSION_ID_VARIABLE)
         if not session_id:
             print(
@@ -75,7 +83,7 @@ def main():
         except NestedVendorError as error:
             print(error, file=sys.stderr)
             return 1
-    elif has_codex_marker:
+    elif has_codex_marker():
         print("codex")
     else:
         print("claude")

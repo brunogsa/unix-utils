@@ -67,9 +67,7 @@ def main():
     if payload is None:
         return 0
     vendor_script = load_vendor_script()
-    markers = vendor_script.CODEX_MARKERS
-    has_codex_marker = any(marker in os.environ for marker in markers)
-    if not (has_codex_marker and vendor_script.CLAUDE_MARKER in os.environ):
+    if not vendor_script.is_nested_session(os.environ):
         return 0
     session_id = os.environ.get(vendor_script.SESSION_ID_VARIABLE) or payload.get(
         "session_id"
