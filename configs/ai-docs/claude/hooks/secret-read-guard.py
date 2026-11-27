@@ -27,6 +27,7 @@ from pathlib import Path
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "settings.json"
 READ_RULE = re.compile(r"^Read\((~/[^*)]+?)(?:/\*\*?)?\)$")
 HOME_FORMS = (r"${HOME}", "$HOME")
+SHELL_QUOTES = ("'", '"')
 
 
 def protected_paths():
@@ -35,6 +36,14 @@ def protected_paths():
     rules = settings.get("permissions", {}).get("deny", [])
     matches = (READ_RULE.match(rule) for rule in rules)
     return [match.group(1) for match in matches if match]
+
+
+def without_quotes(command):
+    # The shell joins quoted pieces into one word, so
+    # ~/'.ssh'/id_rsa and "$HOME"/.ssh name ~/.ssh too.
+    for quote in SHELL_QUOTES:
+        command = command.replace(quote, "")
+    return command
 
 
 def with_home_as_tilde(command):
@@ -54,9 +63,13 @@ def names_path(command, path):
 
 
 def first_protected_path_in(command):
-    normalized = with_home_as_tilde(command)
+    normalized = with_home_as_tilde(without_quotes(command))
     for path in protected_paths():
-        if names_path(normalized, path):
+        # The tail alone (.ssh for ~/.ssh) catches a relative
+        # read after cd ~; the left bound still skips a tail
+        # inside a longer path such as ~/projects/.ssh.
+        home_relative = path.removeprefix("~/")
+        if names_path(normalized, path) or names_path(normalized, home_relative):
             return path
     return None
 

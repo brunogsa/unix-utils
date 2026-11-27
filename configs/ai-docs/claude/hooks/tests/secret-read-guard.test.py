@@ -30,6 +30,7 @@ DENY_LIST = [
     "Read(~/.ssh/**)",
     "Read(~/.git-credentials)",
     "Read(~/.config/gh/**)",
+    "Read(~/.npmrc)",
     "Bash(rm -rf *)",
 ]
 
@@ -98,6 +99,35 @@ def test_denies_a_command_that_names_a_protected_path(guard_copy, command):
     decision = decision_of(result)
     assert decision["permissionDecision"] == "deny"
     assert decision["hookEventName"] == "PreToolUse"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd ~ && cat .ssh/id_rsa",
+        "cd ~; cat .git-credentials",
+        "cat ~/'.ssh'/id_rsa",
+        'cat "$HOME"/.ssh/id_rsa',
+        'eval "cat ~/.s""sh/id_rsa"',
+    ],
+)
+def test_denies_a_protected_path_named_without_its_home_prefix_or_split_by_quotes(guard_copy, command):
+    script, _ = guard_copy
+
+    decision = decision_of(run_guard(script, bash_call(command)))
+
+    assert decision is not None
+    assert decision["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize("command", ["cat my.npmrc.bak", "ls foo.sshd", "cat .sshd_config"])
+def test_lets_through_a_file_whose_name_only_contains_a_protected_name(guard_copy, command):
+    script, _ = guard_copy
+
+    result = run_guard(script, bash_call(command))
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == ""
 
 
 def test_names_the_protected_path_in_the_deny_reason(guard_copy):
