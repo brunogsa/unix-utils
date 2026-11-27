@@ -161,6 +161,13 @@ def test_should_ask_for_a_re_rating_naming_why_when_the_file_is_unreadable(tmp_p
     _assert_re_rate(result, "unreadable")
 
 
+def test_should_ask_for_a_re_rating_naming_why_when_the_file_is_not_utf8(tmp_path):
+    risk_file = tmp_path / "risk-tier.md"
+    risk_file.write_bytes(b"tier: M\xe9dio\n")
+
+    _assert_re_rate(_check(risk_file), "unreadable")
+
+
 def _hand_written(tmp_path, lines):
     risk_file = tmp_path / "risk-tier.md"
     risk_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
