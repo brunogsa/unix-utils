@@ -63,13 +63,19 @@ def run_guard(script, payload=None, raw=None):
     )
 
 
-def bash_call(command):
-    return {
+REPO_DIR = f"{FAKE_HOME}/projects/webapp"
+
+
+def bash_call(command, cwd=None):
+    payload = {
         "hook_event_name": "PreToolUse",
         "turn_id": "t1",
         "tool_name": "Bash",
         "tool_input": {"command": command},
     }
+    if cwd is not None:
+        payload["cwd"] = cwd
+    return payload
 
 
 def decision_of(result):
@@ -158,6 +164,52 @@ def test_lets_through_a_file_whose_name_only_contains_a_protected_name(guard_cop
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == ""
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat .npmrc",
+        "cat ./.npmrc",
+        "cat .git-credentials",
+        "cat .npmrc && cd ~",
+    ],
+)
+def test_lets_a_repo_file_named_like_a_secret_through_when_the_shell_sits_in_a_repo(guard_copy, command):
+    script, _ = guard_copy
+
+    result = run_guard(script, bash_call(command, cwd=REPO_DIR))
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == ""
+
+
+@pytest.mark.parametrize("command", ["cat .npmrc", "cat ./.npmrc", "cat .git-credentials"])
+def test_denies_a_relative_secret_name_when_the_shell_sits_in_the_home_folder(guard_copy, command):
+    script, _ = guard_copy
+
+    decision = decision_of(run_guard(script, bash_call(command, cwd=FAKE_HOME)))
+
+    assert decision is not None
+    assert decision["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd ~ && cat .npmrc",
+        "cd $HOME; cat .git-credentials",
+        f"cd {FAKE_HOME} && cat ./.npmrc",
+        "cat ~/.npmrc",
+    ],
+)
+def test_denies_a_secret_that_resolves_under_home_even_when_the_shell_starts_in_a_repo(guard_copy, command):
+    script, _ = guard_copy
+
+    decision = decision_of(run_guard(script, bash_call(command, cwd=REPO_DIR)))
+
+    assert decision is not None
+    assert decision["permissionDecision"] == "deny"
 
 
 def test_names_the_protected_path_in_the_deny_reason(guard_copy):

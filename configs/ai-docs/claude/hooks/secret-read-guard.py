@@ -23,6 +23,13 @@
 # - A cd through a glob, then a bare filename:
 #   cd ~/.ss* && cat id_rsa reaches ~/.ssh.
 #
+# A bare name such as .npmrc counts only where it resolves
+# under home: the payload's cwd (Claude Code and Codex both
+# send it) is home or absent, or a cd to home precedes it.
+#
+# A cd to any other folder is not tracked, so a cwd outside
+# home plus cd ../.. into home passes.
+#
 # The hard boundary is the Read(...) deny list in
 # settings.json, which Claude Code enforces itself.
 
@@ -91,20 +98,21 @@ def normalized_word(word):
     return os.path.normpath(word)
 
 
-def home_relative_part(word):
+def home_relative_part(word, shell_is_in_home):
     """The word's part below a home folder: below $HOME or any
     /Users/<name> or /home/<name> for an absolute word, the
-    whole word for a relative one, None for other paths."""
+    whole word for a relative one while the shell sits in the
+    home folder, None for other paths."""
     if word.startswith(home_dir() + "/"):
         return word[len(home_dir()) + 1:]
     if not os.path.isabs(word):
-        return word
+        return word if shell_is_in_home else None
     account_home = ANY_ACCOUNT_HOME.match(word)
     return word[account_home.end():] if account_home else None
 
 
-def word_names_path(word, home_relative):
-    below_home = home_relative_part(word)
+def word_names_path(word, home_relative, shell_is_in_home):
+    below_home = home_relative_part(word, shell_is_in_home)
     if below_home is None:
         return False
     return below_home == home_relative or below_home.startswith(home_relative + "/")
@@ -119,16 +127,46 @@ def names_path(command, path):
     return re.search(pattern, command) is not None
 
 
-def first_protected_path_in(command):
+def cd_home_pattern():
+    """A cd that lands in home: a bare cd, cd ~, cd $HOME (read
+    as ~ by then) or cd /Users/<me>, which has no trailing slash
+    for with_home_as_tilde to rewrite."""
+    home = re.escape(home_dir())
+    target = rf"\s+[\"']?(?:~|{home})/?[\"']?"
+    return re.compile(rf"(?<![\w./~-])cd(?:{target})?\s*(?=[;&|)]|$)")
+
+
+def part_run_from_home(command, cwd):
+    """The part of the command whose relative names resolve
+    under home: all of it when the payload's cwd is home or
+    absent (an unknown folder counts as home, so the guard
+    fails closed), the part after the first cd to home
+    otherwise, None when the shell stays outside home."""
+    if cwd is None or os.path.normpath(cwd) == home_dir():
+        return command
+    with_tilde = with_home_as_tilde(command)
+    cd_home = cd_home_pattern().search(with_tilde)
+    return with_tilde[cd_home.end():] if cd_home else None
+
+
+def first_protected_path_in(command, cwd=None):
     normalized = with_home_as_tilde(without_quoting(command))
     words = [normalized_word(word) for word in shell_words(command)]
+    home_part = part_run_from_home(command, cwd)
+    home_normalized = ""
+    home_words = []
+    if home_part is not None:
+        home_normalized = with_home_as_tilde(without_quoting(home_part))
+        home_words = [normalized_word(word) for word in shell_words(home_part)]
     for path in protected_paths():
         # The tail alone (.ssh for ~/.ssh) catches a relative
         # read after cd ~; the left bound still skips a tail
         # inside a longer path such as ~/projects/.ssh.
         home_relative = path.removeprefix("~/")
-        is_in_text = names_path(normalized, path) or names_path(normalized, home_relative)
-        if is_in_text or any(word_names_path(word, home_relative) for word in words):
+        is_in_text = names_path(normalized, path) or names_path(home_normalized, home_relative)
+        is_in_words = any(word_names_path(word, home_relative, False) for word in words)
+        is_relative_from_home = any(word_names_path(word, home_relative, True) for word in home_words)
+        if is_in_text or is_in_words or is_relative_from_home:
             return path
     return None
 
@@ -139,7 +177,8 @@ def main():
         if payload.get("tool_name") != "Bash":
             return
         command = payload["tool_input"]["command"]
-        path = first_protected_path_in(command)
+        cwd = payload.get("cwd")
+        path = first_protected_path_in(command, cwd if isinstance(cwd, str) else None)
     except Exception:
         # fail open: a bug here must not block every command
         return
