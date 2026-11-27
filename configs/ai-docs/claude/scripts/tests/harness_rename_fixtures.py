@@ -94,13 +94,16 @@ def make_fake_ps(tmp_path, listing):
     return fake
 
 
-def run_rename(repo, tmp_path, install_text=STUB_INSTALL, process_list=QUIET_PROCESS_LIST):
+def run_rename(repo, tmp_path, install_text=STUB_INSTALL,
+               process_list=QUIET_PROCESS_LIST, ps_cmd=None):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
+    if ps_cmd is None:
+        ps_cmd = str(make_fake_ps(tmp_path, process_list))
     result = subprocess.run(
         [sys.executable, str(repo / SCRIPT_RELATIVE),
          "--install-cmd", str(make_stub(tmp_path, install_text)),
-         "--ps-cmd", str(make_fake_ps(tmp_path, process_list))],
+         "--ps-cmd", ps_cmd],
         cwd=repo, capture_output=True, text=True,
         env={**os.environ, **GIT_ENV, "HOME": str(home)},
     )

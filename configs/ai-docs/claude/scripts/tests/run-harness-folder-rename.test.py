@@ -15,7 +15,6 @@ Usage:
 """
 
 import json
-import os
 import re
 import subprocess
 import sys
@@ -24,9 +23,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from harness_rename_fixtures import (
-    FAILING_INSTALL, GIT_ENV, NEW_FOLDER, OLD_FOLDER,
-    QUIET_PROCESS_LIST, SCRIPT_RELATIVE, SCRIPT_SOURCE,
-    SETTINGS_BASE, make_repo, make_stub, run_git, run_rename,
+    FAILING_INSTALL, NEW_FOLDER, OLD_FOLDER,
+    QUIET_PROCESS_LIST, SCRIPT_SOURCE,
+    SETTINGS_BASE, make_repo, run_git, run_rename,
     write_file,
 )
 
@@ -164,18 +163,6 @@ class TestRenameIgnoresClaudeProcessesThatAreNotSessions:
         assert not (repo / NEW_FOLDER).exists()
 
 
-def _run_with_ps_cmd(repo, tmp_path, ps_cmd):
-    home = tmp_path / "home"
-    home.mkdir(exist_ok=True)
-    return subprocess.run(
-        [sys.executable, str(repo / SCRIPT_RELATIVE),
-         "--install-cmd", str(make_stub(tmp_path)),
-         "--ps-cmd", ps_cmd],
-        cwd=repo, capture_output=True, text=True,
-        env={**os.environ, **GIT_ENV, "HOME": str(home)},
-    )
-
-
 class TestRenameStopsWhenProcessListingFails:
     def test_should_stop_when_the_process_listing_command_exits_non_zero(self, tmp_path):
         repo = make_repo(tmp_path)
@@ -183,7 +170,7 @@ class TestRenameStopsWhenProcessListingFails:
         failing.write_text("#!/bin/sh\nexit 3\n", encoding="utf-8")
         failing.chmod(0o755)
 
-        result = _run_with_ps_cmd(repo, tmp_path, str(failing))
+        result, _ = run_rename(repo, tmp_path, ps_cmd=str(failing))
 
         assert result.returncode == 1
         assert str(failing) in result.stderr
@@ -194,7 +181,7 @@ class TestRenameStopsWhenProcessListingFails:
         repo = make_repo(tmp_path)
         missing = str(tmp_path / "no-such-ps")
 
-        result = _run_with_ps_cmd(repo, tmp_path, missing)
+        result, _ = run_rename(repo, tmp_path, ps_cmd=missing)
 
         assert result.returncode == 1
         assert missing in result.stderr
