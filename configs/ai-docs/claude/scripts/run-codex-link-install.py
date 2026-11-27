@@ -157,7 +157,7 @@ def main() -> int:
     write_rendered_config(repo=args.repo, home=args.home)
 
     links = [(args.home / link, args.repo / source) for link, source in USER_LINKS]
-    sources =links + [(None, args.repo / source) for _, source in SYSTEM_LINKS]
+    sources = links + [(None, args.repo / source) for _, source in SYSTEM_LINKS]
     for _, target in sources:
         if not target.exists():
             print(f"missing link source: {target}", file=sys.stderr)
