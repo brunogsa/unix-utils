@@ -11,7 +11,6 @@
 # exit: 0 allow (malformed input included), 2 block
 
 import importlib.util
-import io
 import json
 import os
 import re
@@ -705,7 +704,7 @@ def main():
     except ValueError:
         return 0
     adapter = load_lib_module("hook_vendor_adapter")
-    vendor = adapter.read_hook_call(io.StringIO(raw)).vendor if isinstance(payload, dict) else adapter.VENDOR_CLAUDE
+    vendor = adapter.vendor_of(payload) if isinstance(payload, dict) else adapter.VENDOR_CLAUDE
     tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if isinstance(command, str) and command:
