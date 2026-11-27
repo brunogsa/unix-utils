@@ -8,12 +8,17 @@ never trips the guard itself.
 """
 
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from crashing_adapter import (
+    CRASH_MESSAGE,
+    run_hook_with_crashing_adapter,
+)
 
 HOOK = Path(__file__).resolve().parent.parent / "dash-guard.py"
 EM = "\u2014"
@@ -32,33 +37,6 @@ def run_hook(payload=None, raw=None):
         timeout=30,
     )
     return result
-
-
-CRASH_MESSAGE = "simulated crash reading the call"
-
-
-def run_hook_with_crashing_adapter(payload, workdir):
-    """Run a copy of the hook whose adapter raises a
-    RuntimeError when asked for the call's edits, so the
-    crash needs no real bug."""
-    hooks = Path(workdir) / "hooks"
-    (hooks / "lib").mkdir(parents=True)
-    shutil.copy(HOOK, hooks / HOOK.name)
-    shutil.copy(HOOK.parent / "lib" / "codex_apply_patch.py", hooks / "lib")
-    adapter = HOOK.parent / "lib" / "hook_vendor_adapter.py"
-    crashing = adapter.read_text(encoding="utf-8") + (
-        "\n\ndef _crash(self):\n"
-        f"    raise RuntimeError({CRASH_MESSAGE!r})\n"
-        "\n\nHookCall.edit_calls = _crash\n"
-    )
-    (hooks / "lib" / adapter.name).write_text(crashing, encoding="utf-8")
-    return subprocess.run(
-        [sys.executable, str(hooks / HOOK.name)],
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
 
 
 def decision(result):
@@ -357,8 +335,9 @@ class CodexApplyPatchTestCase(DashGuardTestCase):
 class CrashFailClosedTestCase(DashGuardTestCase):
     def test_should_deny_a_codex_apply_patch_when_reading_it_crashes_naming_the_error(self):
         result = run_hook_with_crashing_adapter(
-            codex_patch_call(f"*** Update File: {self.tmp / 'a.md'}\n@@\n-old\n+new"),
-            self.tmp,
+            hook=HOOK,
+            payload=codex_patch_call(f"*** Update File: {self.tmp / 'a.md'}\n@@\n-old\n+new"),
+            workdir=self.tmp,
         )
         out = decision(result)
         assert out is not None, "expected a deny decision"
@@ -367,9 +346,10 @@ class CrashFailClosedTestCase(DashGuardTestCase):
 
     def test_should_let_a_claude_edit_through_when_reading_it_crashes(self):
         result = run_hook_with_crashing_adapter(
-            {"tool_name": "Edit", "tool_input": {"file_path": str(self.tmp / "a.md"),
-                                                 "old_string": "old", "new_string": "new"}},
-            self.tmp,
+            hook=HOOK,
+            payload={"tool_name": "Edit", "tool_input": {"file_path": str(self.tmp / "a.md"),
+                                                         "old_string": "old", "new_string": "new"}},
+            workdir=self.tmp,
         )
         self.assertIsNone(decision(result))
 
