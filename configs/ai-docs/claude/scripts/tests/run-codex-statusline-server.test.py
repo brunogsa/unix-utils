@@ -466,6 +466,36 @@ def test_should_show_duration_subagent_cost_spend_limit_and_extra_usage_used_as_
         assert widgets[label] == "n/a", label
 
 
+def send_lines(lines):
+    completed = subprocess.run(
+        [sys.executable, str(SCRIPT)],
+        input="".join(json.dumps(line) + "\n" for line in lines),
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    return [json.loads(out) for out in completed.stdout.splitlines()]
+
+
+def test_should_write_no_reply_to_a_request_that_carries_no_id():
+    notification = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+    probe = {"jsonrpc": "2.0", "id": 9, "method": "tools/list", "params": {}}
+
+    replies = send_lines([notification, probe])
+
+    assert [reply["id"] for reply in replies] == [9]
+
+
+def test_should_answer_an_unknown_method_with_method_not_found():
+    request = {"jsonrpc": "2.0", "id": 4, "method": "prompts/list", "params": {}}
+
+    (reply,) = send_lines([request])
+
+    assert reply["id"] == 4
+    assert reply["error"]["code"] == -32601
+    assert "result" not in reply
+
+
 def test_should_list_the_statusline_entrypoint_under_meta_openai_ui_entrypoints_in_its_tools_list_reply():
     reply = send_request("tools/list", {})
 
