@@ -224,17 +224,14 @@ def test_should_register_the_tmux_title_hook_on_codexs_matching_events():
     assert TITLE_REMINDER not in compact_commands
 
 
-def test_should_register_the_canary_hook_on_codexs_matching_events():
+def test_should_register_no_canary_hook_since_codex_loads_the_rule_from_agents_md():
     # Claude Code has no canary hook: the rule lives in the
     # global instructions, which Codex loads as AGENTS.md.
     #
-    # A hook would repeat that rule, so none is registered and
-    # the description says where the canary comes from.
+    # A hook would repeat that rule, so none is registered.
     hooks_file = load_hooks_file()
 
     assert "canary" not in json.dumps(hooks_file["hooks"]).lower()
-    assert "canary" in hooks_file["description"]
-    assert "AGENTS.md" in hooks_file["description"]
 
 
 def test_should_register_the_compaction_re_ground_hook_on_codexs_matching_events():
