@@ -69,8 +69,10 @@ def codex_model(claude_model, source):
 
 
 def toml_string(value):
-    # A JSON string is a TOML basic string, except raw DEL.
-    return json.dumps(value).replace("\x7f", "\\u007f")
+    # A JSON string is a TOML basic string, with two exceptions:
+    # raw DEL, and a character above U+FFFF, which JSON escapes
+    # as a surrogate pair that TOML rejects.
+    return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
 
 
 # A Codex agent TOML takes no per-agent tool allow or deny list,

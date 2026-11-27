@@ -83,6 +83,19 @@ def test_renders_each_agent_with_its_name_description_and_instructions(tmp_path)
     assert notes["developer_instructions"] == "Write notes.\n"
 
 
+def test_renders_a_character_above_the_basic_plane_as_one_readable_character(tmp_path):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    write_agent(agents, "marker-user", "Flags \U0001F534 findings", "Mark \U0001F534 items.\n")
+
+    result = run_script("--agents-dir", str(agents), "--out-dir", str(out))
+
+    assert result.returncode == 0, result.stderr
+    rendered = tomllib.loads((out / "marker-user.toml").read_text(encoding="utf-8"))
+    assert rendered["description"] == "Flags \U0001F534 findings"
+    assert rendered["developer_instructions"] == "Mark \U0001F534 items.\n"
+
+
 def test_renders_every_real_harness_agent(tmp_path):
     out = tmp_path / "out"
     sources = sorted(REAL_AGENTS.glob("*.md"))
