@@ -715,7 +715,7 @@ O PIC envia o endereço de entrega direto ao CRM via API Composite; se a chamada
 
   - Fazê-lo aqui seria descartado no PIC 2.0.
 
-- O fallback manual cobre o caso de a SF Composite API falhar, então nenhum endereço se perde silenciosamente.
+- O fallback manual cobre o caso de a API Composite falhar, então nenhum endereço se perde silenciosamente.
 
 ### 5.5. Diagramas TO-BE
 
