@@ -17,7 +17,9 @@
 # path this text match never sees. These forms pass:
 #
 # - A glob: cat ~/.ss?/id_rsa reaches ~/.ssh.
-# - A backslash escape: cat ~/.s\sh/id_rsa reaches ~/.ssh.
+# - A name built at run time by eval, a variable or a command
+#   substitution: eval "cat ~/.$(echo ssh)/id_rsa".
+#
 # - A cd through a glob, then a bare filename:
 #   cd ~/.ss* && cat id_rsa reaches ~/.ssh.
 #
@@ -27,6 +29,7 @@
 import json
 import os
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -38,7 +41,8 @@ from pathlib import Path
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "settings.json"
 READ_RULE = re.compile(r"^Read\((~/[^*)]+?)(?:/\*\*?)?\)$")
 HOME_FORMS = (r"${HOME}", "$HOME")
-SHELL_QUOTES = ("'", '"')
+SHELL_QUOTING = ("'", '"', "\\")
+ANY_ACCOUNT_HOME = re.compile(r"^/(?:Users|home)/[^/]+/")
 
 
 def protected_paths():
@@ -49,19 +53,61 @@ def protected_paths():
     return [match.group(1) for match in matches if match]
 
 
-def without_quotes(command):
-    # The shell joins quoted pieces into one word, so
-    # ~/'.ssh'/id_rsa and "$HOME"/.ssh name ~/.ssh too.
-    for quote in SHELL_QUOTES:
-        command = command.replace(quote, "")
+def without_quoting(command):
+    # The shell joins quoted and escaped pieces into one word,
+    # so ~/'.ssh'/id_rsa, "$HOME"/.ssh and ~/.s\sh name ~/.ssh.
+    for mark in SHELL_QUOTING:
+        command = command.replace(mark, "")
     return command
+
+
+def home_dir():
+    return (os.environ.get("HOME") or str(Path.home())).rstrip("/")
 
 
 def with_home_as_tilde(command):
     for form in HOME_FORMS:
         command = command.replace(form, "~")
-    home = os.environ.get("HOME") or str(Path.home())
-    return command.replace(home.rstrip("/") + "/", "~/")
+    return command.replace(home_dir() + "/", "~/")
+
+
+def shell_words(command):
+    """The command's words as the shell splits them, or [] for
+    a command shlex cannot parse, such as an unbalanced quote;
+    the text match over the raw command still runs then."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        return list(lexer)
+    except ValueError:
+        return []
+
+
+def normalized_word(word):
+    # ~/./.ssh and ~/projects/../.ssh both name ~/.ssh.
+    word = with_home_as_tilde(word)
+    if word == "~" or word.startswith("~/"):
+        word = home_dir() + word[1:]
+    return os.path.normpath(word)
+
+
+def home_relative_part(word):
+    """The word's part below a home folder: below $HOME or any
+    /Users/<name> or /home/<name> for an absolute word, the
+    whole word for a relative one, None for other paths."""
+    if word.startswith(home_dir() + "/"):
+        return word[len(home_dir()) + 1:]
+    if not os.path.isabs(word):
+        return word
+    account_home = ANY_ACCOUNT_HOME.match(word)
+    return word[account_home.end():] if account_home else None
+
+
+def word_names_path(word, home_relative):
+    below_home = home_relative_part(word)
+    if below_home is None:
+        return False
+    return below_home == home_relative or below_home.startswith(home_relative + "/")
 
 
 def names_path(command, path):
@@ -74,13 +120,15 @@ def names_path(command, path):
 
 
 def first_protected_path_in(command):
-    normalized = with_home_as_tilde(without_quotes(command))
+    normalized = with_home_as_tilde(without_quoting(command))
+    words = [normalized_word(word) for word in shell_words(command)]
     for path in protected_paths():
         # The tail alone (.ssh for ~/.ssh) catches a relative
         # read after cd ~; the left bound still skips a tail
         # inside a longer path such as ~/projects/.ssh.
         home_relative = path.removeprefix("~/")
-        if names_path(normalized, path) or names_path(normalized, home_relative):
+        is_in_text = names_path(normalized, path) or names_path(normalized, home_relative)
+        if is_in_text or any(word_names_path(word, home_relative) for word in words):
             return path
     return None
 

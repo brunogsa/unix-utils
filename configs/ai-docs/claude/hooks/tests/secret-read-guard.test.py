@@ -121,6 +121,35 @@ def test_denies_a_protected_path_named_without_its_home_prefix_or_split_by_quote
     assert decision["permissionDecision"] == "deny"
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat ./.ssh/id_rsa",
+        "cat /Users/another-user/.ssh/id_rsa",
+        "cat ~/\\.ssh/id_rsa",
+        "cat ~/.s\\sh/id_rsa",
+        "cat ~/./.ssh/id_rsa",
+        "cat ~/projects/../.ssh/id_rsa",
+    ],
+)
+def test_denies_a_protected_path_spelled_with_escapes_or_redundant_segments(guard_copy, command):
+    script, _ = guard_copy
+
+    decision = decision_of(run_guard(script, bash_call(command)))
+
+    assert decision is not None
+    assert decision["permissionDecision"] == "deny"
+
+
+def test_denies_a_protected_path_in_a_command_with_an_unbalanced_quote(guard_copy):
+    script, _ = guard_copy
+
+    decision = decision_of(run_guard(script, bash_call('cat ~/.s\\sh/id_rsa "unterminated')))
+
+    assert decision is not None
+    assert decision["permissionDecision"] == "deny"
+
+
 @pytest.mark.parametrize("command", ["cat my.npmrc.bak", "ls foo.sshd", "cat .sshd_config"])
 def test_lets_through_a_file_whose_name_only_contains_a_protected_name(guard_copy, command):
     script, _ = guard_copy
@@ -147,6 +176,8 @@ def test_names_the_protected_path_in_the_deny_reason(guard_copy):
         "cat ~/.ssh-notes.txt",
         "ls ~/.config/ghostty/config",
         "cat ~/projects/.ssh/notes",
+        "cat projects/.ssh/notes",
+        "ls /Users/another-user/projects/.ssh",
         "git status",
     ],
 )
