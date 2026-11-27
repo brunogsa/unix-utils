@@ -70,6 +70,8 @@ git -C <original-checkout-path> ls-files --others --ignored --exclude-standard -
   | while read -r dir; do ln -s "<original-checkout-path>/$dir" "<worktree-path>/$dir"; done
 ```
 
+The link is read-only by contract: an item whose task changes a dependency manifest or lockfile removes the link first and installs into its own folder, since an install through the link rewrites the main checkout's dependencies and every sibling's.
+
 Without it, a script that needs that dependency exits without a verdict in the worktree, so its tests fail there while passing in the main tree. A symlink rather than a copy or a fresh `npm install` keeps one install and costs nothing.
 
 Copy - never symlink - any `.env*` file. Those are worktree-local by design, never shared state.
