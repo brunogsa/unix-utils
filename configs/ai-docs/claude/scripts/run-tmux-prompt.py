@@ -13,6 +13,7 @@
 #         (on timeout: the last pane text read)
 #
 # exit: 0 when the marker appeared, 1 on timeout, 2 on bad input
+#       or when tmux rejects the target
 
 import argparse
 import subprocess
@@ -23,6 +24,7 @@ DEFAULT_TIMEOUT_SECONDS = 120.0
 DEFAULT_POLL_INTERVAL_SECONDS = 1.0
 ENTER_DELAY_SECONDS = 1
 TIMEOUT_EXIT_CODE = 1
+BAD_INPUT_EXIT_CODE = 2
 
 
 def send_prompt(target, prompt):
@@ -81,10 +83,15 @@ def parse_args(argv):
 
 def main(argv):
     args = parse_args(argv)
-    send_prompt(args.target, args.prompt)
-    found, pane_text = wait_for_marker(
-        args.target, args.marker, args.timeout, args.poll_interval,
-        echoed_count=args.prompt.count(args.marker))
+    try:
+        send_prompt(args.target, args.prompt)
+        found, pane_text = wait_for_marker(
+            args.target, args.marker, args.timeout, args.poll_interval,
+            echoed_count=args.prompt.count(args.marker))
+    except subprocess.CalledProcessError as error:
+        print(f"tmux failed for target {args.target!r}: {error}",
+              file=sys.stderr)
+        return BAD_INPUT_EXIT_CODE
     sys.stdout.write(pane_text)
     if not found:
         print(f"marker {args.marker!r} not seen within {args.timeout} s",

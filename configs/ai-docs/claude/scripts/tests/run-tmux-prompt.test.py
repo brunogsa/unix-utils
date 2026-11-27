@@ -30,6 +30,9 @@ from pathlib import Path
 state = Path(os.environ["FAKE_TMUX_DIR"])
 with open(state / "calls.jsonl", "a") as log:
     log.write(json.dumps({{"argv": sys.argv[1:], "at": time.time()}}) + "\\n")
+if os.environ.get("FAKE_TMUX_FAILS"):
+    sys.stderr.write("can't find pane: " + sys.argv[3] + "\\n")
+    sys.exit(1)
 if sys.argv[1] == "capture-pane":
     captures = json.loads((state / "captures.json").read_text())
     counter = state / "capture-count"
@@ -51,13 +54,15 @@ def fake_tmux(tmp_path):
     state = tmp_path / "state"
     state.mkdir()
 
-    def run(captures, *extra_args):
+    def run(captures, *extra_args, tmux_fails=False):
         (state / "captures.json").write_text(json.dumps(captures))
         env = {
             **os.environ,
             "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
             "FAKE_TMUX_DIR": str(state),
         }
+        if tmux_fails:
+            env["FAKE_TMUX_FAILS"] = "1"
         return subprocess.run(
             [sys.executable, str(SCRIPT), "--target", PANE_TARGET,
              "--marker", MARKER, *extra_args, PROMPT],
@@ -116,6 +121,14 @@ class TestEchoedPrompt:
 
 
 class TestFailureScenarios:
+    def test_exits_2_naming_the_target_when_tmux_rejects_it(self, fake_tmux):
+        run, _ = fake_tmux
+        result = run(["unused"], tmux_fails=True)
+
+        assert result.returncode == 2
+        assert PANE_TARGET in result.stderr
+        assert "Traceback" not in result.stderr
+
     def test_keeps_waiting_when_only_marker_in_pane_is_the_prompts_own(
             self, fake_tmux):
         run, _ = fake_tmux
