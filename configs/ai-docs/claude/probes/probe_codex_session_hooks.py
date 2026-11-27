@@ -18,7 +18,7 @@ from pathlib import Path
 
 from codex_probe_helpers import (
     CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS,
-    TUI_ANSWER_TIMEOUT_SECONDS, codex_session, probe_with_nonce,
+    TUI_ANSWER_TIMEOUT_SECONDS, codex_session, git, probe_with_nonce,
     read_pane, require_codex, require_system_install, require_tmux,
     require_user_install, run_codex_exec,
     skip_when_setup_is_missing, submit_tui_prompt,
@@ -105,7 +105,7 @@ def test_should_record_whether_post_tool_use_fires_on_a_failing_command(
     work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-ptu-"))
     payload_path = work_dir / "post-tool-use.json"
     try:
-        subprocess.run(["git", "init", "-q", str(work_dir)], check=True)
+        git(work_dir, "init", "-q")
         (work_dir / ".codex").mkdir()
         (work_dir / ".codex" / "hooks.json").write_text(
             POST_TOOL_USE_HOOKS_TEMPLATE.format(

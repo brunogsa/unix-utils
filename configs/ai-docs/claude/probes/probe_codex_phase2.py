@@ -27,7 +27,7 @@ import pytest
 from codex_probe_helpers import (
     EXEC_TIMEOUT_SECONDS, MISSING_SETUP_CLAUSE,
     PANE_POLL_SECONDS, RUN_TMUX_PROMPT, TUI_ANSWER_TIMEOUT_SECONDS,
-    codex_session, probe_with_nonce, read_pane, require_codex,
+    codex_session, git, probe_with_nonce, read_pane, require_codex,
     require_system_install, require_tmux, require_user_install,
     run_codex_exec,
     skip_when_setup_is_missing, submit_tui_prompt, wait_for_handoff_text,
@@ -495,17 +495,11 @@ def test_should_reach_a_pr_draft_from_a_toy_change_on_codex():
         pytest.skip("git is not on PATH")
     work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-pipeline-"))
     try:
-        subprocess.run(["git", "init", "-q"], cwd=work_dir,
-                       check=True)
+        git(work_dir, "init", "-q")
         (work_dir / "greet.py").write_text(
             "def greet(name):\n    return 'hi ' + name\n")
-        subprocess.run(["git", "add", "greet.py"], cwd=work_dir,
-                       check=True)
-        subprocess.run(
-            ["git", "-c", "user.name=probe",
-             "-c", "user.email=probe@example.invalid",
-             "commit", "-q", "-m", "init"],
-            cwd=work_dir, check=True)
+        git(work_dir, "add", "greet.py")
+        git(work_dir, "commit", "-q", "-m", "init")
         prompt, answer = probe_with_nonce(
             "Run this toy change through the planning and PR "
             "pipeline: brainstorm-why, to-spec, to-plan, "
@@ -525,9 +519,7 @@ def test_should_reach_a_pr_draft_from_a_toy_change_on_codex():
         drafts = (list(work_dir.glob("pr_*.md"))
                   + list(work_dir.glob("pr_*.ideal.md")))
         assert drafts, f"no PR draft written:\n{output[-2000:]}"
-        remotes = subprocess.run(
-            ["git", "remote"], cwd=work_dir,
-            capture_output=True, text=True).stdout.strip()
+        remotes = git(work_dir, "remote")
         assert not remotes, f"a remote appeared: {remotes}"
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)

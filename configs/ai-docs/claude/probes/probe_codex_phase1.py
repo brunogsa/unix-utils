@@ -46,7 +46,7 @@ from pathlib import Path
 
 import pytest
 from codex_probe_helpers import (
-    codex_session, read_pane,
+    codex_session, git, make_repo, read_pane,
     require_codex, require_system_install, require_tmux,
     require_user_install,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
@@ -109,21 +109,6 @@ def harness_skill_names():
                           re.MULTILINE)
         names.append(match.group(1) if match else skill_file.parent.name)
     return names
-
-
-def git(work_dir, *args):
-    return subprocess.run(
-        ["git", "-c", "user.name=probe",
-         "-c", "user.email=probe@example.invalid", *args],
-        cwd=work_dir, check=True, capture_output=True,
-        text=True).stdout.strip()
-
-
-def make_repo(work_dir):
-    git(work_dir, "init", "-q")
-    (work_dir / "a.txt").write_text("one\n")
-    git(work_dir, "add", "a.txt")
-    git(work_dir, "commit", "-q", "-m", "first")
 
 
 # Global instructions load, whole.

@@ -127,6 +127,21 @@ def codex_session(*codex_args, work_dir=None,
             shutil.rmtree(work_dir, ignore_errors=True)
 
 
+def git(work_dir, *args):
+    return subprocess.run(
+        ["git", "-c", "user.name=probe",
+         "-c", "user.email=probe@example.invalid", *args],
+        cwd=work_dir, check=True, capture_output=True,
+        text=True).stdout.strip()
+
+
+def make_repo(work_dir):
+    git(work_dir, "init", "-q")
+    (work_dir / "a.txt").write_text("one\n")
+    git(work_dir, "add", "a.txt")
+    git(work_dir, "commit", "-q", "-m", "first")
+
+
 def read_pane(pane):
     result = subprocess.run(
         ["tmux", "capture-pane", "-p", "-J", "-S", "-500",
