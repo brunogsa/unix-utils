@@ -9,6 +9,15 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "run-codex-link-install.py"
 
+
+def test_help_describes_what_the_script_does():
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True
+    )
+
+    assert result.returncode == 0
+    assert "Link the harness into the Codex user-side paths" in result.stdout
+
 HARNESS = Path("configs/ai-docs/claude")
 INSTRUCTIONS_SOURCE = HARNESS / "CLAUDE.md"
 AGENTS_SOURCE = HARNESS / ".generated" / "codex-agents"

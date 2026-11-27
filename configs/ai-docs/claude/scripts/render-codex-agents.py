@@ -136,7 +136,9 @@ def find_orphans(rendered, out_dir):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Render agents to Codex agent TOML."
+    )
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--agents-dir", type=Path, default=HARNESS / "agents")
     parser.add_argument(

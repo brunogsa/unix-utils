@@ -215,7 +215,9 @@ def find_files_naming_old_folder():
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Move the harness folder to its agent-neutral name."
+    )
     parser.add_argument(
         "--install-cmd", default="./install.sh",
         help="command that re-links ~/.claude (default ./install.sh)",

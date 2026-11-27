@@ -83,6 +83,13 @@ def test_renders_each_agent_with_its_name_description_and_instructions(tmp_path)
     assert notes["developer_instructions"] == "Write notes.\n"
 
 
+def test_help_describes_what_the_script_does():
+    result = run_script("--help")
+
+    assert result.returncode == 0
+    assert "Render agents to Codex agent TOML" in result.stdout
+
+
 def test_renders_a_character_above_the_basic_plane_as_one_readable_character(tmp_path):
     agents = tmp_path / "agents"
     out = tmp_path / "out"

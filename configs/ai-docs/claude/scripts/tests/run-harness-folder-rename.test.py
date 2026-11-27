@@ -26,6 +26,15 @@ OLD_FOLDER = "configs/ai-docs/" + "claude"
 NEW_FOLDER = "configs/ai-docs/agents-cli"
 SCRIPT_RELATIVE = f"{OLD_FOLDER}/scripts/run-harness-folder-rename.py"
 
+
+def test_help_describes_what_the_script_does():
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT_SOURCE), "--help"], capture_output=True, text=True
+    )
+
+    assert result.returncode == 0
+    assert "Move the harness folder to its agent-neutral name" in result.stdout
+
 STUB_INSTALL = """#!/bin/sh
 mkdir -p "$HOME/.claude"
 ln -sfn "$PWD/configs/ai-docs/agents-cli/AGENTS.md" "$HOME/.claude/CLAUDE.md"

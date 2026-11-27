@@ -135,7 +135,9 @@ def rejected_config_checks(*, codex: str) -> list[str]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Link the harness into the Codex user-side paths."
+    )
     parser.add_argument("--home", type=Path, required=True)
     parser.add_argument("--repo", type=Path, required=True)
     parser.add_argument("--etc", type=Path, default=Path("/etc"))
