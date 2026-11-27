@@ -381,3 +381,27 @@ def test_should_keep_the_one_its_leg_emitted_first_and_keep_both_as_distinct_fin
         "x = 42", "y = 42",
     ]
     assert below_cap["dropped"] == []
+
+
+def test_should_give_it_a_dropped_line_carrying_the_item_s_item_line_and_delete_the_item_from_the_task_list_when_a_confirmation_returns_a_drop_verdict_on_an_item_derived_finding_whatever_its_confidence(tmp_path):
+    from_item = _finding("Stale cache read", 0.95, line=9,
+                         content="cache.get(id);", severity="Important")
+    from_item["verdict"] = "drop"
+    from_item["item"] = "#30"
+    plain = _finding("Other doubt", 0.5, line=3, content="other();",
+                     severity="Important")
+
+    result = _result(_run(tmp_path, [[from_item, plain]],
+                          verdict_text="## Findings\n"))
+
+    by_title = {d["title"]: d for d in result["dropped"]}
+    assert "**Item**: #30" in by_title["Stale cache read"]["text"]
+    assert "**Item**" not in by_title["Other doubt"]["text"]
+    written = (tmp_path / "verdict.md").read_text()
+    section = written.split("## Dropped")[1].splitlines()
+    item_lines = [line for line in section if "**Item**: #30" in line]
+    assert len(item_lines) == 1
+    assert "Stale cache read" in item_lines[0]
+    assert "dropped by the confirmation at 0.95" in item_lines[0]
+
+
