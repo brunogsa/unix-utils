@@ -52,8 +52,9 @@ def split_frontmatter(text, source):
     return fields, body
 
 
-# Claude tier -> OpenAI tier, by Terminal-Bench score, per the
-# spec's cross-vendor tier map. Luna stays unused.
+# Claude tier -> OpenAI tier, paired by Terminal-Bench 4.0
+# score (https://www.vals.ai/benchmarks/terminal-bench-4).
+# Luna scores far below Haiku, so no Claude tier maps to it.
 MODEL_MAP = {
     "fable": "gpt-6.2-astra",
     "opus": "gpt-6.2-astra",
