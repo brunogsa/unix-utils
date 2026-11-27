@@ -2,6 +2,9 @@ approval_policy = "never"
 sandbox_mode = "danger-full-access"
 model_auto_compact_token_limit = 200000
 web_search = "live"
+# The shared instructions (~/.codex/AGENTS.md -> CLAUDE.md) alone pass the 32 KiB default,
+# so a team AGENTS.md would be dropped. Docs: https://developers.openai.com/codex/guides/agents-md
+project_doc_max_bytes = 65536
 
 [tui]
 status_line = ["model-with-reasoning", "context-used", "weekly-limit", "estimated-thread-cost"]
