@@ -711,6 +711,27 @@ it_should_block_a_violation_in_an_untracked_file_under_a_git_add_directory() {
     "new-script.sh" "$GATE_STDERR"
 }
 
+# A repo's first commit has no HEAD to diff against, and the
+# directory listing used to fail on `bad revision 'HEAD'`,
+# which the gate reads as "warn and allow" - so a first
+# commit was never comment-checked.
+it_should_block_a_violation_under_a_git_add_directory_in_a_repo_with_no_commits() {
+  local repo
+  repo="$tmp_root/unit18unborn"
+  mkdir -p "$repo/sub"
+  git -C "$repo" init -q
+  write_violating_shell_file "$repo/sub/deploy.sh"
+
+  run_gate "$repo" 'git add sub/ && git commit -m "x"'
+
+  assert_eq "should block a first commit whose added directory holds a violating file" \
+    1 "$GATE_EXIT"
+  assert_contains "should name the violating file under the added directory of a first commit" \
+    "deploy.sh" "$GATE_STDERR"
+  assert_not_contains "should not warn and skip the check when HEAD is unborn" \
+    "could not list" "$GATE_STDERR"
+}
+
 # `git commit <dir>` commits tracked paths only, so blocking
 # on an untracked file would refuse a commit that never
 # contains it.
@@ -1506,6 +1527,7 @@ it_should_allow_a_directory_commit_pathspec_with_no_modified_file_under_it
 it_should_warn_and_allow_when_a_directory_commit_pathspec_cannot_be_listed
 it_should_allow_a_commit_pathspec_naming_neither_a_file_nor_a_directory
 it_should_block_a_violation_in_an_untracked_file_under_a_git_add_directory
+it_should_block_a_violation_under_a_git_add_directory_in_a_repo_with_no_commits
 it_should_allow_a_directory_commit_pathspec_holding_only_an_untracked_violation
 it_should_block_a_violation_in_a_tracked_file_under_a_git_add_directory
 it_should_not_check_a_gitignored_untracked_file_under_a_git_add_directory

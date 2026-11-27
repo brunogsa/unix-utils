@@ -595,8 +595,15 @@ else:
         # working tree differs from HEAD, and a directory is
         # no file, so it would otherwise be dropped unchecked.
         if os.path.isdir(pathspec):
+            # A repo's first commit has no HEAD to diff against,
+            # so compare the working tree with the index instead;
+            # the index listing below already covers what is staged.
+            has_head = run_git(['rev-parse', '--verify', '--quiet',
+                                'HEAD^{commit}'],
+                               scope.directory).returncode == 0
+            diff_base = ['HEAD'] if has_head else []
             changed = run_git(['-c', 'diff.relative=false', 'diff',
-                               '--name-only', 'HEAD', '--', pathspec],
+                               '--name-only'] + diff_base + ['--', pathspec],
                               scope.directory)
             if changed.returncode != 0:
                 warn_and_allow('could not list the files changed under '
