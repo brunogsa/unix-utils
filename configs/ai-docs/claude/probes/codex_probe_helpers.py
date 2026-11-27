@@ -84,11 +84,18 @@ def require_user_install():
                     f"gate {INSTALL_GATE} first")
 
 
-def open_codex_window(work_dir, extra_args=()):
-    """Start codex in a detached window; return its pane id."""
+def open_codex_window(work_dir, extra_args=(), env=None,
+                      command="codex"):
+    """Start a command in a detached window; return its pane id.
+
+    The command is codex unless told otherwise. env holds extra
+    environment variables for the window.
+    """
+    env_args = [arg for key, value in (env or {}).items()
+                for arg in ("-e", f"{key}={value}")]
     result = subprocess.run(
         ["tmux", "new-window", "-d", "-P", "-F", "#{pane_id}",
-         "-c", str(work_dir), "codex", *extra_args],
+         *env_args, "-c", str(work_dir), command, *extra_args],
         check=True, capture_output=True, text=True)
     return result.stdout.strip()
 
@@ -96,15 +103,15 @@ def open_codex_window(work_dir, extra_args=()):
 @contextmanager
 def codex_session(*codex_args, work_dir=None,
                   startup_seconds=CODEX_STARTUP_SECONDS,
-                  prefix="probe-session-"):
-    """Yield (pane, work_dir) for a fresh codex window.
+                  prefix="probe-session-", env=None, command="codex"):
+    """Yield (pane, work_dir) for a fresh window.
 
     A work_dir the caller passes stays the caller's to remove;
     one made here, named from prefix, is removed on exit.
     """
     owned = work_dir is None
     work_dir = work_dir or Path(tempfile.mkdtemp(prefix=prefix))
-    pane = open_codex_window(work_dir, codex_args)
+    pane = open_codex_window(work_dir, codex_args, env, command)
     try:
         time.sleep(startup_seconds)
         yield pane, work_dir

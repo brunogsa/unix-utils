@@ -46,7 +46,7 @@ from pathlib import Path
 
 import pytest
 from codex_probe_helpers import (
-    CODEX_STARTUP_SECONDS, codex_session, read_pane,
+    codex_session, read_pane,
     require_codex, require_system_install, require_user_install,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
 
@@ -603,20 +603,12 @@ def test_should_load_the_same_instructions_and_skills_in_claude_code_as_before_t
     """
     require_user_install()
     before = get_before_change_snapshot()
-    work_dir = Path(tempfile.mkdtemp(prefix="probe-phase1-claude-"))
-    pane = subprocess.run(
-        ["tmux", "new-window", "-d", "-P", "-F", "#{pane_id}",
-         "-c", str(work_dir), "claude"],
-        check=True, capture_output=True, text=True).stdout.strip()
-    try:
-        time.sleep(CODEX_STARTUP_SECONDS)
+    with codex_session(command="claude",
+                       prefix="probe-phase1-claude-") as (pane, _):
         reply = ask(pane, "Print every skill name you can invoke, one "
                     "per line. Then quote the title of the last "
                     "'###' section of your global instructions.",
                     wait=wait_for_handoff_text)
-    finally:
-        subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
-        shutil.rmtree(work_dir, ignore_errors=True)
     assert CANARY in reply, f"no canary in:\n{reply[-1500:]}"
     missing = [name for name in before["skills"] if name not in reply]
     assert not missing, (

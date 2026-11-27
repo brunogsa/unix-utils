@@ -48,17 +48,6 @@ def remove_new_session_markers(markers_before):
         marker.unlink(missing_ok=True)
 
 
-def open_codex_window_with_env(work_dir, env, extra_args=()):
-    """Start codex in a detached window with extra env vars."""
-    env_args = [arg for key, value in env.items()
-                for arg in ("-e", f"{key}={value}")]
-    result = subprocess.run(
-        ["tmux", "new-window", "-d", "-P", "-F", "#{pane_id}",
-         *env_args, "-c", str(work_dir), "codex", *extra_args],
-        check=True, capture_output=True, text=True)
-    return result.stdout.strip()
-
-
 def read_window_name(pane):
     result = subprocess.run(
         ["tmux", "display-message", "-p", "-t", pane,
@@ -165,16 +154,18 @@ def test_should_name_a_blocked_feature_at_session_start():
     requirements = work_dir / "requirements.toml"
     requirements.write_text('allowed_sandbox_modes = ["read-only"]\n')
     markers_before = list_session_markers()
-    pane = open_codex_window_with_env(
-        work_dir, {"CODEX_REQUIREMENTS_TOML": requirements})
     try:
-        content = wait_for_pane_text(pane, "full access",
-                                     HOOK_OUTPUT_TIMEOUT_SECONDS)
-        assert content is not None, (
-            "no blocked-feature warning naming full access within "
-            f"{HOOK_OUTPUT_TIMEOUT_SECONDS}s:\n{read_pane(pane)[-2000:]}")
+        with codex_session(
+                work_dir=work_dir, startup_seconds=0,
+                env={"CODEX_REQUIREMENTS_TOML": requirements}
+        ) as (pane, _):
+            content = wait_for_pane_text(pane, "full access",
+                                         HOOK_OUTPUT_TIMEOUT_SECONDS)
+            assert content is not None, (
+                "no blocked-feature warning naming full access "
+                f"within {HOOK_OUTPUT_TIMEOUT_SECONDS}s:\n"
+                f"{read_pane(pane)[-2000:]}")
     finally:
-        subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
         remove_new_session_markers(markers_before)
         shutil.rmtree(work_dir, ignore_errors=True)
 
