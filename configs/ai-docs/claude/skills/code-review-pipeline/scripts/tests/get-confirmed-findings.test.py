@@ -302,3 +302,23 @@ def test_should_give_it_one_slot_at_the_higher_of_the_two_confidences_when_two_l
     assert len(shared) == 1
     assert shared[0]["confidence"] == 0.92
     assert result["dropped"] == []
+
+
+def test_should_drop_the_finding_whatever_its_confidence_when_the_confirmation_returns_a_drop_verdict(tmp_path):
+    doubted = _finding("Retry reuses the cached record", 0.95, line=9,
+                       content="cache.get(id);", severity="Recommended")
+    doubted["verdict"] = "drop"
+
+    result = _result(_run(tmp_path, [[doubted]], verdict_text="## Findings\n"))
+
+    assert result["findings"] == []
+    assert [d["title"] for d in result["dropped"]] == [
+        "Retry reuses the cached record"
+    ]
+    assert result["dropped"][0]["stage"] == "confirmation"
+    written = (tmp_path / "verdict.md").read_text()
+    dropped_lines = [line for line in written.split("## Dropped")[1].splitlines()
+                     if "Retry reuses the cached record" in line]
+    assert len(dropped_lines) == 1
+    assert "dropped by the confirmation" in dropped_lines[0]
+

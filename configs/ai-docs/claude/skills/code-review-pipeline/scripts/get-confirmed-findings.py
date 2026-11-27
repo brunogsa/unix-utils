@@ -46,6 +46,7 @@ from pathlib import Path
 MIN_CONFIDENCE = 0.8
 NIT_CAP = 4
 NIT_SEVERITY = "Nit"
+VERDICT_DROP = "drop"
 STAGE_CONFIRMATION = "confirmation"
 STAGE_NIT_CAP = "nit cap"
 DROPPED_HEADING = "## Dropped"
@@ -81,7 +82,10 @@ def build_dropped_entry(*, finding, stage):
 def split_by_confirmation(findings):
     kept, dropped = [], []
     for finding in findings:
-        if finding["confidence"] < MIN_CONFIDENCE:
+        if (
+            finding.get("verdict") == VERDICT_DROP
+            or finding["confidence"] < MIN_CONFIDENCE
+        ):
             dropped.append(
                 build_dropped_entry(finding=finding, stage=STAGE_CONFIRMATION)
             )
