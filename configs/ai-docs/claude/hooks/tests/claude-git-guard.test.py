@@ -1102,6 +1102,8 @@ def test_should_check_the_execute_bit_of_the_file_in_the_git_C_repository_not_th
 
 def test_should_raise_blocked_with_the_trailer_placeholder_left_for_main_to_fill():
     spec = importlib.util.spec_from_file_location("claude_git_guard_under_test", HOOK)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load the guard from {HOOK}")
     guard = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(guard)
 

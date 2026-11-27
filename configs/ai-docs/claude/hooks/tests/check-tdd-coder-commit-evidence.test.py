@@ -392,6 +392,8 @@ class TestFailClosedCommitScreen:
 
 def load_hook_module():
     spec = importlib.util.spec_from_file_location("check_tdd_coder_commit_evidence", HOOK)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load the hook from {HOOK}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -1648,7 +1650,9 @@ class TestAgentFileWiring:
             env={**os.environ, "HOME": str(tmp_path)},
         )
 
-        assert str(EVIDENCE) in deny_reason(result)
+        reason = deny_reason(result)
+        assert reason is not None
+        assert str(EVIDENCE) in reason
 
     def test_should_accept_the_entry_headers_the_agent_body_tells_it_to_write(self, tmp_path):
         agent_body = AGENT_FILE.read_text(encoding="utf-8")
