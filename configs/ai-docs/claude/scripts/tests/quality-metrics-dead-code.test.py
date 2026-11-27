@@ -74,6 +74,37 @@ def test_vulture_skips_test_functions_pytest_collects_but_reports_unused_helpers
     assert [(r["name"], r["kind"]) for r in records] == [("unused_probe_helper", "function")]
 
 
+def test_knip_runs_in_the_package_holding_the_file_so_its_entry_imports_count(tmp_path):
+    _write(tmp_path, {
+        "scripts/package.json": '{"name": "checker-scripts", "version": "1.0.0"}\n',
+        "scripts/knip.json": '{"entry": ["check-format.js"]}\n',
+        "scripts/check-format.js": 'const { lexComments } = require("./lexing");\n\nlexComments();\n',
+        "scripts/lexing.js": "function lexComments() {}\n\nmodule.exports = { lexComments };\n",
+        "scripts/orphan.js": "module.exports = { alone: 1 };\n",
+    })
+
+    records = dead_code_records(
+        tmp_path, [_target(tmp_path / "scripts/lexing.js"), _target(tmp_path / "scripts/orphan.js")]
+    )
+
+    assert [(Path(r["file"]).name, r["kind"], r["tool"]) for r in records] == [
+        ("orphan.js", "file", "knip"),
+    ]
+
+
+def test_knip_flags_a_js_file_with_no_package_above_it_as_pessimistic(tmp_path):
+    _write(tmp_path, {"loose.js": "module.exports = { loose: 1 };\n"})
+
+    records = dead_code_records(tmp_path, [_target(tmp_path / "loose.js")])
+
+    assert len(records) == 1
+    assert records[0]["file"] == str(tmp_path / "loose.js")
+    assert records[0]["metric"] == "dead_code"
+    assert records[0]["value"] == 1
+    assert records[0]["pessimistic"] is True
+    assert records[0]["tool"] == "knip"
+
+
 def test_knip_reports_unused_exports_and_files_but_not_public_ones(tmp_path):
     _write(tmp_path, {
         "package.json": '{"name": "fixture", "version": "1.0.0"}\n',

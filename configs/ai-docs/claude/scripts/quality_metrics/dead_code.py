@@ -1,8 +1,9 @@
 """dead_code: soft cross-file candidates in changed files.
 
-One tool run per language, in a checked tree: vulture for
-Python, knip for JS and TS, deadcode for Go. Bash has no tool
-that follows `source`, so it reports nothing.
+Tools run in a checked tree: vulture once for Python, knip
+once per package.json directory for JS and TS, deadcode once
+per Go module. Bash has no tool that follows `source`, so it
+reports nothing.
 """
 
 import json
@@ -47,9 +48,10 @@ def dead_code_records(tree, targets):
     """One `dead_code` record per finding in a changed file.
 
     Targets are files inside the checked tree at `tree`.
-    A Go module with no main package cannot be analysed, so
-    each of its changed files gets one flagged pessimistic
-    record instead of none.
+    A Go module with no main package, or a JS file with no
+    package.json above it, cannot be analysed, so each such
+    changed file gets one flagged pessimistic record instead
+    of none.
     Raises ToolError when a tool crashes.
     """
     tree = Path(tree)
@@ -60,7 +62,7 @@ def dead_code_records(tree, targets):
     if python:
         records += _kept(python, _vulture_findings(tree), "vulture")
     if javascript:
-        records += _kept(javascript, _knip_findings(tree), "knip")
+        records += _javascript_records(tree, javascript)
     if go:
         records += _go_records(tree, go)
     return records
@@ -127,6 +129,22 @@ def _vulture_findings(tree):
     ]
 
 
+def _javascript_records(tree, targets):
+    """knip needs a package.json in its working directory, so it
+    runs once in each changed file's nearest package."""
+    packages = {}
+    records = []
+    for target in targets:
+        package = _nearest_directory_holding(tree, target.path, "package.json")
+        if package is None:
+            records.append(_unanalysable(target, "knip"))
+        else:
+            packages.setdefault(package, []).append(target)
+    for package, package_targets in packages.items():
+        records += _kept(package_targets, _knip_findings(package), "knip")
+    return records
+
+
 def _knip_findings(tree):
     command = [
         str(NODE_TOOLS_BIN / "knip"), "--reporter", "json",
@@ -151,14 +169,23 @@ def _knip_issue_findings(tree, issue):
     return findings
 
 
-def _go_module(tree, path):
+def _nearest_directory_holding(tree, path, marker):
+    """The closest directory from `path` up to `tree` holding
+    `marker`, or None when none of them does."""
     root = _resolved(tree)
     for directory in _resolved(path).parents:
-        if (directory / "go.mod").is_file():
+        if (directory / marker).is_file():
             return directory
         if directory == root:
-            break
-    raise ToolError(f"no go.mod above {Path(path).name}")
+            return None
+    return None
+
+
+def _go_module(tree, path):
+    module = _nearest_directory_holding(tree, path, "go.mod")
+    if module is None:
+        raise ToolError(f"no go.mod above {Path(path).name}")
+    return module
 
 
 def _go_records(tree, targets):
@@ -175,14 +202,14 @@ def _go_module_records(module, targets):
     result = run_command([str(GO_DEADCODE), "-test", "-json", "-generated", "./..."], cwd=module)
     if result.returncode != 0:
         if GO_NO_MAIN in result.stderr:
-            return [_unanalysable(target) for target in targets]
+            return [_unanalysable(target, "deadcode") for target in targets]
         raise ToolError(f"deadcode failed in {module}: {result.stderr.strip()}")
     return _kept(targets, _go_findings(module, result.stdout), "deadcode")
 
 
-def _unanalysable(target):
+def _unanalysable(target, tool):
     record = deferred_flagged_measurement(target, "dead_code", DEAD_CODE_VALUE, DEAD_CODE_LIMIT)
-    record.update(name=None, kind=None, tool="deadcode")
+    record.update(name=None, kind=None, tool=tool)
     return record
 
 

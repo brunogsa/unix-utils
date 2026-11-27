@@ -1,0 +1,3 @@
+{
+  "entry": ["check-comment-format.js", "tests/**/*.test.js"]
+}
