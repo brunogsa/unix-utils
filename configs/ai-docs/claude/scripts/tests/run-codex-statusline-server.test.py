@@ -11,7 +11,6 @@ Usage:
 import importlib.util
 import io
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -55,16 +54,14 @@ STATE = {
 }
 
 
-def send_request(method, params, home=None):
+def send_request(method, params, script=SCRIPT):
     request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
-    env = {**os.environ, "HOME": home} if home else None
     completed = subprocess.run(
-        [sys.executable, str(SCRIPT)],
+        [sys.executable, str(script)],
         input=json.dumps(request) + "\n",
         capture_output=True,
         text=True,
         timeout=10,
-        env=env,
     )
     return json.loads(completed.stdout.splitlines()[0])
 
@@ -231,20 +228,11 @@ def read_leaves_from_script_copy(advisor_toml_text):
             toml_path = Path(root) / ADVISOR_TOML_RELATIVE_PATH
             toml_path.parent.mkdir(parents=True)
             toml_path.write_text(advisor_toml_text)
-        request = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "resources/read",
-            "params": {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
-        }
-        completed = subprocess.run(
-            [sys.executable, str(script_copy)],
-            input=json.dumps(request) + "\n",
-            capture_output=True,
-            text=True,
-            timeout=10,
+        reply = send_request(
+            "resources/read",
+            {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
+            script=script_copy,
         )
-    reply = json.loads(completed.stdout.splitlines()[0])
     tree = json.loads(reply["result"]["contents"][0]["text"])
     return [child["children"][0] for child in tree["children"]]
 
