@@ -16,7 +16,6 @@
 #   input fails open
 
 import importlib.util
-import io
 import json
 import os
 import sys
@@ -105,7 +104,7 @@ def main():
     # Each call is checked in its Claude shape: an apply_patch
     # on Codex arrives as one Write or Edit per patched file.
     try:
-        deny = deny_for_subagent_call(raw, payload)
+        deny = deny_for_subagent_call(payload)
     except Exception as error:
         # fail open for Claude, so a bug never blocks writes
         if not is_codex_apply_patch(payload):
@@ -121,10 +120,10 @@ def main():
         print(json.dumps(deny))
 
 
-def deny_for_subagent_call(raw, payload):
+def deny_for_subagent_call(payload):
     adapter = load_lib_module("hook_vendor_adapter")
     try:
-        calls = adapter.read_hook_call(io.StringIO(raw)).edit_calls()
+        calls = adapter.hook_call_of(payload).edit_calls()
     except adapter.UnknownPatchMarker as unknown_marker:
         # fail closed: Codex may still apply the patch
         return build_unreadable_patch_deny(

@@ -193,6 +193,11 @@ def read_hook_call(stdin):
         payload = None
     if not isinstance(payload, dict):
         _block_loudly(raw)
+    return hook_call_of(payload)
+
+
+def hook_call_of(payload):
+    """Wrap an already-parsed hook payload object."""
     return HookCall(vendor=vendor_of(payload), payload=payload)
 
 
