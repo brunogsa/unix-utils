@@ -185,9 +185,13 @@ def test_should_list_every_harness_and_synced_skill_name():
         content = run_slash_command(pane, "/skills")
         close_picker(pane)
 
-        # A picker pages its list, so ask the model too.
-        reply = ask(pane, "Print every skill name you can load, one "
-                    "per line.")
+        # A picker pages its list, so ask the model too. One
+        # comma-separated line keeps every name on screen, where
+        # one name per line scrolled the first names away.
+        ask(pane, "Print every skill name you can load as one "
+            "comma-separated line.")
+        history = read_pane(pane, full_history=True)
+    reply = history.split(END_OF_PROMPT)[-1]
     shown = content + reply
     missing = [name for name in names if name not in shown]
     assert not missing, f"skills missing from the list: {missing}"
