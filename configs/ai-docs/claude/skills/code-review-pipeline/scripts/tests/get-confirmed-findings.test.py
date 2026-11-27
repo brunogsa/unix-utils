@@ -405,3 +405,22 @@ def test_should_give_it_a_dropped_line_carrying_the_item_s_item_line_and_delete_
     assert "dropped by the confirmation at 0.95" in item_lines[0]
 
 
+def test_should_drop_it_and_add_one_dropped_line_for_it_if_the_confirmation_pass_rates_a_finding_under_80_percent_confidence(tmp_path):
+    doubted = _finding("Retry reuses the cached record", 0.7, line=9,
+                       content="cache.get(id);", severity="Recommended")
+    kept = _finding("Solid finding", 0.9, line=2, content="run();",
+                    severity="Recommended")
+
+    result = _result(_run(tmp_path, [[doubted, kept]],
+                          verdict_text="## Findings\n"))
+
+    assert _titles(result["findings"]) == ["Solid finding"]
+    written = (tmp_path / "verdict.md").read_text()
+    dropped_lines = [line for line in written.split("## Dropped")[1].splitlines()
+                     if line.startswith("- ")]
+    assert len(dropped_lines) == 1
+    assert "Retry reuses the cached record" in dropped_lines[0]
+    assert "src/a.ts:9" in dropped_lines[0]
+    assert "dropped by the confirmation at 0.7" in dropped_lines[0]
+
+
