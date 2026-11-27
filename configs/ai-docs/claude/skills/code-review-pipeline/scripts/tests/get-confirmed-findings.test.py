@@ -159,3 +159,26 @@ def test_should_keep_all_4_and_add_no_dropped_line_when_the_merged_findings_carr
     assert "## Dropped" not in (tmp_path / "verdict.md").read_text()
 
 
+def test_should_keep_the_nit_covering_more_sites_when_nits_tie_on_confidence_at_the_fourth_slot(tmp_path):
+    one_site = _finding("One-site nit", 0.85, line=5, content="one();")
+    three_sites = _finding("Three-site nit", 0.85, line=6, content="three();")
+    three_sites["sites"] += [
+        {"path": "src/b.ts", "line": 1, "content": "x"},
+        {"path": "src/c.ts", "line": 1, "content": "y"},
+    ]
+    leg = [
+        _finding("Nit 95", 0.95, line=1),
+        _finding("Nit 90", 0.90, line=2),
+        _finding("Nit 88", 0.88, line=3),
+        one_site,
+        three_sites,
+    ]
+
+    first = _result(_run(tmp_path, [leg]))
+    second = _result(_run(tmp_path, [leg]))
+
+    for result in (first, second):
+        assert _titles(result["findings"]) == [
+            "Nit 95", "Nit 90", "Nit 88", "Three-site nit",
+        ]
+        assert [d["title"] for d in result["dropped"]] == ["One-site nit"]

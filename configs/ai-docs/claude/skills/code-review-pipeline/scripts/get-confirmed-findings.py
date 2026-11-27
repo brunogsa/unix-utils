@@ -74,9 +74,13 @@ def split_by_confirmation(findings):
     return kept, dropped
 
 
+def rank_key(finding):
+    return (-finding["confidence"], -len(finding["sites"]))
+
+
 def cap_nits(kept):
     nits = [f for f in kept if f["severity"] == NIT_SEVERITY]
-    ranked = sorted(nits, key=lambda finding: -finding["confidence"])
+    ranked = sorted(nits, key=rank_key)
     over_cap = ranked[NIT_CAP:]
     over_cap_ids = {id(finding) for finding in over_cap}
     remaining = [f for f in kept if id(f) not in over_cap_ids]
