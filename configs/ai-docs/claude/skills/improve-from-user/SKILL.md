@@ -79,7 +79,7 @@ This also lets an escalated read-stage subagent's returned items merge cleanly w
 - **Feedback N: [short title]**
   - **Source**: <session turn marker>
   - **Verbatim**: "<exact words, preserving formatting>"
-  - **Context**: <prior turn | diff_hunk | ±3 lines around marker>
+  - **Context**: <prior turn>
   - **Outcome**: <what changed | still open | best-effort note>
   - **Lesson drawn**: <generalizable takeaway as you currently see it; step 2's clustering will challenge and refine it>
 ```
