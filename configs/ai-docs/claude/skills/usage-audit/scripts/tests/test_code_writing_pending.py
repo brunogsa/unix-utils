@@ -24,7 +24,7 @@ class PendingTest(unittest.TestCase):
         run = report.CodeRun(
             run_id="p", skill="implement", mode=None,
             developer_minutes=10, harness_minutes=20, money_usd=6.5,
-            changed_lines=80, pending=True)
+            changed_lines=80, pr_state=report.PR_PENDING)
         text = report.render_report(
             [run], Counter({"p": 3}), {"implement": {"money_usd": 5}})
         row = next(line for line in text.splitlines()
@@ -40,9 +40,9 @@ class PendingTest(unittest.TestCase):
         open_pr = report.CodeRun(
             run_id="o", skill="implement", mode=None,
             developer_minutes=10, harness_minutes=20, money_usd=2.0,
-            changed_lines=80, pending=True)
+            changed_lines=80, pr_state=report.PR_PENDING)
         closed = [
-            open_pr._replace(run_id=run_id, pending=False, no_pr=True)
+            open_pr._replace(run_id=run_id, pr_state=report.PR_NONE)
             for run_id in ("c1", "c2")]
         text = report.render_report(
             [open_pr, *closed], Counter(), {})
@@ -51,6 +51,14 @@ class PendingTest(unittest.TestCase):
         self.assertIn("1 run pending", row)
         self.assertIn("2 runs no PR - defects not counted", row)
         self.assertNotIn("per 100 lines", row)
+
+    def test_holds_the_pr_state_in_one_field_so_a_run_cannot_be_both_pending_and_without_a_pr(
+            self):
+        self.assertNotIn("pending", report.CodeRun._fields)
+        self.assertNotIn("no_pr", report.CodeRun._fields)
+        self.assertEqual(
+            report.CodeRun._field_defaults["pr_state"],
+            report.PR_MERGED)
 
 
 if __name__ == "__main__":

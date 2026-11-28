@@ -305,8 +305,8 @@ class NoPrTest(unittest.TestCase):
         direct = _run("d", "address-pr-comments", "attended", 60,
                       (5, 10), 1.00)
         text = report.render_report(
-            [unmerged._replace(no_pr=True),
-             direct._replace(no_pr=True)],
+            [unmerged._replace(pr_state=report.PR_NONE),
+             direct._replace(pr_state=report.PR_NONE)],
             Counter({"u": 3, "d": 2}),
             {"implement": {"money_usd": 5},
              "address-pr-comments": PR_COMMENTS_CAPS})

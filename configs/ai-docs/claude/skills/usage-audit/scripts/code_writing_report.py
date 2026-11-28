@@ -32,21 +32,24 @@ run_modes = importlib.import_module("run_modes")
 # inline is True for a run in another skill's main session,
 # whose money is not isolated.
 #
-# no_pr is True for a run whose commits reach no merged PR: its
-# PR closed unmerged, or its commits went straight to the
-# default branch.
+# pr_state is one of PR_MERGED, PR_PENDING (the PR is still
+# open) or PR_NONE (the commits reach no merged PR: the PR
+# closed unmerged, or the commits went straight to the default
+# branch).
 #
-# pending is True for a run whose PR is still open.
+# One field, so a run cannot be both pending and without a PR.
 #
 # unavailable_skips is how many findings the run skipped before
 # the INVALID marker shipped, so no transcript tells a wrong
 # finding from a right one.
+PR_MERGED, PR_PENDING, PR_NONE = "merged", "pending", "no-pr"
+
 CodeRun = namedtuple(
     "CodeRun",
     "run_id skill mode developer_minutes harness_minutes"
-    " money_usd changed_lines inline no_pr pending"
+    " money_usd changed_lines inline pr_state"
     " unavailable_skips",
-    defaults=(False, False, False, 0))
+    defaults=(False, PR_MERGED, 0))
 
 # The skills that write code, so the only ones with an
 # injected-defect count. Every other skill gets caps only.
@@ -135,9 +138,9 @@ def _defect_or_no_pr_text(runs, defects):
     merged PR. A run with no PR keeps its caps and adds no
     defect. A run whose PR is still open reads pending, never
     no PR."""
-    pending = [run for run in runs if run.pending]
-    without_pr = [run for run in runs if run.no_pr]
-    merged = [run for run in runs if run not in pending + without_pr]
+    pending = [run for run in runs if run.pr_state == PR_PENDING]
+    without_pr = [run for run in runs if run.pr_state == PR_NONE]
+    merged = [run for run in runs if run.pr_state == PR_MERGED]
     if not merged and not (pending and without_pr):
         return PENDING_TEXT if pending else NO_PR_TEXT
     notes = [

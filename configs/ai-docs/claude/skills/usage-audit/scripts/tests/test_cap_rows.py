@@ -26,7 +26,8 @@ class CapRowTest(unittest.TestCase):
         run = code_writing_report.CodeRun(
             run_id="0a1b2c3d4e5f", skill="to-spec", mode=None,
             developer_minutes=12, harness_minutes=30, money_usd=4.5,
-            changed_lines=None, no_pr=True)
+            changed_lines=None,
+            pr_state=code_writing_report.PR_NONE)
         with tempfile.TemporaryDirectory() as folder:
             counts_path = Path(folder) / "review-counts.json"
             counts_path.write_text(json.dumps(EXISTING_COUNTS) + "\n")
