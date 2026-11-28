@@ -295,14 +295,18 @@ def deny(reason):
     }))
 
 
-def load_vendor_adapter():
+def load_lib_module(name):
     spec = importlib.util.spec_from_file_location(
-        "hook_vendor_adapter", LIB_DIR / "hook_vendor_adapter.py")
+        name, LIB_DIR / f"{name}.py")
     if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load hook_vendor_adapter from {LIB_DIR}")
-    adapter = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(adapter)
-    return adapter
+        raise ImportError(f"cannot load {name} from {LIB_DIR}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# Loaded apart from the adapter, which may be what crashed.
+is_codex_apply_patch = load_lib_module("codex_apply_patch").is_codex_apply_patch
 
 
 def first_verdict(calls, cwd):
@@ -315,14 +319,6 @@ def first_verdict(calls, cwd):
     return None
 
 
-def is_codex_apply_patch(payload):
-    # Read from the raw payload, not the adapter: the adapter
-    # may be what crashed.
-    return (
-        isinstance(payload, dict)
-        and "turn_id" in payload
-        and payload.get("tool_name") == "apply_patch"
-    )
 
 
 def main():
@@ -332,7 +328,7 @@ def main():
         payload = json.loads(raw)
         if not isinstance(payload, dict):
             return
-        adapter = load_vendor_adapter()
+        adapter = load_lib_module("hook_vendor_adapter")
         call = adapter.hook_call_of(payload)
         try:
             verdict = first_verdict(call.edit_calls(), payload.get("cwd"))
