@@ -111,6 +111,37 @@ class ReviewRunStoreTest(unittest.TestCase):
         self.assertEqual([18], [run["developer_minutes"] for run in record])
 
 
+class SavedExtraRunYieldTest(unittest.TestCase):
+    COUNTED_YIELD = {"tier": "high", "runs": 2, "adds_unique_important": True, "left_out": None}
+    UNREADABLE_YIELD = {"tier": None, "runs": None, "adds_unique_important": False,
+                        "left_out": "verdict.md: verdict file cannot be read"}
+
+    def capture_twice(self, first_yield, second_yield):
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/quality-gate"),
+                assistant_message("09:10", "done"),
+            ])
+            run = {"transcript": str(transcript), "skill": "quality-gate",
+                   "start": parse_ts(at("09:00")), "end": parse_ts(at("09:10"))}
+            review_runs.capture_run_values(folder, PR_URL, [{**run, "extra_run_yield": first_yield}])
+            review_runs.capture_run_values(folder, PR_URL, [{**run, "extra_run_yield": second_yield}])
+            [saved_run] = review_runs.pr_record(folder, PR_URL)
+        return saved_run["extra_run_yield"]
+
+    def test_should_keep_the_saved_yield_when_a_later_capture_finds_the_verdict_file_deleted(self):
+        saved_yield = self.capture_twice(self.COUNTED_YIELD, self.UNREADABLE_YIELD)
+
+        self.assertEqual(self.COUNTED_YIELD, saved_yield)
+
+    def test_should_save_the_new_yield_when_the_earlier_one_was_left_out_too(self):
+        later_yield = {**self.UNREADABLE_YIELD, "left_out": "verdict.md: no tier line"}
+
+        saved_yield = self.capture_twice(self.UNREADABLE_YIELD, later_yield)
+
+        self.assertEqual(later_yield, saved_yield)
+
+
 class ReviewRunEndTest(unittest.TestCase):
     def test_should_end_the_run_at_that_marker_when_a_review_runs_transcript_carries_the_done_marker(self):
         with tempfile.TemporaryDirectory() as folder:

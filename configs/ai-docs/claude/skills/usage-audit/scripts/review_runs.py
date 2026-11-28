@@ -211,9 +211,14 @@ def capture_run_values(folder, pr_url, runs):
         run_key = f"{transcript.name}:{run['skill']}"
 
         # A verdict file deleted after an earlier capture read
-        # it leaves this run with no counts; keep saved ones.
+        # it leaves this run with no counts, and an extra-run
+        # yield left out as unreadable; keep the saved ones.
         kept = {name: value for name, value in pr_runs.get(run_key, {}).items()
                 if name in VERDICT_RUN_VALUES}
+        saved_yield = pr_runs.get(run_key, {}).get("extra_run_yield")
+        new_yield = run.get("extra_run_yield") or {}
+        if saved_yield and not saved_yield.get("left_out") and new_yield.get("left_out"):
+            run = {**run, "extra_run_yield": saved_yield}
         pr_runs[run_key] = {
             **kept,
             "skill": run["skill"],
