@@ -346,9 +346,8 @@ missing_why_after_critical() {
 # same bytes on load and still models the convention for
 # the next author.
 #
-# Measures the same population the [Instruction] counters
-# measure: CLAUDE.md plus every top-level SKILL.md.
-# references/ and assets/ stay outside it by design.
+# Measures CLAUDE.md, every top-level SKILL.md, and every
+# bundled references/*.md and assets/*.md, synced/ excluded.
 over_budget_why_lines() {
     LC_ALL=C awk -v b="$WHY_BYTES_BUDGET" '
         /^[[:space:]]*([-*]|[0-9]+\.)?[[:space:]]*\[Why\]/ && length($0) > b {
@@ -387,13 +386,15 @@ status_of() {
 # convention binds only there.
 missing_why_rows=""
 
-# [Why] lines over the byte cap, across the same population
-# the [Instruction] counters measure: CLAUDE.md plus every
-# SKILL.md.
+# [Why] lines over the byte cap, across CLAUDE.md, every
+# SKILL.md, and every bundled references/ and assets/ file.
 #
 # Wider than the CRITICAL-ratio population on purpose: any
 # skill that writes a [Why] pays for its bytes, whether or
 # not it is a *-standards skill.
+#
+# Bundled files are in so that moving a rule out of SKILL.md
+# cannot drop its long [Why] from the report.
 why_over_rows=""
 
 # CLAUDE.md measurements
@@ -617,6 +618,9 @@ while IFS= read -r bf; do
     rel=${bf#"$SKILLS_DIR"/}
     b_lines=$(grep -c '\S' "$bf" || true)
     b_words=$(wc -w < "$bf" | tr -d ' ')
+
+    b_why_over=$(over_budget_why_lines "$bf")
+    [ -n "$b_why_over" ] && why_over_rows+=$'\n'"$b_why_over"
 
     b_words_override=$(extract_frontmatter_budget "words-budget" "$bf")
     if [ -n "$b_words_override" ]; then

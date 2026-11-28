@@ -225,6 +225,43 @@ it_should_flag_an_over_cap_why_in_a_skill_that_is_not_a_standards_skill() {
     rm -rf "$d"
 }
 
+# Build a fixture whose only over-cap [Why] sits in a skill's
+# references/x.md, and return its path.
+#
+# Moving a rule out of SKILL.md must not move its long [Why]
+# out of the report, or extraction games the gate.
+new_fixture_with_over_cap_why_in_references() {
+    local d; d=$(new_fixture)
+    printf -- '---\nname: demo-helper\ndescription: "Demo."\n---\n\n' \
+        | write_skill "$d" "demo-helper"
+    mkdir -p "$d/skills/demo-helper/references"
+    {
+        printf '# Extracted rule\n\n'
+        printf -- '- [Instruction] Verify everything you build.\n'
+        marker_line_of_bytes $((CAP + 1)) Why
+    } > "$d/skills/demo-helper/references/x.md"
+    echo "$d"
+}
+
+it_should_flag_an_over_cap_why_moved_into_a_skills_references_file() {
+    echo "it_should_flag_an_over_cap_why_moved_into_a_skills_references_file"
+    local d; d=$(new_fixture_with_over_cap_why_in_references)
+    assert_eq "flags the references file" \
+        "skills/demo-helper/references/x.md:4: 129 bytes (>$CAP)" "$(run_check "$d")"
+    rm -rf "$d"
+}
+
+# The OVER row is what fails the run: check.sh raises its
+# exit code from this count. Asserting the exit code itself
+# would prove nothing, since this fixture already fails
+# other budgets.
+it_should_count_an_over_cap_why_in_a_references_file_as_over_in_the_status_table() {
+    echo "it_should_count_an_over_cap_why_in_a_references_file_as_over_in_the_status_table"
+    local d; d=$(new_fixture_with_over_cap_why_in_references)
+    assert_eq "row reads over" "| [Why] lines over $CAP bytes | 1 | 0 | OVER |" "$(run_row "$d")"
+    rm -rf "$d"
+}
+
 it_should_report_a_clean_file_as_zero_in_the_status_table() {
     echo "it_should_report_a_clean_file_as_zero_in_the_status_table"
     local d; d=$(new_fixture)
@@ -298,6 +335,8 @@ it_should_ignore_a_long_instruction_line
 it_should_ignore_a_long_example_line
 it_should_flag_an_over_cap_why_inside_a_fenced_block_like_every_other_marker_check
 it_should_flag_an_over_cap_why_in_a_skill_that_is_not_a_standards_skill
+it_should_flag_an_over_cap_why_moved_into_a_skills_references_file
+it_should_count_an_over_cap_why_in_a_references_file_as_over_in_the_status_table
 it_should_report_a_clean_file_as_zero_in_the_status_table
 it_should_count_every_over_cap_why_in_the_status_table_and_read_over
 it_should_exit_nonzero_when_a_why_line_is_over_the_cap
