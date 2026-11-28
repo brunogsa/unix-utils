@@ -226,6 +226,19 @@ class BackfillLinesTest(unittest.TestCase):
         self.assertIn("harness minutes p90 81", code)
         self.assertIn("3 defects", code)
 
+    def test_shows_no_cap_for_each_of_the_three_caps_of_a_skill_with_no_direct_runs(
+            self):
+        runs = [_run("i1", "implement", None, 100, (4, 9), 2.5)]
+        text = "\n".join(report.backfill_lines(
+            runs, Counter(), skills=("implement", "to-plan")))
+        row = _row(text, "  to-plan")
+        self.assertIn("0 runs", row)
+        for label in ("developer minutes", "harness minutes", "money"):
+            self.assertIn(
+                f"{label} no cap - 0 direct runs in the backfill", row)
+        self.assertNotIn(
+            "no cap - 0 direct runs", _row(text, "  implement"))
+
 
 
 if __name__ == "__main__":

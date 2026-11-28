@@ -49,7 +49,8 @@ DEFECT_SKILLS = (
 LINES_PER_RATE = 100
 NO_RATE = "n/a"
 NO_DONE_MARKER = "no done marker"
-INLINE_NOTE = "run inline, money not reliably isolated"
+NO_DIRECT_RUNS = "no cap - 0 direct runs in the backfill"
+INLINE_NOTE ="run inline, money not reliably isolated"
 
 
 def _plural(count, noun):
@@ -128,6 +129,8 @@ def _rows(runs, defects, caps):
 
 def _p90_text(measure, runs):
     field, label, value_format, _ = measure
+    if not runs:
+        return f"{label} {NO_DIRECT_RUNS}"
     values = [getattr(run, field) for run in runs
               if getattr(run, field) is not None]
     if not values:
@@ -138,15 +141,20 @@ def _p90_text(measure, runs):
     return f"{label} p90 {value_format.format(shown)}"
 
 
-def backfill_lines(runs, defects):
+def backfill_lines(runs, defects, skills=()):
     """One line per skill over the transcripts on disk.
 
     Each line shows the skill's run count, flags its runs as
     having no done marker, and gives the 90th-percentile of
     each capped measure. A code-writing skill also shows the
-    injected defects counted for those runs."""
+    injected defects counted for those runs.
+
+    skills names the skills the backfill covers: one with no run
+    gets a line whose three measures read "no cap - 0 direct
+    runs in the backfill"."""
     lines = []
-    by_skill = _group_by(runs, lambda run: run.skill)
+    by_skill = {skill: [] for skill in skills}
+    by_skill.update(_group_by(runs, lambda run: run.skill))
     for skill, group in by_skill.items():
         parts = [
             _p90_text(measure, group)
