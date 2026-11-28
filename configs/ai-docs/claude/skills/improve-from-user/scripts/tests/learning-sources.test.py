@@ -464,3 +464,44 @@ def test_should_list_an_applied_ai_finding_when_its_severity_is_written_in_lower
 
     assert sorted(each["finding_id"] for each in learnings) == [
         "finding-lowercase", "finding-uppercase"]
+
+
+CARRIED_FIELDS = ("landed_at", "pre_existing", "feedback_text",
+                  "session_id", "repo", "branch")
+
+
+def test_should_carry_the_landing_date_pre_existing_mark_feedback_text_session_repo_and_branch_of_a_record(
+        tmp_path):
+    store_record(
+        tmp_path, outcome="APPLIED", raised_by="quality-gate",
+        severity="Important", severity_source="reviewer",
+        decided_by="developer", landed_at="2026-12-02T11:45:00Z",
+        pre_existing=True,
+        feedback_text="the retry should not resend a taken order",
+        session_id="471199da-a3ef-4cbe-9259-d76cc360e1e6",
+        repo="owner-a/repo-a", branch="fix/retry-resend")
+
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [{field: each[field] for field in CARRIED_FIELDS}
+            for each in learnings] == [{
+        "landed_at": "2026-12-02T11:45:00Z", "pre_existing": True,
+        "feedback_text": "the retry should not resend a taken order",
+        "session_id": "471199da-a3ef-4cbe-9259-d76cc360e1e6",
+        "repo": "owner-a/repo-a", "branch": "fix/retry-resend"}]
+
+
+def test_should_list_a_record_written_before_those_fields_existed_with_each_of_them_empty(
+        tmp_path):
+    store_record(
+        tmp_path, outcome="APPLIED", raised_by="quality-gate",
+        severity="Important", severity_source="reviewer",
+        decided_by="developer")
+
+    learnings, unreadable = learning_sources.list_learnings(
+        tmp_path, pr=PR_URL)
+
+    assert unreadable == []
+    assert [{field: each[field] for field in CARRIED_FIELDS}
+            for each in learnings] == [
+        {field: None for field in CARRIED_FIELDS}]

@@ -41,6 +41,12 @@ AGREEMENT_PATTERN = re.compile(r"found by (\d+) of (\d+) runs")
 FINDING_IDENTITY_KEYS = (
     "finding_id", "proof_key", "check_run_ids", "test_path")
 
+# Fields a record may carry that a learning passes on as they
+# are; None for a record written before they existed.
+CARRIED_RECORD_FIELDS = (
+    "landed_at", "pre_existing", "feedback_text", "session_id",
+    "repo", "branch")
+
 # Zero-width characters that show nothing, so a note made only
 # of them and spaces reads as empty.
 INVISIBLE_CHARACTERS = {ord(each): None for each in "​‌‍⁠﻿"}
@@ -209,6 +215,8 @@ def to_learning(record, source):
         "catch_position": record.get("catch_position"),
         "captured_at": record.get("captured_at"),
     }
+    learning.update(
+        {field: record.get(field) for field in CARRIED_RECORD_FIELDS})
     if is_unplanned_test(record):
         learning["test_path"] = record.get("test_path")
         learning["test_title"] = record.get("test_title")
