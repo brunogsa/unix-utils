@@ -155,6 +155,7 @@ def is_earlier_nit_cap_drop(finding, earlier_drops):
 def merge_same_finding_across_legs(legs):
     merged = []
     slot_by_identity = {}
+    legs_in_slot = {}
     for leg_index, leg in enumerate(legs):
         for finding in leg:
             site = finding["sites"][0]
@@ -162,12 +163,17 @@ def merge_same_finding_across_legs(legs):
             slot = slot_by_identity.get(identity)
             if slot is None:
                 slot_by_identity[identity] = len(merged)
+                legs_in_slot[identity] = {leg_index}
                 merged.append((leg_index, finding))
                 continue
-            first_leg_index, earlier = merged[slot]
-            if first_leg_index == leg_index:
+
+            # One leg's findings never merge with each other.
+            if leg_index in legs_in_slot[identity]:
                 merged.append((leg_index, finding))
-            elif finding["confidence"] > earlier["confidence"]:
+                continue
+            legs_in_slot[identity].add(leg_index)
+            first_leg_index, earlier = merged[slot]
+            if finding["confidence"] > earlier["confidence"]:
                 merged[slot] = (first_leg_index, finding)
     return [finding for _, finding in merged]
 

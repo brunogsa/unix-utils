@@ -312,6 +312,17 @@ def test_should_write_the_dropped_section_with_a_zero_off_diff_count_line_when_t
     ]
 
 
+def test_should_keep_a_leg_s_two_findings_with_one_title_and_first_site_distinct_when_an_earlier_leg_raised_the_same_finding(tmp_path):
+    legs = [
+        [_finding("Unused prop", 0.9)],
+        [_finding("Unused prop", 0.85), _finding("Unused prop", 0.95)],
+    ]
+
+    result = _result(_run(tmp_path, legs))
+
+    assert sorted(f["confidence"] for f in result["findings"]) == [0.9, 0.95]
+
+
 def test_should_give_it_one_slot_at_the_higher_of_the_two_confidences_when_two_legs_raise_the_same_nit(tmp_path):
     shared_in_security_leg = _in_file(
         _finding("Unused prop", 0.85, line=12, content="<Form legacy />"),
