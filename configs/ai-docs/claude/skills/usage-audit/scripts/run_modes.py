@@ -31,6 +31,10 @@ CALLED_AUTO_SOLVE_FLAGS = {
     "address-verdicts": {"--auto", "--no-ask"},
 }
 
+# Skills that are review-skill runs only when typed on their
+# own; quality-gate calls test-sdd as one of its legs.
+STANDALONE_REVIEW_SKILLS = ("test-sdd",)
+
 Invocation = namedtuple("Invocation", "flags is_called")
 
 
@@ -90,6 +94,16 @@ def was_stopped_by_retired_flag(path):
         if record.get("type") == "assistant"
         for text in usage_report_core.iter_text_payloads(
             (record.get("message") or {}).get("content")))
+
+
+def standalone_review_skills(path):
+    """The skills of STANDALONE_REVIEW_SKILLS the developer
+    ran by typing them. A leg another skill calls through the
+    Skill tool stays part of that skill's run."""
+    return [
+        skill for skill in STANDALONE_REVIEW_SKILLS
+        if (invocation := invocation_of(path, skill))
+        and not invocation.is_called]
 
 
 def mode_of(path, skill):

@@ -138,6 +138,24 @@ class TestRunModes(unittest.TestCase):
                 self.assertEqual(
                     self.mode_of(records, "address-verdicts"), expected)
 
+    def test_should_record_it_as_an_s1_review_skill_run_while_a_test_sdd_leg_nested_in_quality_gate_stays_part_of_quality_gates_run(self):
+        standalone = [typed("10:00:00", "/test-sdd")]
+        nested = [
+            typed("11:00:00", "/quality-gate"),
+            calls_skill("11:01:00", "test-sdd", ""),
+        ]
+        cases = [
+            ("standalone run", standalone, ["test-sdd"]),
+            ("nested leg", nested, []),
+        ]
+        for label, records, expected in cases:
+            with self.subTest(label):
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = write_transcript(tmp, records)
+                    self.assertEqual(
+                        run_modes.standalone_review_skills(path),
+                        expected)
+
 
 if __name__ == "__main__":
     unittest.main()
