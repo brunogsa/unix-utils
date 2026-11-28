@@ -2,7 +2,8 @@
 
 Importable module, not a CLI. A catch carries the commit that
 fixed it. A behavior-changing fix charges one injected defect to
-each run that wrote the lines it changed, through defect_blame.
+each other run that wrote the lines it changed, through
+defect_blame. The run that made the fix is never charged for it.
 """
 import importlib
 from collections import Counter, namedtuple
