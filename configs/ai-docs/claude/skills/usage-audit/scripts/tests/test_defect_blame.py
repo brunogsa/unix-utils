@@ -288,3 +288,30 @@ def test_should_charge_the_innermost_run_that_wrote_them_and_check_each_run_agai
     assert charges == {ADDRESS_RUN_C: 1}
     assert IMPLEMENT_RUN not in charges
     assert WATCH_PR_RUN not in charges
+
+
+def test_should_still_map_its_rebased_commits_to_that_run_or_record_the_defect_unattributed_if_a_run_s_branch_was_rebased(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    seed = numbered("seed", 1, 30)
+    commit_file(repo, "src/report-export.ts", seed, "seed file")
+    default_branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    git(repo, "checkout", "-q", "-b", "implement-branch")
+    export_lines = numbered("export", 31, 40)
+    original = commit_file(repo, "src/report-export.ts", seed + export_lines,
+                           "export the report", IMPLEMENT_RUN)
+    git(repo, "checkout", "-q", default_branch)
+    moved_base = commit_file(repo, "docs/notes.txt", ["unrelated note"],
+                             "add an unrelated note")
+    git(repo, "checkout", "-q", "implement-branch")
+    git(repo, "rebase", "-q", moved_base)
+    rebased = git(repo, "rev-parse", "HEAD")
+    fixed = seed + export_lines
+    fixed[34] = "export line 35 fixed;"
+    fix = commit_file(repo, "src/report-export.ts", fixed,
+                      "fix the exported value")
+
+    charges = defect_blame.charge_fix(repo, fix)
+
+    assert rebased != original
+    assert charges == {IMPLEMENT_RUN: 1}
