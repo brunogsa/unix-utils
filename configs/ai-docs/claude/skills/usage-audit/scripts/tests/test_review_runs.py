@@ -110,6 +110,25 @@ class ReviewRunStoreTest(unittest.TestCase):
             record = review_runs.pr_record(folder, PR_URL)
         self.assertEqual([18], [run["developer_minutes"] for run in record])
 
+    def test_should_keep_a_code_run_s_catches_mode_and_changed_lines_after_its_transcript_expired_while_its_pr_is_open(self):
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/implement"),
+                assistant_message("09:30", "done"),
+            ])
+            catches = [{"fix": "a1b2c3d", "caught_at": "2026-03-03T10:00:00Z"}]
+            run = {"transcript": str(transcript), "skill": "implement",
+                   "start": parse_ts(at("09:00")), "end": parse_ts(at("09:30")),
+                   "catches": catches, "mode": "attended", "changed_lines": 160}
+            review_runs.capture_run_values(folder, PR_URL, [run])
+            transcript.unlink()
+            review_runs.capture_run_values(folder, PR_URL, [run])
+            [saved_run] = review_runs.pr_record(folder, PR_URL)
+        self.assertEqual(
+            (catches, "attended", 160),
+            (saved_run.get("catches"), saved_run.get("mode"),
+             saved_run.get("changed_lines")))
+
 
 class SavedExtraRunYieldTest(unittest.TestCase):
     COUNTED_YIELD = {"tier": "high", "runs": 2, "adds_unique_important": True, "left_out": None}

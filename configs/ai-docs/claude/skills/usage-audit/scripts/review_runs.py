@@ -18,7 +18,9 @@ RUN_VALUES_FILE_NAME = "run-values.json"
 STORE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 
 # Run values a run carries only when its verdict file was read.
-OPTIONAL_RUN_VALUES = ("extra_run_yield", "finding_counts", "drops")
+OPTIONAL_RUN_VALUES = (
+    "extra_run_yield", "finding_counts", "drops",
+    "catches", "mode", "changed_lines")
 VERDICT_RUN_VALUES = ("finding_counts", "drops")
 
 Minutes = namedtuple("Minutes", "developer harness")

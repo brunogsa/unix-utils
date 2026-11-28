@@ -34,11 +34,13 @@ review_measures_report = importlib.import_module(
 # no_pr is True for a run whose commits reach no merged PR: its
 # PR closed unmerged, or its commits went straight to the
 # default branch.
+#
+# pending is True for a run whose PR is still open.
 CodeRun = namedtuple(
     "CodeRun",
     "run_id skill mode developer_minutes harness_minutes"
-    " money_usd changed_lines inline no_pr",
-    defaults=(False, False))
+    " money_usd changed_lines inline no_pr pending",
+    defaults=(False, False, False))
 
 # The skills that write code, so the only ones with an
 # injected-defect count. Every other skill gets caps only.
@@ -54,6 +56,7 @@ LINES_PER_RATE = 100
 NO_RATE = "n/a"
 NO_DONE_MARKER = "no done marker"
 NO_PR_TEXT = "no PR - defects not counted"
+PENDING_TEXT = "pending"
 NO_DIRECT_RUNS ="no cap - 0 direct runs in the backfill"
 INLINE_NOTE ="run inline, money not reliably isolated"
 
@@ -97,16 +100,21 @@ def _row(label, skill, runs, defects, caps):
 
 def _defect_or_no_pr_text(runs, defects):
     """Defects count only over runs whose commits reached a
-    merged PR; a run with no PR keeps its caps and adds no
-    defect."""
-    merged = [run for run in runs if not run.no_pr]
+    merged PR. A run with no PR keeps its caps and adds no
+    defect. A run whose PR is still open reads pending, never
+    no PR."""
+    pending = [run for run in runs if run.pending]
+    without_pr = [run for run in runs if run.no_pr]
+    merged = [run for run in runs if run not in pending + without_pr]
     if not merged:
-        return NO_PR_TEXT
+        return PENDING_TEXT if pending else NO_PR_TEXT
+    notes = [
+        f"{_plural(len(group), 'run')} {text}"
+        for group, text in ((pending, PENDING_TEXT),
+                            (without_pr, NO_PR_TEXT))
+        if group]
     text = _defect_text(merged, defects)
-    without_pr = _plural(len(runs) - len(merged), "run")
-    if len(merged) < len(runs):
-        text += f" ({without_pr} {NO_PR_TEXT})"
-    return text
+    return f"{text} ({', '.join(notes)})" if notes else text
 
 
 def render_report(runs, defects, caps, nested=None):
