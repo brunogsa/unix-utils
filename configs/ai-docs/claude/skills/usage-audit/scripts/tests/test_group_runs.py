@@ -494,6 +494,26 @@ class TestGroupRuns(unittest.TestCase):
         self.assertEqual(own.developer_minutes, 3)
         self.assertAlmostEqual(own.money_usd, 3.70)
 
+    def test_should_end_a_group_run_with_no_done_marker_at_its_final_turn_and_still_measure_and_split_its_minutes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = write_transcript(tmp, [
+                typed("12:00:00", "/implement"),
+                said("12:10:00", "building the first task"),
+                typed("12:12:00", "go on"),
+                said("12:40:00", "second task applied"),
+            ])
+            group = group_runs.read_group_run(
+                transcript, IMPLEMENT, NESTED_SKILLS)
+            own, nested = group_runs.measure_group_run(transcript, group)
+            lines = group_runs.minute_split_lines(transcript, group)
+        self.assertFalse(group.done_marker_found)
+        self.assertEqual(group.end, parse_ts(at("12:40:00")))
+        self.assertEqual(nested, [])
+        self.assertEqual(own.developer_minutes, 2)
+        self.assertEqual(own.harness_minutes, 38)
+        self.assertEqual(lines[-1], (
+            "total: developer minutes 2, harness minutes 38"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

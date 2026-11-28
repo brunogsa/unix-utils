@@ -94,15 +94,18 @@ def nested_run(path, skill, group):
 def read_group_run(path, skill, nested_skills):
     """The group run of skill: it ends at its own done marker,
     whatever nested runs ended before it. A run with no done
-    marker has no end and no nested runs."""
+    marker ends at its final turn, flagged by
+    done_marker_found False."""
     run = review_runs.find_run(path, skill)
-    if not run.done_marker_found:
-        return GroupRun(skill, run.start, None, False, [])
-    found = [nested_run(path, name, run) for name in nested_skills]
+    end = run.end if run.done_marker_found else final_turn_epoch(
+        path, run.start)
+    span = run._replace(end=end)
+    found = [nested_run(path, name, span) for name in nested_skills]
     nested = sorted(
         (found_run for found_run in found if found_run),
         key=lambda found_run: found_run.start)
-    return GroupRun(skill, run.start, run.end, True, nested)
+    return GroupRun(
+        skill, run.start, end, run.done_marker_found, nested)
 
 
 def skill_run(path, run):
