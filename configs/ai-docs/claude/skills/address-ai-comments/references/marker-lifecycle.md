@@ -10,6 +10,12 @@ Each code-file marker becomes one finding in a verdict file, and the marker leav
 - Write one finding per marker, raised by `developer`, carrying the marker's mark and text and stamped with the `git rev-parse --short HEAD` taken when the run started.
   - Why: the stamp tells a later reader which code the developer wrote the marker against.
 
+- Set the finding's `finding_id` to `ai-marker:<repo-relative doc path>::<whitespace-normalized marker text>`, where whitespace-normalized means runs of whitespace collapsed to one space and the ends trimmed.
+  - Why: the same marker re-read on a later run must produce the same id, so the latest-wins merge treats both records as one finding.
+
+- Write the marker's text after the mark into the record's `feedback_text`.
+  - Why: the improve-from-user readers match it against the transcript item's whitespace-normalized text.
+
 - When you see evidence the marker is likely wrong while writing its finding, write that evidence into the finding and do not apply it in this run.
   - Why: the developer decides a marker the AI doubts, and the finding is where the developer reads the doubt.
 
@@ -46,7 +52,7 @@ Each code-file marker becomes one finding in a verdict file, and the marker leav
 Before reading new markers, check what an earlier run left behind and finish it, in this order:
 
 1. Apply commit exists, queue record missing: append the record with `append-learning-record.py`, then strip the marker. Make no new commit for the change.
-   - The record is missing when no line in the learning queue carries the finding's `finding_id`.
+   - The record is missing when no line in the learning queue carries the marker's `finding_id`, the `ai-marker:<repo-relative doc path>::<whitespace-normalized marker text>` id built above.
 
 2. Queue record exists, strip uncommitted: strip if still needed, and commit the removals as the run's first commit.
 
