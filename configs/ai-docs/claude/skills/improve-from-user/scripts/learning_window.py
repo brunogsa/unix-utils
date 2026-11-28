@@ -56,25 +56,22 @@ def read_day_file(day_file):
     """(records, unreadable) of one day file: each readable
     record, and a {"path", "line", "reason"} for each line, or
     the whole file, that cannot be read."""
-    try:
-        text = learning_store.read_text_or_empty(day_file)
-    except learning_store.StoreError as error:
-        return [], [{"path": str(day_file), "line": None,
-                     "reason": str(error)}]
     records, unreadable = [], []
-    for number, line in enumerate(text.splitlines(), 1):
-        try:
-            record = json.loads(line)
-        except json.JSONDecodeError as error:
-            unreadable.append({"path": str(day_file), "line": number,
-                               "reason": f"cannot parse: {error}"})
-            continue
-        missing = missing_field(record)
-        if missing:
-            unreadable.append({"path": str(day_file), "line": number,
-                               "reason": f"lacks {missing}"})
-        else:
-            records.append(record)
+    try:
+        for number, record, bad in read_json_lines(
+                day_file, skip_blank=False):
+            missing = None if bad else missing_field(record)
+            if bad:
+                unreadable.append(bad)
+            elif missing:
+                unreadable.append({"path": str(day_file),
+                                   "line": number,
+                                   "reason": f"lacks {missing}"})
+            else:
+                records.append(record)
+    except (OSError, UnicodeDecodeError) as error:
+        return [], [{"path": str(day_file), "line": None,
+                     "reason": f"cannot read: {error}"}]
     return records, unreadable
 
 

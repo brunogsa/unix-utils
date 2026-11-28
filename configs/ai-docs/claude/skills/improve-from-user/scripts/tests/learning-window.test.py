@@ -197,6 +197,22 @@ def test_should_fail_completeness_name_the_transcript_and_still_list_every_store
     assert len(window["queued"]) == 3
 
 
+def test_should_fail_completeness_and_name_the_day_file_when_it_is_not_valid_utf8_and_still_list_the_other_days_learnings(
+        tmp_path):
+    store = tmp_path / "store"
+    append(store, 1, NOW - timedelta(days=2))
+    corrupt = store / "2026-11-01.jsonl"
+    corrupt.write_bytes(b'{"comment": "caf\xe9"}\n')
+
+    window = learning_window.read_window(store, now=NOW)
+
+    assert window["complete"] is False
+    assert [each["path"] for each in window["unreadable"]] == [str(corrupt)]
+    assert window["unreadable"][0]["line"] is None
+    assert str(corrupt) in window["failure"]
+    assert len(window["queued"]) == 1
+
+
 def test_should_read_a_transcript_line_whole_when_a_message_holds_a_raw_line_separator_character(
         tmp_path):
     store = tmp_path / "store"
