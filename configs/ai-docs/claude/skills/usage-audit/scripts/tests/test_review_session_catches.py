@@ -4,7 +4,8 @@ count against a PR's review runs.
 
 Fixtures: plain dicts and Run tuples with fixed timestamps; each
 catch carries the classification an agent judged outside this
-module. Nothing here reads a transcript or calls the network.
+module. Nothing here calls the network; the one transcript read
+is a fixture file written to a temporary folder.
 
 Usage:
   python3 scripts/tests/test_review_session_catches.py
