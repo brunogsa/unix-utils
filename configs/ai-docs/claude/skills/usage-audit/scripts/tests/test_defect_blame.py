@@ -17,6 +17,7 @@ import pytest
 SCRIPTS = Path(__file__).parent.parent
 sys.path.insert(0, str(SCRIPTS))
 
+code_writing_report = importlib.import_module("code_writing_report")
 defect_blame = importlib.import_module("defect_blame")
 review_runs = importlib.import_module("review_runs")
 RunKey = defect_blame.RunKey
@@ -319,10 +320,44 @@ def test_should_charge_the_innermost_run_that_wrote_them_and_check_each_run_agai
                       "fix the refund amount")
 
     charges = defect_blame.charge_fix(repo, fix)
+    runs = [
+        code_writing_report.CodeRun(
+            run_id=IMPLEMENT_RUN.run_id, skill="implement", mode=None,
+            developer_minutes=10, harness_minutes=20, money_usd=3.0,
+            changed_lines=60),
+        code_writing_report.CodeRun(
+            run_id=WATCH_PR_RUN.run_id, skill="watch-pr", mode=None,
+            developer_minutes=20, harness_minutes=20, money_usd=1.0,
+            changed_lines=5),
+        code_writing_report.CodeRun(
+            run_id=ADDRESS_RUN_C.run_id, skill="address-pr-comments",
+            mode="attended", developer_minutes=40, harness_minutes=50,
+            money_usd=2.0, changed_lines=5)]
+    caps = {
+        "implement": {"developer_minutes": 30, "harness_minutes": 60,
+                      "money_usd": 5},
+        "watch-pr": {"developer_minutes": 15, "harness_minutes": 30,
+                     "money_usd": 3},
+        "address-pr-comments": {"developer_minutes": 30,
+                                "harness_minutes": 60, "money_usd": 5}}
+    report = code_writing_report.render_report(
+        runs, {run.run_id: count for run, count in charges.items()}, caps)
 
     assert charges == {ADDRESS_RUN_C: 1}
     assert IMPLEMENT_RUN not in charges
     assert WATCH_PR_RUN not in charges
+    assert report.splitlines() == [
+        "  implement: 0 defects, 0.0 per 100 lines, developer minutes 10"
+        " of 30, harness minutes 20 of 60, money $3.00 of $5",
+        "  watch-pr: 0 defects, 0.0 per 100 lines, developer minutes 20"
+        " of 15, harness minutes 20 of 30, money $1.00 of $3",
+        "  address-pr-comments attended: 1 defect, 20.0 per 100 lines,"
+        " developer minutes 40 of 30, harness minutes 50 of 60,"
+        " money $2.00 of $5",
+        f"BREACH {WATCH_PR_RUN.run_id}: watch-pr developer minutes 20"
+        " exceeds cap 15",
+        f"BREACH {ADDRESS_RUN_C.run_id}: address-pr-comments developer"
+        " minutes 40 exceeds cap 30"]
 
 
 def test_should_still_map_its_rebased_commits_to_that_run_or_record_the_defect_unattributed_if_a_run_s_branch_was_rebased(
