@@ -359,6 +359,55 @@ class TestGroupRuns(unittest.TestCase):
              ("address-ai-comments", 0.90, False)])
         self.assertAlmostEqual(main_money, 0.05)
 
+    def test_should_record_it_as_its_own_run_and_subtract_its_minutes_and_money_from_the_group_run_if_the_developer_invokes_a_skill_while_a_group_run_is_open(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = write_transcript(tmp, [
+                typed("12:00:00", "/implement"),
+                priced("12:05:00", 100000),
+                typed("12:08:00", "go on"),
+                invokes("12:20:00", "to-spec"),
+                priced("12:25:00", 640000),
+                typed("12:35:00", "the answer to question one"),
+                said("12:36:00", "question two"),
+                typed("12:51:00", "the answer to question two"),
+                done("12:55:00", "to-spec"),
+                done("13:00:00", IMPLEMENT),
+            ])
+            group = group_runs.read_group_run(transcript, IMPLEMENT, ())
+            own, typed_run = group_runs.split_typed_run(
+                transcript, group, "to-spec")
+        self.assertEqual(typed_run.skill, "to-spec")
+        self.assertEqual(typed_run.developer_minutes, 25)
+        self.assertAlmostEqual(typed_run.money_usd, 3.20)
+        self.assertEqual(own.skill, IMPLEMENT)
+        self.assertEqual(own.developer_minutes, 3)
+        self.assertAlmostEqual(own.money_usd, 0.50)
+
+    def test_should_charge_a_watch_pr_check_inside_the_typed_run_to_watch_pr_and_not_to_the_typed_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = write_transcript(tmp, [
+                typed("09:00:00", "/implement"),
+                invokes("09:50:00", WATCH_PR),
+                said("10:00:00", "waiting for the next check"),
+                typed("10:20:00", "/to-spec"),
+                invokes("10:20:05", "to-spec"),
+                said("10:30:00", "drafting"),
+                wakeup("10:45:00"),
+                said("10:47:00", "check: CI pending"),
+                said("10:50:00", "drafting again"),
+                done("10:55:00", "to-spec"),
+                done("10:56:00", WATCH_PR),
+                done("11:00:00", IMPLEMENT),
+            ])
+            group = group_runs.read_group_run(
+                transcript, IMPLEMENT, (WATCH_PR,))
+            own, typed_run = group_runs.split_typed_run(
+                transcript, group, "to-spec")
+        self.assertAlmostEqual(
+            typed_run.harness_minutes, 34 + 55 / 60 - 2)
+        self.assertAlmostEqual(
+            own.harness_minutes, 100 - (34 + 55 / 60 - 2))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

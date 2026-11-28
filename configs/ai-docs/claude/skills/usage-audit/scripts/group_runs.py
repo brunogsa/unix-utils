@@ -101,6 +101,52 @@ def measure_group_run(path, group):
             [skill_run(path, run) for run in group.nested])
 
 
+def wakeup_check_minutes(path, run):
+    """Minutes of the checks the harness starts by itself inside
+    run: from each wakeup turn to the record after it."""
+    epochs = []
+    for record in review_runs.records_once(path):
+        epoch = review_runs.conversation_epoch(
+            record, run.start, run.end)
+        if epoch is None or record.get("type") not in (
+                "user", "assistant"):
+            continue
+        content = (record.get("message") or {}).get("content")
+        epochs.append((
+            epoch, record.get("type") == "user"
+            and starts_by_itself(record, content)))
+    seconds = sum(
+        following - epoch
+        for (epoch, is_wakeup), (following, _) in zip(
+            epochs, epochs[1:])
+        if is_wakeup)
+    return seconds / review_runs.SECONDS_PER_MINUTE
+
+
+def split_typed_run(path, group, skill):
+    """The group run's measures without the skill run the
+    developer typed inside it, then that run's own measures.
+
+    A watch-pr check that fires inside the typed run stays with
+    the group run: its minutes leave the typed run."""
+    typed_run = nested_run(path, skill, group)
+    whole = skill_run(path, group)
+    typed_measures = skill_run(path, typed_run)
+    typed_measures = typed_measures._replace(
+        harness_minutes=typed_measures.harness_minutes
+        - wakeup_check_minutes(path, typed_run),
+        money_usd=transcript_money(
+            path, typed_run.start, typed_run.end + 1))
+    group_money = transcript_money(path, group.start, group.end + 1)
+    return whole._replace(
+        developer_minutes=(
+            whole.developer_minutes - typed_measures.developer_minutes),
+        harness_minutes=(
+            whole.harness_minutes - typed_measures.harness_minutes),
+        money_usd=group_money - typed_measures.money_usd,
+    ), typed_measures
+
+
 MinuteLine = namedtuple("MinuteLine", "label developer harness")
 
 
@@ -189,9 +235,10 @@ def minute_split_lines(path, group):
 IsolatedRun = namedtuple("IsolatedRun", "skill money_usd inline")
 
 
-def transcript_money(path):
-    """The money of one transcript alone, subagents left out."""
-    return scan.scan_transcript(path, 0, float("inf"), set())["cost"]
+def transcript_money(path, since=0, until=float("inf")):
+    """The money of one transcript alone, subagents left out,
+    over [since, until)."""
+    return scan.scan_transcript(path, since, until, set())["cost"]
 
 
 def spawned_skill(prompt):
