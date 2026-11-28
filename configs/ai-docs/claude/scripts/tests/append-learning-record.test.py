@@ -148,6 +148,22 @@ def test_should_store_the_record_with_no_learning_decision_field_when_the_caller
     assert "learning_outcome" not in record
 
 
+@pytest.mark.parametrize("invalid_decision", [
+    "", "   ", None, 3, ["change landed"], {"text": "change landed"}],
+    ids=["empty", "whitespace-only", "null", "number", "list", "object"])
+def test_should_exit_2_naming_the_learning_decision_field_and_write_nothing_when_the_developer_decision_is_not_a_non_empty_text(
+        repo, tmp_path, invalid_decision):
+    learning_folder = tmp_path / "learning"
+    record = {**applied_record("finding-bad-decision"),
+              "learning_outcome": invalid_decision}
+
+    result = run_script(repo, learning_folder, record)
+
+    assert result.returncode == 2
+    assert "learning_outcome" in result.stderr
+    assert not learning_folder.exists()
+
+
 def test_should_make_each_record_mark_the_stamp_repo_and_branch_absent_and_carry_the_cwd_path_and_the_run_not_fail_on_it_when_quality_gate_runs_with_no_git_repo(
         tmp_path):
     no_repo = tmp_path / "plain-folder"

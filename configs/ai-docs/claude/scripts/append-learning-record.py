@@ -22,6 +22,7 @@ import learning_store
 DEFAULT_LEARNING_FOLDER = learning_store.DEFAULT_STORE_FOLDER
 OWNED_KEYS = frozenset(
     {"commit_stamp", "frozen_code", "repo", "branch", "cwd"})
+LEARNING_OUTCOME_KEY = "learning_outcome"
 BAD_INPUT_EXIT_CODE = 2
 
 
@@ -81,7 +82,20 @@ def read_record():
         exit_on_bad_input(
             f"stdin record must not set keys the script owns: "
             f"{', '.join(caller_set_keys)}")
+    if LEARNING_OUTCOME_KEY in record:
+        check_learning_outcome(record[LEARNING_OUTCOME_KEY])
     return record
+
+
+def check_learning_outcome(learning_outcome):
+    """The readers treat any non-blank text as the developer's
+    decision and match it by prefix, so anything else is refused
+    rather than stored."""
+    is_text = isinstance(learning_outcome, str)
+    if not is_text or not learning_outcome.strip():
+        exit_on_bad_input(
+            f"stdin record field {LEARNING_OUTCOME_KEY} must be "
+            f"non-empty text; got {json.dumps(learning_outcome)}")
 
 
 def mark_write_failure(folder, record, error):
