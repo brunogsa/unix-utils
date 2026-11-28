@@ -10,7 +10,9 @@ Usage:
 """
 
 import importlib
+import importlib.util
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -139,5 +141,37 @@ def test_should_hold_no_record_in_any_file_git_tracks_when_learnings_are_capture
 
     assert tracked == []
     assert ignored == 0
+
+
+CLAUDE_DIR = SKILL_SCRIPTS.parents[2]
+
+
+def test_should_find_a_chat_correction_older_than_the_30_day_default_but_inside_the_window_when_cleanup_period_days_is_45(
+        tmp_path):
+    retained_days = json.loads(
+        (CLAUDE_DIR / "settings.json").read_text())["cleanupPeriodDays"]
+    spec = importlib.util.spec_from_file_location(
+        "extract_session_feedback",
+        SKILL_SCRIPTS / "extract-session-feedback.py")
+    extractor = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(extractor)
+    transcript = tmp_path / "session.jsonl"
+    transcript.write_text("\n".join(json.dumps(turn) for turn in [
+        {"type": "user", "message": {"content": "no, use the other helper"}},
+        {"type": "assistant",
+         "message": {"content": [{"type": "text", "text": "ok"}]}},
+        {"type": "user", "message": {"content": "and name it plainly"}},
+    ]) + "\n")
+    forty_four_days_ago = datetime.now(timezone.utc).timestamp() - 44 * 86400
+    os.utime(transcript, (forty_four_days_ago, forty_four_days_ago))
+
+    found_in_window = extractor.qualifying_transcripts(
+        [str(tmp_path)], retained_days, None)
+    found_in_default = extractor.qualifying_transcripts(
+        [str(tmp_path)], 30, None)
+
+    assert retained_days == 45
+    assert found_in_window == [str(transcript)]
+    assert found_in_default == []
 
 
