@@ -29,6 +29,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+# A test or caller may load this file by path, so the sibling
+# module is found through this file's own directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from generated_paths import PACKAGE_MANAGER_BY_LOCKFILE
+
 # Past the cap the listing stops informing and starts costing
 # the reader a scroll, so it truncates and says how many it
 # dropped rather than growing without bound.
@@ -43,12 +48,6 @@ RESOLVE_BASE_REF_SCRIPT = Path(__file__).resolve().parent / "resolve-base-ref.sh
 # the repo's own instructions first, then its package
 # manifests, then its root entry points.
 MARKDOWN_DECLARERS = ("CLAUDE.md", "AGENTS.md")
-PACKAGE_MANAGER_BY_LOCKFILE = {
-    "pnpm-lock.yaml": "pnpm",
-    "yarn.lock": "yarn",
-    "bun.lockb": "bun",
-    "package-lock.json": "npm",
-}
 DEFAULT_PACKAGE_MANAGER = "npm"
 
 TEST_TOKEN = "test"
