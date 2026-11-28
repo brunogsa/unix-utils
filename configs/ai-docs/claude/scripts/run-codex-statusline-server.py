@@ -267,10 +267,10 @@ def format_countdown(seconds_left):
 
 def format_usage_bar(used_percent, elapsed_fraction):
     """Fill shows usage; the cursor shows elapsed time."""
-    filled_cells = min(BAR_CELLS, round(used_percent / 10))
+    filled_cells = min(BAR_CELLS, round(used_percent * BAR_CELLS / 100))
     cursor_cell = None
     if elapsed_fraction is not None:
-        cursor_cell = min(BAR_CELLS - 1, max(0, int(elapsed_fraction * 10)))
+        cursor_cell = min(BAR_CELLS - 1, max(0, int(elapsed_fraction * BAR_CELLS)))
     cells = []
     for cell in range(BAR_CELLS):
         if cell == cursor_cell:
