@@ -14,12 +14,7 @@ Read this when `--intent-dir`, `--runs` or `--risk-tier-file` is passed, when a 
 
     - It does so before any leg starts.
 
-  - The developer's own command may go below the tier default.
-
-  - An unattended caller's value below the tier default is rejected once the rating sets the default, before any run of a leg that repeats N times starts.
-    - The legs already running stop, with no retry and no leg-failure finding.
-
-    - The run exits non-zero with a verdict naming the passed count and the tier default.
+  - With N 1 at every tier, the 1-3 range check is the only rejection.
 
 - `--risk-tier-file <path>` - the risk-tier file to read the tier from, per "Risk tier".
 
