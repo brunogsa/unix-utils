@@ -424,7 +424,7 @@ def test_should_keep_the_one_its_leg_emitted_first_and_keep_both_as_distinct_fin
     assert below_cap["dropped"] == []
 
 
-def test_should_give_it_a_dropped_line_carrying_the_item_s_item_line_and_delete_the_item_from_the_task_list_when_a_confirmation_returns_a_drop_verdict_on_an_item_derived_finding_whatever_its_confidence(tmp_path):
+def test_should_give_it_a_dropped_line_carrying_the_item_s_item_line_when_a_confirmation_returns_a_drop_verdict_on_an_item_derived_finding_whatever_its_confidence(tmp_path):
     from_item = _finding("Stale cache read", 0.95, line=9,
                          content="cache.get(id);", severity="Important")
     from_item["verdict"] = "drop"
