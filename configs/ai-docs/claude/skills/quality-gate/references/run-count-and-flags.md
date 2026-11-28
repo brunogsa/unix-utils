@@ -60,12 +60,6 @@ The defect-hunting legs are the eight lens legs (correctness and security among 
 
 N is 1 for every tier unless the developer explicitly asks for more runs with `--runs <n>`; the tier still sets the depth below:
 
-<!-- Cost cap, set 2026-11-26. The old per-tier N (Low 1, Medium 2, High 3) cost too much money.
-
-The multi-run support stays: `--runs`, parallel runs 2..N, and the `found by <m> of <N> runs` merge.
-
-To restore the per-tier default, put 2 and 3 back in the Medium and High rows. -->
-
 | Tier | N | Evidence the review requires | Files `code-review-guide` lists |
 |---|---|---|---|
 | Low | 1 | CI's badges count for the checkers CI runs; any other checker is pasted verbatim | none |
