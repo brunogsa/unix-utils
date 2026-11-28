@@ -46,6 +46,7 @@ from pathlib import Path
 
 import pytest
 from codex_probe_helpers import (
+    COMPOSER_PREFIX,
     HARNESS_DIR, PANE_POLL_SECONDS, codex_session, detached_worktree,
     find_codex_rollout, get_pane_failure_text, git, injected_skill_names,
     nonce_marker,
@@ -105,6 +106,43 @@ def run_slash_command(pane, command):
     submit_tui_prompt(pane, command)
     time.sleep(PANE_SETTLE_SECONDS)
     return read_pane(pane)
+
+
+COMPOSER_ESCAPE_ATTEMPTS = 3
+COMPOSER_ESCAPE_SETTLE_SECONDS = 1
+PICKER_OPTION_PATTERN = re.compile(rf"{re.escape(COMPOSER_PREFIX)}\d+\.")
+
+
+def is_codex_composer_shown(content):
+    """True when the last `› ` line is the composer.
+
+    A picker such as /model marks its selected option with the
+    same `› `, followed by the option's number.
+    """
+    prefixed_lines = [line.strip() for line in content.splitlines()
+                      if line.strip().startswith(COMPOSER_PREFIX.strip())]
+    return bool(prefixed_lines) and not PICKER_OPTION_PATTERN.match(
+        prefixed_lines[-1])
+
+
+def escape_to_codex_composer(pane):
+    """Press Escape until the composer shows, else fail.
+
+    Stops at the first Escape that shows it: on an empty
+    composer, Codex reads a further Escape as a request to
+    edit the last prompt.
+    """
+    content = ""
+    for _ in range(COMPOSER_ESCAPE_ATTEMPTS):
+        subprocess.run(["tmux", "send-keys", "-t", pane, "Escape"],
+                       check=True)
+        time.sleep(COMPOSER_ESCAPE_SETTLE_SECONDS)
+        content = read_pane(pane)
+        if is_codex_composer_shown(content):
+            return
+    pytest.fail(f"Codex's composer never showed in pane {pane} after "
+                f"{COMPOSER_ESCAPE_ATTEMPTS} Escape presses:\n"
+                f"{get_pane_failure_text(content)}")
 
 
 SESSION_LOG_WAIT_SECONDS = 60
@@ -688,8 +726,7 @@ def test_should_leave_the_repos_git_status_clean_after_codex_trusts_a_repo_and_c
     before = git(root, "status", "--porcelain")
     with codex_session(work_dir=work_path) as (pane, _):
         run_slash_command(pane, "/model")
-        subprocess.run(["tmux", "send-keys", "-t", pane, "Escape"],
-                       check=True)
+        escape_to_codex_composer(pane)
         ask(pane, "Reply with the single word PONG.")
     assert git(root, "status", "--porcelain") == before, (
         "unix-utils git status changed")
