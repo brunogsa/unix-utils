@@ -159,8 +159,8 @@ def _unavailable_text(runs):
     skips = sum(run.unavailable_skips for run in runs)
     if not skips:
         return ""
-    noun = "skipped finding" if skips == 1 else "skipped findings"
-    return f"{skips} {noun} {review_measures_report.UNAVAILABLE}, "
+    return (f"{_plural(skips, 'skipped finding')}"
+            f" {review_measures_report.UNAVAILABLE}, ")
 
 
 def render_report(runs, defects, caps, nested=None):
