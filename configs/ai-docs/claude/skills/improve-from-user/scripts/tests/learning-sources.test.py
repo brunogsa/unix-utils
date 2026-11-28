@@ -258,6 +258,21 @@ def test_should_list_no_learning_when_an_ai_reviewer_nit_finding_is_addressed_wi
     assert learning_sources.list_learnings(tmp_path, pr=PR_URL) == []
 
 
+def test_should_count_it_as_unnoted_and_list_no_learning_for_it_when_a_skipped_finding_note_is_empty_or_whitespace_only(
+        tmp_path):
+    empty_notes = {"empty": "", "spaces": "   ", "zero-width": "​",
+                   "zero-width-among-spaces": " ​ ​ "}
+    for name, note in empty_notes.items():
+        store_record(
+            tmp_path, finding_id=f"finding-skipped-{name}",
+            outcome="SKIPPED", raised_by="pr-review",
+            decided_by="developer", severity="Important",
+            severity_source="reviewer", reason="user skipped it",
+            developer_note=note)
+
+    assert learning_sources.list_learnings(tmp_path, pr=PR_URL) == []
+
+
 def test_should_list_no_learning_when_a_flaky_ci_failure_has_no_injected_defect_so_the_store_holds_no_record_for_it(
         tmp_path):
     store_record(

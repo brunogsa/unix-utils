@@ -31,6 +31,10 @@ DEFERRED_REASON_PREFIX = "deferred:"
 # finding came from a leg that ran several times.
 AGREEMENT_PATTERN = re.compile(r"found by (\d+) of (\d+) runs")
 
+# Zero-width characters that show nothing, so a note made only
+# of them and spaces reads as empty.
+INVISIBLE_CHARACTERS = {ord(each): None for each in "​‌‍⁠﻿"}
+
 # An AI-reviewer finding with no developer note teaches only
 # at these severities; a Nit needs a note to teach.
 UNNOTED_SEVERITIES = ("Important", "Recommended")
@@ -38,9 +42,11 @@ UNNOTED_SEVERITIES = ("Important", "Recommended")
 
 def has_developer_note(record):
     """True when the record holds a developer note with at
-    least one visible character."""
+    least one visible character; a zero-width space is not one,
+    though str.strip() keeps it."""
     note = record.get("developer_note")
-    return isinstance(note, str) and bool(note.strip())
+    return isinstance(note, str) and bool(
+        note.translate(INVISIBLE_CHARACTERS).strip())
 
 
 def is_ai_reviewer_finding(record):
