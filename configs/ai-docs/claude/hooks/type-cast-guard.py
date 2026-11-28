@@ -204,6 +204,11 @@ def compare_edit_casts(path, edits):
     original = read_file_text(path)
     edited = apply_edits(original, edits) if original is not None else None
     if edited is not None:
+        # An edit that writes no `as` or `<` and leaves the text
+        # scan's cast count no higher skips the two ESLint runs.
+        has_new_token = any(CAST_TOKEN.search(edit["new_string"]) for edit in edits)
+        if not has_new_token and text_scan_cast_count(edited, path) <= text_scan_cast_count(original, path):
+            return None
         return compare_casts(original, edited, path)
 
     # A Codex multi-hunk patch joins its hunks into one

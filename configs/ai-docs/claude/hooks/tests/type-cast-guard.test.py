@@ -188,6 +188,20 @@ class AllowedCodeTestCase(TypeCastGuardTestCase):
             "declare function fetchAll<T>(url: string): T[];\n"
             "export const orders = fetchAll<Order>('/orders');\n"))
 
+    def test_should_not_start_eslint_for_an_edit_that_adds_no_cast_token(self):
+        marker = self.tmp / "eslint-ran"
+        stub = self.tmp / "stub-eslint"
+        stub.write_text(f"#!/bin/sh\ntouch {marker}\necho '[]'\n", encoding="utf-8")
+        stub.chmod(0o755)
+        path = self.write_file(
+            "order-list.ts", "export const names: Array<string> = [];\nexport const size = 1;\n")
+
+        self.assert_allowed(
+            edit_payload(path, "size = 1;", "size = 1 + 0;"),
+            env_overrides={ESLINT_OVERRIDE_VARIABLE: str(stub)})
+
+        self.assertFalse(marker.exists(), "ESLint ran for an edit with no new cast token")
+
     def test_should_allow_an_edit_that_removes_a_cast(self):
         path = self.write_file("order-service.ts", ORDER_SERVICE.replace(
             "parseOrder(raw)", "raw as Order"))
