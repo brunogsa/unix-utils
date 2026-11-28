@@ -56,7 +56,7 @@ Compose under those conventions rather than reconstructing them from memory. Nev
 
 Also read `brainstorm-how-brief.md` before writing: source 1 assumes a fork's inherited interview for the "including one the interview settled but never recorded" gap case - you have no such inheritance, so the brief is where that decision actually lives. Fold its `## Decisions` into the plan the same way a spec write folds them into Functional Decisions.
 
-**Light write** - same as the full write, minus reading a spec or the code it references. Ground entirely from the brief. Apply source 2's deltas to the template sections they name; write every other section exactly as source 1 describes.
+**Light write** - same as the full write, minus reading a spec or the code it references. Ground entirely from the brief. Apply source 3's deltas to the template sections they name; write every other section exactly as source 1 describes.
 
 Before reporting, run `~/.claude/skills/doc-standards/scripts/check-density.sh`, `check-hard-wrap.py`, `check-bullet-gap.py`, and `check-bullet-structure.py` on the plan you wrote, and fix every violation in place, reflowing without dropping information.
 
