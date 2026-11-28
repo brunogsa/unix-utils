@@ -13,8 +13,8 @@
 #
 # stdout: heading line of each finding to dispatch, verbatim,
 #   one per line in file order; SKIPPED, INVALID,
-#   [Pre-Existing] and [Harness] findings are left out; empty
-#   when none qualify.
+#   [Pre-Existing], [Harness] and [Intent] findings are left
+#   out; empty when none qualify.
 #
 # stderr: one line per heading with no farol once its legacy
 #   read has ended; that heading is not listed.
@@ -67,10 +67,11 @@ FINDING_HEADING = re.compile(
 
 BRACKET_TAG = re.compile(r"\[([^\]]*)\]")
 
-# A [Pre-Existing] or [Harness] finding from any leg never
-# enters the dispatch list: the branch did not introduce it, or
-# it is routed to the harness backlog.
-EXCLUDED_TAGS = {"Pre-Existing", "Harness"}
+# A [Pre-Existing], [Harness] or [Intent] finding from any leg
+# never enters the dispatch list: the branch did not introduce
+# it, or it is routed to the harness backlog or the author.
+# Same set as get-fix-apply-list.py (which also skips [Done]).
+EXCLUDED_TAGS = {"Pre-Existing", "Harness", "Intent"}
 
 # Any finding heading, dispatchable or not: it ends the
 # previous finding's body.
