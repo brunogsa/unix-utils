@@ -25,6 +25,7 @@ review_runs = importlib.import_module("review_runs")
 isolated_git = blame_tests.isolated_git
 ADDRESS_RUN_B = blame_tests.ADDRESS_RUN_B
 IMPLEMENT_RUN = blame_tests.IMPLEMENT_RUN
+WATCH_PR_RUN = blame_tests.WATCH_PR_RUN
 commit_file = blame_tests.commit_file
 make_repo = blame_tests.make_repo
 numbered = blame_tests.numbered
@@ -85,3 +86,24 @@ def test_should_charge_one_injected_defect_to_the_run_whose_commit_last_wrote_th
     for kept_out in (failure.words, failure.pr_url, failure.failing_sha,
                      "9418273650"):
         assert kept_out not in counts_text
+
+
+def test_should_count_one_injected_defect_against_that_implement_run_when_the_developer_catches_a_defect_in_an_implement_run_s_committed_lines_while_its_nested_ci_watch_still_runs(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    poller = numbered("poll", 1, 100)
+    commit_file(repo, "src/payment-poller.ts", poller, "payment poller",
+                IMPLEMENT_RUN)
+    watched = poller.copy()
+    watched[9] = "poll line 10 by the nested watch run;"
+    commit_file(repo, "src/payment-poller.ts", watched,
+                "fix a CI failure", WATCH_PR_RUN)
+    fixed = watched.copy()
+    fixed[87] = "poll line 88 fixed;"
+    fix = commit_file(repo, "src/payment-poller.ts", fixed,
+                      "fix the polling interval")
+    catch = injected_defects.Catch(fix=fix, behavior_changing=True)
+
+    charges = injected_defects.settle_catch(repo, catch)
+
+    assert charges == {IMPLEMENT_RUN: 1}
