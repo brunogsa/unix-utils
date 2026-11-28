@@ -441,37 +441,31 @@ def test_should_charge_no_injected_defect_for_a_pr_comment_s_finding_that_ends_i
     assert bot_without_outcome == {IMPLEMENT_RUN: 1}
 
 
-def test_should_make_the_reads_grow_with_the_check_runs_that_ended_since_the_last_checkpoint_not_with_the_number_of_prs_and_no_session_start_wait_on_them_when_ci_failures_are_perceived():
+def test_should_read_the_failed_runs_list_once_plus_one_jobs_read_per_failed_run_since_the_checkpoint():
     since = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
 
-    def reads_with(pr_count):
+    def reads_with(run_ids):
         paths = []
 
         def runner(path):
             paths.append(path)
             if "/jobs" in path:
                 return 200, {"jobs": [
-                    {"id": 9418273650, "conclusion": "failure"},
-                    {"id": 9418273651, "conclusion": "success"}]}
+                    {"id": 9418273650, "conclusion": "failure"}]}
             if "/actions/runs" in path:
-                return 200, {"workflow_runs": [{
-                    "id": 7001, "head_sha": "7d1e5c93b0a4",
-                    "updated_at": "2026-11-24T12:30:00Z",
-                    "pull_requests": [{"number": 418}]}]}
-            raise AssertionError(
-                f"read {path} for {pr_count} PRs with no ended run")
+                return 200, {"workflow_runs": [
+                    {"id": run_id, "head_sha": "7d1e5c93b0a4",
+                     "updated_at": "2026-11-24T12:30:00Z",
+                     "pull_requests": [{"number": 418}]}
+                    for run_id in run_ids]}
+            raise AssertionError(f"read {path}, which is not a run or jobs read")
 
-        failures = injected_defects.read_failed_check_runs(
+        injected_defects.read_failed_check_runs(
             repo="example-org/shop", since=since, runner=runner)
-        return paths, failures
+        return paths
 
-    paths_with_120, failures_with_120 = reads_with(120)
-    paths_with_10, failures_with_10 = reads_with(10)
-
-    assert len(paths_with_120) == len(paths_with_10) == 2
-    assert failures_with_120 == failures_with_10 == [{
-        "pr_number": 418, "failing_sha": "7d1e5c93b0a4",
-        "check_run_ids": [9418273650]}]
+    assert len(reads_with([7001])) == 2
+    assert len(reads_with([7001, 7002, 7003])) == 4
 
 
 def test_should_count_a_ci_failure_that_ended_after_the_checkpoint_even_when_its_run_was_created_before_it_and_leave_out_one_that_ended_before_it():
