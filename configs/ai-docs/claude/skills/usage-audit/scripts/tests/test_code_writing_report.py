@@ -204,6 +204,32 @@ class UnavailableSkipsTest(unittest.TestCase):
         self.assertNotIn("3 defects", text)
 
 
+class UnknownModeTest(unittest.TestCase):
+    def test_shows_a_run_whose_mode_cannot_be_read_under_mode_unknown(
+            self):
+        runs = [
+            _run("a", "address-pr-comments", "attended", 100,
+                 (1, 2), 1.0),
+            _run("b", "address-pr-comments", "auto-solve", 100,
+                 (1, 2), 1.0),
+            _run("u", "address-pr-comments", None, 100, (3, 4), 2.0),
+        ]
+        text = report.render_report(
+            runs, Counter({"a": 1, "b": 1, "u": 4}), {})
+        unknown = _row(text, "  address-pr-comments mode unknown")
+        self.assertIn("4 defects, 4.0 per 100 lines", unknown)
+        self.assertIn("money $2.00", unknown)
+        for prefix in ("  address-pr-comments attended",
+                       "  address-pr-comments auto-solve"):
+            self.assertIn("1 defect, 1.0 per 100 lines",
+                          _row(text, prefix))
+
+    def test_leaves_a_skill_that_has_no_mode_without_a_mode_label(self):
+        runs = [_run("i", "implement", None, 100, (1, 2), 1.0)]
+        text = report.render_report(runs, Counter(), {})
+        self.assertNotIn("mode unknown", text)
+
+
 class AddressVerdictsModeTest(unittest.TestCase):
     def test_shows_auto_solve_rows_apart_from_attended_rows(self):
         runs = [

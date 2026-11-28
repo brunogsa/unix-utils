@@ -23,6 +23,7 @@ group_runs = importlib.import_module("group_runs")
 review_baseline = importlib.import_module("review_baseline")
 review_measures_report = importlib.import_module(
     "review_measures_report")
+run_modes = importlib.import_module("run_modes")
 
 # changed_lines is the lines the run's own commits added or
 # changed; None for a run that wrote no code. A run's defects
@@ -60,7 +61,8 @@ DEFECT_SKILLS = (
 LINES_PER_RATE = 100
 NO_RATE = "n/a"
 NO_DONE_MARKER = "no done marker"
-NO_PR_TEXT = "no PR - defects not counted"
+MODE_UNKNOWN = "mode unknown"
+NO_PR_TEXT ="no PR - defects not counted"
 PENDING_TEXT = "pending"
 NO_DIRECT_RUNS ="no cap - 0 direct runs in the backfill"
 INLINE_NOTE ="run inline, money not reliably isolated"
@@ -162,8 +164,18 @@ def render_report(runs, defects, caps, nested=None):
     return "\n".join(rows + breaches)
 
 
+def _mode_label(run):
+    """The run's mode, or "mode unknown" for a skill that has
+    modes when its transcript did not show one. A skill with no
+    mode carries no label."""
+    if run.mode is None and run.skill in run_modes.AUTO_SOLVE_FLAGS:
+        return MODE_UNKNOWN
+    return run.mode
+
+
 def _rows(runs, defects, caps):
-    groups = _group_by(runs, lambda run: (run.skill, run.mode))
+    groups = _group_by(
+        runs, lambda run: (run.skill, _mode_label(run)))
     return [
         _row(" ".join(filter(None, key)), key[0], group,
              defects, caps)
