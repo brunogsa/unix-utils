@@ -86,6 +86,7 @@ Regardless of entry:
 
 - Leave this unit's remaining batch-end `[Reminder]` entries `pending` - they didn't run.
 - **Run nothing further** - the quality-gate tail, the repo-green gate, the push, the package, and the PR all presuppose a finished batch.
+  - Except the watch: start `watch-pr` on the PRs already opened, after the halt message, per `watch-after-push.md`.
   - A mid-batch quality gate flags planned tests that don't exist yet; a package invites review of unfinished work.
 
 - On a PR-label run, the remaining PRs stay untouched - no branch, no dispatch.
