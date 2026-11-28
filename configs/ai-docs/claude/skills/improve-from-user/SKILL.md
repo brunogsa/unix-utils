@@ -40,6 +40,12 @@ Examples:
 - `/improve-from-user verdict marks`
 - `/improve-from-user feedback in /tmp/scratch/feedback_ai-markers_20261119T0850.md`
 
+## Batch run
+
+`/improve-from-user last <n> weeks` clusters the window's learnings by finding class and proposes one rule per cluster, each accepted rule landing as its own commit.
+
+Load [`references/learn-ledger.md`](references/learn-ledger.md) "Batch run" and follow its steps in order; it owns the capture, the listing, the clustering, the proposals and the landings.
+
 ## Scope
 
 - **CLAUDE.md** (`~/.claude/CLAUDE.md`) -- high-level principles, workflow rules, TL;DRs
@@ -148,12 +154,14 @@ When the launch prompt or feedback file carries `Repo:`, `Snapshot:` or `Referen
    - Does this learning already exist?
    - Is there a related guideline that needs clarification?
    - Would this contradict any existing content?
-   - **When it already exists, don't file it as "Already Covered" and drop it - the user having to raise it again is evidence the
-current wording isn't landing.** Diagnose why it didn't land, then propose the matching fix as a **Strengthen** candidate (same per-item approval as a new addition, step 7):
+   - **When it already exists, don't file it as "Already Covered" and drop it.**
+   - The user raising it again is evidence the current wording isn't landing.
+   - Diagnose why it didn't land, then propose the matching fix as a **Strengthen** candidate (same per-item approval as a new addition, step 7):
      - Wording didn't cover this exact case → reword the `[Instruction]` (or the relevant sentence, in a skill without markers) to close that gap.
      - No concrete illustration → add an `[Example]` showing the missed case.
      - It's been missed more than once, or the cost of missing it is high → promote it to `CRITICAL`.
      - Several near-misses point at the same root cause → fold them into one strengthened bullet rather than stacking near-duplicates.
+
    - Only file as genuinely "Already Covered" (no edit proposed) when the feedback was a passing mention or question, not a correction of behavior that diverged from the existing rule.
 
 6. **Present findings** - Show the user:
