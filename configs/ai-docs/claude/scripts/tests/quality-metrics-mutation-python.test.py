@@ -95,12 +95,21 @@ def mutmut_source_paths(tree):
     return [line for line in parser.get("mutmut", "source_paths").split("\n") if line]
 
 
-def recording_tools(seen):
-    """Tools whose run appends the `source_paths` mutmut would
-    read at that moment to `seen`."""
+def mutmut_pytest_args(tree):
+    """The extra pytest arguments mutmut 3.8.1 would read from
+    the tree's setup.cfg `[mutmut]` section, split the way it
+    splits a list value."""
+    parser = ConfigParser()
+    parser.read(tree / "setup.cfg")
+    return [line for line in parser.get("mutmut", "pytest_add_cli_args", fallback="").split("\n") if line]
+
+
+def recording_tools(seen, read=mutmut_source_paths):
+    """Tools whose run appends what `read` finds in the tree's
+    mutmut config at that moment to `seen`."""
 
     def run(command, deadline, cwd, env):
-        seen.append(mutmut_source_paths(Path(cwd)))
+        seen.append(read(Path(cwd)))
         return DeadlineResult(killed=False, returncode=0)
 
     return MutmutTools(run=run, results=lambda tree: "", show=lambda tree, name: "")
@@ -162,7 +171,20 @@ class TestRealMutmutRun:
             {"killed": 2, "survived": 2, "not_run_ranges": 0}, [],
         )
 
+    # With xdist workers mutmut records no test per mutant, so
+    # it stops early and every mutant reads "not checked".
+    def test_measures_a_tree_whose_pytest_config_starts_xdist_workers(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        (tree / "pytest.ini").write_text(XDIST_PYTEST_INI)
 
+        result = measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES)
+
+        assert (result["mutation_summary"], result["asks"]) == (
+            {"killed": 2, "survived": 2, "not_run_ranges": 0}, [],
+        )
+
+
+XDIST_PYTEST_INI = "[pytest]\naddopts = -n 2\n"
 FLAKE8_ONLY_SETUP_CFG = "[flake8]\nmax-line-length = 100\n"
 OWN_PYPROJECT_CONFIG = '[tool.mutmut]\nsource_paths = ["pkg/"]\n'
 
@@ -176,6 +198,17 @@ class TestRunOnlyMutmutConfig:
         measure_python_mutation(str(tree), changed, time.monotonic() + FIVE_MINUTES, recording_tools(seen))
 
         assert seen == [["pkg/price.py", "pkg/tax.py"], ["pkg/price.py", "pkg/tax.py"]]
+
+    def test_runs_mutmut_pytest_on_a_single_process_with_no_xdist_workers(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        seen = []
+
+        measure_python_mutation(
+            str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES,
+            recording_tools(seen, read=mutmut_pytest_args),
+        )
+
+        assert seen == [["-n", "0"]]
 
     def test_leaves_no_setup_cfg_behind_once_mutmut_is_done(self, tmp_path):
         tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})

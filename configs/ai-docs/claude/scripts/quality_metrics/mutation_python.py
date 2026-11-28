@@ -36,6 +36,10 @@ PYPROJECT_TABLE = "mutmut"
 SETUP_CFG = "setup.cfg"
 SETUP_CFG_SECTION = "mutmut"
 
+# The pytest arguments that run mutmut's tests in one process,
+# overriding an xdist worker count in the pytest config.
+NO_XDIST_PYTEST_ARGS = ("-n", "0")
+
 # mutmut names no mutator, so every record carries this one.
 MUTATOR = "mutmut"
 
@@ -263,8 +267,23 @@ def _setup_cfg_declares_mutmut(tree):
 
 def _mutmut_section(paths):
     """A setup.cfg `[mutmut]` section naming `paths` as the code
-    to mutate, one per line, the list form mutmut splits on."""
-    return "\n".join([f"[{SETUP_CFG_SECTION}]", "source_paths =", *(f"    {path}" for path in paths)]) + "\n"
+    to mutate, and turning off a pytest config's xdist workers.
+
+    - Each list holds one value per line, the form mutmut
+      splits on.
+    - mutmut appends `pytest_add_cli_args` after the config's
+      own `addopts`, so `-n 0` wins over an `-n <N>` there.
+    - Under xdist workers mutmut records no test per mutant,
+      stops early, and leaves every mutant not checked.
+    """
+    source_paths = [f"    {path}" for path in paths]
+    no_xdist_args = [f"    {arg}" for arg in NO_XDIST_PYTEST_ARGS]
+    lines = [
+        f"[{SETUP_CFG_SECTION}]",
+        "source_paths =", *source_paths,
+        "pytest_add_cli_args =", *no_xdist_args,
+    ]
+    return "\n".join(lines) + "\n"
 
 
 @contextmanager
