@@ -242,3 +242,17 @@ def test_should_list_no_learning_whatever_the_severity_when_an_ai_reviewer_findi
             severity_source="reviewer", reason="user skipped it")
 
     assert learning_sources.list_learnings(tmp_path, pr=PR_URL) == []
+
+
+def test_should_list_no_learning_when_an_ai_reviewer_nit_finding_is_addressed_with_no_developer_note(
+        tmp_path):
+    store_record(
+        tmp_path, finding_id="finding-rename-total", outcome="APPLIED",
+        raised_by="pr-review", decided_by="developer", severity="Nit",
+        severity_source="reviewer")
+    store_record(
+        tmp_path, finding_id="finding-rename-subtotal", outcome="APPLIED",
+        raised_by="pr-review", decided_by="developer", severity="Nit",
+        severity_source="reviewer", developer_note="   ")
+
+    assert learning_sources.list_learnings(tmp_path, pr=PR_URL) == []
