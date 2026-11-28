@@ -40,7 +40,12 @@ def settle_catch(repo_root, catch, learning_folder=None, now=None):
     runs it charges."""
     if not catch.behavior_changing:
         return Counter()
-    charges = defect_blame.charge_fix(repo_root, catch.fix)
+    own_run = defect_blame.read_run(repo_root, catch.fix)
+    charges = Counter({
+        run: count
+        for run, count in defect_blame.charge_fix(
+            repo_root, catch.fix).items()
+        if run != own_run})
     if catch.failure and learning_folder and charges:
         review_runs.learning_store().append_record(
             learning_folder, failure_record(catch.failure, charges),

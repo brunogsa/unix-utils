@@ -127,7 +127,7 @@ def test_should_charge_that_watch_pr_run_and_the_report_should_show_its_row_with
     catch = injected_defects.Catch(fix=fix, behavior_changing=True)
     counts_path = tmp_path / "review-counts.json"
     baseline = {"skills": review_baseline.skill_baselines(
-        {}, ["watch-pr"], lambda field, values: None)}
+        {}, ["watch-pr"], lambda _field, _values: None)}
 
     charges = injected_defects.settle_catch(repo, catch)
     defect_blame.record_defects(counts_path, charges)
@@ -171,5 +171,22 @@ def test_should_count_no_injected_defect_if_a_fix_changes_no_behavior(
 
     charges = (injected_defects.settle_catch(repo, rename_catch)
                + injected_defects.settle_catch(repo, rerun_catch))
+
+    assert charges == {}
+
+
+def test_should_count_no_injected_defect_if_a_defect_is_caught_by_the_writing_run_s_own_in_run_check(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    syncer = numbered("sync", 1, 90)
+    commit_file(repo, "src/inventory-sync.ts", syncer, "inventory sync",
+                IMPLEMENT_RUN)
+    fixed = syncer.copy()
+    fixed[44] = "sync line 45 fixed by the run's own green check;"
+    fix = commit_file(repo, "src/inventory-sync.ts", fixed,
+                      "fix a failing check", IMPLEMENT_RUN)
+    catch = injected_defects.Catch(fix=fix, behavior_changing=True)
+
+    charges = injected_defects.settle_catch(repo, catch)
 
     assert charges == {}
