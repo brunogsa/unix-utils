@@ -2131,7 +2131,79 @@ class TestNeverRedEntry:
         assert "stages parser.py," in reason
 
 
-PROSE_MESSAGE = "-m 'docs(skills): reword the RED step' -m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'"
+def directory_chain_commit(directories, paths):
+    """The git guard's chain with each git step run through its
+    own -C dir, given as (check, add, commit) dirs."""
+    check_dir, add_dir, commit_dir = directories
+    return (
+        f"git -C {check_dir} diff --cached --quiet && git -C {add_dir} add {paths} "
+        f"&& git -C {commit_dir} commit {TEST_COMMIT_MESSAGE}"
+    )
+
+
+class TestNeverRedEntryForAChainRunInAnotherDir:
+    """The payload cwd is the repo's parent, so only the -C dir
+    can resolve the staged paths."""
+
+    def test_should_let_a_commit_through_when_its_git_add_names_only_test_files_in_the_dash_c_repo(self, tmp_path):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        repo = str(never_red_repo(tmp_path))
+        command = directory_chain_commit((repo, repo, repo), "tests/test_parser.py src/sum.test.js")
+
+        assert check_commit(tmp_path, command=command, cwd=str(tmp_path)) is None
+
+    def test_should_deny_naming_the_production_file_a_dash_c_chain_stages(self, tmp_path):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        repo = str(never_red_repo(tmp_path))
+        command = directory_chain_commit((repo, repo, repo), "tests/test_parser.py parser.py")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(tmp_path))
+
+        assert reason is not None
+        assert "stages parser.py," in reason
+
+    def test_should_deny_a_dir_pathspec_that_exists_only_in_the_dash_c_repo(self, tmp_path):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        repo = never_red_repo(tmp_path)
+        (repo / "tests" / "fixtures").mkdir()
+        command = directory_chain_commit((repo, repo, repo), "tests/fixtures")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(tmp_path))
+
+        assert reason is not None
+        assert "stages tests/fixtures," in reason
+
+    @pytest.mark.parametrize(
+        "directories",
+        [("{repo}", "{other}", "{repo}"), ("{repo}", "{repo}", "{other}")],
+        ids=["add-in-another-dir", "commit-in-another-dir"],
+    )
+    def test_should_deny_a_chain_whose_git_steps_run_in_different_dirs(self, tmp_path, directories):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        repo = str(never_red_repo(tmp_path))
+        other = str(tmp_path)
+        filled = tuple(directory.format(repo=repo, other=other) for directory in directories)
+
+        reason = check_commit(tmp_path, command=directory_chain_commit(filled, "tests/test_parser.py"), cwd=str(tmp_path))
+
+        assert reason is not None
+        assert "staged paths cannot be read" in reason
+
+    def test_should_deny_a_chain_where_only_some_git_steps_name_a_dash_c_dir(self, tmp_path):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        repo = str(never_red_repo(tmp_path))
+        command = (
+            f"git -C {repo} diff --cached --quiet && git add tests/test_parser.py "
+            f"&& git -C {repo} commit {TEST_COMMIT_MESSAGE}"
+        )
+
+        reason = check_commit(tmp_path, command=command, cwd=repo)
+
+        assert reason is not None
+        assert "staged paths cannot be read" in reason
+
+
+PROSE_MESSAGE ="-m 'docs(skills): reword the RED step' -m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'"
 
 
 def prose_chain(paths, commit_options=PROSE_MESSAGE):

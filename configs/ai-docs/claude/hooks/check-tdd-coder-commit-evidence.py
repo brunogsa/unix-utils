@@ -464,6 +464,7 @@ CHAIN_TEXT = " && "
 # which stops the chain, so its commit holds only the paths
 # its git add names.
 EMPTY_INDEX_CHECK = ["git", "diff", "--cached", "--quiet"]
+DIRECTORY_OPTION = "-C"
 
 # A glob, brace list, tilde or expansion can turn into other
 # paths when the shell runs it, and a # can hide the rest of
@@ -1544,20 +1545,42 @@ def get_evidence_problem(evidence_path: Path, command: str, cwd: str | None) -> 
     return get_never_red_problem(evidence_path, command, cwd)
 
 
-def get_committed_paths(command: str) -> list[str] | None:
-    # The git guard's chain starts on an empty index, so its git
-    # add steps name every path the commit holds. None for any
-    # other shape, whose staged paths the text cannot show.
-    segments = get_chain_segments(command) if "#" not in command and "\\" not in command else None
-    if segments is None or len(segments) < 3:
+def get_directory_option_value(segment: list[str]) -> str | None:
+    has_directory = segment[1:2] == [DIRECTORY_OPTION] and len(segment) > 2
+    return segment[2] if has_directory else None
+
+
+def get_chain_without_directory(segments: list[list[str]]) -> tuple[list[list[str]], str | None] | None:
+    # The git guard runs every git step of its chain in one
+    # -C dir or in none, so the paths resolve against that dir.
+    # A chain whose steps disagree shows no single dir: None.
+    directories = {get_directory_option_value(segment) for segment in segments}
+    if len(directories) != 1:
         return None
-    check, *steps, commit = segments
+    directory = directories.pop()
+    if directory is None:
+        return segments, None
+    return [[segment[0], *segment[3:]] for segment in segments], directory
+
+
+def get_committed_paths(command: str) -> tuple[str | None, list[str]] | None:
+    # The git guard's chain starts on an empty index, so its git
+    # add steps name every path the commit holds.
+    #
+    # Returns the chain's -C dir (None when it names none) and
+    # those paths, or None for any other shape, whose staged
+    # paths the text cannot show.
+    segments = get_chain_segments(command) if "#" not in command and "\\" not in command else None
+    chain = get_chain_without_directory(segments) if segments is not None else None
+    if chain is None or len(chain[0]) < 3:
+        return None
+    (check, *steps, commit), directory = chain
     is_guard_chain = check == EMPTY_INDEX_CHECK and commit[:2] == ["git", "commit"]
     if not is_guard_chain or not is_message_only_commit(commit[2:]):
         return None
     if any(step[:2] != ["git", "add"] for step in steps):
         return None
-    return [path for step in steps for path in get_add_paths(step[2:])]
+    return directory, [path for step in steps for path in get_add_paths(step[2:])]
 
 
 def is_test_path(path: str, cwd: str) -> bool:
@@ -1576,13 +1599,15 @@ def get_never_red_problem(evidence_path: Path, command: str, cwd: str | None) ->
     # A NEVER-RED entry proves no failure, so it stands in for
     # RED only where no production behavior changes.
     intro = f"{evidence_path}'s latest attempt holds only NEVER-RED entries, which cover a commit of test files only"
-    paths = get_committed_paths(command) if cwd is not None else None
-    if not paths:
+    committed = get_committed_paths(command) if cwd is not None else None
+    if not committed or not committed[1]:
         return (
             f"{intro}, and this call's staged paths cannot be read off its text; commit them as "
             "`git diff --cached --quiet && git add <test paths> && git commit -m ...`"
         )
-    production_path = next((path for path in paths if not is_test_path(path, str(cwd))), None)
+    directory, paths = committed
+    chain_dir = str(Path(str(cwd), directory or "."))
+    production_path = next((path for path in paths if not is_test_path(path, chain_dir)), None)
     if production_path is not None:
         return (
             f"{intro}, but this call stages {production_path}, which is no test file; record a RED "
