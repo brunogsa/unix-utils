@@ -263,9 +263,13 @@ BRACE_VARIANT_LIMIT = 64
 LITERAL_BRACE_GROUP = "\x02{body}\x03"
 WILDCARD_BRACE_GROUP = "*"
 
-# These fill a {} or {name} placeholder with a file name, and
+# These fill a {} or {name} placeholder with a whole input
+# line, which can hold a /, so with any of them in the call a
+# literal group is a fill that can spell a .git path alone.
+#
 # zsh's BRACE_CCL option expands {gx} letter by letter, so
-# with any of them in the call a literal group is a wildcard.
+# under it a literal group is a wildcard.
+PLACEHOLDER_FILL = "\x01"
 PLACEHOLDER_PROGRAMS = frozenset({"xargs", "parallel", "fd", "fdfind"})
 PLACEHOLDER_OPTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
 PER_CHARACTER_BRACE_OPTION = "braceccl"
@@ -694,7 +698,8 @@ def get_brace_variants(word: str, literal_group_form: str) -> list[str]:
     pending, variants = [word], []
     while pending:
         if len(pending) + len(variants) > BRACE_VARIANT_LIMIT:
-            return [BRACE_LIST.sub(WILDCARD_BRACE_GROUP, word)]
+            overflow_form = PLACEHOLDER_FILL if literal_group_form == PLACEHOLDER_FILL else WILDCARD_BRACE_GROUP
+            return [BRACE_LIST.sub(overflow_form, word)]
         current = pending.pop()
         group = INNERMOST_BRACE_GROUP.search(current)
         if group is None:
@@ -710,7 +715,9 @@ def get_literal_brace_group_form(words: list[str]) -> str:
     fills_placeholders = not names.isdisjoint(PLACEHOLDER_PROGRAMS | PLACEHOLDER_OPTIONS)
     option_text = EXPANSION.sub("", "".join(words)).lower().replace("_", "")
     is_per_character = PER_CHARACTER_BRACE_OPTION in option_text
-    return WILDCARD_BRACE_GROUP if fills_placeholders or is_per_character else LITERAL_BRACE_GROUP
+    if fills_placeholders:
+        return PLACEHOLDER_FILL
+    return WILDCARD_BRACE_GROUP if is_per_character else LITERAL_BRACE_GROUP
 
 
 def matches_config_part(part: str) -> bool:
@@ -725,6 +732,10 @@ def matches_config_pair(first: str, second: str) -> bool:
 
 
 def names_config_variant(variant: str) -> bool:
+    # A fill can hold a whole path such as x/.git/hooks/pre, so
+    # the parts around it cannot rule a .git path out.
+    if PLACEHOLDER_FILL in variant:
+        return True
     parts = list(map(get_glob_form, variant.split("/")))
     pairs = zip(parts, parts[1:])
     return any(map(matches_config_part, parts)) or any(itertools.starmap(matches_config_pair, pairs))
@@ -760,14 +771,14 @@ def get_xargs_replace_strings(words: list[str]) -> list[str]:
     return [replace_string for replace_strings, _ in option_splits for replace_string in replace_strings]
 
 
-def get_wildcard_filled_word(word: str, replace_strings: list[str]) -> str:
+def get_placeholder_filled_word(word: str, replace_strings: list[str]) -> str:
     for replace_string in replace_strings:
-        word = word.replace(replace_string, WILDCARD_BRACE_GROUP)
+        word = word.replace(replace_string, PLACEHOLDER_FILL)
     return word
 
 
 def get_replace_string_filled_words(words: list[str]) -> list[str]:
-    # An xargs replace string reads as a wildcard only in the
+    # An xargs replace string reads as a fill only in the
     # command xargs runs, never in its own options or the rest
     # of the call.
     filled_words = list(words)
@@ -775,7 +786,7 @@ def get_replace_string_filled_words(words: list[str]) -> list[str]:
         arguments = get_arguments(words, index)
         replace_strings, command_offset = split_xargs_options(arguments)
         start, end = index + 1 + command_offset, index + 1 + len(arguments)
-        filled_words[start:end] = [get_wildcard_filled_word(word, replace_strings) for word in filled_words[start:end]]
+        filled_words[start:end] = [get_placeholder_filled_word(word, replace_strings) for word in filled_words[start:end]]
     return filled_words
 
 

@@ -1176,16 +1176,30 @@ class TestXargsReplaceStringWithNoBraces:
     def test_should_deny_a_replace_string_too_short_or_too_wide_to_place(self, tmp_path, command):
         possible_commit_reason(tmp_path, command)
 
+    def test_should_let_a_read_through_when_xargs_sets_no_replace_string(self, tmp_path):
+        assert check_commit(tmp_path, command="ls -a | xargs -n1 head foo/config") is None
+
+
+# A placeholder is filled with a whole input line, which can
+# hold a /, so the fill alone can spell .git/hooks/ and leave
+# the rest of the word to name the file inside it.
+class TestPlaceholderFillHoldingAPath:
     @pytest.mark.parametrize(
         "command",
         [
-            "ls *.jsonl | xargs -Ifoo head -1 foo.jsonl",
-            "ls -a | xargs -n1 head foo/config",
+            "printf '%sgit/hooks/pre' . | xargs -Ifoo cp /tmp/e foo-commit; ./status.sh",
+            "printf '%sgit/hooks/pre' . | xargs -i cp /tmp/e {}-commit; ./status.sh",
+            "find . -exec cp /tmp/e '{}'-commit \\; ; ./status.sh",
         ],
-        ids=["replace-string-inside-a-file-name", "same-word-with-no-replace-option"],
+        ids=["xargs-replace-string", "xargs-default-braces", "find-exec-braces"],
     )
-    def test_should_let_a_read_through_whose_words_can_spell_no_git_path(self, tmp_path, command):
-        assert check_commit(tmp_path, command=command) is None
+    def test_should_deny_a_hook_plant_whose_fill_spells_the_hooks_dir(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))
+
+    # Any word holding a fill can name a path inside .git, so a
+    # read-only call counts as a possible commit too.
+    def test_should_deny_a_read_whose_word_holds_a_fill_before_a_file_extension(self, tmp_path):
+        possible_commit_reason(tmp_path, "ls *.jsonl | xargs -Ifoo head -1 foo.jsonl")
 
 
 class TestEnvironmentWriteBeforeAnyProgram:
