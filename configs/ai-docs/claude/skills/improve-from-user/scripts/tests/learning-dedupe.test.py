@@ -121,3 +121,26 @@ def test_should_list_the_escape_next_to_the_earlier_outcome_and_write_nothing_to
     store_after = {each.name: each.read_bytes()
                    for each in tmp_path.iterdir()}
     assert store_after == store_before
+
+
+def test_should_count_them_as_one_learning_when_the_learning_store_holds_records_with_an_equal_proof_key(
+        tmp_path):
+    comment_id = "gh:acme/orders:2001"
+    for captured_at, position, words in (
+            ("2026-12-01T10:00:00Z", 1, "retry resends the order"),
+            ("2026-12-02T10:00:00Z", 1, "retry resends the order twice"),
+            ("2026-12-02T11:00:00Z", 2, "the total ignores the discount")):
+        append(tmp_path, {
+            "proof_key": [comment_id, position], "comment": words,
+            "pr_url": PR_URL, "merged_sha": "9f2c1ab7",
+            "captured_at": captured_at})
+
+    merged = learning_dedupe.merge_learnings(
+        learning_sources.list_learnings(tmp_path, pr=PR_URL))
+
+    assert sorted((each["proof_key"], each["note"])
+                  for each in merged["queued"]) == [
+        ([comment_id, 1], "retry resends the order twice"),
+        ([comment_id, 2], "the total ignores the discount")]
+    assert [each["note"] for each in merged["not_queued"]] == [
+        "retry resends the order"]
