@@ -384,10 +384,12 @@ def inclusive_run(own, nested):
     """The group run with its nested runs' money added back.
 
     The money reader gives each nested run's money to that run
-    alone, and minutes need no such step."""
+    alone, and minutes need no such step. When any part is
+    unknown the group's money is unknown too, never the partial
+    sum, so no cap is checked against it."""
     parts = [run.money_usd for run in (own, *nested)]
     if any(part is None for part in parts):
-        return own
+        return own._replace(money_usd=None)
     money = round(sum(parts), report.FLOAT_NOISE_DIGITS)
     return own._replace(money_usd=money)
 

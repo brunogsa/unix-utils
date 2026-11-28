@@ -514,6 +514,19 @@ class TestGroupRuns(unittest.TestCase):
         self.assertEqual(lines[-1], (
             "total: developer minutes 2, harness minutes 38"))
 
+    def test_should_show_a_group_runs_money_as_unavailable_and_check_no_cap_against_a_partial_sum_when_one_nested_agents_money_is_unknown(self):
+        own = money_run("to-spec", 4.10)
+        known = money_run("spec-writer", 1.25)
+        unknown = money_run("spec-reviewer", None)
+        caps = {"to-spec": {"money_usd": 5}}
+        inclusive = group_runs.inclusive_run(own, [known, unknown])
+        lines = group_runs.group_breach_lines(
+            own, [known, unknown], caps, PR_LABEL)
+        self.assertIsNone(inclusive.money_usd)
+        self.assertEqual(lines, [])
+        self.assertAlmostEqual(
+            group_runs.inclusive_run(own, [known]).money_usd, 5.35)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
