@@ -69,8 +69,14 @@ Bash to run the suite commands and save their output. Read/Edit to diagnose and 
 
    Classify every signature by both rules before fixing anything:
 
-   - A signature present in `baseline.failures`, whose entry sits in **both** inventories, is pre-existing by evidence.
-     - Never fix it - record it as a `[Scout]`-shaped entry citing `baseline.log_path`, and let the gate pass on it.
+   - A signature present in `baseline.failures`, whose entry sits in **both** inventories, is pre-existing by evidence only when its failure lines match too.
+     - Diff that test's failure lines between `baseline.log_path` and this gate's log.
+
+     - Why: an aggregate test such as `test-repo-budgets.sh` or the single `pytest` entry keeps one signature while a batch adds offenders under it.
+
+     - Every added or worsened failure line was introduced by this batch. Fix it (step 7).
+     - When the failure lines cannot be diffed, the signature is **UNCLASSIFIABLE**, never pre-existing. Report it the same way as the inventory cases below.
+     - When the failure lines match, never fix it - record it as a `[Scout]`-shaped entry citing `baseline.log_path`, and let the gate pass on it.
 
    - A signature absent from `baseline.failures`, whose entry sits in `baseline.inventory`, was introduced by this batch. Fix it (step 7).
 
