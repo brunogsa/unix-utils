@@ -355,6 +355,11 @@ def test_should_run_a_poll_when_both_the_last_push_and_the_previous_poll_end_are
     )
 
 
+def test_should_refuse_a_poll_check_that_passes_the_request_time_and_the_previous_poll_end_by_position_so_swapping_them_cannot_pass_silently():
+    with pytest.raises(TypeError):
+        classify_checks.is_poll_due([PUSHED_2H_BEFORE], POLL_AT, PUSHED_45_MIN_BEFORE)
+
+
 def test_should_re_run_a_failed_check_only_once_when_the_watch_resumed_from_its_saved_state_file():
     saved_history = json.loads(
         json.dumps({"rerun_keys": [build_check_key("unit tests")]})

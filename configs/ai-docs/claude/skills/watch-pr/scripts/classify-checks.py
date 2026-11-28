@@ -234,7 +234,7 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
     )
 
 
-def is_poll_due(push_times, requested_at, previous_poll_ended_at=None):
+def is_poll_due(*, push_times, requested_at, previous_poll_ended_at=None):
     """A poll runs once the last push, by the caller or the
     watch, and the end of the previous poll, if any, are each
     at least 45 min before the request."""
