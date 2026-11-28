@@ -18,7 +18,8 @@
 #
 # stdin: unused.
 #
-# stdout: one line per rendered file (render mode only).
+# stdout: one line per file written (render mode only); a
+# file whose content is already current is left untouched.
 #
 # exit: 0 on success or when every rendered file is current.
 # 1 when --check finds a missing or stale rendered file,
@@ -27,7 +28,9 @@
 
 import argparse
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 HARNESS = Path(__file__).resolve().parent.parent
@@ -118,12 +121,16 @@ def render_all(agents_dir, codex_agents_dir):
 
 
 def find_stale(rendered, out_dir):
-    stale = []
+    return find_changed(rendered, out_dir) + find_orphans(rendered, out_dir)
+
+
+def find_changed(rendered, out_dir):
+    changed = []
     for filename, expected in rendered.items():
         path = out_dir / filename
         if not path.is_file() or path.read_text() != expected:
-            stale.append(path)
-    return stale + find_orphans(rendered, out_dir)
+            changed.append(path)
+    return changed
 
 
 def find_orphans(rendered, out_dir):
@@ -163,10 +170,26 @@ def main():
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for orphan in find_orphans(rendered, args.out_dir):
         orphan.unlink()
-    for filename, content in rendered.items():
-        (args.out_dir / filename).write_text(content)
-        print(args.out_dir / filename)
+    for path in find_changed(rendered, args.out_dir):
+        write_atomically(path, rendered[path.name])
+        print(path)
     return 0
+
+
+def write_atomically(path, content):
+    # Codex re-reads an agent TOML on every spawn, so the
+    # file is swapped in whole. The temp name ends in .tmp,
+    # which neither Codex nor the *.toml globs here read.
+    fd, temp_name = tempfile.mkstemp(
+        dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w") as temp_file:
+            temp_file.write(content)
+        os.replace(temp_name, path)
+    except BaseException:
+        Path(temp_name).unlink(missing_ok=True)
+        raise
 
 
 if __name__ == "__main__":

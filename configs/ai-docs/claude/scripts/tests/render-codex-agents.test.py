@@ -13,6 +13,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import os
 import subprocess
 import sys
 import tomllib
@@ -175,6 +176,49 @@ def test_render_removes_a_rendered_agent_whose_source_was_deleted(tmp_path):
     assert result.returncode == 0, result.stderr
     assert not (out / "note-taker.toml").exists()
     assert (out / "diff-reviewer.toml").is_file()
+
+
+def test_render_replaces_a_changed_agent_file_whole_so_codex_never_reads_it_half_written(
+    tmp_path,
+):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    dirs = (
+        "--agents-dir", str(agents),
+        "--codex-agents-dir", str(tmp_path / "no-codex-agents"),
+        "--out-dir", str(out),
+    )
+    write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY)
+    run_script(*dirs)
+    before = (out / "diff-reviewer.toml").stat().st_ino
+    write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY + "Also check tests.\n")
+
+    result = run_script(*dirs)
+
+    assert result.returncode == 0, result.stderr
+    rendered = out / "diff-reviewer.toml"
+    assert rendered.stat().st_ino != before
+    assert tomllib.loads(rendered.read_text())["developer_instructions"].endswith(
+        "Also check tests.\n"
+    )
+    assert sorted(path.name for path in out.iterdir()) == ["diff-reviewer.toml"]
+
+
+def test_render_leaves_an_unchanged_agent_file_untouched(tmp_path):
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY)
+    run_script("--agents-dir", str(agents), "--out-dir", str(out))
+    rendered = out / "diff-reviewer.toml"
+    os.utime(rendered, ns=(1_000_000_000, 1_000_000_000))
+    before = rendered.stat()
+
+    result = run_script("--agents-dir", str(agents), "--out-dir", str(out))
+
+    assert result.returncode == 0, result.stderr
+    after = rendered.stat()
+    assert after.st_ino == before.st_ino
+    assert after.st_mtime_ns == before.st_mtime_ns
 
 
 def test_check_passes_when_every_rendered_agent_matches_its_source(tmp_path):
