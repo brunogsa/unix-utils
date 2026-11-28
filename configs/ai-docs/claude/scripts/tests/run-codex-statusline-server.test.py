@@ -509,8 +509,9 @@ def test_should_run_widget_readers_in_parallel_so_two_slow_ones_cost_one_deadlin
     assert elapsed < 0.9
 
 
-# Codex drops a provider reply after 5 s.
-CODEX_PROVIDER_TIMEOUT_SECONDS = 5
+# Codex drops a statusline read reply after 1 s
+# (tui/src/chatwidget/statusline_reader.rs, rust-v0.172.0).
+CODEX_READ_DEADLINE_SECONDS = 1
 
 # Time the reply may spend past the widget deadline.
 REPLY_OVERHEAD_SECONDS = 0.5
@@ -548,13 +549,35 @@ def test_should_write_the_whole_statusline_reply_within_the_widget_deadline_plus
     assert elapsed < 0.3 + REPLY_OVERHEAD_SECONDS
 
 
-def test_should_keep_the_widget_deadline_plus_reply_overhead_under_codex_five_second_provider_timeout():
-    server = load_server_module()
+def test_should_answer_inside_codex_one_second_read_deadline_with_a_warning_for_a_widget_that_never_returns(
+    tmp_path,
+):
+    server = load_server_with_fixed_clock(tmp_path)
+    release_stuck_widget = threading.Event()
 
-    assert (
-        server.WIDGET_DEADLINE_SECONDS + REPLY_OVERHEAD_SECONDS
-        < CODEX_PROVIDER_TIMEOUT_SECONDS
-    )
+    def stuck_reader(state):
+        release_stuck_widget.wait(timeout=10)
+        return "late"
+
+    server.WIDGET_READERS["long limit"] = stuck_reader
+    request = {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "method": "resources/read",
+        "params": {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
+    }
+    out = io.StringIO()
+    started = time.monotonic()
+    try:
+        server.serve([json.dumps(request) + "\n"], out)
+        elapsed = time.monotonic() - started
+    finally:
+        release_stuck_widget.set()
+
+    reply = json.loads(out.getvalue().splitlines()[0])
+    tree = json.loads(reply["result"]["contents"][0]["text"])
+    assert "⚠ long limit" in flatten_text(tree)
+    assert elapsed < CODEX_READ_DEADLINE_SECONDS
 
 
 def send_lines(lines):

@@ -44,8 +44,13 @@ STATUSLINE_URI = "ui://harness/statusline"
 MAX_TREE_BYTES = 64 * 1024
 MAX_TEXT_BYTES = 16 * 1024
 
-# Codex gives a provider 5 s; stay under it.
-WIDGET_DEADLINE_SECONDS = 4
+# Codex drops a read reply after 1 s and blanks the whole footer
+# (tui/src/chatwidget/statusline_reader.rs, rust-v0.172.0).
+#
+# The 0.3 s left covers the post-deadline reply work, about
+# 1 ms, plus the stdio round trip, so a slow widget shows only
+# its own warning.
+WIDGET_DEADLINE_SECONDS = 0.7
 
 # Sits beside scripts/ in configs/ai-docs/claude.
 ADVISOR_AGENT_PATH = (
