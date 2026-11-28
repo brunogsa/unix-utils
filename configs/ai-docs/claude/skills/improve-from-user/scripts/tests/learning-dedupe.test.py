@@ -48,3 +48,21 @@ def test_should_list_one_human_source_learning_carrying_the_teammates_words_for_
              each["proof_key"]) for each in learnings] == [
         ("human", comment, PR_URL, ["gh:acme/orders:5501", 1])]
 
+
+def test_should_list_a_learning_with_source_ci_for_the_pr_when_a_behavior_changing_ci_failure_is_charged_to_an_agent_written_commit(
+        tmp_path):
+    append(tmp_path, {
+        "failure": "orders-creation-retry resends a 409 as a new order",
+        "pr_url": CI_PR_URL, "failing_sha": "c41e8d02",
+        "check_run_ids": [9418273650], "skills": ["implement"]})
+    append(tmp_path, {
+        "failure": "unrelated failure", "pr_url": OTHER_PR_URL,
+        "failing_sha": "0be19a33", "check_run_ids": [9418273777],
+        "skills": ["implement"]})
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=CI_PR_URL)
+
+    assert [(each["source"], each["note"], each["pr"])
+            for each in learnings] == [
+        ("CI", "orders-creation-retry resends a 409 as a new order",
+         CI_PR_URL)]

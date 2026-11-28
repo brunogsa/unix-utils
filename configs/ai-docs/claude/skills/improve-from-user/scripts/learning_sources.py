@@ -13,6 +13,7 @@ import learning_store
 
 SOURCE_AI = "AI"
 SOURCE_HUMAN = "human"
+SOURCE_CI = "CI"
 OUTCOME_APPLIED = "APPLIED"
 OUTCOME_INVALID = "INVALID"
 OUTCOME_SKIPPED = "SKIPPED"
@@ -77,6 +78,13 @@ def is_escaped_comment(record):
     return "proof_key" in record and "comment" in record
 
 
+def is_ci_failure(record):
+    """True for the record written when a behavior-changing CI
+    failure is charged to an agent-written commit; it names the
+    failed check runs."""
+    return "check_run_ids" in record
+
+
 def pr_of(record):
     """The PR a record was written for: an outcome record's
     `pr`, or the `pr_url` of a capture or CI-failure record."""
@@ -85,8 +93,9 @@ def pr_of(record):
 
 def note_of(record):
     """The words that carry the lesson: the developer's note,
-    else the escaped comment."""
-    return record.get("developer_note") or record.get("comment")
+    else the escaped comment, else the CI failure's content."""
+    return (record.get("developer_note") or record.get("comment")
+            or record.get("failure"))
 
 
 def is_deferral(record):
@@ -119,8 +128,10 @@ def learning_source(record):
     """SOURCE_HUMAN for a record carrying a developer note or
     an addressed teammate comment, SOURCE_AI for an unnoted
     AI-reviewer finding the queue rule keeps, and None for a
-    record with no learning. An escaped comment is
-    SOURCE_HUMAN."""
+    record with no learning. A CI-failure record is SOURCE_CI
+    and an escaped comment is SOURCE_HUMAN."""
+    if is_ci_failure(record):
+        return SOURCE_CI
     if is_escaped_comment(record):
         return SOURCE_HUMAN
     if is_unplanned_test(record):
