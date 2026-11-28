@@ -663,4 +663,26 @@ def test_should_list_an_outcome_record_with_pr_12_and_an_escape_record_with_the_
             for group in window["leftovers"]] == [(12, 2)]
 
 
+def test_should_append_one_claim_record_per_cluster_awaiting_approval_with_the_learnings_finding_identities_the_session_id_and_an_expiry_24_hours_on(
+        tmp_path):
+    learning_sources = importlib.import_module("learning_sources")
+    clusters = [
+        [{"finding_id": "finding-retry-resend"},
+         {"finding_id": "finding-late-ack"}],
+        [{"finding_id": "finding-stale-cache"}],
+    ]
+
+    learning_window.claim_clusters(
+        tmp_path, clusters, session_id="6f1c0d2e-session", now=NOW)
+
+    claims = learning_sources.list_claims(tmp_path)
+    assert [(each["finding_ids"], each["session_id"],
+             each["claimed_at"], each["expires_at"])
+            for each in claims] == [
+        (["finding-retry-resend", "finding-late-ack"],
+         "6f1c0d2e-session", "2026-12-02T09:30:00Z",
+         "2026-12-03T09:30:00Z"),
+        (["finding-stale-cache"], "6f1c0d2e-session",
+         "2026-12-02T09:30:00Z", "2026-12-03T09:30:00Z")]
+    assert {each["kind"] for each in claims} == {"claim"}
 

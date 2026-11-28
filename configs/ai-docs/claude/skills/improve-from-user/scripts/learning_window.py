@@ -20,6 +20,7 @@ import learning_sources
 import learning_store
 
 SECONDS_PER_DAY = 86400
+CLAIM_HOURS = 24
 LANDED_OUTCOME = "change landed"
 
 def captured_before(learning, cutoff):
@@ -101,6 +102,24 @@ def unread_span_failure(span_days, transcripts):
                 f"of the window are unreadable")
     return (f"{span_days} days of the window are older than the "
             f"oldest transcript and unreadable")
+
+
+def claim_clusters(folder, clusters, *, session_id, now):
+    """Append one claim record per cluster awaiting approval,
+    naming each learning's finding and expiring 24 hours after
+    now. A claim holds its learnings out of other batch runs
+    until it expires; it takes no lock."""
+    stamp = f"{now.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    expires = now + timedelta(hours=CLAIM_HOURS)
+    for cluster in clusters:
+        learning_store.append_record(folder, {
+            "kind": learning_sources.KIND_CLAIM,
+            "finding_ids": [each["finding_id"] for each in cluster],
+            "session_id": session_id,
+            "claimed_at": stamp,
+            "expires_at":
+                f"{expires.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
+        }, now=now)
 
 
 def write_failure_text(marks):
