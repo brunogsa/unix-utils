@@ -1,0 +1,61 @@
+"""Tests for code_writing_report.py, the code-writing report.
+
+Fixtures: synthetic in-memory runs, defect counts and caps.
+Nothing here reads a file, the clock, GitHub or ~/.claude.
+"""
+
+import sys
+import unittest
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+load_script = __import__("script_loader").load_script
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+report = load_script("code_writing_report", "code_writing_report.py")
+
+PR_COMMENTS_CAPS = {
+    "developer_minutes": 30, "harness_minutes": 60, "money_usd": 5}
+
+
+def _run(run_id, skill, mode, lines, minutes, money):
+    return report.CodeRun(
+        run_id=run_id, skill=skill, mode=mode,
+        developer_minutes=minutes[0], harness_minutes=minutes[1],
+        money_usd=money, changed_lines=lines)
+
+
+def _row(text, prefix):
+    rows = [line for line in text.splitlines()
+            if line.startswith(prefix)]
+    assert len(rows) == 1, f"{prefix!r} rows in {text!r}"
+    return rows[0]
+
+
+class RenderReportTest(unittest.TestCase):
+    def test_shows_defects_rate_and_caps_per_skill_and_mode(self):
+        runs = [
+            _run("a", "address-pr-comments", "attended", 250,
+                 (12, 24), 4.0),
+            _run("b", "address-pr-comments", "auto-solve", 125,
+                 (3, 9), 1.5),
+        ]
+        text = report.render_report(
+            runs, Counter({"a": 3, "b": 1}),
+            {"address-pr-comments": PR_COMMENTS_CAPS})
+        attended = _row(text, "  address-pr-comments attended")
+        auto = _row(text, "  address-pr-comments auto-solve")
+        self.assertIn("3 defects, 1.2 per 100 lines", attended)
+        self.assertIn("developer minutes 12 of 30", attended)
+        self.assertIn("harness minutes 24 of 60", attended)
+        self.assertIn("money $4.00 of $5", attended)
+        self.assertIn("1 defect, 0.8 per 100 lines", auto)
+        self.assertIn("developer minutes 3 of 30", auto)
+
+
+
+if __name__ == "__main__":
+    unittest.main()
