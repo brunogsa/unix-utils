@@ -1,13 +1,13 @@
 ---
 name: watch-pr
-description: "USE to watch one or more open PRs' CI until they settle, when the user says /watch-pr, 'watch this PR', or 'babysit CI'. Decides when the watch stops and prints the CI outcome block. Polling, fixing and thread handling are not documented here yet."
+description: "USE to watch one or more open PRs' CI until they settle, when the user says /watch-pr, 'watch this PR', or 'babysit CI'. Decides when the watch stops and prints the CI outcome block. Review-thread handling is not documented here yet."
 ---
 
 # Watch PR
 
 Watch a set of PRs until a stop rule ends the watch, then print the CI outcome block.
 
-This file covers only the start statement, the stop rules and the outcome block. Polling, waiting, clones and review-thread handling are not written yet, so a watch cannot run end to end from this file alone.
+Polling, waiting, clones and fixing are documented; review-thread handling is not written yet, so a watch cannot run end to end from this file alone.
 
 ## Start statement
 
@@ -32,6 +32,11 @@ This file covers only the start statement, the stop rules and the outcome block.
 
 - Read `references/fix-routing.md` when a poll finds a red check, before any fix.
   - It covers which branch a fix lands on, the cases that get no fix, how a fix propagates up a stack, and the reds a lower layer's failure causes.
+
+## Pushes, conflicts and the test guard
+
+- Read `references/push-and-conflicts.md` before the watch's first commit, push or merge, and at each poll start.
+  - It covers the marker on every watch commit, a rejected push, conflict merges, merges left in progress, and the test guard.
 
 ## Fix rounds
 

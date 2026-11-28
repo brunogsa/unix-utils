@@ -84,7 +84,7 @@ Check the failure kind in this order.
 - Any other `gh` or `git` call failure: the PR leaves at once, with no retry, red "infra failure: <error>" naming its error.
   - Example: a 404 on a gone branch, a 422 on fix PR creation, a push a branch-protection rule refuses, or a git call on a dirty tree.
 
-  - A push rejected because the branch moved on origin is not a failure: pull, merge and push again.
+  - A push rejected because the branch moved on origin is not a failure; `references/push-and-conflicts.md` owns that rule.
 
 - A failed PR creation, comment post or push: check whether the first try already landed before trying again.
   - Why: a dropped response can hide a call GitHub did complete, and a blind retry opens a second fix PR or posts a second link comment.
