@@ -51,10 +51,26 @@ def escapes_dropped_key(stage, skill):
     return per_skill_key(f"escapes_dropped_by_{stage}", skill)
 
 
+def findings_unavailable_key(skill):
+    """The counts key of how many of a skill's runs have no
+    readable verdict counts, so the skill's finding counts read
+    unavailable."""
+    return per_skill_key("findings_unavailable", skill)
+
+
+def escapes_unavailable_key(skill):
+    """The counts key of how many escapes no readable run of
+    the skill traces while one of its runs has no readable
+    verdict, so their drop stage reads unavailable."""
+    return per_skill_key("escapes_dropped_unavailable", skill)
+
+
 COUNT_KEYS = frozenset(
     {"escapes", "no_review_run", "merged_at", "lost", "repo", "min_author_at"}
     | {per_skill_key(measure, skill)
        for measure in FINDING_MEASURES for skill in REVIEW_SKILLS}
+    | {key(skill) for key in (findings_unavailable_key, escapes_unavailable_key)
+       for skill in REVIEW_SKILLS}
     | {escapes_dropped_key(stage, skill)
        for stage in DROP_STAGES for skill in REVIEW_SKILLS})
 OPAQUE_ID_PATTERN = re.compile(r"[0-9a-f]{12}")

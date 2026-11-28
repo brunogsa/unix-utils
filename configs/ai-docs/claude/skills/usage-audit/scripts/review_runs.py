@@ -19,6 +19,7 @@ STORE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 
 # Run values a run carries only when its verdict file was read.
 OPTIONAL_RUN_VALUES = ("extra_run_yield", "finding_counts", "drops")
+VERDICT_RUN_VALUES = ("finding_counts", "drops")
 
 Minutes = namedtuple("Minutes", "developer harness")
 Run = namedtuple(
@@ -207,7 +208,14 @@ def capture_run_values(folder, pr_url, runs):
         marked_run = find_run(transcript, run["skill"])
         end = marked_run.end if marked_run.done_marker_found else run["end"]
         minutes = run_minutes(transcript, run["start"], end)
-        pr_runs[f"{transcript.name}:{run['skill']}"] = {
+        run_key = f"{transcript.name}:{run['skill']}"
+
+        # A verdict file deleted after an earlier capture read
+        # it leaves this run with no counts; keep saved ones.
+        kept = {name: value for name, value in pr_runs.get(run_key, {}).items()
+                if name in VERDICT_RUN_VALUES}
+        pr_runs[run_key] = {
+            **kept,
             "skill": run["skill"],
             "start": run["start"],
             "end": end,

@@ -203,14 +203,21 @@ def _findings_text(counts):
     if counts is None:
         return ""
     text = ""
-    if counts["findings"]:
+    if counts["findings_unavailable"]:
+        text += ", findings " + ", ".join(
+            f"{name} {UNAVAILABLE}" for name in ("raw", "confirmed", "final"))
+    elif counts["findings"]:
         text += ", findings " + ", ".join(
             f"{name} {counts['findings'][name]}"
             for name in ("raw", "confirmed", "final"))
+    stages = []
     if counts["dropped_by"]:
-        text += ", escapes dropped by " + ", ".join(
-            f"{stage.replace('_', ' ')} {counts['dropped_by'][stage]}"
-            for stage in learning_store.DROP_STAGES)
+        stages = [f"{stage.replace('_', ' ')} {counts['dropped_by'][stage]}"
+                  for stage in learning_store.DROP_STAGES]
+    if counts["escapes_unavailable"]:
+        stages.append(f"{UNAVAILABLE} {counts['escapes_unavailable']}")
+    if stages:
+        text += ", escapes dropped by " + ", ".join(stages)
     return text
 
 

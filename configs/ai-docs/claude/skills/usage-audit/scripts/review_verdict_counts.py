@@ -78,20 +78,31 @@ def read_verdict_counts(path):
         "drops": drops}
 
 
-def _runs_with_counts(runs):
-    return [run for run in runs if run.finding_counts is not None]
+def _runs_by_skill(runs):
+    by_skill = {}
+    for run in runs:
+        if run.skill in learning_store.REVIEW_SKILLS:
+            by_skill.setdefault(run.skill, []).append(run)
+    return by_skill
 
 
 def finding_counts_by_skill(runs):
     """The counts keys of each skill's raw, confirmed and final
-    findings, summed over that skill's runs that carry
-    counts."""
+    findings, summed over that skill's runs. A skill with any
+    run that has no counts (its verdict file gone, or with no
+    Dropped heading) gets no sums, only the number of such
+    runs, so its counts read unavailable, never a partial
+    sum."""
     summed = {}
-    for run in _runs_with_counts(runs):
+    for skill, skill_runs in _runs_by_skill(runs).items():
+        unreadable = sum(1 for run in skill_runs if run.finding_counts is None)
+        if unreadable:
+            summed[learning_store.findings_unavailable_key(skill)] = unreadable
+            continue
         for measure, name in zip(learning_store.FINDING_MEASURES,
                                  ("raw", "confirmed", "final")):
-            key = learning_store.per_skill_key(measure, run.skill)
-            summed[key] = summed.get(key, 0) + run.finding_counts[name]
+            key = learning_store.per_skill_key(measure, skill)
+            summed[key] = sum(run.finding_counts[name] for run in skill_runs)
     return summed
 
 
@@ -111,9 +122,17 @@ def read_skill_findings(stored):
             stage: stored[learning_store.escapes_dropped_key(stage, skill)]
             for stage in learning_store.DROP_STAGES
             if learning_store.escapes_dropped_key(stage, skill) in stored}
-        if findings or dropped_by:
-            found[skill] = {"findings": findings or None,
-                            "dropped_by": dropped_by or None}
+        findings_unavailable = (
+            learning_store.findings_unavailable_key(skill) in stored)
+        escapes_unavailable = stored.get(
+            learning_store.escapes_unavailable_key(skill))
+        if (findings or dropped_by or findings_unavailable
+                or escapes_unavailable is not None):
+            found[skill] = {
+                "findings": findings or None,
+                "findings_unavailable": findings_unavailable,
+                "dropped_by": dropped_by or None,
+                "escapes_unavailable": escapes_unavailable}
     return found
 
 
@@ -133,22 +152,35 @@ def _stages_that_dropped(*, runs, escape):
     return max(matching, key=lambda found: found[0])[1] if matching else set()
 
 
-def escapes_dropped_by_stage(runs, escapes):
-    """The counts keys of how many escapes each stage dropped,
-    per skill whose verdict file was read. An escape counts
-    under every stage with a matching line in the winning run.
-    An escape with no path or cited line matches nothing."""
+def _skill_escape_counts(skill, skill_runs, escapes):
+    readable = [run for run in skill_runs if run.drops is not None]
+    unreadable = [run for run in skill_runs if run.drops is None]
     counts = {}
-    runs_by_skill = {}
-    for run in runs:
-        if run.drops is not None:
-            runs_by_skill.setdefault(run.skill, []).append(run)
-    for skill, skill_runs in runs_by_skill.items():
+    if readable:
         for stage in learning_store.DROP_STAGES:
             counts[learning_store.escapes_dropped_key(stage, skill)] = 0
-        for escape in escapes:
-            if not (escape.get("path") and escape.get("cited_line")):
-                continue
-            for stage in _stages_that_dropped(runs=skill_runs, escape=escape):
-                counts[learning_store.escapes_dropped_key(stage, skill)] += 1
+    unavailable_key = learning_store.escapes_unavailable_key(skill)
+    if unreadable:
+        counts[unavailable_key] = 0
+    for escape in escapes:
+        stages = _stages_that_dropped(runs=readable, escape=escape)
+        for stage in stages:
+            counts[learning_store.escapes_dropped_key(stage, skill)] += 1
+        if not stages and any(run.end <= escape["at"] for run in unreadable):
+            counts[unavailable_key] += 1
+    return counts
+
+
+def escapes_dropped_by_stage(runs, escapes):
+    """The counts keys of how many escapes each stage dropped,
+    per skill. An escape counts under every stage with a
+    matching line in the winning readable run; one no readable
+    run traces counts as unavailable while a run of that skill
+    done before its comment has no readable verdict. An escape
+    with no path or cited line matches nothing."""
+    traceable = [escape for escape in escapes
+                 if escape.get("path") and escape.get("cited_line")]
+    counts = {}
+    for skill, skill_runs in _runs_by_skill(runs).items():
+        counts.update(_skill_escape_counts(skill, skill_runs, traceable))
     return counts

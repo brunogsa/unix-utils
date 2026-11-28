@@ -11,6 +11,7 @@ Usage:
   ./run-tests.py <path to this file>
 """
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -89,6 +90,85 @@ class EscapeDropStageTraceTest(capture_tests.VerdictCaptureFixture, unittest.Tes
         self.assertIn(
             "escapes dropped by bug hunt 0, confirmation 1, nit cap 1",
             quality_gate_line)
+
+
+class UnavailableVerdictTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
+    def write_transcript_in(self, name):
+        """A quality-gate transcript like the fixture's, whose
+        working folder is its own subfolder named name."""
+        folder = self.work / name
+        folder.mkdir()
+        path = self.root / f"session-{name}.jsonl"
+        records = [
+            {**capture_tests.transcript_record("user", "09:00", "/quality-gate"),
+             "gitBranch": capture_tests.HEAD_BRANCH, "cwd": str(folder)},
+            capture_tests.transcript_record("assistant", "09:30", [
+                {"type": "text",
+                 "text": f"Verdict written to {capture_tests.VERDICT_NAME}\n"
+                 "<!-- claude-done: quality-gate -->"}])]
+        path.write_text("".join(json.dumps(record) + "\n" for record in records))
+        return path, folder / capture_tests.VERDICT_NAME
+
+    def capture_all(self, transcripts, comments):
+        def runs_in_transcript(path, prs):
+            return capture_tests.capture.runs_in_transcript(
+                path=path, prs=[capture_tests.open_pr()],
+                repo_of_cwd=lambda cwd: capture_tests.REPO)
+
+        return capture_tests.capture.run_capture(
+            repos=[capture_tests.REPO], stores=self.stores,
+            readers=capture_tests.capture.Readers(
+                search_prs=capture_tests.search_merged_pr_7,
+                fetch_comment_pages=lambda pr: [list(comments)],
+                changed_transcripts=lambda since: transcripts,
+                runs_in_transcript=runs_in_transcript,
+                is_headroom_go=lambda: True,
+                classify_comments=capture_tests.identity_classifier),
+            now=capture_tests.NOW)
+
+    def quality_gate_line(self):
+        inputs = report.read_stores(self.stores, [self.root / "skills"])
+        text = report.render_report(
+            inputs.records, inputs.caps, inputs.pointers, gaps=inputs.gaps)
+        [line] = [line for line in text.splitlines()
+                  if line.startswith("  quality-gate:")]
+        return line
+
+    def test_should_make_S1_s_report_show_that_run_s_three_counts_and_the_drop_stage_of_an_escape_no_readable_run_traces_as_unavailable_if_a_run_s_verdict_file_is_gone_before_the_capture_reads_it_or_has_no_Dropped_heading(self):
+        pr = capture_tests.pr_url(7)
+        gone, _ = self.write_transcript_in("gone")
+        old, old_verdict = self.write_transcript_in("old")
+        old_verdict.write_text("### 1. [Nit] `src/a.ts:1-1`\n\nBody.\n")
+        readable, readable_verdict = self.write_transcript_in("readable")
+        readable_verdict.write_text(capture_tests.verdict_text(
+            ["Important"],
+            [capture_tests.dropped_line(
+                "Cache read skips the key check", "src/cache.ts", 9,
+                "confirmation at 0.6", CACHE_LINE_HASH)]))
+        comments = [
+            comment_on(f"{pr}#c1", 2001, "src/cache.ts", "cache.get(key)"),
+            comment_on(f"{pr}#c2", 2002, "src/queue.ts", "queue.drain()")]
+
+        self.capture_all([gone, old, readable], comments)
+
+        record = self.stored_record()
+        self.assertEqual(2, record["findings_unavailable_quality_gate"])
+        for key in ("raw", "confirmed", "final"):
+            self.assertNotIn(f"{key}_findings_quality_gate", record)
+        self.assertEqual(1, record["escapes_dropped_by_confirmation_quality_gate"])
+        self.assertEqual(1, record["escapes_dropped_unavailable_quality_gate"])
+        line = self.quality_gate_line()
+        self.assertIn(
+            "findings raw unavailable, confirmed unavailable, final unavailable",
+            line)
+        self.assertIn(
+            "escapes dropped by bug hunt 0, confirmation 1, nit cap 0, "
+            "unavailable 1", line)
+
+        readable_verdict.unlink()
+        self.capture_all([gone, old, readable], comments)
+
+        self.assertEqual(record, self.stored_record())
 
 
 if __name__ == "__main__":
