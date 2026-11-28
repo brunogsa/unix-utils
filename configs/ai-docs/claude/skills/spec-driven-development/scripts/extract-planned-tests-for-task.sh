@@ -141,7 +141,7 @@ tests_block=$(awk '
   }
 ' <<<"$section")
 
-# Did the bullet exist at all?
+# Check that the bullet exists at all.
 #
 # Here-string, not printf | grep -q: grep -q quits on the
 # first match, and under pipefail the printf it cut off makes
