@@ -706,3 +706,51 @@ def test_should_write_filler_of_the_asked_size_that_can_never_read_as_a_compacti
     text = path.read_text()
     assert len(text.encode()) >= 200_000
     assert set(text) <= set("0123456789 \n")
+
+
+# Skills Claude Code listed to the model.
+
+WORK_DIR_NAME = "probe-phase1-claude-synced-k3v9q2"
+
+
+def write_claude_transcript(projects_root, records):
+    """Write records where Claude keeps the work dir's log.
+
+    Claude names the folder after the session cwd, each
+    non-alphanumeric character made "-".
+    """
+    folder = projects_root / f"-private-var-folders-x1-T-{WORK_DIR_NAME}"
+    folder.mkdir(parents=True)
+    transcript = folder / "8f2c41d0-5b7e-4a39-9c1e-2d6f0a7b3e15.jsonl"
+    transcript.write_text("".join(json.dumps(record) + "\n"
+                                  for record in records))
+
+
+def test_should_read_the_skill_names_claude_code_listed_in_the_session_transcript(
+        tmp_path):
+    write_claude_transcript(tmp_path, [
+        {"type": "attachment",
+         "attachment": {"type": "date", "content": "2026-11-27"}},
+        {"type": "attachment",
+         "attachment": {"type": "skill_listing", "isInitial": True,
+                        "skillCount": 3,
+                        "names": ["brainstorm-why", "anthropic-skills:pdf",
+                                  "anthropic-skills:xlsx"]}},
+        {"type": "user", "message": {"content": "Print DONE_4f1a."}},
+    ])
+
+    listed = codex_probe_helpers.claude_listed_skill_names(
+        Path("/private/var/folders/x1/T") / WORK_DIR_NAME,
+        projects_root=tmp_path)
+
+    assert listed == {"brainstorm-why", "anthropic-skills:pdf",
+                      "anthropic-skills:xlsx"}
+
+
+def test_should_read_no_listed_skills_while_no_transcript_of_the_work_dir_exists(
+        tmp_path):
+    listed = codex_probe_helpers.claude_listed_skill_names(
+        Path("/private/var/folders/x1/T") / WORK_DIR_NAME,
+        projects_root=tmp_path)
+
+    assert listed == set()

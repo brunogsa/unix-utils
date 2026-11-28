@@ -670,20 +670,51 @@ def assistant_text_blocks(record):
             if isinstance(item, dict) and item.get("type") == "text"]
 
 
-def claude_reply_blocks(work_dir, projects_root=CLAUDE_PROJECTS_DIR):
-    """Return Claude's text blocks after the last typed prompt.
+def latest_claude_transcript_records(work_dir, projects_root):
+    """Return the records of work_dir's newest Claude log.
 
-    The fullscreen TUI keeps no tmux scrollback, so this reads
-    the session transcript. Claude names its folder after the
-    session's cwd, each non-alphanumeric character made "-".
-    Returns [] while no transcript of work_dir exists.
+    Claude names its folder after the session's cwd, each
+    non-alphanumeric character made "-". Returns [] while no
+    transcript of work_dir exists.
     """
     folder_suffix = NON_ALPHANUMERIC.sub("-", Path(work_dir).name)
     transcripts = sorted(projects_root.glob(f"*{folder_suffix}/*.jsonl"),
                          key=lambda path: path.stat().st_mtime)
     if not transcripts:
         return []
-    records = read_complete_jsonl(transcripts[-1])
+    return read_complete_jsonl(transcripts[-1])
+
+
+# The transcript attachment that lists the skills Claude Code
+# offered the model, each by the name the model invokes.
+SKILL_LISTING_ATTACHMENT = "skill_listing"
+
+
+def claude_listed_skill_names(work_dir, projects_root=CLAUDE_PROJECTS_DIR):
+    """Return every skill name Claude Code listed to the model.
+
+    Read from the transcript, not the reply, so the model can
+    neither drop nor invent a name. Empty while no transcript
+    of work_dir exists.
+    """
+    names = set()
+    for record in latest_claude_transcript_records(work_dir, projects_root):
+        attachment = record.get("attachment") or {}
+        if attachment.get("type") == SKILL_LISTING_ATTACHMENT:
+            names |= set(attachment.get("names", []))
+    return names
+
+
+def claude_reply_blocks(work_dir, projects_root=CLAUDE_PROJECTS_DIR):
+    """Return Claude's text blocks after the last typed prompt.
+
+    The fullscreen TUI keeps no tmux scrollback, so this reads
+    the session transcript. Returns [] while no transcript of
+    work_dir exists.
+    """
+    records = latest_claude_transcript_records(work_dir, projects_root)
+    if not records:
+        return []
     prompt_indexes = [index for index, record in enumerate(records)
                       if is_typed_prompt(record)]
     reply_start = prompt_indexes[-1] + 1 if prompt_indexes else 0

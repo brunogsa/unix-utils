@@ -50,7 +50,8 @@ from codex_probe_helpers import (
     find_codex_rollout, git, injected_skill_files, injected_skill_names,
     nonce_marker,
     read_pane, remove_worktrees_from, unix_utils_root,
-    claude_reply_blocks, claude_session, write_filler_file,
+    claude_listed_skill_names, claude_reply_blocks, claude_session,
+    write_filler_file,
     parse_ctx_tokens, parse_hud_footer, parse_status_panel,
     statusline_server,
     require_codex, require_system_install, require_tmux,
@@ -783,3 +784,46 @@ def test_should_load_the_same_instructions_and_skills_in_claude_code_as_before_t
     assert before["last_heading"] in reply, (
         f"last section {before['last_heading']!r} at "
         f"{BEFORE_CHANGE_REF} not quoted:\n{reply[-1500:]}")
+
+
+# Claude Code shows each claude.ai-synced skill under this
+# prefix, before the SKILL.md frontmatter name.
+SYNCED_SKILL_PREFIX = "anthropic-skills:"
+
+
+def synced_skill_names():
+    """The frontmatter name of every synced SKILL.md.
+
+    Each sync bucket holds one folder per skill, and the same
+    name can sit in both buckets.
+    """
+    return {skill_name(skill_file.read_text(), skill_file.parent.name)
+            for skill_file in SYNCED_SKILLS_DIR.glob("*/*/SKILL.md")}
+
+
+@pytest.mark.skipif(shutil.which("claude") is None,
+                    reason="claude binary is not on PATH")
+def test_should_list_every_claude_ai_synced_skill_in_a_fresh_claude_code_session():
+    """Reads the skill list Claude Code injected, not the reply.
+
+    The transcript's skill_listing attachment holds the names
+    the model was given, so the model cannot drop or invent one.
+    A worktree of the trusted repo opens with no trust dialog,
+    so the probe never answers one.
+    """
+    require_tmux()
+    synced = synced_skill_names()
+    assert synced, f"no synced SKILL.md under {SYNCED_SKILLS_DIR}"
+    expected = {f"{SYNCED_SKILL_PREFIX}{name}" for name in synced}
+    clause, marker = nonce_marker("DONE")
+    with (detached_worktree(prefix="probe-phase1-claude-synced-")
+          as worktree,
+          claude_session(work_dir=worktree) as (pane, work_dir)):
+        drive(pane, f"Print {clause}.", marker,
+              wait=wait_for_handoff_text)
+        wait_for_claude_reply_blocks(work_dir, marker)
+        listed = claude_listed_skill_names(work_dir)
+    missing = sorted(expected - listed)
+    assert not missing, (
+        f"synced skills Claude Code did not list: {missing}; "
+        f"listed: {sorted(listed)}")
