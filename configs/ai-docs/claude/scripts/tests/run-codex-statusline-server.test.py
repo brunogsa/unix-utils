@@ -699,6 +699,73 @@ def test_should_show_a_duration_of_n_a_when_the_rollout_first_line_has_no_timest
     assert first_line.endswith(" · ⏱ n/a")
 
 
+def write_child_rollout(sessions_root, child_id, last_event_type):
+    """A subagent rollout of THREAD_ID beside the session's own,
+    ending in an event of last_event_type."""
+    source = {"subagent": {"thread_spawn": {"parent_thread_id": THREAD_ID}}}
+    records = [
+        {"timestamp": iso_utc(NOW), "type": "session_meta",
+         "payload": {"id": child_id, "source": source}},
+        {"timestamp": iso_utc(NOW), "type": "event_msg",
+         "payload": {"type": last_event_type}},
+    ]
+    day_dir = sessions_root / "2026" / "11" / "27"
+    rollout = day_dir / f"rollout-2026-11-27T11-00-00-{child_id}.jsonl"
+    rollout.write_text("".join(json.dumps(record) + "\n" for record in records))
+
+
+def render_with_children(tmp_path, state, last_event_types):
+    server = load_server_with_fixed_clock(tmp_path)
+    for number, last_event_type in enumerate(last_event_types):
+        child_id = f"019b3c52-7e1a-7d44-8f0b-{number:012d}"
+        write_child_rollout(tmp_path / "sessions", child_id, last_event_type)
+    return flatten_text(server.build_widget_tree(state))
+
+
+@pytest.mark.parametrize(
+    ("last_event_types", "agents_line"),
+    [
+        (["task_started", "task_started", "task_complete"], "◐ 2 agents"),
+        (["task_started", "turn_aborted"], "◐ 1 agent"),
+    ],
+)
+def test_should_show_the_running_subagent_count_on_its_own_line_as_the_claude_hud_lists_running_agents(
+    tmp_path, last_event_types, agents_line,
+):
+    text = render_with_children(tmp_path, STATE, last_event_types)
+
+    assert text == f"{LINE_ONE}\n{LINE_TWO}\n{agents_line}"
+
+
+def test_should_hide_the_agents_line_when_no_subagent_is_running_as_the_claude_hud_does(
+    tmp_path,
+):
+    text = render_with_children(tmp_path, STATE, ["task_complete"])
+
+    assert text == f"{LINE_ONE}\n{LINE_TWO}"
+
+
+def state_without_thread_id():
+    state = build_state()
+    del state["thread"]["id"]
+    return state
+
+
+@pytest.mark.parametrize(
+    ("state", "session_start"),
+    [
+        pytest.param(STATE, None, id="no rollout holds the thread id"),
+        pytest.param(state_without_thread_id(), NOW, id="Codex sends no thread id"),
+    ],
+)
+def test_should_show_agents_n_a_when_the_session_rollout_cannot_be_found(
+    tmp_path, state, session_start,
+):
+    text = render_text(tmp_path, state, session_start=session_start)
+
+    assert text.split("\n")[2] == "◐ agents n/a"
+
+
 def test_should_prefix_an_estimated_cost_with_a_tilde_and_color_it_green(tmp_path):
     leaves = colored_leaves(render(tmp_path, subscription_state()))
 

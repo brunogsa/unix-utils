@@ -10,13 +10,16 @@
 # stdout: one JSON-RPC reply per request that carries an id.
 # exit: 0 when stdin closes, 2 on a usage error.
 import json
-import re
 import sys
 import threading
 import time
 import tomllib
-from datetime import datetime
 from pathlib import Path
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS_DIR))
+
+import codex_subagents
 
 USAGE = "usage: run-codex-statusline-server.py [--help]  (JSON-RPC over stdio)"
 STATE_META_KEY = "com.openai/codex-statusline-state"
@@ -53,10 +56,7 @@ MAX_TEXT_BYTES = 16 * 1024
 WIDGET_DEADLINE_SECONDS = 0.7
 
 # Sits beside scripts/ in configs/ai-docs/claude.
-ADVISOR_AGENT_PATH = (
-    Path(__file__).resolve().parent.parent
-    / "codex/agents/custom-advisor.toml"
-)
+ADVISOR_AGENT_PATH = SCRIPTS_DIR.parent / "codex/agents/custom-advisor.toml"
 
 # Claude's HUD layout: widgets in a group share a space, groups
 # share " · ", and each inner list is one footer line.
@@ -67,6 +67,9 @@ ADVISOR_AGENT_PATH = (
 #
 # Duration is kept although the state has no start-time field:
 # it is read from the session's rollout file instead.
+#
+# Running subagents get their own line, as the HUD's agents line
+# (claude-hud src/render/agents-line.ts), which hides at 0.
 WIDGET_LAYOUT = [
     [
         ("model", "effort", "advisor"),
@@ -75,6 +78,7 @@ WIDGET_LAYOUT = [
         ("duration",),
     ],
     [("short limit",), ("long limit",)],
+    [("agents",)],
 ]
 WIDGET_LABELS = [
     label
@@ -94,6 +98,7 @@ SECONDS_PER_MINUTE = 60
 MINUTES_PER_HOUR = 60
 SECONDS_PER_HOUR = SECONDS_PER_MINUTE * MINUTES_PER_HOUR
 DURATION_ICON = "⏱"
+AGENTS_ICON = "◐"
 ESTIMATE_MARK = "~"
 FIVE_HOUR_WINDOW_MINUTES = 300
 FIVE_HOUR_LABEL = "5h"
@@ -103,7 +108,6 @@ FIVE_HOUR_LABEL = "5h"
 # every line carries a top-level "timestamp"
 # (usage_report_codex.py reads the same layout).
 CODEX_SESSIONS_ROOT = Path.home() / ".codex" / "sessions"
-THREAD_ID_PATTERN = re.compile(r"[0-9a-fA-F-]+")
 
 # USD per 1M tokens: (input, cached input, output), standard
 # tier, up to 272K input tokens. Read from
@@ -218,17 +222,12 @@ def read_session_cost(state):
 def read_rollout_start_epoch(thread_id):
     """Epoch of the first line of the thread's rollout file, or
     None when there is no such file or no usable timestamp."""
-    if not THREAD_ID_PATTERN.fullmatch(thread_id):
-        return None
-    pattern = f"*/*/*/rollout-*-{thread_id}.jsonl"
-    rollout_paths = sorted(CODEX_SESSIONS_ROOT.glob(pattern))
-    if not rollout_paths:
+    rollout = codex_subagents.find_thread_rollout(CODEX_SESSIONS_ROOT, thread_id)
+    if rollout is None:
         return None
     try:
-        with rollout_paths[0].open() as rollout_file:
-            stamp = json.loads(rollout_file.readline())["timestamp"]
-        return datetime.fromisoformat(stamp).timestamp()
-    except (OSError, ValueError, KeyError, TypeError):
+        return codex_subagents.read_start_epoch(rollout)
+    except OSError:
         return None
 
 
@@ -243,6 +242,26 @@ def read_session_duration(state):
         return [plain_span(f"{DURATION_ICON} {NOT_AVAILABLE}")]
     elapsed_seconds = max(0, int(current_time() - start_epoch))
     return [plain_span(f"{DURATION_ICON} {elapsed_seconds // SECONDS_PER_HOUR}h")]
+
+
+def read_running_agents(state):
+    """How many subagents are mid-turn, hidden at 0 as the
+    Claude HUD hides its agents line; n/a without the session
+    rollout."""
+    thread_id = state.get("thread", {}).get("id")
+    running = None
+    if isinstance(thread_id, str):
+        running = codex_subagents.count_running_children(
+            sessions_root=CODEX_SESSIONS_ROOT,
+            parent_thread_id=thread_id,
+            now_epoch=current_time(),
+        )
+    if running is None:
+        return [plain_span(f"{AGENTS_ICON} agents {NOT_AVAILABLE}")]
+    if running == 0:
+        return None
+    noun = "agent" if running == 1 else "agents"
+    return [plain_span(f"{AGENTS_ICON} {running} {noun}")]
 
 
 def find_rate_limit_snapshot(state):
@@ -380,6 +399,7 @@ WIDGET_READERS = {
     "context": read_context,
     "cost": read_session_cost,
     "duration": read_session_duration,
+    "agents": read_running_agents,
     "short limit": read_shorter_window_usage,
     "long limit": read_longer_window_usage,
 }
