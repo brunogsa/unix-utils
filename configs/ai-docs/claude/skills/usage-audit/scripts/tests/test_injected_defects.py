@@ -170,6 +170,26 @@ def test_should_count_no_injected_defect_if_a_skipped_finding_proposes_a_change_
     assert charges == {}
 
 
+def test_should_count_one_injected_defect_per_charged_run_if_several_catches_are_resolved_by_one_fix(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    totals = numbered("total", 1, 100)
+    commit_file(repo, "src/order-totals.ts", totals, "order totals",
+                IMPLEMENT_RUN)
+    fixed = totals.copy()
+    fixed[41] = "total line 42 fixed;"
+    fixed[42] = "total line 43 fixed;"
+    fix = commit_file(repo, "src/order-totals.ts", fixed,
+                      "fix the order totals")
+    catches = [
+        injected_defects.Catch(fix=fix, behavior_changing=True),
+        injected_defects.Catch(fix=fix, behavior_changing=True)]
+
+    charges = injected_defects.settle_catches(repo, catches)
+
+    assert charges == {IMPLEMENT_RUN: 1}
+
+
 def test_should_count_no_injected_defect_if_a_fix_changes_no_behavior(
         tmp_path):
     repo = make_repo(tmp_path / "repo")

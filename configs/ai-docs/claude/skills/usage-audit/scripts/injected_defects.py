@@ -73,6 +73,24 @@ def settle_catch(repo_root, catch, learning_folder=None, now=None,
     return charges
 
 
+def settle_catches(repo_root, catches, learning_folder=None, now=None,
+                   merged_at=None):
+    """The charges of several catches, one per charged run for
+    each fix, however many catches that fix resolves."""
+    total = Counter()
+    settled_fixes = set()
+    for catch in catches:
+        if catch.fix in settled_fixes:
+            continue
+        charges = settle_catch(
+            repo_root, catch, learning_folder=learning_folder, now=now,
+            merged_at=merged_at)
+        if charges:
+            settled_fixes.add(catch.fix)
+        total += charges
+    return total
+
+
 def settle_skipped_finding(repo_root, finding, revision="HEAD",
                            merged_at=None):
     """The charges a skipped, valid finding settles.
