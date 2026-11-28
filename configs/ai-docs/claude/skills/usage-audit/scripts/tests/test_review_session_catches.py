@@ -229,6 +229,18 @@ class ReviewSessionCatchesTest(unittest.TestCase):
 
         self.assertEqual(no_review_run, 0)
 
+    def test_should_count_no_no_review_run_catch_if_the_behavior_changing_catch_comes_while_a_run_later_ended_by_its_done_marker_was_in_progress(self):
+        run_ended_by_its_done_marker = done_run(
+            "2026-11-10T09:00:00Z", "2026-11-10T10:40:00Z")
+        correction_before_the_marker = [catch(
+            changes_behavior=True, at=parse_ts("2026-11-10T10:20:00Z"))]
+
+        no_review_run = review_session_catches.count_no_review_run(
+            correction_before_the_marker, [run_ended_by_its_done_marker],
+            MERGED_AT)
+
+        self.assertEqual(no_review_run, 0)
+
     def test_should_count_one_unreviewed_code_bug_never_an_escape_when_a_defect_is_found_in_code_pushed_after_every_earlier_review_run(self):
         quality_gate_runs = {
             "quality-gate": [
