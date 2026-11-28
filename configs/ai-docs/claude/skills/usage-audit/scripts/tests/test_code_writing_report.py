@@ -124,6 +124,26 @@ class GroupCapTest(unittest.TestCase):
         self.assertNotIn("BREACH", text)
 
 
+class AgentCapTest(unittest.TestCase):
+    def test_shows_each_agent_against_its_own_cap_where_it_has_one(self):
+        group, agents = _spec_run()
+        text = report.render_report(
+            [group], Counter(), SPEC_CAPS, {"s": agents})
+        self.assertIn("money $4.10 of $6", _row(text, "  spec-writer"))
+        self.assertIn("money $1.30 of $3", _row(text, "  spec-editor"))
+        self.assertIn("money $0.80 (no cap)",
+                      _row(text, "  spec-reviewer"))
+
+    def test_flags_an_agent_run_over_its_own_cap_naming_the_agent(self):
+        group, agents = _plan_run(2.30)
+        text = report.render_report(
+            [group], Counter(), PLAN_CAPS, {"p": agents})
+        self.assertIn("money $2.30 of $2", _row(text, "  plan-reviewer"))
+        self.assertIn(
+            "BREACH p: plan-reviewer money 2.3 exceeds cap 2", text)
+        self.assertNotIn("BREACH p: plan-writer", text)
+
+
 class BackfillLinesTest(unittest.TestCase):
     def test_shows_90th_percentile_run_count_and_defects(self):
         brainstorm = [

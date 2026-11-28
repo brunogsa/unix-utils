@@ -85,13 +85,17 @@ def render_report(runs, defects, caps, nested=None):
 
     nested maps a group run's run_id to the runs it launched,
     such as to-spec's writer, editor and reviewer agents. A
-    group row shows its money with those runs' money added, and
-    a BREACH line follows for every run over a cap."""
+    group row shows its money with those runs' money added, each
+    launched agent gets its own row against its own cap, and a
+    BREACH line follows for every run over a cap."""
     nested = nested or {}
     inclusive = [
         group_runs.inclusive_run(run, nested.get(run.run_id, []))
         for run in runs]
+    launched = [
+        agent for run in runs for agent in nested.get(run.run_id, [])]
     rows = _rows(inclusive, defects, caps)
+    rows += _rows(launched, defects, caps)
     breaches = [
         line for run in runs
         for line in group_runs.group_breach_lines(
