@@ -16,13 +16,12 @@ import time
 from pathlib import Path
 
 from codex_probe_helpers import (
-    CODEX_SESSIONS_DIR, CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS,
-    SESSION_MARKER_DIR, TUI_ANSWER_TIMEOUT_SECONDS, codex_session,
-    find_codex_rollout, git, nonce_marker, probe_with_nonce,
-    read_complete_jsonl, read_pane, remove_session_marker_started_in,
+    CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS,
+    TUI_ANSWER_TIMEOUT_SECONDS, codex_session, git, nonce_marker,
+    probe_with_nonce, read_pane, remove_session_marker_started_in,
     require_codex, require_system_install, require_tmux,
-    require_user_install, run_codex_exec, skip_when_setup_is_missing,
-    submit_tui_prompt, wait_for_pane_text)
+    require_user_install, run_codex_exec, session_marker_path,
+    skip_when_setup_is_missing, submit_tui_prompt, wait_for_pane_text)
 
 
 # Session hook probes.
@@ -37,20 +36,6 @@ from codex_probe_helpers import (
 
 HOOK_OUTPUT_TIMEOUT_SECONDS = 60
 TITLE_CHANGE_TIMEOUT_SECONDS = 120
-
-
-def session_marker_path(work_dir, *, marker_dir=SESSION_MARKER_DIR,
-                        sessions_root=CODEX_SESSIONS_DIR):
-    """The marker path of the session run in work_dir, or None.
-
-    None means no Codex session left a rollout there, so the
-    probe cannot name its own marker at all.
-    """
-    rollout = find_codex_rollout(work_dir, sessions_root)
-    if rollout is None:
-        return None
-    session_id = read_complete_jsonl(rollout)[0]["payload"]["session_id"]
-    return marker_dir / f"{session_id}.ok"
 
 
 def require_session_marker_path(work_dir):

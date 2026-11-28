@@ -589,6 +589,20 @@ def find_child_rollouts(parent_thread_id, sessions_root=CODEX_SESSIONS_DIR):
 SESSION_MARKER_DIR = Path("/tmp/agent-cli/session-start")
 
 
+def session_marker_path(work_dir, *, marker_dir=SESSION_MARKER_DIR,
+                        sessions_root=CODEX_SESSIONS_DIR):
+    """The marker path of the session run in work_dir, or None.
+
+    None means no Codex session left a rollout there, so the
+    probe cannot name its own marker at all.
+    """
+    rollout = find_codex_rollout(work_dir, sessions_root)
+    if rollout is None:
+        return None
+    session_id = read_complete_jsonl(rollout)[0]["payload"]["session_id"]
+    return marker_dir / f"{session_id}.ok"
+
+
 def remove_session_marker_started_in(work_dir, *,
                                      marker_dir=SESSION_MARKER_DIR,
                                      sessions_root=CODEX_SESSIONS_DIR):
@@ -599,11 +613,10 @@ def remove_session_marker_started_in(work_dir, *,
     session warns that hooks are blocked. With no rollout in
     work_dir, nothing is deleted.
     """
-    rollout = find_codex_rollout(work_dir, sessions_root)
-    if rollout is None:
-        return
-    session_id = read_complete_jsonl(rollout)[0]["payload"]["session_id"]
-    (marker_dir / f"{session_id}.ok").unlink(missing_ok=True)
+    marker = session_marker_path(work_dir, marker_dir=marker_dir,
+                                 sessions_root=sessions_root)
+    if marker is not None:
+        marker.unlink(missing_ok=True)
 
 
 def has_word(text, word):
