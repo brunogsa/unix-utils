@@ -41,8 +41,10 @@ def _quoted_line(message):
 
     - The first exception line pytest marks with `E`, when one
       exists.
+    - Else a Python traceback's final exception line, ahead of
+      any ERROR-level line: a pytest `ERROR at setup` banner
+      carries the word but names only the test.
     - Else the first Stryker ERROR-level log line.
-    - Else a Python traceback's final exception line.
     - Else the first non-empty line.
     """
     lines = [ANSI_ESCAPE.sub("", line).rstrip() for line in message.splitlines()]
@@ -50,21 +52,23 @@ def _quoted_line(message):
     pytest_exceptions = [match.group(1) for match in map(PYTEST_EXCEPTION_LINE.match, lines) if match]
     if pytest_exceptions:
         return pytest_exceptions[0]
+    if TRACEBACK_HEADER in lines:
+        return _final_exception_line(lines)
     error_lines = [line.strip() for line in lines if ERROR_LOG_LEVEL.search(line)]
     if error_lines:
         return error_lines[0]
-    if TRACEBACK_HEADER in lines:
-        return _final_exception_line(lines)
     return (lines or ["no output"])[0].strip()
 
 
 def _final_exception_line(lines):
-    """The last unindented line after the last traceback
-    header: frames are indented, the exception line is not."""
+    """The first unindented line below the last traceback
+    header, since frames are indented and the exception line is
+    not. pytest's summary lines follow it, also unindented.
+    A header with no such line is quoted itself."""
     last_header = len(lines) - 1 - lines[::-1].index(TRACEBACK_HEADER)
-    after_header = lines[last_header:]
-    unindented = [line for line in after_header if not line[0].isspace()]
-    return unindented[-1]
+    below_header = lines[last_header + 1:]
+    unindented = [line for line in below_header if not line[0].isspace()]
+    return (unindented or [TRACEBACK_HEADER])[0]
 
 
 def cannot_run_ask(tool, paths, error):

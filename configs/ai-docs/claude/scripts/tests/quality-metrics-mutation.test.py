@@ -584,6 +584,33 @@ class TestCannotRunAsk:
 
         assert reason == "mutmut could not run on 1 file: ModuleNotFoundError: No module named 'not_a_real_module'"
 
+    # mutmut runs pytest with `--tb=native`, so a setup error
+    # prints a plain traceback with no `E` line under a banner
+    # that carries the word ERROR.
+    def test_quotes_the_exception_of_a_pytest_setup_error_rather_than_its_error_at_setup_banner(self):
+        message = (
+            "==================================== ERRORS ====================================\n"
+            "__________ ERROR at setup of TestDottedTestFile.test_reads_the_config __________\n"
+            "[gw0] darwin -- Python 3.15.2 /tmp/uv/bin/python\n"
+            "Traceback (most recent call last):\n"
+            '  File "/tmp/uv/site-packages/_pytest/runner.py", line 361, in from_call\n'
+            "    result: TResult | None = func()\n"
+            '  File "/tmp/tree/tests/test_setup.py", line 6, in config_file\n'
+            '    return open(tmp_path / "mutants" / "conftest.py")\n'
+            "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tree/mutants/conftest.py'\n"
+            "=========================== short test summary info ============================\n"
+            "ERROR tests/test_setup.py::TestDottedTestFile::test_reads_the_config - FileNo...\n"
+            "1 error in 0.36s\n"
+            "failed to collect stats. runner returned 1\n"
+        )
+
+        reason = cannot_run_ask("mutmut", ["pkg/price.py"], message)["reason"]
+
+        assert reason == (
+            "mutmut could not run on 1 file: "
+            "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tree/mutants/conftest.py'"
+        )
+
     def test_names_the_file_count_but_no_file_path_when_many_files_cannot_run(self):
         paths = [f"configs/ai-docs/claude/hooks/check-hook-{index:02d}.py" for index in range(1, 62)]
 
