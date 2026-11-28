@@ -6,6 +6,11 @@ web_search = "live"
 # so a team AGENTS.md would be dropped. Docs: https://developers.openai.com/codex/guides/agents-md
 project_doc_max_bytes = 65536
 
+# history.jsonl is the only Codex file the harness never reads, and it grows without a limit.
+# Docs: https://developers.openai.com/codex/config-reference (history.max_bytes)
+[history]
+max_bytes = 10485760
+
 [tui]
 status_line = ["model-with-reasoning", "context-used", "weekly-limit", "estimated-thread-cost"]
 

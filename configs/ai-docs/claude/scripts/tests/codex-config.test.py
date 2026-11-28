@@ -63,6 +63,13 @@ def test_should_turn_on_the_status_line_provider_and_point_it_at_the_harness_ser
     )
 
 
+def test_should_cap_the_history_file_at_a_positive_byte_count_under_the_history_table():
+    max_bytes = load_config()["history"]["max_bytes"]
+
+    assert isinstance(max_bytes, int)
+    assert max_bytes > 0
+
+
 def test_should_search_the_web_live():
     assert load_config()["web_search"] == "live"
 
