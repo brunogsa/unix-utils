@@ -134,3 +134,27 @@ def test_should_list_a_human_source_learning_carrying_the_feedback_verbatim_when
     assert [(each["finding_id"], each["source"], each["outcome"],
              each["note"]) for each in learnings] == [
         ("marker-drop-retry-section", "human", "APPLIED", feedback)]
+
+
+def test_should_record_the_severity_with_source_developer_when_the_developer_gives_it_and_source_assumed_for_an_unknown_token(
+        tmp_path):
+    store_record(
+        tmp_path, finding_id="marker-last-page", outcome="APPLIED",
+        raised_by="developer", written_by="address-ai-comments",
+        decided_by="developer", severity="Important",
+        severity_source="developer",
+        developer_note="this drops the last page")
+    store_record(
+        tmp_path, finding_id="marker-typo-severity", outcome="APPLIED",
+        raised_by="developer", written_by="address-ai-comments",
+        decided_by="developer", severity="Recommended",
+        severity_source="assumed",
+        developer_note="rename the helper")
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["severity"],
+             each["severity_source"]) for each in learnings] == [
+        ("marker-last-page", "Important", "developer"),
+        ("marker-typo-severity", "Recommended", "assumed")]
+
