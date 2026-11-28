@@ -40,6 +40,14 @@ How an outcome is reopened, how a missing-evidence ruling is recorded, and which
 - When a judge dispatch errors, stalls or hits its turn cap, handle it the same way: no record, mark kept, named as failed, retried next run.
   - [Why] No ruling came back, so nothing can be recorded.
 
+## Sites file missing
+
+- When `get-fix-apply-list.py --sites` exits 1 with `sites file missing: <path>`, fix nothing for that finding.
+  - Its outcome is a failed apply reading `needs the site file <path> to retry`.
+  - [Why] Fixing only the sites the body lists would leave the rest of the bug class broken while the finding reads as done.
+
+  - The finding keeps its mark and the next run retries it once the file exists; other findings in the run are unaffected.
+
 - Treat a judge ruling as a judge failure, with the same handling, when it is `SKIPPED` with no reason or is none of `APPLIED`, `SKIPPED`, `INVALID` or cannot decide.
   - [Why] An unreadable ruling would otherwise land in the queue as a decision the judge never made.
 

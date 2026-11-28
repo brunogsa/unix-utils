@@ -124,6 +124,12 @@ A lens with only non-code findings dispatches its own agent zero times; §3 stil
 
 Each dispatch carries **all** findings assigned to it at once, each with the identifier, scope, and evidence its report gives, plus the test command from §2:
 
+- Before dispatching a finding with a `**Sites file**:` line, run `get-fix-apply-list.py --sites <verdict>`.
+  - Pass that finding's full site list into the dispatch, so the fix covers every site.
+  - [Why] A bug-class finding's body lists only some of its sites, and the rest stay broken.
+
+  - On exit 1 (`sites file missing: <path>`), record that finding as Failed to apply and dispatch no agent for it; the other findings still go ahead. Detail: `references/outcome-reopening-and-failures.md`, Sites file missing.
+
 - **`test-sdd` entry** (from `verdict_test-sdd_*.md`, or a `[test-sdd]` merged finding): `agent(subAgent=tdd-coder, title=Apply all test-sdd findings)`.
   - Dispatch only `~/.claude/scripts/get-test-sdd-dispatch-list.py <verdict>` output, which omits the unplanned-tests finding, left unannotated.
 

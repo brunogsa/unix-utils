@@ -130,6 +130,15 @@ def address_verdicts(arg):
             result = agent("direct-coder", title=f"Apply {entry.lens} prose findings",
                             findings=prose)                    # 23
 
+        # 25 · Step 4 - a finding with a **Sites file** line gets its full
+        #      site list from get-fix-apply-list.py --sites before dispatch.
+        #      A missing file (exit 1) fails that finding to apply and no
+        #      agent fixes it; the other findings still go ahead.
+        for f in [f for f in code if f.sites_file]:
+            if not add_sites(f):                               # 25
+                f.outcome = failed_missing_sites(f)
+                code.remove(f)
+
         # 11 · Step 4 - each dispatch carries ALL of this lens's selected
         #      code findings at once. The refactor agent refuses any behavior
         #      change BY DESIGN, so a correctness fix or a missing test
