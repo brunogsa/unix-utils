@@ -6,6 +6,8 @@ reports what the developer must approve; it never writes to
 the learning store.
 """
 
+ONE_OFF_OUTCOME_PREFIX = "no change, because one-off"
+
 
 def proof_key_of(learning):
     """The (finding id, catch position) pair that identifies the
@@ -35,21 +37,24 @@ def merge_learnings(learnings):
     older records of a defect.
 
     The latest record is the one queued. When it carries no
-    outcome of its own and an older record was already decided,
-    it names that outcome and the covered mark that outcome
-    would give, with covered_written False until the developer
-    approves it."""
+    learning_outcome of its own and an older record was already
+    decided, it names that outcome and the covered mark that
+    outcome would give, with covered_written False until the
+    developer approves it. An older one-off closure gives no
+    covered mark: the escape is proposed afresh."""
     queued = []
     not_queued = []
     for group in group_by_proof_key(learnings):
         latest = dict(group[-1])
         older = group[:-1]
-        earlier_decided = [each for each in older if each.get("outcome")]
-        if earlier_decided and not latest.get("outcome"):
-            earlier_outcome = earlier_decided[-1]["outcome"]
+        earlier_decided = [each for each in older
+                           if each.get("learning_outcome")]
+        if earlier_decided and not latest.get("learning_outcome"):
+            earlier_outcome = earlier_decided[-1]["learning_outcome"]
             latest["earlier_outcome"] = earlier_outcome
-            latest["covered_mark"] = f"covered by {earlier_outcome}"
-            latest["covered_written"] = False
+            if not earlier_outcome.startswith(ONE_OFF_OUTCOME_PREFIX):
+                latest["covered_mark"] = f"covered by {earlier_outcome}"
+                latest["covered_written"] = False
         queued.append(latest)
         not_queued.extend(older)
     return {"queued": queued, "not_queued": not_queued}

@@ -102,7 +102,8 @@ def test_should_list_the_escape_next_to_the_earlier_outcome_and_write_nothing_to
     comment = "this retry resends the order when the vendor already took it"
     append(tmp_path, {
         "finding_id": "gh:acme/orders:5501", "catch_position": 1,
-        "outcome": "APPLIED", "raised_by": "marta-souza", "pr": PR_URL,
+        "outcome": "APPLIED", "learning_outcome": "APPLIED",
+        "raised_by": "marta-souza", "pr": PR_URL,
         "captured_at": "2026-12-01T10:00:00Z"})
     append(tmp_path, {
         "proof_key": ["gh:acme/orders:5501", 1], "comment": comment,
@@ -195,3 +196,25 @@ def test_should_list_one_learning_for_the_finding_when_an_address_run_re_runs_ov
         (finding_id, "2026-12-01T10:20:00Z")]
     assert len(merged["not_queued"]) == 1
 
+
+def test_should_propose_the_escape_afresh_and_never_mark_it_covered_by_no_change_when_its_earlier_learning_closed_as_a_one_off(
+        tmp_path):
+    one_off = "no change, because one-off: the vendor sent a bad payload"
+    append(tmp_path, {
+        "finding_id": "gh:acme/orders:5501", "catch_position": 1,
+        "outcome": "SKIPPED", "learning_outcome": one_off,
+        "raised_by": "marta-souza", "pr": PR_URL,
+        "developer_note": "vendor quirk",
+        "captured_at": "2026-12-01T10:00:00Z"})
+    append(tmp_path, {
+        "proof_key": ["gh:acme/orders:5501", 1],
+        "comment": "this retry resends the order",
+        "pr_url": PR_URL, "merged_sha": "9f2c1ab7",
+        "captured_at": "2026-12-03T10:00:00Z"})
+
+    merged = learning_dedupe.merge_learnings(
+        learning_sources.list_learnings(tmp_path, pr=PR_URL))
+
+    assert len(merged["queued"]) == 1
+    assert "covered_mark" not in merged["queued"][0]
+    assert "covered_written" not in merged["queued"][0]
