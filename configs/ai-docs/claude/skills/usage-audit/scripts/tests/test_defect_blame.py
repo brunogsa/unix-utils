@@ -22,6 +22,7 @@ IMPLEMENT_RUN = RunKey("implement", "a1b2c3d4e5f6")
 ADDRESS_RUN_B = RunKey("address-pr-comments", "b2c3d4e5f6a1")
 ADDRESS_RUN_C = RunKey("address-pr-comments", "c3d4e5f6a1b2")
 QUALITY_GATE_RUN = RunKey("quality-gate", "d4e5f6a1b2c3")
+WATCH_PR_RUN = RunKey("watch-pr", "e5f6a1b2c3d4")
 
 
 @pytest.fixture(autouse=True)
@@ -261,3 +262,29 @@ def test_should_record_the_defect_as_unattributed_apart_from_the_no_skill_run_bu
 
     assert charges == {defect_blame.UNATTRIBUTED: 1}
     assert defect_blame.NO_SKILL_RUN not in charges
+
+
+def test_should_charge_the_innermost_run_that_wrote_them_and_check_each_run_against_its_own_caps_when_a_defect_lands_in_lines_written_three_runs_deep(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    outer = numbered("refund", 1, 60)
+    commit_file(repo, "src/refund-handler.ts", outer, "refund handler",
+                IMPLEMENT_RUN)
+    middle = outer.copy()
+    middle[19] = "refund line 20 by the watch run;"
+    commit_file(repo, "src/refund-handler.ts", middle, "fix a CI failure",
+                WATCH_PR_RUN)
+    innermost = middle.copy()
+    innermost[44] = "refund line 45 by the nested address run;"
+    commit_file(repo, "src/refund-handler.ts", innermost,
+                "address a teammate comment", ADDRESS_RUN_C)
+    fixed = innermost.copy()
+    fixed[44] = "refund line 45 fixed;"
+    fix = commit_file(repo, "src/refund-handler.ts", fixed,
+                      "fix the refund amount")
+
+    charges = defect_blame.charge_fix(repo, fix)
+
+    assert charges == {ADDRESS_RUN_C: 1}
+    assert IMPLEMENT_RUN not in charges
+    assert WATCH_PR_RUN not in charges
