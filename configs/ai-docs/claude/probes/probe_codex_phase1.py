@@ -11,7 +11,9 @@ Why live: instruction loading, the footer, approval prompts and
 the window tint exist only inside a running Codex session.
 
 No probe reads ~/.codex/auth.json, and none writes
-under ~/.codex. Each session runs in a temp dir the probe owns.
+under ~/.codex. Each session runs in a temp dir the probe owns,
+except the git-status probe, which runs Codex in the real repo
+that CODEX_PROBE_WORK_REPO names.
 
 TUI strings seen in a live Codex 0.172.0 session:
 
