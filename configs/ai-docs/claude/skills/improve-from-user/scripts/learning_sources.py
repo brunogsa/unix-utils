@@ -13,6 +13,7 @@ import learning_store
 SOURCE_AI = "AI"
 SOURCE_HUMAN = "human"
 OUTCOME_APPLIED = "APPLIED"
+OUTCOME_INVALID = "INVALID"
 
 # An AI-reviewer finding with no developer note teaches only
 # at these severities; a Nit needs a note to teach.
@@ -30,17 +31,27 @@ def is_ai_reviewer_finding(record):
     return record.get("raised_by") in learning_store.REVIEW_SKILLS
 
 
+def is_queued_ai_finding(record):
+    """True for an unnoted AI-reviewer finding that was applied
+    at a teaching severity, or that the judge ruled invalid
+    (a lesson on the reviewer's precision)."""
+    if not is_ai_reviewer_finding(record):
+        return False
+    outcome = record.get("outcome")
+    is_applied_at_teaching_severity = (
+        outcome == OUTCOME_APPLIED
+        and record.get("severity") in UNNOTED_SEVERITIES)
+    return is_applied_at_teaching_severity or outcome == OUTCOME_INVALID
+
+
 def learning_source(record):
-    """SOURCE_HUMAN for a record carrying a developer note,
-    SOURCE_AI for an unnoted AI-reviewer finding the queue
-    rule keeps, and None for a record with no learning."""
+    """SOURCE_HUMAN for a record carrying a developer note or
+    an addressed teammate comment, SOURCE_AI for an unnoted
+    AI-reviewer finding the queue rule keeps, and None for a
+    record with no learning."""
     if has_developer_note(record):
         return SOURCE_HUMAN
-    is_queued_ai_finding = (
-        is_ai_reviewer_finding(record)
-        and record.get("severity") in UNNOTED_SEVERITIES
-        and record.get("outcome") == OUTCOME_APPLIED)
-    return SOURCE_AI if is_queued_ai_finding else None
+    return SOURCE_AI if is_queued_ai_finding(record) else None
 
 
 def to_learning(record, source):
@@ -51,6 +62,7 @@ def to_learning(record, source):
         "severity_source": record.get("severity_source"),
         "outcome": record.get("outcome"),
         "note": record.get("developer_note"),
+        "evidence": record.get("evidence"),
         "raised_by": record.get("raised_by"),
         "pr": record.get("pr"),
         "captured_at": record.get("captured_at"),

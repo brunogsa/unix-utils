@@ -85,3 +85,20 @@ def test_should_list_one_human_source_learning_carrying_the_note_verbatim_when_a
     assert [(each["finding_id"], each["source"], each["outcome"],
              each["note"]) for each in learnings] == [
         ("marker-keep-retry", "human", "SKIPPED", note)]
+
+
+def test_should_list_an_ai_source_learning_carrying_the_judges_evidence_when_an_address_skill_judge_rules_an_ai_finding_invalid(
+        tmp_path):
+    evidence = "src/orders/retry.py:48 - the resend is guarded by the dedup key"
+    store_record(
+        tmp_path, finding_id="finding-retry-resend", outcome="INVALID",
+        raised_by="quality-gate", decided_by="ai_judge",
+        severity="Important", severity_source="reviewer",
+        reason="the resend never reaches the vendor twice",
+        evidence=evidence)
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["source"], each["outcome"],
+             each["evidence"]) for each in learnings] == [
+        ("finding-retry-resend", "AI", "INVALID", evidence)]
