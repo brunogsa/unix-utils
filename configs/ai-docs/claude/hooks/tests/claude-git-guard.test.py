@@ -1080,6 +1080,19 @@ def test_should_deny_a_chain_that_stages_a_directory_holding_a_shebang_script_la
     assert f"chmod +x {script}" in result.stderr
 
 
+def test_should_allow_a_chain_that_stages_a_directory_whose_only_non_executable_script_is_unchanged(repo):
+    """An unchanged tracked 644 shebang script must not block
+    git add of its directory: git stages nothing for it."""
+    write_file(repo / "scripts/old-report.py", SHEBANG_SCRIPT, DATA_FILE_MODE)
+    for step in (["add", "scripts/old-report.py"], ["commit", "-q", "-m", "seed"]):
+        subprocess.run(["git", "-C", str(repo), *step], check=True)
+    write_file(repo / "scripts/changed-notes.txt", "baseline: 42 findings\n", DATA_FILE_MODE)
+
+    result = run_hook(add_chain("scripts"), repo)
+
+    assert_allowed(result)
+
+
 @pytest.mark.parametrize(
     "text, mode",
     [

@@ -8,6 +8,7 @@ step may run.
 
 import os
 import stat
+import subprocess
 from pathlib import Path
 
 # git-hunk stage options that pick lines inside one hunk.
@@ -78,17 +79,18 @@ def is_non_executable_script(path):
 
 
 def list_files_git_add_stages(full_path):
-    """The file itself, or every file under a directory operand,
-    since git add stages them all. A symlinked directory is one
-    entry git records without following it; .git holds no
-    staged files."""
+    """The file itself, or every changed or untracked,
+    non-ignored file under a directory operand, since those are
+    the ones git add stages. An unchanged tracked file stays
+    out. A symlinked directory is one entry git records without
+    following it."""
     if not os.path.isdir(full_path) or os.path.islink(full_path):
         return [full_path]
-    files = []
-    for root, directories, names in os.walk(full_path):
-        directories[:] = [name for name in directories if name != ".git"]
-        files.extend(os.path.join(root, name) for name in names)
-    return files
+    listed = subprocess.run(
+        ["git", "-C", full_path, "ls-files", "-z", "--modified",
+         "--others", "--exclude-standard", "--", "."],
+        capture_output=True, text=True, check=False).stdout
+    return [os.path.join(full_path, name) for name in listed.split("\0") if name]
 
 
 def get_non_executable_script_rule(staged, base_dir):
