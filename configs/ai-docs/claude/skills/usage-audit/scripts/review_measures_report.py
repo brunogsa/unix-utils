@@ -252,20 +252,26 @@ def _runs_by_skill(runs):
     return grouped
 
 
-def _breach_lines(runs, caps, label):
-    lines = []
-    for run in runs:
-        run_caps = caps.get(run.skill, {})
-        for field, measure_label, _, _ in CAPPED_MEASURES:
-            value = getattr(run, field)
-            cap = run_caps.get(field)
-            if value is not None and cap is not None and value > cap:
-                shown = shown_value(field, value)
-                lines.append(
-                    f"BREACH {label}: {run.skill} {measure_label}"
-                    f" {shown:g} exceeds cap {cap:g}"
-                )
-    return lines
+def breaches(run, run_caps):
+    """(field, breach text) of each measure over its cap."""
+    found = []
+    for field, measure_label, _, _ in CAPPED_MEASURES:
+        value = getattr(run, field)
+        cap = run_caps.get(field)
+        if value is not None and cap is not None and value > cap:
+            shown = shown_value(field, value)
+            found.append((
+                field,
+                f"{run.skill} {measure_label}"
+                f" {shown:g} exceeds cap {cap:g}"))
+    return found
+
+
+def breach_lines(runs, caps, label):
+    return [
+        f"BREACH {label}: {text}"
+        for run in runs
+        for _, text in breaches(run, caps.get(run.skill, {}))]
 
 
 def _pr_label(record, pointers):
@@ -290,7 +296,7 @@ def _pr_lines(record, caps, pointers):
         lines.append(_skill_line(
             skill, runs, caps.get(skill, {}),
             (record.skill_findings or {}).get(skill)))
-    return lines + _breach_lines(record.runs, caps, pr_label)
+    return lines + breach_lines(record.runs, caps, pr_label)
 
 
 def _rate_text(escapes, pr_count):
@@ -787,7 +793,7 @@ def render_report(
         _count_text("unlinked runs", _length_or_none(gaps.unlinked_runs))
     )
     lines.extend(
-        _breach_lines(gaps.unlinked_runs or [], caps, "unlinked runs")
+        breach_lines(gaps.unlinked_runs or [], caps, "unlinked runs")
     )
     lines.extend(
         review_baseline.baseline_lines(

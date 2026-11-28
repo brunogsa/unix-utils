@@ -394,13 +394,6 @@ def inclusive_run(own, nested):
     return own._replace(money_usd=money)
 
 
-def only_measure(run, field):
-    """The run with every capped measure but field left out."""
-    return run._replace(**{
-        other: None for other, _, _, _ in report.CAPPED_MEASURES
-        if other != field})
-
-
 def nested_parts_text(nested, field, label, value_format):
     values = [(run.skill, getattr(run, field)) for run in nested
               if getattr(run, field) is not None]
@@ -415,11 +408,16 @@ def group_breach_lines(own, nested, caps, label):
     measures, each listing the nested parts of that measure,
     then the lines of each nested run against its own caps."""
     inclusive = inclusive_run(own, nested)
+    formats = {
+        field: (measure_label, value_format)
+        for field, measure_label, value_format, _
+        in report.CAPPED_MEASURES}
     lines = []
-    for field, measure_label, value_format, _ in report.CAPPED_MEASURES:
-        suffix = nested_parts_text(
-            nested, field, measure_label, value_format)
-        lines += [
-            line + suffix for line in report._breach_lines(
-                [only_measure(inclusive, field)], caps, label)]
-    return lines + report._breach_lines(nested, caps, label)
+    for field, text in report.breaches(
+            inclusive, caps.get(inclusive.skill, {})):
+        measure_label, value_format = formats[field]
+        lines.append(
+            f"BREACH {label}: {text}"
+            + nested_parts_text(
+                nested, field, measure_label, value_format))
+    return lines + report.breach_lines(nested, caps, label)
