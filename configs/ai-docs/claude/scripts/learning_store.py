@@ -73,9 +73,14 @@ def escapes_unavailable_key(skill):
 INJECTED_DEFECTS_KEY = "injected_defects"
 INJECTED_DEFECTS_UNAVAILABLE_KEY = "injected_defects_unavailable"
 
+# The keys of a cap row: a run's capped measures, and the
+# start of the period the run falls in.
+CAP_ROW_KEYS = (
+    "developer_minutes", "harness_minutes", "money_usd", "period_start")
+
 COUNT_KEYS = frozenset(
     {"escapes", "no_review_run", "merged_at", "lost", "repo", "min_author_at",
-     INJECTED_DEFECTS_KEY, INJECTED_DEFECTS_UNAVAILABLE_KEY}
+     INJECTED_DEFECTS_KEY, INJECTED_DEFECTS_UNAVAILABLE_KEY, *CAP_ROW_KEYS}
     | {per_skill_key(measure, skill)
        for measure in FINDING_MEASURES for skill in REVIEW_SKILLS}
     | {key(skill) for key in (findings_unavailable_key, escapes_unavailable_key)
