@@ -29,7 +29,8 @@ from codex_probe_helpers import (
     EXEC_TIMEOUT_SECONDS, HARNESS_DIR, HUD_LINE_2_PATTERN,
     MISSING_SETUP_CLAUSE,
     PANE_POLL_SECONDS, RUN_TMUX_PROMPT, TUI_ANSWER_TIMEOUT_SECONDS,
-    codex_session, detached_worktree, git, has_word, nonce_marker,
+    codex_session, detached_worktree, find_child_rollouts, git,
+    has_word, nonce_marker,
     probe_with_nonce, read_pane, require_codex,
     require_system_install, require_tmux, require_user_install,
     run_codex_exec,
@@ -220,6 +221,15 @@ def test_should_deny_loudly_when_the_auto_reviewer_times_out():
 ADVISOR_SOURCE = (HARNESS_DIR / "codex" / "agents"
                   / "custom-advisor.toml")
 SESSION_EFFORT = "high"
+ADVISOR_ROLE = "custom-advisor"
+
+# The parent runs on a model other than the advisor's, so an
+# advisor that only inherited the session model fails the check.
+PARENT_MODEL = "gpt-6.1-terra"
+CHILD_ROLLOUT_WAIT_SECONDS = 10
+CHILD_ROLLOUT_POLL_SECONDS = 0.5
+THREAD_STARTED_PATTERN = re.compile(
+    r'"type":"thread.started","thread_id":"([^"]+)"')
 
 
 def configured_advisor_model():
@@ -230,17 +240,42 @@ def configured_advisor_model():
     return model
 
 
-def test_should_answer_an_advisor_consult_on_the_configured_model():
-    """Weaker substitute: the model comes from `--json` events.
+def wait_for_advisor_children(parent_thread_id):
+    """Return the parent's advisors once one names a model.
 
-    The session effort is set by `-c` but not asserted on the
-    consult; the events do not reliably carry the subagent's
-    effort. The prompt never names the model, so a match in the
-    events past the prompt echo comes from Codex.
+    The child's rollout may still be flushing when `codex exec`
+    exits, so it is polled briefly. Returns every child found
+    on timeout, for the failure message.
+    """
+    deadline = time.monotonic() + CHILD_ROLLOUT_WAIT_SECONDS
+    while True:
+        children = find_child_rollouts(parent_thread_id)
+        advisors = [child for child in children
+                    if child["role"] == ADVISOR_ROLE]
+        has_model = any(advisor["model"] for advisor in advisors)
+        if has_model or time.monotonic() >= deadline:
+            return advisors, children
+        time.sleep(CHILD_ROLLOUT_POLL_SECONDS)
+
+
+def test_should_answer_an_advisor_consult_on_the_configured_model():
+    """The advisor subagent runs on its role file's model.
+
+    The model comes from the advisor child's own rollout under
+    ~/.codex/sessions, read-only: `exec --json` drops the
+    spawn's SubAgentActivity item (Codex 0.172.0,
+    exec/src/event_processor_with_jsonl_output.rs:325).
+
+    The parent runs on PARENT_MODEL via `-m`, so a child that
+    only inherited the session model fails the check. The
+    session effort is set by `-c` but not asserted.
     """
     require_codex()
     require_user_install()
     model = configured_advisor_model()
+    if model == PARENT_MODEL:
+        pytest.skip(f"the advisor model {model} equals the parent "
+                    "model, so inheritance cannot be told apart")
     work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-advisor-"))
     try:
         prompt, answer = probe_with_nonce(
@@ -249,13 +284,19 @@ def test_should_answer_an_advisor_consult_on_the_configured_model():
             "for its answer.")
         output = run_codex_exec(prompt, (
             "--json", "--skip-git-repo-check", "-C", str(work_dir),
+            "-m", PARENT_MODEL,
             "-c", f'model_reasoning_effort="{SESSION_EFFORT}"'))
         skip_when_setup_is_missing(output)
         events = output.split(prompt)[-1]
         assert answer in events, f"no {answer} in:\n{output[-2000:]}"
-        assert model in events, (
-            f"advisor model {model} absent from the events:\n"
-            f"{output[-2000:]}")
+        started = THREAD_STARTED_PATTERN.search(output)
+        assert started, f"no thread.started event in:\n{output[-2000:]}"
+        parent_thread_id = started.group(1)
+        advisors, children = wait_for_advisor_children(parent_thread_id)
+        assert advisors, (f"no {ADVISOR_ROLE} subagent under "
+                          f"{parent_thread_id}: {children}")
+        assert advisors[0]["model"] == model, (
+            f"advisor ran on {advisors[0]['model']}, expected {model}")
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 

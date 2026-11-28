@@ -469,11 +469,11 @@ def write_jsonl(path, records):
     return path
 
 
-def session_meta(cwd, session_id="01a21ede-24c7"):
+def session_meta(cwd, session_id="01a21ede-24c7", **subagent_fields):
     return {"type": "session_meta",
             "payload": {"session_id": session_id, "cwd": str(cwd),
                         "originator": "codex-tui",
-                        "cli_version": "0.172.0"}}
+                        "cli_version": "0.172.0", **subagent_fields}}
 
 
 def developer_message(text):
@@ -542,6 +542,79 @@ def test_should_find_no_rollout_when_no_session_started_in_the_work_dir(
 
     assert codex_probe_helpers.find_codex_rollout(
         tmp_path / "probe-session-x", sessions) is None
+
+
+# Subagent rollouts: a spawned subagent gets its own rollout,
+# whose session_meta names the parent thread. Ids copied from
+# a live multi_agent v2 advisor spawn.
+
+PARENT_THREAD_ID = "01a2202f-2e77-7291-9d62-3733f8a9799f"
+OTHER_PARENT_THREAD_ID = "01a2202b-1c40-7a10-9f3e-5d2a8c41b7e0"
+
+
+def turn_context(model):
+    return {"type": "turn_context",
+            "payload": {"model": model, "effort": "high"}}
+
+
+def test_should_name_the_role_and_model_of_a_subagent_the_parent_spawned(
+        tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-child.jsonl", [
+        session_meta(tmp_path, session_id="01a2202f-63f0-7880",
+                     parent_thread_id=PARENT_THREAD_ID,
+                     agent_role="custom-advisor"),
+        turn_context("gpt-6.2-astra")])
+
+    children = codex_probe_helpers.find_child_rollouts(
+        PARENT_THREAD_ID, sessions)
+
+    assert children == [{"role": "custom-advisor", "model": "gpt-6.2-astra"}]
+
+
+def test_should_name_the_subagents_own_model_when_it_forked_the_parents_history(
+        tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-child.jsonl", [
+        session_meta(tmp_path, session_id="01a222b6-527a-7bf2",
+                     parent_thread_id=PARENT_THREAD_ID,
+                     agent_role="custom-advisor",
+                     subagent_history_start_ordinal=2),
+        turn_context("gpt-6.1-terra"),
+        {"type": "event_msg",
+         "payload": {"type": "thread_settings_applied"}},
+        turn_context("gpt-6.2-astra")])
+
+    children = codex_probe_helpers.find_child_rollouts(
+        PARENT_THREAD_ID, sessions)
+
+    assert children == [{"role": "custom-advisor", "model": "gpt-6.2-astra"}]
+
+
+def test_should_ignore_a_subagent_spawned_by_another_parent(tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-other.jsonl", [
+        session_meta(tmp_path, session_id="01a2202b-da33-7330",
+                     parent_thread_id=OTHER_PARENT_THREAD_ID,
+                     agent_role="custom-advisor"),
+        turn_context("gpt-6.2-astra")])
+
+    assert codex_probe_helpers.find_child_rollouts(
+        PARENT_THREAD_ID, sessions) == []
+
+
+def test_should_name_no_model_for_a_subagent_that_has_not_started_a_turn(
+        tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-child.jsonl", [
+        session_meta(tmp_path, session_id="01a2202f-63f0-7880",
+                     parent_thread_id=PARENT_THREAD_ID,
+                     agent_role="custom-advisor")])
+
+    children = codex_probe_helpers.find_child_rollouts(
+        PARENT_THREAD_ID, sessions)
+
+    assert children == [{"role": "custom-advisor", "model": None}]
 
 
 # Session-start markers: the SessionStart hook writes one

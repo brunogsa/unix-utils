@@ -559,6 +559,33 @@ def find_codex_rollout(work_dir, sessions_root=CODEX_SESSIONS_DIR):
     return None
 
 
+def find_child_rollouts(parent_thread_id, sessions_root=CODEX_SESSIONS_DIR):
+    """Return the role and own first model of each subagent.
+
+    Each subagent gets its own rollout, whose session_meta names
+    the parent thread. A child that forked the parent's history
+    starts its own records at subagent_history_start_ordinal;
+    the turn_context records before it are the parent's.
+
+    The model is None until the child writes its own first
+    turn_context.
+    """
+    children = []
+    for rollout in sessions_root.rglob("rollout-*.jsonl"):
+        records = read_complete_jsonl(rollout)
+        is_meta_first = bool(records) and (
+            records[0].get("type") == "session_meta")
+        meta = records[0]["payload"] if is_meta_first else {}
+        if meta.get("parent_thread_id") != parent_thread_id:
+            continue
+        own_records = records[meta.get("subagent_history_start_ordinal") or 0:]
+        models = [record["payload"].get("model") for record in own_records
+                  if record.get("type") == "turn_context"]
+        children.append({"role": meta.get("agent_role"),
+                         "model": models[0] if models else None})
+    return children
+
+
 SESSION_MARKER_DIR = Path("/tmp/agent-cli/session-start")
 
 
