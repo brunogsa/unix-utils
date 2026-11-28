@@ -423,6 +423,21 @@ def test_should_list_every_readable_learning_and_name_the_cut_off_line_when_a_da
         (str(day_file), 2)]
 
 
+def test_should_aim_the_learning_at_the_primary_reviewer_when_the_run_count_is_written_with_a_leading_zero(
+        tmp_path):
+    store_record(
+        tmp_path,
+        finding_id="quality-gate#25 [auto-review] `src/orders/retry.py:48` (found by 01 of 3 runs)",
+        outcome="APPLIED", raised_by="quality-gate",
+        severity="Important", severity_source="reviewer",
+        decided_by="developer")
+
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [each["aimed_at"] for each in learnings] == [
+        ["primary reviewer"]]
+
+
 def test_should_list_an_applied_ai_finding_when_its_severity_is_written_in_lowercase_or_uppercase(
         tmp_path):
     for finding_id, severity in (("finding-lowercase", "important"),

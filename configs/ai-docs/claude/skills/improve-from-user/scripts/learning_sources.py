@@ -169,16 +169,13 @@ def agreement_of(record):
     return match.group(0) if match else None
 
 
-def is_low_agreement(agreement):
+def is_low_agreement(record):
     """True when only one of several runs found it."""
-    match = AGREEMENT_PATTERN.search(agreement) if agreement else None
-    if match is None:
-        return False
-    found, runs = match.groups()
-    return found == "1" and runs != "1"
+    match = AGREEMENT_PATTERN.search(record.get("finding_id") or "")
+    return bool(match) and int(match[1]) == 1 and int(match[2]) > 1
 
 
-def aimed_at(record, source, agreement):
+def aimed_at(record, source):
     """Who the learning teaches: the judge when the developer
     overruled its ruling, the primary reviewer when one of
     several runs alone found an AI-source finding, else None."""
@@ -186,16 +183,15 @@ def aimed_at(record, source, agreement):
         return [TARGET_JUDGE]
     if is_unplanned_test(record):
         return record.get("target_phases")
-    if source == SOURCE_AI and is_low_agreement(agreement):
+    if source == SOURCE_AI and is_low_agreement(record):
         return [TARGET_PRIMARY_REVIEWER]
     return None
 
 
 def to_learning(record, source):
-    agreement = agreement_of(record)
     learning = {
-        "agreement": agreement,
-        "aimed_at": aimed_at(record, source, agreement),
+        "agreement": agreement_of(record),
+        "aimed_at": aimed_at(record, source),
         "finding_id": record.get("finding_id"),
         "source": source,
         "severity": record.get("severity"),
