@@ -23,7 +23,7 @@ Before starting each leg, retry or checker run, run `~/.claude/scripts/check-mac
     ```sh
     until mkdir <RUN_DIR>/heavy.lock 2>/dev/null; do sleep 15; done
     trap 'rm -rf <RUN_DIR>/heavy.lock' EXIT
-    printf '%s %s %s\n' '<leg label>' "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > <RUN_DIR>/heavy.lock/owner
+    printf '%s %s ' '<leg label>' $$ > <RUN_DIR>/heavy.lock/owner; date -u +%Y-%m-%dT%H:%M:%SZ >> <RUN_DIR>/heavy.lock/owner
     <cmd> > <out> 2>&1
     ```
 
