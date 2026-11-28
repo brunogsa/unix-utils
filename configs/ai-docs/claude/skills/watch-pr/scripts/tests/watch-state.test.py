@@ -309,5 +309,12 @@ def test_should_let_a_session_start_again_on_a_pr_whose_lock_it_already_holds(tm
     assert outcome == {"watching": [PR_1], "refused": {}}
 
 
+def test_should_refuse_a_state_that_cannot_be_saved_as_json_and_leave_no_file_behind(tmp_path):
+    with pytest.raises(TypeError):
+        watch_state.write_state(tmp_path, WATCH_KEY, {"reviewed_shas": {"9f3c2a71b0d4"}})
+
+    assert list(tmp_path.iterdir()) == []
+
+
 
 
