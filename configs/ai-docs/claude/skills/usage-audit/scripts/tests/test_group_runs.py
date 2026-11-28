@@ -111,6 +111,26 @@ def priced(clock, output_tokens, content=None):
     }
 
 
+def tool_turn(clock, name, tool_input):
+    return {
+        "type": "assistant",
+        "timestamp": at(clock),
+        "message": {
+            "role": "assistant",
+            "content": [{
+                "type": "tool_use", "name": name,
+                "id": f"toolu_{name}_{clock}", "input": tool_input}]},
+    }
+
+
+def runs_bash(clock, command):
+    return tool_turn(clock, "Bash", {"command": command})
+
+
+def asks(clock):
+    return tool_turn(clock, "AskUserQuestion", {"questions": []})
+
+
 def write_transcript(folder, records, name="session.jsonl"):
     path = Path(folder) / name
     path.write_text(
@@ -403,6 +423,33 @@ class TestGroupRuns(unittest.TestCase):
             "address-ai-comments: no done marker,"
             " ended 10:40:00 UTC at its final turn")
         self.assertEqual(finished_line, "to-plan: ended 11:20:05 UTC")
+
+    def test_should_make_replies_and_exchanges_with_the_developer_run_in_main_when_address_verdicts_or_address_ai_comments_runs_isolated_in_a_subagent_its_commits_pushes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            main = write_transcript(tmp, [
+                typed("10:00:00", "/address-verdicts"),
+                spawns("10:00:05", "toolu_av",
+                       "Run /address-verdicts on this branch", 5000),
+                asks("10:15:00"),
+                runs_bash("10:20:00", "git commit -q -m 'apply two'"),
+                typed("10:30:00", "/address-ai-comments"),
+                spawns("10:30:05", "toolu_aic",
+                       "Run /address-ai-comments on this PR", 5000),
+                runs_bash("10:50:00", "git push"),
+            ])
+            subagents = [
+                write_subagent(tmp, "agent-av", "toolu_av", [
+                    priced("10:00:10", 1000)]),
+                write_subagent(tmp, "agent-aic", "toolu_aic", [
+                    priced("10:30:10", 1000),
+                    runs_bash("10:31:00", "git commit -q -m 'oops'")]),
+            ]
+            owners = group_runs.isolated_action_owners(main, subagents)
+        self.assertEqual(
+            [(run.skill, run.in_main, run.in_subagent)
+             for run in owners],
+            [("address-verdicts", 2, 0),
+             ("address-ai-comments", 1, 1)])
 
     def test_should_charge_a_watch_pr_check_inside_the_typed_run_to_watch_pr_and_not_to_the_typed_run(self):
         with tempfile.TemporaryDirectory() as tmp:
