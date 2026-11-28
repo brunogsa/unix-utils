@@ -100,8 +100,7 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
    - A change that belongs in a work repo becomes a `[Side]` with its own PR in that repo.
    - A change that belongs in the global harness becomes a `[Harness]` fixed within the run.
    - Record each landing date beside the own-change review phase's stage dates: the commit's UTC date for a harness change, and the merge date for a `[Side]` PR.
-     - A change landed at 22:30 on 2026-12-03 in a UTC-3 zone is dated 2026-12-04.
-     - A landed change with no recorded landing date makes the run report completeness failed.
+     - A change landed at 22:30 on 2026-12-03 in a UTC-3 zone is dated 2026-12-04.     - A landed change with no recorded landing date makes the run report completeness failed.
 
 7. Resolve failed capture writes (marks under `<learning folder>/write-failures/`).
    - After the run reports a finding a mark covers, call `learning_store.resolve_write_failures(folder, "reported", pr_url=...)`.
@@ -114,10 +113,10 @@ These rules cover a run that stops, a cluster the developer defers, a landing th
 
 - Present a learning from the record's own content (finding, outcome, note, reviewed commit), however old it is.
   - Read no transcript, marker or verdict heading for it; those may be gone.
-  - For a learning from a code-file marker, present the code frozen at the outcome through the record's own pointer.
+  - For a learning from a code-file marker, present the code frozen at the outcome through the record's own pointer, the commit in its `frozen_code` field.
 
-  - That holds even when the file was never committed or has changed since.
-  - When the pointer no longer resolves, present the learning from its own content and note the pointer as missing.
+  - That holds when the file has changed since, because the commit keeps the code as it was.
+  - When the pointer no longer resolves, or the file was never committed so that commit lacks it, present the learning from its own content and note the pointer as missing.
 
 - A cluster the developer explicitly defers gets no outcome for any of its learnings, "no change" included.
   - Report the cluster as deferred; its learnings stay queued and count as reported, not failed.
