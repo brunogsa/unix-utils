@@ -615,11 +615,12 @@ def _coverage_run_budget_seconds(*, floor_seconds, spec_count, max_workers):
     gets: REPO_TEST_SECONDS_PER_SPEC for each spec a worker
     runs, never under `floor_seconds`.
 
-    A whole-suite run, with no spec count, keeps the floor. A
+    A whole-suite run, with no spec count, keeps the floor, and
+    so does a run with no floor (no timeout). A
     `max_workers` that is no whole number, such as `50%`, counts
     as one worker, so the budget errs long.
     """
-    if spec_count is None:
+    if spec_count is None or floor_seconds is None:
         return floor_seconds
     workers = max(int(max_workers), 1) if max_workers.isdigit() else 1
     return max(floor_seconds, math.ceil(spec_count / workers) * REPO_TEST_SECONDS_PER_SPEC)
