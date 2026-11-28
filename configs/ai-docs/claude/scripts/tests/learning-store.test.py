@@ -16,7 +16,7 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -708,3 +708,42 @@ def test_should_name_the_pr_of_an_outcome_record_in_the_failure_mark_when_the_re
 
     ((_, mark),) = learning_store.read_write_failures(tmp_path)
     assert mark["pr_url"] == "https://github.com/acme/orders/pull/412"
+
+
+def test_should_leave_one_unresolved_mark_naming_the_finding_the_pr_and_the_reason_when_a_record_write_failed(
+    tmp_path,
+):
+    failed_record = {
+        "finding_id": "finding-9",
+        "pr_url": "https://github.com/acme/orders/pull/731",
+    }
+    failed_at = datetime(2026, 11, 20, 8, 30, 15, tzinfo=timezone.utc)
+
+    learning_store.record_write_failure(
+        tmp_path, failed_record, "cannot write: disk full", now=failed_at
+    )
+
+    ((_, mark),) = learning_store.read_write_failures(tmp_path)
+    assert mark == {
+        "failed_at": "2026-11-20T08:30:15Z",
+        "finding_id": "finding-9",
+        "pr_url": "https://github.com/acme/orders/pull/731",
+        "reason": "cannot write: disk full",
+        "resolved": None,
+    }
+
+
+def test_should_raise_a_store_error_naming_the_mark_folder_when_the_write_failures_folder_is_a_plain_file(
+    tmp_path,
+):
+    blocker = tmp_path / learning_store.WRITE_FAILURES_FOLDER_NAME
+    blocker.write_text("not a folder\n")
+
+    with pytest.raises(learning_store.StoreError) as raised:
+        learning_store.record_write_failure(
+            tmp_path, {"finding_id": "finding-9"}, "disk full"
+        )
+
+    assert str(blocker) in str(raised.value)
+
+
