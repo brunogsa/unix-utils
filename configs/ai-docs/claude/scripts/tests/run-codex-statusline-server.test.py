@@ -470,7 +470,7 @@ def test_should_show_a_warning_for_a_slow_widget_within_the_deadline_while_the_o
 
     def stuck_reader(state):
         release_slow_widget.wait(timeout=5)
-        return "late"
+        return [("late", None)]
 
     server.WIDGET_READERS["long limit"] = stuck_reader
     started = time.monotonic()
@@ -494,7 +494,7 @@ def test_should_run_widget_readers_in_parallel_so_two_slow_ones_cost_one_deadlin
 
     def stuck_reader(state):
         release.wait(timeout=5)
-        return "late"
+        return [("late", None)]
 
     server.WIDGET_READERS["long limit"] = stuck_reader
     server.WIDGET_READERS["short limit"] = stuck_reader
@@ -525,7 +525,7 @@ def test_should_write_the_whole_statusline_reply_within_the_widget_deadline_plus
 
     def stuck_reader(state):
         release_stuck_widget.wait(timeout=10)
-        return "late"
+        return [("late", None)]
 
     server.WIDGET_READERS["long limit"] = stuck_reader
     setattr(server, "WIDGET_DEADLINE_SECONDS", 0.3)
@@ -557,7 +557,7 @@ def test_should_answer_inside_codex_one_second_read_deadline_with_a_warning_for_
 
     def stuck_reader(state):
         release_stuck_widget.wait(timeout=10)
-        return "late"
+        return [("late", None)]
 
     server.WIDGET_READERS["long limit"] = stuck_reader
     request = {
