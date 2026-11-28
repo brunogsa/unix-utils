@@ -259,6 +259,72 @@ class TestCommitWithEvidenceMissingAGreenAfterTheLastRed:
         assert "=== GREEN" in reason
 
 
+def red_entry(header_stamp, body):
+    return f"=== RED {header_stamp} ===\npytest tests/test_parser.py\n{body}"
+
+
+# The `date` command's default output, as an agent appends it.
+def date_stamp(moment):
+    return moment.strftime("%a %b %d %H:%M:%S %z %Y")
+
+
+PAST_STAMP = "Mon Nov 16 11:18:55 -03 2026"
+
+
+class TestRedEntryThatProvesNoFailure:
+    @pytest.mark.parametrize(
+        "evidence_text",
+        [
+            red_entry(PAST_STAMP, "exit: 0\n=================== 3 passed in 0.20s ===================\n") + GREEN_ENTRY,
+            red_entry(PAST_STAMP, "=================== 3 failed in 0.20s ===================\n") + GREEN_ENTRY,
+            RED_ENTRY + GREEN_ENTRY + red_entry(PAST_STAMP, "3 failed\n") + GREEN_ENTRY,
+        ],
+        ids=["exit-zero", "no-exit-line", "exit-line-only-in-a-prior-attempt"],
+    )
+    def test_should_deny_when_the_latest_red_entry_holds_no_non_zero_exit_line(self, tmp_path, evidence_text):
+        EVIDENCE.write_text(evidence_text, encoding="utf-8")
+
+        reason = check_commit(tmp_path)
+
+        assert reason is not None
+        assert "no non-zero `exit: <code>` line" in reason
+
+    def test_should_let_a_commit_through_when_one_of_several_exit_lines_is_non_zero(self, tmp_path):
+        body = "ruff check .\nexit: 0\npytest tests/test_parser.py\nexit: 1\n3 failed\n"
+        EVIDENCE.write_text(red_entry(PAST_STAMP, body) + GREEN_ENTRY, encoding="utf-8")
+
+        assert check_commit(tmp_path) is None
+
+    @pytest.mark.parametrize(
+        "header_stamp",
+        [
+            date_stamp(datetime.now(timezone.utc) + timedelta(days=1)),
+            (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat().replace("+00:00", "Z"),
+        ],
+        ids=["date-output", "iso-8601"],
+    )
+    def test_should_deny_a_red_entry_dated_after_the_commit_call(self, tmp_path, header_stamp):
+        EVIDENCE.write_text(red_entry(header_stamp, "exit: 1\n") + GREEN_ENTRY, encoding="utf-8")
+
+        reason = check_commit(tmp_path)
+
+        assert reason is not None
+        assert "later than this call" in reason
+
+    @pytest.mark.parametrize(
+        "header_stamp",
+        ["after the parser tests", "Mon Nov 16 11:18:55 BRT 2026"],
+        ids=["no-timestamp", "unknown-zone-name"],
+    )
+    def test_should_deny_a_red_entry_whose_timestamp_cannot_be_read(self, tmp_path, header_stamp):
+        EVIDENCE.write_text(red_entry(header_stamp, "exit: 1\n") + GREEN_ENTRY, encoding="utf-8")
+
+        reason = check_commit(tmp_path)
+
+        assert reason is not None
+        assert "no readable timestamp" in reason
+
+
 class TestCallsLetThrough:
     @pytest.mark.parametrize(
         "evidence_text",

@@ -285,6 +285,10 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
 - Open each entry with its header line, `=== RED <timestamp> ===` or `=== GREEN <timestamp> ===`, any extra words after the state name allowed.
   - A PreToolUse hook denies every `git commit` until a GREEN header follows the latest RED header, so an entry written after its commit cannot happen.
 
+  - Write the timestamp as the `date` output, e.g. `Mon Nov 16 11:18:55 -03 2026`, or as an ISO 8601 time; the hook denies an unreadable or future-dated header.
+
+  - Write the exit code as its own `exit: <code>` line under the header, since the hook denies a RED entry with no non-zero one: it proves no failing run.
+
 - Create or check off this run's checklist with the Write or Edit tool, under one run label only.
   - The hook reads the run label only from this run's Write and Edit calls, because a Bash string or a Read can name any other run's files.
 

@@ -3,6 +3,10 @@
 #   call that may run a git commit until its run's evidence
 #   file holds a RED entry followed by a GREEN entry.
 #
+# A RED entry proves a failing run: its body carries a
+# non-zero `exit: <code>` line, and its header a `date` or
+# ISO 8601 timestamp no later than this call.
+#
 # A deny caused by a relative script after a `;`-joined cd
 # names that screen and its rewrite before the evidence it
 # lacks.
@@ -65,7 +69,7 @@ import re
 import shlex
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
@@ -95,7 +99,20 @@ GREEN_HEADER = "=== GREEN <timestamp> ==="
 # Labels are plain tokens, so a test source's f-string such as
 # {RUN_LABEL} or a * glob never reads as a run label.
 RUN_FILE_LABEL = re.compile(r"/tmp/tdd-coder_(?:substeps|evidences)_([A-Za-z0-9._-]+?)\.(?:md|txt)\b")
-ENTRY_HEADER = re.compile(r"^=== (RED|GREEN)\b", re.MULTILINE)
+ENTRY_HEADER = re.compile(r"^=== (RED|GREEN)\b[^\n]*", re.MULTILINE)
+PROOF_KINDS = ("RED",)
+
+# A failing run is the only proof a RED entry records, so its
+# body must carry the exit code the run returned.
+EXIT_LINE = re.compile(r"^exit(?: code)?:[ \t]*(-?\d+)[ \t]*$", re.MULTILINE | re.IGNORECASE)
+
+# The `date` default output, e.g. `Mon Nov 16 11:18:55 -03
+# 2026`, or an ISO 8601 time such as 2026-11-16T14:10:30Z.
+DATE_OUTPUT_STAMP = re.compile(r"\b[A-Z][a-z]{2} ([A-Z][a-z]{2}) +(\d{1,2}) (\d{2}:\d{2}:\d{2}) (\S+) (\d{4})\b")
+ISO_STAMP = re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?(?![\w:.])")
+UTC_ZONE_NAMES = frozenset({"UTC", "GMT", "Z"})
+NUMERIC_ZONE = re.compile(r"([+-]\d{2}):?(\d{2})?")
+EXAMPLE_DATE_OUTPUT = "Mon Nov 16 11:18:55 -03 2026"
 SAFE_AGENT_ID = re.compile(r"[A-Za-z0-9_-]+")
 
 # A path such as check-tdd-coder-commit-evidence.test.py is
@@ -1207,6 +1224,82 @@ def get_staleness_problem(evidence_path: Path, records: list[dict]) -> str | Non
     return None
 
 
+def get_entries(text: str) -> list[tuple[str, str, str]]:
+    # Each entry as (kind, header line, body up to the next
+    # header), in file order.
+    headers = list(ENTRY_HEADER.finditer(text))
+    ends = [header.start() for header in headers[1:]] + [len(text)]
+    return [(header.group(1), header.group(0), text[header.end() : end]) for header, end in zip(headers, ends)]
+
+
+def get_latest_attempt(entries: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+    # A re-dispatch appends to the same file, so the latest
+    # attempt is every RED entry after the GREEN that closed
+    # the attempt before it.
+    proof_indexes = [index for index, entry in enumerate(entries) if entry[0] in PROOF_KINDS]
+    latest_proof = proof_indexes[-1]
+    prior_greens = [index for index in range(latest_proof) if entries[index][0] == "GREEN"]
+    start = prior_greens[-1] + 1 if prior_greens else 0
+    return [entry for entry in entries[start : latest_proof + 1] if entry[0] in PROOF_KINDS]
+
+
+def get_zone_offset(zone: str) -> str | None:
+    # strptime's %z reads +0300 but not the -03 `date` prints.
+    if zone in UTC_ZONE_NAMES:
+        return "+0000"
+    match = NUMERIC_ZONE.fullmatch(zone)
+    return f"{match.group(1)}{match.group(2) or '00'}" if match else None
+
+
+def get_date_output_time(header: str) -> datetime | None:
+    match = DATE_OUTPUT_STAMP.search(header)
+    offset = get_zone_offset(match.group(4)) if match else None
+    if match is None or offset is None:
+        return None
+    month, day, clock, _, year = match.groups()
+    try:
+        return datetime.strptime(f"{month} {day} {clock} {offset} {year}", "%b %d %H:%M:%S %z %Y")
+    except ValueError:
+        return None
+
+
+def get_iso_time(header: str) -> datetime | None:
+    match = ISO_STAMP.search(header)
+    try:
+        stamp = datetime.fromisoformat(match.group(0)) if match else None
+    except ValueError:
+        return None
+
+    # A time with no offset reads as this machine's local time.
+    return stamp.astimezone() if stamp is not None and stamp.tzinfo is None else stamp
+
+
+def get_entry_time(header: str) -> datetime | None:
+    return get_date_output_time(header) or get_iso_time(header)
+
+
+def get_entry_problem(evidence_path: Path, entry: tuple[str, str, str], now: datetime) -> str | None:
+    kind, header, body = entry
+    stamp = get_entry_time(header)
+    if stamp is None:
+        return (
+            f"{evidence_path}'s {kind} entry `{header}` carries no readable timestamp; write the `date` "
+            f"output (e.g. `{EXAMPLE_DATE_OUTPUT}`) or an ISO 8601 time in its header"
+        )
+    if stamp > now:
+        return (
+            f"{evidence_path}'s {kind} entry `{header}` is dated {stamp.isoformat()}, later than this "
+            f"call ({now.isoformat(timespec='seconds')}), so it records no run that happened"
+        )
+    exit_codes = [int(code) for code in EXIT_LINE.findall(body)]
+    if kind == "RED" and not any(code != 0 for code in exit_codes):
+        return (
+            f"{evidence_path}'s RED entry `{header}` holds no non-zero `exit: <code>` line, so it "
+            "proves no failing run; record the failing run's exit code under its header"
+        )
+    return None
+
+
 def get_evidence_problem(evidence_path: Path) -> str | None:
     try:
         text = evidence_path.read_text(encoding="utf-8", errors="replace")
@@ -1215,21 +1308,24 @@ def get_evidence_problem(evidence_path: Path) -> str | None:
     except OSError as error:
         return f"{evidence_path} cannot be read ({error})"
 
-    # A re-dispatch appends to the same file, so only a GREEN
-    # after the latest RED proves this attempt went green.
-    entry_kinds = ENTRY_HEADER.findall(text)
-    if "RED" not in entry_kinds:
+    entries = get_entries(text)
+    kinds = [entry[0] for entry in entries]
+    proof_kinds = [kind for kind in kinds if kind in PROOF_KINDS]
+    if not proof_kinds:
         return f"{evidence_path} holds no {RED_HEADER} entry"
-    latest_red_index = len(entry_kinds) - 1 - entry_kinds[::-1].index("RED")
-    if "GREEN" not in entry_kinds[latest_red_index + 1 :]:
+    if "GREEN" not in kinds[len(kinds) - 1 - kinds[::-1].index(proof_kinds[-1]) :]:
         return f"{evidence_path} holds no {GREEN_HEADER} entry after its latest RED entry"
-    return None
+
+    attempt = get_latest_attempt(entries)
+    now = datetime.now(timezone.utc)
+    problems = (get_entry_problem(evidence_path, entry, now) for entry in attempt)
+    return next((problem for problem in problems if problem is not None), None)
 
 
 def print_deny(problem: str, vendor: str) -> None:
     reason = (
-        f"{problem}. tdd-coder commits only after its evidence file holds a confirmed {RED_HEADER} entry "
-        f"followed by a confirmed {GREEN_HEADER} entry, appended as each run is read, "
+        f"{problem}. tdd-coder commits only after its evidence file holds a confirmed {RED_HEADER} entry, "
+        f"with a non-zero `exit: <code>` line, followed by a confirmed {GREEN_HEADER} entry, appended as each run is read, "
         f"never reconstructed afterwards. {SCREEN_GUIDANCE}. {get_prose_guidance(vendor)}."
     )
     output = {
