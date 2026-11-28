@@ -1761,6 +1761,120 @@ class TestAgentFileWiring:
         assert check_commit(tmp_path) is None
 
 
+# A unit whose assertions pass on their first run, because the
+# behavior already exists, has no failing run to record.
+NEVER_RED_ENTRY = (
+    "=== NEVER-RED Mon Nov 16 11:19:40 -03 2026 the parser already skips a blank row ===\n"
+    "pytest tests/test_parser.py\n"
+    "exit: 0\n"
+    "======================== 4 passed in 0.31s ========================\n"
+)
+TEST_COMMIT_MESSAGE = "-m 'test(parser): pin the blank-row skip' -m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'"
+
+
+def guard_chain_commit(paths):
+    return f"git diff --cached --quiet && git add {paths} && git commit {TEST_COMMIT_MESSAGE}"
+
+
+def never_red_repo(tmp_path):
+    """A repo whose tests dir makes `tests` a dir pathspec."""
+    repo = git_repo(tmp_path)
+    (repo / "tests").mkdir()
+    return repo
+
+
+class TestNeverRedEntry:
+    @pytest.mark.parametrize(
+        "paths",
+        [
+            "tests/test_parser.py",
+            "hooks/tests/check-parser.test.py",
+            "src/sum.test.js",
+            "src/sum.spec.ts",
+            "pkg/parser_test.go",
+            "test-parser.sh",
+            "tests/test_parser.py src/sum.test.js",
+        ],
+        ids=["tests-dir", "dot-test-py", "dot-test-js", "dot-spec", "underscore-test", "hyphen-test-sh", "two-tests"],
+    )
+    def test_should_let_a_commit_through_when_it_stages_only_test_files(self, tmp_path, paths):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+
+        assert check_commit(tmp_path, command=guard_chain_commit(paths), cwd=str(never_red_repo(tmp_path))) is None
+
+    def test_should_let_a_guard_chain_through_when_each_of_its_git_add_steps_names_only_test_files(self, tmp_path):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        command = (
+            "git diff --cached --quiet && git add tests/test_parser.py && git add src/sum.test.js "
+            f"&& git commit {TEST_COMMIT_MESSAGE}"
+        )
+
+        assert check_commit(tmp_path, command=command, cwd=str(never_red_repo(tmp_path))) is None
+
+    @pytest.mark.parametrize(
+        ("paths", "named_path"),
+        [
+            ("tests/test_parser.py parser.py", "parser.py"),
+            ("tests/../parser.py", "tests/../parser.py"),
+            ("tests", "tests"),
+        ],
+        ids=["production-file", "dot-dot-out-of-tests", "whole-tests-dir"],
+    )
+    def test_should_deny_naming_the_staged_path_that_is_no_test_file(self, tmp_path, paths, named_path):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+
+        reason = check_commit(tmp_path, command=guard_chain_commit(paths), cwd=str(never_red_repo(tmp_path)))
+
+        assert reason is not None
+        assert "NEVER-RED" in reason
+        assert f"stages {named_path}," in reason
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            f"git add -A && git commit {TEST_COMMIT_MESSAGE}",
+            f"git commit -a {TEST_COMMIT_MESSAGE}",
+            f"git commit {TEST_COMMIT_MESSAGE}",
+            f"git commit {TEST_COMMIT_MESSAGE} -- tests/test_parser.py",
+        ],
+        ids=[
+            "add-all-without-the-empty-index-check",
+            "commit-all",
+            "commit-whatever-the-index-holds",
+            "pathspec-commit-the-git-guard-rejects",
+        ],
+    )
+    def test_should_deny_a_commit_whose_staged_paths_the_hook_cannot_read(self, tmp_path, command):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(never_red_repo(tmp_path)))
+
+        assert reason is not None
+        assert "NEVER-RED" in reason
+        assert "git diff --cached --quiet && git add <test paths>" in reason
+
+    def test_should_deny_a_never_red_entry_that_no_green_entry_follows(self, tmp_path):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY + NEVER_RED_ENTRY, encoding="utf-8")
+
+        reason = check_commit(tmp_path, command=guard_chain_commit("tests/test_parser.py"), cwd=str(never_red_repo(tmp_path)))
+
+        assert reason is not None
+        assert "GREEN entry after its latest RED or NEVER-RED entry" in reason
+
+    def test_should_let_a_production_file_through_when_the_same_attempt_also_holds_a_red_entry(self, tmp_path):
+        EVIDENCE.write_text(RED_ENTRY + NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+
+        assert check_commit(tmp_path, command=guard_chain_commit("parser.py"), cwd=str(never_red_repo(tmp_path))) is None
+
+    def test_should_deny_a_production_file_when_only_a_prior_attempt_holds_a_red_entry(self, tmp_path):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY + NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+
+        reason = check_commit(tmp_path, command=guard_chain_commit("parser.py"), cwd=str(never_red_repo(tmp_path)))
+
+        assert reason is not None
+        assert "stages parser.py," in reason
+
+
 PROSE_MESSAGE = "-m 'docs(skills): reword the RED step' -m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'"
 
 

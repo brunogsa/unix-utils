@@ -289,6 +289,13 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
 
   - Write the exit code as its own `exit: <code>` line under the header, since the hook denies a RED entry with no non-zero one: it proves no failing run.
 
+- When a unit's tests pass on their first run because the behavior already exists, open its entry with `=== NEVER-RED <timestamp> <reason> ===` in place of RED.
+  - Raise a Deviation naming that unit.
+
+  - The hook accepts it only for a commit whose guard-chain `git add` steps name test files alone, and its deny names any other staged path.
+
+  - A production file in that commit needs a RED entry, because a run that never failed proves nothing about code it changed.
+
 - Create or check off this run's checklist with the Write or Edit tool, under one run label only.
   - The hook reads the run label only from this run's Write and Edit calls, because a Bash string or a Read can name any other run's files.
 

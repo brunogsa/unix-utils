@@ -7,6 +7,10 @@
 # non-zero `exit: <code>` line, and its header a `date` or
 # ISO 8601 timestamp no later than this call.
 #
+# A NEVER-RED entry stands in for RED when a unit's tests pass
+# on their first run, but only for a guard chain whose git add
+# steps name test files alone. The deny names any other path.
+#
 # A deny caused by a relative script after a `;`-joined cd
 # names that screen and its rewrite before the evidence it
 # lacks.
@@ -94,13 +98,14 @@ vendor_adapter = load_module("hook_vendor_adapter", HOOKS_DIR / "lib" / "hook_ve
 
 EVIDENCE_PATH = "/tmp/tdd-coder_evidences_{label}.txt"
 RED_HEADER = "=== RED <timestamp> ==="
+NEVER_RED_HEADER = "=== NEVER-RED <timestamp> <reason> ==="
 GREEN_HEADER = "=== GREEN <timestamp> ==="
 
 # Labels are plain tokens, so a test source's f-string such as
 # {RUN_LABEL} or a * glob never reads as a run label.
 RUN_FILE_LABEL = re.compile(r"/tmp/tdd-coder_(?:substeps|evidences)_([A-Za-z0-9._-]+?)\.(?:md|txt)\b")
-ENTRY_HEADER = re.compile(r"^=== (RED|GREEN)\b[^\n]*", re.MULTILINE)
-PROOF_KINDS = ("RED",)
+ENTRY_HEADER = re.compile(r"^=== (NEVER-RED|RED|GREEN)\b[^\n]*", re.MULTILINE)
+PROOF_KINDS = ("RED", "NEVER-RED")
 
 # A failing run is the only proof a RED entry records, so its
 # body must carry the exit code the run returned.
@@ -113,6 +118,12 @@ ISO_STAMP = re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?
 UTC_ZONE_NAMES = frozenset({"UTC", "GMT", "Z"})
 NUMERIC_ZONE = re.compile(r"([+-]\d{2}):?(\d{2})?")
 EXAMPLE_DATE_OUTPUT = "Mon Nov 16 11:18:55 -03 2026"
+
+# A NEVER-RED entry covers only test files, named the way the
+# common runners discover them.
+TEST_DIRECTORY_NAMES = frozenset({"tests", "test", "__tests__"})
+TEST_STEM_PREFIXES = ("test_", "test-")
+TEST_STEM_SUFFIXES = ("_test", ".test", ".spec")
 SAFE_AGENT_ID = re.compile(r"[A-Za-z0-9_-]+")
 
 # A path such as check-tdd-coder-commit-evidence.test.py is
@@ -1234,8 +1245,8 @@ def get_entries(text: str) -> list[tuple[str, str, str]]:
 
 def get_latest_attempt(entries: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
     # A re-dispatch appends to the same file, so the latest
-    # attempt is every RED entry after the GREEN that closed
-    # the attempt before it.
+    # attempt is every RED or NEVER-RED entry after the GREEN
+    # that closed the attempt before it.
     proof_indexes = [index for index, entry in enumerate(entries) if entry[0] in PROOF_KINDS]
     latest_proof = proof_indexes[-1]
     prior_greens = [index for index in range(latest_proof) if entries[index][0] == "GREEN"]
@@ -1300,7 +1311,7 @@ def get_entry_problem(evidence_path: Path, entry: tuple[str, str, str], now: dat
     return None
 
 
-def get_evidence_problem(evidence_path: Path) -> str | None:
+def get_evidence_problem(evidence_path: Path, command: str, cwd: str | None) -> str | None:
     try:
         text = evidence_path.read_text(encoding="utf-8", errors="replace")
     except FileNotFoundError:
@@ -1314,18 +1325,69 @@ def get_evidence_problem(evidence_path: Path) -> str | None:
     if not proof_kinds:
         return f"{evidence_path} holds no {RED_HEADER} entry"
     if "GREEN" not in kinds[len(kinds) - 1 - kinds[::-1].index(proof_kinds[-1]) :]:
-        return f"{evidence_path} holds no {GREEN_HEADER} entry after its latest RED entry"
+        return f"{evidence_path} holds no GREEN entry after its latest RED or NEVER-RED entry"
 
     attempt = get_latest_attempt(entries)
     now = datetime.now(timezone.utc)
     problems = (get_entry_problem(evidence_path, entry, now) for entry in attempt)
-    return next((problem for problem in problems if problem is not None), None)
+    entry_problem = next((problem for problem in problems if problem is not None), None)
+    if entry_problem is not None or any(entry[0] == "RED" for entry in attempt):
+        return entry_problem
+    return get_never_red_problem(evidence_path, command, cwd)
+
+
+def get_committed_paths(command: str) -> list[str] | None:
+    # The git guard's chain starts on an empty index, so its git
+    # add steps name every path the commit holds. None for any
+    # other shape, whose staged paths the text cannot show.
+    segments = get_chain_segments(command) if "#" not in command and "\\" not in command else None
+    if segments is None or len(segments) < 3:
+        return None
+    check, *steps, commit = segments
+    is_guard_chain = check == EMPTY_INDEX_CHECK and commit[:2] == ["git", "commit"]
+    if not is_guard_chain or not is_message_only_commit(commit[2:]):
+        return None
+    if any(step[:2] != ["git", "add"] for step in steps):
+        return None
+    return [path for step in steps for path in get_add_paths(step[2:])]
+
+
+def is_test_path(path: str, cwd: str) -> bool:
+    # A dir pathspec reaches every file under it, and a .. part
+    # can step out of a tests dir.
+    is_literal = not path.startswith(("-", ":")) and UNREADABLE_WORD.search(path) is None
+    parts = Path(path).parts
+    if not is_literal or not parts or ".." in parts or (Path(cwd) / path).is_dir():
+        return False
+    stem = Path(path).stem
+    is_test_stem = stem.startswith(TEST_STEM_PREFIXES) or stem.endswith(TEST_STEM_SUFFIXES)
+    return is_test_stem or any(part in TEST_DIRECTORY_NAMES for part in parts[:-1])
+
+
+def get_never_red_problem(evidence_path: Path, command: str, cwd: str | None) -> str | None:
+    # A NEVER-RED entry proves no failure, so it stands in for
+    # RED only where no production behavior changes.
+    intro = f"{evidence_path}'s latest attempt holds only NEVER-RED entries, which cover a commit of test files only"
+    paths = get_committed_paths(command) if cwd is not None else None
+    if not paths:
+        return (
+            f"{intro}, and this call's staged paths cannot be read off its text; commit them as "
+            "`git diff --cached --quiet && git add <test paths> && git commit -m ...`"
+        )
+    production_path = next((path for path in paths if not is_test_path(path, str(cwd))), None)
+    if production_path is not None:
+        return (
+            f"{intro}, but this call stages {production_path}, which is no test file; record a RED "
+            "entry for the unit that changes it"
+        )
+    return None
 
 
 def print_deny(problem: str, vendor: str) -> None:
     reason = (
         f"{problem}. tdd-coder commits only after its evidence file holds a confirmed {RED_HEADER} entry, "
-        f"with a non-zero `exit: <code>` line, followed by a confirmed {GREEN_HEADER} entry, appended as each run is read, "
+        f"with a non-zero `exit: <code>` line, or for a commit of test files only a {NEVER_RED_HEADER} "
+        f"entry, followed by a confirmed {GREEN_HEADER} entry, appended as each run is read, "
         f"never reconstructed afterwards. {SCREEN_GUIDANCE}. {get_prose_guidance(vendor)}."
     )
     output = {
@@ -1424,14 +1486,14 @@ def get_commit_problem(payload: dict, command: str) -> str | None:
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
     if not is_possible_commit(command, cwd) or is_prose_only_call(command, cwd):
         return None
-    problem = get_run_problem(payload)
+    problem = get_run_problem(payload, command, cwd)
 
     # A test run after `cd X;` reads as a commit, so the deny
     # names that screen first, before the evidence it lacks.
     return f"{CD_SCREEN_NOTE}; {problem}" if problem is not None and runs_unplaced_script(command) else problem
 
 
-def get_run_problem(payload: dict) -> str | None:
+def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
     transcript_path = get_agent_transcript_path(payload)
     records = report_files.read_transcript_records(str(transcript_path)) if transcript_path is not None else []
     labels = get_written_labels(records)
@@ -1440,7 +1502,7 @@ def get_run_problem(payload: dict) -> str | None:
         return label_problem
 
     evidence_path = Path(EVIDENCE_PATH.format(label=labels[0]))
-    return get_evidence_problem(evidence_path) or get_staleness_problem(evidence_path, records)
+    return get_evidence_problem(evidence_path, command, cwd) or get_staleness_problem(evidence_path, records)
 
 
 def get_tdd_coder_command(payload: dict | None) -> str | None:
