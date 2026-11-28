@@ -13,7 +13,6 @@ exit: 0 when every source was read, 1 when one was not
 import argparse
 import importlib
 import json
-import re
 import subprocess
 import sys
 import warnings
@@ -65,6 +64,7 @@ utc_text = github_reader.utc_text
 parse_utc_text = github_reader.parse_utc_text
 github_get = github_reader.github_get
 gh_runner = github_reader.gh_runner
+repo_of_cwd = github_reader.repo_of_cwd
 read_github_pages = github_reader.read_github_pages
 comment_as_read = github_reader.comment_as_read
 owner_and_repo_of = github_reader.owner_and_repo_of
@@ -377,23 +377,6 @@ def count_found_prs(*, found_prs, readers):
         except SourceUnreadable:
             unreadable_urls.append(pr["url"])
     return counted_prs, unreadable_urls
-
-
-def repo_of_cwd(cwd, *, run=subprocess.run):
-    """owner/name of the folder's origin remote, or None when
-    git cannot say, which leaves a run from that folder
-    unlinked."""
-    try:
-        completed = run(
-            ["git", "-C", str(cwd), "remote", "get-url", "origin"],
-            capture_output=True, text=True, check=False)
-    except OSError:
-        return None
-    if completed.returncode != 0:
-        return None
-    segments = re.split(r"[/:]", completed.stdout.strip().removesuffix(".git"))
-    owner_and_name = segments[-2:]
-    return "/".join(owner_and_name) if all(owner_and_name) and len(owner_and_name) == 2 else None
 
 
 def changed_transcripts(*, projects_folder, since):

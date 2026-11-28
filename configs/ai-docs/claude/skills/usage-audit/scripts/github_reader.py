@@ -9,6 +9,7 @@ apart from the capture's counting and run loop.
 import importlib
 import itertools
 import json
+import re
 import subprocess
 import sys
 import time
@@ -93,6 +94,23 @@ def gh_runner(path, *, run=subprocess.run):
     except (ValueError, IndexError) as error:
         raise SourceUnreadable(
             f"gh printed no readable response for {path}") from error
+
+
+def repo_of_cwd(cwd, *, run=subprocess.run):
+    """owner/name of the folder's origin remote, or None when
+    git cannot say, which leaves a run from that folder
+    unlinked."""
+    try:
+        completed = run(
+            ["git", "-C", str(cwd), "remote", "get-url", "origin"],
+            capture_output=True, text=True, check=False)
+    except OSError:
+        return None
+    if completed.returncode != 0:
+        return None
+    segments = re.split(r"[/:]", completed.stdout.strip().removesuffix(".git"))
+    owner_and_name = segments[-2:]
+    return "/".join(owner_and_name) if all(owner_and_name) and len(owner_and_name) == 2 else None
 
 
 def read_github_pages(*, runner, path, params, items_of=lambda body: body,
