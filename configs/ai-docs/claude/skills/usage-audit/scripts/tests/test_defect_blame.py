@@ -150,6 +150,38 @@ def test_should_charge_in_order_the_run_that_wrote_the_enclosing_function_then_t
         defect_blame.UNATTRIBUTED: 1}
 
 
+WRAPPED_SIGNATURE_FUNCTIONS = {
+    "python": ("src/totals.py", [
+        "def total(", "    items,", "    discount,", ") -> int:",
+        "    count = 0", "    subtotal = count + 1",
+        "    return subtotal"]),
+    "typescript": ("src/totals.ts", [
+        "export function total(", "  items,", "  discount,", ") {",
+        "  let count = 0;", "  const subtotal = count + 1;",
+        "  return subtotal;", "}"]),
+}
+
+
+@pytest.mark.parametrize("language", sorted(WRAPPED_SIGNATURE_FUNCTIONS))
+def test_should_charge_every_run_that_wrote_the_function_when_a_fix_only_adds_a_line_inside_a_function_whose_signature_spans_several_lines(
+        tmp_path, language):
+    path, function = WRAPPED_SIGNATURE_FUNCTIONS[language]
+    repo = make_repo(tmp_path / "repo")
+    commit_file(repo, path, function, "totals", IMPLEMENT_RUN)
+    line_above_fix = function.copy()
+    line_above_fix[5] = line_above_fix[5] + " + 1"
+    commit_file(repo, path, line_above_fix, "adjust the subtotal",
+                ADDRESS_RUN_C)
+    fix = commit_file(
+        repo, path,
+        add_line_after(line_above_fix, 6, "    if not items: return 0"),
+        "guard an empty list")
+
+    charges = defect_blame.charge_fix(repo, fix)
+
+    assert charges == {IMPLEMENT_RUN: 1, ADDRESS_RUN_C: 1}
+
+
 def test_should_count_the_defect_in_the_no_skill_run_bucket_never_against_a_skill_if_the_blamed_commit_was_made_outside_any_skill_run_by_hand_or_by_claude(
         tmp_path):
     repo = make_repo(tmp_path / "repo")

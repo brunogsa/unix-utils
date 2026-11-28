@@ -32,6 +32,10 @@ FUNCTION_START = re.compile(
     r"(?:def|function|func|fn)\b")
 BLOCK_CLOSER = re.compile(r"[})\]]")
 
+# A closer line ending this way closes a wrapped signature, such
+# as `) -> int:` or `) {`, so the body follows it.
+SIGNATURE_END = (":", "{")
+
 
 def run_git(repo_root, *args):
     return subprocess.run(
@@ -100,6 +104,8 @@ def end_of_function(lines, start):
             continue
         if BLOCK_CLOSER.match(line.lstrip()):
             end = number
+            if line.rstrip().endswith(SIGNATURE_END):
+                continue
         break
     return end
 
