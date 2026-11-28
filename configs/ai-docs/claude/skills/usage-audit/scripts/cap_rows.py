@@ -6,8 +6,8 @@ keyed by the run's opaque id.
 """
 
 import importlib
+import json
 
-defect_blame = importlib.import_module("defect_blame")
 review_runs = importlib.import_module("review_runs")
 
 
@@ -22,4 +22,8 @@ def write_cap_row(counts_path, run, period_start):
     row = {key: getattr(run, key) for key in store.CAP_ROW_KEYS
            if key != "period_start"}
     row["period_start"] = period_start
-    defect_blame.write_defect_rows(counts_path, {run.run_id: row})
+    counts = store.read_counts(counts_path)
+    counts.setdefault(run.run_id, {}).update(row)
+    store.check_counts(counts_path, counts)
+    store.replace_whole_file(
+        counts_path, json.dumps(counts, sort_keys=True) + "\n")
