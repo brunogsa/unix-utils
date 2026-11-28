@@ -489,8 +489,8 @@ def extra_run_yield_of(*, path, cwd):
     that cannot count does not."""
     verdict_path = verdict_path_named_in(path, cwd)
     if verdict_path is None:
-        return {"tier": None, "runs": None, "adds_unique_important": False,
-                "left_out": f"{path}: the transcript names no verdict file"}
+        return review_run_yield.left_out_review(
+            path, "the transcript names no verdict file")._asdict()
     return review_run_yield.read_verdict_file(verdict_path)._asdict()
 
 
