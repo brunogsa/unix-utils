@@ -180,3 +180,14 @@ def test_should_leave_exactly_one_watch_on_a_pr_when_two_starts_race_for_it(tmp_
     assert len(winners) == 1
     assert len(losers) == 1
 
+
+def test_should_report_a_pr_that_is_not_found_and_leave_it_unwatched_and_unlocked(tmp_path):
+    outcome = watch_state.start_watch(
+        tmp_path, SESSION_A, [PR_1, PR_2], everyone_alive,
+        find_pr=lambda key: [] if key == PR_2 else None,
+    )
+
+    assert outcome["watching"] == [PR_2]
+    assert outcome["refused"] == {PR_1: "not found"}
+    assert watch_state.start_watch(tmp_path, SESSION_B, [PR_1], everyone_alive)["watching"] == [PR_1]
+

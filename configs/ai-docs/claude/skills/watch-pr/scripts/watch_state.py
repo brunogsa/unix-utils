@@ -22,6 +22,7 @@ WATCH_KEY_PATTERN = re.compile(r"^[\w.-]+/[\w.-]+#[0-9]+$")
 REUSED_KEYS = ("open_fix_prs", "carried_layers", "assigned_reasons")
 
 ALREADY_WATCHED = "already watched"
+NOT_FOUND = "not found"
 
 
 class WatchStateError(Exception):
@@ -174,17 +175,23 @@ def start_watch(
     session_id,
     pr_keys,
     is_owner_alive=is_process_running,
+    *,
+    find_pr=None,
 ):
     """Take the locks of the PRs this watch may cover.
 
     Return {"watching": [...], "refused": {pr_key: reason}}.
 
-    A PR is refused as "already watched" when a live watch
-    holds it.
+    find_pr looks a PR up and gives None when it does not
+    exist. A PR is refused as "not found" then, and as
+    "already watched" when a live watch holds it.
     """
     watching = []
     refused = {}
     for watch_key in pr_keys:
+        if find_pr is not None and find_pr(watch_key) is None:
+            refused[watch_key] = NOT_FOUND
+            continue
         if not claim_lock(lock_folder, watch_key, session_id, is_owner_alive):
             refused[watch_key] = ALREADY_WATCHED
             continue
