@@ -31,6 +31,7 @@ HTTP_OK = 200
 HTTP_RATE_LIMITED = 429
 GITHUB_RATE_LIMIT_RETRIES = 3
 GITHUB_RETRY_DELAY_SECONDS = 2
+GITHUB_READ_TIMEOUT_SECONDS = 60
 HTTP_HEAD_END = "\r\n\r\n"
 GITHUB_PAGE_SIZE = 100
 GITHUB_SEARCH_RESULT_CAP = 1000
@@ -74,16 +75,32 @@ def github_get(*, runner, path, sleep=time.sleep):
     raise SourceUnreadable(f"GitHub answered {status} for {path}")
 
 
+def run_gh_with_one_retry(command, *, run):
+    """The completed gh run of command, run again once when the
+    first run exceeds GITHUB_READ_TIMEOUT_SECONDS; a second
+    timeout propagates as subprocess.TimeoutExpired."""
+    try:
+        return run(command, capture_output=True, text=True, check=False,
+                   timeout=GITHUB_READ_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        return run(command, capture_output=True, text=True, check=False,
+                   timeout=GITHUB_READ_TIMEOUT_SECONDS)
+
+
 def gh_runner(path, *, run=subprocess.run):
     """The real GitHub runner: (HTTP status, parsed body) of
-    path, read through the gh CLI. A missing gh binary, or
-    output that is not an HTTP response with a JSON body,
-    raises SourceUnreadable. gh exits non-zero for a non-2xx
-    answer but still prints it, so only the output is read."""
+    path, read through the gh CLI. A missing gh binary, a gh
+    that times out twice, or output that is not an HTTP
+    response with a JSON body, raises SourceUnreadable. gh
+    exits non-zero for a non-2xx answer but still prints it,
+    so only the output is read."""
     try:
-        completed = run(
-            ["gh", "api", "--include", path],
-            capture_output=True, text=True, check=False)
+        completed = run_gh_with_one_retry(
+            ["gh", "api", "--include", path], run=run)
+    except subprocess.TimeoutExpired as error:
+        raise SourceUnreadable(
+            f"gh timed out after {GITHUB_READ_TIMEOUT_SECONDS}s twice "
+            f"for {path}") from error
     except OSError as error:
         raise SourceUnreadable(f"gh could not run: {error}") from error
     head, separator, body_text = completed.stdout.partition(HTTP_HEAD_END)

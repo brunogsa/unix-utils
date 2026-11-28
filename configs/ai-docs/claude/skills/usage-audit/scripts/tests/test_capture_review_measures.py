@@ -1647,6 +1647,42 @@ class GhRunnerTest(unittest.TestCase):
         with self.assertRaises(capture.SourceUnreadable):
             capture.gh_runner("user", run=run)
 
+    def test_should_pass_a_timeout_to_subprocess_run(self):
+        timeouts = []
+
+        def run(command, **kwargs):
+            timeouts.append(kwargs.get("timeout"))
+            return subprocess.CompletedProcess(
+                command, 0, 'HTTP/2.0 200 OK\r\n\r\n{"login": "dev"}', "")
+
+        capture.gh_runner("user", run=run)
+
+        self.assertEqual(
+            [capture.github_reader.GITHUB_READ_TIMEOUT_SECONDS], timeouts)
+
+    def test_should_return_the_answer_when_the_run_fake_times_out_once_and_then_answers(self):
+        attempts = []
+
+        def run(command, **kwargs):
+            attempts.append(command)
+            if len(attempts) == 1:
+                raise subprocess.TimeoutExpired(command, kwargs.get("timeout"))
+            return subprocess.CompletedProcess(
+                command, 0, 'HTTP/2.0 200 OK\r\n\r\n{"login": "dev"}', "")
+
+        status, body = capture.gh_runner("user", run=run)
+
+        self.assertEqual((200, {"login": "dev"}), (status, body))
+        self.assertEqual(2, len(attempts))
+
+    def test_should_raise_SourceUnreadable_naming_the_path_when_the_run_fake_raises_TimeoutExpired_twice(self):
+        def run(command, **kwargs):
+            raise subprocess.TimeoutExpired(command, kwargs.get("timeout"))
+
+        with self.assertRaisesRegex(
+                capture.SourceUnreadable, "repos/example/repo/pulls/7"):
+            capture.gh_runner("repos/example/repo/pulls/7", run=run)
+
 
 def touch_at(path, moment):
     """An empty file last modified at moment."""
