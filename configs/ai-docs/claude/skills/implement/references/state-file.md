@@ -23,6 +23,7 @@ Each state file has exactly this shape:
   "quality_gate": { "wanted": true, "auto_fix": true, "reports": [] },
   "worktree": { "created": false, "path": "", "branch": "" },
   "pr": { "wanted": false, "ticket": "" },
+  "watch": { "wanted": true, "auto_solve": true },
   "stack": { "wanted": false, "order": [], "refused": "" }
 }
 ```
@@ -47,4 +48,7 @@ Each state file has exactly this shape:
 
 - `pr_label` is `""` on a plain run, else the `PR-N` that file belongs to.
 - §5.2/§5.4 append `attempts[]` entries as `{ "task", "n", "result", "signature", "at" }`.
+- `watch.wanted` and `watch.auto_solve` are §1.2's two watch answers, both default true; `auto_solve` is read only when `wanted` is true.
+  - Phase `watching` is set on the run's last unit while the nested watch runs, between the package print and the `presented` write; `watch-after-push.md` owns it.
+
 - `baseline.log_path` and `baseline.failures` come from §1.6, empty when `repo_green_gate.wanted` is `false`.

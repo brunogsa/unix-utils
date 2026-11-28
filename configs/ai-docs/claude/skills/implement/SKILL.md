@@ -7,8 +7,10 @@ words-budget: 4096
 ## Usage
 
 ```
-/implement <task-ids> | <PR-label(s)> [--auto]
+/implement <task-ids> | <PR-label(s)> [--auto] [--watch | --no-watch] [--watch-auto-solve | --no-watch-auto-solve]
 ```
+
+The watch flags pre-answer §1.2's two watch defaults; [`references/watch-after-push.md`](references/watch-after-push.md) owns them.
 
 `--auto` asks no question at all, even one that would arise mid-run.
 
@@ -129,6 +131,9 @@ Mid-run `.env` needs are self-served (copied from the original checkout), never 
   - Yes runs BOTH §1.6's baseline capture and §8.3's batch-end gate; no runs NEITHER.
   - The gate classifies pre-existing red only by diffing against a baseline, so a gate with none never terminates.
 
+- **Watch CI after the last push**: yes, with auto-solve of review threads yes - an answer independent of the quality-gate's auto-fix choice.
+  - Yes starts `watch-pr` after the run's last push, per [`references/watch-after-push.md`](references/watch-after-push.md), which owns the flags, the cases that start no watch, and the interrupted-watch report.
+
 - **Base branch**: `~/.claude/scripts/resolve-base-ref.sh`'s output.
 
 Ask only what has no default, in one ask-me call (the glossary's "ask me"):
@@ -241,6 +246,10 @@ Each state file's shape and field meanings live in [`references/state-file.md`](
 **Update both artifacts as they go** - every flip, attempt, verdict, report path, and block; a compaction or kill keeps only what's on disk.
 
 **There's no resume path.** A leftover state file is stale: delete it and start over - re-deriving half-finished state costs more than re-running it.
+
+One leftover is reported first, not deleted silently: phase `watching` means the session closed during the nested watch.
+
+Report it as "interrupted", write phase `presented`, and resume nothing, per [`references/watch-after-push.md`](references/watch-after-push.md).
 
 ## 3. Start a unit (once per PR, or once for a `<task-ids>` run)
 
@@ -488,6 +497,8 @@ Run the batch-end flow over `<BATCH_BASE_SHA>..HEAD`, then present the batch for
 
 - **§8.4 - re-push, refresh the PR description, package & finalize.** The re-push and the package refresh are skipped when §8.2 and §8.3 landed no commits.
   - The description refresh through `pr-creator` still runs, so the stamp and the unreviewed list are current.
+
+**After §8.4 prints the package of the run's last unit**, the watch starts when §1.2's watch default is yes: `phase` becomes `watching`, `watch-pr` runs nested, and `presented` is written only after its CI outcome block, per [`references/watch-after-push.md`](references/watch-after-push.md).
 
 §8.1 runs first because it opens a **draft** PR whose description §8.4 later refreshes against the final diff - [`references/batch-end-review.md`](references/batch-end-review.md) covers why.
 

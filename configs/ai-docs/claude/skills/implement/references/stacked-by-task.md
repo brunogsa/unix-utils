@@ -112,4 +112,6 @@ This serialization is why §1.2 keeps stacking an explicit opt-in: a unit whose 
 
 Not here - [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md) owns the push, the one-PR-per-layer loop, the `gh stack link`, and both branch records.
 
+Every layer's PR joins the run's watched set, so one watch covers the whole stack, per [`watch-after-push.md`](watch-after-push.md).
+
 Read it at §8.1, not now: a batch runs its whole §3-§8 pass in between, so anything loaded here is gone by the time it binds.

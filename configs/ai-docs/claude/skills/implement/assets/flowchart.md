@@ -138,6 +138,8 @@ def implement(arg):
                                                                      # if any, forced it off
     notes = create(f"{scratchpad_dir}/notes.md")  # harness scratchpad dir, never /tmp
     # NO resume path - a leftover state file is stale: delete it and start over.
+    # 17a · EXCEPT phase "watching": report the watch "interrupted" (unreviewed fix
+    #       SHAs listed), write phase "presented", push and resume nothing.
 
     # 46 · a task-ids run has one unit; a PR-label run repeats §3-§8 per PR, in order.
     for unit in units:
@@ -377,6 +379,11 @@ def run_unit(unit):
                                     #      subject, then one line per unit - label ·
                                     #      branch · commit count · PR URL when one exists
     complete_remaining_reminders()
+    if last_unit and answers.watch and watched_prs:         # 45w · §8.4 · watch-after-push.md:
+        state.phase = "watching"    #      no watch on a by-hand route, a unit with
+        skill("watch-pr", watched_prs,  #  pr.wanted false, or a no answer; every PR the
+              auto_solve=answers.watch_auto_solve)  # run pushed is watched; presented waits
+                                    #      for the CI outcome block
     state.phase = "presented"       # 45a · §8.4 step 3, written HERE and nowhere
     delete(state_file)              #       earlier: above the gates it would free
                                     #       the Stop hook with them unrun and a PR
@@ -668,6 +675,9 @@ flowchart TD
     n45a["45a. Step 8.4 · phase=presented - written HERE and<br/>nowhere earlier: set above the gates it would free the<br/>Stop hook with them unrun and a PR already open.<br/>Then DELETE this unit's state file; with the last<br/>unit's, also the .expected marker"]:::state
   end
 
+  n45w["45w. Step 8.4 · Last unit, watch toggle yes and a PR to watch:<br/>phase=watching, run watch-pr nested on every PR the run<br/>pushed with the auto-solve answer; no watch on by-hand,<br/>pr.wanted false or a no answer"]:::skill
+  n17a["17a. Leftover state file with phase watching:<br/>report the watch interrupted, list unreviewed fix SHAs,<br/>write presented; push and resume nothing"]:::state
+
   n46{"46. PR-label run with PRs remaining?"}
   n47["47. Load references/failure-and-halt.md"]:::skill
   n48(["48. Step 5.5 · HALT and wait for the human:<br/>phase=halted on all units; write what each blocker<br/>needs into &lt;scratchpad&gt;/notes.md; leave remaining<br/>[Reminder]s pending. Cleanup stops entirely here -<br/>an unmerged branch holds work only a human can<br/>resolve, so every worktree stays and the halt names<br/>each one; run NOTHING further"]):::gate
@@ -770,7 +780,8 @@ flowchart TD
   n44 -->|"no, nothing landed"| n44e
   n44e -->|"yes"| n44f --> n45
   n44e -->|"no"| n45
-  n45 --> n45a --> n46
+  n45 --> n45w --> n45a --> n46
+  n17 -.->|"leftover watching"| n17a
   n46 -->|"yes"| n18
   n46 -->|"no"| n49
   n47 --> n48 --> n49

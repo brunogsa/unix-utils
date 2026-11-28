@@ -98,6 +98,12 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
     - On a plain `<task-ids>` run (`pr_label` is `""`): drop the label - `./pr_<slug>.final.md` - matching create-pr's single-PR-plan convention.
     - `.final.md` is the file GitHub receives; create-pr's `.ideal.md` is an intermediate this flow never pushes.
 
+## Record the PR for the watch
+
+Once the PR is created or updated, add its number to `notes.md` under `## Artifacts`.
+
+The run's one watch covers every PR recorded there, per [`watch-after-push.md`](watch-after-push.md), and an earlier unit's state file is gone by then.
+
 ## On failure
 
 **Any failure the agent reports - no `gh`, or a create/update that errored - is a run halt, not a partial package.**
