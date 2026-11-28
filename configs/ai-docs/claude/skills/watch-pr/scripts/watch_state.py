@@ -215,10 +215,10 @@ def start_watch(
     it or holds another layer of its stack.
     """
     now = get_current_time()
-    if is_owner_alive is None:
+    def is_unexpired(owner):
+        return is_lock_unexpired(owner, now)
 
-        def is_owner_alive(owner):
-            return is_lock_unexpired(owner, now)
+    probe = is_unexpired if is_owner_alive is None else is_owner_alive
 
     watching = []
     refused = {}
@@ -228,12 +228,12 @@ def start_watch(
             refused[watch_key] = NOT_FOUND
             continue
         has_busy_layer = any(
-            is_held_by_other_live_watch(lock_folder, layer, session_id, is_owner_alive)
+            is_held_by_other_live_watch(lock_folder, layer, session_id, probe)
             for layer in layers
             if layer != watch_key
         )
         if has_busy_layer or not claim_lock(
-            lock_folder, watch_key, session_id, is_owner_alive, now + LOCK_LIFETIME
+            lock_folder, watch_key, session_id, probe, now + LOCK_LIFETIME
         ):
             refused[watch_key] = ALREADY_WATCHED
             continue
