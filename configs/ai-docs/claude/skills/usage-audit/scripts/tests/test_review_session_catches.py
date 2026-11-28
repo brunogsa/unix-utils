@@ -126,6 +126,23 @@ class ReviewSessionCatchesTest(unittest.TestCase):
         self.assertEqual(counts["auto-review"]["escapes"], 2)
         self.assertEqual(counts["quality-gate"]["escapes"], 1)
 
+    def test_should_count_each_behavior_bug_once_in_the_prs_own_escape_count_however_many_review_runs_said_done_before_it(self):
+        all_review_runs = [
+            done_run("2026-11-10T08:30:00Z", "2026-11-10T09:00:00Z"),
+            done_run("2026-11-10T09:30:00Z", "2026-11-10T10:00:00Z"),
+            done_run("2026-11-10T11:30:00Z", "2026-11-10T12:00:00Z"),
+        ]
+        caught_between_runs = catch(
+            changes_behavior=True, at=parse_ts("2026-11-10T11:00:00Z"))
+        caught_after_every_run = catch(
+            changes_behavior=True, at=parse_ts("2026-11-10T13:00:00Z"))
+
+        pr_counts = review_session_catches.count_catches(
+            [caught_between_runs, caught_after_every_run], all_review_runs,
+            MERGED_AT)
+
+        self.assertEqual(pr_counts["escapes"], 2)
+
     def test_should_count_it_nowhere_neither_as_an_escape_nor_as_a_style_suggestion_if_a_catch_asks_for_a_new_requirement_that_no_spec_plan_or_source_stated(self):
         counts = review_session_catches.count_catches(
             [catch(changes_behavior=True, asks_new_requirement=True)],
