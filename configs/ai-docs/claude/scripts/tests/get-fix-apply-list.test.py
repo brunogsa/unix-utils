@@ -567,5 +567,6 @@ class TestSitesFile:
         assert sites.returncode == 1
         assert f"sites file missing: {sites_path}" in sites.stderr
         assert sites.stdout == ""
+        assert apply_list.returncode == 1
         assert f"sites file missing: {sites_path}" in apply_list.stderr
         assert apply_list.stdout.splitlines() == ["2"]
