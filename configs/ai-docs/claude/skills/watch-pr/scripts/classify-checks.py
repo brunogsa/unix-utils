@@ -7,7 +7,7 @@
 #   classify_checks.is_poll_due(push_times=...,
 #     requested_at=..., previous_poll_ended_at=None).
 #
-#   classify_checks.stop_rule_met(pr_results)
+#   classify_checks.stop_rule_met(pr_results).
 #
 # stdin: none
 # stdout: none; a library module, not a command
