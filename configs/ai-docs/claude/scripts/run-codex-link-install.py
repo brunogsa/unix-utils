@@ -8,9 +8,11 @@
 #   run-codex-link-install.py --help
 #
 # stdin: unused
-# stdout: one line per link made, plus each backup path
-# exit: 0 on success, 1 on a missing source, failed sudo step or
-#       a config file codex doctor rejects, 2 on bad arguments
+# stdout: one line per link made or removed, and each backup.
+#
+# exit: 0 on success, 1 on a missing or unreadable source, a
+#       failed sudo step or a config codex doctor rejects, 2 on
+#       bad arguments
 
 import argparse
 import json
@@ -20,13 +22,55 @@ from datetime import datetime
 from pathlib import Path
 
 HARNESS = Path("configs/ai-docs/claude")
+SKILLS_SOURCE = HARNESS / "skills"
+
+# Codex reads ~/.agents/skills; this folder holds one link per
+# harness skill, so skills/synced never reaches Codex.
+CODEX_SKILLS = HARNESS / ".generated" / "codex-skills"
+SKILL_FILE = "SKILL.md"
 
 # (path under the home folder, source under the repo root)
 USER_LINKS = (
     (Path(".codex/AGENTS.md"), HARNESS / "CLAUDE.md"),
     (Path(".codex/agents"), HARNESS / ".generated" / "codex-agents"),
-    (Path(".agents/skills"), HARNESS / "skills"),
+    (Path(".agents/skills"), CODEX_SKILLS),
 )
+
+
+class SourceError(Exception):
+    """A link source is missing or cannot be read."""
+
+
+def harness_skill_folders(skills: Path) -> list[Path]:
+    """Each skills/ folder holding its own SKILL.md.
+
+    The synced folder holds account buckets, not a SKILL.md,
+    so it is left out.
+    """
+    return sorted(folder for folder in skills.iterdir() if (folder / SKILL_FILE).is_file())
+
+
+def link_codex_skill_folders(*, codex_skills: Path, folders: list[Path]) -> None:
+    """Link each folder by name; drop links no folder wants.
+
+    A file someone placed there by hand is never removed.
+    """
+    codex_skills.mkdir(parents=True, exist_ok=True)
+    wanted = {folder.name: folder for folder in folders}
+    for entry in sorted(codex_skills.iterdir()):
+        if entry.is_symlink() and entry.name not in wanted:
+            entry.unlink()
+            print(f"removed {entry}")
+    for name, folder in wanted.items():
+        ensure_link(link=codex_skills / name, target=folder)
+
+
+def write_codex_skills(*, repo: Path) -> None:
+    skills = repo / SKILLS_SOURCE
+    if not skills.is_dir():
+        raise SourceError(f"missing link source: {skills}")
+    folders = harness_skill_folders(skills)
+    link_codex_skill_folders(codex_skills=repo / CODEX_SKILLS, folders=folders)
 
 CONFIG_RENDERED = HARNESS / ".generated" / "codex-config" / "config.toml"
 
@@ -156,6 +200,11 @@ def main() -> int:
         print(f"missing link source: {template}", file=sys.stderr)
         return 1
     write_rendered_config(repo=args.repo, home=args.home)
+    try:
+        write_codex_skills(repo=args.repo)
+    except SourceError as error:
+        print(error, file=sys.stderr)
+        return 1
 
     links = [(args.home / link, args.repo / source) for link, source in USER_LINKS]
     sources = links + [(None, args.repo / source) for _, source in SYSTEM_LINKS]

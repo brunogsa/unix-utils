@@ -22,6 +22,7 @@ HARNESS = Path("configs/ai-docs/claude")
 INSTRUCTIONS_SOURCE = HARNESS / "CLAUDE.md"
 AGENTS_SOURCE = HARNESS / ".generated" / "codex-agents"
 SKILLS_SOURCE = HARNESS / "skills"
+CODEX_SKILLS = HARNESS / ".generated" / "codex-skills"
 SYSTEM_CONFIG_SOURCE = HARNESS / ".generated" / "codex-config" / "config.toml"
 SYSTEM_HOOKS_SOURCE = HARNESS / "codex" / "hooks.json"
 CONFIG_TEMPLATE = HARNESS / "codex" / "config.toml"
@@ -58,6 +59,20 @@ def repo(tmp_path):
     (root / CONFIG_TEMPLATE).write_text(CONFIG_TEMPLATE_TEXT)
     (root / SYSTEM_HOOKS_SOURCE).write_text("{}\n")
     return root
+
+
+def write_skill(repo, folder, name):
+    """A harness skill; name None leaves out its name: line."""
+    skill_file = repo / SKILLS_SOURCE / folder / "SKILL.md"
+    skill_file.parent.mkdir(parents=True)
+    name_line = f"name: {name}\n" if name else ""
+    skill_file.write_text(f"---\n{name_line}description: A skill.\n---\n")
+
+
+def codex_skill_links(repo):
+    """Each entry of the generated Codex skills folder."""
+    return {entry.name: entry.readlink() if entry.is_symlink() else None
+            for entry in (repo / CODEX_SKILLS).iterdir()}
 
 
 @pytest.fixture
@@ -166,26 +181,81 @@ def link_state(home):
     return {str(p): (p.is_symlink(), p.readlink() if p.is_symlink() else None) for p in paths}
 
 
-def test_should_link_the_codex_instructions_agents_and_skills_to_the_harness_folder(home, repo, run_install):
+def test_should_link_the_codex_instructions_and_agents_to_the_harness_and_skills_to_the_generated_codex_skills_folder(
+    home, repo, run_install
+):
     result = run_install()
 
     assert result.returncode == 0, result.stderr
     assert (home / ".codex" / "AGENTS.md").readlink() == repo / INSTRUCTIONS_SOURCE
     assert (home / ".codex" / "agents").readlink() == repo / AGENTS_SOURCE
-    assert (home / ".agents" / "skills").readlink() == repo / SKILLS_SOURCE
+    assert (home / ".agents" / "skills").readlink() == repo / CODEX_SKILLS
     assert (home / ".codex" / "AGENTS.md").read_text() == "# Shared instructions\n"
 
 
+def test_should_link_each_harness_skill_folder_into_the_generated_codex_skills_folder(repo, run_install):
+    write_skill(repo, "improve-from-user", "improve-from-user")
+    write_skill(repo, "debug-sync-agreement-flow", "debug-sync-agreement-flow")
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    assert codex_skill_links(repo) == {
+        "improve-from-user": repo / SKILLS_SOURCE / "improve-from-user",
+        "debug-sync-agreement-flow": repo / SKILLS_SOURCE / "debug-sync-agreement-flow",
+    }
+
+
+def test_should_keep_the_synced_skills_out_of_the_codex_skills_folder(repo, run_install):
+    write_skill(repo, "improve-from-user", "improve-from-user")
+    synced_bucket = Path("synced") / "906ecd05-59be-4ca6_b8b84961-acca-4cae"
+    write_skill(repo, synced_bucket / "pptx", "pptx")
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    assert list(codex_skill_links(repo)) == ["improve-from-user"]
+
+
+def test_should_remove_the_codex_link_of_a_skill_deleted_since_the_last_run(repo, run_install):
+    write_skill(repo, "improve-from-user", "improve-from-user")
+    write_skill(repo, "debug-sync-agreement-flow", "debug-sync-agreement-flow")
+    run_install()
+    deleted = repo / SKILLS_SOURCE / "debug-sync-agreement-flow"
+    (deleted / "SKILL.md").unlink()
+    deleted.rmdir()
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    assert list(codex_skill_links(repo)) == ["improve-from-user"]
+
+
+def test_should_keep_a_file_placed_by_hand_in_the_codex_skills_folder(repo, run_install):
+    (repo / CODEX_SKILLS).mkdir(parents=True)
+    hand_made = repo / CODEX_SKILLS / "notes.txt"
+    hand_made.write_text("why pptx is hidden\n")
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    assert hand_made.read_text() == "why pptx is hidden\n"
+
+
 def test_should_change_nothing_on_a_second_run(home, repo, run_install):
+    write_skill(repo, "improve-from-user", "improve-from-user")
     run_install()
     before = link_state(home)
-    mtimes = {p: Path(p).lstat().st_mtime_ns for p in before}
+    skill_link = repo / CODEX_SKILLS / "improve-from-user"
+    watched = [*before, str(skill_link)]
+    mtimes = {p: Path(p).lstat().st_mtime_ns for p in watched}
 
     result = run_install()
 
     assert result.returncode == 0, result.stderr
     assert link_state(home) == before
-    assert {p: Path(p).lstat().st_mtime_ns for p in before} == mtimes
+    assert skill_link.readlink() == repo / SKILLS_SOURCE / "improve-from-user"
+    assert {p: Path(p).lstat().st_mtime_ns for p in watched} == mtimes
     assert list((home / ".codex").glob("*.bak-*")) == []
 
 
@@ -212,7 +282,7 @@ def test_should_keep_the_backup_of_a_replaced_skills_file_and_print_its_path_bes
     result = run_install()
 
     assert result.returncode == 0, result.stderr
-    assert (agents_folder / "skills").readlink() == repo / SKILLS_SOURCE
+    assert (agents_folder / "skills").readlink() == repo / CODEX_SKILLS
     (backup,) = agents_folder.glob("skills.bak-*")
     assert backup.read_text() == "hand-made skills index\n"
     assert f"backed up {agents_folder / 'skills'} to {backup}" in result.stdout.splitlines()
