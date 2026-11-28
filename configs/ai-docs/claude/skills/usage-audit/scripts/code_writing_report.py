@@ -36,11 +36,16 @@ review_measures_report = importlib.import_module(
 # default branch.
 #
 # pending is True for a run whose PR is still open.
+#
+# unavailable_skips is how many findings the run skipped before
+# the INVALID marker shipped, so no transcript tells a wrong
+# finding from a right one.
 CodeRun = namedtuple(
     "CodeRun",
     "run_id skill mode developer_minutes harness_minutes"
-    " money_usd changed_lines inline no_pr pending",
-    defaults=(False, False, False))
+    " money_usd changed_lines inline no_pr pending"
+    " unavailable_skips",
+    defaults=(False, False, False, 0))
 
 # The skills that write code, so the only ones with an
 # injected-defect count. Every other skill gets caps only.
@@ -95,7 +100,8 @@ def _row(label, skill, runs, defects, caps):
         measures += f", {INLINE_NOTE}"
     if skill not in DEFECT_SKILLS:
         return f"  {label}: {measures}"
-    return f"  {label}: {_defect_or_no_pr_text(runs, defects)}, {measures}"
+    return (f"  {label}: {_defect_or_no_pr_text(runs, defects)},"
+            f" {_unavailable_text(runs)}{measures}")
 
 
 def _defect_or_no_pr_text(runs, defects):
@@ -115,6 +121,16 @@ def _defect_or_no_pr_text(runs, defects):
         if group]
     text = _defect_text(merged, defects)
     return f"{text} ({', '.join(notes)})" if notes else text
+
+
+def _unavailable_text(runs):
+    """Skips from before the INVALID marker shipped read
+    unavailable and stay out of every defect count."""
+    skips = sum(run.unavailable_skips for run in runs)
+    if not skips:
+        return ""
+    noun = "skipped finding" if skips == 1 else "skipped findings"
+    return f"{skips} {noun} {review_measures_report.UNAVAILABLE}, "
 
 
 def render_report(runs, defects, caps, nested=None):

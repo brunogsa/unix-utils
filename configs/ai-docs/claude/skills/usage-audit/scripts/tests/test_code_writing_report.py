@@ -186,6 +186,24 @@ class NestedAddressPrCommentsCapTest(unittest.TestCase):
         self.assertNotIn("BREACH", text)
 
 
+class UnavailableSkipsTest(unittest.TestCase):
+    def test_shows_skips_from_before_the_invalid_marker_unavailable_and_never_counts_them(
+            self):
+        implement = _run("i", "implement", None, 100, (5, 10), 2.0)
+        verdicts = _run("v", "address-verdicts", "attended", 50,
+                        (1, 2), 0.5)._replace(unavailable_skips=2)
+        text = report.render_report(
+            [implement], Counter({"i": 1, "v": 0}), {},
+            {"i": [verdicts]})
+        self.assertIn(
+            "2 skipped findings unavailable",
+            _row(text, "  address-verdicts attended"))
+        row = _row(text, "  implement")
+        self.assertIn("1 defect, 1.0 per 100 lines", row)
+        self.assertNotIn("skipped", row)
+        self.assertNotIn("3 defects", text)
+
+
 class AddressVerdictsModeTest(unittest.TestCase):
     def test_shows_auto_solve_rows_apart_from_attended_rows(self):
         runs = [
