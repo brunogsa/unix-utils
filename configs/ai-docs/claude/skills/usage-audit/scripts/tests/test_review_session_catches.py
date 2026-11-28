@@ -95,6 +95,16 @@ class ReviewSessionCatchesTest(unittest.TestCase):
 
         self.assertEqual(counts["escapes"], 0)
 
+    def test_should_count_no_style_suggestion_for_a_review_skill_when_the_developer_asks_for_a_rename_that_changes_no_behavior_while_that_skills_run_is_still_in_progress(self):
+        rename_while_review_ran = catch(
+            changes_behavior=False, at=parse_ts("2026-11-10T13:40:00Z"))
+
+        counts_by_skill = review_session_catches.count_catches_by_skill(
+            [rename_while_review_ran], {"auto-review": [reviewed_run()]},
+            MERGED_AT)
+
+        self.assertEqual(counts_by_skill["auto-review"]["style_suggestions"], 0)
+
     def test_should_count_each_catch_against_every_review_skill_with_a_run_that_said_done_before_it_once_per_skill_when_a_pr_has_several_review_runs(self):
         runs_by_skill = {
             "auto-review": [
