@@ -37,6 +37,9 @@ REASON_NO_CHECKS_ON_HEAD = "no checks on head"
 REASON_NEEDS_HUMAN_ACTION = "needs human action"
 REASON_CANCELLED = "cancelled"
 
+# Green, but a re-run check passed on its second run.
+LABEL_FLAKY = "flaky"
+
 
 def parse_time(iso_time):
     return datetime.fromisoformat(iso_time.replace("Z", "+00:00"))
@@ -73,6 +76,18 @@ def get_unknown_cause_failed_keys(latest_runs, known_cause_keys):
         if run["status"] == "completed"
         and run["conclusion"] == FAILURE
         and get_run_key(run) not in known_cause_keys
+    ]
+
+
+def get_passed_rerun_keys(latest_runs, history):
+    """Checks re-run once whose latest run now passed."""
+    rerun_keys = history.get("rerun_keys", ())
+    return [
+        get_run_key(run)
+        for run in latest_runs
+        if get_run_key(run) in rerun_keys
+        and run["status"] == "completed"
+        and run["conclusion"] in PASSING_CONCLUSIONS
     ]
 
 
@@ -155,7 +170,11 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
     if all(outcome == SKIPPED for outcome in outcomes):
         return build_result(ALL_SKIPPED, LABEL_ALL_CHECKS_SKIPPED, fix=False)
     if all(outcome in PASSING_CONCLUSIONS for outcome in outcomes):
+        if get_passed_rerun_keys(latest_runs, history):
+            return build_result(GREEN, LABEL_FLAKY)
         return build_result(GREEN, GREEN)
+
+    # Unknown conclusion: fail closed, as needs human action.
     return build_result(
         RED, REASON_NEEDS_HUMAN_ACTION, REASON_NEEDS_HUMAN_ACTION, fix=False
     )

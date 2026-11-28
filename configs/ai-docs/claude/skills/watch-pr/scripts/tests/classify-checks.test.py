@@ -239,3 +239,21 @@ def test_should_re_run_a_red_check_whose_cause_the_watch_cannot_establish_once_s
     assert result["rerun"] == [build_check_key("unit tests")]
     assert result["fix"] is False
 
+
+def test_should_report_a_red_check_of_unknown_cause_flaky_when_its_re_run_passes():
+    result = classify(
+        [
+            build_check_run("unit tests", conclusion="failure", run_id=10001),
+            build_check_run("unit tests", conclusion="success", run_id=10002),
+            build_check_run("lint", conclusion="success", run_id=10003),
+        ],
+        rerun_keys=[build_check_key("unit tests")],
+    )
+
+    assert result["state"] == "green"
+    assert result["label"] == "flaky"
+    assert result["reason"] is None
+    assert result["rerun"] == []
+    assert result["unexplained_red"] is False
+
+
