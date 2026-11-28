@@ -87,8 +87,9 @@ The gate exists because speculative findings erode trust. Every false positive
 makes the reviewer discount the next real one.
 
 ## Don't-flag list (hard rule, enforced here and again at validation)
-- Pre-existing issues in unchanged code → if you flag, severity must be NIT
-  (the diff didn't introduce or worsen the problem).
+- Pre-existing issues in unchanged code → raise only per `review-principles.md`,
+  section "Pre-Existing findings" (reach, severity and tag rules live there);
+  a Nit or an out-of-reach one is not raised.
 - Linter-catchable style/formatting - trust the linter exists.
 - Issues explicitly silenced by lint-ignore / eslint-disable / ts-expect-error -
   the author made an informed choice.
@@ -166,7 +167,8 @@ reader does.
   `**🔴 [Important]**` / `**🟡 [Recommended]**` / `**🟢 [Nit]**`, in
   GH/PT-BR mode and LOCAL/English mode alike - only the body text
   that follows is PT-BR. A pre-existing issue adds `[Pre-Existing]`
-  after the tag, e.g. `**🔴 [Important] [Pre-Existing]**`. Must match
+  after the tag, e.g. `**🔴 [Important] [Pre-Existing]**`, and follows
+  `review-principles.md`'s "Pre-Existing findings". Must match
   the `severity` field 1:1 - the visible tag and the JSON field can
   never disagree.
 

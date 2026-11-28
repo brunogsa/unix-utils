@@ -92,10 +92,52 @@ The tag follows the finding's kind, never a felt severity, so two reviewers tag 
 - **RECOMMENDED** (`RECOMENDADO`) - a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
   - [Why] Wrong text misleads the next reader and a test gap hides the next regression, though behavior is right today.
 
-- **NIT** (`NIT`) - behavior unchanged and nothing outdated: structure, naming, duplication, readability, wording, performance that changes no result. Friendly, non-pedantic tone.
-  - [Why] A change that alters no behavior costs nothing if left undone, so it never outranks a defect.
-  - A pre-existing issue the diff neither introduced nor worsened is also a `NIT`, since it costs this change nothing.
+- **RECOMMENDED** also covers a structure, duplication or readability finding that breaks a written rule, such as a repo CLAUDE.md line or a metrics limit.
+  - [Example] The repo requires enums over open string types and the diff adds an open string type.
+
+- **RECOMMENDED** also covers a diff that changes one copy of duplicated logic and leaves another unchanged, or adds a new copy of existing logic.
+  - Cite each copy by `path:line`, even with no rule or detector behind it.
+  - [Why] An unchanged copy drifts from the changed one, so the next fix lands in only one place.
+
+  - [Example] The diff copies a tax formula that `billing/tax.py:20` already computes into `cart/total.py:8`; the finding cites both.
+
+- **NIT** (`NIT`) - behavior unchanged, nothing outdated, and opinion-only: a structure, naming or readability finding that breaks no written rule and no metrics limit. Friendly, non-pedantic tone.
+  - [Why] A change that alters no behavior and breaks no rule costs nothing if left undone, so it never outranks a defect.
+  - [Example] A local variable name that could read better, with no rule behind it.
   - Drop it entirely if it is one of the [low-value kinds](#skip-low-value-comments): formatting, linting, subjective refactors.
+
+There are exactly three severities. A finding never carries `QUESTION`: a candidate the confirmation rates inside the old 60-80% band is a Dropped line in the verdict file, not a finding.
+
+## Pre-Existing findings - defects the change did not introduce
+
+A defect already on the default branch gets the tag `[<severity>][Pre-Existing][<lens>]`, such as `[Recommended][Pre-Existing][auto-review]`.
+
+- Its body recommends a ticket and its own small PR cut from the default branch, and states that it never blocks delivery.
+  - [Why] The change did not cause it, so fixing it inside this change would tie the fix to this change's release.
+
+- Raise it only when it is Important or Recommended and sits in code the diff calls, changes or is called by.
+  - [Example] A data-loss bug already on the default branch, in a function the diff now calls, is `[Important][Pre-Existing][auto-review]`.
+
+- Tag a pre-existing data-loss bug Important with the marker, never Nit, even when the diff changes that code without making the bug worse.
+  - [Why] A Nit is dropped from the findings, and a bug that deletes rows must stay visible.
+
+- Do not raise it as a finding when it is a Nit, or when it sits in code the diff neither calls, changes nor is called by.
+  - [Example] A pre-existing naming Nit in a function the diff calls, and a pre-existing Important bug in a module the diff never reaches, are both left out.
+
+- This reach rule covers only defects a lens noticed on its own, never a TaskList item, which is converted whatever its reach.
+
+- Count each defect a protect notices outside the diff's reach on the Dropped section's off-diff count line, such as `1 off-diff issues not raised`, and file no Scout for it.
+  - [Why] The count shows the review looked, and a Scout would pull unrelated work into this change's TaskList.
+
+- Raise a plain finding, with no `[Pre-Existing]` marker, when the diff makes an old defect worse or widens its reach, such as by routing newly-tainted input into it.
+  - Anchor it at the added line that passes the input in, and name the old code's `path:line` in the body's first sentence.
+  - [Why] The change now owns the risk, so the finding must block like any other and survive Wave 4's line filter.
+
+## Security findings and native exclusions
+
+The security review never drops a finding because the native `/security-review` excludes its class, such as a missing rate limit on a new public endpoint.
+
+- [Why] That exclusion list tunes the native command's noise, while this review's own bar is the confirmation rule.
 
 
 Why: a NIT with IMPORTANT tone is hostile. An IMPORTANT with NIT tone is ignored. Matching severity to tone keeps the signal honest.
