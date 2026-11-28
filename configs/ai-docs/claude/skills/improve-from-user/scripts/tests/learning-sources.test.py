@@ -288,3 +288,27 @@ def test_should_list_an_ai_source_learning_never_a_human_one_when_an_ai_review_b
             for each in learnings] == [
         ("comment-bot-unused-import", "AI", "Recommended"),
         ("comment-bot-run-under-a-person", "human", "Recommended")]
+
+
+def test_should_list_a_human_source_learning_for_a_nit_carrying_a_developer_note_where_a_bare_ai_marker_counts_as_no_note(
+        tmp_path):
+    note = "the vendor API uses this name"
+    store_record(
+        tmp_path, finding_id="finding-rename-vendor-field",
+        outcome="SKIPPED", raised_by="pr-review", decided_by="developer",
+        severity="Nit", severity_source="reviewer",
+        reason=note, developer_note=note)
+    store_record(
+        tmp_path, finding_id="finding-bare-pick-no-field",
+        outcome="APPLIED", raised_by="pr-review", decided_by="developer",
+        severity="Nit", severity_source="reviewer")
+    store_record(
+        tmp_path, finding_id="finding-bare-pick-empty-note",
+        outcome="APPLIED", raised_by="pr-review", decided_by="developer",
+        severity="Nit", severity_source="reviewer", developer_note="")
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["source"], each["note"])
+            for each in learnings] == [
+        ("finding-rename-vendor-field", "human", note)]
