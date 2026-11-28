@@ -69,30 +69,17 @@ def get_latest_check_runs(check_runs):
     return list(latest_by_key.values())
 
 
-def get_cancelled_keys(latest_runs):
+def get_keys_with_conclusion(*, latest_runs, conclusion):
     return [
         get_run_key(run)
         for run in latest_runs
-        if run["status"] == "completed" and run["conclusion"] == CANCELLED
+        if run["status"] == "completed" and run["conclusion"] == conclusion
     ]
 
 
 def get_unknown_cause_failed_keys(latest_runs, known_cause_keys):
-    return [
-        get_run_key(run)
-        for run in latest_runs
-        if run["status"] == "completed"
-        and run["conclusion"] == FAILURE
-        and get_run_key(run) not in known_cause_keys
-    ]
-
-
-def get_timed_out_keys(latest_runs):
-    return [
-        get_run_key(run)
-        for run in latest_runs
-        if run["status"] == "completed" and run["conclusion"] == TIMED_OUT
-    ]
+    failed_keys = get_keys_with_conclusion(latest_runs=latest_runs, conclusion=FAILURE)
+    return [key for key in failed_keys if key not in known_cause_keys]
 
 
 def get_passed_rerun_keys(latest_runs, history):
@@ -113,8 +100,8 @@ def get_keys_to_rerun(latest_runs, history):
     rerun_keys = history.get("rerun_keys", ())
     known_cause_keys = history.get("known_cause_keys", ())
     candidate_keys = (
-        get_cancelled_keys(latest_runs)
-        + get_timed_out_keys(latest_runs)
+        get_keys_with_conclusion(latest_runs=latest_runs, conclusion=CANCELLED)
+        + get_keys_with_conclusion(latest_runs=latest_runs, conclusion=TIMED_OUT)
         + get_unknown_cause_failed_keys(latest_runs, known_cause_keys)
     )
     return [key for key in candidate_keys if key not in rerun_keys]
@@ -211,9 +198,9 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
         return build_result(state=PENDING, label=PENDING)
     if NEEDS_HUMAN_ACTION_CONCLUSIONS.intersection(outcomes):
         return build_red_result(REASON_NEEDS_HUMAN_ACTION)
-    if get_timed_out_keys(latest_runs):
+    if get_keys_with_conclusion(latest_runs=latest_runs, conclusion=TIMED_OUT):
         return build_red_result(REASON_CHECK_TIMED_OUT)
-    if get_cancelled_keys(latest_runs):
+    if get_keys_with_conclusion(latest_runs=latest_runs, conclusion=CANCELLED):
         return build_red_result(REASON_CANCELLED)
     if get_unknown_cause_failed_keys(latest_runs, known_cause_keys):
         return build_red_result(REASON_UNATTRIBUTED_FAILURE)
