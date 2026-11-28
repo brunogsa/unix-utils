@@ -17,10 +17,14 @@ ASK_USER_QUESTION_TOOL = "AskUserQuestion"
 RUN_VALUES_FILE_NAME = "run-values.json"
 STORE_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 
+# Run values a run carries only when its verdict file was read.
+OPTIONAL_RUN_VALUES = ("extra_run_yield", "finding_counts", "drops")
+
 Minutes = namedtuple("Minutes", "developer harness")
 Run = namedtuple(
-    "Run", "start end done_marker_found catch_end skill review_id",
-    defaults=(None, None, None))
+    "Run", "start end done_marker_found catch_end skill review_id "
+    "finding_counts drops",
+    defaults=(None, None, None, None, None))
 
 
 def is_background_notice(content):
@@ -211,8 +215,7 @@ def capture_run_values(folder, pr_url, runs):
             "no_done_marker": not marked_run.done_marker_found,
             "developer_minutes": minutes.developer,
             "harness_minutes": minutes.harness,
-            **({"extra_run_yield": run["extra_run_yield"]}
-               if "extra_run_yield" in run else {}),
+            **{name: run[name] for name in OPTIONAL_RUN_VALUES if name in run},
         }
     text = json.dumps(saved, sort_keys=True) + "\n"
     learning_store().replace_whole_file(path, text)

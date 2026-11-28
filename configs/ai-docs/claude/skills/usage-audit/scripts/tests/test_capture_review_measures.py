@@ -1776,6 +1776,102 @@ class RunsInTranscriptReaderTest(unittest.TestCase):
         self.assertIn("verdict", run["extra_run_yield"]["left_out"])
 
 
+VERDICT_NAME = "verdict_quality-gate_main_2026-11-22_09:30.md"
+SEVERITY_MARKS = {"Important": "🔴", "Recommended": "🟡", "Nit": "🟢"}
+
+
+def verdict_text(severities, dropped_lines):
+    """A quality-gate verdict: one finding heading per severity,
+    then the Dropped section the pipeline writes, with a skipped
+    line and an off-diff count line beside the dropped ones."""
+    findings = "".join(
+        f"### {number}. {SEVERITY_MARKS[severity]} [{severity}][auto-review] "
+        f"`src/retry.py:{number}-{number}`\n\nBody text.\n\n"
+        for number, severity in enumerate(severities, start=1))
+    dropped = "".join(f"{line}\n" for line in dropped_lines)
+    return (
+        "# Verdict\n\nTier: Medium\nRuns: 1\n\n## Findings\n\n" + findings
+        + "## Dropped\n\n"
+        + "- Candidate at sixty-five - dropped by the protect self-drop\n"
+        + dropped + "- 3 off-diff issues not raised\n")
+
+
+def dropped_line(title, path, line, stage, line_hash):
+    return f"- {title} - {path}:{line} - dropped by the {stage} - line {line_hash}"
+
+
+class VerdictCaptureFixture:
+    """A capture over one quality-gate transcript that names a
+    verdict file, with stores in a temp dir. Mixed into a
+    TestCase."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.work = self.root / "work"
+        self.work.mkdir()
+        self.stores = capture.Stores(
+            counts_path=self.root / "counts.json",
+            pointers_folder=self.root / "review-pointers",
+            run_values_folder=self.root / "run-values",
+            learning_folder=self.root / "learning")
+        self.stores.pointers_folder.mkdir()
+        self.stores.run_values_folder.mkdir()
+
+    def write_verdict(self, text):
+        (self.work / VERDICT_NAME).write_text(text)
+
+    def write_review_transcript(self):
+        path = self.root / "session-1.jsonl"
+        records = [
+            {**transcript_record("user", "09:00", "/quality-gate"),
+             "gitBranch": HEAD_BRANCH, "cwd": str(self.work)},
+            transcript_record("assistant", "09:30", [
+                {"type": "text", "text": f"Verdict written to {VERDICT_NAME}\n"
+                 "<!-- claude-done: quality-gate -->"}])]
+        path.write_text("".join(json.dumps(record) + "\n" for record in records))
+        return path
+
+    def capture_run(self, transcript, comments=()):
+        """One capture over the merged PR 7 whose comment page
+        holds comments."""
+        def runs_in_transcript(path, prs):
+            return capture.runs_in_transcript(
+                path=path, prs=[open_pr()], repo_of_cwd=lambda cwd: REPO)
+
+        return capture.run_capture(
+            repos=[REPO], stores=self.stores, readers=capture.Readers(
+                search_prs=search_merged_pr_7,
+                fetch_comment_pages=lambda pr: [list(comments)],
+                changed_transcripts=lambda since: [transcript],
+                runs_in_transcript=runs_in_transcript,
+                is_headroom_go=lambda: True,
+                classify_comments=identity_classifier),
+            now=NOW)
+
+    def stored_record(self):
+        [record] = learning_store.read_counts(self.stores.counts_path).values()
+        return record
+
+
+class VerdictFindingCountsTest(VerdictCaptureFixture, unittest.TestCase):
+    def test_should_write_each_review_run_s_raw_confirmed_and_final_finding_counts_when_a_capture_run_reads_that_run_s_verdict_file(self):
+        self.write_verdict(verdict_text(
+            ["Important", "Nit", "Nit", "Nit", "Nit"],
+            [dropped_line("Stale cache", "src/cache.ts", 9, "bug hunt", "0123456789ab"),
+             dropped_line("Odd name", "src/a.ts", 3, "confirmation at 0.6", "1123456789ab"),
+             dropped_line("Wrong type", "src/b.ts", 4, "confirmation at 0.7", "2123456789ab"),
+             dropped_line("Unused prop", "src/c.ts", 5, "nit cap", "3123456789ab")]))
+
+        self.capture_run(self.write_review_transcript(), [human_comment(f"{pr_url(7)}#c1")])
+
+        record = self.stored_record()
+        self.assertEqual(9, record["raw_findings_quality_gate"])
+        self.assertEqual(6, record["confirmed_findings_quality_gate"])
+        self.assertEqual(5, record["final_findings_quality_gate"])
+
+
 class RepoOfFolderTest(unittest.TestCase):
     def repo_for(self, remote_url, returncode=0):
         def fake_run(command, **kwargs):

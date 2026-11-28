@@ -34,6 +34,7 @@ github_reader = importlib.import_module("github_reader")
 review_comment_catches = importlib.import_module("review_comment_catches")
 review_runs = importlib.import_module("review_runs")
 review_run_yield = importlib.import_module("review_run_yield")
+review_verdict_counts = importlib.import_module("review_verdict_counts")
 
 # The GitHub readers live in github_reader.py; these names
 # stay reachable here for the scripts and tests that reach
@@ -68,13 +69,9 @@ TRANSCRIPTS_SOURCE = "transcripts"
 HEADROOM_SCRIPT_NAME = "check-machine-headroom.py"
 REPO_LIST_FILE_NAME = "review-repos.txt"
 DEFAULT_PROJECTS_FOLDER = Path.home() / ".claude" / "projects"
-REVIEW_SKILLS = (
-    "auto-review", "pr-review", "code-review-pipeline", "quality-gate",
-    "metrics-review")
+REVIEW_SKILLS = review_runs.learning_store().REVIEW_SKILLS
 PR_REVIEW_SKILL = "pr-review"
 QUALITY_GATE_SKILL = "quality-gate"
-VERDICT_PATH_PATTERN = re.compile(
-    r"[^\s`'\"()<>]*verdict_quality-gate_[^\s`'\"()<>]*\.md")
 PR_URL_PATTERN = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/pull/\d+")
 
 NO_CLASSIFIER_REASON = "no comment classifier is configured"
@@ -196,7 +193,9 @@ def default_runs_for_pr(run_values_folder):
                 start=saved.get("start"), end=saved["end"],
                 done_marker_found=not saved["no_done_marker"],
                 catch_end=saved["end"], skill=saved.get("skill"),
-                review_id=saved.get("review_id"))
+                review_id=saved.get("review_id"),
+                finding_counts=saved.get("finding_counts"),
+                drops=saved.get("drops"))
             for saved in review_runs.pr_record(run_values_folder, pr["url"])]
     return runs_for_pr
 
@@ -310,12 +309,15 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
     A PR settled through its pr-review run also records its
     no-review-run count."""
     pages = classify_comments(pr=pr, pages=fetch_comment_pages(pr=pr))
+    runs = runs_for_pr(pr=pr)
     counted = count_comments(
-        pr=pr, pages=pages, runs=runs_for_pr(pr=pr),
+        pr=pr, pages=pages, runs=runs,
         fetch_review_submit=fetch_review_submit or (lambda pr, run: None))
     if counted is None:
         raise SourceUnreadable(f"a comment page of {pr['url']} failed")
-    counts = {"escapes": counted["escapes"]}
+    counts = {
+        "escapes": counted["escapes"],
+        **review_verdict_counts.finding_counts_by_skill(runs)}
     if "min_author_at" in pr:
         if pr["min_author_at"] is None:
             raise SourceUnreadable(f"the commits of {pr['url']} could not be read")
@@ -462,13 +464,15 @@ def skills_invoked(path):
     return invoked
 
 
-def verdict_path_named_in(path, cwd):
-    """The last quality-gate verdict path the transcript prints,
+def verdict_path_named_in(path, cwd, skill=QUALITY_GATE_SKILL):
+    """The last verdict path of the skill the transcript prints,
     made absolute against cwd; None when it prints none."""
+    verdict_path_pattern = re.compile(
+        rf"[^\s`'\"()<>]*verdict_{re.escape(skill)}_[^\s`'\"()<>]*\.md")
     named = None
     for record in usage_report_core.iter_records(path):
         for text in record_texts(record):
-            for match in VERDICT_PATH_PATTERN.finditer(text):
+            for match in verdict_path_pattern.finditer(text):
                 named = match.group(0)
     if named is None:
         return None
@@ -484,6 +488,21 @@ def extra_run_yield_of(*, path, cwd):
         return {"tier": None, "runs": None, "adds_unique_important": False,
                 "left_out": f"{path}: the transcript names no verdict file"}
     return review_run_yield.read_verdict_file(verdict_path)._asdict()
+
+
+def verdict_values_of(*, path, cwd, skill):
+    """The run values the skill's verdict file gives: the
+    quality-gate run's extra-run yield, and the finding counts
+    and drops of any skill whose verdict file has a Dropped
+    section. Empty when there is nothing to read."""
+    values = {}
+    if skill == QUALITY_GATE_SKILL:
+        values["extra_run_yield"] = extra_run_yield_of(path=path, cwd=cwd)
+    verdict_path = verdict_path_named_in(path, cwd, skill)
+    if verdict_path is not None:
+        values.update(
+            review_verdict_counts.read_verdict_counts(verdict_path) or {})
+    return values
 
 
 def runs_in_transcript(*, path, prs, repo_of_cwd):
@@ -510,9 +529,8 @@ def runs_in_transcript(*, path, prs, repo_of_cwd):
                 prs=prs, repo_of_cwd=repo_of_cwd),
             "transcript": str(path), "skill": skill,
             "start": found.start, "end": run_end}
-        if skill == QUALITY_GATE_SKILL:
-            run["extra_run_yield"] = extra_run_yield_of(
-                path=path, cwd=invocation.get("cwd"))
+        run.update(verdict_values_of(
+            path=path, cwd=invocation.get("cwd"), skill=skill))
         repo, branch = repo_and_branch_of(invocation, repo_of_cwd)
         if run["pr_url"] is not None:
             runs.append(run)

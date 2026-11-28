@@ -32,8 +32,22 @@ DEFAULT_STORE_FOLDER = (
     Path(__file__).resolve().parent.parent / "skills" / DEFAULT_STORE_SUBFOLDER)
 SECRET_FILE_NAME = "hmac-secret"
 SECRET_BYTES = 32
+REVIEW_SKILLS = (
+    "auto-review", "pr-review", "code-review-pipeline", "quality-gate",
+    "metrics-review")
+FINDING_MEASURES = ("raw_findings", "confirmed_findings", "final_findings")
+
+
+def per_skill_key(measure, skill):
+    """The counts key of a per-skill measure, such as
+    raw_findings_quality_gate."""
+    return f"{measure}_{skill.replace('-', '_')}"
+
+
 COUNT_KEYS = frozenset(
-    {"escapes", "no_review_run", "merged_at", "lost", "repo", "min_author_at"})
+    {"escapes", "no_review_run", "merged_at", "lost", "repo", "min_author_at"}
+    | {per_skill_key(measure, skill)
+       for measure in FINDING_MEASURES for skill in REVIEW_SKILLS})
 OPAQUE_ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 UTC_TIME_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z")
 
