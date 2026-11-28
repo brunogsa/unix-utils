@@ -456,7 +456,9 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
 - [Instruction] Route each addition a step made beyond the approved plan by its kind, per `implement`'s `references/unplanned-addition-routing.md` - never one task per addition.
   - [Why] One task per addition left 95 open finding tasks after one run, burying the few that needed me.
-  - [Example] Wrong in-goal behavior → `[Scout][Important]`; unproven test, wrong doc → `[Harness][Recommended]`; small in-place fix → Drift; working extras, process slips → dropped; the rest → that PR's batch-end package.
+  - [Example] Wrong in-goal behavior → `[Scout][Important]`; unproven test, wrong doc → `[Harness][Recommended]`; small in-place fix → Drift.
+
+  - [Example] Working unplanned test → learning-store record; process slips → dropped; the rest → that PR's batch-end package.
 
 - [Instruction] **CRITICAL: Make every gate that measures your own work AI-gaming-proof** -- never judge or retune it; a skipped, softened, redefined or missing measurement must score no better than failing.
   - [Why] The agent profits from every path around a gate, so any outcome softer than a fail is the path it drifts to.
