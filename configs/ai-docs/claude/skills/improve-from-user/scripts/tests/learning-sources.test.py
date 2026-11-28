@@ -335,3 +335,29 @@ def test_should_count_a_pr_comment_posted_under_the_developers_login_that_carrie
     assert [(each["finding_id"], each["source"], each["raised_by"])
             for each in learnings] == [
         ("comment-footer-under-developer-login", "AI", "pr-review")]
+
+
+UNPLANNED_TEST_PATH = "src/order/total.test.ts"
+UNPLANNED_TEST_TITLE = "rounds a zero-quantity line to 0"
+
+
+def store_unplanned_test(folder, written_by="test-sdd"):
+    store_record(
+        folder,
+        kind="unplanned_test",
+        finding_id=f"unplanned-test:{UNPLANNED_TEST_PATH}::{UNPLANNED_TEST_TITLE}",
+        catch_position="unplanned-test",
+        test_path=UNPLANNED_TEST_PATH, test_title=UNPLANNED_TEST_TITLE,
+        target_phases=["to-spec", "to-plan"], written_by=written_by,
+        pr=None)
+
+
+def test_should_record_one_learning_aimed_at_to_spec_and_to_plan_with_no_developer_note_and_no_severity_for_an_unplanned_test_record_test_sdd_wrote_for_a_nit(
+        tmp_path):
+    store_unplanned_test(tmp_path)
+
+    learnings = learning_sources.list_learnings(tmp_path)
+
+    assert [(each["source"], each["aimed_at"], each["note"],
+             each["severity"]) for each in learnings] == [
+        ("AI", ["to-spec", "to-plan"], None, None)]

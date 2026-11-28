@@ -20,6 +20,7 @@ DEVELOPER = "developer"
 BOT_LOGIN_SUFFIX = "[bot]"
 TARGET_JUDGE = "judge"
 TARGET_PRIMARY_REVIEWER = "primary reviewer"
+KIND_UNPLANNED_TEST = "unplanned_test"
 
 # The address skills write a deferral as SKIPPED with a reason
 # that opens with this prefix.
@@ -62,6 +63,13 @@ def is_teammate_comment(record):
             and not is_ai_reviewer_finding(record))
 
 
+def is_unplanned_test(record):
+    """True for the record test-sdd or implement writes for a
+    test the plan did not list. It needs no severity or note:
+    the test itself shows what the spec and plan missed."""
+    return record.get("kind") == KIND_UNPLANNED_TEST
+
+
 def is_deferral(record):
     """True when the finding ended SKIPPED with a reason that
     opens with 'deferred:', whoever decided it."""
@@ -93,6 +101,8 @@ def learning_source(record):
     an addressed teammate comment, SOURCE_AI for an unnoted
     AI-reviewer finding the queue rule keeps, and None for a
     record with no learning."""
+    if is_unplanned_test(record):
+        return SOURCE_AI
     if has_developer_note(record):
         return SOURCE_HUMAN
     if is_teammate_comment(record) and record.get("outcome") == OUTCOME_APPLIED:
@@ -122,6 +132,8 @@ def aimed_at(record, source, agreement):
     several runs alone found an AI-source finding, else None."""
     if record.get("overruled"):
         return [TARGET_JUDGE]
+    if is_unplanned_test(record):
+        return record.get("target_phases")
     if source == SOURCE_AI and is_low_agreement(agreement):
         return [TARGET_PRIMARY_REVIEWER]
     return None
