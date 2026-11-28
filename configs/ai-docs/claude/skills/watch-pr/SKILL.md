@@ -28,7 +28,7 @@ Polling, waiting, clones, fixing and review-thread handling are all documented, 
 ## Scripts
 
 - `scripts/classify-checks.py` judges each PR's head checks.
-  - `classify_pr` returns the PR's state: green, pending or red, plus its label and, for red, its reason.
+  - `classify_pr` returns the PR's state: green, pending, red or "all skipped", plus its label and, for red, its reason.
   - `stop_rule_met` is true once no watched PR is pending.
   - `is_poll_due` says whether a poll may run: the last push and the end of the previous poll must each be at least 45 minutes old.
 
