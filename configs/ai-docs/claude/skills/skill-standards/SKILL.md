@@ -8,8 +8,6 @@ instructions-budget: 64
 
 # Skill Standards
 
-Rules for writing and maintaining Claude Code skills.
-
 ## Anatomy of a skill folder
 
 ```
@@ -168,7 +166,7 @@ ALWAYS use this exact template:
 
 ### Trimming a body over its budget
 
-This specializes the two rules above for any skill: examples are what moves, so the intact-move rule gains a destination, and every example still moves whole.
+This specializes the intact-move rule above: examples are what moves, and each still moves whole.
 
 - [Instruction] Move the lower-value examples of a SKILL.md body over its `words-budget` into that skill's `references/more-examples.md`.
   - [Why] Examples are the words a run most often does without, so moving them trims the body while keeping every rule.
@@ -197,10 +195,10 @@ This specializes the two rules above for any skill: examples are what moves, so 
 
 ## Shared names and modes
 
-- [Instruction] Give the same behavior the same name in every skill - flag, marker, step - per the global CLAUDE.md's "Search before creating" and "Centralize repeated artifacts".
+- [Instruction] Give the same behavior the same name in every skill - flag, marker, step.
   - [Why] One name per behavior keeps skills searchable and composable, while a second name for it splits every grep and caller.
 
-- [Instruction] Give a skill an `--auto` mode unless it never asks the human anything and never makes a judgment call, since then it has nothing for `--auto` to answer.
+- [Instruction] Give a skill an `--auto` mode unless it never asks the human anything and never makes a judgment call.
   - [Why] `--auto` lets a skill caller or an unattended run proceed without stalling on a human.
 
 - [Instruction] Give `--auto` the same meaning in every skill: take setup defaults, error on a setup question with none, and let an AI judge rule the rest.
