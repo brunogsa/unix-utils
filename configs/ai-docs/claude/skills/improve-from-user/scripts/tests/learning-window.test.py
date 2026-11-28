@@ -1,0 +1,48 @@
+"""Tests for the batch window the batch run of
+/improve-from-user reads before it proposes anything.
+
+Every store is a fixture under pytest's tmp_path, filled
+through learning_store.append_record with the record shape the
+capture writes for an escaped comment.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import importlib
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+SKILL_SCRIPTS = Path(__file__).resolve().parent.parent
+SHARED_SCRIPTS = SKILL_SCRIPTS.parents[3] / "scripts"
+sys.path.insert(0, str(SHARED_SCRIPTS))
+sys.path.insert(0, str(SKILL_SCRIPTS))
+learning_store = importlib.import_module("learning_store")
+learning_window = importlib.import_module("learning_window")
+
+NOW = datetime(2026, 12, 2, 9, 30, tzinfo=timezone.utc)
+PR_URL = "https://github.com/acme/orders/pull/412"
+
+
+def append(folder, number, captured, **extra):
+    record = {
+        "proof_key": [f"gh:acme/orders:{number}", 1],
+        "comment": f"comment {number}", "pr_url": PR_URL,
+        "merged_sha": "9f2c1ab7",
+        "captured_at": f"{captured:%Y-%m-%dT%H:%M:%SZ}", **extra}
+    learning_store.append_record(folder, record, now=captured)
+
+
+def test_should_report_their_count_and_leave_them_queued_when_improve_from_user_last_3_weeks_runs_over_a_store_holding_learnings_from_5_weeks_ago(
+        tmp_path):
+    for number in range(4):
+        append(tmp_path, number, NOW - timedelta(weeks=5))
+    for number in range(4, 10):
+        append(tmp_path, number, NOW - timedelta(weeks=1))
+
+    window = learning_window.read_window(tmp_path, weeks=3, now=NOW)
+
+    assert len(window["outside_window"]) == 4
+    assert all(not each["outcome"] for each in window["outside_window"])
+    assert len(window["queued"]) == 6
