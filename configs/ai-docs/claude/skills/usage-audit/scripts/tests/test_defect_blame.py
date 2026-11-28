@@ -315,3 +315,25 @@ def test_should_still_map_its_rebased_commits_to_that_run_or_record_the_defect_u
 
     assert rebased != original
     assert charges == {IMPLEMENT_RUN: 1}
+
+
+def test_should_charge_the_nested_run_when_an_outer_skill_s_check_catches_a_defect_in_lines_a_nested_run_wrote(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    seed = numbered("seed", 1, 30)
+    commit_file(repo, "src/order-total.ts", seed, "seed file")
+    nested_lines = numbered("total", 31, 38)
+    commit_file(repo, "src/order-total.ts", seed + nested_lines,
+                "address a finding", ADDRESS_RUN_B)
+    fixed = seed + nested_lines
+    fixed[33] = "total line 34 fixed;"
+    fix = commit_file(repo, "src/order-total.ts", fixed,
+                      "fix the total the outer run's check caught",
+                      IMPLEMENT_RUN)
+
+    charges = defect_blame.charge_fix(repo, fix)
+
+    assert charges == {ADDRESS_RUN_B: 1}
+    assert IMPLEMENT_RUN not in charges
+
+
