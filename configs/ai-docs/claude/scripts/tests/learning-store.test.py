@@ -695,3 +695,16 @@ def test_should_keep_the_id_secret_in_the_pointers_folder_the_capture_writes_int
     assert len(secret_path.read_bytes()) == learning_store.SECRET_BYTES
 
 
+def test_should_name_the_pr_of_an_outcome_record_in_the_failure_mark_when_the_record_carries_it_under_pr(
+    tmp_path,
+):
+    outcome_record = {
+        "finding_id": "finding-7",
+        "outcome": "APPLIED",
+        "pr": "https://github.com/acme/orders/pull/412",
+    }
+
+    learning_store.record_write_failure(tmp_path, outcome_record, "disk full")
+
+    ((_, mark),) = learning_store.read_write_failures(tmp_path)
+    assert mark["pr_url"] == "https://github.com/acme/orders/pull/412"

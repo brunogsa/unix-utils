@@ -354,7 +354,7 @@ def record_write_failure(folder, record, reason, *, now=None):
     mark = {
         "failed_at": f"{now.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
         "finding_id": record.get("finding_id"),
-        "pr_url": record.get("pr_url"),
+        "pr_url": record.get("pr") or record.get("pr_url"),
         "reason": str(reason),
         "resolved": None,
     }
