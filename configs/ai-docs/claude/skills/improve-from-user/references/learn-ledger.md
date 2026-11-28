@@ -100,7 +100,8 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
    - A change that belongs in a work repo becomes a `[Side]` with its own PR in that repo.
    - A change that belongs in the global harness becomes a `[Harness]` fixed within the run.
    - Record each landing date beside the own-change review phase's stage dates: the commit's UTC date for a harness change, and the merge date for a `[Side]` PR.
-     - A change landed at 22:30 on 2026-12-03 in a UTC-3 zone is dated 2026-12-04.     - A landed change with no recorded landing date makes the run report completeness failed.
+     - A change landed at 22:30 on 2026-12-03 in a UTC-3 zone is dated 2026-12-04.
+     - No script records this date, and no committed file holds the stage dates.     - A landed change with no recorded landing date makes the run report completeness failed.
 
 7. Resolve failed capture writes (marks under `<learning folder>/write-failures/`).
    - After the run reports a finding a mark covers, call `learning_store.resolve_write_failures(folder, "reported", pr_url=...)`.
