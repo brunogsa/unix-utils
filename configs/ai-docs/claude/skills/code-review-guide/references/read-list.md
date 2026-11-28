@@ -34,7 +34,7 @@ The caps are the "Files `code-review-guide` lists" column of the tier table in "
 - State in the block that the rest of a partly listed file is unread.
 
 - A Human attention entry the cap leaves off is marked unread, never dropped. On a Low PR every Human attention entry is marked unread.
-  - The entries come from the verdict file's "Human attention" section, which a later phase adds; until it ships there are none.
+  - The entries come from the verdict file's "Human attention" section, defined in [`merge-and-verify-verdict.md`](../../quality-gate/references/merge-and-verify-verdict.md).
 
 ## Test files
 
