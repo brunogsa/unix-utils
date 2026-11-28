@@ -299,3 +299,21 @@ def test_should_report_the_pr_red_with_reason_check_timed_out_and_no_fix_when_th
     assert result["fix"] is False
     assert result["rerun"] == []
 
+
+def test_should_still_judge_the_pr_by_its_check_runs_on_the_head_commit_where_a_repo_required_checks_list_is_empty_or_unreadable():
+    failed_run = [build_check_run("unit tests", conclusion="failure", run_id=10401)]
+    unreadable_list = None
+    empty_list = []
+
+    for required_checks in (unreadable_list, empty_list):
+        result = classify_checks.classify_pr(
+            build_head(PUSHED_1H_BEFORE),
+            failed_run,
+            [],
+            POLL_AT,
+            {"required_checks": required_checks},
+        )
+
+        assert result["state"] != "green"
+        assert result["rerun"] == [build_check_key("unit tests")]
+
