@@ -1093,6 +1093,27 @@ def test_should_allow_a_chain_that_stages_a_directory_whose_only_non_executable_
     assert_allowed(result)
 
 
+def test_should_never_run_a_command_a_nested_repository_config_sets_as_its_fsmonitor(repo, tmp_path_factory):
+    """The operand holds a repository whose own config names a
+    command to run when git reads its index."""
+    marker = tmp_path_factory.mktemp("marker") / "fsmonitor-ran"
+    nested = repo / "vendor"
+    nested.mkdir()
+    write_file(nested / "tracked.txt", "one\n", DATA_FILE_MODE)
+    for step in (
+        ["init", "-q"],
+        ["add", "tracked.txt"],
+        ["-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "-q", "-m", "seed"],
+        ["config", "core.fsmonitor", f"touch {marker}; true"],
+    ):
+        subprocess.run(["git", "-C", str(nested), *step], check=True)
+    write_file(nested / "tracked.txt", "two\n", DATA_FILE_MODE)
+
+    run_hook(add_chain("vendor"), repo)
+
+    assert not marker.exists(), "the nested repository's fsmonitor command ran"
+
+
 @pytest.mark.parametrize(
     "text, mode",
     [

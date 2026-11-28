@@ -78,27 +78,34 @@ def is_non_executable_script(path):
         return False
 
 
-def list_files_git_add_stages(full_path):
+def list_files_git_add_stages(full_path, repo_root):
     """The file itself, or every changed or untracked,
     non-ignored file under a directory operand, since those are
     the ones git add stages. An unchanged tracked file stays
     out. A symlinked directory is one entry git records without
-    following it."""
+    following it.
+
+    Git runs from the chain's repository with fsmonitor off and
+    the operand as a pathspec, since a nested repository inside
+    the operand brings its own config, which can name a command
+    to run."""
     if not os.path.isdir(full_path) or os.path.islink(full_path):
         return [full_path]
     listed = subprocess.run(
-        ["git", "-C", full_path, "ls-files", "-z", "--modified",
-         "--others", "--exclude-standard", "--", "."],
-        capture_output=True, text=True, check=False).stdout
-    return [os.path.join(full_path, name) for name in listed.split("\0") if name]
+        ["git", "-C", repo_root, "-c", "core.fsmonitor=false", "ls-files", "-z",
+         "--modified", "--others", "--exclude-standard", "--", full_path],
+        capture_output=True, text=True, check=False,
+        env={**os.environ, "GIT_CONFIG_NOSYSTEM": "1"}).stdout
+    return [os.path.join(repo_root, name) for name in listed.split("\0") if name]
 
 
 def get_non_executable_script_rule(staged, base_dir):
     """A shebang script git would record as 100644 gives every
     caller of it permission denied."""
+    repo_root = find_repo_root(base_dir)
     for operand in staged:
         full_path = os.path.normpath(os.path.join(base_dir, operand))
-        for path in list_files_git_add_stages(full_path):
+        for path in list_files_git_add_stages(full_path, repo_root):
             if is_non_executable_script(path):
                 return (f"{os.path.relpath(path, base_dir)} starts with a #! shebang but lacks"
                         f" the execute bit; run chmod +x {path}, then re-run the chain")
