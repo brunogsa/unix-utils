@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 blame_tests = importlib.import_module("test_defect_blame")
 defect_blame = importlib.import_module("defect_blame")
 injected_defects = importlib.import_module("injected_defects")
+review_baseline = importlib.import_module("review_baseline")
 review_runs = importlib.import_module("review_runs")
 
 isolated_git = blame_tests.isolated_git
@@ -107,3 +108,33 @@ def test_should_count_one_injected_defect_against_that_implement_run_when_the_de
     charges = injected_defects.settle_catch(repo, catch)
 
     assert charges == {IMPLEMENT_RUN: 1}
+
+
+def test_should_charge_that_watch_pr_run_and_the_report_should_show_its_row_with_no_cap_yet_when_a_watch_pr_auto_fix_commit_s_lines_get_a_behavior_changing_fix(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    loader = numbered("load", 1, 40)
+    commit_file(repo, "src/ci-config-loader.ts", loader, "config loader",
+                IMPLEMENT_RUN)
+    auto_fixed = loader.copy()
+    auto_fixed[21] = "load line 22 by the watch run;"
+    commit_file(repo, "src/ci-config-loader.ts", auto_fixed,
+                "fix a CI failure", WATCH_PR_RUN)
+    fixed = auto_fixed.copy()
+    fixed[21] = "load line 22 fixed;"
+    fix = commit_file(repo, "src/ci-config-loader.ts", fixed,
+                      "fix the loaded value")
+    catch = injected_defects.Catch(fix=fix, behavior_changing=True)
+    counts_path = tmp_path / "review-counts.json"
+    baseline = {"skills": review_baseline.skill_baselines(
+        {}, ["watch-pr"], lambda field, values: None)}
+
+    charges = injected_defects.settle_catch(repo, catch)
+    defect_blame.record_defects(counts_path, charges)
+    report_lines = review_baseline.baseline_lines(baseline, {}, {})
+
+    assert charges == {WATCH_PR_RUN: 1}
+    counts = review_runs.learning_store().read_counts(counts_path)
+    assert counts == {WATCH_PR_RUN.run_id: {"injected_defects": 1}}
+    assert report_lines == [
+        "backfill baseline watch-pr: no cap - 0 direct runs in the backfill"]
