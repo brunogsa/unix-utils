@@ -21,12 +21,17 @@ POLL_MIN_AGE = timedelta(minutes=45)
 PASSING_CONCLUSIONS = {"success", "neutral", "skipped"}
 PENDING_STATUS_STATES = {"pending"}
 CANCELLED = "cancelled"
+SKIPPED = "skipped"
 NEEDS_HUMAN_ACTION_CONCLUSIONS = {"action_required", "stale"}
 
 GREEN = "green"
 PENDING = "pending"
 RED = "red"
 
+# Settled like green, but neither green nor red.
+ALL_SKIPPED = "all skipped"
+
+LABEL_ALL_CHECKS_SKIPPED = "all checks skipped"
 REASON_NO_CHECKS_ON_HEAD = "no checks on head"
 REASON_NEEDS_HUMAN_ACTION = "needs human action"
 REASON_CANCELLED = "cancelled"
@@ -74,13 +79,16 @@ def get_check_outcomes(latest_runs, statuses):
 
 
 def build_result(state, label, reason=None, fix=True, rerun=None):
-    """rerun lists the checks the caller must re-run."""
+    """rerun lists the checks the caller must re-run;
+    unexplained_red is the flag the caller's unexplained-red
+    count reads, true only for a red PR."""
     return {
         "state": state,
         "label": label,
         "reason": reason,
         "fix": fix,
         "rerun": rerun or [],
+        "unexplained_red": state == RED,
     }
 
 
@@ -123,6 +131,8 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
         )
     if get_cancelled_keys(latest_runs):
         return build_result(RED, REASON_CANCELLED, REASON_CANCELLED, fix=False)
+    if all(outcome == SKIPPED for outcome in outcomes):
+        return build_result(ALL_SKIPPED, LABEL_ALL_CHECKS_SKIPPED, fix=False)
     if all(outcome in PASSING_CONCLUSIONS for outcome in outcomes):
         return build_result(GREEN, GREEN)
     return build_result(

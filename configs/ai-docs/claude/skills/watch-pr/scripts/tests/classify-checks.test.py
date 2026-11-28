@@ -204,3 +204,23 @@ def test_should_make_no_fix_and_report_the_pr_red_with_reason_needs_human_action
         assert result["fix"] is False
         assert result["rerun"] == []
 
+
+def test_should_report_it_all_checks_skipped_not_green_and_not_red_and_leave_it_out_of_the_unexplained_red_count_when_every_check_on_the_head_ended_skipped():
+    all_skipped_pr = classify(
+        [
+            build_check_run("unit tests", conclusion="skipped", run_id=9801),
+            build_check_run("lint", conclusion="skipped", run_id=9802),
+            build_check_run("deploy preview", conclusion="skipped", run_id=9803),
+            build_check_run("coverage note", conclusion="skipped", run_id=9804),
+        ],
+        earlier_heads_had_checks=True,
+    )
+    passed_pr = classify([build_check_run("unit tests", run_id=9805)])
+
+    assert all_skipped_pr["state"] not in ("green", "red", "pending")
+    assert all_skipped_pr["label"] == "all checks skipped"
+    assert all_skipped_pr["reason"] is None
+    assert all_skipped_pr["fix"] is False
+    assert all_skipped_pr["unexplained_red"] is False
+    assert classify_checks.stop_rule_met([all_skipped_pr, passed_pr]) is True
+
