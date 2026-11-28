@@ -26,7 +26,7 @@ def captured_before(learning, cutoff):
     return datetime.fromisoformat(captured_at) < cutoff
 
 
-def read_transcript(path):
+def unreadable_transcript_lines(path):
     """The unreadable entries of one session transcript: a
     {"path", "line", "reason"} for each line that does not
     parse, or one with no line when the file cannot be read."""
@@ -135,7 +135,7 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
                 "failure": f"learning store {folder} is missing"}
     learnings, unreadable = learning_sources.list_learnings(folder, pr=pr)
     for transcript in transcripts:
-        unreadable.extend(read_transcript(transcript))
+        unreadable.extend(unreadable_transcript_lines(transcript))
     merged = learning_dedupe.merge_learnings(learnings)
     undecided = [each for each in merged["queued"]
                  if not each.get("learning_outcome")]
