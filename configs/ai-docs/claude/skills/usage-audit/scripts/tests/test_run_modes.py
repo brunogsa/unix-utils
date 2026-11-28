@@ -101,6 +101,22 @@ class TestRunModes(unittest.TestCase):
         self.assertEqual(
             self.mode_of(records, "address-pr-comments"), ATTENDED)
 
+    def test_should_tag_an_auto_run_auto_solve_when_only_an_earlier_run_of_another_skill_in_the_same_session_printed_the_retired_flag_notice(self):
+        records = [
+            typed("10:00:00", "/quality-gate --auto-solve"),
+            said("10:00:05", "--auto-solve is retired; use --auto"),
+            typed("10:10:00", "/address-pr-comments --auto"),
+            said("10:10:30", "Applied 3 findings"),
+        ]
+        later_run_span = (
+            run_modes.usage_report_core.parse_ts(at("10:10:00")),
+            run_modes.usage_report_core.parse_ts(at("10:20:00")))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_transcript(tmp, records)
+            mode = run_modes.mode_of(
+                path, "address-pr-comments", span=later_run_span)
+        self.assertEqual(mode, AUTO_SOLVE)
+
     def test_should_tag_the_nested_address_verdicts_run_auto_solve_and_give_the_implement_run_no_mode(self):
         cases = [
             # Auto-fix answer yes, then the retired flags of a
