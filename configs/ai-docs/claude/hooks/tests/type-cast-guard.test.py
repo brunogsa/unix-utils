@@ -215,6 +215,29 @@ class AllowedCodeTestCase(TypeCastGuardTestCase):
 
         self.assertTrue(marker.exists(), "ESLint skipped an edit whose result gains a cast token")
 
+    def test_should_start_eslint_when_one_edit_adds_a_cast_and_another_removes_one(self):
+        marker = self.tmp / "eslint-ran"
+        stub = self.tmp / "stub-eslint"
+        stub.write_text(f"#!/bin/sh\ntouch {marker}\necho '[]'\n", encoding="utf-8")
+        stub.chmod(0o755)
+        path = self.write_file(
+            "swap.ts", "export const a = y as U;\nexport const b = 1;\n")
+
+        self.assert_allowed(
+            {
+                "tool_name": "MultiEdit",
+                "tool_input": {
+                    "file_path": str(path),
+                    "edits": [
+                        {"old_string": "y as U", "new_string": "y"},
+                        {"old_string": "b = 1", "new_string": "b = x as T"},
+                    ],
+                },
+            },
+            env_overrides={ESLINT_OVERRIDE_VARIABLE: str(stub)})
+
+        self.assertTrue(marker.exists(), "ESLint skipped an edit that adds a cast beside a removed one")
+
     def test_should_allow_an_edit_that_removes_a_cast(self):
         path = self.write_file("order-service.ts", ORDER_SERVICE.replace(
             "parseOrder(raw)", "raw as Order"))

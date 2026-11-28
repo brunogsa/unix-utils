@@ -204,12 +204,18 @@ def compare_edit_casts(path, edits):
     original = read_file_text(path)
     edited = apply_edits(original, edits) if original is not None else None
     if edited is not None:
-        # An edit whose result holds no more `as` or `<` tokens
-        # than the file did, and no more text-scan casts, skips
-        # the two ESLint runs. Counting the whole text catches
-        # an edit that joins existing text into a token.
-        token_gain = len(CAST_TOKEN.findall(edited)) - len(CAST_TOKEN.findall(original))
-        if token_gain <= 0 and text_scan_cast_count(edited, path) <= text_scan_cast_count(original, path):
+        # Skip the two ESLint runs only when no edit writes an
+        # `as` or `<` token, the file holds no more of them, and
+        # no more text-scan casts.
+        #
+        # The whole-file count catches an edit that joins text
+        # into a token. The per-edit check catches an added cast
+        # that another edit's removed cast offsets to net zero.
+        original_text = original or ""
+        adds_token = any(CAST_TOKEN.search(edit["new_string"]) for edit in edits)
+        token_gain = len(CAST_TOKEN.findall(edited)) - len(CAST_TOKEN.findall(original_text))
+        if (not adds_token and token_gain <= 0
+                and text_scan_cast_count(edited, path) <= text_scan_cast_count(original_text, path)):
             return None
         return compare_casts(original, edited, path)
 
