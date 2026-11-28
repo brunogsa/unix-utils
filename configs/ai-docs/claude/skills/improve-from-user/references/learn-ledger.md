@@ -124,6 +124,7 @@ These rules cover a run that stops, a cluster the developer defers, a landing th
 
 - A run that stops or crashes with a cluster unanswered writes nothing for it.
   - The next run whose window or PR covers those learnings reads completeness failed, names each learning with no outcome, and lists them as queued.
+  - No script does this yet: `read_window` returns `complete: True` for a stopped run, so a reader checks by hand for learnings with no outcome.
   - Never report them as deferred, and never report a bare "interruption".
 
 - Verify a landing before writing "change landed" for its learnings: the commit is on the target branch, and for a work-repo change the `[Side]` PR is merged.
