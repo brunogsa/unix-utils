@@ -742,3 +742,32 @@ def test_should_ignore_a_claim_whose_expiry_has_passed(tmp_path):
         "finding-lapsed"]
     assert window["held_by_another_run"] == []
 
+
+def test_should_ignore_a_claim_the_claiming_runs_outcome_records_have_closed(
+        tmp_path):
+    for finding_id in ("finding-closed", "finding-open",
+                       "finding-closed-by-other"):
+        append_finding(tmp_path, finding_id, NOW - timedelta(days=3))
+    learning_window.claim_clusters(
+        tmp_path,
+        [[{"finding_id": "finding-closed"}, {"finding_id": "finding-open"},
+          {"finding_id": "finding-closed-by-other"}]],
+        session_id="claiming-run-session", now=NOW - timedelta(hours=3))
+    append_finding(tmp_path, "finding-closed", NOW - timedelta(hours=2),
+                   learning_outcome="change landed",
+                   session_id="claiming-run-session")
+    append_finding(tmp_path, "finding-closed-by-other",
+                   NOW - timedelta(hours=2),
+                   learning_outcome="change landed",
+                   session_id="another-run-session")
+    for finding_id in ("finding-closed", "finding-closed-by-other"):
+        append_finding(tmp_path, finding_id, NOW - timedelta(hours=1))
+
+    window = learning_window.read_window(tmp_path, now=NOW)
+
+    assert [each["finding_id"] for each in window["queued"]] == [
+        "finding-closed"]
+    assert sorted(each["finding_id"]
+                  for each in window["held_by_another_run"]) == [
+        "finding-closed-by-other", "finding-open"]
+

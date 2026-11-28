@@ -122,13 +122,24 @@ def claim_clusters(folder, clusters, *, session_id, now):
         }, now=now)
 
 
-def unexpired_claimed_ids(claims, now):
+def closed_claim_keys(learnings):
+    """The (session id, finding id) pairs the batch run of that
+    session decided: a record carrying a learning_outcome and
+    the run's session id."""
+    return {(each["session_id"], each.get("finding_id"))
+            for each in learnings
+            if each.get("learning_outcome") and each.get("session_id")}
+
+
+def unexpired_claimed_ids(claims, now, closed_keys):
     """The finding ids named by a claim whose expiry is after
-    now. A claim records no reader, so every unexpired claim
-    counts as another run's."""
+    now, less each one the claiming run's own outcome record
+    decided (closed_keys). A claim records no reader, so every
+    other unexpired claim counts as another run's."""
     return {finding_id for claim in claims
             if datetime.fromisoformat(claim["expires_at"]) > now
-            for finding_id in claim["finding_ids"]}
+            for finding_id in claim["finding_ids"]
+            if (claim["session_id"], finding_id) not in closed_keys}
 
 
 def split_held(undecided, claimed_ids):
@@ -254,7 +265,8 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     decided = [each for each in merged["queued"]
                if each.get("learning_outcome")]
     held, undecided = split_held(undecided, unexpired_claimed_ids(
-        learning_sources.list_claims(folder), now))
+        learning_sources.list_claims(folder), now,
+        closed_claim_keys(learnings + others)))
     awaiting = [each for each in undecided if each.get("pre_existing")]
     proposable = [each for each in undecided if each not in awaiting]
     queued, outside = split_by_window(proposable, weeks=weeks, now=now)
