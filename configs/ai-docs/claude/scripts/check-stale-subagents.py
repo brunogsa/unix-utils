@@ -40,6 +40,10 @@ DEFAULT_POLL_SECONDS = 60
 # texts: the second when the user rejected a pending tool call.
 INTERRUPT_TEXTS = frozenset({"[Request interrupted by user]",
                              "[Request interrupted by user for tool use]"})
+
+# The stop reasons of an assistant turn that ended the run on
+# its own, rather than to wait for a tool result.
+FINAL_STOP_REASONS = frozenset({"end_turn", "stop_sequence"})
 NO_UNFINISHED_LINE = "no unfinished subagents left"
 DEFAULT_STATE_ROOT = Path.home() / ".claude/state/stale-subagents"
 PROCESS_START_FILE = "process-start"
@@ -215,6 +219,22 @@ def is_interrupted(agent):
                for part in content)
 
 
+def is_final_answer(agent):
+    """The transcript ends in an assistant turn that stopped on
+    its own: a run's last answer, which calls no tool.
+
+    A text block written just before a tool call carries the
+    tool_use stop reason, so it never reads as finished."""
+    record = last_record(agent.transcript) or {}
+    message = record.get("message") or {}
+    content = message.get("content")
+    if record.get("type") != "assistant" or not isinstance(content, list):
+        return False
+    calls_a_tool = any(isinstance(part, dict) and part.get("type") == "tool_use"
+                       for part in content)
+    return message.get("stop_reason") in FINAL_STOP_REASONS and not calls_a_tool
+
+
 def children_by_parent(agents):
     children = {}
     for agent in agents.values():
@@ -253,7 +273,7 @@ def live_agents(subagents_dir, process_start, state_dir=None):
             continue
         newest = latest_write(agent.agent_id, agents, children)
         is_orphan = process_start is not None and newest < process_start
-        if not is_orphan and not is_interrupted(agent):
+        if not is_orphan and not is_interrupted(agent) and not is_final_answer(agent):
             live.append((agent, newest))
     return live
 

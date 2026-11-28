@@ -72,6 +72,16 @@ def user_text_line(agent_id, moment, text):
         "message": {"role": "user", "content": [{"type": "text", "text": text}]}}
 
 
+def assistant_line(agent_id, moment, part, stop_reason):
+    content = {"text": {"type": "text", "text": "Status: done. Commits: 3 on master."},
+               "tool_use": {"type": "tool_use", "id": "toolu_01Ab", "name": "Bash",
+                            "input": {"command": "./run-tests.py"}}}[part]
+    return {
+        "isSidechain": True, "agentId": agent_id, "type": "assistant",
+        "timestamp": millisecond_stamp(moment),
+        "message": {"role": "assistant", "stop_reason": stop_reason, "content": [content]}}
+
+
 def set_mtime(path, moment):
     os.utime(path, (moment.timestamp(), moment.timestamp()))
 
@@ -85,6 +95,10 @@ class AgentFixture(NamedTuple):
 
     # Set, the transcript ends in a user message with this text.
     last_user_text: Optional[str] = None
+
+    # Set to ("text" | "tool_use", stop reason), the transcript
+    # ends in an assistant record holding that one part.
+    last_assistant: Optional[tuple] = None
 
     # A SendMessage resume rewrites meta.json; unset means the
     # meta was last written at dispatch.
@@ -112,7 +126,9 @@ class StaleSubagentsTest(unittest.TestCase):
             meta["parentAgentId"] = fixture.parent_agent_id
         if fixture.is_finished:
             meta["finished"] = True
-        if fixture.last_user_text is not None:
+        if fixture.last_assistant is not None:
+            last = assistant_line(agent_id, last_write, *fixture.last_assistant)
+        elif fixture.last_user_text is not None:
             last = user_text_line(agent_id, last_write, fixture.last_user_text)
         else:
             last = api_request_line(agent_id, last_write)
@@ -263,6 +279,26 @@ class StuckDetectionTest(StaleSubagentsTest):
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("", result.stdout)
+
+    def test_should_ignore_a_subagent_whose_transcript_ends_in_its_final_answer_with_no_tool_call_however_long_ago_it_wrote_it(self):
+        for stop_reason in ("end_turn", "stop_sequence"):
+            with self.subTest(stop_reason=stop_reason):
+                self.write_agent("a7d41e0c9b2f68a35", started_min_ago=540, last_write_min_ago=520,
+                                 last_assistant=("text", stop_reason))
+
+                result = self.run_hook(self.prompt_payload())
+
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual("", result.stdout)
+
+    def test_should_still_report_as_stuck_a_subagent_idle_past_16_minutes_whose_last_transcript_line_is_a_tool_call_with_no_result(self):
+        self.write_agent("a52be8f1c03d94e76", started_min_ago=60, last_write_min_ago=17,
+                         last_assistant=("tool_use", "tool_use"))
+
+        result = self.run_hook(self.prompt_payload())
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("STUCK subagent a52be8f1c03d94e76", result.stdout)
 
     def test_should_still_report_as_stuck_a_subagent_idle_past_16_minutes_whose_last_transcript_line_is_a_user_message_that_is_no_interrupt(self):
         self.write_agent("a3f9c2d8e14b7a605", started_min_ago=239, last_write_min_ago=223,
