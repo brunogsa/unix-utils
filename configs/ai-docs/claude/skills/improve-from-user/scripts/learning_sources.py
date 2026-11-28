@@ -15,9 +15,14 @@ SOURCE_AI = "AI"
 SOURCE_HUMAN = "human"
 OUTCOME_APPLIED = "APPLIED"
 OUTCOME_INVALID = "INVALID"
+OUTCOME_SKIPPED = "SKIPPED"
 DEVELOPER = "developer"
 TARGET_JUDGE = "judge"
 TARGET_PRIMARY_REVIEWER = "primary reviewer"
+
+# The address skills write a deferral as SKIPPED with a reason
+# that opens with this prefix.
+DEFERRED_REASON_PREFIX = "deferred:"
 
 # quality-gate writes this count into the finding id when a
 # finding came from a leg that ran several times.
@@ -47,10 +52,19 @@ def is_teammate_comment(record):
             and not is_ai_reviewer_finding(record))
 
 
+def is_deferral(record):
+    """True when the finding ended SKIPPED with a reason that
+    opens with 'deferred:', whoever decided it."""
+    reason = record.get("reason")
+    return (record.get("outcome") == OUTCOME_SKIPPED
+            and isinstance(reason, str)
+            and reason.startswith(DEFERRED_REASON_PREFIX))
+
+
 def is_queued_ai_finding(record):
     """True for an unnoted AI-reviewer finding that was applied
-    at a teaching severity, or that the judge ruled invalid
-    (a lesson on the reviewer's precision), or that the
+    or deferred at a teaching severity, or that the judge ruled
+    invalid (a lesson on the reviewer's precision), or that the
     developer overruled the judge on (a lesson for the judge,
     at any severity)."""
     if not is_ai_reviewer_finding(record):
@@ -58,10 +72,10 @@ def is_queued_ai_finding(record):
     if record.get("overruled"):
         return True
     outcome = record.get("outcome")
-    is_applied_at_teaching_severity = (
-        outcome == OUTCOME_APPLIED
+    yields_applied_learning = (
+        (outcome == OUTCOME_APPLIED or is_deferral(record))
         and record.get("severity") in UNNOTED_SEVERITIES)
-    return is_applied_at_teaching_severity or outcome == OUTCOME_INVALID
+    return yields_applied_learning or outcome == OUTCOME_INVALID
 
 
 def learning_source(record):

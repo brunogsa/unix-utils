@@ -199,3 +199,34 @@ def test_should_list_a_learning_aimed_at_the_judge_when_the_developer_overrules_
     assert [(each["finding_id"], each["aimed_at"])
             for each in learnings] == [
         ("finding-retry-resend", ["judge"])]
+
+
+def test_should_list_an_ai_source_learning_when_the_ai_judge_defers_an_important_ai_finding_and_a_human_source_one_when_the_developer_noted_the_deferral(
+        tmp_path):
+    store_record(
+        tmp_path, finding_id="finding-retry-resend", outcome="SKIPPED",
+        raised_by="quality-gate", decided_by="ai_judge",
+        severity="Important", severity_source="reviewer",
+        reason="deferred: the retry-dedup follow-up PR",
+        evidence="src/orders/retry.py:48 - the resend repeats an accepted order")
+    store_record(
+        tmp_path, finding_id="finding-retry-resend-noted",
+        outcome="SKIPPED", raised_by="quality-gate",
+        decided_by="developer", severity="Important",
+        severity_source="reviewer",
+        reason="deferred: the retry-dedup follow-up PR",
+        developer_note="fix it in the retry-dedup follow-up PR")
+    store_record(
+        tmp_path, finding_id="finding-plain-judge-skip",
+        outcome="SKIPPED", raised_by="quality-gate",
+        decided_by="ai_judge", severity="Important",
+        severity_source="reviewer",
+        reason="the guard already covers this path",
+        evidence="src/orders/retry.py:60")
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["source"], each["outcome"])
+            for each in learnings] == [
+        ("finding-retry-resend", "AI", "SKIPPED"),
+        ("finding-retry-resend-noted", "human", "SKIPPED")]
