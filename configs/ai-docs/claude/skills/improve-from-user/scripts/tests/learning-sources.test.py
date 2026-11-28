@@ -421,3 +421,18 @@ def test_should_list_every_readable_learning_and_name_the_cut_off_line_when_a_da
         "finding-readable-before-the-cut"]
     assert [(each["path"], each["line"]) for each in unreadable] == [
         (str(day_file), 2)]
+
+
+def test_should_list_an_applied_ai_finding_when_its_severity_is_written_in_lowercase_or_uppercase(
+        tmp_path):
+    for finding_id, severity in (("finding-lowercase", "important"),
+                                 ("finding-uppercase", "RECOMMENDED")):
+        store_record(
+            tmp_path, finding_id=finding_id, outcome="APPLIED",
+            raised_by="quality-gate", severity=severity,
+            severity_source="reviewer", decided_by="developer")
+
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert sorted(each["finding_id"] for each in learnings) == [
+        "finding-lowercase", "finding-uppercase"]

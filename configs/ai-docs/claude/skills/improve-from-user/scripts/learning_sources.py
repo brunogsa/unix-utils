@@ -43,8 +43,10 @@ FINDING_IDENTITY_KEYS = (
 INVISIBLE_CHARACTERS = {ord(each): None for each in "​‌‍⁠﻿"}
 
 # An AI-reviewer finding with no developer note teaches only
-# at these severities; a Nit needs a note to teach.
-UNNOTED_SEVERITIES = ("Important", "Recommended")
+# at these severities (compared in lowercase, since some
+# writers store the severity in another letter case); a Nit
+# needs a note to teach.
+UNNOTED_SEVERITIES = ("important", "recommended")
 
 
 def has_developer_note(record):
@@ -131,9 +133,13 @@ def is_queued_ai_finding(record):
     if record.get("overruled"):
         return True
     outcome = record.get("outcome")
+    severity = record.get("severity")
+    is_teaching_severity = (
+        isinstance(severity, str)
+        and severity.casefold() in UNNOTED_SEVERITIES)
     yields_applied_learning = (
         (outcome == OUTCOME_APPLIED or is_deferral(record))
-        and record.get("severity") in UNNOTED_SEVERITIES)
+        and is_teaching_severity)
     return yields_applied_learning or outcome == OUTCOME_INVALID
 
 
