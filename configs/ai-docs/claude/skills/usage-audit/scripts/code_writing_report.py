@@ -92,11 +92,27 @@ def _half_up_rate(count, lines):
     return str(rate.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
+def _is_unread(run, defects):
+    """A run whose PR the capture failed to read has its run_id
+    mapped to None, so it is neither counted nor rated as 0."""
+    return run.run_id in defects and defects[run.run_id] is None
+
+
 def _defect_text(runs, defects):
-    count = sum(defects.get(run.run_id, 0) for run in runs)
-    lines = sum(run.changed_lines or 0 for run in runs)
+    """The counts of the PRs already read stay; a run whose PR
+    could not be read reads unavailable beside them."""
+    unread = [run for run in runs if _is_unread(run, defects)]
+    read = [run for run in runs if run not in unread]
+    if not read:
+        return f"defects {review_measures_report.UNAVAILABLE}"
+    count = sum(defects.get(run.run_id, 0) for run in read)
+    lines = sum(run.changed_lines or 0 for run in read)
     rate = NO_RATE if lines == 0 else _half_up_rate(count, lines)
-    return f"{_plural(count, 'defect')}, {rate} per 100 lines"
+    text = f"{_plural(count, 'defect')}, {rate} per 100 lines"
+    if not unread:
+        return text
+    return (f"{text}, {_plural(len(unread), 'run')} defects"
+            f" {review_measures_report.UNAVAILABLE}")
 
 
 def _row(label, skill, runs, defects, caps):

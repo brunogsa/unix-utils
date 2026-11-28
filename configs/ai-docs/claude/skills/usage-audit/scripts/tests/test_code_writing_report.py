@@ -393,5 +393,28 @@ class NoIsolatedRunsCapTest(unittest.TestCase):
         self.assertNotIn("no isolated runs yet", text)
 
 
+class PartiallyReadPrsTest(unittest.TestCase):
+    def test_should_keep_the_prs_already_read_and_mark_the_rest_unavailable_if_the_capture_reads_some_prs_from_github_and_fails_on_others(
+            self):
+        runs = [
+            _run("a", "implement", None, 100, (5, 10), 2.0),
+            _run("b", "implement", None, 100, (5, 10), 2.0),
+            _run("c", "implement", None, 100, (5, 10), 2.0),
+        ]
+        text = report.render_report(
+            runs, {"a": 2, "b": 1, "c": None}, {})
+        row = _row(text, "  implement")
+        self.assertIn("3 defects, 1.5 per 100 lines", row)
+        self.assertIn("1 run defects unavailable", row)
+
+    def test_should_read_a_skill_whose_every_pr_failed_as_unavailable_never_0(
+            self):
+        runs = [_run("c", "implement", None, 100, (5, 10), 2.0)]
+        text = report.render_report(runs, {"c": None}, {})
+        row = _row(text, "  implement")
+        self.assertIn("defects unavailable", row)
+        self.assertNotIn("0 defects", row)
+
+
 if __name__ == "__main__":
     unittest.main()
