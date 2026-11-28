@@ -89,8 +89,8 @@ def wakeup(clock):
     return record
 
 
-def write_transcript(folder, records):
-    path = Path(folder) / "session.jsonl"
+def write_transcript(folder, records, name="session.jsonl"):
+    path = Path(folder) / name
     path.write_text(
         "".join(json.dumps(record) + "\n" for record in records))
     return path
@@ -285,6 +285,23 @@ class TestGroupRuns(unittest.TestCase):
         self.assertEqual(breaches, [
             f"BREACH {PR_LABEL}: watch-pr harness minutes 96"
             " exceeds cap 95"])
+
+    def test_should_end_the_run_at_that_marker_and_a_run_without_one_should_read_no_done_marker_when_an_s4_skill_run_emits_its_skills_own_new_done_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            planned = write_transcript(tmp, [
+                typed("11:00:00", "/to-plan"),
+                said("11:12:00", "plan drafted"),
+                done("11:20:05", "to-plan"),
+            ], "planned.jsonl")
+            unfinished = write_transcript(tmp, [
+                typed("09:00:00", "/brainstorm-why"),
+                said("09:30:00", "still asking questions"),
+            ], "unfinished.jsonl")
+            ended = group_runs.run_end_line(planned, "to-plan")
+            unmarked = group_runs.run_end_line(
+                unfinished, "brainstorm-why")
+        self.assertEqual(ended, "to-plan: ended 11:20:05 UTC")
+        self.assertEqual(unmarked, "brainstorm-why: no done marker")
 
 
 if __name__ == "__main__":

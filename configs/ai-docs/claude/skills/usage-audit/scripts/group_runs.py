@@ -3,6 +3,7 @@
 import importlib
 import sys
 from collections import namedtuple
+from datetime import datetime, timezone
 from pathlib import Path
 
 # review_measures_report is a sibling script, so put its
@@ -19,6 +20,16 @@ GROUP_SKILLS = (
 
 GroupRun = namedtuple(
     "GroupRun", "skill start end done_marker_found nested")
+
+
+def run_end_line(path, skill):
+    """Where the run of skill ended: at its own done marker, or
+    "no done marker" when the transcript holds none."""
+    run = review_runs.find_run(path, skill)
+    if not run.done_marker_found:
+        return f"{skill}: no done marker"
+    ended = datetime.fromtimestamp(run.end, timezone.utc)
+    return f"{skill}: ended {ended:%H:%M:%S} UTC"
 
 
 def invokes_skill(content, skill):
