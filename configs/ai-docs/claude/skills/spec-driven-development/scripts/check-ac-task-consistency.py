@@ -65,6 +65,13 @@ SUMMARY_TASK = re.compile(r"<summary>Task (\d+)")
 AC_FIELD = re.compile(r"\*\*Testable Acceptance criteria\*\*")
 AC_TOKEN = re.compile(r"AC-\d+")
 
+# The criteria field ends at the entry's next field marker or
+# its closing tag, never at a blank line: doc-standards'
+# bullet-gap rule puts a blank line after every long criteria
+# bullet.
+FIELD_MARKER = re.compile(r"^\*\*[^*]+\*\*:")
+DETAILS_CLOSE = re.compile(r"</details>")
+
 # A criteria bullet declares only the IDs that open it, as one
 # ID or a comma list (`- AC-4, AC-7: ...`).
 #
@@ -191,6 +198,27 @@ def read_task_headings(lines):
     return headings
 
 
+def read_details_section(lines):
+    """Yield every unfenced line under `## Task Details`, up to
+    the next `## ` heading."""
+    in_details = False
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+
+    for text in lines:
+        in_fence, fence_char, fence_len = toggle_fence(
+            text, in_fence, fence_char, fence_len
+        )
+        if not in_fence and SECTION_HEADING.match(text):
+            if in_details:
+                return
+            in_details = bool(DETAILS_HEADING.match(text))
+            continue
+        if in_details and not in_fence:
+            yield text
+
+
 def read_task_details(lines):
     """Map each `<summary>Task <n>` entry under `## Task
     Details` to the AC tokens its
@@ -204,7 +232,9 @@ def read_task_details(lines):
 
     The field's tokens sit on the bullet lines below the field
     marker, not on the marker's own line, so this reads every
-    line up to the next blank line as part of the field, and
+    line up to the entry's next `**<Name>**:` field marker,
+    its `</details>` or next `<summary>` line, or the next `## `
+    heading as part of the field - blank lines included - and
     counts only the IDs that open a bullet (see AC_DECLARATION).
     A `<summary>Task N` line shown as sample markup inside a
     fenced block is skipped entirely, the same way a fenced
@@ -212,25 +242,10 @@ def read_task_details(lines):
     entry."""
     entries = set()
     declared = {}
-    in_details = False
     current = None
     in_ac_field = False
-    in_fence = False
-    fence_char = ""
-    fence_len = 0
 
-    for text in lines:
-        in_fence, fence_char, fence_len = toggle_fence(
-            text, in_fence, fence_char, fence_len
-        )
-        if not in_fence and SECTION_HEADING.match(text):
-            if in_details:
-                break
-            in_details = bool(DETAILS_HEADING.match(text))
-            continue
-        if not in_details or in_fence:
-            continue
-
+    for text in read_details_section(lines):
         summary = SUMMARY_TASK.search(text)
         if summary:
             current = int(summary.group(1))
@@ -246,13 +261,16 @@ def read_task_details(lines):
             in_ac_field = True
             continue
 
-        if in_ac_field:
-            if not text.strip():
-                in_ac_field = False
-                continue
-            opening = AC_DECLARATION.match(text)
-            if opening:
-                declared[current] |= set(AC_TOKEN.findall(opening.group(1)))
+        if not in_ac_field:
+            continue
+
+        if FIELD_MARKER.match(text) or DETAILS_CLOSE.search(text):
+            in_ac_field = False
+            continue
+
+        opening = AC_DECLARATION.match(text)
+        if opening:
+            declared[current] |= set(AC_TOKEN.findall(opening.group(1)))
 
     return entries, declared
 

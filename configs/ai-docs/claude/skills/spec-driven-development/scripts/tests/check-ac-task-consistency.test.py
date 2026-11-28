@@ -180,6 +180,81 @@ def test_fails_when_a_row_cites_an_ac_its_tasks_details_entry_does_not_declare(
     assert f"line {expected_line}: T2 lacks AC-2" in result.stderr
 
 
+GAPPED_FIELD_DETAILS = """\
+<details>
+<summary>Task 1 - Export the plan PRs to Linear</summary>
+
+**Testable Acceptance criteria**:
+- AC-1: Each plan PR becomes one Linear issue, titled after the PR and linked back to it.
+  - the issue keeps the PR's own labels;
+  - the issue names the PR's base branch.
+
+  A PR already exported is matched by its link and updated in place.
+
+- AC-2: An existing PR stays a draft.
+
+**Files**: `scripts/export.sh`
+
+</details>
+
+<details>
+<summary>Task 2 - Recompose the existing PR body</summary>
+
+**Testable Acceptance criteria**:
+- AC-2
+
+</details>
+"""
+
+NEXT_FIELD_DETAILS = """\
+<details>
+<summary>Task 1 - Export the plan PRs to Linear</summary>
+
+**Testable Acceptance criteria**:
+- AC-1
+**Verification**:
+- AC-2 is checked by hand on one exported issue.
+
+</details>
+
+<details>
+<summary>Task 2 - Recompose the existing PR body</summary>
+
+**Testable Acceptance criteria**:
+- AC-2
+
+</details>
+"""
+
+
+def test_reads_criteria_bullets_after_a_blank_line_inside_the_criteria_field(
+    tmp_path,
+):
+    plan = _write_plan(
+        tmp_path,
+        design_body=CONSISTENT_DESIGN,
+        task_body=CONSISTENT_TASKS,
+        details_body=GAPPED_FIELD_DETAILS,
+    )
+    result = _run(str(plan))
+    assert result.returncode == 0, result.stderr
+
+
+def test_ends_the_criteria_field_at_the_next_field_marker_even_without_a_blank_line(
+    tmp_path,
+):
+    plan = _write_plan(
+        tmp_path,
+        design_body=CONSISTENT_DESIGN,
+        task_body=CONSISTENT_TASKS,
+        details_body=NEXT_FIELD_DETAILS,
+    )
+    expected_line = _line_of(plan, "existing-PR mode")
+    result = _run(str(plan))
+    assert result.returncode == 1
+    assert f"line {expected_line}: T1 lacks AC-2" in result.stderr
+
+
 PASSING_MENTION_DESIGN = """\
 ```
 describe("fixture", () => {
