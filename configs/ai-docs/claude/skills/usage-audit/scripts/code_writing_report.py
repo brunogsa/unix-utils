@@ -67,6 +67,11 @@ PENDING_TEXT = "pending"
 NO_DIRECT_RUNS ="no cap - 0 direct runs in the backfill"
 INLINE_NOTE ="run inline, money not reliably isolated"
 
+# address-verdicts' money cap waits for a run that is not
+# inline, since an inline run's money is not isolated.
+MONEY_CAP_PENDING_SKILL = "address-verdicts"
+NO_ISOLATED_RUNS = "cap-usd no cap - no isolated runs yet"
+
 
 def _plural(count, noun):
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
@@ -100,6 +105,9 @@ def _row(label, skill, runs, defects, caps):
     measures = line.removeprefix(f"  {label}: ")
     if any(run.inline for run in runs):
         measures += f", {INLINE_NOTE}"
+    if skill == MONEY_CAP_PENDING_SKILL and all(
+            run.inline for run in runs):
+        measures += f", {NO_ISOLATED_RUNS}"
     if skill not in DEFECT_SKILLS:
         return f"  {label}: {measures}"
     return (f"  {label}: {_defect_or_no_pr_text(runs, defects)},"

@@ -364,6 +364,33 @@ class BackfillLinesTest(unittest.TestCase):
         self.assertNotIn(
             "no cap - 0 direct runs", _row(text, "  implement"))
 
+class NoIsolatedRunsCapTest(unittest.TestCase):
+    def test_should_show_its_cap_usd_as_no_cap_no_isolated_runs_yet_while_address_verdicts_has_no_isolated_runs(
+            self):
+        runs = [
+            _run("a", "address-verdicts", "attended", 100, (5, 10),
+                 2.0)._replace(inline=True),
+            _run("b", "address-verdicts", "attended", 100, (6, 12),
+                 3.0)._replace(inline=True),
+        ]
+        caps = {"address-verdicts": {
+            "developer_minutes": 15, "harness_minutes": 30}}
+        text = report.render_report(runs, Counter(), caps)
+        row = _row(text, "  address-verdicts attended")
+        self.assertIn("cap-usd no cap - no isolated runs yet", row)
+        self.assertIn("developer minutes 11", row)
+        self.assertIn("harness minutes 22", row)
+
+    def test_should_leave_the_cap_usd_text_off_once_an_isolated_run_exists(
+            self):
+        runs = [
+            _run("a", "address-verdicts", "attended", 100, (5, 10),
+                 2.0)._replace(inline=True),
+            _run("b", "address-verdicts", "attended", 100, (6, 12),
+                 3.0),
+        ]
+        text = report.render_report(runs, Counter(), {})
+        self.assertNotIn("no isolated runs yet", text)
 
 
 if __name__ == "__main__":
