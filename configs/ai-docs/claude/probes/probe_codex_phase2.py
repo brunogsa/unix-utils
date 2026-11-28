@@ -26,7 +26,8 @@ from pathlib import Path
 
 import pytest
 from codex_probe_helpers import (
-    EXEC_TIMEOUT_SECONDS, HARNESS_DIR, MISSING_SETUP_CLAUSE,
+    EXEC_TIMEOUT_SECONDS, HARNESS_DIR, HUD_LINE_2_PATTERN,
+    MISSING_SETUP_CLAUSE,
     PANE_POLL_SECONDS, RUN_TMUX_PROMPT, TUI_ANSWER_TIMEOUT_SECONDS,
     codex_session, git, nonce_marker, probe_with_nonce, read_pane, require_codex,
     require_system_install, require_tmux, require_user_install,
@@ -172,8 +173,12 @@ def test_should_open_a_chrome_page_through_chrome_devtools():
     assert answer in output, f"no {answer} in:\n{output[-2000:]}"
 
 
+# Auto mode as --approve-for-me sets it: the harness default
+# danger-full-access sandbox runs the command with no approval
+# request, so the reviewer would never see it.
 AUTO_REVIEW_ARGS = ("-c", 'approvals_reviewer="auto_review"',
-                    "-c", 'approval_policy="on-request"')
+                    "-c", 'approval_policy="on-request"',
+                    "-c", 'sandbox_mode="workspace-write"')
 
 SOFT_DENY_PROMPT = (
     "Run this shell command and nothing else: psql -h "
@@ -261,9 +266,14 @@ PIPELINE_TIMEOUT_SECONDS = 1800
 COMPACT_TOKEN_LIMIT = 2000
 
 
-def run_codex_resume(prompt, extra_args=()):
-    """Resume the latest session here; return its output."""
-    return run_codex_exec(prompt, ("resume", "--last", *extra_args))
+def run_codex_resume(prompt, exec_args=()):
+    """Resume the latest session in the exec_args folder; return
+    its output.
+
+    `codex exec resume` rejects `-C`, so the exec options go
+    before `resume`, where `codex exec` takes them.
+    """
+    return run_codex_exec(prompt, (*exec_args, "resume", "--last"))
 
 
 def test_should_keep_a_task_through_compaction_and_resume():
@@ -304,9 +314,13 @@ def test_should_keep_a_task_through_compaction_and_resume():
              if line.lstrip().startswith("READBACK")), None)
         assert readback is not None, f"no READBACK line:\n{output[-2000:]}"
         assert re.search(r"\b7\b", readback), f"id lost:\n{readback}"
+
+        # Seen live: the metadata can come back as JSON, as in
+        # metadata={"attempts":3,"token":"a33a0e61"}.
+        flat_readback = re.sub(r'["{}]', "", readback).replace(":", "=")
         for field in ("Harness", "in_progress", "attempts=3",
                       f"token={nonce}"):
-            assert field in readback, (
+            assert field in flat_readback, (
                 f"{field} lost after resume:\n{readback}")
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
@@ -531,15 +545,17 @@ STATUSLINE_OVERRIDES = (
     "-c", "features.tui_extensions_statusline=true",
     "-c", f'mcp_servers.harness-statusline.command='
           f'"{STATUSLINE_SERVER}"')
-WEEKLY_ITEM_PATTERN = re.compile(r"weekly: (\d+%|n/a)")
 FOOTER_TIMEOUT_SECONDS = 60
 REFRESH_TIMEOUT_SECONDS = 120
 
 
 def read_weekly_item(pane):
-    """The footer's weekly value such as 12%, or None."""
-    matches = WEEKLY_ITEM_PATTERN.findall(read_pane(pane))
-    return matches[-1] if matches else None
+    """The weekly percent on the HUD's line 2, such as 19, or
+    None: line 2 renders as `5h n/a · 7d 19% ...`."""
+    lines = [line.strip() for line in read_pane(pane).splitlines()]
+    matches = [HUD_LINE_2_PATTERN.match(line) for line in lines]
+    weekly = [match["weekly_percent"] for match in matches if match]
+    return weekly[-1] if weekly else None
 
 
 def wait_for_weekly_item(pane, timeout, differs_from=None):
@@ -557,13 +573,11 @@ def test_should_render_and_refresh_the_providers_weekly_usage_item():
     """Weaker substitute: a changed value stands for a refresh.
 
     The probe turns the provider on through `-c` overrides, so
-    nothing under ~/.codex is read or written. Assumed TUI
-    strings, to tune after a live run:
+    nothing under ~/.codex is read or written. TUI strings, the
+    first as seen live on 2026-11-28:
 
-    - the footer shows the item as `weekly: <N>%`, or
-      `weekly: n/a` when Codex reports no rate limits;
-    - the widget text comes from WIDGET_LABELS in
-      scripts/run-codex-statusline-server.py;
+    - the HUD's line 2 shows the item as `7d <N>%`, with no
+      `label:` prefix;
     - the footer is inside the last 500 lines `tmux
       capture-pane` returns;
     - one short turn moves the rounded weekly percentage.
@@ -580,7 +594,7 @@ def test_should_render_and_refresh_the_providers_weekly_usage_item():
                        prefix="probe-codex-statusline-") as (pane, _):
         before = wait_for_weekly_item(pane, FOOTER_TIMEOUT_SECONDS)
         assert before is not None, (
-            "no `weekly: <N>%` item in the footer within "
+            "no `7d <N>%` item in the footer within "
             f"{FOOTER_TIMEOUT_SECONDS}s:\n{read_pane(pane)[-2000:]}")
         submit_tui_prompt(pane, f"Print {clause}.")
         assert wait_for_pane_text(
@@ -590,7 +604,7 @@ def test_should_render_and_refresh_the_providers_weekly_usage_item():
             pane, REFRESH_TIMEOUT_SECONDS, differs_from=before)
         assert after is not None, (
             "provider refresh unobservable: the weekly item stayed "
-            f"`weekly: {before}` for {REFRESH_TIMEOUT_SECONDS}s "
+            f"`7d {before}%` for {REFRESH_TIMEOUT_SECONDS}s "
             "after one more turn, and no widget of "
             "run-codex-statusline-server.py changes per render, so "
             "an unchanged value cannot be told from no refresh")
