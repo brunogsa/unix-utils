@@ -57,16 +57,24 @@ def test_should_leave_another_command_untouched(monkeypatch, tmp_path):
     assert command == ["claude", "--model", "opus"]
 
 
+WINDOW_ID = "@3"
+
+
 def fake_tmux(monkeypatch, listed_panes, sleeps, pane_text=""):
     """Fake tmux and record each sleep.
 
-    list-panes names listed_panes, capture-pane prints
+    list-panes renders its -F format once per listed pane, every
+    pane sitting in window WINDOW_ID; capture-pane prints
     pane_text, and send-keys prints nothing.
     """
 
     def fake_run(argv, **_):
         if argv[1] == "list-panes":
-            listing = "".join(f"{pane}\n" for pane in listed_panes)
+            row_format = argv[argv.index("-F") + 1]
+            listing = "".join(
+                row_format.replace("#{pane_id}", pane)
+                .replace("#{window_id}", WINDOW_ID) + "\n"
+                for pane in listed_panes)
             return subprocess.CompletedProcess(argv, 0, stdout=listing)
         if argv[1] == "capture-pane":
             return subprocess.CompletedProcess(argv, 0, stdout=pane_text)
@@ -116,6 +124,18 @@ def test_should_raise_pane_gone_at_once_when_waiting_on_a_dead_handoff_window(
         codex_probe_helpers.wait_for_handoff_text(PANE_ID, "x", 600)
 
     assert sleeps == []
+
+
+def test_should_return_the_handoff_reply_when_waiting_on_a_live_window(
+    monkeypatch
+):
+    fake_tmux(monkeypatch, [PANE_ID], [], pane_text="• HANDOFF_5f2c91ab")
+
+    content = codex_probe_helpers.wait_for_handoff_text(
+        WINDOW_ID, "HANDOFF_5f2c91ab", 600
+    )
+
+    assert content == "• HANDOFF_5f2c91ab"
 
 
 def test_should_return_the_pane_when_a_live_pane_shows_the_text(monkeypatch):

@@ -237,13 +237,16 @@ class PaneGoneError(AssertionError):
 
 
 def pane_exists(pane):
-    """True when tmux still lists the pane.
+    """True when tmux still lists the pane id or window id.
 
     Membership in list-panes is the test: display-message on a
     dead pane exits 0 with empty output on this tmux.
+
+    The hand-off probes wait on a window id (@N), not a pane.
     """
     result = subprocess.run(
-        ["tmux", "list-panes", "-a", "-F", "#{pane_id}"],
+        ["tmux", "list-panes", "-a", "-F",
+         "#{pane_id} #{window_id}"],
         capture_output=True, text=True)
     return pane in result.stdout.split()
 
