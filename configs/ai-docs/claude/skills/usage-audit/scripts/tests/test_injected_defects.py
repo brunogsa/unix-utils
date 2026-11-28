@@ -354,9 +354,51 @@ def test_should_charge_each_defect_once_when_the_capture_runs_twice_over_the_sam
     catches = [injected_defects.Catch(fix=fix, behavior_changing=True)]
     counts_path = tmp_path / "review-counts.json"
 
-    for _capture in range(2):
+    for _ in range(2):
         defect_blame.record_defects(
             counts_path, injected_defects.settle_catches(repo, catches))
 
     counts = review_runs.learning_store().read_counts(counts_path)
     assert counts == {IMPLEMENT_RUN.run_id: {"injected_defects": 1}}
+
+
+def test_should_append_a_ci_failure_s_learning_record_again_on_a_second_capture_only_when_its_merge_record_was_never_written(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    invoice = numbered("invoice", 1, 260)
+    commit_file(repo, "src/invoice-sync.ts", invoice, "invoice sync",
+                IMPLEMENT_RUN)
+    fixed = invoice.copy()
+    fixed[213] = "invoice line 214 fixed;"
+    fix = commit_file(repo, "src/invoice-sync.ts", fixed,
+                      "fix the invoice sync")
+    failure = injected_defects.CiFailure(
+        words="invoice sync: total off by one cent",
+        pr_url="https://github.com/example-org/shop/pull/418",
+        failing_sha="3c9e1a7d5b0f4826a1c3e5d7f9b2a4c6e8d0f123",
+        check_run_ids=[9418273777])
+    catch = injected_defects.Catch(fix=fix, behavior_changing=True,
+                                   failure=failure)
+    store = review_runs.learning_store()
+
+    def capture(learning_folder, merge_recorded):
+        return injected_defects.settle_catch(
+            repo, catch, learning_folder=learning_folder,
+            now=SETTLED_AT, merge_recorded=merge_recorded)
+
+    merged_folder = tmp_path / "merged"
+    capture(merged_folder, merge_recorded=False)
+    merged_again = capture(merged_folder, merge_recorded=True)
+    crashed_folder = tmp_path / "crashed"
+    capture(crashed_folder, merge_recorded=False)
+    retried = capture(crashed_folder, merge_recorded=False)
+
+    merged_records = store.read_learning_records(
+        merged_folder / "2026-11-24.jsonl")
+    crashed_records = store.read_learning_records(
+        crashed_folder / "2026-11-24.jsonl")
+    assert merged_again == {IMPLEMENT_RUN: 1}
+    assert len(merged_records) == 1
+    assert retried == {IMPLEMENT_RUN: 1}
+    assert [record["check_run_ids"] for record in crashed_records] == [
+        [9418273777], [9418273777]]

@@ -52,12 +52,17 @@ def failure_record(failure, charges):
 
 
 def settle_catch(repo_root, catch, learning_folder=None, now=None,
-                 merged_at=None):
+                 merged_at=None, merge_recorded=False):
     """The injected-defect charges the catch settles.
 
     A fix that does not change behavior settles nothing. A CI
     failure's fix also appends one learning record, however many
-    runs it charges."""
+    runs it charges, unless the PR's merge record is already
+    written (`merge_recorded`).
+
+    That record is final, so a repeat capture appends nothing.
+    A capture retried after a crash before the merge record
+    appends again, with the same check run ids."""
     if not catch.behavior_changing or catch.fix is None:
         return Counter()
     if not is_caught_before_merge(catch.caught_at, merged_at):
@@ -68,7 +73,9 @@ def settle_catch(repo_root, catch, learning_folder=None, now=None,
         for run, count in defect_blame.charge_fix(
             repo_root, catch.fix).items()
         if run != own_run})
-    if catch.failure and learning_folder and charges:
+    appends_record = (catch.failure and learning_folder and charges
+                      and not merge_recorded)
+    if appends_record:
         review_runs.learning_store().append_record(
             learning_folder, failure_record(catch.failure, charges),
             now=now)
