@@ -359,11 +359,10 @@ def dispatch_epochs(main_path):
 
 
 def isolated_action_owners(main_path, subagent_paths):
-    """For each isolated run, the commits, pushes, replies and
-    questions made in main from its dispatch to the next
-    dispatch, and those made inside its subagent.
-
-    The first count holds them all and the second stays 0."""
+    """For each isolated run, two counts of commits, pushes,
+    replies and questions: those made in main from its dispatch
+    to the next isolated run's dispatch, and those made inside
+    its own subagent."""
     linked = linked_isolated_skills(main_path, subagent_paths)
     dispatched = dispatch_epochs(main_path)
     starts = sorted(dispatched[tool_use_id] for _, tool_use_id, _ in linked)
