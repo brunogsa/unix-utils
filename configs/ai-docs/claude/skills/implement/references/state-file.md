@@ -18,7 +18,7 @@ Each state file has exactly this shape:
   "tasks": [{ "id": "1", "status": "pending", "depends_on": [], "branch": "", "worktree_path": "" }],
   "attempts": [],
   "gate_dispatches": 0,
-  "baseline": { "log_path": "", "failures": [] },
+  "baseline": { "log_path": "", "failures": [], "inventory": [] },
   "repo_green_gate": { "wanted": true },
   "quality_gate": { "wanted": true, "auto_fix": true, "reports": [] },
   "worktree": { "created": false, "path": "", "branch": "" },
@@ -52,3 +52,4 @@ Each state file has exactly this shape:
   - Phase `watching` is set on the run's last unit while the nested watch runs, between the package print and the `presented` write; `watch-after-push.md` owns it.
 
 - `baseline.log_path` and `baseline.failures` come from §1.6, empty when `repo_green_gate.wanted` is `false`.
+- `baseline.inventory` is the repo-green runner's **Suite inventory** from §1.6, recorded as returned, so §8.3's gate can diff its own inventory against it; empty when `repo_green_gate.wanted` is `false`.
