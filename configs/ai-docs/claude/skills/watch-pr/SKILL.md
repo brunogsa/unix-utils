@@ -23,6 +23,11 @@ This file covers only the start statement, the stop rules and the outcome block.
 
 - `scripts/watch_state.py` stores each watch's state and holds the per-PR lock that keeps two watches off one PR.
 
+## Polling, clones and call failures
+
+- Read `references/polling.md` before the first poll and after every turn end or compaction.
+  - It covers the wait between polls, `--resume`, the start-up sweep, judging by head check runs, the watch's clones, and what each call failure reports.
+
 ## Stop rules
 
 Check them at the end of every poll, in this order.
