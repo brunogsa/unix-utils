@@ -65,3 +65,17 @@ def test_should_report_0_queued_learnings_and_pass_completeness_when_a_batch_run
 
     assert window["queued"] == []
     assert window["complete"] is True
+
+
+def test_should_count_a_learning_inside_the_window_when_its_capture_timestamp_sits_exactly_on_the_window_start(
+        tmp_path):
+    append(tmp_path, 1, NOW - timedelta(weeks=3))
+    append(tmp_path, 2, NOW - timedelta(weeks=3, seconds=1))
+
+    window = learning_window.read_window(tmp_path, weeks=3, now=NOW)
+
+    window_start = NOW - timedelta(weeks=3)
+    assert [each["captured_at"] for each in window["queued"]] == [
+        f"{window_start:%Y-%m-%dT%H:%M:%SZ}"]
+    assert len(window["outside_window"]) == 1
+
