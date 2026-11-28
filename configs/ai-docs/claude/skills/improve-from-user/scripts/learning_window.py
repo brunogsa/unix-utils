@@ -3,7 +3,8 @@
 read_window lists the learnings the batch run may propose: those
 no run has decided yet. A learning captured before the window
 opens is reported apart and stays queued, since it carries no
-outcome. It only reads the learning store.
+outcome. It reads the learning store and the session
+transcripts, and writes nothing.
 """
 
 import math
