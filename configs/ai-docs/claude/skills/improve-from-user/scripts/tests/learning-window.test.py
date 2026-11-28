@@ -252,3 +252,44 @@ def test_should_keep_every_record_whole_and_leave_mid_run_captures_queued_when_t
         f"gh:acme/orders:{number}" for number in range(1, 5)]
 
 
+def transcript_aged(folder, days_old):
+    path = folder / "sessions" / f"{days_old}-days.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{}\n")
+    stamp = (NOW - timedelta(days=days_old)).timestamp()
+    os.utime(path, (stamp, stamp))
+    return path
+
+
+def window_over_oldest_transcript(window_days, oldest_days_old, folder):
+    append(folder / "store", 1, NOW - timedelta(days=2))
+    return learning_window.read_window(
+        folder / "store", weeks=window_days / 7, now=NOW,
+        transcripts=[transcript_aged(folder, oldest_days_old),
+                     transcript_aged(folder, 1)])
+
+
+def test_should_run_unclamped_and_fail_completeness_for_the_span_not_covered_when_a_window_is_older_than_the_oldest_transcript(
+        tmp_path):
+    store = tmp_path / "store"
+    append(store, 1, NOW - timedelta(days=40))
+    append(store, 2, NOW - timedelta(days=2))
+
+    window = learning_window.read_window(
+        store, weeks=45 / 7, now=NOW,
+        transcripts=[transcript_aged(tmp_path, 33),
+                     transcript_aged(tmp_path, 1)])
+
+    assert len(window["queued"]) == 2
+    assert window["complete"] is False
+    assert window["unread_span_days"] == 12
+    assert "12 days" in window["failure"]
+    assert "older than the oldest transcript" in window["failure"]
+    one_day = window_over_oldest_transcript(45, 44, tmp_path / "a")
+    assert one_day["unread_span_days"] == 1
+    longer = window_over_oldest_transcript(49, 45, tmp_path / "b")
+    assert longer["unread_span_days"] == 4
+    covered = window_over_oldest_transcript(45, 45, tmp_path / "c")
+    assert covered["complete"] is True
+    assert "unread_span_days" not in covered
+

@@ -7,12 +7,15 @@ outcome. It only reads the learning store.
 """
 
 import json
+import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import learning_dedupe
 import learning_sources
 import learning_store
+
+SECONDS_PER_DAY = 86400
 
 # A record names the finding it was written for by one of these.
 FINDING_IDENTITY_KEYS = (
@@ -119,6 +122,32 @@ def failure_text(unreadable):
     return "unreadable learning sources: " + ", ".join(places)
 
 
+def oldest_modified(transcripts):
+    """When the oldest listed transcript was last written, or
+    None when none of them can be stat-ed."""
+    times = []
+    for transcript in transcripts:
+        try:
+            times.append(Path(transcript).stat().st_mtime)
+        except OSError:
+            continue
+    if not times:
+        return None
+    return datetime.fromtimestamp(min(times), timezone.utc)
+
+
+def unread_span_days(*, weeks, now, transcripts):
+    """Whole days of the window older than the oldest listed
+    transcript, rounded up; 0 when the transcripts cover it all
+    or none is listed."""
+    oldest_transcript = oldest_modified(transcripts)
+    if weeks is None or oldest_transcript is None:
+        return 0
+    window_start = now - timedelta(weeks=weeks)
+    gap = oldest_transcript - window_start
+    return max(0, math.ceil(gap.total_seconds() / SECONDS_PER_DAY))
+
+
 def read_window(folder, *, pr=None, weeks=None, now=None,
                 transcripts=()):
     """{"queued": the undecided learnings inside the window,
@@ -130,6 +159,10 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     unreadable, cut-off or
     field-missing record is complete False too, its "failure"
     names it, and every readable learning is still listed.
+
+    A window older than the oldest listed transcript still runs
+    unclamped; completeness fails and "unread_span_days" counts
+    the days.
 
     With no weeks, the window holds every learning. A learning
     that carries an outcome was decided by an earlier run and is
@@ -145,9 +178,18 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     undecided = [each for each in merged["queued"]
                  if not each.get("outcome")]
     window = {"queued": undecided, "outside_window": [],
-              "complete": not unreadable, "unreadable": unreadable}
-    if unreadable:
-        window["failure"] = failure_text(unreadable)
+              "unreadable": unreadable}
+    failures = [failure_text(unreadable)] if unreadable else []
+    span_days = unread_span_days(
+        weeks=weeks, now=now, transcripts=transcripts)
+    if span_days:
+        window["unread_span_days"] = span_days
+        failures.append(
+            f"{span_days} days of the window are older than the "
+            f"oldest transcript and unreadable")
+    window["complete"] = not failures
+    if failures:
+        window["failure"] = "; ".join(failures)
     if weeks is not None:
         cutoff = now - timedelta(weeks=weeks)
         outside = [each for each in undecided
