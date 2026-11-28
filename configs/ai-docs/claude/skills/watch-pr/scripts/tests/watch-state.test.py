@@ -131,6 +131,10 @@ SESSION_B = "session-b72c"
 PR_1 = "acme-org/shop-api#201"
 PR_2 = "acme-org/shop-api#202"
 PR_3 = "acme-org/shop-api#203"
+LAYER_1 = "acme-org/shop-api#301"
+LAYER_2 = "acme-org/shop-api#302"
+LAYER_3 = "acme-org/shop-api#303"
+STACK = [LAYER_1, LAYER_2, LAYER_3]
 
 
 def everyone_alive(owner):
@@ -190,4 +194,23 @@ def test_should_report_a_pr_that_is_not_found_and_leave_it_unwatched_and_unlocke
     assert outcome["watching"] == [PR_2]
     assert outcome["refused"] == {PR_1: "not found"}
     assert watch_state.start_watch(tmp_path, SESSION_B, [PR_1], everyone_alive)["watching"] == [PR_1]
+
+
+def test_should_refuse_a_stack_layer_when_another_layer_of_its_stack_is_held_by_a_live_watch(tmp_path):
+    watch_state.start_watch(tmp_path, SESSION_A, [LAYER_1, LAYER_2], everyone_alive)
+
+    outcome = watch_state.start_watch(
+        tmp_path, SESSION_B, [LAYER_3], everyone_alive, find_pr=lambda key: STACK
+    )
+
+    assert outcome["watching"] == []
+    assert outcome["refused"] == {LAYER_3: "already watched"}
+
+
+def test_should_let_one_watch_take_several_layers_of_the_same_stack(tmp_path):
+    outcome = watch_state.start_watch(
+        tmp_path, SESSION_A, [LAYER_1, LAYER_2], everyone_alive, find_pr=lambda key: STACK
+    )
+
+    assert outcome["watching"] == [LAYER_1, LAYER_2]
 

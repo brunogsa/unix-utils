@@ -182,17 +182,27 @@ def start_watch(
 
     Return {"watching": [...], "refused": {pr_key: reason}}.
 
-    find_pr looks a PR up and gives None when it does not
-    exist. A PR is refused as "not found" then, and as
-    "already watched" when a live watch holds it.
+    find_pr looks a PR up: None when it does not exist, else the
+    keys of every layer of the stack it belongs to ([] when it
+    is in no stack). A PR is refused as "not found" when find_pr
+    gives None, and as "already watched" when a live watch holds
+    it or holds another layer of its stack.
     """
     watching = []
     refused = {}
     for watch_key in pr_keys:
-        if find_pr is not None and find_pr(watch_key) is None:
+        layers = [] if find_pr is None else find_pr(watch_key)
+        if layers is None:
             refused[watch_key] = NOT_FOUND
             continue
-        if not claim_lock(lock_folder, watch_key, session_id, is_owner_alive):
+        has_busy_layer = any(
+            is_held_by_other_live_watch(lock_folder, layer, session_id, is_owner_alive)
+            for layer in layers
+            if layer != watch_key
+        )
+        if has_busy_layer or not claim_lock(
+            lock_folder, watch_key, session_id, is_owner_alive
+        ):
             refused[watch_key] = ALREADY_WATCHED
             continue
         watching.append(watch_key)
