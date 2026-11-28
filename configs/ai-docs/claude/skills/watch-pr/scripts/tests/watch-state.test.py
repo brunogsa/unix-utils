@@ -292,3 +292,12 @@ def test_should_keep_the_lock_of_a_watch_when_another_session_releases_the_same_
     outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
     assert outcome["refused"] == {PR_1: "already watched"}
 
+
+def test_should_count_a_lock_owner_alive_only_while_its_process_runs():
+    finished = subprocess.Popen([sys.executable, "-c", ""])
+    finished.wait()
+
+    assert watch_state.is_process_running({"pid": os.getpid()}) is True
+    assert watch_state.is_process_running({"pid": finished.pid}) is False
+    assert watch_state.is_process_running({}) is False
+
