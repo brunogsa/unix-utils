@@ -89,3 +89,18 @@ def finding_counts_by_skill(runs):
             key = learning_store.per_skill_key(measure, run.skill)
             summed[key] = summed.get(key, 0) + run.finding_counts[name]
     return summed
+
+
+def read_skill_findings(stored):
+    """Each skill's {raw, confirmed, final} finding counts the
+    stored PR record holds. A skill with none is left out."""
+    found = {}
+    for skill in learning_store.REVIEW_SKILLS:
+        findings = {
+            name: stored[learning_store.per_skill_key(measure, skill)]
+            for measure, name in zip(learning_store.FINDING_MEASURES,
+                                     ("raw", "confirmed", "final"))
+            if learning_store.per_skill_key(measure, skill) in stored}
+        if findings:
+            found[skill] = findings
+    return found

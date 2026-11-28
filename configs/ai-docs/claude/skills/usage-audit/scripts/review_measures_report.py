@@ -65,6 +65,7 @@ learning_store = importlib.import_module("learning_store")
 skill_caps = importlib.import_module("skill_caps")
 review_baseline = importlib.import_module("review_baseline")
 review_stage_keep_rule = importlib.import_module("review_stage_keep_rule")
+review_verdict_counts = importlib.import_module("review_verdict_counts")
 
 CAPTURE_SCRIPT_NAME = "capture-review-measures.py"
 
@@ -91,8 +92,9 @@ PrRecord = namedtuple(
         "min_author_date",
         "first_handled_date",
         "lost",
+        "skill_findings",
     ],
-    defaults=[None, None, None, None, None, None],
+    defaults=[None, None, None, None, None, None, None],
 )
 
 SkillRun = namedtuple(
@@ -195,7 +197,17 @@ def _sum_or_none(values):
     return sum(values)
 
 
-def _skill_line(skill, runs, run_caps):
+def _findings_text(findings):
+    """The skill line's finding counts, empty for a skill whose
+    verdict files were never read."""
+    if not findings:
+        return ""
+    return ", findings " + ", ".join(
+        f"{name} {findings[name]}"
+        for name in ("raw", "confirmed", "final"))
+
+
+def _skill_line(skill, runs, run_caps, findings=None):
     # The cap is per run, so only a lone run shows "of <cap>".
     show_cap = len(runs) == 1
     parts = [
@@ -208,7 +220,7 @@ def _skill_line(skill, runs, run_caps):
         )
         for field, label, value_format, cap_format in CAPPED_MEASURES
     ]
-    return f"  {skill}: " + ", ".join(parts)
+    return f"  {skill}: " + ", ".join(parts) + _findings_text(findings)
 
 
 def _runs_by_skill(runs):
@@ -253,7 +265,9 @@ def _pr_lines(record, caps, pointers):
     merged_at = record.merged_at or UNAVAILABLE
     lines = [f"PR {pr_label} merged {merged_at}: {counts}"]
     for skill, runs in _runs_by_skill(record.runs).items():
-        lines.append(_skill_line(skill, runs, caps.get(skill, {})))
+        lines.append(_skill_line(
+            skill, runs, caps.get(skill, {}),
+            (record.skill_findings or {}).get(skill)))
     return lines + _breach_lines(record.runs, caps, pr_label)
 
 
@@ -855,6 +869,7 @@ def read_stores(stores, caps_roots):
                 runs=_saved_runs(run_values, pr_url),
                 lost=stored.get("lost"),
                 min_author_date=stored.get("min_author_at"),
+                skill_findings=review_verdict_counts.read_skill_findings(stored),
             )
         )
     last_success = _capture_module().read_last_success(stores.pointers_folder)
