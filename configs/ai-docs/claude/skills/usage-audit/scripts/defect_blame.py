@@ -21,7 +21,7 @@ UNATTRIBUTED = "unattributed"
 RunKey = namedtuple("RunKey", "skill run_id")
 FixedHunk = namedtuple("FixedHunk", "old_path old_start old_count")
 
-BLAME_SHA_LINE = re.compile(r"^([0-9a-f]{40}) \d+ \d+", re.M)
+BLAME_SHA_LINE = re.compile(r"^([0-9a-f]{40}) \d+ (\d+)", re.M)
 HUNK_HEADER = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+")
 FUNCTION_START = re.compile(
     r"^\s*(?:(?:export|async|public|private|static)\s+)*"
@@ -68,11 +68,14 @@ def read_hunks(repo_root, fix):
 
 
 def read_writers(repo_root, revision, path, first, last):
-    """The runs that wrote lines `first` to `last`."""
-    blame = run_git(repo_root, "blame", "-M", "--porcelain", "-L",
-                    f"{first},{last}", revision, "--", path)
+    """The runs that last changed lines `first` to `last`, with
+    moves between files and re-indents ignored. The whole file
+    is blamed: `-L` switches off cross-file move detection."""
+    blame = run_git(repo_root, "blame", "-w", "-M", "-C", "--porcelain",
+                    revision, "--", path)
     return {read_run(repo_root, sha)
-            for sha in BLAME_SHA_LINE.findall(blame)}
+            for sha, line in BLAME_SHA_LINE.findall(blame)
+            if first <= int(line) <= last}
 
 
 def indent_of(line):

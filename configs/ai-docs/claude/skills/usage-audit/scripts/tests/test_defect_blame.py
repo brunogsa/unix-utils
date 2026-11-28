@@ -186,3 +186,31 @@ def test_should_charge_that_nested_run_in_its_own_mode_not_the_outer_skill_when_
 
     assert charges == {ADDRESS_RUN_B: 1}
     assert IMPLEMENT_RUN not in charges
+
+
+def indented(lines):
+    return ["    " + line for line in lines]
+
+
+def test_should_still_charge_the_run_that_last_changed_it_ignoring_moves_and_re_indents_when_code_a_run_wrote_was_later_moved_or_re_indented_by_another_run(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    parse_header = ["export function parseHeader(raw) {",
+                    *numbered("  header", 1, 12), "}"]
+    other_code = numbered("other", 1, 15)
+    commit_file(repo, "src/http.ts", other_code + parse_header,
+                "http parsing", IMPLEMENT_RUN)
+    (repo / "src" / "http.ts").write_text("\n".join(other_code) + "\n")
+    (repo / "src" / "http-header.ts").write_text(
+        "\n".join(indented(parse_header)) + "\n")
+    git(repo, "add", "src/http.ts", "src/http-header.ts")
+    git(repo, "commit", "-q", "-m",
+        "move parseHeader" + trailer(ADDRESS_RUN_B))
+    reindented = indented(parse_header)
+    reindented[6] = "      header line 6 fixed;"
+    fix = commit_file(repo, "src/http-header.ts", reindented,
+                      "fix the header value")
+
+    charges = defect_blame.charge_fix(repo, fix)
+
+    assert charges == {IMPLEMENT_RUN: 1}
