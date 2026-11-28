@@ -54,6 +54,9 @@ __all__ = [
     "declares_npm_test", "read_fresh_lcov",
 ]
 
+# `git status` given no path reports the whole tree.
+EVERY_PATH = ()
+
 
 @dataclass(frozen=True)
 class _Measured:
@@ -104,6 +107,8 @@ class CoverageRun:
 
     With a `head_ref`, tests run on an export of that ref, so an
     uncommitted file cannot change the coverage of the range.
+    A checkout of that ref with no uncommitted file runs them
+    itself, where its gitignored installed files live.
 
     `changed_files` maps each changed repo-relative path to its
     language; the repo jest runs from the workspace of each.
@@ -237,17 +242,37 @@ class CoverageRun:
 
     def _repo_tool_run_dir(self, tool, tree, changed_paths):
         """Where the repo tool runs: the checkout itself for
-        jest, when the head ref is the checked-out commit and no
-        changed file has an uncommitted edit; else the head
-        ref's tree.
+        jest, when no changed file has an uncommitted edit; else
+        the head ref's tree.
 
         An export of the head ref holds no installed
-        node_modules, so jest cannot run there. The global
-        fall-through stays on the export.
+        node_modules, so jest cannot run there.
         """
-        if tool != JEST or not self.head_ref:
+        if tool != JEST:
             return tree
-        if not is_clean_checkout_of(self.repo_dir, self.head_ref, changed_paths):
+        return self._checkout_when_clean(tree, changed_paths)
+
+    def _global_run_dir(self, tree):
+        """Where the global collector runs: the checkout itself
+        when it holds no uncommitted edit or untracked file at
+        all; else the head ref's tree.
+
+        The global collector runs the repo's whole suite, so an
+        untracked test file anywhere would change its result.
+        """
+        return self._checkout_when_clean(tree, EVERY_PATH)
+
+    def _checkout_when_clean(self, tree, paths):
+        """The checkout when the head ref is the checked-out
+        commit and none of `paths` differs from it; else
+        `tree`.
+
+        The checkout holds the gitignored files an install step
+        writes, which an export of the head ref lacks.
+        """
+        if not self.head_ref:
+            return tree
+        if not is_clean_checkout_of(self.repo_dir, self.head_ref, paths):
             return tree
         return self.repo_dir
 
@@ -255,7 +280,7 @@ class CoverageRun:
         tool = global_tool_for("coverage", language)
         source = {"kind": "global", "tool": tool}
         collector = COLLECTORS[language]
-        result = self._collect_globally(collector, tool, tree)
+        result = self._collect_globally(collector, tool, self._global_run_dir(tree))
         return _Measured(result, result.failure_reason or exit_class, source, side_pr_candidate)
 
     def _collect_globally(self, collector, tool, tree):

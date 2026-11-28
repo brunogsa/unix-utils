@@ -4,6 +4,7 @@ the per-process data files into the lcov report."""
 import os
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from quality_metrics.coverage_result import (
@@ -59,6 +60,8 @@ SHARED_COVERAGE_CONFIG_MARKERS = {
     "tox.ini": "[coverage:",
     "pyproject.toml": "[tool.coverage",
 }
+
+UV_LOCKFILE = "uv.lock"
 
 FAILURE_REASON_MAX_CHARS = 200
 USAGE_ERROR_MARKER = ": error: "
@@ -141,10 +144,37 @@ def _lcov_report_of_measured_run(repo_dir, env, report_file, run_started):
     return read_fresh_lcov(report_file, repo_dir, run_started)
 
 
+@contextmanager
+def _uv_lockfile_left_as_found(repo_dir):
+    """Restore the repo's `uv.lock` after the run, or remove it
+    when the repo had none.
+
+    In a uv project `uv run` writes or relocks `uv.lock`. On a
+    checkout that would leave an untracked or edited file
+    behind.
+    """
+    lockfile = Path(repo_dir) / UV_LOCKFILE
+    original = lockfile.read_bytes() if lockfile.exists() else None
+    try:
+        yield
+    finally:
+        if original is None:
+            lockfile.unlink(missing_ok=True)
+        else:
+            lockfile.write_bytes(original)
+
+
 def collect_python(repo_dir):
-    with tempfile.TemporaryDirectory() as data_dir:
+    with _uv_lockfile_left_as_found(repo_dir), tempfile.TemporaryDirectory() as data_dir:
         data_file_outside_repo = Path(data_dir) / ".coverage"
-        env = {**os.environ, "COVERAGE_FILE": str(data_file_outside_repo)}
+
+        # No bytecode: a checkout that does not ignore
+        # __pycache__ would gain untracked files.
+        env = {
+            **os.environ,
+            "COVERAGE_FILE": str(data_file_outside_repo),
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
         if repo_has_coverage_config(repo_dir):
             # An inherited rc file would override it.
             env.pop("COVERAGE_RCFILE", None)
