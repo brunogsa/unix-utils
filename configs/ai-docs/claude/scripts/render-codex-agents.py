@@ -168,8 +168,11 @@ def main():
             print(f"re-render with: {RERENDER_COMMAND}", file=sys.stderr)
         return 1 if stale else 0
     args.out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Codex sessions that start together each render, so
+    # another render may delete the same orphan first.
     for orphan in find_orphans(rendered, args.out_dir):
-        orphan.unlink()
+        orphan.unlink(missing_ok=True)
     for path in find_changed(rendered, args.out_dir):
         write_atomically(path, rendered[path.name])
         print(path)

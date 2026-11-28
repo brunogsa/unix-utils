@@ -13,6 +13,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -174,6 +175,49 @@ def test_render_removes_a_rendered_agent_whose_source_was_deleted(tmp_path):
     result = run_script("--agents-dir", str(agents), "--out-dir", str(out))
 
     assert result.returncode == 0, result.stderr
+    assert not (out / "note-taker.toml").exists()
+    assert (out / "diff-reviewer.toml").is_file()
+
+
+def load_script_module():
+    spec = importlib.util.spec_from_file_location("render_codex_agents", SCRIPT)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {SCRIPT}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_render_succeeds_when_another_render_removes_the_same_deleted_agent_file_first(
+    tmp_path, monkeypatch
+):
+    # Two Codex sessions starting together both render, so
+    # both can list the same leftover file and only one can
+    # delete it.
+    agents = tmp_path / "agents"
+    out = tmp_path / "out"
+    dirs = [
+        "--agents-dir", str(agents),
+        "--codex-agents-dir", str(tmp_path / "no-codex-agents"),
+        "--out-dir", str(out),
+    ]
+    write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY)
+    write_agent(agents, "note-taker", "Takes notes", "Write notes.\n")
+    run_script(*dirs)
+    (agents / "note-taker.md").unlink()
+    module = load_script_module()
+    listed_orphans = module.find_orphans
+
+    def list_then_lose_to_the_other_render(rendered, out_dir):
+        orphans = listed_orphans(rendered, out_dir)
+        for orphan in orphans:
+            orphan.unlink()
+        return orphans
+
+    monkeypatch.setattr(module, "find_orphans", list_then_lose_to_the_other_render)
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), *dirs])
+
+    assert module.main() == 0
     assert not (out / "note-taker.toml").exists()
     assert (out / "diff-reviewer.toml").is_file()
 
