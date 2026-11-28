@@ -80,3 +80,44 @@ def test_should_report_no_state_for_a_watch_never_started(tmp_path):
     assert watch_state.read_state(tmp_path, WATCH_KEY) is None
 
 
+def test_should_start_a_new_watch_on_the_same_prs_with_fresh_caps_while_it_reuses_what_an_earlier_watch_left_open():
+    earlier = build_mid_watch_state()
+
+    fresh = watch_state.start_new_watch(earlier, NEW_WINDOW_START)
+
+    assert fresh["window_start"] == NEW_WINDOW_START
+    assert fresh["rounds_spent"] == 0
+    assert fresh["reruns_spent"] == 0
+    assert fresh["reviewed_shas"] == []
+    assert fresh["open_fix_prs"] == [{"number": 207, "base": "main"}]
+    assert watch_state.next_carry_layer(fresh, "207") == 3
+
+
+def test_should_start_a_first_watch_with_fresh_caps_and_nothing_to_reuse():
+    fresh = watch_state.start_new_watch(None, NEW_WINDOW_START)
+
+    assert fresh["window_start"] == NEW_WINDOW_START
+    assert fresh["rounds_spent"] == 0
+    assert fresh["open_fix_prs"] == []
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param("{not json", id="a file cut off mid-write"),
+        pytest.param("", id="an empty file"),
+        pytest.param("[1, 2]", id="valid JSON that is not a state object"),
+    ],
+)
+def test_should_fail_the_watch_closed_when_its_state_file_is_unreadable(tmp_path, content):
+    watch_state.write_state(tmp_path, WATCH_KEY, build_mid_watch_state())
+    state_file = next(tmp_path.iterdir())
+    state_file.write_text(content, encoding="utf-8")
+
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.read_state(tmp_path, WATCH_KEY)
+
+
+def test_should_refuse_a_watch_key_that_is_not_owner_repo_and_number(tmp_path):
+    with pytest.raises(watch_state.WatchStateError):
+        watch_state.write_state(tmp_path, "../escape", {})

@@ -4,6 +4,7 @@
 # Usage:
 #   watch_state.write_state(folder, "owner/repo#12", state)
 #   watch_state.read_state(folder, "owner/repo#12")
+#   watch_state.start_new_watch(earlier_state_or_None, start)
 #
 # stdin: none
 # stdout: none; a library module, not a command
@@ -16,6 +17,9 @@ import tempfile
 from pathlib import Path
 
 WATCH_KEY_PATTERN = re.compile(r"^[\w.-]+/[\w.-]+#[0-9]+$")
+
+# What a new watch reuses from an earlier watch on the same PR.
+REUSED_KEYS = ("open_fix_prs", "carried_layers", "assigned_reasons")
 
 
 class WatchStateError(Exception):
@@ -62,3 +66,28 @@ def read_state(folder, watch_key):
     if not isinstance(state, dict):
         raise WatchStateError(f"{state_path} does not hold a state object")
     return state
+
+
+def start_new_watch(earlier_state, window_start):
+    """Return a state with fresh caps and a new window.
+
+    Fix PRs, carried layers and assigned reasons from the
+    earlier watch carry over, so its open work is reused.
+    """
+    earlier_state = earlier_state or {}
+    fresh = {
+        "window_start": window_start,
+        "rounds_spent": 0,
+        "reruns_spent": 0,
+        "reviewed_shas": [],
+        "open_fix_prs": [],
+    }
+    for key in REUSED_KEYS:
+        if key in earlier_state:
+            fresh[key] = earlier_state[key]
+    return fresh
+
+
+def next_carry_layer(state, fix_id):
+    """Return the stack layer an open fix is carried to next."""
+    return max(state["carried_layers"].get(fix_id, [1])) + 1
