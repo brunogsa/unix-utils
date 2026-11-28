@@ -90,6 +90,20 @@ def test_should_pass_the_task_details_criteria_field_another_gate_joins_on(tmp_p
     assert (result.returncode, result.stdout) == (0, "")
 
 
+def test_should_pass_criteria_bullets_after_a_blank_line_inside_the_task_details_criteria_field(tmp_path):
+    doc = write_doc(
+        tmp_path,
+        "## Task Details\n\n<details>\n<summary>Task 3 - lookups</summary>\n\n"
+        "**Testable Acceptance criteria**:\n"
+        "- AC-4: lookups see allowlisted accounts only, matched by the account's own document number.\n\n"
+        "- AC-7: a lookup for a blocked account returns nothing.\n"
+        "- AC-8: a lookup logs its account count.\n\n"
+        "**Verification**: `yarn test`\n</details>\n",
+    )
+    result = run_checker(doc)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
 def test_should_pass_a_document_that_spells_out_every_behavior(tmp_path):
     doc = write_doc(tmp_path, "- Covers the no-CNPJ rule: the event goes to the DLQ.\n")
     result = run_checker(doc)

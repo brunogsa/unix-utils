@@ -42,6 +42,12 @@ DETAILS_HEADING = re.compile(r"^## Task Details[ \t]*$")
 SUMMARY_TASK = re.compile(r"<summary>Task \d+")
 AC_FIELD = re.compile(r"\*\*Testable Acceptance criteria\*\*")
 
+# The criteria field ends where check-ac-task-consistency.py
+# ends it: at the entry's next field marker or its closing tag,
+# never at a blank line between long criteria bullets.
+FIELD_MARKER = re.compile(r"^\*\*[^*]+\*\*:")
+DETAILS_CLOSE = re.compile(r"</details>")
+
 # Each pattern matches only the anchor, so the rest of the line
 # is still scanned.
 LINE_ANCHORS = (
@@ -94,6 +100,28 @@ def strip_anchors(text, is_fenced):
     return text
 
 
+def read_field_state(text, in_details, in_ac_field):
+    """The `(in_details, in_ac_field, is_field_line)` state
+    after one unfenced line, where `is_field_line` marks a line
+    inside the criteria field, exempt as a whole."""
+    if SECTION_HEADING.match(text):
+        return bool(DETAILS_HEADING.match(text)), False, False
+    if not in_details:
+        return False, False, False
+    if SUMMARY_TASK.search(text):
+        return True, False, False
+
+    # The field's tokens sit on the lines below its marker; the
+    # sibling gate never reads the marker line, so an ID there
+    # is still prose.
+    if AC_FIELD.search(text):
+        return True, True, False
+
+    if FIELD_MARKER.match(text) or DETAILS_CLOSE.search(text):
+        return True, False, False
+    return True, in_ac_field, in_ac_field
+
+
 def find_citations(lines):
     """1-based numbers of the lines citing an ID outside an
     anchor."""
@@ -109,24 +137,13 @@ def find_citations(lines):
             text, in_fence, fence_char, fence_len
         )
 
+        is_field_line = False
         if not in_fence:
-            if SECTION_HEADING.match(text):
-                in_details = bool(DETAILS_HEADING.match(text))
-                in_ac_field = False
-            elif in_details and SUMMARY_TASK.search(text):
-                in_ac_field = False
-            elif in_details and AC_FIELD.search(text):
-                # The field's tokens sit on the lines below
-                # its marker; the sibling gate never reads the
-                # marker line, so an ID there is still prose.
-                in_ac_field = True
-                if AC_ID.search(text):
-                    citations.append(number)
-                continue
-            elif in_ac_field:
-                if not text.strip():
-                    in_ac_field = False
-                continue
+            in_details, in_ac_field, is_field_line = read_field_state(
+                text, in_details, in_ac_field
+            )
+        if is_field_line:
+            continue
 
         if AC_ID.search(strip_anchors(text, in_fence)):
             citations.append(number)
