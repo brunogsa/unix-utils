@@ -73,7 +73,7 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
    - Count a class's recurrence from the queued learnings plus the learnings earlier runs closed as one-offs in that class.
      - A one-off whose record the store already deleted adds nothing, since its history went with it.
      - To read the one-offs earlier runs closed, call `learning_sources.list_learnings(folder)` in `scripts/learning_sources.py`.
-       - It returns `(learnings, unreadable)`, each learning with its `outcome` field, whereas `read_window` drops the learnings that already carry an outcome.
+       - It returns `(learnings, unreadable)`, each learning with its `learning_outcome` field, whereas `read_window` drops the learnings that already carry one.
        - A cut-off or field-missing line lands in `unreadable` and never raises; report it as `read_window` does.
 
    - List the clusters holding a human-source learning first, then the AI-only clusters.
@@ -89,7 +89,8 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
 
    - A cluster of 1 learning, a one-off: the proposal is "no change, because one-off: <evidence>".
 
-5. Decide each cluster with the developer, then record outcomes per learning.
+5. Decide each cluster with the developer, then record outcomes per learning in the record's `learning_outcome` field.
+   - The record's `outcome` field belongs to the address skill and never decides a learning.
    - Approved one-off: close the learning as "no change, because one-off: <evidence>", no longer queued.
    - Rejected: close every learning in the cluster as "no change, because the developer rejected <proposal>".
    - Rejected with a different change given: that change becomes the cluster's proposal in the same run.
