@@ -190,6 +190,15 @@ class TestTestSddFindingsSentToTddCoder:
             '### 1. 🔴 [Important][test-sdd][Pre-Existing] Missing planned test - task 3: "old gap"\n',
         )
 
+    def test_should_not_dispatch_it_if_a_verdict_file_finding_is_tagged_harness(
+        self, tmp_path
+    ):
+        _assert_nothing_dispatched(
+            tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md",
+            '### 1. 🔴 [Important][test-sdd][Harness] Missing planned test - task 3: "gate gap"\n\n'
+            '### 2. 🟡 [Recommended][Harness] Missing planned test - task 4: "lens-less gap"\n',
+        )
+
     def test_should_list_only_the_finding_the_branch_introduced_when_another_finding_is_tagged_pre_existing(
         self, tmp_path
     ):

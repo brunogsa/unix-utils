@@ -12,9 +12,9 @@
 # stdin: none.
 #
 # stdout: heading line of each finding to dispatch, verbatim,
-#   one per line in file order; SKIPPED, INVALID and
-#   [Pre-Existing] findings are left out; empty when none
-#   qualify.
+#   one per line in file order; SKIPPED, INVALID,
+#   [Pre-Existing] and [Harness] findings are left out; empty
+#   when none qualify.
 #
 # stderr: one line per heading with no farol once its legacy
 #   read has ended; that heading is not listed.
@@ -67,10 +67,10 @@ FINDING_HEADING = re.compile(
 
 BRACKET_TAG = re.compile(r"\[([^\]]*)\]")
 
-# A [Pre-Existing] finding from any leg never enters the apply
-# list (skills/quality-gate/references/leg-dispatch-details.md),
-# as in get-fix-apply-list.py.
-EXCLUDED_TAGS = {"Pre-Existing"}
+# A [Pre-Existing] or [Harness] finding from any leg never
+# enters the dispatch list: the branch did not introduce it, or
+# it is routed to the harness backlog.
+EXCLUDED_TAGS = {"Pre-Existing", "Harness"}
 
 # Any finding heading, dispatchable or not: it ends the
 # previous finding's body.
