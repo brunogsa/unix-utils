@@ -392,3 +392,30 @@ class TestJudgeRulingCheck:
 
         assert completed.returncode == 0, completed.stdout
         assert completed.stdout == ""
+
+
+def _bug_class_verdict(sites_path):
+    return (
+        "## Findings\n\n"
+        "### 1. 🔴 [Important][auto-review] Unescaped shell argument\n\n"
+        "**🔴 [Important]**\n\n"
+        "The argument reaches the shell at 12 sites; the first 5 follow.\n\n"
+        "- src/a.py:1\n- src/a.py:2\n- src/a.py:3\n- src/a.py:4\n- src/a.py:5\n\n"
+        f"**Sites file**: {sites_path}\n\n"
+        "### 2. 🟢 [Nit][auto-review] Plain finding with no site file\n"
+    )
+
+
+class TestSitesFile:
+    def test_should_make_the_fix_cover_every_site_in_the_file_when_it_lists_more_sites_than_the_body(
+        self, tmp_path
+    ):
+        sites_path = tmp_path / "sites-1.txt"
+        all_sites = [f"src/a.py:{line}" for line in range(1, 13)]
+        sites_path.write_text("\n".join(all_sites) + "\n", encoding="utf-8")
+        verdict = _write(tmp_path, _bug_class_verdict(sites_path))
+
+        completed = _run(verdict, "--sites")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == [f"1\t{site}" for site in all_sites]

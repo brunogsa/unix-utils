@@ -5,6 +5,7 @@
 # Usage:
 #   get-fix-apply-list.py <verdict-path>
 #   get-fix-apply-list.py --check <verdict-path>
+#   get-fix-apply-list.py --sites <verdict-path>
 #
 # verdict-path: a merged verdict_quality-gate_*.md.
 #
@@ -16,6 +17,9 @@
 #
 #   --check - one "<N>: <reason>" line per entry whose ruling
 #   is malformed, nothing when every ruling is valid.
+#
+#   --sites - one "<N><TAB><site>" line per line of the
+#   **Sites file** of each entry the default mode lists.
 #
 # exit: 0 success, 1 unreadable verdict file or, with --check,
 #   at least one bad ruling
@@ -46,6 +50,7 @@ EXCLUDED_TAGS = {"Done", "Pre-Existing"}
 LEGACY_QUESTION_TAG = "QUESTION"
 LEGACY_QUESTION_LAST_DAY = date(2026, 12, 25)
 
+SITES_FILE_LINE = re.compile(r"^\*\*Sites file\*\*: (?P<path>\S.*)$")
 SKIPPED_ANNOTATION = re.compile(r"^SKIPPED \(")
 INVALID_ANNOTATION = re.compile(r"^INVALID \(")
 SKIPPED_RULING_LINE = "SKIPPED (judge ruled Skip)"
@@ -139,6 +144,23 @@ def has_unapplied_annotation(entry):
     )
 
 
+def find_sites_file(entry):
+    for line in entry["lines"]:
+        sites_line = SITES_FILE_LINE.match(line)
+        if sites_line:
+            return sites_line["path"].strip()
+    return None
+
+
+def print_sites(entry):
+    sites_file = find_sites_file(entry)
+    if not sites_file:
+        return
+    for site in Path(sites_file).read_text(encoding="utf-8").splitlines():
+        if site.strip():
+            print(f"{entry['number']}\t{site}")
+
+
 def list_ruling_problems(entry, checks):
     ruling_indexes = [
         index
@@ -182,6 +204,12 @@ def main():
         help="print one '<N>: <reason>' line per entry with a bad "
         "ruling and exit 1 when any is bad",
     )
+    parser.add_argument(
+        "--sites",
+        action="store_true",
+        help="print one '<N><TAB><site>' line per site the "
+        "applied entries' **Sites file** lists",
+    )
     parser.add_argument("verdict", help="path to a merged verdict_quality-gate_*.md")
     arguments = parser.parse_args()
     entries = list_in_scope_entries(read_verdict(arguments.verdict))
@@ -195,7 +223,11 @@ def main():
                 print(f"{entry['number']}: {'; '.join(problems)}")
         sys.exit(1 if has_bad_ruling else 0)
     for entry in entries:
-        if not has_unapplied_annotation(entry):
+        if has_unapplied_annotation(entry):
+            continue
+        if arguments.sites:
+            print_sites(entry)
+        else:
             print(entry["number"])
 
 
