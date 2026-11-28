@@ -218,3 +218,23 @@ def test_should_propose_the_escape_afresh_and_never_mark_it_covered_by_no_change
     assert len(merged["queued"]) == 1
     assert "covered_mark" not in merged["queued"][0]
     assert "covered_written" not in merged["queued"][0]
+
+
+def test_should_queue_both_ci_failures_when_two_checks_failed_on_one_pr_and_no_record_names_a_finding(
+        tmp_path):
+    for check_run_id, failure in (
+            (9418273650, "orders-creation-retry resends a 409"),
+            (9418273651, "invoice-total drops the discount")):
+        append(tmp_path, {
+            "failure": failure, "pr_url": CI_PR_URL,
+            "failing_sha": "c41e8d02",
+            "check_run_ids": [check_run_id], "skills": ["implement"]})
+
+    merged = learning_dedupe.merge_learnings(
+        learning_sources.list_learnings(tmp_path, pr=CI_PR_URL))
+
+    assert sorted(each["note"] for each in merged["queued"]) == [
+        "invoice-total drops the discount",
+        "orders-creation-retry resends a 409"]
+    assert merged["not_queued"] == []
+
