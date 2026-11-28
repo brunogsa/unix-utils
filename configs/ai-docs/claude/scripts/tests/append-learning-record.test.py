@@ -314,3 +314,16 @@ def test_should_keep_an_11_day_old_day_file_when_the_queue_is_pruned(
     [kept] = learning_store.read_learning_records(day_file)
     assert (kept["finding_id"], kept["outcome"], kept["sha"]) == (
         "finding-marker", "APPLIED", "4f9e2c1")
+
+
+def test_should_exit_1_and_say_no_mark_was_left_when_neither_the_record_nor_its_failure_mark_can_be_written(
+        repo, tmp_path):
+    not_a_folder = tmp_path / "store-is-a-file"
+    not_a_folder.write_text("not a directory\n")
+
+    failed = run_script(
+        repo, not_a_folder / "store", applied_record("finding-marker-two"))
+
+    assert failed.returncode == 1
+    assert "finding-marker-two" in failed.stderr
+    assert "write-failure mark not left" in failed.stderr
