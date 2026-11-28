@@ -21,6 +21,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from skill_caps import read_frontmatter
+
 HARNESS = Path("configs/ai-docs/claude")
 SKILLS_SOURCE = HARNESS / "skills"
 
@@ -28,6 +30,11 @@ SKILLS_SOURCE = HARNESS / "skills"
 # harness skill, so skills/synced never reaches Codex.
 CODEX_SKILLS = HARNESS / ".generated" / "codex-skills"
 SKILL_FILE = "SKILL.md"
+SETTINGS_SOURCE = HARNESS / "settings.json"
+
+# Claude Code never loads a skill its settings.json
+# skillOverrides sets to this value.
+SKILL_OVERRIDE_OFF = "off"
 
 # (path under the home folder, source under the repo root)
 USER_LINKS = (
@@ -50,6 +57,20 @@ def harness_skill_folders(skills: Path) -> list[Path]:
     return sorted(folder for folder in skills.iterdir() if (folder / SKILL_FILE).is_file())
 
 
+def turned_off_skill_names(settings: Path) -> set[str]:
+    """Skill names Claude Code's settings.json turns off."""
+    try:
+        overrides = json.loads(settings.read_text()).get("skillOverrides", {})
+        return {name for name, value in overrides.items() if value == SKILL_OVERRIDE_OFF}
+    except (OSError, ValueError, AttributeError) as error:
+        raise SourceError(f"cannot read the skill overrides in {settings}: {error}") from error
+
+
+def skill_name(folder: Path) -> str:
+    """The SKILL.md name: line, else the folder name."""
+    return read_frontmatter(folder / SKILL_FILE).get("name") or folder.name
+
+
 def link_codex_skill_folders(*, codex_skills: Path, folders: list[Path]) -> None:
     """Link each folder by name; drop links no folder wants.
 
@@ -69,7 +90,9 @@ def write_codex_skills(*, repo: Path) -> None:
     skills = repo / SKILLS_SOURCE
     if not skills.is_dir():
         raise SourceError(f"missing link source: {skills}")
-    folders = harness_skill_folders(skills)
+    turned_off = turned_off_skill_names(repo / SETTINGS_SOURCE)
+    folders = [folder for folder in harness_skill_folders(skills)
+               if skill_name(folder) not in turned_off]
     link_codex_skill_folders(codex_skills=repo / CODEX_SKILLS, folders=folders)
 
 CONFIG_RENDERED = HARNESS / ".generated" / "codex-config" / "config.toml"

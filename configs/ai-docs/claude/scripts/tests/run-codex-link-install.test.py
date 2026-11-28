@@ -23,6 +23,7 @@ INSTRUCTIONS_SOURCE = HARNESS / "CLAUDE.md"
 AGENTS_SOURCE = HARNESS / ".generated" / "codex-agents"
 SKILLS_SOURCE = HARNESS / "skills"
 CODEX_SKILLS = HARNESS / ".generated" / "codex-skills"
+SETTINGS_SOURCE = HARNESS / "settings.json"
 SYSTEM_CONFIG_SOURCE = HARNESS / ".generated" / "codex-config" / "config.toml"
 SYSTEM_HOOKS_SOURCE = HARNESS / "codex" / "hooks.json"
 CONFIG_TEMPLATE = HARNESS / "codex" / "config.toml"
@@ -58,7 +59,12 @@ def repo(tmp_path):
     (root / CONFIG_TEMPLATE).parent.mkdir(parents=True)
     (root / CONFIG_TEMPLATE).write_text(CONFIG_TEMPLATE_TEXT)
     (root / SYSTEM_HOOKS_SOURCE).write_text("{}\n")
+    write_settings(root, {"model": "sonnet"})
     return root
+
+
+def write_settings(repo, settings):
+    (repo / SETTINGS_SOURCE).write_text(json.dumps(settings))
 
 
 def write_skill(repo, folder, name):
@@ -240,6 +246,71 @@ def test_should_keep_a_file_placed_by_hand_in_the_codex_skills_folder(repo, run_
 
     assert result.returncode == 0, result.stderr
     assert hand_made.read_text() == "why pptx is hidden\n"
+
+
+# Claude Code's settings.json skillOverrides: a skill set to
+# "off" stays out of Codex too.
+
+def test_should_keep_out_a_skill_the_claude_code_settings_turn_off_by_its_name_when_its_folder_is_named_otherwise(
+    repo, run_install
+):
+    write_skill(repo, "improve-from-user", "improve-from-user")
+    write_skill(repo, "coach", "english-coach")
+    write_settings(repo, {"skillOverrides": {"english-coach": "off"}})
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    assert list(codex_skill_links(repo)) == ["improve-from-user"]
+
+
+def test_should_keep_out_a_skill_with_no_name_line_that_the_claude_code_settings_turn_off_by_its_folder_name(
+    repo, run_install
+):
+    write_skill(repo, "improve-from-user", "improve-from-user")
+    write_skill(repo, "gh-answer-claude-mentions", None)
+    write_settings(repo, {"skillOverrides": {"gh-answer-claude-mentions": "off"}})
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    assert list(codex_skill_links(repo)) == ["improve-from-user"]
+
+
+def test_should_still_link_a_skill_the_claude_code_settings_only_restrict(repo, run_install):
+    write_skill(repo, "brag", "brag")
+    write_settings(repo, {"skillOverrides": {"brag": "user-invocable-only"}})
+
+    result = run_install()
+
+    assert result.returncode == 0, result.stderr
+    assert list(codex_skill_links(repo)) == ["brag"]
+
+
+def test_should_exit_non_zero_naming_the_claude_code_settings_when_they_are_missing_and_link_no_skills(
+    home, repo, run_install
+):
+    write_skill(repo, "english-coach", "english-coach")
+    (repo / SETTINGS_SOURCE).unlink()
+
+    result = run_install()
+
+    assert result.returncode == 1
+    assert str(repo / SETTINGS_SOURCE) in result.stderr
+    assert not (home / ".agents" / "skills").is_symlink()
+
+
+def test_should_exit_non_zero_naming_the_claude_code_settings_when_they_are_not_valid_json_and_link_no_skills(
+    home, repo, run_install
+):
+    write_skill(repo, "english-coach", "english-coach")
+    (repo / SETTINGS_SOURCE).write_text('{"skillOverrides": {"english-coach": "off",}')
+
+    result = run_install()
+
+    assert result.returncode == 1
+    assert str(repo / SETTINGS_SOURCE) in result.stderr
+    assert not (home / ".agents" / "skills").is_symlink()
 
 
 def test_should_change_nothing_on_a_second_run(home, repo, run_install):
