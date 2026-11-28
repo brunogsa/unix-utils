@@ -27,6 +27,11 @@ def cannot_run_record(path, ranges, status):
 
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 ERROR_LOG_LEVEL = re.compile(r"\bERROR\b")
+
+# pytest marks the exception line of a failure or a collection
+# error with a leading `E`, below an `ERROR collecting` banner
+# that names only the test file.
+PYTEST_EXCEPTION_LINE = re.compile(r"^E\s+(\S.*)$")
 TRACEBACK_HEADER = "Traceback (most recent call last):"
 
 
@@ -34,12 +39,17 @@ def _quoted_line(message):
     """The line of `message` that names the error, with ANSI
     colour codes removed.
 
-    - The first Stryker ERROR-level log line, when one exists.
+    - The first exception line pytest marks with `E`, when one
+      exists.
+    - Else the first Stryker ERROR-level log line.
     - Else a Python traceback's final exception line.
     - Else the first non-empty line.
     """
     lines = [ANSI_ESCAPE.sub("", line).rstrip() for line in message.splitlines()]
     lines = [line for line in lines if line.strip()]
+    pytest_exceptions = [match.group(1) for match in map(PYTEST_EXCEPTION_LINE.match, lines) if match]
+    if pytest_exceptions:
+        return pytest_exceptions[0]
     error_lines = [line.strip() for line in lines if ERROR_LOG_LEVEL.search(line)]
     if error_lines:
         return error_lines[0]

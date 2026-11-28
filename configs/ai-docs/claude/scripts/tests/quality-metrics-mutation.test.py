@@ -564,6 +564,26 @@ class TestCannotRunAsk:
 
         assert reason == "mutmut could not run on 1 file: FileNotFoundError: mutants/src/cart.py"
 
+    def test_quotes_the_exception_pytest_marks_rather_than_its_error_collecting_banner(self):
+        message = (
+            "    done in 59ms (2 files mutated, 0 ignored, 0 unmodified)\n"
+            "==================================== ERRORS ====================================\n"
+            "_____________________ ERROR collecting tests/test_price.py _____________________\n"
+            "ImportError while importing test module '/tmp/tree/mutants/tests/test_price.py'.\n"
+            "Hint: make sure your test modules/packages have valid Python names.\n"
+            "Traceback:\n"
+            "tests/test_price.py:1: in <module>\n"
+            "    import not_a_real_module\n"
+            "E   ModuleNotFoundError: No module named 'not_a_real_module'\n"
+            "=========================== short test summary info ============================\n"
+            "ERROR tests/test_price.py\n"
+            "failed to collect stats. runner returned 2\n"
+        )
+
+        reason = cannot_run_ask("mutmut", ["pkg/price.py"], message)["reason"]
+
+        assert reason == "mutmut could not run on 1 file: ModuleNotFoundError: No module named 'not_a_real_module'"
+
     def test_names_the_file_count_but_no_file_path_when_many_files_cannot_run(self):
         paths = [f"configs/ai-docs/claude/hooks/check-hook-{index:02d}.py" for index in range(1, 62)]
 
