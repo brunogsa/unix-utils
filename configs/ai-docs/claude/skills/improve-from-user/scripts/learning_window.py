@@ -196,8 +196,9 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     reported nor acknowledged fails completeness too.
 
     With no weeks, the window holds every learning. A learning
-    that carries an outcome was decided by an earlier run and is
-    in neither list."""
+    that carries a "learning_outcome" was decided by an earlier
+    batch run and is in neither queued list; an "outcome" from
+    the address skill alone does not decide it."""
     now = now or datetime.now(timezone.utc)
     if not Path(folder).is_dir():
         return {"queued": [], "outside_window": [], "complete": False,
@@ -207,7 +208,7 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
         unreadable.extend(read_transcript(transcript))
     merged = learning_dedupe.merge_learnings(learnings)
     undecided = [each for each in merged["queued"]
-                 if not each.get("outcome")]
+                 if not each.get("learning_outcome")]
     window = {"queued": undecided, "outside_window": [],
               "unreadable": unreadable}
     failures = [failure_text(unreadable)] if unreadable else []

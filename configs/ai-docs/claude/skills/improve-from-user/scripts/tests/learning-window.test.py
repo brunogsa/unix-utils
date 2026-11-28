@@ -56,11 +56,25 @@ def test_should_list_none_of_them_as_queued_when_a_batch_run_covers_learnings_th
         tmp_path):
     for number in range(5):
         append(tmp_path, number, NOW - timedelta(days=2),
-               outcome="APPLIED")
+               learning_outcome="APPLIED")
 
     window = learning_window.read_window(tmp_path, pr=PR_URL, now=NOW)
 
     assert window["queued"] == []
+
+
+def test_should_list_a_learning_as_queued_when_it_carries_only_the_address_skills_outcome_and_no_batch_decision(
+        tmp_path):
+    for number, outcome in enumerate(("APPLIED", "INVALID", "SKIPPED")):
+        append(tmp_path, number, NOW - timedelta(days=2),
+               outcome=outcome)
+    append(tmp_path, 9, NOW - timedelta(days=2),
+           outcome="APPLIED", learning_outcome="change landed")
+
+    window = learning_window.read_window(tmp_path, pr=PR_URL, now=NOW)
+
+    assert sorted(each["proof_key"][0] for each in window["queued"]) == [
+        "gh:acme/orders:0", "gh:acme/orders:1", "gh:acme/orders:2"]
 
 
 def test_should_report_0_queued_learnings_and_pass_completeness_when_a_batch_run_reads_an_intact_empty_store(
@@ -276,14 +290,14 @@ def test_should_fail_completeness_and_name_the_transcript_when_it_cannot_be_open
     assert len(window["queued"]) == 1
 
 
-def append_in_new_process(folder, number, captured, outcome=None):
+def append_in_new_process(folder, number, captured, learning_outcome=None):
     record = {
         "proof_key": [f"gh:acme/orders:{number}", 1],
         "comment": f"comment {number}", "pr_url": PR_URL,
         "merged_sha": "9f2c1ab7",
         "captured_at": f"{captured:%Y-%m-%dT%H:%M:%SZ}"}
-    if outcome:
-        record["outcome"] = outcome
+    if learning_outcome:
+        record["learning_outcome"] = learning_outcome
     code = (
         "import json, sys; from datetime import datetime;"
         f"sys.path.insert(0, {str(Path(learning_store.__file__).parent)!r});"
@@ -299,7 +313,8 @@ def test_should_keep_every_record_whole_and_leave_mid_run_captures_queued_when_t
         tmp_path):
     day = NOW - timedelta(hours=1)
     processes = [
-        append_in_new_process(tmp_path, number, day, outcome="APPLIED")
+        append_in_new_process(
+            tmp_path, number, day, learning_outcome="APPLIED")
         for number in range(100, 110)]
     processes += [
         append_in_new_process(tmp_path, number, day)
@@ -400,4 +415,6 @@ def test_should_fail_completeness_in_every_batch_run_until_a_run_covers_the_affe
     assert learning_window.read_window(store, now=NOW)["complete"] is False
     learning_store.resolve_write_failures(store, "acknowledged")
     assert learning_window.read_window(store, now=NOW)["complete"] is True
+
+
 

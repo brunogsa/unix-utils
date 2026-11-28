@@ -188,6 +188,7 @@ def to_learning(record, source):
         "severity": record.get("severity"),
         "severity_source": record.get("severity_source"),
         "outcome": record.get("outcome"),
+        "learning_outcome": record.get("learning_outcome"),
         "note": note_of(record),
         "evidence": record.get("evidence"),
         "raised_by": record.get("raised_by"),
