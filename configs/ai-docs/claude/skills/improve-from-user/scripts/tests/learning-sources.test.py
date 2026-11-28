@@ -230,3 +230,15 @@ def test_should_list_an_ai_source_learning_when_the_ai_judge_defers_an_important
             for each in learnings] == [
         ("finding-retry-resend", "AI", "SKIPPED"),
         ("finding-retry-resend-noted", "human", "SKIPPED")]
+
+
+def test_should_list_no_learning_whatever_the_severity_when_an_ai_reviewer_finding_ends_skipped_because_the_user_skipped_it(
+        tmp_path):
+    for severity in ("Important", "Recommended", "Nit"):
+        store_record(
+            tmp_path, finding_id=f"finding-unmarked-{severity}",
+            outcome="SKIPPED", raised_by="quality-gate",
+            decided_by="developer", severity=severity,
+            severity_source="reviewer", reason="user skipped it")
+
+    assert learning_sources.list_learnings(tmp_path, pr=PR_URL) == []
