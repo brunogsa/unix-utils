@@ -25,12 +25,28 @@ Each address skill builds one self-contained record per finding once its outcome
 | `captured_at` | When the record is written, UTC `Z` |
 | `session_id` | The id of the Claude Code session that wrote the record |
 | `learning_outcome` | Optional. The developer's decision on the learning, as non-empty text in the shapes `skills/improve-from-user/references/learn-ledger.md` step 5 lists, such as `change landed` |
+| `landed_at` | Optional. When the fix landed, a UTC time ending in `Z`; written on a later record (the landing record), never on the first one |
+| `pre_existing` | Optional. Only `true`, when the defect was already there before this change; omitted otherwise |
+| `feedback_text` | Optional. The developer's feedback words; written by `address-ai-comments` only |
+| `proof_key` | Optional. The proof's address key; written by `address-pr-comments` only |
 
 - Never set `learning_outcome` from an address skill; only the developer's decision in an `improve-from-user` run sets it.
   - [Why] The learning readers drop a record that carries it from the queue, so an address skill that set it would close a learning nobody decided.
 
 - The script refuses a `learning_outcome` that is empty, blank or not text, with exit 2 and a stderr line naming the field, and appends nothing.
   - [Why] The readers match the decision by its text prefix, so a non-text value would crash them and a blank one would read as undecided.
+
+- The script refuses a `landed_at` that is not text in the UTC `Z` time format, with exit 2 and a stderr line naming the field, and appends nothing.
+  - [Why] The readers compare landing dates as UTC times, so any other text would misorder.
+
+- The script refuses a `pre_existing` that is anything but `true` (`false` included), the same way.
+  - [Why] The mark means "already there", so a record without it omits the field.
+
+- The script refuses a `feedback_text` that is empty, blank or not text, the same way.
+  - [Why] The readers match it by its text prefix, so a non-text value would crash them.
+
+- A finding that fixes a `tasklist.md` entry carrying a finding identity writes its record under that entry's `finding_id` and `catch_position`.
+  - [Why] The latest-wins merge then closes the Pre-Existing learning that entry came from.
 
 - Omit a skill-built field that does not apply - never write an empty placeholder.
   - [Why] A blank cannot tell an absent sha from a lost one.
