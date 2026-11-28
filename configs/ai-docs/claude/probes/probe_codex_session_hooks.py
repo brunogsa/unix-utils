@@ -16,9 +16,10 @@ import time
 from pathlib import Path
 
 from codex_probe_helpers import (
-    CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS, SESSION_MARKER_DIR,
-    TUI_ANSWER_TIMEOUT_SECONDS, codex_session, git, nonce_marker,
-    probe_with_nonce, read_pane, remove_session_marker_started_in,
+    CODEX_SESSIONS_DIR, CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS,
+    SESSION_MARKER_DIR, TUI_ANSWER_TIMEOUT_SECONDS, codex_session,
+    find_codex_rollout, git, nonce_marker, probe_with_nonce,
+    read_complete_jsonl, read_pane, remove_session_marker_started_in,
     require_codex, require_system_install, require_tmux,
     require_user_install, run_codex_exec, skip_when_setup_is_missing,
     submit_tui_prompt, wait_for_pane_text)
@@ -27,19 +28,38 @@ from codex_probe_helpers import (
 # Session hook probes.
 #
 # The hooks live in the system layer's hooks.json, so every TUI
-# probe below gates on require_system_install. A new marker is
-# found by diffing the marker folder before and after the
-# session, since the TUI never shows its own session id.
+# probe below gates on require_system_install.
 #
-# The cleanup deletes only the marker of the session run in
-# the probe's own work dir, named in that session's rollout.
+# Each probe checks only its own session's marker, named by the
+# session id in the rollout of the probe's work dir: every
+# Codex session shares the marker folder, so a foreign session
+# starting mid-probe must not count.
 
 HOOK_OUTPUT_TIMEOUT_SECONDS = 60
 TITLE_CHANGE_TIMEOUT_SECONDS = 120
 
 
-def list_session_markers():
-    return set(SESSION_MARKER_DIR.glob("*.ok"))
+def session_marker_path(work_dir, *, marker_dir=SESSION_MARKER_DIR,
+                        sessions_root=CODEX_SESSIONS_DIR):
+    """The marker path of the session run in work_dir, or None.
+
+    None means no Codex session left a rollout there, so the
+    probe cannot name its own marker at all.
+    """
+    rollout = find_codex_rollout(work_dir, sessions_root)
+    if rollout is None:
+        return None
+    session_id = read_complete_jsonl(rollout)[0]["payload"]["session_id"]
+    return marker_dir / f"{session_id}.ok"
+
+
+def require_session_marker_path(work_dir):
+    """The probe session's marker path; fail if it has none."""
+    marker = session_marker_path(work_dir)
+    assert marker is not None, (
+        f"no Codex rollout names a session run in {work_dir}, so "
+        "its own marker cannot be checked")
+    return marker
 
 
 def read_window_name(pane):
@@ -174,14 +194,13 @@ def test_should_warn_that_hooks_are_blocked_when_hooks_are_off():
     require_codex()
     require_tmux()
     require_user_install()
-    markers_before = list_session_markers()
     with codex_session("--disable", "hooks",
                        prefix="probe-codex-nohooks-") as (pane, work_dir):
         try:
             content = answer_one_tui_turn(pane).lower()
-            new_markers = list_session_markers() - markers_before
-            assert not new_markers, (
-                f"hooks ran with hooks off: new markers {new_markers}")
+            marker = require_session_marker_path(work_dir)
+            assert not marker.exists(), (
+                f"hooks ran with hooks off: {marker} was written")
             assert "hooks" in content and "blocked" in content, (
                 "no hooks-blocked warning:\n"
                 f"{read_pane(pane)[-2000:]}")
@@ -202,7 +221,6 @@ def test_should_write_the_marker_and_retitle_the_window_on_start():
     require_codex()
     require_tmux()
     require_system_install()
-    markers_before = list_session_markers()
 
     # The window name is read before the startup wait.
     with codex_session(startup_seconds=0,
@@ -211,9 +229,10 @@ def test_should_write_the_marker_and_retitle_the_window_on_start():
             name_before = read_window_name(pane)
             time.sleep(CODEX_STARTUP_SECONDS)
             answer_one_tui_turn(pane)
-            new_markers = list_session_markers() - markers_before
-            assert new_markers, (
-                f"no new marker in {SESSION_MARKER_DIR} after start")
+            marker = require_session_marker_path(work_dir)
+            assert marker.exists(), (
+                f"the session's own marker {marker} was not written "
+                "after start")
             name_after = wait_for_window_name_change(
                 pane, name_before, TITLE_CHANGE_TIMEOUT_SECONDS)
             assert name_after is not None, (
