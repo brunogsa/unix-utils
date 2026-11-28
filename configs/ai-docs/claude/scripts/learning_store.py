@@ -71,10 +71,11 @@ def escapes_unavailable_key(skill):
 
 
 INJECTED_DEFECTS_KEY = "injected_defects"
+INJECTED_DEFECTS_UNAVAILABLE_KEY = "injected_defects_unavailable"
 
 COUNT_KEYS = frozenset(
     {"escapes", "no_review_run", "merged_at", "lost", "repo", "min_author_at",
-     INJECTED_DEFECTS_KEY}
+     INJECTED_DEFECTS_KEY, INJECTED_DEFECTS_UNAVAILABLE_KEY}
     | {per_skill_key(measure, skill)
        for measure in FINDING_MEASURES for skill in REVIEW_SKILLS}
     | {key(skill) for key in (findings_unavailable_key, escapes_unavailable_key)

@@ -9,6 +9,7 @@ import importlib
 import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -379,3 +380,15 @@ def test_should_fail_and_leave_the_counts_file_unchanged_if_the_s4_capture_would
         **EXISTING_COUNTS, run_id: {"injected_defects": 1}}
 
 
+def test_should_record_its_count_unavailable_never_0_if_a_run_s_commit_can_t_be_reached(
+        tmp_path):
+    counts_path = write_counts_file(tmp_path)
+    charges = Counter({ADDRESS_RUN_B: 2, IMPLEMENT_RUN: 1})
+
+    defect_blame.record_defects(counts_path, charges,
+                                unreachable_runs=[IMPLEMENT_RUN])
+
+    assert json.loads(counts_path.read_text()) == {
+        **EXISTING_COUNTS,
+        ADDRESS_RUN_B.run_id: {"injected_defects": 2},
+        IMPLEMENT_RUN.run_id: {"injected_defects_unavailable": 1}}

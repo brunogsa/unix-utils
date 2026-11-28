@@ -171,3 +171,21 @@ def write_defect_rows(counts_path, rows):
     store.check_counts(counts_path, counts)
     store.replace_whole_file(
         counts_path, json.dumps(counts, sort_keys=True) + "\n")
+
+
+def defect_rows(charges, unreachable_runs):
+    """One counts row per charged run. A run whose commit could
+    not be reached gets only the unavailable key, never a count
+    of 0 or a partial count."""
+    store = review_runs.learning_store()
+    rows = {run.run_id: {store.INJECTED_DEFECTS_KEY: count}
+            for run, count in charges.items() if isinstance(run, RunKey)}
+    for run in unreachable_runs:
+        rows[run.run_id] = {store.INJECTED_DEFECTS_UNAVAILABLE_KEY: 1}
+    return rows
+
+
+def record_defects(counts_path, charges, unreachable_runs=()):
+    """Write each charged run's injected-defect count to the
+    counts file."""
+    write_defect_rows(counts_path, defect_rows(charges, unreachable_runs))
