@@ -176,3 +176,22 @@ def test_should_present_2_learnings_one_per_test_path_and_title_when_implement_a
         ("src/order/total.test.ts", zero_title)]
     assert len(merged["not_queued"]) == 1
 
+
+def test_should_list_one_learning_for_the_finding_when_an_address_run_re_runs_over_a_finding_whose_record_already_exists(
+        tmp_path):
+    finding_id = "order-service/retry.ts:41 missing null check"
+    for captured_at in ("2026-12-01T10:00:00Z", "2026-12-01T10:20:00Z"):
+        append(tmp_path, {
+            "finding_id": finding_id, "outcome": "APPLIED",
+            "raised_by": "pr-review", "pr": PR_URL,
+            "developer_note": "AI: add the check",
+            "written_by": "address-verdicts", "captured_at": captured_at})
+
+    merged = learning_dedupe.merge_learnings(
+        learning_sources.list_learnings(tmp_path, pr=PR_URL))
+
+    assert [(each["finding_id"], each["captured_at"])
+            for each in merged["queued"]] == [
+        (finding_id, "2026-12-01T10:20:00Z")]
+    assert len(merged["not_queued"]) == 1
+
