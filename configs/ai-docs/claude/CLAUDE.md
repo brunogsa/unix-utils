@@ -311,6 +311,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
   - [Why] Recall after either is a summary, while the file reads back verbatim.
 
 - [Instruction] Capture each harness gap, user-reported or self-found, as one `[Harness]` entry in the session `tasklist.md`.
+  - [Why] The entry outlives the session, where a gap left unwritten would be lost.
 
 - [Instruction] When that `tasklist.md` write fails, fall back to `~/unix-utils/tasklist.md`, then to chat under a loud warning with the full entry.
   - [Why] Each step catches the failure of the one before, so a gap never vanishes with the session.
