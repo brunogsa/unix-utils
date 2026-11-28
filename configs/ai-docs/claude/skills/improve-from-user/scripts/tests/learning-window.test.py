@@ -771,3 +771,24 @@ def test_should_ignore_a_claim_the_claiming_runs_outcome_records_have_closed(
                   for each in window["held_by_another_run"]) == [
         "finding-closed-by-other", "finding-open"]
 
+
+def test_should_give_the_learnings_to_the_earliest_claim_when_two_claims_overlap(
+        tmp_path):
+    append_finding(tmp_path, "finding-shared", NOW - timedelta(days=1))
+    append_finding(tmp_path, "finding-only-later", NOW - timedelta(days=1))
+    learning_window.claim_clusters(
+        tmp_path, [[{"finding_id": "finding-shared"}]],
+        session_id="earlier-run-session", now=NOW - timedelta(hours=5))
+    learning_window.claim_clusters(
+        tmp_path,
+        [[{"finding_id": "finding-shared"},
+          {"finding_id": "finding-only-later"}]],
+        session_id="later-run-session", now=NOW - timedelta(hours=2))
+
+    window = learning_window.read_window(tmp_path, now=NOW)
+
+    assert window["queued"] == []
+    assert [each["finding_id"]
+            for each in window["held_by_another_run"]] == [
+        "finding-shared", "finding-only-later"]
+
