@@ -202,6 +202,19 @@ class AllowedCodeTestCase(TypeCastGuardTestCase):
 
         self.assertFalse(marker.exists(), "ESLint ran for an edit with no new cast token")
 
+    def test_should_start_eslint_when_an_edit_joins_existing_text_into_a_cast_token(self):
+        marker = self.tmp / "eslint-ran"
+        stub = self.tmp / "stub-eslint"
+        stub.write_text(f"#!/bin/sh\ntouch {marker}\necho '[]'\n", encoding="utf-8")
+        stub.chmod(0o755)
+        path = self.write_file("joined.ts", 'export const note = "x a" + "s y";\n')
+
+        self.assert_allowed(
+            edit_payload(path, '" + "', ""),
+            env_overrides={ESLINT_OVERRIDE_VARIABLE: str(stub)})
+
+        self.assertTrue(marker.exists(), "ESLint skipped an edit whose result gains a cast token")
+
     def test_should_allow_an_edit_that_removes_a_cast(self):
         path = self.write_file("order-service.ts", ORDER_SERVICE.replace(
             "parseOrder(raw)", "raw as Order"))
