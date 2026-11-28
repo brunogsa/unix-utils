@@ -10,12 +10,15 @@ Usage:
 """
 
 import importlib
+import json
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 SKILL_SCRIPTS = Path(__file__).resolve().parent.parent
-SHARED_SCRIPTS = SKILL_SCRIPTS.parents[3] / "scripts"
+SHARED_SCRIPTS = SKILL_SCRIPTS.parents[2] / "scripts"
+APPEND_SCRIPT = SHARED_SCRIPTS / "append-learning-record.py"
 sys.path.insert(0, str(SHARED_SCRIPTS))
 sys.path.insert(0, str(SKILL_SCRIPTS))
 learning_store = importlib.import_module("learning_store")
@@ -54,6 +57,27 @@ def test_should_list_an_ai_source_learning_for_the_pr_when_an_ai_reviewer_import
     assert [(each["finding_id"], each["source"], each["severity"],
              each["outcome"]) for each in learnings] == [
         ("finding-retry-resend", "AI", "Important", "APPLIED")]
+
+
+def test_should_list_the_learning_with_the_developers_decision_when_the_append_script_stored_a_record_carrying_that_decision(
+        tmp_path):
+    learning_folder = tmp_path / "learning"
+    record = {
+        "finding_id": "finding-retry-resend", "written_by": "address-verdicts",
+        "pr": PR_URL, "captured_at": "2026-12-02T09:30:00Z",
+        "outcome": "APPLIED", "raised_by": "quality-gate",
+        "severity": "Important", "severity_source": "reviewer",
+        "decided_by": "developer", "learning_outcome": "change landed"}
+
+    appended = subprocess.run(
+        [sys.executable, str(APPEND_SCRIPT), "--learning-folder",
+         str(learning_folder)],
+        input=json.dumps(record), cwd=tmp_path, capture_output=True, text=True)
+
+    assert appended.returncode == 0, appended.stderr
+    learnings, _ = learning_sources.list_learnings(learning_folder, pr=PR_URL)
+    assert [(each["finding_id"], each["learning_outcome"])
+            for each in learnings] == [("finding-retry-resend", "change landed")]
 
 
 def test_should_list_an_ai_source_learning_when_an_ai_reviewer_recommended_finding_ends_applied(
