@@ -127,20 +127,25 @@ def measure_group_run(path, group):
             [skill_run(path, run) for run in group.nested])
 
 
-def wakeup_check_minutes(path, run):
-    """Minutes of the checks the harness starts by itself inside
-    run: from each wakeup turn to the record after it."""
-    epochs = []
+def conversation_turns(path, start, end):
+    """(epoch, record, content) of each user or assistant turn
+    of the developer's conversation inside [start, end]."""
     for record in review_runs.records_once(path):
-        epoch = review_runs.conversation_epoch(
-            record, run.start, run.end)
+        epoch = review_runs.conversation_epoch(record, start, end)
         if epoch is None or record.get("type") not in (
                 "user", "assistant"):
             continue
-        content = (record.get("message") or {}).get("content")
-        epochs.append((
-            epoch, record.get("type") == "user"
-            and starts_by_itself(record, content)))
+        yield epoch, record, (record.get("message") or {}).get("content")
+
+
+def wakeup_check_minutes(path, run):
+    """Minutes of the checks the harness starts by itself inside
+    run: from each wakeup turn to the record after it."""
+    epochs = [
+        (epoch, record.get("type") == "user"
+         and starts_by_itself(record, content))
+        for epoch, record, content in conversation_turns(
+            path, run.start, run.end)]
     seconds = sum(
         following - epoch
         for (epoch, is_wakeup), (following, _) in zip(
@@ -206,11 +211,7 @@ def wait_spans(path, start, end):
                   * review_runs.SECONDS_PER_MINUTE)
     spans = []
     previous = None
-    for record in review_runs.records_once(path):
-        epoch = review_runs.conversation_epoch(record, start, end)
-        if epoch is None or record.get("type") not in ("user", "assistant"):
-            continue
-        content = (record.get("message") or {}).get("content")
+    for epoch, record, content in conversation_turns(path, start, end):
         if (previous is not None and epoch - previous > idle_limit
                 and starts_by_itself(record, content)):
             spans.append((previous, epoch))
