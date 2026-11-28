@@ -207,12 +207,12 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
         return build_result(
             RED, REASON_NEEDS_HUMAN_ACTION, REASON_NEEDS_HUMAN_ACTION, fix=False
         )
-    if get_cancelled_keys(latest_runs):
-        return build_result(RED, REASON_CANCELLED, REASON_CANCELLED, fix=False)
     if get_timed_out_keys(latest_runs):
         return build_result(
             RED, REASON_CHECK_TIMED_OUT, REASON_CHECK_TIMED_OUT, fix=False
         )
+    if get_cancelled_keys(latest_runs):
+        return build_result(RED, REASON_CANCELLED, REASON_CANCELLED, fix=False)
     if get_unknown_cause_failed_keys(latest_runs, known_cause_keys):
         return build_result(
             RED, REASON_UNATTRIBUTED_FAILURE, REASON_UNATTRIBUTED_FAILURE, fix=False

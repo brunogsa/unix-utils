@@ -410,3 +410,16 @@ def test_should_judge_a_commit_status_context_by_its_latest_status_so_a_success_
 
     assert result["state"] == "green"
 
+
+def test_should_report_check_timed_out_before_cancelled_when_the_re_runs_of_a_cancelled_check_and_a_timed_out_check_both_failed():
+    result = classify(
+        [
+            build_check_run("unit tests", conclusion="cancelled", run_id=10701),
+            build_check_run("lint", conclusion="timed_out", run_id=10702),
+        ],
+        rerun_keys=[build_check_key("unit tests"), build_check_key("lint")],
+    )
+
+    assert result["state"] == "red"
+    assert result["reason"] == "check timed out"
+
