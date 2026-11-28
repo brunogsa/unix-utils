@@ -282,7 +282,29 @@ DROPPED_AND_PRE_EXISTING_VERDICT = """## Findings
 """
 
 
+NIT_CAP_DROP_VERDICT = """## Findings
+
+### 1. 🟡 [Recommended][auto-review] Wrong tax base in the invoice total
+
+### 2. 🟢 [Nit][auto-review] Rename the parser helper
+
+## Dropped
+
+- Rename the parser helper - src/parse.py:7 - dropped by the nit cap - line 0123456789ab
+"""
+
+
 class TestFindingsKeptOutOfTheFixStep:
+    def test_should_leave_out_a_finding_the_dropped_section_lists_by_bullet(
+        self, tmp_path
+    ):
+        verdict = _write(tmp_path, NIT_CAP_DROP_VERDICT)
+
+        completed = _run(verdict)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == ["1"]
+
     def test_should_keep_a_dropped_finding_and_a_pre_existing_finding_out_of_the_list_automatic_fixes_consume(
         self, tmp_path
     ):

@@ -43,6 +43,11 @@ ENTRY_START = re.compile(r"^### (?P<number>\d+)\. (?P<heading>.*)$")
 BRACKET_TAG = re.compile(r"\[([^\]]*)\]")
 
 FINDINGS_SECTION = re.compile(r"^## Findings\s*$")
+DROPPED_SECTION = re.compile(r"^## Dropped\b")
+DROPPED_BULLET = re.compile(r"^- (?P<title>.+?) - \S+:\d+ - dropped by the ")
+
+# An entry heading is "<severity icon> [tag]... <title>".
+HEADING_TITLE = re.compile(r"^\S+\s+(?:\[[^\]]*\])+\s*(?P<title>.+?)\s*$")
 
 JUDGED_FINDING_TAGS = {"metrics", "refactor", "auto-review", "scout"}
 EXCLUDED_TAGS = {"Done", "Pre-Existing", "Intent", "Harness"}
@@ -113,6 +118,15 @@ def is_in_scope(tags, is_findings_section, today):
     return is_findings_section and bool(tags & JUDGED_FINDING_TAGS)
 
 
+def new_entry(entry_start):
+    title = HEADING_TITLE.match(entry_start["heading"])
+    return {
+        "number": entry_start["number"],
+        "title": title["title"] if title else "",
+        "lines": [],
+    }
+
+
 def list_in_scope_entries(verdict_text, today=None):
     """In-scope entries in file order, each with its number and
     its unfenced body lines.
@@ -134,11 +148,28 @@ def list_in_scope_entries(verdict_text, today=None):
                 continue
             tags = set(BRACKET_TAG.findall(entry_start["heading"]))
             if is_in_scope(tags, is_findings_section, today):
-                current_entry = {"number": entry_start["number"], "lines": []}
+                current_entry = new_entry(entry_start)
                 entries.append(current_entry)
         elif current_entry:
             current_entry["lines"].append(line)
     return entries
+
+
+def list_dropped_titles(verdict_text):
+    """Titles of the bullets under `## Dropped`, as the
+    confirmation step writes them. An entry still in `##
+    Findings` under one of these titles was dropped, so the fix
+    step never applies it."""
+    titles = set()
+    is_dropped_section = False
+    for line in iter_lines_outside_fences(verdict_text):
+        if line.startswith("## "):
+            is_dropped_section = bool(DROPPED_SECTION.match(line))
+        elif is_dropped_section:
+            dropped = DROPPED_BULLET.match(line)
+            if dropped:
+                titles.add(dropped["title"].strip())
+    return titles
 
 
 def has_unapplied_annotation(entry):
@@ -232,7 +263,8 @@ def main():
     )
     parser.add_argument("verdict", help="path to a merged verdict_quality-gate_*.md")
     arguments = parser.parse_args()
-    entries = list_in_scope_entries(read_verdict(arguments.verdict))
+    verdict_text = read_verdict(arguments.verdict)
+    entries = list_in_scope_entries(verdict_text)
     if arguments.check:
         checks = load_finding_body_checks()
         has_bad_ruling = False
@@ -242,8 +274,11 @@ def main():
                 has_bad_ruling = True
                 print(f"{entry['number']}: {'; '.join(problems)}")
         sys.exit(1 if has_bad_ruling else 0)
+    dropped_titles = list_dropped_titles(verdict_text)
     applied_entries = [
-        entry for entry in entries if not has_unapplied_annotation(entry)
+        entry
+        for entry in entries
+        if not has_unapplied_annotation(entry) and entry["title"] not in dropped_titles
     ]
     fixable_entries, has_missing_sites_file = drop_entries_with_missing_sites_file(
         applied_entries

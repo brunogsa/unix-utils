@@ -42,6 +42,8 @@ Run `~/.claude/skills/code-review-pipeline/scripts/get-confirmed-findings.py <RU
 
 - The script prints the kept and dropped findings as JSON and appends the `## Dropped` section to the verdict file.
 
+- `get-fix-apply-list.py` leaves out any `## Findings` entry whose title a `## Dropped` bullet lists, so a dropped finding is never applied.
+
 - A dropped item-derived finding's line ends with its `**Item**: #<id>` line.
 
 - A re-run passes the same `--verdict` file, so a Nit the nit cap dropped earlier stays dropped. A missing verdict file counts as no prior verdict.
