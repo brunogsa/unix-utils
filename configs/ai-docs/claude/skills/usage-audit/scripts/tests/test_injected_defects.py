@@ -127,7 +127,7 @@ def test_should_charge_that_watch_pr_run_and_the_report_should_show_its_row_with
     catch = injected_defects.Catch(fix=fix, behavior_changing=True)
     counts_path = tmp_path / "review-counts.json"
     baseline = {"skills": review_baseline.skill_baselines(
-        {}, ["watch-pr"], lambda _field, _values: None)}
+        {}, ["watch-pr"], lambda *_: None)}
 
     charges = injected_defects.settle_catch(repo, catch)
     defect_blame.record_defects(counts_path, charges)
@@ -153,6 +153,21 @@ def test_should_still_count_one_injected_defect_charged_to_the_run_that_wrote_th
     charges = injected_defects.settle_skipped_finding(repo, finding)
 
     assert charges == {IMPLEMENT_RUN: 1}
+
+
+def test_should_count_no_injected_defect_if_a_skipped_finding_proposes_a_change_with_no_behavior_change(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    labels = numbered("label", 1, 70)
+    commit_file(repo, "src/label-printer.ts", labels, "label printer",
+                IMPLEMENT_RUN)
+    finding = injected_defects.SkippedFinding(
+        path="src/label-printer.ts", first_line=30, last_line=33,
+        behavior_changing=False)
+
+    charges = injected_defects.settle_skipped_finding(repo, finding)
+
+    assert charges == {}
 
 
 def test_should_count_no_injected_defect_if_a_fix_changes_no_behavior(
