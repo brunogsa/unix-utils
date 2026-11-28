@@ -8,15 +8,37 @@ import importlib
 from collections import Counter, namedtuple
 
 defect_blame = importlib.import_module("defect_blame")
+review_runs = importlib.import_module("review_runs")
 
 Catch = namedtuple("Catch", "fix behavior_changing failure",
                    defaults=(None,))
+CiFailure = namedtuple("CiFailure",
+                       "words pr_url failing_sha check_run_ids")
 
 
-def settle_catch(repo_root, catch):
+def failure_record(failure, charges):
+    """The learning record of a CI failure: its content and the
+    skill of each run the fix charges."""
+    skills = {run.skill for run in charges
+              if isinstance(run, defect_blame.RunKey)}
+    return {
+        "failure": failure.words, "pr_url": failure.pr_url,
+        "failing_sha": failure.failing_sha,
+        "check_run_ids": list(failure.check_run_ids),
+        "skills": sorted(skills)}
+
+
+def settle_catch(repo_root, catch, learning_folder=None, now=None):
     """The injected-defect charges the catch settles.
 
-    A fix that does not change behavior settles nothing."""
+    A fix that does not change behavior settles nothing. A CI
+    failure's fix also appends one learning record, however many
+    runs it charges."""
     if not catch.behavior_changing:
         return Counter()
-    return defect_blame.charge_fix(repo_root, catch.fix)
+    charges = defect_blame.charge_fix(repo_root, catch.fix)
+    if catch.failure and learning_folder and charges:
+        review_runs.learning_store().append_record(
+            learning_folder, failure_record(catch.failure, charges),
+            now=now)
+    return charges
