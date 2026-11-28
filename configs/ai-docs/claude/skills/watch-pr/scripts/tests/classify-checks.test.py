@@ -423,3 +423,22 @@ def test_should_report_check_timed_out_before_cancelled_when_the_re_runs_of_a_ca
     assert result["state"] == "red"
     assert result["reason"] == "check timed out"
 
+
+def test_should_hold_the_pr_pending_while_a_commit_status_is_still_pending():
+    result = classify([], statuses=[build_commit_status("ci/jenkins", "pending", 501)])
+
+    assert result["state"] == "pending"
+
+
+def test_should_count_the_pr_green_when_its_only_commit_status_succeeded():
+    result = classify([], statuses=[build_commit_status("ci/jenkins", "success", 502)])
+
+    assert result["state"] == "green"
+
+
+def test_should_send_a_commit_status_that_ends_failure_through_failure_attribution_with_a_fix():
+    result = classify([], statuses=[build_commit_status("ci/jenkins", "failure", 503)])
+
+    assert result["state"] == "red"
+    assert result["fix"] is True
+
