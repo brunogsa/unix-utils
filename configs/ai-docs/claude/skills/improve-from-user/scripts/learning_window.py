@@ -225,18 +225,20 @@ def completeness_counts(window):
     date fails completeness and its finding id is named in the
     failure, whatever the window's own completeness."""
     undated = landed_without_date(window.get("decided", []))
-    counts = {
-        "queued": len(window["queued"]),
-        "decided": len(window.get("decided", [])),
-        "outside_window": len(window["outside_window"]),
-        "awaiting_fix_pr": len(window["awaiting_fix_pr"]),
+    queued = len(window["queued"])
+    decided = len(window.get("decided", []))
+    outside_window = len(window["outside_window"])
+    awaiting_fix_pr = len(window["awaiting_fix_pr"])
+    unmatched = len(window["unmatched_transcript_items"])
+    counts: dict[str, object] = {
+        "queued": queued,
+        "decided": decided,
+        "outside_window": outside_window,
+        "awaiting_fix_pr": awaiting_fix_pr,
         "landed_without_date": len(undated),
-        "unmatched_transcript_items": len(
-            window["unmatched_transcript_items"])}
-    counts["items"] = (counts["queued"] + counts["decided"]
-                       + counts["outside_window"]
-                       + counts["awaiting_fix_pr"]
-                       + counts["unmatched_transcript_items"])
+        "unmatched_transcript_items": unmatched}
+    counts["items"] = (queued + decided + outside_window
+                       + awaiting_fix_pr + unmatched)
     failures = [window["failure"]] if window.get("failure") else []
     if undated:
         failures.append("landed without a landing date: " + ", ".join(
