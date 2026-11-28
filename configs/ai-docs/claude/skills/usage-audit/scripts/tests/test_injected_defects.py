@@ -153,3 +153,23 @@ def test_should_still_count_one_injected_defect_charged_to_the_run_that_wrote_th
     charges = injected_defects.settle_skipped_finding(repo, finding)
 
     assert charges == {IMPLEMENT_RUN: 1}
+
+
+def test_should_count_no_injected_defect_if_a_fix_changes_no_behavior(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    commented = numbered("note", 1, 30)
+    commit_file(repo, "src/notes.ts", commented, "notes", IMPLEMENT_RUN)
+    renamed = commented.copy()
+    renamed[11] = "note line 12 renamed;"
+    rename_fix = commit_file(repo, "src/notes.ts", renamed,
+                             "rename a comment")
+    rename_catch = injected_defects.Catch(
+        fix=rename_fix, behavior_changing=False)
+    rerun_catch = injected_defects.Catch(
+        fix=None, behavior_changing=False)
+
+    charges = (injected_defects.settle_catch(repo, rename_catch)
+               + injected_defects.settle_catch(repo, rerun_catch))
+
+    assert charges == {}
