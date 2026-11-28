@@ -331,3 +331,31 @@ def test_should_write_no_file_and_exit_non_zero_when_asked_to_write_a_sha_that_i
 
     _assert_nothing_written(result, tmp_path, risk_file)
     assert "sha" in result.stderr
+
+
+PROSE_HOOK = Path(__file__).parents[4] / "hooks/claude-prose-format-posttool-hook.sh"
+
+# Each one runs past 80% of the bullet density cap, the length
+# at which the prose checker wants a blank line between bullets.
+LONG_REASONS = [
+    "changes how invoice totals round when a school pays in three instalments, so every split that leaves a remainder cent now lands on the last instalment instead of the first one",
+    "no test covers the new rounding for an order whose discount is a percentage of a non-round price, which is the shape most of the billing incidents last quarter carried",
+]
+
+
+def test_should_draw_no_prose_format_finding_when_the_file_it_writes_lands_in_a_work_tree_with_long_reasons(tmp_path):
+    # why: the hook skips a temp file outside every work tree,
+    # so the file must sit in one for the hook to check it.
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    risk_file = tmp_path / "risk-tier_feature-invoice-rounding.md"
+    reason_args = [arg for reason in LONG_REASONS for arg in ("--reason", reason)]
+    written = _run("write", "--file", str(risk_file), "--tier", "High",
+                   "--sha", FULL_SHA, "--concern", CONCERN, *reason_args)
+    assert written.returncode == 0, written.stderr
+    payload = json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(risk_file)}})
+
+    hook = subprocess.run(["bash", str(PROSE_HOOK)], input=payload,
+                          capture_output=True, text=True)
+
+    assert hook.returncode == 0, hook.stdout + hook.stderr
+    assert hook.stdout + hook.stderr == ""

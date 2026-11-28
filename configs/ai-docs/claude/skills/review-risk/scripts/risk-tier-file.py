@@ -41,16 +41,24 @@ def _trim(concern):
     return (concern or "").strip()
 
 
+# why: the prose checkers skip frontmatter, so the key lines
+# inside it never read as a paragraph split across lines.
+FRONTMATTER_FENCE = "---"
+
+
 def _render(*, tier, sha, concern, reasons):
     lines = [
+        FRONTMATTER_FENCE,
         f"tier: {tier}",
         f"sha: {sha}",
         f"concern: {json.dumps(_trim(concern), ensure_ascii=False)}",
+        FRONTMATTER_FENCE,
         "",
         "## Reasons",
         "",
-        *[f"- {reason}" for reason in reasons],
     ]
+    if reasons:
+        lines.append("\n\n".join(f"- {reason}" for reason in reasons))
     return "\n".join(lines) + "\n"
 
 
