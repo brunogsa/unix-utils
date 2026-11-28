@@ -1010,6 +1010,91 @@ class TestConfigPlantWithNoGitWord:
         assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
 
 
+# Read-only calls a tdd-coder ran on Codex rollout files before
+# any RED existed, each once denied because every brace group
+# read as a wildcard that could spell .git (issue 156).
+ROLLOUT_DAY = ".codex/sessions/2026/11/28"
+ROLLOUT_A = "rollout-2026-11-28T00-24-52-01a2202f-2e77-7291-9d62-3733f8a9799f.jsonl"
+ROLLOUT_B = "rollout-2026-11-28T00-25-06-01a2202f-63f0-7880-8ff2-120c4109f572.jsonl"
+JQ_THREAD_FIELDS = "jq -c '{id:.payload.id,parent:.payload.parent_thread_id,cwd:.payload.cwd}'"
+JQ_MODEL_FIELD = "jq -c '{model:.payload.model}'"
+ADVISOR_ROLE = "'\"agent_role\":\"custom-advisor\"'"
+DUMP_ROLLOUT_BODY = (
+    "import json, sys\n"
+    "for path in sys.argv[1:]:\n"
+    "    for line in open(path):\n"
+    "        record = json.loads(line)\n"
+    '        payload = record.get("payload", {})\n'
+    '        print(record.get("type"), json.dumps(payload)[:300])\n'
+)
+
+
+def rollout_day(tmp_path):
+    return tmp_path / ROLLOUT_DAY
+
+
+class TestBraceGroupThatSpellsNoGitPath:
+    @pytest.mark.parametrize(
+        "command_form",
+        [
+            f"grep -l {ADVISOR_ROLE} <day>/rollout-*.jsonl | xargs -n1 head -1 | {JQ_THREAD_FIELDS}",
+            f"grep -rl --include=rollout-2026-11-2* {ADVISOR_ROLE} <day> | xargs -n1 head -1 | {JQ_THREAD_FIELDS}",
+            (
+                f"D=<day>; for f in $D/{ROLLOUT_A} $D/{ROLLOUT_B}; do head -1 $f | {JQ_THREAD_FIELDS}; "
+                f"grep -m1 '\"type\":\"turn_context\"' $f | {JQ_MODEL_FIELD}; done"
+            ),
+        ],
+        ids=["grep-into-xargs-head", "recursive-grep-into-xargs-head", "for-loop-over-listed-files"],
+    )
+    def test_should_let_a_jq_object_filter_through_since_its_fields_spell_no_git_path(self, tmp_path, command_form):
+        command = command_form.replace("<day>", str(rollout_day(tmp_path)))
+
+        assert check_commit(tmp_path, command=command) is None
+
+    # A Python script run after a NAME=value segment is re-read
+    # as shell, where its {} default reached the brace screen.
+    def test_should_let_a_python_script_with_an_empty_dict_through_after_a_variable_assignment(self, tmp_path):
+        script = tmp_path / "scratchpad" / "dump_rollout.py"
+        script.parent.mkdir()
+        script.write_text(DUMP_ROLLOUT_BODY, encoding="utf-8")
+
+        command = f"D={rollout_day(tmp_path)}; python3 -I {script} $D/{ROLLOUT_A} $D/{ROLLOUT_B}"
+        assert check_commit(tmp_path, command=command) is None
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            f"eval cp /tmp/e '.{{g,x}}it/config'; ./status.sh",
+            f"{PLANT_FSMONITOR}.{{g,{{x,y}}}}it/config; ./status.sh",
+            f"{PLANT_FSMONITOR}.{{f..h}}it/config; ./status.sh",
+            f"setopt BRACE_CCL; {PLANT_FSMONITOR}.{{gx}}it/config; ./status.sh",
+            "ls -a | xargs -I'{x}' cp /tmp/e '{x}'/config; ./status.sh",
+            "find . -exec cp /tmp/e '{}'/config \\; ; ./status.sh",
+            f"grep -rl hook_event . | xargs -n1 head -1 | {JQ_MODEL_FIELD} > .gi{{t,x}}/config; ./status.sh",
+            f"for f in a.jsonl b.jsonl; do head -1 $f | {JQ_MODEL_FIELD} >> .git/config; done; ./status.sh",
+        ],
+        ids=[
+            "quoted-comma-list-under-eval",
+            "nested-comma-list",
+            "letter-sequence",
+            "per-character-braces-under-zsh-brace-ccl",
+            "xargs-replace-string",
+            "find-exec-placeholder",
+            "jq-output-redirected-into-a-brace-spelled-config",
+            "for-loop-appending-to-the-config",
+        ],
+    )
+    def test_should_deny_a_config_plant_whose_brace_group_can_spell_git(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))
+
+    # Past the variant cap the screen stops expanding and reads
+    # every brace group as a wildcard again, so it fails closed.
+    def test_should_deny_a_word_whose_brace_groups_expand_past_the_variant_cap(self, tmp_path):
+        word = "{a,b}" * 7 + "/{model:x}"
+
+        possible_commit_reason(tmp_path, f"cp /tmp/e {word}; ./status.sh", cwd=str(committed_status_script(tmp_path)))
+
+
 class TestEnvironmentWriteBeforeAnyProgram:
     @pytest.mark.parametrize(
         "command",

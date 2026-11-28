@@ -39,6 +39,11 @@
 # a program of their own, and any call that names a git
 # config path or exports a variable.
 #
+# A config path counts in any glob or splice, and in every
+# alternative a brace group expands to; a group with no comma
+# or .. is literal text, as in a jq object filter, unless
+# xargs, find -exec or zsh's BRACE_CCL fills it in.
+#
 # A locale, time zone or color name set to a plain value
 # before one command passes, since no such value runs code.
 #
@@ -242,6 +247,28 @@ GIT_CONFIG_PARTS = (".git", ".gitconfig", ".gitattributes", "gitconfig", "gitatt
 GIT_CONFIG_PART_PAIRS = (("git", "config"), ("git", "attributes"))
 EXPANSION = re.compile(r"\$\{[^}]*\}|\$\w+|\$.?|`")
 BRACE_LIST = re.compile(r"\{[^}]*\}")
+
+# The shell expands a brace group with a comma into its
+# alternatives and one with .. into a sequence, which can run
+# from f to h through g, so it reads as a wildcard.
+#
+# A group with neither stays literal text, as a jq object
+# filter {field:.path} does, unless the call fills it in at
+# run time.
+#
+# Past the variant cap every group reads as a wildcard again,
+# so a word built to outgrow the expansion fails closed.
+INNERMOST_BRACE_GROUP = re.compile(r"(?<!\$)\{([^{}]*)\}")
+BRACE_VARIANT_LIMIT = 64
+LITERAL_BRACE_GROUP = "\x02{body}\x03"
+WILDCARD_BRACE_GROUP = "*"
+
+# These fill a {} or {name} placeholder with a file name, and
+# zsh's BRACE_CCL option expands {gx} letter by letter, so
+# with any of them in the call a literal group is a wildcard.
+PLACEHOLDER_PROGRAMS = frozenset({"xargs", "parallel", "fd", "fdfind"})
+PLACEHOLDER_OPTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
+PER_CHARACTER_BRACE_OPTION = "braceccl"
 
 # A newline ends a command just as ; does, so a heredoc's
 # closing delimiter line reads as its own command.
@@ -629,7 +656,40 @@ def get_glob_form(part: str) -> str:
     # which the raw screen reads; spliced, it is a wildcard.
     if EXPANSION.fullmatch(part):
         return part
-    return BRACE_LIST.sub("*", EXPANSION.sub("*", part)).lower()
+    return EXPANSION.sub("*", part).lower()
+
+
+def get_brace_choices(body: str, literal_group_form: str) -> list[str]:
+    if "," in body:
+        return body.split(",")
+    elif ".." in body:
+        return [WILDCARD_BRACE_GROUP]
+    return [literal_group_form.format(body=body)]
+
+
+def get_brace_variants(word: str, literal_group_form: str) -> list[str]:
+    # Expanding the innermost group first leaves each later
+    # group with no braces inside, so its commas are its own.
+    pending, variants = [word], []
+    while pending:
+        if len(pending) + len(variants) > BRACE_VARIANT_LIMIT:
+            return [BRACE_LIST.sub(WILDCARD_BRACE_GROUP, word)]
+        current = pending.pop()
+        group = INNERMOST_BRACE_GROUP.search(current)
+        if group is None:
+            variants.append(current)
+            continue
+        head, tail = current[: group.start()], current[group.end() :]
+        pending += [head + choice + tail for choice in get_brace_choices(group.group(1), literal_group_form)]
+    return variants
+
+
+def get_literal_brace_group_form(words: list[str]) -> str:
+    names = {word.rsplit("/", 1)[-1] for word in words}
+    fills_placeholders = not names.isdisjoint(PLACEHOLDER_PROGRAMS | PLACEHOLDER_OPTIONS)
+    option_text = EXPANSION.sub("", "".join(words)).lower().replace("_", "")
+    is_per_character = PER_CHARACTER_BRACE_OPTION in option_text
+    return WILDCARD_BRACE_GROUP if fills_placeholders or is_per_character else LITERAL_BRACE_GROUP
 
 
 def matches_config_part(part: str) -> bool:
@@ -643,14 +703,19 @@ def matches_config_pair(first: str, second: str) -> bool:
     )
 
 
-def names_config_word(word: str) -> bool:
-    parts = list(map(get_glob_form, word.split("/")))
+def names_config_variant(variant: str) -> bool:
+    parts = list(map(get_glob_form, variant.split("/")))
     pairs = zip(parts, parts[1:])
     return any(map(matches_config_part, parts)) or any(itertools.starmap(matches_config_pair, pairs))
 
 
+def names_config_word(word: str, literal_group_form: str = LITERAL_BRACE_GROUP) -> bool:
+    return any(map(names_config_variant, get_brace_variants(word, literal_group_form)))
+
+
 def names_config_path(words: list[str]) -> bool:
-    return any(names_config_word(word) for word in words)
+    literal_group_form = get_literal_brace_group_form(words)
+    return any(names_config_word(word, literal_group_form) for word in words)
 
 
 def has_prefix_assignment(words: list[str]) -> bool:
