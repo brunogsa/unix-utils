@@ -124,6 +124,9 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
                 transcripts=()):
     """{"queued": the undecided learnings inside the window,
     "outside_window": the undecided ones captured before it,
+    "awaiting_fix_pr": the undecided pre-existing ones, held
+    apart whatever their capture time until their own fix PR
+    records the same finding without the mark,
     "complete": True when the store was read whole,
     "unreadable": the records, files or listed transcripts
     that could not be read}. A missing store is complete
@@ -147,7 +150,8 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     replaced."""
     now = now or datetime.now(timezone.utc)
     if not Path(folder).is_dir():
-        return {"queued": [], "outside_window": [], "complete": False,
+        return {"queued": [], "outside_window": [],
+                "awaiting_fix_pr": [], "complete": False,
                 "failure": f"learning store {folder} is missing"}
     learnings, unreadable = learning_sources.list_learnings(folder, pr=pr)
     for transcript in transcripts:
@@ -155,8 +159,11 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     merged = learning_dedupe.merge_learnings(learnings)
     undecided = [each for each in merged["queued"]
                  if not each.get("learning_outcome")]
-    queued, outside = split_by_window(undecided, weeks=weeks, now=now)
+    awaiting = [each for each in undecided if each.get("pre_existing")]
+    proposable = [each for each in undecided if each not in awaiting]
+    queued, outside = split_by_window(proposable, weeks=weeks, now=now)
     window: dict[str, Any] = {"queued": queued, "outside_window": outside,
+              "awaiting_fix_pr": awaiting,
               "not_queued": merged["not_queued"],
               "unreadable": unreadable}
     failures = [failure_text(unreadable)] if unreadable else []

@@ -456,3 +456,28 @@ def test_should_fail_completeness_and_count_the_whole_window_as_unread_when_a_wi
     assert "no transcript" in window["failure"]
     assert len(window["queued"]) == 1
 
+
+def append_finding(folder, finding_id, captured, **extra):
+    record = {
+        "finding_id": finding_id, "developer_note": f"note {finding_id}",
+        "pr": PR_URL, "captured_at": f"{captured:%Y-%m-%dT%H:%M:%SZ}",
+        **extra}
+    learning_store.append_record(folder, record, now=captured)
+
+
+def test_should_list_an_undecided_pre_existing_learning_as_awaiting_its_own_fix_pr_not_as_queued_inside_or_outside_the_window(
+        tmp_path):
+    append_finding(tmp_path, "inside", NOW - timedelta(days=2),
+                   pre_existing=True)
+    append_finding(tmp_path, "outside", NOW - timedelta(days=40),
+                   pre_existing=True)
+    append_finding(tmp_path, "normal", NOW - timedelta(days=1))
+
+    window = learning_window.read_window(tmp_path, weeks=3, now=NOW)
+
+    assert sorted(each["note"] for each in window["awaiting_fix_pr"]) == [
+        "note inside", "note outside"]
+    assert [each["note"] for each in window["queued"]] == ["note normal"]
+    assert window["outside_window"] == []
+
+
