@@ -383,8 +383,8 @@ def fail_a_capture_write(folder, number):
     today = datetime.now(timezone.utc)
     blocker = folder / f"{today:%Y-%m-%d}.jsonl"
     blocker.mkdir(parents=True)
-    record = {"proof_key": [f"gh:acme/orders:{number}", 1],
-              "finding_id": f"finding-{number}", "pr_url": PR_URL,
+    record = {"finding_id": f"finding-{number}", "outcome": "APPLIED",
+              "raised_by": "pr-review", "pr": PR_URL,
               "captured_at": f"{today:%Y-%m-%dT%H:%M:%SZ}"}
     script = Path(learning_store.__file__).parent / "append-learning-record.py"
     result = subprocess.run(
