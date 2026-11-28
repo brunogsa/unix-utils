@@ -650,4 +650,17 @@ def test_should_list_the_queued_learnings_of_other_prs_as_leftovers_in_a_one_pr_
     assert counts["items"] == 3
 
 
+def test_should_list_an_outcome_record_with_pr_12_and_an_escape_record_with_the_same_prs_url_as_one_pr(
+        tmp_path):
+    append_finding(tmp_path, "outcome-record", NOW - timedelta(days=1),
+                   pr=12)
+    append(tmp_path, 7, NOW - timedelta(days=1),
+           pr_url="https://github.com/acme/orders/pull/12")
+
+    window = learning_window.read_window(tmp_path, pr=PR_URL, now=NOW)
+
+    assert [(group["pr"], len(group["learnings"]))
+            for group in window["leftovers"]] == [(12, 2)]
+
+
 
