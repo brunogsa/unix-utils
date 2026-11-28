@@ -28,7 +28,7 @@ Each address skill builds one self-contained record per finding once its outcome
 | `landed_at` | Optional. When the fix landed, a UTC time ending in `Z`; written on a later record (the landing record), never on the first one |
 | `pre_existing` | Optional. Only `true`, when the defect was already there before this change; omitted otherwise |
 | `feedback_text` | Optional. The developer's feedback words; written by `address-ai-comments` only |
-| `proof_key` | Optional. The review thread's key, `["gh:<owner>/<repo>:<root comment id>", 1]`, so the comment's outcome and its escape list as one learning; written by `address-pr-comments` only |
+| `proof_key` | Optional. The review thread's key, `["gh:<owner>/<repo>:<root comment id>", <position>]`, so the comment's outcome and its escape list as one learning; written by `address-pr-comments` only, which owns the rule |
 
 - Never set `learning_outcome` from an address skill; only the developer's decision in an `improve-from-user` run sets it.
   - [Why] The learning readers drop a record that carries it from the queue, so an address skill that set it would close a learning nobody decided.
@@ -112,3 +112,6 @@ Every run ends with exactly one final record per finding, or the finding appears
 - Failed to apply, pending retry.
 - A failed record write, named in the run's warning so it is never silently missing.
 - Held for the developer, with its evidence.
+
+- Exception: a PR-comment finding that groups N review threads writes N final records, one per thread, each with its own thread's `proof_key`.
+  - [Why] The key names one thread, so one record cannot join the escape lists of N threads.
