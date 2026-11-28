@@ -231,3 +231,33 @@ def test_should_charge_each_run_one_injected_defect_if_one_fix_changes_lines_tha
     charges = defect_blame.charge_fix(repo, fix)
 
     assert charges == {IMPLEMENT_RUN: 1, ADDRESS_RUN_B: 1}
+
+
+def delete_commit_object(repo, sha):
+    """Make a commit unreadable, as when a force-push dropped it
+    from the repo."""
+    loose_object = repo / ".git" / "objects" / sha[:2] / sha[2:]
+    loose_object.chmod(0o644)
+    loose_object.unlink()
+
+
+def test_should_record_the_defect_as_unattributed_apart_from_the_no_skill_run_bucket_if_a_fix_s_lines_can_t_be_blamed_to_any_run(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    seed = numbered("seed", 1, 30)
+    export_lines = numbered("export", 31, 40)
+    commit_file(repo, "src/report-export.ts", seed, "seed file")
+    dropped = commit_file(repo, "src/report-export.ts", seed + export_lines,
+                          "export the report", IMPLEMENT_RUN)
+    touched = ["seed line 1 touched;", *seed[1:]] + export_lines
+    commit_file(repo, "src/report-export.ts", touched, "touch the header")
+    fixed = touched.copy()
+    fixed[34] = "export line 35 fixed;"
+    fix = commit_file(repo, "src/report-export.ts", fixed,
+                      "fix the exported value")
+    delete_commit_object(repo, dropped)
+
+    charges = defect_blame.charge_fix(repo, fix)
+
+    assert charges == {defect_blame.UNATTRIBUTED: 1}
+    assert defect_blame.NO_SKILL_RUN not in charges

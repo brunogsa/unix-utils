@@ -133,10 +133,14 @@ def charge_hunk(repo_root, parent, hunk):
 
 def charge_fix(repo_root, fix):
     """One charge per run or bucket that wrote lines the fix
-    changed."""
+    changed. A hunk whose blame git cannot read, such as a
+    commit a force-push dropped, charges UNATTRIBUTED."""
     charged = set()
     for hunk in read_hunks(repo_root, fix):
-        charged |= charge_hunk(repo_root, f"{fix}^", hunk)
+        try:
+            charged |= charge_hunk(repo_root, f"{fix}^", hunk)
+        except subprocess.CalledProcessError:
+            charged.add(UNATTRIBUTED)
     return Counter(charged)
 
 
