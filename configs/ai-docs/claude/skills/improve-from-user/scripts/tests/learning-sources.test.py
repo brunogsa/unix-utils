@@ -1,0 +1,58 @@
+"""Tests for learning_sources: which learning-store records
+become learnings, and which side (AI or human) each one is on.
+
+Every store is a fixture under pytest's tmp_path, filled
+through learning_store.append_record, so the real queue is
+never touched.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import importlib
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+SKILL_SCRIPTS = Path(__file__).resolve().parent.parent
+SHARED_SCRIPTS = SKILL_SCRIPTS.parents[3] / "scripts"
+sys.path.insert(0, str(SHARED_SCRIPTS))
+sys.path.insert(0, str(SKILL_SCRIPTS))
+learning_store = importlib.import_module("learning_store")
+learning_sources = importlib.import_module("learning_sources")
+
+CAPTURED_AT = datetime(2026, 12, 2, 9, 30, tzinfo=timezone.utc)
+PR_URL = "https://github.com/acme/orders/pull/412"
+OTHER_PR_URL = "https://github.com/acme/orders/pull/413"
+
+
+def store_record(folder, **fields):
+    record = {
+        "finding_id": "finding-retry-resend",
+        "written_by": "address-verdicts",
+        "pr": PR_URL,
+        "captured_at": "2026-12-02T09:30:00Z",
+        **fields,
+    }
+    learning_store.append_record(folder, record, now=CAPTURED_AT)
+
+
+def test_should_list_an_ai_source_learning_for_the_pr_when_an_ai_reviewer_important_finding_ends_applied(
+        tmp_path):
+    store_record(
+        tmp_path, outcome="APPLIED", raised_by="quality-gate",
+        severity="Important", severity_source="reviewer",
+        decided_by="developer")
+    store_record(
+        tmp_path, finding_id="finding-other-pr", pr=OTHER_PR_URL,
+        outcome="APPLIED", raised_by="quality-gate",
+        severity="Important", severity_source="reviewer",
+        decided_by="developer")
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["source"], each["severity"],
+             each["outcome"]) for each in learnings] == [
+        ("finding-retry-resend", "AI", "Important", "APPLIED")]
+
+

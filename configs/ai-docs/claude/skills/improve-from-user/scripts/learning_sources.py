@@ -1,0 +1,68 @@
+"""The learnings the learning store holds, each on the AI side
+or the human side.
+
+list_learnings reads the day files through learning_store and
+keeps each record the queue rule turns into a learning. This
+module owns the rule; the store owns the file format.
+"""
+
+from pathlib import Path
+
+import learning_store
+
+SOURCE_AI = "AI"
+SOURCE_HUMAN = "human"
+OUTCOME_APPLIED = "APPLIED"
+
+# An AI-reviewer finding with no developer note teaches only
+# at these severities; a Nit needs a note to teach.
+UNNOTED_SEVERITIES = ("Important", "Recommended")
+
+
+def has_developer_note(record):
+    """True when the record holds a developer note with at
+    least one visible character."""
+    note = record.get("developer_note")
+    return isinstance(note, str) and bool(note.strip())
+
+
+def is_ai_reviewer_finding(record):
+    return record.get("raised_by") in learning_store.REVIEW_SKILLS
+
+
+def learning_source(record):
+    """SOURCE_HUMAN for a record carrying a developer note,
+    SOURCE_AI for an unnoted AI-reviewer finding the queue
+    rule keeps, and None for a record with no learning."""
+    is_queued_ai_finding = (
+        is_ai_reviewer_finding(record)
+        and record.get("severity") in UNNOTED_SEVERITIES
+        and record.get("outcome") == OUTCOME_APPLIED)
+    return SOURCE_AI if is_queued_ai_finding else None
+
+
+def to_learning(record, source):
+    return {
+        "finding_id": record.get("finding_id"),
+        "source": source,
+        "severity": record.get("severity"),
+        "severity_source": record.get("severity_source"),
+        "outcome": record.get("outcome"),
+        "note": record.get("developer_note"),
+        "raised_by": record.get("raised_by"),
+        "pr": record.get("pr"),
+        "captured_at": record.get("captured_at"),
+    }
+
+
+def list_learnings(folder, *, pr=None):
+    """The learnings in the store's day files, oldest day
+    first. With pr, only those of records written for that
+    PR."""
+    learnings = []
+    for day_file in sorted(Path(folder).glob("*.jsonl")):
+        for record in learning_store.read_learning_records(day_file):
+            source = learning_source(record)
+            if source and (pr is None or record.get("pr") == pr):
+                learnings.append(to_learning(record, source))
+    return learnings
