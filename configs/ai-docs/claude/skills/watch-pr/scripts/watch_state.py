@@ -14,12 +14,17 @@ import json
 import os
 import re
 import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 WATCH_KEY_PATTERN = re.compile(r"^[\w.-]+/[\w.-]+#[0-9]+$")
 
 # What a new watch reuses from an earlier watch on the same PR.
 REUSED_KEYS = ("open_fix_prs", "carried_layers", "assigned_reasons")
+
+# A watch polls for 4 hours, and its last poll waits 45 minutes
+# after the last push, so its lock lasts that long.
+LOCK_LIFETIME = timedelta(hours=4, minutes=45)
 
 ALREADY_WATCHED = "already watched"
 NOT_FOUND = "not found"
@@ -97,8 +102,24 @@ def get_lock_path(lock_folder, watch_key):
     return get_state_path(lock_folder, watch_key).with_suffix(".lock")
 
 
+def get_current_time():
+    return datetime.now(timezone.utc)
+
+
+def is_lock_unexpired(owner, now):
+    """Default liveness probe: the lock's window has not ended.
+
+    The watch outlives every python3 call it makes, so a pid
+    would read as gone once the call that took the lock exits.
+    """
+    try:
+        return now < datetime.fromisoformat(owner["expires_at"])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def is_process_running(owner):
-    """Default liveness probe: the owner's pid still runs."""
+    """Liveness probe a caller may pass: the pid still runs."""
     try:
         os.kill(owner["pid"], 0)
     except ProcessLookupError:
@@ -148,7 +169,7 @@ def create_lock_atomically(lock_path, owner):
         Path(temp_name).unlink(missing_ok=True)
 
 
-def claim_lock(lock_folder, watch_key, session_id, is_owner_alive):
+def claim_lock(lock_folder, watch_key, session_id, is_owner_alive, expires_at):
     """Take the lock; False when another live watch holds it.
 
     A lock whose owner is gone is removed and taken over. Two
@@ -156,7 +177,7 @@ def claim_lock(lock_folder, watch_key, session_id, is_owner_alive):
     both succeed, a narrow window this module accepts.
     """
     lock_path = get_lock_path(lock_folder, watch_key)
-    owner = {"session_id": session_id, "pid": os.getpid()}
+    owner = {"session_id": session_id, "expires_at": expires_at.isoformat()}
     for _attempt in range(2):
         try:
             create_lock_atomically(lock_path, owner)
@@ -176,7 +197,7 @@ def start_watch(
     lock_folder,
     session_id,
     pr_keys,
-    is_owner_alive=is_process_running,
+    is_owner_alive=None,
     *,
     find_pr=None,
 ):
@@ -184,12 +205,21 @@ def start_watch(
 
     Return {"watching": [...], "refused": {pr_key: reason}}.
 
+    A lock lasts LOCK_LIFETIME from now; with no is_owner_alive,
+    a lock counts as held until then.
+
     find_pr looks a PR up: None when it does not exist, else the
     keys of every layer of the stack it belongs to ([] when it
     is in no stack). A PR is refused as "not found" when find_pr
     gives None, and as "already watched" when a live watch holds
     it or holds another layer of its stack.
     """
+    now = get_current_time()
+    if is_owner_alive is None:
+
+        def is_owner_alive(owner):
+            return is_lock_unexpired(owner, now)
+
     watching = []
     refused = {}
     for watch_key in pr_keys:
@@ -203,12 +233,21 @@ def start_watch(
             if layer != watch_key
         )
         if has_busy_layer or not claim_lock(
-            lock_folder, watch_key, session_id, is_owner_alive
+            lock_folder, watch_key, session_id, is_owner_alive, now + LOCK_LIFETIME
         ):
             refused[watch_key] = ALREADY_WATCHED
             continue
         watching.append(watch_key)
     return {"watching": watching, "refused": refused}
+
+
+def release_watch(lock_folder, session_id, pr_keys):
+    """Drop this session's locks once its watch ends."""
+    for watch_key in pr_keys:
+        lock_path = get_lock_path(lock_folder, watch_key)
+        owner = read_lock_owner(lock_path) or {}
+        if owner.get("session_id") == session_id:
+            lock_path.unlink(missing_ok=True)
 
 
 def next_carry_layer(state, fix_id):

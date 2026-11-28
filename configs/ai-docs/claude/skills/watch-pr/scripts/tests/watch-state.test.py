@@ -240,3 +240,55 @@ WATCH_STARTED_AT = datetime(2026, 11, 28, 9, 0, tzinfo=timezone.utc)
 def set_clock(monkeypatch, moment):
     monkeypatch.setattr(watch_state, "get_current_time", lambda: moment)
 
+
+def test_should_keep_refusing_a_second_session_after_the_python_call_that_started_the_first_watch_has_exited(tmp_path):
+    subprocess.run(
+        [sys.executable, "-I", "-c", ONE_SHOT_START, str(SCRIPT), str(tmp_path), SESSION_A, PR_1],
+        check=True,
+    )
+
+    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
+
+    assert outcome["watching"] == []
+    assert outcome["refused"] == {PR_1: "already watched"}
+
+
+def test_should_keep_refusing_a_second_session_until_the_4_hour_window_and_45_min_poll_wait_of_the_first_watch_ended(tmp_path, monkeypatch):
+    set_clock(monkeypatch, WATCH_STARTED_AT)
+    watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
+
+    set_clock(monkeypatch, WATCH_STARTED_AT + timedelta(hours=4, minutes=44))
+    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
+
+    assert outcome["refused"] == {PR_1: "already watched"}
+
+
+def test_should_let_a_later_watch_take_a_pr_once_the_window_of_the_watch_holding_it_ended(tmp_path, monkeypatch):
+    set_clock(monkeypatch, WATCH_STARTED_AT)
+    watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
+
+    set_clock(monkeypatch, WATCH_STARTED_AT + timedelta(hours=4, minutes=46))
+    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
+
+    assert outcome["watching"] == [PR_1]
+
+
+def test_should_let_another_session_take_a_pr_the_moment_its_watch_stops(tmp_path, monkeypatch):
+    set_clock(monkeypatch, WATCH_STARTED_AT)
+    watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
+
+    watch_state.release_watch(tmp_path, SESSION_A, [PR_1])
+
+    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
+    assert outcome["watching"] == [PR_1]
+
+
+def test_should_keep_the_lock_of_a_watch_when_another_session_releases_the_same_pr(tmp_path, monkeypatch):
+    set_clock(monkeypatch, WATCH_STARTED_AT)
+    watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
+
+    watch_state.release_watch(tmp_path, SESSION_B, [PR_1])
+
+    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
+    assert outcome["refused"] == {PR_1: "already watched"}
+
