@@ -312,3 +312,26 @@ def test_should_list_a_human_source_learning_for_a_nit_carrying_a_developer_note
     assert [(each["finding_id"], each["source"], each["note"])
             for each in learnings] == [
         ("finding-rename-vendor-field", "human", note)]
+
+
+# address-pr-comments names the raiser of a PR comment that
+# carries pr-review's footer "pr-review", although GitHub shows
+# the developer's own login as its author.
+def test_should_count_a_pr_comment_posted_under_the_developers_login_that_carries_pr_reviews_footer_as_source_ai(
+        tmp_path):
+    store_record(
+        tmp_path, finding_id="comment-footer-under-developer-login",
+        outcome="APPLIED", raised_by="pr-review",
+        written_by="address-pr-comments", decided_by="developer",
+        severity="Recommended", severity_source="reviewer")
+    store_record(
+        tmp_path, finding_id="comment-developer-own-no-footer",
+        outcome="APPLIED", raised_by="developer",
+        written_by="address-pr-comments", decided_by="developer",
+        severity="Recommended", severity_source="assumed")
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["source"], each["raised_by"])
+            for each in learnings] == [
+        ("comment-footer-under-developer-login", "AI", "pr-review")]
