@@ -34,6 +34,8 @@ def learning_source(record):
     """SOURCE_HUMAN for a record carrying a developer note,
     SOURCE_AI for an unnoted AI-reviewer finding the queue
     rule keeps, and None for a record with no learning."""
+    if has_developer_note(record):
+        return SOURCE_HUMAN
     is_queued_ai_finding = (
         is_ai_reviewer_finding(record)
         and record.get("severity") in UNNOTED_SEVERITIES

@@ -71,3 +71,17 @@ def test_should_list_an_ai_source_learning_when_an_ai_reviewer_recommended_findi
         ("finding-duplicated-logic", "AI", "Recommended")]
 
 
+def test_should_list_one_human_source_learning_carrying_the_note_verbatim_when_a_developer_ai_marker_ends_skipped_with_that_note(
+        tmp_path):
+    note = "keep the retry, the vendor drops one call in ten"
+    store_record(
+        tmp_path, finding_id="marker-keep-retry", outcome="SKIPPED",
+        raised_by="developer", decided_by="developer",
+        severity="Recommended", severity_source="assumed",
+        reason=note, developer_note=note)
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["source"], each["outcome"],
+             each["note"]) for each in learnings] == [
+        ("marker-keep-retry", "human", "SKIPPED", note)]
