@@ -270,6 +270,30 @@ class TestPreExistingFinding:
         assert completed.stdout == ""
 
 
+DROPPED_AND_PRE_EXISTING_VERDICT = """## Findings
+
+### 1. 🔴 [Important][Pre-Existing][auto-review] Unescaped shell argument
+
+### 2. 🟢 [Nit][auto-review] Wrong tax base in the invoice total
+
+## Dropped (1)
+
+### 3. 🟢 [Nit][auto-review] Rename the parser helper
+"""
+
+
+class TestFindingsKeptOutOfTheFixStep:
+    def test_should_keep_a_dropped_finding_and_a_pre_existing_finding_out_of_the_list_automatic_fixes_consume(
+        self, tmp_path
+    ):
+        verdict = _write(tmp_path, DROPPED_AND_PRE_EXISTING_VERDICT)
+
+        completed = _run(verdict)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == ["2"]
+
+
 class TestFencedTextInsideAnEntryBody:
     def test_should_not_start_a_finding_at_a_heading_line_inside_a_code_fence(
         self, tmp_path
