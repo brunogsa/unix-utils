@@ -202,11 +202,14 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
     )
 
 
-def is_poll_due(push_times, requested_at):
+def is_poll_due(push_times, requested_at, previous_poll_ended_at=None):
     """A poll runs once the last push, by the caller or the
-    watch, is at least 45 min before the request."""
-    last_push = max(parse_time(push_time) for push_time in push_times)
-    return parse_time(requested_at) - last_push >= POLL_MIN_AGE
+    watch, and the end of the previous poll, if any, are each
+    at least 45 min before the request."""
+    last_event = max(parse_time(push_time) for push_time in push_times)
+    if previous_poll_ended_at is not None:
+        last_event = max(last_event, parse_time(previous_poll_ended_at))
+    return parse_time(requested_at) - last_event >= POLL_MIN_AGE
 
 
 def stop_rule_met(pr_results):

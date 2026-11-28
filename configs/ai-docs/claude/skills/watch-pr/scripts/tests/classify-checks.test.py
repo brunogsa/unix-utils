@@ -317,3 +317,19 @@ def test_should_still_judge_the_pr_by_its_check_runs_on_the_head_commit_where_a_
         assert result["state"] != "green"
         assert result["rerun"] == [build_check_key("unit tests")]
 
+
+def test_should_not_run_a_poll_requested_less_than_45_min_after_the_previous_poll_ended_even_when_the_last_push_is_older():
+    previous_poll_ended = PUSHED_10_MIN_BEFORE
+
+    assert (
+        classify_checks.is_poll_due([PUSHED_2H_BEFORE], POLL_AT, previous_poll_ended)
+        is False
+    )
+
+
+def test_should_run_a_poll_when_both_the_last_push_and_the_previous_poll_end_are_at_least_45_min_before_the_request():
+    assert (
+        classify_checks.is_poll_due([PUSHED_2H_BEFORE], POLL_AT, PUSHED_45_MIN_BEFORE)
+        is True
+    )
+
