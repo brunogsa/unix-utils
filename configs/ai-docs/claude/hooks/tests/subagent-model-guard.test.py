@@ -11,6 +11,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -292,5 +293,151 @@ class TestFailureScenarios:
         _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
 
         result = _run_guard({"subagent_type": "tdd-coder", "model": "haiku"}, tmp_path)
+
+        assert _decision(result) == "deny"
+
+
+# The Codex cases below name OpenAI model ids through the same
+# Claude-tier map the agent renderer uses, so a remap there
+# moves the tests with it.
+def _load_codex_model_map():
+    render_script = SCRIPT.resolve().parents[1] / "scripts" / "render-codex-agents.py"
+    spec = importlib.util.spec_from_file_location("render_codex_agents", render_script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.MODEL_MAP
+
+
+CODEX_MODEL_MAP = _load_codex_model_map()
+CODEX_TURN_ID = "019a7c3e-5b21-7d40-9f8e-2c6b1a4d8e90"
+
+SONNET_ONLY_AGENT = """---
+name: spec-writer
+model: sonnet
+---
+Fixture for a sonnet-pinned agent that declares no override.
+"""
+
+CUSTOM_ADVISOR_CODEX_AGENT = f"""name = "custom-advisor"
+description = "Fixture mirroring the Codex-only advisor agent."
+model = "{CODEX_MODEL_MAP["opus"]}"
+developer_instructions = \"\"\"
+Advise only.
+\"\"\"
+"""
+
+
+def _write_codex_only_agent(home, file_stem, toml_text):
+    agents_dir = home / ".codex" / "agents"
+    agents_dir.mkdir(parents=True, exist_ok=True)
+    (agents_dir / f"{file_stem}.toml").write_text(toml_text, encoding="utf-8")
+
+
+def _run_codex_guard(tool_input, home):
+    # turn_id is the field that marks a payload as Codex's.
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "turn_id": CODEX_TURN_ID,
+        "tool_name": "spawn_agent",
+        "tool_input": tool_input,
+    }
+    return subprocess.run(
+        [sys.executable, str(SCRIPT)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env={**os.environ, "HOME": str(home)},
+    )
+
+
+class TestCodexHappyPath:
+    def test_should_allow_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_openai_model_its_sonnet_tier_maps_to(self, tmp_path):
+        _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
+
+        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["sonnet"]}, tmp_path)
+
+        assert _decision(result) == "allow"
+
+    def test_should_allow_a_codex_spawn_of_a_pinned_agent_given_no_model_so_its_rendered_pin_binds(self, tmp_path):
+        _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
+
+        result = _run_codex_guard({"agent_type": "spec-writer"}, tmp_path)
+
+        assert _decision(result) == "allow"
+
+    def test_should_allow_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_opus_openai_model_when_its_agent_file_declares_an_opus_override(self, tmp_path):
+        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+
+        result = _run_codex_guard({"agent_type": "tdd-coder", "model": CODEX_MODEL_MAP["opus"]}, tmp_path)
+
+        assert _decision(result) == "allow"
+
+    def test_should_allow_a_codex_spawn_of_general_purpose_given_the_openai_model_shared_by_the_denied_fable_and_the_allowed_opus_tiers(self, tmp_path):
+        _write_agent(tmp_path, "general-purpose", GENERAL_PURPOSE_AGENT)
+
+        result = _run_codex_guard({"agent_type": "general-purpose", "model": CODEX_MODEL_MAP["fable"]}, tmp_path)
+
+        assert _decision(result) == "allow"
+
+    def test_should_allow_a_codex_spawn_with_no_agent_type_and_no_model_since_codex_forks_its_default_agent_from_the_session(self, tmp_path):
+        _write_agent(tmp_path, "general-purpose", GENERAL_PURPOSE_AGENT)
+
+        result = _run_codex_guard({"message": "Summarize the failing test log."}, tmp_path)
+
+        assert _decision(result) == "allow"
+
+    def test_should_allow_a_codex_spawn_of_a_codex_only_agent_given_no_model_so_the_model_in_its_codex_agent_file_binds(self, tmp_path):
+        _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
+
+        result = _run_codex_guard({"agent_type": "custom-advisor"}, tmp_path)
+
+        assert _decision(result) == "allow"
+
+
+class TestCodexFailureScenarios:
+    def test_should_deny_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_opus_openai_model_when_no_override_is_declared(self, tmp_path):
+        _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
+
+        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["opus"]}, tmp_path)
+
+        assert _decision(result) == "deny"
+
+    def test_should_deny_a_codex_spawn_of_a_pinned_agent_given_the_haiku_openai_model_which_is_neither_its_pin_nor_an_override(self, tmp_path):
+        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+
+        result = _run_codex_guard({"agent_type": "tdd-coder", "model": CODEX_MODEL_MAP["haiku"]}, tmp_path)
+
+        assert _decision(result) == "deny"
+
+    def test_should_deny_a_codex_spawn_of_a_pinned_agent_given_an_openai_model_no_claude_tier_maps_to(self, tmp_path):
+        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+
+        result = _run_codex_guard({"agent_type": "tdd-coder", "model": "gpt-6.2-luna"}, tmp_path)
+
+        assert _decision(result) == "deny"
+
+    def test_should_deny_a_codex_spawn_of_general_purpose_given_no_model_same_as_any_other_unpinned_agent_type(self, tmp_path):
+        _write_agent(tmp_path, "general-purpose", GENERAL_PURPOSE_AGENT)
+
+        result = _run_codex_guard({"agent_type": "general-purpose"}, tmp_path)
+
+        assert _decision(result) == "deny"
+
+    def test_should_deny_a_codex_spawn_of_an_unpinned_agent_given_an_openai_model_every_tier_mapping_to_it_is_denied(self, tmp_path):
+        _write_agent(tmp_path, "general-purpose", """---
+name: general-purpose
+deniedModels: [fable, opus]
+---
+Fixture denying both tiers that share one OpenAI model.
+""")
+
+        result = _run_codex_guard({"agent_type": "general-purpose", "model": CODEX_MODEL_MAP["opus"]}, tmp_path)
+
+        assert _decision(result) == "deny"
+
+    def test_should_deny_a_codex_spawn_of_a_codex_only_agent_given_a_model_other_than_the_one_its_codex_agent_file_pins(self, tmp_path):
+        _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
+
+        result = _run_codex_guard({"agent_type": "custom-advisor", "model": CODEX_MODEL_MAP["haiku"]}, tmp_path)
 
         assert _decision(result) == "deny"

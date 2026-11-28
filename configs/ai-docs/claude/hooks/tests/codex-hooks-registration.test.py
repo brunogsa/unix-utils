@@ -18,6 +18,7 @@ DASH_GUARD_COMMAND = "python3 ~/.claude/hooks/dash-guard.py || exit 2"
 NOTES_GUARD_COMMAND = "python3 ~/.claude/hooks/subagent-notes-guard.py || exit 2"
 TYPE_CAST_GUARD_COMMAND = "python3 ~/.claude/hooks/type-cast-guard.py || exit 2"
 SECRET_READ_GUARD_COMMAND = "python3 ~/.claude/hooks/secret-read-guard.py || exit 2"
+SUBAGENT_MODEL_GUARD_COMMAND = "python3 ~/.claude/hooks/subagent-model-guard.py || exit 2"
 RENDER_AGENTS_HOOK_COMMAND = "python3 ~/.claude/hooks/render-codex-agents-hook.py"
 EXPLORE_MANDATE_SCRIPT ="claude-explore-mandate-hook.sh"
 
@@ -54,6 +55,12 @@ def test_runs_the_dash_and_subagent_notes_guards_on_a_codex_apply_patch_edit():
 
 def test_runs_the_type_cast_guard_on_a_codex_apply_patch_edit():
     assert TYPE_CAST_GUARD_COMMAND in commands_for_matcher("PreToolUse", "apply_patch")
+
+
+def test_runs_the_subagent_model_guard_on_every_codex_subagent_spawn():
+    # The hook payload names the tool spawn_agent; Agent is only
+    # a matcher alias (codex-rs/core/src/tools/hook_names.rs).
+    assert SUBAGENT_MODEL_GUARD_COMMAND in commands_for_matcher("PreToolUse", "spawn_agent")
 
 
 def test_blocks_the_call_when_a_codex_apply_patch_guard_crashes():

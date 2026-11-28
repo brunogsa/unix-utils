@@ -2,12 +2,13 @@
 """subagent-model-guard - PreToolUse hard-deny gate for Agent
 tool model pins
 
-Usage (Claude Code PreToolUse hook, matcher "Agent"):
+Usage (Claude Code PreToolUse hook, matcher "Agent"; Codex
+PreToolUse hook, matcher "spawn_agent"):
   Reads the tool-call JSON from stdin, decides allow/deny for
   the dispatched subagent, and prints a deny decision to
-  stdout when it fires. Exits 0 in every case (Claude Code's
-  PreToolUse "deny" is expressed via JSON on stdout, not via
-  exit code -- see the printf calls below).
+  stdout when it fires. Exits 0 in every case (both tools
+  read a PreToolUse "deny" from JSON on stdout, not from the
+  exit code).
 
 Policy:
   Every agent-frontmatter file under ~/.claude/agents/*.md is
@@ -72,8 +73,31 @@ Policy:
     loosened threshold, so every other unpinned type still has
     to name its tier.
 
+  ON CODEX (PreToolUse, matcher "spawn_agent"): the same rules
+  hold, read from Codex's spawn_agent payload and answered
+  through hooks/lib/hook_vendor_adapter.py.
+  - `agent_type` stands in for `subagent_type`, and `model`
+    is an OpenAI model id.
+  - An id counts as a Claude family when the agent renderer's
+    MODEL_MAP (scripts/render-codex-agents.py) maps that
+    family to it. The map is many-to-one, fable and opus
+    sharing one id, so an id is allowed when any family it
+    stands for is the pin or a declared override, and denied
+    by `deniedModels:` only when every family it stands for
+    is listed there.
+  - A Codex-only agent (codex/agents/*.toml) has no .md, so
+    the `model` line of its TOML under ~/.codex/agents is its
+    pin.
+  - A spawn with no `agent_type` is allowed: Codex then spawns
+    its built-in default agent, by default forked from the
+    whole parent history, which is the Codex counterpart of
+    the fork exemption below. Codex's own spawn_agent schema
+    tells the model to omit agent_type unless asked, so
+    requiring a model there would deny Codex's normal spawn.
+
   Fail-open on anything unexpected (malformed stdin,
-  unreadable agents dir, unreadable agent file): exit 0 with
+  unreadable agents dir, unreadable agent file, an
+  unloadable renderer or vendor adapter): exit 0 with
   no output, so a hook bug never bricks every subagent
   dispatch. A pinned type with a present-but-unparseable
   tool_input.model is NOT an "unexpected error" -- it is a
@@ -119,18 +143,40 @@ Examples:
   echo '{"tool_name":"Agent","tool_input":'\
   '{"subagent_type":"fork"}}' \
     | subagent-model-guard.py
+
+  # denied on Codex (tdd-coder's sonnet pin maps to
+  # gpt-6.2-sol, and its opus override to gpt-6.2-astra)
+  echo '{"turn_id":"t1","tool_name":"spawn_agent",'\
+  '"tool_input":{"agent_type":"tdd-coder",'\
+  '"model":"gpt-6.1-terra"}}' \
+    | subagent-model-guard.py
 """
 
 import json
 import re
+import dataclasses
+import importlib.util
 import sys
 from pathlib import Path
+from typing import Callable
 
 AGENTS_DIR = Path.home() / ".claude" / "agents"
+CODEX_AGENTS_DIR = Path.home() / ".codex" / "agents"
+HOOKS_DIR = Path(__file__).resolve().parent
+VENDOR_ADAPTER_PATH = HOOKS_DIR / "lib" / "hook_vendor_adapter.py"
+CODEX_AGENT_RENDERER_PATH = HOOKS_DIR.parent / "scripts" / "render-codex-agents.py"
+CLAUDE_AGENT_TOOL = "Agent"
+CODEX_SPAWN_TOOL = "spawn_agent"
 FORK_SUBAGENT_TYPE = "fork"
 MODEL_ALIASES = ("sonnet", "opus", "haiku", "fable")
 DEFAULT_SUBAGENT_TYPE = "general-purpose"
 FRONTMATTER_KEYS = ("name", "model", "effort", "allowedModelOverrides", "deniedModels")
+CODEX_AGENT_NAME_LINE = re.compile(r'^name\s*=\s*"([^"]*)"\s*$', re.MULTILINE)
+CODEX_AGENT_MODEL_LINE = re.compile(r'^model\s*=\s*"([^"]*)"\s*$', re.MULTILINE)
+CLAUDE_TIER_HINT = (
+    "haiku = mechanical transforms, sonnet = compose under conventions, "
+    "opus/fable = judgment"
+)
 
 
 def normalize_model(value):
@@ -215,98 +261,216 @@ def load_agent_pins():
     return pins
 
 
-def deny(reason):
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason,
-        }
-    }))
+def load_codex_only_pins():
+    """Map every Codex agent TOML's name and filename stem to
+    its `model` line, an OpenAI model id.
+
+    Only a Codex-only agent (codex/agents/*.toml, e.g.
+    custom-advisor) needs this: it has no agents/*.md, so the
+    TOML Codex runs is the only place its pin is written. A
+    line regex is enough for the flat keys the renderer and
+    the hand-written TOMLs carry.
+    """
+    pins = {}
+    for toml_file in CODEX_AGENTS_DIR.glob("*.toml"):
+        text = toml_file.read_text()
+        model_match = CODEX_AGENT_MODEL_LINE.search(text)
+        if not model_match:
+            continue
+        name_match = CODEX_AGENT_NAME_LINE.search(text)
+        for key in (name_match and name_match.group(1), toml_file.stem):
+            if key:
+                pins[key] = model_match.group(1)
+    return pins
+
+
+def load_module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {name} from {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def claude_model_families(model):
+    return {normalize_model(model)}
+
+
+def codex_model_family_reader(model_map):
+    """Build the lookup from an OpenAI model id to the Claude
+    families the agent renderer maps onto it.
+
+    The map is many-to-one (fable and opus share one id), so
+    an id yields a set. An id no family maps to yields itself,
+    so it still compares equal to the same unmapped id and
+    fails to match any family.
+    """
+    def families_of(model):
+        model_id = model.strip().lower()
+        families = {family for family, mapped in model_map.items() if mapped == model_id}
+        return families or {model_id}
+
+    return families_of
+
+
+@dataclasses.dataclass(frozen=True)
+class Dispatch:
+    """One subagent dispatch, with its pin read for the
+    calling tool's model names."""
+
+    agent_type: str
+    requested_model: str | None
+    pinned_model: str | None
+    pinned_effort: str
+    pinned_families: frozenset
+    allowed_overrides: tuple
+    denied_models: tuple
+    families_of: Callable[[str], set]
+    tier_hint: str
+
+
+def build_dispatch(agent_type, requested_model, pin, families_of, tier_hint):
+    pin = pin or {}
+    pinned_model = pin.get("model") or None
+    return Dispatch(
+        agent_type=agent_type,
+        requested_model=requested_model,
+        pinned_model=pinned_model,
+        pinned_effort=pin.get("effort", "inherited"),
+        pinned_families=frozenset({normalize_model(pinned_model)} if pinned_model else ()),
+        allowed_overrides=parse_model_list(pin.get("allowedModelOverrides")),
+        denied_models=parse_model_list(pin.get("deniedModels")),
+        families_of=families_of,
+        tier_hint=tier_hint,
+    )
+
+
+def read_claude_dispatch(tool_input):
+    subagent_type = tool_input.get("subagent_type") or DEFAULT_SUBAGENT_TYPE
+    if subagent_type == FORK_SUBAGENT_TYPE:
+        # A fork inherits the main session's model, so there
+        # is no tier here to get wrong, and no agent file to
+        # read one from. Checked before the pins load, since
+        # "fork" never resolves.
+        return None
+    return build_dispatch(
+        subagent_type,
+        tool_input.get("model") or None,
+        load_agent_pins().get(subagent_type),
+        claude_model_families,
+        CLAUDE_TIER_HINT,
+    )
+
+
+def read_codex_dispatch(tool_input):
+    agent_type = (tool_input.get("agent_type") or "").strip()
+    if not agent_type:
+        # Codex then spawns its built-in default agent, by
+        # default forked from the whole parent history: the
+        # Codex counterpart of a Claude fork, with no agent
+        # file to pin.
+        return None
+    model_map = load_module("render_codex_agents", CODEX_AGENT_RENDERER_PATH).MODEL_MAP
+    families_of = codex_model_family_reader(model_map)
+    dispatch = build_dispatch(
+        agent_type,
+        tool_input.get("model") or None,
+        load_agent_pins().get(agent_type),
+        families_of,
+        f"{model_map['haiku']} = mechanical transforms, "
+        f"{model_map['sonnet']} = compose under conventions, "
+        f"{model_map['opus']} = judgment",
+    )
+    codex_only_model = None if dispatch.pinned_model else load_codex_only_pins().get(agent_type)
+    if codex_only_model:
+        dispatch = dataclasses.replace(
+            dispatch,
+            pinned_model=codex_only_model,
+            pinned_families=frozenset(families_of(codex_only_model)),
+        )
+    return dispatch
+
+
+def find_pin_denial(dispatch):
+    if dispatch.requested_model is None:
+        return None  # allow: omitted model takes the pin
+    requested_families = dispatch.families_of(dispatch.requested_model)
+    legal_families = dispatch.pinned_families | set(dispatch.allowed_overrides)
+    if requested_families & legal_families:
+        # allow: the model matches the pin, or a tier the
+        # agent file declares as a legal override
+        return None
+    allowed_overrides = dispatch.allowed_overrides
+    override_note = (
+        f"It declares allowedModelOverrides={','.join(allowed_overrides)}, "
+        f"and the model you named is not among them. "
+        if allowed_overrides
+        else ""
+    )
+    return (
+        f"subagent '{dispatch.agent_type}' is pinned to model={dispatch.pinned_model} "
+        f"(effort={dispatch.pinned_effort}, which this guard does not gate - "
+        f"override effort freely). {override_note}That frontmatter is the "
+        f"only place a model tier is decided, so it outranks any skill or "
+        f"reference telling you to override the pin. Either omit the model "
+        f"param and take the pin, or dispatch a different agent type when "
+        f"you need another tier. If a doc told you to override, that is a "
+        f"real conflict, not your misreading - surface it so the pin or "
+        f"the doc gets changed, and do not retry this dispatch."
+    )
+
+
+def find_unpinned_denial(dispatch):
+    if dispatch.requested_model is None:
+        return (
+            f"agent type '{dispatch.agent_type}' has no frontmatter model pin - "
+            f"name a model explicitly ({dispatch.tier_hint}); "
+            f"an omitted model silently inherits the session's expensive tier."
+        )
+    requested_families = dispatch.families_of(dispatch.requested_model)
+    if not requested_families <= set(dispatch.denied_models):
+        # allow: some tier the model can stand for is not
+        # denied - the invoker decides
+        return None
+    return (
+        f"agent type '{dispatch.agent_type}' declares deniedModels="
+        f"{','.join(dispatch.denied_models)}, and the model you named is one of "
+        f"them. That frontmatter is the only place this is decided, so "
+        f"it outranks any skill or reference telling you to use that "
+        f"tier here. Dispatch a different, pinned agent type that "
+        f"legitimately needs that tier instead of forcing it through "
+        f"this one. If a doc told you to do this, that is a real "
+        f"conflict, not your misreading - surface it so the doc or the "
+        f"ban gets changed, and do not retry this dispatch."
+    )
+
+
+DISPATCH_READERS = {
+    CLAUDE_AGENT_TOOL: read_claude_dispatch,
+    CODEX_SPAWN_TOOL: read_codex_dispatch,
+}
 
 
 def main():
     try:
         payload = json.load(sys.stdin)
-        if payload.get("tool_name") != "Agent":
+        read_dispatch = DISPATCH_READERS.get(payload.get("tool_name"))
+        if read_dispatch is None:
             return  # not our matcher's concern; allow silently
-
-        tool_input = payload.get("tool_input") or {}
-        subagent_type = tool_input.get("subagent_type") or DEFAULT_SUBAGENT_TYPE
-
-        if subagent_type == FORK_SUBAGENT_TYPE:
-            # A fork inherits the main session's model, so
-            # there is no tier here to get wrong, and no
-            # agent file to read one from. Checked before
-            # the pins load, since "fork" never resolves.
+        adapter = load_module("hook_vendor_adapter", VENDOR_ADAPTER_PATH)
+        call = adapter.hook_call_of(payload)
+        dispatch = read_dispatch(payload.get("tool_input") or {})
+        if dispatch is None:
             return
-
-        requested_model = tool_input.get("model") or None
-        pins = load_agent_pins()
-        pin = pins.get(subagent_type)
-        pinned_model = pin.get("model") if pin else None
+        find_denial = find_pin_denial if dispatch.pinned_families else find_unpinned_denial
+        reason = find_denial(dispatch)
     except Exception:
-        # fail open: malformed stdin or unreadable agents dir
+        # fail open: malformed stdin, unreadable agents dir,
+        # or a missing renderer or adapter
         return
-
-    if pin and pinned_model:
-        pinned_effort = pin.get("effort", "inherited")
-        allowed_overrides = parse_model_list(pin.get("allowedModelOverrides"))
-        if requested_model is None:
-            return  # allow: omitted model takes the pin
-        if normalize_model(requested_model) == normalize_model(pinned_model):
-            return  # allow: explicit model matches the pin
-        if normalize_model(requested_model) in allowed_overrides:
-            # allow: the agent file declares this tier
-            # as a legal override
-            return
-        override_note = (
-            f"It declares allowedModelOverrides={','.join(allowed_overrides)}, "
-            f"and the model you named is not among them. "
-            if allowed_overrides
-            else ""
-        )
-        deny(
-            f"subagent '{subagent_type}' is pinned to model={pinned_model} "
-            f"(effort={pinned_effort}, which this guard does not gate - "
-            f"override effort freely). {override_note}That frontmatter is the "
-            f"only place a model tier is decided, so it outranks any skill or "
-            f"reference telling you to override the pin. Either omit the model "
-            f"param and take the pin, or dispatch a different agent type when "
-            f"you need another tier. If a doc told you to override, that is a "
-            f"real conflict, not your misreading - surface it so the pin or "
-            f"the doc gets changed, and do not retry this dispatch."
-        )
-        return
-
-    # Unpinned: no agent file matched subagent_type, or its file
-    # has no model:
-    if requested_model is None:
-        deny(
-            f"agent type '{subagent_type}' has no frontmatter model pin - "
-            f"name a model explicitly (haiku = mechanical transforms, "
-            f"sonnet = compose under conventions, opus/fable = judgment); "
-            f"an omitted model silently inherits the session's expensive tier."
-        )
-        return
-
-    denied_models = parse_model_list(pin.get("deniedModels")) if pin else ()
-    if normalize_model(requested_model) in denied_models:
-        deny(
-            f"agent type '{subagent_type}' declares deniedModels="
-            f"{','.join(denied_models)}, and the model you named is one of "
-            f"them. That frontmatter is the only place this is decided, so "
-            f"it outranks any skill or reference telling you to use that "
-            f"tier here. Dispatch a different, pinned agent type that "
-            f"legitimately needs that tier instead of forcing it through "
-            f"this one. If a doc told you to do this, that is a real "
-            f"conflict, not your misreading - surface it so the doc or the "
-            f"ban gets changed, and do not retry this dispatch."
-        )
-        return
-
-    # else: allow: unpinned type with an explicit, non-denied
-    # model - the invoker decides
+    if reason:
+        print(json.dumps(call.answer(adapter.DECISION_DENY, reason)))
 
 
 if __name__ == "__main__":
