@@ -138,7 +138,7 @@ class UnavailableVerdictTest(capture_tests.VerdictCaptureFixture, unittest.TestC
         pr = capture_tests.pr_url(7)
         gone, _ = self.write_transcript_in("gone")
         old, old_verdict = self.write_transcript_in("old")
-        old_verdict.write_text("### 1. [Nit] `src/a.ts:1-1`\n\nBody.\n")
+        old_verdict.write_text("### 1. 🟢 [Nit] `src/a.ts:1-1`\n\nBody.\n")
         readable, readable_verdict = self.write_transcript_in("readable")
         readable_verdict.write_text(capture_tests.verdict_text(
             ["Important"],
