@@ -309,3 +309,33 @@ def test_should_record_it_as_unclassified_never_as_no_defect_if_the_behavior_cha
 
     assert counted == {}
     assert unclassified == {IMPLEMENT_RUN: 1}
+
+
+def test_should_list_it_unclassified_final_and_never_counted_if_a_pre_merge_catch_has_no_fix_in_the_pr_no_proposed_change_and_no_cited_lines(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    retry = numbered("retry", 1, 80)
+    commit_file(repo, "src/retry-policy.ts", retry, "retry policy",
+                IMPLEMENT_RUN)
+    merged_at = datetime(2026, 11, 3, 18, 2, 11, tzinfo=timezone.utc)
+    fragile = injected_defects.Catch(
+        fix=None, behavior_changing=None,
+        caught_at="2026-11-03T17:30:00Z")
+    steered = injected_defects.Catch(
+        fix=None, behavior_changing=True,
+        caught_at="2026-11-03T17:31:00Z")
+    cited = injected_defects.Catch(
+        fix=None, behavior_changing=None, cited_lines=(57, 57),
+        caught_at="2026-11-03T17:32:00Z")
+    after_merge = injected_defects.Catch(
+        fix=None, behavior_changing=None,
+        caught_at="2026-11-03T18:05:00Z")
+    catches = [fragile, steered, cited, after_merge]
+
+    listed = injected_defects.unclassified_catches(
+        catches, merged_at=merged_at)
+    counted = injected_defects.settle_catches(
+        repo, catches, merged_at=merged_at)
+
+    assert listed == [fragile]
+    assert counted == {}

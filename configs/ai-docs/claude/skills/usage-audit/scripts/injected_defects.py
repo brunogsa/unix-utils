@@ -11,8 +11,10 @@ from datetime import datetime, timezone
 defect_blame = importlib.import_module("defect_blame")
 review_runs = importlib.import_module("review_runs")
 
-Catch = namedtuple("Catch", "fix behavior_changing failure caught_at",
-                   defaults=(None, None))
+Catch = namedtuple(
+    "Catch",
+    "fix behavior_changing failure caught_at proposed_change cited_lines",
+    defaults=(None, None, None, None))
 CiFailure = namedtuple("CiFailure",
                        "words pr_url failing_sha check_run_ids")
 
@@ -103,6 +105,20 @@ def unclassified_runs(repo_root, catches, merged_at=None):
         if catch.behavior_changing is None]
     return settle_catches(
         repo_root, as_if_behavior_changing, merged_at=merged_at)
+
+
+def unclassified_catches(catches, merged_at=None):
+    """The pre-merge catches with no fix, no proposed change and
+    no cited lines, so nothing says which run to blame.
+
+    The listing is final: the catch settles no count, and a
+    follow-up fix after the merge is a post-merge catch, which
+    settles nothing either."""
+    return [
+        catch for catch in catches
+        if catch.fix is None and catch.behavior_changing is None
+        and not catch.proposed_change and not catch.cited_lines
+        and is_caught_before_merge(catch.caught_at, merged_at)]
 
 
 def settle_skipped_finding(repo_root, finding, revision="HEAD",
