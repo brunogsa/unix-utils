@@ -16,12 +16,17 @@ from collections import Counter, namedtuple
 
 RUN_TRAILER_KEY = "Claude-Run"
 NO_SKILL_RUN = "no skill run"
+UNATTRIBUTED = "unattributed"
 
 RunKey = namedtuple("RunKey", "skill run_id")
 FixedHunk = namedtuple("FixedHunk", "old_path old_start old_count")
 
 BLAME_SHA_LINE = re.compile(r"^([0-9a-f]{40}) \d+ \d+", re.M)
 HUNK_HEADER = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+")
+FUNCTION_START = re.compile(
+    r"^\s*(?:(?:export|async|public|private|static)\s+)*"
+    r"(?:def|function|func|fn)\b")
+BLOCK_CLOSER = re.compile(r"[})\]]")
 
 
 def run_git(repo_root, *args):
@@ -70,7 +75,55 @@ def read_writers(repo_root, revision, path, first, last):
             for sha in BLAME_SHA_LINE.findall(blame)}
 
 
+def indent_of(line):
+    return len(line) - len(line.lstrip())
+
+
+def end_of_function(lines, start):
+    """The last line of the function starting at `start`: its
+    body, plus a closing bracket line at its own indent."""
+    base_indent = indent_of(lines[start - 1])
+    end = start
+    for number in range(start + 1, len(lines) + 1):
+        line = lines[number - 1]
+        if not line.strip():
+            continue
+        if indent_of(line) > base_indent:
+            end = number
+            continue
+        if BLOCK_CLOSER.match(line.lstrip()):
+            end = number
+        break
+    return end
+
+
+def find_enclosing_function(lines, after):
+    """The (first, last) lines of the nearest function holding
+    the gap between line `after` and the next, or None."""
+    for start in range(after, 0, -1):
+        if FUNCTION_START.match(lines[start - 1]):
+            end = end_of_function(lines, start)
+            if end > after:
+                return start, end
+    return None
+
+
+def charge_added_lines(repo_root, parent, hunk):
+    """A fix that only adds lines charges the runs that wrote
+    the enclosing function, else the run that wrote the line
+    above."""
+    old_file = run_git(repo_root, "show", f"{parent}:{hunk.old_path}")
+    function = find_enclosing_function(old_file.splitlines(),
+                                       hunk.old_start)
+    first, last = function or (max(hunk.old_start, 1),) * 2
+    return read_writers(repo_root, parent, hunk.old_path, first, last)
+
+
 def charge_hunk(repo_root, parent, hunk):
+    if hunk.old_path is None:
+        return {UNATTRIBUTED}
+    if hunk.old_count == 0:
+        return charge_added_lines(repo_root, parent, hunk)
     return read_writers(repo_root, parent, hunk.old_path, hunk.old_start,
                         hunk.old_start + hunk.old_count - 1)
 

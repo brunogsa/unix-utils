@@ -80,3 +80,67 @@ def test_should_count_one_injected_defect_against_that_implement_run_when_a_qual
     charges = defect_blame.charge_fix(repo, fix)
 
     assert charges == {IMPLEMENT_RUN: 1}
+
+
+def function_lines(first_line, last_line):
+    """A TypeScript function spanning `first_line` to
+    `last_line`, the closing brace, in its file."""
+    body = numbered("  discount", first_line + 1, last_line - 1)
+    return ["export function applyDiscount(price) {", *body, "}"]
+
+
+def add_line_after(lines, number, text):
+    return lines[:number] + [text] + lines[number:]
+
+
+def test_should_charge_in_order_the_run_that_wrote_the_enclosing_function_then_the_run_that_wrote_the_adjacent_hunk_and_record_a_fix_in_a_new_file_unattributed_if_a_fix_only_adds_lines(
+        tmp_path):
+    """Four cases: a function one run wrote, top-level
+    constants, a function two runs wrote, a new-file fix."""
+    one_run = make_repo(tmp_path / "one-run")
+    pricing = numbered("seed", 1, 39) + function_lines(40, 61)
+    commit_file(one_run, "src/pricing.ts", pricing, "pricing",
+                IMPLEMENT_RUN)
+    null_check = commit_file(
+        one_run, "src/pricing.ts",
+        add_line_after(pricing, 41, "  if (price == null) return 0;"),
+        "guard null price", QUALITY_GATE_RUN)
+
+    top_level = make_repo(tmp_path / "top-level")
+    constants = ["export const MIN = 1;", "export const MAX = 9;",
+                 "export const STEP = 2;"]
+    commit_file(top_level, "src/pricing.ts",
+                numbered("seed", 1, 2) + constants,
+                "constants", ADDRESS_RUN_B)
+    missing_constant = commit_file(
+        top_level, "src/pricing.ts",
+        numbered("seed", 1, 2) + constants + ["export const CAP = 5;"],
+        "add the missing constant")
+
+    two_runs = make_repo(tmp_path / "two-runs")
+    commit_file(two_runs, "src/pricing.ts",
+                numbered("seed", 1, 39) + function_lines(40, 61),
+                "pricing", IMPLEMENT_RUN)
+    rewritten = numbered("seed", 1, 39) + function_lines(40, 61)
+    rewritten[50:60] = numbered("  rewritten", 51, 60)
+    commit_file(two_runs, "src/pricing.ts", rewritten,
+                "rewrite the tail", ADDRESS_RUN_C)
+    two_run_fix = commit_file(
+        two_runs, "src/pricing.ts",
+        add_line_after(rewritten, 41, "  if (price == null) return 0;"),
+        "guard null price", QUALITY_GATE_RUN)
+
+    new_file = make_repo(tmp_path / "new-file")
+    commit_file(new_file, "src/pricing.ts", pricing, "pricing",
+                IMPLEMENT_RUN)
+    guard_file = commit_file(new_file, "src/pricing-guard.ts",
+                             ["export const GUARD = true;"], "guard file")
+
+    assert defect_blame.charge_fix(one_run, null_check) == {
+        IMPLEMENT_RUN: 1}
+    assert defect_blame.charge_fix(top_level, missing_constant) == {
+        ADDRESS_RUN_B: 1}
+    assert defect_blame.charge_fix(two_runs, two_run_fix) == {
+        IMPLEMENT_RUN: 1, ADDRESS_RUN_C: 1}
+    assert defect_blame.charge_fix(new_file, guard_file) == {
+        defect_blame.UNATTRIBUTED: 1}
