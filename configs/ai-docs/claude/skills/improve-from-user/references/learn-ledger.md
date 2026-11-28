@@ -1,6 +1,6 @@
 # Learn ledger - skip items a prior run decided
 
-Load this at the end of step 1 and again at step 7. It stops any mode from re-mining a source item an earlier run already decided.
+Load this at the end of step 1 and again at step 7. It stops the session sweep and the batch run from re-mining a source item an earlier run already decided.
 
 `scripts/learn-ledger.py` keeps the memory. Its two commands both read a JSON array on stdin, each element `{"origin", "verbatim", ...}`:
 
@@ -55,7 +55,7 @@ A non-zero exit fails loud. Report the failure, then continue with the unfiltere
 
 ## Batch run
 
-A batch run (`/improve-from-user last <n> weeks`) turns the learnings queued in the learning store into one proposal per finding class. Run these steps in order.
+A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` for one PR, which maps to `read_window(..., pr=...)`) turns the learnings queued in the learning store into one proposal per finding class. Run these steps in order.
 
 1. Capture first: run `capture-review-measures.py` (in `skills/usage-audit/scripts/`), so the run lists learnings only after it captured the latest ones.
 
@@ -72,6 +72,7 @@ A batch run (`/improve-from-user last <n> weeks`) turns the learnings queued in 
    - The rule is such as a CLAUDE.md convention or a lint rule, approved by the developer as one cluster.
    - Count a class's recurrence from the queued learnings plus the learnings earlier runs closed as one-offs in that class.
      - A one-off whose record the store already deleted adds nothing, since its history went with it.
+     - To read the one-offs earlier runs closed, call `learning_sources.list_learnings(folder)` in `scripts/learning_sources.py`; it returns each learning with its `outcome` field, whereas `read_window` drops the learnings that already carry an outcome.
 
    - List the clusters holding a human-source learning first, then the AI-only clusters.
    - A cluster holding only CI learnings ranks in the AI-only group.
@@ -96,7 +97,7 @@ A batch run (`/improve-from-user last <n> weeks`) turns the learnings queued in 
 6. Land each accepted proposal as its own commit.
    - A change that belongs in a work repo becomes a `[Side]` with its own PR in that repo.
    - A change that belongs in the global harness becomes a `[Harness]` fixed within the run.
-   - Record each landing date beside the stage dates: the commit's UTC date for a harness change, and the merge date for a `[Side]` PR.
+   - Record each landing date beside S2's stage dates: the commit's UTC date for a harness change, and the merge date for a `[Side]` PR.
      - A change landed at 22:30 on 2026-12-03 in a UTC-3 zone is dated 2026-12-04.
      - A landed change with no recorded landing date makes the run report completeness failed.
 
@@ -145,9 +146,26 @@ These rules cover a run that stops, a cluster the developer defers, a landing th
     - Merged: record the merge date as the landing date, and the learnings read "change landed".
     - Closed unmerged: list the learnings as queued again.
     - State unread (timeout, 5xx, 429, 403, network drop): keep them pending and report the failure.
+    - Report the pending-PR learnings captured outside the window among the leftovers, from `read_window`'s `outside_window` list.
+    - When the store already deleted their source records, still list them as queued again, carried by their PR, and count none as expired unprocessed.
 
   - An open PR with red CI still reads "pending: <PR url>".
-  - Report queued learnings of other PRs as leftovers and leave them queued.
+
+- Report queued learnings of other PRs as leftovers and leave them queued.
 
 - Before opening a `[Side]` PR, look for an open PR on the same branch and reuse it; a failed GitHub call opens no second PR.
   - A 403 on the create call writes no "no change, because <reason no PR is possible>" outcome, since only the developer says no PR is possible.
+
+- A learning recorded under repo + branch with no PR attaches to the first PR opened from that branch after its capture time.
+  - It never attaches to an earlier PR from the same branch.
+  - A GitHub error while finding that PR keeps the record and fails completeness, naming the cause.
+  - No script does this attach yet: a reader does it by hand.
+
+- Two overlapping batch runs must not decide the same learning, and no change may land twice.
+  - The first run holds the learnings of a cluster awaiting approval.
+
+  - The second run writes no outcome for them and reports them as "held by another run".
+  - Completeness counts held learnings as reported.
+  - The hold ends when its run crashes, so a later run can decide those learnings.
+
+  - No script provides the hold yet: a reader checks by hand that no other run holds a learning before deciding it.

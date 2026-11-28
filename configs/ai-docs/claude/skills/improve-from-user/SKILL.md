@@ -24,6 +24,7 @@ The `feedback-source` arg is freeform; parse it semantically. Recognised forms:
 | Form | Mode |
 |---|---|
 | omitted, `this session`, `current session` (± `--since <days>`) | **Session-sweep mode** - verbatim user turns from on-disk transcripts across the last `<days>` (default 7); survives compaction |
+| `last <n> weeks`, `<PR>` | **Batch run** - see the Batch run section |
 
 Examples:
 - `/improve-from-user`
@@ -31,7 +32,7 @@ Examples:
 
 ## Batch run
 
-`/improve-from-user last <n> weeks` clusters the window's learnings by finding class and proposes one rule per cluster, each accepted rule landing as its own commit.
+`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` for one PR, clusters the window's learnings by finding class and proposes one rule per cluster, each accepted rule landing as its own commit.
 
 Load [`references/learn-ledger.md`](references/learn-ledger.md) "Batch run" and follow its steps in order; it owns the capture, the listing, the clustering, the proposals and the landings.
 
@@ -66,9 +67,9 @@ Run session-sweep mode (empty arg / `this session`): [`references/session-sweep-
 
 Then drop items an earlier run already decided, per [`references/learn-ledger.md`](references/learn-ledger.md).
 
-**All modes emit items in the same unified format below** so steps 2-7 treat them uniformly, whether step 1 ran inline or fanned out to subagents.
+**Session-sweep items use the unified format below** so steps 2-7 treat them uniformly, whether step 1 ran inline or fanned out to subagents.
 
-### Unified item format (all modes emit this)
+### Unified item format
 
 Format each item as a top-level bullet with five sub-bullets - keep the structure consistent so steps 2-7 can parse it.
 
@@ -76,7 +77,7 @@ This also lets an escalated read-stage subagent's returned items merge cleanly w
 
 ```
 - **Feedback N: [short title]**
-  - **Source**: <session turn marker | PR comment URL | path:line>
+  - **Source**: <session turn marker>
   - **Verbatim**: "<exact words, preserving formatting>"
   - **Context**: <prior turn | diff_hunk | ±3 lines around marker>
   - **Outcome**: <what changed | still open | best-effort note>
@@ -172,7 +173,7 @@ Why a reminder instead of an automatic run:
 ## User Feedback Learnings Identified
 
 1. [Learning description]
-   - Context: [Session moment | PR comment | AI marker line]
+   - Context: [Session moment]
    - Generalized principle: [Language-agnostic version]
    - Target: [global | repo] [CLAUDE.md > SECTION or skills/skill-name/SKILL.md]
    - Status: [New / Already covered / Needs clarification]
