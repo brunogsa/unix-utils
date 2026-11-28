@@ -267,3 +267,24 @@ def test_should_list_no_learning_when_a_flaky_ci_failure_has_no_injected_defect_
         severity_source="reviewer", reason="user skipped it")
 
     assert learning_sources.list_learnings(tmp_path, pr=PR_URL) == []
+
+
+def test_should_list_an_ai_source_learning_never_a_human_one_when_an_ai_review_bot_in_ci_posts_a_recommended_finding_under_a_bot_login_and_it_ends_applied(
+        tmp_path):
+    store_record(
+        tmp_path, finding_id="comment-bot-unused-import",
+        outcome="APPLIED", raised_by="review-bot[bot]",
+        written_by="address-pr-comments", decided_by="developer",
+        severity="Recommended", severity_source="reviewer")
+    store_record(
+        tmp_path, finding_id="comment-bot-run-under-a-person",
+        outcome="APPLIED", raised_by="maria-souza",
+        written_by="address-pr-comments", decided_by="developer",
+        severity="Recommended", severity_source="reviewer")
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["source"], each["severity"])
+            for each in learnings] == [
+        ("comment-bot-unused-import", "AI", "Recommended"),
+        ("comment-bot-run-under-a-person", "human", "Recommended")]

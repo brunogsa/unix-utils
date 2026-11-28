@@ -17,6 +17,7 @@ OUTCOME_APPLIED = "APPLIED"
 OUTCOME_INVALID = "INVALID"
 OUTCOME_SKIPPED = "SKIPPED"
 DEVELOPER = "developer"
+BOT_LOGIN_SUFFIX = "[bot]"
 TARGET_JUDGE = "judge"
 TARGET_PRIMARY_REVIEWER = "primary reviewer"
 
@@ -41,7 +42,16 @@ def has_developer_note(record):
 
 
 def is_ai_reviewer_finding(record):
-    return record.get("raised_by") in learning_store.REVIEW_SKILLS
+    raised_by = record.get("raised_by")
+    return (raised_by in learning_store.REVIEW_SKILLS
+            or is_bot_login(raised_by))
+
+
+def is_bot_login(login):
+    """True for a GitHub App login, which GitHub ends with
+    '[bot]'. An AI review bot posting under a person's own
+    account has an ordinary login and reads as that person."""
+    return isinstance(login, str) and login.endswith(BOT_LOGIN_SUFFIX)
 
 
 def is_teammate_comment(record):
