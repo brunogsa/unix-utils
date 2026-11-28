@@ -15,7 +15,8 @@ from datetime import datetime, timedelta
 # once it has been pushed at least this long before the poll.
 NO_CHECKS_MIN_AGE = timedelta(minutes=45)
 
-# A poll starts only this long after the last push.
+# A poll starts only this long after both the last push and
+# the end of the previous poll.
 POLL_MIN_AGE = timedelta(minutes=45)
 
 PASSING_CONCLUSIONS = {"success", "neutral", "skipped"}
