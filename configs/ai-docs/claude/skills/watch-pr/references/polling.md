@@ -59,6 +59,10 @@ Read this before the first poll, and again after a turn end or a compaction.
 ## Judging a poll's checks
 
 - Judge each PR with `classify_pr` in `scripts/classify-checks.py`, from the head commit's check runs.
+  - Pass the PR's `rerun_keys`, `known_cause_keys` and `earlier_heads_had_checks` as `history`.
+  - Re-run each key in the result's `rerun` and add it to `rerun_keys`; route `fix: true` per `references/fix-routing.md`.
+  - Save the state with `write_state` before ending the turn.
+  - A key is `(app id, workflow path, check name)` with no head SHA, and the code never clears either list, so both persist across heads unless the caller clears them.
 
 - GitHub's REST check-run items carry neither `workflow_path` nor `pushed_at`, and `classify_pr` raises `KeyError` without them, so add both before calling it.
   - `workflow_path` on each check run: the `path` of the workflow run (`GET /repos/{owner}/{repo}/actions/runs?head_sha=<sha>`) whose `check_suite_id` equals the check run's `check_suite.id`.

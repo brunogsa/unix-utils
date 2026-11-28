@@ -35,7 +35,6 @@ def build_mid_watch_state():
         "window_start": WINDOW_START,
         "rounds_spent": 2,
         "reviewed_shas": ["9f3c2a71b0d4"],
-        "reruns_spent": 1,
         "open_fix_prs": [{"number": 207, "base": "main"}],
         "carried_layers": {"207": [2]},
         "assigned_reasons": {
@@ -94,7 +93,6 @@ def test_should_start_a_new_watch_on_the_same_prs_with_fresh_caps_while_it_reuse
 
     assert fresh["window_start"] == NEW_WINDOW_START
     assert fresh["rounds_spent"] == 0
-    assert fresh["reruns_spent"] == 0
     assert fresh["reviewed_shas"] == []
     assert fresh["open_fix_prs"] == [{"number": 207, "base": "main"}]
     assert watch_state.next_carry_layer(fresh, "207") == 3

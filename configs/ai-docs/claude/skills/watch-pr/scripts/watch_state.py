@@ -86,7 +86,6 @@ def start_new_watch(earlier_state, window_start):
     fresh = {
         "window_start": window_start,
         "rounds_spent": 0,
-        "reruns_spent": 0,
         "reviewed_shas": [],
         "open_fix_prs": [],
         "carried_layers": {},
