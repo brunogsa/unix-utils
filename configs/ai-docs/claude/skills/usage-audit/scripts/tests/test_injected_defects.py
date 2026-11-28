@@ -190,6 +190,21 @@ def test_should_count_one_injected_defect_per_charged_run_if_several_catches_are
     assert charges == {IMPLEMENT_RUN: 1}
 
 
+def test_should_still_count_one_injected_defect_for_a_valid_finding_skipped_for_ambiguity_whose_proposed_change_passes_the_behavior_change_test(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    discounts = numbered("discount", 1, 110)
+    commit_file(repo, "src/discount-rules.ts", discounts,
+                "discount rules", IMPLEMENT_RUN)
+    finding = injected_defects.SkippedFinding(
+        path="src/discount-rules.ts", first_line=75, last_line=78,
+        behavior_changing=True)
+
+    charges = injected_defects.settle_skipped_finding(repo, finding)
+
+    assert charges == {IMPLEMENT_RUN: 1}
+
+
 def test_should_count_no_injected_defect_if_a_fix_changes_no_behavior(
         tmp_path):
     repo = make_repo(tmp_path / "repo")
