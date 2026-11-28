@@ -13,9 +13,14 @@
 import json
 import os
 import re
+import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+
+from quality_metrics.atomic_write import write_text_atomically
 
 WATCH_KEY_PATTERN = re.compile(r"^[\w.-]+/[\w.-]+#[0-9]+$")
 
@@ -48,14 +53,9 @@ def write_state(folder, watch_key, state):
     # one after a crash, never half of one.
     state_path = get_state_path(folder, watch_key)
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    handle, temp_name = tempfile.mkstemp(dir=state_path.parent)
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as temp_file:
-            json.dump(state, temp_file, sort_keys=True)
-        os.replace(temp_name, state_path)
-    except BaseException:
-        Path(temp_name).unlink(missing_ok=True)
-        raise
+    write_text_atomically(
+        state_path, json.dumps(state, sort_keys=True), "watch-state-"
+    )
 
 
 def read_state(folder, watch_key):
