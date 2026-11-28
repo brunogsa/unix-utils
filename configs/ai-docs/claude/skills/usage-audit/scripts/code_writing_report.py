@@ -18,6 +18,7 @@ from pathlib import Path
 # sys.path, so add it before the sibling imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+review_baseline = importlib.import_module("review_baseline")
 review_measures_report = importlib.import_module(
     "review_measures_report")
 
@@ -41,6 +42,7 @@ DEFECT_SKILLS = (
 
 LINES_PER_RATE = 100
 NO_RATE = "n/a"
+NO_DONE_MARKER = "no done marker"
 
 
 def _plural(count, noun):
@@ -85,4 +87,38 @@ def render_report(runs, defects, caps):
              defects, caps)
         for key, group in groups.items()]
     return "\n".join(rows)
+
+
+def _p90_text(measure, runs):
+    field, label, value_format, _ = measure
+    values = [getattr(run, field) for run in runs
+              if getattr(run, field) is not None]
+    if not values:
+        return f"{label} {review_measures_report.UNAVAILABLE}"
+    percentile = review_measures_report.percentile(
+        values, review_baseline.PERCENTILE)
+    shown = review_measures_report.shown_value(field, percentile)
+    return f"{label} p90 {value_format.format(shown)}"
+
+
+def backfill_lines(runs, defects):
+    """One line per skill over the transcripts on disk.
+
+    Each line shows the skill's run count, flags its runs as
+    having no done marker, and gives the 90th-percentile of
+    each capped measure. A code-writing skill also shows the
+    injected defects counted for those runs."""
+    lines = []
+    by_skill = _group_by(runs, lambda run: run.skill)
+    for skill, group in by_skill.items():
+        parts = [
+            _p90_text(measure, group)
+            for measure in review_measures_report.CAPPED_MEASURES]
+        if skill in DEFECT_SKILLS:
+            count = sum(defects.get(run.run_id, 0) for run in group)
+            parts.append(_plural(count, "defect"))
+        lines.append(
+            f"  {skill} ({_plural(len(group), 'run')},"
+            f" {NO_DONE_MARKER}): " + ", ".join(parts))
+    return lines
 

@@ -69,6 +69,35 @@ class RenderReportTest(unittest.TestCase):
         self.assertNotIn("per 100 lines", row)
 
 
+class BackfillLinesTest(unittest.TestCase):
+    def test_shows_90th_percentile_run_count_and_defects(self):
+        brainstorm = [
+            _run(f"b{n}", "brainstorm-how", None, None,
+                 (n * 10, n * 20), float(n))
+            for n in (3, 1, 7, 5, 2, 6, 4)]
+        implement = [
+            _run(f"i{n}", "implement", None, 100 * n,
+                 (n * 4.5, n * 9), n * 2.5)
+            for n in (9, 2, 8, 1, 7, 3, 6, 4, 5)]
+        text = report.backfill_lines(
+            brainstorm + implement, Counter({"i9": 2, "i2": 1}))
+        text = "\n".join(text)
+        prose = _row(text, "  brainstorm-how")
+        self.assertIn("7 runs", prose)
+        self.assertIn("no done marker", prose)
+        self.assertIn("money p90 $7.00", prose)
+        self.assertIn("developer minutes p90 70", prose)
+        self.assertIn("harness minutes p90 140", prose)
+        self.assertNotIn("defect", prose)
+        code = _row(text, "  implement")
+        self.assertIn("9 runs", code)
+        self.assertIn("no done marker", code)
+        self.assertIn("money p90 $22.50", code)
+        self.assertIn("developer minutes p90 41", code)
+        self.assertIn("harness minutes p90 81", code)
+        self.assertIn("3 defects", code)
+
+
 
 if __name__ == "__main__":
     unittest.main()
