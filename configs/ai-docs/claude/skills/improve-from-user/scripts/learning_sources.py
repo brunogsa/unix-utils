@@ -85,9 +85,10 @@ def agreement_of(record):
 
 def is_low_agreement(agreement):
     """True when only one of several runs found it."""
-    if agreement is None:
+    match = AGREEMENT_PATTERN.search(agreement) if agreement else None
+    if match is None:
         return False
-    found, runs = AGREEMENT_PATTERN.search(agreement).groups()
+    found, runs = match.groups()
     return found == "1" and runs != "1"
 
 
