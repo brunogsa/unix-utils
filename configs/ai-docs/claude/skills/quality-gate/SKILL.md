@@ -23,6 +23,8 @@ The §3 legs target 30 minutes or less, never a reason to cut a gate short; judg
 
 Main records each phase with `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end`, using labels like `3-refactor`, `4.1-judge`, `6-apply-1`.
 
+An `end` mark exits 2 and writes nothing unless the same label already has a `start` mark, so a mislabeled end fails at the mark rather than leaving its phase unclosed at `report` time.
+
 The phases are each §3 leg with its own end, §4.1, §4.2, and §6 with each `/address-verdicts` dispatch. `<RUN_DIR>` is minted at the top of §3.
 
 §7 is not a phase: its report stops the clock, so a §7 mark would read unclosed.

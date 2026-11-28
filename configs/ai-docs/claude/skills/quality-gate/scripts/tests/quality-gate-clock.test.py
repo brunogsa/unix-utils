@@ -134,6 +134,25 @@ class MarkTest(ClockCase):
         self.assertEqual(result.returncode, 2)
         self.assertFalse((run / "timings.tsv").exists())
 
+    def test_refuses_an_end_for_a_phase_that_never_started_and_writes_no_mark(self):
+        run = self.run_dir()
+
+        result = self.clock("mark", run, "3-claude-md-compliance", "end")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("3-claude-md-compliance", result.stderr)
+        self.assertFalse((run / "timings.tsv").exists())
+
+    def test_refuses_an_end_whose_label_differs_from_the_started_phase(self):
+        started = "3-compliance\tstart\t2026-11-17T10:00:00\n"
+        run = self.run_dir(tsv=started)
+
+        result = self.clock("mark", run, "3-claude-md-compliance", "end")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("3-claude-md-compliance", result.stderr)
+        self.assertEqual((run / "timings.tsv").read_text(), started)
+
 
 class ReportTest(ClockCase):
     def test_table_lists_phases_in_start_order_with_total(self):

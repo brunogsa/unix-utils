@@ -15,7 +15,8 @@
 #
 # exit: 0 on success; 1 when report has no timings, or no
 #   §3 legs span (no 3-* phase, or one without an end);
-#   2 on bad arguments or a missing RUN_DIR
+#   2 on bad arguments, a missing RUN_DIR, or an end mark for a
+#   phase with no start mark
 
 import argparse
 import json
@@ -205,9 +206,20 @@ def record_run(entry):
     write_atomically(path, kept + [json.dumps(entry)])
 
 
+def has_started(run_dir, phase):
+    return any(
+        marked == phase and kind == "start"
+        for marked, kind, _ in read_marks(run_dir)
+    )
+
+
 def command_mark(args, parser):
     if not os.path.isdir(args.run_dir):
         parser.error(f"RUN_DIR does not exist: {args.run_dir}")
+    if args.kind == "end" and not has_started(args.run_dir, args.phase):
+        parser.error(
+            f"phase {args.phase} must have a start mark before its end"
+        )
     line = f"{args.phase}\t{args.kind}\t{now_iso()}\n"
     with open(Path(args.run_dir) / TIMINGS_FILE, "a") as timings:
         timings.write(line)
