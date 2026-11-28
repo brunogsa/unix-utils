@@ -1,6 +1,6 @@
 # Routing a red check to its fix
 
-Read this when a poll finds a red check, before any fix. It says where the fix lands; the fix-rounds rules say how many tries it gets.
+Read this when a poll finds a red check, before any fix. It says where the fix lands; "Fix rounds" in `SKILL.md` says how many tries it gets.
 
 Every fetch, fix, cherry-pick and push runs in the watch's own clone, as `references/polling.md` states.
 
@@ -26,7 +26,7 @@ Every fetch, fix, cherry-pick and push runs in the watch's own clone, as `refere
 - Push a fix commit to that PR's branch with a plain push, never a force push.
   - Example: a lint check fails on a line the PR's diff added, so a new commit lands on the PR's branch and the next poll re-reads its checks.
 
-- A fix attempt that errors, does not build or leaves nothing to commit pushes nothing, and still spends a round; see the fix-rounds rules.
+- A fix attempt that errors, does not build or leaves nothing to commit pushes nothing, and still spends a round; see "Fix rounds" in `SKILL.md`.
 
 ## A red a lower layer introduced
 
@@ -43,7 +43,7 @@ Every fetch, fix, cherry-pick and push runs in the watch's own clone, as `refere
 
 - Open a fix PR to the default branch and comment a link to it on the watched PR.
   - Then cherry-pick the fix into the watched PR, and add the fix PR to the watched set.
-  - The fix PR is watched with the same cadence as every other PR and follows the fix-rounds rules.
+  - The fix PR is watched with the same cadence as every other PR and follows "Fix rounds" in `SKILL.md`.
 
 - When the watched set is a stack, cherry-pick the main fix into the stack's lowest watched layer only, and carry it up by propagation.
   - Example: over a full 3-layer stack the cherry-pick lands on layer 1; over layers 2 and 3 only, it lands on layer 2, the lowest watched layer.

@@ -5,7 +5,7 @@ Reproduce this layout exactly when the watch stops.
 ```markdown
 ## CI outcome
 
-Stop reason: <all green | no PR left to fix | no PR left to watch>
+Stop reason: <all green | no PR left to fix | no PR left to watch | window ended>
 
 ### PRs
 - <PR URL>: <green | all checks skipped | red: <reason from the closed list> | merged | closed>
@@ -18,7 +18,7 @@ Stop reason: <all green | no PR left to fix | no PR left to watch>
 - <thread link>: <how it was addressed>
 
 ### Fix-commit review
-<result of the diff-only review of the watch's fix commits>
+<result of the diff-only review of the watch's fix commits; each open Important finding with the SHA it reviewed>
 
 ### Time
 - Poll-wait minutes: <n>

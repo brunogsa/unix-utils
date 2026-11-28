@@ -33,6 +33,49 @@ This file covers only the start statement, the stop rules and the outcome block.
 - Read `references/fix-routing.md` when a poll finds a red check, before any fix.
   - It covers which branch a fix lands on, the cases that get no fix, how a fix propagates up a stack, and the reds a lower layer's failure causes.
 
+## Fix rounds
+
+A round is one fix attempt on one PR.
+
+- Allow each PR 4 rounds, and a poll spends at most one round per PR, however many pushes it makes to that PR.
+  - A fix attempt that errors, does not build or leaves nothing to commit still spends its round.
+
+  - Propagation, a cherry-pick of a main fix, a merge from the remote, conflict resolution, a check re-run and a reply with no code spend no round.
+
+- A PR that used its 4 rounds and is still red gets no 5th fix and is red "round cap hit".
+  - Keep fixing the other PRs that have rounds left.
+
+  - A red caused by the default branch still gets its cherry-pick, since a cherry-pick spends no round.
+
+- End the watch at the 4-hour mark of its start, and push no fix whose push time plus `POLL_MIN_AGE` in `scripts/classify-checks.py` falls past that mark.
+  - Why: no later poll could judge that push.
+
+  - A poll that would start after the mark does not run, and the watch ends at the mark instead, as the last poll.
+
+  - The last poll judges the stop rules first, and only then reports each PR still neither green nor settled red as red "window ended" and stops with stop reason "window ended".
+
+  - A rate-limit pause that covers the mark makes no GitHub call, so every unsettled PR ends "window ended" and none is reported green from stale state.
+
+- When a poll would otherwise stop the watch after the watch made fix commits, review them first with a fresh-context diff-only review, before the block prints.
+  - This holds for every stop: all green, no PR left to fix, and the window end.
+
+  - Review exactly the commits the watch made, conflict merges included, and stamp each finding with the SHA it reviewed.
+
+  - Review only the commits made since the previous review, and repeat no earlier finding.
+    - Report a finding outside those commits' diff only when it is Important.
+
+  - A review that errors or returns nothing is never read as "no findings": it holds the watch for one more poll and runs again there.
+    - After a second failure, or a failure at the last poll, the block's review result reads "not run (<error>)" with the unreviewed SHAs, and the watch may stop.
+
+- An Important review finding on a PR with rounds left, while the window allows a push, is fixed in one of that PR's rounds.
+  - Push it and resume polling.
+  - The watch does not stop at that poll.
+
+  - Report that PR green only once the checks on the pushed head commit passed, never on a head whose checks have not run.
+
+- An Important review finding on a PR with no round left, or when the window allows no push, gets no fix.
+  - List it open in the outcome block, with its SHA.
+
 ## Stop rules
 
 Check them at the end of every poll, in this order.
@@ -45,7 +88,7 @@ Check them at the end of every poll, in this order.
 - `stop_rule_met` is true and every watched PR is green: stop at that poll.
   - "Green" here includes "no checks", "all checks skipped" and "flaky".
 
-  - With auto-solve on, first run the diff-only review of the watch's own fix commits, and stop only when it returns no Important finding.
+  - With auto-solve on, first run the diff-only review of the watch's own fix commits, per "Fix rounds", and stop only when it returns no Important finding.
     - Stop reason "all green", then print the outcome block.
 
     - Reply to no comment posted after the stop.
@@ -54,6 +97,8 @@ Check them at the end of every poll, in this order.
     - Stop reason "all green".
 
 - `stop_rule_met` is true and at least one PR is settled red: stop at that poll with stop reason "no PR left to fix".
+
+- The last poll was reached, per "Fix rounds", and neither rule above holds at it: stop with stop reason "window ended".
 
 Never start another poll after a stop.
 
