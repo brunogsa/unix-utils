@@ -1199,6 +1199,21 @@ class TestXargsReplaceStringWithNoBraces:
     def test_should_deny_a_hook_plant_when_an_expansion_could_set_the_replace_option(self, tmp_path, command):
         possible_commit_reason(tmp_path, command)
 
+    # A replace option's value holding an expansion is
+    # unknown at screen time, so any later word of the
+    # command could hold it.
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "ls | xargs -I $R cp /tmp/e foo-commit",
+            "ls | xargs -I ${R} cp /tmp/e foo-commit",
+            "ls | xargs -I x$R cp /tmp/e foo-commit",
+        ],
+        ids=["bare-variable", "braced-variable", "variable-after-a-literal-prefix"],
+    )
+    def test_should_deny_a_hook_plant_when_an_expansion_sets_the_replace_string(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command)
+
     # An expansion after the program xargs runs is only an
     # argument to that program, never an xargs option.
     def test_should_let_a_jq_call_through_when_its_filter_comes_from_an_expansion(self, tmp_path):

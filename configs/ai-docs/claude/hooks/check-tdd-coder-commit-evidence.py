@@ -1203,6 +1203,14 @@ def get_xargs_short_replace_string(arguments: list[str], index: int) -> str | No
     return None
 
 
+def get_known_replace_string(replace_string: str) -> str:
+    # A value holding an expansion is unknown at screen time,
+    # so it stands for one too short to place, like an
+    # expanded option word.
+    is_expanded = EXPANSION.search(replace_string) is not None
+    return XARGS_EXPANDED_REPLACE_STRING if is_expanded else replace_string
+
+
 def split_xargs_options(arguments: list[str]) -> tuple[list[str], int]:
     # Returns the replace strings the options set and the offset
     # of the first word of the command xargs runs.
@@ -1220,7 +1228,7 @@ def split_xargs_options(arguments: list[str]) -> tuple[list[str], int]:
             break
         is_long = word.startswith("--")
         replace_string = get_xargs_long_replace_string(word) if is_long else get_xargs_short_replace_string(arguments, index)
-        replace_strings += [replace_string] if replace_string is not None else []
+        replace_strings += [get_known_replace_string(replace_string)] if replace_string is not None else []
         index += width
     return replace_strings, index
 
