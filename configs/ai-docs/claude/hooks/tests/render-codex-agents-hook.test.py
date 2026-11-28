@@ -2,7 +2,8 @@
 
 Codex reads its custom agents only from rendered TOML files,
 so this hook re-renders them: on every Codex session start, and
-after a Codex apply_patch that touches an agents/*.md source.
+after a Codex apply_patch that touches an agents/*.md source
+or a Codex-only codex/agents/*.toml source.
 A failed render only warns, since it must never block Codex.
 
 Payload shapes follow the Codex hooks guide (the patch sits in
@@ -119,6 +120,36 @@ def test_renders_after_an_apply_patch_that_edits_an_agent_source_relative_to_the
 
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "out" / "diff-reviewer.toml").is_file()
+
+
+def write_codex_only_agent(codex_agents_dir, name):
+    codex_agents_dir.mkdir(parents=True, exist_ok=True)
+    (codex_agents_dir / f"{name}.toml").write_text(
+        f'name = "{name}"\ndescription = "Advises before a decision"\n'
+        'developer_instructions = "Advise."\n'
+    )
+
+
+def test_renders_after_an_apply_patch_that_edits_a_codex_only_agent_source(tmp_path):
+    write_codex_only_agent(tmp_path / "codex-agents", "custom-advisor")
+    patch = update_patch(tmp_path / "codex-agents" / "custom-advisor.toml")
+
+    result = run_hook(tmp_path, json.dumps(apply_patch_payload(tmp_path, patch)))
+
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "out" / "custom-advisor.toml").is_file()
+
+
+def test_renders_nothing_after_an_apply_patch_to_a_toml_file_outside_the_codex_only_agents_folder(
+    tmp_path,
+):
+    write_codex_only_agent(tmp_path / "codex-agents", "custom-advisor")
+    patch = update_patch(tmp_path / "config" / "custom-advisor.toml")
+
+    result = run_hook(tmp_path, json.dumps(apply_patch_payload(tmp_path, patch)))
+
+    assert result.returncode == 0, result.stderr
+    assert not (tmp_path / "out").exists()
 
 
 def test_renders_nothing_after_an_apply_patch_that_touches_no_agent_source(tmp_path):

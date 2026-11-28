@@ -24,6 +24,7 @@ RENDERER = HARNESS / "scripts" / "render-codex-agents.py"
 SESSION_START_EVENT = "SessionStart"
 WARNING_PREFIX = "render-codex-agents-hook: "
 AGENT_SOURCE_SUFFIX = ".md"
+CODEX_ONLY_AGENT_SOURCE_SUFFIX = ".toml"
 
 
 def load_lib_module(name):
@@ -33,7 +34,16 @@ def load_lib_module(name):
     return module
 
 
-def touches_agent_source(payload, agents_dir):
+def source_suffix_by_folder(args):
+    # The renderer reads each folder's files of one suffix
+    # only, so a patch elsewhere cannot change a render.
+    return {
+        args.agents_dir.resolve(): AGENT_SOURCE_SUFFIX,
+        args.codex_agents_dir.resolve(): CODEX_ONLY_AGENT_SOURCE_SUFFIX,
+    }
+
+
+def touches_agent_source(payload, suffix_by_folder):
     # A patch path may be relative to the session folder, and
     # ~/.claude links into the repo, so both sides resolve.
     #
@@ -47,18 +57,16 @@ def touches_agent_source(payload, agents_dir):
         return True
     paths = [Path(tool_input["file_path"]) for _, tool_input in edit_calls]
     cwd = Path(payload.get("cwd") or ".")
-    agents_dir = agents_dir.resolve()
     return any(
-        (cwd / path).resolve().parent == agents_dir
-        and path.suffix == AGENT_SOURCE_SUFFIX
+        suffix_by_folder.get((cwd / path).resolve().parent) == path.suffix
         for path in paths
     )
 
 
-def should_render(payload, agents_dir):
+def should_render(payload, suffix_by_folder):
     if payload.get("hook_event_name") == SESSION_START_EVENT:
         return True
-    return touches_agent_source(payload, agents_dir)
+    return touches_agent_source(payload, suffix_by_folder)
 
 
 def render(renderer_args):
@@ -75,15 +83,18 @@ def render(renderer_args):
 def parse_args():
     parser = argparse.ArgumentParser(description="Re-render Codex agents.")
     parser.add_argument("--agents-dir", type=Path, default=HARNESS / "agents")
-    parser.add_argument("--codex-agents-dir", type=Path)
+    parser.add_argument(
+        "--codex-agents-dir", type=Path, default=HARNESS / "codex" / "agents"
+    )
     parser.add_argument("--out-dir", type=Path)
     return parser.parse_args()
 
 
 def renderer_args_of(args):
-    renderer_args = ["--agents-dir", str(args.agents_dir)]
-    if args.codex_agents_dir is not None:
-        renderer_args += ["--codex-agents-dir", str(args.codex_agents_dir)]
+    renderer_args = [
+        "--agents-dir", str(args.agents_dir),
+        "--codex-agents-dir", str(args.codex_agents_dir),
+    ]
     if args.out_dir is not None:
         renderer_args += ["--out-dir", str(args.out_dir)]
     return renderer_args
@@ -97,7 +108,7 @@ def main():
         payload = json.loads(sys.stdin.read())
         if not isinstance(payload, dict):
             raise ValueError(f"stdin is not a JSON object: {payload!r:.200}")
-        if should_render(payload, args.agents_dir):
+        if should_render(payload, source_suffix_by_folder(args)):
             render(renderer_args_of(args))
     except Exception as error:
         print(f"{WARNING_PREFIX}{error}", file=sys.stderr)
