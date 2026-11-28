@@ -342,11 +342,13 @@ def test_should_remove_the_worktree_and_its_listing_when_the_probe_ends(
 def test_should_remove_the_worktree_and_its_listing_when_the_probe_fails(
         tmp_path):
     source = make_source_repo(tmp_path)
+    work_dir = None
 
     with pytest.raises(RuntimeError, match="probe failed"):
         with codex_probe_helpers.detached_worktree(source) as work_dir:
             raise RuntimeError("probe failed")
 
+    assert work_dir is not None
     assert not work_dir.exists()
     assert listed_worktrees(source) == [source.resolve()]
 
@@ -719,6 +721,7 @@ def test_should_read_a_reported_or_unpriced_cost_and_a_known_or_unknown_duration
 
     footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1))
 
+    assert footer is not None
     assert (footer["cost"], footer["duration"]) == (cost, duration)
 
 
@@ -727,6 +730,7 @@ def test_should_read_no_advisor_when_the_hud_shows_only_the_model_and_effort():
 
     footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1))
 
+    assert footer is not None
     assert (footer["model"], footer["effort"], footer["advisor"]) == (
         "GPT-6.2-Astra", "high", None)
 
@@ -737,6 +741,7 @@ def test_should_read_the_weekly_percent_after_a_5h_slot_holding_a_window():
 
     footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_2=line_2))
 
+    assert footer is not None
     assert (footer["five_hour"], footer["weekly_percent"]) == (
         "42% ▓▓▓▓│░░░░░ in 2hr 10m", 16)
 
