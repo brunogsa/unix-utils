@@ -138,13 +138,15 @@ def _defect_or_no_pr_text(runs, defects):
     pending = [run for run in runs if run.pending]
     without_pr = [run for run in runs if run.no_pr]
     merged = [run for run in runs if run not in pending + without_pr]
-    if not merged:
+    if not merged and not (pending and without_pr):
         return PENDING_TEXT if pending else NO_PR_TEXT
     notes = [
         f"{_plural(len(group), 'run')} {text}"
         for group, text in ((pending, PENDING_TEXT),
                             (without_pr, NO_PR_TEXT))
         if group]
+    if not merged:
+        return ", ".join(notes)
     text = _defect_text(merged, defects)
     return f"{text} ({', '.join(notes)})" if notes else text
 
