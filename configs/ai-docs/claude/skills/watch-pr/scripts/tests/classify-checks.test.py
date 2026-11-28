@@ -379,3 +379,22 @@ def test_should_re_run_a_failed_check_only_once_when_the_watch_resumed_from_its_
 def build_commit_status(context, state, status_id):
     return {"id": status_id, "context": context, "state": state}
 
+
+def test_should_send_a_commit_status_that_ends_error_through_failure_attribution_with_a_fix_instead_of_needs_human_action():
+    result = classify([], statuses=[build_commit_status("ci/jenkins", "error", 301)])
+
+    assert result["state"] == "red"
+    assert result["reason"] is None
+    assert result["fix"] is True
+
+
+def test_should_send_a_failed_check_whose_cause_the_watch_established_through_failure_attribution_with_a_fix():
+    result = classify(
+        [build_check_run("unit tests", conclusion="failure", run_id=10601)],
+        known_cause_keys=[build_check_key("unit tests")],
+    )
+
+    assert result["state"] == "red"
+    assert result["reason"] is None
+    assert result["fix"] is True
+

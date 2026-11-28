@@ -26,6 +26,10 @@ TIMED_OUT = "timed_out"
 SKIPPED = "skipped"
 NEEDS_HUMAN_ACTION_CONCLUSIONS = {"action_required", "stale"}
 
+# A check run ends "failure"; a commit status, "failure" or
+# "error".
+FAILED_OUTCOMES = {FAILURE, "error"}
+
 GREEN = "green"
 PENDING = "pending"
 RED = "red"
@@ -202,6 +206,10 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
         return build_result(
             RED, REASON_UNATTRIBUTED_FAILURE, REASON_UNATTRIBUTED_FAILURE, fix=False
         )
+
+    # A failure with an established cause goes to fix routing.
+    if FAILED_OUTCOMES.intersection(outcomes):
+        return build_result(RED, FAILURE, fix=True)
     if all(outcome == SKIPPED for outcome in outcomes):
         return build_result(ALL_SKIPPED, LABEL_ALL_CHECKS_SKIPPED, fix=False)
     if all(outcome in PASSING_CONCLUSIONS for outcome in outcomes):
