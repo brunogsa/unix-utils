@@ -97,9 +97,9 @@ Check them at the end of every poll, in this order.
 - The watched set is empty: stop with stop reason "no PR left to watch".
   - A PR that merged, closed, was not found, or left the set on a failure no longer counts as watched.
 
-  - One green PR plus one that left on an auth failure is not empty, and stops under the last rule below.
+  - One green PR plus one that left on an auth failure is not empty, and stops with "no PR left to fix", since the PR that left counts as settled red.
 
-- `stop_rule_met` is true and every watched PR is green: stop at that poll.
+- `stop_rule_met` is true, every watched PR is green and no PR is settled red: stop at that poll.
   - "Green" here includes "no checks", "all checks skipped" and "flaky".
 
   - With auto-solve on, first run the diff-only review of the watch's own fix commits, per "Fix rounds", and stop only when it returns no Important finding.
