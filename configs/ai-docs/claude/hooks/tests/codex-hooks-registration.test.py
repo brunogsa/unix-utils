@@ -18,7 +18,8 @@ DASH_GUARD_COMMAND = "python3 ~/.claude/hooks/dash-guard.py || exit 2"
 NOTES_GUARD_COMMAND = "python3 ~/.claude/hooks/subagent-notes-guard.py || exit 2"
 TYPE_CAST_GUARD_COMMAND = "python3 ~/.claude/hooks/type-cast-guard.py || exit 2"
 SECRET_READ_GUARD_COMMAND = "python3 ~/.claude/hooks/secret-read-guard.py || exit 2"
-EXPLORE_MANDATE_SCRIPT = "claude-explore-mandate-hook.sh"
+RENDER_AGENTS_HOOK_COMMAND = "python3 ~/.claude/hooks/render-codex-agents-hook.py"
+EXPLORE_MANDATE_SCRIPT ="claude-explore-mandate-hook.sh"
 
 
 def load_hooks_file():
@@ -60,6 +61,38 @@ def test_blocks_the_call_when_a_codex_apply_patch_guard_crashes():
 
     assert commands
     assert all(command.endswith(" || exit 2") for command in commands)
+
+
+def commands_for_every_source(event):
+    """Every command registered on `event` with no matcher, so
+    it runs whatever the event's source."""
+    return [
+        hook["command"]
+        for group in load_hooks_file()["hooks"].get(event, [])
+        if group.get("matcher") is None
+        for hook in group["hooks"]
+    ]
+
+
+def test_rerenders_the_codex_agents_on_every_codex_session_start():
+    assert RENDER_AGENTS_HOOK_COMMAND in commands_for_every_source("SessionStart")
+
+
+def test_rerenders_the_codex_agents_after_a_codex_apply_patch_edit():
+    assert RENDER_AGENTS_HOOK_COMMAND in commands_for_matcher("PostToolUse", "apply_patch")
+
+
+def test_lets_codex_go_on_when_the_agent_rerender_hook_crashes():
+    registered = [
+        hook["command"]
+        for groups in load_hooks_file()["hooks"].values()
+        for group in groups
+        for hook in group["hooks"]
+        if "render-codex-agents-hook.py" in hook["command"]
+    ]
+
+    assert registered
+    assert not any(command.endswith(" || exit 2") for command in registered)
 
 
 def test_registers_no_grep_glob_guard_because_codex_has_no_such_tools():
