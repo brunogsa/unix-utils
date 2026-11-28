@@ -747,3 +747,19 @@ def test_should_raise_a_store_error_naming_the_mark_folder_when_the_write_failur
     assert str(blocker) in str(raised.value)
 
 
+def test_should_raise_a_value_error_and_leave_the_mark_unresolved_when_the_resolution_is_not_one_of_the_two_legal_values(
+    tmp_path,
+):
+    learning_store.record_write_failure(
+        tmp_path, {"finding_id": "finding-9"}, "disk full"
+    )
+    ((mark_path, _),) = learning_store.read_write_failures(tmp_path)
+    bytes_before = mark_path.read_bytes()
+
+    with pytest.raises(ValueError, match="acknowleged"):
+        learning_store.resolve_write_failures(tmp_path, "acknowleged")
+
+    assert mark_path.read_bytes() == bytes_before
+    assert len(learning_store.unresolved_write_failures(tmp_path)) == 1
+
+

@@ -25,6 +25,9 @@ LOCK_FILE_NAME = ".store.lock"
 POINTERS_FILE_NAME = "pointers.jsonl"
 LEARNING_FOLDER_NAME = "learning"
 WRITE_FAILURES_FOLDER_NAME = "write-failures"
+RESOLVED_REPORTED = "reported"
+RESOLVED_ACKNOWLEDGED = "acknowledged"
+WRITE_FAILURE_RESOLUTIONS = (RESOLVED_REPORTED, RESOLVED_ACKNOWLEDGED)
 
 # The queue folder both writers default to, relative to the
 # skills folder and absolute; the repo's .gitignore lists it.
@@ -375,16 +378,21 @@ def read_write_failures(folder):
     return marks
 
 
-def resolve_write_failures(folder, how, *, pr_url=None):
-    """Mark each unresolved failure as resolved by how:
-    "reported" when a run covering the failure's PR reported
-    its finding, or "acknowledged" when the developer accepts
-    the failure. With pr_url, only that PR's failures; without
-    it, every one."""
+def resolve_write_failures(folder, resolution, *, pr_url=None):
+    """Mark each unresolved failure as resolved by resolution:
+    RESOLVED_REPORTED when a run covering the failure's PR
+    reported its finding, or RESOLVED_ACKNOWLEDGED when the
+    developer accepts the failure. Any other value raises
+    ValueError before a mark changes. With pr_url, only that
+    PR's failures; without it, every one."""
+    if resolution not in WRITE_FAILURE_RESOLUTIONS:
+        raise ValueError(
+            f"resolution must be one of {WRITE_FAILURE_RESOLUTIONS}; "
+            f"got {resolution!r}")
     for path, mark in read_write_failures(folder):
         covers = pr_url is None or mark.get("pr_url") == pr_url
         if mark.get("resolved") is None and covers:
-            replace_whole_file(path, json.dumps({**mark, "resolved": how}))
+            replace_whole_file(path, json.dumps({**mark, "resolved": resolution}))
 
 
 def unresolved_write_failures(folder):
