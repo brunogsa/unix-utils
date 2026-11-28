@@ -351,6 +351,17 @@ class BackfillLinesTest(unittest.TestCase):
         self.assertIn("harness minutes p90 81", code)
         self.assertIn("3 defects", code)
 
+    def test_counts_the_defects_of_the_runs_it_could_read_and_notes_the_runs_whose_pr_was_unreadable_instead_of_crashing_the_backfill(
+            self):
+        runs = [
+            _run(f"i{n}", "implement", None, 100, (4, 9), 2.5)
+            for n in (1, 2, 3)]
+        text = "\n".join(report.backfill_lines(
+            runs, {"i1": 2, "i2": None, "i3": 1}))
+        row = _row(text, "  implement")
+        self.assertIn("3 runs", row)
+        self.assertIn("3 defects, 1 run defects unavailable", row)
+
     def test_shows_no_cap_for_each_of_the_three_caps_of_a_skill_with_no_direct_runs(
             self):
         runs = [_run("i1", "implement", None, 100, (4, 9), 2.5)]

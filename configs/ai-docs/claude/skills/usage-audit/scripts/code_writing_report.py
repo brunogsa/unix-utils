@@ -220,6 +220,23 @@ def _p90_text(measure, runs):
     return f"{label} p90 {value_format.format(shown)}"
 
 
+def _backfill_defect_text(runs, defects):
+    """The defects counted over the runs whose PR was read,
+    then how many runs read unavailable, as _defect_text
+    shows them."""
+    unread = [run for run in runs if _is_unread(run, defects)]
+    if runs and len(unread) == len(runs):
+        return f"defects {review_measures_report.UNAVAILABLE}"
+    count = sum(
+        defects.get(run.run_id, 0) for run in runs
+        if run not in unread)
+    text = _plural(count, "defect")
+    if not unread:
+        return text
+    return (f"{text}, {_plural(len(unread), 'run')} defects"
+            f" {review_measures_report.UNAVAILABLE}")
+
+
 def backfill_lines(runs, defects, skills=()):
     """One line per skill over the transcripts on disk.
 
@@ -239,8 +256,7 @@ def backfill_lines(runs, defects, skills=()):
             _p90_text(measure, group)
             for measure in review_measures_report.CAPPED_MEASURES]
         if skill in DEFECT_SKILLS:
-            count = sum(defects.get(run.run_id, 0) for run in group)
-            parts.append(_plural(count, "defect"))
+            parts.append(_backfill_defect_text(group, defects))
         lines.append(
             f"  {skill} ({_plural(len(group), 'run')},"
             f" {NO_DONE_MARKER}): " + ", ".join(parts))
