@@ -80,8 +80,8 @@ dismiss as your taste - so when a standard would change your call, load it.
 The default is narrow to keep the common case cheap, not to fence you out.
 
 ## Confidence gate
-- >80% confidence: flag it.
-- 80% or less: drop it.
+- 80% or more confidence: flag it.
+- Under 80%: drop it.
 
 The gate exists because speculative findings erode trust. Every false positive
 makes the reviewer discount the next real one.
