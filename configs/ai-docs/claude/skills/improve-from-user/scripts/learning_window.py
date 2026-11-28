@@ -32,7 +32,8 @@ def read_window(folder, *, pr=None, weeks=None, now=None):
     now = now or datetime.now(timezone.utc)
     learnings = learning_sources.list_learnings(folder, pr=pr)
     merged = learning_dedupe.merge_learnings(learnings)
-    undecided = merged["queued"]
+    undecided = [each for each in merged["queued"]
+                 if not each.get("outcome")]
     if weeks is None:
         return {"queued": undecided, "outside_window": []}
     cutoff = now - timedelta(weeks=weeks)

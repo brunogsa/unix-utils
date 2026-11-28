@@ -46,3 +46,14 @@ def test_should_report_their_count_and_leave_them_queued_when_improve_from_user_
     assert len(window["outside_window"]) == 4
     assert all(not each["outcome"] for each in window["outside_window"])
     assert len(window["queued"]) == 6
+
+
+def test_should_list_none_of_them_as_queued_when_a_batch_run_covers_learnings_that_already_carry_outcomes(
+        tmp_path):
+    for number in range(5):
+        append(tmp_path, number, NOW - timedelta(days=2),
+               outcome="APPLIED")
+
+    window = learning_window.read_window(tmp_path, pr=PR_URL, now=NOW)
+
+    assert window["queued"] == []
