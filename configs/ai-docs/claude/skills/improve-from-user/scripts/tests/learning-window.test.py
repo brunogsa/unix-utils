@@ -604,3 +604,18 @@ def test_should_count_three_items_not_four_when_a_marker_runs_three_records_and_
     assert counts["unmatched_transcript_items"] == 0
 
 
+def test_should_fail_completeness_naming_the_finding_when_a_landed_learning_has_no_landing_date(
+        tmp_path):
+    store = tmp_path / "store"
+    append_finding(store, "finding-no-date", NOW - timedelta(days=2),
+                   learning_outcome="change landed")
+    window = learning_window.read_window(store, now=NOW)
+
+    counts = learning_window.completeness_counts(window)
+
+    assert window["complete"] is True
+    assert counts["landed_without_date"] == 1
+    assert counts["complete"] is False
+    assert "finding-no-date" in counts["failure"]
+
+

@@ -221,7 +221,9 @@ def completeness_counts(window):
     "landed_without_date" and "unmatched_transcript_items",
     and "items" (the others but the undated count, summed, so
     a chat line restating a stored learning counts once), plus
-    the window's own "complete" and "failure"."""
+    "complete" and "failure". A landed learning with no landing
+    date fails completeness and its finding id is named in the
+    failure, whatever the window's own completeness."""
     undated = landed_without_date(window.get("decided", []))
     counts = {
         "queued": len(window["queued"]),
@@ -235,7 +237,11 @@ def completeness_counts(window):
                        + counts["outside_window"]
                        + counts["awaiting_fix_pr"]
                        + counts["unmatched_transcript_items"])
-    counts["complete"] = window["complete"]
-    if window.get("failure"):
-        counts["failure"] = window["failure"]
+    failures = [window["failure"]] if window.get("failure") else []
+    if undated:
+        failures.append("landed without a landing date: " + ", ".join(
+            str(each.get("finding_id")) for each in undated))
+    counts["complete"] = window["complete"] and not undated
+    if failures:
+        counts["failure"] = "; ".join(failures)
     return counts
