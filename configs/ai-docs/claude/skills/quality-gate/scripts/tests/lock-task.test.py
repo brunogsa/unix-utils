@@ -105,7 +105,7 @@ class LockTaskTest(unittest.TestCase):
 
         self.assertEqual(next_run.returncode, 1, next_run.stderr)
 
-    def test_should_write_and_commit_nothing_for_that_item_and_report_lost_lock_id_if_a_lock_s_owner_wakes_from_a_laptop_sleep_longer_than_30_minutes_and_finds_its_lock_taken(self):
+    def test_should_report_the_lost_lock_and_leave_the_lock_with_its_new_owner_if_a_lock_s_owner_wakes_from_a_laptop_sleep_longer_than_30_minutes_and_finds_its_lock_taken(self):
         run_lock("take", self.store, "12", "run-a", now=NOW)
         woke_at = NOW + STALE_AFTER_SECONDS + 60
         run_lock("take", self.store, "12", "run-b", now=woke_at)
