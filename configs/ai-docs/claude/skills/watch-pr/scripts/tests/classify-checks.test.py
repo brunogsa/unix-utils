@@ -55,3 +55,24 @@ def test_should_not_count_that_pr_green_while_a_watched_pr_has_a_check_still_run
     assert running_pr["state"] == "pending"
     assert classify_checks.stop_rule_met([green_pr, running_pr]) is False
 
+
+def test_should_count_it_green_and_report_it_as_no_checks_where_no_check_run_or_status_exists_on_a_head_pushed_at_least_45_min_before_the_poll_nor_on_any_earlier_head():
+    result = classify([], pushed_at=PUSHED_1H_BEFORE, earlier_heads_had_checks=False)
+
+    assert result["state"] == "green"
+    assert result["label"] == "no checks"
+
+
+def test_should_count_a_head_pushed_10_min_before_the_poll_with_no_check_yet_as_pending_not_no_checks():
+    result = classify([], pushed_at=PUSHED_10_MIN_BEFORE)
+
+    assert result["state"] == "pending"
+
+
+def test_should_report_no_checks_on_head_as_red_with_no_fix_when_an_earlier_head_had_checks_and_the_head_pushed_1h_before_the_poll_has_none():
+    result = classify([], pushed_at=PUSHED_1H_BEFORE, earlier_heads_had_checks=True)
+
+    assert result["state"] == "red"
+    assert result["reason"] == "no checks on head"
+    assert result["fix"] is False
+

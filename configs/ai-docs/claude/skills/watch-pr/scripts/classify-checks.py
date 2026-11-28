@@ -9,9 +9,21 @@
 # stdout: none; a library module, not a command
 # exit: not applicable
 
+from datetime import datetime, timedelta
+
+# A head with no check run or status counts as "no checks" only
+# once it has been pushed at least this long before the poll.
+NO_CHECKS_MIN_AGE = timedelta(minutes=45)
+
 PENDING_STATUS_STATES = {"pending"}
 
 PENDING = "pending"
+
+REASON_NO_CHECKS_ON_HEAD = "no checks on head"
+
+
+def parse_time(iso_time):
+    return datetime.fromisoformat(iso_time.replace("Z", "+00:00"))
 
 
 def get_latest_check_runs(check_runs):
@@ -43,8 +55,21 @@ def build_result(state, label, reason=None, fix=True):
     return {"state": state, "label": label, "reason": reason, "fix": fix}
 
 
+def classify_head_without_checks(head, poll_at, earlier_heads_had_checks):
+    head_age = parse_time(poll_at) - parse_time(head["pushed_at"])
+    if head_age < NO_CHECKS_MIN_AGE:
+        return build_result(PENDING, PENDING)
+    if earlier_heads_had_checks:
+        return build_result(
+            "red", REASON_NO_CHECKS_ON_HEAD, REASON_NO_CHECKS_ON_HEAD, fix=False
+        )
+    return build_result("green", "no checks")
+
+
 def classify_pr(head, check_runs, statuses, poll_at, earlier_heads_had_checks=False):
     outcomes = get_check_outcomes(check_runs, statuses)
+    if not outcomes:
+        return classify_head_without_checks(head, poll_at, earlier_heads_had_checks)
     if PENDING in outcomes:
         return build_result(PENDING, PENDING)
     return build_result("green", "green")
