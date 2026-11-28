@@ -468,8 +468,7 @@ def build_widget_tree(state, deadline_seconds=WIDGET_DEADLINE_SECONDS):
     for thread in threads:
         thread.join(max(0, deadline - time.monotonic()))
     spans_by_label = {
-        label: results.get(label) or warning_spans(label)
-        if label not in results else results[label]
+        label: results[label] if label in results else warning_spans(label)
         for label in WIDGET_LABELS
     }
     lines = [layout_line(line, spans_by_label) for line in WIDGET_LAYOUT]
