@@ -91,6 +91,20 @@ def settle_catches(repo_root, catches, learning_folder=None, now=None,
     return total
 
 
+def unclassified_runs(repo_root, catches, merged_at=None):
+    """The runs a fix would charge, for catches the
+    behavior-change test could not classify (`behavior_changing`
+    is None).
+
+    These are listed apart from the counted defects and never
+    counted, so an unjudged catch is not read as no defect."""
+    as_if_behavior_changing = [
+        catch._replace(behavior_changing=True) for catch in catches
+        if catch.behavior_changing is None]
+    return settle_catches(
+        repo_root, as_if_behavior_changing, merged_at=merged_at)
+
+
 def settle_skipped_finding(repo_root, finding, revision="HEAD",
                            merged_at=None):
     """The charges a skipped, valid finding settles.

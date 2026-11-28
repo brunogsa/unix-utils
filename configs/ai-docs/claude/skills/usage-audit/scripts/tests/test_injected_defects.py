@@ -292,3 +292,20 @@ def test_should_count_no_injected_defect_and_a_catch_before_the_merge_should_be_
     assert after_merge_finding == {}
     assert before_merge_in_local_time == {IMPLEMENT_RUN: 1}
     assert same_second_as_merge == {IMPLEMENT_RUN: 1}
+
+
+def test_should_record_it_as_unclassified_never_as_no_defect_if_the_behavior_change_test_cannot_classify_a_catch(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    tax = numbered("tax", 1, 90)
+    commit_file(repo, "src/tax-rules.ts", tax, "tax rules", IMPLEMENT_RUN)
+    fixed = tax.copy()
+    fixed[66] = "tax line 67 fixed;"
+    fix = commit_file(repo, "src/tax-rules.ts", fixed, "fix the tax rule")
+    catches = [injected_defects.Catch(fix=fix, behavior_changing=None)]
+
+    counted = injected_defects.settle_catches(repo, catches)
+    unclassified = injected_defects.unclassified_runs(repo, catches)
+
+    assert counted == {}
+    assert unclassified == {IMPLEMENT_RUN: 1}
