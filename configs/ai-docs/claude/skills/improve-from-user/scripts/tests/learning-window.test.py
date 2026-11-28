@@ -57,3 +57,11 @@ def test_should_list_none_of_them_as_queued_when_a_batch_run_covers_learnings_th
     window = learning_window.read_window(tmp_path, pr=PR_URL, now=NOW)
 
     assert window["queued"] == []
+
+
+def test_should_report_0_queued_learnings_and_pass_completeness_when_a_batch_run_reads_an_intact_empty_store(
+        tmp_path):
+    window = learning_window.read_window(tmp_path, now=NOW)
+
+    assert window["queued"] == []
+    assert window["complete"] is True

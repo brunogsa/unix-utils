@@ -35,8 +35,10 @@ def read_window(folder, *, pr=None, weeks=None, now=None):
     undecided = [each for each in merged["queued"]
                  if not each.get("outcome")]
     if weeks is None:
-        return {"queued": undecided, "outside_window": []}
+        return {"queued": undecided, "outside_window": [],
+                "complete": True}
     cutoff = now - timedelta(weeks=weeks)
     outside = [each for each in undecided if captured_before(each, cutoff)]
     inside = [each for each in undecided if each not in outside]
-    return {"queued": inside, "outside_window": outside}
+    return {"queued": inside, "outside_window": outside,
+            "complete": True}
