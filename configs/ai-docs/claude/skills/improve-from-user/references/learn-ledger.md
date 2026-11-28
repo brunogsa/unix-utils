@@ -60,7 +60,8 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
 1. Capture first: run `capture-review-measures.py` (in `skills/usage-audit/scripts/`), so the run lists learnings only after it captured the latest ones.
 
 2. List with `learning_window.read_window(folder, pr=..., weeks=..., transcripts=[...])` from `scripts/learning_window.py`.
-   - Pass every transcript path the chat-correction sweep found (`extract-session-feedback.py`).
+   - Pass every transcript path and transcript item the chat-correction sweep found (`extract-session-feedback.py`).
+   - Print `completeness_counts(window)`, and report the `awaiting_fix_pr` list as "awaiting own fix PR" and the `leftovers` list of other PRs.
    - An unreadable transcript, or a window span older than the oldest transcript, then fails completeness.
    - When `complete` is False, report its `failure` text and still process every listed learning.
    - Present every queued learning, however many the window holds (about 130 included); drop none and cut none for size.
@@ -102,7 +103,8 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
    - A change that belongs in the global harness becomes a `[Harness]` fixed within the run.
    - Record each landing date beside the own-change review phase's stage dates: the commit's UTC date for a harness change, and the merge date for a `[Side]` PR.
      - A change landed at 22:30 on 2026-12-03 in a UTC-3 zone is dated 2026-12-04.
-     - No script records this date, and no committed file holds the stage dates.     - A landed change with no recorded landing date makes the run report completeness failed.
+     - Write it as `landed_at` through `append-learning-record.py`.
+     - A landed change with no recorded landing date makes the run report completeness failed.
 
 7. Resolve failed capture writes (marks under `<learning folder>/write-failures/`).
    - After the run reports a finding a mark covers, call `learning_store.resolve_write_failures(folder, "reported", pr_url=...)`.
@@ -125,7 +127,7 @@ These rules cover a run that stops, a cluster the developer defers, a landing th
 
 - A run that stops or crashes with a cluster unanswered writes nothing for it.
   - The next run whose window or PR covers those learnings reads completeness failed, names each learning with no outcome, and lists them as queued.
-  - No script does this yet: `read_window` returns `complete: True` for a stopped run, so a reader checks by hand for learnings with no outcome.
+  - `read_window` lists them under `queued`.
   - Never report them as deferred, and never report a bare "interruption".
 
 - Verify a landing before writing "change landed" for its learnings: the commit is on the target branch, and for a work-repo change the `[Side]` PR is merged.
@@ -146,7 +148,7 @@ These rules cover a run that stops, a cluster the developer defers, a landing th
   - When one outcome write fails, that learning stays queued and completeness fails naming it, while the other outcomes stand.
 
 - Record a `[Side]` PR as "pending: <PR url>" on its learnings until it merges or closes.
-  - On each run, read the state of every pending PR, including those of learnings captured outside the window.
+  - On each run, read the state of every pending PR, including those of learnings captured outside the window, with `learning_recovery.settle_pending_prs(folder)`.
     - Merged: record the merge date as the landing date, and the learnings read "change landed".
     - Closed unmerged: list the learnings as queued again.
     - State unread (timeout, 5xx, 429, 403, network drop): keep them pending and report the failure.
@@ -163,13 +165,13 @@ These rules cover a run that stops, a cluster the developer defers, a landing th
 - A learning recorded under repo + branch with no PR attaches to the first PR opened from that branch after its capture time.
   - It never attaches to an earlier PR from the same branch.
   - A GitHub error while finding that PR keeps the record and fails completeness, naming the cause.
-  - No script does this attach yet: a reader does it by hand.
+  - `learning_recovery.attach_branch_prs(folder)` does this attach.
 
 - Two overlapping batch runs must not decide the same learning, and no change may land twice.
   - The first run holds the learnings of a cluster awaiting approval.
 
   - The second run writes no outcome for them and reports them as "held by another run".
   - Completeness counts held learnings as reported.
-  - The hold ends when its run crashes, so a later run can decide those learnings.
+  - The hold ends when its claim expires, 24 hours after it was written, or when the run's outcome closes it.
 
-  - No script provides the hold yet: a reader checks by hand that no other run holds a learning before deciding it.
+  - The hold is the claim records `learning_window.claim_clusters` writes; `read_window` reports held ones under `held_by_another_run`.
