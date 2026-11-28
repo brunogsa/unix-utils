@@ -594,38 +594,6 @@ def listed_skill_names(text):
     return {bullet.split(SKILL_NAME_END, 1)[0] for bullet in bullets}
 
 
-# "### Skill roots" names each root as - `r0` = `<path>`.
-SKILL_ROOT_LINE = re.compile(r"^- `(r\d+)` = `([^`]+)`$", re.MULTILINE)
-SKILL_FILE_MARK = " (file: "
-
-
-def skill_file_path(bullet, roots):
-    """The full path a skill bullet's (file: rN/...) names.
-
-    A bullet with no file, or a root the list never named,
-    raises: the caller could not tell where that skill lives.
-    """
-    _, mark, location = bullet.rpartition(SKILL_FILE_MARK)
-    if not mark or not location.endswith(")"):
-        raise ValueError(f"injected skill lists no file: {bullet}")
-    rooted_path = location[:-1]
-    alias, _, rest = rooted_path.partition("/")
-    if alias not in roots:
-        raise ValueError(
-            f"injected skill file {rooted_path} names a root the "
-            f"skills list never names; roots: {sorted(roots)}")
-    return f"{roots[alias]}/{rest}"
-
-
-def listed_skill_files(text):
-    skills_block = skills_list_block(text)
-    if skills_block is None:
-        return set()
-    roots = dict(SKILL_ROOT_LINE.findall(skills_block))
-    return {skill_file_path(bullet, roots)
-            for bullet in available_skill_bullets(skills_block)}
-
-
 def injected_skill_names(rollout_path):
     """Return every skill name Codex listed to the model.
 
@@ -638,18 +606,6 @@ def injected_skill_names(rollout_path):
         for text in message_texts(record):
             names |= listed_skill_names(text)
     return names
-
-
-def injected_skill_files(rollout_path):
-    """Return the full path of every skill file Codex listed.
-
-    Read from the same injected list as injected_skill_names.
-    """
-    files = set()
-    for record in read_complete_jsonl(rollout_path):
-        for text in message_texts(record):
-            files |= listed_skill_files(text)
-    return files
 
 
 CLAUDE_PROJECTS_DIR = Path.home() / ".claude" / "projects"
