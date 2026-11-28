@@ -60,6 +60,10 @@ configs/ai-docs/claude/skills/usage-audit/review-pointers/
 # refuses both folders as well.
 configs/ai-docs/claude/skills/quality-gate/task-review-locks/
 configs/ai-docs/claude/skills/watch-pr/watch-locks/
+# Watch state files name the work-repo PRs under watch, and clones hold
+# work-repo source; the guard refuses both folders as well.
+configs/ai-docs/claude/skills/watch-pr/watch-state/
+configs/ai-docs/claude/skills/watch-pr/clones/
 # The store writes the counts file through a temp file beside it;
 # a crash mid-write leaves that temp file behind, never committed.
 configs/ai-docs/claude/skills/usage-audit/usage-history/review-counts.json.tmp-*

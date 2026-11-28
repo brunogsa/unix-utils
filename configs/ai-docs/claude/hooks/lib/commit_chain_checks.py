@@ -20,7 +20,9 @@ GITIGNORED_FOLDERS = ("/skills/improve-from-user/learning-store",
                       "/skills/improve-from-user/run-values",
                       "/skills/usage-audit/review-pointers",
                       "/skills/quality-gate/task-review-locks",
-                      "/skills/watch-pr/watch-locks")
+                      "/skills/watch-pr/watch-locks",
+                      "/skills/watch-pr/watch-state",
+                      "/skills/watch-pr/clones")
 
 # The first bytes that mark a file as a script meant to run.
 SHEBANG = b"#!"

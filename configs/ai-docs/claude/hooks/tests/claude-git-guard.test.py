@@ -997,6 +997,14 @@ def test_allows_a_comment_format_violation_when_the_format_gate_is_not_installed
             id="a lock file inside the watch-pr watch locks",
         ),
         pytest.param(
+            "configs/ai-docs/claude/skills/watch-pr/watch-state/acme-org__shop-api-101.json",
+            id="a state file inside the watch-pr watch state",
+        ),
+        pytest.param(
+            "configs/ai-docs/claude/skills/watch-pr/clones/shop-api/README.md",
+            id="a file inside a watch-pr clone",
+        ),
+        pytest.param(
             "./configs/ai-docs/claude/skills/improve-from-user/learning-store/../learning-store/2026-11-23.jsonl",
             id="a learning store path spelled with dot segments",
         ),
