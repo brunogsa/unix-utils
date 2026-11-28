@@ -127,6 +127,9 @@ Check them at the end of every poll, in this order.
 
 Never start another poll after a stop.
 
+- On every stop, release the watch's locks with `release_watch` in `scripts/watch_state.py`, then print the outcome block.
+  - Why: a lock lasts until its expiry (4 hours 45 minutes after the start), so an unreleased one keeps a later watch off the same PRs after this one ended.
+
 ## Red reasons
 
 Report every red PR with exactly one reason from this closed list, in precedence order, spelled exactly as written.

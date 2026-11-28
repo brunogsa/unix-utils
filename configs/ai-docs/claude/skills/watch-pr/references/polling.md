@@ -49,6 +49,8 @@ Read this before the first poll, and again after a turn end or a compaction.
 - When `/watch-pr` runs standalone on one layer of a stack, watch every layer of that stack.
   - Example: with a 3-layer stack and `/watch-pr` naming layer 2, the watched set holds layers 1, 2 and 3, and the stack is done only once all 3 are green.
 
+- Pass every PR the watch locked to `release_watch` when the watch stops, per "Stop rules" in `SKILL.md`.
+
 - A PR that merged or closed during the watch leaves the watched set at once and is reported as merged or closed.
   - Example: of 2 watched PRs, one merged after the first poll leaves the set.
 
