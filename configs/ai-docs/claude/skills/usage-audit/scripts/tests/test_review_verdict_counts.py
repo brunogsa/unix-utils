@@ -57,7 +57,7 @@ class ReportedFindingCountsTest(capture_tests.VerdictCaptureFixture, unittest.Te
                  "Unused prop", "src/c.ts", 5, "nit cap", "3123456789ab")]))
 
         self.capture_run(
-            self.write_review_transcript(),
+            [self.write_review_transcript()],
             [capture_tests.human_comment(f"{capture_tests.pr_url(7)}#c1")])
 
         self.assertIn(
@@ -77,7 +77,7 @@ class EscapeDropStageTraceTest(capture_tests.VerdictCaptureFixture, unittest.Tes
                  "Cache read can return stale data", "src/cache.ts", 9,
                  "nit cap", CACHE_LINE_HASH)]))
 
-        self.capture_run(self.write_review_transcript(), [
+        self.capture_run([self.write_review_transcript()], [
             comment_on(f"{pr}#c1", 2001, "src/cache.ts", "cache.get(key)"),
             comment_on(f"{pr}#c2", 2002, "src/queue.ts", "queue.drain()")])
 
@@ -108,23 +108,6 @@ class UnavailableVerdictTest(capture_tests.VerdictCaptureFixture, unittest.TestC
         path.write_text("".join(json.dumps(record) + "\n" for record in records))
         return path, folder / capture_tests.VERDICT_NAME
 
-    def capture_all(self, transcripts, comments):
-        def runs_in_transcript(path, prs):
-            return capture_tests.capture.runs_in_transcript(
-                path=path, prs=[capture_tests.open_pr()],
-                repo_of_cwd=lambda cwd: capture_tests.REPO)
-
-        return capture_tests.capture.run_capture(
-            repos=[capture_tests.REPO], stores=self.stores,
-            readers=capture_tests.capture.Readers(
-                search_prs=capture_tests.search_merged_pr_7,
-                fetch_comment_pages=lambda pr: [list(comments)],
-                changed_transcripts=lambda since: transcripts,
-                runs_in_transcript=runs_in_transcript,
-                is_headroom_go=lambda: True,
-                classify_comments=capture_tests.identity_classifier),
-            now=capture_tests.NOW)
-
     def test_should_make_S1_s_report_show_that_run_s_three_counts_and_the_drop_stage_of_an_escape_no_readable_run_traces_as_unavailable_if_a_run_s_verdict_file_is_gone_before_the_capture_reads_it_or_has_no_Dropped_heading(self):
         pr = capture_tests.pr_url(7)
         gone, _ = self.write_transcript_in("gone")
@@ -140,7 +123,7 @@ class UnavailableVerdictTest(capture_tests.VerdictCaptureFixture, unittest.TestC
             comment_on(f"{pr}#c1", 2001, "src/cache.ts", "cache.get(key)"),
             comment_on(f"{pr}#c2", 2002, "src/queue.ts", "queue.drain()")]
 
-        self.capture_all([gone, old, readable], comments)
+        self.capture_run([gone, old, readable], comments)
 
         record = self.stored_record()
         self.assertEqual(2, record["findings_unavailable_quality_gate"])
@@ -157,7 +140,7 @@ class UnavailableVerdictTest(capture_tests.VerdictCaptureFixture, unittest.TestC
             "unavailable 1", line)
 
         readable_verdict.unlink()
-        self.capture_all([gone, old, readable], comments)
+        self.capture_run([gone, old, readable], comments)
 
         self.assertEqual(record, self.stored_record())
 

@@ -1836,9 +1836,9 @@ class VerdictCaptureFixture:
         path.write_text("".join(json.dumps(record) + "\n" for record in records))
         return path
 
-    def capture_run(self, transcript, comments=()):
-        """One capture over the merged PR 7 whose comment page
-        holds comments."""
+    def capture_run(self, transcripts, comments=()):
+        """One capture over the transcripts and the merged PR 7
+        whose comment page holds comments."""
         def runs_in_transcript(path, prs):
             return capture.runs_in_transcript(
                 path=path, prs=[open_pr()], repo_of_cwd=lambda cwd: REPO)
@@ -1847,7 +1847,7 @@ class VerdictCaptureFixture:
             repos=[REPO], stores=self.stores, readers=capture.Readers(
                 search_prs=search_merged_pr_7,
                 fetch_comment_pages=lambda pr: [list(comments)],
-                changed_transcripts=lambda since: [transcript],
+                changed_transcripts=lambda since: list(transcripts),
                 runs_in_transcript=runs_in_transcript,
                 is_headroom_go=lambda: True,
                 classify_comments=identity_classifier),
@@ -1867,7 +1867,8 @@ class VerdictFindingCountsTest(VerdictCaptureFixture, unittest.TestCase):
              dropped_line("Wrong type", "src/b.ts", 4, "confirmation at 0.7", "2123456789ab"),
              dropped_line("Unused prop", "src/c.ts", 5, "nit cap", "3123456789ab")]))
 
-        self.capture_run(self.write_review_transcript(), [human_comment(f"{pr_url(7)}#c1")])
+        self.capture_run(
+            [self.write_review_transcript()], [human_comment(f"{pr_url(7)}#c1")])
 
         record = self.stored_record()
         self.assertEqual(9, record["raw_findings_quality_gate"])
