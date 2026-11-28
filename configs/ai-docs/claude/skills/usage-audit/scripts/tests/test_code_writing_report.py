@@ -175,6 +175,17 @@ class InlineMoneyTest(unittest.TestCase):
         self.assertNotIn("inline", _row(text, "  quality-gate"))
 
 
+class RateTest(unittest.TestCase):
+    def test_shows_raw_count_and_rate_n_a_for_a_run_with_no_changed_line(
+            self):
+        runs = [_run("v", "address-verdicts", "attended", 0,
+                     (1, 2), 0.5)]
+        text = report.render_report(runs, Counter(), {})
+        row = _row(text, "  address-verdicts attended")
+        self.assertIn("0 defects, n/a per 100 lines", row)
+        self.assertNotIn("0.0", row)
+
+
 class BackfillLinesTest(unittest.TestCase):
     def test_shows_90th_percentile_run_count_and_defects(self):
         brainstorm = [
