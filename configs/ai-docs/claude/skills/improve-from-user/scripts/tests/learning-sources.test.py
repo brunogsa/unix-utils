@@ -102,3 +102,18 @@ def test_should_list_an_ai_source_learning_carrying_the_judges_evidence_when_an_
     assert [(each["finding_id"], each["source"], each["outcome"],
              each["evidence"]) for each in learnings] == [
         ("finding-retry-resend", "AI", "INVALID", evidence)]
+
+
+def test_should_list_a_human_source_learning_whatever_the_severity_when_a_teammates_pr_comment_is_addressed(
+        tmp_path):
+    store_record(
+        tmp_path, finding_id="comment-rename-total", outcome="APPLIED",
+        raised_by="maria-souza", written_by="address-pr-comments",
+        decided_by="developer", severity="Nit",
+        severity_source="assumed")
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["source"], each["severity"],
+             each["raised_by"]) for each in learnings] == [
+        ("comment-rename-total", "human", "Nit", "maria-souza")]

@@ -14,6 +14,7 @@ SOURCE_AI = "AI"
 SOURCE_HUMAN = "human"
 OUTCOME_APPLIED = "APPLIED"
 OUTCOME_INVALID = "INVALID"
+DEVELOPER = "developer"
 
 # An AI-reviewer finding with no developer note teaches only
 # at these severities; a Nit needs a note to teach.
@@ -29,6 +30,14 @@ def has_developer_note(record):
 
 def is_ai_reviewer_finding(record):
     return record.get("raised_by") in learning_store.REVIEW_SKILLS
+
+
+def is_teammate_comment(record):
+    """True when the record was raised by a person other than
+    the developer, such as a teammate's PR comment."""
+    raised_by = record.get("raised_by")
+    return (bool(raised_by) and raised_by != DEVELOPER
+            and not is_ai_reviewer_finding(record))
 
 
 def is_queued_ai_finding(record):
@@ -50,6 +59,8 @@ def learning_source(record):
     AI-reviewer finding the queue rule keeps, and None for a
     record with no learning."""
     if has_developer_note(record):
+        return SOURCE_HUMAN
+    if is_teammate_comment(record) and record.get("outcome") == OUTCOME_APPLIED:
         return SOURCE_HUMAN
     return SOURCE_AI if is_queued_ai_finding(record) else None
 
