@@ -78,6 +78,20 @@ APPROVAL_PROMPT_MARKERS = ("Would you like to run", "Yes, proceed",
                            "Allow Codex to")
 
 
+def get_pane_failure_text(scrollback):
+    """Non-blank scrollback lines, or a note that it is blank.
+
+    A pane of only whitespace would otherwise leave a failure
+    message with an empty body.
+    """
+    shown_lines = [line for line in scrollback.splitlines() if line.strip()]
+    if not shown_lines:
+        line_count = len(scrollback.splitlines())
+        return (f"(the pane was blank: {line_count} lines of scrollback, "
+                "all whitespace)")
+    return "\n".join(shown_lines)
+
+
 def drive(pane, prompt, marker, timeout=TURN_TIMEOUT_SECONDS,
           wait=wait_for_pane_text):
     """Submit the prompt; fail unless marker shows in time."""
@@ -85,9 +99,8 @@ def drive(pane, prompt, marker, timeout=TURN_TIMEOUT_SECONDS,
     content = wait(pane, marker, timeout)
     if content is None:
         scrollback = read_pane(pane, full_history=True)
-        shown = "\n".join(line for line in scrollback.splitlines()
-                          if line.strip())
-        pytest.fail(f"no {marker} within {timeout}s:\n{shown}")
+        pytest.fail(f"no {marker} within {timeout}s in pane {pane}:\n"
+                    f"{get_pane_failure_text(scrollback)}")
     return content
 
 
