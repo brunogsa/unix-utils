@@ -324,6 +324,20 @@ class TestFindingsKeptOutOfTheFixStep:
 
         assert completed.stdout.splitlines() == ["2"]
 
+    def test_should_leave_an_intent_finding_for_the_author_to_answer(self, tmp_path):
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n"
+            "### 1. 🔴 [Important][auto-review] Wrong tax base in the invoice total\n\n"
+            "### 2. 🟡 [Recommended][Intent][auto-review] Change states no intent\n\n"
+            "### 3. 🟡 [Recommended][Intent][scout] Change states no intent\n",
+        )
+
+        completed = _run(verdict)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == ["1"]
+
 
 class TestFencedTextInsideAnEntryBody:
     def test_should_not_start_a_finding_at_a_heading_line_inside_a_code_fence(
