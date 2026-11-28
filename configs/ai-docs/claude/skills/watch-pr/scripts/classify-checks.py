@@ -25,6 +25,7 @@ RED = "red"
 
 REASON_NO_CHECKS_ON_HEAD = "no checks on head"
 REASON_NEEDS_HUMAN_ACTION = "needs human action"
+REASON_CANCELLED = "cancelled"
 
 
 def parse_time(iso_time):
@@ -111,6 +112,8 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
         return build_result(PENDING, PENDING, fix=False, rerun=keys_to_rerun)
     if PENDING in outcomes:
         return build_result(PENDING, PENDING)
+    if get_cancelled_keys(latest_runs):
+        return build_result(RED, REASON_CANCELLED, REASON_CANCELLED, fix=False)
     if all(outcome in PASSING_CONCLUSIONS for outcome in outcomes):
         return build_result(GREEN, GREEN)
     return build_result(

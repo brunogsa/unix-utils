@@ -136,3 +136,18 @@ def test_should_re_run_a_cancelled_check_on_a_watched_pr_current_head_commit_onc
     assert result["rerun"] == [build_check_key("unit tests")]
     assert result["fix"] is False
 
+
+def test_should_report_the_pr_red_with_reason_cancelled_when_the_re_run_of_a_cancelled_check_is_cancelled_too():
+    result = classify(
+        [
+            build_check_run("unit tests", conclusion="cancelled", run_id=9501),
+            build_check_run("unit tests", conclusion="cancelled", run_id=9502),
+        ],
+        rerun_keys=[build_check_key("unit tests")],
+    )
+
+    assert result["state"] == "red"
+    assert result["reason"] == "cancelled"
+    assert result["fix"] is False
+    assert result["rerun"] == []
+
