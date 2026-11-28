@@ -1184,6 +1184,26 @@ class TestXargsReplaceStringWithNoBraces:
     def test_should_let_a_jq_object_filter_through_when_xargs_sets_no_replace_string(self, tmp_path):
         assert check_commit(tmp_path, command="ls *.jsonl | xargs -n1 jq '.payload|{model}'") is None
 
+    # A shell expansion where xargs reads its options can
+    # hold -i, so the screen cannot tell which words of the
+    # command it fills.
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "ls | xargs $OPT cp /tmp/e {}-commit",
+            "ls | xargs ${X} cp /tmp/e {}-commit",
+            "ls | xargs -n1 $OPT cp /tmp/e {}-commit",
+        ],
+        ids=["bare-variable", "braced-variable", "variable-after-a-literal-option"],
+    )
+    def test_should_deny_a_hook_plant_when_an_expansion_could_set_the_replace_option(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command)
+
+    # An expansion after the program xargs runs is only an
+    # argument to that program, never an xargs option.
+    def test_should_let_a_jq_call_through_when_its_filter_comes_from_an_expansion(self, tmp_path):
+        assert check_commit(tmp_path, command="ls | xargs -n1 jq $FILTER") is None
+
 
 # A placeholder is filled with a whole input line, which can
 # hold a /, so the fill alone can spell .git/hooks/ and leave

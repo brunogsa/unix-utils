@@ -395,6 +395,10 @@ XARGS_REPLACE_LONG_OPTION = "--replace"
 XARGS_DEFAULT_REPLACE_STRING = "{}"
 MIN_PLACEABLE_REPLACE_STRING_LENGTH = 2
 
+# An expansion where xargs reads its options can set any
+# replace string, so it stands for one too short to place.
+XARGS_EXPANDED_REPLACE_STRING = ""
+
 # GNU xargs' longopts table: --eof, --replace and --max-lines
 # take a value only after =, like their short -e, -i and -l.
 XARGS_LONG_OPTIONS_TAKING_A_VALUE = frozenset(
@@ -1210,6 +1214,8 @@ def split_xargs_options(arguments: list[str]) -> tuple[list[str], int]:
         if redirect_width:
             index += redirect_width
             continue
+        elif EXPANSION.search(word):
+            return [*replace_strings, XARGS_EXPANDED_REPLACE_STRING], index
         elif not width:
             break
         is_long = word.startswith("--")
