@@ -2,7 +2,11 @@
 # classify-checks.py - Classify a watched PR's head checks.
 #
 # Usage: classify_checks.classify_pr(head, check_runs, statuses,
-#     poll_at, earlier_heads_had_checks)
+#     poll_at, history=None).
+#
+#   classify_checks.is_poll_due(push_times=...,
+#     requested_at=..., previous_poll_ended_at=None).
+#
 #   classify_checks.stop_rule_met(pr_results)
 #
 # stdin: none
