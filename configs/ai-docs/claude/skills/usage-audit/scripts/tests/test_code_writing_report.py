@@ -124,6 +124,21 @@ class GroupCapTest(unittest.TestCase):
         self.assertNotIn("BREACH", text)
 
 
+class GroupWithUnbackfilledPartTest(unittest.TestCase):
+    def test_keeps_the_implement_cap_and_names_the_watch_part_in_its_breach(
+            self):
+        implement = _run("i", "implement", None, 120, (10, 20), 3.20)
+        watch = _agent_run("w", "watch-pr", 2.40)
+        text = report.render_report(
+            [implement], Counter(), {"implement": {"money_usd": 5}},
+            {"i": [watch]})
+        self.assertIn("money $5.60 of $5", _row(text, "  implement"))
+        self.assertIn("money $2.40 (no cap)", _row(text, "  watch-pr"))
+        self.assertIn(
+            "BREACH i: implement money 5.6 exceeds cap 5"
+            " (nested money: watch-pr $2.40)", text)
+
+
 class AgentCapTest(unittest.TestCase):
     def test_shows_each_agent_against_its_own_cap_where_it_has_one(self):
         group, agents = _spec_run()
