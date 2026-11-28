@@ -164,6 +164,46 @@ def test_should_exit_2_naming_the_learning_decision_field_and_write_nothing_when
     assert not learning_folder.exists()
 
 
+def test_should_append_a_record_whose_landing_date_is_a_utc_time_ending_in_z(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+    record = {**applied_record("finding-landed"),
+              "landed_at": "2026-11-20T14:30:05Z"}
+
+    result = run_script(repo, learning_folder, record)
+
+    assert result.returncode == 0, result.stderr
+    [stored] = read_queue(learning_folder)
+    assert stored["landed_at"] == "2026-11-20T14:30:05Z"
+
+
+@pytest.mark.parametrize("invalid_landing_date", [
+    "2026-11-20T14:30:05+00:00", "2026-11-20", 20261120, None],
+    ids=["numeric-offset", "date-without-time", "number", "null"])
+def test_should_refuse_a_landing_date_with_a_numeric_offset_or_no_time_naming_the_field_and_append_nothing(
+        repo, tmp_path, invalid_landing_date):
+    learning_folder = tmp_path / "learning"
+    record = {**applied_record("finding-bad-landing"),
+              "landed_at": invalid_landing_date}
+
+    result = run_script(repo, learning_folder, record)
+
+    assert result.returncode == 2
+    assert "landed_at" in result.stderr
+    assert not learning_folder.exists()
+
+
+def test_should_append_a_record_that_carries_none_of_the_new_fields_as_before(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+
+    result = run_script(repo, learning_folder, applied_record("finding-plain"))
+
+    assert result.returncode == 0, result.stderr
+    [stored] = read_queue(learning_folder)
+    assert not {"landed_at", "pre_existing", "feedback_text"} & stored.keys()
+
+
 def test_should_make_each_record_mark_the_stamp_repo_and_branch_absent_and_carry_the_cwd_path_and_the_run_not_fail_on_it_when_quality_gate_runs_with_no_git_repo(
         tmp_path):
     no_repo = tmp_path / "plain-folder"

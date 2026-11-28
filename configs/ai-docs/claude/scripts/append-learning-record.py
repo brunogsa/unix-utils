@@ -23,6 +23,7 @@ DEFAULT_LEARNING_FOLDER = learning_store.DEFAULT_STORE_FOLDER
 OWNED_KEYS = frozenset(
     {"commit_stamp", "frozen_code", "repo", "branch", "cwd"})
 LEARNING_OUTCOME_KEY = "learning_outcome"
+LANDED_AT_KEY = "landed_at"
 BAD_INPUT_EXIT_CODE = 2
 
 
@@ -84,6 +85,8 @@ def read_record():
             f"{', '.join(caller_set_keys)}")
     if LEARNING_OUTCOME_KEY in record:
         check_learning_outcome(record[LEARNING_OUTCOME_KEY])
+    if LANDED_AT_KEY in record:
+        check_landing_date(record[LANDED_AT_KEY])
     return record
 
 
@@ -96,6 +99,17 @@ def check_learning_outcome(learning_outcome):
         exit_on_bad_input(
             f"stdin record field {LEARNING_OUTCOME_KEY} must be "
             f"non-empty text; got {json.dumps(learning_outcome)}")
+
+
+def check_landing_date(landed_at):
+    """Readers compare landing dates as UTC times, so only text
+    in the store's UTC time format is kept."""
+    is_utc_time = (isinstance(landed_at, str) and bool(
+        learning_store.UTC_TIME_PATTERN.fullmatch(landed_at)))
+    if not is_utc_time:
+        exit_on_bad_input(
+            f"stdin record field {LANDED_AT_KEY} must be a UTC "
+            f"time ending in Z; got {json.dumps(landed_at)}")
 
 
 def mark_write_failure(folder, record, error):
