@@ -483,11 +483,11 @@ def verdict_path_named_in(path, cwd, skill=QUALITY_GATE_SKILL):
     return Path(cwd or ".") / named
 
 
-def extra_run_yield_of(*, path, cwd):
+def extra_run_yield_of(*, path, verdict_path):
     """The extra-run yield of the quality-gate run in the
-    transcript, as the dict a run saves; left_out says why a run
-    that cannot count does not."""
-    verdict_path = verdict_path_named_in(path, cwd)
+    transcript, as the dict a run saves; verdict_path is the
+    verdict file the transcript names, or None. left_out says
+    why a run that cannot count does not."""
     if verdict_path is None:
         return review_run_yield.left_out_review(
             path, "the transcript names no verdict file")._asdict()
@@ -500,9 +500,10 @@ def verdict_values_of(*, path, cwd, skill):
     and drops of any skill whose verdict file has a Dropped
     section. Empty when there is nothing to read."""
     values = {}
-    if skill == QUALITY_GATE_SKILL:
-        values["extra_run_yield"] = extra_run_yield_of(path=path, cwd=cwd)
     verdict_path = verdict_path_named_in(path, cwd, skill)
+    if skill == QUALITY_GATE_SKILL:
+        values["extra_run_yield"] = extra_run_yield_of(
+            path=path, verdict_path=verdict_path)
     if verdict_path is not None:
         values.update(
             review_verdict_counts.read_verdict_counts(verdict_path) or {})
