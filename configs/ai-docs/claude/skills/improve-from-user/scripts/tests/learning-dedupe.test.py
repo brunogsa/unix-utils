@@ -20,6 +20,7 @@ sys.path.insert(0, str(SHARED_SCRIPTS))
 sys.path.insert(0, str(SKILL_SCRIPTS))
 learning_store = importlib.import_module("learning_store")
 learning_sources = importlib.import_module("learning_sources")
+learning_dedupe = importlib.import_module("learning_dedupe")
 
 CAPTURED_AT = datetime(2026, 12, 2, 9, 30, tzinfo=timezone.utc)
 PR_URL = "https://github.com/acme/orders/pull/418"
@@ -66,3 +67,31 @@ def test_should_list_a_learning_with_source_ci_for_the_pr_when_a_behavior_changi
             for each in learnings] == [
         ("CI", "orders-creation-retry resends a 409 as a new order",
          CI_PR_URL)]
+
+
+def test_should_yield_one_learning_from_the_latest_record_and_list_the_older_record_as_not_queued_when_a_skipped_finding_is_reopened_and_then_applied(
+        tmp_path):
+    finding_id = "order-service/retry.ts:41 missing null check"
+    append(tmp_path, {
+        "finding_id": finding_id, "outcome": "SKIPPED",
+        "raised_by": "pr-review", "pr": PR_URL,
+        "developer_note": "not in this PR",
+        "captured_at": "2026-12-01T10:00:00Z"})
+    append(tmp_path, {
+        "finding_id": finding_id, "outcome": "APPLIED",
+        "raised_by": "pr-review", "pr": PR_URL,
+        "developer_note": "AI: fix it after all",
+        "supersedes": {"finding_id": finding_id,
+                       "captured_at": "2026-12-01T10:00:00Z"},
+        "captured_at": "2026-12-02T09:00:00Z"},
+        )
+
+    merged = learning_dedupe.merge_learnings(
+        learning_sources.list_learnings(tmp_path, pr=PR_URL))
+
+    assert [(each["outcome"], each["note"])
+            for each in merged["queued"]] == [
+        ("APPLIED", "AI: fix it after all")]
+    assert [(each["outcome"], each["note"])
+            for each in merged["not_queued"]] == [
+        ("SKIPPED", "not in this PR")]
