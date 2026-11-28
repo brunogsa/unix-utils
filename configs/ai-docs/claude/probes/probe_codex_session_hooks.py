@@ -133,11 +133,16 @@ def test_should_name_a_blocked_feature_at_session_start():
 
     CODEX_REQUIREMENTS_TOML points the policy check at a temp
     file; Codex itself still reads /etc/codex, so only the hook
-    sees the restriction. Guessed, unverified on a live session:
+    sees the restriction.
 
-    - tmux new-window -e env vars reach the hook process;
-    - the TUI prints the hook's systemMessage in the pane;
-    - the text "full access" stays on one pane line.
+    The probe submits one turn, because Codex runs SessionStart
+    hooks only when a turn starts, never at TUI launch. Source:
+    run_turn calls run_pending_session_start_hooks in
+    codex-rs/core/src/session/turn.rs:412 at tag rust-v0.172.0
+    of github.com/openai/codex.
+
+    The TUI shows the hook's systemMessage as a hook cell in the
+    pane (codex-rs/tui/src/history_cell/hook_cell.rs).
     """
     require_codex()
     require_tmux()
@@ -147,9 +152,10 @@ def test_should_name_a_blocked_feature_at_session_start():
     requirements.write_text('allowed_sandbox_modes = ["read-only"]\n')
     try:
         with codex_session(
-                work_dir=work_dir, startup_seconds=0,
+                work_dir=work_dir,
                 env={"CODEX_REQUIREMENTS_TOML": requirements}
         ) as (pane, _):
+            answer_one_tui_turn(pane)
             content = wait_for_pane_text(pane, "full access",
                                          HOOK_OUTPUT_TIMEOUT_SECONDS)
             assert content is not None, (
