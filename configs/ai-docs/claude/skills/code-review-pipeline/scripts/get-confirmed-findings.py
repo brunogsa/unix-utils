@@ -64,7 +64,8 @@ DROPPED_HEADING = "## Dropped"
 LINE_HASH_LENGTH = 12
 DROPPED_LINE_PATTERN = re.compile(
     r"^- (?P<title>.+) - (?P<path>\S+):(?P<line>\d+)"
-    r" - dropped by the (?P<stage>.+) - line (?P<line_hash>[0-9a-f]{12})"
+    r" - dropped by the (?P<stage>.+) - line"
+    rf" (?P<line_hash>[0-9a-f]{{{LINE_HASH_LENGTH}}})"
     r"( - \*\*Item\*\*: #\d+)?$"
 )
 EXIT_BAD_INPUT = 2
