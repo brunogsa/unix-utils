@@ -109,10 +109,33 @@ def is_ci_failure(record):
     return "check_run_ids" in record
 
 
-def pr_of(record):
-    """The PR a record was written for: an outcome record's
-    `pr`, or the `pr_url` of a capture or CI-failure record."""
+PR_URL_NUMBER = re.compile(r"/pull/(\d+)")
+
+
+def pr_key(reference):
+    """One key for a PR named by its number or its URL: the PR
+    number, so an outcome record's `pr` and a capture record's
+    `pr_url` for the same PR agree. A reference that names no
+    number is kept as it is. The key drops the repository, since
+    an outcome record's number carries none."""
+    if isinstance(reference, str):
+        found = PR_URL_NUMBER.search(reference)
+        if found:
+            return int(found.group(1))
+        if reference.isdigit():
+            return int(reference)
+    return reference
+
+
+def pr_reference(record):
+    """The PR as the record names it: an outcome record's `pr`,
+    or the `pr_url` of a capture or CI-failure record."""
     return record.get("pr") or record.get("pr_url")
+
+
+def pr_of(record):
+    """The key of the PR a record was written for."""
+    return pr_key(pr_reference(record))
 
 
 def note_of(record):
@@ -210,7 +233,7 @@ def to_learning(record, source):
         "note": note_of(record),
         "evidence": record.get("evidence"),
         "raised_by": record.get("raised_by"),
-        "pr": pr_of(record),
+        "pr": pr_reference(record),
         "proof_key": record.get("proof_key"),
         "catch_position": record.get("catch_position"),
         "captured_at": record.get("captured_at"),
@@ -300,6 +323,6 @@ def list_learnings(folder, *, pr=None):
         unreadable.extend(bad)
         for record in records:
             source = learning_source(record)
-            if source and (pr is None or pr_of(record) == pr):
+            if source and (pr is None or pr_of(record) == pr_key(pr)):
                 learnings.append(to_learning(record, source))
     return learnings, unreadable

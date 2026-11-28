@@ -619,3 +619,35 @@ def test_should_fail_completeness_naming_the_finding_when_a_landed_learning_has_
     assert "finding-no-date" in counts["failure"]
 
 
+def store_bytes(folder):
+    return {each.name: each.read_bytes()
+            for each in sorted(Path(folder).glob("*.jsonl"))}
+
+
+def test_should_list_the_queued_learnings_of_other_prs_as_leftovers_in_a_one_pr_run_and_leave_them_queued(
+        tmp_path):
+    other_pr = "https://github.com/acme/orders/pull/999"
+    append_finding(tmp_path, "mine", NOW - timedelta(days=1))
+    append_finding(tmp_path, "theirs-1", NOW - timedelta(days=2),
+                   pr=other_pr)
+    append_finding(tmp_path, "theirs-2", NOW - timedelta(days=3),
+                   pr=other_pr)
+    append_finding(tmp_path, "theirs-decided", NOW - timedelta(days=3),
+                   pr=other_pr, learning_outcome="change landed")
+    before = store_bytes(tmp_path)
+
+    first = learning_window.read_window(tmp_path, pr=PR_URL, now=NOW)
+    second = learning_window.read_window(tmp_path, pr=PR_URL, now=NOW)
+
+    assert [each["note"] for each in first["queued"]] == ["note mine"]
+    assert [sorted(each["note"] for each in group["learnings"])
+            for group in first["leftovers"]] == [
+        ["note theirs-1", "note theirs-2"]]
+    assert second["leftovers"] == first["leftovers"]
+    assert store_bytes(tmp_path) == before
+    counts = learning_window.completeness_counts(first)
+    assert counts["leftovers"] == 2
+    assert counts["items"] == 3
+
+
+

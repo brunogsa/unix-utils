@@ -139,6 +139,32 @@ def unmatched_items(transcript_items, learnings):
                 normalized_text(item["text"])) not in stored]
 
 
+def split_by_pr(learnings, pr):
+    """(of that PR, of every other PR); with no pr, all are of
+    it. A PR named by number or URL matches either form."""
+    if pr is None:
+        return learnings, []
+    wanted = learning_sources.pr_key(pr)
+    mine = [each for each in learnings
+            if learning_sources.pr_key(each["pr"]) == wanted]
+    return mine, [each for each in learnings if each not in mine]
+
+
+def leftovers_by_pr(others):
+    """The undecided learnings of other PRs, one
+    {"pr": key, "learnings": [...]} per PR, so one PR named by
+    its number in one record and by its URL in another lists
+    once. Nothing is written, so they stay queued."""
+    merged = learning_dedupe.merge_learnings(others)["queued"]
+    groups: dict[object, list] = {}
+    for each in merged:
+        if not each.get("learning_outcome"):
+            groups.setdefault(
+                learning_sources.pr_key(each["pr"]), []).append(each)
+    return [{"pr": key, "learnings": learnings}
+            for key, learnings in groups.items()]
+
+
 def read_window(folder, *, pr=None, weeks=None, now=None,
                 transcripts=(), transcript_items=()):
     """{"queued": the undecided learnings inside the window,
@@ -150,6 +176,8 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     ({"transcript_path", "text"}) that restate no stored
     learning, whatever its state (queued, outside the window,
     awaiting its fix PR or decided); a matched item drops out,
+    "leftovers": with pr set, the undecided learnings of every
+    other PR, one {"pr", "learnings"} per PR, left queued,
     "complete": True when the store was read whole,
     "unreadable": the records, files or listed transcripts
     that could not be read}. A missing store is complete
@@ -177,7 +205,8 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
                 "awaiting_fix_pr": [], "complete": False,
                 "unmatched_transcript_items": list(transcript_items),
                 "failure": f"learning store {folder} is missing"}
-    learnings, unreadable = learning_sources.list_learnings(folder, pr=pr)
+    learnings, unreadable = learning_sources.list_learnings(folder)
+    learnings, others = split_by_pr(learnings, pr)
     for transcript in transcripts:
         unreadable.extend(unreadable_transcript_lines(transcript))
     merged = learning_dedupe.merge_learnings(learnings)
@@ -190,6 +219,7 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     queued, outside = split_by_window(proposable, weeks=weeks, now=now)
     window: dict[str, Any] = {"queued": queued, "outside_window": outside,
               "awaiting_fix_pr": awaiting, "decided": decided,
+              "leftovers": leftovers_by_pr(others),
               "not_queued": merged["not_queued"],
               "unmatched_transcript_items": unmatched_items(
                   transcript_items, learnings),
@@ -217,7 +247,7 @@ def landed_without_date(decided):
 
 def completeness_counts(window):
     """The counts of what read_window listed: "queued",
-    "decided", "outside_window", "awaiting_fix_pr",
+    "decided", "outside_window", "awaiting_fix_pr", "leftovers",
     "landed_without_date" and "unmatched_transcript_items",
     and "items" (the others but the undated count, summed, so
     a chat line restating a stored learning counts once), plus
@@ -230,15 +260,18 @@ def completeness_counts(window):
     outside_window = len(window["outside_window"])
     awaiting_fix_pr = len(window["awaiting_fix_pr"])
     unmatched = len(window["unmatched_transcript_items"])
+    leftovers = sum(len(group["learnings"])
+                    for group in window.get("leftovers", []))
     counts: dict[str, object] = {
         "queued": queued,
         "decided": decided,
         "outside_window": outside_window,
         "awaiting_fix_pr": awaiting_fix_pr,
         "landed_without_date": len(undated),
+        "leftovers": leftovers,
         "unmatched_transcript_items": unmatched}
     counts["items"] = (queued + decided + outside_window
-                       + awaiting_fix_pr + unmatched)
+                       + awaiting_fix_pr + leftovers + unmatched)
     failures = [window["failure"]] if window.get("failure") else []
     if undated:
         failures.append("landed without a landing date: " + ", ".join(
