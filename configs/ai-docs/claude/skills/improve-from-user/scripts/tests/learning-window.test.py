@@ -481,3 +481,16 @@ def test_should_list_an_undecided_pre_existing_learning_as_awaiting_its_own_fix_
     assert window["outside_window"] == []
 
 
+def test_should_queue_the_learning_as_a_normal_one_once_its_fix_pr_records_the_same_finding(
+        tmp_path):
+    append_finding(tmp_path, "shared", NOW - timedelta(days=3),
+                   pre_existing=True, developer_note="first words")
+    append_finding(tmp_path, "shared", NOW - timedelta(days=1),
+                   developer_note="fixed words")
+
+    window = learning_window.read_window(tmp_path, now=NOW)
+
+    assert [each["note"] for each in window["queued"]] == ["fixed words"]
+    assert window["awaiting_fix_pr"] == []
+
+
