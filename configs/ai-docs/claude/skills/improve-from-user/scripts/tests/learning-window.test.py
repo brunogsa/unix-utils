@@ -208,3 +208,47 @@ def test_should_fail_completeness_and_name_the_transcript_when_it_cannot_be_open
     assert window["complete"] is False
     assert str(gone) in window["failure"]
     assert len(window["queued"]) == 1
+
+
+def append_in_new_process(folder, number, captured, outcome=None):
+    record = {
+        "proof_key": [f"gh:acme/orders:{number}", 1],
+        "comment": f"comment {number}", "pr_url": PR_URL,
+        "merged_sha": "9f2c1ab7",
+        "captured_at": f"{captured:%Y-%m-%dT%H:%M:%SZ}"}
+    if outcome:
+        record["outcome"] = outcome
+    code = (
+        "import json, sys; from datetime import datetime;"
+        f"sys.path.insert(0, {str(Path(learning_store.__file__).parent)!r});"
+        "import learning_store;"
+        "record = json.loads(sys.argv[2]);"
+        "learning_store.append_record(sys.argv[1], record,"
+        " now=datetime.fromisoformat(record['captured_at']))")
+    return subprocess.Popen(
+        [sys.executable, "-c", code, str(folder), json.dumps(record)])
+
+
+def test_should_keep_every_record_whole_and_leave_mid_run_captures_queued_when_two_address_runs_capture_at_once_while_outcomes_are_written(
+        tmp_path):
+    day = NOW - timedelta(hours=1)
+    processes = [
+        append_in_new_process(tmp_path, number, day, outcome="APPLIED")
+        for number in range(100, 110)]
+    processes += [
+        append_in_new_process(tmp_path, number, day)
+        for number in range(1, 5)]
+    for process in processes:
+        assert process.wait(timeout=60) == 0
+
+    window = learning_window.read_window(tmp_path, now=NOW)
+
+    day_file = tmp_path / f"{day:%Y-%m-%d}.jsonl"
+    lines = day_file.read_text().splitlines()
+    assert len(lines) == 14
+    assert [json.loads(line) for line in lines]
+    assert window["complete"] is True
+    assert sorted(each["proof_key"][0] for each in window["queued"]) == [
+        f"gh:acme/orders:{number}" for number in range(1, 5)]
+
+
