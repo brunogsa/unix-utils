@@ -860,6 +860,34 @@ class TestDenyNamingTheCdScreen:
         assert check_commit(tmp_path, command=command_for(repo), cwd=str(repo)) is None
 
 
+# A bare * path part stays denied, since zsh's *(D), setopt
+# globdots or shopt -s dotglob let it match a .git dir.
+GLOB_PART_SCREEN = "a path part starting with a bare * or ? can expand to a .git dir"
+GLOB_PART_REWRITE = "anchor it to the dirs you mean, as in `2*/` or a literal dir name"
+
+
+class TestDenyNamingTheBareGlobPartScreen:
+    def test_should_name_an_anchored_glob_as_the_rewrite_of_a_bare_star_dir_part(self, tmp_path):
+        month = rollout_day(tmp_path).parent
+        command = f"D={month}; for f in $(grep -l {ADVISOR_ROLE} $D/*/rollout-*.jsonl 2>/dev/null); do head -1 $f | {JQ_MODEL_FIELD}; done"
+
+        reason = possible_commit_reason(tmp_path, command)
+
+        assert GLOB_PART_REWRITE in reason
+        assert 0 <= reason.find(GLOB_PART_SCREEN) < reason.find("does not exist")
+
+    def test_should_let_the_anchored_glob_rewrite_through(self, tmp_path):
+        month = rollout_day(tmp_path).parent
+        command = f"D={month}; for f in $(grep -l {ADVISOR_ROLE} $D/2*/rollout-*.jsonl 2>/dev/null); do head -1 $f | {JQ_MODEL_FIELD}; done"
+
+        assert check_commit(tmp_path, command=command) is None
+
+    def test_should_leave_the_glob_part_screen_out_of_a_deny_it_did_not_cause(self, tmp_path):
+        reason = possible_commit_reason(tmp_path, COMMIT)
+
+        assert GLOB_PART_SCREEN not in reason
+
+
 class TestHooksPathAndProgramKeys:
     def test_should_let_an_allowed_subcommand_through_when_hooks_path_holds_only_sample_hooks(self, tmp_path):
         repo = git_repo(tmp_path)

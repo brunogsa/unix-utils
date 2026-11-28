@@ -11,9 +11,9 @@
 # on their first run, but only for a guard chain whose git add
 # steps name test files alone. The deny names any other path.
 #
-# A deny caused by a relative script after a `;`-joined cd
-# names that screen and its rewrite before the evidence it
-# lacks.
+# A deny caused by a relative script after a `;`-joined cd,
+# or by a path part starting with a bare * or ?, names that
+# screen and its rewrite before the evidence it lacks.
 #
 # Usage (tdd-coder frontmatter PreToolUse Bash hook):
 #   check-tdd-coder-commit-evidence.py
@@ -269,6 +269,15 @@ WILDCARD_BRACE_GROUP = "*"
 PLACEHOLDER_PROGRAMS = frozenset({"xargs", "parallel", "fd", "fdfind"})
 PLACEHOLDER_OPTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
 PER_CHARACTER_BRACE_OPTION = "braceccl"
+
+# Globs skip dot names by default, but zsh's *(D) qualifier
+# and the globdots or dotglob options let them match .git.
+BARE_GLOB_PART_START = ("*", "?")
+BARE_GLOB_PART_NOTE = (
+    "in this call, a path part starting with a bare * or ? can expand to a .git dir under zsh's "
+    "*(D) qualifier or a dot-glob shell option, which the screen counts as a possible commit; "
+    "anchor it to the dirs you mean, as in `2*/` or a literal dir name"
+)
 
 # A newline ends a command just as ; does, so a heredoc's
 # closing delimiter line reads as its own command.
@@ -720,6 +729,11 @@ def names_config_word(word: str, literal_group_form: str = LITERAL_BRACE_GROUP) 
 def names_config_path(words: list[str]) -> bool:
     literal_group_form = get_literal_brace_group_form(words)
     return any(names_config_word(word, literal_group_form) for word in words)
+
+
+def names_bare_glob_part(words: list[str]) -> bool:
+    parts = (get_glob_form(part) for word in words for part in word.split("/"))
+    return any(part.startswith(BARE_GLOB_PART_START) and matches_config_part(part) for part in parts)
 
 
 def has_prefix_assignment(words: list[str]) -> bool:
@@ -1558,10 +1572,17 @@ def get_commit_problem(payload: dict, command: str) -> str | None:
     if not is_possible_commit(command, cwd) or is_prose_only_call(command, cwd):
         return None
     problem = get_run_problem(payload, command, cwd)
+    if problem is None:
+        return None
 
-    # A test run after `cd X;` reads as a commit, so the deny
-    # names that screen first, before the evidence it lacks.
-    return f"{CD_SCREEN_NOTE}; {problem}" if problem is not None and runs_unplaced_script(command) else problem
+    # A read-only call can trip a screen that reads as a commit,
+    # so the deny names that screen first, before the evidence
+    # it lacks.
+    words = get_command_words(command)
+    has_bare_glob_part = words is not None and names_bare_glob_part(words)
+    note_checks = [(BARE_GLOB_PART_NOTE, has_bare_glob_part), (CD_SCREEN_NOTE, runs_unplaced_script(command))]
+    notes = [note for note, applies in note_checks if applies]
+    return "; ".join([*notes, problem])
 
 
 def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
