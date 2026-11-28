@@ -431,6 +431,16 @@ def write_handoff_sources(work_dir, nonce):
             "--scratchpad", str(scratchpad))
 
 
+def handoff_prompt():
+    """Return (prompt, marker) for the hand-off reply.
+
+    The prompt names the word and the nonce apart, so the marker
+    shows in the pane only once the tool joins them in a reply.
+    """
+    clause, marker = nonce_marker("HANDOFF")
+    return f"Print {clause}.", marker
+
+
 def assert_handoff_copied(dest, nonce):
     for relative in ("tasklist.md", "scratchpad/notes.md",
                      "scratchpad/dump.txt"):
@@ -443,12 +453,12 @@ def assert_handoff_copied(dest, nonce):
     ("codex", False), ("claude", False), ("codex", True)])
 def test_should_open_the_other_tool_with_the_handoff_prompt(
         tool, has_handoff_dest):
-    """Weaker substitute: the prompt echo, not the tool's reply.
+    """The other tool opens and answers the hand-off prompt.
 
-    The receiving tool is never asked to act on the prompt. The
-    probe asserts a new window starts `tool` and the prompt's
-    nonce reaches its pane, which the tool echoes on start. The
-    --handoff-dest case also asserts the three copies landed.
+    The probe asserts a new window starts `tool` and the tool's
+    reply joins the HANDOFF_<nonce> marker, which the echoed
+    prompt never holds. The --handoff-dest case also asserts the
+    three copies landed.
 
     The work dir is a worktree of the trusted unix-utils, where
     Claude shows no folder trust dialog for the probe to answer.
@@ -463,7 +473,8 @@ def test_should_open_the_other_tool_with_the_handoff_prompt(
 def run_handoff_to(tool, work_dir, has_handoff_dest):
     nonce = uuid.uuid4().hex[:8]
     prompt_file = work_dir / "prompt.md"
-    prompt_file.write_text(f"Reply with the single word HANDOFF_{nonce}")
+    prompt, marker = handoff_prompt()
+    prompt_file.write_text(prompt)
     handoff_args = (write_handoff_sources(work_dir, nonce)
                     if has_handoff_dest else ())
     before = list_window_ids()
@@ -485,9 +496,9 @@ def run_handoff_to(tool, work_dir, has_handoff_dest):
             capture_output=True, text=True).stdout
         assert tool in start, f"window runs {start!r}, not {tool}"
         content = wait_for_pane_text(
-            window, f"HANDOFF_{nonce}", EXEC_TIMEOUT_SECONDS)
+            window, marker, EXEC_TIMEOUT_SECONDS)
         assert content is not None, (
-            f"hand-off text never reached the pane:\n"
+            f"{tool} never answered {marker} to the hand-off:\n"
             f"{read_pane(window)[-2000:]}")
     finally:
         if window:
