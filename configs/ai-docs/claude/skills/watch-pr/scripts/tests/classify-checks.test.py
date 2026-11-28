@@ -76,3 +76,27 @@ def test_should_report_no_checks_on_head_as_red_with_no_fix_when_an_earlier_head
     assert result["reason"] == "no checks on head"
     assert result["fix"] is False
 
+
+def test_should_count_that_pr_green_when_a_watched_pr_checks_all_ended_passed_skipped_or_neutral_and_not_all_skipped():
+    result = classify(
+        [
+            build_check_run("unit tests", conclusion="success", run_id=9201),
+            build_check_run("deploy preview", conclusion="skipped", run_id=9202),
+            build_check_run("coverage note", conclusion="neutral", run_id=9203),
+        ]
+    )
+
+    assert result["state"] == "green"
+    assert result["label"] == "green"
+
+
+def test_should_judge_only_the_latest_run_of_a_check_so_a_passing_re_run_replaces_the_failed_run_it_repeats():
+    result = classify(
+        [
+            build_check_run("unit tests", conclusion="failure", run_id=9301),
+            build_check_run("unit tests", conclusion="success", run_id=9302),
+        ]
+    )
+
+    assert result["state"] == "green"
+

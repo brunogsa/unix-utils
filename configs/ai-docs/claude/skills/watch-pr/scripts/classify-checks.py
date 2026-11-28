@@ -15,11 +15,15 @@ from datetime import datetime, timedelta
 # once it has been pushed at least this long before the poll.
 NO_CHECKS_MIN_AGE = timedelta(minutes=45)
 
+PASSING_CONCLUSIONS = {"success", "neutral", "skipped"}
 PENDING_STATUS_STATES = {"pending"}
 
+GREEN = "green"
 PENDING = "pending"
+RED = "red"
 
 REASON_NO_CHECKS_ON_HEAD = "no checks on head"
+REASON_NEEDS_HUMAN_ACTION = "needs human action"
 
 
 def parse_time(iso_time):
@@ -61,9 +65,9 @@ def classify_head_without_checks(head, poll_at, earlier_heads_had_checks):
         return build_result(PENDING, PENDING)
     if earlier_heads_had_checks:
         return build_result(
-            "red", REASON_NO_CHECKS_ON_HEAD, REASON_NO_CHECKS_ON_HEAD, fix=False
+            RED, REASON_NO_CHECKS_ON_HEAD, REASON_NO_CHECKS_ON_HEAD, fix=False
         )
-    return build_result("green", "no checks")
+    return build_result(GREEN, "no checks")
 
 
 def classify_pr(head, check_runs, statuses, poll_at, earlier_heads_had_checks=False):
@@ -72,7 +76,11 @@ def classify_pr(head, check_runs, statuses, poll_at, earlier_heads_had_checks=Fa
         return classify_head_without_checks(head, poll_at, earlier_heads_had_checks)
     if PENDING in outcomes:
         return build_result(PENDING, PENDING)
-    return build_result("green", "green")
+    if all(outcome in PASSING_CONCLUSIONS for outcome in outcomes):
+        return build_result(GREEN, GREEN)
+    return build_result(
+        RED, REASON_NEEDS_HUMAN_ACTION, REASON_NEEDS_HUMAN_ACTION, fix=False
+    )
 
 
 def stop_rule_met(pr_results):
