@@ -417,4 +417,15 @@ def test_should_fail_completeness_in_every_batch_run_until_a_run_covers_the_affe
     assert learning_window.read_window(store, now=NOW)["complete"] is True
 
 
+def test_should_list_the_older_record_as_not_queued_when_a_later_record_for_the_same_defect_replaces_it(
+        tmp_path):
+    append(tmp_path, 1, NOW - timedelta(days=3), comment="first words")
+    append(tmp_path, 1, NOW - timedelta(days=1), comment="later words")
+
+    window = learning_window.read_window(tmp_path, now=NOW)
+
+    assert [each["note"] for each in window["queued"]] == ["later words"]
+    assert [each["note"] for each in window["not_queued"]] == [
+        "first words"]
+
 

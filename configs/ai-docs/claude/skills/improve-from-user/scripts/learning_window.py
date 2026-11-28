@@ -198,7 +198,9 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     With no weeks, the window holds every learning. A learning
     that carries a "learning_outcome" was decided by an earlier
     batch run and is in neither queued list; an "outcome" from
-    the address skill alone does not decide it."""
+    the address skill alone does not decide it. "not_queued"
+    holds the older records a later record of the same defect
+    replaced."""
     now = now or datetime.now(timezone.utc)
     if not Path(folder).is_dir():
         return {"queued": [], "outside_window": [], "complete": False,
@@ -210,6 +212,7 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     undecided = [each for each in merged["queued"]
                  if not each.get("learning_outcome")]
     window = {"queued": undecided, "outside_window": [],
+              "not_queued": merged["not_queued"],
               "unreadable": unreadable}
     failures = [failure_text(unreadable)] if unreadable else []
     span_days = unread_span_days(
