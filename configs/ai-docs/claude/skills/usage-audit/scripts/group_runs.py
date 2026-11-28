@@ -86,6 +86,18 @@ def measure_group_run(path, group):
             [skill_run(path, run) for run in group.nested])
 
 
+def inclusive_run(own, nested):
+    """The group run with its nested runs' money added back.
+
+    The money reader gives each nested run's money to that run
+    alone, and minutes need no such step."""
+    parts = [run.money_usd for run in (own, *nested)]
+    if any(part is None for part in parts):
+        return own
+    money = round(sum(parts), report.FLOAT_NOISE_DIGITS)
+    return own._replace(money_usd=money)
+
+
 def only_measure(run, field):
     """The run with every capped measure but field left out."""
     return run._replace(**{
@@ -106,7 +118,7 @@ def group_breach_lines(own, nested, caps, label):
     """Breach lines for the group run over its inclusive
     measures, each listing the nested parts of that measure,
     then the lines of each nested run against its own caps."""
-    inclusive = own
+    inclusive = inclusive_run(own, nested)
     lines = []
     for field, measure_label, value_format, _ in report.CAPPED_MEASURES:
         suffix = nested_parts_text(

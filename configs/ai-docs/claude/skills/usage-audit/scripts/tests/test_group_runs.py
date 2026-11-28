@@ -75,6 +75,12 @@ def done(clock, skill):
     return said(clock, f"report\n<!-- claude-done: {skill} -->")
 
 
+def money_run(skill, money_usd):
+    return report.SkillRun(
+        skill=skill, developer_minutes=None, harness_minutes=None,
+        money_usd=money_usd)
+
+
 def write_transcript(folder, records):
     path = Path(folder) / "session.jsonl"
     path.write_text(
@@ -143,6 +149,21 @@ class TestGroupRuns(unittest.TestCase):
         self.assertEqual(group.end, parse_ts(at("14:52:07")))
         self.assertEqual(
             nested_ends[QUALITY_GATE], parse_ts(at("14:31:40")))
+
+    def test_compares_the_inclusive_cost_against_the_cap_not_the_cost_of_the_groups_own_span(self):
+        own = money_run(IMPLEMENT, 9.40)
+        nested = [
+            money_run(QUALITY_GATE, 3.00),
+            money_run(ADDRESS_VERDICTS, 2.10),
+        ]
+        caps = {IMPLEMENT: {"money_usd": 14}}
+        lines = group_runs.group_breach_lines(
+            own, nested, caps, PR_LABEL)
+        self.assertEqual(lines, [
+            f"BREACH {PR_LABEL}: implement money 14.5 exceeds cap 14"
+            " (nested money: quality-gate $3.00,"
+            " address-verdicts $2.10)",
+        ])
 
 
 if __name__ == "__main__":
