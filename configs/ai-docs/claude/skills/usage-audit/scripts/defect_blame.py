@@ -10,9 +10,13 @@ for lines it did not write.
 
 Each run, or bucket, is charged once per fix.
 """
+import importlib
+import json
 import re
 import subprocess
 from collections import Counter, namedtuple
+
+review_runs = importlib.import_module("review_runs")
 
 RUN_TRAILER_KEY = "Claude-Run"
 NO_SKILL_RUN = "no skill run"
@@ -150,3 +154,20 @@ def charge_fixes(repo_root, fixes):
     for fix in fixes:
         total += charge_fix(repo_root, fix)
     return total
+
+
+def write_defect_rows(counts_path, rows):
+    """Merge `rows` ({run id: {count key: value}}) into the
+    committed counts file.
+
+    The store's own check refuses a key outside its allowlist
+    and a value that is no number, UTC time or opaque id, so no
+    commit, path or line gets in. A refused row raises
+    StoreError before the file is touched."""
+    store = review_runs.learning_store()
+    counts = store.read_counts(counts_path)
+    for run_id, row in rows.items():
+        counts.setdefault(run_id, {}).update(row)
+    store.check_counts(counts_path, counts)
+    store.replace_whole_file(
+        counts_path, json.dumps(counts, sort_keys=True) + "\n")

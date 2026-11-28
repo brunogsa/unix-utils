@@ -6,6 +6,7 @@ repo's history.
 """
 
 import importlib
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,7 @@ SCRIPTS = Path(__file__).parent.parent
 sys.path.insert(0, str(SCRIPTS))
 
 defect_blame = importlib.import_module("defect_blame")
+review_runs = importlib.import_module("review_runs")
 RunKey = defect_blame.RunKey
 
 IMPLEMENT_RUN = RunKey("implement", "a1b2c3d4e5f6")
@@ -335,5 +337,45 @@ def test_should_charge_the_nested_run_when_an_outer_skill_s_check_catches_a_defe
 
     assert charges == {ADDRESS_RUN_B: 1}
     assert IMPLEMENT_RUN not in charges
+
+
+EXISTING_COUNTS = {"f6a1b2c3d4e5": {"escapes": 2}}
+
+
+def write_counts_file(tmp_path):
+    counts_path = tmp_path / "review-counts.json"
+    counts_path.write_text(json.dumps(EXISTING_COUNTS, sort_keys=True) + "\n")
+    return counts_path
+
+
+def test_should_fail_and_leave_the_counts_file_unchanged_if_the_s4_capture_would_write_a_work_repo_commit_file_path_or_line_or_any_key_missing_from_s1_s_key_allowlist_into_the_committed_counts_file(
+        tmp_path):
+    counts_path = write_counts_file(tmp_path)
+    before = counts_path.read_text()
+    store_error = review_runs.learning_store().StoreError
+    run_id = IMPLEMENT_RUN.run_id
+    rejected_rows = {
+        "blamed commit under an unknown key":
+            {run_id: {"blamed_commit": "4e1c9a7b2d10"}},
+        "line number under an unknown key":
+            {run_id: {"blamed_line": 214}},
+        "file path under an allowed key":
+            {run_id: {"injected_defects": "src/invoice-sync.ts"}},
+        "allowed count beside an unknown path key":
+            {run_id: {"injected_defects": 1,
+                      "path": "src/invoice-sync.ts"}},
+        "row keyed by a path, not an opaque id":
+            {"src/invoice-sync.ts": {"injected_defects": 1}},
+    }
+
+    for name, rows in rejected_rows.items():
+        with pytest.raises(store_error):
+            defect_blame.write_defect_rows(counts_path, rows)
+        assert counts_path.read_text() == before, name
+
+    defect_blame.write_defect_rows(counts_path,
+                                   {run_id: {"injected_defects": 1}})
+    assert json.loads(counts_path.read_text()) == {
+        **EXISTING_COUNTS, run_id: {"injected_defects": 1}}
 
 
