@@ -385,6 +385,7 @@ XARGS_VALUE_LETTERS = "EIJLnPRSsad"
 XARGS_REPLACE_LETTERS = "IJ"
 XARGS_ATTACHED_REPLACE_LETTER = "i"
 XARGS_REPLACE_LONG_OPTION = "--replace"
+MIN_PLACEABLE_REPLACE_STRING_LENGTH = 2
 
 # GNU xargs' longopts table: --eof, --replace and --max-lines
 # take a value only after =, like their short -e, -i and -l.
@@ -734,8 +735,29 @@ def names_config_word(word: str, literal_group_form: str = LITERAL_BRACE_GROUP) 
 
 
 def names_config_path(words: list[str]) -> bool:
+    # A fill can join the path parts of a word, so the word as
+    # written is screened beside its filled form.
+    if any(map(is_unplaceable_replace_string, get_xargs_replace_strings(words))):
+        return True
     literal_group_form = get_literal_brace_group_form(words)
-    return any(names_config_word(word, literal_group_form) for word in get_replace_string_filled_words(words))
+    screened_words = [*words, *get_replace_string_filled_words(words)]
+    return any(names_config_word(word, literal_group_form) for word in screened_words)
+
+
+def is_unplaceable_replace_string(replace_string: str) -> bool:
+    # A replace string this short matches inside nearly any
+    # word, and one holding a / joins the path parts around it,
+    # so the screen cannot tell what its fill spells.
+    return len(replace_string) < MIN_PLACEABLE_REPLACE_STRING_LENGTH or "/" in replace_string
+
+
+def get_xargs_indices(words: list[str]) -> list[int]:
+    return [index for index, word in enumerate(words) if word.rsplit("/", 1)[-1] == "xargs"]
+
+
+def get_xargs_replace_strings(words: list[str]) -> list[str]:
+    option_splits = (split_xargs_options(get_arguments(words, index)) for index in get_xargs_indices(words))
+    return [replace_string for replace_strings, _ in option_splits for replace_string in replace_strings]
 
 
 def get_wildcard_filled_word(word: str, replace_strings: list[str]) -> str:
@@ -749,8 +771,7 @@ def get_replace_string_filled_words(words: list[str]) -> list[str]:
     # command xargs runs, never in its own options or the rest
     # of the call.
     filled_words = list(words)
-    xargs_indices = [index for index, word in enumerate(words) if word.rsplit("/", 1)[-1] == "xargs"]
-    for index in xargs_indices:
+    for index in get_xargs_indices(words):
         arguments = get_arguments(words, index)
         replace_strings, command_offset = split_xargs_options(arguments)
         start, end = index + 1 + command_offset, index + 1 + len(arguments)
@@ -1175,7 +1196,7 @@ def split_xargs_options(arguments: list[str]) -> tuple[list[str], int]:
             break
         is_long = word.startswith("--")
         replace_string = get_xargs_long_replace_string(word) if is_long else get_xargs_short_replace_string(arguments, index)
-        replace_strings += [replace_string] if replace_string else []
+        replace_strings += [replace_string] if replace_string is not None else []
         index += width
     return replace_strings, index
 

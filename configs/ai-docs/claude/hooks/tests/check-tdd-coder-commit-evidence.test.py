@@ -1148,6 +1148,34 @@ class TestXargsReplaceStringWithNoBraces:
     def test_should_deny_a_config_plant_spelled_with_the_replace_string(self, tmp_path, command):
         possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))
 
+    # Filling a replace string that holds a / joins the path
+    # parts around it, so the word as written is screened too.
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "ls | xargs -I / cp /tmp/e .gi?/hooks/pre-commit; ./status.sh",
+            "ls | xargs -I 'i?/' cp /tmp/e .gi?/hooks/pre-commit; ./status.sh",
+        ],
+        ids=["slash", "slash-inside-a-longer-string"],
+    )
+    def test_should_deny_a_globbed_config_plant_that_the_replace_string_would_split(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))
+
+    # An empty or one-character replace string can match inside
+    # nearly any word, so the screen cannot tell what it fills.
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "ls | xargs -I '' wc -l notes.txt",
+            "ls | xargs --replace= wc -l notes.txt",
+            "ls | xargs -Ix wc -l notes.txt",
+            "ls | xargs -I 'a/b' wc -l notes.txt",
+        ],
+        ids=["empty", "empty-long-option", "one-character", "holds-a-slash"],
+    )
+    def test_should_deny_a_replace_string_too_short_or_too_wide_to_place(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command)
+
     @pytest.mark.parametrize(
         "command",
         [
