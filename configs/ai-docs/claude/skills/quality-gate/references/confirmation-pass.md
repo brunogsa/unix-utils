@@ -10,7 +10,7 @@ Run one background confirmation per leg verdict file, once per attempt, by an ag
 
 - Confirm every leg's file whatever the diff size - a diff of 90 added lines gets no skip.
 
-- A protect whose own confidence in a finding is under 80% drops it and writes one Dropped line, never a question.
+- A review check whose own confidence in a finding is under 80% drops it and writes one Dropped line, never a question.
 
 Split the file into chunks of 32 findings per confirmation dispatch.
 
