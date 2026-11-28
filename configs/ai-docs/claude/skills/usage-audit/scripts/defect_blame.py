@@ -81,9 +81,9 @@ def read_writers(*, repo_root, revision, path, first, last):
     is blamed: `-L` switches off cross-file move detection."""
     blame = run_git(repo_root, "blame", "-w", "-M", "-C", "--porcelain",
                     revision, "--", path)
-    return {read_run(repo_root, sha)
-            for sha, line in BLAME_SHA_LINE.findall(blame)
-            if first <= int(line) <= last}
+    writer_shas = {sha for sha, line in BLAME_SHA_LINE.findall(blame)
+                   if first <= int(line) <= last}
+    return {read_run(repo_root, sha) for sha in writer_shas}
 
 
 def indent_of(line):
