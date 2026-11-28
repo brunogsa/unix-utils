@@ -16,7 +16,10 @@ ANNOTATION_PREFIXES = (
 # with. Only the farol characters below match: a farol followed
 # by U+FE0F, another emoji or a retired tag is no tag line.
 SEVERITY_FAROL = {"Important": "🔴", "Recommended": "🟡", "Nit": "🟢"}
-PRE_EXISTING_TAG = "[Pre-Existing]"
+PRE_EXISTING_NAME = "Pre-Existing"
+PRE_EXISTING_TAG = f"[{PRE_EXISTING_NAME}]"
+PRE_EXISTING_LETTERS = "preexisting"
+BRACKET_TOKEN = re.compile(r"\[([^\]]*)\]")
 TAG_LINES = {}
 for _severity, _farol in SEVERITY_FAROL.items():
     TAG_LINES[f"**{_farol} [{_severity}]**"] = _severity
@@ -106,6 +109,32 @@ def _check_heading_farol(finding):
     ]
 
 
+def _is_misspelled_pre_existing(token):
+    letters = re.sub(r"[^a-z]", "", token.lower())
+    return letters == PRE_EXISTING_LETTERS and token != PRE_EXISTING_NAME
+
+
+def _check_pre_existing_spelling(heading_tokens, prose):
+    """Flag each marker that reads as Pre-Existing but is
+    spelled another way, in the heading or on a bold tag
+    line."""
+    tag_line_tokens = [
+        token
+        for line in prose
+        if line.startswith("**")
+        for token in BRACKET_TOKEN.findall(line)
+    ]
+    misspelled = dict.fromkeys(
+        token
+        for token in [*heading_tokens, *tag_line_tokens]
+        if _is_misspelled_pre_existing(token)
+    )
+    return [
+        f'pre-existing marker "[{token}]" is misspelled; it must be spelled {PRE_EXISTING_TAG}'
+        for token in misspelled
+    ]
+
+
 def _check_sections(prose):
     suggestion_index = _first_index(prose, SUGGESTION_LABELS)
     tradeoff_index = _first_index(prose, TRADEOFF_LABELS)
@@ -185,6 +214,7 @@ def check_finding(finding):
         _check_tag_position(body, tag_body_index, tag)
         + _check_ordinal(finding.heading_tokens, tag)
         + _check_heading_farol(finding)
+        + _check_pre_existing_spelling(finding.heading_tokens, prose)
         + _check_sections(prose)
         + _check_budget(prose, tag)
         + _check_citations(prose, finding.path)

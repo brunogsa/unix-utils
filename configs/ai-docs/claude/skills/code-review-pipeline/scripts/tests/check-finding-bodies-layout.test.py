@@ -264,6 +264,46 @@ class TestEveryFailingCheckIsReported:
         assert "1024" in joined
 
 
+MISSPELLED_PRE_EXISTING_MARKERS = ["Pre-existing", "PreExisting", "pre-existing", "Pre Existing"]
+
+
+class TestPreExistingMarkerSpelling:
+    @pytest.mark.parametrize("marker", MISSPELLED_PRE_EXISTING_MARKERS)
+    def test_finding_whose_heading_spells_the_marker_any_other_way_is_rejected_naming_the_spelling(
+        self, tmp_path, marker,
+    ):
+        finding = make_finding(
+            prefix=f"🔴 [Important][{marker}][scout]",
+            body=make_body(is_pre_existing=True),
+        )
+        lines = violations_of(check_text(tmp_path, make_verdict(finding)))
+        assert len(lines) == 1
+        assert f'"[{marker}]"' in lines[0]
+        assert "spelled [Pre-Existing]" in lines[0]
+
+    @pytest.mark.parametrize("marker", MISSPELLED_PRE_EXISTING_MARKERS)
+    def test_finding_whose_tag_line_spells_the_marker_any_other_way_is_rejected_naming_the_spelling(
+        self, tmp_path, marker,
+    ):
+        body = make_body(raw_tag_line=f"**🔴 [Important] [{marker}]**")
+        finding = make_finding(prefix="🔴 [Important][scout]", body=body)
+        lines = violations_of(check_text(tmp_path, make_verdict(finding)))
+        assert any(
+            f'"[{marker}]"' in line and "spelled [Pre-Existing]" in line for line in lines
+        )
+
+    def test_both_misspelled_findings_in_one_verdict_are_each_rejected(self, tmp_path):
+        first = make_finding(
+            number=1, prefix="🔴 [Important][Pre-existing]", body=make_body(is_pre_existing=True),
+        )
+        second = make_finding(
+            number=2, prefix="🔴 [Important][PreExisting]", body=make_body(is_pre_existing=True),
+        )
+        lines = violations_of(check_text(tmp_path, make_verdict(first, second)))
+        assert any(": finding 1: " in line and "spelled [Pre-Existing]" in line for line in lines)
+        assert any(": finding 2: " in line and "spelled [Pre-Existing]" in line for line in lines)
+
+
 LEGACY_LAST_DAY = date(2026, 12, 25)
 DAY_AFTER = date(2026, 12, 26)
 LEGACY_HEADING = "### 5. [Important][refactor] `src/fees.py:42`"
