@@ -428,9 +428,9 @@ def write_jsonl(path, records):
     return path
 
 
-def session_meta(cwd):
+def session_meta(cwd, session_id="01a21ede-24c7"):
     return {"type": "session_meta",
-            "payload": {"session_id": "01a21ede-24c7", "cwd": str(cwd),
+            "payload": {"session_id": session_id, "cwd": str(cwd),
                         "originator": "codex-tui",
                         "cli_version": "0.172.0"}}
 
@@ -501,6 +501,51 @@ def test_should_find_no_rollout_when_no_session_started_in_the_work_dir(
 
     assert codex_probe_helpers.find_codex_rollout(
         tmp_path / "probe-session-x", sessions) is None
+
+
+# Session-start markers: the SessionStart hook writes one
+# <session_id>.ok per session, in a folder every session shares.
+
+PROBE_SESSION_ID = "01a22037-9678-7d11-a72a-95219b40b3f2"
+FOREIGN_SESSION_ID = "01a22031-c2a0-7213-ab02-9eaa0bb9b733"
+
+
+def test_should_keep_the_marker_of_another_session_that_started_during_the_probe(
+        tmp_path):
+    work_dir = tmp_path / "probe-codex-hooks-k3j2"
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-a.jsonl",
+                [session_meta(work_dir, session_id=PROBE_SESSION_ID)])
+    markers = tmp_path / "session-start"
+    markers.mkdir()
+    probe_marker = markers / f"{PROBE_SESSION_ID}.ok"
+    foreign_marker = markers / f"{FOREIGN_SESSION_ID}.ok"
+    probe_marker.touch()
+    foreign_marker.touch()
+
+    codex_probe_helpers.remove_session_marker_started_in(
+        work_dir, marker_dir=markers, sessions_root=sessions)
+
+    assert foreign_marker.exists()
+    assert not probe_marker.exists()
+
+
+def test_should_remove_no_marker_when_no_session_started_in_the_work_dir(
+        tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-a.jsonl",
+                [session_meta(tmp_path / "another-session",
+                              session_id=FOREIGN_SESSION_ID)])
+    markers = tmp_path / "session-start"
+    markers.mkdir()
+    foreign_marker = markers / f"{FOREIGN_SESSION_ID}.ok"
+    foreign_marker.touch()
+
+    codex_probe_helpers.remove_session_marker_started_in(
+        tmp_path / "probe-codex-hooks-k3j2", marker_dir=markers,
+        sessions_root=sessions)
+
+    assert foreign_marker.exists()
 
 
 # Claude Code session transcripts. Shapes copied from a live

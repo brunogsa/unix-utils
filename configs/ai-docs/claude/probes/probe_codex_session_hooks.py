@@ -16,33 +16,30 @@ import time
 from pathlib import Path
 
 from codex_probe_helpers import (
-    CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS,
+    CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS, SESSION_MARKER_DIR,
     TUI_ANSWER_TIMEOUT_SECONDS, codex_session, git, nonce_marker,
-    probe_with_nonce, read_pane, require_codex,
-    require_system_install, require_tmux, require_user_install,
-    run_codex_exec, skip_when_setup_is_missing, submit_tui_prompt,
-    wait_for_pane_text)
+    probe_with_nonce, read_pane, remove_session_marker_started_in,
+    require_codex, require_system_install, require_tmux,
+    require_user_install, run_codex_exec, skip_when_setup_is_missing,
+    submit_tui_prompt, wait_for_pane_text)
 
 
 # Session hook probes.
 #
 # The hooks live in the system layer's hooks.json, so every TUI
-# probe below gates on require_system_install. A marker is
+# probe below gates on require_system_install. A new marker is
 # found by diffing the marker folder before and after the
 # session, since the TUI never shows its own session id.
+#
+# The cleanup deletes only the marker of the session run in
+# the probe's own work dir, named in that session's rollout.
 
-SESSION_MARKER_DIR = Path("/tmp/agent-cli/session-start")
 HOOK_OUTPUT_TIMEOUT_SECONDS = 60
 TITLE_CHANGE_TIMEOUT_SECONDS = 120
 
 
 def list_session_markers():
     return set(SESSION_MARKER_DIR.glob("*.ok"))
-
-
-def remove_new_session_markers(markers_before):
-    for marker in list_session_markers() - markers_before:
-        marker.unlink(missing_ok=True)
 
 
 def read_window_name(pane):
@@ -143,7 +140,6 @@ def test_should_name_a_blocked_feature_at_session_start():
     work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-blocked-"))
     requirements = work_dir / "requirements.toml"
     requirements.write_text('allowed_sandbox_modes = ["read-only"]\n')
-    markers_before = list_session_markers()
     try:
         with codex_session(
                 work_dir=work_dir, startup_seconds=0,
@@ -156,7 +152,7 @@ def test_should_name_a_blocked_feature_at_session_start():
                 f"within {HOOK_OUTPUT_TIMEOUT_SECONDS}s:\n"
                 f"{read_pane(pane)[-2000:]}")
     finally:
-        remove_new_session_markers(markers_before)
+        remove_session_marker_started_in(work_dir)
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
@@ -179,9 +175,9 @@ def test_should_warn_that_hooks_are_blocked_when_hooks_are_off():
     require_tmux()
     require_user_install()
     markers_before = list_session_markers()
-    try:
-        with codex_session("--disable", "hooks",
-                           prefix="probe-codex-nohooks-") as (pane, _):
+    with codex_session("--disable", "hooks",
+                       prefix="probe-codex-nohooks-") as (pane, work_dir):
+        try:
             content = answer_one_tui_turn(pane).lower()
             new_markers = list_session_markers() - markers_before
             assert not new_markers, (
@@ -189,8 +185,8 @@ def test_should_warn_that_hooks_are_blocked_when_hooks_are_off():
             assert "hooks" in content and "blocked" in content, (
                 "no hooks-blocked warning:\n"
                 f"{read_pane(pane)[-2000:]}")
-    finally:
-        remove_new_session_markers(markers_before)
+        finally:
+            remove_session_marker_started_in(work_dir)
 
 
 def test_should_write_the_marker_and_retitle_the_window_on_start():
@@ -207,10 +203,11 @@ def test_should_write_the_marker_and_retitle_the_window_on_start():
     require_tmux()
     require_system_install()
     markers_before = list_session_markers()
-    try:
-        # The window name is read before the startup wait.
-        with codex_session(startup_seconds=0,
-                           prefix="probe-codex-hooks-") as (pane, _):
+
+    # The window name is read before the startup wait.
+    with codex_session(startup_seconds=0,
+                       prefix="probe-codex-hooks-") as (pane, work_dir):
+        try:
             name_before = read_window_name(pane)
             time.sleep(CODEX_STARTUP_SECONDS)
             answer_one_tui_turn(pane)
@@ -222,5 +219,5 @@ def test_should_write_the_marker_and_retitle_the_window_on_start():
             assert name_after is not None, (
                 f"window name stayed {name_before!r} for "
                 f"{TITLE_CHANGE_TIMEOUT_SECONDS}s after the first turn")
-    finally:
-        remove_new_session_markers(markers_before)
+        finally:
+            remove_session_marker_started_in(work_dir)

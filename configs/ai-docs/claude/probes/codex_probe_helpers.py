@@ -564,6 +564,26 @@ def find_codex_rollout(work_dir, sessions_root=CODEX_SESSIONS_DIR):
     return None
 
 
+SESSION_MARKER_DIR = Path("/tmp/agent-cli/session-start")
+
+
+def remove_session_marker_started_in(work_dir, *,
+                                     marker_dir=SESSION_MARKER_DIR,
+                                     sessions_root=CODEX_SESSIONS_DIR):
+    """Delete the marker of the Codex session run in work_dir.
+
+    Every session shares the marker folder, so the marker of a
+    session started elsewhere mid-probe stays: without it, that
+    session warns that hooks are blocked. With no rollout in
+    work_dir, nothing is deleted.
+    """
+    rollout = find_codex_rollout(work_dir, sessions_root)
+    if rollout is None:
+        return
+    session_id = read_complete_jsonl(rollout)[0]["payload"]["session_id"]
+    (marker_dir / f"{session_id}.ok").unlink(missing_ok=True)
+
+
 def message_texts(record):
     content = record.get("payload", {}).get("content")
     if not isinstance(content, list):
