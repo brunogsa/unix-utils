@@ -338,6 +338,35 @@ class TestFindingsKeptOutOfTheFixStep:
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == ["1"]
 
+    def test_should_leave_a_harness_finding_for_its_own_harness_task(self, tmp_path):
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n"
+            "### 1. 🔴 [Important][auto-review] Wrong tax base in the invoice total\n\n"
+            "### 2. 🔴 [Important][Harness][scout] Retry ignores the headroom gate\n\n"
+            "### 3. 🔴 [Important][Harness][auto-review] Retry ignores the headroom gate\n",
+        )
+
+        completed = _run(verdict)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == ["1"]
+
+    def test_should_leave_a_harness_finding_out_of_the_sites_list_too(self, tmp_path):
+        sites_path = tmp_path / "sites-1.txt"
+        sites_path.write_text("src/a.py:1\n", encoding="utf-8")
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n"
+            "### 1. 🔴 [Important][Harness][auto-review] Retry ignores the headroom gate\n\n"
+            f"**Sites file**: {sites_path}\n",
+        )
+
+        completed = _run(verdict, "--sites")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == ""
+
 
 class TestFencedTextInsideAnEntryBody:
     def test_should_not_start_a_finding_at_a_heading_line_inside_a_code_fence(

@@ -45,7 +45,7 @@ BRACKET_TAG = re.compile(r"\[([^\]]*)\]")
 FINDINGS_SECTION = re.compile(r"^## Findings\s*$")
 
 JUDGED_FINDING_TAGS = {"metrics", "refactor", "auto-review", "scout"}
-EXCLUDED_TAGS = {"Done", "Pre-Existing", "Intent"}
+EXCLUDED_TAGS = {"Done", "Pre-Existing", "Intent", "Harness"}
 
 # Verdicts written before QUESTION left the severities still sit
 # in users' CWDs. Their `[QUESTION]` heading stays excluded
