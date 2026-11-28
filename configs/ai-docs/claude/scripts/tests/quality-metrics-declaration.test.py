@@ -119,6 +119,11 @@ class TestCornerCases:
 
         assert declaration.language_for_file(loaded, "schema.graphql") is None
 
+    def test_should_ignore_the_repo_root_gitignore_file_without_asking_for_a_language_entry(self):
+        loaded = declaration.load_declaration(SHIPPED_DECLARATION)
+
+        assert declaration.language_for_file(loaded, ".gitignore") is None
+
     def test_should_read_an_opted_out_metric_as_not_applicable_never_as_passed(self, tmp_path):
         with_size = load_text(tmp_path, DECLARATION_WITH_GO_AND_WEB + RUST_ENTRY)
         size_opted_out = RUST_ENTRY.replace("[crap, size]", "[crap]")

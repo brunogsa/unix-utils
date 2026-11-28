@@ -26,6 +26,11 @@ excluded_paths:
   - node_modules/
   - vendor/
 
+  # The match is a path prefix, so this claims only the
+  # repo-root .gitignore: a nested a/.gitignore still asks for
+  # a language entry.
+  - .gitignore
+
 # Non-code extensions, ignored with no language entry asked.
 ignored_extensions: [.md, .txt, .json, .yaml, .yml, .toml, .params, .example, .graphql]
 
