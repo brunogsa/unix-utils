@@ -46,6 +46,18 @@ Run `~/.claude/skills/code-review-pipeline/scripts/get-confirmed-findings.py <RU
 
 - A re-run passes the same `--verdict` file, so a Nit the nit cap dropped earlier stays dropped. A missing verdict file counts as no prior verdict.
 
+When that run wrote no `## Dropped` section, because nothing was dropped and no off-diff issue was counted, append it yourself with the single line `- 0 off-diff issues not raised`, so a review with no finding still shows it looked.
+
+Then append two sections after `## Dropped`, in this order, each as its own `##` heading. The `## Human attention` section also holds the Harness commit line from [`harness-fixes.md`](harness-fixes.md).
+
+- `## Human attention`: one line per flag, each naming a path from the diff, and no flag is a finding, carries a severity or takes a nit-cap slot.
+  - Flag as risky code any path whose change touches auth, payments, data deletion, migrations or secrets, such as a migration that drops a column.
+  - Flag as pattern-setting code any path that adds a new module, public interface, dependency or convention, such as a new third-party dependency.
+
+- `## What the checks miss`: one line per check category that did not run or could not see the change.
+  - Example categories: live-service behavior a payment call needs, or a leg that failed.
+  - Write the single line `none` when every check ran.
+
 Then settle the scout tasks as [`scout-leg.md`](scout-leg.md) "Settle the tasks" says: delete each in-goal one the merged file carries, complete each already fixed, keep the rest, and write `<RUN_DIR>/scout-outcomes.md`.
 
 **Fail** → follow [`merge-check-failure.md`](merge-check-failure.md), which restores the sources and leaves the scout tasks pending.

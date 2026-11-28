@@ -110,6 +110,13 @@ base=${BASE_REF:-$(git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}"
 - When changed code duplicates logic, the finding lists every copy across the repo (grep count plus paths), and its fix covers all of them.
   - This is the one exception to "no refactors outside the changed files", since a fix that dedups only this diff's copies leaves the older ones to drift.
 
+- When changed code re-implements a helper, type or enum the repo already has, raise a finding naming the existing one by `path:line`, found by grep before flagging.
+  - When several existing ones match, name each by `path:line`.
+
+- When changed code places logic at the wrong layer, raise a finding naming the layer it belongs to, such as a query inside a UI component belonging to the data-access layer.
+  - When the repo declares no layers, first dispatch a subagent to infer them per `~/.claude/skills/metrics-review/references/metrics-lens.md` section 2.
+  - Pass its `layers_inferred_<timestamp>.yaml` path to the reviewer, and label the layer in the finding "inferred, not declared".
+
 - When the repo splits on a convention (naming, file layout) and the changed code follows one side, the fix aligns only the changed code; never migrate the other side's files.
   - Count both sides (grep count plus paths) and list the other side as a scout line in the return, so the user decides later whether to migrate it.
 
