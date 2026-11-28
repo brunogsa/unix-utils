@@ -2,7 +2,7 @@
 
 Read this file when auto-solve is on, at each poll start and after every compaction.
 
-- A standalone `/watch-pr` has auto-solve on unless the user opts out.
+- A standalone `/watch-pr` has auto-solve on unless the user passes `--no-auto-solve`, per "Usage" in `SKILL.md`.
 
 - A watch that `address-pr-comments` started has the mode that run used.
   - Without `--auto` it is off: the watch addresses no thread, and the "Stop rules" section of `SKILL.md` says what it reports.

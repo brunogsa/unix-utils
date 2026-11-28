@@ -9,6 +9,17 @@ Watch a set of PRs until a stop rule ends the watch, then print the CI outcome b
 
 Polling, waiting, clones, fixing and review-thread handling are all documented, so a watch runs end to end from this file and its references.
 
+## Usage
+
+`/watch-pr [PR...] [--no-auto-solve] [--resume]`
+
+- Name no PR to watch the current branch's PR, and its whole stack when it is one layer of a stack.
+
+- `--no-auto-solve` starts the watch with auto-solve off, and a watch started without it has auto-solve on.
+  - `address-pr-comments` and `implement` pass the auto-solve answer they hold.
+
+- `--resume` re-enters a running watch, as `references/polling.md` describes.
+
 ## Start statement
 
 - Make the first message of every watch say that closing the session ends the watch.
