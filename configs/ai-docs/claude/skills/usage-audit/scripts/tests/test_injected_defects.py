@@ -204,3 +204,41 @@ def test_should_count_no_injected_defect_if_the_developer_steers_code_a_run_has_
     charges = injected_defects.settle_catch(repo, catch)
 
     assert charges == {}
+
+
+def test_should_count_no_injected_defect_and_a_catch_before_the_merge_should_be_settled_at_the_merge_capture_judging_by_the_catch_time_in_utc_if_a_catch_comes_after_the_pr_merges(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    stock = numbered("stock", 1, 80)
+    stock_fix = stock.copy()
+    stock_fix[63] = "stock line 64 fixed;"
+    written = commit_file(repo, "src/stock-sync.ts", stock, "stock sync",
+                          IMPLEMENT_RUN)
+    fix = commit_file(repo, "src/stock-sync.ts", stock_fix,
+                      "fix the stock count")
+    merged_at = datetime(2026, 11, 3, 18, 2, 11, tzinfo=timezone.utc)
+
+    def finding_caught_at(caught_at):
+        return injected_defects.SkippedFinding(
+            path="src/stock-sync.ts", first_line=64, last_line=64,
+            behavior_changing=True, caught_at=caught_at)
+
+    after_merge_fix = injected_defects.settle_catch(
+        repo, injected_defects.Catch(
+            fix=fix, behavior_changing=True,
+            caught_at="2026-11-03T18:05:00Z"),
+        merged_at=merged_at)
+    after_merge_finding = injected_defects.settle_skipped_finding(
+        repo, finding_caught_at("2026-11-03T18:05:00Z"),
+        revision=written, merged_at=merged_at)
+    before_merge_in_local_time = injected_defects.settle_skipped_finding(
+        repo, finding_caught_at("2026-11-03T15:01:50-03:00"),
+        revision=written, merged_at=merged_at)
+    same_second_as_merge = injected_defects.settle_skipped_finding(
+        repo, finding_caught_at("2026-11-03T18:02:11.400Z"),
+        revision=written, merged_at=merged_at)
+
+    assert after_merge_fix == {}
+    assert after_merge_finding == {}
+    assert before_merge_in_local_time == {IMPLEMENT_RUN: 1}
+    assert same_second_as_merge == {IMPLEMENT_RUN: 1}

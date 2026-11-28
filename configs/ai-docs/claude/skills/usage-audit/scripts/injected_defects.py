@@ -6,18 +6,35 @@ each run that wrote the lines it changed, through defect_blame.
 """
 import importlib
 from collections import Counter, namedtuple
+from datetime import datetime, timezone
 
 defect_blame = importlib.import_module("defect_blame")
 review_runs = importlib.import_module("review_runs")
 
-Catch = namedtuple("Catch", "fix behavior_changing failure",
-                   defaults=(None,))
+Catch = namedtuple("Catch", "fix behavior_changing failure caught_at",
+                   defaults=(None, None))
 CiFailure = namedtuple("CiFailure",
                        "words pr_url failing_sha check_run_ids")
 
 
 SkippedFinding = namedtuple(
-    "SkippedFinding", "path first_line last_line behavior_changing")
+    "SkippedFinding",
+    "path first_line last_line behavior_changing caught_at",
+    defaults=(None,))
+
+
+def is_caught_before_merge(caught_at, merged_at):
+    """Whether a catch counts at the merge capture.
+
+    Both times are compared in UTC at whole-second precision,
+    since GitHub reports the merge to the second. A catch in
+    the merge's own second counts as before it. With no catch
+    or merge time given, no cut-off applies and it counts."""
+    if caught_at is None or merged_at is None:
+        return True
+    caught = datetime.fromisoformat(caught_at).astimezone(timezone.utc)
+    return caught.replace(microsecond=0) <= merged_at.replace(
+        microsecond=0)
 
 
 def failure_record(failure, charges):
@@ -32,13 +49,16 @@ def failure_record(failure, charges):
         "skills": sorted(skills)}
 
 
-def settle_catch(repo_root, catch, learning_folder=None, now=None):
+def settle_catch(repo_root, catch, learning_folder=None, now=None,
+                 merged_at=None):
     """The injected-defect charges the catch settles.
 
     A fix that does not change behavior settles nothing. A CI
     failure's fix also appends one learning record, however many
     runs it charges."""
     if not catch.behavior_changing or catch.fix is None:
+        return Counter()
+    if not is_caught_before_merge(catch.caught_at, merged_at):
         return Counter()
     own_run = defect_blame.read_run(repo_root, catch.fix)
     charges = Counter({
@@ -53,13 +73,16 @@ def settle_catch(repo_root, catch, learning_folder=None, now=None):
     return charges
 
 
-def settle_skipped_finding(repo_root, finding, revision="HEAD"):
+def settle_skipped_finding(repo_root, finding, revision="HEAD",
+                           merged_at=None):
     """The charges a skipped, valid finding settles.
 
     A skipped finding has no fix diff, so each run that wrote
     the cited lines at `revision` is charged once. A finding
     whose proposed change alters no behavior settles nothing."""
     if not finding.behavior_changing:
+        return Counter()
+    if not is_caught_before_merge(finding.caught_at, merged_at):
         return Counter()
     writers = defect_blame.read_writers(
         repo_root, revision, finding.path, finding.first_line,
