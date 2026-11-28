@@ -11,6 +11,8 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 - Load `code-standards` and `test-standards` (the glossary's "load a skill") first. The global principles are already in your context.
 - Read the code each entry cites, at HEAD.
 - Rule only the entries `~/.claude/scripts/get-fix-apply-list.py <merged>` lists, never a scope you derive yourself.
+  - Exit 1 with `sites file missing: <path>` on stderr means the printed numbers still apply, and that finding counts as not fixed.
+
 - Rule a `[scout]` finding, or any finding carrying a `**Scout task**:` line, like a `refactor`, `auto-review` or `metrics` one: the same Fix or Skip lines, judged against the code at HEAD.
 
   - A Skip on such a finding quotes the rule that makes the fix wrong, never "out of scope": the scout leg already tied it to this branch.
