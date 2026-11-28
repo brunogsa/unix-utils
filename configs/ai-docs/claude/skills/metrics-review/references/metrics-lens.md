@@ -60,6 +60,8 @@ layers:
 ```
 
 5. Pass that file to `--layers`.
+   - [Instruction] When the inferred map holds fewer than 2 layers, skip `--layers` and report dependency direction as "not checked (inferred map has <2 layers)".
+   - [Why] A 1-layer map has no direction to break, so the check runs but can never flag anything, and its silence would read as a clean result.
 
 6. Link the saved file in your report, labelled "inferred, not declared".
 
