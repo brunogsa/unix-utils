@@ -92,19 +92,42 @@ def read_learnings(folder, *, pr=None):
     return learnings, unreadable
 
 
+def read_transcript(path):
+    """The unreadable entries of one session transcript: a
+    {"path", "line", "reason"} for each line that does not
+    parse, or one with no line when the file cannot be read."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        return [{"path": str(path), "line": None,
+                 "reason": f"cannot read: {error}"}]
+    unreadable = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            json.loads(line)
+        except json.JSONDecodeError as error:
+            unreadable.append({"path": str(path), "line": number,
+                               "reason": f"cannot parse: {error}"})
+    return unreadable
+
+
 def failure_text(unreadable):
     places = [f"{each['path']}:{each['line']}" if each["line"]
               else each["path"] for each in unreadable]
-    return "unreadable learning records: " + ", ".join(places)
+    return "unreadable learning sources: " + ", ".join(places)
 
 
-def read_window(folder, *, pr=None, weeks=None, now=None):
+def read_window(folder, *, pr=None, weeks=None, now=None,
+                transcripts=()):
     """{"queued": the undecided learnings inside the window,
     "outside_window": the undecided ones captured before it,
     "complete": True when the store was read whole,
-    "unreadable": the records or files that could not be
-    read}. A missing store is complete False with a "failure"
-    text, never an empty window. An unreadable, cut-off or
+    "unreadable": the records, files or listed transcripts
+    that could not be read}. A missing store is complete
+    False with a "failure" text, never an empty window. An
+    unreadable, cut-off or
     field-missing record is complete False too, its "failure"
     names it, and every readable learning is still listed.
 
@@ -116,6 +139,8 @@ def read_window(folder, *, pr=None, weeks=None, now=None):
         return {"queued": [], "outside_window": [], "complete": False,
                 "failure": f"learning store {folder} is missing"}
     learnings, unreadable = read_learnings(folder, pr=pr)
+    for transcript in transcripts:
+        unreadable.extend(read_transcript(transcript))
     merged = learning_dedupe.merge_learnings(learnings)
     undecided = [each for each in merged["queued"]
                  if not each.get("outcome")]

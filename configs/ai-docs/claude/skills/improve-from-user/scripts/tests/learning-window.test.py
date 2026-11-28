@@ -175,3 +175,36 @@ def test_should_find_a_chat_correction_older_than_the_30_day_default_but_inside_
     assert found_in_default == []
 
 
+def test_should_fail_completeness_name_the_transcript_and_still_list_every_store_learning_when_a_session_transcript_holds_a_cut_off_line(
+        tmp_path):
+    store = tmp_path / "store"
+    for number in range(3):
+        append(store, number, NOW - timedelta(days=2))
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    readable = sessions / "readable.jsonl"
+    readable.write_text(json.dumps({"type": "user"}) + "\n")
+    cut_off = sessions / "cut-off.jsonl"
+    cut_off.write_text(json.dumps({"type": "user"}) + '\n{"type": "us')
+
+    window = learning_window.read_window(
+        store, now=NOW, transcripts=[readable, cut_off])
+
+    assert window["complete"] is False
+    assert [each["path"] for each in window["unreadable"]] == [str(cut_off)]
+    assert str(cut_off) in window["failure"]
+    assert str(readable) not in window["failure"]
+    assert len(window["queued"]) == 3
+
+
+def test_should_fail_completeness_and_name_the_transcript_when_it_cannot_be_opened(
+        tmp_path):
+    store = tmp_path / "store"
+    append(store, 1, NOW - timedelta(days=2))
+    gone = tmp_path / "sessions" / "deleted.jsonl"
+
+    window = learning_window.read_window(store, now=NOW, transcripts=[gone])
+
+    assert window["complete"] is False
+    assert str(gone) in window["failure"]
+    assert len(window["queued"]) == 1
