@@ -494,3 +494,44 @@ def test_should_queue_the_learning_as_a_normal_one_once_its_fix_pr_records_the_s
     assert window["awaiting_fix_pr"] == []
 
 
+SESSION_ID = "471199da-a3ef-4cbe-9259-d76cc360e1e6"
+OTHER_SESSION_ID = "0b5d7c1e-82aa-4f3e-9d10-5c6e1f2a3b4c"
+FEEDBACK = "the retry should not resend a taken order"
+
+
+def transcript_item(tmp_path, session_id, text):
+    path = tmp_path / "projects" / "-Users-x-repo" / f"{session_id}.jsonl"
+    return {"transcript_path": str(path), "text": text}
+
+
+def test_should_treat_a_transcript_item_as_the_stored_learning_when_its_session_and_spacing_normalized_text_match_the_feedback_text(
+        tmp_path):
+    store = tmp_path / "store"
+    append_finding(store, "chat", NOW - timedelta(days=1),
+                   feedback_text="the retry should  not resend\na taken order",
+                   session_id=SESSION_ID)
+    item = transcript_item(
+        tmp_path, SESSION_ID, "  the retry should not resend a taken order ")
+
+    window = learning_window.read_window(
+        store, now=NOW, transcript_items=[item])
+
+    assert window["unmatched_transcript_items"] == []
+
+
+def test_should_read_the_session_from_a_transcript_file_named_after_the_session_and_keep_an_item_of_another_session_with_the_same_text(
+        tmp_path):
+    store = tmp_path / "store"
+    append_finding(store, "chat", NOW - timedelta(days=1),
+                   feedback_text=FEEDBACK, session_id=SESSION_ID)
+    other_session = transcript_item(tmp_path, OTHER_SESSION_ID, FEEDBACK)
+    other_text = transcript_item(
+        tmp_path, SESSION_ID, "the retry should resend a taken order")
+
+    window = learning_window.read_window(
+        store, now=NOW, transcript_items=[other_session, other_text])
+
+    assert window["unmatched_transcript_items"] == [
+        other_session, other_text]
+
+

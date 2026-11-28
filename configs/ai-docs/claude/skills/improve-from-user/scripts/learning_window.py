@@ -120,13 +120,35 @@ def write_failure_texts(folder):
     return [write_failure_text(marks)] if marks else []
 
 
+def normalized_text(text):
+    return " ".join(text.split())
+
+
+def unmatched_items(transcript_items, learnings):
+    """The transcript items that restate no stored learning: an
+    item is a stored learning when its transcript file's stem is
+    the learning's session id and its text, spacing normalized,
+    equals the learning's feedback text, normalized alike."""
+    stored = {
+        (each["session_id"], normalized_text(each["feedback_text"]))
+        for each in learnings
+        if each.get("session_id") and each.get("feedback_text")}
+    return [item for item in transcript_items
+            if (Path(item["transcript_path"]).stem,
+                normalized_text(item["text"])) not in stored]
+
+
 def read_window(folder, *, pr=None, weeks=None, now=None,
-                transcripts=()):
+                transcripts=(), transcript_items=()):
     """{"queued": the undecided learnings inside the window,
     "outside_window": the undecided ones captured before it,
     "awaiting_fix_pr": the undecided pre-existing ones, held
     apart whatever their capture time until their own fix PR
     records the same finding without the mark,
+    "unmatched_transcript_items": the given transcript_items
+    ({"transcript_path", "text"}) that restate no stored
+    learning, whatever its state (queued, outside the window,
+    awaiting its fix PR or decided); a matched item drops out,
     "complete": True when the store was read whole,
     "unreadable": the records, files or listed transcripts
     that could not be read}. A missing store is complete
@@ -152,6 +174,7 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     if not Path(folder).is_dir():
         return {"queued": [], "outside_window": [],
                 "awaiting_fix_pr": [], "complete": False,
+                "unmatched_transcript_items": list(transcript_items),
                 "failure": f"learning store {folder} is missing"}
     learnings, unreadable = learning_sources.list_learnings(folder, pr=pr)
     for transcript in transcripts:
@@ -165,6 +188,8 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     window: dict[str, Any] = {"queued": queued, "outside_window": outside,
               "awaiting_fix_pr": awaiting,
               "not_queued": merged["not_queued"],
+              "unmatched_transcript_items": unmatched_items(
+                  transcript_items, learnings),
               "unreadable": unreadable}
     failures = [failure_text(unreadable)] if unreadable else []
     span_days = unread_span_days(
