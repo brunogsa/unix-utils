@@ -144,9 +144,6 @@ def address_pr_comments(pr, filters, auto_solve):
             return print(final_summary())                  # 12a1 · then step 10
         return stop("no candidate comments")               # 12a2
 
-    # 12b · same message as step 4, never waits on the window; once per run.
-    launch_learn_run(f"/improve-from-user PR {owner_repo}#{pr}")   # 12b
-
     # 13 · Step 4 - tasklist BEFORE any chat or edit, so it survives compaction.
     #      One parent [Task] per cluster, one [Sub-Step] per marker with
     #      metadata.mark = AI! | AI | AI?. Parent metadata holds
@@ -395,7 +392,6 @@ flowchart TD
   n12a{"12a. --auto with<br/>a none ruling?"}
   n12a1["12a1. Skip steps 4-8: post the none replies (as 25d1),<br/>then print the step-10 summary"]
   n12a2["12a2. Stop - no candidate comments"]
-  n12b["12b. Step 3: launch lateral learn run<br/>/improve-from-user PR &lt;OWNER_REPO&gt;#&lt;n&gt;<br/>same message as step 4, never wait on the window"]:::dispatch
   n13["13. Step 4: Create the tasklist (before any chat or edit)<br/>one parent [Task] per cluster<br/>one [Sub-Step] per marker, metadata.mark = AI! | AI | AI?<br/>parent metadata: comment_ids, thread_ids, urls<br/>(an answer-only cluster still gets a [Task])"]:::state
   n13a{"13a. --auto passed?"}
   n13a1["13a1. No debate, no Plan subagent:<br/>each user AI? replies with the answer main wrote into the verdict file,<br/>each judge AI? posts its question to ME,<br/>each AI! is applied as proposed;<br/>persist cluster order + reply texts as the plan"]:::state
@@ -510,8 +506,7 @@ flowchart TD
   n12 -->|"yes"| n12a
   n12a -->|"yes"| n12a1
   n12a -->|"no"| n12a2
-  n12 -->|"no"| n12b
-  n12b --> n13
+  n12 -->|"no"| n13
   n13 --> n13a
   n13a -->|"yes"| n13a1
   n13a1 --> n18

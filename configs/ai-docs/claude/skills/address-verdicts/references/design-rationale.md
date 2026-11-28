@@ -99,14 +99,6 @@ Watching it would wait on the few unrelated checks that run, and read their pass
 
 The one-entry-per-lens rule assumes one branch; a stack applies each lens once per branch, at a different point in the timeline, so per-branch entries keep the tasklist in working order.
 
-## Why the learn step runs before the first apply, over every file at once
-
-Applying a finding swaps its `[AI!]` for `[Done]`, and `/improve-from-user` skips `[Done]` as a prior run's output, so applied picks no longer read as picks.
-
-One run over the whole stack lets `/improve-from-user` count a kind of finding picked on 3 branches as 3 pieces of evidence, where 8 separate runs would each see 1.
-
-Known gap: the learn launch skips a re-run only when some verdict file has a `[Done]` heading, so a first run that applied nothing gets its marks mined twice.
-
 ## Why every question is asked before the first checkout
 
 A question asked mid-chain blocks a run that has already pushed the branches below; asking all up front costs one round-trip, then the chain runs unattended.

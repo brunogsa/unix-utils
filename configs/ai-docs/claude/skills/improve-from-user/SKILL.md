@@ -1,17 +1,17 @@
 ---
 name: improve-from-user
-description: "Mine current session, a PR's comments, AI!/AI?/AI: comments you left in files, your [AI!] picks and notes in verdict files, or a feedback file address-ai-comments wrote, for CLAUDE.md / skill updates."
+description: "Mine the current session's user turns, or a batch window of stored learnings, for CLAUDE.md / skill updates."
 ---
 
 # Improve from User
 
-Review user feedback - from the current session, a pull request's comments, AI!/AI?/AI: comments left in files, the findings picked in verdict files, or a feedback file `address-ai-comments` wrote - and identify learnings to add to CLAUDE.md or skills.
+Review user feedback - from the current session's transcripts - and identify learnings to add to CLAUDE.md or skills.
 
 Steps 2-7 run inline; only step 1's read stage can fan out to background subagents (session-sweep mode only, per its reference).
 
 This skill is **read-only on input artifacts**: it does NOT strip AI markers, resolve PR comments, or address the questions they raise.
 
-Those downstream actions are the `address-ai-comments` skill's job.
+Those downstream actions belong to the `address-ai-comments` and `address-pr-comments` skills.
 
 It DOES write to CLAUDE.md and skill files (SKILL.md, references/, scripts/, assets/), at the repo-tracked path those symlinks resolve to (see Scope) - with user approval per step 7.
 
@@ -24,21 +24,10 @@ The `feedback-source` arg is freeform; parse it semantically. Recognised forms:
 | Form | Mode |
 |---|---|
 | omitted, `this session`, `current session` (± `--since <days>`) | **Session-sweep mode** - verbatim user turns from on-disk transcripts across the last `<days>` (default 7); survives compaction |
-| `PR <n>`, `PR#<n>`, `pull <n>`, `#<n>`, a full PR URL, `<owner>/<repo>#<n>` | **PR-comments mode** - your comments carrying an `AI!`, `AI?` or `AI:` marker on PR `<n>` (other users and unmarked comments ignored); the URL and `<owner>/<repo>#<n>` forms name the repo, a bare number uses CWD's |
-| `AI! comments`, `AI? comments`, `AI markers`, `AI comments` (± `on <paths>`) | **File-markers mode** - `AI!`, `AI?` and `AI:` markers you left; `<paths>` is comma-separated and each entry can be a file OR a folder |
-| `verdict marks` (± `on <files>`) | **Verdict-marks mode** - the `verdict_*.md` findings you tagged `[AI!]` and your `[AI!: <message>]` notes; untagged findings are ignored |
-| `feedback in <path>` | **Feedback-file mode** - the code-marker corrections `address-ai-comments` recorded in `<path>`; launched by [`lateral-learn.md`](references/lateral-learn.md) |
 
 Examples:
 - `/improve-from-user`
 - `/improve-from-user this session --since 30`
-- `/improve-from-user PR 169`
-- `/improve-from-user PR acme/shop#169`
-- `/improve-from-user AI! comments`
-- `/improve-from-user AI! comments on files src/foo.ts, plan_<slug>.md`
-- `/improve-from-user AI! comments on src/components, docs/`
-- `/improve-from-user verdict marks`
-- `/improve-from-user feedback in /tmp/scratch/feedback_ai-markers_20261119T0850.md`
 
 ## Batch run
 
@@ -53,7 +42,7 @@ Its "Batch run recovery" section owns what happens when a run crashes, when the 
 - **CLAUDE.md** (`~/.claude/CLAUDE.md`) -- high-level principles, workflow rules, TL;DRs
 - **Skills** (`~/.claude/skills/*/SKILL.md`) -- detailed examples, domain knowledge, tool docs
 
-All five modes share one write-target rule, resolved by `scripts/resolve-repo-targets.py`: before writing anywhere, it checks that `~/.claude/CLAUDE.md` and `~/.claude/skills/*` are still live symlinks.
+Every run shares one write-target rule, resolved by `scripts/resolve-repo-targets.py`: before writing anywhere, it checks that `~/.claude/CLAUDE.md` and `~/.claude/skills/*` are still live symlinks.
 
 A detached regular file - left behind by `/config` or `update-config`'s temp+rename - makes it die loudly rather than silently write a file the repo no longer tracks.
 
@@ -65,26 +54,15 @@ Every run, from any repo, can write the global set: the repo-tracked paths behin
 
 Running from any repo other than unix-utils adds a second set, that repo's own `CLAUDE.md` / `.claude/skills/*`, as reported by the resolver.
 
-This write-target rule covers all five modes, but repo-scoping the **read** side only applies to session-sweep mode - which `~/.claude/projects/*` transcripts the session sweep mines.
-
-PR-comments and file-markers modes keep reading PR comments and AI markers (`AI!`, `AI?`, `AI:`) globally, from any repo. Verdict-marks mode reads the verdict files in CWD, or the paths it is given. Feedback-file mode reads only the feedback file it is given.
+This write-target rule covers every run, but repo-scoping the **read** side only applies to session-sweep mode - which `~/.claude/projects/*` transcripts the session sweep mines.
 
 ## Execution
 
-If step 1 yields zero items (no quote-worthy session moments, no marked (`AI!`, `AI?`, `AI:`) PR comments from your login, no AI-marker matches, or no verdict file carrying an `[AI!]` tag), report that and stop - never run analysis on nothing.
+If step 1 yields zero items (no quote-worthy session moments), report that and stop - never run analysis on nothing.
 
 ## Step 1: Extract User Feedback Items (main context)
 
-Detect the mode from the arg (see the Usage table), then load and run the matching mode reference. The five modes are mutually exclusive per invocation - load only the one matched:
-
-- **Session-sweep mode** (empty arg / `this session`) → [`references/session-sweep-mode.md`](references/session-sweep-mode.md)
-- **PR-comments mode** (explicit PR token) → [`references/pr-comments-mode.md`](references/pr-comments-mode.md)
-- **Verdict-marks mode** (mentions `verdict`) → [`references/verdict-marks-mode.md`](references/verdict-marks-mode.md)
-  - Check it before file-markers mode, since a verdict mark is also spelled `[AI!]` and would otherwise route to file-markers mode.
-
-- **File-markers mode** (mentions `AI!`, `AI?`, `AI markers` or `AI comments`) → [`references/file-markers-mode.md`](references/file-markers-mode.md)
-
-- **Feedback-file mode** (`feedback in <path>`) → [`references/feedback-file-mode.md`](references/feedback-file-mode.md)
+Run session-sweep mode (empty arg / `this session`): [`references/session-sweep-mode.md`](references/session-sweep-mode.md).
 
 Then drop items an earlier run already decided, per [`references/learn-ledger.md`](references/learn-ledger.md).
 
@@ -111,12 +89,6 @@ This list is step 2-7's working input. When session-sweep mode's read stage esca
 
 - Paraphrases smooth over nuance; verbatim preserves it.
 
-### Reading code for an item
-
-When the launch prompt or feedback file carries `Repo:`, `Snapshot:` or `References:`, read the code an item needs from those frozen copies whenever its Context is too thin to generalize from, never from the live tree.
-
-- Why: the caller keeps editing, per [`lateral-learn.md`](references/lateral-learn.md) "Code context".
-
 ## Steps 2-7: Analyze, Present, Apply (main context)
 
 2. **Cluster and rank candidate learnings** - Group feedback items that raise the same underlying point into a single candidate, whether they came from one session or several.
@@ -135,7 +107,6 @@ When the launch prompt or feedback file carries `Repo:`, `Snapshot:` or `Referen
    - Test example or strategy → `skills/test-standards/SKILL.md`
    - Review process improvement → `skills/code-review-pipeline/references/review-principles.md`
    - How a spec or plan is authored or reviewed, or a design principle about the system it specifies → see [`references/spec-plan-lesson-targets.md`](references/spec-plan-lesson-targets.md)
-   - Lessons from code markers → see "Where a lesson lands" in [`references/feedback-file-mode.md`](references/feedback-file-mode.md)
    - Domain-specific knowledge → relevant domain skill
    - New topic not covered by existing skills → propose a new skill
 

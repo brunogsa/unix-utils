@@ -20,27 +20,9 @@ The origin must stay stable while the source is edited, so it carries no line nu
 | Mode | Origin |
 |---|---|
 | Session-sweep | `<session-id>#<turn timestamp>` - the transcript file name without `.jsonl`, plus the `#### turn @ <ts>` value from the extractor |
-| PR-comments | the comment's `html_url` |
-| File-markers | the repo-relative path of the file holding the marker |
-| Verdict-marks | `<verdict file path>#<finding heading text>`, with the status tag and any annotation stripped (see below) |
-| Feedback-file | the item's `Origin:` line; otherwise `<feedback file path>#<item heading text>` |
 
 - Session-sweep mode: the extractor emits no message uuid, only the session file path and a timestamp per turn.
   - The pair is stable across re-runs and compactions, since compaction only appends.
-
-- Verdict-marks mode: strip the status tag from the heading text before keying, keeping the number, the lens tag (`auto-review`, `refactor`, `test-sdd` or `metrics`) and any severity tag.
-
-  - A `[metrics]` heading from the rendered verdict (a deferred metric, tooling ask or exception) has no severity tag; a metrics-judge finding has one.
-
-  - Status tags are `[AI!]`, `[AI!: <message>]`, `[AI! <message>]` and `[Done]`; `address-verdicts` swaps `[AI!]` for `[Done]` when it applies a finding, so the raw heading changes between runs.
-
-  - `address-verdicts` writes `APPLIED (<sha>)` and `SKIPPED (<reason>)` in the finding's body, not its heading; strip them too should one appear in the heading.
-
-  - Example: `### 3. [AI!: use helper X]🟡 [Recommended][refactor] Foo` and `### 3. [Done]🟡 [Recommended][refactor] Foo` both key as `### 3. 🟡 [Recommended][refactor] Foo`.
-
-  - Example: `### 3. [AI!][metrics] Bar` and `### 3. [Done][metrics] Bar` both key as `### 3. [metrics] Bar`.
-
-  - Why: a changed heading changes the key, so the same mark would be learned again after `address-verdicts` handled it.
 
 ## Filter at the end of step 1
 
@@ -48,7 +30,7 @@ Pipe every item through `unseen`, keyed on its origin and Verbatim, and drop wha
 
 Report the dropped count. When nothing is left, SKILL.md's zero-items rule stops the run.
 
-- Why: a re-run on the same PR, file, verdict or session must not re-propose lessons already decided.
+- Why: a re-run on the same session must not re-propose lessons already decided.
 
 ## Record at each final verdict
 

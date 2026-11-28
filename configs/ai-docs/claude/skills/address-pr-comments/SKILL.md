@@ -138,7 +138,7 @@ filters, report zero matches and stop - don't write a file.
 Return ONLY the verdict file's path and its finding counts (new, reused).
 ```
 
-Persist the path to the run-state file. On 1+ candidates, launch `/improve-from-user PR <OWNER_REPO>#<n>` per `~/.claude/skills/improve-from-user/references/lateral-learn.md`, in step 4's message.
+Persist the path to the run-state file. This step launches no `/improve-from-user` run: learnings reach the learning store through each finding's outcome record.
 
 ### Pause for marks (main, without `--auto`)
 

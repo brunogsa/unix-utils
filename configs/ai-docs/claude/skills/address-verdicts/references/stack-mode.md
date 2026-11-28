@@ -99,13 +99,7 @@ Stop, naming the branches, on any of these:
 
 - Ask every pre-flight question in one ask-me call: §2's questions for every marked finding across every file.
 
-- Launch the learn run before the first checkout, following `~/.claude/skills/improve-from-user/references/lateral-learn.md`: the verdict-marks mode, `/improve-from-user verdict marks on <every verdict_quality-gate_*.md, absolute paths>`.
-  - Do not ask and do not wait: carry on with the chain in the same message.
-
-  - Launch nothing when any verdict file already carries a `[Done]` heading, and tell the user so in one line.
-    - Why: that file's marks were likely mined by the earlier run, so a second launch would propose the same lesson as if the human had repeated it.
-
-  - One run over every file, so its clustering sees a kind of finding recur across branches.
+- Start no learn run: learnings reach the learning store through each finding's outcome record, and only `/improve-from-user`'s batch run teaches them.
 
 - Record `git status --porcelain`'s tracked modifications as the **never-stage list**.
   - Never stash them (the stash stack is shared across worktrees) and never discard them.

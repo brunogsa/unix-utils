@@ -18,7 +18,7 @@ description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place
 
   - `[AI: <note>]` and `[AI?: <question>]` in the same slot select the finding too, and the AI judge rules on the note or answers the question, per the shared mark grammar below.
 
-  - Branch, push, merge-up and learn run: `references/stack-mode.md`.
+  - Branch, push, and merge-up: `references/stack-mode.md`.
 
   - An unmarked finding is never selected. With no `[AI!]`, `[AI:]` or `[AI?:]` anywhere, stop and say to mark one - never fall back to `all`.
 
