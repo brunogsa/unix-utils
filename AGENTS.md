@@ -53,11 +53,11 @@ Run the full suite only in these two cases:
 
 Why: a full run executes every suite in the repo on the human's daily-driver machine, while a targeted run already covers everything the change can break.
 
-Once `configs/ai-docs/claude/.generated/` exists, an edit to `configs/ai-docs/claude/agents/*.md` turns the suite red until `configs/ai-docs/claude/scripts/render-codex-agents.py` re-runs.
+Once `configs/ai-docs/claude/.generated/` exists, an edit to `configs/ai-docs/claude/agents/*.md` or `configs/ai-docs/claude/codex/agents/*.toml` turns the suite red until `configs/ai-docs/claude/scripts/render-codex-agents.py` re-runs.
 
-Codex re-renders on its own, on every session start and after its own `apply_patch` edits to an agent, through `configs/ai-docs/claude/hooks/render-codex-agents-hook.py`.
+Codex re-renders on its own, on every session start and after its own `apply_patch` edits to an agent `.md` or a Codex-only agent `.toml`, through `configs/ai-docs/claude/hooks/render-codex-agents-hook.py`.
 
-A Claude Code edit to an agent still needs a manual run of the renderer, or the next Codex session, before the suite's staleness test goes green.
+A Claude Code edit to either kind of agent file still needs a manual run of the renderer, or the next Codex session, before the suite's staleness test goes green.
 
 `run-tests.py` discovers bash suites by glob, so a new `test-*.sh` under any of the four trees is picked up with no registration step.
 
