@@ -596,7 +596,10 @@ def test_should_count_the_escape_once_and_keep_both_records_if_a_capture_crashes
     counts, day_lines = capture_the_escape_again(tmp_path, store)
 
     assert list(counts.values()) == [{"escapes": 1}]
-    assert [json.loads(line) for line in day_lines] == [ESCAPE_LEARNING] * 2
+    assert [json.loads(line) for line in day_lines] == [
+        {**ESCAPE_LEARNING, "captured_at": "2026-11-21T10:00:00Z"},
+        {**ESCAPE_LEARNING, "captured_at": "2026-11-21T10:05:00Z"},
+    ]
 
 
 def test_should_count_the_escape_once_and_leave_the_partial_line_unreadable_if_a_capture_crashes_mid_append(
@@ -609,7 +612,8 @@ def test_should_count_the_escape_once_and_leave_the_partial_line_unreadable_if_a
 
     day_file = store / "2026-11-21.jsonl"
     assert list(counts.values()) == [{"escapes": 1}]
-    assert json.loads(day_lines[-1]) == ESCAPE_LEARNING
+    assert json.loads(day_lines[-1]) == {
+        **ESCAPE_LEARNING, "captured_at": "2026-11-21T10:05:00Z"}
     assert len(day_lines) == 2
     with pytest.raises(learning_store.StoreError) as failure:
         learning_store.read_learning_records(day_file)

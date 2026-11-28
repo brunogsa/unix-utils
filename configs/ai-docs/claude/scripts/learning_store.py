@@ -418,9 +418,14 @@ def read_learning_records(path):
 
 def append_learning_records(pr, learning_folder, *, now):
     """Append each learning record the PR carries to the day
-    file of now."""
+    file of now. A record that names no capture time gets now,
+    in UTC, so a batch run can place it in its window."""
+    now = now or datetime.now(timezone.utc)
+    captured_at = f"{now.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
     for record in pr.get("learnings", []):
-        append_record(learning_folder, record, now=now)
+        append_record(
+            learning_folder, {"captured_at": captured_at, **record},
+            now=now)
 
 
 def prune_day_files(folder, *, now=None):

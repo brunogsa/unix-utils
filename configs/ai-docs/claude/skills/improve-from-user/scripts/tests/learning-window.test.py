@@ -199,6 +199,22 @@ def test_should_fail_completeness_name_the_transcript_and_still_list_every_store
     assert len(window["queued"]) == 3
 
 
+def test_should_queue_an_escape_the_store_appended_for_a_pr_and_stay_complete_when_the_escape_carries_no_capture_time(
+        tmp_path):
+    store = tmp_path / "store"
+    escape = {"proof_key": ["gh:acme/orders:412", 1], "comment": "c",
+              "pr_url": PR_URL, "merged_sha": "9f2c1ab7"}
+
+    learning_store.append_learning_records(
+        {"learnings": [escape]}, store, now=NOW - timedelta(days=1))
+    window = learning_window.read_window(store, weeks=3, now=NOW)
+
+    assert window["unreadable"] == []
+    assert window["complete"] is True
+    assert [each["proof_key"] for each in window["queued"]] == [
+        ["gh:acme/orders:412", 1]]
+
+
 def test_should_fail_completeness_and_name_the_day_file_when_it_is_not_valid_utf8_and_still_list_the_other_days_learnings(
         tmp_path):
     store = tmp_path / "store"
