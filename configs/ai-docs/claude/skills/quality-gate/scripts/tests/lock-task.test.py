@@ -159,6 +159,39 @@ class LockTaskTest(unittest.TestCase):
         held = json.loads((self.store / "12.json").read_text())
         self.assertEqual(held["owner"], winner)
 
+    def test_should_refuse_an_item_name_that_points_outside_the_lock_store(self):
+        result = run_lock("take", self.store, "../x", "run-a")
+
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertFalse((self.store.parent / "x.json").exists())
+
+    def test_should_keep_another_run_s_lock_when_a_run_that_does_not_own_it_releases_it(self):
+        run_lock("take", self.store, "12", "run-a")
+
+        result = run_lock("release", self.store, "12", "run-b")
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(json.loads((self.store / "12.json").read_text())["owner"], "run-a")
+
+    def test_should_not_renew_another_run_s_lock_when_a_run_that_does_not_own_it_beats(self):
+        run_lock("take", self.store, "12", "run-a", now=NOW)
+
+        result = run_lock("beat", self.store, "12", "run-b", now=NOW + 60)
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        held = json.loads((self.store / "12.json").read_text())
+        self.assertEqual((held["owner"], held["heartbeat"]), ("run-a", NOW))
+
+    def test_should_exit_2_naming_the_file_when_the_lock_file_is_corrupt(self):
+        self.store.mkdir(parents=True)
+        corrupt = self.store / "12.json"
+        corrupt.write_text("not json")
+
+        result = run_lock("check", self.store, "12", "run-a")
+
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn(str(corrupt), result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
