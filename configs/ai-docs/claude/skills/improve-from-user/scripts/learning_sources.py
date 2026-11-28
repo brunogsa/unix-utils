@@ -141,7 +141,7 @@ def aimed_at(record, source, agreement):
 
 def to_learning(record, source):
     agreement = agreement_of(record)
-    return {
+    learning = {
         "agreement": agreement,
         "aimed_at": aimed_at(record, source, agreement),
         "finding_id": record.get("finding_id"),
@@ -155,6 +155,10 @@ def to_learning(record, source):
         "pr": record.get("pr"),
         "captured_at": record.get("captured_at"),
     }
+    if is_unplanned_test(record):
+        learning["test_path"] = record.get("test_path")
+        learning["test_title"] = record.get("test_title")
+    return learning
 
 
 def list_learnings(folder, *, pr=None):

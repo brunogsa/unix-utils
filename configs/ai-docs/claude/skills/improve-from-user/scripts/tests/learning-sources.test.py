@@ -361,3 +361,28 @@ def test_should_record_one_learning_aimed_at_to_spec_and_to_plan_with_no_develop
     assert [(each["source"], each["aimed_at"], each["note"],
              each["severity"]) for each in learnings] == [
         ("AI", ["to-spec", "to-plan"], None, None)]
+
+
+def test_should_read_the_unplanned_tests_path_and_title_from_the_store_record_opening_no_verdict_file(
+        tmp_path, monkeypatch):
+    store_unplanned_test(tmp_path)
+    real_open = open
+    real_read_text = Path.read_text
+
+    def refuse_verdict_open(file, *args, **kwargs):
+        assert "verdict_" not in str(file), file
+        return real_open(file, *args, **kwargs)
+
+    def refuse_verdict_read_text(self, *args, **kwargs):
+        assert "verdict_" not in str(self), self
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", refuse_verdict_open)
+    monkeypatch.setattr(Path, "read_text", refuse_verdict_read_text)
+
+    learnings = learning_sources.list_learnings(tmp_path)
+
+    assert not list(tmp_path.glob("verdict_*"))
+    assert [(each["test_path"], each["test_title"])
+            for each in learnings] == [
+        (UNPLANNED_TEST_PATH, UNPLANNED_TEST_TITLE)]
