@@ -299,3 +299,15 @@ def test_should_count_a_lock_owner_alive_only_while_its_process_runs():
     assert watch_state.is_process_running({"pid": finished.pid}) is False
     assert watch_state.is_process_running({}) is False
 
+
+def test_should_let_a_session_start_again_on_a_pr_whose_lock_it_already_holds(tmp_path, monkeypatch):
+    set_clock(monkeypatch, WATCH_STARTED_AT)
+    watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
+
+    outcome = watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
+
+    assert outcome == {"watching": [PR_1], "refused": {}}
+
+
+
+
