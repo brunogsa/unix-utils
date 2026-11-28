@@ -29,7 +29,9 @@ OTHER_PR_URL = "https://github.com/acme/orders/pull/419"
 
 
 def append(folder, record):
-    learning_store.append_record(folder, record, now=CAPTURED_AT)
+    learning_store.append_record(
+        folder, {"captured_at": "2026-12-02T09:30:00Z", **record},
+        now=CAPTURED_AT)
 
 
 def test_should_list_one_human_source_learning_carrying_the_teammates_words_for_the_pr_when_a_teammates_comment_escaped_the_review(
@@ -43,7 +45,7 @@ def test_should_list_one_human_source_learning_carrying_the_teammates_words_for_
         "comment": "rename this variable", "pr_url": OTHER_PR_URL,
         "merged_sha": "77d0e3c1"})
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["source"], each["note"], each["pr"],
              each["proof_key"]) for each in learnings] == [
@@ -61,7 +63,7 @@ def test_should_list_a_learning_with_source_ci_for_the_pr_when_a_behavior_changi
         "failing_sha": "0be19a33", "check_run_ids": [9418273777],
         "skills": ["implement"]})
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=CI_PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=CI_PR_URL)
 
     assert [(each["source"], each["note"], each["pr"])
             for each in learnings] == [
@@ -74,20 +76,20 @@ def test_should_yield_one_learning_from_the_latest_record_and_list_the_older_rec
     finding_id = "order-service/retry.ts:41 missing null check"
     append(tmp_path, {
         "finding_id": finding_id, "outcome": "SKIPPED",
-        "raised_by": "pr-review", "pr": PR_URL,
-        "developer_note": "not in this PR",
+        "raised_by": "pr-review", "severity": "Important",
+        "pr": PR_URL, "developer_note": "not in this PR",
         "captured_at": "2026-12-01T10:00:00Z"})
     append(tmp_path, {
         "finding_id": finding_id, "outcome": "APPLIED",
-        "raised_by": "pr-review", "pr": PR_URL,
-        "developer_note": "AI: fix it after all",
+        "raised_by": "pr-review", "severity": "Important",
+        "pr": PR_URL, "developer_note": "AI: fix it after all",
         "supersedes": {"finding_id": finding_id,
                        "captured_at": "2026-12-01T10:00:00Z"},
         "captured_at": "2026-12-02T09:00:00Z"},
         )
 
     merged = learning_dedupe.merge_learnings(
-        learning_sources.list_learnings(tmp_path, pr=PR_URL))
+        learning_sources.list_learnings(tmp_path, pr=PR_URL)[0])
 
     assert [(each["outcome"], each["note"])
             for each in merged["queued"]] == [
@@ -113,7 +115,7 @@ def test_should_list_the_escape_next_to_the_earlier_outcome_and_write_nothing_to
                     for each in tmp_path.iterdir()}
 
     merged = learning_dedupe.merge_learnings(
-        learning_sources.list_learnings(tmp_path, pr=PR_URL))
+        learning_sources.list_learnings(tmp_path, pr=PR_URL)[0])
 
     assert [(each["source"], each["note"], each["earlier_outcome"],
              each["covered_mark"], each["covered_written"])
@@ -137,7 +139,7 @@ def test_should_count_them_as_one_learning_when_the_learning_store_holds_records
             "captured_at": captured_at})
 
     merged = learning_dedupe.merge_learnings(
-        learning_sources.list_learnings(tmp_path, pr=PR_URL))
+        learning_sources.list_learnings(tmp_path, pr=PR_URL)[0])
 
     assert sorted((each["proof_key"], each["note"])
                   for each in merged["queued"]) == [
@@ -169,7 +171,7 @@ def test_should_present_2_learnings_one_per_test_path_and_title_when_implement_a
         tmp_path, "test-sdd", negative_title, "2026-12-01T11:00:00Z")
 
     merged = learning_dedupe.merge_learnings(
-        learning_sources.list_learnings(tmp_path))
+        learning_sources.list_learnings(tmp_path)[0])
 
     assert sorted((each["test_path"], each["test_title"])
                   for each in merged["queued"]) == [
@@ -184,12 +186,12 @@ def test_should_list_one_learning_for_the_finding_when_an_address_run_re_runs_ov
     for captured_at in ("2026-12-01T10:00:00Z", "2026-12-01T10:20:00Z"):
         append(tmp_path, {
             "finding_id": finding_id, "outcome": "APPLIED",
-            "raised_by": "pr-review", "pr": PR_URL,
-            "developer_note": "AI: add the check",
+            "raised_by": "pr-review", "severity": "Important",
+            "pr": PR_URL, "developer_note": "AI: add the check",
             "written_by": "address-verdicts", "captured_at": captured_at})
 
     merged = learning_dedupe.merge_learnings(
-        learning_sources.list_learnings(tmp_path, pr=PR_URL))
+        learning_sources.list_learnings(tmp_path, pr=PR_URL)[0])
 
     assert [(each["finding_id"], each["captured_at"])
             for each in merged["queued"]] == [
@@ -213,7 +215,7 @@ def test_should_propose_the_escape_afresh_and_never_mark_it_covered_by_no_change
         "captured_at": "2026-12-03T10:00:00Z"})
 
     merged = learning_dedupe.merge_learnings(
-        learning_sources.list_learnings(tmp_path, pr=PR_URL))
+        learning_sources.list_learnings(tmp_path, pr=PR_URL)[0])
 
     assert len(merged["queued"]) == 1
     assert "covered_mark" not in merged["queued"][0]
@@ -231,7 +233,7 @@ def test_should_queue_both_ci_failures_when_two_checks_failed_on_one_pr_and_no_r
             "check_run_ids": [check_run_id], "skills": ["implement"]})
 
     merged = learning_dedupe.merge_learnings(
-        learning_sources.list_learnings(tmp_path, pr=CI_PR_URL))
+        learning_sources.list_learnings(tmp_path, pr=CI_PR_URL)[0])
 
     assert sorted(each["note"] for each in merged["queued"]) == [
         "invoice-total drops the discount",

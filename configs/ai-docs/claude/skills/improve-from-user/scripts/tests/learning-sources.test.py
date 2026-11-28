@@ -49,7 +49,7 @@ def test_should_list_an_ai_source_learning_for_the_pr_when_an_ai_reviewer_import
         severity="Important", severity_source="reviewer",
         decided_by="developer")
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["source"], each["severity"],
              each["outcome"]) for each in learnings] == [
@@ -64,7 +64,7 @@ def test_should_list_an_ai_source_learning_when_an_ai_reviewer_recommended_findi
         severity="Recommended", severity_source="reviewer",
         decided_by="developer")
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["source"], each["severity"])
             for each in learnings] == [
@@ -80,7 +80,7 @@ def test_should_list_one_human_source_learning_carrying_the_note_verbatim_when_a
         severity="Recommended", severity_source="assumed",
         reason=note, developer_note=note)
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["source"], each["outcome"],
              each["note"]) for each in learnings] == [
@@ -97,7 +97,7 @@ def test_should_list_an_ai_source_learning_carrying_the_judges_evidence_when_an_
         reason="the resend never reaches the vendor twice",
         evidence=evidence)
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["source"], each["outcome"],
              each["evidence"]) for each in learnings] == [
@@ -112,7 +112,7 @@ def test_should_list_a_human_source_learning_whatever_the_severity_when_a_teamma
         decided_by="developer", severity="Nit",
         severity_source="assumed")
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["source"], each["severity"],
              each["raised_by"]) for each in learnings] == [
@@ -129,7 +129,7 @@ def test_should_list_a_human_source_learning_carrying_the_feedback_verbatim_when
         severity="Recommended", severity_source="assumed",
         developer_note=feedback)
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["source"], each["outcome"],
              each["note"]) for each in learnings] == [
@@ -151,7 +151,7 @@ def test_should_record_the_severity_with_source_developer_when_the_developer_giv
         severity_source="assumed",
         developer_note="rename the helper")
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["severity"],
              each["severity_source"]) for each in learnings] == [
@@ -174,7 +174,7 @@ def test_should_list_one_ai_source_learning_aimed_at_the_primary_reviewer_with_t
         severity="Important", severity_source="reviewer",
         decided_by="ai_judge")
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["source"], each["agreement"], each["aimed_at"])
             for each in learnings] == [
@@ -194,7 +194,7 @@ def test_should_list_a_learning_aimed_at_the_judge_when_the_developer_overrules_
         overruled={"outcome": "INVALID",
                    "reason": "the resend never reaches the vendor twice"})
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["aimed_at"])
             for each in learnings] == [
@@ -224,7 +224,7 @@ def test_should_list_an_ai_source_learning_when_the_ai_judge_defers_an_important
         reason="the guard already covers this path",
         evidence="src/orders/retry.py:60")
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["source"], each["outcome"])
             for each in learnings] == [
@@ -241,7 +241,7 @@ def test_should_list_no_learning_whatever_the_severity_when_an_ai_reviewer_findi
             decided_by="developer", severity=severity,
             severity_source="reviewer", reason="user skipped it")
 
-    assert learning_sources.list_learnings(tmp_path, pr=PR_URL) == []
+    assert learning_sources.list_learnings(tmp_path, pr=PR_URL)[0] == []
 
 
 def test_should_list_no_learning_when_an_ai_reviewer_nit_finding_is_addressed_with_no_developer_note(
@@ -255,7 +255,7 @@ def test_should_list_no_learning_when_an_ai_reviewer_nit_finding_is_addressed_wi
         raised_by="pr-review", decided_by="developer", severity="Nit",
         severity_source="reviewer", developer_note="   ")
 
-    assert learning_sources.list_learnings(tmp_path, pr=PR_URL) == []
+    assert learning_sources.list_learnings(tmp_path, pr=PR_URL)[0] == []
 
 
 def test_should_count_it_as_unnoted_and_list_no_learning_for_it_when_a_skipped_finding_note_is_empty_or_whitespace_only(
@@ -270,7 +270,7 @@ def test_should_count_it_as_unnoted_and_list_no_learning_for_it_when_a_skipped_f
             severity_source="reviewer", reason="user skipped it",
             developer_note=note)
 
-    assert learning_sources.list_learnings(tmp_path, pr=PR_URL) == []
+    assert learning_sources.list_learnings(tmp_path, pr=PR_URL)[0] == []
 
 
 def test_should_list_no_learning_when_a_flaky_ci_failure_has_no_injected_defect_so_the_store_holds_no_record_for_it(
@@ -281,7 +281,7 @@ def test_should_list_no_learning_when_a_flaky_ci_failure_has_no_injected_defect_
         decided_by="developer", severity="Important",
         severity_source="reviewer", reason="user skipped it")
 
-    assert learning_sources.list_learnings(tmp_path, pr=PR_URL) == []
+    assert learning_sources.list_learnings(tmp_path, pr=PR_URL)[0] == []
 
 
 def test_should_list_an_ai_source_learning_never_a_human_one_when_an_ai_review_bot_in_ci_posts_a_recommended_finding_under_a_bot_login_and_it_ends_applied(
@@ -297,7 +297,7 @@ def test_should_list_an_ai_source_learning_never_a_human_one_when_an_ai_review_b
         written_by="address-pr-comments", decided_by="developer",
         severity="Recommended", severity_source="reviewer")
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["source"], each["severity"])
             for each in learnings] == [
@@ -322,7 +322,7 @@ def test_should_list_a_human_source_learning_for_a_nit_carrying_a_developer_note
         outcome="APPLIED", raised_by="pr-review", decided_by="developer",
         severity="Nit", severity_source="reviewer", developer_note="")
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["source"], each["note"])
             for each in learnings] == [
@@ -345,7 +345,7 @@ def test_should_count_a_pr_comment_posted_under_the_developers_login_that_carrie
         written_by="address-pr-comments", decided_by="developer",
         severity="Recommended", severity_source="assumed")
 
-    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr=PR_URL)
 
     assert [(each["finding_id"], each["source"], each["raised_by"])
             for each in learnings] == [
@@ -371,7 +371,7 @@ def test_should_record_one_learning_aimed_at_to_spec_and_to_plan_with_no_develop
         tmp_path):
     store_unplanned_test(tmp_path)
 
-    learnings = learning_sources.list_learnings(tmp_path)
+    learnings, _ = learning_sources.list_learnings(tmp_path)
 
     assert [(each["source"], each["aimed_at"], each["note"],
              each["severity"]) for each in learnings] == [
@@ -395,9 +395,29 @@ def test_should_read_the_unplanned_tests_path_and_title_from_the_store_record_op
     monkeypatch.setattr("builtins.open", refuse_verdict_open)
     monkeypatch.setattr(Path, "read_text", refuse_verdict_read_text)
 
-    learnings = learning_sources.list_learnings(tmp_path)
+    learnings, _ = learning_sources.list_learnings(tmp_path)
 
     assert not list(tmp_path.glob("verdict_*"))
     assert [(each["test_path"], each["test_title"])
             for each in learnings] == [
         (UNPLANNED_TEST_PATH, UNPLANNED_TEST_TITLE)]
+
+
+def test_should_list_every_readable_learning_and_name_the_cut_off_line_when_a_day_file_holds_a_line_that_does_not_parse(
+        tmp_path):
+    store_record(
+        tmp_path, finding_id="finding-readable-before-the-cut",
+        outcome="APPLIED", raised_by="quality-gate",
+        severity="Important", severity_source="reviewer",
+        decided_by="developer")
+    day_file = next(tmp_path.glob("*.jsonl"))
+    with open(day_file, "a", encoding="utf-8") as lines:
+        lines.write('{"finding_id": "finding-cut-of\n')
+
+    learnings, unreadable = learning_sources.list_learnings(
+        tmp_path, pr=PR_URL)
+
+    assert [each["finding_id"] for each in learnings] == [
+        "finding-readable-before-the-cut"]
+    assert [(each["path"], each["line"]) for each in unreadable] == [
+        (str(day_file), 2)]

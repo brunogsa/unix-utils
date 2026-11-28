@@ -72,7 +72,9 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
    - The rule is such as a CLAUDE.md convention or a lint rule, approved by the developer as one cluster.
    - Count a class's recurrence from the queued learnings plus the learnings earlier runs closed as one-offs in that class.
      - A one-off whose record the store already deleted adds nothing, since its history went with it.
-     - To read the one-offs earlier runs closed, call `learning_sources.list_learnings(folder)` in `scripts/learning_sources.py`; it returns each learning with its `outcome` field, whereas `read_window` drops the learnings that already carry an outcome.
+     - To read the one-offs earlier runs closed, call `learning_sources.list_learnings(folder)` in `scripts/learning_sources.py`.
+       - It returns `(learnings, unreadable)`, each learning with its `outcome` field, whereas `read_window` drops the learnings that already carry an outcome.
+       - A cut-off or field-missing line lands in `unreadable` and never raises; report it as `read_window` does.
 
    - List the clusters holding a human-source learning first, then the AI-only clusters.
    - A cluster holding only CI learnings ranks in the AI-only group.

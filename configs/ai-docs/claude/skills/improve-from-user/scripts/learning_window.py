@@ -6,7 +6,6 @@ opens is reported apart and stays queued, since it carries no
 outcome. It only reads the learning store.
 """
 
-import json
 import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,11 +16,6 @@ import learning_store
 
 SECONDS_PER_DAY = 86400
 
-# A record names the finding it was written for by one of these.
-FINDING_IDENTITY_KEYS = (
-    "finding_id", "proof_key", "check_run_ids", "test_path")
-
-
 def captured_before(learning, cutoff):
     """True when the learning names a capture time earlier than
     cutoff; a learning with no capture time never is."""
@@ -31,95 +25,14 @@ def captured_before(learning, cutoff):
     return datetime.fromisoformat(captured_at) < cutoff
 
 
-def missing_field(record):
-    """The name of the field the batch run reads that the record
-    lacks or holds unreadably, or None when it is readable. Only
-    an AI review finding needs a severity."""
-    if not isinstance(record, dict):
-        return "a JSON object"
-    captured_at = record.get("captured_at")
-    try:
-        captured = datetime.fromisoformat(captured_at)
-    except (TypeError, ValueError):
-        captured = None
-    if captured is None or captured.tzinfo is None:
-        return "captured_at with a UTC offset"
-    if not any(key in record for key in FINDING_IDENTITY_KEYS):
-        return "a finding identity"
-    if learning_sources.is_ai_reviewer_finding(record) and not record.get(
-            "severity"):
-        return "severity"
-    return None
-
-
-def read_day_file(day_file):
-    """(records, unreadable) of one day file: each readable
-    record, and a {"path", "line", "reason"} for each line, or
-    the whole file, that cannot be read."""
-    records, unreadable = [], []
-    try:
-        for number, record, bad in read_json_lines(
-                day_file, skip_blank=False):
-            missing = None if bad else missing_field(record)
-            if bad:
-                unreadable.append(bad)
-            elif missing:
-                unreadable.append({"path": str(day_file),
-                                   "line": number,
-                                   "reason": f"lacks {missing}"})
-            else:
-                records.append(record)
-    except (OSError, UnicodeDecodeError) as error:
-        return [], [{"path": str(day_file), "line": None,
-                     "reason": f"cannot read: {error}"}]
-    return records, unreadable
-
-
-def read_learnings(folder, *, pr=None):
-    """(learnings, unreadable) over the store's day files,
-    oldest day first; with pr, only the learnings of records
-    written for that PR."""
-    learnings, unreadable = [], []
-    for day_file in sorted(Path(folder).glob("*.jsonl")):
-        records, bad = read_day_file(day_file)
-        unreadable.extend(bad)
-        for record in records:
-            source = learning_sources.learning_source(record)
-            is_of_pr = pr is None or learning_sources.pr_of(record) == pr
-            if source and is_of_pr:
-                learnings.append(
-                    learning_sources.to_learning(record, source))
-    return learnings, unreadable
-
-
-def read_json_lines(path, *, skip_blank):
-    """Yield (number, value, unreadable) for each line of a
-    JSONL file: the parsed value, or a {"path", "line",
-    "reason"} for a line that does not parse.
-
-    Lines are streamed and end only at a newline, so a raw
-    U+2028 inside a message stays in its line. A file that
-    cannot be opened or decoded raises OSError or
-    UnicodeDecodeError."""
-    with open(path, encoding="utf-8", newline="\n") as lines:
-        for number, line in enumerate(lines, 1):
-            if skip_blank and not line.strip():
-                continue
-            try:
-                yield number, json.loads(line), None
-            except json.JSONDecodeError as error:
-                yield number, None, {
-                    "path": str(path), "line": number,
-                    "reason": f"cannot parse: {error}"}
-
-
 def read_transcript(path):
     """The unreadable entries of one session transcript: a
     {"path", "line", "reason"} for each line that does not
     parse, or one with no line when the file cannot be read."""
     unreadable = []
     try:
-        for _, _, bad in read_json_lines(path, skip_blank=True):
+        for _, _, bad in learning_sources.read_json_lines(
+                path, skip_blank=True):
             if bad:
                 unreadable.append(bad)
     except (OSError, UnicodeDecodeError) as error:
@@ -219,7 +132,7 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     if not Path(folder).is_dir():
         return {"queued": [], "outside_window": [], "complete": False,
                 "failure": f"learning store {folder} is missing"}
-    learnings, unreadable = read_learnings(folder, pr=pr)
+    learnings, unreadable = learning_sources.list_learnings(folder, pr=pr)
     for transcript in transcripts:
         unreadable.extend(read_transcript(transcript))
     merged = learning_dedupe.merge_learnings(learnings)

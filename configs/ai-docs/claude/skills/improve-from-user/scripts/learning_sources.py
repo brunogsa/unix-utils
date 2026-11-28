@@ -1,12 +1,15 @@
 """The learnings the learning store holds, each on the AI side
 or the human side.
 
-list_learnings reads the day files through learning_store and
-keeps each record the queue rule turns into a learning. This
-module owns the rule; the store owns the file format.
+list_learnings reads the day files and keeps each record the
+queue rule turns into a learning, naming each line it cannot
+read instead of raising. This module owns the rule; the store
+owns the file format.
 """
 
+import json
 import re
+from datetime import datetime
 from pathlib import Path
 
 import learning_store
@@ -30,6 +33,10 @@ DEFERRED_REASON_PREFIX = "deferred:"
 # quality-gate writes this count into the finding id when a
 # finding came from a leg that ran several times.
 AGREEMENT_PATTERN = re.compile(r"found by (\d+) of (\d+) runs")
+
+# A record names the finding it was written for by one of these.
+FINDING_IDENTITY_KEYS = (
+    "finding_id", "proof_key", "check_run_ids", "test_path")
 
 # Zero-width characters that show nothing, so a note made only
 # of them and spaces reads as empty.
@@ -203,14 +210,81 @@ def to_learning(record, source):
     return learning
 
 
+def missing_field(record):
+    """The name of the field the batch run reads that the record
+    lacks or holds unreadably, or None when it is readable. Only
+    an AI review finding needs a severity."""
+    if not isinstance(record, dict):
+        return "a JSON object"
+    captured_at = record.get("captured_at")
+    try:
+        captured = datetime.fromisoformat(captured_at)
+    except (TypeError, ValueError):
+        captured = None
+    if captured is None or captured.tzinfo is None:
+        return "captured_at with a UTC offset"
+    if not any(key in record for key in FINDING_IDENTITY_KEYS):
+        return "a finding identity"
+    if is_ai_reviewer_finding(record) and not record.get("severity"):
+        return "severity"
+    return None
+
+
+def read_json_lines(path, *, skip_blank):
+    """Yield (number, value, unreadable) for each line of a
+    JSONL file: the parsed value, or a {"path", "line",
+    "reason"} for a line that does not parse.
+
+    Lines are streamed and end only at a newline, so a raw
+    U+2028 inside a message stays in its line. A file that
+    cannot be opened or decoded raises OSError or
+    UnicodeDecodeError."""
+    with open(path, encoding="utf-8", newline="\n") as lines:
+        for number, line in enumerate(lines, 1):
+            if skip_blank and not line.strip():
+                continue
+            try:
+                yield number, json.loads(line), None
+            except json.JSONDecodeError as error:
+                yield number, None, {
+                    "path": str(path), "line": number,
+                    "reason": f"cannot parse: {error}"}
+
+
+def read_day_file(day_file):
+    """(records, unreadable) of one day file: each readable
+    record, and a {"path", "line", "reason"} for each line, or
+    the whole file, that cannot be read."""
+    records, unreadable = [], []
+    try:
+        for number, record, bad in read_json_lines(
+                day_file, skip_blank=False):
+            missing = None if bad else missing_field(record)
+            if bad:
+                unreadable.append(bad)
+            elif missing:
+                unreadable.append({"path": str(day_file),
+                                   "line": number,
+                                   "reason": f"lacks {missing}"})
+            else:
+                records.append(record)
+    except (OSError, UnicodeDecodeError) as error:
+        return [], [{"path": str(day_file), "line": None,
+                     "reason": f"cannot read: {error}"}]
+    return records, unreadable
+
+
 def list_learnings(folder, *, pr=None):
-    """The learnings in the store's day files, oldest day
-    first. With pr, only those of records written for that
-    PR."""
-    learnings = []
+    """(learnings, unreadable) over the store's day files,
+    oldest day first; with pr, only the learnings of records
+    written for that PR. Unreadable holds a {"path", "line",
+    "reason"} for each line or file that could not be read."""
+    learnings, unreadable = [], []
     for day_file in sorted(Path(folder).glob("*.jsonl")):
-        for record in learning_store.read_learning_records(day_file):
+        records, bad = read_day_file(day_file)
+        unreadable.extend(bad)
+        for record in records:
             source = learning_source(record)
             if source and (pr is None or pr_of(record) == pr):
                 learnings.append(to_learning(record, source))
-    return learnings
+    return learnings, unreadable
