@@ -18,6 +18,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 SKILL_SCRIPTS = Path(__file__).resolve().parent.parent
 SHARED_SCRIPTS = SKILL_SCRIPTS.parents[3] / "scripts"
 sys.path.insert(0, str(SHARED_SCRIPTS))
@@ -368,11 +370,23 @@ def test_should_run_unclamped_and_fail_completeness_for_the_span_not_covered_whe
     assert window["unread_span_days"] == 12
     assert "12 days" in window["failure"]
     assert "older than the oldest transcript" in window["failure"]
-    one_day = window_over_oldest_transcript(45, 44, tmp_path / "a")
-    assert one_day["unread_span_days"] == 1
-    longer = window_over_oldest_transcript(49, 45, tmp_path / "b")
-    assert longer["unread_span_days"] == 4
-    covered = window_over_oldest_transcript(45, 45, tmp_path / "c")
+
+
+@pytest.mark.parametrize("window_days, oldest_days_old, unread_days", [
+    (45, 44, 1), (49, 45, 4), (45, 44.5, 1)])
+def test_should_fail_completeness_for_every_started_day_the_oldest_transcript_does_not_cover(
+        tmp_path, window_days, oldest_days_old, unread_days):
+    window = window_over_oldest_transcript(
+        window_days, oldest_days_old, tmp_path)
+
+    assert window["unread_span_days"] == unread_days
+    assert window["complete"] is False
+
+
+def test_should_pass_completeness_when_the_oldest_transcript_is_as_old_as_the_window(
+        tmp_path):
+    covered = window_over_oldest_transcript(45, 45, tmp_path)
+
     assert covered["complete"] is True
     assert "unread_span_days" not in covered
 
