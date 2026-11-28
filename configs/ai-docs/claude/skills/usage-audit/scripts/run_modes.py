@@ -3,6 +3,7 @@ transcript shows."""
 
 import importlib
 import re
+from collections import namedtuple
 
 usage_report_core = importlib.import_module("usage_report_core")
 
@@ -21,6 +22,15 @@ AUTO_SOLVE_FLAGS = {
     "address-pr-comments": {"--auto", "--auto-solve"},
     "address-ai-comments": {"--auto"},
 }
+
+# A skill another skill calls runs with no developer, so the
+# retired --no-ask of a backfilled run also means auto-solve.
+CALLED_AUTO_SOLVE_FLAGS = {
+    **AUTO_SOLVE_FLAGS,
+    "address-verdicts": {"--auto", "--no-ask"},
+}
+
+Invocation = namedtuple("Invocation", "flags is_called")
 
 
 def flags_in(text):
@@ -41,13 +51,33 @@ def typed_flags(record, skill):
     return None
 
 
-def invocation_flags(path, skill):
-    """The flags of the first invocation of skill, or None
-    when the transcript never invokes it."""
+def called_flags(record, skill):
+    """The flags of the Skill tool call that invokes skill
+    from another skill, or None when the record has none."""
+    content = (record.get("message") or {}).get("content")
+    if record.get("type") != "assistant":
+        return None
+    for block in content if isinstance(content, list) else []:
+        if not isinstance(block, dict):
+            continue
+        tool_input = block.get("input") or {}
+        if (block.get("type") == "tool_use"
+                and block.get("name") == "Skill"
+                and tool_input.get("skill") == skill):
+            return flags_in(tool_input.get("args") or "")
+    return None
+
+
+def invocation_of(path, skill):
+    """The first invocation of skill, or None when the
+    transcript never invokes it."""
     for record in usage_report_core.iter_records(path):
         flags = typed_flags(record, skill)
         if flags is not None:
-            return flags
+            return Invocation(flags, False)
+        flags = called_flags(record, skill)
+        if flags is not None:
+            return Invocation(flags, True)
     return None
 
 
@@ -65,10 +95,14 @@ def mode_of(path, skill):
     """auto-solve or attended for a run of skill, or None
     when the skill has no mode or the transcript never runs
     it."""
-    flags = invocation_flags(path, skill)
-    if flags is None or skill not in AUTO_SOLVE_FLAGS:
+    invocation = invocation_of(path, skill)
+    if invocation is None:
         return None
-    is_auto = bool(flags & AUTO_SOLVE_FLAGS[skill])
+    table = (CALLED_AUTO_SOLVE_FLAGS if invocation.is_called
+             else AUTO_SOLVE_FLAGS)
+    if skill not in table:
+        return None
+    is_auto = bool(invocation.flags & table[skill])
     if is_auto and not was_stopped_by_retired_flag(path):
         return AUTO_SOLVE
     return ATTENDED

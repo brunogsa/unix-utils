@@ -51,6 +51,21 @@ def said(clock, text):
     }
 
 
+def calls_skill(clock, skill, args):
+    """An assistant turn that invokes a skill through the Skill
+    tool, the way a skill nests another."""
+    return {
+        "type": "assistant",
+        "timestamp": at(clock),
+        "message": {
+            "role": "assistant",
+            "content": [{
+                "type": "tool_use", "name": "Skill",
+                "id": f"toolu_{skill}",
+                "input": {"skill": skill, "args": args}}]},
+    }
+
+
 def write_transcript(folder, records):
     path = Path(folder) / "session.jsonl"
     path.write_text(
@@ -85,6 +100,28 @@ class TestRunModes(unittest.TestCase):
         ]
         self.assertEqual(
             self.mode_of(records, "address-pr-comments"), ATTENDED)
+
+    def test_should_tag_the_nested_address_verdicts_run_auto_solve_and_give_the_implement_run_no_mode(self):
+        cases = [
+            # Auto-fix answer yes, then the retired flags of a
+            # backfilled run.
+            ("--auto", "--auto"),
+            ("--auto-solve", "--no-ask"),
+
+            # Auto-fix answer no: quality-gate reports only.
+            ("--report-only", "--auto"),
+            ("--report-only", "--no-ask"),
+        ]
+        for gate_flags, verdicts_flags in cases:
+            with self.subTest(gate=gate_flags, verdicts=verdicts_flags):
+                records = [
+                    typed("10:00:00", "/implement"),
+                    calls_skill("10:05:00", "quality-gate", gate_flags),
+                    calls_skill("10:06:00", "address-verdicts", verdicts_flags),
+                ]
+                self.assertEqual(
+                    self.mode_of(records, "address-verdicts"), AUTO_SOLVE)
+                self.assertIsNone(self.mode_of(records, "implement"))
 
 
 if __name__ == "__main__":
