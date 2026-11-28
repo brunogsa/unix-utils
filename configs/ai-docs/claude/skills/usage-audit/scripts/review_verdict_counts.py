@@ -46,10 +46,6 @@ def stage_key(stage_label):
     return "bug_hunt"
 
 
-def cited_line_hash(content):
-    return writer.hash_cited_line(content)
-
-
 def read_verdict_counts(path):
     """The finding counts and the drops of the verdict file, as
     {"finding_counts": {raw, confirmed, final}, "drops": [[path,
@@ -140,7 +136,7 @@ def _stages_that_dropped(*, runs, escape):
     """The stage keys of the latest run, among runs that ended
     before the escape's comment, with a Dropped line on the same
     file and cited line content."""
-    cited = (escape["path"], cited_line_hash(escape["cited_line"]))
+    cited = (escape["path"], writer.hash_cited_line(escape["cited_line"]))
     matching = []
     for run in runs:
         if run.end > escape["at"]:
