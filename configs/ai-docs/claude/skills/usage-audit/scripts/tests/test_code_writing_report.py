@@ -19,6 +19,8 @@ report = load_script("code_writing_report", "code_writing_report.py")
 
 PR_COMMENTS_CAPS = {
     "developer_minutes": 30, "harness_minutes": 60, "money_usd": 5}
+TO_SPEC_CAPS = {
+    "developer_minutes": 20, "harness_minutes": 40, "money_usd": 8}
 
 
 def _run(run_id, skill, mode, lines, minutes, money):
@@ -54,6 +56,17 @@ class RenderReportTest(unittest.TestCase):
         self.assertIn("money $4.00 of $5", attended)
         self.assertIn("1 defect, 0.8 per 100 lines", auto)
         self.assertIn("developer minutes 3 of 30", auto)
+
+    def test_prose_run_shows_three_caps_and_no_defect_value(self):
+        runs = [_run("s", "to-spec", None, None, (12, 24), 4.38)]
+        text = report.render_report(
+            runs, Counter(), {"to-spec": TO_SPEC_CAPS})
+        row = _row(text, "  to-spec")
+        self.assertIn("developer minutes 12 of 20", row)
+        self.assertIn("harness minutes 24 of 40", row)
+        self.assertIn("money $4.38 of $8", row)
+        self.assertNotIn("defect", row)
+        self.assertNotIn("per 100 lines", row)
 
 
 

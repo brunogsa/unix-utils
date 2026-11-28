@@ -66,6 +66,8 @@ def _row(label, skill, runs, defects, caps):
     line = review_measures_report._skill_line(
         label, runs, caps.get(skill, {}))
     measures = line.removeprefix(f"  {label}: ")
+    if skill not in DEFECT_SKILLS:
+        return f"  {label}: {measures}"
     return f"  {label}: {_defect_text(runs, defects)}, {measures}"
 
 
