@@ -14,6 +14,7 @@ Usage:
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -52,10 +53,10 @@ def _write_agent(home, file_stem, frontmatter):
     (agents_dir / f"{file_stem}.md").write_text(frontmatter, encoding="utf-8")
 
 
-def _run_guard(tool_input, home):
+def _run_guard(tool_input, home, script=SCRIPT):
     payload = {"tool_name": "Agent", "tool_input": tool_input}
     return subprocess.run(
-        [sys.executable, str(SCRIPT)],
+        [sys.executable, str(script)],
         input=json.dumps(payload),
         capture_output=True,
         text=True,
@@ -303,6 +304,8 @@ class TestFailureScenarios:
 def _load_codex_model_map():
     render_script = SCRIPT.resolve().parents[1] / "scripts" / "render-codex-agents.py"
     spec = importlib.util.spec_from_file_location("render_codex_agents", render_script)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load render_codex_agents from {render_script}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.MODEL_MAP
@@ -333,7 +336,7 @@ def _write_codex_only_agent(home, file_stem, toml_text):
     (agents_dir / f"{file_stem}.toml").write_text(toml_text, encoding="utf-8")
 
 
-def _run_codex_guard(tool_input, home):
+def _run_codex_guard(tool_input, home, script=SCRIPT):
     # turn_id is the field that marks a payload as Codex's.
     payload = {
         "hook_event_name": "PreToolUse",
@@ -342,7 +345,7 @@ def _run_codex_guard(tool_input, home):
         "tool_input": tool_input,
     }
     return subprocess.run(
-        [sys.executable, str(SCRIPT)],
+        [sys.executable, str(script)],
         input=json.dumps(payload),
         capture_output=True,
         text=True,
@@ -441,3 +444,57 @@ Fixture denying both tiers that share one OpenAI model.
         result = _run_codex_guard({"agent_type": "custom-advisor", "model": CODEX_MODEL_MAP["haiku"]}, tmp_path)
 
         assert _decision(result) == "deny"
+
+
+VENDOR_ADAPTER_NAME = "hook_vendor_adapter.py"
+CODEX_AGENT_RENDERER_NAME = "render-codex-agents.py"
+
+
+def _install_guard_copy(root, *, with_adapter, with_renderer):
+    """Lay out a copy of the guard as ~/.claude holds it, minus
+    the dependencies a broken symlink would take away."""
+    hooks = root / "hooks"
+    (hooks / "lib").mkdir(parents=True)
+    shutil.copy(SCRIPT, hooks / SCRIPT.name)
+    if with_adapter:
+        shutil.copy(SCRIPT.parent / "lib" / VENDOR_ADAPTER_NAME, hooks / "lib")
+    if with_renderer:
+        (root / "scripts").mkdir()
+        shutil.copy(SCRIPT.parent.parent / "scripts" / CODEX_AGENT_RENDERER_NAME, root / "scripts")
+    return hooks / SCRIPT.name
+
+
+def _deny_reason(result):
+    return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+class TestUnloadableDependency:
+    def test_should_deny_a_claude_dispatch_naming_the_vendor_adapter_when_it_cannot_load(self, tmp_path):
+        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+        script = _install_guard_copy(tmp_path / "install", with_adapter=False, with_renderer=True)
+
+        result = _run_guard({"subagent_type": "tdd-coder"}, tmp_path, script=script)
+
+        assert _decision(result) == "deny"
+        assert VENDOR_ADAPTER_NAME in _deny_reason(result)
+        assert "install.sh" in _deny_reason(result)
+
+    def test_should_deny_a_codex_spawn_naming_the_vendor_adapter_when_it_cannot_load(self, tmp_path):
+        _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
+        script = _install_guard_copy(tmp_path / "install", with_adapter=False, with_renderer=True)
+
+        result = _run_codex_guard({"agent_type": "spec-writer"}, tmp_path, script=script)
+
+        assert _decision(result) == "deny"
+        assert VENDOR_ADAPTER_NAME in _deny_reason(result)
+        assert "install.sh" in _deny_reason(result)
+
+    def test_should_deny_a_codex_spawn_naming_the_agent_renderer_when_its_model_map_cannot_load(self, tmp_path):
+        _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
+        script = _install_guard_copy(tmp_path / "install", with_adapter=True, with_renderer=False)
+
+        result = _run_codex_guard({"agent_type": "spec-writer"}, tmp_path, script=script)
+
+        assert _decision(result) == "deny"
+        assert CODEX_AGENT_RENDERER_NAME in _deny_reason(result)
+        assert "install.sh" in _deny_reason(result)

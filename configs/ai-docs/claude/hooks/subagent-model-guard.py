@@ -95,9 +95,18 @@ Policy:
     tells the model to omit agent_type unless asked, so
     requiring a model there would deny Codex's normal spawn.
 
-  Fail-open on anything unexpected (malformed stdin,
-  unreadable agents dir, unreadable agent file, an
-  unloadable renderer or vendor adapter): exit 0 with
+  Fail-closed when a file the guard loads cannot load (the
+  vendor adapter, or on Codex the renderer's MODEL_MAP): the
+  dispatch is denied with a reason naming that file and the
+  install.sh link step that restores it. A broken
+  ~/.claude/hooks or ~/.claude/scripts symlink would
+  otherwise switch the pin guard off with no sign.
+  When the adapter itself is what failed, the deny is
+  printed in the PreToolUse JSON shape both tools read, the
+  same one the adapter builds.
+
+  Fail-open on anything else unexpected (malformed stdin,
+  unreadable agents dir, unreadable agent file): exit 0 with
   no output, so a hook bug never bricks every subagent
   dispatch. A pinned type with a present-but-unparseable
   tool_input.model is NOT an "unexpected error" -- it is a
@@ -173,6 +182,13 @@ DEFAULT_SUBAGENT_TYPE = "general-purpose"
 FRONTMATTER_KEYS = ("name", "model", "effort", "allowedModelOverrides", "deniedModels")
 CODEX_AGENT_NAME_LINE = re.compile(r'^name\s*=\s*"([^"]*)"\s*$', re.MULTILINE)
 CODEX_AGENT_MODEL_LINE = re.compile(r'^model\s*=\s*"([^"]*)"\s*$', re.MULTILINE)
+LINK_FIX_HINT = (
+    "A broken ~/.claude/hooks or ~/.claude/scripts symlink is the usual cause: "
+    "re-run install.sh's link step for them "
+    "(ln -sf ~/unix-utils/configs/ai-docs/claude/hooks ~/.claude/ and "
+    "ln -sf ~/unix-utils/configs/ai-docs/claude/scripts ~/.claude/), "
+    "then retry this dispatch."
+)
 CLAUDE_TIER_HINT = (
     "haiku = mechanical transforms, sonnet = compose under conventions, "
     "opus/fable = judgment"
@@ -284,12 +300,24 @@ def load_codex_only_pins():
     return pins
 
 
+class DependencyLoadError(Exception):
+    """A file the guard needs to decide a dispatch could not
+    be loaded, so the dispatch must be denied."""
+
+
 def load_module(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {name} from {path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    try:
+        spec = importlib.util.spec_from_file_location(name, path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"no module loader for {path}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except Exception as error:
+        raise DependencyLoadError(
+            f"subagent-model-guard cannot check this dispatch's model pin: "
+            f"loading {path} failed ({type(error).__name__}: {error}). "
+            f"{LINK_FIX_HINT}"
+        ) from error
     return module
 
 
@@ -452,22 +480,47 @@ DISPATCH_READERS = {
 }
 
 
+def find_dispatch_denial(read_dispatch, tool_input):
+    dispatch = read_dispatch(tool_input)
+    if dispatch is None:
+        return None
+    find_denial = find_pin_denial if dispatch.pinned_families else find_unpinned_denial
+    return find_denial(dispatch)
+
+
+def deny_without_adapter(reason):
+    # The adapter is what failed to load, so this prints the
+    # deny shape its HookCall.answer builds for both tools.
+    print(json.dumps({
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
+    }))
+
+
 def main():
     try:
         payload = json.load(sys.stdin)
         read_dispatch = DISPATCH_READERS.get(payload.get("tool_name"))
-        if read_dispatch is None:
-            return  # not our matcher's concern; allow silently
-        adapter = load_module("hook_vendor_adapter", VENDOR_ADAPTER_PATH)
-        call = adapter.hook_call_of(payload)
-        dispatch = read_dispatch(payload.get("tool_input") or {})
-        if dispatch is None:
-            return
-        find_denial = find_pin_denial if dispatch.pinned_families else find_unpinned_denial
-        reason = find_denial(dispatch)
     except Exception:
-        # fail open: malformed stdin, unreadable agents dir,
-        # or a missing renderer or adapter
+        return  # fail open: malformed stdin
+    if read_dispatch is None:
+        return  # not our matcher's concern; allow silently
+    try:
+        adapter = load_module("hook_vendor_adapter", VENDOR_ADAPTER_PATH)
+    except DependencyLoadError as error:
+        deny_without_adapter(str(error))
+        return
+    call = adapter.hook_call_of(payload)
+    try:
+        reason = find_dispatch_denial(read_dispatch, payload.get("tool_input") or {})
+    except DependencyLoadError as error:
+        # fail closed: the renderer's MODEL_MAP is missing
+        reason = str(error)
+    except Exception:
+        # fail open: unreadable agents dir or agent file
         return
     if reason:
         print(json.dumps(call.answer(adapter.DECISION_DENY, reason)))
