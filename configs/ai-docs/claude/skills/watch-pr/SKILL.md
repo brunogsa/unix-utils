@@ -28,6 +28,11 @@ This file covers only the start statement, the stop rules and the outcome block.
 - Read `references/polling.md` before the first poll and after every turn end or compaction.
   - It covers the wait between polls, `--resume`, the start-up sweep, judging by head check runs, the watch's clones, and what each call failure reports.
 
+## Fix routing
+
+- Read `references/fix-routing.md` when a poll finds a red check, before any fix.
+  - It covers which branch a fix lands on, the cases that get no fix, how a fix propagates up a stack, and the reds a lower layer's failure causes.
+
 ## Stop rules
 
 Check them at the end of every poll, in this order.
