@@ -15,6 +15,9 @@ from datetime import datetime, timedelta
 # once it has been pushed at least this long before the poll.
 NO_CHECKS_MIN_AGE = timedelta(minutes=45)
 
+# A poll starts only this long after the last push.
+POLL_MIN_AGE = timedelta(minutes=45)
+
 PASSING_CONCLUSIONS = {"success", "neutral", "skipped"}
 PENDING_STATUS_STATES = {"pending"}
 CANCELLED = "cancelled"
@@ -101,7 +104,8 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
     history = history or {}
     earlier_heads_had_checks = history.get("earlier_heads_had_checks", False)
     rerun_keys = history.get("rerun_keys", ())
-    latest_runs = get_latest_check_runs(check_runs)
+    head_runs = [run for run in check_runs if run["head_sha"] == head["sha"]]
+    latest_runs = get_latest_check_runs(head_runs)
     outcomes = get_check_outcomes(latest_runs, statuses)
     if not outcomes:
         return classify_head_without_checks(head, poll_at, earlier_heads_had_checks)
@@ -119,6 +123,13 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
     return build_result(
         RED, REASON_NEEDS_HUMAN_ACTION, REASON_NEEDS_HUMAN_ACTION, fix=False
     )
+
+
+def is_poll_due(push_times, requested_at):
+    """A poll runs once the last push, by the caller or the
+    watch, is at least 45 min before the request."""
+    last_push = max(parse_time(push_time) for push_time in push_times)
+    return parse_time(requested_at) - last_push >= POLL_MIN_AGE
 
 
 def stop_rule_met(pr_results):

@@ -20,12 +20,16 @@ spec.loader.exec_module(classify_checks)
 POLL_AT = "2026-11-28T12:00:00Z"
 PUSHED_1H_BEFORE = "2026-11-28T11:00:00Z"
 PUSHED_10_MIN_BEFORE = "2026-11-28T11:50:00Z"
+PUSHED_45_MIN_BEFORE = "2026-11-28T11:15:00Z"
+PUSHED_2H_BEFORE = "2026-11-28T10:00:00Z"
+CURRENT_HEAD_SHA = "5be1d09a7c33"
+EARLIER_HEAD_SHA = "a1f3e5d7b9c2"
 GITHUB_ACTIONS_APP_ID = 15368
 CI_WORKFLOW_PATH = ".github/workflows/ci.yml"
 
 
 def build_head(pushed_at):
-    return {"sha": "5be1d09a7c33", "pushed_at": pushed_at}
+    return {"sha": CURRENT_HEAD_SHA, "pushed_at": pushed_at}
 
 
 def build_check_run(
@@ -33,9 +37,11 @@ def build_check_run(
     status="completed",
     conclusion: Optional[str] = "success",
     run_id=9001,
+    head_sha=CURRENT_HEAD_SHA,
 ):
     return {
         "id": run_id,
+        "head_sha": head_sha,
         "name": name,
         "app": {"id": GITHUB_ACTIONS_APP_ID},
         "workflow_path": CI_WORKFLOW_PATH,
@@ -150,4 +156,33 @@ def test_should_report_the_pr_red_with_reason_cancelled_when_the_re_run_of_a_can
     assert result["reason"] == "cancelled"
     assert result["fix"] is False
     assert result["rerun"] == []
+
+
+def test_should_judge_only_the_checks_on_each_pr_current_head_commit_so_a_cancelled_check_on_an_earlier_head_is_never_re_run():
+    result = classify(
+        [
+            build_check_run(
+                "unit tests",
+                conclusion="cancelled",
+                run_id=9601,
+                head_sha=EARLIER_HEAD_SHA,
+            ),
+            build_check_run("unit tests", conclusion="success", run_id=9602),
+        ]
+    )
+
+    assert result["state"] == "green"
+    assert result["rerun"] == []
+
+
+def test_should_not_run_a_poll_requested_less_than_45_min_after_the_last_push_made_by_the_caller_or_by_the_watch():
+    caller_push = PUSHED_2H_BEFORE
+    watch_fix_push = PUSHED_10_MIN_BEFORE
+
+    assert classify_checks.is_poll_due([caller_push, watch_fix_push], POLL_AT) is False
+
+
+def test_should_run_a_poll_at_once_when_the_last_push_was_at_least_45_min_before_the_request():
+    assert classify_checks.is_poll_due([PUSHED_2H_BEFORE], POLL_AT) is True
+    assert classify_checks.is_poll_due([PUSHED_45_MIN_BEFORE], POLL_AT) is True
 
