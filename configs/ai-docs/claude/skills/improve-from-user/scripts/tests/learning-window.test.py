@@ -110,6 +110,7 @@ def test_should_fail_completeness_name_each_record_and_still_process_every_reada
         json.dumps({**escape, "proof_key": ["gh:acme/orders:6", 1],
                     "captured_at": "2026-12-01T09:00:00"}),
         json.dumps({**escape, "proof_key": ["gh:acme/orders:7", 1]}),
+        json.dumps(["gh:acme/orders:8", 1]),
     ]
     day_file = tmp_path / "2026-12-01.jsonl"
     day_file.write_text("\n".join(lines) + "\n")
@@ -117,11 +118,12 @@ def test_should_fail_completeness_name_each_record_and_still_process_every_reada
     window = learning_window.read_window(tmp_path, now=NOW)
 
     assert window["complete"] is False
-    assert [each["line"] for each in window["unreadable"]] == [2, 3, 4, 5, 6]
+    assert [each["line"] for each in window["unreadable"]] == [
+        2, 3, 4, 5, 6, 8]
     assert all(each["path"] == str(day_file)
                for each in window["unreadable"])
     assert all(f"{day_file}:{number}" in window["failure"]
-               for number in (2, 3, 4, 5, 6))
+               for number in (2, 3, 4, 5, 6, 8))
     assert sorted(each["proof_key"][0] for each in window["queued"]) == [
         "gh:acme/orders:1", "gh:acme/orders:7"]
 
