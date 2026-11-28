@@ -338,7 +338,7 @@ PROSE_HOOK = Path(__file__).parents[4] / "hooks/claude-prose-format-posttool-hoo
 # Each one runs past 80% of the bullet density cap, the length
 # at which the prose checker wants a blank line between bullets.
 LONG_REASONS = [
-    "changes how invoice totals round when a school pays in three instalments, so every split that leaves a remainder cent now lands on the last instalment instead of the first one",
+    "changes how invoice totals round when a customer pays in three instalments, so every split that leaves a remainder cent now lands on the last instalment instead of the first one",
     "no test covers the new rounding for an order whose discount is a percentage of a non-round price, which is the shape most of the billing incidents last quarter carried",
 ]
 
