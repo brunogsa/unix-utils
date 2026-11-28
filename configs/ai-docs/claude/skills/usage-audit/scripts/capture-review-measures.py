@@ -315,9 +315,13 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
         fetch_review_submit=fetch_review_submit or (lambda pr, run: None))
     if counted is None:
         raise SourceUnreadable(f"a comment page of {pr['url']} failed")
+    escape_url_set = set(counted["pointers"])
+    escapes = [comment for page in pages for comment in page
+               if comment["url"] in escape_url_set]
     counts = {
         "escapes": counted["escapes"],
-        **review_verdict_counts.finding_counts_by_skill(runs)}
+        **review_verdict_counts.finding_counts_by_skill(runs),
+        **review_verdict_counts.escapes_dropped_by_stage(runs, escapes)}
     if "min_author_at" in pr:
         if pr["min_author_at"] is None:
             raise SourceUnreadable(f"the commits of {pr['url']} could not be read")

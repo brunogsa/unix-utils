@@ -46,6 +46,10 @@ def stage_key(stage_label):
     return "bug_hunt"
 
 
+def cited_line_hash(content):
+    return writer.hash_cited_line(content)
+
+
 def read_verdict_counts(path):
     """The finding counts and the drops of the verdict file, as
     {"finding_counts": {raw, confirmed, final}, "drops": [[path,
@@ -92,8 +96,10 @@ def finding_counts_by_skill(runs):
 
 
 def read_skill_findings(stored):
-    """Each skill's {raw, confirmed, final} finding counts the
-    stored PR record holds. A skill with none is left out."""
+    """Each skill's counts the stored PR record holds, as
+    {skill: {"findings": {raw, confirmed, final} or None,
+    "dropped_by": {stage key: escapes} or None}}. A skill with
+    neither is left out."""
     found = {}
     for skill in learning_store.REVIEW_SKILLS:
         findings = {
@@ -101,6 +107,48 @@ def read_skill_findings(stored):
             for measure, name in zip(learning_store.FINDING_MEASURES,
                                      ("raw", "confirmed", "final"))
             if learning_store.per_skill_key(measure, skill) in stored}
-        if findings:
-            found[skill] = findings
+        dropped_by = {
+            stage: stored[learning_store.escapes_dropped_key(stage, skill)]
+            for stage in learning_store.DROP_STAGES
+            if learning_store.escapes_dropped_key(stage, skill) in stored}
+        if findings or dropped_by:
+            found[skill] = {"findings": findings or None,
+                            "dropped_by": dropped_by or None}
     return found
+
+
+def _stages_that_dropped(*, runs, escape):
+    """The stage keys of the latest run, among runs that ended
+    before the escape's comment, with a Dropped line on the same
+    file and cited line content."""
+    cited = (escape["path"], cited_line_hash(escape["cited_line"]))
+    matching = []
+    for run in runs:
+        if run.end > escape["at"]:
+            continue
+        stages = {stage for path, line_hash, stage in run.drops
+                  if (path, line_hash) == cited}
+        if stages:
+            matching.append((run.end, stages))
+    return max(matching, key=lambda found: found[0])[1] if matching else set()
+
+
+def escapes_dropped_by_stage(runs, escapes):
+    """The counts keys of how many escapes each stage dropped,
+    per skill whose verdict file was read. An escape counts
+    under every stage with a matching line in the winning run.
+    An escape with no path or cited line matches nothing."""
+    counts = {}
+    runs_by_skill = {}
+    for run in runs:
+        if run.drops is not None:
+            runs_by_skill.setdefault(run.skill, []).append(run)
+    for skill, skill_runs in runs_by_skill.items():
+        for stage in learning_store.DROP_STAGES:
+            counts[learning_store.escapes_dropped_key(stage, skill)] = 0
+        for escape in escapes:
+            if not (escape.get("path") and escape.get("cited_line")):
+                continue
+            for stage in _stages_that_dropped(runs=skill_runs, escape=escape):
+                counts[learning_store.escapes_dropped_key(stage, skill)] += 1
+    return counts

@@ -197,17 +197,24 @@ def _sum_or_none(values):
     return sum(values)
 
 
-def _findings_text(findings):
-    """The skill line's finding counts, empty for a skill whose
-    verdict files were never read."""
-    if not findings:
+def _findings_text(counts):
+    """The skill line's finding counts and drop stages, empty
+    for a skill whose verdict files were never read."""
+    if counts is None:
         return ""
-    return ", findings " + ", ".join(
-        f"{name} {findings[name]}"
-        for name in ("raw", "confirmed", "final"))
+    text = ""
+    if counts["findings"]:
+        text += ", findings " + ", ".join(
+            f"{name} {counts['findings'][name]}"
+            for name in ("raw", "confirmed", "final"))
+    if counts["dropped_by"]:
+        text += ", escapes dropped by " + ", ".join(
+            f"{stage.replace('_', ' ')} {counts['dropped_by'][stage]}"
+            for stage in learning_store.DROP_STAGES)
+    return text
 
 
-def _skill_line(skill, runs, run_caps, findings=None):
+def _skill_line(skill, runs, run_caps, counts=None):
     # The cap is per run, so only a lone run shows "of <cap>".
     show_cap = len(runs) == 1
     parts = [
@@ -220,7 +227,7 @@ def _skill_line(skill, runs, run_caps, findings=None):
         )
         for field, label, value_format, cap_format in CAPPED_MEASURES
     ]
-    return f"  {skill}: " + ", ".join(parts) + _findings_text(findings)
+    return f"  {skill}: " + ", ".join(parts) + _findings_text(counts)
 
 
 def _runs_by_skill(runs):

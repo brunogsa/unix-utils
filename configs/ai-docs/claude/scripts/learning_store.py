@@ -36,6 +36,7 @@ REVIEW_SKILLS = (
     "auto-review", "pr-review", "code-review-pipeline", "quality-gate",
     "metrics-review")
 FINDING_MEASURES = ("raw_findings", "confirmed_findings", "final_findings")
+DROP_STAGES = ("bug_hunt", "confirmation", "nit_cap")
 
 
 def per_skill_key(measure, skill):
@@ -44,10 +45,18 @@ def per_skill_key(measure, skill):
     return f"{measure}_{skill.replace('-', '_')}"
 
 
+def escapes_dropped_key(stage, skill):
+    """The counts key of how many escapes a drop stage let
+    through for a skill."""
+    return per_skill_key(f"escapes_dropped_by_{stage}", skill)
+
+
 COUNT_KEYS = frozenset(
     {"escapes", "no_review_run", "merged_at", "lost", "repo", "min_author_at"}
     | {per_skill_key(measure, skill)
-       for measure in FINDING_MEASURES for skill in REVIEW_SKILLS})
+       for measure in FINDING_MEASURES for skill in REVIEW_SKILLS}
+    | {escapes_dropped_key(stage, skill)
+       for stage in DROP_STAGES for skill in REVIEW_SKILLS})
 OPAQUE_ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 UTC_TIME_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z")
 

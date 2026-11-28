@@ -1409,7 +1409,8 @@ def review_comment_json(comment_id, user_type="User", in_reply_to_id=None):
     comment = {
         "id": comment_id, "html_url": f"{pr_url(7)}#discussion_r{comment_id}",
         "body": "The retry never stops when the queue is empty.",
-        "created_at": "2026-11-22T10:00:00Z",
+        "created_at": "2026-11-22T10:00:00Z", "path": "src/cache.ts",
+        "diff_hunk": "@@ -4,2 +4,3 @@ class Cache {\n   const key = 1;\n+cache.get(key)",
         "user": {"login": "teammate-login", "type": user_type}}
     if in_reply_to_id is not None:
         comment["in_reply_to_id"] = in_reply_to_id
@@ -1447,12 +1448,14 @@ class GitHubCommentReaderTest(unittest.TestCase):
             "body": "The retry never stops when the queue is empty.",
             "at": parse_ts("2026-11-22T10:00:00Z"), "in_reply_to_id": None,
             "author_login": "teammate-login", "author_kind": "teammate",
+            "path": "src/cache.ts", "cited_line": "cache.get(key)",
             "code_pushed_at": None, "finding_outcome": None,
             **{judged: None for judged in review_session_catches.JUDGED_FIELDS}},
             review_page[0])
         self.assertEqual(501, review_page[1]["in_reply_to_id"])
         self.assertEqual("bot", review_page[2]["author_kind"])
         self.assertIsNone(issue_page[0]["in_reply_to_id"])
+        self.assertIsNone(issue_page[0]["cited_line"])
         self.assertEqual(f"{pr_url(7)}#issuecomment-601", issue_page[0]["url"])
 
     def test_should_count_a_real_comment_as_unclassified_never_as_an_escape_nor_a_0(self):

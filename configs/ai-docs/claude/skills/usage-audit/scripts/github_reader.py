@@ -167,7 +167,18 @@ def comment_as_read(comment, *, is_review_comment):
         "at": parse_ts(comment["created_at"]),
         "in_reply_to_id": comment.get("in_reply_to_id") if is_review_comment else None,
         "author_login": comment["user"]["login"], "author_kind": author_kind,
+        "path": comment.get("path"),
+        "cited_line": cited_line_of(comment.get("diff_hunk")),
         **judged}
+
+
+def cited_line_of(diff_hunk):
+    """The line a review comment sits on: the last line of its
+    diff hunk, without the leading +, - or space marker. None
+    for a comment with no hunk (a conversation comment)."""
+    if not diff_hunk:
+        return None
+    return diff_hunk.splitlines()[-1][1:]
 
 
 def owner_and_repo_of(pr):
