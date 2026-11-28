@@ -12,7 +12,6 @@ from datetime import datetime, timedelta, timezone
 defect_blame = importlib.import_module("defect_blame")
 github_reader = importlib.import_module("github_reader")
 review_comment_catches = importlib.import_module("review_comment_catches")
-review_runs = importlib.import_module("review_runs")
 
 Catch = namedtuple(
     "Catch",
@@ -100,39 +99,32 @@ def failure_record(failure, charges):
         "skills": sorted(skills)}
 
 
-def settle_catch(repo_root, catch, learning_folder=None, now=None,
-                 merged_at=None, merge_recorded=False):
-    """The injected-defect charges the catch settles.
+def settle_catch(*, repo_root, catch, merged_at=None):
+    """The (charges, learning record) the catch settles.
 
     A fix that does not change behavior settles nothing. A CI
-    failure's fix also appends one learning record, however many
-    runs it charges, unless the PR's merge record is already
-    written (`merge_recorded`).
+    failure's fix also yields one learning record, however many
+    runs it charges; the record is None for any other catch.
 
-    That record is final, so a repeat capture appends nothing.
-    A capture retried after a crash before the merge record
-    appends again, with the same check run ids."""
+    The caller writes the record, so it decides whether the
+    PR's merge record already exists and a repeat capture
+    appends nothing."""
     if not catch.behavior_changing or catch.fix is None:
-        return Counter()
+        return Counter(), None
     if not is_caught_before_merge(catch.caught_at, merged_at):
-        return Counter()
+        return Counter(), None
     own_run = defect_blame.read_run(repo_root, catch.fix)
     charges = Counter({
         run: count
         for run, count in defect_blame.charge_fix(
             repo_root, catch.fix).items()
         if run != own_run})
-    appends_record = (catch.failure and learning_folder and charges
-                      and not merge_recorded)
-    if appends_record:
-        review_runs.learning_store().append_record(
-            learning_folder, failure_record(catch.failure, charges),
-            now=now)
-    return charges
+    record = (failure_record(catch.failure, charges)
+              if catch.failure and charges else None)
+    return charges, record
 
 
-def settle_catches(repo_root, catches, learning_folder=None, now=None,
-                   merged_at=None):
+def settle_catches(repo_root, catches, merged_at=None):
     """The charges of several catches, one per charged run for
     each fix, however many catches that fix resolves."""
     total = Counter()
@@ -140,9 +132,8 @@ def settle_catches(repo_root, catches, learning_folder=None, now=None,
     for catch in catches:
         if catch.fix in settled_fixes:
             continue
-        charges = settle_catch(
-            repo_root, catch, learning_folder=learning_folder, now=now,
-            merged_at=merged_at)
+        charges, _record = settle_catch(
+            repo_root=repo_root, catch=catch, merged_at=merged_at)
         if charges:
             settled_fixes.add(catch.fix)
         total += charges

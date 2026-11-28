@@ -49,7 +49,8 @@ def test_should_charge_one_injected_defect_to_the_run_whose_commit_last_wrote_th
                       "fix the retry count")
     catch = injected_defects.Catch(fix=fix, behavior_changing=True)
 
-    charges = injected_defects.settle_catch(repo, catch)
+    charges, _record = injected_defects.settle_catch(
+        repo_root=repo, catch=catch)
 
     assert charges == {IMPLEMENT_RUN: 1}
 
@@ -75,8 +76,9 @@ def test_should_charge_one_injected_defect_to_the_run_whose_commit_last_wrote_th
     counts_path = tmp_path / "review-counts.json"
     store = review_runs.learning_store()
 
-    charges = injected_defects.settle_catch(
-        repo, catch, learning_folder=learning_folder, now=SETTLED_AT)
+    charges, settled_record = injected_defects.settle_catch(
+        repo_root=repo, catch=catch)
+    store.append_record(learning_folder, settled_record, now=SETTLED_AT)
     defect_blame.record_defects(counts_path, charges)
 
     assert charges == {ADDRESS_RUN_B: 1}
@@ -108,7 +110,8 @@ def test_should_count_one_injected_defect_against_that_implement_run_when_the_de
                       "fix the polling interval")
     catch = injected_defects.Catch(fix=fix, behavior_changing=True)
 
-    charges = injected_defects.settle_catch(repo, catch)
+    charges, _record = injected_defects.settle_catch(
+        repo_root=repo, catch=catch)
 
     assert charges == {IMPLEMENT_RUN: 1}
 
@@ -132,7 +135,8 @@ def test_should_charge_that_watch_pr_run_and_the_report_should_show_its_row_with
     baseline = {"skills": review_baseline.skill_baselines(
         {}, ["watch-pr"], lambda *_: None)}
 
-    charges = injected_defects.settle_catch(repo, catch)
+    charges, _record = injected_defects.settle_catch(
+        repo_root=repo, catch=catch)
     defect_blame.record_defects(counts_path, charges)
     report_lines = review_baseline.baseline_lines(baseline, {}, {})
 
@@ -222,8 +226,11 @@ def test_should_count_no_injected_defect_if_a_fix_changes_no_behavior(
     rerun_catch = injected_defects.Catch(
         fix=None, behavior_changing=False)
 
-    charges = (injected_defects.settle_catch(repo, rename_catch)
-               + injected_defects.settle_catch(repo, rerun_catch))
+    rename_charges, _rename_record = injected_defects.settle_catch(
+        repo_root=repo, catch=rename_catch)
+    rerun_charges, _rerun_record = injected_defects.settle_catch(
+        repo_root=repo, catch=rerun_catch)
+    charges = rename_charges + rerun_charges
 
     assert charges == {}
 
@@ -240,7 +247,8 @@ def test_should_count_no_injected_defect_if_a_defect_is_caught_by_the_writing_ru
                       "fix a failing check", IMPLEMENT_RUN)
     catch = injected_defects.Catch(fix=fix, behavior_changing=True)
 
-    charges = injected_defects.settle_catch(repo, catch)
+    charges, _record = injected_defects.settle_catch(
+        repo_root=repo, catch=catch)
 
     assert charges == {}
 
@@ -254,7 +262,8 @@ def test_should_count_no_injected_defect_if_the_developer_steers_code_a_run_has_
                 IMPLEMENT_RUN)
     catch = injected_defects.Catch(fix=None, behavior_changing=True)
 
-    charges = injected_defects.settle_catch(repo, catch)
+    charges, _record = injected_defects.settle_catch(
+        repo_root=repo, catch=catch)
 
     assert charges == {}
 
@@ -276,8 +285,8 @@ def test_should_count_no_injected_defect_and_a_catch_before_the_merge_should_be_
             path="src/stock-sync.ts", first_line=64, last_line=64,
             behavior_changing=True, caught_at=caught_at)
 
-    after_merge_fix = injected_defects.settle_catch(
-        repo, injected_defects.Catch(
+    after_merge_fix, _record = injected_defects.settle_catch(
+        repo_root=repo, catch=injected_defects.Catch(
             fix=fix, behavior_changing=True,
             caught_at="2026-11-03T18:05:00Z"),
         merged_at=merged_at)
@@ -365,7 +374,7 @@ def test_should_charge_each_defect_once_when_the_capture_runs_twice_over_the_sam
     assert counts == {IMPLEMENT_RUN.run_id: {"injected_defects": 1}}
 
 
-def test_should_append_a_ci_failure_s_learning_record_again_on_a_second_capture_only_when_its_merge_record_was_never_written(
+def test_should_return_a_ci_failure_s_learning_record_without_writing_it_and_return_none_for_a_catch_with_no_failure(
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     invoice = numbered("invoice", 1, 260)
@@ -382,29 +391,19 @@ def test_should_append_a_ci_failure_s_learning_record_again_on_a_second_capture_
         check_run_ids=[9418273777])
     catch = injected_defects.Catch(fix=fix, behavior_changing=True,
                                    failure=failure)
-    store = review_runs.learning_store()
+    plain_catch = injected_defects.Catch(fix=fix,
+                                         behavior_changing=True)
 
-    def capture(learning_folder, merge_recorded):
-        return injected_defects.settle_catch(
-            repo, catch, learning_folder=learning_folder,
-            now=SETTLED_AT, merge_recorded=merge_recorded)
+    charges, record = injected_defects.settle_catch(
+        repo_root=repo, catch=catch)
+    plain_charges, plain_record = injected_defects.settle_catch(
+        repo_root=repo, catch=plain_catch)
 
-    merged_folder = tmp_path / "merged"
-    capture(merged_folder, merge_recorded=False)
-    merged_again = capture(merged_folder, merge_recorded=True)
-    crashed_folder = tmp_path / "crashed"
-    capture(crashed_folder, merge_recorded=False)
-    retried = capture(crashed_folder, merge_recorded=False)
-
-    merged_records = store.read_learning_records(
-        merged_folder / "2026-11-24.jsonl")
-    crashed_records = store.read_learning_records(
-        crashed_folder / "2026-11-24.jsonl")
-    assert merged_again == {IMPLEMENT_RUN: 1}
-    assert len(merged_records) == 1
-    assert retried == {IMPLEMENT_RUN: 1}
-    assert [record["check_run_ids"] for record in crashed_records] == [
-        [9418273777], [9418273777]]
+    assert charges == {IMPLEMENT_RUN: 1}
+    assert record["check_run_ids"] == [9418273777]
+    assert record["skills"] == ["implement"]
+    assert plain_charges == {IMPLEMENT_RUN: 1}
+    assert plain_record is None
 
 
 def test_should_charge_no_injected_defect_for_a_pr_comment_s_finding_that_ends_invalid_a_skipped_other_than_a_deferral_or_no_outcome_even_when_its_proposed_change_passes_the_behavior_change_test(
