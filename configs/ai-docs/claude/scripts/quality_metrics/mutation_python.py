@@ -8,6 +8,10 @@ killed run keeps what it recorded and lists the rest as not run.
 import ast
 import re
 import time
+import tomllib
+from configparser import ConfigParser
+from configparser import Error as ConfigParserError
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, NamedTuple
@@ -24,6 +28,13 @@ MUTMUT_COMMAND = [
 ]
 
 CANNOT_RUN_STATUS = "mutmut could not run"
+
+# The two files mutmut reads its config from, and the table or
+# section it reads in each.
+PYPROJECT = "pyproject.toml"
+PYPROJECT_TABLE = "mutmut"
+SETUP_CFG = "setup.cfg"
+SETUP_CFG_SECTION = "mutmut"
 
 # mutmut names no mutator, so every record carries this one.
 MUTATOR = "mutmut"
@@ -223,6 +234,68 @@ def run_mutmut_batch(tree, path, ranges, deadline, tools=MutmutTools()):
     return PythonBatchResult(killed, survivors, not_run, outcome.killed)
 
 
+def _pyproject_declares_mutmut(tree):
+    """Whether pyproject.toml has a `[tool.mutmut]` table. A
+    file that does not parse counts as declaring one, so mutmut
+    reports its own error on it."""
+    pyproject = tree / PYPROJECT
+    if not pyproject.is_file():
+        return False
+    try:
+        return PYPROJECT_TABLE in tomllib.loads(pyproject.read_text()).get("tool", {})
+    except tomllib.TOMLDecodeError:
+        return True
+
+
+def _setup_cfg_declares_mutmut(tree):
+    """Whether setup.cfg has a `[mutmut]` section, counting a
+    file that does not parse as having one."""
+    setup_cfg = tree / SETUP_CFG
+    if not setup_cfg.is_file():
+        return False
+    parser = ConfigParser()
+    try:
+        parser.read_string(setup_cfg.read_text())
+    except ConfigParserError:
+        return True
+    return parser.has_section(SETUP_CFG_SECTION)
+
+
+def _mutmut_section(paths):
+    """A setup.cfg `[mutmut]` section naming `paths` as the code
+    to mutate, one per line, the list form mutmut splits on."""
+    return "\n".join([f"[{SETUP_CFG_SECTION}]", "source_paths =", *(f"    {path}" for path in paths)]) + "\n"
+
+
+@contextmanager
+def _mutmut_config_for(tree, paths):
+    """Point mutmut at `paths` inside the block, when the tree
+    declares no mutmut config of its own.
+
+    - mutmut has no flag for where the code lives, and guesses
+      only `lib/`, `src/` or a folder named after the tree.
+    - It reads `[tool.mutmut]` in pyproject.toml first, else
+      `[mutmut]` in setup.cfg, so a declared one stays as is.
+    - The section lives in setup.cfg only inside the block, so
+      no file is left behind in any tree mutmut runs in.
+    """
+    tree = Path(tree)
+    if _pyproject_declares_mutmut(tree) or _setup_cfg_declares_mutmut(tree):
+        yield
+        return
+    setup_cfg = tree / SETUP_CFG
+    original = setup_cfg.read_bytes() if setup_cfg.is_file() else None
+    kept_text = f"{original.decode()}\n" if original is not None else ""
+    setup_cfg.write_text(kept_text + _mutmut_section(paths))
+    try:
+        yield
+    finally:
+        if original is None:
+            setup_cfg.unlink(missing_ok=True)
+        else:
+            setup_cfg.write_bytes(original)
+
+
 def _not_run_records(path, ranges):
     return [
         {"file": path, "lines": f"{start}-{end}", "label": NOT_RUN_LABEL}
@@ -240,9 +313,22 @@ def measure_python_mutation(tree, changed, deadline, tools=MutmutTools()):
     gets one flagged pessimistic record, and the run gets one
     ask.
     """
+    paths = sorted(changed)
+    with _mutmut_config_for(tree, paths):
+        survivors, not_run, killed, failed_paths, last_error = _measure_files(tree, paths, changed, deadline, tools)
+    asks = [cannot_run_ask("mutmut", failed_paths, last_error)] if failed_paths else []
+    summary = {"killed": killed, "survived": len(survivors), "not_run_ranges": len(not_run)}
+    return {
+        "surviving_mutants": survivors, "mutants_not_run": not_run,
+        "mutation_summary": summary, "asks": asks,
+    }
+
+
+def _measure_files(tree, paths, changed, deadline, tools):
+    """`(survivors, not run, killed, failed paths, last error)`
+    over `paths` in order, stopping at the deadline."""
     survivors, not_run, killed = [], [], 0
     failed_paths, last_error = [], None
-    paths = sorted(changed)
     for position, path in enumerate(paths):
         if time.monotonic() >= deadline:
             not_run.extend(_not_run_after(paths[position:], changed))
@@ -260,12 +346,7 @@ def measure_python_mutation(tree, changed, deadline, tools=MutmutTools()):
         if batch.is_deadline_hit:
             not_run.extend(_not_run_after(paths[position + 1:], changed))
             break
-    asks = [cannot_run_ask("mutmut", failed_paths, last_error)] if failed_paths else []
-    summary = {"killed": killed, "survived": len(survivors), "not_run_ranges": len(not_run)}
-    return {
-        "surviving_mutants": survivors, "mutants_not_run": not_run,
-        "mutation_summary": summary, "asks": asks,
-    }
+    return survivors, not_run, killed, failed_paths, last_error
 
 
 def _not_run_after(paths, changed):

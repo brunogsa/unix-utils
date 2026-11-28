@@ -6,6 +6,7 @@ plus an ask when mutmut cannot run at all.
 
 import sys
 import time
+from configparser import ConfigParser
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -75,6 +76,36 @@ def write_tree(root, sources, test_source):
     return root
 
 
+def unconfigured_tree(root, sources, test_source=WEAK_TEST):
+    """The same package with no mutmut config anywhere, in a
+    directory name mutmut cannot guess the code from."""
+    write_tree(root, sources, test_source)
+    (root / "setup.cfg").unlink()
+    return root
+
+
+def mutmut_source_paths(tree):
+    """The `source_paths` mutmut 3.8.1 would read from the
+    tree's setup.cfg `[mutmut]` section, split the way it splits
+    a list value."""
+    parser = ConfigParser()
+    parser.read(tree / "setup.cfg")
+    if not parser.has_option("mutmut", "source_paths"):
+        return None
+    return [line for line in parser.get("mutmut", "source_paths").split("\n") if line]
+
+
+def recording_tools(seen):
+    """Tools whose run appends the `source_paths` mutmut would
+    read at that moment to `seen`."""
+
+    def run(command, deadline, cwd, env):
+        seen.append(mutmut_source_paths(Path(cwd)))
+        return DeadlineResult(killed=False, returncode=0)
+
+    return MutmutTools(run=run, results=lambda tree: "", show=lambda tree, name: "")
+
+
 def show_text(name, status, line_before, line_after, context=("def f(x):",)):
     """What `mutmut show` prints for a mutant on the second line
     of its file."""
@@ -121,6 +152,87 @@ class TestRealMutmutRun:
         tools = MutmutTools(run=run, results=lambda tree: "", show=lambda tree, name: "")
         run_mutmut_batch(str(tree), "pkg/mod.py", [(2, 2)], time.monotonic() + FIVE_MINUTES, tools)
         assert commands[0][-1:] == ["pkg.mod.x*first__mutmut_*"]
+
+    def test_measures_a_tree_that_declares_no_mutmut_config(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+
+        result = measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES)
+
+        assert (result["mutation_summary"], result["asks"]) == (
+            {"killed": 2, "survived": 2, "not_run_ranges": 0}, [],
+        )
+
+
+FLAKE8_ONLY_SETUP_CFG = "[flake8]\nmax-line-length = 100\n"
+OWN_PYPROJECT_CONFIG = '[tool.mutmut]\nsource_paths = ["pkg/"]\n'
+
+
+class TestRunOnlyMutmutConfig:
+    def test_points_mutmut_at_every_changed_file_while_it_runs(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE})
+        seen = []
+        changed = {"pkg/price.py": [(2, 3)], "pkg/tax.py": [(2, 2)]}
+
+        measure_python_mutation(str(tree), changed, time.monotonic() + FIVE_MINUTES, recording_tools(seen))
+
+        assert seen == [["pkg/price.py", "pkg/tax.py"], ["pkg/price.py", "pkg/tax.py"]]
+
+    def test_leaves_no_setup_cfg_behind_once_mutmut_is_done(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+
+        measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, recording_tools([]))
+
+        assert not (tree / "setup.cfg").exists()
+
+    def test_adds_a_mutmut_section_to_a_setup_cfg_without_one_while_mutmut_runs(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        (tree / "setup.cfg").write_text(FLAKE8_ONLY_SETUP_CFG)
+        seen = []
+
+        measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, recording_tools(seen))
+
+        assert seen == [["pkg/price.py"]]
+
+    def test_restores_a_setup_cfg_without_a_mutmut_section_byte_for_byte(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        (tree / "setup.cfg").write_text(FLAKE8_ONLY_SETUP_CFG)
+
+        measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, recording_tools([]))
+
+        assert (tree / "setup.cfg").read_text() == FLAKE8_ONLY_SETUP_CFG
+
+    def test_restores_a_setup_cfg_when_mutmut_raises_mid_run(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        (tree / "setup.cfg").write_text(FLAKE8_ONLY_SETUP_CFG)
+
+        def crash(command, deadline, cwd, env):
+            raise KeyboardInterrupt
+
+        with pytest.raises(KeyboardInterrupt):
+            measure_python_mutation(
+                str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, MutmutTools(run=crash),
+            )
+
+        assert (tree / "setup.cfg").read_text() == FLAKE8_ONLY_SETUP_CFG
+
+    @pytest.mark.parametrize("own_config_file, own_config", [
+        ("setup.cfg", MUTMUT_CONFIG),
+        ("pyproject.toml", OWN_PYPROJECT_CONFIG),
+    ])
+    def test_keeps_the_repo_own_mutmut_config_untouched(self, tmp_path, own_config_file, own_config):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        (tree / own_config_file).write_text(own_config)
+        files_during_run = []
+
+        def run(command, deadline, cwd, env):
+            files_during_run.append(sorted(path.name for path in Path(cwd).glob("*.*")))
+            files_during_run.append((Path(cwd) / own_config_file).read_text())
+            return DeadlineResult(killed=False, returncode=0)
+
+        tools = MutmutTools(run=run, results=lambda tree: "", show=lambda tree, name: "")
+        measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools)
+
+        assert files_during_run == [[own_config_file], own_config]
 
 
 class TestDeadlineKill:
