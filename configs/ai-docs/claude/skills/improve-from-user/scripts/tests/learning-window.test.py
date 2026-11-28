@@ -79,3 +79,12 @@ def test_should_count_a_learning_inside_the_window_when_its_capture_timestamp_si
         f"{window_start:%Y-%m-%dT%H:%M:%SZ}"]
     assert len(window["outside_window"]) == 1
 
+
+def test_should_report_completeness_failed_never_nothing_to_learn_when_the_store_is_missing(
+        tmp_path):
+    window = learning_window.read_window(tmp_path / "never-created", now=NOW)
+
+    assert window["complete"] is False
+    assert window["queued"] == []
+    assert "missing" in window["failure"]
+

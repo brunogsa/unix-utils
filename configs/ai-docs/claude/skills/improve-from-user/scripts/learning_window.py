@@ -7,6 +7,7 @@ outcome. It only reads the learning store.
 """
 
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import learning_dedupe
 import learning_sources
@@ -24,12 +25,17 @@ def captured_before(learning, cutoff):
 def read_window(folder, *, pr=None, weeks=None, now=None):
     """{"queued": the undecided learnings inside the window,
     "outside_window": the undecided ones captured before it,
-    "complete": True when the store was read whole}.
+    "complete": True when the store was read whole}. A missing
+    store is complete False with a "failure" text, never an
+    empty window.
 
     With no weeks, the window holds every learning. A learning
     that carries an outcome was decided by an earlier run and is
     in neither list."""
     now = now or datetime.now(timezone.utc)
+    if not Path(folder).is_dir():
+        return {"queued": [], "outside_window": [], "complete": False,
+                "failure": f"learning store {folder} is missing"}
     learnings = learning_sources.list_learnings(folder, pr=pr)
     merged = learning_dedupe.merge_learnings(learnings)
     undecided = [each for each in merged["queued"]
