@@ -1,13 +1,13 @@
 ---
 name: watch-pr
-description: "USE to watch one or more open PRs' CI until they settle, when the user says /watch-pr, 'watch this PR', or 'babysit CI'. Decides when the watch stops and prints the CI outcome block. Review-thread handling is not documented here yet."
+description: "USE to watch one or more open PRs' CI until they settle, when the user says /watch-pr, 'watch this PR', or 'babysit CI'. Polls, fixes red checks, addresses review threads, decides when the watch stops and prints the CI outcome block."
 ---
 
 # Watch PR
 
 Watch a set of PRs until a stop rule ends the watch, then print the CI outcome block.
 
-Polling, waiting, clones and fixing are documented; review-thread handling is not written yet, so a watch cannot run end to end from this file alone.
+Polling, waiting, clones, fixing and review-thread handling are all documented, so a watch runs end to end from this file and its references.
 
 ## Start statement
 
@@ -37,6 +37,15 @@ Polling, waiting, clones and fixing are documented; review-thread handling is no
 
 - Read `references/push-and-conflicts.md` before the watch's first commit, push or merge, and at each poll start.
   - It covers the marker on every watch commit, a rejected push, conflict merges, merges left in progress, and the test guard.
+
+## Review threads
+
+- With auto-solve on, read `references/review-threads.md` at each poll start and after every compaction.
+  - It covers which threads count as addressed, running `address-pr-comments` with `--auto` and the recursion flag, and what the watch state counts: its retries and each thread's reopens.
+
+  - A standalone `/watch-pr` has auto-solve on by default.
+
+- With auto-solve off, skip it, per "Stop rules".
 
 ## Fix rounds
 

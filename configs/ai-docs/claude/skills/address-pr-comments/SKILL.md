@@ -7,7 +7,7 @@ description: "Address PR review comments in unresolved threads, or resolved ones
 
 ## Usage
 
-`/address-pr-comments <PR#> [filters] [--auto]`
+`/address-pr-comments <PR#> [filters] [--auto] [--in-watch]`
 
 **`--auto`:** a judge reads the PR branch's code and rules each thread you did not reply to last (`AI!` act, `none` reply with evidence, `AI?` ask you). It covers unresolved threads, and resolved threads with no reply of this skill's in them.
 
@@ -21,6 +21,13 @@ Under `--auto`, a comment a review run raised wrong gets an `INVALID` record:
 - Without `--auto` no `INVALID` is written: the developer decides, and a declined comment is never invalid.
 
 - A comment a human wrote is never marked `INVALID`, written or counted.
+
+**`--in-watch`:** `watch-pr` passes it when it runs this skill inside a watch, and nothing else sets it.
+
+- The run starts no watch and asks no question, and the "Watch CI after pushing?" toggle reads no.
+  - Why: the two skills call each other, and an explicit flag stops a watch from starting another watch where judgment written into each skill would not.
+
+- Step 9c's merge forward, when the developer asked for one, covers only PRs in the watched set.
 
 The retired flags `--auto-solve` and `--no-ask` stop the run before any work, with an error naming `--auto`, such as `--auto-solve is retired; use --auto`. No file is changed and no reply is posted.
 
@@ -292,6 +299,22 @@ Skip this step unless the developer asked for a merge forward in the invocation 
 
 When asked, run `check-stack-merged-forward.py <n> --json`. When it exits 1, load [`references/stack-merge-forward.md`](references/stack-merge-forward.md) and merge this PR's branch into its direct child PR only, never further down the stack, per that reference's "How far to walk" section.
 
+### 9d. Watch CI after the last push (main)
+
+Step 0 also asks one toggle in its call, "Watch CI after pushing?", default yes.
+
+- Under `--auto` with no flag answering it, take the default yes and ask nothing.
+- Under `--in-watch`, the toggle is no, so no watch starts.
+
+On yes, and only after the last push, start `watch-pr` on this PR. That is step 9c's merge-forward push when the developer asked for one, else step 8's push. A run that pushed nothing starts no watch.
+
+- Pass `watch-pr` the auto-solve mode this run used.
+  - A run with `--auto` starts a watch with auto-solve on.
+
+  - A run without it starts a watch with auto-solve off, which addresses no review thread.
+
+  - Why: the developer who chose to review every reply by hand never gets a watch that posts replies unasked.
+
 ## Step 10: Final report (main)
 
 Print:
@@ -312,6 +335,7 @@ PR <n> address summary
 - Reply failures: <target URL + unposted reply text, or none>
 - Open threads remaining for you to resolve: <link to PR's "Files changed">
 - Stack merged forward: <step 9c's outcome per pair (pushed SHA, STOPPED, deferred), "all merged", "not stacked", or "not asked">
+- Watch: <"started with auto-solve on", "started with auto-solve off", or "not started" with the reason>
 ```
 
 When step 7's repo-green gate ran, append its verdict (`GREEN` / `GREEN-WITH-EXCEPTIONS` + Scout/Unclassifiable lists / `HALT` + surviving red). When step 9b ran, append its two report paths and top findings.
