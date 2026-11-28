@@ -98,6 +98,14 @@ Its first line is `# address-pr-comments: <head branch> vs <base branch> (<OWNER
 
 - Each finding lists its sources: the `thread_id` of each inline thread and the `html_url` of each top-level comment grouped into it.
 
+- Write each record's `proof_key` as `["gh:<owner>/<repo>:<id>", <position>]`.
+  - `<id>` is the REST id (GraphQL `databaseId`) of the thread's first comment, never the GraphQL thread node id; a top-level comment uses its own id.
+    - Why: the escape side keys a PR comment by `in_reply_to_id or id`, so only the same id lets the comment's outcome and its escape list as one learning.
+
+  - `<position>` is that comment's 1-based order among the thread's comments the record covers, the count the escape side makes.
+
+  - A finding grouping N threads writes N final records, one per source thread, each with its own thread's key and position.
+
 - A finding carries no mark, whatever its comment says.
   - A comment that starts with `AI!:`, `AI?:` or `AI:` keeps its full text in the finding, mark included.
 
