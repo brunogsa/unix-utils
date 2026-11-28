@@ -21,6 +21,7 @@ RETIRED_FLAG_NOTICE = "is retired; use --auto"
 AUTO_SOLVE_FLAGS = {
     "address-pr-comments": {"--auto", "--auto-solve"},
     "address-ai-comments": {"--auto"},
+    "address-verdicts": {"--auto"},
 }
 
 # A skill another skill calls runs with no developer, so the

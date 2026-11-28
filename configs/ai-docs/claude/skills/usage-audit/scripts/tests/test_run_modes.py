@@ -123,6 +123,21 @@ class TestRunModes(unittest.TestCase):
                     self.mode_of(records, "address-verdicts"), AUTO_SOLVE)
                 self.assertIsNone(self.mode_of(records, "implement"))
 
+    def test_should_tag_the_developers_address_verdicts_run_auto_solve_with_auto_and_attended_without_it(self):
+        cases = [
+            ("/address-verdicts --auto", AUTO_SOLVE),
+            ("/address-verdicts", ATTENDED),
+
+            # A human invocation before the address-skills phase
+            # ignored --no-ask.
+            ("/address-verdicts --no-ask", ATTENDED),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                records = [typed("10:00:00", text)]
+                self.assertEqual(
+                    self.mode_of(records, "address-verdicts"), expected)
+
 
 if __name__ == "__main__":
     unittest.main()
