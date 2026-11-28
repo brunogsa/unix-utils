@@ -38,7 +38,7 @@ def settle_catch(repo_root, catch, learning_folder=None, now=None):
     A fix that does not change behavior settles nothing. A CI
     failure's fix also appends one learning record, however many
     runs it charges."""
-    if not catch.behavior_changing:
+    if not catch.behavior_changing or catch.fix is None:
         return Counter()
     own_run = defect_blame.read_run(repo_root, catch.fix)
     charges = Counter({

@@ -190,3 +190,17 @@ def test_should_count_no_injected_defect_if_a_defect_is_caught_by_the_writing_ru
     charges = injected_defects.settle_catch(repo, catch)
 
     assert charges == {}
+
+
+def test_should_count_no_injected_defect_if_the_developer_steers_code_a_run_has_not_committed_yet(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    steered = numbered("route", 1, 50)
+    steered[19] = "route line 20 as the developer steered;"
+    commit_file(repo, "src/route-planner.ts", steered, "route planner",
+                IMPLEMENT_RUN)
+    catch = injected_defects.Catch(fix=None, behavior_changing=True)
+
+    charges = injected_defects.settle_catch(repo, catch)
+
+    assert charges == {}
