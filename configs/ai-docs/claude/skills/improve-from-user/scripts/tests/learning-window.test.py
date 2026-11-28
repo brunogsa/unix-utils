@@ -703,3 +703,29 @@ def test_should_skip_the_learnings_under_another_runs_unexpired_unclosed_claim_a
             for each in window["held_by_another_run"]] == [
         "finding-held"]
 
+
+def test_should_skip_a_learning_held_by_a_fresh_claim_that_read_window_got_from_list_claims(
+        tmp_path, monkeypatch):
+    learning_sources = importlib.import_module("learning_sources")
+    append_finding(tmp_path, "finding-held", NOW - timedelta(days=1))
+    fresh_claim = {
+        "kind": "claim", "finding_ids": ["finding-held"],
+        "session_id": "other-run-session",
+        "claimed_at": "2026-12-02T08:00:00Z",
+        "expires_at": "2026-12-03T08:00:00Z"}
+    asked = []
+
+    def fake_list_claims(folder):
+        asked.append(folder)
+        return [fresh_claim]
+
+    monkeypatch.setattr(learning_sources, "list_claims", fake_list_claims)
+
+    window = learning_window.read_window(tmp_path, now=NOW)
+
+    assert asked == [tmp_path]
+    assert window["queued"] == []
+    assert [each["finding_id"]
+            for each in window["held_by_another_run"]] == [
+        "finding-held"]
+
