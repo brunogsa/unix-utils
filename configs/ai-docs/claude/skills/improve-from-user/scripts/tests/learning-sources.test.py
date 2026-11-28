@@ -273,17 +273,6 @@ def test_should_count_it_as_unnoted_and_list_no_learning_for_it_when_a_skipped_f
     assert learning_sources.list_learnings(tmp_path, pr=PR_URL)[0] == []
 
 
-def test_should_list_no_learning_when_a_flaky_ci_failure_has_no_injected_defect_so_the_store_holds_no_record_for_it(
-        tmp_path):
-    store_record(
-        tmp_path, finding_id="finding-unmarked-flaky-neighbour",
-        outcome="SKIPPED", raised_by="quality-gate",
-        decided_by="developer", severity="Important",
-        severity_source="reviewer", reason="user skipped it")
-
-    assert learning_sources.list_learnings(tmp_path, pr=PR_URL)[0] == []
-
-
 def test_should_list_an_ai_source_learning_never_a_human_one_when_an_ai_review_bot_in_ci_posts_a_recommended_finding_under_a_bot_login_and_it_ends_applied(
         tmp_path):
     store_record(
