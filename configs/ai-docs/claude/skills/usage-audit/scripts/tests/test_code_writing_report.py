@@ -160,6 +160,21 @@ class AddressVerdictsModeTest(unittest.TestCase):
         self.assertIn("1 defect, 2.0 per 100 lines", auto)
 
 
+class InlineMoneyTest(unittest.TestCase):
+    def test_shows_money_as_measured_with_the_inline_limit_beside_it(self):
+        gate = _run("g", "quality-gate", None, None, (None, None), 3.40)
+        text = report.render_report(
+            [gate._replace(inline=True)], Counter(), {})
+        row = _row(text, "  quality-gate")
+        self.assertIn("money $3.40", row)
+        self.assertIn("run inline, money not reliably isolated", row)
+
+    def test_leaves_an_isolated_run_without_the_inline_note(self):
+        gate = _run("g", "quality-gate", None, None, (None, None), 3.40)
+        text = report.render_report([gate], Counter(), {})
+        self.assertNotIn("inline", _row(text, "  quality-gate"))
+
+
 class BackfillLinesTest(unittest.TestCase):
     def test_shows_90th_percentile_run_count_and_defects(self):
         brainstorm = [

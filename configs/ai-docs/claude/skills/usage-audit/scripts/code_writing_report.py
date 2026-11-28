@@ -27,10 +27,14 @@ review_measures_report = importlib.import_module(
 # changed_lines is the lines the run's own commits added or
 # changed; None for a run that wrote no code. A run's defects
 # are read from the defects count by run_id.
+#
+# inline is True for a run in another skill's main session,
+# whose money is not isolated.
 CodeRun = namedtuple(
     "CodeRun",
     "run_id skill mode developer_minutes harness_minutes"
-    " money_usd changed_lines")
+    " money_usd changed_lines inline",
+    defaults=(False,))
 
 # The skills that write code, so the only ones with an
 # injected-defect count. Every other skill gets caps only.
@@ -45,6 +49,7 @@ DEFECT_SKILLS = (
 LINES_PER_RATE = 100
 NO_RATE = "n/a"
 NO_DONE_MARKER = "no done marker"
+INLINE_NOTE = "run inline, money not reliably isolated"
 
 
 def _plural(count, noun):
@@ -77,6 +82,8 @@ def _row(label, skill, runs, defects, caps):
     line = review_measures_report._skill_line(
         label, runs, caps.get(skill, {}))
     measures = line.removeprefix(f"  {label}: ")
+    if any(run.inline for run in runs):
+        measures += f", {INLINE_NOTE}"
     if skill not in DEFECT_SKILLS:
         return f"  {label}: {measures}"
     return f"  {label}: {_defect_text(runs, defects)}, {measures}"
