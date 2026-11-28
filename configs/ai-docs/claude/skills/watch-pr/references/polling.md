@@ -53,6 +53,14 @@ Read this before the first poll, and again after a turn end or a compaction.
 
 - Judge each PR with `classify_pr` in `scripts/classify-checks.py`, from the head commit's check runs.
 
+- GitHub's REST check-run items carry neither `workflow_path` nor `pushed_at`, and `classify_pr` raises `KeyError` without them, so add both before calling it.
+  - `workflow_path` on each check run: the `path` of the workflow run (`GET /repos/{owner}/{repo}/actions/runs?head_sha=<sha>`) whose `check_suite_id` equals the check run's `check_suite.id`.
+
+  - `workflow_path` on a check run from no workflow, such as a third-party app: an empty string.
+
+  - `pushed_at` on the head: the time the watch pushed that commit, or else the time the watch first saw that head SHA, recorded in the watch state.
+    - Why: a commit's own date can predate its push, which would make a fresh head look old enough to count as "no checks".
+
 - Never let the required-checks list make a PR green by itself.
   - Why: that list can return 404 or be empty, and either would pass a PR whose head has failing or missing checks.
 
