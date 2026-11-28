@@ -25,7 +25,10 @@ skill-name/
 
 ## Optional cap keys
 
-- [Instruction] Declare a cap only where it can be measured reliably, in the optional keys `cap-usd`, `cap-developer-minutes` and `cap-harness-minutes`, each a positive number with no unit sign.
+- [Instruction] Declare a cap in the optional keys `cap-usd`, `cap-developer-minutes` and `cap-harness-minutes` only where its measure is reliable.
+  - [Why] A cap on a noisy measure flags runs that are fine, so audits learn to ignore it and a real overrun slips by.
+
+- [Instruction] Write each cap key's value as a positive number with no unit sign.
   - [Why] `scripts/check-skill-caps.py` fails on a cap that breaks its key's format, so no audit compares against a malformed value.
 
   - [Example] `cap-usd` takes at most 2 decimals, and each minutes cap takes whole minutes.
