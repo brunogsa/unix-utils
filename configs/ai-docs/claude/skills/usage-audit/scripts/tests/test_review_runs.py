@@ -246,6 +246,37 @@ class BackgroundNoticeGapTest(unittest.TestCase):
         self.assertEqual(25, minutes.developer)
 
 
+def queued_prompt(clock, text):
+    """The records Claude Code writes for a prompt typed while
+    it is still working: a queue operation, and an attachment
+    that delivers the prompt inside the running turn."""
+    return [
+        {"type": "queue-operation", "operation": "enqueue",
+         "timestamp": at(clock), "content": text},
+        {"type": "attachment", "timestamp": at(clock), "isSidechain": False,
+         "attachment": {"type": "queued_command", "prompt": text,
+                        "commandMode": "prompt", "origin": {"kind": "human"},
+                        "humanTurn": True}},
+        {"type": "queue-operation", "operation": "remove",
+         "timestamp": at(clock)},
+    ]
+
+
+class QueuedPromptGapTest(unittest.TestCase):
+    def test_should_add_no_developer_minutes_for_a_prompt_the_developer_queued_while_claude_was_still_working(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("09:50", "/auto-review"),
+                assistant_message("10:00", "first pass"),
+                *queued_prompt("10:02", "this drops the record when the id is null"),
+                assistant_message("10:05", "second pass"),
+                user_message("10:10", "looks fine"),
+            ])
+            minutes = review_runs.run_minutes(
+                path, parse_ts(at("09:50")), parse_ts(at("10:10")))
+        self.assertEqual(5, minutes.developer)
+
+
 class CopiedRecordsTest(unittest.TestCase):
     def test_should_count_each_copied_record_once_when_a_resumed_or_forked_session_copies_its_parents_records(self):
         def with_ids(records, first_id):
