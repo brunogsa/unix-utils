@@ -59,6 +59,8 @@ def read_start_epoch(rollout_path):
     """Epoch of the rollout's first line, or None without a
     usable timestamp."""
     record = read_first_record(rollout_path)
+    if record is None:
+        return None
     try:
         return datetime.fromisoformat(record["timestamp"]).timestamp()
     except (ValueError, KeyError, TypeError):
