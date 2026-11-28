@@ -24,6 +24,7 @@ OWNED_KEYS = frozenset(
     {"commit_stamp", "frozen_code", "repo", "branch", "cwd"})
 LEARNING_OUTCOME_KEY = "learning_outcome"
 LANDED_AT_KEY = "landed_at"
+PRE_EXISTING_KEY = "pre_existing"
 BAD_INPUT_EXIT_CODE = 2
 
 
@@ -87,6 +88,8 @@ def read_record():
         check_learning_outcome(record[LEARNING_OUTCOME_KEY])
     if LANDED_AT_KEY in record:
         check_landing_date(record[LANDED_AT_KEY])
+    if PRE_EXISTING_KEY in record:
+        check_pre_existing_mark(record[PRE_EXISTING_KEY])
     return record
 
 
@@ -110,6 +113,15 @@ def check_landing_date(landed_at):
         exit_on_bad_input(
             f"stdin record field {LANDED_AT_KEY} must be a UTC "
             f"time ending in Z; got {json.dumps(landed_at)}")
+
+
+def check_pre_existing_mark(pre_existing):
+    """The mark means "this defect was already there", so a
+    record without it omits the field; false is refused."""
+    if pre_existing is not True:
+        exit_on_bad_input(
+            f"stdin record field {PRE_EXISTING_KEY} must be true "
+            f"or absent; got {json.dumps(pre_existing)}")
 
 
 def mark_write_failure(folder, record, error):

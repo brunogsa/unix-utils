@@ -204,6 +204,33 @@ def test_should_append_a_record_that_carries_none_of_the_new_fields_as_before(
     assert not {"landed_at", "pre_existing", "feedback_text"} & stored.keys()
 
 
+def test_should_append_a_record_marked_as_a_pre_existing_defect(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+    record = {**applied_record("finding-old-defect"), "pre_existing": True}
+
+    result = run_script(repo, learning_folder, record)
+
+    assert result.returncode == 0, result.stderr
+    [stored] = read_queue(learning_folder)
+    assert stored["pre_existing"] is True
+
+
+@pytest.mark.parametrize("invalid_mark", [False, "true", 1, None],
+                         ids=["false", "text", "number", "null"])
+def test_should_refuse_a_pre_existing_mark_that_is_anything_but_true_naming_the_field(
+        repo, tmp_path, invalid_mark):
+    learning_folder = tmp_path / "learning"
+    record = {**applied_record("finding-bad-mark"),
+              "pre_existing": invalid_mark}
+
+    result = run_script(repo, learning_folder, record)
+
+    assert result.returncode == 2
+    assert "pre_existing" in result.stderr
+    assert not learning_folder.exists()
+
+
 def test_should_make_each_record_mark_the_stamp_repo_and_branch_absent_and_carry_the_cwd_path_and_the_run_not_fail_on_it_when_quality_gate_runs_with_no_git_repo(
         tmp_path):
     no_repo = tmp_path / "plain-folder"
