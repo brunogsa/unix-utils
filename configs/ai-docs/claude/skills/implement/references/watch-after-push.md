@@ -16,7 +16,7 @@ Both are stated defaults in §1.2, never asked, and a developer's choice or a fl
 ## When no watch starts
 
 - The developer answered no to the watch toggle.
-  - The run finishes as it did before this feature: no check, no CI outcome block, phase `presented` written at §8.4 step 5.
+  - The run finishes with no watch and no CI outcome block, and writes phase `presented` at §8.4 step 5.
 
 - `get-push-route.py` prints `by-hand`: no remote CI runs for that route.
 
