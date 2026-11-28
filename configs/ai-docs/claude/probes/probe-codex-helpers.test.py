@@ -8,6 +8,7 @@ git against a throwaway repo in tmp_path, never unix-utils.
 
 import json
 import subprocess
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -114,24 +115,12 @@ def test_should_raise_pane_gone_at_once_when_waiting_on_a_dead_pane(
     assert sleeps == []
 
 
-def test_should_raise_pane_gone_at_once_when_waiting_on_a_dead_handoff_window(
-    monkeypatch
-):
-    sleeps = []
-    fake_tmux(monkeypatch, [], sleeps)
-
-    with pytest.raises(codex_probe_helpers.PaneGoneError, match="pane gone"):
-        codex_probe_helpers.wait_for_handoff_text(PANE_ID, "x", 600)
-
-    assert sleeps == []
-
-
 def test_should_return_the_handoff_reply_when_waiting_on_a_live_window(
     monkeypatch
 ):
     fake_tmux(monkeypatch, [PANE_ID], [], pane_text="• HANDOFF_5f2c91ab")
 
-    content = codex_probe_helpers.wait_for_handoff_text(
+    content = codex_probe_helpers.wait_for_pane_text(
         WINDOW_ID, "HANDOFF_5f2c91ab", 600
     )
 
@@ -195,7 +184,7 @@ def fake_claude_tmux(monkeypatch, pane_texts, sent_keys):
     monkeypatch.setattr(codex_probe_helpers.time, "sleep", lambda _: None)
 
 
-def test_should_trust_the_folder_before_handing_over_a_claude_session(
+def test_should_never_press_a_key_on_claudes_folder_trust_dialog(
     monkeypatch, tmp_path
 ):
     sent_keys = []
@@ -207,7 +196,36 @@ def test_should_trust_the_folder_before_handing_over_a_claude_session(
         keys_before_first_prompt = list(sent_keys)
 
     assert pane == PANE_ID
-    assert keys_before_first_prompt == ["Down", "Enter"]
+    assert keys_before_first_prompt == []
+
+
+def test_should_open_a_claude_session_in_a_detached_worktree_when_given_no_work_dir(
+    monkeypatch, tmp_path
+):
+    worktree = tmp_path / "probe-session-worktree"
+    new_window_dirs = []
+    fake_claude_tmux(monkeypatch, [CLAUDE_COMPOSER], [])
+    fake_run = codex_probe_helpers.subprocess.run
+
+    def recording_run(argv, **kwargs):
+        if argv[1] == "new-window":
+            new_window_dirs.append(argv[argv.index("-c") + 1])
+        return fake_run(argv, **kwargs)
+
+    @contextmanager
+    def fake_detached_worktree(**_):
+        yield worktree
+
+    monkeypatch.setattr(codex_probe_helpers.subprocess, "run", recording_run)
+    monkeypatch.setattr(
+        codex_probe_helpers, "detached_worktree", fake_detached_worktree
+    )
+
+    with codex_probe_helpers.claude_session() as (_, work_dir):
+        pass
+
+    assert work_dir == worktree
+    assert new_window_dirs == [str(worktree)]
 
 
 def test_should_fail_a_claude_session_whose_composer_never_shows(

@@ -33,8 +33,7 @@ from codex_probe_helpers import (
     probe_with_nonce, read_pane, require_codex,
     require_system_install, require_tmux, require_user_install,
     run_codex_exec,
-    skip_when_setup_is_missing, submit_tui_prompt, wait_for_handoff_text,
-    wait_for_pane_text)
+    skip_when_setup_is_missing, submit_tui_prompt, wait_for_pane_text)
 
 MAX_CONCURRENT_SUBAGENTS = 16
 SPAWNED_SUBAGENTS = MAX_CONCURRENT_SUBAGENTS + 1
@@ -450,11 +449,18 @@ def test_should_open_the_other_tool_with_the_handoff_prompt(
     probe asserts a new window starts `tool` and the prompt's
     nonce reaches its pane, which the tool echoes on start. The
     --handoff-dest case also asserts the three copies landed.
+
+    The work dir is a worktree of the trusted unix-utils, where
+    Claude shows no folder trust dialog for the probe to answer.
     """
     if shutil.which(tool) is None:
         pytest.skip(f"{tool} binary is not on PATH")
     require_tmux()
-    work_dir = Path(tempfile.mkdtemp(prefix="probe-lateral-"))
+    with detached_worktree(prefix="probe-lateral-") as work_dir:
+        run_handoff_to(tool, work_dir, has_handoff_dest)
+
+
+def run_handoff_to(tool, work_dir, has_handoff_dest):
     nonce = uuid.uuid4().hex[:8]
     prompt_file = work_dir / "prompt.md"
     prompt_file.write_text(f"Reply with the single word HANDOFF_{nonce}")
@@ -478,7 +484,7 @@ def test_should_open_the_other_tool_with_the_handoff_prompt(
              "#{pane_start_command}"],
             capture_output=True, text=True).stdout
         assert tool in start, f"window runs {start!r}, not {tool}"
-        content = wait_for_handoff_text(
+        content = wait_for_pane_text(
             window, f"HANDOFF_{nonce}", EXEC_TIMEOUT_SECONDS)
         assert content is not None, (
             f"hand-off text never reached the pane:\n"
@@ -487,7 +493,6 @@ def test_should_open_the_other_tool_with_the_handoff_prompt(
         if window:
             subprocess.run(["tmux", "kill-window", "-t", window],
                            check=False)
-        shutil.rmtree(work_dir, ignore_errors=True)
 
 
 # Plan-to-PR pipeline probe.

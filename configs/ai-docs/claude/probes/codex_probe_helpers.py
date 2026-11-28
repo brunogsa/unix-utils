@@ -20,7 +20,7 @@ import sys
 import tempfile
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import pytest
@@ -256,8 +256,8 @@ def fail_if_pane_gone(pane):
         raise PaneGoneError(f"pane gone: {pane} no longer exists")
 
 
-def wait_for_pane_text(pane, text, timeout):
-    """Poll until text shows; return the pane, else None.
+def wait_until_pane_shows(pane, is_shown, timeout):
+    """Poll until is_shown(text); return the text, else None.
 
     Raises PaneGoneError at once when the pane is gone.
     """
@@ -265,10 +265,19 @@ def wait_for_pane_text(pane, text, timeout):
     while time.time() < deadline:
         fail_if_pane_gone(pane)
         content = read_pane(pane)
-        if text in content:
+        if is_shown(content):
             return content
         time.sleep(PANE_POLL_SECONDS)
     return None
+
+
+def wait_for_pane_text(pane, text, timeout):
+    """Poll until text shows; return the pane, else None.
+
+    Raises PaneGoneError at once when the pane is gone.
+    """
+    return wait_until_pane_shows(pane, lambda content: text in content,
+                                 timeout)
 
 
 # Codex's TUI reads a fast burst of keys as a paste, so an
@@ -303,43 +312,6 @@ def submit_tui_prompt(pane, prompt):
             return
 
 
-# Claude Code's first-run folder trust dialog, which a fresh
-# temp work dir always hits. Its cursor starts on "No, exit".
-TRUST_DIALOG_TITLE = "Is this a project you created or one you trust?"
-TRUST_DIALOG_YES = "Yes, I trust this folder"
-
-
-def wait_answering_trust(window, is_shown, timeout):
-    """Poll until is_shown(pane) holds, answering trust once.
-
-    Returns the pane text, else None at the timeout. Raises
-    PaneGoneError at once when the window is gone.
-    """
-    deadline = time.time() + timeout
-    has_answered_trust = False
-    while time.time() < deadline:
-        fail_if_pane_gone(window)
-        content = read_pane(window)
-        if is_shown(content):
-            return content
-        is_trust_dialog = (TRUST_DIALOG_TITLE in content
-                           and TRUST_DIALOG_YES in content)
-        if is_trust_dialog and not has_answered_trust:
-            subprocess.run(["tmux", "send-keys", "-t", window, "Down"],
-                           check=True)
-            subprocess.run(["tmux", "send-keys", "-t", window,
-                            "Enter"], check=True)
-            has_answered_trust = True
-        time.sleep(PANE_POLL_SECONDS)
-    return None
-
-
-def wait_for_handoff_text(window, text, timeout):
-    """Poll for text, answering Claude's trust dialog once."""
-    return wait_answering_trust(
-        window, lambda content: text in content, timeout)
-
-
 # Claude Code draws its composer as a "❯" line right under a
 # rule of "─". The trust dialog's cursor line also starts with
 # "❯", but sits under prose, never under a rule.
@@ -357,14 +329,14 @@ def is_claude_composer_shown(content):
 
 
 def wait_for_claude_composer(pane):
-    """Trust the folder, then wait for Claude's composer.
+    """Wait for Claude's composer; fail if it never shows.
 
     A prompt typed while the trust dialog is up lands on its
     "No, exit" cursor, and the Enter that submits it exits
     Claude.
     """
-    content = wait_answering_trust(pane, is_claude_composer_shown,
-                                   CLAUDE_COMPOSER_TIMEOUT_SECONDS)
+    content = wait_until_pane_shows(pane, is_claude_composer_shown,
+                                    CLAUDE_COMPOSER_TIMEOUT_SECONDS)
     if content is None:
         raise AssertionError(
             f"Claude's composer never showed in pane {pane} within "
@@ -373,9 +345,17 @@ def wait_for_claude_composer(pane):
 
 @contextmanager
 def claude_session(work_dir=None, prefix="probe-session-"):
-    """Yield (pane, work_dir) for Claude, ready for a prompt."""
-    with codex_session(work_dir=work_dir, prefix=prefix,
-                       command="claude") as (pane, work_dir):
+    """Yield (pane, work_dir) for Claude, ready for a prompt.
+
+    With no work_dir, Claude opens in a detached worktree of the
+    trusted unix-utils, which shows no folder trust dialog. The
+    probes never answer that dialog, since a Yes persists a
+    trust entry.
+    """
+    work_dir_context = (nullcontext(work_dir) if work_dir is not None
+                        else detached_worktree(prefix=prefix))
+    with (work_dir_context as work_dir,
+          codex_session(work_dir=work_dir, command="claude") as (pane, _)):
         wait_for_claude_composer(pane)
         yield pane, work_dir
 

@@ -56,7 +56,7 @@ from codex_probe_helpers import (
     statusline_server,
     require_codex, require_system_install, require_tmux,
     require_user_install, turned_off_skill_names,
-    submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
+    submit_tui_prompt, wait_for_pane_text)
 
 TURN_TIMEOUT_SECONDS = 300
 PANE_SETTLE_SECONDS = 5
@@ -92,11 +92,10 @@ def get_pane_failure_text(scrollback):
     return "\n".join(shown_lines)
 
 
-def drive(pane, prompt, marker, timeout=TURN_TIMEOUT_SECONDS,
-          wait=wait_for_pane_text):
+def drive(pane, prompt, marker, timeout=TURN_TIMEOUT_SECONDS):
     """Submit the prompt; fail unless marker shows in time."""
     submit_tui_prompt(pane, prompt)
-    content = wait(pane, marker, timeout)
+    content = wait_for_pane_text(pane, marker, timeout)
     if content is None:
         scrollback = read_pane(pane, full_history=True)
         pytest.fail(f"no {marker} within {timeout}s in pane {pane}:\n"
@@ -104,8 +103,7 @@ def drive(pane, prompt, marker, timeout=TURN_TIMEOUT_SECONDS,
     return content
 
 
-def ask(pane, task_text, timeout=TURN_TIMEOUT_SECONDS,
-        wait=wait_for_pane_text):
+def ask(pane, task_text, timeout=TURN_TIMEOUT_SECONDS):
     """Send one turn ending in a nonce marker; return reply.
 
     The prompt never holds the marker verbatim, so the echoed
@@ -113,7 +111,7 @@ def ask(pane, task_text, timeout=TURN_TIMEOUT_SECONDS,
     """
     clause, marker = nonce_marker("DONE")
     prompt = f"{task_text} Then print {clause}."
-    content = drive(pane, prompt, marker, timeout, wait)
+    content = drive(pane, prompt, marker, timeout)
     return content.split(END_OF_PROMPT)[-1]
 
 
@@ -768,7 +766,7 @@ def test_should_load_the_same_instructions_and_skills_in_claude_code_as_before_t
         drive(pane, "Print every skill name you can invoke, one per "
               "line. Then quote the title of the last '###' section "
               f"of your global instructions. Then print {clause}.",
-              marker, wait=wait_for_handoff_text)
+              marker)
         blocks = wait_for_claude_reply_blocks(work_dir, marker)
     reply = "\n".join(blocks)
     assert blocks[0].lstrip().startswith(CANARY), (
@@ -815,8 +813,7 @@ def test_should_list_every_claude_ai_synced_skill_in_a_fresh_claude_code_session
     with (detached_worktree(prefix="probe-phase1-claude-synced-")
           as worktree,
           claude_session(work_dir=worktree) as (pane, work_dir)):
-        drive(pane, f"Print {clause}.", marker,
-              wait=wait_for_handoff_text)
+        drive(pane, f"Print {clause}.", marker)
         wait_for_claude_reply_blocks(work_dir, marker)
         listed = claude_listed_skill_names(work_dir)
     missing = sorted(expected - listed)
