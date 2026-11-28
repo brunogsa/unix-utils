@@ -14,10 +14,18 @@
 # exit: 0 checked, 2 bad input or git failure, 3 no history
 
 import argparse
+import importlib
 import subprocess
 import sys
 from collections import Counter
+from pathlib import Path
 from typing import NamedTuple
+
+# generated_paths lives in the shared scripts folder, three
+# levels above this skill's scripts folder.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+
+generated_paths = importlib.import_module("generated_paths")
 
 # "Most past commits" means more than half of the commits that
 # touched either file of the pair also touched the other.
@@ -110,6 +118,19 @@ def _left_out_files(past_commits, changed, files_at_head):
     return findings
 
 
+def _without_generated_files(findings, repo):
+    """Drop a finding when either file is a lockfile or
+    generated, since such a file changes with its source on
+    every change and says nothing about a missed edit."""
+    paths = {file for finding in findings
+             for file in (finding.left_out, finding.changed)}
+    kept = set(generated_paths.filter_included(sorted(paths), Path(repo)))
+    return [
+        finding for finding in findings
+        if finding.left_out in kept and finding.changed in kept
+    ]
+
+
 def main():
     args = _build_parser().parse_args()
     past_commits = _files_per_past_commit(args.repo, args.base)
@@ -123,7 +144,9 @@ def main():
 
     changed = _changed_files(args.repo, args.base, args.head)
     files_at_head = _files_at_head(args.repo, args.head)
-    findings = _left_out_files(past_commits, changed, files_at_head)
+    findings = _without_generated_files(
+        _left_out_files(past_commits, changed, files_at_head), args.repo
+    )
     for finding in findings:
         print(
             f"change-coupling: {finding.left_out} changed with "

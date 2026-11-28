@@ -175,6 +175,37 @@ def test_should_raise_no_finding_when_a_pair_changed_together_in_exactly_half_of
     assert "no findings" in result.stdout
 
 
+def test_should_raise_no_finding_for_a_lockfile_that_usually_changes_with_the_changed_file(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    _commit(repo, ["package.json", "yarn.lock"], 1)
+    _commit(repo, ["package.json", "yarn.lock"], 2)
+    _commit(repo, ["package.json", "yarn.lock"], 3)
+    base = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, ["package.json"], 4)
+
+    result = _run(repo, base)
+
+    assert result.returncode == 0, result.stderr
+    assert "yarn.lock" not in result.stdout
+    assert "no findings" in result.stdout
+
+
+def test_should_raise_no_finding_for_a_file_the_repo_marks_linguist_generated(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / ".gitattributes").write_text("src/*.gen.ts linguist-generated\n")
+    _commit(repo, [PRICES, "src/prices.gen.ts"], 1)
+    _commit(repo, [PRICES, "src/prices.gen.ts"], 2)
+    _commit(repo, [PRICES, "src/prices.gen.ts"], 3)
+    base = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, [PRICES], 4)
+
+    result = _run(repo, base)
+
+    assert result.returncode == 0, result.stderr
+    assert "prices.gen.ts" not in result.stdout
+    assert "no findings" in result.stdout
+
+
 def test_should_raise_no_finding_when_a_pair_changed_together_only_once(tmp_path):
     repo = _init_repo(tmp_path / "repo")
     _commit(repo, [PRICES, PRICES_SCHEMA], 1)
