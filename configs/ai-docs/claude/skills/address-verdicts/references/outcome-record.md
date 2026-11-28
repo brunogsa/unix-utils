@@ -24,6 +24,13 @@ Each address skill builds one self-contained record per finding once its outcome
 | `pr` | The branch's PR; omitted when the branch has no PR yet, since the script adds `repo` and `branch` and rejects a record that sets them |
 | `captured_at` | When the record is written, UTC `Z` |
 | `session_id` | The id of the Claude Code session that wrote the record |
+| `learning_outcome` | Optional. The developer's decision on the learning, as non-empty text in the shapes `skills/improve-from-user/references/learn-ledger.md` step 5 lists, such as `change landed` |
+
+- Never set `learning_outcome` from an address skill; only the developer's decision in an `improve-from-user` run sets it.
+  - [Why] The learning readers drop a record that carries it from the queue, so an address skill that set it would close a learning nobody decided.
+
+- The script refuses a `learning_outcome` that is empty, blank or not text, with exit 2 and a stderr line naming the field, and appends nothing.
+  - [Why] The readers match the decision by its text prefix, so a non-text value would crash them and a blank one would read as undecided.
 
 - Omit a skill-built field that does not apply - never write an empty placeholder.
   - [Why] A blank cannot tell an absent sha from a lost one.
