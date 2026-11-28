@@ -136,6 +136,18 @@ def test_should_exit_2_naming_the_key_and_write_nothing_when_the_record_on_stdin
     assert not learning_folder.exists()
 
 
+def test_should_store_the_record_with_no_learning_decision_field_when_the_caller_gives_no_developer_decision(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+
+    result = run_script(repo, learning_folder, applied_record("finding-undecided"))
+
+    assert result.returncode == 0, result.stderr
+    [record] = read_queue(learning_folder)
+    assert record["finding_id"] == "finding-undecided"
+    assert "learning_outcome" not in record
+
+
 def test_should_make_each_record_mark_the_stamp_repo_and_branch_absent_and_carry_the_cwd_path_and_the_run_not_fail_on_it_when_quality_gate_runs_with_no_git_repo(
         tmp_path):
     no_repo = tmp_path / "plain-folder"
