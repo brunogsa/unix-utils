@@ -33,8 +33,13 @@ SkippedFinding = namedtuple(
 
 
 def read_failed_check_runs(*, repo, since, runner):
-    """The CI failures that ended since the checkpoint, one per
-    failed workflow run.
+    """The CI failures of failed workflow runs last updated at
+    or after the checkpoint, counted once per linked PR.
+
+    The run list is queried on creation time, starting
+    LONGEST_CI_RUN before the checkpoint, and a run is kept
+    only when its `updated_at` is at or after the checkpoint.
+    A failed run with no linked PR yields nothing.
 
     The repo's failed runs are listed once, paged, and each
     failed run's jobs are read once, since a job's id is its
