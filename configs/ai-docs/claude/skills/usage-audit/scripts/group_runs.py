@@ -86,6 +86,91 @@ def measure_group_run(path, group):
             [skill_run(path, run) for run in group.nested])
 
 
+MinuteLine = namedtuple("MinuteLine", "label developer harness")
+
+
+def starts_by_itself(record, content):
+    """True when a record opens a turn nobody typed: an
+    assistant turn, or a user entry that is no typed message
+    and no tool result."""
+    if record.get("type") == "assistant":
+        return True
+    return (record.get("type") == "user"
+            and not core.is_human_message(record, content)
+            and not review_runs.tool_block_ids(
+                content, "tool_result", "tool_use_id"))
+
+
+def wait_spans(path, start, end):
+    """The (start, end) of each wait inside [start, end]: a gap
+    longer than the idle limit that ends in a turn nobody typed.
+
+    A wakeup logged as a typed message ends a gap instead, and
+    the minutes code leaves that gap out of the harness
+    minutes."""
+    idle_limit = (review_runs.IDLE_GAP_MINUTES
+                  * review_runs.SECONDS_PER_MINUTE)
+    spans = []
+    previous = None
+    for record in review_runs.records_once(path):
+        epoch = review_runs.conversation_epoch(record, start, end)
+        if epoch is None or record.get("type") not in ("user", "assistant"):
+            continue
+        content = (record.get("message") or {}).get("content")
+        if (previous is not None and epoch - previous > idle_limit
+                and starts_by_itself(record, content)):
+            spans.append((previous, epoch))
+        previous = epoch
+    return spans
+
+
+def waits_minutes(spans, run=None):
+    """Minutes of the waits inside run, or of every wait when no
+    run is given."""
+    return sum(
+        (end - start) / review_runs.SECONDS_PER_MINUTE
+        for start, end in spans
+        if run is None or run.start <= start and end <= run.end)
+
+
+def minute_split(path, group):
+    """The group run's minutes by run: its own work, each nested
+    run, watch-pr's waits on a line of their own, then the
+    total.
+
+    A wait leaves the run that holds it, so the lines sum to the
+    total."""
+    own, nested = measure_group_run(path, group)
+    spans = wait_spans(path, group.start, group.end)
+    in_nested = sum(waits_minutes(spans, run) for run in group.nested)
+    own_work = MinuteLine(
+        f"{group.skill} own work",
+        own.developer_minutes - sum(
+            run.developer_minutes for run in nested),
+        own.harness_minutes - sum(run.harness_minutes for run in nested)
+        - (waits_minutes(spans) - in_nested))
+    nested_lines = [
+        MinuteLine(
+            measured.skill, measured.developer_minutes,
+            measured.harness_minutes - waits_minutes(spans, run))
+        for run, measured in zip(group.nested, nested)]
+    return [
+        own_work, *nested_lines,
+        MinuteLine("watch-pr waits", 0, waits_minutes(spans)),
+        MinuteLine("total", own.developer_minutes, own.harness_minutes)]
+
+
+def minute_split_lines(path, group):
+    """The split as report lines, each minute count rounded up
+    on its own."""
+    return [
+        f"{line.label}: developer minutes"
+        f" {report.shown_value('developer_minutes', line.developer)},"
+        " harness minutes"
+        f" {report.shown_value('harness_minutes', line.harness)}"
+        for line in minute_split(path, group)]
+
+
 def inclusive_run(own, nested):
     """The group run with its nested runs' money added back.
 

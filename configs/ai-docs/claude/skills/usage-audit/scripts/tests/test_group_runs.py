@@ -81,11 +81,47 @@ def money_run(skill, money_usd):
         money_usd=money_usd)
 
 
+def wakeup(clock):
+    """A turn the harness starts by itself: a user-type entry
+    nobody typed."""
+    record = typed(clock, "scheduled wakeup")
+    record["isMeta"] = True
+    return record
+
+
 def write_transcript(folder, records):
     path = Path(folder) / "session.jsonl"
     path.write_text(
         "".join(json.dumps(record) + "\n" for record in records))
     return path
+
+
+def implement_run_with_waits(third_wakeup):
+    """An implement run of 229 minutes: 17 typed, 212 harness.
+
+    Its watch-pr run holds three 45-minute waits and three
+    2-minute checks."""
+    return [
+        typed("12:00:00", "/implement"),
+        said("12:20:00", "task one built"),
+        typed("12:32:00", "looks good, carry on"),
+        invokes("12:52:00", QUALITY_GATE),
+        said("13:00:00", "gate running"),
+        typed("13:03:00", "go on"),
+        done("13:17:00", QUALITY_GATE),
+        invokes("13:17:00", ADDRESS_VERDICTS),
+        said("13:20:00", "verdicts applied"),
+        typed("13:22:00", "fine"),
+        done("13:28:00", ADDRESS_VERDICTS),
+        invokes("13:28:00", WATCH_PR),
+        wakeup("14:13:00"),
+        said("14:15:00", "check one: CI pending"),
+        wakeup("15:00:00"),
+        said("15:02:00", "check two: CI pending"),
+        third_wakeup,
+        done("15:49:00", WATCH_PR),
+        done("15:49:00", IMPLEMENT),
+    ]
 
 
 def write_skill_caps(root, caps_by_skill):
@@ -164,6 +200,91 @@ class TestGroupRuns(unittest.TestCase):
             " (nested money: quality-gate $3.00,"
             " address-verdicts $2.10)",
         ])
+
+    def test_should_split_its_harness_and_developer_minutes_by_nested_run_with_watch_prs_waits_on_their_own_line_when_the_report_shows_a_group_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_skill_caps(Path(tmp) / "skills", {
+                WATCH_PR: {
+                    "cap-harness-minutes": 140,
+                    "cap-harness-minutes-runs": 20},
+            })
+            caps = report._read_report_caps(
+                skill_caps.collect_caps([Path(tmp) / "skills"]))
+            transcript = write_transcript(
+                tmp, implement_run_with_waits(
+                    wakeup("15:47:00")))
+            group = group_runs.read_group_run(
+                transcript, IMPLEMENT, NESTED_SKILLS)
+            lines = group_runs.minute_split_lines(transcript, group)
+            own, nested = group_runs.measure_group_run(transcript, group)
+            breaches = group_runs.group_breach_lines(
+                own, nested, caps, PR_LABEL)
+        self.assertEqual(lines, [
+            "implement own work: developer minutes 12, harness minutes 40",
+            "quality-gate: developer minutes 3, harness minutes 22",
+            "address-verdicts: developer minutes 2, harness minutes 9",
+            "watch-pr: developer minutes 0, harness minutes 6",
+            "watch-pr waits: developer minutes 0, harness minutes 135",
+            "total: developer minutes 17, harness minutes 212",
+        ])
+        self.assertEqual(breaches, [
+            f"BREACH {PR_LABEL}: watch-pr harness minutes 141"
+            " exceeds cap 140"])
+
+    def test_should_round_each_split_line_and_the_total_up_on_their_own(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = write_transcript(tmp, [
+                typed("12:00:00", "/implement"),
+                invokes("12:10:24", QUALITY_GATE),
+                done("12:20:48", QUALITY_GATE),
+                invokes("12:20:48", ADDRESS_VERDICTS),
+                done("12:31:12", ADDRESS_VERDICTS),
+                done("12:31:12", IMPLEMENT),
+            ])
+            group = group_runs.read_group_run(
+                transcript, IMPLEMENT, NESTED_SKILLS)
+            lines = group_runs.minute_split_lines(transcript, group)
+            unrounded = group_runs.minute_split(transcript, group)
+        self.assertEqual(lines[:3], [
+            "implement own work: developer minutes 0, harness minutes 11",
+            "quality-gate: developer minutes 0, harness minutes 11",
+            "address-verdicts: developer minutes 0, harness minutes 11",
+        ])
+        self.assertEqual(
+            lines[-1], "total: developer minutes 0, harness minutes 32")
+        for line in unrounded[:3]:
+            self.assertAlmostEqual(line.harness, 10.4)
+        self.assertAlmostEqual(unrounded[-1].harness, 31.2)
+
+    def test_should_leave_a_typed_looking_wakeup_out_of_the_waits_line_and_the_harness_minutes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_skill_caps(Path(tmp) / "skills", {
+                WATCH_PR: {
+                    "cap-harness-minutes": 95,
+                    "cap-harness-minutes-runs": 20},
+            })
+            caps = report._read_report_caps(
+                skill_caps.collect_caps([Path(tmp) / "skills"]))
+            transcript = write_transcript(
+                tmp, implement_run_with_waits(
+                    typed("15:47:00", "check the PR")))
+            group = group_runs.read_group_run(
+                transcript, IMPLEMENT, NESTED_SKILLS)
+            lines = group_runs.minute_split_lines(transcript, group)
+            own, nested = group_runs.measure_group_run(transcript, group)
+            breaches = group_runs.group_breach_lines(
+                own, nested, caps, PR_LABEL)
+        self.assertEqual(lines, [
+            "implement own work: developer minutes 12, harness minutes 40",
+            "quality-gate: developer minutes 3, harness minutes 22",
+            "address-verdicts: developer minutes 2, harness minutes 9",
+            "watch-pr: developer minutes 0, harness minutes 6",
+            "watch-pr waits: developer minutes 0, harness minutes 90",
+            "total: developer minutes 17, harness minutes 167",
+        ])
+        self.assertEqual(breaches, [
+            f"BREACH {PR_LABEL}: watch-pr harness minutes 96"
+            " exceeds cap 95"])
 
 
 if __name__ == "__main__":
