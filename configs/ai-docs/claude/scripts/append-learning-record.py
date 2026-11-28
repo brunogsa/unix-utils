@@ -25,6 +25,7 @@ OWNED_KEYS = frozenset(
 LEARNING_OUTCOME_KEY = "learning_outcome"
 LANDED_AT_KEY = "landed_at"
 PRE_EXISTING_KEY = "pre_existing"
+FEEDBACK_TEXT_KEY = "feedback_text"
 BAD_INPUT_EXIT_CODE = 2
 
 
@@ -85,23 +86,26 @@ def read_record():
             f"stdin record must not set keys the script owns: "
             f"{', '.join(caller_set_keys)}")
     if LEARNING_OUTCOME_KEY in record:
-        check_learning_outcome(record[LEARNING_OUTCOME_KEY])
+        check_non_blank_text(
+            LEARNING_OUTCOME_KEY, record[LEARNING_OUTCOME_KEY])
     if LANDED_AT_KEY in record:
         check_landing_date(record[LANDED_AT_KEY])
     if PRE_EXISTING_KEY in record:
         check_pre_existing_mark(record[PRE_EXISTING_KEY])
+    if FEEDBACK_TEXT_KEY in record:
+        check_non_blank_text(
+            FEEDBACK_TEXT_KEY, record[FEEDBACK_TEXT_KEY])
     return record
 
 
-def check_learning_outcome(learning_outcome):
+def check_non_blank_text(field, value):
     """The readers treat any non-blank text as the developer's
-    decision and match it by prefix, so anything else is refused
+    words and match it by prefix, so anything else is refused
     rather than stored."""
-    is_text = isinstance(learning_outcome, str)
-    if not is_text or not learning_outcome.strip():
+    if not isinstance(value, str) or not value.strip():
         exit_on_bad_input(
-            f"stdin record field {LEARNING_OUTCOME_KEY} must be "
-            f"non-empty text; got {json.dumps(learning_outcome)}")
+            f"stdin record field {field} must be "
+            f"non-empty text; got {json.dumps(value)}")
 
 
 def check_landing_date(landed_at):

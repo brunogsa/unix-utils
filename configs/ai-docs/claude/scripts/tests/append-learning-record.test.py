@@ -231,6 +231,35 @@ def test_should_refuse_a_pre_existing_mark_that_is_anything_but_true_naming_the_
     assert not learning_folder.exists()
 
 
+def test_should_append_a_record_carrying_the_feedback_text_of_a_marker(
+        repo, tmp_path):
+    learning_folder = tmp_path / "learning"
+    record = {**applied_record("finding-feedback"),
+              "feedback_text": "this retry is already guarded upstream"}
+
+    result = run_script(repo, learning_folder, record)
+
+    assert result.returncode == 0, result.stderr
+    [stored] = read_queue(learning_folder)
+    assert stored["feedback_text"] == "this retry is already guarded upstream"
+
+
+@pytest.mark.parametrize("invalid_feedback", [
+    "", "   ", None, 3, ["not needed"]],
+    ids=["empty", "whitespace-only", "null", "number", "list"])
+def test_should_refuse_empty_or_blank_feedback_text_naming_the_field(
+        repo, tmp_path, invalid_feedback):
+    learning_folder = tmp_path / "learning"
+    record = {**applied_record("finding-bad-feedback"),
+              "feedback_text": invalid_feedback}
+
+    result = run_script(repo, learning_folder, record)
+
+    assert result.returncode == 2
+    assert "feedback_text" in result.stderr
+    assert not learning_folder.exists()
+
+
 def test_should_make_each_record_mark_the_stamp_repo_and_branch_absent_and_carry_the_cwd_path_and_the_run_not_fail_on_it_when_quality_gate_runs_with_no_git_repo(
         tmp_path):
     no_repo = tmp_path / "plain-folder"
