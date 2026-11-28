@@ -236,6 +236,7 @@ class TestWorkingTreeDifferingFromHeadRef:
         from quality_metrics import dependency_trees
 
         monkeypatch.setattr(dependency_trees, "add_detached_worktree", lambda *_: False, raising=False)
+
         # invoice_totals.py sorts first and is clean, so a
         # per-file check would start the test run for it before
         # reaching the edited shipping.py.
