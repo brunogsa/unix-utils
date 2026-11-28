@@ -17,6 +17,7 @@ NO_CHECKS_MIN_AGE = timedelta(minutes=45)
 
 PASSING_CONCLUSIONS = {"success", "neutral", "skipped"}
 PENDING_STATUS_STATES = {"pending"}
+CANCELLED = "cancelled"
 
 GREEN = "green"
 PENDING = "pending"
@@ -30,23 +31,35 @@ def parse_time(iso_time):
     return datetime.fromisoformat(iso_time.replace("Z", "+00:00"))
 
 
+def get_run_key(run):
+    return (run["app"]["id"], run["workflow_path"], run["name"])
+
+
 def get_latest_check_runs(check_runs):
     """Keep the run with the highest id per (app id, workflow
     path, check name); a re-run replaces the run it repeats."""
     latest_by_key = {}
     for run in check_runs:
-        key = (run["app"]["id"], run["workflow_path"], run["name"])
+        key = get_run_key(run)
         kept = latest_by_key.get(key)
         if kept is None or run["id"] > kept["id"]:
             latest_by_key[key] = run
     return list(latest_by_key.values())
 
 
-def get_check_outcomes(check_runs, statuses):
+def get_cancelled_keys(latest_runs):
+    return [
+        get_run_key(run)
+        for run in latest_runs
+        if run["status"] == "completed" and run["conclusion"] == CANCELLED
+    ]
+
+
+def get_check_outcomes(latest_runs, statuses):
     """One outcome per check: its conclusion once completed, or
     PENDING while it is still running."""
     outcomes = []
-    for run in get_latest_check_runs(check_runs):
+    for run in latest_runs:
         is_completed = run["status"] == "completed"
         outcomes.append(run["conclusion"] if is_completed else PENDING)
     for status in statuses:
@@ -55,8 +68,15 @@ def get_check_outcomes(check_runs, statuses):
     return outcomes
 
 
-def build_result(state, label, reason=None, fix=True):
-    return {"state": state, "label": label, "reason": reason, "fix": fix}
+def build_result(state, label, reason=None, fix=True, rerun=None):
+    """rerun lists the checks the caller must re-run."""
+    return {
+        "state": state,
+        "label": label,
+        "reason": reason,
+        "fix": fix,
+        "rerun": rerun or [],
+    }
 
 
 def classify_head_without_checks(head, poll_at, earlier_heads_had_checks):
@@ -70,10 +90,25 @@ def classify_head_without_checks(head, poll_at, earlier_heads_had_checks):
     return build_result(GREEN, "no checks")
 
 
-def classify_pr(head, check_runs, statuses, poll_at, earlier_heads_had_checks=False):
-    outcomes = get_check_outcomes(check_runs, statuses)
+def classify_pr(head, check_runs, statuses, poll_at, history=None):
+    """history carries what the watch knows from earlier polls.
+
+    - earlier_heads_had_checks: an earlier head had checks.
+    - rerun_keys: checks already re-run once. A cancelled check
+      not in it is re-run; one in it makes the PR red.
+    """
+    history = history or {}
+    earlier_heads_had_checks = history.get("earlier_heads_had_checks", False)
+    rerun_keys = history.get("rerun_keys", ())
+    latest_runs = get_latest_check_runs(check_runs)
+    outcomes = get_check_outcomes(latest_runs, statuses)
     if not outcomes:
         return classify_head_without_checks(head, poll_at, earlier_heads_had_checks)
+    keys_to_rerun = [
+        key for key in get_cancelled_keys(latest_runs) if key not in rerun_keys
+    ]
+    if keys_to_rerun:
+        return build_result(PENDING, PENDING, fix=False, rerun=keys_to_rerun)
     if PENDING in outcomes:
         return build_result(PENDING, PENDING)
     if all(outcome in PASSING_CONCLUSIONS for outcome in outcomes):

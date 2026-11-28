@@ -8,6 +8,7 @@ Usage:
 
 import importlib.util
 from pathlib import Path
+from typing import Optional
 
 SCRIPT = Path(__file__).resolve().parent.parent / "classify-checks.py"
 spec = importlib.util.spec_from_file_location("classify_checks", SCRIPT)
@@ -20,26 +21,48 @@ POLL_AT = "2026-11-28T12:00:00Z"
 PUSHED_1H_BEFORE = "2026-11-28T11:00:00Z"
 PUSHED_10_MIN_BEFORE = "2026-11-28T11:50:00Z"
 GITHUB_ACTIONS_APP_ID = 15368
+CI_WORKFLOW_PATH = ".github/workflows/ci.yml"
 
 
 def build_head(pushed_at):
     return {"sha": "5be1d09a7c33", "pushed_at": pushed_at}
 
 
-def build_check_run(name, status="completed", conclusion="success", run_id=9001):
+def build_check_run(
+    name,
+    status="completed",
+    conclusion: Optional[str] = "success",
+    run_id=9001,
+):
     return {
         "id": run_id,
         "name": name,
         "app": {"id": GITHUB_ACTIONS_APP_ID},
-        "workflow_path": ".github/workflows/ci.yml",
+        "workflow_path": CI_WORKFLOW_PATH,
         "status": status,
         "conclusion": conclusion,
     }
 
 
-def classify(check_runs, pushed_at=PUSHED_1H_BEFORE, earlier_heads_had_checks=False):
+def build_check_key(name):
+    return (GITHUB_ACTIONS_APP_ID, CI_WORKFLOW_PATH, name)
+
+
+def classify(
+    check_runs,
+    pushed_at=PUSHED_1H_BEFORE,
+    earlier_heads_had_checks=False,
+    rerun_keys=(),
+):
     return classify_checks.classify_pr(
-        build_head(pushed_at), check_runs, [], POLL_AT, earlier_heads_had_checks
+        build_head(pushed_at),
+        check_runs,
+        [],
+        POLL_AT,
+        {
+            "earlier_heads_had_checks": earlier_heads_had_checks,
+            "rerun_keys": rerun_keys,
+        },
     )
 
 
@@ -99,4 +122,17 @@ def test_should_judge_only_the_latest_run_of_a_check_so_a_passing_re_run_replace
     )
 
     assert result["state"] == "green"
+
+
+def test_should_re_run_a_cancelled_check_on_a_watched_pr_current_head_commit_once_spending_no_fix_round():
+    result = classify(
+        [
+            build_check_run("unit tests", conclusion="cancelled", run_id=9401),
+            build_check_run("lint", conclusion="success", run_id=9402),
+        ]
+    )
+
+    assert result["state"] == "pending"
+    assert result["rerun"] == [build_check_key("unit tests")]
+    assert result["fix"] is False
 
