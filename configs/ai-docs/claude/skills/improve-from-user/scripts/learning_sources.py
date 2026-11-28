@@ -70,6 +70,25 @@ def is_unplanned_test(record):
     return record.get("kind") == KIND_UNPLANNED_TEST
 
 
+def is_escaped_comment(record):
+    """True for the record the capture writes for a teammate's
+    comment that escaped the review: the comment's words and
+    the proof key of the thread it came from."""
+    return "proof_key" in record and "comment" in record
+
+
+def pr_of(record):
+    """The PR a record was written for: an outcome record's
+    `pr`, or the `pr_url` of a capture or CI-failure record."""
+    return record.get("pr") or record.get("pr_url")
+
+
+def note_of(record):
+    """The words that carry the lesson: the developer's note,
+    else the escaped comment."""
+    return record.get("developer_note") or record.get("comment")
+
+
 def is_deferral(record):
     """True when the finding ended SKIPPED with a reason that
     opens with 'deferred:', whoever decided it."""
@@ -100,7 +119,10 @@ def learning_source(record):
     """SOURCE_HUMAN for a record carrying a developer note or
     an addressed teammate comment, SOURCE_AI for an unnoted
     AI-reviewer finding the queue rule keeps, and None for a
-    record with no learning."""
+    record with no learning. An escaped comment is
+    SOURCE_HUMAN."""
+    if is_escaped_comment(record):
+        return SOURCE_HUMAN
     if is_unplanned_test(record):
         return SOURCE_AI
     if has_developer_note(record):
@@ -149,10 +171,11 @@ def to_learning(record, source):
         "severity": record.get("severity"),
         "severity_source": record.get("severity_source"),
         "outcome": record.get("outcome"),
-        "note": record.get("developer_note"),
+        "note": note_of(record),
         "evidence": record.get("evidence"),
         "raised_by": record.get("raised_by"),
-        "pr": record.get("pr"),
+        "pr": pr_of(record),
+        "proof_key": record.get("proof_key"),
         "captured_at": record.get("captured_at"),
     }
     if is_unplanned_test(record):
@@ -169,6 +192,6 @@ def list_learnings(folder, *, pr=None):
     for day_file in sorted(Path(folder).glob("*.jsonl")):
         for record in learning_store.read_learning_records(day_file):
             source = learning_source(record)
-            if source and (pr is None or record.get("pr") == pr):
+            if source and (pr is None or pr_of(record) == pr):
                 learnings.append(to_learning(record, source))
     return learnings
