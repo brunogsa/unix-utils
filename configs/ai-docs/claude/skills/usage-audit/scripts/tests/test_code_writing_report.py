@@ -159,6 +159,33 @@ class AgentCapTest(unittest.TestCase):
         self.assertNotIn("BREACH p: plan-writer", text)
 
 
+class NestedAddressPrCommentsCapTest(unittest.TestCase):
+    def _nested_report(self, harness_minutes, money):
+        watch = _agent_run("w", "watch-pr", 1.00)
+        nested = _run("n", "address-pr-comments", "attended", 40,
+                      (3, harness_minutes), money)
+        caps = {"address-pr-comments": {
+            "harness_minutes": 55, "money_usd": 6}}
+        return report.render_report(
+            [watch], Counter(), caps, {"w": [nested]})
+
+    def test_checks_the_nested_run_against_the_one_address_pr_comments_cap(
+            self):
+        text = self._nested_report(10, 2.10)
+        rows = [line for line in text.splitlines()
+                if "address-pr-comments" in line]
+        self.assertEqual(1, len(rows), text)
+        self.assertIn("money $2.10 of $6", rows[0])
+        self.assertNotIn("BREACH", text)
+
+    def test_leaves_a_slow_nested_run_unflagged_and_shows_its_minutes_on_its_own_row(
+            self):
+        text = self._nested_report(40, 2.10)
+        row = _row(text, "  address-pr-comments attended")
+        self.assertIn("harness minutes 40 of 55", row)
+        self.assertNotIn("BREACH", text)
+
+
 class AddressVerdictsModeTest(unittest.TestCase):
     def test_shows_auto_solve_rows_apart_from_attended_rows(self):
         runs = [
