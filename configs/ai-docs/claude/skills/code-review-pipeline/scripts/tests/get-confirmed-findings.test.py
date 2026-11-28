@@ -487,6 +487,19 @@ def test_should_treat_every_finding_as_new_if_no_prior_verdict_file_exists_on_a_
     assert written.count("dropped by the nit cap") == 2
 
 
+def test_should_separate_each_dropped_line_from_the_next_by_exactly_one_blank_line_when_two_findings_are_dropped(tmp_path):
+    leg = [
+        _finding("Retry reuses the cached record", 0.6, line=9, content="cache.get(id);"),
+        _finding("Totals round the remainder cent early", 0.5, line=31, content="round(total);"),
+    ]
+
+    result = _result(_run(tmp_path, [leg], verdict_text="## Findings\n"))
+
+    section = (tmp_path / "verdict.md").read_text().split("## Dropped\n")[1]
+    first, second = [entry["text"] for entry in result["dropped"]]
+    assert section == f"\n{first}\n\n{second}\n\n- 0 off-diff issues not raised\n"
+
+
 def test_should_exit_2_naming_the_file_when_the_legs_file_is_not_json(tmp_path):
     legs_path = tmp_path / "legs.json"
     legs_path.write_text("not json")

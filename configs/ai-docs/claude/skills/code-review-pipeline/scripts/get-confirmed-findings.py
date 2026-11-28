@@ -199,7 +199,7 @@ def append_dropped_section(*, verdict_path, lines):
     text = path.read_text() if path.exists() else ""
     if text and not text.endswith("\n"):
         text += "\n"
-    section = "\n".join([DROPPED_HEADING, "", *lines])
+    section = "\n\n".join([DROPPED_HEADING, *lines])
     Path(verdict_path).write_text(f"{text}\n{section}\n")
 
 
