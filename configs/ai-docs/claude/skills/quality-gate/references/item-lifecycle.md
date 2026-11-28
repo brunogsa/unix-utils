@@ -81,7 +81,8 @@ Every outcome carries one `**Item**: #<task-id>` line outside code fences: a fin
 
 Append the item to `tasklist.md` through `offload-tasklist`'s append path, before deleting it, in these cases:
 
-- It became a `[Pre-Existing]` finding, with a pointer to the verdict file and the finding number.
+- It became a `[Pre-Existing]` finding, with a pointer to the verdict file and the finding number, and the finding's `finding_id` and `catch_position` written next to that pointer.
+  - [Why] A later run that fixes the entry writes its record under that same identity, so the latest-wins merge closes the Pre-Existing learning (`../../address-verdicts/references/outcome-record.md`).
 
 - It is a work request.
 
