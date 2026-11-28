@@ -214,3 +214,20 @@ def test_should_still_charge_the_run_that_last_changed_it_ignoring_moves_and_re_
     charges = defect_blame.charge_fix(repo, fix)
 
     assert charges == {IMPLEMENT_RUN: 1}
+
+
+def test_should_charge_each_run_one_injected_defect_if_one_fix_changes_lines_that_two_runs_wrote(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    rules = numbered("tax", 1, 29)
+    commit_file(repo, "src/tax-rules.ts", rules + ["tax line 30;"],
+                "tax rules", IMPLEMENT_RUN)
+    two_runs = rules + ["tax line 30;", "tax line 31;"]
+    commit_file(repo, "src/tax-rules.ts", two_runs, "tax rate",
+                ADDRESS_RUN_B)
+    fixed = rules + ["tax line 30 fixed;", "tax line 31 fixed;"]
+    fix = commit_file(repo, "src/tax-rules.ts", fixed, "fix both lines")
+
+    charges = defect_blame.charge_fix(repo, fix)
+
+    assert charges == {IMPLEMENT_RUN: 1, ADDRESS_RUN_B: 1}
