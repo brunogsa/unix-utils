@@ -412,6 +412,28 @@ class ReviewSessionCatchesTest(unittest.TestCase):
         self.assertEqual(
             result["classifier_version_change"], {"from": 3, "to": 4})
 
+    def test_should_ask_the_agent_with_the_raw_catches_and_return_its_classifications_under_the_current_version_when_a_merged_prs_record_is_not_stored(self):
+        raw_catches = [{"at": CATCH_AT}]
+        classified = [catch(changes_behavior=True)]
+        asked_about = []
+
+        def agent_classifier(catches):
+            asked_about.append(catches)
+            return classified
+
+        with tempfile.TemporaryDirectory() as folder:
+            result = review_session_catches.classify_pr_catches(
+                pr_id="a1b2c3d4e5f6", raw_catches=raw_catches,
+                classifier=agent_classifier, classifier_version=4,
+                learning_folder=folder)
+
+        self.assertEqual(asked_about, [raw_catches])
+        self.assertEqual(result, {
+            "catches": classified,
+            "classifier_version": 4,
+            "classifier_version_change": None,
+        })
+
 
 if __name__ == "__main__":
     unittest.main()
