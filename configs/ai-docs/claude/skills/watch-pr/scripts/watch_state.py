@@ -84,6 +84,8 @@ def start_new_watch(earlier_state, window_start):
         "reruns_spent": 0,
         "reviewed_shas": [],
         "open_fix_prs": [],
+        "carried_layers": {},
+        "assigned_reasons": {},
     }
     for key in REUSED_KEYS:
         if key in earlier_state:

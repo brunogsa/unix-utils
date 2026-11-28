@@ -9,7 +9,11 @@ Usage:
 """
 
 import importlib.util
+import os
+import subprocess
+import sys
 import threading
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -102,6 +106,12 @@ def test_should_start_a_first_watch_with_fresh_caps_and_nothing_to_reuse():
     assert fresh["window_start"] == NEW_WINDOW_START
     assert fresh["rounds_spent"] == 0
     assert fresh["open_fix_prs"] == []
+
+
+def test_should_carry_the_first_fix_of_a_first_watch_to_layer_2_of_its_stack():
+    fresh = watch_state.start_new_watch(None, NEW_WINDOW_START)
+
+    assert watch_state.next_carry_layer(fresh, "207") == 2
 
 
 @pytest.mark.parametrize(
@@ -213,4 +223,20 @@ def test_should_let_one_watch_take_several_layers_of_the_same_stack(tmp_path):
     )
 
     assert outcome["watching"] == [LAYER_1, LAYER_2]
+
+
+# One python3 call that takes the lock and exits, as the skill's
+# start step does while the watch itself keeps polling.
+ONE_SHOT_START = """
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("watch_state", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+module.start_watch(sys.argv[2], sys.argv[3], [sys.argv[4]])
+"""
+WATCH_STARTED_AT = datetime(2026, 11, 28, 9, 0, tzinfo=timezone.utc)
+
+
+def set_clock(monkeypatch, moment):
+    monkeypatch.setattr(watch_state, "get_current_time", lambda: moment)
 
