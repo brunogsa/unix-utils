@@ -9,6 +9,10 @@ A failed render only warns, since it must never block Codex.
 Payload shapes follow the Codex hooks guide (the patch sits in
 tool_input.command): https://learn.chatgpt.com/docs/hooks
 
+The PostToolUse fields come from the Codex v0.172.0 payload
+schema:
+https://raw.githubusercontent.com/openai/codex/rust-v0.172.0/codex-rs/hooks/schema/generated/post-tool-use.command.input.schema.json
+
 Fixtures: each test writes throwaway agent files under
 tmp_path and renders into tmp_path, never the real folder.
 
