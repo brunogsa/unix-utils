@@ -144,6 +144,22 @@ class AgentCapTest(unittest.TestCase):
         self.assertNotIn("BREACH p: plan-writer", text)
 
 
+class AddressVerdictsModeTest(unittest.TestCase):
+    def test_shows_auto_solve_rows_apart_from_attended_rows(self):
+        runs = [
+            _run("a", "address-verdicts", "attended", 160,
+                 (5, 10), 2.0),
+            _run("b", "address-verdicts", "auto-solve", 50,
+                 (1, 2), 0.5),
+        ]
+        text = report.render_report(
+            runs, Counter({"a": 2, "b": 1}), {})
+        attended = _row(text, "  address-verdicts attended")
+        auto = _row(text, "  address-verdicts auto-solve")
+        self.assertIn("2 defects, 1.3 per 100 lines", attended)
+        self.assertIn("1 defect, 2.0 per 100 lines", auto)
+
+
 class BackfillLinesTest(unittest.TestCase):
     def test_shows_90th_percentile_run_count_and_defects(self):
         brainstorm = [

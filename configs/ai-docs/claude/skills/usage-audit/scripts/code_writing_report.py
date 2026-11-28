@@ -12,6 +12,7 @@ only renders. A group run's money gains its nested runs' money
 import importlib
 import sys
 from collections import namedtuple
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 # A caller that loads this file by path has no sibling folder on
@@ -57,11 +58,18 @@ def _group_by(runs, key):
     return groups
 
 
+def _half_up_rate(count, lines):
+    """Defects per 100 lines to one decimal, a tie rounding up:
+    2 over 160 lines is 1.25, shown 1.3, where float formatting
+    would show 1.2."""
+    rate = Decimal(count) * LINES_PER_RATE / Decimal(lines)
+    return str(rate.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
 def _defect_text(runs, defects):
     count = sum(defects.get(run.run_id, 0) for run in runs)
     lines = sum(run.changed_lines or 0 for run in runs)
-    rate = (NO_RATE if lines == 0
-            else f"{count / lines * LINES_PER_RATE:.1f}")
+    rate = NO_RATE if lines == 0 else _half_up_rate(count, lines)
     return f"{_plural(count, 'defect')}, {rate} per 100 lines"
 
 
