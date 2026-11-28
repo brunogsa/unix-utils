@@ -21,6 +21,7 @@ POLL_MIN_AGE = timedelta(minutes=45)
 PASSING_CONCLUSIONS = {"success", "neutral", "skipped"}
 PENDING_STATUS_STATES = {"pending"}
 CANCELLED = "cancelled"
+NEEDS_HUMAN_ACTION_CONCLUSIONS = {"action_required", "stale"}
 
 GREEN = "green"
 PENDING = "pending"
@@ -116,6 +117,10 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
         return build_result(PENDING, PENDING, fix=False, rerun=keys_to_rerun)
     if PENDING in outcomes:
         return build_result(PENDING, PENDING)
+    if NEEDS_HUMAN_ACTION_CONCLUSIONS.intersection(outcomes):
+        return build_result(
+            RED, REASON_NEEDS_HUMAN_ACTION, REASON_NEEDS_HUMAN_ACTION, fix=False
+        )
     if get_cancelled_keys(latest_runs):
         return build_result(RED, REASON_CANCELLED, REASON_CANCELLED, fix=False)
     if all(outcome in PASSING_CONCLUSIONS for outcome in outcomes):

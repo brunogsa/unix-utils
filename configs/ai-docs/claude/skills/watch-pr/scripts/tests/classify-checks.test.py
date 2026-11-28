@@ -186,3 +186,21 @@ def test_should_run_a_poll_at_once_when_the_last_push_was_at_least_45_min_before
     assert classify_checks.is_poll_due([PUSHED_2H_BEFORE], POLL_AT) is True
     assert classify_checks.is_poll_due([PUSHED_45_MIN_BEFORE], POLL_AT) is True
 
+
+def test_should_make_no_fix_and_report_the_pr_red_with_reason_needs_human_action_if_a_watched_pr_check_ends_action_required_or_stale():
+    action_required_pr = classify(
+        [
+            build_check_run("unit tests", conclusion="success", run_id=9701),
+            build_check_run("deploy approval", conclusion="action_required", run_id=9702),
+        ]
+    )
+    stale_pr = classify(
+        [build_check_run("unit tests", conclusion="stale", run_id=9703)]
+    )
+
+    for result in (action_required_pr, stale_pr):
+        assert result["state"] == "red"
+        assert result["reason"] == "needs human action"
+        assert result["fix"] is False
+        assert result["rerun"] == []
+
