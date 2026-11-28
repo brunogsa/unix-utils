@@ -28,6 +28,7 @@ BOT_LOGIN_SUFFIX = "[bot]"
 TARGET_JUDGE = "judge"
 TARGET_PRIMARY_REVIEWER = "primary reviewer"
 KIND_UNPLANNED_TEST = "unplanned_test"
+KIND_CLAIM = "claim"
 
 # The address skills write a deferral as SKIPPED with a reason
 # that opens with this prefix.
@@ -289,17 +290,27 @@ def read_json_lines(path, *, skip_blank):
                     "reason": f"cannot parse: {error}"}
 
 
+def is_claim(record):
+    """True for the record a batch run writes to hold a
+    cluster's learnings while it awaits approval."""
+    return isinstance(record, dict) and record.get("kind") == KIND_CLAIM
+
+
 def read_day_file(day_file):
-    """(records, unreadable) of one day file: each readable
-    record, and a {"path", "line", "reason"} for each line, or
-    the whole file, that cannot be read."""
-    records, unreadable = [], []
+    """(records, claims, unreadable) of one day file: each
+    readable record, each claim record apart from them, and a
+    {"path", "line", "reason"} for each line, or the whole file,
+    that cannot be read."""
+    records, claims, unreadable = [], [], []
     try:
         for number, record, bad in read_json_lines(
                 day_file, skip_blank=False):
-            missing = None if bad else missing_field(record)
+            missing = None if bad or is_claim(record) \
+                else missing_field(record)
             if bad:
                 unreadable.append(bad)
+            elif is_claim(record):
+                claims.append(record)
             elif missing:
                 unreadable.append({"path": str(day_file),
                                    "line": number,
@@ -307,9 +318,9 @@ def read_day_file(day_file):
             else:
                 records.append(record)
     except (OSError, UnicodeDecodeError) as error:
-        return [], [{"path": str(day_file), "line": None,
-                     "reason": f"cannot read: {error}"}]
-    return records, unreadable
+        return [], [], [{"path": str(day_file), "line": None,
+                         "reason": f"cannot read: {error}"}]
+    return records, claims, unreadable
 
 
 def list_learnings(folder, *, pr=None):
@@ -319,7 +330,7 @@ def list_learnings(folder, *, pr=None):
     "reason"} for each line or file that could not be read."""
     learnings, unreadable = [], []
     for day_file in sorted(Path(folder).glob("*.jsonl")):
-        records, bad = read_day_file(day_file)
+        records, _, bad = read_day_file(day_file)
         unreadable.extend(bad)
         for record in records:
             source = learning_source(record)

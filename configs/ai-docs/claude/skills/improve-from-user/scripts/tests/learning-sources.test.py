@@ -505,3 +505,29 @@ def test_should_list_a_record_written_before_those_fields_existed_with_each_of_t
     assert [{field: each[field] for field in CARRIED_FIELDS}
             for each in learnings] == [
         {field: None for field in CARRIED_FIELDS}]
+
+
+CLAIM_FIELDS = {
+    "kind": "claim",
+    "finding_ids": ["finding-retry-resend", "finding-late-ack"],
+    "session_id": "6f1c0d2e-session",
+    "claimed_at": "2026-12-02T09:30:00Z",
+    "expires_at": "2026-12-03T09:30:00Z",
+}
+
+
+def test_should_not_report_a_claim_record_in_a_day_file_as_unreadable_nor_list_it_as_a_learning(
+        tmp_path):
+    store_record(
+        tmp_path, outcome="APPLIED", raised_by="quality-gate",
+        severity="Important", severity_source="reviewer",
+        decided_by="developer")
+    learning_store.append_record(
+        tmp_path, dict(CLAIM_FIELDS), now=CAPTURED_AT)
+
+    learnings, unreadable = learning_sources.list_learnings(tmp_path)
+
+    assert unreadable == []
+    assert [each["finding_id"] for each in learnings] == [
+        "finding-retry-resend"]
+
