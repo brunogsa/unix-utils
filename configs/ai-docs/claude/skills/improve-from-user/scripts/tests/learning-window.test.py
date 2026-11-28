@@ -729,3 +729,16 @@ def test_should_skip_a_learning_held_by_a_fresh_claim_that_read_window_got_from_
             for each in window["held_by_another_run"]] == [
         "finding-held"]
 
+
+def test_should_ignore_a_claim_whose_expiry_has_passed(tmp_path):
+    append_finding(tmp_path, "finding-lapsed", NOW - timedelta(days=3))
+    learning_window.claim_clusters(
+        tmp_path, [[{"finding_id": "finding-lapsed"}]],
+        session_id="other-run-session", now=NOW - timedelta(hours=25))
+
+    window = learning_window.read_window(tmp_path, now=NOW)
+
+    assert [each["finding_id"] for each in window["queued"]] == [
+        "finding-lapsed"]
+    assert window["held_by_another_run"] == []
+
