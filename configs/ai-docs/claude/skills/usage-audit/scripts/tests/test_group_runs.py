@@ -126,6 +126,24 @@ class TestGroupRuns(unittest.TestCase):
             " exceeds cap 35",
         ])
 
+    def test_ends_implement_at_its_own_marker_not_at_the_nested_quality_gate_marker_when_it_emits_it_after_the_pr_refresh_and_the_ci_watch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = write_transcript(tmp, [
+                typed("13:40:00", "/implement"),
+                invokes("14:00:00", QUALITY_GATE),
+                done("14:31:40", QUALITY_GATE),
+                said("14:40:00", "PR description refreshed"),
+                invokes("14:45:00", WATCH_PR),
+                done("14:50:00", WATCH_PR),
+                done("14:52:07", IMPLEMENT),
+            ])
+            group = group_runs.read_group_run(
+                transcript, IMPLEMENT, NESTED_SKILLS)
+        nested_ends = {run.skill: run.end for run in group.nested}
+        self.assertEqual(group.end, parse_ts(at("14:52:07")))
+        self.assertEqual(
+            nested_ends[QUALITY_GATE], parse_ts(at("14:31:40")))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
