@@ -180,6 +180,14 @@ class ReviewSessionCatchesTest(unittest.TestCase):
         self.assertEqual(counts["escapes"], 0)
         self.assertEqual(counts_by_skill, {})
 
+    def test_should_count_no_no_review_run_catch_if_the_behavior_changing_catch_comes_at_or_after_the_merge(self):
+        caught_at_merge = [catch(changes_behavior=True, at=MERGED_AT)]
+
+        no_review_run = review_session_catches.count_no_review_run(
+            caught_at_merge, [], MERGED_AT)
+
+        self.assertEqual(no_review_run, 0)
+
     def test_should_count_one_unreviewed_code_bug_never_an_escape_when_a_defect_is_found_in_code_pushed_after_every_earlier_review_run(self):
         quality_gate_runs = {
             "quality-gate": [
