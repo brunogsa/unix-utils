@@ -96,7 +96,7 @@ def finding_counts_by_skill(runs):
             summed[learning_store.findings_unavailable_key(skill)] = unreadable
             continue
         for measure, name in zip(learning_store.FINDING_MEASURES,
-                                 ("raw", "confirmed", "final")):
+                                 learning_store.FINDING_NAMES):
             key = learning_store.per_skill_key(measure, skill)
             summed[key] = sum(run.finding_counts[name] for run in skill_runs)
     return summed
@@ -112,7 +112,7 @@ def read_skill_findings(stored):
         findings = {
             name: stored[learning_store.per_skill_key(measure, skill)]
             for measure, name in zip(learning_store.FINDING_MEASURES,
-                                     ("raw", "confirmed", "final"))
+                                     learning_store.FINDING_NAMES)
             if learning_store.per_skill_key(measure, skill) in stored}
         dropped_by = {
             stage: stored[learning_store.escapes_dropped_key(stage, skill)]

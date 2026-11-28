@@ -36,6 +36,11 @@ REVIEW_SKILLS = (
     "auto-review", "pr-review", "code-review-pipeline", "quality-gate",
     "metrics-review")
 FINDING_MEASURES = ("raw_findings", "confirmed_findings", "final_findings")
+
+# The names of FINDING_MEASURES, in the same order: zip pairs
+# the two by position.
+FINDING_NAMES = ("raw", "confirmed", "final")
+
 DROP_STAGES = ("bug_hunt", "confirmation", "nit_cap")
 
 
