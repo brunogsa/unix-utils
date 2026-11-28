@@ -10,6 +10,7 @@ pipe to append-learning-record.py.
 
 import sys
 import time
+import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -70,12 +71,20 @@ def pull_path(url, learnings, *, resolve_repo):
     if not isinstance(number, int):
         raise github_reader.SourceUnreadable(
             f"no PR number in {url}")
+    owner_and_repo = owner_and_repo_of(
+        learnings, resolve_repo=resolve_repo)
+    return f"repos/{owner_and_repo}/pulls/{number}"
+
+
+def owner_and_repo_of(learnings, *, resolve_repo):
+    """The owner/repo of the checkout the learnings came from.
+    Raises SourceUnreadable when it cannot be named."""
     checkout = learnings[0].get("repo")
     owner_and_repo = resolve_repo(checkout) if checkout else None
     if not owner_and_repo:
         raise github_reader.SourceUnreadable(
             f"no owner/repo for the checkout {checkout}")
-    return f"repos/{owner_and_repo}/pulls/{number}"
+    return owner_and_repo
 
 
 def read_pr_state(url, learnings, *, runner, resolve_repo, sleep):
@@ -149,6 +158,97 @@ def settle_pending_prs(folder, *, runner=github_reader.gh_runner,
             still_pending.extend(learnings)
     result = {"landed": landed, "queued_again": queued_again,
               "still_pending": still_pending,
+              "complete": not failures}
+    if failures:
+        result["failure"] = "; ".join(failures)
+    return result
+
+
+def branch_learnings(folder):
+    """The latest learning of each defect that names a repo
+    and a branch but no PR, in the store's day order."""
+    learnings, _ = learning_sources.list_learnings(folder)
+    merged = learning_dedupe.merge_learnings(learnings)["queued"]
+    return [each for each in merged
+            if each.get("repo") and each.get("branch")
+            and not each.get("pr")]
+
+
+def learnings_by_branch(learnings):
+    """{(checkout, branch): its learnings}, in the order each
+    branch first appears."""
+    groups: dict[tuple, list] = {}
+    for each in learnings:
+        key = (each["repo"], each["branch"])
+        groups.setdefault(key, []).append(each)
+    return groups
+
+
+def branch_pulls_path(owner_and_repo, branch):
+    """The GitHub API path listing every PR, open or closed,
+    whose head is the branch."""
+    owner = owner_and_repo.split("/")[0]
+    head = urllib.parse.quote(branch, safe="/")
+    return f"repos/{owner_and_repo}/pulls?head={owner}:{head}&state=all"
+
+
+def utc_time_of(text, what):
+    """The UTC datetime of a UTC text. Raises SourceUnreadable
+    naming what the text was when it is missing or not UTC."""
+    try:
+        return github_reader.parse_utc_text(text)
+    except (TypeError, ValueError) as error:
+        raise github_reader.SourceUnreadable(
+            f"{what} {text!r} is not a UTC time") from error
+
+
+def first_pull_opened_since(pulls, captured_at, path):
+    """The URL of the earliest listed PR created at or after
+    captured_at, or None when every one opened earlier."""
+    captured = utc_time_of(captured_at, "captured_at")
+    opened = [(utc_time_of(pull.get("created_at"),
+                           f"created_at in {path}"), pull["html_url"])
+              for pull in pulls]
+    later = sorted(each for each in opened if each[0] >= captured)
+    return later[0][1] if later else None
+
+
+def attach_branch_prs(folder, *, runner=github_reader.gh_runner,
+                      resolve_repo=github_reader.repo_of_cwd,
+                      sleep=time.sleep):
+    """{"attached": each branch learning with "pr" set to the
+    first PR opened from its branch after its captured_at,
+    "unattached": the learnings with no such PR yet or whose
+    branch's PRs could not be listed, "complete": False when
+    any branch could not be listed, "failure": naming each
+    such branch and its cause}.
+
+    A learning never attaches to a PR opened before its capture.
+    Writes nothing: the caller records each attachment."""
+    attached: list[dict] = []
+    unattached: list[dict] = []
+    failures: list[str] = []
+    for (checkout, branch), learnings in learnings_by_branch(
+            branch_learnings(folder)).items():
+        try:
+            owner_and_repo = owner_and_repo_of(
+                learnings, resolve_repo=resolve_repo)
+            path = branch_pulls_path(owner_and_repo, branch)
+            pulls = github_reader.github_get(
+                runner=runner, path=path, sleep=sleep)
+            urls = [first_pull_opened_since(
+                pulls, each["captured_at"], path) for each in learnings]
+        except github_reader.SourceUnreadable as error:
+            failures.append(
+                f"branch {branch} of {checkout} unreadable: {error}")
+            unattached.extend(learnings)
+            continue
+        for each, url in zip(learnings, urls):
+            if url:
+                attached.append({**each, "pr": url})
+            else:
+                unattached.append(each)
+    result = {"attached": attached, "unattached": unattached,
               "complete": not failures}
     if failures:
         result["failure"] = "; ".join(failures)

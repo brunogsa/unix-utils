@@ -159,3 +159,80 @@ def test_should_keep_the_learnings_pending_and_fail_completeness_naming_the_pr_a
     assert result["complete"] is False
     assert ORDERS_PR_URL in result["failure"]
     assert cause in result["failure"]
+
+
+FEATURE_BRANCH = "fix/order-total"
+ORDERS_BRANCH_PULLS_PATH = (
+    "repos/acme/orders/pulls?head=acme:fix/order-total&state=all")
+BRANCH_CAPTURED_AT = datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc)
+
+
+def append_branch_learning(folder, number, captured, *,
+                           branch=FEATURE_BRANCH):
+    record = {
+        "proof_key": [f"gh:acme/orders:{number}", 1],
+        "developer_note": f"note {number}", "repo": ORDERS_CHECKOUT,
+        "branch": branch,
+        "captured_at": f"{captured:%Y-%m-%dT%H:%M:%SZ}"}
+    learning_store.append_record(folder, record, now=captured)
+
+
+def branch_pr(number, created_at):
+    return {"number": number, "created_at": created_at,
+            "html_url": f"https://github.com/acme/orders/pull/{number}"}
+
+
+def attach(folder, runner):
+    return learning_recovery.attach_branch_prs(
+        folder, runner=runner, resolve_repo=remote_of, sleep=no_sleep)
+
+
+def test_should_attach_a_branch_learning_to_the_first_pr_opened_from_that_branch_after_its_capture(
+        tmp_path):
+    append_branch_learning(tmp_path, 1, BRANCH_CAPTURED_AT)
+    github = FakeGitHub({ORDERS_BRANCH_PULLS_PATH: (200, [
+        branch_pr(430, "2026-12-04T08:00:00Z"),
+        branch_pr(401, "2026-12-01T08:00:00Z"),
+        branch_pr(415, "2026-12-03T11:30:00Z")])})
+
+    result = attach(tmp_path, github)
+
+    assert github.paths_read == [ORDERS_BRANCH_PULLS_PATH]
+    assert [(each["proof_key"], each["pr"])
+            for each in result["attached"]] == [
+        (["gh:acme/orders:1", 1],
+         "https://github.com/acme/orders/pull/415")]
+    assert result["unattached"] == []
+    assert result["complete"] is True
+
+
+def test_should_leave_a_branch_learning_unattached_when_the_branchs_only_pr_opened_before_its_capture(
+        tmp_path):
+    append_branch_learning(tmp_path, 1, BRANCH_CAPTURED_AT)
+    github = FakeGitHub({ORDERS_BRANCH_PULLS_PATH: (200, [
+        branch_pr(401, "2026-12-01T08:00:00Z")])})
+
+    result = attach(tmp_path, github)
+
+    assert result["attached"] == []
+    assert [each["proof_key"] for each in result["unattached"]] == [
+        ["gh:acme/orders:1", 1]]
+    assert result["complete"] is True
+
+
+@pytest.mark.parametrize("answer, cause", UNREADABLE_CAUSES)
+def test_should_keep_the_learning_and_fail_completeness_naming_the_cause_when_github_cannot_list_the_branchs_prs(
+        tmp_path, answer, cause):
+    append_branch_learning(tmp_path, 1, BRANCH_CAPTURED_AT)
+    if callable(answer):
+        runner = answer
+    else:
+        runner = FakeGitHub({ORDERS_BRANCH_PULLS_PATH: answer})
+
+    result = attach(tmp_path, runner)
+
+    assert result["attached"] == []
+    assert len(result["unattached"]) == 1
+    assert result["complete"] is False
+    assert FEATURE_BRANCH in result["failure"]
+    assert cause in result["failure"]
