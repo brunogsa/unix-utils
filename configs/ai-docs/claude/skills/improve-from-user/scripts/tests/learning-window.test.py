@@ -559,3 +559,29 @@ def test_should_keep_an_item_of_another_session_as_its_own_item_even_with_the_sa
     assert window["unmatched_transcript_items"] == [item]
 
 
+def test_should_count_queued_decided_and_outside_window_learnings_over_the_same_window_the_run_lists(
+        tmp_path):
+    store = tmp_path / "store"
+    for number in range(2):
+        append_finding(store, f"queued-{number}", NOW - timedelta(days=2))
+    append_finding(store, "old", NOW - timedelta(days=40))
+    append_finding(store, "decided-applied", NOW - timedelta(days=3),
+                   learning_outcome="APPLIED")
+    append_finding(store, "decided-landed", NOW - timedelta(days=3),
+                   learning_outcome="change landed",
+                   landed_at="2026-11-30T10:00:00Z")
+    item = transcript_item(tmp_path, SESSION_ID, FEEDBACK)
+    window = learning_window.read_window(
+        store, weeks=3, now=NOW, transcripts=[transcript_aged(tmp_path, 22)],
+        transcript_items=[item])
+
+    counts = learning_window.completeness_counts(window)
+
+    assert counts["queued"] == 2
+    assert counts["decided"] == 2
+    assert counts["outside_window"] == 1
+    assert counts["landed_without_date"] == 0
+    assert counts["unmatched_transcript_items"] == 1
+    assert counts["complete"] is True
+
+

@@ -20,6 +20,7 @@ import learning_sources
 import learning_store
 
 SECONDS_PER_DAY = 86400
+LANDED_OUTCOME = "change landed"
 
 def captured_before(learning, cutoff):
     """True when the learning names a capture time earlier than
@@ -182,11 +183,13 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     merged = learning_dedupe.merge_learnings(learnings)
     undecided = [each for each in merged["queued"]
                  if not each.get("learning_outcome")]
+    decided = [each for each in merged["queued"]
+               if each.get("learning_outcome")]
     awaiting = [each for each in undecided if each.get("pre_existing")]
     proposable = [each for each in undecided if each not in awaiting]
     queued, outside = split_by_window(proposable, weeks=weeks, now=now)
     window: dict[str, Any] = {"queued": queued, "outside_window": outside,
-              "awaiting_fix_pr": awaiting,
+              "awaiting_fix_pr": awaiting, "decided": decided,
               "not_queued": merged["not_queued"],
               "unmatched_transcript_items": unmatched_items(
                   transcript_items, learnings),
@@ -202,3 +205,31 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     if failures:
         window["failure"] = "; ".join(failures)
     return window
+
+
+def landed_without_date(decided):
+    """The decided learnings that record a landed change but no
+    landing date."""
+    return [each for each in decided
+            if each["learning_outcome"] == LANDED_OUTCOME
+            and not each.get("landed_at")]
+
+
+def completeness_counts(window):
+    """The counts of what read_window listed: "queued",
+    "decided", "outside_window", "awaiting_fix_pr",
+    "landed_without_date" and "unmatched_transcript_items",
+    plus the window's own "complete" and "failure"."""
+    undated = landed_without_date(window.get("decided", []))
+    counts = {
+        "queued": len(window["queued"]),
+        "decided": len(window.get("decided", [])),
+        "outside_window": len(window["outside_window"]),
+        "awaiting_fix_pr": len(window["awaiting_fix_pr"]),
+        "landed_without_date": len(undated),
+        "unmatched_transcript_items": len(
+            window["unmatched_transcript_items"])}
+    counts["complete"] = window["complete"]
+    if window.get("failure"):
+        counts["failure"] = window["failure"]
+    return counts
