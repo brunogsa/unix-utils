@@ -185,6 +185,18 @@ class RateTest(unittest.TestCase):
         self.assertIn("0 defects, n/a per 100 lines", row)
         self.assertNotIn("0.0", row)
 
+    def test_divides_total_defects_by_total_changed_lines_across_runs(
+            self):
+        runs = [
+            _run("a", "implement", None, 4, (1, 2), 1.0),
+            _run("b", "implement", None, 396, (1, 2), 1.0),
+        ]
+        text = report.render_report(
+            runs, Counter({"a": 1, "b": 2}), {})
+        row = _row(text, "  implement")
+        self.assertIn("3 defects, 0.8 per 100 lines", row)
+        self.assertNotIn("12.8", row)
+
 
 class BackfillLinesTest(unittest.TestCase):
     def test_shows_90th_percentile_run_count_and_defects(self):
