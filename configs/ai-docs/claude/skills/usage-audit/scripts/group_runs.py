@@ -151,9 +151,16 @@ def split_typed_run(path, group, skill):
     developer typed inside it, then that run's own measures.
 
     A watch-pr check that fires inside the typed run stays with
-    the group run: its minutes leave the typed run."""
+    the group run: its minutes leave the typed run.
+
+    A typed run with no done marker inside the group run
+    cannot be split out: the group run comes back whole, with
+    its own money, and the typed run is None."""
     typed_run = nested_run(path, skill, group)
     whole = skill_run(path, group)
+    if typed_run is None:
+        return whole._replace(money_usd=transcript_money(
+            path, group.start, group.end + 1)), None
     typed_measures = skill_run(path, typed_run)
     typed_measures = typed_measures._replace(
         harness_minutes=typed_measures.harness_minutes

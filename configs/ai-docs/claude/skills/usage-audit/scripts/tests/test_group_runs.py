@@ -476,6 +476,24 @@ class TestGroupRuns(unittest.TestCase):
         self.assertAlmostEqual(
             own.harness_minutes, 100 - (34 + 55 / 60 - 2))
 
+    def test_should_leave_the_group_run_unsplit_and_return_no_typed_run_when_the_developer_typed_skill_never_wrote_its_done_marker_inside_the_group_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = write_transcript(tmp, [
+                typed("12:00:00", "/implement"),
+                priced("12:05:00", 100000),
+                typed("12:08:00", "go on"),
+                invokes("12:20:00", "to-spec"),
+                priced("12:25:00", 640000),
+                done("13:00:00", IMPLEMENT),
+            ])
+            group = group_runs.read_group_run(transcript, IMPLEMENT, ())
+            own, typed_run = group_runs.split_typed_run(
+                transcript, group, "to-spec")
+        self.assertIsNone(typed_run)
+        self.assertEqual(own.skill, IMPLEMENT)
+        self.assertEqual(own.developer_minutes, 3)
+        self.assertAlmostEqual(own.money_usd, 3.70)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
