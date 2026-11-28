@@ -15,6 +15,8 @@ A generated-looking file on none of those lists still counts.
 import subprocess
 from pathlib import Path
 
+from quality_metrics import declaration as declaring
+
 # Lockfile name -> the package manager that writes it. Other
 # lockfile names stay out on purpose: only these four are known
 # to this harness.
@@ -41,14 +43,7 @@ def read_excluded_prefixes() -> list[str]:
     """Return the `excluded_paths` prefixes the declaration
     lists. Fails loudly when pyyaml is missing, since an empty
     list would silently count generated files."""
-    try:
-        import yaml
-    except ImportError as error:
-        raise RuntimeError(
-            "pyyaml is required to read the excluded_paths declaration; "
-            "run install.sh, or: python3 -m pip install --user pyyaml"
-        ) from error
-    declaration = yaml.safe_load(DECLARATION_PATH.read_text())
+    declaration = declaring.read_yaml(DECLARATION_PATH)
     return list(declaration.get("excluded_paths") or [])
 
 
