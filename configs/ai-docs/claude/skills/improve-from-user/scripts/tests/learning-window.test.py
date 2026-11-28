@@ -585,3 +585,22 @@ def test_should_count_queued_decided_and_outside_window_learnings_over_the_same_
     assert counts["complete"] is True
 
 
+def test_should_count_three_items_not_four_when_a_marker_runs_three_records_and_that_sessions_chat_both_hold_item_one(
+        tmp_path):
+    store = tmp_path / "store"
+    texts = [FEEDBACK, "the retry should log the order id",
+             "the retry should wait before resending"]
+    for number, text in enumerate(texts):
+        append_finding(store, f"marker-{number}", NOW - timedelta(days=1),
+                       feedback_text=text, session_id=SESSION_ID,
+                       written_by="address-ai-comments")
+    window = learning_window.read_window(
+        store, now=NOW,
+        transcript_items=[transcript_item(tmp_path, SESSION_ID, FEEDBACK)])
+
+    counts = learning_window.completeness_counts(window)
+
+    assert counts["items"] == 3
+    assert counts["unmatched_transcript_items"] == 0
+
+

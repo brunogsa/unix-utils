@@ -219,7 +219,9 @@ def completeness_counts(window):
     """The counts of what read_window listed: "queued",
     "decided", "outside_window", "awaiting_fix_pr",
     "landed_without_date" and "unmatched_transcript_items",
-    plus the window's own "complete" and "failure"."""
+    and "items" (the others but the undated count, summed, so
+    a chat line restating a stored learning counts once), plus
+    the window's own "complete" and "failure"."""
     undated = landed_without_date(window.get("decided", []))
     counts = {
         "queued": len(window["queued"]),
@@ -229,6 +231,10 @@ def completeness_counts(window):
         "landed_without_date": len(undated),
         "unmatched_transcript_items": len(
             window["unmatched_transcript_items"])}
+    counts["items"] = (counts["queued"] + counts["decided"]
+                       + counts["outside_window"]
+                       + counts["awaiting_fix_pr"]
+                       + counts["unmatched_transcript_items"])
     counts["complete"] = window["complete"]
     if window.get("failure"):
         counts["failure"] = window["failure"]
