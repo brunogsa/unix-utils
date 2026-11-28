@@ -383,6 +383,27 @@ class TestGroupRuns(unittest.TestCase):
         self.assertEqual(own.developer_minutes, 3)
         self.assertAlmostEqual(own.money_usd, 0.50)
 
+    def test_should_end_it_at_the_agent_judged_final_turn_and_flag_it_no_done_marker_if_an_s4_skill_run_has_no_done_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            interrupted = write_transcript(tmp, [
+                typed("10:00:00", "/address-ai-comments"),
+                said("10:12:00", "first AI! task applied"),
+                said("10:40:00", "second AI! task applied"),
+            ])
+            finished = write_transcript(tmp, [
+                typed("11:00:00", "/to-plan"),
+                done("11:20:05", "to-plan"),
+            ], "finished.jsonl")
+            line = group_runs.judged_end_line(
+                interrupted, "address-ai-comments")
+            finished_line = group_runs.judged_end_line(
+                finished, "to-plan")
+        self.assertEqual(
+            line,
+            "address-ai-comments: no done marker,"
+            " ended 10:40:00 UTC at its final turn")
+        self.assertEqual(finished_line, "to-plan: ended 11:20:05 UTC")
+
     def test_should_charge_a_watch_pr_check_inside_the_typed_run_to_watch_pr_and_not_to_the_typed_run(self):
         with tempfile.TemporaryDirectory() as tmp:
             transcript = write_transcript(tmp, [

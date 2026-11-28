@@ -36,6 +36,28 @@ def run_end_line(path, skill):
     return f"{skill}: ended {ended:%H:%M:%S} UTC"
 
 
+def final_turn_epoch(path, start):
+    """The epoch of the last assistant turn from start on."""
+    epochs = [
+        core.parse_ts(record.get("timestamp"))
+        for record in core.iter_records(path)
+        if record.get("type") == "assistant"]
+    return max((epoch for epoch in epochs
+                if epoch is not None and epoch >= start), default=start)
+
+
+def judged_end_line(path, skill):
+    """run_end_line, and for a run with no done marker also the
+    final turn it ended at."""
+    line = run_end_line(path, skill)
+    run = review_runs.find_run(path, skill)
+    if run.done_marker_found:
+        return line
+    ended = datetime.fromtimestamp(
+        final_turn_epoch(path, run.start), timezone.utc)
+    return f"{line}, ended {ended:%H:%M:%S} UTC at its final turn"
+
+
 def invokes_skill(content, skill):
     """True when an assistant record calls the Skill tool for
     skill."""
