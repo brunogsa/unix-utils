@@ -13,6 +13,7 @@ import sys
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 SCRIPTS = Path(__file__).parent.parent
 sys.path.insert(0, str(SCRIPTS))
@@ -20,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 blame_tests = importlib.import_module("test_defect_blame")
 defect_blame = importlib.import_module("defect_blame")
+github_reader = importlib.import_module("github_reader")
 injected_defects = importlib.import_module("injected_defects")
 review_baseline = importlib.import_module("review_baseline")
 review_runs = importlib.import_module("review_runs")
@@ -454,6 +456,7 @@ def test_should_make_the_reads_grow_with_the_check_runs_that_ended_since_the_las
             if "/actions/runs" in path:
                 return 200, {"workflow_runs": [{
                     "id": 7001, "head_sha": "7d1e5c93b0a4",
+                    "updated_at": "2026-11-24T12:30:00Z",
                     "pull_requests": [{"number": 418}]}]}
             raise AssertionError(
                 f"read {path} for {pr_count} PRs with no ended run")
@@ -469,3 +472,32 @@ def test_should_make_the_reads_grow_with_the_check_runs_that_ended_since_the_las
     assert failures_with_120 == failures_with_10 == [{
         "pr_number": 418, "failing_sha": "7d1e5c93b0a4",
         "check_run_ids": [9418273650]}]
+
+
+def test_should_count_a_ci_failure_that_ended_after_the_checkpoint_even_when_its_run_was_created_before_it_and_leave_out_one_that_ended_before_it():
+    since = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
+    runs = [
+        {"id": 7001, "created_at": "2026-11-24T11:00:00Z",
+         "updated_at": "2026-11-24T12:30:00Z"},
+        {"id": 7002, "created_at": "2026-11-24T09:00:00Z",
+         "updated_at": "2026-11-24T11:30:00Z"},
+        {"id": 7003, "created_at": "2026-11-24T12:10:00Z",
+         "updated_at": "2026-11-24T12:20:00Z"},
+    ]
+
+    def runner(path):
+        if "/jobs" in path:
+            return 200, {"jobs": [
+                {"id": 9418273650, "conclusion": "failure"}]}
+        created_from = parse_qs(urlsplit(path).query)["created"][0]
+        floor = github_reader.parse_utc_text(created_from.removeprefix(">="))
+        return 200, {"workflow_runs": [
+            {**run, "head_sha": "7d1e5c93b0a4",
+             "pull_requests": [{"number": run["id"] - 6583}]}
+            for run in runs
+            if github_reader.parse_utc_text(run["created_at"]) >= floor]}
+
+    failures = injected_defects.read_failed_check_runs(
+        repo="example-org/shop", since=since, runner=runner)
+
+    assert [failure["pr_number"] for failure in failures] == [418, 420]

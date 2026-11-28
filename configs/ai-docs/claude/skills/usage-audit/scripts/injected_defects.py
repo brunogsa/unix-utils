@@ -6,7 +6,7 @@ each run that wrote the lines it changed, through defect_blame.
 """
 import importlib
 from collections import Counter, namedtuple
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 defect_blame = importlib.import_module("defect_blame")
 github_reader = importlib.import_module("github_reader")
@@ -20,6 +20,11 @@ Catch = namedtuple(
 CiFailure = namedtuple("CiFailure",
                        "words pr_url failing_sha check_run_ids")
 
+
+# GitHub's run list filters on creation time only, so the read
+# starts this long before the checkpoint to reach a run that
+# began earlier and ended after it. A longer run is missed.
+LONGEST_CI_RUN = timedelta(days=1)
 
 SkippedFinding = namedtuple(
     "SkippedFinding",
@@ -40,10 +45,14 @@ def read_failed_check_runs(*, repo, since, runner):
     pages = github_reader.read_github_pages(
         runner=runner, path=f"repos/{repo}/actions/runs",
         params={"status": "failure",
-                "created": ">=" + github_reader.utc_text(since)},
+                "created": ">=" + github_reader.utc_text(
+                    since - LONGEST_CI_RUN)},
         items_of=lambda body: body["workflow_runs"])
+    ended_since = [
+        run for page in pages for run in page
+        if github_reader.parse_utc_text(run["updated_at"]) >= since]
     failures = []
-    for run in (run for page in pages for run in page):
+    for run in ended_since:
         job_pages = github_reader.read_github_pages(
             runner=runner,
             path=f"repos/{repo}/actions/runs/{run['id']}/jobs",
