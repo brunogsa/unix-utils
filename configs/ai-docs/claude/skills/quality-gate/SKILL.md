@@ -116,7 +116,7 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 
   - Never pass the `refactor` and `auto-review` legs a `--metrics` flag: this leg already measures, so a second measurement would duplicate it.
 
-- Three more legs spawn in the same turn: change-coupling (a script run in this session), CLAUDE.md compliance and verification-evidence.
+- Three more legs spawn in the same turn: change-coupling (a script run in this session), AGENTS.md compliance and verification-evidence.
   - Their commands, exit codes, evidence file and `[Pre-Existing]` rule: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Change-coupling, compliance and evidence legs".
 
 **Each leg performs its skill's reviewer role itself and never spawns a nested reviewer.** Carve-out: the auto-review leg's `code-review-pipeline` run may spawn its own lens agents (`agents/code-reviewer.md`).

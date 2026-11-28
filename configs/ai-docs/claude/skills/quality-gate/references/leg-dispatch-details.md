@@ -1,6 +1,6 @@
 # Leg dispatch details
 
-Read this in §3, before spawning the legs: the machine-headroom wait, the change-coupling, CLAUDE.md compliance and verification-evidence legs, and the shell-portability rule.
+Read this in §3, before spawning the legs: the machine-headroom wait, the change-coupling, AGENTS.md compliance and verification-evidence legs, and the shell-portability rule.
 
 ## Machine headroom before each leg
 
