@@ -272,3 +272,15 @@ def test_should_report_a_red_check_of_unknown_cause_red_unattributed_failure_wit
     assert result["rerun"] == []
 
 
+def test_should_re_run_a_watched_pr_check_that_ends_timed_out_once_spending_no_round():
+    result = classify(
+        [
+            build_check_run("unit tests", conclusion="timed_out", run_id=10201),
+            build_check_run("lint", conclusion="success", run_id=10202),
+        ]
+    )
+
+    assert result["state"] == "pending"
+    assert result["rerun"] == [build_check_key("unit tests")]
+    assert result["fix"] is False
+

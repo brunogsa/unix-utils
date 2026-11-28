@@ -22,6 +22,7 @@ PASSING_CONCLUSIONS = {"success", "neutral", "skipped"}
 PENDING_STATUS_STATES = {"pending"}
 CANCELLED = "cancelled"
 FAILURE = "failure"
+TIMED_OUT = "timed_out"
 SKIPPED = "skipped"
 NEEDS_HUMAN_ACTION_CONCLUSIONS = {"action_required", "stale"}
 
@@ -80,6 +81,14 @@ def get_unknown_cause_failed_keys(latest_runs, known_cause_keys):
     ]
 
 
+def get_timed_out_keys(latest_runs):
+    return [
+        get_run_key(run)
+        for run in latest_runs
+        if run["status"] == "completed" and run["conclusion"] == TIMED_OUT
+    ]
+
+
 def get_passed_rerun_keys(latest_runs, history):
     """Checks re-run once whose latest run now passed."""
     rerun_keys = history.get("rerun_keys", ())
@@ -93,12 +102,14 @@ def get_passed_rerun_keys(latest_runs, history):
 
 
 def get_keys_to_rerun(latest_runs, history):
-    """Cancelled checks and failed checks of unknown cause,
+    """Cancelled, timed out, and failed-of-unknown-cause checks,
     each re-run once; a key in rerun_keys is not re-run."""
     rerun_keys = history.get("rerun_keys", ())
     known_cause_keys = history.get("known_cause_keys", ())
-    candidate_keys = get_cancelled_keys(latest_runs) + get_unknown_cause_failed_keys(
-        latest_runs, known_cause_keys
+    candidate_keys = (
+        get_cancelled_keys(latest_runs)
+        + get_timed_out_keys(latest_runs)
+        + get_unknown_cause_failed_keys(latest_runs, known_cause_keys)
     )
     return [key for key in candidate_keys if key not in rerun_keys]
 
