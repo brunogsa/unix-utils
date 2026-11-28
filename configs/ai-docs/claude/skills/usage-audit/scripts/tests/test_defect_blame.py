@@ -165,3 +165,24 @@ def test_should_count_the_defect_in_the_no_skill_run_bucket_never_against_a_skil
     charges = defect_blame.charge_fixes(repo, [first, second])
 
     assert charges == {defect_blame.NO_SKILL_RUN: 2}
+
+
+def test_should_charge_that_nested_run_in_its_own_mode_not_the_outer_skill_when_a_catch_hits_lines_a_nested_code_writing_run_wrote(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    outer_wrote = numbered("consumer", 1, 100)
+    commit_file(repo, "src/queue-consumer.ts", outer_wrote,
+                "queue consumer", IMPLEMENT_RUN)
+    nested_edit = outer_wrote.copy()
+    nested_edit[76] = "consumer line 77 by the nested run;"
+    commit_file(repo, "src/queue-consumer.ts", nested_edit,
+                "auto-solve a finding", ADDRESS_RUN_B)
+    fixed = nested_edit.copy()
+    fixed[76] = "consumer line 77 fixed;"
+    fix = commit_file(repo, "src/queue-consumer.ts", fixed,
+                      "fix the behavior from a teammate comment")
+
+    charges = defect_blame.charge_fix(repo, fix)
+
+    assert charges == {ADDRESS_RUN_B: 1}
+    assert IMPLEMENT_RUN not in charges
