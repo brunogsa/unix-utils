@@ -163,7 +163,10 @@ def test_should_keep_all_4_and_add_no_dropped_line_when_the_merged_findings_carr
     result = _result(completed)
     assert len(result["findings"]) == 4
     assert result["dropped"] == []
-    assert "## Dropped" not in (tmp_path / "verdict.md").read_text()
+    section = (tmp_path / "verdict.md").read_text().split("## Dropped")[1]
+    assert [line for line in section.splitlines() if line.strip()] == [
+        "- 0 off-diff issues not raised"
+    ]
 
 
 def test_should_keep_the_nit_covering_more_sites_when_nits_tie_on_confidence_at_the_fourth_slot(tmp_path):
@@ -228,7 +231,10 @@ def test_should_keep_it_when_the_confirmation_pass_rates_a_finding_at_exactly_80
 
     assert _titles(result["findings"]) == ["Finding at eighty"]
     assert result["dropped"] == []
-    assert "## Dropped" not in (tmp_path / "verdict.md").read_text()
+    section = (tmp_path / "verdict.md").read_text().split("## Dropped")[1]
+    assert [line for line in section.splitlines() if line.strip()] == [
+        "- 0 off-diff issues not raised"
+    ]
 
 
 def test_should_keep_that_nit_dropped_and_cap_only_the_run_s_new_nits_when_a_re_run_leaves_a_dropped_nit_s_lines_unchanged(tmp_path):
@@ -280,6 +286,30 @@ def test_should_make_the_dropped_section_hold_one_count_line_for_them_and_no_per
     for item in off_diff_items:
         assert item["title"] not in written
         assert item["path"] not in written
+
+
+@pytest.mark.parametrize("off_diff", [None, []])
+def test_should_write_the_dropped_section_with_a_zero_off_diff_count_line_when_the_review_raises_no_finding_and_drops_nothing(tmp_path, off_diff):
+    legs_path = tmp_path / "legs.json"
+    payload = {"legs": [[]]}
+    if off_diff is not None:
+        payload["off_diff"] = off_diff
+    legs_path.write_text(json.dumps(payload))
+    verdict_path = tmp_path / "verdict.md"
+    verdict_path.write_text("## Findings\n")
+
+    completed = subprocess.run(
+        [sys.executable, str(SCRIPT), str(legs_path),
+         "--verdict", str(verdict_path)],
+        capture_output=True, text=True,
+    )
+
+    result = _result(completed)
+    assert result["findings"] == []
+    section = verdict_path.read_text().split("## Dropped")[1]
+    assert [line for line in section.splitlines() if line.strip()] == [
+        "- 0 off-diff issues not raised"
+    ]
 
 
 def test_should_give_it_one_slot_at_the_higher_of_the_two_confidences_when_two_legs_raise_the_same_nit(tmp_path):
@@ -417,7 +447,8 @@ def test_should_drop_it_and_add_one_dropped_line_for_it_if_the_confirmation_pass
     assert _titles(result["findings"]) == ["Solid finding"]
     written = (tmp_path / "verdict.md").read_text()
     dropped_lines = [line for line in written.split("## Dropped")[1].splitlines()
-                     if line.startswith("- ")]
+                     if line.startswith("- ")
+                     and "off-diff issues not raised" not in line]
     assert len(dropped_lines) == 1
     assert "Retry reuses the cached record" in dropped_lines[0]
     assert "src/a.ts:9" in dropped_lines[0]

@@ -188,8 +188,6 @@ def select_findings(legs, earlier_drops=frozenset()):
 
 
 def append_dropped_section(*, verdict_path, lines):
-    if not lines:
-        return
     path = Path(verdict_path)
     text = path.read_text() if path.exists() else ""
     if text and not text.endswith("\n"):
@@ -222,8 +220,7 @@ def main(argv):
         lines = [entry["text"] for entry in dropped]
         lines += [f"- {line}" for line in data.get("skipped", [])]
         off_diff_count = len(data.get("off_diff", []))
-        if off_diff_count:
-            lines.append(f"- {off_diff_count} off-diff issues not raised")
+        lines.append(f"- {off_diff_count} off-diff issues not raised")
         append_dropped_section(verdict_path=args.verdict, lines=lines)
     print(json.dumps({"findings": findings, "dropped": dropped}))
     return 0

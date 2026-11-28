@@ -46,8 +46,6 @@ Run `~/.claude/skills/code-review-pipeline/scripts/get-confirmed-findings.py <RU
 
 - A re-run passes the same `--verdict` file, so a Nit the nit cap dropped earlier stays dropped. A missing verdict file counts as no prior verdict.
 
-When that run wrote no `## Dropped` section, because nothing was dropped and no off-diff issue was counted, append it yourself with the single line `- 0 off-diff issues not raised`, so a review with no finding still shows it looked.
-
 Then append two sections after `## Dropped`, in this order, each as its own `##` heading. The `## Human attention` section also holds the Harness commit line from [`harness-fixes.md`](harness-fixes.md).
 
 - `## Human attention`: one line per flag, each naming a path from the diff, and no flag is a finding, carries a severity or takes a nit-cap slot.
