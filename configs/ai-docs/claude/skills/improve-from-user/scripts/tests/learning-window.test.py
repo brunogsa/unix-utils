@@ -197,6 +197,22 @@ def test_should_fail_completeness_name_the_transcript_and_still_list_every_store
     assert len(window["queued"]) == 3
 
 
+def test_should_read_a_transcript_line_whole_when_a_message_holds_a_raw_line_separator_character(
+        tmp_path):
+    store = tmp_path / "store"
+    append(store, 1, NOW - timedelta(days=2))
+    transcript = tmp_path / "separator.jsonl"
+    message = {"type": "user", "text": "first part second part"}
+    transcript.write_text(
+        json.dumps(message, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    window = learning_window.read_window(
+        store, now=NOW, transcripts=[transcript])
+
+    assert window["unreadable"] == []
+    assert window["complete"] is True
+
+
 def test_should_fail_completeness_and_name_the_transcript_when_it_cannot_be_opened(
         tmp_path):
     store = tmp_path / "store"

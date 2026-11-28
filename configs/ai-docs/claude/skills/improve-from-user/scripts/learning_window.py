@@ -95,24 +95,39 @@ def read_learnings(folder, *, pr=None):
     return learnings, unreadable
 
 
+def read_json_lines(path, *, skip_blank):
+    """Yield (number, value, unreadable) for each line of a
+    JSONL file: the parsed value, or a {"path", "line",
+    "reason"} for a line that does not parse.
+
+    Lines are streamed and end only at a newline, so a raw
+    U+2028 inside a message stays in its line. A file that
+    cannot be opened or decoded raises OSError or
+    UnicodeDecodeError."""
+    with open(path, encoding="utf-8", newline="\n") as lines:
+        for number, line in enumerate(lines, 1):
+            if skip_blank and not line.strip():
+                continue
+            try:
+                yield number, json.loads(line), None
+            except json.JSONDecodeError as error:
+                yield number, None, {
+                    "path": str(path), "line": number,
+                    "reason": f"cannot parse: {error}"}
+
+
 def read_transcript(path):
     """The unreadable entries of one session transcript: a
     {"path", "line", "reason"} for each line that does not
     parse, or one with no line when the file cannot be read."""
+    unreadable = []
     try:
-        text = Path(path).read_text(encoding="utf-8")
+        for _, _, bad in read_json_lines(path, skip_blank=True):
+            if bad:
+                unreadable.append(bad)
     except (OSError, UnicodeDecodeError) as error:
         return [{"path": str(path), "line": None,
                  "reason": f"cannot read: {error}"}]
-    unreadable = []
-    for number, line in enumerate(text.splitlines(), 1):
-        if not line.strip():
-            continue
-        try:
-            json.loads(line)
-        except json.JSONDecodeError as error:
-            unreadable.append({"path": str(path), "line": number,
-                               "reason": f"cannot parse: {error}"})
     return unreadable
 
 
