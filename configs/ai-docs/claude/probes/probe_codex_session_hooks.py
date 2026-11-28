@@ -188,7 +188,7 @@ def test_should_warn_that_hooks_are_blocked_when_hooks_are_off():
                 f"hooks ran with hooks off: {marker} was written")
             assert "hooks" in content and "blocked" in content, (
                 "no hooks-blocked warning:\n"
-                f"{read_pane(pane)[-2000:]}")
+                f"{content[-2000:]}")
         finally:
             remove_session_marker_started_in(work_dir)
 
