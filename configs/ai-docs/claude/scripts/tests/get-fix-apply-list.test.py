@@ -419,3 +419,18 @@ class TestSitesFile:
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [f"1\t{site}" for site in all_sites]
+
+    def test_should_fail_loudly_and_fix_nothing_for_the_finding_when_its_sites_file_is_missing(
+        self, tmp_path
+    ):
+        sites_path = tmp_path / "sites-4.txt"
+        verdict = _write(tmp_path, _bug_class_verdict(sites_path))
+
+        sites = _run(verdict, "--sites")
+        apply_list = _run(verdict)
+
+        assert sites.returncode == 1
+        assert f"sites file missing: {sites_path}" in sites.stderr
+        assert sites.stdout == ""
+        assert f"sites file missing: {sites_path}" in apply_list.stderr
+        assert apply_list.stdout.splitlines() == ["2"]

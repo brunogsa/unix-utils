@@ -21,8 +21,12 @@
 #   --sites - one "<N><TAB><site>" line per line of the
 #   **Sites file** of each entry the default mode lists.
 #
-# exit: 0 success, 1 unreadable verdict file or, with --check,
-#   at least one bad ruling
+# An entry whose **Sites file** path names a missing file
+#   is left out of the default and --sites output, and
+#   "sites file missing: <path>" goes to stderr.
+#
+# exit: 0 success, 1 unreadable verdict file, a missing sites
+#   file or, with --check, at least one bad ruling
 import argparse
 import importlib.util
 import re
@@ -152,6 +156,22 @@ def find_sites_file(entry):
     return None
 
 
+def drop_entries_with_missing_sites_file(entries):
+    """Entries whose **Sites file** exists or is absent, plus
+    whether any entry was dropped for a missing file. Each drop
+    prints `sites file missing: <path>` to stderr."""
+    fixable_entries = []
+    has_missing_sites_file = False
+    for entry in entries:
+        sites_file = find_sites_file(entry)
+        if sites_file and not Path(sites_file).is_file():
+            print(f"sites file missing: {sites_file}", file=sys.stderr)
+            has_missing_sites_file = True
+        else:
+            fixable_entries.append(entry)
+    return fixable_entries, has_missing_sites_file
+
+
 def print_sites(entry):
     sites_file = find_sites_file(entry)
     if not sites_file:
@@ -222,13 +242,18 @@ def main():
                 has_bad_ruling = True
                 print(f"{entry['number']}: {'; '.join(problems)}")
         sys.exit(1 if has_bad_ruling else 0)
-    for entry in entries:
-        if has_unapplied_annotation(entry):
-            continue
+    applied_entries = [
+        entry for entry in entries if not has_unapplied_annotation(entry)
+    ]
+    fixable_entries, has_missing_sites_file = drop_entries_with_missing_sites_file(
+        applied_entries
+    )
+    for entry in fixable_entries:
         if arguments.sites:
             print_sites(entry)
         else:
             print(entry["number"])
+    sys.exit(1 if has_missing_sites_file else 0)
 
 
 if __name__ == "__main__":
