@@ -213,6 +213,20 @@ class RateTest(unittest.TestCase):
         self.assertNotIn("12.8", row)
 
 
+class RateRoundingTest(unittest.TestCase):
+    def test_rounds_a_rate_to_one_decimal_half_up(self):
+        third = [_run("t", "implement", None, 3, (1, 2), 1.0)]
+        tie = [_run("p", "address-pr-comments", "attended", 160,
+                    (1, 2), 1.0)]
+        text = report.render_report(
+            third + tie, Counter({"t": 1, "p": 2}), {})
+        self.assertIn("1 defect, 33.3 per 100 lines",
+                      _row(text, "  implement"))
+        tie_row = _row(text, "  address-pr-comments attended")
+        self.assertIn("2 defects, 1.3 per 100 lines", tie_row)
+        self.assertNotIn("1.2 per", tie_row)
+
+
 class NoPrTest(unittest.TestCase):
     def test_shows_no_pr_without_defects_and_still_checks_the_caps_of_a_run_whose_pr_closed_unmerged_or_went_straight_to_the_default_branch(
             self):
