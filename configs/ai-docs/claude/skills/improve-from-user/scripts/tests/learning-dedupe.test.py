@@ -240,3 +240,25 @@ def test_should_queue_both_ci_failures_when_two_checks_failed_on_one_pr_and_no_r
         "orders-creation-retry resends a 409"]
     assert merged["not_queued"] == []
 
+
+def test_should_count_a_pr_comments_outcome_and_the_escape_of_the_same_thread_as_one_learning(
+        tmp_path):
+    thread_key = ["gh:owner-a/repo-a:7301", 1]
+    comment = "this retry resends the order when the vendor took it"
+    append(tmp_path, {
+        "finding_id": "gh:owner-a/repo-a:7301", "proof_key": thread_key,
+        "outcome": "APPLIED", "learning_outcome": "APPLIED",
+        "raised_by": "marta-souza", "pr": PR_URL,
+        "captured_at": "2026-12-01T10:00:00Z"})
+    append(tmp_path, {
+        "proof_key": thread_key, "comment": comment, "pr_url": PR_URL,
+        "merged_sha": "9f2c1ab7",
+        "captured_at": "2026-12-03T10:00:00Z"})
+
+    merged = learning_dedupe.merge_learnings(
+        learning_sources.list_learnings(tmp_path, pr=PR_URL)[0])
+
+    assert [(each["proof_key"], each["note"])
+            for each in merged["queued"]] == [(thread_key, comment)]
+    assert len(merged["queued"]) + len(merged["not_queued"]) == 2
+
