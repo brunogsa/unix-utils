@@ -74,7 +74,7 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 
 - PR Breakdown: default is **one plan = one PR** - the section then holds only the line `Single PR.` (parsers match it exactly).
 
-- PR Breakdown DAG: for a "Single PR." plan, or a multi-PR plan where every PR is independent, write `N/A - no PR dependencies`.
+- PR Breakdown DAG: for a multi-PR plan where every PR is independent, write `N/A - no PR dependencies`.
 
 - Test Design: for a pure refactor, config edit, or similar no-behavior-change work, mark "N/A" with a short reason.
 
