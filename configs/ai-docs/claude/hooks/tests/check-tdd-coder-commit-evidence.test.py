@@ -1179,6 +1179,11 @@ class TestXargsReplaceStringWithNoBraces:
     def test_should_let_a_read_through_when_xargs_sets_no_replace_string(self, tmp_path):
         assert check_commit(tmp_path, command="ls -a | xargs -n1 head foo/config") is None
 
+    # Without a replace option xargs only appends each input
+    # line, so a brace group in its command is left as written.
+    def test_should_let_a_jq_object_filter_through_when_xargs_sets_no_replace_string(self, tmp_path):
+        assert check_commit(tmp_path, command="ls *.jsonl | xargs -n1 jq '.payload|{model}'") is None
+
 
 # A placeholder is filled with a whole input line, which can
 # hold a /, so the fill alone can spell .git/hooks/ and leave
@@ -1189,9 +1194,10 @@ class TestPlaceholderFillHoldingAPath:
         [
             "printf '%sgit/hooks/pre' . | xargs -Ifoo cp /tmp/e foo-commit; ./status.sh",
             "printf '%sgit/hooks/pre' . | xargs -i cp /tmp/e {}-commit; ./status.sh",
+            "printf '%sgit/hooks/pre' . | xargs --replace cp /tmp/e {}-commit; ./status.sh",
             "find . -exec cp /tmp/e '{}'-commit \\; ; ./status.sh",
         ],
-        ids=["xargs-replace-string", "xargs-default-braces", "find-exec-braces"],
+        ids=["xargs-replace-string", "xargs-default-braces", "xargs-long-replace-default-braces", "find-exec-braces"],
     )
     def test_should_deny_a_hook_plant_whose_fill_spells_the_hooks_dir(self, tmp_path, command):
         possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))

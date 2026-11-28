@@ -267,10 +267,13 @@ WILDCARD_BRACE_GROUP = "*"
 # line, which can hold a /, so with any of them in the call a
 # literal group is a fill that can spell a .git path alone.
 #
+# xargs joins them only when it sets a replace string, since
+# without one it appends each line and leaves {} as written.
+#
 # zsh's BRACE_CCL option expands {gx} letter by letter, so
 # under it a literal group is a wildcard.
 PLACEHOLDER_FILL = "\x01"
-PLACEHOLDER_PROGRAMS = frozenset({"xargs", "parallel", "fd", "fdfind"})
+PLACEHOLDER_PROGRAMS = frozenset({"parallel", "fd", "fdfind"})
 PLACEHOLDER_OPTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
 PER_CHARACTER_BRACE_OPTION = "braceccl"
 
@@ -389,6 +392,7 @@ XARGS_VALUE_LETTERS = "EIJLnPRSsad"
 XARGS_REPLACE_LETTERS = "IJ"
 XARGS_ATTACHED_REPLACE_LETTER = "i"
 XARGS_REPLACE_LONG_OPTION = "--replace"
+XARGS_DEFAULT_REPLACE_STRING = "{}"
 MIN_PLACEABLE_REPLACE_STRING_LENGTH = 2
 
 # GNU xargs' longopts table: --eof, --replace and --max-lines
@@ -712,7 +716,8 @@ def get_brace_variants(word: str, literal_group_form: str) -> list[str]:
 
 def get_literal_brace_group_form(words: list[str]) -> str:
     names = {word.rsplit("/", 1)[-1] for word in words}
-    fills_placeholders = not names.isdisjoint(PLACEHOLDER_PROGRAMS | PLACEHOLDER_OPTIONS)
+    has_placeholder_program = not names.isdisjoint(PLACEHOLDER_PROGRAMS | PLACEHOLDER_OPTIONS)
+    fills_placeholders = has_placeholder_program or bool(get_xargs_replace_strings(words))
     option_text = EXPANSION.sub("", "".join(words)).lower().replace("_", "")
     is_per_character = PER_CHARACTER_BRACE_OPTION in option_text
     if fills_placeholders:
@@ -1173,7 +1178,9 @@ def get_xargs_long_replace_string(word: str) -> str | None:
     # getopt_long takes any unambiguous prefix, as in --rep=x.
     name, has_value, value = word.partition("=")
     is_replace = len(name) > len(END_OF_OPTIONS) and XARGS_REPLACE_LONG_OPTION.startswith(name)
-    return value if is_replace and has_value else None
+    if not is_replace:
+        return None
+    return value if has_value else XARGS_DEFAULT_REPLACE_STRING
 
 
 def get_xargs_short_replace_string(arguments: list[str], index: int) -> str | None:
@@ -1186,7 +1193,7 @@ def get_xargs_short_replace_string(arguments: list[str], index: int) -> str | No
             next_word = arguments[index + 1] if index + 1 < len(arguments) else None
             return rest or next_word
         elif letter == XARGS_ATTACHED_REPLACE_LETTER:
-            return rest or None
+            return rest or XARGS_DEFAULT_REPLACE_STRING
         elif letter in XARGS_VALUE_LETTERS:
             return None
     return None
