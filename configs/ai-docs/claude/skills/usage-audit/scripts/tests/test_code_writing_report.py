@@ -69,6 +69,61 @@ class RenderReportTest(unittest.TestCase):
         self.assertNotIn("per 100 lines", row)
 
 
+PLAN_CAPS = {
+    "to-plan": {"money_usd": 12},
+    "plan-writer": {"money_usd": 9},
+    "plan-editor": {"money_usd": 4},
+    "plan-reviewer": {"money_usd": 2},
+}
+SPEC_CAPS = {
+    "to-spec": {"money_usd": 8},
+    "spec-writer": {"money_usd": 6},
+    "spec-editor": {"money_usd": 3},
+}
+
+
+def _agent_run(run_id, skill, money):
+    return _run(run_id, skill, None, None, (None, None), money)
+
+
+def _plan_run(reviewer_money):
+    group = _run("p", "to-plan", None, None, (None, None), 0.70)
+    agents = [
+        _agent_run("pw", "plan-writer", 7.40),
+        _agent_run("pe", "plan-editor", 2.10),
+        _agent_run("pr", "plan-reviewer", reviewer_money),
+    ]
+    return group, agents
+
+
+def _spec_run():
+    group = _run("s", "to-spec", None, None, (None, None), 0.90)
+    agents = [
+        _agent_run("sw", "spec-writer", 4.10),
+        _agent_run("se", "spec-editor", 1.30),
+        _agent_run("sr", "spec-reviewer", 0.80),
+    ]
+    return group, agents
+
+
+class GroupCapTest(unittest.TestCase):
+    def test_flags_a_to_plan_run_over_its_group_cap_with_the_reviewer_counted(
+            self):
+        group, agents = _plan_run(1.90)
+        text = report.render_report(
+            [group], Counter(), PLAN_CAPS, {"p": agents})
+        self.assertIn("money $12.10 of $12", _row(text, "  to-plan"))
+        self.assertIn(
+            "BREACH p: to-plan money 12.1 exceeds cap 12", text)
+
+    def test_leaves_a_to_spec_run_under_its_group_cap_unflagged(self):
+        group, agents = _spec_run()
+        text = report.render_report(
+            [group], Counter(), SPEC_CAPS, {"s": agents})
+        self.assertIn("money $7.10 of $8", _row(text, "  to-spec"))
+        self.assertNotIn("BREACH", text)
+
+
 class BackfillLinesTest(unittest.TestCase):
     def test_shows_90th_percentile_run_count_and_defects(self):
         brainstorm = [

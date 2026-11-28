@@ -5,8 +5,8 @@ capped measure and its cap.
 
 Importable module, not a CLI. Every function is pure over plain
 input records, so the caller reads the stores and this module
-only renders. A run's money is already inclusive of its nested
-runs (group_runs.inclusive_run), so it is shown as given.
+only renders. A group run's money gains its nested runs' money
+(group_runs.inclusive_run) before it is shown and checked.
 """
 
 import importlib
@@ -18,6 +18,7 @@ from pathlib import Path
 # sys.path, so add it before the sibling imports.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+group_runs = importlib.import_module("group_runs")
 review_baseline = importlib.import_module("review_baseline")
 review_measures_report = importlib.import_module(
     "review_measures_report")
@@ -73,20 +74,37 @@ def _row(label, skill, runs, defects, caps):
     return f"  {label}: {_defect_text(runs, defects)}, {measures}"
 
 
-def render_report(runs, defects, caps):
+def render_report(runs, defects, caps, nested=None):
     """One row per code-writing skill and mode.
 
     Each row shows the raw injected-defect count, the defects
     per 100 changed lines, and every capped measure beside its
     cap. A skill with no injected-defect measure shows only the
     capped measures. defects maps run_id to its charged count;
-    caps maps skill to {measure field: cap}."""
+    caps maps skill to {measure field: cap}.
+
+    nested maps a group run's run_id to the runs it launched,
+    such as to-spec's writer, editor and reviewer agents. A
+    group row shows its money with those runs' money added, and
+    a BREACH line follows for every run over a cap."""
+    nested = nested or {}
+    inclusive = [
+        group_runs.inclusive_run(run, nested.get(run.run_id, []))
+        for run in runs]
+    rows = _rows(inclusive, defects, caps)
+    breaches = [
+        line for run in runs
+        for line in group_runs.group_breach_lines(
+            run, nested.get(run.run_id, []), caps, run.run_id)]
+    return "\n".join(rows + breaches)
+
+
+def _rows(runs, defects, caps):
     groups = _group_by(runs, lambda run: (run.skill, run.mode))
-    rows = [
+    return [
         _row(" ".join(filter(None, key)), key[0], group,
              defects, caps)
         for key, group in groups.items()]
-    return "\n".join(rows)
 
 
 def _p90_text(measure, runs):
