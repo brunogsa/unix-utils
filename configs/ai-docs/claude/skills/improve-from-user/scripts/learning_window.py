@@ -26,6 +26,18 @@ def captured_before(learning, cutoff):
     return datetime.fromisoformat(captured_at) < cutoff
 
 
+def split_by_window(undecided, *, weeks, now):
+    """(inside, outside) of the window; with no weeks, all
+    inside."""
+    if weeks is None:
+        return undecided, []
+    cutoff = now - timedelta(weeks=weeks)
+    outside = [each for each in undecided
+               if captured_before(each, cutoff)]
+    inside = [each for each in undecided if each not in outside]
+    return inside, outside
+
+
 def unreadable_transcript_lines(path):
     """The unreadable entries of one session transcript: a
     {"path", "line", "reason"} for each line that does not
@@ -139,7 +151,8 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     merged = learning_dedupe.merge_learnings(learnings)
     undecided = [each for each in merged["queued"]
                  if not each.get("learning_outcome")]
-    window = {"queued": undecided, "outside_window": [],
+    queued, outside = split_by_window(undecided, weeks=weeks, now=now)
+    window = {"queued": queued, "outside_window": outside,
               "not_queued": merged["not_queued"],
               "unreadable": unreadable}
     failures = [failure_text(unreadable)] if unreadable else []
@@ -152,11 +165,4 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     window["complete"] = not failures
     if failures:
         window["failure"] = "; ".join(failures)
-    if weeks is not None:
-        cutoff = now - timedelta(weeks=weeks)
-        outside = [each for each in undecided
-                   if captured_before(each, cutoff)]
-        window["outside_window"] = outside
-        window["queued"] = [each for each in undecided
-                            if each not in outside]
     return window
