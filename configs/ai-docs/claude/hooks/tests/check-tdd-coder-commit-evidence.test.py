@@ -764,6 +764,36 @@ class TestRelativeScriptAfterOneLiteralCd:
         assert "Co-Authored-By: Claude" not in reason
 
 
+CD_SCREEN = "relative script after a `;`-joined cd"
+CD_REWRITE = "use `cd X && ...` or an absolute script path"
+
+
+class TestDenyNamingTheCdScreen:
+    def test_should_name_the_cd_screen_and_its_rewrite_before_the_missing_red_entry(self, tmp_path):
+        home, repo = payload_and_target_repos(tmp_path)
+        EVIDENCE.write_text("", encoding="utf-8")
+
+        reason = possible_commit_reason(tmp_path, f"cd {repo}; ./status.sh tests/test_x.py", cwd=str(home))
+
+        assert CD_REWRITE in reason
+        assert 0 <= reason.find(CD_SCREEN) < reason.find("holds no")
+
+    def test_should_leave_the_cd_screen_out_of_a_deny_it_did_not_cause(self, tmp_path):
+        reason = possible_commit_reason(tmp_path, COMMIT)
+
+        assert CD_SCREEN not in reason
+
+    @pytest.mark.parametrize(
+        "command_for",
+        [lambda repo: "./status.sh tests/test_x.py", lambda repo: f"cd {repo}; {repo}/status.sh tests/test_x.py"],
+        ids=["no-cd", "absolute-script-after-semicolon-cd"],
+    )
+    def test_should_let_a_committed_script_through_without_a_cd_or_by_its_absolute_path(self, tmp_path, command_for):
+        _, repo = payload_and_target_repos(tmp_path)
+
+        assert check_commit(tmp_path, command=command_for(repo), cwd=str(repo)) is None
+
+
 class TestHooksPathAndProgramKeys:
     def test_should_let_an_allowed_subcommand_through_when_hooks_path_holds_only_sample_hooks(self, tmp_path):
         repo = git_repo(tmp_path)

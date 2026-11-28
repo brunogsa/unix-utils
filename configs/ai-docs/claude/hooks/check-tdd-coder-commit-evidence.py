@@ -3,6 +3,10 @@
 #   call that may run a git commit until its run's evidence
 #   file holds a RED entry followed by a GREEN entry.
 #
+# A deny caused by a relative script after a `;`-joined cd
+# names that screen and its rewrite before the evidence it
+# lacks.
+#
 # Usage (tdd-coder frontmatter PreToolUse Bash hook):
 #   check-tdd-coder-commit-evidence.py
 #
@@ -329,6 +333,13 @@ XARGS_LONG_OPTIONS_WITHOUT_A_SEPARATE_VALUE = frozenset(
     }
 )
 END_OF_OPTIONS = "--"
+
+CD_SCREEN_NOTE = (
+    "this call runs a relative script after a `;`-joined cd, or after any cd outside the && or | "
+    "chain of one leading `cd /plain/absolute/path &&`, which the screen counts as a possible "
+    "commit, since that script may resolve where no check looked; use `cd X && ...` or an absolute "
+    "script path"
+)
 
 SCREEN_GUIDANCE = (
     "This hook screens every Bash call: one whose text names the word commit outside one plain "
@@ -1029,17 +1040,22 @@ def read_script_text(path: Path) -> str | None:
     return "" if b"\0" in content[:BINARY_PROBE_BYTES] else content.decode("utf-8", errors="replace")
 
 
-def names_commit_in_script(script: object, cwd: str | None, has_moved: bool, moved_to: str | None) -> bool:
+def is_unplaced_script(script: object, has_moved: bool, moved_to: str | None) -> bool:
     # Outside the && or | chain of one leading literal cd, a
     # relative script after a directory change resolves
     # somewhere the screen cannot know, and its git calls run
     # where no check looked.
-    script_path = Path(str(script)).expanduser()
-    is_unplaced = has_moved and moved_to is None and not script_path.is_absolute()
+    is_relative = isinstance(script, str) and not Path(script).expanduser().is_absolute()
+    return has_moved and moved_to is None and is_relative
+
+
+def names_commit_in_script(script: object, cwd: str | None, has_moved: bool, moved_to: str | None) -> bool:
+    is_unplaced = is_unplaced_script(script, has_moved, moved_to)
     if script is SCRIPT_FROM_STDIN or script is UNRESOLVED_PROGRAM or is_unplaced:
         return True
 
     # Joining an absolute path keeps it as it is.
+    script_path = Path(str(script)).expanduser()
     path = (Path(moved_to or cwd or Path.cwd()) / script_path).resolve()
     text = "" if is_committed_unchanged(path) else read_script_text(path)
     if text is None or may_commit(text, cwd, has_moved):
@@ -1085,6 +1101,13 @@ def is_possible_commit(command: str, cwd: str | None) -> bool:
     if may_commit(hide_search_data_words(" ".join(words)), cwd):
         return True
     has_moved = changes_directory(command, " ".join(words))
+    placements = get_script_placements(command, words, has_moved)
+    return any(names_commit_in_script(script, cwd, has_moved, place) for script, place in placements)
+
+
+def get_script_placements(command: str, words: list[str], has_moved: bool) -> list[tuple[object, str | None]]:
+    # Each script paired with the dir it surely runs in, or
+    # None when the screen cannot know that dir.
     moved_to = get_literal_cd_target(command, words) if has_moved else None
     chain_end = get_cd_chain_end(words) if moved_to else len(words)
     placements = [(script, moved_to) for script in get_scripts(words[:chain_end])]
@@ -1093,7 +1116,16 @@ def is_possible_commit(command: str, cwd: str | None) -> bool:
     # word, so its script loses the non-shell shortcut.
     after_chain = get_scripts(words[chain_end:])
     placements += [(str(script) if isinstance(script, NonShellScript) else script, None) for script in after_chain]
-    return any(names_commit_in_script(script, cwd, has_moved, place) for script, place in placements)
+    return placements
+
+
+def runs_unplaced_script(command: str) -> bool:
+    words = get_command_words(command)
+    if words is None:
+        return False
+    has_moved = changes_directory(command, " ".join(words))
+    placements = get_script_placements(command, words, has_moved)
+    return any(is_unplaced_script(script, has_moved, place) for script, place in placements)
 
 
 def hide_search_data_words(command: str) -> str:
@@ -1196,9 +1228,9 @@ def get_evidence_problem(evidence_path: Path) -> str | None:
 
 def print_deny(problem: str, vendor: str) -> None:
     reason = (
-        f"tdd-coder commits only after its evidence file holds a confirmed {RED_HEADER} entry "
+        f"{problem}. tdd-coder commits only after its evidence file holds a confirmed {RED_HEADER} entry "
         f"followed by a confirmed {GREEN_HEADER} entry, appended as each run is read, "
-        f"never reconstructed afterwards: {problem}. {SCREEN_GUIDANCE}. {get_prose_guidance(vendor)}."
+        f"never reconstructed afterwards. {SCREEN_GUIDANCE}. {get_prose_guidance(vendor)}."
     )
     output = {
         "hookSpecificOutput": {
@@ -1296,7 +1328,14 @@ def get_commit_problem(payload: dict, command: str) -> str | None:
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
     if not is_possible_commit(command, cwd) or is_prose_only_call(command, cwd):
         return None
+    problem = get_run_problem(payload)
 
+    # A test run after `cd X;` reads as a commit, so the deny
+    # names that screen first, before the evidence it lacks.
+    return f"{CD_SCREEN_NOTE}; {problem}" if problem is not None and runs_unplaced_script(command) else problem
+
+
+def get_run_problem(payload: dict) -> str | None:
     transcript_path = get_agent_transcript_path(payload)
     records = report_files.read_transcript_records(str(transcript_path)) if transcript_path is not None else []
     labels = get_written_labels(records)
