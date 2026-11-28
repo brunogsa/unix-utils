@@ -17,6 +17,14 @@ Only flag when the diff newly introduces or weakens a boundary. Pre-existing
 patterns in unchanged code are NIT unless the diff now hits them with
 newly-tainted input.
 
+## Name the category
+Native `/security-review` lists these categories: input validation (SQL,
+command, XXE, template and NoSQL injection, path traversal), authentication and
+authorization, crypto and secrets, deserialization, eval and XSS, and data
+exposure. When the diff adds code in one, raise a finding at its `path:line`
+that names the category, such as path traversal for a file opened at a path
+joined from a request parameter.
+
 ## Signals you should flag
 - Injection:
   - SQL built by string concatenation where parameterized queries exist.
