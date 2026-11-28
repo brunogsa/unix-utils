@@ -198,4 +198,3 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
    - The Stop hook releases on this phase; a presented batch is never resumed.
    - **`presented` is written here and nowhere earlier.**
    - Written before the gates, it would let a run stop with its gates unrun and its PR already open - the state §8.1's early push otherwise makes reachable.
-</content>
