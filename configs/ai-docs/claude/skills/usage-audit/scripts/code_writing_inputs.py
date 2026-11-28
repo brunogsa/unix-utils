@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 code_writing_report = importlib.import_module("code_writing_report")
 group_runs = importlib.import_module("group_runs")
+isolated_subagent_runs = importlib.import_module("isolated_subagent_runs")
 review_runs = importlib.import_module("review_runs")
 run_modes = importlib.import_module("run_modes")
 
@@ -83,7 +84,7 @@ def _code_run(path, run, counts, money_usd):
         harness_minutes=measured.harness_minutes,
         money_usd=money_usd,
         changed_lines=None,
-        inline=run.skill not in group_runs.ISOLATED_SKILLS,
+        inline=run.skill not in isolated_subagent_runs.ISOLATED_SKILLS,
         pr_state=pr_state_of(counts.get(run_id)))
 
 

@@ -21,6 +21,7 @@ SCRIPTS = Path(__file__).parent.parent
 sys.path.insert(0, str(SCRIPTS))
 
 group_runs = importlib.import_module("group_runs")
+isolated_subagent_runs = importlib.import_module("isolated_subagent_runs")
 report = importlib.import_module("review_measures_report")
 skill_caps = importlib.import_module("skill_caps")
 parse_ts = importlib.import_module("usage_report_core").parse_ts
@@ -370,7 +371,7 @@ class TestGroupRuns(unittest.TestCase):
                 write_subagent(tmp, "agent-aic", "toolu_aic", [
                     priced("10:30:10", 180000)]),
             ]
-            runs = group_runs.isolated_runs(main, subagents)
+            runs = isolated_subagent_runs.isolated_runs(main, subagents)
             main_money = group_runs.transcript_money(main)
         self.assertEqual(
             [(run.skill, round(run.money_usd, 2), run.inline)
@@ -444,7 +445,8 @@ class TestGroupRuns(unittest.TestCase):
                     priced("10:30:10", 1000),
                     runs_bash("10:31:00", "git commit -q -m 'oops'")]),
             ]
-            owners = group_runs.isolated_action_owners(main, subagents)
+            owners = isolated_subagent_runs.isolated_action_owners(
+                main, subagents)
         self.assertEqual(
             [(run.skill, run.in_main, run.in_subagent)
              for run in owners],
