@@ -575,53 +575,78 @@ def read_weekly_item(pane):
     return weekly[-1] if weekly else None
 
 
-def wait_for_weekly_item(pane, timeout, differs_from=None):
-    """Poll for the weekly value, new if asked; return it."""
+def wait_for_weekly_item(pane, timeout):
+    """Poll for the weekly value; return it, else None."""
     deadline = time.time() + timeout
     while time.time() < deadline:
         value = read_weekly_item(pane)
-        if value is not None and value != differs_from:
+        if value is not None:
             return value
         time.sleep(PANE_POLL_SECONDS)
     return None
 
 
+def read_footer_line_1(pane_text):
+    """The HUD's line 1 above the last line 2, else None.
+
+    Line 1 is read whole, whatever its shape: before the first
+    turn it lacks Ctx and the cost, so no pattern anchors it.
+    """
+    lines = [line.strip() for line in pane_text.splitlines()]
+    for index in range(len(lines) - 1, 0, -1):
+        if HUD_LINE_2_PATTERN.match(lines[index]):
+            return lines[index - 1]
+    return None
+
+
+def wait_for_footer_line_1_change(pane, line_before, timeout):
+    """Poll for a new footer line 1; return it, else None."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        line = read_footer_line_1(read_pane(pane))
+        if line is not None and line != line_before:
+            return line
+        time.sleep(PANE_POLL_SECONDS)
+    return None
+
+
 def test_should_render_and_refresh_the_providers_weekly_usage_item():
-    """Weaker substitute: a changed value stands for a refresh.
+    """Weaker substitute: a changed line 1 stands for a refresh.
 
     The probe turns the provider on through `-c` overrides, so
-    nothing under ~/.codex is read or written. TUI strings, the
-    first as seen live on 2026-11-28:
+    nothing under ~/.codex is read or written. TUI strings, as
+    seen live on 2026-11-28:
 
     - the HUD's line 2 shows the item as `7d <N>%`, with no
       `label:` prefix;
     - the footer is inside the last 500 lines `tmux
       capture-pane` returns;
-    - one short turn moves the rounded weekly percentage.
+    - line 1's `Ctx` token count grows on every turn.
 
-    A re-render that leaves the value unchanged cannot be told
-    from no refresh, so that case fails with a message saying
-    the refresh was not observed. It never skips: the keep or
-    revert decision for the provider rests on this probe.
+    The rounded weekly percent rarely moves in one turn, so the
+    refresh proof is any change in line 1 after the turn, read
+    above a line 2 that still shows the weekly item. It never
+    skips: the keep or revert decision for the provider rests
+    on this probe.
     """
     require_codex()
     require_tmux()
     clause, marker = nonce_marker("TURN")
     with codex_session(*STATUSLINE_OVERRIDES,
                        prefix="probe-codex-statusline-") as (pane, _):
-        before = wait_for_weekly_item(pane, FOOTER_TIMEOUT_SECONDS)
-        assert before is not None, (
+        weekly = wait_for_weekly_item(pane, FOOTER_TIMEOUT_SECONDS)
+        assert weekly is not None, (
             "no `7d <N>%` item in the footer within "
             f"{FOOTER_TIMEOUT_SECONDS}s:\n{read_pane(pane)[-2000:]}")
+        line_1_before = read_footer_line_1(read_pane(pane))
         submit_tui_prompt(pane, f"Print {clause}.")
         assert wait_for_pane_text(
             pane, marker, TUI_ANSWER_TIMEOUT_SECONDS) is not None, (
             f"the turn never answered:\n{read_pane(pane)[-2000:]}")
-        after = wait_for_weekly_item(
-            pane, REFRESH_TIMEOUT_SECONDS, differs_from=before)
-        assert after is not None, (
-            "provider refresh unobservable: the weekly item stayed "
-            f"`7d {before}%` for {REFRESH_TIMEOUT_SECONDS}s "
-            "after one more turn, and no widget of "
-            "run-codex-statusline-server.py changes per render, so "
-            "an unchanged value cannot be told from no refresh")
+        line_1_after = wait_for_footer_line_1_change(
+            pane, line_1_before, REFRESH_TIMEOUT_SECONDS)
+        assert line_1_after is not None, (
+            "provider refresh not observed: footer line 1 stayed "
+            f"{line_1_before!r} for {REFRESH_TIMEOUT_SECONDS}s "
+            "after one more turn, though its Ctx token count "
+            f"grows every turn:\n{read_pane(pane)[-2000:]}")
