@@ -89,10 +89,41 @@ def wakeup(clock):
     return record
 
 
+def spawns(clock, tool_use_id, prompt, output_tokens):
+    """A main-session turn that dispatches one subagent."""
+    return priced(clock, output_tokens, [{
+        "type": "tool_use", "name": "Agent", "id": tool_use_id,
+        "input": {
+            "subagent_type": "general-purpose", "prompt": prompt}}])
+
+
+def priced(clock, output_tokens, content=None):
+    """An assistant turn billed at the haiku output rate, $5 per
+    million tokens."""
+    return {
+        "type": "assistant",
+        "timestamp": at(clock),
+        "message": {
+            "role": "assistant",
+            "model": "claude-haiku-4-5",
+            "content": content or [{"type": "text", "text": "ok"}],
+            "usage": {"output_tokens": output_tokens}},
+    }
+
+
 def write_transcript(folder, records, name="session.jsonl"):
     path = Path(folder) / name
     path.write_text(
         "".join(json.dumps(record) + "\n" for record in records))
+    return path
+
+
+def write_subagent(folder, name, tool_use_id, records):
+    """A subagent transcript with the sidecar that links it to
+    the main session's dispatch."""
+    path = write_transcript(folder, records, f"{name}.jsonl")
+    (Path(folder) / f"{name}.meta.json").write_text(
+        json.dumps({"toolUseId": tool_use_id}))
     return path
 
 
@@ -302,6 +333,31 @@ class TestGroupRuns(unittest.TestCase):
                 unfinished, "brainstorm-why")
         self.assertEqual(ended, "to-plan: ended 11:20:05 UTC")
         self.assertEqual(unmarked, "brainstorm-why: no done marker")
+
+    def test_should_be_its_own_isolated_subagent_run_with_its_money_reported_apart_when_address_verdicts_or_address_ai_comments_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            main = write_transcript(tmp, [
+                typed("10:00:00", "/address-verdicts"),
+                spawns("10:00:05", "toolu_av",
+                       "Run /address-verdicts on this branch", 5000),
+                typed("10:30:00", "/address-ai-comments"),
+                spawns("10:30:05", "toolu_aic",
+                       "Run /address-ai-comments on this PR", 5000),
+            ])
+            subagents = [
+                write_subagent(tmp, "agent-av", "toolu_av", [
+                    priced("10:00:10", 280000)]),
+                write_subagent(tmp, "agent-aic", "toolu_aic", [
+                    priced("10:30:10", 180000)]),
+            ]
+            runs = group_runs.isolated_runs(main, subagents)
+            main_money = group_runs.transcript_money(main)
+        self.assertEqual(
+            [(run.skill, round(run.money_usd, 2), run.inline)
+             for run in runs],
+            [("address-verdicts", 1.40, False),
+             ("address-ai-comments", 0.90, False)])
+        self.assertAlmostEqual(main_money, 0.05)
 
 
 if __name__ == "__main__":

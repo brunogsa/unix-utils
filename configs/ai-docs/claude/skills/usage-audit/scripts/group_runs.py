@@ -13,6 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 review_runs = importlib.import_module("review_runs")
 report = importlib.import_module("review_measures_report")
 core = importlib.import_module("usage_report_core")
+scan = importlib.import_module("usage_report_scan")
+
+# Skills that run in their own subagent, away from main.
+ISOLATED_SKILLS = ("address-verdicts", "address-ai-comments")
 
 # Skills whose run holds other skills' runs inside it.
 GROUP_SKILLS = (
@@ -180,6 +184,42 @@ def minute_split_lines(path, group):
         " harness minutes"
         f" {report.shown_value('harness_minutes', line.harness)}"
         for line in minute_split(path, group)]
+
+
+IsolatedRun = namedtuple("IsolatedRun", "skill money_usd inline")
+
+
+def transcript_money(path):
+    """The money of one transcript alone, subagents left out."""
+    return scan.scan_transcript(path, 0, float("inf"), set())["cost"]
+
+
+def spawned_skill(prompt):
+    """The isolated skill a dispatch prompt runs, or None."""
+    return next(
+        (skill for skill in ISOLATED_SKILLS if f"/{skill}" in prompt),
+        None)
+
+
+def isolated_runs(main_path, subagent_paths):
+    """The isolated skill runs of a session, each with the
+    money of its own subagent transcript.
+
+    A subagent links to its dispatch by the toolUseId in its
+    sidecar. Its money stays out of the main transcript's, which
+    transcript_money reads alone."""
+    dispatched = {
+        tool_use_id: prompt
+        for _, prompt, _, tool_use_id in scan.collect_agent_spawns(
+            [main_path])[main_path]}
+    runs = []
+    for subagent_path in subagent_paths:
+        meta = scan.read_sidecar(str(subagent_path)) or {}
+        skill = spawned_skill(dispatched.get(meta.get("toolUseId"), ""))
+        if skill:
+            runs.append(IsolatedRun(
+                skill, transcript_money(subagent_path), False))
+    return runs
 
 
 def inclusive_run(own, nested):
