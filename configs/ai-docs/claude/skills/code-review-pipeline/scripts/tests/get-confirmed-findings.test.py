@@ -99,7 +99,7 @@ def test_should_write_them_under_a_dropped_heading_after_the_last_finding_when_t
     verdict_text = (
         "## Findings\n"
         "\n"
-        "### 3. [Recommended][auto-review] Retry reuses the cached record\n"
+        "### 3. 🟡 [Recommended][auto-review] Retry reuses the cached record\n"
         "\n"
         "The retry reads the stale record.\n"
     )
@@ -113,7 +113,7 @@ def test_should_write_them_under_a_dropped_heading_after_the_last_finding_when_t
     lines = written.splitlines()
     heading_index = lines.index("## Dropped")
     assert heading_index > lines.index(
-        "### 3. [Recommended][auto-review] Retry reuses the cached record"
+        "### 3. 🟡 [Recommended][auto-review] Retry reuses the cached record"
     )
     section = lines[heading_index + 1:]
     assert any("Doubted nit" in line for line in section)
