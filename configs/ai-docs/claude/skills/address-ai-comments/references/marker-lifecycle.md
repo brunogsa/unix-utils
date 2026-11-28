@@ -23,6 +23,9 @@ Each code-file marker becomes one finding in a verdict file, and the marker leav
 - Never strip a marker before its record exists.
   - Why: a run killed between the two steps then leaves the marker in the file, and the next run still finds the work.
 
+- When an apply commit is pushed with its marker still in it because the record write failed, name that file and the finding in the run's warning.
+  - Why: the marker is then public in the pushed commit, and the warning tells the developer the next run will write the missed record and strip it.
+
 - Strip only the marker lines this run handled and touch nothing else in the file.
   - Why: the developer may have other uncommitted edits in the same file.
 
