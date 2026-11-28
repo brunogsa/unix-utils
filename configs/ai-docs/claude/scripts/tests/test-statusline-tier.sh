@@ -2104,6 +2104,14 @@ it_should_render_nothing_when_the_usage_cache_has_not_been_written_yet
 FIXTURE_CATALOG_RELATIVE="claude-fixture-binary"
 MODEL_RATES_CACHE_RELATIVE="model-rates-cache.json"
 
+# SANDBOX_SCAN_TIMEOUT_SECS - the transcript-scan and
+# rate-extraction timeouts every render_*_for helper pins.
+#
+# The script's 3s default is sized for a live render, and a
+# full-suite run on a loaded machine outlives it, turning a
+# priced row into "+ ?" with no code change.
+SANDBOX_SCAN_TIMEOUT_SECS=60
+
 # write_fixture_catalog - a synthetic catalog file, in the
 # same marker-plus-minified-JS shape extract-claude-model-
 # rates.py parses out of a real Claude Code binary.
@@ -2236,6 +2244,8 @@ render_subagent_cost_for() {
   statusline_json "$main_cost" "$transcript_path" \
     | STATUSLINE_CLAUDE_BINARY="$binary" \
       STATUSLINE_MODEL_RATES_CACHE="$sandbox/$MODEL_RATES_CACHE_RELATIVE" \
+      STATUSLINE_TRANSCRIPT_SCAN_TIMEOUT_SECS="$SANDBOX_SCAN_TIMEOUT_SECS" \
+      STATUSLINE_MODEL_RATES_TIMEOUT_SECS="$SANDBOX_SCAN_TIMEOUT_SECS" \
       bash "$SCRIPT_UNDER_TEST" subagent-cost
 }
 
@@ -2439,6 +2449,33 @@ it_should_render_nothing_when_priced_subagents_cost_under_a_cent() {
   assert_eq \
     "StatusLineSubagentCost > corner > should render nothing when every sub-agent is priced and together they cost under a cent" \
     "" "$actual"
+  rm -rf "$sandbox"
+}
+
+it_should_price_subagents_whatever_scan_timeout_the_caller_environment_carries() {
+  local sandbox transcript agent actual
+  sandbox="$(fresh_sandbox)"
+  transcript="$(write_session_fixture "$sandbox")"
+  agent="$sandbox/projects/a-project/a-session/subagents/agent-77dd.jsonl"
+
+  write_subagent_transcript "$agent" claude-sonnet-5 '{"output_tokens":31000}' 2
+
+  # A full-suite run loads the machine until a real scan
+  # outlives the script's 3s default and the row degrades
+  # to "+ ?".
+  #
+  # A zero-second timeout stands in for that load: the
+  # helper must pin its own generous timeouts, so the
+  # environment it inherits cannot decide the result.
+  actual="$(
+    STATUSLINE_TRANSCRIPT_SCAN_TIMEOUT_SECS=0 \
+      STATUSLINE_MODEL_RATES_TIMEOUT_SECS=0 \
+      render_subagent_cost_for 2.25 "$transcript"
+  )"
+
+  assert_eq \
+    "StatusLineSubagentCost > corner > should price sub-agents whatever scan timeout the caller's environment carries" \
+    "+ \$0.62" "$actual"
   rm -rf "$sandbox"
 }
 
@@ -2926,6 +2963,7 @@ it_should_not_raise_the_floor_marker_for_a_turn_that_spent_no_tokens
 it_should_price_a_dated_model_alias_at_its_base_models_rate
 it_should_mark_the_total_as_a_floor_when_a_model_has_no_known_rate
 it_should_render_nothing_when_priced_subagents_cost_under_a_cent
+it_should_price_subagents_whatever_scan_timeout_the_caller_environment_carries
 it_should_still_report_a_floor_when_unpriced_subagents_cost_under_a_cent
 it_should_bill_only_the_subagents_belonging_to_this_session
 it_should_skip_a_request_that_came_back_as_an_api_error
@@ -2955,6 +2993,8 @@ render_session_cost_for() {
   statusline_json "$main_cost" "$transcript_path" \
     | STATUSLINE_CLAUDE_BINARY="$binary" \
       STATUSLINE_MODEL_RATES_CACHE="$sandbox/$MODEL_RATES_CACHE_RELATIVE" \
+      STATUSLINE_TRANSCRIPT_SCAN_TIMEOUT_SECS="$SANDBOX_SCAN_TIMEOUT_SECS" \
+      STATUSLINE_MODEL_RATES_TIMEOUT_SECS="$SANDBOX_SCAN_TIMEOUT_SECS" \
       bash "$SCRIPT_UNDER_TEST" session-cost
 }
 
@@ -3148,6 +3188,7 @@ price_transcripts_for() {
   local sandbox="${transcript_path%/projects/*}"
   STATUSLINE_CLAUDE_BINARY="$sandbox/$FIXTURE_CATALOG_RELATIVE" \
     STATUSLINE_MODEL_RATES_CACHE="$sandbox/$MODEL_RATES_CACHE_RELATIVE" \
+    STATUSLINE_MODEL_RATES_TIMEOUT_SECS="$SANDBOX_SCAN_TIMEOUT_SECS" \
     bash -c 'source "$0"; price_transcripts "$1"' "$SCRIPT_UNDER_TEST" "$transcript_path" \
     | awk 'NF == 4 { printf "%.6f %d %.6f %d\n", $1, $2, $3, $4; next } { print "not four figures: " $0 }'
 }
