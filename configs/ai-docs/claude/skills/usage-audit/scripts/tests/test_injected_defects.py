@@ -10,6 +10,7 @@ tests.
 
 import importlib
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -402,3 +403,37 @@ def test_should_append_a_ci_failure_s_learning_record_again_on_a_second_capture_
     assert retried == {IMPLEMENT_RUN: 1}
     assert [record["check_run_ids"] for record in crashed_records] == [
         [9418273777], [9418273777]]
+
+
+def test_should_charge_no_injected_defect_for_a_pr_comment_s_finding_that_ends_invalid_a_skipped_other_than_a_deferral_or_no_outcome_even_when_its_proposed_change_passes_the_behavior_change_test(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    retry = numbered("retry", 1, 90)
+    written = commit_file(repo, "src/retry-policy.ts", retry,
+                          "retry policy", IMPLEMENT_RUN)
+    comment_urls = {
+        line: f"https://github.com/example-org/shop/pull/5#c{line}"
+        for line in (57, 64, 71, 80)}
+    replies = [
+        {"names": comment_urls[57], "at": 1, "outcome": "INVALID"},
+        {"names": comment_urls[64], "at": 1, "outcome": "SKIPPED"},
+        {"names": comment_urls[80], "at": 1, "outcome": "SKIPPED",
+         "deferral": True}]
+
+    def charges_for(line, author_kind="teammate"):
+        comment = {"url": comment_urls[line], "author_kind": author_kind}
+        finding = injected_defects.SkippedFinding(
+            path="src/retry-policy.ts", first_line=line,
+            last_line=line, behavior_changing=True)
+        return injected_defects.settle_comment_finding(
+            repo, comment, finding, replies, revision=written)
+
+    teammates = sum((charges_for(line) for line in (57, 64, 71, 80)),
+                    start=Counter())
+    bot_skipped = charges_for(64, author_kind="bot")
+    bot_without_outcome = charges_for(71, author_kind="bot")
+
+    assert teammates == {IMPLEMENT_RUN: 1}
+    assert charges_for(80) == {IMPLEMENT_RUN: 1}
+    assert bot_skipped == {IMPLEMENT_RUN: 1}
+    assert bot_without_outcome == {IMPLEMENT_RUN: 1}

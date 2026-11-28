@@ -9,6 +9,7 @@ from collections import Counter, namedtuple
 from datetime import datetime, timezone
 
 defect_blame = importlib.import_module("defect_blame")
+review_comment_catches = importlib.import_module("review_comment_catches")
 review_runs = importlib.import_module("review_runs")
 
 Catch = namedtuple(
@@ -143,3 +144,23 @@ def settle_skipped_finding(repo_root, finding, revision="HEAD",
         repo_root, revision, finding.path, finding.first_line,
         finding.last_line)
     return Counter(writers)
+
+
+def settle_comment_finding(repo_root, comment, finding, replies,
+                           revision="HEAD", merged_at=None):
+    """The charges a PR comment's finding settles.
+
+    A teammate's comment charges only when the latest traced
+    reply to it is APPLIED or a deferral. A finding that ends
+    INVALID, a SKIPPED that is no deferral, or has no outcome
+    settles nothing, even with a behavior-changing proposal.
+    A bot comment is no address-skill finding, so no outcome
+    gates it."""
+    if comment["author_kind"] != review_comment_catches.BOT_AUTHOR_KIND:
+        reply = review_comment_catches.latest_traced_reply(
+            comment, replies)
+        if reply is None or not (
+                review_comment_catches.is_counting_outcome(reply)):
+            return Counter()
+    return settle_skipped_finding(
+        repo_root, finding, revision=revision, merged_at=merged_at)
