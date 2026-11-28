@@ -350,6 +350,10 @@ OPTIONS_TAKING_A_VALUE = {
 SHELL_OPTIONS_TAKING_A_VALUE = {"-o", "+o", "-O", "+O"}
 HEREDOC = "<<"
 SCRIPT_FROM_STDIN = object()
+
+# A lone - is no option: it names stdin as the script, so the
+# words after it are that script's arguments.
+STDIN_SCRIPT_OPERAND = "-"
 NO_SCRIPT = object()
 BINARY_PROBE_BYTES = 8192
 
@@ -932,6 +936,8 @@ def get_operand(arguments: list[str], interpreter: str) -> object:
             index += 2
         elif is_inline_code_option(word, interpreter):
             return NO_SCRIPT
+        elif word == STDIN_SCRIPT_OPERAND:
+            return None
         elif word.startswith(("-", "+")):
             index += 1
         else:

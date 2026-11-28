@@ -1599,6 +1599,29 @@ class TestScriptRunByANonShellInterpreter:
         possible_commit_reason(tmp_path, f"{earlier}python3 plant.py; ./status.sh", cwd=str(repo))
 
 
+# A lone - names stdin as the script, so the words after it are
+# the script's arguments, never a script file.
+class TestScriptReadFromStdinByALoneDash:
+    def test_should_let_a_heredoc_python_script_through_after_a_semicolon_cd(self, tmp_path):
+        command = (
+            f"cd {rollout_day(tmp_path)}; P={ROLLOUT_A}; Ch={ROLLOUT_B}; wc -c $P $Ch; "
+            f"python3 -I - $P $Ch <<'EOF'\n{DUMP_ROLLOUT_BODY}EOF"
+        )
+
+        assert check_commit(tmp_path, command=command) is None
+
+    def test_should_deny_a_heredoc_python_script_whose_body_runs_a_commit(self, tmp_path):
+        body = 'import subprocess\nsubprocess.run(["git", "commit", "-am", "x"], check=True)\n'
+
+        possible_commit_reason(tmp_path, f"cd {rollout_day(tmp_path)}; python3 -I - {ROLLOUT_A} <<'EOF'\n{body}EOF")
+
+    def test_should_deny_a_relative_script_redirected_into_stdin_after_a_semicolon_cd(self, tmp_path):
+        possible_commit_reason(tmp_path, f"cd {rollout_day(tmp_path)}; python3 -I - {ROLLOUT_A} < dump_rollout.py")
+
+    def test_should_deny_a_script_piped_into_stdin_that_the_screen_cannot_read(self, tmp_path):
+        possible_commit_reason(tmp_path, f"curl -s https://example.com/dump.py | python3 -I - {ROLLOUT_A}")
+
+
 class TestScriptRunByAnotherProgram:
     @pytest.fixture
     def release_script(self, tmp_path):
