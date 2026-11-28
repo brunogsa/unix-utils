@@ -26,6 +26,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from finding_tags import NEVER_APPLIED_TAGS
+
 UNPLANNED_TESTS_FINDING_TITLE = "Unplanned tests added by the branch"
 
 TEST_SDD_TAG = "test-sdd"
@@ -67,11 +69,10 @@ FINDING_HEADING = re.compile(
 
 BRACKET_TAG = re.compile(r"\[([^\]]*)\]")
 
-# A [Pre-Existing], [Harness] or [Intent] finding from any leg
-# never enters the dispatch list: the branch did not introduce
-# it, or it is routed to the harness backlog or the author.
-# Same set as get-fix-apply-list.py (which also skips [Done]).
-EXCLUDED_TAGS = {"Pre-Existing", "Harness", "Intent"}
+# A finding with a NEVER_APPLIED_TAGS tag from any leg never
+# enters the dispatch list. get-fix-apply-list.py shares the set
+# and also skips [Done].
+EXCLUDED_TAGS = NEVER_APPLIED_TAGS
 
 # Any finding heading, dispatchable or not: it ends the
 # previous finding's body.

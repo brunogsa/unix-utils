@@ -34,6 +34,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from finding_tags import NEVER_APPLIED_TAGS
+
 SCRIPTS_DIR = Path(__file__).parent
 PIPELINE_SCRIPTS = SCRIPTS_DIR.parent / "skills/code-review-pipeline/scripts"
 
@@ -50,7 +52,7 @@ DROPPED_BULLET = re.compile(r"^- (?P<title>.+?) - \S+:\d+ - dropped by the ")
 HEADING_TITLE = re.compile(r"^\S+\s+(?:\[[^\]]*\])+\s*(?P<title>.+?)\s*$")
 
 JUDGED_FINDING_TAGS = {"metrics", "refactor", "auto-review", "scout"}
-EXCLUDED_TAGS = {"Done", "Pre-Existing", "Intent", "Harness"}
+EXCLUDED_TAGS = NEVER_APPLIED_TAGS | {"Done"}
 
 # Verdicts written before QUESTION left the severities still sit
 # in users' CWDs. Their `[QUESTION]` heading stays excluded
