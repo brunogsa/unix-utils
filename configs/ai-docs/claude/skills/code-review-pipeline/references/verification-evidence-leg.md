@@ -30,6 +30,15 @@ Write the evidence section to `<RUN_DIR>/evidence-section_<ts>.md`. This agent c
 
 - Check out `$BASE_SHA` into a separate worktree under the scratchpad, never into the working tree, and run each red checker there.
 
+- Write every checker's output file to `<RUN_DIR>`, never inside the worktree.
+
+- When the leg's runs are done, delete the worktree directory the leg itself created (`rm -rf <that path>`, always under the scratchpad), then run `git worktree prune`.
+  - Never use `git worktree remove --force` or a `git clean` that is not a dry run.
+
+  - Why: checkers leave caches in the tree, so a plain `git worktree remove` refuses it, and the git guard blocks the forcing forms.
+
+- Delete only a worktree this run created.
+
 - Match failures by signature: the file plus the test name, or the lint rule plus the file. Never match by message text or line number.
 
 - A failure that only the red CI badge shows, with the leg's own run green, takes its signature from that CI run's log.
