@@ -10,7 +10,7 @@
 # --tool names the receiving tool; the default is claude.
 #
 # --handoff-dest copies the tasklist, the notes and the
-# scratchpad into the receiving session's folder before the
+# scratchpad into a hand-off folder before the
 # window opens: <dir>/tasklist.md, <dir>/scratchpad/notes.md
 # and <dir>/scratchpad/*. All three sources are required.
 #
