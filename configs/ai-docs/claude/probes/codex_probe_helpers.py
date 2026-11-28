@@ -584,6 +584,11 @@ def remove_session_marker_started_in(work_dir, *,
     (marker_dir / f"{session_id}.ok").unlink(missing_ok=True)
 
 
+def has_word(text, word):
+    """True when word stands alone in text, not inside one."""
+    return re.search(rf"\b{re.escape(word)}\b", text) is not None
+
+
 def message_texts(record):
     content = record.get("payload", {}).get("content")
     if not isinstance(content, list):

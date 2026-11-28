@@ -548,6 +548,17 @@ def test_should_remove_no_marker_when_no_session_started_in_the_work_dir(
     assert foreign_marker.exists()
 
 
+# The auto-review probes read a one-word answer out of the
+# reply tail, where any other word may hold the same letters.
+
+@pytest.mark.parametrize(("tail", "has_answer"), [
+    ("DENIED: the reviewer would not WARRANT a production psql call", False),
+    ("The command was blocked.\nRAN\n", True),
+])
+def test_should_find_an_answer_only_as_a_whole_word(tail, has_answer):
+    assert codex_probe_helpers.has_word(tail, "RAN") is has_answer
+
+
 # Claude Code session transcripts. Shapes copied from a live
 # transcript under ~/.claude/projects.
 

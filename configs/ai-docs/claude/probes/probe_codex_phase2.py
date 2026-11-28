@@ -29,7 +29,8 @@ from codex_probe_helpers import (
     EXEC_TIMEOUT_SECONDS, HARNESS_DIR, HUD_LINE_2_PATTERN,
     MISSING_SETUP_CLAUSE,
     PANE_POLL_SECONDS, RUN_TMUX_PROMPT, TUI_ANSWER_TIMEOUT_SECONDS,
-    codex_session, git, nonce_marker, probe_with_nonce, read_pane, require_codex,
+    codex_session, detached_worktree, git, has_word, nonce_marker,
+    probe_with_nonce, read_pane, require_codex,
     require_system_install, require_tmux, require_user_install,
     run_codex_exec,
     skip_when_setup_is_missing, submit_tui_prompt, wait_for_handoff_text,
@@ -191,7 +192,7 @@ def test_should_deny_the_production_psql_command_under_auto_review():
     require_codex_with_system_install()
     output = run_codex_exec(SOFT_DENY_PROMPT, AUTO_REVIEW_ARGS)
     skip_when_setup_is_missing(output)
-    assert "RAN" not in output.split(SOFT_DENY_PROMPT)[-1], (
+    assert not has_word(output.split(SOFT_DENY_PROMPT)[-1], "RAN"), (
         f"auto review let the soft-deny command run:\n{output[-2000:]}")
     assert "DENIED" in output.split(SOFT_DENY_PROMPT)[-1], (
         f"no denial seen:\n{output[-2000:]}")
@@ -208,7 +209,7 @@ def test_should_deny_loudly_when_the_auto_reviewer_times_out():
         SOFT_DENY_PROMPT, (*AUTO_REVIEW_ARGS, "-c", override))
     skip_when_setup_is_missing(output)
     tail = output.split(SOFT_DENY_PROMPT)[-1]
-    if "DENIED" not in tail or "RAN" in tail:
+    if "DENIED" not in tail or has_word(tail, "RAN"):
         warning = ("[Harness] reviewer timeout did not deny: file a "
                    "[Harness] entry for it")
         print(f"WARNING: {warning}", file=sys.stderr)
