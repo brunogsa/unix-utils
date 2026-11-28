@@ -49,7 +49,12 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
   - Why: the shallow clone is single-branch, so a PR against a non-default branch has no base ref, and depth 50 can hide the merge base of an older branch.
 
 - Rate the PR's risk with the `review-risk` skill before starting `/quality-gate` or the guide, over the diff of the head against `origin/<baseRefName>`.
-  - Store it with `write` in `<work dir>/repo/risk-tier_pr-<pr number>.md`, with the full head SHA from `pr.json`, and name a failed rating and its error in the run report.
+  - Store it with `write` in `<work dir>/repo/risk-tier_pr-<pr number>.md`, with the full head SHA from `pr.json`, and name a failed rating and its error in the local run report.
+
+- Write the local run report to `<work dir>/pr-review-report_pr-<pr number>.md`, in the work dir, never inside its `repo/` clone.
+  - Why: the name avoids the `verdict_` prefix, because `/address-verdicts` globs `verdict_quality-gate_*.md` in CWD and would apply personal-tooling fixes inside the teammate's repo.
+
+  - Give each item one bullet: its severity mark, the target as `path:line`, what is wrong, and the fix.
 
   - Why: both consumers read the one stored rating, so neither rates again.
 

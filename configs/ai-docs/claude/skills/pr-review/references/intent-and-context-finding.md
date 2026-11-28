@@ -31,7 +31,7 @@ Stop before any leg, the guide or any GitHub write when one of these happens. Po
 - The first pass exits 4: only stack-parent tickets failed, and `<work dir>/intent/failed-sources.json` lists each with its error.
   - Judge the need from the sources that loaded, as below.
 
-  - When one states it, go on with no context finding, and name each failed stack parent and its error in the run report.
+  - When one states it, go on with no context finding, and name each failed stack parent and its error in the local run report (path and format in `pr-review/SKILL.md`).
 
   - When none states it and a loaded ticket names a project, epic or parent, run the second pass first, and go on as above if a follow-up states the need.
 
@@ -52,7 +52,7 @@ When the first pass succeeded, or exited 4, read every file in `<work dir>/inten
 - When no file states it, run the second pass: `fetch-issue-context.py --intent-dir "<work dir>/intent" --follow-ups-only`. It saves each project or epic file, and you judge those files the same way.
   - When the PR text or a ticket already states the need, run no second pass.
 
-- Record the verdict and one quoted sentence of the file that states it (or "none"), for the run report.
+- Record the verdict and one quoted sentence of the file that states it (or "none"), for the local run report.
 
 - A ticket that links the PR but states no need does not count: the finding is still posted.
 
