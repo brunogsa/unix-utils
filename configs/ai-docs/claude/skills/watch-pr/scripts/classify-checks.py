@@ -144,7 +144,7 @@ def get_check_outcomes(latest_runs, statuses):
     return outcomes
 
 
-def build_result(state, label, reason=None, fix=True, rerun=None):
+def build_result(*, state, label, reason=None, fix=True, rerun=None):
     """rerun lists the checks the caller must re-run;
     unexplained_red is the flag the caller's unexplained-red
     count reads, true only for a red PR."""
@@ -158,15 +158,18 @@ def build_result(state, label, reason=None, fix=True, rerun=None):
     }
 
 
+def build_red_result(reason):
+    """A red PR that gets no CI fix; its label is its reason."""
+    return build_result(state=RED, label=reason, reason=reason, fix=False)
+
+
 def classify_head_without_checks(head, poll_at, earlier_heads_had_checks):
     head_age = parse_time(poll_at) - parse_time(head["pushed_at"])
     if head_age < NO_CHECKS_MIN_AGE:
-        return build_result(PENDING, PENDING)
+        return build_result(state=PENDING, label=PENDING)
     if earlier_heads_had_checks:
-        return build_result(
-            RED, REASON_NO_CHECKS_ON_HEAD, REASON_NO_CHECKS_ON_HEAD, fix=False
-        )
-    return build_result(GREEN, "no checks")
+        return build_red_result(REASON_NO_CHECKS_ON_HEAD)
+    return build_result(state=GREEN, label="no checks")
 
 
 def normalize_history(history):
@@ -201,38 +204,34 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
         return classify_head_without_checks(head, poll_at, earlier_heads_had_checks)
     keys_to_rerun = get_keys_to_rerun(latest_runs, history)
     if keys_to_rerun:
-        return build_result(PENDING, PENDING, fix=False, rerun=keys_to_rerun)
+        return build_result(
+            state=PENDING, label=PENDING, fix=False, rerun=keys_to_rerun
+        )
     if PENDING in outcomes:
-        return build_result(PENDING, PENDING)
+        return build_result(state=PENDING, label=PENDING)
     if NEEDS_HUMAN_ACTION_CONCLUSIONS.intersection(outcomes):
-        return build_result(
-            RED, REASON_NEEDS_HUMAN_ACTION, REASON_NEEDS_HUMAN_ACTION, fix=False
-        )
+        return build_red_result(REASON_NEEDS_HUMAN_ACTION)
     if get_timed_out_keys(latest_runs):
-        return build_result(
-            RED, REASON_CHECK_TIMED_OUT, REASON_CHECK_TIMED_OUT, fix=False
-        )
+        return build_red_result(REASON_CHECK_TIMED_OUT)
     if get_cancelled_keys(latest_runs):
-        return build_result(RED, REASON_CANCELLED, REASON_CANCELLED, fix=False)
+        return build_red_result(REASON_CANCELLED)
     if get_unknown_cause_failed_keys(latest_runs, known_cause_keys):
-        return build_result(
-            RED, REASON_UNATTRIBUTED_FAILURE, REASON_UNATTRIBUTED_FAILURE, fix=False
-        )
+        return build_red_result(REASON_UNATTRIBUTED_FAILURE)
 
     # A failure with an established cause goes to fix routing.
     if FAILED_OUTCOMES.intersection(outcomes):
-        return build_result(RED, FAILURE, fix=True)
+        return build_result(state=RED, label=FAILURE, fix=True)
     if all(outcome == SKIPPED for outcome in outcomes):
-        return build_result(ALL_SKIPPED, LABEL_ALL_CHECKS_SKIPPED, fix=False)
+        return build_result(
+            state=ALL_SKIPPED, label=LABEL_ALL_CHECKS_SKIPPED, fix=False
+        )
     if all(outcome in PASSING_CONCLUSIONS for outcome in outcomes):
         if get_passed_rerun_keys(latest_runs, history):
-            return build_result(GREEN, LABEL_FLAKY)
-        return build_result(GREEN, GREEN)
+            return build_result(state=GREEN, label=LABEL_FLAKY)
+        return build_result(state=GREEN, label=GREEN)
 
     # Unknown conclusion: fail closed, as needs human action.
-    return build_result(
-        RED, REASON_NEEDS_HUMAN_ACTION, REASON_NEEDS_HUMAN_ACTION, fix=False
-    )
+    return build_red_result(REASON_NEEDS_HUMAN_ACTION)
 
 
 def is_poll_due(*, push_times, requested_at, previous_poll_ended_at=None):
