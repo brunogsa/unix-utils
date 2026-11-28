@@ -144,3 +144,24 @@ def test_should_charge_in_order_the_run_that_wrote_the_enclosing_function_then_t
         IMPLEMENT_RUN: 1, ADDRESS_RUN_C: 1}
     assert defect_blame.charge_fix(new_file, guard_file) == {
         defect_blame.UNATTRIBUTED: 1}
+
+
+def test_should_count_the_defect_in_the_no_skill_run_bucket_never_against_a_skill_if_the_blamed_commit_was_made_outside_any_skill_run_by_hand_or_by_claude(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    by_hand = numbered("hand", 1, 20)
+    commit_file(repo, "src/cli-args.ts", by_hand, "parse args by hand")
+    by_claude = by_hand + numbered("claude", 21, 30)
+    commit_file(repo, "src/cli-args.ts", by_claude, "add flags")
+    git(repo, "commit", "-q", "--amend", "-m",
+        "add flags\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
+    first_fix = by_claude.copy()
+    first_fix[17] = "hand line 18 fixed;"
+    first = commit_file(repo, "src/cli-args.ts", first_fix, "fix flag")
+    second_fix = first_fix.copy()
+    second_fix[24] = "claude line 25 fixed;"
+    second = commit_file(repo, "src/cli-args.ts", second_fix, "fix value")
+
+    charges = defect_blame.charge_fixes(repo, [first, second])
+
+    assert charges == {defect_blame.NO_SKILL_RUN: 2}

@@ -135,3 +135,11 @@ def charge_fix(repo_root, fix):
     for hunk in read_hunks(repo_root, fix):
         charged |= charge_hunk(repo_root, f"{fix}^", hunk)
     return Counter(charged)
+
+
+def charge_fixes(repo_root, fixes):
+    """The charges of every fix, summed."""
+    total = Counter()
+    for fix in fixes:
+        total += charge_fix(repo_root, fix)
+    return total
