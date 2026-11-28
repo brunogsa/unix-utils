@@ -47,7 +47,7 @@ from pathlib import Path
 import pytest
 from codex_probe_helpers import (
     HARNESS_DIR, PANE_POLL_SECONDS, codex_session, detached_worktree,
-    find_codex_rollout, git, injected_skill_names,
+    find_codex_rollout, get_pane_failure_text, git, injected_skill_names,
     nonce_marker,
     read_pane, remove_worktrees_from, unix_utils_root,
     claude_listed_skill_names, claude_reply_blocks, claude_session,
@@ -76,20 +76,6 @@ TOOL_CALL_MARKERS = ("• Ran", "• Running", "• Exited", "• Explored",
                      "• Added", "• Edited", "• Called")
 APPROVAL_PROMPT_MARKERS = ("Would you like to run", "Yes, proceed",
                            "Allow Codex to")
-
-
-def get_pane_failure_text(scrollback):
-    """Non-blank scrollback lines, or a note that it is blank.
-
-    A pane of only whitespace would otherwise leave a failure
-    message with an empty body.
-    """
-    shown_lines = [line for line in scrollback.splitlines() if line.strip()]
-    if not shown_lines:
-        line_count = len(scrollback.splitlines())
-        return (f"(the pane was blank: {line_count} lines of scrollback, "
-                "all whitespace)")
-    return "\n".join(shown_lines)
 
 
 def drive(pane, prompt, marker, timeout=TURN_TIMEOUT_SECONDS):

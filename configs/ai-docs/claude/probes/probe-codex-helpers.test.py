@@ -241,6 +241,19 @@ def test_should_fail_a_claude_session_whose_composer_never_shows(
             pass
 
 
+def test_should_say_the_pane_was_blank_when_claudes_composer_never_shows_on_an_all_whitespace_pane(
+    monkeypatch, tmp_path
+):
+    fake_claude_tmux(monkeypatch, ["   \n\n" + " " * 120 + "\n\t\n"], [])
+    monkeypatch.setattr(
+        codex_probe_helpers, "CLAUDE_COMPOSER_TIMEOUT_SECONDS", 0
+    )
+
+    with pytest.raises(AssertionError, match="pane was blank"):
+        with codex_probe_helpers.claude_session(work_dir=tmp_path):
+            pass
+
+
 @pytest.mark.parametrize(
     ("footer", "tokens"),
     [

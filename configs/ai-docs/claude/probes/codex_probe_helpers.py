@@ -256,6 +256,20 @@ def fail_if_pane_gone(pane):
         raise PaneGoneError(f"pane gone: {pane} no longer exists")
 
 
+def get_pane_failure_text(scrollback):
+    """Non-blank scrollback lines, or a note that it is blank.
+
+    A pane of only whitespace would otherwise leave a failure
+    message with an empty body.
+    """
+    shown_lines = [line for line in scrollback.splitlines() if line.strip()]
+    if not shown_lines:
+        line_count = len(scrollback.splitlines())
+        return (f"(the pane was blank: {line_count} lines of scrollback, "
+                "all whitespace)")
+    return "\n".join(shown_lines)
+
+
 def wait_until_pane_shows(pane, is_shown, timeout):
     """Poll until is_shown(text); return the text, else None.
 
@@ -340,7 +354,8 @@ def wait_for_claude_composer(pane):
     if content is None:
         raise AssertionError(
             f"Claude's composer never showed in pane {pane} within "
-            f"{CLAUDE_COMPOSER_TIMEOUT_SECONDS}s:\n{read_pane(pane)}")
+            f"{CLAUDE_COMPOSER_TIMEOUT_SECONDS}s:\n"
+            f"{get_pane_failure_text(read_pane(pane))}")
 
 
 @contextmanager
