@@ -1666,7 +1666,7 @@ class GhRunnerTest(unittest.TestCase):
         def run(command, **kwargs):
             attempts.append(command)
             if len(attempts) == 1:
-                raise subprocess.TimeoutExpired(command, kwargs.get("timeout"))
+                raise subprocess.TimeoutExpired(command, kwargs["timeout"])
             return subprocess.CompletedProcess(
                 command, 0, 'HTTP/2.0 200 OK\r\n\r\n{"login": "dev"}', "")
 
@@ -1677,7 +1677,7 @@ class GhRunnerTest(unittest.TestCase):
 
     def test_should_raise_SourceUnreadable_naming_the_path_when_the_run_fake_raises_TimeoutExpired_twice(self):
         def run(command, **kwargs):
-            raise subprocess.TimeoutExpired(command, kwargs.get("timeout"))
+            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
 
         with self.assertRaisesRegex(
                 capture.SourceUnreadable, "repos/example/repo/pulls/7"):
