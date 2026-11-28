@@ -158,3 +158,26 @@ def test_should_record_the_severity_with_source_developer_when_the_developer_giv
         ("marker-last-page", "Important", "developer"),
         ("marker-typo-severity", "Recommended", "assumed")]
 
+
+def test_should_list_one_ai_source_learning_aimed_at_the_primary_reviewer_with_the_agreement_count_when_a_finding_was_found_by_1_of_3_runs(
+        tmp_path):
+    store_record(
+        tmp_path,
+        finding_id="quality-gate#23 [auto-review] `src/orders/retry.py:48` (found by 1 of 3 runs)",
+        outcome="APPLIED", raised_by="auto-review",
+        severity="Important", severity_source="reviewer",
+        decided_by="ai_judge")
+    store_record(
+        tmp_path,
+        finding_id="quality-gate#24 [auto-review] `src/orders/total.py:12` (found by 3 of 3 runs)",
+        outcome="APPLIED", raised_by="auto-review",
+        severity="Important", severity_source="reviewer",
+        decided_by="ai_judge")
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["source"], each["agreement"], each["aimed_at"])
+            for each in learnings] == [
+        ("AI", "found by 1 of 3 runs", ["primary reviewer"]),
+        ("AI", "found by 3 of 3 runs", None)]
+

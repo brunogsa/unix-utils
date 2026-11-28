@@ -6,6 +6,7 @@ keeps each record the queue rule turns into a learning. This
 module owns the rule; the store owns the file format.
 """
 
+import re
 from pathlib import Path
 
 import learning_store
@@ -15,6 +16,11 @@ SOURCE_HUMAN = "human"
 OUTCOME_APPLIED = "APPLIED"
 OUTCOME_INVALID = "INVALID"
 DEVELOPER = "developer"
+TARGET_PRIMARY_REVIEWER = "primary reviewer"
+
+# quality-gate writes this count into the finding id when a
+# finding came from a leg that ran several times.
+AGREEMENT_PATTERN = re.compile(r"found by (\d+) of (\d+) runs")
 
 # An AI-reviewer finding with no developer note teaches only
 # at these severities; a Nit needs a note to teach.
@@ -65,8 +71,35 @@ def learning_source(record):
     return SOURCE_AI if is_queued_ai_finding(record) else None
 
 
+def agreement_of(record):
+    """The 'found by <m> of <N> runs' count a multi-run review
+    wrote into the finding id, or None for a one-run finding."""
+    match = AGREEMENT_PATTERN.search(record.get("finding_id") or "")
+    return match.group(0) if match else None
+
+
+def is_low_agreement(agreement):
+    """True when only one of several runs found it."""
+    if agreement is None:
+        return False
+    found, runs = AGREEMENT_PATTERN.search(agreement).groups()
+    return found == "1" and runs != "1"
+
+
+def aimed_at(source, agreement):
+    """Who the learning teaches: the primary reviewer when one
+    of several runs alone found an AI-source finding, else
+    None."""
+    if source == SOURCE_AI and is_low_agreement(agreement):
+        return [TARGET_PRIMARY_REVIEWER]
+    return None
+
+
 def to_learning(record, source):
+    agreement = agreement_of(record)
     return {
+        "agreement": agreement,
+        "aimed_at": aimed_at(source, agreement),
         "finding_id": record.get("finding_id"),
         "source": source,
         "severity": record.get("severity"),
