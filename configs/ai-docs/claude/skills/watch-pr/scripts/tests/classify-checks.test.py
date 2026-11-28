@@ -284,3 +284,18 @@ def test_should_re_run_a_watched_pr_check_that_ends_timed_out_once_spending_no_r
     assert result["rerun"] == [build_check_key("unit tests")]
     assert result["fix"] is False
 
+
+def test_should_report_the_pr_red_with_reason_check_timed_out_and_no_fix_when_the_re_run_of_a_timed_out_check_times_out_again():
+    result = classify(
+        [
+            build_check_run("unit tests", conclusion="timed_out", run_id=10301),
+            build_check_run("unit tests", conclusion="timed_out", run_id=10302),
+        ],
+        rerun_keys=[build_check_key("unit tests")],
+    )
+
+    assert result["state"] == "red"
+    assert result["reason"] == "check timed out"
+    assert result["fix"] is False
+    assert result["rerun"] == []
+
