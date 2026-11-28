@@ -8,8 +8,12 @@ transcripts, and writes nothing.
 """
 
 import math
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 import learning_dedupe
 import learning_sources
@@ -152,7 +156,7 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     undecided = [each for each in merged["queued"]
                  if not each.get("learning_outcome")]
     queued, outside = split_by_window(undecided, weeks=weeks, now=now)
-    window = {"queued": queued, "outside_window": outside,
+    window: dict[str, Any] = {"queued": queued, "outside_window": outside,
               "not_queued": merged["not_queued"],
               "unreadable": unreadable}
     failures = [failure_text(unreadable)] if unreadable else []

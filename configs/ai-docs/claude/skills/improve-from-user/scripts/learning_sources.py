@@ -9,8 +9,11 @@ owns the file format.
 
 import json
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 import learning_store
 
@@ -219,10 +222,12 @@ def missing_field(record):
     if not isinstance(record, dict):
         return "a JSON object"
     captured_at = record.get("captured_at")
-    try:
-        captured = datetime.fromisoformat(captured_at)
-    except (TypeError, ValueError):
-        captured = None
+    captured = None
+    if isinstance(captured_at, str):
+        try:
+            captured = datetime.fromisoformat(captured_at)
+        except ValueError:
+            pass
     if captured is None or captured.tzinfo is None:
         return "captured_at with a UTC offset"
     if not any(key in record for key in FINDING_IDENTITY_KEYS):
