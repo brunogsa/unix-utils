@@ -117,3 +117,20 @@ def test_should_list_a_human_source_learning_whatever_the_severity_when_a_teamma
     assert [(each["finding_id"], each["source"], each["severity"],
              each["raised_by"]) for each in learnings] == [
         ("comment-rename-total", "human", "Nit", "maria-souza")]
+
+
+def test_should_list_a_human_source_learning_carrying_the_feedback_verbatim_when_address_ai_comments_applies_a_marker_in_a_spec(
+        tmp_path):
+    feedback = "drop the retry section"
+    store_record(
+        tmp_path, finding_id="marker-drop-retry-section",
+        outcome="APPLIED", raised_by="developer",
+        written_by="address-ai-comments", decided_by="developer",
+        severity="Recommended", severity_source="assumed",
+        developer_note=feedback)
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["source"], each["outcome"],
+             each["note"]) for each in learnings] == [
+        ("marker-drop-retry-section", "human", "APPLIED", feedback)]
