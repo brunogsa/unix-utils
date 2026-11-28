@@ -254,6 +254,14 @@ def test_should_say_the_pane_was_blank_when_claudes_composer_never_shows_on_an_a
             pass
 
 
+def test_should_show_only_the_non_blank_pane_lines_when_a_pane_wait_fails_on_a_pane_with_text():
+    scrollback = "• (_')> Hello.\n   \n  DONE_1eb9934b\n\n\t\n"
+
+    failure_text = codex_probe_helpers.get_pane_failure_text(scrollback)
+
+    assert failure_text == "• (_')> Hello.\n  DONE_1eb9934b"
+
+
 @pytest.mark.parametrize(
     ("footer", "tokens"),
     [
