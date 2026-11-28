@@ -28,6 +28,7 @@ import json
 import os
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from quality_metrics import declaration as declaring
@@ -36,6 +37,7 @@ from quality_metrics.churn import with_churn
 from quality_metrics.collection import CoverageRun
 from quality_metrics.debt import debt_score, measured_nloc
 from quality_metrics.debt_delta import branch_debt_delta
+from quality_metrics.dependency_trees import clean_checkout_of
 from quality_metrics.failures import holds_commit
 from quality_metrics.functions import is_over_limit
 from quality_metrics.leaked_processes import reclaim_leaked_processes
@@ -77,46 +79,71 @@ def main(arguments):
     options = _parse_arguments(arguments)
     try:
         _anchor_at_repo_root(options)
-        judged_against = _judged_against_ref(options)
-        declaration = _load_committed_declaration(options, judged_against)
-        mode = declaring.PER_UNIT_MODE if options.per_unit else declaring.BATCH_END_MODE
-        touched_by_file = _targets_from(options)
         head_ref = range_ends(options.diff)[1] if options.diff else None
-        require_clean_working_tree(declaration, mode, touched_by_file, head_ref)
-        changed_files = _changed_files_by_language(declaration, touched_by_file)
-        coverage_run = _coverage_run_for(options, judged_against, head_ref, changed_files)
-        layer_map = (
-            dependencies.load_layer_map(options.layers) if options.layers else None
-        )
-        dependency_run = dependencies.DependencyRun(
-            Path.cwd(), dependencies.RefRange(judged_against, head_ref),
-            declaration.excluded_paths, layer_map,
-        )
-        static_run = _static_run_for(options, judged_against, head_ref, changed_files)
-        setup = MeasureSetup(declaration, mode, coverage_run, dependency_run, static_run)
-        try:
-            measurements, unclaimed = measure_files(setup, touched_by_file, head_ref)
-            mutated = (
-                run_mutation(setup, touched_by_file, changed_files)
-                if options.mutation else None
-            )
-        finally:
-            if static_run:
-                static_run.close()
-        measurements = with_churn(measurements)
-        if mutated:
-            measurements += mutated.pop("surviving_mutants")
-        found = {
-            **(mutated or {}),
-            "not_applicable": dependency_run.not_applicable_files,
-            "gate_input_violations": _gate_input_violations(options, judged_against, head_ref),
-            "resolved": resolved_since(declaration, mode, options.diff, coverage_run.policy),
-            "unclaimed_files": unclaimed,
-        }
-        delta = branch_debt_delta(judged_against, head_ref or "HEAD", declaration)
+        with _inside_clean_checkout_of(head_ref) as user_checkout:
+            return _measure(options, head_ref, user_checkout)
     except (declaring.DeclarationError, ToolError, GitError) as error:
         print(f"measure-quality-metrics: {error}", file=sys.stderr)
         return EXIT_UNMEASURED
+
+
+@contextmanager
+def _inside_clean_checkout_of(head_ref):
+    """Run the block from a checkout of the head ref with no
+    uncommitted file, so every metric reads the head ref's
+    files plus the installed tools; yields the checkout the run
+    started in.
+
+    The run steps back out before the worktree is removed.
+    """
+    user_checkout = Path.cwd()
+    with clean_checkout_of(user_checkout, head_ref) as checkout:
+        os.chdir(checkout)
+        try:
+            yield user_checkout
+        finally:
+            os.chdir(user_checkout)
+
+
+def _measure(options, head_ref, user_checkout):
+    """Measure from the current directory and print the report;
+    returns the exit code."""
+    judged_against = _judged_against_ref(options)
+    declaration = _load_committed_declaration(options, judged_against)
+    mode = declaring.PER_UNIT_MODE if options.per_unit else declaring.BATCH_END_MODE
+    touched_by_file = _targets_from(options)
+    require_clean_working_tree(declaration, mode, touched_by_file, head_ref)
+    changed_files = _changed_files_by_language(declaration, touched_by_file)
+    coverage_run = _coverage_run_for(options, judged_against, head_ref, changed_files, user_checkout)
+    layer_map = (
+        dependencies.load_layer_map(options.layers) if options.layers else None
+    )
+    dependency_run = dependencies.DependencyRun(
+        Path.cwd(), dependencies.RefRange(judged_against, head_ref),
+        declaration.excluded_paths, layer_map,
+    )
+    static_run = _static_run_for(options, judged_against, head_ref, changed_files)
+    setup = MeasureSetup(declaration, mode, coverage_run, dependency_run, static_run)
+    try:
+        measurements, unclaimed = measure_files(setup, touched_by_file, head_ref)
+        mutated = (
+            run_mutation(setup, touched_by_file, changed_files)
+            if options.mutation else None
+        )
+    finally:
+        if static_run:
+            static_run.close()
+    measurements = with_churn(measurements)
+    if mutated:
+        measurements += mutated.pop("surviving_mutants")
+    found = {
+        **(mutated or {}),
+        "not_applicable": dependency_run.not_applicable_files,
+        "gate_input_violations": _gate_input_violations(options, judged_against, head_ref),
+        "resolved": resolved_since(declaration, mode, options.diff, coverage_run.policy),
+        "unclaimed_files": unclaimed,
+    }
+    delta = branch_debt_delta(judged_against, head_ref or "HEAD", declaration)
     return _print_report(measurements, found, coverage_run, delta)
 
 
@@ -250,16 +277,20 @@ def _changed_files_by_language(declaration, touched_by_file):
     return languages_by_file
 
 
-def _coverage_run_for(options, judged_against, head_ref, changed_files):
+def _coverage_run_for(options, judged_against, head_ref, changed_files, user_checkout):
     """The coverage run; with a session id it reads the
-    repo's tool map."""
+    repo's tool map.
+
+    The map is keyed by the user's checkout, not a temp
+    worktree, so the session's deferred asks still hold.
+    """
     if options.session_id is None:
         return CoverageRun(
             Path.cwd(), head_ref=head_ref, changed_files=changed_files,
             reclaim_leaked_processes=reclaim_leaked_processes,
         )
     tool_map = lazy_tool_map_for(
-        Path.cwd(), load_detector_rules(DETECTOR_RULES_PATH),
+        user_checkout, load_detector_rules(DETECTOR_RULES_PATH),
         options.session_id, options.map_dir, judged_against,
     )
     return CoverageRun(

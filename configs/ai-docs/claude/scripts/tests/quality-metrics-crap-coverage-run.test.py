@@ -208,7 +208,7 @@ class TestDiffCoverageOnHeadRefExport:
 
 
 class TestWorkingTreeDifferingFromHeadRef:
-    def test_should_exit_not_measured_naming_the_head_ref_when_a_touched_file_was_edited_after_the_head_commit(
+    def test_should_read_the_head_commit_coverage_when_a_touched_file_was_edited_after_the_head_commit(
         self, tmp_path
     ):
         repo = make_fixture_repo(tmp_path, {
@@ -226,13 +226,16 @@ class TestWorkingTreeDifferingFromHeadRef:
             repo, declaration_path, "--diff", f"{base}...HEAD"
         )
 
-        assert result.returncode == 2
-        assert result.stdout == ""
-        assert "HEAD" in result.stderr
+        (coverage_record,) = records_for(result, "coverage")
+        assert coverage_record["value"] == 100
+        assert "pessimistic" not in coverage_record
 
-    def test_should_refuse_an_edited_later_file_before_the_coverage_run_starts_for_an_earlier_clean_file(
+    def test_should_refuse_an_edited_later_file_before_the_coverage_run_starts_when_no_clean_checkout_can_be_made(
         self, tmp_path, monkeypatch, capsys
     ):
+        from quality_metrics import dependency_trees
+
+        monkeypatch.setattr(dependency_trees, "add_detached_worktree", lambda *_: False, raising=False)
         # invoice_totals.py sorts first and is clean, so a
         # per-file check would start the test run for it before
         # reaching the edited shipping.py.

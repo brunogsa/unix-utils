@@ -9,15 +9,19 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
+    COVERAGE_DECLARATION_TEXT,
     GIT_ENV,
     SCRIPTS_DIR,
     commit_all,
     coverage_run_for,
     head_of,
     install_global_collector,
+    load_measure_script,
     make_repo,
 )
 
@@ -120,6 +124,168 @@ class TestHeadRefExportKept:
         coverage_run.result_for("python")
 
         assert [Path(call) for call in global_calls] != [repo]
+
+
+# The checkout installs its node tools into a gitignored
+# folder, the way `npm install` fills node_modules.
+NODE_TOOLS_REPO_FILES = {
+    **INVOICE_REPO_FILES,
+    ".gitignore": "tools/node_modules/\n",
+    "tools/package.json": '{"private": true, "devDependencies": {"pyright": "1.1.390"}}\n',
+}
+INSTALLED_NODE_TOOL = Path("tools/node_modules/pyright/index.js")
+ROUNDED_TOTAL_SOURCE = "def total(lines):\n    return round(sum(lines), 2)\n"
+
+
+def dirty_checkout_of_a_range(tmp_path, monkeypatch, node_tools_installed=True):
+    """A repo whose last commit rounds the invoice total, with
+    an untracked draft test left in the checkout; returns the
+    repo and the range's base commit."""
+    from quality_metrics import dependency_trees
+
+    repo = make_repo(tmp_path, NODE_TOOLS_REPO_FILES)
+    if node_tools_installed:
+        (repo / INSTALLED_NODE_TOOL).parent.mkdir(parents=True)
+        (repo / INSTALLED_NODE_TOOL).write_text("module.exports = {};\n")
+    monkeypatch.setattr(
+        dependency_trees, "NODE_MODULES_DIR", repo / "tools" / "node_modules", raising=False,
+    )
+    base = head_of(repo)
+    (repo / "invoice.py").write_text(ROUNDED_TOTAL_SOURCE)
+    commit_all(repo, "round the invoice total")
+    (repo / "test_untracked_draft.py").write_text("def broken(:\n")
+    return repo, base
+
+
+def install_inspecting_collector(monkeypatch, seen, error=None):
+    """Stand in for the global coverage collector of every
+    language, recording what the directory it was handed holds
+    at the moment it runs; raises `error` when given."""
+    from quality_metrics import collection
+
+    def collector(run_dir):
+        run_dir = Path(run_dir)
+        status = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=all"],
+            cwd=run_dir, env=GIT_ENV, capture_output=True, text=True,
+        )
+        seen.append({
+            "dir": run_dir,
+            "holds_node_tool": (run_dir / INSTALLED_NODE_TOOL).exists(),
+            "status": (status.returncode, status.stdout),
+        })
+        if error is not None:
+            raise error
+        return collection.CoverageResult({}, has_failed_tests=False)
+
+    for language in ("js", "ts", "python"):
+        monkeypatch.setitem(collection.COLLECTORS, language, collector)
+
+
+def measure_range(repo, base, tmp_path, monkeypatch):
+    declaration_path = tmp_path / "coverage-declaration.yaml"
+    declaration_path.write_text(COVERAGE_DECLARATION_TEXT)
+    monkeypatch.chdir(repo)
+    return load_measure_script().main([
+        "--diff", f"{base}...HEAD", "--declaration", str(declaration_path),
+    ])
+
+
+def worktrees_of(repo):
+    listing = subprocess.run(
+        ["git", "worktree", "list", "--porcelain"],
+        cwd=repo, env=GIT_ENV, check=True, capture_output=True, text=True,
+    ).stdout
+    return [
+        Path(line.removeprefix("worktree ")).resolve()
+        for line in listing.splitlines() if line.startswith("worktree ")
+    ]
+
+
+CLEAN_CHECKOUT_STATUS = (0, "")
+
+
+class TestDirtyCheckoutMeasuredInCleanWorktree:
+    def test_should_hand_the_global_collector_a_clean_checkout_of_the_head_commit_holding_the_installed_node_tools(
+        self, tmp_path, monkeypatch
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        seen = []
+        install_inspecting_collector(monkeypatch, seen)
+
+        measure_range(repo, base, tmp_path, monkeypatch)
+
+        (collector_run,) = seen
+        assert collector_run["dir"] != repo
+        assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
+        assert collector_run["holds_node_tool"] is True
+
+    def test_should_measure_rather_than_refuse_when_a_changed_file_was_edited_after_the_head_commit(
+        self, tmp_path, monkeypatch
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        (repo / "invoice.py").write_text(ROUNDED_TOTAL_SOURCE + "\n\ndef later_edit():\n    return 1\n")
+        seen = []
+        install_inspecting_collector(monkeypatch, seen)
+
+        exit_code = measure_range(repo, base, tmp_path, monkeypatch)
+
+        assert exit_code != 2
+        (collector_run,) = seen
+        assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
+
+    def test_should_hand_the_clean_checkout_no_node_tools_when_the_user_checkout_has_none_installed(
+        self, tmp_path, monkeypatch
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch, node_tools_installed=False)
+        seen = []
+        install_inspecting_collector(monkeypatch, seen)
+
+        measure_range(repo, base, tmp_path, monkeypatch)
+
+        (collector_run,) = seen
+        assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
+        assert collector_run["holds_node_tool"] is False
+
+    def test_should_remove_the_clean_checkout_once_the_run_ends(self, tmp_path, monkeypatch):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        seen = []
+        install_inspecting_collector(monkeypatch, seen)
+
+        measure_range(repo, base, tmp_path, monkeypatch)
+
+        (collector_run,) = seen
+        assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
+        assert not collector_run["dir"].exists()
+        assert worktrees_of(repo) == [repo.resolve()]
+
+    def test_should_remove_the_clean_checkout_when_the_run_raises(self, tmp_path, monkeypatch):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        seen = []
+        install_inspecting_collector(monkeypatch, seen, error=RuntimeError("collector crashed mid-run"))
+
+        with pytest.raises(RuntimeError, match="collector crashed mid-run"):
+            measure_range(repo, base, tmp_path, monkeypatch)
+
+        (collector_run,) = seen
+        assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
+        assert not collector_run["dir"].exists()
+        assert worktrees_of(repo) == [repo.resolve()]
+
+    def test_should_leave_the_user_checkout_status_unchanged_by_a_run_in_a_clean_checkout(
+        self, tmp_path, monkeypatch
+    ):
+        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
+        seen = []
+        install_inspecting_collector(monkeypatch, seen)
+        status_before = checkout_status(repo)
+
+        measure_range(repo, base, tmp_path, monkeypatch)
+
+        (collector_run,) = seen
+        assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
+        assert status_before == "?? test_untracked_draft.py\n"
+        assert checkout_status(repo) == status_before
 
 
 class TestCheckoutLeftAsFound:
