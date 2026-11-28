@@ -485,3 +485,16 @@ def test_should_treat_every_finding_as_new_if_no_prior_verdict_file_exists_on_a_
     assert all(d["stage"] == "nit cap" for d in result["dropped"])
     written = missing_verdict.read_text()
     assert written.count("dropped by the nit cap") == 2
+
+
+def test_should_exit_2_naming_the_file_when_the_legs_file_is_not_json(tmp_path):
+    legs_path = tmp_path / "legs.json"
+    legs_path.write_text("not json")
+
+    completed = subprocess.run(
+        [sys.executable, str(SCRIPT), str(legs_path)],
+        capture_output=True, text=True,
+    )
+
+    assert completed.returncode == 2
+    assert str(legs_path) in completed.stderr
