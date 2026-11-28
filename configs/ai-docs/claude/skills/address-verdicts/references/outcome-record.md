@@ -28,7 +28,7 @@ Each address skill builds one self-contained record per finding once its outcome
 | `landed_at` | Optional. When the fix landed, a UTC time ending in `Z`; written on a later record (the landing record), never on the first one |
 | `pre_existing` | Optional. Only `true`, when the defect was already there before this change; omitted otherwise |
 | `feedback_text` | Optional. The developer's feedback words; written by `address-ai-comments` only |
-| `proof_key` | Optional. The proof's address key; written by `address-pr-comments` only |
+| `proof_key` | Optional. The review thread's key, `["gh:<owner>/<repo>:<root comment id>", 1]`, so the comment's outcome and its escape list as one learning; written by `address-pr-comments` only |
 
 - Never set `learning_outcome` from an address skill; only the developer's decision in an `improve-from-user` run sets it.
   - [Why] The learning readers drop a record that carries it from the queue, so an address skill that set it would close a learning nobody decided.
@@ -43,7 +43,7 @@ Each address skill builds one self-contained record per finding once its outcome
   - [Why] The mark means "already there", so a record without it omits the field.
 
 - The script refuses a `feedback_text` that is empty, blank or not text, the same way.
-  - [Why] The readers match it by its text prefix, so a non-text value would crash them.
+  - [Why] The readers match it against a transcript item's whitespace-normalized text, so a blank value would match any empty item and a non-text one would crash them.
 
 - A finding that fixes a `tasklist.md` entry carrying a finding identity writes its record under that entry's `finding_id` and `catch_position`.
   - [Why] The latest-wins merge then closes the Pre-Existing learning that entry came from.
