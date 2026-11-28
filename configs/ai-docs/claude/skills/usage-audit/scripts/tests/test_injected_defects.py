@@ -339,3 +339,24 @@ def test_should_list_it_unclassified_final_and_never_counted_if_a_pre_merge_catc
 
     assert listed == [fragile]
     assert counted == {}
+
+
+def test_should_charge_each_defect_once_when_the_capture_runs_twice_over_the_same_merged_pr(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    invoice = numbered("invoice", 1, 260)
+    commit_file(repo, "src/invoice-sync.ts", invoice, "invoice sync",
+                IMPLEMENT_RUN)
+    fixed = invoice.copy()
+    fixed[213] = "invoice line 214 fixed;"
+    fix = commit_file(repo, "src/invoice-sync.ts", fixed,
+                      "fix the invoice sync")
+    catches = [injected_defects.Catch(fix=fix, behavior_changing=True)]
+    counts_path = tmp_path / "review-counts.json"
+
+    for _capture in range(2):
+        defect_blame.record_defects(
+            counts_path, injected_defects.settle_catches(repo, catches))
+
+    counts = review_runs.learning_store().read_counts(counts_path)
+    assert counts == {IMPLEMENT_RUN.run_id: {"injected_defects": 1}}
