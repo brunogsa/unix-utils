@@ -439,9 +439,9 @@ def _first_run_end(record, skill):
     A run has no start time, so the earliest end stands in.
     """
     ends = [
-        _run_end(run)
+        end
         for run in record.runs
-        if run.skill == skill and _run_end(run) is not None
+        if run.skill == skill and (end := _run_end(run)) is not None
     ]
     return min(ends) if ends else None
 
@@ -510,10 +510,10 @@ def _after_window_end(stage, records, as_of):
 def _earliest_run_end(records, skills):
     """End of the earliest run of any of the skills, or None."""
     ends = [
-        _run_end(run)
+        end
         for record in records
         for run in record.runs
-        if run.skill in skills and _run_end(run) is not None
+        if run.skill in skills and (end := _run_end(run)) is not None
     ]
     return min(ends) if ends else None
 

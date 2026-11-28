@@ -163,13 +163,13 @@ def unclosed_phases(phases):
 
 def slowest_line(phases):
     measured = {
-        p: phase_minutes(e)
+        p: minutes
         for p, e in phases.items()
-        if phase_minutes(e) is not None
+        if (minutes := phase_minutes(e)) is not None
     }
     if not measured:
         return f"slowest phase: {NOT_MEASURED}"
-    name = max(measured, key=measured.get)
+    name = max(measured, key=measured.__getitem__)
     return f"slowest phase: {name} ({measured[name]:.1f} min)"
 
 

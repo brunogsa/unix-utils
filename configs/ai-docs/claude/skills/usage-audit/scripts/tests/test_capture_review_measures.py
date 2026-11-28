@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -1870,6 +1871,10 @@ class VerdictCaptureFixture:
     """A capture over one quality-gate transcript that names a
     verdict file, with stores in a temp dir. Mixed into a
     TestCase."""
+
+    # Declared for the type checker only; unittest.TestCase
+    # supplies it at runtime through the mixed-in class.
+    addCleanup: Callable[..., None]
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
