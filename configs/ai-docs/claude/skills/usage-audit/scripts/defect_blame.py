@@ -75,7 +75,7 @@ def read_hunks(repo_root, fix):
     return hunks
 
 
-def read_writers(repo_root, revision, path, first, last):
+def read_writers(*, repo_root, revision, path, first, last):
     """The runs that last changed lines `first` to `last`, with
     moves between files and re-indents ignored. The whole file
     is blamed: `-L` switches off cross-file move detection."""
@@ -129,7 +129,8 @@ def charge_added_lines(repo_root, parent, hunk):
     function = find_enclosing_function(old_file.splitlines(),
                                        hunk.old_start)
     first, last = function or (max(hunk.old_start, 1),) * 2
-    return read_writers(repo_root, parent, hunk.old_path, first, last)
+    return read_writers(repo_root=repo_root, revision=parent,
+                        path=hunk.old_path, first=first, last=last)
 
 
 def charge_hunk(repo_root, parent, hunk):
@@ -137,8 +138,9 @@ def charge_hunk(repo_root, parent, hunk):
         return {UNATTRIBUTED}
     if hunk.old_count == 0:
         return charge_added_lines(repo_root, parent, hunk)
-    return read_writers(repo_root, parent, hunk.old_path, hunk.old_start,
-                        hunk.old_start + hunk.old_count - 1)
+    return read_writers(repo_root=repo_root, revision=parent,
+                        path=hunk.old_path, first=hunk.old_start,
+                        last=hunk.old_start + hunk.old_count - 1)
 
 
 def charge_fix(repo_root, fix):
