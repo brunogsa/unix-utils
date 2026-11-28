@@ -531,3 +531,17 @@ def test_should_not_report_a_claim_record_in_a_day_file_as_unreadable_nor_list_i
     assert [each["finding_id"] for each in learnings] == [
         "finding-retry-resend"]
 
+
+def test_should_return_a_day_files_claim_records_from_list_claims(
+        tmp_path):
+    store_record(
+        tmp_path, outcome="APPLIED", raised_by="quality-gate",
+        severity="Important", severity_source="reviewer",
+        decided_by="developer")
+    learning_store.append_record(
+        tmp_path, dict(CLAIM_FIELDS), now=CAPTURED_AT)
+
+    claims = learning_sources.list_claims(tmp_path)
+
+    assert claims == [CLAIM_FIELDS]
+

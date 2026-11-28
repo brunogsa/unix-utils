@@ -337,3 +337,12 @@ def list_learnings(folder, *, pr=None):
             if source and (pr is None or pr_of(record) == pr_key(pr)):
                 learnings.append(to_learning(record, source))
     return learnings, unreadable
+
+
+def list_claims(folder):
+    """The claim records over the store's day files, oldest day
+    first."""
+    claims = []
+    for day_file in sorted(Path(folder).glob("*.jsonl")):
+        claims.extend(read_day_file(day_file)[1])
+    return claims
