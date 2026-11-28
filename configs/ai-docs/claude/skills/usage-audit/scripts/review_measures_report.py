@@ -225,6 +225,7 @@ def _findings_text(counts):
 def capped_measures_text(runs, run_caps):
     """The capped measures of `runs`, comma-joined, with no
     skill label in front."""
+
     # The cap is per run, so only a lone run shows "of <cap>".
     show_cap = len(runs) == 1
     parts = [
