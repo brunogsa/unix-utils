@@ -367,6 +367,21 @@ class TestFindingsKeptOutOfTheFixStep:
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == ""
 
+    def test_should_leave_an_intent_finding_out_of_the_sites_list_too(self, tmp_path):
+        sites_path = tmp_path / "sites-1.txt"
+        sites_path.write_text("src/a.py:1\n", encoding="utf-8")
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n"
+            "### 1. 🟡 [Recommended][Intent][auto-review] Change states no intent\n\n"
+            f"**Sites file**: {sites_path}\n",
+        )
+
+        completed = _run(verdict, "--sites")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == ""
+
 
 class TestFencedTextInsideAnEntryBody:
     def test_should_not_start_a_finding_at_a_heading_line_inside_a_code_fence(
