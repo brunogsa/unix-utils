@@ -148,6 +148,13 @@ def unread_span_days(*, weeks, now, transcripts):
     return max(0, math.ceil(gap.total_seconds() / SECONDS_PER_DAY))
 
 
+def write_failure_text(marks):
+    findings = ", ".join(
+        f"{mark.get('finding_id')} ({mark.get('pr_url')})"
+        for mark in marks)
+    return f"capture write failed for: {findings}"
+
+
 def read_window(folder, *, pr=None, weeks=None, now=None,
                 transcripts=()):
     """{"queued": the undecided learnings inside the window,
@@ -162,7 +169,8 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
 
     A window older than the oldest listed transcript still runs
     unclamped; completeness fails and "unread_span_days" counts
-    the days.
+    the days. A capture write that failed and is neither
+    reported nor acknowledged fails completeness too.
 
     With no weeks, the window holds every learning. A learning
     that carries an outcome was decided by an earlier run and is
@@ -187,6 +195,9 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
         failures.append(
             f"{span_days} days of the window are older than the "
             f"oldest transcript and unreadable")
+    write_failures = learning_store.unresolved_write_failures(folder)
+    if write_failures:
+        failures.append(write_failure_text(write_failures))
     window["complete"] = not failures
     if failures:
         window["failure"] = "; ".join(failures)

@@ -84,6 +84,17 @@ def read_record():
     return record
 
 
+def mark_write_failure(folder, record, error):
+    """Leave the durable mark batch runs read; when the mark
+    cannot be written either, say so, since the stderr line
+    above is then the only trace."""
+    try:
+        learning_store.record_write_failure(folder, record, error)
+    except learning_store.StoreError as mark_error:
+        print(f"write-failure mark not left: {mark_error}",
+              file=sys.stderr)
+
+
 def main():
     arguments = parse_arguments()
     record = {**read_record(), **code_context(arguments.stamp)}
@@ -92,6 +103,7 @@ def main():
     except learning_store.StoreError as error:
         print(f"learning queue write failed for finding "
               f"{record.get('finding_id')}: {error}", file=sys.stderr)
+        mark_write_failure(arguments.learning_folder, record, error)
         return 1
     return 0
 

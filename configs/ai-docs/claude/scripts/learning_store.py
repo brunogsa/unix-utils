@@ -24,6 +24,7 @@ import retention
 LOCK_FILE_NAME = ".store.lock"
 POINTERS_FILE_NAME = "pointers.jsonl"
 LEARNING_FOLDER_NAME = "learning"
+WRITE_FAILURES_FOLDER_NAME = "write-failures"
 
 # The queue folder both writers default to, relative to the
 # skills folder and absolute; the repo's .gitignore lists it.
@@ -341,6 +342,56 @@ def append_record(folder, record, *, now=None):
             os.fsync(store_file.fileno())
     except OSError as error:
         raise StoreError(day_file, f"cannot write: {error}") from error
+
+
+def record_write_failure(folder, record, reason, *, now=None):
+    """Leave one mark beside the day files for a record whose
+    append failed, so every later batch run reads completeness
+    failed until the mark is resolved. The mark sits in its
+    own subfolder, one file per failure."""
+    now = now or datetime.now(timezone.utc)
+    mark_folder = Path(folder) / WRITE_FAILURES_FOLDER_NAME
+    mark = {
+        "failed_at": f"{now.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
+        "finding_id": record.get("finding_id"),
+        "pr_url": record.get("pr_url"),
+        "reason": str(reason),
+        "resolved": None,
+    }
+    try:
+        mark_folder.mkdir(parents=True, exist_ok=True)
+        replace_whole_file(
+            mark_folder / f"{now:%Y%m%dT%H%M%S%f}-{secrets.token_hex(4)}.json",
+            json.dumps(mark))
+    except OSError as error:
+        raise StoreError(mark_folder, f"cannot write: {error}") from error
+
+
+def read_write_failures(folder):
+    """(path, mark) of each failure mark under the folder."""
+    marks = []
+    for path in sorted((Path(folder) / WRITE_FAILURES_FOLDER_NAME).glob("*.json")):
+        marks.append((path, parse_json(path, read_text_or_empty(path))))
+    return marks
+
+
+def resolve_write_failures(folder, how, *, pr_url=None):
+    """Mark each unresolved failure as resolved by how:
+    "reported" when a run covering the failure's PR reported
+    its finding, or "acknowledged" when the developer accepts
+    the failure. With pr_url, only that PR's failures; without
+    it, every one."""
+    for path, mark in read_write_failures(folder):
+        covers = pr_url is None or mark.get("pr_url") == pr_url
+        if mark.get("resolved") is None and covers:
+            replace_whole_file(path, json.dumps({**mark, "resolved": how}))
+
+
+def unresolved_write_failures(folder):
+    """The marks of the capture writes no run has reported and
+    the developer has not acknowledged."""
+    return [mark for _, mark in read_write_failures(folder)
+            if mark.get("resolved") is None]
 
 
 def ends_mid_line(store_file):

@@ -293,3 +293,45 @@ def test_should_run_unclamped_and_fail_completeness_for_the_span_not_covered_whe
     assert covered["complete"] is True
     assert "unread_span_days" not in covered
 
+
+def fail_a_capture_write(folder, number):
+    """Run the capture script against a store whose day file for
+    today is a directory, so its append fails."""
+    today = datetime.now(timezone.utc)
+    blocker = folder / f"{today:%Y-%m-%d}.jsonl"
+    blocker.mkdir(parents=True)
+    record = {"proof_key": [f"gh:acme/orders:{number}", 1],
+              "finding_id": f"finding-{number}", "pr_url": PR_URL,
+              "captured_at": f"{today:%Y-%m-%dT%H:%M:%SZ}"}
+    script = Path(learning_store.__file__).parent / "append-learning-record.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--learning-folder", str(folder)],
+        input=json.dumps(record), capture_output=True, text=True)
+    blocker.rmdir()
+    return result
+
+
+def test_should_fail_completeness_in_every_batch_run_until_a_run_covers_the_affected_findings_or_the_developer_acknowledges_it_when_a_capture_write_failed(
+        tmp_path):
+    store = tmp_path / "store"
+    other_pr = "https://github.com/acme/orders/pull/999"
+    assert fail_a_capture_write(store, 7).returncode == 1
+    append(store, 1, NOW - timedelta(days=2))
+
+    first = learning_window.read_window(store, weeks=3, now=NOW)
+    elsewhere = learning_window.read_window(store, pr=other_pr, now=NOW)
+
+    for window in (first, elsewhere):
+        assert window["complete"] is False
+        assert "finding-7" in window["failure"]
+        assert "capture write failed" in window["failure"]
+    learning_store.resolve_write_failures(store, "reported", pr_url=other_pr)
+    assert learning_window.read_window(store, now=NOW)["complete"] is False
+    learning_store.resolve_write_failures(store, "reported", pr_url=PR_URL)
+    assert learning_window.read_window(store, now=NOW)["complete"] is True
+
+    assert fail_a_capture_write(store, 8).returncode == 1
+    assert learning_window.read_window(store, now=NOW)["complete"] is False
+    learning_store.resolve_write_failures(store, "acknowledged")
+    assert learning_window.read_window(store, now=NOW)["complete"] is True
+
