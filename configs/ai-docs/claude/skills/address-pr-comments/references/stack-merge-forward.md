@@ -22,7 +22,7 @@ Run `~/.claude/scripts/check-stack-merged-forward.py <n> --repo <owner/repo> --j
 
 Merge this PR's branch into its direct child only: walk the first `merge_order` pair when its `parent` is this PR's branch, and nothing else.
 
-- Why: in a stack worked top-down, each later PR merges forward on its own address-pr-comments or quality-gate turn.
+- Why: each merge re-validates the child, so walking further re-validates PRs not yet next to merge.
 
 Never cascade the merge further down the stack from this run.
 
