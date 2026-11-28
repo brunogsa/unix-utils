@@ -1,0 +1,161 @@
+"""Tests for the recovery read of /improve-from-user: it settles
+every learning whose learning_outcome reads "pending: <PR url>"
+from the state of that PR on GitHub.
+
+Every store is a fixture under pytest's tmp_path. GitHub is a
+fake runner returning (HTTP status, body) per API path, so no
+test calls gh.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import importlib
+import importlib.util
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+SKILL_SCRIPTS = Path(__file__).resolve().parent.parent
+SHARED_SCRIPTS = SKILL_SCRIPTS.parents[3] / "scripts"
+AUDIT_SCRIPTS = SKILL_SCRIPTS.parents[1] / "usage-audit" / "scripts"
+sys.path.insert(0, str(AUDIT_SCRIPTS))
+sys.path.insert(0, str(SHARED_SCRIPTS))
+sys.path.insert(0, str(SKILL_SCRIPTS))
+github_reader = importlib.import_module("github_reader")
+learning_store = importlib.import_module("learning_store")
+learning_recovery = importlib.import_module("learning_recovery")
+
+NOW = datetime(2026, 12, 5, 9, 30, tzinfo=timezone.utc)
+ORDERS_PR_URL = "https://github.com/acme/orders/pull/412"
+ORDERS_PR_PATH = "repos/acme/orders/pulls/412"
+BILLING_PR_URL = "https://github.com/acme/billing/pull/77"
+ORDERS_CHECKOUT = "/work/orders"
+BILLING_CHECKOUT = "/work/billing"
+CHECKOUT_REMOTES = {ORDERS_CHECKOUT: "acme/orders",
+                    BILLING_CHECKOUT: "acme/billing"}
+
+
+def remote_of(checkout):
+    return CHECKOUT_REMOTES.get(checkout)
+
+
+def no_sleep(_seconds):
+    return None
+
+
+def append_pending(folder, number, captured, *, pr_url=ORDERS_PR_URL,
+                   checkout=ORDERS_CHECKOUT):
+    record = {
+        "proof_key": [f"gh:acme/orders:{number}", 1],
+        "comment": f"comment {number}", "pr_url": pr_url,
+        "merged_sha": "9f2c1ab7", "repo": checkout,
+        "learning_outcome": f"pending: {pr_url}",
+        "captured_at": f"{captured:%Y-%m-%dT%H:%M:%SZ}"}
+    learning_store.append_record(folder, record, now=captured)
+
+
+class FakeGitHub:
+    """A runner answering each API path with its scripted
+    (status, body), or raising the scripted error."""
+
+    def __init__(self, answers):
+        self.answers = answers
+        self.paths_read = []
+
+    def __call__(self, path):
+        self.paths_read.append(path)
+        answer = self.answers[path]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def settle(folder, runner):
+    return learning_recovery.settle_pending_prs(
+        folder, runner=runner, resolve_repo=remote_of, sleep=no_sleep,
+        now=NOW)
+
+
+def test_should_write_a_landing_record_dated_at_the_merge_time_for_each_learning_of_a_merged_pr_inside_or_outside_the_window(
+        tmp_path):
+    append_pending(tmp_path, 1, NOW - timedelta(days=2))
+    append_pending(tmp_path, 2, NOW - timedelta(weeks=9))
+    github = FakeGitHub({ORDERS_PR_PATH: (200, {
+        "state": "closed", "merged_at": "2026-12-03T22:30:00Z"})})
+
+    result = settle(tmp_path, github)
+
+    assert github.paths_read == [ORDERS_PR_PATH]
+    assert result["landed"] == [
+        {"proof_key": [f"gh:acme/orders:{number}", 1],
+         "pr": ORDERS_PR_URL, "learning_outcome": "change landed",
+         "landed_at": "2026-12-03T22:30:00Z",
+         "captured_at": "2026-12-05T09:30:00Z",
+         "written_by": "improve-from-user"}
+        for number in (2, 1)]
+    assert result["queued_again"] == []
+    assert result["complete"] is True
+
+
+def test_should_list_the_learnings_of_a_pr_closed_unmerged_as_queued_again_and_write_nothing(
+        tmp_path):
+    append_pending(tmp_path, 1, NOW - timedelta(days=2))
+    store_before = {each.name: each.read_bytes()
+                    for each in tmp_path.iterdir()}
+    github = FakeGitHub({ORDERS_PR_PATH: (200, {
+        "state": "closed", "merged_at": None})})
+
+    result = settle(tmp_path, github)
+
+    assert [each["proof_key"] for each in result["queued_again"]] == [
+        ["gh:acme/orders:1", 1]]
+    assert result["landed"] == []
+    assert result["still_pending"] == []
+    assert result["complete"] is True
+    assert {each.name: each.read_bytes()
+            for each in tmp_path.iterdir()} == store_before
+
+
+def run_timing_out_twice(command, **kwargs):
+    raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+
+
+def gh_that_times_out_twice(path):
+    return github_reader.gh_runner(path, run=run_timing_out_twice)
+
+
+UNREADABLE_CAUSES = [
+    pytest.param((503, {}), "503", id="a 5xx is not retried"),
+    pytest.param((403, {}), "403", id="a 403"),
+    pytest.param((429, {}), "429", id="a 429 that never clears"),
+    pytest.param(
+        github_reader.SourceUnreadable(
+            "gh could not run: network is unreachable"),
+        "network is unreachable", id="a network drop"),
+    pytest.param(gh_that_times_out_twice, "timed out",
+                 id="a timeout its one retry also hits"),
+]
+
+
+@pytest.mark.parametrize("answer, cause", UNREADABLE_CAUSES)
+def test_should_keep_the_learnings_pending_and_fail_completeness_naming_the_pr_and_cause_when_the_pr_state_cannot_be_read(
+        tmp_path, answer, cause):
+    append_pending(tmp_path, 1, NOW - timedelta(days=2))
+    append_pending(tmp_path, 2, NOW - timedelta(weeks=9))
+    if callable(answer):
+        runner = answer
+    else:
+        runner = FakeGitHub({ORDERS_PR_PATH: answer})
+
+    result = settle(tmp_path, runner)
+
+    assert len(result["still_pending"]) == 2
+    assert result["landed"] == []
+    assert result["queued_again"] == []
+    assert result["complete"] is False
+    assert ORDERS_PR_URL in result["failure"]
+    assert cause in result["failure"]
