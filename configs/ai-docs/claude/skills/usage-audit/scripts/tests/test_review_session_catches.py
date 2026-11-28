@@ -105,6 +105,20 @@ class ReviewSessionCatchesTest(unittest.TestCase):
 
         self.assertEqual(counts_by_skill["auto-review"]["style_suggestions"], 0)
 
+    def test_should_count_no_catch_at_all_for_a_behavior_correction_typed_while_a_run_was_in_progress_once_that_run_shows_its_later_done_marker(self):
+        run_ended_by_its_done_marker = done_run(
+            "2026-11-10T09:00:00Z", "2026-11-10T10:40:00Z")
+        correction_before_the_marker = catch(
+            changes_behavior=True, at=parse_ts("2026-11-10T10:20:00Z"))
+
+        counts_by_skill = review_session_catches.count_catches_by_skill(
+            [correction_before_the_marker],
+            {"auto-review": [run_ended_by_its_done_marker]}, MERGED_AT)
+
+        self.assertEqual(counts_by_skill["auto-review"]["escapes"], 0)
+        self.assertEqual(counts_by_skill["auto-review"]["style_suggestions"], 0)
+        self.assertEqual(counts_by_skill["auto-review"]["unclassified"], 0)
+
     def test_should_count_each_catch_against_every_review_skill_with_a_run_that_said_done_before_it_once_per_skill_when_a_pr_has_several_review_runs(self):
         runs_by_skill = {
             "auto-review": [
