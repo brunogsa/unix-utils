@@ -75,9 +75,9 @@ class HookCall:
         """List this call's (tool_name, tool_input) pairs.
 
         The pairs use Claude Code's Write and Edit shapes. A
-        Codex apply_patch becomes one Write per added file and
-        one Edit per updated file; any other call is its own
-        single pair.
+        Codex apply_patch becomes the pairs parse_apply_patch
+        lists, one or two per touched path; any other call is
+        its own single pair.
         """
         tool_name = self.payload.get("tool_name")
         tool_input = self.payload.get("tool_input")
