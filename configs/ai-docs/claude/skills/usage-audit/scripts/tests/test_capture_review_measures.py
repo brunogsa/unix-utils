@@ -1541,12 +1541,75 @@ class ReviewSubmitReaderTest(unittest.TestCase):
         self.assertEqual([], api.paths)
 
 
+class TranscriptGapBoundaryTest(unittest.TestCase):
+    READ_STARTS_AT = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
+
+    def gaps_after_recording(self, last_read_at):
+        with tempfile.TemporaryDirectory() as pointers_folder:
+            capture.record_transcript_gap(
+                pointers_folder=pointers_folder, last_read_at=last_read_at,
+                now=self.READ_STARTS_AT)
+            return capture.read_transcript_gaps(pointers_folder)
+
+    def test_should_record_no_transcript_gap_when_the_transcripts_last_success_is_exactly_45_days_before_the_read_starts(self):
+        last_read_at = self.READ_STARTS_AT - timedelta(days=RETENTION_DAYS)
+
+        self.assertEqual([], self.gaps_after_recording(last_read_at))
+
+    def test_should_record_a_gap_from_the_last_success_to_45_days_before_the_read_when_the_transcripts_last_success_is_46_days_before_the_read_starts(self):
+        last_read_at = self.READ_STARTS_AT - timedelta(days=RETENTION_DAYS + 1)
+
+        self.assertEqual(
+            [(last_read_at, self.READ_STARTS_AT - timedelta(days=RETENTION_DAYS))],
+            self.gaps_after_recording(last_read_at))
+
+
 class HeadroomScriptTest(unittest.TestCase):
     def test_should_name_an_executable_headroom_script_in_the_store_scripts_folder(self):
         script = review_runs.STORE_SCRIPTS / capture.HEADROOM_SCRIPT_NAME
 
         self.assertTrue(script.is_file(), f"{script} is not a file")
         self.assertTrue(os.access(script, os.X_OK), f"{script} is not executable")
+
+
+HEADROOM_GO_EXIT, HEADROOM_NO_GO_EXIT, HEADROOM_UNKNOWN_EXIT = 0, 1, 2
+
+
+class DefaultHeadroomCheckTest(unittest.TestCase):
+    """The default is_headroom_go reader, with the headroom
+    script call stubbed so no real headroom check or wait
+    runs."""
+
+    def headroom_with(self, **stub):
+        with mock.patch.object(capture.subprocess, "run", **stub) as run:
+            return capture.machine_has_headroom(), run
+
+    def exited(self, returncode):
+        return subprocess.CompletedProcess(args=[], returncode=returncode)
+
+    def test_should_run_the_store_scripts_headroom_script_with_no_arguments(self):
+        _, run = self.headroom_with(return_value=self.exited(HEADROOM_GO_EXIT))
+
+        [call] = run.call_args_list
+        self.assertEqual(
+            [str(review_runs.STORE_SCRIPTS / capture.HEADROOM_SCRIPT_NAME)],
+            call.args[0])
+
+    def test_should_read_headroom_only_when_the_headroom_script_answers_GO_and_none_on_a_NO_GO_or_UNKNOWN(self):
+        for returncode, expected in (
+                (HEADROOM_GO_EXIT, True),
+                (HEADROOM_NO_GO_EXIT, False),
+                (HEADROOM_UNKNOWN_EXIT, False)):
+            with self.subTest(returncode=returncode):
+                has_headroom, _ = self.headroom_with(
+                    return_value=self.exited(returncode))
+                self.assertIs(expected, has_headroom)
+
+    def test_should_read_no_headroom_when_the_headroom_script_cannot_run(self):
+        has_headroom, _ = self.headroom_with(
+            side_effect=PermissionError("headroom script is not executable"))
+
+        self.assertIs(False, has_headroom)
 
 
 class GhRunnerTest(unittest.TestCase):
