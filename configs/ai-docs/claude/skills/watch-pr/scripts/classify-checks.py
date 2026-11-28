@@ -119,6 +119,17 @@ def get_keys_to_rerun(latest_runs, history):
     return [key for key in candidate_keys if key not in rerun_keys]
 
 
+def get_latest_statuses(statuses):
+    """Keep the status with the highest id per context; a later
+    status replaces the one it repeats."""
+    latest_by_context = {}
+    for status in statuses:
+        kept = latest_by_context.get(status["context"])
+        if kept is None or status["id"] > kept["id"]:
+            latest_by_context[status["context"]] = status
+    return list(latest_by_context.values())
+
+
 def get_check_outcomes(latest_runs, statuses):
     """One outcome per check: its conclusion once completed, or
     PENDING while it is still running."""
@@ -126,7 +137,7 @@ def get_check_outcomes(latest_runs, statuses):
     for run in latest_runs:
         is_completed = run["status"] == "completed"
         outcomes.append(run["conclusion"] if is_completed else PENDING)
-    for status in statuses:
+    for status in get_latest_statuses(statuses):
         is_pending = status["state"] in PENDING_STATUS_STATES
         outcomes.append(PENDING if is_pending else status["state"])
     return outcomes

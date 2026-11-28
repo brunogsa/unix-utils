@@ -398,3 +398,15 @@ def test_should_send_a_failed_check_whose_cause_the_watch_established_through_fa
     assert result["reason"] is None
     assert result["fix"] is True
 
+
+def test_should_judge_a_commit_status_context_by_its_latest_status_so_a_success_replaces_the_pending_it_repeats():
+    result = classify(
+        [],
+        statuses=[
+            build_commit_status("ci/jenkins", "success", 402),
+            build_commit_status("ci/jenkins", "pending", 401),
+        ],
+    )
+
+    assert result["state"] == "green"
+
