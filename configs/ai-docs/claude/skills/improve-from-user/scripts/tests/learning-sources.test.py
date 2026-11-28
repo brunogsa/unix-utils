@@ -56,3 +56,18 @@ def test_should_list_an_ai_source_learning_for_the_pr_when_an_ai_reviewer_import
         ("finding-retry-resend", "AI", "Important", "APPLIED")]
 
 
+def test_should_list_an_ai_source_learning_when_an_ai_reviewer_recommended_finding_ends_applied(
+        tmp_path):
+    store_record(
+        tmp_path, finding_id="finding-duplicated-logic",
+        outcome="APPLIED", raised_by="pr-review",
+        severity="Recommended", severity_source="reviewer",
+        decided_by="developer")
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["source"], each["severity"])
+            for each in learnings] == [
+        ("finding-duplicated-logic", "AI", "Recommended")]
+
+
