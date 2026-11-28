@@ -16,6 +16,7 @@ SOURCE_HUMAN = "human"
 OUTCOME_APPLIED = "APPLIED"
 OUTCOME_INVALID = "INVALID"
 DEVELOPER = "developer"
+TARGET_JUDGE = "judge"
 TARGET_PRIMARY_REVIEWER = "primary reviewer"
 
 # quality-gate writes this count into the finding id when a
@@ -49,9 +50,13 @@ def is_teammate_comment(record):
 def is_queued_ai_finding(record):
     """True for an unnoted AI-reviewer finding that was applied
     at a teaching severity, or that the judge ruled invalid
-    (a lesson on the reviewer's precision)."""
+    (a lesson on the reviewer's precision), or that the
+    developer overruled the judge on (a lesson for the judge,
+    at any severity)."""
     if not is_ai_reviewer_finding(record):
         return False
+    if record.get("overruled"):
+        return True
     outcome = record.get("outcome")
     is_applied_at_teaching_severity = (
         outcome == OUTCOME_APPLIED
@@ -86,10 +91,12 @@ def is_low_agreement(agreement):
     return found == "1" and runs != "1"
 
 
-def aimed_at(source, agreement):
-    """Who the learning teaches: the primary reviewer when one
-    of several runs alone found an AI-source finding, else
-    None."""
+def aimed_at(record, source, agreement):
+    """Who the learning teaches: the judge when the developer
+    overruled its ruling, the primary reviewer when one of
+    several runs alone found an AI-source finding, else None."""
+    if record.get("overruled"):
+        return [TARGET_JUDGE]
     if source == SOURCE_AI and is_low_agreement(agreement):
         return [TARGET_PRIMARY_REVIEWER]
     return None
@@ -99,7 +106,7 @@ def to_learning(record, source):
     agreement = agreement_of(record)
     return {
         "agreement": agreement,
-        "aimed_at": aimed_at(source, agreement),
+        "aimed_at": aimed_at(record, source, agreement),
         "finding_id": record.get("finding_id"),
         "source": source,
         "severity": record.get("severity"),

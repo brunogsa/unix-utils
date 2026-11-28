@@ -181,3 +181,21 @@ def test_should_list_one_ai_source_learning_aimed_at_the_primary_reviewer_with_t
         ("AI", "found by 1 of 3 runs", ["primary reviewer"]),
         ("AI", "found by 3 of 3 runs", None)]
 
+
+def test_should_list_a_learning_aimed_at_the_judge_when_the_developer_overrules_an_invalid_ruling(
+        tmp_path):
+    store_record(
+        tmp_path, finding_id="finding-retry-resend", outcome="APPLIED",
+        raised_by="quality-gate", written_by="address-verdicts",
+        decided_by="developer", severity="Important",
+        severity_source="reviewer",
+        supersedes={"finding_id": "finding-retry-resend",
+                    "captured_at": "2026-12-01T10:00:00Z"},
+        overruled={"outcome": "INVALID",
+                   "reason": "the resend never reaches the vendor twice"})
+
+    learnings = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+
+    assert [(each["finding_id"], each["aimed_at"])
+            for each in learnings] == [
+        ("finding-retry-resend", ["judge"])]
