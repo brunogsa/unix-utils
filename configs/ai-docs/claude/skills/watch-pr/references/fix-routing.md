@@ -84,4 +84,6 @@ Every fetch, fix, cherry-pick and push runs in the watch's own clone, as `refere
 
   - Example: layer 1 left on an auth failure, so layers 2 and 3 are red "lower layer red: layer 1 auth failure".
 
+  - Example: layer 1 closed unmerged, so report each layer above it that depends on its fix red "lower layer closed: layer 1" instead.
+
   - The watch then stops with "no PR left to fix" once every other PR is settled.
