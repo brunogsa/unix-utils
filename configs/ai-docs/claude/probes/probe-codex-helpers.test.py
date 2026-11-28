@@ -115,7 +115,7 @@ def test_should_raise_pane_gone_at_once_when_waiting_on_a_dead_pane(
     assert sleeps == []
 
 
-def test_should_return_the_handoff_reply_when_waiting_on_a_live_window(
+def test_should_return_the_pane_when_waiting_on_a_live_window_id(
     monkeypatch
 ):
     fake_tmux(monkeypatch, [PANE_ID], [], pane_text="• HANDOFF_5f2c91ab")
