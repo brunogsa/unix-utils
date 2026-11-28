@@ -293,6 +293,37 @@ class TestFindingsKeptOutOfTheFixStep:
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == ["2"]
 
+    def test_should_leave_a_pre_existing_finding_out_of_the_sites_list_too(
+        self, tmp_path
+    ):
+        sites_path = tmp_path / "sites-1.txt"
+        sites_path.write_text("src/a.py:1\n", encoding="utf-8")
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n"
+            "### 1. 🔴 [Important][Pre-Existing][auto-review] Unescaped shell argument\n\n"
+            f"**Sites file**: {sites_path}\n",
+        )
+
+        completed = _run(verdict, "--sites")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == ""
+
+    def test_should_select_a_scout_finding_next_to_a_pre_existing_scout_finding(
+        self, tmp_path
+    ):
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n"
+            "### 1. 🔴 [Important][scout][Pre-Existing] Unescaped shell argument\n\n"
+            "### 2. 🔴 [Important][scout] Unescaped shell argument\n",
+        )
+
+        completed = _run(verdict)
+
+        assert completed.stdout.splitlines() == ["2"]
+
 
 class TestFencedTextInsideAnEntryBody:
     def test_should_not_start_a_finding_at_a_heading_line_inside_a_code_fence(
