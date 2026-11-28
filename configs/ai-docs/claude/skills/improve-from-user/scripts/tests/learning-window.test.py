@@ -686,3 +686,20 @@ def test_should_append_one_claim_record_per_cluster_awaiting_approval_with_the_l
          "2026-12-02T09:30:00Z", "2026-12-03T09:30:00Z")]
     assert {each["kind"] for each in claims} == {"claim"}
 
+
+def test_should_skip_the_learnings_under_another_runs_unexpired_unclosed_claim_and_report_them_as_held_by_another_run(
+        tmp_path):
+    append_finding(tmp_path, "finding-held", NOW - timedelta(days=1))
+    append_finding(tmp_path, "finding-free", NOW - timedelta(days=1))
+    learning_window.claim_clusters(
+        tmp_path, [[{"finding_id": "finding-held"}]],
+        session_id="other-run-session", now=NOW - timedelta(hours=2))
+
+    window = learning_window.read_window(tmp_path, now=NOW)
+
+    assert [each["finding_id"] for each in window["queued"]] == [
+        "finding-free"]
+    assert [each["finding_id"]
+            for each in window["held_by_another_run"]] == [
+        "finding-held"]
+

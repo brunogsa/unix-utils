@@ -122,6 +122,24 @@ def claim_clusters(folder, clusters, *, session_id, now):
         }, now=now)
 
 
+def unexpired_claimed_ids(claims, now):
+    """The finding ids named by a claim whose expiry is after
+    now. A claim records no reader, so every unexpired claim
+    counts as another run's."""
+    return {finding_id for claim in claims
+            if datetime.fromisoformat(claim["expires_at"]) > now
+            for finding_id in claim["finding_ids"]}
+
+
+def split_held(undecided, claimed_ids):
+    """(held, free): the learnings whose finding id is claimed,
+    and the rest."""
+    held = [each for each in undecided
+            if each.get("finding_id") in claimed_ids]
+    free = [each for each in undecided if each not in held]
+    return held, free
+
+
 def write_failure_text(marks):
     findings = ", ".join(
         f"{mark.get('finding_id')} ({mark.get('pr_url')})"
@@ -195,6 +213,8 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     ({"transcript_path", "text"}) that restate no stored
     learning, whatever its state (queued, outside the window,
     awaiting its fix PR or decided); a matched item drops out,
+    "held_by_another_run": the undecided learnings named by an
+    unexpired claim, left queued and out of the lists above,
     "leftovers": with pr set, the undecided learnings of every
     other PR, one {"pr", "learnings"} per PR, left queued,
     "complete": True when the store was read whole,
@@ -233,11 +253,14 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
                  if not each.get("learning_outcome")]
     decided = [each for each in merged["queued"]
                if each.get("learning_outcome")]
+    held, undecided = split_held(undecided, unexpired_claimed_ids(
+        learning_sources.list_claims(folder), now))
     awaiting = [each for each in undecided if each.get("pre_existing")]
     proposable = [each for each in undecided if each not in awaiting]
     queued, outside = split_by_window(proposable, weeks=weeks, now=now)
     window: dict[str, Any] = {"queued": queued, "outside_window": outside,
               "awaiting_fix_pr": awaiting, "decided": decided,
+              "held_by_another_run": held,
               "leftovers": leftovers_by_pr(others),
               "not_queued": merged["not_queued"],
               "unmatched_transcript_items": unmatched_items(
@@ -267,9 +290,10 @@ def landed_without_date(decided):
 def completeness_counts(window):
     """The counts of what read_window listed: "queued",
     "decided", "outside_window", "awaiting_fix_pr", "leftovers",
-    "landed_without_date" and "unmatched_transcript_items",
-    and "items" (the others but the undated count, summed, so
-    a chat line restating a stored learning counts once), plus
+    "held_by_another_run", "landed_without_date" and
+    "unmatched_transcript_items", and "items" (the others but
+    the undated count, summed, so a chat line restating a
+    stored learning counts once), plus
     "complete" and "failure". A landed learning with no landing
     date fails completeness and its finding id is named in the
     failure, whatever the window's own completeness."""
@@ -279,6 +303,7 @@ def completeness_counts(window):
     outside_window = len(window["outside_window"])
     awaiting_fix_pr = len(window["awaiting_fix_pr"])
     unmatched = len(window["unmatched_transcript_items"])
+    held = len(window.get("held_by_another_run", []))
     leftovers = sum(len(group["learnings"])
                     for group in window.get("leftovers", []))
     counts: dict[str, object] = {
@@ -288,9 +313,10 @@ def completeness_counts(window):
         "awaiting_fix_pr": awaiting_fix_pr,
         "landed_without_date": len(undated),
         "leftovers": leftovers,
+        "held_by_another_run": held,
         "unmatched_transcript_items": unmatched}
     counts["items"] = (queued + decided + outside_window
-                       + awaiting_fix_pr + leftovers + unmatched)
+                       + awaiting_fix_pr + leftovers + held + unmatched)
     failures = [window["failure"]] if window.get("failure") else []
     if undated:
         failures.append("landed without a landing date: " + ", ".join(
