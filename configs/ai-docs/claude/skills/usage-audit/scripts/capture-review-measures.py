@@ -25,7 +25,6 @@ from typing import Callable, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-review_run_links = importlib.import_module("review_run_links")
 usage_report_core = importlib.import_module("usage_report_core")
 parse_ts = usage_report_core.parse_ts
 
@@ -33,8 +32,27 @@ github_reader = importlib.import_module("github_reader")
 
 review_comment_catches = importlib.import_module("review_comment_catches")
 review_runs = importlib.import_module("review_runs")
-review_run_yield = importlib.import_module("review_run_yield")
 review_verdict_counts = importlib.import_module("review_verdict_counts")
+review_transcript_runs = importlib.import_module("review_transcript_runs")
+
+# The transcript readers live in review_transcript_runs.py;
+# these names stay reachable here for the scripts and tests
+# that reach them through this module.
+REVIEW_SKILLS = review_transcript_runs.REVIEW_SKILLS
+PR_REVIEW_SKILL = review_transcript_runs.PR_REVIEW_SKILL
+QUALITY_GATE_SKILL = review_transcript_runs.QUALITY_GATE_SKILL
+PR_URL_PATTERN = review_transcript_runs.PR_URL_PATTERN
+record_texts = review_transcript_runs.record_texts
+invocation_of = review_transcript_runs.invocation_of
+last_record_time = review_transcript_runs.last_record_time
+repo_and_branch_of = review_transcript_runs.repo_and_branch_of
+pr_url_on_branch = review_transcript_runs.pr_url_on_branch
+linked_pr_url = review_transcript_runs.linked_pr_url
+skills_invoked = review_transcript_runs.skills_invoked
+verdict_path_named_in = review_transcript_runs.verdict_path_named_in
+extra_run_yield_of = review_transcript_runs.extra_run_yield_of
+verdict_values_of = review_transcript_runs.verdict_values_of
+runs_in_transcript = review_transcript_runs.runs_in_transcript
 
 # The GitHub readers live in github_reader.py; these names
 # stay reachable here for the scripts and tests that reach
@@ -69,10 +87,6 @@ TRANSCRIPTS_SOURCE = "transcripts"
 HEADROOM_SCRIPT_NAME = "check-machine-headroom.py"
 REPO_LIST_FILE_NAME = "review-repos.txt"
 DEFAULT_PROJECTS_FOLDER = Path.home() / ".claude" / "projects"
-REVIEW_SKILLS = review_runs.learning_store().REVIEW_SKILLS
-PR_REVIEW_SKILL = "pr-review"
-QUALITY_GATE_SKILL = "quality-gate"
-PR_URL_PATTERN = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/pull/\d+")
 
 NO_CLASSIFIER_REASON = "no comment classifier is configured"
 
@@ -396,152 +410,6 @@ def changed_transcripts(*, projects_folder, since):
                 path.stat().st_mtime, timezone.utc) > since]
     except OSError as error:
         raise SourceUnreadable(f"{folder} could not be read: {error}") from error
-
-
-def record_texts(record):
-    content = (record.get("message") or {}).get("content")
-    return list(usage_report_core.iter_text_payloads(content))
-
-
-def invocation_of(path, skill):
-    """The transcript record that invokes skill, found the way
-    review_runs.find_run finds the run's start; None when the
-    skill never ran."""
-    for record in usage_report_core.iter_records(path):
-        if any(f"/{skill}" in text for text in record_texts(record)):
-            return record
-    return None
-
-
-def last_record_time(path):
-    times = [parse_ts(record.get("timestamp"))
-             for record in usage_report_core.iter_records(path)]
-    return max((moment for moment in times if moment is not None), default=None)
-
-
-def repo_and_branch_of(invocation, repo_of_cwd):
-    """The repo of the folder a run was invoked in and the
-    branch it ran on; either is None when unknown."""
-    cwd = invocation.get("cwd")
-    repo = repo_of_cwd(cwd) if cwd else None
-    return repo, invocation.get("gitBranch") or None
-
-
-def pr_url_on_branch(*, repo, branch, run_end, prs):
-    """The URL of the PR open on the repo's branch at run_end,
-    or None. No reviewed commit is passed, so the by-commit
-    link rule never matches here."""
-    linked = review_run_links.link_run(
-        {"repo": repo, "branch": branch, "end": run_end,
-         "reviewed_commit": None, "commits": []},
-        [{**pr, "commits": []} for pr in prs])
-    return None if linked is None else linked["url"]
-
-
-def linked_pr_url(*, skill, invocation, run_end, prs, repo_of_cwd):
-    """The URL of the PR a review run belongs to, or None.
-
-    A pr-review run links by the PR URL passed to it. Any other
-    run links by branch, qualified by the repo of the folder it
-    ran in, to the PR open on that branch at the run's end."""
-    if skill == PR_REVIEW_SKILL:
-        passed_urls = [match.group(0) for text in record_texts(invocation)
-                       if (match := PR_URL_PATTERN.search(text))]
-        if passed_urls:
-            return passed_urls[0]
-    repo, branch = repo_and_branch_of(invocation, repo_of_cwd)
-    if not branch or repo is None:
-        return None
-    return pr_url_on_branch(
-        repo=repo, branch=branch, run_end=run_end, prs=prs)
-
-
-def skills_invoked(path):
-    """The review skills the transcript invokes, in one pass, so
-    a transcript that invokes none is parsed once, not once per
-    skill."""
-    invoked = set()
-    for record in usage_report_core.iter_records(path):
-        texts = list(record_texts(record))
-        invoked.update(skill for skill in REVIEW_SKILLS
-                       if any(f"/{skill}" in text for text in texts))
-    return invoked
-
-
-def verdict_path_named_in(path, cwd, skill=QUALITY_GATE_SKILL):
-    """The last verdict path of the skill the transcript prints,
-    made absolute against cwd; None when it prints none."""
-    verdict_path_pattern = re.compile(
-        rf"[^\s`'\"()<>]*verdict_{re.escape(skill)}_[^\s`'\"()<>]*\.md")
-    named = None
-    for record in usage_report_core.iter_records(path):
-        for text in record_texts(record):
-            for match in verdict_path_pattern.finditer(text):
-                named = match.group(0)
-    if named is None:
-        return None
-    return Path(cwd or ".") / named
-
-
-def extra_run_yield_of(*, path, verdict_path):
-    """The extra-run yield of the quality-gate run in the
-    transcript, as the dict a run saves; verdict_path is the
-    verdict file the transcript names, or None. left_out says
-    why a run that cannot count does not."""
-    if verdict_path is None:
-        return review_run_yield.left_out_review(
-            path, "the transcript names no verdict file")._asdict()
-    return review_run_yield.read_verdict_file(verdict_path)._asdict()
-
-
-def verdict_values_of(*, path, cwd, skill):
-    """The run values the skill's verdict file gives: the
-    quality-gate run's extra-run yield, and the finding counts
-    and drops of any skill whose verdict file has a Dropped
-    section. Empty when there is nothing to read."""
-    values = {}
-    verdict_path = verdict_path_named_in(path, cwd, skill)
-    if skill == QUALITY_GATE_SKILL:
-        values["extra_run_yield"] = extra_run_yield_of(
-            path=path, verdict_path=verdict_path)
-    if verdict_path is not None:
-        values.update(
-            review_verdict_counts.read_verdict_counts(verdict_path) or {})
-    return values
-
-
-def runs_in_transcript(*, path, prs, repo_of_cwd):
-    """The review runs the transcript holds, as the dicts
-    review_runs.capture_run_values saves.
-
-    A run no PR claims yet has pr_url None and carries its repo
-    and branch, so a later capture can link it once its PR is
-    found. A run with no known repo or branch is left out: no
-    PR could ever claim it."""
-    runs = []
-    invoked = skills_invoked(path)
-    for skill in (skill for skill in REVIEW_SKILLS if skill in invoked):
-        found = review_runs.find_run(path, skill)
-        if found.start is None:
-            continue
-        run_end = found.end if found.end is not None else last_record_time(path)
-        if run_end is None:
-            continue
-        invocation = invocation_of(path, skill)
-        run = {
-            "pr_url": linked_pr_url(
-                skill=skill, invocation=invocation, run_end=run_end,
-                prs=prs, repo_of_cwd=repo_of_cwd),
-            "transcript": str(path), "skill": skill,
-            "start": found.start, "end": run_end}
-        run.update(verdict_values_of(
-            path=path, cwd=invocation.get("cwd"), skill=skill))
-        repo, branch = repo_and_branch_of(invocation, repo_of_cwd)
-        if run["pr_url"] is not None:
-            runs.append(run)
-        elif repo is not None and branch:
-            runs.append({**run, "repo": repo, "branch": branch})
-    return runs
 
 
 TranscriptReaders = namedtuple(
