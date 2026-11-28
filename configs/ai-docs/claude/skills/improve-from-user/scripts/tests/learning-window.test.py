@@ -10,6 +10,7 @@ Usage:
 """
 
 import importlib
+import json
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -87,4 +88,38 @@ def test_should_report_completeness_failed_never_nothing_to_learn_when_the_store
     assert window["complete"] is False
     assert window["queued"] == []
     assert "missing" in window["failure"]
+
+
+def test_should_fail_completeness_name_each_record_and_still_process_every_readable_learning_when_a_record_is_unreadable_cut_off_or_missing_a_field(
+        tmp_path):
+    stamp = f"{NOW - timedelta(days=1):%Y-%m-%dT%H:%M:%SZ}"
+    escape = {"proof_key": ["gh:acme/orders:{n}", 1], "comment": "c",
+              "pr_url": PR_URL, "captured_at": stamp}
+    lines = [
+        json.dumps({**escape, "proof_key": ["gh:acme/orders:1", 1]}),
+        '{"proof_key": ["gh:acme/orders:2", 1], "comm',
+        json.dumps({"raised_by": "auto-review", "finding_id": "f3",
+                    "outcome": "APPLIED", "captured_at": stamp}),
+        json.dumps({"proof_key": ["gh:acme/orders:4", 1], "comment": "c",
+                    "pr_url": PR_URL}),
+        json.dumps({"raised_by": "auto-review", "severity": "Important",
+                    "outcome": "APPLIED", "captured_at": stamp}),
+        json.dumps({**escape, "proof_key": ["gh:acme/orders:6", 1],
+                    "captured_at": "2026-12-01T09:00:00"}),
+        json.dumps({**escape, "proof_key": ["gh:acme/orders:7", 1]}),
+    ]
+    day_file = tmp_path / "2026-12-01.jsonl"
+    day_file.write_text("\n".join(lines) + "\n")
+
+    window = learning_window.read_window(tmp_path, now=NOW)
+
+    assert window["complete"] is False
+    assert [each["line"] for each in window["unreadable"]] == [2, 3, 4, 5, 6]
+    assert all(each["path"] == str(day_file)
+               for each in window["unreadable"])
+    assert all(f"{day_file}:{number}" in window["failure"]
+               for number in (2, 3, 4, 5, 6))
+    assert sorted(each["proof_key"][0] for each in window["queued"]) == [
+        "gh:acme/orders:1", "gh:acme/orders:7"]
+
 

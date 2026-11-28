@@ -6,11 +6,17 @@ opens is reported apart and stays queued, since it carries no
 outcome. It only reads the learning store.
 """
 
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import learning_dedupe
 import learning_sources
+import learning_store
+
+# A record names the finding it was written for by one of these.
+FINDING_IDENTITY_KEYS = (
+    "finding_id", "proof_key", "check_run_ids", "test_path")
 
 
 def captured_before(learning, cutoff):
@@ -22,12 +28,85 @@ def captured_before(learning, cutoff):
     return datetime.fromisoformat(captured_at) < cutoff
 
 
+def missing_field(record):
+    """The name of the field the batch run reads that the record
+    lacks or holds unreadably, or None when it is readable. Only
+    an AI review finding needs a severity."""
+    if not isinstance(record, dict):
+        return "a JSON object"
+    captured_at = record.get("captured_at")
+    try:
+        captured = datetime.fromisoformat(captured_at)
+    except (TypeError, ValueError):
+        captured = None
+    if captured is None or captured.tzinfo is None:
+        return "captured_at with a UTC offset"
+    if not any(key in record for key in FINDING_IDENTITY_KEYS):
+        return "a finding identity"
+    if learning_sources.is_ai_reviewer_finding(record) and not record.get(
+            "severity"):
+        return "severity"
+    return None
+
+
+def read_day_file(day_file):
+    """(records, unreadable) of one day file: each readable
+    record, and a {"path", "line", "reason"} for each line, or
+    the whole file, that cannot be read."""
+    try:
+        text = learning_store.read_text_or_empty(day_file)
+    except learning_store.StoreError as error:
+        return [], [{"path": str(day_file), "line": None,
+                     "reason": str(error)}]
+    records, unreadable = [], []
+    for number, line in enumerate(text.splitlines(), 1):
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as error:
+            unreadable.append({"path": str(day_file), "line": number,
+                               "reason": f"cannot parse: {error}"})
+            continue
+        missing = missing_field(record)
+        if missing:
+            unreadable.append({"path": str(day_file), "line": number,
+                               "reason": f"lacks {missing}"})
+        else:
+            records.append(record)
+    return records, unreadable
+
+
+def read_learnings(folder, *, pr=None):
+    """(learnings, unreadable) over the store's day files,
+    oldest day first; with pr, only the learnings of records
+    written for that PR."""
+    learnings, unreadable = [], []
+    for day_file in sorted(Path(folder).glob("*.jsonl")):
+        records, bad = read_day_file(day_file)
+        unreadable.extend(bad)
+        for record in records:
+            source = learning_sources.learning_source(record)
+            is_of_pr = pr is None or learning_sources.pr_of(record) == pr
+            if source and is_of_pr:
+                learnings.append(
+                    learning_sources.to_learning(record, source))
+    return learnings, unreadable
+
+
+def failure_text(unreadable):
+    places = [f"{each['path']}:{each['line']}" if each["line"]
+              else each["path"] for each in unreadable]
+    return "unreadable learning records: " + ", ".join(places)
+
+
 def read_window(folder, *, pr=None, weeks=None, now=None):
     """{"queued": the undecided learnings inside the window,
     "outside_window": the undecided ones captured before it,
-    "complete": True when the store was read whole}. A missing
-    store is complete False with a "failure" text, never an
-    empty window.
+    "complete": True when the store was read whole,
+    "unreadable": the records or files that could not be
+    read}. A missing store is complete False with a "failure"
+    text, never an empty window. An unreadable, cut-off or
+    field-missing record is complete False too, its "failure"
+    names it, and every readable learning is still listed.
 
     With no weeks, the window holds every learning. A learning
     that carries an outcome was decided by an earlier run and is
@@ -36,15 +115,19 @@ def read_window(folder, *, pr=None, weeks=None, now=None):
     if not Path(folder).is_dir():
         return {"queued": [], "outside_window": [], "complete": False,
                 "failure": f"learning store {folder} is missing"}
-    learnings = learning_sources.list_learnings(folder, pr=pr)
+    learnings, unreadable = read_learnings(folder, pr=pr)
     merged = learning_dedupe.merge_learnings(learnings)
     undecided = [each for each in merged["queued"]
                  if not each.get("outcome")]
-    if weeks is None:
-        return {"queued": undecided, "outside_window": [],
-                "complete": True}
-    cutoff = now - timedelta(weeks=weeks)
-    outside = [each for each in undecided if captured_before(each, cutoff)]
-    inside = [each for each in undecided if each not in outside]
-    return {"queued": inside, "outside_window": outside,
-            "complete": True}
+    window = {"queued": undecided, "outside_window": [],
+              "complete": not unreadable, "unreadable": unreadable}
+    if unreadable:
+        window["failure"] = failure_text(unreadable)
+    if weeks is not None:
+        cutoff = now - timedelta(weeks=weeks)
+        outside = [each for each in undecided
+                   if captured_before(each, cutoff)]
+        window["outside_window"] = outside
+        window["queued"] = [each for each in undecided
+                            if each not in outside]
+    return window
