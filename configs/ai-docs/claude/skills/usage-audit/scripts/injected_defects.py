@@ -58,6 +58,8 @@ def read_failed_check_runs(*, repo, since, runner):
         if github_reader.parse_utc_text(run["updated_at"]) >= since]
     failures = []
     for run in ended_since:
+        if not run["pull_requests"]:
+            continue
         job_pages = github_reader.read_github_pages(
             runner=runner,
             path=f"repos/{repo}/actions/runs/{run['id']}/jobs",
