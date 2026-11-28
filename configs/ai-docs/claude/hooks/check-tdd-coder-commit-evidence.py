@@ -1707,12 +1707,20 @@ def is_prose_path(path: str, cwd: str) -> bool:
 def is_prose_only_call(command: str, cwd: str | None) -> bool:
     # The raw text is split, not the heredoc-stripped one, so
     # every word the shell reads is checked here.
+    #
+    # A -C call stages and commits in its own dir, so that
+    # repo's paths, .git and config decide, not the cwd's.
     if cwd is None or "#" in command or "\\" in command:
         return False
     segments = get_chain_segments(command)
-    paths = get_prose_call_paths(segments) if segments is not None else None
-    has_only_prose = bool(paths) and all(is_prose_path(path, cwd) for path in paths)
-    return has_only_prose and has_dot_git_dir(cwd) and not runs_configured_program(cwd)
+    chain = get_chain_without_directory(segments) if segments is not None else None
+    if chain is None:
+        return False
+    chain_segments, directory = chain
+    chain_dir = str(Path(cwd, directory or "."))
+    paths = get_prose_call_paths(chain_segments)
+    has_only_prose = bool(paths) and all(is_prose_path(path, chain_dir) for path in paths)
+    return has_only_prose and has_dot_git_dir(chain_dir) and not runs_configured_program(chain_dir)
 
 
 def get_commit_problem(payload: dict, command: str) -> str | None:

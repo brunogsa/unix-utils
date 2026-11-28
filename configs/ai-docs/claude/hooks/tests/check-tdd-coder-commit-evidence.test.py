@@ -2358,6 +2358,80 @@ class TestProseOnlyCommitWithNoEvidence:
         possible_commit_reason(tmp_path, command, cwd=str(prose_repo(tmp_path)))
 
 
+def prose_directory_chain(directories, paths):
+    """The git guard's chain with each git step run through its
+    own -C dir, given as (check, add, commit) dirs."""
+    check_dir, add_dir, commit_dir = directories
+    return (
+        f"git -C {check_dir} diff --cached --quiet && git -C {add_dir} add {paths} "
+        f"&& git -C {commit_dir} commit {PROSE_MESSAGE}"
+    )
+
+
+def clean_repo(tmp_path):
+    """A second repo, with no program in its config, to serve as
+    the payload cwd of a call that commits elsewhere."""
+    repo = tmp_path / "clean"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    return repo
+
+
+class TestProseOnlyCommitRunInAnotherDir:
+    """The payload cwd is the repo's parent, no repo at all, so
+    only the -C dir can resolve the staged paths."""
+
+    @pytest.mark.parametrize(
+        "command_form",
+        [
+            lambda repo: prose_directory_chain((repo, repo, repo), "SKILL.md NEW.md"),
+            lambda repo: f"git -C {repo} add NEW.md",
+        ],
+        ids=["guard-chain", "lone-add"],
+    )
+    def test_should_let_a_call_through_without_evidence_when_it_stages_only_prose_in_the_dash_c_repo(
+        self, tmp_path, command_form
+    ):
+        repo = prose_repo(tmp_path)
+
+        assert check_commit(tmp_path, command=command_form(repo), cwd=str(tmp_path)) is None
+
+    def test_should_deny_a_dir_named_like_prose_that_exists_only_in_the_dash_c_repo(self, tmp_path):
+        repo = prose_repo(tmp_path)
+
+        possible_commit_reason(tmp_path, prose_directory_chain((repo, repo, repo), "guide.md"), cwd=str(tmp_path))
+
+    def test_should_deny_a_prose_only_commit_when_the_dash_c_repo_config_runs_a_program(self, tmp_path):
+        repo = prose_repo(tmp_path)
+        git(repo, "config", "core.fsmonitor", "./release.sh")
+
+        command = prose_directory_chain((repo, repo, repo), "SKILL.md")
+
+        possible_commit_reason(tmp_path, command, cwd=str(clean_repo(tmp_path)))
+
+    def test_should_deny_a_prose_only_commit_when_the_dash_c_repo_has_an_active_hook(self, tmp_path):
+        repo = prose_repo(tmp_path)
+        hook = repo / ".git" / "hooks" / "pre-commit"
+        hook.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        hook.chmod(0o755)
+
+        command = prose_directory_chain((repo, repo, repo), "SKILL.md")
+
+        possible_commit_reason(tmp_path, command, cwd=str(clean_repo(tmp_path)))
+
+    @pytest.mark.parametrize(
+        "directories",
+        [("{repo}", "{other}", "{repo}"), ("{repo}", "{repo}", "{other}")],
+        ids=["add-in-another-dir", "commit-in-another-dir"],
+    )
+    def test_should_deny_a_prose_only_chain_whose_git_steps_run_in_different_dirs(self, tmp_path, directories):
+        repo = str(prose_repo(tmp_path))
+        other = str(clean_repo(tmp_path))
+        filled = tuple(directory.format(repo=repo, other=other) for directory in directories)
+
+        possible_commit_reason(tmp_path, prose_directory_chain(filled, "SKILL.md"), cwd=repo)
+
+
 AWK_FENCE_COUNT = "awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^### [0-9]+\\. /' file.md | wc -l"
 
 
