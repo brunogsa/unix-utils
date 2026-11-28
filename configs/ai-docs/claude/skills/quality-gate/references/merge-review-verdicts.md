@@ -41,6 +41,10 @@ Write the file in the layout of [`local-review-template.md`](../../code-review-p
 
 - A `detector-edits.md` finding is copied verbatim, `### N. [Done]🟡 [Recommended][metrics] <title>`, keeping its `[Done]` mark ahead of the severity and its commit SHA.
 
+- An `agents-md-compliance` or `verification-evidence` finding takes `[auto-review]` when its fix changes behavior and `[refactor]` when the fix is structure-only, the same test as Duplicates below.
+  - Its leg name stays as an extra tag after the lens tag: `### N. 🟡 [Recommended][auto-review][agents-md-compliance] <title>`.
+  - Reason: neither leg name is one of the five lens tags, so without this rule the merge agent guesses a tag, or the heading-tag check fails.
+
 - Keep every other tag the source heading had, with the lens tag right after the severity and before any of them: `### N. 🟢 [Nit][refactor][LINTER GAP] <title>`.
 
 - Start the file with one line of counts under a `## Findings` heading: findings taken from each source, findings absorbed by duplicate groups, findings written.
@@ -59,7 +63,11 @@ A duplicate is the same defect at overlapping lines of the same file, across the
 
 A `scout` finding that duplicates a finding from any other leg, metrics included, collapses into that finding, and two `scout` findings that duplicate each other collapse into one. The absorbing finding keeps every `**Scout task**: #<id>` line of what it absorbed, so main can still find each id.
 
-Apart from that scout rule, a `test-sdd`, metrics judge or detector-edit finding never collapses into another, even at the same lines. Everything that is not a duplicate is copied verbatim, with its source lens as its tag. The checker below skips `[test-sdd]` findings, because they follow test-sdd's own schema instead of the review-comment layout.
+Apart from that scout rule, a `test-sdd`, metrics judge or detector-edit finding never collapses into another, even at the same lines.
+
+Everything that is not a duplicate is copied verbatim, with its source lens as its tag, or for an `agents-md-compliance` or `verification-evidence` finding the lens tag the rule above assigns.
+
+The checker below skips `[test-sdd]` findings, because they follow test-sdd's own schema instead of the review-comment layout.
 
 ## Check and return
 
