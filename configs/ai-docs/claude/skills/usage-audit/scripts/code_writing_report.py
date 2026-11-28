@@ -119,9 +119,8 @@ def _defect_text(runs, defects):
 
 
 def _row(label, skill, runs, defects, caps):
-    line = review_measures_report._skill_line(
-        label, runs, caps.get(skill, {}))
-    measures = line.removeprefix(f"  {label}: ")
+    measures = review_measures_report.capped_measures_text(
+        runs, caps.get(skill, {}))
     if any(run.inline for run in runs):
         measures += f", {INLINE_NOTE}"
     if skill == MONEY_CAP_PENDING_SKILL and all(

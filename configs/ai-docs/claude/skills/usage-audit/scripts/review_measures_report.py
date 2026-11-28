@@ -222,7 +222,9 @@ def _findings_text(counts):
     return text
 
 
-def _skill_line(skill, runs, run_caps, counts=None):
+def capped_measures_text(runs, run_caps):
+    """The capped measures of `runs`, comma-joined, with no
+    skill label in front."""
     # The cap is per run, so only a lone run shows "of <cap>".
     show_cap = len(runs) == 1
     parts = [
@@ -235,7 +237,12 @@ def _skill_line(skill, runs, run_caps, counts=None):
         )
         for field, label, value_format, cap_format in CAPPED_MEASURES
     ]
-    return f"  {skill}: " + ", ".join(parts) + _findings_text(counts)
+    return ", ".join(parts)
+
+
+def _skill_line(skill, runs, run_caps, counts=None):
+    return (f"  {skill}: " + capped_measures_text(runs, run_caps)
+            + _findings_text(counts))
 
 
 def _runs_by_skill(runs):
