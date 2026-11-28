@@ -11,6 +11,7 @@ Usage:
 
 import importlib
 import json
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -121,5 +122,22 @@ def test_should_fail_completeness_name_each_record_and_still_process_every_reada
                for number in (2, 3, 4, 5, 6))
     assert sorted(each["proof_key"][0] for each in window["queued"]) == [
         "gh:acme/orders:1", "gh:acme/orders:7"]
+
+
+REPO_ROOT = SKILL_SCRIPTS.parents[5]
+
+
+def test_should_hold_no_record_in_any_file_git_tracks_when_learnings_are_captured_into_the_default_store():
+    relative_store = learning_store.DEFAULT_STORE_FOLDER.relative_to(REPO_ROOT)
+
+    tracked = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "ls-files", "--", str(relative_store)],
+        capture_output=True, text=True, check=True).stdout.split()
+    ignored = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "check-ignore", "-q", "--",
+         str(relative_store / "2026-12-01.jsonl")]).returncode
+
+    assert tracked == []
+    assert ignored == 0
 
 
