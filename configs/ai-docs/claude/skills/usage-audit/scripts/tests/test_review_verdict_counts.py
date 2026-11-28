@@ -33,12 +33,17 @@ def comment_on(url, comment_id, path, cited_line):
             "path": path, "cited_line": cited_line}
 
 
-class ReportedFindingCountsTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
-    def read_report(self):
-        inputs = report.read_stores(self.stores, [self.root / "skills"])
-        return report.render_report(
-            inputs.records, inputs.caps, inputs.pointers, gaps=inputs.gaps)
+def quality_gate_line(stores, root):
+    """The quality-gate line of the report over stores."""
+    inputs = report.read_stores(stores, [root / "skills"])
+    text = report.render_report(
+        inputs.records, inputs.caps, inputs.pointers, gaps=inputs.gaps)
+    [line] = [line for line in text.splitlines()
+              if line.startswith("  quality-gate:")]
+    return line
 
+
+class ReportedFindingCountsTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
     def test_should_make_the_run_capture_record_that_run_s_raw_confirmed_and_final_finding_counts_and_the_report_show_them_per_merged_pr_and_review_skill_when_the_capture_reads_a_review_run_s_verdict_file(self):
         self.write_verdict(capture_tests.verdict_text(
             ["Important", "Nit", "Nit", "Nit", "Nit"],
@@ -55,10 +60,9 @@ class ReportedFindingCountsTest(capture_tests.VerdictCaptureFixture, unittest.Te
             self.write_review_transcript(),
             [capture_tests.human_comment(f"{capture_tests.pr_url(7)}#c1")])
 
-        [quality_gate_line] = [
-            line for line in self.read_report().splitlines()
-            if line.startswith("  quality-gate:")]
-        self.assertIn("findings raw 9, confirmed 6, final 5", quality_gate_line)
+        self.assertIn(
+            "findings raw 9, confirmed 6, final 5",
+            quality_gate_line(self.stores, self.root))
 
 
 class EscapeDropStageTraceTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
@@ -82,14 +86,9 @@ class EscapeDropStageTraceTest(capture_tests.VerdictCaptureFixture, unittest.Tes
         self.assertEqual(1, record["escapes_dropped_by_confirmation_quality_gate"])
         self.assertEqual(1, record["escapes_dropped_by_nit_cap_quality_gate"])
         self.assertEqual(0, record["escapes_dropped_by_bug_hunt_quality_gate"])
-        inputs = report.read_stores(self.stores, [self.root / "skills"])
-        text = report.render_report(
-            inputs.records, inputs.caps, inputs.pointers, gaps=inputs.gaps)
-        [quality_gate_line] = [
-            line for line in text.splitlines() if line.startswith("  quality-gate:")]
         self.assertIn(
             "escapes dropped by bug hunt 0, confirmation 1, nit cap 1",
-            quality_gate_line)
+            quality_gate_line(self.stores, self.root))
 
 
 class UnavailableVerdictTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
@@ -126,14 +125,6 @@ class UnavailableVerdictTest(capture_tests.VerdictCaptureFixture, unittest.TestC
                 classify_comments=capture_tests.identity_classifier),
             now=capture_tests.NOW)
 
-    def quality_gate_line(self):
-        inputs = report.read_stores(self.stores, [self.root / "skills"])
-        text = report.render_report(
-            inputs.records, inputs.caps, inputs.pointers, gaps=inputs.gaps)
-        [line] = [line for line in text.splitlines()
-                  if line.startswith("  quality-gate:")]
-        return line
-
     def test_should_make_S1_s_report_show_that_run_s_three_counts_and_the_drop_stage_of_an_escape_no_readable_run_traces_as_unavailable_if_a_run_s_verdict_file_is_gone_before_the_capture_reads_it_or_has_no_Dropped_heading(self):
         pr = capture_tests.pr_url(7)
         gone, _ = self.write_transcript_in("gone")
@@ -157,7 +148,7 @@ class UnavailableVerdictTest(capture_tests.VerdictCaptureFixture, unittest.TestC
             self.assertNotIn(f"{key}_findings_quality_gate", record)
         self.assertEqual(1, record["escapes_dropped_by_confirmation_quality_gate"])
         self.assertEqual(1, record["escapes_dropped_unavailable_quality_gate"])
-        line = self.quality_gate_line()
+        line = quality_gate_line(self.stores, self.root)
         self.assertIn(
             "findings raw unavailable, confirmed unavailable, final unavailable",
             line)
