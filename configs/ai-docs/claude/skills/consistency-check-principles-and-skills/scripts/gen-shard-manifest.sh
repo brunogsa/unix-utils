@@ -352,8 +352,8 @@ emit_shard() {
 # and unfixable (the next sync reverts any local edit), so it
 # never earns its own audit shard.
 #
-# `-name`, not `-path`: SKILLS_DIR is physicalized at line 128,
-# after skill_dir_count above already ran, so a `-path` built
+# `-name`, not `-path`: the `pwd -P` step physicalizes
+# SKILLS_DIR after skill_dir_count ran, so a `-path` built
 # from either spelling would match one site and miss the other.
 # `-name` compares only the basename, immune to that ordering.
 while IFS= read -r skill_dir; do
