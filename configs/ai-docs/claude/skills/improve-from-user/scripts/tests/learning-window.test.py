@@ -215,6 +215,22 @@ def test_should_queue_an_escape_the_store_appended_for_a_pr_and_stay_complete_wh
         ["gh:acme/orders:412", 1]]
 
 
+def test_should_fail_completeness_and_name_the_mark_and_still_list_every_learning_when_a_capture_failure_mark_is_cut_off(
+        tmp_path):
+    store = tmp_path / "store"
+    append(store, 1, NOW - timedelta(days=2))
+    marks = store / learning_store.WRITE_FAILURES_FOLDER_NAME
+    marks.mkdir()
+    cut_off = marks / "cut-off.json"
+    cut_off.write_text('{"finding_id": "finding-7", "pr_ur')
+
+    window = learning_window.read_window(store, now=NOW)
+
+    assert window["complete"] is False
+    assert str(cut_off) in window["failure"]
+    assert len(window["queued"]) == 1
+
+
 def test_should_fail_completeness_and_name_the_day_file_when_it_is_not_valid_utf8_and_still_list_the_other_days_learnings(
         tmp_path):
     store = tmp_path / "store"

@@ -167,6 +167,17 @@ def write_failure_text(marks):
     return f"capture write failed for: {findings}"
 
 
+def write_failure_texts(folder):
+    """The failure texts of the capture write failures: one for
+    the unresolved marks, or the error naming a mark file that
+    cannot be read, since its failure cannot be told apart."""
+    try:
+        marks = learning_store.unresolved_write_failures(folder)
+    except learning_store.StoreError as error:
+        return [str(error)]
+    return [write_failure_text(marks)] if marks else []
+
+
 def read_window(folder, *, pr=None, weeks=None, now=None,
                 transcripts=()):
     """{"queued": the undecided learnings inside the window,
@@ -207,9 +218,7 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
         failures.append(
             f"{span_days} days of the window are older than the "
             f"oldest transcript and unreadable")
-    write_failures = learning_store.unresolved_write_failures(folder)
-    if write_failures:
-        failures.append(write_failure_text(write_failures))
+    failures.extend(write_failure_texts(folder))
     window["complete"] = not failures
     if failures:
         window["failure"] = "; ".join(failures)
