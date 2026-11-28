@@ -369,10 +369,23 @@ write_fake_ccburn() {
 # $used_cents and $limit_cents are the API's own units -
 # `extra_usage.used_credits` and `extra_usage.monthly_limit`
 # are both cents.
+#
+# The file name is `usage-<hash>.json`, where <hash> is the
+# first 16 hex digits of the SHA-256 of the resolved Claude
+# config dir ($sandbox/.claude here).
+#
+# That is ccstatusline 2.2.34's `getUsageFilePath`, which
+# keeps one cache per config dir.
+#
+# A plain `usage.json` is never read, and the widget then
+# renders "[No credentials]".
 write_usage_cache_fixture() {
   local sandbox="$1" used_cents="$2" limit_cents="$3"
-  mkdir -p "$sandbox/.cache/ccstatusline"
-  cat >"$sandbox/.cache/ccstatusline/usage.json" <<EOF
+  local config_dir config_hash
+  mkdir -p "$sandbox/.cache/ccstatusline" "$sandbox/.claude"
+  config_dir="$(cd "$sandbox/.claude" && pwd)"
+  config_hash="$(printf '%s' "$config_dir" | shasum -a 256 | cut -c1-16)"
+  cat >"$sandbox/.cache/ccstatusline/usage-$config_hash.json" <<EOF
 {"sessionUsage":0,"weeklyUsage":0,"extraUsageEnabled":true,
  "extraUsageLimit":$limit_cents,"extraUsageUsed":$used_cents,
  "extraUsageCurrency":"USD"}

@@ -105,8 +105,21 @@ claude_settings_path() {
   printf '%s\n' "${STATUSLINE_SETTINGS_FILE:-$HOME/.claude/settings.json}"
 }
 
+# usage_cache_path - ccstatusline's usage cache file.
+#
+# ccstatusline (2.2.34) names it `usage-<hash>.json`, where
+# <hash> is the first 16 hex digits of the SHA-256 of the
+# Claude config dir, so each config dir gets its own cache.
 usage_cache_path() {
-  printf '%s\n' "${STATUSLINE_USAGE_CACHE:-$HOME/.cache/ccstatusline/usage.json}"
+  if [ -n "${STATUSLINE_USAGE_CACHE:-}" ]; then
+    printf '%s\n' "$STATUSLINE_USAGE_CACHE"
+    return 0
+  fi
+  local config_dir config_hash
+  config_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+  config_dir="$(cd "$config_dir" 2>/dev/null && pwd || printf '%s' "$config_dir")"
+  config_hash="$(printf '%s' "$config_dir" | { shasum -a 256 2>/dev/null || sha256sum; } | cut -c1-16)"
+  printf '%s\n' "$HOME/.cache/ccstatusline/usage-$config_hash.json"
 }
 
 model_rates_cache_path() {
