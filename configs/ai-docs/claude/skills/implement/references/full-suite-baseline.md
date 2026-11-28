@@ -5,9 +5,13 @@ words-budget: 1024
 
 Detail for /implement's optional pre-flight baseline capture. Load when §1.2's single repo-green gate choice is on - the same choice that also enables §8.3's batch-end gate.
 
-Run once, after worktree setup (§1.4) settles - the tree being measured needs `node_modules` installed, or the baseline measures the wrong tree.
+Run it after worktree setup (§1.4) settles - the tree being measured needs `node_modules` installed, or the baseline measures the wrong tree.
 
-Every per-PR branch is created later, at §3.1, so this always measures the pre-branch tree - the same tree the whole run is diffed against.
+Capture it at each PR's `batch_base_sha` (§3.2), before that PR's first dispatch - once per PR, not once per run.
+
+On a multi-PR run, refresh all three `baseline.*` keys for each later PR the same way.
+
+Why: commits from other sessions can land between PRs, so a baseline taken before the first PR would blame their red on a later PR.
 
 ## What to dispatch
 
