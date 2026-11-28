@@ -124,6 +124,22 @@ class TestCornerCases:
 
         assert declaration.language_for_file(loaded, ".gitignore") is None
 
+    @pytest.mark.parametrize("nested_gitignore", ["web/.gitignore", "packages/api/.gitignore"])
+    def test_should_ignore_a_gitignore_file_nested_in_a_subdirectory_without_asking_for_a_language_entry(
+        self, nested_gitignore
+    ):
+        loaded = declaration.load_declaration(SHIPPED_DECLARATION)
+
+        assert declaration.language_for_file(loaded, nested_gitignore) is None
+
+    def test_should_still_measure_a_code_file_under_a_nested_coverage_directory_since_directory_entries_match_only_from_the_repo_root(
+        self,
+    ):
+        loaded = declaration.load_declaration(SHIPPED_DECLARATION)
+
+        assert declaration.language_for_file(loaded, "coverage/report.py") is None
+        assert declaration.language_for_file(loaded, "web/coverage/report.py") == "python"
+
     def test_should_read_an_opted_out_metric_as_not_applicable_never_as_passed(self, tmp_path):
         with_size = load_text(tmp_path, DECLARATION_WITH_GO_AND_WEB + RUST_ENTRY)
         size_opted_out = RUST_ENTRY.replace("[crap, size]", "[crap]")

@@ -18,7 +18,9 @@
 # entangled_tests has no script module: the code-reviewer
 # metrics lens judges it, so the script skips it on purpose.
 
-# Path prefixes of generated and vendored files, not measured.
+# Paths not measured. An entry with a slash is a path prefix
+# from the repo root; an entry with no slash is a file name,
+# matched at any depth.
 excluded_paths:
   - dist/
   - build/
@@ -26,9 +28,8 @@ excluded_paths:
   - node_modules/
   - vendor/
 
-  # The match is a path prefix, so this claims only the
-  # repo-root .gitignore: a nested a/.gitignore still asks for
-  # a language entry.
+  # A file name, so this claims the repo-root .gitignore and
+  # every nested a/.gitignore alike.
   - .gitignore
 
 # Non-code extensions, ignored with no language entry asked.

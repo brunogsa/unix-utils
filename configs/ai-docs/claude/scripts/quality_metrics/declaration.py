@@ -112,9 +112,17 @@ def load_declaration(path):
 
 
 def is_excluded_path(declaration, file_path):
-    """True when the path starts with a declared excluded
-    prefix."""
-    return any(str(file_path).startswith(prefix) for prefix in declaration.excluded_paths)
+    """True when the path matches a declared excluded entry.
+
+    An entry with a slash is a path prefix from the repo root.
+    An entry with no slash is a file name, matched at any depth.
+    """
+    path = str(file_path)
+    file_name = Path(path).name
+    return any(
+        path.startswith(entry) if "/" in entry else file_name == entry
+        for entry in declaration.excluded_paths
+    )
 
 
 def language_for_file(declaration, file_path):
