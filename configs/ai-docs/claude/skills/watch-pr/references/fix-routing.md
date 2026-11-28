@@ -68,6 +68,9 @@ Every fetch, fix, cherry-pick and push runs in the watch's own clone, as `refere
 - Propagate a fix landed on a watched PR only into PRs whose base chain contains the fixed PR.
   - Example: with PR-1 and PR-2 both based on the default branch, a fix on PR-1 gives PR-2 no commit.
 
+- Find the next layer to carry an open fix to with `next_carry_layer` in `scripts/watch_state.py`.
+  - Record each layer the fix reached in the state's `carried_layers`, so a later watch resumes the carry where this one stopped.
+
 - A fix that propagates into a higher layer spends none of that layer's fix rounds.
   - Example: a layer with 3 rounds used still gets its next round when a lower layer's fix propagates in and the layer then fails on its own code.
 
