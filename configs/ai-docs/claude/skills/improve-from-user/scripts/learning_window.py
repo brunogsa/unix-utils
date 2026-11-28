@@ -151,13 +151,25 @@ def oldest_modified(transcripts):
 def unread_span_days(*, weeks, now, transcripts):
     """Whole days of the window older than the oldest listed
     transcript, rounded up; 0 when the transcripts cover it all
-    or none is listed."""
-    oldest_transcript = oldest_modified(transcripts)
-    if weeks is None or oldest_transcript is None:
+    or the window has no start. When no listed transcript can
+    be read, every day of the window counts as unread."""
+    if weeks is None:
         return 0
     window_start = now - timedelta(weeks=weeks)
+    oldest_transcript = oldest_modified(transcripts)
+    if oldest_transcript is None:
+        return math.ceil(
+            (now - window_start).total_seconds() / SECONDS_PER_DAY)
     gap = oldest_transcript - window_start
     return max(0, math.ceil(gap.total_seconds() / SECONDS_PER_DAY))
+
+
+def unread_span_failure(span_days, transcripts):
+    if oldest_modified(transcripts) is None:
+        return (f"no transcript was read, so all {span_days} days "
+                f"of the window are unreadable")
+    return (f"{span_days} days of the window are older than the "
+            f"oldest transcript and unreadable")
 
 
 def write_failure_text(marks):
@@ -192,8 +204,10 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
 
     A window older than the oldest listed transcript still runs
     unclamped; completeness fails and "unread_span_days" counts
-    the days. A capture write that failed and is neither
-    reported nor acknowledged fails completeness too.
+    the days. With weeks set and no listed transcript readable,
+    the whole window counts as unread. A capture write that
+    failed and is neither reported nor acknowledged fails
+    completeness too.
 
     With no weeks, the window holds every learning. A learning
     that carries a "learning_outcome" was decided by an earlier
@@ -219,9 +233,7 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
         weeks=weeks, now=now, transcripts=transcripts)
     if span_days:
         window["unread_span_days"] = span_days
-        failures.append(
-            f"{span_days} days of the window are older than the "
-            f"oldest transcript and unreadable")
+        failures.append(unread_span_failure(span_days, transcripts))
     failures.extend(write_failure_texts(folder))
     window["complete"] = not failures
     if failures:

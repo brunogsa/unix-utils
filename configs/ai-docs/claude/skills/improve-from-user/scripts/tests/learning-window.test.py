@@ -221,7 +221,9 @@ def test_should_queue_an_escape_the_store_appended_for_a_pr_and_stay_complete_wh
 
     learning_store.append_learning_records(
         {"learnings": [escape]}, store, now=NOW - timedelta(days=1))
-    window = learning_window.read_window(store, weeks=3, now=NOW)
+    window = learning_window.read_window(
+        store, weeks=3, now=NOW,
+        transcripts=[transcript_aged(tmp_path, 30)])
 
     assert window["unreadable"] == []
     assert window["complete"] is True
@@ -428,4 +430,15 @@ def test_should_list_the_older_record_as_not_queued_when_a_later_record_for_the_
     assert [each["note"] for each in window["not_queued"]] == [
         "first words"]
 
+
+def test_should_fail_completeness_and_count_the_whole_window_as_unread_when_a_window_is_set_and_no_transcript_is_listed(
+        tmp_path):
+    append(tmp_path, 1, NOW - timedelta(days=2))
+
+    window = learning_window.read_window(tmp_path, weeks=3, now=NOW)
+
+    assert window["complete"] is False
+    assert window["unread_span_days"] == 21
+    assert "no transcript" in window["failure"]
+    assert len(window["queued"]) == 1
 
