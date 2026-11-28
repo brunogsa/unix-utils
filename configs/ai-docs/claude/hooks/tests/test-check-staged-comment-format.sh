@@ -711,10 +711,8 @@ it_should_block_a_violation_in_an_untracked_file_under_a_git_add_directory() {
     "new-script.sh" "$GATE_STDERR"
 }
 
-# A repo's first commit has no HEAD to diff against, and the
-# directory listing used to fail on `bad revision 'HEAD'`,
-# which the gate reads as "warn and allow" - so a first
-# commit was never comment-checked.
+# A repo with no commits has no HEAD to diff against, and the
+# gate must still check a directory added there.
 it_should_block_a_violation_under_a_git_add_directory_in_a_repo_with_no_commits() {
   local repo
   repo="$tmp_root/unit18unborn"
