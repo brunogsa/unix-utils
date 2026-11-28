@@ -153,6 +153,19 @@ def classify_head_without_checks(head, poll_at, earlier_heads_had_checks):
     return build_result(GREEN, "no checks")
 
 
+def normalize_history(history):
+    """The saved state is JSON, which reads a key tuple back
+    as a list; the checks compare tuples."""
+    history = history or {}
+    return {
+        **history,
+        "rerun_keys": {tuple(key) for key in history.get("rerun_keys", ())},
+        "known_cause_keys": {
+            tuple(key) for key in history.get("known_cause_keys", ())
+        },
+    }
+
+
 def classify_pr(head, check_runs, statuses, poll_at, history=None):
     """history carries what the watch knows from earlier polls.
 
@@ -162,8 +175,8 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
     - known_cause_keys: failed checks whose cause the watch has
       established. A failed check not in it is re-run once.
     """
-    history = history or {}
-    known_cause_keys = history.get("known_cause_keys", ())
+    history = normalize_history(history)
+    known_cause_keys = history["known_cause_keys"]
     earlier_heads_had_checks = history.get("earlier_heads_had_checks", False)
     head_runs = [run for run in check_runs if run["head_sha"] == head["sha"]]
     latest_runs = get_latest_check_runs(head_runs)

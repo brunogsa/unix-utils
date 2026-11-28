@@ -7,8 +7,11 @@ Usage:
 """
 
 import importlib.util
+import json
 from pathlib import Path
 from typing import Optional
+
+import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "classify-checks.py"
 spec = importlib.util.spec_from_file_location("classify_checks", SCRIPT)
@@ -57,20 +60,17 @@ def build_check_key(name):
 def classify(
     check_runs,
     pushed_at=PUSHED_1H_BEFORE,
-    earlier_heads_had_checks=False,
-    rerun_keys=(),
-    known_cause_keys=(),
+    statuses=(),
+    **history,
 ):
+    """history: earlier_heads_had_checks, rerun_keys and
+    known_cause_keys, each optional."""
     return classify_checks.classify_pr(
         build_head(pushed_at),
         check_runs,
-        [],
+        list(statuses),
         POLL_AT,
-        {
-            "earlier_heads_had_checks": earlier_heads_had_checks,
-            "rerun_keys": rerun_keys,
-            "known_cause_keys": known_cause_keys,
-        },
+        history,
     )
 
 
@@ -181,12 +181,25 @@ def test_should_not_run_a_poll_requested_less_than_45_min_after_the_last_push_ma
     caller_push = PUSHED_2H_BEFORE
     watch_fix_push = PUSHED_10_MIN_BEFORE
 
-    assert classify_checks.is_poll_due([caller_push, watch_fix_push], POLL_AT) is False
+    assert (
+        classify_checks.is_poll_due(
+            push_times=[caller_push, watch_fix_push], requested_at=POLL_AT
+        )
+        is False
+    )
 
 
 def test_should_run_a_poll_at_once_when_the_last_push_was_at_least_45_min_before_the_request():
-    assert classify_checks.is_poll_due([PUSHED_2H_BEFORE], POLL_AT) is True
-    assert classify_checks.is_poll_due([PUSHED_45_MIN_BEFORE], POLL_AT) is True
+    assert (
+        classify_checks.is_poll_due(push_times=[PUSHED_2H_BEFORE], requested_at=POLL_AT)
+        is True
+    )
+    assert (
+        classify_checks.is_poll_due(
+            push_times=[PUSHED_45_MIN_BEFORE], requested_at=POLL_AT
+        )
+        is True
+    )
 
 
 def test_should_make_no_fix_and_report_the_pr_red_with_reason_needs_human_action_if_a_watched_pr_check_ends_action_required_or_stale():
@@ -322,14 +335,47 @@ def test_should_not_run_a_poll_requested_less_than_45_min_after_the_previous_pol
     previous_poll_ended = PUSHED_10_MIN_BEFORE
 
     assert (
-        classify_checks.is_poll_due([PUSHED_2H_BEFORE], POLL_AT, previous_poll_ended)
+        classify_checks.is_poll_due(
+            push_times=[PUSHED_2H_BEFORE],
+            requested_at=POLL_AT,
+            previous_poll_ended_at=previous_poll_ended,
+        )
         is False
     )
 
 
 def test_should_run_a_poll_when_both_the_last_push_and_the_previous_poll_end_are_at_least_45_min_before_the_request():
     assert (
-        classify_checks.is_poll_due([PUSHED_2H_BEFORE], POLL_AT, PUSHED_45_MIN_BEFORE)
+        classify_checks.is_poll_due(
+            push_times=[PUSHED_2H_BEFORE],
+            requested_at=POLL_AT,
+            previous_poll_ended_at=PUSHED_45_MIN_BEFORE,
+        )
         is True
     )
+
+
+def test_should_re_run_a_failed_check_only_once_when_the_watch_resumed_from_its_saved_state_file():
+    saved_history = json.loads(
+        json.dumps({"rerun_keys": [build_check_key("unit tests")]})
+    )
+
+    result = classify_checks.classify_pr(
+        build_head(PUSHED_1H_BEFORE),
+        [
+            build_check_run("unit tests", conclusion="failure", run_id=10501),
+            build_check_run("unit tests", conclusion="failure", run_id=10502),
+        ],
+        [],
+        POLL_AT,
+        saved_history,
+    )
+
+    assert result["state"] == "red"
+    assert result["reason"] == "unattributed failure"
+    assert result["rerun"] == []
+
+
+def build_commit_status(context, state, status_id):
+    return {"id": status_id, "context": context, "state": state}
 
