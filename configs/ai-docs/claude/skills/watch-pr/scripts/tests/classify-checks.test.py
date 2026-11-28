@@ -1,0 +1,57 @@
+"""Tests for scripts/classify-checks.py, the pure classifier
+that turns the check runs and commit statuses on a watched
+PR's head commit into green, pending or red.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import importlib.util
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "classify-checks.py"
+spec = importlib.util.spec_from_file_location("classify_checks", SCRIPT)
+if spec is None or spec.loader is None:
+    raise ImportError(f"cannot load {SCRIPT}")
+classify_checks = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(classify_checks)
+
+POLL_AT = "2026-11-28T12:00:00Z"
+PUSHED_1H_BEFORE = "2026-11-28T11:00:00Z"
+PUSHED_10_MIN_BEFORE = "2026-11-28T11:50:00Z"
+GITHUB_ACTIONS_APP_ID = 15368
+
+
+def build_head(pushed_at):
+    return {"sha": "5be1d09a7c33", "pushed_at": pushed_at}
+
+
+def build_check_run(name, status="completed", conclusion="success", run_id=9001):
+    return {
+        "id": run_id,
+        "name": name,
+        "app": {"id": GITHUB_ACTIONS_APP_ID},
+        "workflow_path": ".github/workflows/ci.yml",
+        "status": status,
+        "conclusion": conclusion,
+    }
+
+
+def classify(check_runs, pushed_at=PUSHED_1H_BEFORE, earlier_heads_had_checks=False):
+    return classify_checks.classify_pr(
+        build_head(pushed_at), check_runs, [], POLL_AT, earlier_heads_had_checks
+    )
+
+
+def test_should_not_count_that_pr_green_while_a_watched_pr_has_a_check_still_running_so_the_watch_waits_for_the_next_check():
+    green_pr = classify([build_check_run("unit tests")])
+    running_pr = classify(
+        [
+            build_check_run("unit tests", run_id=9101),
+            build_check_run("lint", status="in_progress", conclusion=None, run_id=9102),
+        ]
+    )
+
+    assert running_pr["state"] == "pending"
+    assert classify_checks.stop_rule_met([green_pr, running_pr]) is False
+
