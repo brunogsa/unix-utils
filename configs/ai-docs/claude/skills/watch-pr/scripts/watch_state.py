@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # watch_state.py - Keep one atomic state file per watched PR.
 #
-# Usage:
-#   watch_state.write_state(folder, "owner/repo#12", state)
+# Usage: watch_state.write_state(folder, "owner/repo#12", state)
 #   watch_state.read_state(folder, "owner/repo#12")
 #   watch_state.start_new_watch(earlier_state_or_None, start)
+#   watch_state.start_watch(lock_folder, session_id, pr_keys)
 #
 # stdin: none
 # stdout: none; a library module, not a command
@@ -20,6 +20,8 @@ WATCH_KEY_PATTERN = re.compile(r"^[\w.-]+/[\w.-]+#[0-9]+$")
 
 # What a new watch reuses from an earlier watch on the same PR.
 REUSED_KEYS = ("open_fix_prs", "carried_layers", "assigned_reasons")
+
+ALREADY_WATCHED = "already watched"
 
 
 class WatchStateError(Exception):
@@ -86,6 +88,108 @@ def start_new_watch(earlier_state, window_start):
         if key in earlier_state:
             fresh[key] = earlier_state[key]
     return fresh
+
+
+def get_lock_path(lock_folder, watch_key):
+    return get_state_path(lock_folder, watch_key).with_suffix(".lock")
+
+
+def is_process_running(owner):
+    """Default liveness probe: the owner's pid still runs."""
+    try:
+        os.kill(owner["pid"], 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+    return True
+
+
+def read_lock_owner(lock_path):
+    """Return the owner a lock records, or None when absent.
+
+    An unreadable lock also gives None, so a corrupt one never
+    blocks a start.
+    """
+    try:
+        owner = json.loads(lock_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return owner if isinstance(owner, dict) else None
+
+
+def is_held_by_other_live_watch(lock_folder, watch_key, session_id, is_owner_alive):
+    owner = read_lock_owner(get_lock_path(lock_folder, watch_key))
+    return (
+        owner is not None
+        and owner.get("session_id") != session_id
+        and is_owner_alive(owner)
+    )
+
+
+def create_lock_atomically(lock_path, owner):
+    """Link a fully written temp file to the lock name.
+
+    The link fails when the lock exists, so only one of two
+    racing starts wins.
+    """
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    handle, temp_name = tempfile.mkstemp(dir=lock_path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as temp_file:
+            json.dump(owner, temp_file)
+        os.link(temp_name, lock_path)
+    finally:
+        Path(temp_name).unlink(missing_ok=True)
+
+
+def claim_lock(lock_folder, watch_key, session_id, is_owner_alive):
+    """Take the lock; False when another live watch holds it.
+
+    A lock whose owner is gone is removed and taken over. Two
+    starts reclaiming one stale lock in the same instant can
+    both succeed, a narrow window this module accepts.
+    """
+    lock_path = get_lock_path(lock_folder, watch_key)
+    owner = {"session_id": session_id, "pid": os.getpid()}
+    for _attempt in range(2):
+        try:
+            create_lock_atomically(lock_path, owner)
+            return True
+        except FileExistsError:
+            if is_held_by_other_live_watch(
+                lock_folder, watch_key, session_id, is_owner_alive
+            ):
+                return False
+            if (read_lock_owner(lock_path) or {}).get("session_id") == session_id:
+                return True
+            lock_path.unlink(missing_ok=True)
+    return False
+
+
+def start_watch(
+    lock_folder,
+    session_id,
+    pr_keys,
+    is_owner_alive=is_process_running,
+):
+    """Take the locks of the PRs this watch may cover.
+
+    Return {"watching": [...], "refused": {pr_key: reason}}.
+
+    A PR is refused as "already watched" when a live watch
+    holds it.
+    """
+    watching = []
+    refused = {}
+    for watch_key in pr_keys:
+        if not claim_lock(lock_folder, watch_key, session_id, is_owner_alive):
+            refused[watch_key] = ALREADY_WATCHED
+            continue
+        watching.append(watch_key)
+    return {"watching": watching, "refused": refused}
 
 
 def next_carry_layer(state, fix_id):

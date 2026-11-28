@@ -9,12 +9,15 @@ Usage:
 """
 
 import importlib.util
+import threading
 from pathlib import Path
 
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "watch_state.py"
 spec = importlib.util.spec_from_file_location("watch_state", SCRIPT)
+if spec is None or spec.loader is None:
+    raise ImportError(f"cannot load {SCRIPT}")
 watch_state = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(watch_state)
 
@@ -121,3 +124,59 @@ def test_should_fail_the_watch_closed_when_its_state_file_is_unreadable(tmp_path
 def test_should_refuse_a_watch_key_that_is_not_owner_repo_and_number(tmp_path):
     with pytest.raises(watch_state.WatchStateError):
         watch_state.write_state(tmp_path, "../escape", {})
+
+
+SESSION_A = "session-a1f3"
+SESSION_B = "session-b72c"
+PR_1 = "acme-org/shop-api#201"
+PR_2 = "acme-org/shop-api#202"
+PR_3 = "acme-org/shop-api#203"
+
+
+def everyone_alive(owner):
+    return True
+
+
+def only_alive(*session_ids):
+    return lambda owner: owner["session_id"] in session_ids
+
+
+def test_should_watch_only_the_new_pr_and_report_the_one_a_live_watch_covers_as_already_watched(tmp_path):
+    watch_state.start_watch(tmp_path, SESSION_A, [PR_1], everyone_alive)
+
+    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1, PR_2], everyone_alive)
+
+    assert outcome["watching"] == [PR_2]
+    assert outcome["refused"] == {PR_1: "already watched"}
+
+
+def test_should_let_a_later_watch_take_the_prs_of_a_watch_whose_session_closed(tmp_path):
+    watch_state.start_watch(tmp_path, SESSION_A, [PR_1], everyone_alive)
+
+    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1], only_alive(SESSION_B))
+
+    assert outcome["watching"] == [PR_1]
+    assert outcome["refused"] == {}
+
+
+def test_should_leave_exactly_one_watch_on_a_pr_when_two_starts_race_for_it(tmp_path):
+    barrier = threading.Barrier(2)
+    outcomes = {}
+
+    def start(session_id):
+        barrier.wait()
+        outcomes[session_id] = watch_state.start_watch(
+            tmp_path, session_id, [PR_3], everyone_alive
+        )
+
+    threads = [threading.Thread(target=start, args=(s,)) for s in (SESSION_A, SESSION_B)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    winners = [s for s, outcome in outcomes.items() if outcome["watching"] == [PR_3]]
+    losers = [s for s, outcome in outcomes.items() if outcome["refused"] == {PR_3: "already watched"}]
+    assert len(winners) == 1
+    assert len(losers) == 1
+
