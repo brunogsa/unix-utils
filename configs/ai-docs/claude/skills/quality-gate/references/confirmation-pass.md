@@ -30,7 +30,7 @@ Treat each of these as a failed confirmation, and merge nothing from it:
 
 - A stop at the turn cap.
 
-- A run that stalls 30 minutes past its last output.
+- A run that stalls 16 minutes past its last output.
 
 ## Retry and diagnose
 

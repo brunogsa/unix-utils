@@ -45,7 +45,7 @@ Before every attempt, run `check-machine-headroom.py --wait`.
 
 ## One retry
 
-An attempt fails when the fix exits 1, `tdd-coder` reports "blocked", or the fix subagent stalls 30 minutes past its last output (kill it).
+An attempt fails when the fix exits 1, `tdd-coder` reports "blocked", or the fix subagent stalls 16 minutes past its last output (kill it).
 
 - Retry a failed first attempt once.
 
