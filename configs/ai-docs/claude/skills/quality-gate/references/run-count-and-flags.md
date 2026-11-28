@@ -56,7 +56,7 @@ The `review-risk` skill's "Concern text" section owns how concern text is trimme
 
 ## Run count by tier
 
-The defect-hunting legs are the eight lens legs (correctness and security among them) plus bug hunt, all run by the `auto-review` leg. They, the `refactor` leg and the verification-evidence leg run N times; `test-sdd`, `scout`, `metrics` and `agents-md-compliance` run once per review.
+The defect-hunting legs are the eight lens legs (correctness and security among them; the correctness lens carries the bug hunt), all run by the `auto-review` leg. They, the `refactor` leg and the verification-evidence leg run N times; `test-sdd`, `scout`, `metrics` and `agents-md-compliance` run once per review.
 
 N is 1 for every tier unless the developer explicitly asks for more runs with `--runs <n>`; the tier still sets the depth below:
 
