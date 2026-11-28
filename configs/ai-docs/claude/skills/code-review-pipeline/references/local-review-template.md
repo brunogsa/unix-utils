@@ -42,7 +42,7 @@ This template is also the shared shape for the `refactor` lens's verdict file.
 Each finding's body holds exactly four parts: the bold priority tag, a one-sentence summary, **Suggestion**, **Trade-off of not doing it**.
 
 - Leave out verification labels (CONFIRMED/PLAUSIBLE), "How it happens"/"Scenario"/"Spec gap" sections, a fix-or-skip prior, and scope or Scout notes.
-  - Out-of-diff or pre-existing items go in the Wave 6 terminal summary instead, or become their own NIT finding when they sit in the diff.
+  - Out-of-diff or pre-existing items go in the Wave 6 terminal summary instead, or become their own `[Pre-Existing]`-marked finding at their real severity when they sit in the diff, per `pre-existing-and-security-findings.md`.
 
 ## Worked example
 
