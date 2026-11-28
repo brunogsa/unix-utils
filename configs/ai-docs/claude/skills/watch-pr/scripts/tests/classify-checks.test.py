@@ -257,3 +257,18 @@ def test_should_report_a_red_check_of_unknown_cause_flaky_when_its_re_run_passes
     assert result["unexplained_red"] is False
 
 
+def test_should_report_a_red_check_of_unknown_cause_red_unattributed_failure_with_no_fix_when_its_re_run_fails_again():
+    result = classify(
+        [
+            build_check_run("unit tests", conclusion="failure", run_id=10101),
+            build_check_run("unit tests", conclusion="failure", run_id=10102),
+        ],
+        rerun_keys=[build_check_key("unit tests")],
+    )
+
+    assert result["state"] == "red"
+    assert result["reason"] == "unattributed failure"
+    assert result["fix"] is False
+    assert result["rerun"] == []
+
+

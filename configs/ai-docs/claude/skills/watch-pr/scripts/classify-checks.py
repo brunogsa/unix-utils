@@ -36,6 +36,7 @@ LABEL_ALL_CHECKS_SKIPPED = "all checks skipped"
 REASON_NO_CHECKS_ON_HEAD = "no checks on head"
 REASON_NEEDS_HUMAN_ACTION = "needs human action"
 REASON_CANCELLED = "cancelled"
+REASON_UNATTRIBUTED_FAILURE = "unattributed failure"
 
 # Green, but a re-run check passed on its second run.
 LABEL_FLAKY = "flaky"
@@ -150,6 +151,7 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
       established. A failed check not in it is re-run once.
     """
     history = history or {}
+    known_cause_keys = history.get("known_cause_keys", ())
     earlier_heads_had_checks = history.get("earlier_heads_had_checks", False)
     head_runs = [run for run in check_runs if run["head_sha"] == head["sha"]]
     latest_runs = get_latest_check_runs(head_runs)
@@ -167,6 +169,10 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
         )
     if get_cancelled_keys(latest_runs):
         return build_result(RED, REASON_CANCELLED, REASON_CANCELLED, fix=False)
+    if get_unknown_cause_failed_keys(latest_runs, known_cause_keys):
+        return build_result(
+            RED, REASON_UNATTRIBUTED_FAILURE, REASON_UNATTRIBUTED_FAILURE, fix=False
+        )
     if all(outcome == SKIPPED for outcome in outcomes):
         return build_result(ALL_SKIPPED, LABEL_ALL_CHECKS_SKIPPED, fix=False)
     if all(outcome in PASSING_CONCLUSIONS for outcome in outcomes):
