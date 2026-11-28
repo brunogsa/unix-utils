@@ -9,6 +9,7 @@ from collections import Counter, namedtuple
 from datetime import datetime, timezone
 
 defect_blame = importlib.import_module("defect_blame")
+github_reader = importlib.import_module("github_reader")
 review_comment_catches = importlib.import_module("review_comment_catches")
 review_runs = importlib.import_module("review_runs")
 
@@ -24,6 +25,38 @@ SkippedFinding = namedtuple(
     "SkippedFinding",
     "path first_line last_line behavior_changing caught_at",
     defaults=(None,))
+
+
+def read_failed_check_runs(*, repo, since, runner):
+    """The CI failures that ended since the checkpoint, one per
+    failed workflow run.
+
+    The repo's failed runs are listed once, paged, and each
+    failed run's jobs are read once, since a job's id is its
+    check run id. No PR is read, so the reads grow with the
+    runs that ended since `since`, never with the number of PRs.
+    The reads are plain calls the caller runs after the session
+    start, never inside it."""
+    pages = github_reader.read_github_pages(
+        runner=runner, path=f"repos/{repo}/actions/runs",
+        params={"status": "failure",
+                "created": ">=" + github_reader.utc_text(since)},
+        items_of=lambda body: body["workflow_runs"])
+    failures = []
+    for run in (run for page in pages for run in page):
+        job_pages = github_reader.read_github_pages(
+            runner=runner,
+            path=f"repos/{repo}/actions/runs/{run['id']}/jobs",
+            params={}, items_of=lambda body: body["jobs"])
+        failed_job_ids = [
+            job["id"] for page in job_pages for job in page
+            if job["conclusion"] == "failure"]
+        for pull in run["pull_requests"]:
+            failures.append({
+                "pr_number": pull["number"],
+                "failing_sha": run["head_sha"],
+                "check_run_ids": failed_job_ids})
+    return failures
 
 
 def is_caught_before_merge(caught_at, merged_at):

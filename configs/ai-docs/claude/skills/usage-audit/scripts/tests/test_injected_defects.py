@@ -437,3 +437,35 @@ def test_should_charge_no_injected_defect_for_a_pr_comment_s_finding_that_ends_i
     assert charges_for(80) == {IMPLEMENT_RUN: 1}
     assert bot_skipped == {IMPLEMENT_RUN: 1}
     assert bot_without_outcome == {IMPLEMENT_RUN: 1}
+
+
+def test_should_make_the_reads_grow_with_the_check_runs_that_ended_since_the_last_checkpoint_not_with_the_number_of_prs_and_no_session_start_wait_on_them_when_ci_failures_are_perceived():
+    since = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
+
+    def reads_with(pr_count):
+        paths = []
+
+        def runner(path):
+            paths.append(path)
+            if "/jobs" in path:
+                return 200, {"jobs": [
+                    {"id": 9418273650, "conclusion": "failure"},
+                    {"id": 9418273651, "conclusion": "success"}]}
+            if "/actions/runs" in path:
+                return 200, {"workflow_runs": [{
+                    "id": 7001, "head_sha": "7d1e5c93b0a4",
+                    "pull_requests": [{"number": 418}]}]}
+            raise AssertionError(
+                f"read {path} for {pr_count} PRs with no ended run")
+
+        failures = injected_defects.read_failed_check_runs(
+            repo="example-org/shop", since=since, runner=runner)
+        return paths, failures
+
+    paths_with_120, failures_with_120 = reads_with(120)
+    paths_with_10, failures_with_10 = reads_with(10)
+
+    assert len(paths_with_120) == len(paths_with_10) == 2
+    assert failures_with_120 == failures_with_10 == [{
+        "pr_number": 418, "failing_sha": "7d1e5c93b0a4",
+        "check_run_ids": [9418273650]}]
