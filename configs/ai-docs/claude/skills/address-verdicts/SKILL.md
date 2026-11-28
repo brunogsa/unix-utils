@@ -190,6 +190,9 @@ Write all of that lens's outcomes in place, next to each finding - never held ba
 
 The mark forms (`AI!`, `AI`, `AI?`), and the outcome each leads to and its decider: [`references/mark-grammar.md`](references/mark-grammar.md). The outcome record written per finding, which the skill pipes to `~/.claude/scripts/append-learning-record.py --stamp <the finding's commit stamp>` once the outcome is final, and what a failed append does: [`references/outcome-record.md`](references/outcome-record.md).
 
+- Write `pre_existing: true` on the record of a finding whose heading tags include `[Pre-Existing]`, and omit the field otherwise - never write `false`.
+  - [Why] The `improve-from-user` window lists Pre-Existing learnings apart, and the heading tag is the only place that fact lives.
+
 **An `[AI!]` tag is the human's selection mark, in the same slot `[Done]` takes.**
 
 - Applied: replace `[AI!]` with `[Done]` (`### 3. [Done]🟡 [Recommended][refactor] ...`), never stack both.
