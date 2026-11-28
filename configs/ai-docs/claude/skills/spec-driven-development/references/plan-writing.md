@@ -107,6 +107,10 @@ Reuse this vocabulary rather than inventing a second one - a second taxonomy wou
 
 The old `asset ← threat ⇒ mitigation → AC-N` line format is dropped - the per-box mitigation above replaces it.
 
+## Reliability checklist
+
+When the change touches a retry, migration, queue, timeout, idempotency or persisted-schema area, read `code-review-pipeline/references/reliability-checklist.md` and apply each item whose trigger matches. Cite the matched items in the plan, because the review reads the same file.
+
 ## Boundaries
 
 - Never plan on an undocumented decision, even one the interview settled - record it as an Open Question, or the spec stays wrong.

@@ -16,6 +16,14 @@ Supplementary checklists for code review. Companion to `review-principles.md`.
 
 ---
 
+## Reliability Checklist
+
+- Read `code-review-pipeline/references/reliability-checklist.md`, the one source, even when plan authoring has not adopted it
+- Apply only the items whose trigger matches the diff
+- Raise one finding per matched item the diff breaks, citing the item and the `path:line` that breaks it
+
+---
+
 ## Security Checklist
 
 - SQL injection (parameterized queries)
