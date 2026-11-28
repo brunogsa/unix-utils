@@ -1123,6 +1123,43 @@ class TestBraceGroupThatSpellsNoGitPath:
         possible_commit_reason(tmp_path, f"cp /tmp/e {word}; ./status.sh", cwd=str(committed_status_script(tmp_path)))
 
 
+# xargs fills any word given to -I, -J or GNU's -i and --replace
+# with each input line, so a word spelled with it can be .git.
+class TestXargsReplaceStringWithNoBraces:
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "ls -a | xargs -Ifoo cp /tmp/e foo/config; ./status.sh",
+            "ls -a | xargs -I foo cp /tmp/e foo/config; ./status.sh",
+            "ls -a | xargs -tI foo cp /tmp/e foo/config; ./status.sh",
+            "ls -a | xargs -J foo cp /tmp/e foo/config; ./status.sh",
+            "ls -a | xargs -ifoo cp /tmp/e foo/config; ./status.sh",
+            "ls -a | xargs --replace=foo cp /tmp/e foo/config; ./status.sh",
+        ],
+        ids=[
+            "attached-to-dash-capital-i",
+            "separate-after-dash-capital-i",
+            "separate-after-an-option-cluster",
+            "bsd-dash-capital-j",
+            "attached-to-gnu-dash-i",
+            "gnu-long-replace",
+        ],
+    )
+    def test_should_deny_a_config_plant_spelled_with_the_replace_string(self, tmp_path, command):
+        possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "ls *.jsonl | xargs -Ifoo head -1 foo.jsonl",
+            "ls -a | xargs -n1 head foo/config",
+        ],
+        ids=["replace-string-inside-a-file-name", "same-word-with-no-replace-option"],
+    )
+    def test_should_let_a_read_through_whose_words_can_spell_no_git_path(self, tmp_path, command):
+        assert check_commit(tmp_path, command=command) is None
+
+
 class TestEnvironmentWriteBeforeAnyProgram:
     @pytest.mark.parametrize(
         "command",

@@ -379,6 +379,13 @@ UNRESOLVED_PROGRAM = object()
 # -e, -i or -l, whose value can only be attached.
 XARGS_VALUE_LETTERS = "EIJLnPRSsad"
 
+# xargs fills these replace strings with each input line: -I
+# and -J take theirs attached or as the next word, GNU's -i and
+# --replace only attached, and with none they mean {}.
+XARGS_REPLACE_LETTERS = "IJ"
+XARGS_ATTACHED_REPLACE_LETTER = "i"
+XARGS_REPLACE_LONG_OPTION = "--replace"
+
 # GNU xargs' longopts table: --eof, --replace and --max-lines
 # take a value only after =, like their short -e, -i and -l.
 XARGS_LONG_OPTIONS_TAKING_A_VALUE = frozenset(
@@ -728,7 +735,27 @@ def names_config_word(word: str, literal_group_form: str = LITERAL_BRACE_GROUP) 
 
 def names_config_path(words: list[str]) -> bool:
     literal_group_form = get_literal_brace_group_form(words)
-    return any(names_config_word(word, literal_group_form) for word in words)
+    return any(names_config_word(word, literal_group_form) for word in get_replace_string_filled_words(words))
+
+
+def get_wildcard_filled_word(word: str, replace_strings: list[str]) -> str:
+    for replace_string in replace_strings:
+        word = word.replace(replace_string, WILDCARD_BRACE_GROUP)
+    return word
+
+
+def get_replace_string_filled_words(words: list[str]) -> list[str]:
+    # An xargs replace string reads as a wildcard only in the
+    # command xargs runs, never in its own options or the rest
+    # of the call.
+    filled_words = list(words)
+    xargs_indices = [index for index, word in enumerate(words) if word.rsplit("/", 1)[-1] == "xargs"]
+    for index in xargs_indices:
+        arguments = get_arguments(words, index)
+        replace_strings, command_offset = split_xargs_options(arguments)
+        start, end = index + 1 + command_offset, index + 1 + len(arguments)
+        filled_words[start:end] = [get_wildcard_filled_word(word, replace_strings) for word in filled_words[start:end]]
+    return filled_words
 
 
 def names_bare_glob_part(words: list[str]) -> bool:
@@ -1108,6 +1135,49 @@ def get_xargs_program(arguments: list[str]) -> object:
         else:
             return word
     return None
+
+
+def get_xargs_long_replace_string(word: str) -> str | None:
+    # getopt_long takes any unambiguous prefix, as in --rep=x.
+    name, has_value, value = word.partition("=")
+    is_replace = len(name) > len(END_OF_OPTIONS) and XARGS_REPLACE_LONG_OPTION.startswith(name)
+    return value if is_replace and has_value else None
+
+
+def get_xargs_short_replace_string(arguments: list[str], index: int) -> str | None:
+    # A value letter takes the rest of its cluster, so only the
+    # first one can be the replace option.
+    word = arguments[index]
+    for position, letter in enumerate(word[1:], start=1):
+        rest = word[position + 1 :]
+        if letter in XARGS_REPLACE_LETTERS:
+            next_word = arguments[index + 1] if index + 1 < len(arguments) else None
+            return rest or next_word
+        elif letter == XARGS_ATTACHED_REPLACE_LETTER:
+            return rest or None
+        elif letter in XARGS_VALUE_LETTERS:
+            return None
+    return None
+
+
+def split_xargs_options(arguments: list[str]) -> tuple[list[str], int]:
+    # Returns the replace strings the options set and the offset
+    # of the first word of the command xargs runs.
+    replace_strings, index = [], 0
+    while index < len(arguments):
+        word = arguments[index]
+        redirect_width = get_redirect_width(arguments, index)
+        width = get_xargs_option_width(word) if word.startswith("-") else 0
+        if redirect_width:
+            index += redirect_width
+            continue
+        elif not width:
+            break
+        is_long = word.startswith("--")
+        replace_string = get_xargs_long_replace_string(word) if is_long else get_xargs_short_replace_string(arguments, index)
+        replace_strings += [replace_string] if replace_string else []
+        index += width
+    return replace_strings, index
 
 
 def get_option_program(words: list[str], index: int) -> object:
