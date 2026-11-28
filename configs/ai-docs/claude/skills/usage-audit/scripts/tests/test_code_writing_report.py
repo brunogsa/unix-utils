@@ -213,6 +213,31 @@ class RateTest(unittest.TestCase):
         self.assertNotIn("12.8", row)
 
 
+class NoPrTest(unittest.TestCase):
+    def test_shows_no_pr_without_defects_and_still_checks_the_caps_of_a_run_whose_pr_closed_unmerged_or_went_straight_to_the_default_branch(
+            self):
+        unmerged = _run("u", "implement", None, 80, (10, 20), 6.50)
+        direct = _run("d", "address-pr-comments", "attended", 60,
+                      (5, 10), 1.00)
+        text = report.render_report(
+            [unmerged._replace(no_pr=True),
+             direct._replace(no_pr=True)],
+            Counter({"u": 3, "d": 2}),
+            {"implement": {"money_usd": 5},
+             "address-pr-comments": PR_COMMENTS_CAPS})
+        for prefix in ("  implement", "  address-pr-comments attended"):
+            row = _row(text, prefix)
+            self.assertIn("no PR - defects not counted", row)
+            self.assertNotIn("per 100 lines", row)
+            self.assertNotRegex(row, r"\d defects?\b")
+        self.assertIn(
+            "money $6.50 of $5", _row(text, "  implement"))
+        self.assertIn(
+            "money $1.00 of $5",
+            _row(text, "  address-pr-comments attended"))
+        self.assertIn("BREACH u: implement money 6.5 exceeds cap 5", text)
+
+
 class BackfillLinesTest(unittest.TestCase):
     def test_shows_90th_percentile_run_count_and_defects(self):
         brainstorm = [
