@@ -187,6 +187,7 @@ def to_learning(record, source):
         "raised_by": record.get("raised_by"),
         "pr": pr_of(record),
         "proof_key": record.get("proof_key"),
+        "catch_position": record.get("catch_position"),
         "captured_at": record.get("captured_at"),
     }
     if is_unplanned_test(record):

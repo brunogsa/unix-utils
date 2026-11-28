@@ -95,3 +95,29 @@ def test_should_yield_one_learning_from_the_latest_record_and_list_the_older_rec
     assert [(each["outcome"], each["note"])
             for each in merged["not_queued"]] == [
         ("SKIPPED", "not in this PR")]
+
+
+def test_should_list_the_escape_next_to_the_earlier_outcome_and_write_nothing_to_the_store_when_an_escape_arrives_after_its_comments_learning_was_decided(
+        tmp_path):
+    comment = "this retry resends the order when the vendor already took it"
+    append(tmp_path, {
+        "finding_id": "gh:acme/orders:5501", "catch_position": 1,
+        "outcome": "APPLIED", "raised_by": "marta-souza", "pr": PR_URL,
+        "captured_at": "2026-12-01T10:00:00Z"})
+    append(tmp_path, {
+        "proof_key": ["gh:acme/orders:5501", 1], "comment": comment,
+        "pr_url": PR_URL, "merged_sha": "9f2c1ab7",
+        "captured_at": "2026-12-03T10:00:00Z"})
+    store_before = {each.name: each.read_bytes()
+                    for each in tmp_path.iterdir()}
+
+    merged = learning_dedupe.merge_learnings(
+        learning_sources.list_learnings(tmp_path, pr=PR_URL))
+
+    assert [(each["source"], each["note"], each["earlier_outcome"],
+             each["covered_mark"], each["covered_written"])
+            for each in merged["queued"]] == [
+        ("human", comment, "APPLIED", "covered by APPLIED", False)]
+    store_after = {each.name: each.read_bytes()
+                   for each in tmp_path.iterdir()}
+    assert store_after == store_before

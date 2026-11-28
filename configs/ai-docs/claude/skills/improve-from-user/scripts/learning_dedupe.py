@@ -42,6 +42,14 @@ def merge_learnings(learnings):
     queued = []
     not_queued = []
     for group in group_by_proof_key(learnings):
-        queued.append(group[-1])
-        not_queued.extend(group[:-1])
+        latest = dict(group[-1])
+        older = group[:-1]
+        earlier_decided = [each for each in older if each.get("outcome")]
+        if earlier_decided and not latest.get("outcome"):
+            earlier_outcome = earlier_decided[-1]["outcome"]
+            latest["earlier_outcome"] = earlier_outcome
+            latest["covered_mark"] = f"covered by {earlier_outcome}"
+            latest["covered_written"] = False
+        queued.append(latest)
+        not_queued.extend(older)
     return {"queued": queued, "not_queued": not_queued}
