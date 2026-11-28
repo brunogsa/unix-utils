@@ -144,3 +144,35 @@ def test_should_count_them_as_one_learning_when_the_learning_store_holds_records
         ([comment_id, 2], "the total ignores the discount")]
     assert [each["note"] for each in merged["not_queued"]] == [
         "retry resends the order"]
+
+
+def append_unplanned_test(folder, written_by, title, captured_at):
+    path = "src/order/total.test.ts"
+    append(folder, {
+        "kind": "unplanned_test",
+        "finding_id": f"unplanned-test:{path}::{title}",
+        "catch_position": "unplanned-test", "test_path": path,
+        "test_title": title, "target_phases": ["to-spec", "to-plan"],
+        "written_by": written_by, "captured_at": captured_at})
+
+
+def test_should_present_2_learnings_one_per_test_path_and_title_when_implement_and_test_sdd_each_wrote_a_record_for_one_test_and_test_sdd_wrote_a_third_for_another_title(
+        tmp_path):
+    zero_title = "rounds a zero-quantity line to 0"
+    negative_title = "rounds a negative line to 0"
+    append_unplanned_test(
+        tmp_path, "implement", zero_title, "2026-12-01T10:00:00Z")
+    append_unplanned_test(
+        tmp_path, "test-sdd", zero_title, "2026-12-01T11:00:00Z")
+    append_unplanned_test(
+        tmp_path, "test-sdd", negative_title, "2026-12-01T11:00:00Z")
+
+    merged = learning_dedupe.merge_learnings(
+        learning_sources.list_learnings(tmp_path))
+
+    assert sorted((each["test_path"], each["test_title"])
+                  for each in merged["queued"]) == [
+        ("src/order/total.test.ts", negative_title),
+        ("src/order/total.test.ts", zero_title)]
+    assert len(merged["not_queued"]) == 1
+
