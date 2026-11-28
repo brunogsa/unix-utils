@@ -91,9 +91,8 @@ None of these reads the merged file into main.
    ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^## Findings/{p=1} p' <merged> | ~/.claude/skills/code-review-pipeline/scripts/check-finding-bodies.py /dev/stdin``
 4. A failed check: restore `pre-judge.md` over the merged file, then re-dispatch the judge once with the failure output.
 
-   ```bash
-   cat <RUN_DIR>/pre-judge.md | ~/.claude/scripts/write-atomically.py <merged>
-   ```
+   Read `<RUN_DIR>/pre-judge.md` and write its content to `<merged>` with the Write tool.
+   - Why: `<merged>` sits in CWD, and `claude-bash-write-guard.sh` blocks every Bash write into a repo work tree, while a Write-tool write passes it.
 
    - Fails again: restore `pre-judge.md` the same way, apply the report-only list (`test-sdd` only), and report `judge: FAIL (<reason>)`.
      - Fix the judge, then re-run `/quality-gate`.
