@@ -27,9 +27,9 @@ def never_shows(pane, marker, timeout):
 def test_should_say_the_pane_was_blank_when_a_turn_times_out_on_an_all_whitespace_pane(
         monkeypatch):
     fake_tmux(monkeypatch, "   \n\n" + " " * 120 + "\n\t\n")
+    monkeypatch.setattr(probe, "wait_for_pane_text", never_shows)
 
     with pytest.raises(pytest.fail.Exception) as failure:
-        probe.drive(PANE, "Say hello.", MARKER, TIMEOUT_SECONDS,
-                    wait=never_shows)
+        probe.drive(PANE, "Say hello.", MARKER, TIMEOUT_SECONDS)
 
     assert "pane was blank" in str(failure.value)
