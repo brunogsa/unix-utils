@@ -81,7 +81,7 @@ Put machine-checkable state (`action`, `commit_sha`, `status`, `mark`) in each s
 
 ## Step 0: Pre-flight interview (main - before any other step)
 
-Ask the user (the glossary's "ask me") up to 6 candidate questions (branch switch, dirty tree, baseline, checker cmd, green gate, tails) - only those whose condition holds, never freeform chat; past 4, use a second call. Probes, conditions, wording, options, batching: [`references/preflight-interview.md`](references/preflight-interview.md) - load it now.
+Ask the user (the glossary's "ask me") up to 7 candidate questions (branch switch, dirty tree, baseline, checker cmd, green gate, tails, watch CI) - only those whose condition holds, never freeform chat; past 4, use a second call. Probes, conditions, wording, options, batching: [`references/preflight-interview.md`](references/preflight-interview.md) - load it now.
 
 ## Step 1: Validate preconditions (main)
 

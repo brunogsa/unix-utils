@@ -25,7 +25,7 @@ With `--auto` the user is asked nothing at all: a judge rules the unresolved thr
 Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
 
 ```python
-# 1 · Entry: /address-pr-comments PR# [filters] [--auto]
+# 1 · Entry: /address-pr-comments PR# [filters] [--auto] [--in-watch]
 def address_pr_comments(pr, filters, auto_solve):
     state = create(f"{scratchpad_dir}/address-pr-comments_{session_id}_{ts}.json")   # 2
 
@@ -325,6 +325,13 @@ def address_pr_comments(pr, filters, auto_solve):
         defer_rest(stack.merge_order, pr.head_branch)      # 26f · every other pair:
                                                            #       "deferred - merged on <child>'s own turn"
 
+    # 26h · Step 9d - after the last push (9c's merge-forward push, else step 8's).
+    #       Toggle "Watch CI after pushing?" defaults yes; --auto with no
+    #       flag answering it keeps yes and asks nothing; --in-watch makes it no.
+    #       Nothing pushed: no watch. The watch gets this run's auto-solve mode.
+    if watch_toggle and not in_watch and pushed_anything:  # 26h
+        start_watch_pr(pr, auto_solve=auto)                # 26i
+
     # 27 · Step 10 - applied / sites skipped / answered / dropped / no reply
     #      (per plan) / drift commits / fix verification counts / reply failures (target URL + unposted
     #      text) / open threads link,
@@ -339,7 +346,7 @@ def address_pr_comments(pr, filters, auto_solve):
 
 ```mermaid
 flowchart TD
-  n1(["1. /address-pr-comments PR# [filters] [--auto]"]):::start
+  n1(["1. /address-pr-comments PR# [filters] [--auto] [--in-watch]"]):::start
   n2["2. Create run-state file<br/>scratchpad/address-pr-comments_&lt;session_id&gt;_&lt;ts&gt;.json"]:::state
   n2a{"2a. --auto passed?"}
   n2a1["2a1. Load references/auto-solve-judge.md; ask nothing<br/>defaults: abort off the PR branch, on a dirty tree,<br/>or when HEAD is not the PR head commit;<br/>no baseline, no repo-green gate, no tails"]:::skill
@@ -443,7 +450,9 @@ flowchart TD
   n26c["26c. One task for that pair only"]:::state
   n26f["26f. Report every other pair<br/>deferred - merged on &lt;child&gt;'s own turn"]:::state
   n26e{"26e. Merged, validated and pushed?<br/>per stack-merge-forward.md<br/>child's clean worktree or a temp one<br/>merge --no-edit, never --force / rebase"}:::gate
-  n27["27. Step 10: Print final summary<br/>applied / sites skipped / answered / dropped /<br/>no reply (per plan) / drift commits /<br/>fix verification counts (solved / fixed after review / fix failed) /<br/>reply failures (target URL + unposted text) / open-threads link<br/>+ repo-green verdict (if it ran)<br/>+ tails report paths and top findings (if they ran)<br/>+ stack merged forward: pushed SHA / STOPPED / deferred per pair<br/>--auto: (judge) tags, ruling counts, none replies posted;<br/>no thread is ever resolved"]
+  n26h{"26h. Step 9d &middot; watch toggle yes,<br/>no --in-watch, and a push happened?<br/>(--auto keeps the default yes)"}:::gate
+  n26i["26i. Start watch-pr on this PR<br/>auto-solve on with --auto, off without it"]:::dispatch
+  n27["27. Step 10: Print final summary<br/>applied / sites skipped / answered / dropped /<br/>no reply (per plan) / drift commits /<br/>fix verification counts (solved / fixed after review / fix failed) /<br/>reply failures (target URL + unposted text) / open-threads link<br/>+ repo-green verdict (if it ran)<br/>+ tails report paths and top findings (if they ran)<br/>+ stack merged forward: pushed SHA / STOPPED / deferred per pair<br/>+ watch: started (auto-solve on / off) or not started, with the reason<br/>--auto: (judge) tags, ruling counts, none replies posted;<br/>no thread is ever resolved"]
 
   n1 --> n2
   n2 --> n2a
@@ -569,14 +578,17 @@ flowchart TD
   n26a --> n26g
   n26 -->|"no"| n26g
   n26g -->|"yes"| n26b
-  n26g -->|"no - not asked"| n27
+  n26g -->|"no - not asked"| n26h
   n26b -->|"exit 1"| n26d
-  n26b -->|"exit 0 / 2"| n27
+  n26b -->|"exit 0 / 2"| n26h
   n26d -->|"yes"| n26c
   n26c --> n26e
   n26d -->|"no"| n26f
   n26e -->|"yes / no (STOPPED)"| n26f
-  n26f --> n27
+  n26f --> n26h
+  n26h -->|"yes"| n26i
+  n26h -->|"no"| n27
+  n26i --> n27
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px

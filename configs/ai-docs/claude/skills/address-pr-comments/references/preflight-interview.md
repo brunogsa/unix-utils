@@ -22,6 +22,7 @@ Candidate questions, in priority order (only those whose condition holds are sen
 | 3 | `Checker cmd` | 1c's table matched multiple markers or none | "Which lint/test commands should establish the baseline?" | One option per matched candidate (or best guess when none matched), each previewing its exact command; "Other" always lets the user type a custom command. Sent regardless of Q2's answer, consumed only if Q2 is "Yes". |
 | 4 | `Green gate` | always | "Gate the push on a green full-repo lint+test run, fixing any batch-caused regression?" | **No - skip (Rec.)** - faster; preview: "step 7 goes straight from commits to step 8's push" / **Yes - gate before push** - blocks push until green, pre-existing red reported never fixed; preview: gate mechanics from `opt-in-gates.md`. |
 | 5 | `Tails` | always | "After pushing, run the refactor + auto-review tail pair over this batch's commit range?" | **No - skip (Rec.)** - stop after step 9c's opt-in merge forward and step 10's report / **Yes - run tails** - dispatches the shared code-reviewer tail pair, report-only; preview: `code-reviewer-tail-pair.md`'s scope. |
+| 6 | `Watch CI` | no flag pre-answers it, the run has no `--auto`, and no `--in-watch` is passed (under `--auto` it takes the default yes, under `--in-watch` it reads no; neither asks) | "After the last push, watch CI with `watch-pr` on this PR?" | **Yes - watch (Rec.)** - step 9d starts `watch-pr` after the last push, with the auto-solve mode this run used; preview: "a run that pushed nothing starts no watch" / **No - skip** - step 9d starts nothing. |
 
 ## Row 4 vs row 2
 
@@ -31,6 +32,6 @@ Row 4 is independent of row 2 - a "yes" here never re-runs row 2's file-scoped 1
 
 The ask-me call caps at 4 questions per call. Send the first 4 rows whose condition holds, in the table's order, in one call; send the rest as an immediate second call, before doing anything else.
 
-Rows 2, 4 and 5 always hold, so a second call happens whenever 2 or more of rows 0, 1 and 3 hold.
+Rows 2, 4 and 5 always hold, and row 6 holds unless it is skipped. A second call happens whenever 1 or more of rows 0, 1 and 3 hold, or, when row 6 is skipped, whenever 2 or more of them hold.
 
 Persist the answers the moment they arrive; steps 1a-1d consume them and never ask again.
