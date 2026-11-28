@@ -59,6 +59,7 @@ def classify(
     pushed_at=PUSHED_1H_BEFORE,
     earlier_heads_had_checks=False,
     rerun_keys=(),
+    known_cause_keys=(),
 ):
     return classify_checks.classify_pr(
         build_head(pushed_at),
@@ -68,6 +69,7 @@ def classify(
         {
             "earlier_heads_had_checks": earlier_heads_had_checks,
             "rerun_keys": rerun_keys,
+            "known_cause_keys": known_cause_keys,
         },
     )
 
@@ -223,4 +225,17 @@ def test_should_report_it_all_checks_skipped_not_green_and_not_red_and_leave_it_
     assert all_skipped_pr["fix"] is False
     assert all_skipped_pr["unexplained_red"] is False
     assert classify_checks.stop_rule_met([all_skipped_pr, passed_pr]) is True
+
+
+def test_should_re_run_a_red_check_whose_cause_the_watch_cannot_establish_once_spending_no_fix_round():
+    result = classify(
+        [
+            build_check_run("unit tests", conclusion="failure", run_id=9901),
+            build_check_run("lint", conclusion="success", run_id=9902),
+        ]
+    )
+
+    assert result["state"] == "pending"
+    assert result["rerun"] == [build_check_key("unit tests")]
+    assert result["fix"] is False
 

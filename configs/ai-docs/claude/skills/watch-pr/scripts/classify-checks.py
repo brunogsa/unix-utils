@@ -21,6 +21,7 @@ POLL_MIN_AGE = timedelta(minutes=45)
 PASSING_CONCLUSIONS = {"success", "neutral", "skipped"}
 PENDING_STATUS_STATES = {"pending"}
 CANCELLED = "cancelled"
+FAILURE = "failure"
 SKIPPED = "skipped"
 NEEDS_HUMAN_ACTION_CONCLUSIONS = {"action_required", "stale"}
 
@@ -63,6 +64,27 @@ def get_cancelled_keys(latest_runs):
         for run in latest_runs
         if run["status"] == "completed" and run["conclusion"] == CANCELLED
     ]
+
+
+def get_unknown_cause_failed_keys(latest_runs, known_cause_keys):
+    return [
+        get_run_key(run)
+        for run in latest_runs
+        if run["status"] == "completed"
+        and run["conclusion"] == FAILURE
+        and get_run_key(run) not in known_cause_keys
+    ]
+
+
+def get_keys_to_rerun(latest_runs, history):
+    """Cancelled checks and failed checks of unknown cause,
+    each re-run once; a key in rerun_keys is not re-run."""
+    rerun_keys = history.get("rerun_keys", ())
+    known_cause_keys = history.get("known_cause_keys", ())
+    candidate_keys = get_cancelled_keys(latest_runs) + get_unknown_cause_failed_keys(
+        latest_runs, known_cause_keys
+    )
+    return [key for key in candidate_keys if key not in rerun_keys]
 
 
 def get_check_outcomes(latest_runs, statuses):
@@ -109,18 +131,17 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
     - earlier_heads_had_checks: an earlier head had checks.
     - rerun_keys: checks already re-run once. A cancelled check
       not in it is re-run; one in it makes the PR red.
+    - known_cause_keys: failed checks whose cause the watch has
+      established. A failed check not in it is re-run once.
     """
     history = history or {}
     earlier_heads_had_checks = history.get("earlier_heads_had_checks", False)
-    rerun_keys = history.get("rerun_keys", ())
     head_runs = [run for run in check_runs if run["head_sha"] == head["sha"]]
     latest_runs = get_latest_check_runs(head_runs)
     outcomes = get_check_outcomes(latest_runs, statuses)
     if not outcomes:
         return classify_head_without_checks(head, poll_at, earlier_heads_had_checks)
-    keys_to_rerun = [
-        key for key in get_cancelled_keys(latest_runs) if key not in rerun_keys
-    ]
+    keys_to_rerun = get_keys_to_rerun(latest_runs, history)
     if keys_to_rerun:
         return build_result(PENDING, PENDING, fix=False, rerun=keys_to_rerun)
     if PENDING in outcomes:
