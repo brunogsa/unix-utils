@@ -47,13 +47,14 @@ from pathlib import Path
 import pytest
 from codex_probe_helpers import (
     HARNESS_DIR, PANE_POLL_SECONDS, codex_session, detached_worktree,
-    find_codex_rollout, git, injected_skill_names, nonce_marker,
+    find_codex_rollout, git, injected_skill_files, injected_skill_names,
+    nonce_marker,
     read_pane, remove_worktrees_from, unix_utils_root,
     claude_reply_blocks, claude_session, write_filler_file,
     parse_ctx_tokens, parse_hud_footer, parse_status_panel,
     statusline_server,
     require_codex, require_system_install, require_tmux,
-    require_user_install, synced_skill_names, turned_off_skill_names,
+    require_user_install, turned_off_skill_names,
     submit_tui_prompt, wait_for_handoff_text, wait_for_pane_text)
 
 TURN_TIMEOUT_SECONDS = 300
@@ -111,18 +112,17 @@ def run_slash_command(pane, command):
 SESSION_LOG_WAIT_SECONDS = 60
 
 
-def wait_for_injected_skill_names(work_dir):
-    """Return the skill names Codex injected into this session.
+def wait_for_injected_skills_rollout(work_dir):
+    """Return this session's rollout once it lists skills.
 
-    Read from the session rollout, not the pane: the TUI wraps
-    long lines, so a pane capture can split a name apart.
+    Read the skills from the rollout, not the pane: the TUI
+    wraps long lines, so a pane capture can split a name apart.
     """
     deadline = time.monotonic() + SESSION_LOG_WAIT_SECONDS
     while time.monotonic() < deadline:
         rollout = find_codex_rollout(work_dir)
-        names = injected_skill_names(rollout) if rollout else set()
-        if names:
-            return names
+        if rollout and injected_skill_names(rollout):
+            return rollout
         time.sleep(PANE_POLL_SECONDS)
     pytest.fail(f"no injected skills list in a rollout for {work_dir} "
                 f"within {SESSION_LOG_WAIT_SECONDS}s")
@@ -164,11 +164,22 @@ def last_h3_heading(text):
     return headings[-1]
 
 
+SYNCED_SKILLS_DIR = HARNESS_DIR / "skills" / "synced"
+
+
 def harness_skill_names():
-    own_names = [skill_name(skill_file.read_text(), skill_file.parent.name)
-                 for skill_file in sorted(
-                     (HARNESS_DIR / "skills").glob("*/SKILL.md"))]
-    return own_names + sorted(synced_skill_names())
+    return [skill_name(skill_file.read_text(), skill_file.parent.name)
+            for skill_file in sorted(
+                (HARNESS_DIR / "skills").glob("*/SKILL.md"))]
+
+
+def claude_code_turned_off_skill_names():
+    return turned_off_skill_names(
+        (HARNESS_DIR / "settings.json").read_text())
+
+
+def is_synced_skill_file(path):
+    return Path(path).resolve().is_relative_to(SYNCED_SKILLS_DIR.resolve())
 
 
 # Global instructions load, whole.
@@ -198,19 +209,31 @@ def test_should_quote_the_last_section_of_the_global_instructions():
 
 # Skill names.
 
-def test_should_list_every_harness_and_synced_skill_name():
+def test_should_list_every_harness_skill_claude_code_keeps_on_and_no_synced_or_turned_off_skill():
     require_codex()
     require_tmux()
     require_user_install()
-    names = harness_skill_names()
+    turned_off = claude_code_turned_off_skill_names()
+    names = [name for name in harness_skill_names()
+             if name not in turned_off]
     assert names, "no harness skills found to compare against"
     with codex_session() as (pane, work_dir):
         # Codex writes the rollout only once a turn runs.
         ask(pane, "Say hello.")
-        injected = wait_for_injected_skill_names(work_dir)
+        rollout = wait_for_injected_skills_rollout(work_dir)
+    injected = injected_skill_names(rollout)
     missing = [name for name in names if name not in injected]
     assert not missing, (
         f"skills Codex left out of its injected list: {missing}")
+
+    # By file, not name: Codex's own system skills share names
+    # with synced ones, such as skill-creator.
+    synced = sorted(path for path in injected_skill_files(rollout)
+                    if is_synced_skill_file(path))
+    assert not synced, f"synced skills Codex listed: {synced}"
+    listed_off = sorted(turned_off & injected)
+    assert not listed_off, (
+        f"skills Claude Code turns off that Codex listed: {listed_off}")
 
 
 # The running tool, named with no tool call.

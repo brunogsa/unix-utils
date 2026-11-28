@@ -28,7 +28,6 @@ import pytest
 HARNESS_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = HARNESS_DIR / "scripts"
 RUN_TMUX_PROMPT = SCRIPTS_DIR / "run-tmux-prompt.py"
-CHECK_SYNCED_SKILL_PAIRS = SCRIPTS_DIR / "check-synced-skill-pairs.py"
 
 
 def load_script(module_name, script_path):
@@ -48,19 +47,6 @@ def load_script(module_name, script_path):
 
 
 run_tmux_prompt = load_script("run_tmux_prompt", RUN_TMUX_PROMPT)
-check_synced_skill_pairs = load_script(
-    "check_synced_skill_pairs", CHECK_SYNCED_SKILL_PAIRS)
-
-
-def synced_skill_names(roots=(check_synced_skill_pairs.DEFAULT_ROOT,)):
-    """Each frontmatter name under the synced skill roots, once.
-
-    The names come from check-synced-skill-pairs.py, the
-    harness's own reader of the synced tree. A skill with no
-    name is that checker's to report, so it is left out here.
-    """
-    paths_by_name = check_synced_skill_pairs.group_paths_by_name(roots)
-    return {name for name in paths_by_name if name is not None}
 
 CODEX_STARTUP_SECONDS = 10
 PANE_POLL_SECONDS = 5
@@ -582,20 +568,62 @@ def message_texts(record):
     return [item.get("text", "") for item in content if isinstance(item, dict)]
 
 
-def listed_skill_names(text):
+def skills_list_block(text):
     start = text.find(SKILLS_LIST_START)
     if start == -1:
-        return set()
+        return None
     end = text.find(SKILLS_LIST_END, start)
-    skills_block = text[start:end if end != -1 else len(text)]
+    return text[start:end if end != -1 else len(text)]
+
+
+def available_skill_bullets(skills_block):
     _, _, available = skills_block.partition(AVAILABLE_SKILLS_HEADING)
     available_list = available.split(NEXT_HEADING, 1)[0]
-    bullets = [line[len(SKILL_BULLET):] for line in available_list.splitlines()
-               if line.startswith(SKILL_BULLET)]
+    return [line[len(SKILL_BULLET):] for line in available_list.splitlines()
+            if line.startswith(SKILL_BULLET)]
+
+
+def listed_skill_names(text):
+    skills_block = skills_list_block(text)
+    if skills_block is None:
+        return set()
+    bullets = available_skill_bullets(skills_block)
 
     # A name such as pages:write-page holds a colon, so only
     # ": " ends it.
     return {bullet.split(SKILL_NAME_END, 1)[0] for bullet in bullets}
+
+
+# "### Skill roots" names each root as - `r0` = `<path>`.
+SKILL_ROOT_LINE = re.compile(r"^- `(r\d+)` = `([^`]+)`$", re.MULTILINE)
+SKILL_FILE_MARK = " (file: "
+
+
+def skill_file_path(bullet, roots):
+    """The full path a skill bullet's (file: rN/...) names.
+
+    A bullet with no file, or a root the list never named,
+    raises: the caller could not tell where that skill lives.
+    """
+    _, mark, location = bullet.rpartition(SKILL_FILE_MARK)
+    if not mark or not location.endswith(")"):
+        raise ValueError(f"injected skill lists no file: {bullet}")
+    rooted_path = location[:-1]
+    alias, _, rest = rooted_path.partition("/")
+    if alias not in roots:
+        raise ValueError(
+            f"injected skill file {rooted_path} names a root the "
+            f"skills list never names; roots: {sorted(roots)}")
+    return f"{roots[alias]}/{rest}"
+
+
+def listed_skill_files(text):
+    skills_block = skills_list_block(text)
+    if skills_block is None:
+        return set()
+    roots = dict(SKILL_ROOT_LINE.findall(skills_block))
+    return {skill_file_path(bullet, roots)
+            for bullet in available_skill_bullets(skills_block)}
 
 
 def injected_skill_names(rollout_path):
@@ -610,6 +638,18 @@ def injected_skill_names(rollout_path):
         for text in message_texts(record):
             names |= listed_skill_names(text)
     return names
+
+
+def injected_skill_files(rollout_path):
+    """Return the full path of every skill file Codex listed.
+
+    Read from the same injected list as injected_skill_names.
+    """
+    files = set()
+    for record in read_complete_jsonl(rollout_path):
+        for text in message_texts(record):
+            files |= listed_skill_files(text)
+    return files
 
 
 CLAUDE_PROJECTS_DIR = Path.home() / ".claude" / "projects"

@@ -456,6 +456,54 @@ def test_should_read_no_skill_names_before_codex_injects_its_skills_list(
     assert codex_probe_helpers.injected_skill_names(rollout) == set()
 
 
+# Shape copied from a Codex 0.172.0 rollout: each skill's file
+# sits under a root alias that "### Skill roots" names.
+ROOTED_SKILLS_TEXT = """<skills_instructions>
+## Skills
+### Skill roots
+- `r0` = `/Users/someone/unix-utils/configs/ai-docs/claude/skills`
+- `r1` = `/Users/someone/.codex/skills/.system`
+### Available skills
+- improve-from-user: Mine current session (see: docs) (file: r0/improve-from-user/SKILL.md)
+- pptx: Build slide decks. (file: r0/synced/906ecd05_b8b84961/pptx/SKILL.md)
+- skill-creator: Guide for creating skills. (file: r1/skill-creator/SKILL.md)
+</skills_instructions>"""
+
+
+def test_should_read_the_full_path_of_each_skill_file_codex_injected_into_the_session(
+        tmp_path):
+    rollout = write_jsonl(tmp_path / "rollout.jsonl", [
+        session_meta(tmp_path), developer_message(ROOTED_SKILLS_TEXT)])
+
+    files = codex_probe_helpers.injected_skill_files(rollout)
+
+    assert files == {
+        "/Users/someone/unix-utils/configs/ai-docs/claude/skills/"
+        "improve-from-user/SKILL.md",
+        "/Users/someone/unix-utils/configs/ai-docs/claude/skills/"
+        "synced/906ecd05_b8b84961/pptx/SKILL.md",
+        "/Users/someone/.codex/skills/.system/skill-creator/SKILL.md"}
+
+
+def test_should_fail_on_an_injected_skill_whose_root_codex_never_named(
+        tmp_path):
+    rollout = write_jsonl(tmp_path / "rollout.jsonl", [
+        session_meta(tmp_path), developer_message(INJECTED_SKILLS_TEXT)])
+
+    with pytest.raises(ValueError, match="r2/write-page/SKILL.md"):
+        codex_probe_helpers.injected_skill_files(rollout)
+
+
+def test_should_fail_on_an_injected_skill_listed_with_no_file(tmp_path):
+    text = ROOTED_SKILLS_TEXT.replace(
+        " (file: r1/skill-creator/SKILL.md)", "")
+    rollout = write_jsonl(tmp_path / "rollout.jsonl", [
+        session_meta(tmp_path), developer_message(text)])
+
+    with pytest.raises(ValueError, match="skill-creator"):
+        codex_probe_helpers.injected_skill_files(rollout)
+
+
 def test_should_find_the_rollout_of_the_session_started_in_the_work_dir_through_a_symlinked_path(
         tmp_path):
     work_dir = tmp_path / "probe-session-qdqo_ucml"
@@ -556,34 +604,6 @@ def test_should_name_no_skill_off_when_the_settings_hold_no_skill_overrides():
 
     assert codex_probe_helpers.turned_off_skill_names(settings_text) == set()
 
-
-# Synced skills: one bucket per synced account, each holding
-# <name>/SKILL.md, laid out as under skills/synced.
-
-def write_synced_skill(root, bucket, skill_dir, frontmatter_name):
-    skill_file = root / bucket / skill_dir / "SKILL.md"
-    skill_file.parent.mkdir(parents=True)
-    name_line = f"name: {frontmatter_name}\n" if frontmatter_name else ""
-    skill_file.write_text(f"---\n{name_line}description: A skill.\n---\n")
-
-
-def test_should_name_each_synced_skill_once_however_many_buckets_hold_it(
-        tmp_path):
-    write_synced_skill(tmp_path, "19205fdd_cd5a8c8e", "pptx", "pptx")
-    write_synced_skill(tmp_path, "906ecd05_b8b84961", "pptx", "pptx")
-    write_synced_skill(tmp_path, "906ecd05_b8b84961", "deep-research",
-                       "deep-research")
-
-    names = codex_probe_helpers.synced_skill_names(roots=[tmp_path])
-
-    assert names == {"pptx", "deep-research"}
-
-
-def test_should_leave_a_synced_skill_with_no_frontmatter_name_unnamed(
-        tmp_path):
-    write_synced_skill(tmp_path, "19205fdd_cd5a8c8e", "docx", None)
-
-    assert codex_probe_helpers.synced_skill_names(roots=[tmp_path]) == set()
 
 
 # The harness HUD footer and Codex's /status panel. Lines
