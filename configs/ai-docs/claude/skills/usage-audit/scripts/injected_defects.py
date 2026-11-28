@@ -16,6 +16,10 @@ CiFailure = namedtuple("CiFailure",
                        "words pr_url failing_sha check_run_ids")
 
 
+SkippedFinding = namedtuple(
+    "SkippedFinding", "path first_line last_line behavior_changing")
+
+
 def failure_record(failure, charges):
     """The learning record of a CI failure: its content and the
     skill of each run the fix charges."""
@@ -42,3 +46,17 @@ def settle_catch(repo_root, catch, learning_folder=None, now=None):
             learning_folder, failure_record(catch.failure, charges),
             now=now)
     return charges
+
+
+def settle_skipped_finding(repo_root, finding, revision="HEAD"):
+    """The charges a skipped, valid finding settles.
+
+    A skipped finding has no fix diff, so each run that wrote
+    the cited lines at `revision` is charged once. A finding
+    whose proposed change alters no behavior settles nothing."""
+    if not finding.behavior_changing:
+        return Counter()
+    writers = defect_blame.read_writers(
+        repo_root, revision, finding.path, finding.first_line,
+        finding.last_line)
+    return Counter(writers)

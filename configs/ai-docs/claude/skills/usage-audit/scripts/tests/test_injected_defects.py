@@ -138,3 +138,18 @@ def test_should_charge_that_watch_pr_run_and_the_report_should_show_its_row_with
     assert counts == {WATCH_PR_RUN.run_id: {"injected_defects": 1}}
     assert report_lines == [
         "backfill baseline watch-pr: no cap - 0 direct runs in the backfill"]
+
+
+def test_should_still_count_one_injected_defect_charged_to_the_run_that_wrote_the_lines_the_finding_cites_if_a_valid_ai_finding_is_skipped(
+        tmp_path):
+    repo = make_repo(tmp_path / "repo")
+    writer = numbered("write", 1, 120)
+    commit_file(repo, "src/batch-writer.ts", writer, "batch writer",
+                IMPLEMENT_RUN)
+    finding = injected_defects.SkippedFinding(
+        path="src/batch-writer.ts", first_line=90, last_line=94,
+        behavior_changing=True)
+
+    charges = injected_defects.settle_skipped_finding(repo, finding)
+
+    assert charges == {IMPLEMENT_RUN: 1}
