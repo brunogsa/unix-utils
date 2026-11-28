@@ -427,7 +427,8 @@ def test_should_charge_no_injected_defect_for_a_pr_comment_s_finding_that_ends_i
             path="src/retry-policy.ts", first_line=line,
             last_line=line, behavior_changing=True)
         return injected_defects.settle_comment_finding(
-            repo, comment, finding, replies, revision=written)
+            repo_root=repo, comment=comment, finding=finding,
+            replies=replies, revision=written)
 
     teammates = sum((charges_for(line) for line in (57, 64, 71, 80)),
                     start=Counter())

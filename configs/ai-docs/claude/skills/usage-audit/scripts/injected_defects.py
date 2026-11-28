@@ -180,12 +180,12 @@ def settle_skipped_finding(repo_root, finding, revision="HEAD",
     if not is_caught_before_merge(finding.caught_at, merged_at):
         return Counter()
     writers = defect_blame.read_writers(
-        repo_root, revision, finding.path, finding.first_line,
-        finding.last_line)
+        repo_root=repo_root, revision=revision, path=finding.path,
+        first=finding.first_line, last=finding.last_line)
     return Counter(writers)
 
 
-def settle_comment_finding(repo_root, comment, finding, replies,
+def settle_comment_finding(*, repo_root, comment, finding, replies,
                            revision="HEAD", merged_at=None):
     """The charges a PR comment's finding settles.
 
