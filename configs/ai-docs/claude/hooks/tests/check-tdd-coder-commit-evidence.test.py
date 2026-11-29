@@ -2344,6 +2344,58 @@ class TestNeverRedEntryForAChainRunInAnotherDir:
         assert "staged paths cannot be read" in reason
 
 
+class TestUnstageUnderNeverRedEntry:
+    """Unstaging commits nothing, so a NEVER-RED attempt may
+    undo a git add that a rejected commit left behind."""
+
+    @pytest.mark.parametrize("option", ["--staged", "-S"])
+    def test_should_let_a_dash_c_unstage_of_named_files_through(self, tmp_path, option):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        repo = never_red_repo(tmp_path)
+        command = f"git -C {repo} restore {option} tests/test_parser.py src/sum.test.js"
+
+        assert check_commit(tmp_path, command=command, cwd=str(tmp_path)) is None
+
+    def test_should_let_an_unstage_through_in_a_husky_repo(self, tmp_path):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        repo = husky_repo(tmp_path)
+
+        assert check_commit(tmp_path, command="git restore --staged tests/x.test.py", cwd=str(repo)) is None
+
+    @pytest.mark.parametrize(
+        "arguments",
+        [
+            "--staged .",
+            "--staged tests",
+            "--staged *.py",
+            "--staged ':(glob)tests/*.py'",
+            "--staged ../outside.test.py",
+            "--staged -W tests/test_parser.py",
+            "--staged",
+            "tests/test_parser.py",
+            "--staged tests/test_parser.py && git -C {repo} checkout -- parser.py",
+        ],
+        ids=[
+            "whole-tree", "directory", "glob", "pathspec-magic", "parent-dir", "worktree-option", "no-path",
+            "no-staged-option", "chained-command",
+        ],
+    )
+    def test_should_deny_an_unstage_unless_it_names_only_literal_files(self, tmp_path, arguments):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        repo = never_red_repo(tmp_path)
+        command = f"git -C {repo} restore {arguments.format(repo=repo)}"
+
+        reason = check_commit(tmp_path, command=command, cwd=str(tmp_path))
+
+        assert reason is not None
+        assert "NEVER-RED" in reason
+
+    def test_should_deny_an_unstage_when_the_evidence_file_holds_no_entry(self, tmp_path):
+        repo = never_red_repo(tmp_path)
+
+        possible_commit_reason(tmp_path, f"git -C {repo} restore --staged tests/test_parser.py", cwd=str(tmp_path))
+
+
 PROSE_MESSAGE ="-m 'docs(skills): reword the RED step' -m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'"
 
 

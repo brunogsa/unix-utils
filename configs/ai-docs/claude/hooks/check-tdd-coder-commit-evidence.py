@@ -485,6 +485,9 @@ CHAIN_TEXT = " && "
 EMPTY_INDEX_CHECK = ["git", "diff", "--cached", "--quiet"]
 DIRECTORY_OPTION = "-C"
 
+# git restore's two spellings of "write only the index".
+UNSTAGE_OPTIONS = frozenset({"--staged", "-S"})
+
 # A glob, brace list, tilde or expansion can turn into other
 # paths when the shell runs it, and a # can hide the rest of
 # a line from the word split but not from the shell.
@@ -1678,27 +1681,64 @@ def get_committed_paths(command: str) -> tuple[str | None, list[str]] | None:
     return directory, [path for step in steps for path in get_add_paths(step[2:])]
 
 
-def is_test_path(path: str, cwd: str) -> bool:
+def is_literal_file_path(path: str, cwd: str) -> bool:
     # A dir pathspec reaches every file under it, and a .. part
-    # can step out of a tests dir.
+    # can step out of the dir the path names.
     is_literal = not path.startswith(("-", ":")) and UNREADABLE_WORD.search(path) is None
     parts = Path(path).parts
-    if not is_literal or not parts or ".." in parts or (Path(cwd) / path).is_dir():
+    return is_literal and len(parts) > 0 and ".." not in parts and not (Path(cwd) / path).is_dir()
+
+
+def is_test_path(path: str, cwd: str) -> bool:
+    if not is_literal_file_path(path, cwd):
         return False
     stem = Path(path).stem
     is_test_stem = stem.startswith(TEST_STEM_PREFIXES) or stem.endswith(TEST_STEM_SUFFIXES)
-    return is_test_stem or any(part in TEST_DIRECTORY_NAMES for part in parts[:-1])
+    return is_test_stem or any(part in TEST_DIRECTORY_NAMES for part in Path(path).parts[:-1])
+
+
+def get_unstaged_paths(command: str) -> tuple[str | None, list[str]] | None:
+    # One `git [-C <dir>] restore --staged|-S [--] <paths>`:
+    # its -C dir (None when it names none) and its paths, or
+    # None for any other call.
+    has_unreadable_text = any(character in command for character in LONE_READ_UNREADABLE_CHARACTERS)
+    segments = None if has_unreadable_text else get_chain_segments(command)
+    chain = get_chain_without_directory(segments) if segments is not None and len(segments) == 1 else None
+    if chain is None:
+        return None
+    (step,), directory = chain
+    option = step[2] if len(step) > 2 else None
+    if step[:2] != ["git", "restore"] or option not in UNSTAGE_OPTIONS:
+        return None
+    paths = step[3:]
+    return directory, paths[1:] if paths[:1] == [END_OF_OPTIONS] else paths
+
+
+def is_lone_unstage(command: str, cwd: str) -> bool:
+    # Unstaging writes only the index, so it commits nothing
+    # while the repo fires no hook on that index write.
+    unstaged = get_unstaged_paths(command)
+    if unstaged is None or not unstaged[1]:
+        return False
+    directory, paths = unstaged
+    repo = str(Path(cwd, directory or "."))
+    if not all(is_literal_file_path(path, repo) for path in paths):
+        return False
+    return not fires_program_in_repo(repo, "restore")
 
 
 def get_never_red_problem(evidence_path: Path, command: str, cwd: str | None) -> str | None:
     # A NEVER-RED entry proves no failure, so it stands in for
     # RED only where no production behavior changes.
     intro = f"{evidence_path}'s latest attempt holds only NEVER-RED entries, which cover a commit of test files only"
+    if cwd is not None and is_lone_unstage(command, cwd):
+        return None
     committed = get_committed_paths(command) if cwd is not None else None
     if not committed or not committed[1]:
         return (
             f"{intro}, and this call's staged paths cannot be read off its text; commit them as "
-            "`git diff --cached --quiet && git add <test paths> && git commit -m ...`"
+            "`git diff --cached --quiet && git add <test paths> && git commit -m ...`, or unstage "
+            "named files with one `git [-C <dir>] restore --staged <files>`"
         )
     directory, paths = committed
     chain_dir = str(Path(str(cwd), directory or "."))
