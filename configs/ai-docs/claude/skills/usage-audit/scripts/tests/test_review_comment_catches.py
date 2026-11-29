@@ -411,6 +411,27 @@ class ReviewCommentCatchesTest(unittest.TestCase):
             review_comment_catches.count_invalid_suggestions(pr_findings),
             {"auto-review": 1})
 
+    def test_should_still_link_a_comment_catch_finding_only_to_a_PR_open_at_its_run_s_end(self):
+        field_is_never_null = comment(
+            "https://github.com/example/repo/pull/20#discussion_r33",
+            "2026-11-10T16:20:00Z", author_kind="ai",
+            run_skill="quality-gate", finding_outcome="INVALID",
+            evidence="src/sync/record.ts:18",
+            run={"repo": "example/repo", "branch": "feat/x",
+                 "end": parse_ts("2026-11-10T14:00:00Z"),
+                 "reviewed_commit": "abc123"})
+        pr_opened_after_the_run_ended = {
+            "url": "https://github.com/example/repo/pull/20",
+            "repo": "example/repo", "head_branch": "feat/x",
+            "opened_at": parse_ts("2026-11-10T15:00:00Z"),
+            "closed_at": None, "commits": ["abc123"]}
+
+        linked = review_comment_catches.link_invalid_records(
+            [field_is_never_null], [pr_opened_after_the_run_ended])
+
+        self.assertEqual(linked["linked"], {})
+        self.assertEqual(linked["unlinked"], [field_is_never_null["url"]])
+
     def test_should_still_treat_the_comment_as_AI_output_if_a_comment_s_footer_line_carries_surrounding_spaces_or_a_trailing_r_n(self):
         footer = "gerado por IA, revisado pelo usuário"
         footer_with_spaces_and_crlf = comment(
