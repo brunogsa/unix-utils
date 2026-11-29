@@ -282,14 +282,29 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
 
 - Each entry holds exactly what was read to conclude the state: the command verbatim, its exit code, and the output tail - not the full dump, not a paraphrase.
 
-- Open each entry with its header line, `=== RED <timestamp> ===` or `=== GREEN <timestamp> ===`, any extra words after the state name allowed.
-  - A PreToolUse hook denies every `git commit` until a GREEN header follows the latest RED header, so an entry written after its commit cannot happen.
+- Write every entry by running Verification through `~/.claude/scripts/capture-tdd-evidence.py`, never by typing it with Write, Edit or Bash.
+  - Twice an agent rewrote its headers with estimated times; the script takes the time, exit code and tail from the run it makes, so none can be estimated.
 
-  - Write the timestamp as the `date` output, e.g. `Mon Nov 16 11:18:55 -03 2026`, or as an ISO 8601 time; the hook denies an unreadable or future-dated header.
+  - For example: `~/.claude/scripts/capture-tdd-evidence.py --label <run-label> --kind RED --note "runner declared in <file>" --log <scratchpad>/verify.txt -- '<Verification command>'`.
 
-  - Write the exit code as its own `exit: <code>` line under the header, since the hook denies a RED entry with no non-zero one: it proves no failing run.
+  - It appends the entry to this run's evidence file, opening it with `=== RED <timestamp> ===` or `=== GREEN <timestamp> ===`, and exits with the command's own exit code.
 
-- When a unit's tests pass on their first run because the behavior already exists, open its entry with `=== NEVER-RED <timestamp> <reason> ===` in place of RED.
+  - It ends its output with an `evidence-stamp: <KIND> <sha256>` line, which is what the hook matches the entry against.
+
+  - The `--note` lines carry the attribution the Verification input asks for: the file that declares the command.
+
+  - Run it only on a run you will confirm; an intermediate debugging run goes through the plain command instead, since every captured run appends an entry.
+
+- A PreToolUse hook denies every `git commit` until a GREEN entry follows the latest RED entry.
+  - It denies an entry whose stamp no captured run in your own transcript printed, so a hand-typed entry never unlocks a commit.
+
+  - It denies an entry edited after its run, since the edit changes the entry's sha256.
+
+  - It denies a RED entry with no non-zero `exit: <code>` line, since that entry proves no failing run.
+
+- When a unit's tests pass on their first run because the behavior already exists, capture that run with `--kind NEVER-RED --reason "<why>"`.
+  - That writes a `=== NEVER-RED <timestamp> <reason> ===` entry in place of RED.
+
   - Raise a Deviation naming that unit.
 
   - The hook accepts it only for a commit whose guard-chain `git add` steps name test files alone, and its deny names any other staged path.
@@ -308,7 +323,7 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
 
     - Before GREEN, reword a call that trips the screen without committing, e.g. use the Read tool rather than `grep commit`.
 
-- On the cap-exhausted path, append one GREEN entry before committing, naming the units it covers and quoting their targeted runs' command, exit code, and output tail.
+- On the cap-exhausted path, capture one GREEN entry before committing: run the green units' targeted commands, joined with `&&`, through the script, with a `--note` naming the units it covers.
   - That entry is what unlocks the commits of the units that earned them; list it under Deviations.
 
 - Never truncate or reset this file across dispatches. A re-dispatch's confirmed RED must not erase a prior attempt's record.
