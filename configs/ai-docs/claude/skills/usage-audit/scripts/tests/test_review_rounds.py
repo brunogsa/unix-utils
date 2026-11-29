@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for review_rounds.py - how many review rounds a PR had.
+"""Tests for review_rounds.py - how many review rounds a PR had,
+and how many quality-gate fixes it applied.
 
 Fixtures: review_runs.Run tuples at fixed times; nothing here
 reads a transcript.

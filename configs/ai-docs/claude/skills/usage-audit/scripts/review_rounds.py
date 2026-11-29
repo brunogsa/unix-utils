@@ -1,5 +1,6 @@
-"""The review rounds of a PR: how many of its quality-gate runs
-had at least one leg finish."""
+"""The review rounds of a PR (how many of its quality-gate runs
+had at least one leg finish), and its applied quality-gate
+fixes."""
 
 import importlib
 import sys
