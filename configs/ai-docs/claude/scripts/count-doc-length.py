@@ -8,9 +8,25 @@
 # stdout: `words: <n>`, `lines: <n>` and `pages: <n.n>`
 # exit: 0 on success, 1 on a usage error
 
+import importlib.util
 import re
 import sys
 from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+# The fence rule is shared repo-wide. Loaded by path
+# because the hyphenated name blocks a plain import.
+PARSE_FENCES = SCRIPT_DIR / "parse-fences.py"
+_spec = importlib.util.spec_from_file_location("parse_fences", PARSE_FENCES)
+try:
+    if _spec is None or _spec.loader is None:
+        raise ImportError("no import spec")
+    parse_fences = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(parse_fences)
+except Exception as error:
+    print(f"error: cannot load {PARSE_FENCES}: {error}", file=sys.stderr)
+    sys.exit(1)
 
 WORDS_PER_PAGE = 500
 EXIT_OK = 0
@@ -63,15 +79,55 @@ class DetailsWalker:
         return []
 
 
-def rendered_lines(text):
-    """Nonblank lines a reader sees: a collapsed block
-    shows only its summary text, an opened block shows
-    summary and body."""
+def group_fences(lines):
+    """Each fenced block (opener through closer) as one list
+    of lines; every other line stays a plain string."""
+    items = []
+    block = None
+    state = (False, "", 0)
+    for line in lines:
+        was_in_fence = state[0]
+        state = parse_fences.toggle_fence(line, *state)
+        if block is None and state[0] and not was_in_fence:
+            block = [line]
+        elif block is not None:
+            block.append(line)
+            if not state[0]:
+                items.append(block)
+                block = None
+        else:
+            items.append(line)
+    if block is not None:
+        items.append(block)
+    return items
+
+
+def fence_words(block):
+    """Words per line a reader sees for a fenced block:
+    plain text, so every line counts as prose."""
+    return [len(line.split()) for line in block if line.strip()]
+
+
+def item_words(walker, item):
+    if isinstance(item, str):
+        lines = walker.shown_lines(item)
+    elif walker.depth == 0:
+        return fence_words(item)
+    else:
+        lines = [shown for line in item for shown in walker.shown_lines(line)]
+    return [len(line.split()) for line in lines if line.strip()]
+
+
+def rendered_line_words(text):
+    """Word count of each nonblank line a reader sees: a
+    collapsed block shows only its summary text, an opened
+    block shows summary and body, a fenced block is plain
+    text and a diagram is one line."""
     walker = DetailsWalker()
-    shown = []
-    for line in text.splitlines():
-        shown.extend(walker.shown_lines(line))
-    return [line for line in shown if line.strip()]
+    counts = []
+    for item in group_fences(text.splitlines()):
+        counts.extend(item_words(walker, item))
+    return counts
 
 
 def main(argv):
@@ -79,10 +135,10 @@ def main(argv):
         print("usage: count-doc-length.py <doc.md>", file=sys.stderr)
         return EXIT_USAGE
     text = Path(argv[1]).read_text(encoding="utf-8")
-    shown = rendered_lines(text)
-    words = sum(len(line.split()) for line in shown)
+    counts = rendered_line_words(text)
+    words = sum(counts)
     print(f"words: {words}")
-    print(f"lines: {len(shown)}")
+    print(f"lines: {len(counts)}")
     print(f"pages: {words / WORDS_PER_PAGE:.1f}")
     return EXIT_OK
 

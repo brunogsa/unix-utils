@@ -114,6 +114,25 @@ def test_should_count_nested_collapsed_blocks_by_the_outermost_summary_only(tmp_
     assert _stat(result, "lines") == "2"
 
 
+def test_should_count_a_collapsed_block_tag_shown_inside_a_code_fence_as_plain_text(
+    tmp_path,
+):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "```\n"
+        "<details>\n"
+        "<summary>Shown in code</summary>\n"
+        "</details>\n"
+        "```"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "12"
+    assert _stat(result, "lines") == "6"
+
+
 def test_should_report_one_page_for_every_500_collapsed_words(tmp_path):
     body = " ".join(f"word{k}" for k in range(1, 751))
 
