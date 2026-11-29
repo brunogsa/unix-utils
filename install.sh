@@ -552,7 +552,6 @@ claude plugin install gopls-lsp@claude-plugins-official
 claude plugin install bash-language-server@claude-code-lsps
 claude plugin install terraform-ls@claude-code-lsps
 claude plugin install security-guidance@claude-plugins-official
-claude plugin install explanatory-output-style@claude-plugins-official
 claude plugin install skill-creator@claude-plugins-official
 claude plugin install pyright-lsp@claude-plugins-official
 claude plugin install clangd-lsp@claude-plugins-official
