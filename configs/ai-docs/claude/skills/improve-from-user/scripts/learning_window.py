@@ -107,17 +107,26 @@ def unread_span_failure(span_days, transcripts):
             f"oldest transcript and unreadable")
 
 
+def finding_key(learning):
+    """What names one learning: its finding id and proof key. An
+    escape has no finding id, so its proof key tells it from the
+    other escapes; a finding has no proof key."""
+    proof_key = learning.get("proof_key")
+    return (learning.get("finding_id"),
+            tuple(proof_key) if proof_key else None)
+
+
 def claim_clusters(folder, clusters, *, session_id, now):
     """Append one claim record per cluster awaiting approval,
-    naming each learning's finding and expiring 24 hours after
-    now. A claim holds its learnings out of other batch runs
-    until it expires; it takes no lock."""
+    naming each learning's finding key and expiring 24 hours
+    after now. A claim holds its learnings out of other batch
+    runs until it expires; it takes no lock."""
     stamp = f"{now.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
     expires = now + timedelta(hours=CLAIM_HOURS)
     for cluster in clusters:
         learning_store.append_record(folder, {
             "kind": learning_sources.KIND_CLAIM,
-            "finding_ids": [each["finding_id"] for each in cluster],
+            "finding_keys": [list(finding_key(each)) for each in cluster],
             "session_id": session_id,
             "claimed_at": stamp,
             "expires_at":
@@ -126,30 +135,35 @@ def claim_clusters(folder, clusters, *, session_id, now):
 
 
 def closed_claim_keys(learnings):
-    """The (session id, finding id) pairs the batch run of that
+    """The (session id, finding key) pairs the batch run of that
     session decided: a record carrying a learning_outcome and
     the run's session id."""
-    return {(each["session_id"], each.get("finding_id"))
+    return {(each["session_id"], finding_key(each))
             for each in learnings
             if each.get("learning_outcome") and each.get("session_id")}
 
 
-def unexpired_claimed_ids(claims, now, closed_keys):
-    """The finding ids named by a claim whose expiry is after
+def unexpired_claimed_keys(claims, now, closed_keys):
+    """The finding keys named by a claim whose expiry is after
     now, less each one the claiming run's own outcome record
     decided (closed_keys). A claim records no reader, so every
     other unexpired claim counts as another run's."""
-    return {finding_id for claim in claims
-            if datetime.fromisoformat(claim["expires_at"]) > now
-            for finding_id in claim["finding_ids"]
-            if (claim["session_id"], finding_id) not in closed_keys}
+    claimed = set()
+    for claim in claims:
+        if datetime.fromisoformat(claim["expires_at"]) <= now:
+            continue
+        for finding_id, proof_key in claim["finding_keys"]:
+            key = (finding_id, tuple(proof_key) if proof_key else None)
+            if (claim["session_id"], key) not in closed_keys:
+                claimed.add(key)
+    return claimed
 
 
-def split_held(undecided, claimed_ids):
-    """(held, free): the learnings whose finding id is claimed,
+def split_held(undecided, claimed_keys):
+    """(held, free): the learnings whose finding key is claimed,
     and the rest."""
     held = [each for each in undecided
-            if each.get("finding_id") in claimed_ids]
+            if finding_key(each) in claimed_keys]
     free = [each for each in undecided if each not in held]
     return held, free
 
@@ -311,7 +325,7 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
                  if not each.get("learning_outcome")]
     decided = [each for each in merged["queued"]
                if each.get("learning_outcome")]
-    held, undecided = split_held(undecided, unexpired_claimed_ids(
+    held, undecided = split_held(undecided, unexpired_claimed_keys(
         learning_sources.list_claims(folder), now,
         closed_claim_keys(learnings + others)))
     awaiting = [each for each in undecided if each.get("pre_existing")]

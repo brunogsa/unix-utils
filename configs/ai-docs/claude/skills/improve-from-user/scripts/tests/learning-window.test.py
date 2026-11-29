@@ -745,13 +745,13 @@ def test_should_append_one_claim_record_per_cluster_awaiting_approval_with_the_l
         tmp_path, clusters, session_id="6f1c0d2e-session", now=NOW)
 
     claims = learning_sources.list_claims(tmp_path)
-    assert [(each["finding_ids"], each["session_id"],
+    assert [(each["finding_keys"], each["session_id"],
              each["claimed_at"], each["expires_at"])
             for each in claims] == [
-        (["finding-retry-resend", "finding-late-ack"],
+        ([["finding-retry-resend", None], ["finding-late-ack", None]],
          "6f1c0d2e-session", "2026-12-02T09:30:00Z",
          "2026-12-03T09:30:00Z"),
-        (["finding-stale-cache"], "6f1c0d2e-session",
+        ([["finding-stale-cache", None]], "6f1c0d2e-session",
          "2026-12-02T09:30:00Z", "2026-12-03T09:30:00Z")]
     assert {each["kind"] for each in claims} == {"claim"}
 
@@ -773,12 +773,32 @@ def test_should_skip_the_learnings_under_another_runs_unexpired_unclosed_claim_a
         "finding-held"]
 
 
+def test_should_hold_only_the_escape_a_claim_names_not_every_other_escape_that_has_no_finding_id(
+        tmp_path):
+    append(tmp_path, 1, NOW - timedelta(days=1))
+    append(tmp_path, 2, NOW - timedelta(days=1))
+    [claimed] = [each for each in learning_window.read_window(
+        tmp_path, now=NOW)["queued"]
+        if each["proof_key"][0].endswith(":1")]
+    learning_window.claim_clusters(
+        tmp_path, [[claimed]], session_id="other-run-session",
+        now=NOW - timedelta(hours=2))
+
+    window = learning_window.read_window(tmp_path, now=NOW)
+
+    assert [each["proof_key"][0] for each in window["queued"]] == [
+        "gh:acme/orders:2"]
+    assert [each["proof_key"][0]
+            for each in window["held_by_another_run"]] == [
+        "gh:acme/orders:1"]
+
+
 def test_should_skip_a_learning_held_by_a_fresh_claim_that_read_window_got_from_list_claims(
         tmp_path, monkeypatch):
     learning_sources = importlib.import_module("learning_sources")
     append_finding(tmp_path, "finding-held", NOW - timedelta(days=1))
     fresh_claim = {
-        "kind": "claim", "finding_ids": ["finding-held"],
+        "kind": "claim", "finding_keys": [["finding-held", None]],
         "session_id": "other-run-session",
         "claimed_at": "2026-12-02T08:00:00Z",
         "expires_at": "2026-12-03T08:00:00Z"}
