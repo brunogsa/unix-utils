@@ -9,9 +9,10 @@ import ast
 import re
 import time
 import tomllib
+from collections import defaultdict
 from configparser import ConfigParser
 from configparser import Error as ConfigParserError
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, NamedTuple
@@ -19,6 +20,7 @@ from typing import Callable, NamedTuple
 from quality_metrics.deadline import run_until
 from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_run_record
 from quality_metrics.mutation import NOT_RUN_LABEL
+from quality_metrics.python_test_selection import copy_into_mutants, imported_file, python_test_texts
 from quality_metrics.tools import ToolError, run_command
 
 MUTMUT_VERSION = "3.8.1"
@@ -265,9 +267,10 @@ def _setup_cfg_declares_mutmut(tree):
     return parser.has_section(SETUP_CFG_SECTION)
 
 
-def _mutmut_section(paths):
+def _mutmut_section(paths, test_files):
     """A setup.cfg `[mutmut]` section naming `paths` as the code
-    to mutate, and turning off a pytest config's xdist workers.
+    to mutate and `test_files` as the tests to run, and turning
+    off a pytest config's xdist workers.
 
     - Each list holds one value per line, the form mutmut
       splits on.
@@ -278,34 +281,72 @@ def _mutmut_section(paths):
     """
     source_paths = [f"    {path}" for path in paths]
     no_xdist_args = [f"    {arg}" for arg in NO_XDIST_PYTEST_ARGS]
+    test_selection = [f"    {test_file}" for test_file in test_files]
     lines = [
         f"[{SETUP_CFG_SECTION}]",
         "source_paths =", *source_paths,
         "pytest_add_cli_args =", *no_xdist_args,
+        "pytest_add_cli_args_test_selection =", *test_selection,
     ]
     return "\n".join(lines) + "\n"
 
 
+@dataclass(frozen=True)
+class _MutmutRun:
+    """One mutmut run: the folder it runs in, the changed files
+    it mutates as tree paths, and the tests it runs as paths
+    from that folder, None under the tree's own config."""
+
+    folder: Path
+    paths: list
+    tests: list | None
+
+
+def _local_path(tree, folder, path):
+    return (tree / path).relative_to(folder).as_posix()
+
+
+def _runs_by_import_root(tree, paths):
+    """`(one run per folder the tests import files from, the
+    paths no test names)`."""
+    test_texts = python_test_texts(tree)
+    paths_by_root, tests_by_root, untested = defaultdict(list), defaultdict(set), []
+    for path in paths:
+        imported = imported_file(path, test_texts)
+        if imported is None:
+            untested.append(path)
+            continue
+        paths_by_root[imported.import_root].append(path)
+        tests_by_root[imported.import_root].update(imported.tests)
+    runs = [
+        _MutmutRun(tree / root, root_paths, sorted(_local_path(tree, tree / root, test) for test in tests_by_root[root]))
+        for root, root_paths in sorted(paths_by_root.items())
+    ]
+    return runs, untested
+
+
+def _mutmut_config(tree, run):
+    if run.tests is None:
+        return nullcontext()
+    local_paths = [_local_path(tree, run.folder, path) for path in run.paths]
+    return _run_only_mutmut_config(run.folder, local_paths, run.tests)
+
+
 @contextmanager
-def _mutmut_config_for(tree, paths):
-    """Point mutmut at `paths` inside the block, when the tree
-    declares no mutmut config of its own.
+def _run_only_mutmut_config(folder, paths, test_files):
+    """Point mutmut at `paths` and `test_files` inside the
+    block, for a tree that declares no mutmut config of its own.
 
     - mutmut has no flag for where the code lives, and guesses
       only `lib/`, `src/` or a folder named after the tree.
-    - It reads `[tool.mutmut]` in pyproject.toml first, else
-      `[mutmut]` in setup.cfg, so a declared one stays as is.
     - The section lives in setup.cfg only inside the block, so
       no file is left behind in any tree mutmut runs in.
     """
-    tree = Path(tree)
-    if _pyproject_declares_mutmut(tree) or _setup_cfg_declares_mutmut(tree):
-        yield
-        return
-    setup_cfg = tree / SETUP_CFG
+    copy_into_mutants(folder, [*paths, *test_files])
+    setup_cfg = folder / SETUP_CFG
     original = setup_cfg.read_bytes() if setup_cfg.is_file() else None
     kept_text = f"{original.decode()}\n" if original is not None else ""
-    setup_cfg.write_text(kept_text + _mutmut_section(paths))
+    setup_cfg.write_text(kept_text + _mutmut_section(paths, test_files))
     try:
         yield
     finally:
@@ -327,14 +368,22 @@ def measure_python_mutation(tree, changed, deadline, tools=MutmutTools()):
     for the changed Python files; `changed` maps a path to its
     changed line ranges.
 
-    The first batch the deadline killed, and every file after
-    it, lists its ranges as not run. A file mutmut cannot run on
-    gets one flagged pessimistic record, and the run gets one
-    ask.
+    - The first batch the deadline killed, and every file after
+      it, lists its ranges as not run.
+    - A file mutmut cannot run on gets one flagged pessimistic
+      record, and the run gets one ask.
+    - Without a declared mutmut config, a file no test names
+      gets one uncovered record and no mutmut run, and the rest
+      run from the folder their tests import them from.
     """
+    tree_path = Path(tree)
     paths = sorted(changed)
-    with _mutmut_config_for(tree, paths):
-        survivors, not_run, killed, failed_paths, last_error = _measure_files(tree, paths, changed, deadline, tools)
+    if _pyproject_declares_mutmut(tree_path) or _setup_cfg_declares_mutmut(tree_path):
+        runs, untested = [_MutmutRun(tree_path, paths, None)], []
+    else:
+        runs, untested = _runs_by_import_root(tree_path, paths)
+    survivors, not_run, killed, failed_paths, last_error = _measure_runs(tree_path, runs, changed, deadline, tools)
+    survivors = [*_uncovered_records(untested, changed), *survivors]
     asks = [cannot_run_ask("mutmut", failed_paths, last_error)] if failed_paths else []
     summary = {"killed": killed, "survived": len(survivors), "not_run_ranges": len(not_run)}
     return {
@@ -343,29 +392,56 @@ def measure_python_mutation(tree, changed, deadline, tools=MutmutTools()):
     }
 
 
-def _measure_files(tree, paths, changed, deadline, tools):
+def _measure_runs(tree, runs, changed, deadline, tools):
     """`(survivors, not run, killed, failed paths, last error)`
-    over `paths` in order, stopping at the deadline."""
+    over every run in order."""
+    survivors, not_run, killed = [], [], 0
+    failed_paths, last_error = [], None
+    for run in runs:
+        with _mutmut_config(tree, run):
+            measured = _measure_files(tree, run, changed, deadline, tools)
+        survivors.extend(measured[0])
+        not_run.extend(measured[1])
+        killed += measured[2]
+        failed_paths.extend(measured[3])
+        last_error = measured[4] or last_error
+    return survivors, not_run, killed, failed_paths, last_error
+
+
+def _measure_files(tree, run, changed, deadline, tools):
+    """`(survivors, not run, killed, failed paths, last error)`
+    over the run's paths in order, stopping at the deadline."""
+    paths = run.paths
     survivors, not_run, killed = [], [], 0
     failed_paths, last_error = [], None
     for position, path in enumerate(paths):
         if time.monotonic() >= deadline:
             not_run.extend(_not_run_after(paths[position:], changed))
             break
+        local_path = _local_path(tree, run.folder, path)
         try:
-            batch = run_mutmut_batch(tree, path, changed[path], deadline, tools)
+            batch = run_mutmut_batch(run.folder, local_path, changed[path], deadline, tools)
         except ToolError as error:
             survivors.append(cannot_run_record(path, changed[path], CANNOT_RUN_STATUS))
             failed_paths.append(path)
             last_error = error
             continue
         killed += batch.killed
-        survivors.extend(batch.survivors)
+        survivors.extend({**survivor, "file": path} for survivor in batch.survivors)
         not_run.extend(_not_run_records(path, batch.not_run))
         if batch.is_deadline_hit:
             not_run.extend(_not_run_after(paths[position + 1:], changed))
             break
     return survivors, not_run, killed, failed_paths, last_error
+
+
+def _uncovered_records(paths, changed):
+    """One record per file no test names, on its first changed
+    line, so the file scores as failing, not as unmeasured."""
+    return [
+        _survivor_record(path, changed[path][0][0], None, SURVIVED_STATUSES["no tests"])
+        for path in paths
+    ]
 
 
 def _not_run_after(paths, changed):

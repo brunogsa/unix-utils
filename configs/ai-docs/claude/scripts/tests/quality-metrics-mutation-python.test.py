@@ -104,6 +104,15 @@ def mutmut_pytest_args(tree):
     return [line for line in parser.get("mutmut", "pytest_add_cli_args", fallback="").split("\n") if line]
 
 
+def mutmut_test_selection(tree):
+    """The test files mutmut 3.8.1 would hand pytest, read from
+    the tree's setup.cfg `[mutmut]` section."""
+    parser = ConfigParser()
+    parser.read(tree / "setup.cfg")
+    selection = parser.get("mutmut", "pytest_add_cli_args_test_selection", fallback="")
+    return [line for line in selection.split("\n") if line]
+
+
 def recording_tools(seen, read=mutmut_source_paths):
     """Tools whose run appends what `read` finds in the tree's
     mutmut config at that moment to `seen`."""
@@ -136,6 +145,15 @@ def record(path, line, replacement):
         "file": path, "line": line, "metric": "mutation", "value": 1, "limit": 0,
         "scope": "file", "mutator": "mutmut", "replacement": replacement,
         "status": "survived",
+    }
+
+
+def uncovered_record(path, line):
+    """The record for a changed file no test file names."""
+    return {
+        "file": path, "line": line, "metric": "mutation", "value": 1, "limit": 0,
+        "scope": "file", "mutator": "mutmut", "replacement": None,
+        "status": "no coverage",
     }
 
 
@@ -183,6 +201,46 @@ class TestRealMutmutRun:
             {"killed": 2, "survived": 2, "not_run_ranges": 0}, [],
         )
 
+    # The layout of a scripts folder whose tests sit in a nested
+    # tests/ folder and import the script through a path built
+    # from their own location, which mutmut only copies on its
+    # own for a top-level tests/ folder.
+    def test_measures_a_file_whose_tests_sit_beside_it_and_load_it_from_their_own_location(self, tmp_path):
+        tree = tmp_path / "repo"
+        (tree / "tools/scripts/tests").mkdir(parents=True)
+        (tree / "tools/scripts/price.py").write_text(PRICE_SOURCE)
+        (tree / "tools/scripts/tests/test_price.py").write_text(PATH_LOADED_WEAK_TEST)
+
+        result = measure_python_mutation(
+            str(tree), {"tools/scripts/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES,
+        )
+
+        assert (result["mutation_summary"], result["asks"]) == (
+            {"killed": 2, "survived": 2, "not_run_ranges": 0}, [],
+        )
+
+
+PATH_LOADED_WEAK_TEST = """import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from price import discount
+
+
+def test_big_total_gets_ten_off():
+    assert discount(150) == 140
+"""
+TAX_TEST = """from pkg.tax import tax
+
+
+def test_doubles_the_total():
+    assert tax(2) == 4
+"""
+UNRELATED_TEST = """def test_shipping_is_free():
+    assert True
+"""
+
 
 XDIST_PYTEST_INI = "[pytest]\naddopts = -n 2\n"
 FLAKE8_ONLY_SETUP_CFG = "[flake8]\nmax-line-length = 100\n"
@@ -192,12 +250,57 @@ OWN_PYPROJECT_CONFIG = '[tool.mutmut]\nsource_paths = ["pkg/"]\n'
 class TestRunOnlyMutmutConfig:
     def test_points_mutmut_at_every_changed_file_while_it_runs(self, tmp_path):
         tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE})
+        (tree / "tests/test_tax.py").write_text(TAX_TEST)
         seen = []
         changed = {"pkg/price.py": [(2, 3)], "pkg/tax.py": [(2, 2)]}
 
         measure_python_mutation(str(tree), changed, time.monotonic() + FIVE_MINUTES, recording_tools(seen))
 
         assert seen == [["pkg/price.py", "pkg/tax.py"], ["pkg/price.py", "pkg/tax.py"]]
+
+    def test_runs_only_the_test_files_that_name_the_changed_file(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        (tree / "tests/test_shipping.py").write_text(UNRELATED_TEST)
+        seen = []
+
+        measure_python_mutation(
+            str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES,
+            recording_tools(seen, read=mutmut_test_selection),
+        )
+
+        assert seen == [["tests/test_price.py"]]
+
+    def test_scores_a_changed_file_no_test_names_as_uncovered_without_running_mutmut(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE})
+        seen = []
+
+        result = measure_python_mutation(
+            str(tree), {"pkg/tax.py": [(2, 2)]}, time.monotonic() + FIVE_MINUTES, recording_tools(seen),
+        )
+
+        assert (seen, result["surviving_mutants"], result["asks"]) == (
+            [], [uncovered_record("pkg/tax.py", 2)], [],
+        )
+
+    def test_copies_the_folders_of_the_changed_file_and_its_tests_into_the_mutants_tree_keeping_links(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        (tree / "vendored").mkdir()
+        (tree / "pkg/vendored").symlink_to(tree / "vendored")
+        copied = []
+
+        def run(command, deadline, cwd, env):
+            mutants = Path(cwd) / "mutants"
+            copied.append([
+                (mutants / "pkg/price.py").is_file(),
+                (mutants / "tests/test_price.py").is_file(),
+                (mutants / "pkg/vendored").is_symlink(),
+            ])
+            return DeadlineResult(killed=False, returncode=0)
+
+        tools = MutmutTools(run=run, results=lambda tree: "", show=lambda tree, name: "")
+        measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools)
+
+        assert copied == [[True, True, True]]
 
     def test_runs_mutmut_pytest_on_a_single_process_with_no_xdist_workers(self, tmp_path):
         tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})

@@ -1,0 +1,149 @@
+"""The test files that exercise a changed Python file, the
+folder they import it from, and the copy mutmut needs to run.
+
+- A test exercises a file when its text names the file's module
+  name, the same grep this repo uses to find a file's tests.
+- mutmut names a mutant after its path from the folder it runs
+  in, so it must run in the folder the tests import the file
+  from, or no test ever reaches a mutant.
+- mutmut copies into `mutants/` only the code it mutates plus a
+  `tests/` folder, so a test beside its code, or one loading a
+  sibling folder from its own location, finds nothing there.
+"""
+
+import os
+import re
+import shutil
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+
+from quality_metrics.declaration import is_test_file
+
+# The folder mutmut writes its mutated copy of the tree into.
+MUTANTS_FOLDER = "mutants"
+
+# Folders no repo test lives in, skipped while walking the tree.
+SKIPPED_FOLDER_NAMES = {"node_modules", "__pycache__", MUTANTS_FOLDER}
+
+# The entries mutmut 3.8.1 copies into `mutants/` on its own,
+# never linked there, since its copy onto a link fails or writes
+# into the tree itself.
+MUTMUT_COPIED_NAMES = {
+    "tests", "test", "setup.cfg", "pyproject.toml", "uv.lock",
+    "poetry.lock", "Pipfile.lock", "pdm.lock", MUTANTS_FOLDER,
+}
+
+
+@dataclass(frozen=True)
+class ImportedFile:
+    """A changed file as its tests reach it: the folder they
+    import it from, and the tests naming it, both relative to
+    the tree."""
+
+    import_root: Path
+    tests: list
+
+
+def python_test_texts(tree):
+    """The text of every test-named `.py` file under `tree`, by
+    its path relative to it, skipping hidden and dependency
+    folders."""
+    tree = Path(tree)
+    texts = {}
+    for folder, folder_names, file_names in os.walk(tree):
+        folder_names[:] = [
+            name for name in folder_names
+            if not name.startswith(".") and name not in SKIPPED_FOLDER_NAMES
+        ]
+        relative_folder = Path(folder).relative_to(tree)
+        for name in file_names:
+            if name.endswith(".py") and is_test_file(name):
+                path = relative_folder / name
+                texts[path.as_posix()] = (tree / path).read_text(errors="replace")
+    return texts
+
+
+def imported_file(path, test_texts):
+    """How the tests in `test_texts` reach `path`, or None when
+    none names it.
+
+    The import root is the shallowest folder above `path` whose
+    dotted module path down to it a test under that folder
+    names as a whole word.
+    """
+    parts = Path(path).with_suffix("").parts
+    for depth in range(len(parts)):
+        module_parts = parts[depth:]
+        if not all(part.isidentifier() for part in module_parts):
+            continue
+        import_root = Path(*parts[:depth])
+        tests = _tests_naming(".".join(module_parts), import_root, test_texts)
+        if tests:
+            return ImportedFile(import_root, tests)
+    return None
+
+
+def _tests_naming(module, import_root, test_texts):
+    names_module = re.compile(rf"(?<![\w.-]){re.escape(module)}(?![\w-])")
+    return sorted(
+        test for test, text in test_texts.items()
+        if Path(test).is_relative_to(import_root) and names_module.search(text)
+    )
+
+
+def copy_into_mutants(root, paths):
+    """Mirror the `root` folder inside `root/mutants/` before
+    mutmut runs, for `paths` relative to `root`.
+
+    - The folders holding `paths` are copied, keeping links as
+      links; every other entry beside them is a link back.
+    - A file mutmut finds already copied it leaves in place,
+      and still mutates since the copy keeps its mtime.
+    """
+    root = Path(root)
+    mutants = root / MUTANTS_FOLDER
+    copied_paths = _copied_paths(paths)
+    for copied in copied_paths:
+        _copy_entry(root / copied, mutants / copied)
+    for folder, on_path_names in _on_path_names(copied_paths).items():
+        _link_other_entries(root / folder, mutants / folder, on_path_names, is_root=folder == Path())
+
+
+def _copied_paths(paths):
+    """The deepest folder holding every one of `paths`, or each
+    top-level entry they sit under when only `root` does, since
+    `root` holds `mutants/` itself."""
+    folders = [Path(path).parent.parts for path in paths]
+    shared = os.path.commonprefix(folders)
+    if shared:
+        return [Path(*shared)]
+    return sorted({Path(Path(path).parts[0]) for path in paths})
+
+
+def _on_path_names(copied_paths):
+    """Each folder above a copied path, with the names inside it
+    that lead to a copied path."""
+    names = defaultdict(set)
+    for copied in copied_paths:
+        for depth, name in enumerate(copied.parts):
+            names[Path(*copied.parts[:depth])].add(name)
+    return names
+
+
+def _link_other_entries(folder, mirror, on_path_names, is_root):
+    skipped_names = on_path_names | (MUTMUT_COPIED_NAMES if is_root else set())
+    for entry in folder.iterdir():
+        link = mirror / entry.name
+        is_mutmut_copied = is_root and entry.name.startswith("test") and entry.suffix == ".py"
+        if entry.name in skipped_names or is_mutmut_copied or link.exists() or link.is_symlink():
+            continue
+        link.symlink_to(entry)
+
+
+def _copy_entry(source, target):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if source.is_dir() and not source.is_symlink():
+        shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True)
+    else:
+        shutil.copy2(source, target, follow_symlinks=False)
