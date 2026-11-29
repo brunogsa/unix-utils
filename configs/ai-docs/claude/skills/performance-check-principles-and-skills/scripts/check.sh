@@ -255,10 +255,15 @@ extract_description() {
 # file's YAML frontmatter.
 #
 # Usage: extract_frontmatter_budget <key> <file>
-# Keys: "words-budget", "lines-budget".
+# Keys: "words-budget", "lines-budget",
+# "instructions-budget".
 #
-# Empty string = no override; every caller falls back to
-# the matching global default.
+# Empty string when the key is missing or its value is not
+# a whole number.
+#
+# The words/lines callers fall back to the global default.
+# instructions-budget has none, so its callers treat empty
+# as "no cap" (or, for a *-standards skill, as a failure).
 #
 # One generic reader rather than one function per key:
 # SKILL.md, references/, and assets/ all declare overrides
@@ -573,9 +578,6 @@ while IFS= read -r f; do
             #
             # An undeclared cap leaves a *-standards skill's
             # growth ungated, not merely uncapped.
-            #
-            # extract_frontmatter_budget prints nothing for a
-            # missing key and for a non-whole number alike.
             if [ -z "$instr_budget_override" ]; then
                 standards_missing_instr_budget+=$'\n'"- $name"
                 [ "$is_subtotal_excluded" -eq 0 ] && declared_budget_invalid=1
