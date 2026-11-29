@@ -22,6 +22,9 @@ SKILL_MD = (
     UNIX_UTILS_ROOT
     / "configs/ai-docs/claude/skills/code-standards/SKILL.md"
 )
+SCRIPT_AUTHORING_MD = (
+    SKILL_MD.parent / "references/script-authoring.md"
+)
 
 # The shortest of the three real script headers this work
 # measures as a baseline (dag-check-helper.sh) - the SKILL.md
@@ -222,7 +225,15 @@ class TestCodeStandardsScriptsSectionHappy(unittest.TestCase):
                 f"'#' separators): {unclassified_lines}")
 
     def test_should_state_the_python_default_language_rule_with_no_surviving_bash_or_node_contradiction(self):
-        section = _read_scripts_section()
+        self.assertNotIn(
+            OLD_CONTRADICTORY_RULE, _read_scripts_section(),
+            msg="the old 'Bash for linear/glue, Node.js for structured "
+                "data' rule must not survive the rewrite")
+
+        # The language rule lives in the script-authoring
+        # reference the Scripts section points at, keeping
+        # SKILL.md under its instruction budget.
+        section = SCRIPT_AUTHORING_MD.read_text()
 
         self.assertNotIn(
             OLD_CONTRADICTORY_RULE, section,

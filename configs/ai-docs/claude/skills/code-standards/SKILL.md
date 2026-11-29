@@ -3,7 +3,7 @@ name: code-standards
 description: "USE PROACTIVELY when you write, edit, or review code - any language, including config that is itself code like init.lua, not just settings.json - even one-liners. Not for pure reading."
 user-invocable: false
 words-budget: 4096
-instructions-budget: 80
+instructions-budget: 73
 ---
 
 # Code Standards
@@ -109,9 +109,6 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
 - [Instruction] **CRITICAL: One job per function, at one level of abstraction - classifying input, checking it and building the result are three jobs.**
   - [Why] A function doing two jobs has two reasons to change (SRP) - editing it for one job risks breaking the other.
 
-- [Instruction] **Controller (I/O, validation, logging) → Use Case (pure business logic, no I/O).**
-  - [Why] I/O changes most often (HTTP → queue → CLI); pure use cases survive every swap.
-
 - [Instruction] Make the controller the logging owner - avoid duplicate `info` across layers; helpers stay quiet (`debug` only, or `info` solely for what the controller can't see).
   - [Why] One owner per log line keeps the output deduplicated and tells the reader which layer to trust for each fact.
 
@@ -170,7 +167,8 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
 - [Example] `buildLines(payload)` became `async buildLines(payload): Promise<Line[]>` only to call an `async` mapper with nothing to await, and the async spread to every caller.
 
 - [Instruction] **CRITICAL: Prefer pure functions, especially for complex and business logic - concentrate unavoidable side effects in few places, like controllers.**
-  - [Why] Pure logic is reusable and tests without mocks; isolating side effects lowers its complexity.
+  - [Why] Pure logic is reusable, tests without mocks, and survives every I/O swap (HTTP → queue → CLI).
+  - [Example] Controller: I/O, validation, logging. Use case: pure business logic, no I/O.
 
 - [Instruction] **Name a helper for what it returns, not its operation - a `get`-noun signals a new immutable; a verb like `append` signals mutation.**
   - [Why] The name is the only clue whether a result is fresh or mutated.
@@ -228,8 +226,19 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
 
 ## Error handling & resilience
 
-- [Instruction] Always validate input at trust boundaries (user input, external APIs, queue payloads); trust internals.
+- [Instruction] Always validate input at trust boundaries (user input, external APIs, queue payloads, a runtime-derived enum value); trust internals.
   - [Why] Validating internals wastes effort; only the trust boundary takes untrusted data - the one place a check catches it.
+
+- [Example] A runtime-derived enum value checked at the boundary, throwing a domain error on mismatch:
+```ts
+const SGE_SIGLAS_NIVEL: readonly string[] = Object.values(SgeSiglaNivel);
+
+function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
+  if (!SGE_SIGLAS_NIVEL.includes(value)) {
+    throw new SgeInvalidSiglaNivelError(value);
+  }
+}
+```
 
 - [Instruction] **CRITICAL: Fail loudly, not silently - errors propagate or get logged explicitly; when an internal invariant breaks, fail fast and never coerce, swallow, or default it away.**
   - [Why] A crash stops the program at the bug; a swallowed error runs on, corrupting data downstream with no trail back.
@@ -275,21 +284,9 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
 
   - [Example] Bad: `findSchoolContractedBrands(): Promise<string[] | undefined>` alone. Good: its doc says `undefined` = no allowed account holds the CNPJ, `[]` = the account holds no brand.
 
-- [Instruction] Validate runtime-derived enum membership at the boundary and throw a domain error on mismatch.
-  - [Why] Validation catches out-of-range values loudly at the boundary, not silently failing downstream as a wrong-typed enum.
-
-- [Example]
-```ts
-const SGE_SIGLAS_NIVEL: readonly string[] = Object.values(SgeSiglaNivel);
-
-function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
-  if (!SGE_SIGLAS_NIVEL.includes(value)) {
-    throw new SgeInvalidSiglaNivelError(value);
-  }
-}
-```
-
 ## Scripts
+
+Open `references/script-authoring.md` before you create, convert, rename, or add tests for a standalone script - it holds the language default, `.sh` conversion bar, naming lexicon and test layout.
 
 ### Scripts: human-friendly
 
@@ -318,27 +315,10 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 # exit: 0 on success, 1 on bad input
 ```
 
-### Scripts: language, conversion & naming
-
-- [Instruction] Default every script's target language to Python; pick `.js` only when its header carries a `# Requires-npm: <package> - <stdlib gap>` line naming an npm package Python's stdlib cannot substitute.
-  - [Why] Python's stdlib covers this, so unstated npm reach forks the toolchain for nothing; the header names the exception.
-
-- [Instruction] Convert a `.sh` script to its target language when it embeds `awk`, `jq`, `sed -E`, or a here-doc, or when it exceeds 128 lines with none of those four.
-  - [Why] Either signal marks a script unreadable end-to-end by a junior - flagging 54 of 82 repo scripts for conversion.
-
-- [Instruction] Exempt a script from that verdict when a per-invocation cold start is measurable - a per-tool-call hook, or a ccstatusline widget command; exclude `install.sh` from the bar entirely.
-  - [Why] A script re-entered per call pays that cold start each time; `install.sh` bootstraps interpreters a conversion needs.
-
-- [Instruction] Name every script `<verb>-<object>[-<qualifier>]` in kebab-case, sourcing the verb list, category denylist, and abbreviation allowlist from `scripts/naming-rule-lexicon.json` - never restate them here.
-  - [Why] A lexicon file keeps the verb list, denylist, allowlist one edit, not a prose rewrite scattered across every change.
+### Scripts: composition
 
 - [Instruction] **CRITICAL: Follow the Unix philosophy - make each script do one thing well and compose via stdin/stdout pipes.**
   - [Why] A small, pipeable tool composes into pipelines; a monolithic script becomes a private API nobody reuses.
 
 - [Instruction] Accept behavior as parameters rather than hardcoding it.
   - [Why] Parameterized behavior lets the next caller reuse the script unchanged; hardcoded choices force a fork.
-
-### Scripts: tests
-
-- [Instruction] Test every `.py` script with `pytest` and every `.js` script with `node:test`, in a `<stem>.test.<ext>` file inside a `tests/` directory beside the script.
-  - [Why] A shared runner and filename convention retire this repo's hand-rolled bash harnesses, one framework instead of many.
