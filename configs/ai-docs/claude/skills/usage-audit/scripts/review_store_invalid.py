@@ -33,8 +33,17 @@ def as_finding(record):
 
 
 def _ai_review_findings(records):
-    return [as_finding(record) for record in records
-            if record.get("raised_by") in learning_store.REVIEW_SKILLS]
+    """One finding per (skill, finding_id): a finding's later
+    records (change landed, landing date) repeat its outcome. A
+    record with no finding_id counts alone."""
+    findings = {}
+    for position, record in enumerate(records):
+        if record.get("raised_by") not in learning_store.REVIEW_SKILLS:
+            continue
+        key = (record["raised_by"],
+               record.get("finding_id") or f"record-{position}")
+        findings.setdefault(key, as_finding(record))
+    return list(findings.values())
 
 
 def read_invalid_by_pr(learning_folder):
