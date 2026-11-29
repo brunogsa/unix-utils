@@ -276,7 +276,11 @@ class PageMeter:
         """Charge a fenced block and return the index past
         it."""
         lines = self.lines
-        is_mermaid = "mermaid" in lines[opener_index].lower()
+
+        # The shared opener allows no indent, but a fence under
+        # a list item has one.
+        opener =lines[opener_index].lstrip(" \t")
+        is_mermaid = bool(count_doc_length.MERMAID_OPENER.match(opener))
         fence_state = get_fence_state(lines[opener_index], CLOSED_FENCE)
         index = opener_index + 1
         fenced_cost = 0
@@ -292,14 +296,14 @@ class PageMeter:
     def is_non_text_line(self, line):
         return bool(
             LINK_REF_DEFINITION.match(line)
-            or "![" in line
+            or count_doc_length.IMAGE.search(line)
             or EMPTY_ANCHOR.match(line)
         )
 
     def get_non_text_line_cost(self, line):
         """An image costs its one rendered line; a link-ref
         definition or empty anchor shows nothing."""
-        return 1 if "![" in line else 0
+        return 1 if count_doc_length.IMAGE.search(line) else 0
 
     def measure(self):
         lines = self.lines

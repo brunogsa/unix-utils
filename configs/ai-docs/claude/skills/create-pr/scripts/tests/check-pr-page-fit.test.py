@@ -314,3 +314,23 @@ class TestImagesAndDiagrams:
 
         # Heading + the diagram's one line.
         assert _measure(tmp_path, body, "Flow") == 2
+
+    def test_should_charge_a_diagram_fence_indented_under_a_list_item_one_rendered_line(self, tmp_path):
+        body = "## Flow\n\n- Step\n  ```mermaid\n  graph TD\n    A --> B\n  ```"
+
+        # Heading + the list item + the diagram's one line.
+        assert _measure(tmp_path, body, "Flow") == 3
+
+    def test_should_charge_a_fence_labeled_with_a_capitalized_mermaid_as_plain_code(self, tmp_path):
+        body = "## Flow\n\n```Mermaid\ngraph TD\n  A --> B\n  B --> C\n```"
+
+        # Heading + 3 code lines + 2 for the fence delimiters,
+        # the same plain-code reading the word counter gives it.
+        assert _measure(tmp_path, body, "Flow") == 6
+
+    def test_should_charge_a_prose_line_that_mentions_an_image_marker_its_wrapped_lines(self, tmp_path):
+        sentence = "Press ![ then type the label name in the box and confirm it. "
+        body = f"## Keys\n\n{(sentence * 3).strip()}"
+
+        # Heading + the 182-char line wrapped over 2 lines.
+        assert _measure(tmp_path, body, "Keys") == 3
