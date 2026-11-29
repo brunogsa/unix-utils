@@ -150,6 +150,27 @@ def same_pr(first, second):
     return not (first_repo and second_repo and first_repo != second_repo)
 
 
+def group_by_same_pr(items, reference_of):
+    """[(reference, items)] with one entry per PR, in the order
+    each PR first appears. Items group when same_pr says they
+    name one PR, so a PR named by number in one item and by URL
+    in another lists once, while another repo's PR with the same
+    number stays apart. A group's reference is its first URL,
+    so the repo is kept when any item names it."""
+    groups = []
+    for item in items:
+        reference = reference_of(item)
+        group = next((each for each in groups
+                      if same_pr(each[0], reference)), None)
+        if group is None:
+            groups.append([reference, [item]])
+            continue
+        group[1].append(item)
+        if repo_of_pr_url(group[0]) is None:
+            group[0] = reference
+    return [tuple(group) for group in groups]
+
+
 def pr_reference(record):
     """The PR as the record names it: an outcome record's `pr`,
     or the `pr_url` of a capture or CI-failure record."""

@@ -772,6 +772,20 @@ def test_should_list_an_outcome_record_with_pr_12_and_an_escape_record_with_the_
             for group in window["leftovers"]] == [(12, 2)]
 
 
+def test_should_list_two_repos_prs_with_the_same_number_as_two_leftover_groups(
+        tmp_path):
+    append_finding(tmp_path, "repo-a", NOW - timedelta(days=1),
+                   pr="https://github.com/owner/repo-a/pull/12")
+    append_finding(tmp_path, "repo-b", NOW - timedelta(days=1),
+                   pr="https://github.com/owner/repo-b/pull/12")
+
+    window = learning_window.read_window(tmp_path, pr=PR_URL, now=NOW)
+
+    assert [[each["note"] for each in group["learnings"]]
+            for group in window["leftovers"]] == [
+        ["note repo-a"], ["note repo-b"]]
+
+
 def test_should_leave_another_repo_s_pr_with_the_same_number_out_of_a_one_pr_run(
         tmp_path):
     append(tmp_path, 8, NOW - timedelta(days=1))

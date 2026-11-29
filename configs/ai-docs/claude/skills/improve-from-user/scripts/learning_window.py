@@ -274,10 +274,11 @@ def leftovers_by_pr(others):
     merged = learning_dedupe.merge_learnings(others)["queued"]
     undecided = [each for each in merged
                  if not each.get("learning_outcome")]
-    groups = learning_sources.group_by(
-        undecided, lambda each: learning_sources.pr_key(each["pr"]))
-    return [{"pr": key, "learnings": learnings}
-            for key, learnings in groups.items()]
+    groups = learning_sources.group_by_same_pr(
+        undecided, lambda each: each["pr"])
+    return [{"pr": learning_sources.pr_key(reference),
+             "learnings": learnings}
+            for reference, learnings in groups]
 
 
 def read_window(folder, *, pr=None, weeks=None, now=None,
