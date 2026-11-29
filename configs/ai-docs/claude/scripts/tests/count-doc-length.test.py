@@ -242,3 +242,18 @@ def test_should_count_a_collapsed_block_with_no_summary_as_zero_words(tmp_path):
 
     assert _stat(result, "words") == "5"
     assert _stat(result, "lines") == "1"
+
+
+def test_should_flag_a_collapsed_block_with_no_summary_and_exit_2(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "<details>\n"
+        "Hidden line one has several words.\n"
+        "</details>"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 2
+    assert "FLAG line 3: collapsed block has no summary" in result.stdout
+    assert _stat(result, "words") == "5"

@@ -5,8 +5,9 @@
 #   count-doc-length.py <doc.md>
 #
 # stdin: unused
-# stdout: `words: <n>`, `lines: <n>` and `pages: <n.n>`
-# exit: 0 on success, 1 on a usage error
+# stdout: `words: <n>`, `lines: <n>`, `pages: <n.n>`, then a
+#   `FLAG line <n>: <reason>` line per flagged block
+# exit: 0 clean, 1 usage error, 2 a block was flagged
 
 import importlib.util
 import re
@@ -33,6 +34,9 @@ WORDS_PER_MINUTE = 238
 SECONDS_PER_MINUTE = 60
 EXIT_OK = 0
 EXIT_USAGE = 1
+EXIT_FLAGGED = 2
+
+FLAG_NO_SUMMARY = "collapsed block has no summary"
 
 MERMAID_OPENER = re.compile(r"^(```|~~~)\s*mermaid\s*$")
 FENCE_ONLY = re.compile(r"^(`{3,}|~{3,})\s*$")
@@ -57,12 +61,15 @@ class DetailsWalker:
         self.depth = 0
         self.is_open_block = False
         self.summary = ""
+        self.opened_at = 0
+        self.flags = []
 
-    def shown_lines(self, line):
-        """The lines this input line shows a reader."""
+    def shown_lines(self, line, number):
+        """The lines this input line shows a reader. `number`
+        is the 1-based line of `line` in the doc."""
         opening = DETAILS_OPEN.match(line)
         if opening:
-            self._enter(opening.group(1))
+            self._enter(opening.group(1), number)
             return []
         if self.depth == 0:
             return [line]
@@ -70,15 +77,18 @@ class DetailsWalker:
             return self._leave()
         return self._inside(line)
 
-    def _enter(self, attributes):
+    def _enter(self, attributes, number):
         if self.depth == 0:
             self.is_open_block = bool(OPEN_ATTRIBUTE.search(attributes))
             self.summary = ""
+            self.opened_at = number
         self.depth += 1
 
     def _leave(self):
         self.depth -= 1
         is_collapsed_end = self.depth == 0 and not self.is_open_block
+        if is_collapsed_end and not self.summary:
+            self.flags.append((self.opened_at, FLAG_NO_SUMMARY))
         return [self.summary] if is_collapsed_end else []
 
     def _inside(self, line):
@@ -146,13 +156,19 @@ def fence_words(block):
     return [len(line.split()) for line in block if line.strip()]
 
 
-def item_words(walker, item):
+def item_words(walker, item, number):
+    """Words per shown line of `item`, which starts at the
+    1-based doc line `number`."""
     if isinstance(item, str):
-        lines = walker.shown_lines(item)
+        lines = walker.shown_lines(item, number)
     elif walker.depth == 0:
         return fence_words(item)
     else:
-        lines = [shown for line in item for shown in walker.shown_lines(line)]
+        lines = [
+            shown
+            for offset, line in enumerate(item)
+            for shown in walker.shown_lines(line, number + offset)
+        ]
     return [line_words(line) for line in lines if line.strip()]
 
 
@@ -176,14 +192,17 @@ def rendered_line_words(text):
     """Word count of each nonblank line a reader sees: a
     collapsed block shows only its summary text, an opened
     block shows summary and body, a fenced block is plain
-    text and a diagram is one line."""
+    text and a diagram is one line. Also returns the
+    `(line, reason)` flags the walk raised."""
     walker = DetailsWalker()
     counts = []
+    number = 1
     for item in group_fences(text.splitlines()):
         if is_appendix_heading(item, walker):
             break
-        counts.extend(item_words(walker, item))
-    return counts
+        counts.extend(item_words(walker, item, number))
+        number += 1 if isinstance(item, str) else len(item)
+    return counts, walker.flags
 
 
 def main(argv):
@@ -191,12 +210,14 @@ def main(argv):
         print("usage: count-doc-length.py <doc.md>", file=sys.stderr)
         return EXIT_USAGE
     text = Path(argv[1]).read_text(encoding="utf-8")
-    counts = rendered_line_words(text)
+    counts, flags = rendered_line_words(text)
     words = sum(counts)
     print(f"words: {words}")
     print(f"lines: {len(counts)}")
     print(f"pages: {words / WORDS_PER_PAGE:.1f}")
-    return EXIT_OK
+    for number, reason in flags:
+        print(f"FLAG line {number}: {reason}")
+    return EXIT_FLAGGED if flags else EXIT_OK
 
 
 if __name__ == "__main__":
