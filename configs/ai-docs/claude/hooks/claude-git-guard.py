@@ -67,8 +67,7 @@ OPERATOR_CHARS = "();<>|&\n"
 REDIRECT_OPERATORS = {"<", ">", ">>", "<<", "<<<", "<>", ">|", "&>", "&>>", ">&", "<&"}
 WRAPPERS = {"sh", "bash", "zsh", "eval"}
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
-WHOLE_TREE = {".", "./"}
-WHOLE_TREE_ADD_PATHS = WHOLE_TREE | {":/", "*"}
+WHOLE_TREE_ADD_PATHS = {".", "./", ":/", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
 PROTECTED_BRANCHES = {"main", "master", "head"}
 BRANCH_LISTING = {"-a", "--all", "-r", "--remotes", "-l", "--list", "-v", "-vv", "--verbose",
@@ -412,9 +411,9 @@ def read_staging_step(step, commit_dir):
     if step[:2] == ["git-hunk", "stage"]:
         return chain_checks.get_hunk_stage_operands(step[2:]), commit_dir
     add_sub, staged, stage_dir = read_git_segment(step, "commit")
-    if add_sub != "add" or any(path.startswith("-") or path in WHOLE_TREE for path in staged):
+    if add_sub != "add" or any(path.startswith("-") for path in staged):
         block("each staging step of the chain must be git add <paths>, git-hunk stage <ids>"
-              " or git-hunk stage <id> -l <lines>, never . or another option")
+              " or git-hunk stage <id> -l <lines>, never an option")
     return staged, stage_dir
 
 
