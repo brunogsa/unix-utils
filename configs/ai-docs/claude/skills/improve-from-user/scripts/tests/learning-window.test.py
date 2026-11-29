@@ -626,6 +626,21 @@ def test_should_fail_loudly_naming_the_file_on_a_rollout_whose_session_meta_has_
         learning_window.codex_transcript_items(sessions)
 
 
+def test_should_not_list_a_chat_line_restating_another_prs_stored_learning_as_unmatched_in_a_one_pr_run(
+        tmp_path):
+    other_pr = "https://github.com/acme/orders/pull/999"
+    append_finding(tmp_path, "mine", NOW - timedelta(days=1))
+    append_finding(tmp_path, "theirs", NOW - timedelta(days=1),
+                   pr=other_pr, feedback_text=FEEDBACK,
+                   session_id=SESSION_ID)
+    item = transcript_item(tmp_path, SESSION_ID, FEEDBACK)
+
+    window = learning_window.read_window(
+        tmp_path, pr=PR_URL, now=NOW, transcript_items=[item])
+
+    assert window["unmatched_transcript_items"] == []
+
+
 def test_should_skip_an_old_layout_rollout_last_written_before_the_window_and_still_read_the_rollouts_inside_it(
         tmp_path):
     sessions = tmp_path / "codex-sessions"

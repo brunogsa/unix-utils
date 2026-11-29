@@ -342,7 +342,7 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
               "leftovers": leftovers_by_pr(others),
               "not_queued": merged["not_queued"],
               "unmatched_transcript_items": unmatched_items(
-                  transcript_items, learnings),
+                  transcript_items, learnings + others),
               "unreadable": unreadable}
     failures = [failure_text(unreadable)] if unreadable else []
     span_days = unread_span_days(
