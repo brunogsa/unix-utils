@@ -504,12 +504,24 @@ def find_git_adds(segment):
             yield index, options, sub_index
 
 
+def get_dash_c_directory(options):
+    """The directories of every -C in git's global options,
+    joined in order, or "" when there is none."""
+    directories, index = [], 0
+    while index < len(options):
+        if options[index] == "-C" and index + 1 < len(options):
+            directories.append(options[index + 1])
+        index += 2 if options[index] in GLOBALS_WITH_VALUE else 1
+    return os.path.join("", *directories)
+
+
 def check_broad_add(segments, cwd):
     """Blocks a git add, wherever its segment sits, that uses
     one of these forms: run through xargs, -A or --all, -u or
     --update with no path, a path naming the whole tree or
     resolving to the cwd or above the repo root.
     A path starting with : (a magic pathspec) is refused.
+    Every -C is joined in order into the add's directory.
 
     Also blocked: a path holding a glob character,
     --pathspec-from-file, and a `$(` or backtick substitution.
@@ -519,8 +531,8 @@ def check_broad_add(segments, cwd):
         for index, options, sub_index in find_git_adds(segment):
             if "xargs" in segment[:index]:
                 block("git add through xargs stages paths the command does not show", "add")
-            directory = next((value for flag, value in zip(options, options[1:]) if flag == "-C"), "")
-            reason = get_broad_add_reason(segment[sub_index + 1:], os.path.normpath(os.path.join(cwd, directory)))
+            base_dir = os.path.normpath(os.path.join(cwd, get_dash_c_directory(options)))
+            reason = get_broad_add_reason(segment[sub_index + 1:], base_dir)
             if reason:
                 block(f"git add must stage only named paths: {reason}", "add")
 

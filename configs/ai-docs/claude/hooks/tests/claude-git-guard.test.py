@@ -1395,6 +1395,14 @@ def test_should_refuse_a_magic_pathspec_add(repo):
     assert_blocked_for_broad_add(run_hook("git add ':!x'", repo))
 
 
+def test_should_refuse_an_add_whose_second_dash_c_makes_the_named_path_the_directory_itself(repo):
+    (repo / "a" / "b").mkdir(parents=True)
+
+    # With only the first -C, ../b names a folder inside a/.
+    # Joined, the directory is a/b, so ../b is that directory.
+    assert_blocked_for_broad_add(run_hook("git -C a -C b add ../b", repo))
+
+
 @pytest.mark.parametrize("command", ["git add ..env", "git restore ..env"])
 def test_should_allow_a_file_whose_name_merely_starts_with_two_dots(repo, command):
     (repo / "..env").write_text("A=1\n", encoding="utf-8")
