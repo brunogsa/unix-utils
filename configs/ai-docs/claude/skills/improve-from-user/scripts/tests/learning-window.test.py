@@ -641,6 +641,15 @@ def test_should_not_list_a_chat_line_restating_another_prs_stored_learning_as_un
     assert window["unmatched_transcript_items"] == []
 
 
+def test_should_return_every_window_key_with_an_empty_list_when_the_store_is_missing(
+        tmp_path):
+    window = learning_window.read_window(tmp_path / "never-created", now=NOW)
+
+    for key in ("queued", "outside_window", "awaiting_fix_pr", "decided",
+                "held_by_another_run", "leftovers"):
+        assert window[key] == []
+
+
 def test_should_skip_an_old_layout_rollout_last_written_before_the_window_and_still_read_the_rollouts_inside_it(
         tmp_path):
     sessions = tmp_path / "codex-sessions"

@@ -318,7 +318,9 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     now = now or datetime.now(timezone.utc)
     if not Path(folder).is_dir():
         return {"queued": [], "outside_window": [],
-                "awaiting_fix_pr": [], "complete": False,
+                "awaiting_fix_pr": [], "decided": [],
+                "held_by_another_run": [], "leftovers": [],
+                "complete": False,
                 "unmatched_transcript_items": list(transcript_items),
                 "failure": f"learning store {folder} is missing"}
     learnings, unreadable = learning_sources.list_learnings(folder)
