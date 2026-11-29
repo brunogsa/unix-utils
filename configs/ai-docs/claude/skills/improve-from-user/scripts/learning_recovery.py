@@ -66,13 +66,14 @@ def learnings_by_pr(learnings):
 
 def pull_path(url, learnings, *, resolve_repo):
     """The GitHub API path of the PR, from its number and the
+    owner/repo its URL names; a PR named without one takes the
     owner/repo of the checkout its learnings came from."""
     number = learning_sources.pr_key(url)
     if not isinstance(number, int):
         raise github_reader.SourceUnreadable(
             f"no PR number in {url}")
-    owner_and_repo = owner_and_repo_of(
-        learnings, resolve_repo=resolve_repo)
+    owner_and_repo = learning_sources.repo_of_pr_url(
+        url) or owner_and_repo_of(learnings, resolve_repo=resolve_repo)
     return f"repos/{owner_and_repo}/pulls/{number}"
 
 

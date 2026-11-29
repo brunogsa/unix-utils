@@ -101,6 +101,19 @@ def test_should_write_a_landing_record_dated_at_the_merge_time_for_each_learning
     assert result["complete"] is True
 
 
+def test_should_read_a_pending_pr_from_the_repo_its_url_names_not_the_repo_of_the_checkout_that_wrote_the_outcome(
+        tmp_path):
+    append_pending(tmp_path, 3, NOW - timedelta(days=1),
+                   pr_url=BILLING_PR_URL, checkout=ORDERS_CHECKOUT)
+    github = FakeGitHub({"repos/acme/billing/pulls/77": (200, {
+        "state": "open"})})
+
+    result = settle(tmp_path, github)
+
+    assert github.paths_read == ["repos/acme/billing/pulls/77"]
+    assert result["complete"] is True
+
+
 def test_should_list_the_learnings_of_a_pr_closed_unmerged_as_queued_again_and_write_nothing(
         tmp_path):
     append_pending(tmp_path, 1, NOW - timedelta(days=2))
