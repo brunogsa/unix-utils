@@ -8,7 +8,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
 - **`[Why]`** - the single rationale beneath an instruction; adds no constraint. *Test: it reads after "because."* Decision-shaping only; combine multiple reasons into one bullet rather than stacking two.
 
-- **`[Example]`** - a snippet, table, bad/good contrast, or an enumeration bounding a vague noun, for the instruction or why. Never an abstract restatement, aphorism, or pointer.
+- **`[Example]`** - a snippet, table, bad/good contrast, or enumeration bounding a vague noun, for the instruction or why. Never an abstract restatement, aphorism, pointer, or directive re-marked to leave the count.
 
 - **`CRITICAL`** - optional prefix flagging an instruction as a tiebreaker. Rare by design; the script caps the ratio.
 
