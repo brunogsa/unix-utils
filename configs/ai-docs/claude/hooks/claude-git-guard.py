@@ -454,6 +454,10 @@ def get_broad_add_reason(args, base_dir):
             options_ended = True
         else:
             options.append(arg)
+    if any(option.startswith("--pathspec-from-file") for option in options):
+        return "--pathspec-from-file reads paths the command does not show"
+    if any(arg.endswith("$") or "$(" in arg or "`" in arg for arg in args):
+        return "a command substitution supplies paths the command does not show"
     short_flags = [option for option in options if not option.startswith("--")]
     if "--all" in options or any("A" in flags for flags in short_flags):
         return "-A and --all stage every change"
@@ -475,6 +479,8 @@ def check_broad_add(segments, cwd):
             options, sub_index = skip_globals(segment, index + 1)
             if sub_index >= len(segment) or segment[sub_index] != "add":
                 continue
+            if "xargs" in segment[:index]:
+                block("git add through xargs stages paths the command does not show", "add")
             directory = next((value for flag, value in zip(options, options[1:]) if flag == "-C"), "")
             reason = get_broad_add_reason(segment[sub_index + 1:], os.path.normpath(os.path.join(cwd, directory)))
             if reason:

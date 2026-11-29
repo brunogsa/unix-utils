@@ -1342,6 +1342,21 @@ def test_should_refuse_a_path_that_normalizes_to_the_current_directory_or_above_
     assert_blocked_for_broad_add(run_hook(command, subdirectory))
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git add $(git ls-files -o)", id="paths from a dollar-parenthesis substitution"),
+        pytest.param('git add "$(git ls-files -o)"', id="paths from a quoted dollar-parenthesis substitution"),
+        pytest.param("git add `git ls-files -o`", id="paths from a backtick substitution"),
+        pytest.param("git add --pathspec-from-file=list.txt", id="paths read from a file, equals form"),
+        pytest.param("git add --pathspec-from-file list.txt", id="paths read from a file, separate-word form"),
+        pytest.param("git ls-files -o | xargs git add", id="paths piped into xargs"),
+    ],
+)
+def test_should_refuse_an_add_whose_paths_come_from_outside_its_own_words(repo, command):
+    assert_blocked_for_broad_add(run_hook(command, repo))
+
+
 @pytest.mark.parametrize("command", ["git add ..env", "git restore ..env"])
 def test_should_allow_a_file_whose_name_merely_starts_with_two_dots(repo, command):
     (repo / "..env").write_text("A=1\n", encoding="utf-8")
