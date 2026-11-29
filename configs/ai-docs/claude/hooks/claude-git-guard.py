@@ -150,6 +150,10 @@ def split_segments(tokens):
     return [*segments, current], operators
 
 
+def is_git_word(token):
+    return token == "git" or token.endswith("/git")
+
+
 def skip_globals(tokens, start):
     """Return the global options after a `git` token, and
     the index of its subcommand."""
@@ -162,7 +166,7 @@ def skip_globals(tokens, start):
 def guarded_subcommands(tokens):
     found = []
     for index, token in enumerate(tokens):
-        if token == "git" or token.endswith("/git"):
+        if is_git_word(token):
             _, sub_index = skip_globals(tokens, index + 1)
             if sub_index < len(tokens) and tokens[sub_index] in GUARDED:
                 found.append(tokens[sub_index])
@@ -488,7 +492,7 @@ def find_git_adds(segment):
     """Yield (index, global options, add's first word index) for
     each git add in a segment."""
     for index, token in enumerate(segment):
-        if token != "git" and not token.endswith("/git"):
+        if not is_git_word(token):
             continue
         options, sub_index = skip_globals(segment, index + 1)
         if sub_index < len(segment) and segment[sub_index] == "add":
@@ -600,7 +604,7 @@ def unparsed_is_risky(text):
 
 
 def runs_git(tokens):
-    return any(token == "git" or token.endswith("/git") for token in tokens)
+    return any(is_git_word(token) for token in tokens)
 
 
 def has_redirect_before_subcommand(tokens, start, sub_index):
@@ -638,7 +642,7 @@ def check_git_words(tokens):
     redirect hides, or whose config can define an alias that
     renames one."""
     for index, token in enumerate(tokens):
-        if token == "git" or token.endswith("/git"):
+        if is_git_word(token):
             check_git_subcommand(tokens, index + 1)
     if runs_git(tokens) and any(CONFIG_ROUTE.search(token) for token in tokens):
         block("a git alias or include, or a GIT_CONFIG, HOME or XDG_CONFIG_HOME override, can"
