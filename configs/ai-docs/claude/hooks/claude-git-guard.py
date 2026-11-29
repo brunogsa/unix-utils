@@ -779,12 +779,13 @@ def check(command, cwd, vendor):
     check_text(text, kept_heredocs)
     segments, operators = split_segments(tokens)
     check_tokens(tokens, segments, text, strip_heredoc_bodies)
-    check_broad_add(segments, os.path.abspath(cwd or "."))
+    base_cwd = os.path.abspath(cwd or ".")
+    check_broad_add(segments, base_cwd)
     found = guarded_subcommands(tokens)
     if not found:
         return
     check_words_are_literal(tokens, text, found[0])
-    check_shape(command, segments, operators, found[0], os.path.abspath(cwd or "."))
+    check_shape(command, segments, operators, found[0], base_cwd)
     if "commit" in found:
         check_commit_content(command, cwd or "", vendor)
 
