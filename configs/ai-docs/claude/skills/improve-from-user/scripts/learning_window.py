@@ -270,11 +270,10 @@ def leftovers_by_pr(others):
     its number in one record and by its URL in another lists
     once. Nothing is written, so they stay queued."""
     merged = learning_dedupe.merge_learnings(others)["queued"]
-    groups: dict[object, list] = {}
-    for each in merged:
-        if not each.get("learning_outcome"):
-            groups.setdefault(
-                learning_sources.pr_key(each["pr"]), []).append(each)
+    undecided = [each for each in merged
+                 if not each.get("learning_outcome")]
+    groups = learning_sources.group_by(
+        undecided, lambda each: learning_sources.pr_key(each["pr"]))
     return [{"pr": key, "learnings": learnings}
             for key, learnings in groups.items()]
 

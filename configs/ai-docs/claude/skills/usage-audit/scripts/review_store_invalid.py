@@ -54,11 +54,11 @@ def read_invalid_by_pr(learning_folder):
     caller reports the count as unavailable, never as 0."""
     if learning_folder is None or not Path(learning_folder).is_dir():
         return None
-    records_by_pr = {}
-    for record in learning_sources.read_store(learning_folder)[0]:
-        pr = learning_sources.pr_of(record)
-        if pr is not None:
-            records_by_pr.setdefault(pr, []).append(record)
+    records = learning_sources.read_store(learning_folder)[0]
+    records_by_pr = learning_sources.group_by(
+        [each for each in records
+         if learning_sources.pr_of(each) is not None],
+        learning_sources.pr_of)
     return {
         pr: review_comment_catches.count_invalid_suggestions(
             _ai_review_findings(records))

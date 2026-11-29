@@ -57,14 +57,11 @@ def pending_learnings(folder):
             if pending_pr_url(each)]
 
 
-def learnings_by_pr(learnings):
+def learnings_by_pending_url(learnings):
     """{PR url: its learnings}, in the order each PR first
     appears."""
-    groups: dict[str, list] = {}
-    for each in learnings:
-        url = pending_pr_url(each) or ""
-        groups.setdefault(url, []).append(each)
-    return groups
+    return learning_sources.group_by(
+        learnings, lambda each: pending_pr_url(each) or "")
 
 
 def pull_path(url, learnings, *, resolve_repo):
@@ -147,7 +144,7 @@ def settle_pending_prs(folder, *, runner=github_reader.gh_runner,
     queued_again: list[dict] = []
     still_pending: list[dict] = []
     failures: list[str] = []
-    for url, learnings in learnings_by_pr(
+    for url, learnings in learnings_by_pending_url(
             pending_learnings(folder)).items():
         try:
             state, landed_at = read_pr_state(
@@ -184,11 +181,8 @@ def branch_learnings(folder):
 def learnings_by_branch(learnings):
     """{(checkout, branch): its learnings}, in the order each
     branch first appears."""
-    groups: dict[tuple, list] = {}
-    for each in learnings:
-        key = (each["repo"], each["branch"])
-        groups.setdefault(key, []).append(each)
-    return groups
+    return learning_sources.group_by(
+        learnings, lambda each: (each["repo"], each["branch"]))
 
 
 def branch_pulls_path(owner_and_repo, branch):

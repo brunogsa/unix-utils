@@ -345,6 +345,15 @@ def read_day_file(day_file):
     return records, claims, unreadable
 
 
+def group_by(items, key_of):
+    """{key_of(item): its items}, in the order each key first
+    appears."""
+    groups = {}
+    for item in items:
+        groups.setdefault(key_of(item), []).append(item)
+    return groups
+
+
 def read_store(folder):
     """(records, claims, unreadable) over every day file of the
     store, oldest day first."""

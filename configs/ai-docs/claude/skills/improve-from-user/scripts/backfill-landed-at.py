@@ -23,6 +23,7 @@ sys.path.insert(0, str(SKILL_SCRIPTS))
 
 import learning_recovery  # noqa: E402
 import learning_dedupe  # noqa: E402
+import learning_sources
 import learning_store  # noqa: E402
 import learning_window  # noqa: E402
 
@@ -48,10 +49,8 @@ def name_of(learning):
 def learnings_by_pr(learnings):
     """{PR reference or None: its learnings}, in the order each
     first appears."""
-    groups: dict = {}
-    for each in learnings:
-        groups.setdefault(each.get("pr") or None, []).append(each)
-    return groups
+    return learning_sources.group_by(
+        learnings, lambda each: each.get("pr") or None)
 
 
 def dated_record(learning, *, url, landed_at, now):

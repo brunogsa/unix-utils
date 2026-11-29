@@ -56,9 +56,9 @@ def outcome_records_reader(learning_folder):
         call, so N PRs read each day file once."""
         if records_by_pr_key:
             return
-        for record in learning_sources.read_store(learning_folder)[0]:
-            records_by_pr_key.setdefault(
-                learning_sources.pr_of(record), []).append(record)
+        records_by_pr_key.update(learning_sources.group_by(
+            learning_sources.read_store(learning_folder)[0],
+            learning_sources.pr_of))
 
     def outcome_records_for_pr(*, pr):
         if learning_folder is None or not Path(learning_folder).is_dir():
