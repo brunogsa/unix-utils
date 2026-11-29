@@ -12,11 +12,25 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-pr-page-fit.py"
+
+
+def _load_script():
+    """The script loaded in this process, so a mutation tester
+    can trace it. Loaded by path because the hyphenated name
+    blocks a plain import."""
+    spec = importlib.util.spec_from_file_location("check_pr_page_fit", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+check_pr_page_fit = _load_script()
 
 BREAKDOWN_HEADER = "  lines  section (subsections roll up into their parent)"
 
@@ -334,3 +348,11 @@ class TestImagesAndDiagrams:
 
         # Heading + the 182-char line wrapped over 2 lines.
         assert _measure(tmp_path, body, "Keys") == 3
+
+
+def test_should_treat_a_details_opener_with_an_open_attribute_as_expanded_in_process():
+    assert check_pr_page_fit.is_expanded_details("<details class=x open>") is True
+
+
+def test_should_treat_a_details_opener_without_an_open_attribute_as_collapsed_in_process():
+    assert check_pr_page_fit.is_expanded_details("<details>") is False
