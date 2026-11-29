@@ -1221,13 +1221,19 @@ def test_should_check_the_execute_bit_of_the_file_in_the_git_C_repository_not_th
     assert f"chmod +x {script}" in result.stderr
 
 
-def test_should_raise_blocked_with_the_trailer_placeholder_left_for_main_to_fill():
+@pytest.fixture(scope="module")
+def guard():
+    """The guard loaded in-process, so tests call its
+    functions and a mutation tool can trace them."""
     spec = importlib.util.spec_from_file_location("claude_git_guard_under_test", HOOK)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load the guard from {HOOK}")
-    guard = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(guard)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
+
+def test_should_raise_blocked_with_the_trailer_placeholder_left_for_main_to_fill(guard):
     with pytest.raises(guard.Blocked) as blocked:
         guard.block(guard.ATTRIBUTION_RULE)
 
@@ -1385,3 +1391,80 @@ def test_should_allow_a_file_whose_name_merely_starts_with_two_dots(repo, comman
     (repo / "..env").write_text("A=1\n", encoding="utf-8")
 
     assert_allowed(run_hook(command, repo))
+
+
+# Broad git add, in-process: each rule of get_broad_add_reason
+
+
+UPDATE_RULE = "-u and --update with no path stage every tracked change"
+ALL_RULE = "-A and --all stage every change"
+PATHSPEC_FILE_RULE = "--pathspec-from-file reads paths"
+SUBSTITUTION_RULE = "a command substitution supplies paths"
+
+
+@pytest.mark.parametrize(
+    ("args", "reason"),
+    [
+        pytest.param(["-u"], UPDATE_RULE, id="short update flag, no path"),
+        pytest.param(["--update"], UPDATE_RULE, id="long update flag, no path"),
+        pytest.param(["-A"], ALL_RULE, id="short all-files flag"),
+        pytest.param(["--all"], ALL_RULE, id="long all-files flag"),
+        pytest.param(["-vA", "notes.txt"], ALL_RULE, id="all-files letter grouped with another flag"),
+        pytest.param(["--pathspec-from-file=p.txt"], PATHSPEC_FILE_RULE, id="paths read from a file"),
+        pytest.param(["notes.txt$"], SUBSTITUTION_RULE, id="word ending in a dollar sign"),
+        pytest.param(["$(cat p.txt)"], SUBSTITUTION_RULE, id="dollar-parenthesis substitution"),
+        pytest.param(["`cat p.txt`"], SUBSTITUTION_RULE, id="backtick substitution"),
+    ],
+)
+def test_should_give_the_reason_for_an_add_that_stages_more_than_named_paths(guard, repo, args, reason):
+    assert reason in guard.get_broad_add_reason(args, str(repo))
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(".", id="dot"),
+        pytest.param("./", id="dot slash"),
+        pytest.param(":/", id="repository root pathspec"),
+        pytest.param("*", id="bare star"),
+        pytest.param("src/*.py", id="star glob"),
+        pytest.param("notes?.txt", id="question-mark glob"),
+        pytest.param("notes[12].txt", id="bracket glob"),
+        pytest.param("..", id="parent of the repository root"),
+        pytest.param("../../outside.txt", id="path climbing out of the repository"),
+    ],
+)
+def test_should_give_a_reason_for_a_path_that_stages_the_whole_tree_or_a_glob(guard, repo, path):
+    assert guard.get_broad_add_reason([path], str(repo)) is not None
+
+
+def test_should_give_a_reason_for_a_path_that_climbs_back_to_its_own_subfolder(guard, repo):
+    subfolder = repo / "src"
+    (subfolder / "x").mkdir(parents=True)
+
+    assert "stages the whole tree" in guard.get_broad_add_reason(["x/.."], str(subfolder))
+
+
+def test_should_give_a_reason_for_a_path_that_climbs_from_a_subfolder_to_the_root(guard, repo):
+    subfolder = repo / "src"
+    subfolder.mkdir()
+
+    assert "stages the whole tree" in guard.get_broad_add_reason([".."], str(subfolder))
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        pytest.param(["-u", "notes.txt"], id="short update flag with a named path"),
+        pytest.param(["--update", "notes.txt"], id="long update flag with a named path"),
+        pytest.param(["notes.txt"], id="plain named file"),
+        pytest.param(["src/module.py"], id="named file in a subfolder"),
+        pytest.param(["--dry-run"], id="long flag whose spelling holds the update letter"),
+        pytest.param(["--", "-A"], id="file named like a flag after the end of options"),
+        pytest.param(["-p", "notes.txt"], id="short flag that stages nothing extra"),
+    ],
+)
+def test_should_give_no_reason_for_an_add_of_named_paths(guard, repo, args):
+    (repo / "src").mkdir()
+
+    assert guard.get_broad_add_reason(args, str(repo)) is None
