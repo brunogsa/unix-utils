@@ -79,6 +79,21 @@ class CountAppliedFixesTest(unittest.TestCase):
         self.assertEqual(
             1, review_rounds.count_applied_fixes(records, [OTHER_SHA, FIX_SHA]))
 
+    def test_should_not_count_an_applied_finding_whose_fix_commit_is_not_among_the_PR_s_commits(self):
+        records = [applied_record(FIX_SHA)]
+
+        self.assertEqual(
+            0, review_rounds.count_applied_fixes(records, [OTHER_SHA]))
+
+    def test_should_not_count_a_record_that_is_not_an_applied_outcome_of_a_quality_gate_run(self):
+        records = [
+            applied_record(FIX_SHA, outcome="SKIPPED"),
+            applied_record(FIX_SHA, written_by="address-pr-comments"),
+        ]
+
+        self.assertEqual(
+            0, review_rounds.count_applied_fixes(records, [FIX_SHA]))
+
 
 if __name__ == "__main__":
     unittest.main()
