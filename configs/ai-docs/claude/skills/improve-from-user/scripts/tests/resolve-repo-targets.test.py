@@ -48,9 +48,21 @@ def _make_git_repo(tmp_path, name):
 
 
 def _add_unix_utils_marker(repo):
+    """The harness folder of an older checkout, holding only a
+    regular CLAUDE.md."""
     marker_dir = repo / "configs" / "ai-docs" / "claude"
     marker_dir.mkdir(parents=True)
     (marker_dir / "CLAUDE.md").write_text("", encoding="utf-8")
+
+
+def _add_unix_utils_agents_md(repo, *, with_claude_md_link):
+    """The current harness folder: a regular AGENTS.md, plus
+    the CLAUDE.md symlink to it when with_claude_md_link."""
+    marker_dir = repo / "configs" / "ai-docs" / "claude"
+    marker_dir.mkdir(parents=True)
+    (marker_dir / "AGENTS.md").write_text("# Principles\n", encoding="utf-8")
+    if with_claude_md_link:
+        (marker_dir / "CLAUDE.md").symlink_to("AGENTS.md")
 
 
 def _slug(path):
@@ -157,7 +169,25 @@ class TestHappyPath:
             str(projects / f"{repo_slug}-worktree"),
         ]
 
-    def test_should_resolve_the_write_target_to_configs_ai_docs_claude_claude_md_when_run_from_the_unix_utils_repo(self, tmp_path):
+    def test_should_resolve_the_write_target_to_the_real_agents_md_rather_than_its_claude_md_link_in_the_unix_utils_repo(self, tmp_path):
+        home = _make_home(tmp_path)
+        repo = _make_git_repo(tmp_path, "unix-utils")
+        _add_unix_utils_agents_md(repo, with_claude_md_link=True)
+
+        verdict = _verdict(repo, home)
+
+        assert verdict["claude_md_target"] == f"{repo}/configs/ai-docs/claude/AGENTS.md"
+
+    def test_should_detect_the_unix_utils_repo_when_its_harness_folder_holds_only_agents_md(self, tmp_path):
+        home = _make_home(tmp_path)
+        repo = _make_git_repo(tmp_path, "unix-utils")
+        _add_unix_utils_agents_md(repo, with_claude_md_link=False)
+
+        verdict = _verdict(repo, home)
+
+        assert verdict["claude_md_target"] == f"{repo}/configs/ai-docs/claude/AGENTS.md"
+
+    def test_should_resolve_the_write_target_to_configs_ai_docs_claude_claude_md_when_an_older_unix_utils_checkout_has_no_agents_md(self, tmp_path):
         home = _make_home(tmp_path)
         repo = _make_git_repo(tmp_path, "unix-utils")
         _add_unix_utils_marker(repo)

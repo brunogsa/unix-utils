@@ -34,7 +34,12 @@ import sys
 from typing import NoReturn
 
 UNIX_UTILS_BASENAME = "unix-utils"
-UNIX_UTILS_CLAUDE_MD_MARKER = "configs/ai-docs/claude/CLAUDE.md"
+UNIX_UTILS_HARNESS_DIR = "configs/ai-docs/claude"
+
+# Most preferred first: AGENTS.md is the real file, and
+# CLAUDE.md is the symlink to it (or the only file, in an
+# older checkout).
+GLOBAL_INSTRUCTIONS_NAMES = ("AGENTS.md", "CLAUDE.md")
 UNIX_UTILS_SKILLS_DIR_MARKER = "configs/ai-docs/claude/skills"
 
 
@@ -65,25 +70,42 @@ def slug_for_path(path):
     return re.sub(r"[/.]", "-", path)
 
 
+def find_global_instructions_file(repo_root):
+    """The unix-utils global instructions file under repo_root,
+    AGENTS.md before CLAUDE.md, or None when neither exists.
+
+    AGENTS.md wins so a write lands on the real file: a
+    temp+rename write through the CLAUDE.md symlink would
+    replace the tracked link with a detached regular file.
+    """
+    for name in GLOBAL_INSTRUCTIONS_NAMES:
+        path = os.path.join(repo_root, UNIX_UTILS_HARNESS_DIR, name)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
 def is_unix_utils_repo(repo_root):
     """True only when repo_root's directory basename is the
     literal string 'unix-utils'.
 
     Dies loudly when the basename matches but the repo-tracked
-    CLAUDE.md marker is missing. resolve_claude_md_target's
-    unix-utils branch assumes that path exists, so a basename
-    match without it means this found the wrong directory
-    rather than the real unix-utils checkout.
+    global instructions file is missing under both names.
+    resolve_claude_md_target's unix-utils branch assumes that
+    file exists, so a basename match without it means this
+    found the wrong directory rather than the real checkout.
     """
     basename = os.path.basename(repo_root.rstrip(os.sep))
     if basename != UNIX_UTILS_BASENAME:
         return False
-    marker = os.path.join(repo_root, UNIX_UTILS_CLAUDE_MD_MARKER)
-    if not os.path.isfile(marker):
+    if find_global_instructions_file(repo_root) is None:
+        preferred, fallback = GLOBAL_INSTRUCTIONS_NAMES
+        harness_dir = os.path.join(repo_root, UNIX_UTILS_HARNESS_DIR)
         die(
-            f"repo root basename is '{UNIX_UTILS_BASENAME}' but {marker} "
-            "does not exist -- this looks like the wrong directory, refusing "
-            "to resolve a write target that assumes that path"
+            f"repo root basename is '{UNIX_UTILS_BASENAME}' but "
+            f"{harness_dir}/{preferred} does not exist, nor {fallback} "
+            "-- this looks like the wrong directory, refusing to resolve "
+            "a write target that assumes that path"
         )
     return True
 
@@ -139,7 +161,7 @@ def resolve_claude_md_target(repo_root, is_unix_utils):
     """
     _die_if_detached_symlink(os.path.expanduser("~/.claude/CLAUDE.md"), "CLAUDE.md")
     if is_unix_utils:
-        return os.path.join(repo_root, UNIX_UTILS_CLAUDE_MD_MARKER)
+        return find_global_instructions_file(repo_root)
     return os.path.join(repo_root, "CLAUDE.md")
 
 
