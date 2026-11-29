@@ -1371,6 +1371,15 @@ def test_should_refuse_an_add_path_holding_a_glob_character(repo, command):
     assert_blocked_for_broad_add(run_hook(command, repo))
 
 
+def test_should_judge_an_add_paths_against_the_directory_named_by_dash_c(repo):
+    (repo / "hooks").mkdir()
+
+    # ../a.txt leaves the repository from the repo root but
+    # names a file inside it from hooks, so only a guard that
+    # honors -C can allow it.
+    assert_allowed(run_hook("git -C hooks add ../a.txt", repo))
+
+
 @pytest.mark.parametrize("command", ["git add ..env", "git restore ..env"])
 def test_should_allow_a_file_whose_name_merely_starts_with_two_dots(repo, command):
     (repo / "..env").write_text("A=1\n", encoding="utf-8")
