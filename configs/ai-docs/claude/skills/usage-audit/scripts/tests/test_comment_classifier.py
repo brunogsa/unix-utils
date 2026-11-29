@@ -166,6 +166,20 @@ class TestUnclassifiedPr(ClassifierCase):
 
         self.assertIsNone(result)
 
+    def test_should_return_the_pr_as_unclassified_when_the_call_exits_non_zero(self):
+        failure = RuntimeError("claude -p exited 1\nstderr: rate limited")
+
+        result = self.classify_with_reply(
+            [[comment(901, "This drops the retry.")]], failure)
+
+        self.assertIsNone(result)
+
+    def test_should_return_the_pr_as_unclassified_when_the_reply_is_not_the_expected_json(self):
+        result = self.classify_with_reply(
+            [[comment(901, "This drops the retry.")]], "Sorry, I cannot do that.")
+
+        self.assertIsNone(result)
+
 
 if __name__ == "__main__":
     unittest.main()
