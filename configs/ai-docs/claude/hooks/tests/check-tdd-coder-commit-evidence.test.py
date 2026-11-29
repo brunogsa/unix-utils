@@ -2158,6 +2158,41 @@ class TestAgentFileWiring:
         assert check_commit(tmp_path) is None
 
 
+CAPTURE_SCRIPT = HOOKS_DIR.parent / "scripts" / "capture-tdd-evidence.py"
+CAPTURE_SCRIPT_CALL = "~/.claude/scripts/capture-tdd-evidence.py"
+
+
+def bash_run_records(tool_use_id, command, output, is_error=False):
+    """The assistant record of one Bash call and the user record
+    Claude Code writes with its output once it returns."""
+    tool_use = {"type": "tool_use", "id": tool_use_id, "name": "Bash", "input": {"command": command}}
+    tool_result = {"type": "tool_result", "tool_use_id": tool_use_id, "content": output, "is_error": is_error}
+    return [
+        {"type": "assistant", "message": {"role": "assistant", "content": [tool_use]}},
+        {"type": "user", "message": {"role": "user", "content": [tool_result]}},
+    ]
+
+
+def capture_run_records(tool_use_id, kind, test_command):
+    """Run the capture script for real, appending its entry to
+    this run's evidence file, and return the records of the Bash
+    call that ran it."""
+    arguments = ["--label", RUN_LABEL, "--kind", kind, "--", test_command]
+    result = subprocess.run([sys.executable, str(CAPTURE_SCRIPT), *arguments], capture_output=True, text=True, check=False)
+    command = " ".join([CAPTURE_SCRIPT_CALL, *arguments[:-1], f"'{test_command}'"])
+    output = result.stdout if result.returncode == 0 else f"Exit code {result.returncode}\n{result.stdout}"
+    return bash_run_records(tool_use_id, command, output, is_error=result.returncode != 0)
+
+
+class TestEntryTheCaptureScriptWrote:
+    def test_should_let_a_commit_through_when_the_capture_script_wrote_red_then_green_in_this_run(self, tmp_path):
+        red_run = capture_run_records("toolu_01RedRun", "RED", "echo '2 failed, 7 passed'; exit 1")
+        green_run = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
+        records = [prompt_record("Units: 1. block a commit"), checklist_write_record(), *red_run, *green_run]
+
+        assert check_commit(tmp_path, records=records) is None
+
+
 # A unit whose assertions pass on their first run, because the
 # behavior already exists, has no failing run to record.
 NEVER_RED_ENTRY = (
