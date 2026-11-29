@@ -20,8 +20,7 @@ Hand the main session a ranked menu of trim candidates for every file
 `check.sh` flagged as over budget, each one quoted verbatim and each one's
 arithmetic already verified.
 
-You change nothing on disk. Main applies whatever the user picks, so your
-whole deliverable is the menu.
+You change nothing on disk. Main applies what the user picks, or under `--auto` what main decides from three judges' menus, so your whole deliverable is the menu.
 
 Deciding what may be cut, merged, or extracted without losing a rule is
 judgment a cheap model tier trades away for the number - a hidden
@@ -56,7 +55,7 @@ That is what the opus pin buys.
    offending file with its exact overage.
 2. For each offending file, walk the trim hierarchy's steps 1-4 in order and collect candidates. On an instruction-count overage, those steps are the skill's four instruction-count moves.
 
-   Keep going past the first candidate that would clear the overage, because the user picks from the menu, not from your favourite.
+   Keep going past the first candidate that would clear the overage, because the user or main picks from the whole menu, not from your favourite.
 
 3. Verify every candidate's arithmetic on a copy in your scratchpad
    directory: copy the file, apply the candidate there, re-run `check.sh`

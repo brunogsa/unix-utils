@@ -1,11 +1,11 @@
 ---
 name: performance-check-principles-and-skills
-description: "Audit CLAUDE.md and skills against research-backed performance budgets. USE PROACTIVELY after editing CLAUDE.md or any SKILL.md to catch drift. Trigger on 'performance check' / 'check budget'. Report-only - never auto-fixes."
+description: "Audit CLAUDE.md and skills against research-backed performance budgets. USE PROACTIVELY after editing CLAUDE.md or any SKILL.md to catch drift. Trigger on 'performance check' / 'check budget'. Report-only unless --auto."
 ---
 
 # Performance Check: Principles and Skills
 
-Audit a CLAUDE.md file + its companion `.claude/skills/` directory against research-backed budgets. Report a status table; never auto-fix.
+Audit a CLAUDE.md file + its companion `.claude/skills/` directory against research-backed budgets. Report a status table; auto-fix only with `--auto`.
 
 ## Usage
 
@@ -13,6 +13,7 @@ Audit a CLAUDE.md file + its companion `.claude/skills/` directory against resea
 /performance-check-principles-and-skills           # user: ~/.claude/CLAUDE.md + ~/.claude/skills/
 /performance-check-principles-and-skills <path>    # repo: <path>/CLAUDE.md + <path>/.claude/skills/
 /performance-check-principles-and-skills .         # repo: current working directory
+/performance-check-principles-and-skills --auto    # AI judges apply the cuts
 ```
 
 Examples:
@@ -126,7 +127,7 @@ Never re-mark a directive as an `[Example]` or fact note to drop the count - the
 
 Rank deletions first on: a rule redundant with one living elsewhere; an unenforceable one (no obedience test - an unbounded qualifier like "where reasonable"); a definition rather than a directive; or standard industry knowledge a Sonnet-class model already carries, not project-specific machinery that has to be taught.
 
-A bullet with no imperative verb and no nameable action a reader could fail to take is a definition wearing an `[Instruction]` marker, not an instruction - it spends a budget slot while enforcing nothing.
+A bullet with no imperative verb and no action a reader could fail to take is a definition, not an instruction - it spends a budget slot enforcing nothing.
 
 Fix it by rewriting it as a directive, or by demoting it to an unmarked fact note, which is not re-marking since it never was a directive. Only the demotion drops the count, so say which one was applied.
 
@@ -139,10 +140,8 @@ bash scripts/check.sh           # user mode
 bash scripts/check.sh <path>    # repo mode
 ```
 
-The script measures with `grep`, `awk`, `wc`, `find`, `readlink`.
-
 - Both modes also audit `agents/*.md` against the canonical `~/.claude/agents` dir (resolved via `readlink -f`), hard-failing if unresolvable.
-- Exit code is 0 when all budgets are met, 1 otherwise - handy for CI.
+- Exit code is 0 when all budgets are met, 1 otherwise.
 
 ## What the Report Looks Like
 
@@ -157,7 +156,7 @@ Budget violations are signals, not commands.
 
 ### Offer to run the audit on an opus subagent
 
-The audit stays report-only, and so does the subagent.
+The subagent stays report-only.
 
 When the report shows overages, end it with an offer: delegate the **candidate hunt**.
 
@@ -173,13 +172,15 @@ On the user's go-ahead, main spawns `agent(subAgent=performance-check-auditor, t
 
 A sonnet run merged two separately-violable instructions with an "and": the count drops, the hidden-instruction defect ships.
 
-Main applies each pick under the user's eye - nothing lands unreviewed.
+By default the user judges the menu and main applies only their picks.
 
-Exception: when the user leaves the trim decision to the AI, main runs 3 `performance-check-auditor` judges in parallel on the same report, each with its own verdict path.
+- Why: every cut loses rule text, so that judgment is the user's.
 
-Main decides itself - agreement wins; on a split, it weighs the quoted reasons - then applies and reports its choice.
+With `--auto`, main runs 3 `performance-check-auditor` judges in parallel, each with its own verdict path, applies the cuts unasked - agreement wins, a split goes to the stronger quoted reason - and reports each cut and why.
 
-- Why: one judge's ranking carries its own bias; three independent ones show main where they agree.
+- Why: the user need not explain or review the judgment each run; three independent judges stand in for that review.
+
+Both modes keep the trim order and never re-mark a directive as an `[Example]`.
 
 ### Quote both sides, never cite by line number
 
@@ -187,13 +188,13 @@ A merge, demotion, or removal proposal spells out the full `[Instruction]`, its 
 
 ### Surface width, grouped least lossy first
 
-Return 8-12 candidates, never a pre-filtered top-3 - one where every candidate looked important had to be re-run wider.
+Return 8-12 candidates, never a pre-filtered top-3, which had to be re-run wider.
 
 Group them merges first, then conflicts - two rules that disagree, and which one should win - then removals, each group ranked by recommendation.
 
 Give each entry why you suggest it, and what the user misses if they apply it - not a do-vs-skip trade-off.
 
-Main prints the menu in chat first; the pick question comes after it, carrying the recommendation plus a free-text option.
+Without `--auto`, main prints the menu first; the pick question comes after it, carrying the recommendation plus a free-text option.
 
 ### Trim hierarchy (preference order)
 
