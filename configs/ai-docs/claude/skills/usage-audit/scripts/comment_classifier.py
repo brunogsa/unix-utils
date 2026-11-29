@@ -12,6 +12,7 @@
 # exit: not a CLI
 
 import json
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -89,12 +90,16 @@ def fill_judged_fields(comment, judgments):
 
 
 def classify_comments(*, pr, pages):
-    """The pages with each comment's judged fields filled. A
+    """The pages with each comment's judged fields filled, or
+    None when the PR stays unclassified: the call timed out. A
     page that failed to load stays None in its place."""
     SCRATCH_FOLDER.mkdir(parents=True, exist_ok=True)
-    reply = claude_cli.call_claude(
-        build_prompt(pages), model=None, timeout=TIMEOUT_SECONDS,
-        extra_args=TOOLS_OFF_ARGS, cwd=str(SCRATCH_FOLDER))
+    try:
+        reply = claude_cli.call_claude(
+            build_prompt(pages), model=None, timeout=TIMEOUT_SECONDS,
+            extra_args=TOOLS_OFF_ARGS, cwd=str(SCRATCH_FOLDER))
+    except subprocess.TimeoutExpired:
+        return None
     judgments = parse_judgments(reply)
     return [None if page is None
             else [fill_judged_fields(comment, judgments) for comment in page]

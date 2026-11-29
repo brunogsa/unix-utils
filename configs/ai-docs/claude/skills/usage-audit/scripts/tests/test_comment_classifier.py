@@ -12,6 +12,7 @@ Usage:
 """
 
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -154,6 +155,16 @@ class TestFillJudgedFields(ClassifierCase):
 
         self.assertIsNone(pages[0])
         self.assertTrue(pages[1][0]["changes_behavior"])
+
+
+class TestUnclassifiedPr(ClassifierCase):
+    def test_should_return_the_pr_as_unclassified_when_the_agent_call_times_out(self):
+        timeout = subprocess.TimeoutExpired(cmd="claude", timeout=300)
+
+        result = self.classify_with_reply(
+            [[comment(901, "This drops the retry.")]], timeout)
+
+        self.assertIsNone(result)
 
 
 if __name__ == "__main__":
