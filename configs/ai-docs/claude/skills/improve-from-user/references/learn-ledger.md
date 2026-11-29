@@ -59,8 +59,13 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
 
 1. Capture first: run `capture-review-measures.py` (in `skills/usage-audit/scripts/`), so the run lists learnings only after it captured the latest ones.
 
-2. List with `learning_window.read_window(folder, pr=..., weeks=..., transcripts=[...])` from `scripts/learning_window.py`.
+2. List with `learning_window.read_window(folder, pr=..., weeks=..., transcripts=[...], transcript_items=[...])` from `scripts/learning_window.py`.
    - Pass every transcript path and transcript item the chat-correction sweep found (`extract-session-feedback.py`).
+   - Also pass in `transcript_items` the items `learning_window.codex_transcript_items` returns for `~/.codex/sessions`, so a record a Codex session wrote matches its rollout copy and counts once.
+     - A missing folder adds no items.
+
+     - A `CodexLayoutError` names the rollout file, so report it and stop the run.
+
    - Print `completeness_counts(window)`, and report the `awaiting_fix_pr` list as "awaiting own fix PR" and the `leftovers` list of other PRs.
    - An unreadable transcript, or a window span older than the oldest transcript, then fails completeness.
    - When `complete` is False, report its `failure` text and still process every listed learning.
