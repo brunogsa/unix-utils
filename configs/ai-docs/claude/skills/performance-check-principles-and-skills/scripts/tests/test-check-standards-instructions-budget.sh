@@ -31,6 +31,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHECK="$SCRIPT_DIR/../check.sh"
 
 source "$SCRIPT_DIR/lib-fake-home.sh"
+source "$SCRIPT_DIR/lib-report.sh"
 
 passed=0
 failed=0
@@ -76,11 +77,8 @@ write_skill() {
 # missing-instructions-budget section's bullet lines.
 run_check() {
     local dir=$1
-    HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null | awk '
-        /^## \*-standards skills with no `instructions-budget`/ { in_section = 1; next }
-        /^## / { in_section = 0 }
-        in_section && /^- / { print }
-    '
+    HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null \
+        | report_section_lines '^## \*-standards skills with no `instructions-budget`'
 }
 
 # Run check.sh on the fixture and echo its exit code.
@@ -158,11 +156,8 @@ run_total_row() {
 # listing's bullet lines.
 run_over_budget_list() {
     local dir=$1
-    HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null | awk '
-        /^## Skills over their `instructions-budget`/ { in_section = 1; next }
-        /^## / { in_section = 0 }
-        in_section && /^- / { print }
-    '
+    HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null \
+        | report_section_lines '^## Skills over their `instructions-budget`'
 }
 
 # Write a standards skill declaring the given budget line

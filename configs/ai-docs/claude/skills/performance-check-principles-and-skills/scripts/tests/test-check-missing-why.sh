@@ -20,6 +20,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHECK="$SCRIPT_DIR/../check.sh"
 
 source "$SCRIPT_DIR/lib-fake-home.sh"
+source "$SCRIPT_DIR/lib-report.sh"
 
 passed=0
 failed=0
@@ -61,11 +62,9 @@ write_skill() {
 # so assertions stay readable and path-independent.
 run_check() {
     local dir=$1
-    HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null | awk '
-        /^## CRITICAL \[Instruction\] lines with no \[Why\]/ { in_section = 1; next }
-        /^## / { in_section = 0 }
-        in_section && /^- / { print }
-    ' | sed "s|$dir/||"
+    HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null \
+        | report_section_lines '^## CRITICAL \[Instruction\] lines with no \[Why\]' \
+        | sed "s|$dir/||"
 }
 
 it_should_stay_silent_when_every_critical_has_its_why() {

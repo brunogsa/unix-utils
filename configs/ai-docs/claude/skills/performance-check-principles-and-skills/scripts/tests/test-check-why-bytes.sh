@@ -22,6 +22,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHECK="$SCRIPT_DIR/../check.sh"
 
 source "$SCRIPT_DIR/lib-fake-home.sh"
+source "$SCRIPT_DIR/lib-report.sh"
 
 # Mirrors WHY_BYTES_BUDGET in check.sh. Hard-coded here on
 # purpose: a test that read the budget from the script would
@@ -105,11 +106,9 @@ why_line_of_em_dashes() {
 # keeps the regression gate from keying on them.
 run_check() {
     local dir=$1
-    HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null | awk '
-        /^## \[Why\] lines over / { in_section = 1; next }
-        /^## / { in_section = 0 }
-        in_section && / bytes \(>/ { print }
-    ' | sed "s|$dir/||"
+    HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null \
+        | report_section_lines '^## \[Why\] lines over ' ' bytes \(>' \
+        | sed "s|$dir/||"
 }
 
 # Echo the status-table row for the byte cap.
