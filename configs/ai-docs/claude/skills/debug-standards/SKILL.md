@@ -2,7 +2,7 @@
 name: debug-standards
 description: "USE PROACTIVELY for ANY failure - failing test, bug, regression, stack trace, flake, 'why is this broken', and before a second fix attempt. Find the root cause before proposing any fix."
 user-invocable: false
-instructions-budget: 19
+instructions-budget: 14
 ---
 
 # Debug Standards
@@ -44,8 +44,7 @@ failing test → curl script → CLI + fixture file → headless-browser script
 - [Instruction] Shrink the repro until every element is load-bearing - removing anything makes the bug vanish.
   - [Why] A non-load-bearing element multiplies the search space; the minimal repro doubles as the regression test.
 
-- [Instruction] On a non-deterministic bug, raise the reproduction rate - loop the repro 100×, add load or contention, narrow the timing window - rather than waiting for a clean repro.
-  - [Why] A bug reproducing 30% per loop-run is already debuggable; demanding determinism first blocks progress on these bugs.
+Open [`references/non-deterministic-bugs.md`](references/non-deterministic-bugs.md) when the bug does not reproduce on every run, or before trusting a `git bisect` verdict on a flaky test.
 
 ## Gathering evidence
 
@@ -53,9 +52,6 @@ failing test → curl script → CLI + fixture file → headless-browser script
   - [Why] Without isolation you can't tell a pre-existing failure from your change; stashing restores the baseline to test it.
 
 Same failures on the baseline mean they're pre-existing: they become a Scout, and your change ships unentangled. New failures only with your change present mean your change is the cause.
-
-- [Instruction] On a flaky test, re-run the bisected "first bad" commit 3+ times; if it doesn't deterministically fail, discard the verdict and look outside the commit range.
-  - [Why] `git bisect` assumes determinism; a flaky test yields a false "first bad" outside the range: env, contention.
 
 - [Instruction] When the system spans layers (CI → build → deploy, controller → use case → repo), log what enters and exits each boundary, then run once.
   - [Why] The logs show exactly which layer breaks; guessing instead means trying one layer at a time and re-running for each.
@@ -83,7 +79,7 @@ Reveals: secrets reached the workflow ✓, but didn't propagate to the build scr
 - [Instruction] Generate 3-5 ranked, falsifiable hypotheses before testing any; work through them most-likely first.
   - [Why] The first idea anchors; forced breadth before depth stops tunneling, and ranking spends cheap tests on likely causes.
 
-- [Instruction] **CRITICAL: State the hypothesis explicitly before changing anything - "I believe X causes the bug because Y; the test for that is Z".**
+- [Instruction] **State the hypothesis explicitly before changing anything - "I believe X causes the bug because Y; the test for that is Z".**
   - [Why] An unstated hypothesis can't be falsified; naming the prediction first tells a confirmed cause from a lucky change.
 
 - [Instruction] **Make the smallest change that tests only that hypothesis.**
@@ -110,22 +106,9 @@ Reveals: secrets reached the workflow ✓, but didn't propagate to the build scr
 | "While I'm here, let me also fix Y" | One variable at a time. Y goes on the task list. |
 | "One more fix attempt" (after 2 failed) | Three failures = wrong hypothesis or wrong architecture. Escalate. |
 
-## When stuck: escalate
-
 - [Instruction] **CRITICAL: After three failed fixes, stop and escalate: write their shared premise in one sentence, then ask whether layer boundaries or the data model are wrong, not just the code.**
   - [Why] Three failures is empirical evidence your mental model is wrong; a new symptom each fix means the pattern is broken.
 
   - [Example] Then web-search the exact symptom - error message, stack-trace fragment, library + version, framework + error code.
 
-### When there's no single root cause
-
-- [Instruction] When you conclude a bug has no single root cause, default to suspecting your own analysis first; only after thorough investigation accept it as environmental, timing-dependent, or external.
-  - [Why] ~95% of "no root cause" claims are incomplete investigation - that belief is what stops you finding the real cause.
-
-Once genuinely satisfied it's external, handle it so the next occurrence is a known state, not a silent recurring failure:
-
-- [Instruction] Document what you ruled out to reach the external conclusion.
-  - [Why] The next person to hit it needs your elimination trail, or they redo the whole investigation from scratch.
-
-- [Instruction] Once a fault is confirmed external, make it a recoverable, observable state - cap retries, timeout, or raise a clear error, plus logging/monitoring firing on the next occurrence.
-  - [Why] Left unhandled it returns as a silent failure; explicit handling plus an alert makes it visible and recoverable.
+Open [`references/no-root-cause.md`](references/no-root-cause.md) when you conclude a bug has no single root cause, before you accept it as environmental, timing-dependent, or external.
