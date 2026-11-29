@@ -296,3 +296,16 @@ def test_should_keep_the_learnings_of_a_still_open_pr_pending_and_stay_complete(
     assert result["queued_again"] == []
     assert result["complete"] is True
 
+
+def test_should_keep_a_learning_pending_and_fail_completeness_naming_the_checkout_when_its_pr_names_no_repo_and_the_checkout_has_no_known_owner(
+        tmp_path):
+    unknown_checkout = "/work/unknown"
+    append_pending(tmp_path, 1, NOW - timedelta(days=2), pr_url="412",
+                   checkout=unknown_checkout)
+
+    result = settle(tmp_path, FakeGitHub({}))
+
+    assert len(result["still_pending"]) == 1
+    assert result["complete"] is False
+    assert unknown_checkout in result["failure"]
+
