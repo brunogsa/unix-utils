@@ -762,9 +762,10 @@ why_over_count=$(printf '%s' "$why_over_rows" | grep -c ' bytes (>' || true)
 echo "| [Why] lines over $WHY_BYTES_BUDGET bytes | $why_over_count | 0 | $(status_of "$why_over_count" 0) |"
 [ "$why_over_count" -gt 0 ] && overages=1
 
-# Rows for the skills that subtotal excludes, placed right
-# below it so the exclusion and the budget replacing it
-# read as one unit.
+# Rows for the skills the *-standards [Instruction] total
+# excludes, each against the per-skill budget replacing the
+# subtotal for it. They print last in the table, after the
+# declared-budget total and both [Why] rows.
 #
 # Their overages are already gated by `skill_instr_over`
 # and `standards_ratio_over` below.
