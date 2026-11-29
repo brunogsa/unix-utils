@@ -245,3 +245,18 @@ def test_should_leave_the_learnings_undated_and_list_each_with_the_cause_when_th
 
     assert exit_code == 1
     assert "finding-unreadable" in capsys.readouterr().err
+
+
+def test_should_date_a_developer_noted_learning_that_has_no_raised_by_and_keep_it_listed(
+        tmp_path):
+    store(tmp_path, landed_learning(
+        "finding-noted", raised_by=None,
+        developer_note="the retry must not resend a taken order"))
+    github = FakeGitHub({ORDERS_PR_PATH: (200, MERGED_BODY)})
+
+    result = backfill(tmp_path, github)
+
+    assert result["undated"] == []
+    assert landing_dates(tmp_path) == {
+        "finding-noted": "2026-12-03T22:30:00Z"}
+
