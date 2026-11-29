@@ -886,7 +886,7 @@ def test_should_ignore_a_claim_the_claiming_runs_outcome_records_have_closed(
         "finding-closed-by-other", "finding-open"]
 
 
-def test_should_give_the_learnings_to_the_earliest_claim_when_two_claims_overlap(
+def test_should_hold_every_learning_named_by_any_unexpired_claim_when_two_claims_overlap(
         tmp_path):
     append_finding(tmp_path, "finding-shared", NOW - timedelta(days=1))
     append_finding(tmp_path, "finding-only-later", NOW - timedelta(days=1))
