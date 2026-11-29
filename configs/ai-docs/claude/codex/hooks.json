@@ -1,5 +1,5 @@
 {
-  "description": "Codex hooks: tmux attention tint, SessionEnd releases title ownership (timeout 3 s, the Codex cap), nested-vendor ask, the session-start marker and workspace-policy warning, and the git, secret-read (the settings.json Read deny list, since a Codex deny-read profile cannot extend danger-full-access), dash, subagent-notes and TypeScript type-cast guards, and the subagent model guard on spawn_agent (it reads the agent pins through the renderer's Claude-to-OpenAI model map), each answering through hook_vendor_adapter. The Codex agent re-render (render-codex-agents-hook.py) runs on every SessionStart and after an apply_patch that touches agents/*.md or codex/agents/*.toml, and never blocks: Codex reads agents only from the rendered TOML files. The Grep|Glob guard is not ported: Codex has no Grep or Glob tool. The tmux title hooks and the implement compaction reminder run on SessionStart, whose additionalContext output Codex reads as is. The canary has no hook: the global instructions carry it, and Codex loads them as ~/.codex/AGENTS.md. Named gaps, with no Codex event: PostToolUseFailure (the Bash prose aftercheck on a failed command) and StopFailure (resume on an API error). The compaction skill-reload hook (claude-compact-skill-reload) is a gap too: it reads Skill tool calls from a Claude transcript, which a Codex transcript never holds.",
+  "description": "Codex hooks: tmux attention tint, SessionEnd releases title ownership (timeout 3 s, the Codex cap), nested-vendor ask, the session-start marker and workspace-policy warning, and the git, secret-read (the settings.json Read deny list, since a Codex deny-read profile cannot extend danger-full-access), dash, subagent-notes and TypeScript type-cast guards, and the subagent model guard on spawn_agent (it reads the agent pins through the renderer's Claude-to-OpenAI model map), each answering through hook_vendor_adapter. The tdd-coder commit-evidence gate runs on every Bash call, since Codex has no per-agent hooks, and skips any caller whose agent_type is not tdd-coder; it reads the stamps from the subagent's own rollout and never blocks on a crash of its wrapper. The Codex agent re-render (render-codex-agents-hook.py) runs on every SessionStart and after an apply_patch that touches agents/*.md or codex/agents/*.toml, and never blocks: Codex reads agents only from the rendered TOML files. The Grep|Glob guard is not ported: Codex has no Grep or Glob tool. The tmux title hooks and the implement compaction reminder run on SessionStart, whose additionalContext output Codex reads as is. The canary has no hook: the global instructions carry it, and Codex loads them as ~/.codex/AGENTS.md. Named gaps, with no Codex event: PostToolUseFailure (the Bash prose aftercheck on a failed command) and StopFailure (resume on an API error). The compaction skill-reload hook (claude-compact-skill-reload) is a gap too: it reads Skill tool calls from a Claude transcript, which a Codex transcript never holds.",
   "hooks": {
     "PreToolUse": [
       {
@@ -12,6 +12,10 @@
           {
             "type": "command",
             "command": "python3 ~/.claude/hooks/secret-read-guard.py || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-coder-commit-evidence.py || true"
           }
         ]
       },

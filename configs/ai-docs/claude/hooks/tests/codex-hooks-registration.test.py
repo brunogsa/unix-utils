@@ -20,6 +20,10 @@ TYPE_CAST_GUARD_COMMAND = "python3 ~/.claude/hooks/type-cast-guard.py || exit 2"
 SECRET_READ_GUARD_COMMAND = "python3 ~/.claude/hooks/secret-read-guard.py || exit 2"
 SUBAGENT_MODEL_GUARD_COMMAND = "python3 ~/.claude/hooks/subagent-model-guard.py || exit 2"
 RENDER_AGENTS_HOOK_COMMAND = "python3 ~/.claude/hooks/render-codex-agents-hook.py"
+TDD_CODER_GATE_COMMAND = (
+    "python3 ~/.claude/hooks/run-committed-hook.py"
+    " ~/.claude/hooks/check-tdd-coder-commit-evidence.py || true"
+)
 EXPLORE_MANDATE_SCRIPT ="claude-explore-mandate-hook.sh"
 
 
@@ -44,6 +48,12 @@ def test_runs_the_git_guard_on_every_codex_shell_command():
 
 def test_runs_the_secret_read_guard_on_every_codex_shell_command():
     assert SECRET_READ_GUARD_COMMAND in commands_for_matcher("PreToolUse", "Bash")
+
+
+def test_runs_the_tdd_coder_commit_evidence_gate_on_every_codex_shell_command():
+    # Codex has no per-agent hooks, so the gate runs on every
+    # shell call and itself skips any caller but tdd-coder.
+    assert TDD_CODER_GATE_COMMAND in commands_for_matcher("PreToolUse", "Bash")
 
 
 def test_runs_the_dash_and_subagent_notes_guards_on_a_codex_apply_patch_edit():
