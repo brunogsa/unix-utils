@@ -66,7 +66,7 @@ def _add_unix_utils_agents_md(repo, *, with_claude_md_link):
 
 
 def _slug(path):
-    return re.sub(r"[/.]", "-", str(path))
+    return re.sub(r"[^A-Za-z0-9]", "-", str(path))
 
 
 def _run_from(cwd, home):
@@ -206,6 +206,15 @@ class TestHappyPath:
 
 
 class TestCornerCases:
+    def test_should_match_the_project_dir_of_a_repo_whose_path_holds_an_underscore_and_a_space_since_claude_code_turns_both_into_hyphens(self, tmp_path):
+        projects_root = tmp_path / "projects"
+        (projects_root / "-Users-ana-My-Projects-billing-api").mkdir(parents=True)
+        module = _load_script_module()
+
+        matches = module.matching_project_dirs("/Users/ana/My Projects/billing_api", str(projects_root))
+
+        assert matches == [str(projects_root / "-Users-ana-My-Projects-billing-api")]
+
     def test_should_match_a_worktree_slug_to_its_parent_repo_with_no_worktree_specific_logic(self, tmp_path):
         home = _make_home(tmp_path)
         repo = _make_git_repo(tmp_path, "acme-repo")

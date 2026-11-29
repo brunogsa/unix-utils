@@ -26,12 +26,18 @@ Examples:
 """
 
 import argparse
+import importlib
 import json
 import os
-import re
 import subprocess
 import sys
+from pathlib import Path
 from typing import NoReturn
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+
+project_folder_name = importlib.import_module(
+    "claude_project_folders").project_folder_name
 
 UNIX_UTILS_BASENAME = "unix-utils"
 UNIX_UTILS_HARNESS_DIR = "configs/ai-docs/claude"
@@ -62,12 +68,6 @@ def find_git_root(cwd):
     if result.returncode != 0:
         return None
     return result.stdout.strip()
-
-
-def slug_for_path(path):
-    """Claude Code's own cwd -> project-dir naming: '/' and '.'
-    both become '-'."""
-    return re.sub(r"[/.]", "-", path)
 
 
 def find_global_instructions_file(repo_root):
@@ -126,7 +126,7 @@ def matching_project_dirs(repo_root, projects_root=None):
         projects_root = os.path.expanduser("~/.claude/projects")
     if not os.path.isdir(projects_root):
         return []
-    repo_slug = slug_for_path(repo_root)
+    repo_slug = project_folder_name(repo_root)
     boundary_prefix = repo_slug + "-"
     matches = []
     for slug in sorted(os.listdir(projects_root)):
@@ -184,7 +184,7 @@ def resolve_targets(cwd):
         return {
             "repo_root": None,
             "is_unix_utils": False,
-            "read_scope_dirs": [os.path.join(projects_root, slug_for_path(cwd))],
+            "read_scope_dirs": [os.path.join(projects_root, project_folder_name(cwd))],
             "claude_md_target": None,
             "skills_dir_target": None,
         }
