@@ -851,6 +851,43 @@ class CaptureRunnerTest(unittest.TestCase):
             capture.comment_classifier.CLASSIFIER_VERSION,
             counts[pr_id].get("classifier_version"))
 
+    def counts_after_classifying(self, classify_comments, comment_count=2):
+        """Run the capture over one merged PR whose comments
+        the given classifier judges; returns its stored
+        counts."""
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT},
+            comments_by_number={7: comment_count})
+        self.run_capture(
+            github, {}, classify_comments=classify_comments)
+        [pr_counts] = learning_store.read_counts(self.counts_path).values()
+        return pr_counts
+
+    def test_should_store_how_many_of_a_merged_PR_s_comments_stayed_undecided_instead_of_reading_them_as_no_escape(self):
+        def leave_the_second_comment_undecided(*, pr, pages):
+            first, second = pages[0]
+            return [[first, undecided(second)]]
+
+        pr_counts = self.counts_after_classifying(leave_the_second_comment_undecided)
+
+        self.assertEqual(1, pr_counts["unclassified"])
+        self.assertEqual(1, pr_counts["escapes"])
+
+    def test_should_store_zero_unclassified_comments_for_a_PR_whose_comments_the_classifier_all_decided(self):
+        pr_counts = self.counts_after_classifying(identity_classifier)
+
+        self.assertEqual(0, pr_counts["unclassified"])
+
+    def test_should_not_count_an_undecided_bot_comment_as_an_unclassified_comment(self):
+        def leave_a_bot_comment_undecided(*, pr, pages):
+            [first] = pages[0]
+            return [[first, {**undecided(first), "author_kind": "bot"}]]
+
+        pr_counts = self.counts_after_classifying(
+            leave_a_bot_comment_undecided, comment_count=1)
+
+        self.assertEqual(0, pr_counts["unclassified"])
+
     def test_should_leave_a_PR_with_no_count_instead_of_guessing_a_minimum_author_date_when_its_commits_page_cannot_be_read_while_the_other_PRs_still_count(self):
         counts = self.counted_through_github_api({
             ("/search/issues", 1): (200, search_body([search_item(7), search_item(8)])),

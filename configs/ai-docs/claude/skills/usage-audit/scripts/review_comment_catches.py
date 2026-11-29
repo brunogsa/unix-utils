@@ -61,6 +61,17 @@ def is_human_only_comment(comment):
             and not comment.get("matches_ai_finding", False))
 
 
+def count_undecided_human_comments(pages):
+    """How many human comments across the pages have a judged
+    field the classifier left None. Each one may be an escape
+    that no count can show, so a PR keeps this number."""
+    return sum(
+        1 for page in pages for comment in page
+        if is_human_comment(comment)
+        and any(comment.get(name, False) is None
+                for name in review_session_catches.JUDGED_FIELDS))
+
+
 def is_escaping_comment(comment, runs, merged_at):
     return (is_human_only_comment(comment)
             and review_session_catches.is_caught_after_review(

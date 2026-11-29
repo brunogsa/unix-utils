@@ -340,6 +340,7 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
     counts = {
         "escapes": counted["escapes"],
         "classifier_version": comment_classifier.CLASSIFIER_VERSION,
+        "unclassified": review_comment_catches.count_undecided_human_comments(pages),
         **review_verdict_counts.finding_counts_by_skill(runs),
         **review_verdict_counts.escapes_dropped_by_stage(runs, escapes)}
     if "min_author_at" in pr:
