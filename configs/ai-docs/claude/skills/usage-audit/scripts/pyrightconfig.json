@@ -1,6 +1,7 @@
 {
   "extraPaths": [
     "../../../scripts",
-    "../../../scripts/.pytest-site-packages"
+    "../../../scripts/.pytest-site-packages",
+    "../../code-review-pipeline/scripts"
   ]
 }
