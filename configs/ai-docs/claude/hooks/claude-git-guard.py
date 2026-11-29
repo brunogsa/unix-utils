@@ -497,8 +497,14 @@ def find_git_adds(segment):
 
 
 def check_broad_add(segments, cwd):
-    """Blocks every git add that stages more than named paths,
-    wherever its segment sits in the command."""
+    """Blocks a git add, wherever its segment sits, that uses
+    one of these forms: run through xargs, -A or --all, -u or
+    --update with no path, a path naming the whole tree or
+    resolving to the cwd or above the repo root.
+
+    Also blocked: a path holding a glob character,
+    --pathspec-from-file, and a `$(` or backtick substitution.
+    Other spellings, such as an abbreviated --al, pass."""
     for segment in segments:
         for index, options, sub_index in find_git_adds(segment):
             if "xargs" in segment[:index]:
