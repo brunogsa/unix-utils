@@ -11,6 +11,7 @@ Usage:
 """
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -55,6 +56,34 @@ class ReviewTranscriptRunsTest(unittest.TestCase):
 
     def test_should_leave_an_auto_review_run_unlinked_when_it_ended_before_its_PR_opened(self):
         self.assertIsNone(linked_url("auto-review"))
+
+
+class MainTranscriptParsedOnceTest(unittest.TestCase):
+    def test_should_parse_a_session_s_main_transcript_once_however_many_of_its_subagent_transcripts_ask_for_its_runs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            session = Path(folder) / "session-7f3a"
+            (session / "subagents").mkdir(parents=True)
+            main = Path(folder) / "session-7f3a.jsonl"
+            main.write_text("{}\n")
+            subagents = [session / "subagents" / f"agent-{n}.jsonl"
+                         for n in range(3)]
+            parsed = []
+
+            def fake_found_runs_of(path):
+                parsed.append(path)
+                return [("quality-gate", "run")]
+
+            original = review_transcript_runs.found_runs_of
+            review_transcript_runs.found_runs_of = fake_found_runs_of
+            try:
+                results = [
+                    review_transcript_runs.found_runs_of_main_transcript(each)
+                    for each in subagents]
+            finally:
+                review_transcript_runs.found_runs_of = original
+
+        self.assertEqual(1, len(parsed))
+        self.assertEqual([[("quality-gate", "run")]] * 3, results)
 
 
 if __name__ == "__main__":

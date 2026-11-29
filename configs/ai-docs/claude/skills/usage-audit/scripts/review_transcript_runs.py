@@ -12,6 +12,7 @@ exit: not a command; imported by capture-review-measures.py,
   reach them through it
 """
 
+import functools
 import importlib
 import re
 from pathlib import Path
@@ -187,6 +188,15 @@ def found_runs_of(path):
             for found in review_runs.find_runs(path, skill)]
 
 
+@functools.lru_cache(maxsize=8)
+def _found_runs_of_cached(path, modified_ns):
+    """found_runs_of(path) kept per transcript, so the inner-leg
+    check of each subagent transcript parses its session's main
+    transcript once; modified_ns only keys the cache, so an
+    edited transcript is parsed again."""
+    return tuple(found_runs_of(path))
+
+
 def found_runs_of_main_transcript(path):
     """The review runs of the session's main transcript when
     path is one of its subagent transcripts
@@ -198,7 +208,8 @@ def found_runs_of_main_transcript(path):
     main_transcript = session_folder.parent / f"{session_folder.name}.jsonl"
     if not main_transcript.exists():
         return []
-    return found_runs_of(main_transcript)
+    return list(_found_runs_of_cached(
+        main_transcript, main_transcript.stat().st_mtime_ns))
 
 
 def is_inner_leg(found, open_candidates):
