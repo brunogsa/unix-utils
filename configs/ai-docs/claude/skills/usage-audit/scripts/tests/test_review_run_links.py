@@ -95,6 +95,20 @@ class LinkLocalReviewRunsToPrs(unittest.TestCase):
 
         self.assertEqual(linked["number"], 30)
 
+    def test_should_link_a_quality_gate_run_that_ended_before_its_branchs_pr_opened_to_the_first_pr_opened_from_that_branch_afterwards(self):
+        prs = [
+            pull_request(160, "feat-d", "2026-11-20"),
+            pull_request(120, "feat-d", "2026-11-10", closed="2026-11-12"),
+            pull_request(140, "feat-d", "2026-11-15"),
+            {**pull_request(130, "feat-d", "2026-11-09"), "repo": OTHER_REPO},
+            pull_request(135, "feat-e", "2026-11-09"),
+        ]
+
+        linked = review_run_links.link_run_before_open(
+            review_run("feat-d", "2026-11-08"), prs)
+
+        self.assertEqual(linked["number"], 120)
+
     # Failure scenarios
     def test_should_keep_the_run_in_unlinked_runs_when_a_later_unrelated_pr_reuses_a_local_review_runs_branch_without_the_commit_the_run_reviewed(self):
         prs = [pull_request(150, "feat-b", "2026-12-01", commits=["c3", "c4"])]
