@@ -441,12 +441,6 @@ def check_chain(segments, operators, cwd):
     check_form("commit", commit_args, chain_dir)
 
 
-def run_lib(args, cwd, vendor):
-    env = {**os.environ, "CLAUDE_GIT_COMMIT_CWD": cwd, "CLAUDE_GIT_COMMIT_VENDOR": vendor}
-    return subprocess.run([sys.executable, str(LIB_DIR / "check-commit-subject-length.py"), *args],
-                          env=env, capture_output=True, text=True)
-
-
 def split_add_args(args):
     """Return the options and the paths of a git add's words."""
     options, paths, options_ended = [], [], False
@@ -516,6 +510,12 @@ def check_broad_add(segments, cwd):
             reason = get_broad_add_reason(segment[sub_index + 1:], os.path.normpath(os.path.join(cwd, directory)))
             if reason:
                 block(f"git add must stage only named paths: {reason}", "add")
+
+
+def run_lib(args, cwd, vendor):
+    env = {**os.environ, "CLAUDE_GIT_COMMIT_CWD": cwd, "CLAUDE_GIT_COMMIT_VENDOR": vendor}
+    return subprocess.run([sys.executable, str(LIB_DIR / "check-commit-subject-length.py"), *args],
+                          env=env, capture_output=True, text=True)
 
 
 def check_commit_content(command, cwd, vendor):
