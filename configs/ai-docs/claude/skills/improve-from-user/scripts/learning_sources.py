@@ -344,27 +344,34 @@ def read_day_file(day_file):
     return records, claims, unreadable
 
 
+def read_store(folder):
+    """(records, claims, unreadable) over every day file of the
+    store, oldest day first."""
+    records, claims, unreadable = [], [], []
+    for day_file in sorted(Path(folder).glob("*.jsonl")):
+        day_records, day_claims, bad = read_day_file(day_file)
+        records.extend(day_records)
+        claims.extend(day_claims)
+        unreadable.extend(bad)
+    return records, claims, unreadable
+
+
 def list_learnings(folder, *, pr=None):
     """(learnings, unreadable) over the store's day files,
     oldest day first; with pr, only the learnings of records
     written for that PR. Unreadable holds a {"path", "line",
     "reason"} for each line or file that could not be read."""
-    learnings, unreadable = [], []
-    for day_file in sorted(Path(folder).glob("*.jsonl")):
-        records, _, bad = read_day_file(day_file)
-        unreadable.extend(bad)
-        for record in records:
-            source = learning_source(record)
-            if source and (
-                    pr is None or same_pr(pr_reference(record), pr)):
-                learnings.append(to_learning(record, source))
+    records, _, unreadable = read_store(folder)
+    learnings = []
+    for record in records:
+        source = learning_source(record)
+        if source and (
+                pr is None or same_pr(pr_reference(record), pr)):
+            learnings.append(to_learning(record, source))
     return learnings, unreadable
 
 
 def list_claims(folder):
     """The claim records over the store's day files, oldest day
     first."""
-    claims = []
-    for day_file in sorted(Path(folder).glob("*.jsonl")):
-        claims.extend(read_day_file(day_file)[1])
-    return claims
+    return read_store(folder)[1]

@@ -55,12 +55,10 @@ def read_invalid_by_pr(learning_folder):
     if learning_folder is None or not Path(learning_folder).is_dir():
         return None
     records_by_pr = {}
-    for day_file in sorted(Path(learning_folder).glob("*.jsonl")):
-        records, _, _ = learning_sources.read_day_file(day_file)
-        for record in records:
-            pr = learning_sources.pr_of(record)
-            if pr is not None:
-                records_by_pr.setdefault(pr, []).append(record)
+    for record in learning_sources.read_store(learning_folder)[0]:
+        pr = learning_sources.pr_of(record)
+        if pr is not None:
+            records_by_pr.setdefault(pr, []).append(record)
     return {
         pr: review_comment_catches.count_invalid_suggestions(
             _ai_review_findings(records))
