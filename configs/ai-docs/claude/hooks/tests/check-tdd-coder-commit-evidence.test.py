@@ -2336,6 +2336,92 @@ def forged_capture_records(tool_use_id, arguments, entry, script=CAPTURE_SCRIPT_
     return bash_run_records(tool_use_id, command, f"{entry}{get_stamp_line(entry)}\n")
 
 
+def committed_capture_install(root):
+    """A repo laid out like the install, with a committed
+    capture script and the stamp lib the hook finds beside
+    it, so only the branch a test targets can refuse its
+    stamps."""
+    script = root / "scripts" / "capture-tdd-evidence.py"
+    stamp_source = root / "hooks" / "lib" / "tdd_evidence_stamp.py"
+    script.parent.mkdir(parents=True)
+    stamp_source.parent.mkdir(parents=True)
+    script.write_text("print('appended the entry')\n", encoding="utf-8")
+    stamp_source.write_text(STAMP_LIB_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    git(root, "init", "-q")
+    git(root, "add", "scripts", "hooks")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@t.t", "commit", "-qm", "add the capture install")
+    return script, stamp_source
+
+
+def home_capture_install(tmp_path, monkeypatch):
+    """The committed install under a home dir the hook runs
+    with, so the `~/.claude/...` capture call resolves into
+    it."""
+    home = tmp_path / "home"
+    monkeypatch.setitem(GIT_ENV, "HOME", str(home))
+    return committed_capture_install(home / ".claude")
+
+
+def forged_red_and_green_calls(id_prefix, arguments, script=CAPTURE_SCRIPT_CALL):
+    """One capture call per typed entry, each printing
+    that entry's stamp, with the arguments after its
+    --kind."""
+    calls = []
+    for kind, entry in (("RED", RED_ENTRY), ("GREEN", GREEN_ENTRY)):
+        calls += forged_capture_records(f"{id_prefix}{kind}", f"--kind {kind} -- 'true'{arguments}", entry, script=script)
+    return calls
+
+
+class TestCaptureCallTheHookCannotTrust:
+    def test_should_let_a_commit_through_on_stamps_from_a_lone_call_to_the_committed_home_install(
+        self, tmp_path, monkeypatch
+    ):
+        home_capture_install(tmp_path, monkeypatch)
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        lone_calls = forged_red_and_green_calls("toolu_01Lone", "")
+
+        assert check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *lone_calls]) is None
+
+    @pytest.mark.parametrize(
+        "chained_text",
+        [" && echo done", " > /tmp/capture-output.txt", " > /tmp/capture-output.txt 2>&1"],
+        ids=["and-chain-after-the-script", "redirect-after-the-script", "stderr-redirect-after-the-script"],
+    )
+    def test_should_deny_stamps_from_a_capture_call_chained_or_redirected_after_its_words(
+        self, tmp_path, monkeypatch, chained_text
+    ):
+        home_capture_install(tmp_path, monkeypatch)
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        chained_calls = forged_red_and_green_calls("toolu_01Chained", chained_text)
+
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *chained_calls])
+
+        assert reason is not None and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_stamps_from_a_committed_script_of_the_same_name_outside_the_trusted_installs(self, tmp_path):
+        other_script, _ = committed_capture_install(tmp_path / "other-install")
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        other_calls = forged_red_and_green_calls("toolu_01Other", "", script=str(other_script))
+
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *other_calls])
+
+        assert reason is not None and "matches no evidence-stamp line" in reason
+
+    @pytest.mark.parametrize("edited_file", ["capture-script", "stamp-lib"])
+    def test_should_deny_stamps_once_the_capture_script_or_its_stamp_lib_differs_from_its_committed_bytes(
+        self, tmp_path, monkeypatch, edited_file
+    ):
+        script, stamp_source = home_capture_install(tmp_path, monkeypatch)
+        edited = script if edited_file == "capture-script" else stamp_source
+        edited.write_text(edited.read_text(encoding="utf-8") + "# edited after its commit\n", encoding="utf-8")
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        lone_calls = forged_red_and_green_calls("toolu_01Edited", "")
+
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *lone_calls])
+
+        assert reason is not None and "matches no evidence-stamp line" in reason
+
+
 # A unit whose assertions pass on their first run, because the
 # behavior already exists, has no failing run to record.
 NEVER_RED_ENTRY = (
