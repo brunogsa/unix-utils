@@ -294,6 +294,8 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     unexpired claim, left queued and out of the lists above,
     "leftovers": with pr set, the undecided learnings of every
     other PR, one {"pr", "learnings"} per PR, left queued,
+    "decided": the latest learnings that carry a
+    learning_outcome,
     "complete": True when the store was read whole,
     "unreadable": the records, files or listed transcripts
     that could not be read}. A missing store is complete
