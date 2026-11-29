@@ -290,3 +290,32 @@ def test_should_flag_a_collapsed_block_under_open_questions_or_verification(
 
     assert result.returncode == 2
     assert f"FLAG line 3: collapsed block under {section}" in result.stdout
+
+
+def test_should_count_an_unclosed_collapsed_block_in_full(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "<details>\n"
+        "<summary>Unclosed log</summary>\n\n"
+        "Hidden line one has several words.\n"
+        "Hidden line two has several more words."
+    )
+
+    result = _run(tmp_path, body)
+
+    assert _stat(result, "words") == "20"
+    assert _stat(result, "lines") == "4"
+
+
+def test_should_flag_a_collapsed_block_that_never_closes_and_exit_2(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "<details>\n"
+        "<summary>Unclosed log</summary>\n"
+        "Hidden line one has several words."
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 2
+    assert "FLAG line 3: details block is never closed" in result.stdout

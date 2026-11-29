@@ -37,6 +37,7 @@ EXIT_USAGE = 1
 EXIT_FLAGGED = 2
 
 FLAG_NO_SUMMARY = "collapsed block has no summary"
+FLAG_UNCLOSED = "details block is never closed"
 
 # Sections a reader must see in full, even when a collapsed
 # block sits under them.
@@ -68,6 +69,7 @@ class DetailsWalker:
         self.summary = ""
         self.opened_at = 0
         self.section = ""
+        self.hidden = []
         self.flags = []
 
     def shown_lines(self, line, number):
@@ -86,6 +88,14 @@ class DetailsWalker:
             return self._leave()
         return self._inside(line)
 
+    def finish(self):
+        """The lines a block still open at the end of the doc
+        shows: all of it, as if the block were open."""
+        if self.depth == 0:
+            return []
+        self.flags.append((self.opened_at, FLAG_UNCLOSED))
+        return [] if self.is_open_block else self.hidden
+
     def _enter(self, attributes, number):
         if self.depth == 0:
             has_open_attribute = bool(OPEN_ATTRIBUTE.search(attributes))
@@ -96,6 +106,7 @@ class DetailsWalker:
                     (number, f"collapsed block under {self.section}")
                 )
             self.summary = ""
+            self.hidden = []
             self.opened_at = number
         self.depth += 1
 
@@ -108,10 +119,12 @@ class DetailsWalker:
 
     def _inside(self, line):
         found = SUMMARY.search(line)
+        shown = found.group(1) if found else line
         if self.is_open_block:
-            return [found.group(1) if found else line]
+            return [shown]
         if found and self.depth == 1:
             self.summary = found.group(1)
+        self.hidden.append(shown)
         return []
 
 
@@ -217,6 +230,7 @@ def rendered_line_words(text):
             break
         counts.extend(item_words(walker, item, number))
         number += 1 if isinstance(item, str) else len(item)
+    counts.extend(line_words(line) for line in walker.finish() if line.strip())
     return counts, walker.flags
 
 
