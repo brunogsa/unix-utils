@@ -16,6 +16,10 @@
 # and the script and its stamp lib must be committed
 # unchanged, so a typed header or an echoed stamp never passes.
 #
+# A backgrounded capture call, or a result Claude Code cuts
+# short, leaves no stamp line in the transcript, so its
+# commit is denied; the capture call runs in the foreground.
+#
 # So a unit that edits either file can never commit itself: it
 # stops and hands its diff to the main session, since trusting
 # the edited copy would let it rewrite the code that judges it.

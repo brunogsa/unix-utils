@@ -271,7 +271,7 @@ Throughout:
 
   - A Bash `timeout` this long covers essentially every real suite - the heaviest measured here averages 145s - so the polling loop was guarding against a case that does not occur.
 
-- Only for a command you already know exceeds 10 minutes, launch it with `run_in_background` and let the harness re-invoke you when it exits.
+- Only for a command you already know exceeds 10 minutes, and never for a `capture-tdd-evidence.py` call, launch it with `run_in_background` and let the harness re-invoke you when it exits.
   - Do not reach for `Monitor` to wait on it.
   - A bare Monitor call lets your turn end before its notification arrives, and the harness then marks you complete mid-run, costing the orchestrator a manual resume round trip to recover you.
 
@@ -290,6 +290,9 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
   - It appends the entry to this run's evidence file, opening it with `=== RED <timestamp> ===` or `=== GREEN <timestamp> ===`, and exits with the command's own exit code.
 
   - It ends its output with an `evidence-stamp: <KIND> <sha256>` line, which is what the hook matches the entry against.
+
+  - Always run the capture call in the foreground, even when Verification is slow.
+    - A backgrounded call, or a result Claude Code cuts short, never puts the stamp line in your transcript, so the hook denies the commit.
 
   - The `--note` lines carry the attribution the Verification input asks for: the file that declares the command.
 
