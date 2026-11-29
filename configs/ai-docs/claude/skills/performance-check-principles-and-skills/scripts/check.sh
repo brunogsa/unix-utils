@@ -469,6 +469,7 @@ standards_missing_instr_budget=""
 # The total caps what the skills may grow to, where the
 # [Instruction] total above caps what they hold today.
 declared_budget_total=0
+declared_budget_invalid=0
 
 # Status-table rows for the *-standards skills the subtotal
 # excludes.
@@ -574,9 +575,13 @@ while IFS= read -r f; do
                 *" $name "*) is_subtotal_excluded=1 ;;
             esac
 
+            # extract_frontmatter_budget prints nothing for a
+            # missing key and for a non-whole number alike.
             if [ "$is_subtotal_excluded" -eq 0 ]; then
                 if [ -n "$instr_budget_override" ]; then
                     declared_budget_total=$((declared_budget_total + instr_budget_override))
+                else
+                    declared_budget_invalid=1
                 fi
             fi
 
@@ -741,6 +746,7 @@ echo "| *-standards [Instruction] total (excl. $STANDARDS_SUBTOTAL_EXCLUDED) | $
 # when any skill declares no usable budget, since the sum
 # then undercounts what that skill may grow to.
 declared_budget_status=$(status_of "$declared_budget_total" "$STANDARDS_INSTRUCTIONS_BUDGET")
+[ "$declared_budget_invalid" -eq 1 ] && declared_budget_status="OVER"
 echo "| *-standards declared instructions-budget total (excl. $STANDARDS_SUBTOTAL_EXCLUDED) | $declared_budget_total | $STANDARDS_INSTRUCTIONS_BUDGET | $declared_budget_status |"
 [ "$declared_budget_status" = "OVER" ] && overages=1
 

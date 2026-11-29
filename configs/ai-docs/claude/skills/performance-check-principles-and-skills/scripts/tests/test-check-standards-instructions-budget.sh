@@ -211,6 +211,24 @@ it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_dec
     rm -rf "$d"
 }
 
+it_should_report_the_declared_budget_total_as_over_when_a_standards_skill_declares_no_budget() {
+    echo "it_should_report_the_declared_budget_total_as_over_when_a_standards_skill_declares_no_budget"
+    local d; d=$(new_fixture)
+    write_standards "$d" "foo-standards" "instructions-budget: 50"
+    write_standards "$d" "bar-standards" ""
+    assert_eq "total row" "50 OVER" "$(run_total_row "$d")"
+    rm -rf "$d"
+}
+
+it_should_report_the_declared_budget_total_as_over_when_a_standards_skills_budget_is_not_a_whole_number() {
+    echo "it_should_report_the_declared_budget_total_as_over_when_a_standards_skills_budget_is_not_a_whole_number"
+    local d; d=$(new_fixture)
+    write_standards "$d" "foo-standards" "instructions-budget: 50"
+    write_standards "$d" "bar-standards" "instructions-budget: 12.5"
+    assert_eq "total row" "50 OVER" "$(run_total_row "$d")"
+    rm -rf "$d"
+}
+
 it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget() {
     echo "it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget"
     local d; d=$(new_fixture)
@@ -233,6 +251,8 @@ it_should_ignore_an_ordinary_skill_that_declares_no_instructions_budget
 it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_200
 it_should_leave_the_skill_writing_and_agent_writing_standards_out_of_the_declared_budget_total
 it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201
+it_should_report_the_declared_budget_total_as_over_when_a_standards_skill_declares_no_budget
+it_should_report_the_declared_budget_total_as_over_when_a_standards_skills_budget_is_not_a_whole_number
 it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget
 it_should_list_a_standards_skill_as_over_budget_once_its_count_passes_its_own_declared_budget
 
