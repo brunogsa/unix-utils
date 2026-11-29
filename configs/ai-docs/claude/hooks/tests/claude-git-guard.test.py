@@ -364,7 +364,7 @@ def test_blocks_any_other_git_hunk_stage_in_the_chain(repo, middle):
 def test_blocks_an_unquoted_glob_or_brace_in_the_chains_staging_step(repo, middle):
     result = run_hook(f"{DIFF_CHECK} && {middle} && {COMMIT}", repo)
     assert_blocked(result)
-    assert "quote or drop the glob" in result.stderr, result.stderr
+    assert "glob" in result.stderr, result.stderr
 
 
 @pytest.mark.parametrize(
@@ -1354,6 +1354,20 @@ def test_should_refuse_a_path_that_normalizes_to_the_current_directory_or_above_
     ],
 )
 def test_should_refuse_an_add_whose_paths_come_from_outside_its_own_words(repo, command):
+    assert_blocked_for_broad_add(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git add '?*'", id="question mark and star"),
+        pytest.param("git add '**'", id="double star"),
+        pytest.param("git add 'src/*.py'", id="narrow star glob"),
+        pytest.param("git add 'file?.txt'", id="question mark in a name"),
+        pytest.param("git add 'file[12].txt'", id="character class"),
+    ],
+)
+def test_should_refuse_an_add_path_holding_a_glob_character(repo, command):
     assert_blocked_for_broad_add(run_hook(command, repo))
 
 

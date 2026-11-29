@@ -464,6 +464,8 @@ def get_broad_add_reason(args, base_dir):
     if not paths and ("--update" in options or any("u" in flags for flags in short_flags)):
         return "-u and --update with no path stage every tracked change"
     for path in paths:
+        if any(char in path for char in "*?["):
+            return f"{path} holds a glob character, and a glob can match the whole tree"
         if path in WHOLE_TREE_ADD_PATHS or stages_cwd_or_more(path, base_dir):
             return f"{path} stages the whole tree or reaches outside it"
     return None
