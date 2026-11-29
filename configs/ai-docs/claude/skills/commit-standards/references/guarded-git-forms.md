@@ -82,7 +82,7 @@ Each row's reason is the guard's own: it keeps lost work, a peer's staged files 
 | `git commit -F - <<'EOF' ...` | `-m` flags, or `-F <file>` written with the Write tool |
 | `cd /repo && git commit ...`, `W=/repo; git -C $W ...` | `git -C /repo commit ...` with the literal path |
 | `git add f && git commit ...` | The chain, starting with `git diff --cached --quiet` |
-| `git add .`, `git add -A` in the chain | Named paths |
+| A broad `git add` in any command, chain or not: `-A`/`--all`, `-u`/`--update` with no path, or a path of `.`, `./`, `:/`, `*`, or one resolving to the repo root or outside it, e.g. `..` from a subdirectory | Named paths |
 | A chain with a `git-hunk stage` step whose `-C <dir>` is another repository than the cwd's, e.g. a worktree named from the main repo | The chain run from inside `<dir>` with no `-C`, or `git add <paths>` for whole files; a subagent whose cwd resets to the main repo cannot line-stage a worktree, so it stages whole files or leaves the split to a session whose cwd is that worktree |
 | An unquoted `*`, `?`, `[` or `{` in any guarded command or chain step, e.g. `git add configs/*`, `-l {1,2}`, `git push origin {feat/a,main}`, `git reset -- configs/*` | Literal paths and hunk ids, or a quoted pattern such as `--include-matching "foo*"` |
 | `git commit -a`, `--amend`, `--no-edit`, a pathspec | A new commit on named paths through the chain |
