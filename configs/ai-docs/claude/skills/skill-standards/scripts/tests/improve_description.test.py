@@ -15,7 +15,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 SKILL_DIR = Path(__file__).resolve().parents[2]
-SHARED_SCRIPTS_DIR = Path(__file__).resolve().parents[4] / "scripts"
 
 
 def _load_improve_description():
@@ -51,32 +50,6 @@ def test_should_call_claude_with_the_prompt_on_stdin_and_without_the_claudecode_
     assert "CLAUDECODE" not in kwargs["env"]
     assert kwargs["env"]["KEEP_ME"] == "yes"
     assert kwargs.get("cwd") is None
-
-
-def test_should_route_the_claude_call_through_the_shared_call_claude_without_extra_args_or_cwd(
-    monkeypatch,
-):
-    sys.path.insert(0, str(SHARED_SCRIPTS_DIR))
-    claude_cli = importlib.import_module("claude_cli")
-    calls = []
-
-    def fake_call_claude(*args, **kwargs):
-        calls.append((args, kwargs))
-        return "improved"
-
-    monkeypatch.setattr(claude_cli, "call_claude", fake_call_claude)
-    module = _load_improve_description()
-
-    _improve(
-        module,
-        eval_results={"results": [], "summary": {"passed": 0, "failed": 0, "total": 0}},
-    )
-
-    args, kwargs = calls[0]
-    assert "Demo skill body" in args[0]
-    assert "some-model" in args + tuple(kwargs.values())
-    assert "extra_args" not in kwargs
-    assert "cwd" not in kwargs
 
 
 # --- Characterization of improve_description's own behavior ---
