@@ -228,3 +228,17 @@ def test_should_count_the_whole_doc_when_it_has_no_appendix_heading(tmp_path):
     assert result.returncode == 0
     assert _stat(result, "words") == "13"
     assert _stat(result, "lines") == "3"
+
+
+def test_should_count_a_collapsed_block_with_no_summary_as_zero_words(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "<details>\n"
+        "Hidden line one has several words.\n"
+        "</details>"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert _stat(result, "words") == "5"
+    assert _stat(result, "lines") == "1"
