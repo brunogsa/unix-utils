@@ -615,6 +615,17 @@ def test_should_fail_loudly_naming_the_file_on_a_rollout_file_in_an_unknown_layo
         learning_window.codex_transcript_items(sessions)
 
 
+def test_should_fail_loudly_naming_the_file_on_a_rollout_whose_session_meta_has_no_id(
+        tmp_path):
+    usage_report_codex = importlib.import_module("usage_report_codex")
+    sessions = tmp_path / "codex-sessions"
+    path = write_rollout(sessions, CODEX_SESSION_ID, [FEEDBACK])
+    path.write_text(rollout_line("session_meta", {}) + "\n")
+
+    with pytest.raises(usage_report_codex.CodexLayoutError, match=path.name):
+        learning_window.codex_transcript_items(sessions)
+
+
 def test_should_skip_an_old_layout_rollout_last_written_before_the_window_and_still_read_the_rollouts_inside_it(
         tmp_path):
     sessions = tmp_path / "codex-sessions"
