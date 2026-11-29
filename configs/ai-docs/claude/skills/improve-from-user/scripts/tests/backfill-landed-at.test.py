@@ -213,3 +213,35 @@ def test_should_stop_listing_a_no_pr_learning_keyed_by_proof_key_once_a_later_re
     result = backfill(tmp_path, FakeGitHub({}))
 
     assert result["undated"] == []
+
+
+def test_should_leave_the_learnings_undated_and_list_each_with_the_cause_when_their_pr_cannot_be_read_or_has_no_merge_time(
+        tmp_path, capsys):
+    store(tmp_path, landed_learning("finding-unreadable"))
+    store(tmp_path, landed_learning(
+        "finding-unmerged", pr=BILLING_PR_URL, checkout=BILLING_CHECKOUT))
+    store(tmp_path, landed_learning(
+        "finding-merged", pr="https://github.com/acme/orders/pull/500"))
+    github = FakeGitHub({
+        ORDERS_PR_PATH: (503, {}),
+        BILLING_PR_PATH: (200, {"state": "closed", "merged_at": None}),
+        "repos/acme/orders/pulls/500": (200, MERGED_BODY)})
+
+    result = backfill(tmp_path, github)
+
+    causes = {each["name"]: each["cause"] for each in result["undated"]}
+    assert sorted(causes) == ["finding-unmerged", "finding-unreadable"]
+    assert "503" in causes["finding-unreadable"]
+    assert ORDERS_PR_URL in causes["finding-unreadable"]
+    assert "no merge time" in causes["finding-unmerged"]
+    assert landing_dates(tmp_path) == {
+        "finding-unreadable": None, "finding-unmerged": None,
+        "finding-merged": "2026-12-03T22:30:00Z"}
+    assert result["complete"] is False
+
+    exit_code = backfill_landed_at.main(
+        ["--learning-folder", str(tmp_path)], runner=github,
+        resolve_repo=remote_of, sleep=no_sleep)
+
+    assert exit_code == 1
+    assert "finding-unreadable" in capsys.readouterr().err

@@ -118,12 +118,14 @@ def backfill_landed_at(folder, *, runner=github_reader.gh_runner,
         landed_at, cause = pr_merge_time(
             url, learnings, runner=runner, resolve_repo=resolve_repo,
             sleep=sleep)
-        if cause:
-            continue
         for each in learnings:
             record = dated_record(
                 each, url=url, landed_at=landed_at, now=now)
-            if append_record(folder, record) is None:
+            failure = cause or append_record(folder, record)
+            if failure:
+                undated.append({"name": name_of(each), "cause": failure})
+                is_complete = False
+            else:
                 dated.append(record)
     return {"dated": dated, "undated": undated, "complete": is_complete}
 
