@@ -145,7 +145,9 @@ def _fake_report(monkeypatch, module):
 def _run_loop(module, eval_set, skill_path, **overrides):
     kwargs = dict(LOOP_DEFAULTS)
     kwargs.update(overrides)
-    return module.run_loop(eval_set=eval_set, skill_path=skill_path, **kwargs)
+    return module.run_loop(
+        eval_set, skill_path, module.LoopConfig(**kwargs)
+    )
 
 
 def _always(passed):

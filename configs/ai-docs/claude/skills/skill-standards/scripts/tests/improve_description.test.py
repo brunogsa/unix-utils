@@ -39,13 +39,9 @@ def test_should_call_claude_with_the_prompt_on_stdin_and_claudecode_stripped_bef
     monkeypatch.setenv("KEEP_ME", "yes")
     module = _load_improve_description()
 
-    module.improve_description(
-        skill_name="demo",
-        skill_content="# Demo skill body",
-        current_description="old description",
+    _improve(
+        module,
         eval_results={"results": [], "summary": {"passed": 0, "failed": 0, "total": 0}},
-        history=[],
-        model="some-model",
     )
 
     cmd, kwargs = calls[0]
@@ -71,13 +67,9 @@ def test_should_route_the_claude_call_through_the_shared_call_claude_without_ext
     monkeypatch.setattr(claude_cli, "call_claude", fake_call_claude)
     module = _load_improve_description()
 
-    module.improve_description(
-        skill_name="demo",
-        skill_content="# Demo skill body",
-        current_description="old description",
+    _improve(
+        module,
         eval_results={"results": [], "summary": {"passed": 0, "failed": 0, "total": 0}},
-        history=[],
-        model="some-model",
     )
 
     args, kwargs = calls[0]
@@ -128,7 +120,12 @@ def _improve(module, **overrides):
         "model": "some-model",
     }
     kwargs.update(overrides)
-    return module.improve_description(**kwargs)
+    model = kwargs.pop("model")
+    log_dir = kwargs.pop("log_dir", None)
+    iteration = kwargs.pop("iteration", None)
+    return module.improve_description(
+        module.ImproveRequest(**kwargs), model, log_dir=log_dir, iteration=iteration
+    )
 
 
 def _fake_claude(monkeypatch, module, responses):

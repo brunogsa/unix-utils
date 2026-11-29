@@ -9,80 +9,21 @@ separate ANTHROPIC_API_KEY needed).
 
 import argparse
 import json
-import os
 import re
-import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from scripts.utils import parse_skill_md
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
-def _call_claude(prompt: str, model: str | None, timeout: int = 300) -> str:
-    """Run `claude -p` with the prompt on stdin and return the
-    text response.
+import claude_cli
 
-    Prompt goes over stdin (not argv) because it embeds the full
-    SKILL.md body and can easily exceed comfortable argv length.
-    """
-    cmd = ["claude", "-p", "--output-format", "text"]
-    if model:
-        cmd.extend(["--model", model])
+CLAUDE_TIMEOUT_SECONDS = 300
+MAX_DESCRIPTION_CHARS = 1024
 
-    # Remove CLAUDECODE env var to allow nesting claude -p
-    # inside a Claude Code session.
-    # The guard is for interactive terminal conflicts;
-    # programmatic subprocess usage is safe.
-    #
-    # Same pattern as run_eval.py.
-    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
-
-    result = subprocess.run(
-        cmd,
-        input=prompt,
-        capture_output=True,
-        text=True,
-        env=env,
-        timeout=timeout,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"claude -p exited {result.returncode}\nstderr: {result.stderr}"
-        )
-    return result.stdout
-
-
-def improve_description(
-    skill_name: str,
-    skill_content: str,
-    current_description: str,
-    eval_results: dict,
-    history: list[dict],
-    model: str,
-    test_results: dict | None = None,
-    log_dir: Path | None = None,
-    iteration: int | None = None,
-) -> str:
-    """Call Claude to improve the description based on eval
-    results."""
-    failed_triggers = [
-        r for r in eval_results["results"]
-        if r["should_trigger"] and not r["pass"]
-    ]
-    false_triggers = [
-        r for r in eval_results["results"]
-        if not r["should_trigger"] and not r["pass"]
-    ]
-
-    # Build scores summary
-    train_score = f"{eval_results['summary']['passed']}/{eval_results['summary']['total']}"
-    if test_results:
-        test_score = f"{test_results['summary']['passed']}/{test_results['summary']['total']}"
-        scores_summary = f"Train: {train_score}, Test: {test_score}"
-    else:
-        scores_summary = f"Train: {train_score}"
-
-    prompt = f"""You are optimizing a skill description for a Claude Code skill called "{skill_name}". A "skill" is sort of like a prompt, but with progressive disclosure -- there's a title and description that Claude sees when deciding whether to use the skill, and then if it does use the skill, it reads the .md file which has lots more details and potentially links to other resources in the skill folder like helper files and scripts and additional documentation or examples.
+PROMPT_INTRO = """You are optimizing a skill description for a Claude Code skill called "{skill_name}". A "skill" is sort of like a prompt, but with progressive disclosure -- there's a title and description that Claude sees when deciding whether to use the skill, and then if it does use the skill, it reads the .md file which has lots more details and potentially links to other resources in the skill folder like helper files and scripts and additional documentation or examples.
 
 The description appears in Claude's "available_skills" list. When a user sends a query, Claude decides whether to invoke the skill based solely on the title and on this description. Your goal is to write a description that triggers for relevant queries, and doesn't trigger for irrelevant ones.
 
@@ -94,36 +35,8 @@ Here's the current description:
 Current scores ({scores_summary}):
 <scores_summary>
 """
-    if failed_triggers:
-        prompt += "FAILED TO TRIGGER (should have triggered but didn't):\n"
-        for r in failed_triggers:
-            prompt += f'  - "{r["query"]}" (triggered {r["triggers"]}/{r["runs"]} times)\n'
-        prompt += "\n"
 
-    if false_triggers:
-        prompt += "FALSE TRIGGERS (triggered but shouldn't have):\n"
-        for r in false_triggers:
-            prompt += f'  - "{r["query"]}" (triggered {r["triggers"]}/{r["runs"]} times)\n'
-        prompt += "\n"
-
-    if history:
-        prompt += "PREVIOUS ATTEMPTS (do NOT repeat these - try something structurally different):\n\n"
-        for h in history:
-            train_s = f"{h.get('train_passed', h.get('passed', 0))}/{h.get('train_total', h.get('total', 0))}"
-            test_s = f"{h.get('test_passed', '?')}/{h.get('test_total', '?')}" if h.get('test_passed') is not None else None
-            score_str = f"train={train_s}" + (f", test={test_s}" if test_s else "")
-            prompt += f'<attempt {score_str}>\n'
-            prompt += f'Description: "{h["description"]}"\n'
-            if "results" in h:
-                prompt += "Train results:\n"
-                for r in h["results"]:
-                    status = "PASS" if r["pass"] else "FAIL"
-                    prompt += f'  [{status}] "{r["query"][:80]}" (triggered {r["triggers"]}/{r["runs"]})\n'
-            if h.get("note"):
-                prompt += f'Note: {h["note"]}\n'
-            prompt += "</attempt>\n\n"
-
-    prompt += f"""</scores_summary>
+PROMPT_OUTRO = """</scores_summary>
 
 Skill content (for context on what the skill does):
 <skill_content>
@@ -143,14 +56,161 @@ Here are some tips that we've found to work well in writing these descriptions:
 - The description competes with other skills for Claude's attention - make it distinctive and immediately recognizable.
 - If you're getting lots of failures after repeated attempts, change things up. Try different sentence structures or wordings.
 
-I'd encourage you to be creative and mix up the style in different iterations since you'll have multiple opportunities to try different approaches and we'll just grab the highest-scoring one at the end. 
+I'd encourage you to be creative and mix up the style in different iterations since you'll have multiple opportunities to try different approaches and we'll just grab the highest-scoring one at the end.\x20
 
 Please respond with only the new description text in <new_description> tags, nothing else."""
 
-    text = _call_claude(prompt, model)
 
+@dataclass
+class ImproveRequest:
+    """What improve_description needs: the skill and how its
+    current description scored."""
+
+    skill_name: str
+    skill_content: str
+    current_description: str
+    eval_results: dict
+    history: list[dict]
+    test_results: dict | None = None
+
+
+def _score(results: dict) -> str:
+    summary = results["summary"]
+    return f"{summary['passed']}/{summary['total']}"
+
+
+def _scores_summary(request: ImproveRequest) -> str:
+    train_score = _score(request.eval_results)
+    if request.test_results:
+        return f"Train: {train_score}, Test: {_score(request.test_results)}"
+    return f"Train: {train_score}"
+
+
+def _failure_section(title: str, failures: list[dict]) -> str:
+    if not failures:
+        return ""
+    section = f"{title}\n"
+    for r in failures:
+        section += f'  - "{r["query"]}" (triggered {r["triggers"]}/{r["runs"]} times)\n'
+    return section + "\n"
+
+
+def _failure_sections(eval_results: dict) -> str:
+    failed_triggers = [
+        r for r in eval_results["results"]
+        if r["should_trigger"] and not r["pass"]
+    ]
+    false_triggers = [
+        r for r in eval_results["results"]
+        if not r["should_trigger"] and not r["pass"]
+    ]
+    return _failure_section(
+        "FAILED TO TRIGGER (should have triggered but didn't):", failed_triggers
+    ) + _failure_section(
+        "FALSE TRIGGERS (triggered but shouldn't have):", false_triggers
+    )
+
+
+def _attempt_score(attempt: dict) -> str:
+    train_passed = attempt.get("train_passed", attempt.get("passed", 0))
+    train_total = attempt.get("train_total", attempt.get("total", 0))
+    score = f"train={train_passed}/{train_total}"
+    if attempt.get("test_passed") is not None:
+        score += f", test={attempt.get('test_passed', '?')}/{attempt.get('test_total', '?')}"
+    return score
+
+
+def _attempt_block(attempt: dict) -> str:
+    block = f"<attempt {_attempt_score(attempt)}>\n"
+    block += f'Description: "{attempt["description"]}"\n'
+    if "results" in attempt:
+        block += "Train results:\n"
+        for r in attempt["results"]:
+            status = "PASS" if r["pass"] else "FAIL"
+            block += f'  [{status}] "{r["query"][:80]}" (triggered {r["triggers"]}/{r["runs"]})\n'
+    if attempt.get("note"):
+        block += f'Note: {attempt["note"]}\n'
+    return block + "</attempt>\n\n"
+
+
+def _history_section(history: list[dict]) -> str:
+    if not history:
+        return ""
+    section = "PREVIOUS ATTEMPTS (do NOT repeat these - try something structurally different):\n\n"
+    for attempt in history:
+        section += _attempt_block(attempt)
+    return section
+
+
+def _build_prompt(request: ImproveRequest) -> str:
+    intro = PROMPT_INTRO.format(
+        skill_name=request.skill_name,
+        current_description=request.current_description,
+        scores_summary=_scores_summary(request),
+    )
+    outro = PROMPT_OUTRO.format(skill_content=request.skill_content)
+    return (
+        intro
+        + _failure_sections(request.eval_results)
+        + _history_section(request.history)
+        + outro
+    )
+
+
+def _extract_description(text: str) -> str:
     match = re.search(r"<new_description>(.*?)</new_description>", text, re.DOTALL)
-    description = match.group(1).strip().strip('"') if match else text.strip().strip('"')
+    return match.group(1).strip().strip('"') if match else text.strip().strip('"')
+
+
+def _rewrite_too_long(prompt: str, description: str, model: str) -> dict:
+    """Safety net: the prompt already states the 1024-char hard
+    limit, but if the model blew past it anyway, make one
+    fresh single-turn call that quotes the too-long version
+    and asks for a shorter rewrite.
+
+    (The old SDK path did this as a true multi-turn;
+    `claude -p` is one-shot, so we inline the prior output
+    into the new prompt instead.)
+    """
+    shorten_prompt = (
+        f"{prompt}\n\n"
+        f"---\n\n"
+        f"A previous attempt produced this description, which at "
+        f"{len(description)} characters is over the 1024-character hard limit:\n\n"
+        f'"{description}"\n\n'
+        f"Rewrite it to be under 1024 characters while keeping the most "
+        f"important trigger words and intent coverage. Respond with only "
+        f"the new description in <new_description> tags."
+    )
+    shorten_text = claude_cli.call_claude(
+        shorten_prompt, model, CLAUDE_TIMEOUT_SECONDS
+    )
+    shortened = _extract_description(shorten_text)
+    return {
+        "rewrite_prompt": shorten_prompt,
+        "rewrite_response": shorten_text,
+        "rewrite_description": shortened,
+        "rewrite_char_count": len(shortened),
+    }
+
+
+def _write_transcript(log_dir: Path, iteration: int | None, transcript: dict) -> None:
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_file = log_dir / f"improve_iter_{iteration or 'unknown'}.json"
+    log_file.write_text(json.dumps(transcript, indent=2))
+
+
+def improve_description(
+    request: ImproveRequest,
+    model: str,
+    log_dir: Path | None = None,
+    iteration: int | None = None,
+) -> str:
+    """Call Claude to improve the description based on eval
+    results."""
+    prompt = _build_prompt(request)
+    text = claude_cli.call_claude(prompt, model, CLAUDE_TIMEOUT_SECONDS)
+    description = _extract_description(text)
 
     transcript: dict = {
         "iteration": iteration,
@@ -158,44 +218,18 @@ Please respond with only the new description text in <new_description> tags, not
         "response": text,
         "parsed_description": description,
         "char_count": len(description),
-        "over_limit": len(description) > 1024,
+        "over_limit": len(description) > MAX_DESCRIPTION_CHARS,
     }
 
-    # Safety net: the prompt already states the 1024-char hard
-    # limit, but if the model blew past it anyway, make one
-    # fresh single-turn call that quotes the too-long version
-    # and asks for a shorter rewrite.
-    #
-    # (The old SDK path did this as a true multi-turn;
-    # `claude -p` is one-shot, so we inline the prior output
-    # into the new prompt instead.)
-    if len(description) > 1024:
-        shorten_prompt = (
-            f"{prompt}\n\n"
-            f"---\n\n"
-            f"A previous attempt produced this description, which at "
-            f"{len(description)} characters is over the 1024-character hard limit:\n\n"
-            f'"{description}"\n\n'
-            f"Rewrite it to be under 1024 characters while keeping the most "
-            f"important trigger words and intent coverage. Respond with only "
-            f"the new description in <new_description> tags."
-        )
-        shorten_text = _call_claude(shorten_prompt, model)
-        match = re.search(r"<new_description>(.*?)</new_description>", shorten_text, re.DOTALL)
-        shortened = match.group(1).strip().strip('"') if match else shorten_text.strip().strip('"')
-
-        transcript["rewrite_prompt"] = shorten_prompt
-        transcript["rewrite_response"] = shorten_text
-        transcript["rewrite_description"] = shortened
-        transcript["rewrite_char_count"] = len(shortened)
-        description = shortened
+    if len(description) > MAX_DESCRIPTION_CHARS:
+        rewrite = _rewrite_too_long(prompt, description, model)
+        transcript.update(rewrite)
+        description = rewrite["rewrite_description"]
 
     transcript["final_description"] = description
 
     if log_dir:
-        log_dir.mkdir(parents=True, exist_ok=True)
-        log_file = log_dir / f"improve_iter_{iteration or 'unknown'}.json"
-        log_file.write_text(json.dumps(transcript, indent=2))
+        _write_transcript(log_dir, iteration, transcript)
 
     return description
 
@@ -227,11 +261,13 @@ def main():
         print(f"Score: {eval_results['summary']['passed']}/{eval_results['summary']['total']}", file=sys.stderr)
 
     new_description = improve_description(
-        skill_name=name,
-        skill_content=content,
-        current_description=current_description,
-        eval_results=eval_results,
-        history=history,
+        ImproveRequest(
+            skill_name=name,
+            skill_content=content,
+            current_description=current_description,
+            eval_results=eval_results,
+            history=history,
+        ),
         model=args.model,
     )
 
