@@ -455,7 +455,7 @@ class AcSevenBackfillTest(BackfillFixture):
         self.assertIn("no review run 1", block_c)
         self.assertNotIn("  auto-review:", block_c)
         self.assertNotIn("  pr-review:", block_c)
-        self.assertIn("style suggestions unavailable", block_c)
+        self.assertIn("style suggestions 0", block_c)
         block_d = self.block_of(text, 44)
         self.assertEqual("2026-10-14T08:00:00Z", self.stored_count(44, "min_author_at"))
         for measure in ("developer minutes", "harness minutes", "money"):
