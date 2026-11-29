@@ -58,6 +58,23 @@ def test_should_count_a_collapsed_block_as_the_words_of_its_summary_only(tmp_pat
     assert _stat(result, "lines") == "2"
 
 
+def test_should_count_an_opened_details_block_in_full(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "<details open>\n"
+        "<summary>Shown log</summary>\n\n"
+        "Visible line one has several words.\n"
+        "Visible line two has several more words.\n"
+        "</details>"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "20"
+    assert _stat(result, "lines") == "4"
+
+
 def test_should_report_one_page_for_every_500_collapsed_words(tmp_path):
     body = " ".join(f"word{k}" for k in range(1, 751))
 
