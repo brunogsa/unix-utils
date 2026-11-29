@@ -151,6 +151,16 @@ def group_fences(lines):
     return items
 
 
+def fence_content(block):
+    """The lines a fenced block shows: its body, without the
+    opening and closing delimiter lines, which a reader never
+    sees."""
+    body = block[1:]
+    if body and FENCE_ONLY.match(body[-1]):
+        body = body[:-1]
+    return body
+
+
 def diagram_words(block):
     """Word-equivalent of reading a flowchart: its label
     words, plus one second per node and per edge.
@@ -158,9 +168,7 @@ def diagram_words(block):
     An edge is an arrow (`-->`, `---`, `-.->`, `==>`); a
     node is each distinct id between arrows. Other mermaid
     diagram kinds are read as if they were flowcharts."""
-    body = block[1:]
-    if body and FENCE_ONLY.match(body[-1]):
-        body = body[:-1]
+    body = fence_content(block)
     label_words = 0
     node_ids = set()
     edges = 0
@@ -181,7 +189,7 @@ def fence_words(block):
     diagram reads as one line, any other fence as prose."""
     if MERMAID_OPENER.match(block[0]):
         return [diagram_words(block)]
-    return [len(line.split()) for line in block if line.strip()]
+    return [len(line.split()) for line in fence_content(block) if line.strip()]
 
 
 def item_words(walker, item, number):
@@ -194,7 +202,7 @@ def item_words(walker, item, number):
     else:
         lines = [
             shown
-            for offset, line in enumerate(item)
+            for offset, line in enumerate(fence_content(item), start=1)
             for shown in walker.shown_lines(line, number + offset)
         ]
     return [line_words(line) for line in lines if line.strip()]

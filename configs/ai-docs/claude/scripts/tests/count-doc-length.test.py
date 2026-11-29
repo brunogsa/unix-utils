@@ -43,6 +43,30 @@ def test_should_count_prose_outside_any_collapsed_block_in_full(tmp_path):
     assert _stat(result, "lines") == "2"
 
 
+@pytest.mark.parametrize(
+    "opener, closer",
+    [("```", "```"), ("```python", "```"), ("~~~", "~~~"), ("~~~text", "~~~")],
+)
+def test_should_not_count_the_fence_delimiter_lines_as_words_or_lines(tmp_path, opener, closer):
+    body = f"one two\n\n{opener}\ncode here\n{closer}"
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "4"
+    assert _stat(result, "lines") == "2"
+
+
+def test_should_not_count_the_fence_delimiter_lines_of_a_fence_inside_an_opened_details_block(tmp_path):
+    body = "<details open>\n<summary>Log</summary>\n\n```\ncode here\n```\n</details>"
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "3"
+    assert _stat(result, "lines") == "2"
+
+
 def test_should_count_a_collapsed_block_as_the_words_of_its_summary_only(tmp_path):
     body = (
         "Intro paragraph of five words.\n\n"
@@ -131,8 +155,8 @@ def test_should_count_a_collapsed_block_tag_shown_inside_a_code_fence_as_plain_t
     result = _run(tmp_path, body)
 
     assert result.returncode == 0
-    assert _stat(result, "words") == "12"
-    assert _stat(result, "lines") == "6"
+    assert _stat(result, "words") == "10"
+    assert _stat(result, "lines") == "4"
 
 
 def test_should_count_a_diagram_as_its_label_words_plus_one_second_of_reading_per_node_and_edge(
