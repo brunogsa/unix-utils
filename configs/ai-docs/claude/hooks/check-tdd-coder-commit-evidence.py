@@ -16,6 +16,10 @@
 # and the script and its stamp lib must be committed
 # unchanged, so a typed header or an echoed stamp never passes.
 #
+# So a unit that edits either file can never commit itself: it
+# stops and hands its diff to the main session, since trusting
+# the edited copy would let it rewrite the code that judges it.
+#
 # A NEVER-RED entry stands in for RED when a unit's tests pass
 # on their first run, but only for a guard chain whose git add
 # steps name test files alone. The deny names any other path.

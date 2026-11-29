@@ -295,6 +295,13 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
 
   - Run it only on a run you will confirm; an intermediate debugging run goes through the plain command instead, since every captured run appends an entry.
 
+- A unit that edits `capture-tdd-evidence.py` or `hooks/lib/tdd_evidence_stamp.py` runs its cycle, then stops before committing.
+  - Report it as `blocked: edits the evidence capture` with its diff, so the main session reviews and commits it.
+
+  - The hook trusts a stamp only while both files match their committed bytes, so such a unit can never commit itself.
+
+  - Trusting the edited copy instead would let the gated agent rewrite the code that judges it.
+
 - A PreToolUse hook denies every `git commit` until a GREEN entry follows the latest RED entry.
   - It denies an entry whose stamp no captured run in your own transcript printed, so a hand-typed entry never unlocks a commit.
 
