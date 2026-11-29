@@ -462,6 +462,14 @@ standards_unmigrated=""
 standards_ratio_over=0
 standards_missing_instr_budget=""
 
+# Sum of the `instructions-budget:` values the non-excluded
+# *-standards skills declare, and whether any of them
+# declares none or a non-whole number.
+#
+# The total caps what the skills may grow to, where the
+# [Instruction] total above caps what they hold today.
+declared_budget_total=0
+
 # Status-table rows for the *-standards skills the subtotal
 # excludes.
 #
@@ -565,6 +573,12 @@ while IFS= read -r f; do
             case " $STANDARDS_SUBTOTAL_EXCLUDED " in
                 *" $name "*) is_subtotal_excluded=1 ;;
             esac
+
+            if [ "$is_subtotal_excluded" -eq 0 ]; then
+                if [ -n "$instr_budget_override" ]; then
+                    declared_budget_total=$((declared_budget_total + instr_budget_override))
+                fi
+            fi
 
             # An excluded skill's cap is whatever its
             # frontmatter declares.
@@ -722,6 +736,13 @@ echo "| Agent-authoring contract failures ($CANONICAL_AGENTS_DIR) | $agent_contr
 # its dedicated budget.
 echo "| *-standards [Instruction] total (excl. $STANDARDS_SUBTOTAL_EXCLUDED) | $standards_total_instructions | $STANDARDS_INSTRUCTIONS_BUDGET | $(status_of "$standards_total_instructions" "$STANDARDS_INSTRUCTIONS_BUDGET") |"
 [ "$standards_total_instructions" -gt "$STANDARDS_INSTRUCTIONS_BUDGET" ] && overages=1
+
+# Declared-budget total: reads OVER past the budget, and also
+# when any skill declares no usable budget, since the sum
+# then undercounts what that skill may grow to.
+declared_budget_status=$(status_of "$declared_budget_total" "$STANDARDS_INSTRUCTIONS_BUDGET")
+echo "| *-standards declared instructions-budget total (excl. $STANDARDS_SUBTOTAL_EXCLUDED) | $declared_budget_total | $STANDARDS_INSTRUCTIONS_BUDGET | $declared_budget_status |"
+[ "$declared_budget_status" = "OVER" ] && overages=1
 
 # Budget is 0: every CRITICAL tiebreaker states its
 # rationale, or it is not a tiebreaker.

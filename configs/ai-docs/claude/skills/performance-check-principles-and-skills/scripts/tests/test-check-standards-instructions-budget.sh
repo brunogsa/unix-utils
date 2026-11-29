@@ -142,6 +142,18 @@ EOF
     rm -rf "$d"
 }
 
+# Run check.sh on the fixture and echo the declared-budget
+# total row's measured and status cells, e.g. "200 OK".
+run_total_row() {
+    local dir=$1
+    HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null | awk -F'|' '
+        /declared instructions-budget total/ {
+            gsub(/^ +| +$/, "", $3); gsub(/^ +| +$/, "", $5)
+            print $3 " " $5
+        }
+    '
+}
+
 # Run check.sh on the fixture and echo the over-budget
 # listing's bullet lines.
 run_over_budget_list() {
@@ -169,6 +181,36 @@ write_standards() {
     } | write_skill "$dir" "$name"
 }
 
+it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_200() {
+    echo "it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_200"
+    local d; d=$(new_fixture)
+    write_standards "$d" "foo-standards" "instructions-budget: 120"
+    write_standards "$d" "bar-standards" "instructions-budget: 80"
+    assert_eq "total row" "200 OK" "$(run_total_row "$d")"
+    assert_eq "exits zero" "0" "$(run_check_status "$d")"
+    rm -rf "$d"
+}
+
+it_should_leave_the_skill_writing_and_agent_writing_standards_out_of_the_declared_budget_total() {
+    echo "it_should_leave_the_skill_writing_and_agent_writing_standards_out_of_the_declared_budget_total"
+    local d; d=$(new_fixture)
+    write_standards "$d" "foo-standards" "instructions-budget: 200"
+    write_standards "$d" "skill-standards" "instructions-budget: 90"
+    write_standards "$d" "agent-standards" "instructions-budget: 90"
+    assert_eq "total row" "200 OK" "$(run_total_row "$d")"
+    rm -rf "$d"
+}
+
+it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201() {
+    echo "it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201"
+    local d; d=$(new_fixture)
+    write_standards "$d" "foo-standards" "instructions-budget: 121"
+    write_standards "$d" "bar-standards" "instructions-budget: 80"
+    assert_eq "total row" "201 OVER" "$(run_total_row "$d")"
+    assert_eq "exits non-zero" "1" "$(run_check_status "$d")"
+    rm -rf "$d"
+}
+
 it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget() {
     echo "it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget"
     local d; d=$(new_fixture)
@@ -188,6 +230,9 @@ it_should_list_a_standards_skill_as_over_budget_once_its_count_passes_its_own_de
 it_should_flag_a_standards_skill_that_declares_no_instructions_budget
 it_should_stay_silent_when_a_standards_skill_declares_its_instructions_budget
 it_should_ignore_an_ordinary_skill_that_declares_no_instructions_budget
+it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_200
+it_should_leave_the_skill_writing_and_agent_writing_standards_out_of_the_declared_budget_total
+it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201
 it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget
 it_should_list_a_standards_skill_as_over_budget_once_its_count_passes_its_own_declared_budget
 
