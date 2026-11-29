@@ -1980,6 +1980,83 @@ class VerdictFindingCountsTest(VerdictCaptureFixture, unittest.TestCase):
         self.assertEqual(5, record["final_findings_quality_gate"])
 
 
+class TwoRunsOneTranscriptTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.run_values_folder = self.root / "run-values"
+        self.run_values_folder.mkdir()
+        self.transcript = self.root / "session.jsonl"
+
+    def write_two_runs(self, skill="auto-review",
+                       branches=(HEAD_BRANCH, HEAD_BRANCH)):
+        marker = f"report\n<!-- claude-done: {skill} -->"
+        records = [
+            {**transcript_record("user", "09:00", f"/{skill}"),
+             "gitBranch": branches[0], "cwd": "/work/retry"},
+            transcript_record("assistant", "09:30", [{"type": "text", "text": marker}]),
+            {**transcript_record("user", "10:00", f"/{skill}"),
+             "gitBranch": branches[1], "cwd": "/work/retry"},
+            transcript_record("assistant", "10:20", [{"type": "text", "text": marker}]),
+        ]
+        self.transcript.write_text(
+            "".join(json.dumps(record) + "\n" for record in records))
+
+    def runs_in_transcript(self, path, prs):
+        return capture.runs_in_transcript(
+            path=path, prs=prs, repo_of_cwd=lambda cwd: REPO)
+
+    def test_should_save_two_runs_of_one_skill_in_one_transcript_as_two_runs_each_with_its_own_start_and_minutes(self):
+        self.write_two_runs()
+
+        capture.save_transcript_runs(
+            path=self.transcript, run_values_folder=self.run_values_folder,
+            runs_in_transcript=self.runs_in_transcript, prs=[open_pr()])
+
+        first, second = sorted(
+            review_runs.pr_record(self.run_values_folder, pr_url(7)),
+            key=lambda run: run["start"])
+        self.assertEqual(
+            [(parse_ts("2026-11-22T09:00:00Z"), 30),
+             (parse_ts("2026-11-22T10:00:00Z"), 20)],
+            [(run["start"], run["developer_minutes"] + run["harness_minutes"])
+             for run in (first, second)])
+
+    def test_should_keep_two_unlinked_runs_of_one_skill_each_with_the_branch_of_its_own_invocation(self):
+        self.write_two_runs(branches=("feature/first", "feature/second"))
+
+        capture.save_transcript_runs(
+            path=self.transcript, run_values_folder=self.run_values_folder,
+            runs_in_transcript=self.runs_in_transcript, prs=[])
+
+        kept = capture.read_unlinked_runs(self.run_values_folder)
+        self.assertEqual(
+            {"session.jsonl:auto-review:1795338000.0": "feature/first",
+             "session.jsonl:auto-review:1795341600.0": "feature/second"},
+            {key: run["branch"] for key, run in kept.items()})
+
+    def test_should_keep_the_verdict_counts_an_earlier_capture_saved_for_the_transcript_s_first_run_under_the_old_key_counted_once(self):
+        self.write_two_runs()
+        first_start = parse_ts("2026-11-22T09:00:00Z")
+        counts = {"raw": 9, "confirmed": 6, "final": 5}
+        old_values = {pr_url(7): {"session.jsonl:auto-review": {
+            "skill": "auto-review", "start": first_start,
+            "finding_counts": counts, "drops": [{"reason": "nit cap"}]}}}
+        (self.run_values_folder / review_runs.RUN_VALUES_FILE_NAME).write_text(
+            json.dumps(old_values))
+
+        capture.save_transcript_runs(
+            path=self.transcript, run_values_folder=self.run_values_folder,
+            runs_in_transcript=self.runs_in_transcript, prs=[open_pr()])
+
+        saved = sorted(review_runs.pr_record(self.run_values_folder, pr_url(7)),
+                       key=lambda run: run["start"])
+        self.assertEqual(
+            [(counts, [{"reason": "nit cap"}]), (None, None)],
+            [(run.get("finding_counts"), run.get("drops")) for run in saved])
+
+
 class RepoOfFolderTest(unittest.TestCase):
     def repo_for(self, remote_url, returncode=0):
         def fake_run(command, **kwargs):

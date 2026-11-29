@@ -34,12 +34,13 @@ def record_texts(record):
     return list(usage_report_core.iter_text_payloads(content))
 
 
-def invocation_of(path, skill):
-    """The transcript record that invokes skill, found the way
-    review_runs.find_run finds the run's start; None when the
-    skill never ran."""
+def invocation_of(path, skill, start):
+    """The transcript record that invokes skill at start, the
+    start review_runs.find_runs gives a run; None when no
+    record does."""
     for record in usage_report_core.iter_records(path):
-        if any(f"/{skill}" in text for text in record_texts(record)):
+        if (parse_ts(record.get("timestamp")) == start
+                and any(f"/{skill}" in text for text in record_texts(record))):
             return record
     return None
 
@@ -141,6 +142,30 @@ def verdict_values_of(*, path, cwd, skill):
     return values
 
 
+def run_from(*, path, skill, found, prs, repo_of_cwd):
+    """The dict one found run saves as, linked to its PR or
+    carrying the repo and branch of its own invocation; None
+    when no PR could ever claim it."""
+    run_end = found.end if found.end is not None else last_record_time(path)
+    invocation = invocation_of(path, skill, found.start)
+    if run_end is None or invocation is None:
+        return None
+    run = {
+        "pr_url": linked_pr_url(
+            skill=skill, invocation=invocation, run_end=run_end,
+            prs=prs, repo_of_cwd=repo_of_cwd),
+        "transcript": str(path), "skill": skill,
+        "start": found.start, "end": run_end}
+    run.update(verdict_values_of(
+        path=path, cwd=invocation.get("cwd"), skill=skill))
+    repo, branch = repo_and_branch_of(invocation, repo_of_cwd)
+    if run["pr_url"] is not None:
+        return run
+    if repo is not None and branch:
+        return {**run, "repo": repo, "branch": branch}
+    return None
+
+
 def runs_in_transcript(*, path, prs, repo_of_cwd):
     """The review runs the transcript holds, as the dicts
     review_runs.capture_run_values saves.
@@ -152,24 +177,10 @@ def runs_in_transcript(*, path, prs, repo_of_cwd):
     runs = []
     invoked = skills_invoked(path)
     for skill in (skill for skill in REVIEW_SKILLS if skill in invoked):
-        found = review_runs.find_run(path, skill)
-        if found.start is None:
-            continue
-        run_end = found.end if found.end is not None else last_record_time(path)
-        if run_end is None:
-            continue
-        invocation = invocation_of(path, skill)
-        run = {
-            "pr_url": linked_pr_url(
-                skill=skill, invocation=invocation, run_end=run_end,
-                prs=prs, repo_of_cwd=repo_of_cwd),
-            "transcript": str(path), "skill": skill,
-            "start": found.start, "end": run_end}
-        run.update(verdict_values_of(
-            path=path, cwd=invocation.get("cwd"), skill=skill))
-        repo, branch = repo_and_branch_of(invocation, repo_of_cwd)
-        if run["pr_url"] is not None:
-            runs.append(run)
-        elif repo is not None and branch:
-            runs.append({**run, "repo": repo, "branch": branch})
+        for found in review_runs.find_runs(path, skill):
+            run = run_from(
+                path=path, skill=skill, found=found, prs=prs,
+                repo_of_cwd=repo_of_cwd)
+            if run is not None:
+                runs.append(run)
     return runs

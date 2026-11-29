@@ -219,17 +219,27 @@ def capture_run_values(folder, pr_url, runs):
         transcript = Path(run["transcript"])
         if not transcript.exists():
             continue
-        marked_run = find_run(transcript, run["skill"])
+        transcript_runs = find_runs(transcript, run["skill"])
+        marked_run = next(
+            (found for found in transcript_runs if found.start == run["start"]),
+            Run(None, None, False, None, run["skill"]))
         end = marked_run.end if marked_run.done_marker_found else run["end"]
         minutes = run_minutes(transcript, run["start"], end)
-        run_key = f"{transcript.name}:{run['skill']}"
+        old_key = f"{transcript.name}:{run['skill']}"
+        run_key = f"{old_key}:{run['start']}"
+
+        # Values an earlier capture saved under the old key
+        # belong to the transcript's first run; move them.
+        is_first_run = bool(transcript_runs) and transcript_runs[0].start == run["start"]
+        old_values = pr_runs.pop(old_key, None) if is_first_run else None
+        previous = pr_runs.get(run_key) or old_values or {}
 
         # A verdict file deleted after an earlier capture read
         # it leaves this run with no counts, and an extra-run
         # yield left out as unreadable; keep the saved ones.
-        kept = {name: value for name, value in pr_runs.get(run_key, {}).items()
+        kept = {name: value for name, value in previous.items()
                 if name in VERDICT_RUN_VALUES}
-        saved_yield = pr_runs.get(run_key, {}).get("extra_run_yield")
+        saved_yield = previous.get("extra_run_yield")
         new_yield = run.get("extra_run_yield") or {}
         if saved_yield and not saved_yield.get("left_out") and new_yield.get("left_out"):
             run = {**run, "extra_run_yield": saved_yield}

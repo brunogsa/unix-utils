@@ -449,7 +449,8 @@ def save_transcript_runs(*, path, run_values_folder, runs_in_transcript, prs):
     unlinked_runs = {}
     for run in runs_in_transcript(path=path, prs=prs):
         if run["pr_url"] is None:
-            unlinked_runs[f"{run['transcript']}:{run['skill']}"] = run
+            run_name = Path(run["transcript"]).name
+            unlinked_runs[f"{run_name}:{run['skill']}:{run['start']}"] = run
         else:
             runs_by_pr.setdefault(run["pr_url"], []).append(run)
     for pr_url, runs in runs_by_pr.items():
