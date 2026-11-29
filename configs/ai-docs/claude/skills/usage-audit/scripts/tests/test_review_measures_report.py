@@ -1150,5 +1150,42 @@ class SkillWindowMissingMeasureTest(unittest.TestCase):
         self.assertIn("developer_minutes", window.p90)
 
 
+class ClassifierVersionTest(unittest.TestCase):
+    def _versions_line(self, versions):
+        records = [
+            _record([_run()], pr_id=f"pr-{position}", classifier_version=version)
+            for position, version in enumerate(versions)
+        ]
+        text = report.render_report(records, CAPS)
+        return next(
+            (line for line in text.splitlines()
+             if line.startswith("classifier versions")),
+            "",
+        )
+
+    def test_should_name_each_classifier_version_once_in_ascending_order_when_PRs_were_counted_with_several(self):
+        line = self._versions_line([3, 2, 3, 10])
+
+        self.assertEqual("classifier versions: 2, 3, 10", line)
+
+    def test_should_show_a_PR_counted_before_the_version_was_stored_as_unversioned_after_the_numbered_versions(self):
+        line = self._versions_line([None, 2])
+
+        self.assertEqual("classifier versions: 2, unversioned", line)
+
+    def test_should_say_none_when_the_report_covers_no_PR(self):
+        self.assertEqual("classifier versions: none", self._versions_line([]))
+
+    def test_should_read_each_PR_s_stored_classifier_version_from_the_counts_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            helper = StoreReaderTest()
+            stores = helper._write_stores(
+                Path(folder), counts_extra={"classifier_version": 4}
+            )
+            inputs = report.read_stores(stores, [Path(folder) / "skills"])
+
+        self.assertEqual(4, inputs.records[0].classifier_version)
+
+
 if __name__ == "__main__":
     unittest.main()

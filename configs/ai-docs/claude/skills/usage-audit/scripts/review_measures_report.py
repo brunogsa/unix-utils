@@ -14,7 +14,8 @@ Record shape (any field may be None, and None renders as
   session_escapes (the in-session-correction share of the
   escapes, which only a transcript can tell from PR-comment
   ones), min_author_date (earliest author date among the PR's
-  commits).
+  commits), classifier_version (the number its counts were
+  made with; None for a PR counted before it was stored).
 - skill_escapes: {skill: [end of the run that decides each
   escape]}, one entry per escape. None renders the rates
   as "unavailable".
@@ -93,8 +94,9 @@ PrRecord = namedtuple(
         "first_handled_date",
         "lost",
         "skill_findings",
+        "classifier_version",
     ],
-    defaults=[None, None, None, None, None, None, None],
+    defaults=[None, None, None, None, None, None, None, None],
 )
 
 SkillRun = namedtuple(
@@ -670,6 +672,19 @@ def _lost_records_line(records, pointers):
     return "lost records: " + (", ".join(labels) if labels else "none")
 
 
+def _classifier_versions_line(records):
+    """Each classifier version the PRs were counted with, so a
+    reader sees when counts mix versions. A PR counted before
+    the version was stored shows as "unversioned"."""
+    versions = sorted(
+        {r.classifier_version for r in records if r.classifier_version is not None}
+    )
+    shown = [str(version) for version in versions]
+    if any(r.classifier_version is None for r in records):
+        shown.append("unversioned")
+    return "classifier versions: " + (", ".join(shown) or "none")
+
+
 def _last_success_line(last_success):
     """Each source's last success date; None never succeeded."""
     if last_success is None:
@@ -790,6 +805,7 @@ def render_report(
         )
     lines.extend(_yield_line(records, tier) for tier in YIELD_TIERS)
     lines.append(_lost_records_line(records, pointers))
+    lines.append(_classifier_versions_line(records))
     lines.append(
         _count_text("unlinked runs", _length_or_none(gaps.unlinked_runs))
     )
@@ -899,6 +915,7 @@ def read_stores(stores, caps_roots):
                 lost=stored.get("lost"),
                 min_author_date=stored.get("min_author_at"),
                 skill_findings=review_verdict_counts.read_skill_findings(stored),
+                classifier_version=stored.get("classifier_version"),
             )
         )
     last_success = _capture_module().read_last_success(stores.pointers_folder)
