@@ -65,6 +65,32 @@ class ReportedFindingCountsTest(capture_tests.VerdictCaptureFixture, unittest.Te
             quality_gate_line(self.stores, self.root))
 
 
+class FinalFindingsPerSeverityTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
+    def test_should_count_a_verdict_s_final_Important_findings_apart_from_its_final_Recommended_findings_by_the_first_tag_of_each_finding_heading_and_save_both_in_the_run_s_finding_counts(self):
+        self.write_verdict(capture_tests.verdict_text(
+            ["Important", "Recommended", "Nit", "Important", "Recommended",
+             "Recommended"],
+            [capture_tests.dropped_line(
+                "Unused prop", "src/c.ts", 5, "nit cap", "3123456789ab")]))
+
+        read = report.review_verdict_counts.read_verdict_counts(
+            self.work / capture_tests.VERDICT_NAME)
+        self.capture_run(
+            [self.write_review_transcript()],
+            [capture_tests.human_comment(f"{capture_tests.pr_url(7)}#c1")])
+
+        self.assertEqual(2, read["finding_counts"]["important"])
+        self.assertEqual(3, read["finding_counts"]["recommended"])
+        self.assertEqual(6, read["finding_counts"]["final"])
+        run_values = report.review_runs.read_run_values(
+            self.stores.run_values_folder / report.review_runs.RUN_VALUES_FILE_NAME)
+        [[saved]] = [list(runs.values()) for runs in run_values.values()]
+        self.assertEqual(
+            (2, 3),
+            (saved["finding_counts"]["important"],
+             saved["finding_counts"]["recommended"]))
+
+
 class EscapeDropStageTraceTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
     def test_should_make_the_report_show_the_stage_that_dropped_it_when_a_captured_escape_s_pr_comment_matches_by_path_and_cited_line_content_a_dropped_line_of_a_run_of_the_same_review_skill_done_before_that_comment(self):
         pr = capture_tests.pr_url(7)

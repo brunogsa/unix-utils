@@ -15,6 +15,7 @@ Counting rules:
 
 import importlib
 import importlib.util
+import re
 from pathlib import Path
 
 review_run_yield = importlib.import_module("review_run_yield")
@@ -22,6 +23,13 @@ learning_store = importlib.import_module("learning_store")
 
 WRITER_PATH = (Path(__file__).resolve().parents[2]
                / "code-review-pipeline/scripts/get-confirmed-findings.py")
+
+
+# A finding heading's severity is its first bracketed tag,
+# e.g. "### 2. [Important][auto-review] `a.py:3-4`".
+HEADING_TAG = re.compile(r"\[([^\]]+)\]")
+IMPORTANT_TAG = "Important"
+RECOMMENDED_TAG = "Recommended"
 
 
 def _load_writer():
@@ -48,7 +56,8 @@ def stage_key(stage_label):
 
 def read_verdict_counts(path):
     """The finding counts and the drops of the verdict file, as
-    {"finding_counts": {raw, confirmed, final}, "drops": [[path,
+    {"finding_counts": {raw, confirmed, final, important,
+    recommended}, "drops": [[path,
     line hash, stage key], ...]}. None when the file cannot be
     read or has no Dropped heading, so its run counts
     nothing."""
@@ -65,12 +74,17 @@ def read_verdict_counts(path):
         if match:
             drops.append(
                 [match["path"], match["line_hash"], stage_key(match["stage"])])
-    final = len(review_run_yield.FINDING_HEADING.findall(findings_text))
+    headings = review_run_yield.FINDING_HEADING.findall(findings_text)
+    final = len(headings)
     confirmed = final + sum(1 for drop in drops if drop[2] == "nit_cap")
+    tags = [tag for heading in headings
+            for tag in HEADING_TAG.findall(heading)[:1]]
     return {
         "finding_counts": {
             "raw": confirmed + sum(1 for drop in drops if drop[2] != "nit_cap"),
-            "confirmed": confirmed, "final": final},
+            "confirmed": confirmed, "final": final,
+            "important": tags.count(IMPORTANT_TAG),
+            "recommended": tags.count(RECOMMENDED_TAG)},
         "drops": drops}
 
 
