@@ -605,6 +605,16 @@ def test_should_read_a_missing_codex_sessions_folder_as_zero_codex_sessions(
     assert items == []
 
 
+def test_should_fail_loudly_naming_the_file_on_a_rollout_file_in_an_unknown_layout(
+        tmp_path):
+    sessions = tmp_path / "codex-sessions"
+    path = write_rollout(sessions, CODEX_SESSION_ID, [FEEDBACK])
+    path.write_text('{"unexpected": "layout"}\n')
+
+    with pytest.raises(Exception, match=path.name):
+        learning_window.codex_transcript_items(sessions)
+
+
 def test_should_count_queued_decided_and_outside_window_learnings_over_the_same_window_the_run_lists(
         tmp_path):
     store = tmp_path / "store"
