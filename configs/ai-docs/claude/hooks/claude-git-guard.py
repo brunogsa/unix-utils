@@ -66,6 +66,10 @@ LITERAL_COMMANDS = {"git", "git-hunk"}
 OPERATOR_CHARS = "();<>|&\n"
 REDIRECT_OPERATORS = {"<", ">", ">>", "<<", "<<<", "<>", ">|", "&>", "&>>", ">&", "<&"}
 WRAPPERS = {"sh", "bash", "zsh", "eval"}
+
+# Commands that feed a git add paths its words never show.
+ADD_RUNNERS = {"xargs", "parallel"}
+FIND_EXEC_FLAGS = {"-exec", "-execdir", "-ok", "-okdir"}
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE_ADD_PATHS = {".", "./", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
@@ -531,8 +535,8 @@ def check_broad_add(segments, cwd):
     git accepts."""
     for segment in segments:
         for index, options, sub_index in find_git_adds(segment):
-            if "xargs" in segment[:index]:
-                block("git add through xargs stages paths the command does not show", "add")
+            if any(Path(word).name in ADD_RUNNERS or word in FIND_EXEC_FLAGS for word in segment[:index]):
+                block("git add run by xargs, parallel or find -exec stages paths the command does not show", "add")
             base_dir = os.path.normpath(os.path.join(cwd, get_dash_c_directory(options)))
             reason = get_broad_add_reason(segment[sub_index + 1:], base_dir)
             if reason:

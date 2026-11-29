@@ -1360,6 +1360,7 @@ def test_should_refuse_a_path_that_normalizes_to_the_current_directory_or_above_
         pytest.param("git add $FILES", id="paths held in a variable"),
         pytest.param('git add "$F"', id="paths held in a quoted variable"),
         pytest.param("git add $((1))", id="paths from an arithmetic expansion"),
+        pytest.param("find . -exec git add {} +", id="paths found by find -exec"),
     ],
 )
 def test_should_refuse_an_add_whose_paths_come_from_outside_its_own_words(repo, command):
@@ -1506,3 +1507,18 @@ def test_should_give_no_reason_for_an_add_of_named_paths(guard, repo, args):
     (repo / "src").mkdir()
 
     assert guard.get_broad_add_reason(args, str(repo)) is None
+
+
+@pytest.mark.parametrize(
+    "segment",
+    [
+        pytest.param(["/usr/bin/xargs", "git", "add"], id="xargs named by its path"),
+        pytest.param(["xargs", "-0", "git", "add"], id="xargs with a flag"),
+        pytest.param(["parallel", "git", "add"], id="parallel"),
+        pytest.param(["find", ".", "-exec", "git", "add", "{}", "+"], id="find -exec"),
+        pytest.param(["find", ".", "-execdir", "git", "add", "{}", ";"], id="find -execdir"),
+    ],
+)
+def test_should_refuse_an_add_run_by_another_command_over_paths_it_finds(guard, repo, segment):
+    with pytest.raises(guard.Blocked, match="does not show"):
+        guard.check_broad_add([segment], str(repo))
