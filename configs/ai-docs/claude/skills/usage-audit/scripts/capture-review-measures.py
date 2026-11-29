@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 usage_report_core = importlib.import_module("usage_report_core")
 parse_ts = usage_report_core.parse_ts
 
+comment_classifier = importlib.import_module("comment_classifier")
 github_reader = importlib.import_module("github_reader")
 
 review_comment_catches = importlib.import_module("review_comment_catches")
@@ -655,11 +656,13 @@ def read_repo_list(path):
 
 
 def default_readers():
-    """The real GitHub readers, with no comment classifier."""
+    """The real GitHub readers, with the headless comment
+    classifier."""
     github = github_readers()
     return Readers(
         search_prs=github.search_prs,
         fetch_comment_pages=github.fetch_comment_pages,
+        classify_comments=comment_classifier.classify_comments,
         fetch_review_submit=github.fetch_review_submit)
 
 

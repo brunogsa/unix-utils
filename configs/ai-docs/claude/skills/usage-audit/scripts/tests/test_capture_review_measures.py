@@ -1123,6 +1123,37 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual(
             2, learning_store.read_counts(self.counts_path)[unclassified_id]["escapes"])
 
+    def test_should_judge_comments_with_the_default_readers_so_a_GitHub_source_no_longer_fails_for_lack_of_a_classifier(self):
+        comment_classifier = __import__("comment_classifier")
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT}, comments_by_number={7: 2})
+
+        def fetch_undecided_pages(pr):
+            return [[{**undecided(comment), "path": "src/queue/worker.py",
+                      "cited_line": "    return retries",
+                      "in_reply_to_id": None} for comment in page]
+                    for page in github.fetch_comment_pages(pr)]
+
+        reply = json.dumps({"comments": [
+            {"url": f"{pr_url(7)}#comment-{index}", "changes_behavior": True,
+             "names_stated_requirement": False, "asks_new_requirement": False,
+             "matches_ai_finding": False} for index in range(2)]})
+        scratch = self.pointers_folder / "classifier-scratch"
+        defaults = capture.default_readers()
+
+        with mock.patch.object(comment_classifier, "SCRATCH_FOLDER", scratch), \
+                mock.patch.object(
+                    comment_classifier.claude_cli, "call_claude",
+                    return_value=reply) as call:
+            run = self.run_capture(
+                github, {}, classify_comments=defaults.classify_comments,
+                fetch_comment_pages=fetch_undecided_pages)
+
+        self.assertEqual(comment_classifier.classify_comments, defaults.classify_comments)
+        self.assertEqual(0, run.exit_code)
+        call.assert_called_once()
+        [pr_counts] = learning_store.read_counts(self.counts_path).values()
+        self.assertEqual(2, pr_counts["escapes"])
 
     def test_should_count_a_comment_as_an_escape_when_the_run_it_follows_was_saved_from_a_transcript_in_the_same_capture(self):
         github = FakeGitHub(
