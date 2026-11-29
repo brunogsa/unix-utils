@@ -33,6 +33,7 @@ That is what the opus pin buys.
 - The `check.sh` report the caller's dispatch prompt carries (or, if none is
   given, run `check.sh` yourself first) - the offending files and lines.
 - The repo path (defaults to CWD if the caller does not name one).
+- Optional: a verdict path such as `verdict_performance-check_judge-2.md`, given when main runs 3 judges in parallel, so no judge overwrites another's menu.
 
 ## Sources and tools
 
@@ -53,15 +54,16 @@ That is what the opus pin buys.
 
 1. Run `check.sh` (or read the report the caller supplied) and list every
    offending file with its exact overage.
-2. For each offending file, walk the trim hierarchy's steps 1-4 in order and
-   collect candidates - keep going past the first one that would clear the
-   overage, because the user picks from the menu, not from your favourite.
+2. For each offending file, walk the trim hierarchy's steps 1-4 in order and collect candidates. On an instruction-count overage, those steps are the skill's four instruction-count moves.
+
+   Keep going past the first candidate that would clear the overage, because the user picks from the menu, not from your favourite.
+
 3. Verify every candidate's arithmetic on a copy in your scratchpad
    directory: copy the file, apply the candidate there, re-run `check.sh`
    against the copy. Never edit the source to measure it.
-4. Mark a file stuck when steps 1-4 cannot clear its overage without merging
-   two separately-violable instructions or dropping a rule, and name the
-   step-5 override as the decision it leaves the user.
+4. Mark a file stuck when steps 1-4 cannot clear its overage without a forbidden move. Name the step-5 override as the decision it leaves the user.
+
+   The forbidden moves: merging two separately-violable instructions, re-marking a directive as an `[Example]`, or dropping a rule on a word overage.
 
 ## Boundaries
 
@@ -76,7 +78,7 @@ That is what the opus pin buys.
 
 ## Report format
 
-Persist the menu to `verdict_performance-check.md` in the repo path. The
+Persist the menu to the caller's verdict path, else `verdict_performance-check.md`, in the repo path. The
 `verdict_` prefix is load-bearing: `check-reviewer-writes.sh` denies every
 other basename at the tool layer, and the harness swallows a `report_`- or
 `findings_`-stemmed write before that hook ever runs.
