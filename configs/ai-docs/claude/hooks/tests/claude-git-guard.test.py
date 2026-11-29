@@ -1232,3 +1232,58 @@ def test_should_raise_blocked_with_the_trailer_placeholder_left_for_main_to_fill
         guard.block(guard.ATTRIBUTION_RULE)
 
     assert guard.TRAILER_PLACEHOLDER in str(blocked.value)
+
+
+# Broad git add: staging by anything but named paths
+
+
+STAGE_NAMED_PATHS_RULE = "stage only named paths"
+
+
+def assert_blocked_for_broad_add(result):
+    assert_blocked(result)
+    assert STAGE_NAMED_PATHS_RULE in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git add -A", id="short all-files flag"),
+        pytest.param("git add --all", id="long all-files flag"),
+        pytest.param(f"{DIFF_CHECK} && git add -A && {COMMIT}", id="short flag inside the commit chain"),
+        pytest.param("git status && git add --all", id="long flag chained after another command"),
+    ],
+)
+def test_should_refuse_staging_every_change_with_the_all_files_flag_short_or_long(repo, command):
+    assert_blocked_for_broad_add(run_hook(command, repo))
+
+
+@pytest.mark.parametrize("command", ["git add -Av", "git add -vA", "git add -nAf notes.txt"])
+def test_should_refuse_the_all_files_flag_bundled_with_other_short_flags(repo, command):
+    assert_blocked_for_broad_add(run_hook(command, repo))
+
+
+@pytest.mark.parametrize("command", ["git add .", "git add ./", f"{DIFF_CHECK} && git add . && {COMMIT}"])
+def test_should_refuse_staging_the_whole_tree_by_its_current_directory_path(repo, command):
+    assert_blocked_for_broad_add(run_hook(command, repo))
+
+
+def test_should_refuse_the_current_directory_named_after_the_end_of_options_marker(repo):
+    assert_blocked_for_broad_add(run_hook("git add -- .", repo))
+
+
+@pytest.mark.parametrize("command", ["git -C {other} add .", "git -C {other} add -A"])
+def test_should_refuse_a_whole_tree_add_aimed_at_another_directory(repo, tmp_path_factory, command):
+    other = tmp_path_factory.mktemp("other")
+
+    assert_blocked_for_broad_add(run_hook(command.format(other=other), repo))
+
+
+def test_should_refuse_staging_the_whole_tree_by_its_top_level_pathspec(repo):
+    assert_blocked_for_broad_add(run_hook("git add :/", repo))
+
+
+def test_should_refuse_staging_the_whole_tree_by_a_match_everything_wildcard(repo):
+    assert_blocked_for_broad_add(run_hook("git add '*'", repo))
+
+

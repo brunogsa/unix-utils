@@ -64,6 +64,7 @@ REDIRECT_OPERATORS = {"<", ">", ">>", "<<", "<<<", "<>", ">|", "&>", "&>>", ">&"
 WRAPPERS = {"sh", "bash", "zsh", "eval"}
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE = {".", "./"}
+WHOLE_TREE_ADD_PATHS = WHOLE_TREE | {":/", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
 PROTECTED_BRANCHES = {"main", "master", "head"}
 BRANCH_LISTING = {"-a", "--all", "-r", "--remotes", "-l", "--list", "-v", "-vv", "--verbose",
@@ -92,6 +93,8 @@ FORMS = {
     "restore": ["git restore [--staged|-S] <paths>   (never the path .)"],
     "branch": ["git branch [-a|-r|-l|-v|-vv|--show-current|--merged|--no-merged|--contains|--sort=|--format=]",
                "git branch <name> [<start>]  |  git branch -d|--delete <names>"],
+    "add": ["git add [--] <named paths>   (stage only named paths: never -A, --all, ., ./, :/, *,"
+            " a parent path reaching the repository root, or -u / --update with no path)"],
     "worktree": ["git worktree add [-b <branch>] [--detach] <path> [<commit>]",
                  "git worktree list [--porcelain]  |  remove <path>  |  unlock <path>  |  prune [-n|--dry-run] [-v]"],
 }
@@ -431,6 +434,41 @@ def run_lib(args, cwd, vendor):
                           env=env, capture_output=True, text=True)
 
 
+def get_broad_add_reason(args, base_dir):
+    """Why a git add stages more than named paths, or None."""
+    options, paths, options_ended = [], [], False
+    for arg in args:
+        if options_ended or arg == "-" or not arg.startswith("-"):
+            paths.append(arg)
+        elif arg == "--":
+            options_ended = True
+        else:
+            options.append(arg)
+    short_flags = [option for option in options if not option.startswith("--")]
+    if "--all" in options or any("A" in flags for flags in short_flags):
+        return "-A and --all stage every change"
+    for path in paths:
+        if path in WHOLE_TREE_ADD_PATHS:
+            return f"{path} stages the whole tree"
+    return None
+
+
+def check_broad_add(segments, cwd):
+    """Blocks every git add that stages more than named paths,
+    wherever its segment sits in the command."""
+    for segment in segments:
+        for index, token in enumerate(segment):
+            if token != "git" and not token.endswith("/git"):
+                continue
+            options, sub_index = skip_globals(segment, index + 1)
+            if sub_index >= len(segment) or segment[sub_index] != "add":
+                continue
+            directory = next((value for flag, value in zip(options, options[1:]) if flag == "-C"), "")
+            reason = get_broad_add_reason(segment[sub_index + 1:], os.path.normpath(os.path.join(cwd, directory)))
+            if reason:
+                block(f"git add must stage only named paths: {reason}", "add")
+
+
 def check_commit_content(command, cwd, vendor):
     attribution = run_lib(["--attributed", command], cwd, vendor)
     if attribution.returncode != 0 or attribution.stdout.strip() != "attributed":
@@ -689,6 +727,7 @@ def check(command, cwd, vendor):
     check_text(text, kept_heredocs)
     segments, operators = split_segments(tokens)
     check_tokens(tokens, segments, text, strip_heredoc_bodies)
+    check_broad_add(segments, os.path.abspath(cwd or "."))
     found = guarded_subcommands(tokens)
     if not found:
         return
