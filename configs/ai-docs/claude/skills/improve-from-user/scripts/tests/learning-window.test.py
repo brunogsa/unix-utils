@@ -598,6 +598,13 @@ def test_should_count_a_record_written_in_a_codex_session_and_its_rollout_copy_o
     assert counts["items"] == 1
 
 
+def test_should_read_a_missing_codex_sessions_folder_as_zero_codex_sessions(
+        tmp_path):
+    items = learning_window.codex_transcript_items(tmp_path / "no-sessions")
+
+    assert items == []
+
+
 def test_should_count_queued_decided_and_outside_window_learnings_over_the_same_window_the_run_lists(
         tmp_path):
     store = tmp_path / "store"
