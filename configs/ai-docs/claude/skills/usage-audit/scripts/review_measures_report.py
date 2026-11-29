@@ -300,8 +300,9 @@ def _pr_label(record, pointers):
 
 def _severity_text(record):
     """The PR's final Important and Recommended counts, empty
-    for a PR with no review run."""
-    if record.important_findings is None:
+    for a PR with no review run and unavailable for one whose
+    runs have no readable verdict counts."""
+    if record.important_findings is None and not record.runs:
         return ""
     return ", " + ", ".join(
         _count_text(label, value) for label, value in (

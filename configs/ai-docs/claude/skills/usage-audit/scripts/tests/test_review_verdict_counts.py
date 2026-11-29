@@ -123,6 +123,19 @@ class SeverityCountsOfPrTest(capture_tests.VerdictCaptureFixture, unittest.TestC
         self.assertNotIn("recommended findings", line)
 
 
+class SeverityCountsUnavailableTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
+    def test_should_show_Important_and_Recommended_counts_as_unavailable_not_as_no_review_run_when_the_review_run_s_verdict_file_is_gone(self):
+        self.capture_run(
+            [self.write_review_transcript()],
+            [capture_tests.human_comment(f"{capture_tests.pr_url(7)}#c1")])
+
+        line = pr_line(self.stores, self.root)
+
+        self.assertIn(
+            "important findings unavailable, recommended findings unavailable",
+            line)
+
+
 class EscapeDropStageTraceTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
     def test_should_make_the_report_show_the_stage_that_dropped_it_when_a_captured_escape_s_pr_comment_matches_by_path_and_cited_line_content_a_dropped_line_of_a_run_of_the_same_review_skill_done_before_that_comment(self):
         pr = capture_tests.pr_url(7)
