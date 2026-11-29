@@ -61,6 +61,14 @@ def test_should_name_exit_code_1_in_the_source_record_when_a_repo_test_fails(tmp
     assert source["exit_class"].startswith("pytest exited 1: ")
 
 
+def test_should_name_the_failing_test_in_the_source_record_when_a_repo_test_fails(tmp_path):
+    repo = write_repo(tmp_path, {"pricing.py": MODULE_SOURCE, "test_pricing.py": FAILING_TEST})
+
+    _, source = python_source_record(repo)
+
+    assert "test_pricing.py::test_doubles_a_price" in source["exit_class"]
+
+
 def test_should_name_exit_code_4_and_the_usage_error_in_the_source_record_when_pytest_rejects_its_arguments(tmp_path):
     repo = write_repo(tmp_path, {
         "pricing.py": MODULE_SOURCE,

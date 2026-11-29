@@ -2,6 +2,7 @@
 the per-process data files into the lcov report."""
 
 import os
+import re
 import tempfile
 import time
 from contextlib import contextmanager
@@ -63,8 +64,17 @@ SHARED_COVERAGE_CONFIG_MARKERS = {
 
 UV_LOCKFILE = "uv.lock"
 
-FAILURE_REASON_MAX_CHARS = 200
+# Room for pytest's final count line plus at least two failing
+# test ids, which run ~150 chars each under nested test folders.
+FAILURE_REASON_MAX_CHARS = 600
 USAGE_ERROR_MARKER = ": error: "
+
+# pytest prints this section by default, since `-r` defaults to
+# `fE` (docs.pytest.org/en/stable/how-to/output.html).
+SHORT_SUMMARY_HEADING = re.compile(r"^=+ short test summary info =+$")
+SECTION_RULE_CHAR = "="
+FAILING_TEST_ENTRY = re.compile(r"^(?:FAILED|ERROR) (\S.*?)(?: - .*)?$")
+FAILING_IDS_SEPARATOR = " | failing: "
 NO_DATA_TO_COMBINE = "No data to combine"
 
 
@@ -90,20 +100,69 @@ def repo_has_coverage_config(repo_dir):
     return False
 
 
-def _red_build_naming_pytest_exit(test_run):
-    """A red build that says which exit code and which output
-    line made it red, so a pessimistic 0 explains itself.
+def _short_summary(stdout):
+    """The final count line and the failing test ids of the
+    last short test summary section in `stdout`, or None when
+    it has no such section followed by a count line.
+
+    The last section wins: a test that runs pytest itself can
+    print a nested run's section in its captured output."""
+    lines = [line.strip() for line in stdout.splitlines()]
+    headings = [index for index, line in enumerate(lines) if SHORT_SUMMARY_HEADING.match(line)]
+    if not headings:
+        return None
+    section = lines[headings[-1] + 1:]
+    rules = [index for index, line in enumerate(section) if line.startswith(SECTION_RULE_CHAR)]
+    if not rules:
+        return None
+    entries = [FAILING_TEST_ENTRY.match(line) for line in section[: rules[0]]]
+    failing_ids = [entry.group(1) for entry in entries if entry]
+    count_line = section[rules[0]].strip(f"{SECTION_RULE_CHAR} ")
+    return count_line, list(dict.fromkeys(failing_ids))
+
+
+def _listing_failing_ids(head, failing_ids, listed_count):
+    left_out = len(failing_ids) - listed_count
+    more = f" (+{left_out} more)" if left_out else ""
+    return f"{head}{FAILING_IDS_SEPARATOR}{', '.join(failing_ids[:listed_count])}{more}"
+
+
+def _with_failing_ids(head, failing_ids):
+    """`head` plus as many whole failing test ids as fit in
+    FAILURE_REASON_MAX_CHARS, with a count of the ones left
+    out; a lone id too long to fit is cut, never dropped."""
+    if not failing_ids:
+        return head
+    listings = [
+        _listing_failing_ids(head, failing_ids, count) for count in range(len(failing_ids), 0, -1)
+    ]
+    fitting = [listing for listing in listings if len(listing) <= FAILURE_REASON_MAX_CHARS]
+    return (fitting or listings[-1:])[0]
+
+
+def _pytest_exit_reason(test_run):
+    """The exit code plus what made the run red: the usage
+    error, else the short summary's count line and failing
+    test ids, else the last output line, as for a crash.
 
     A pytest usage error carries an `error:` line, followed by
-    context lines and coverage warnings; any other failure
-    ends on its summary line."""
+    context lines and coverage warnings."""
+    head = f"pytest exited {test_run.returncode}: "
     lines = (test_run.stderr.strip() or test_run.stdout.strip()).splitlines()
     usage_errors = [line for line in lines if USAGE_ERROR_MARKER in line]
-    candidates = usage_errors[:1] or lines[-1:] or [""]
-    reason = f"pytest exited {test_run.returncode}: {candidates[0].strip()}"
+    summary = _short_summary(test_run.stdout)
+    if usage_errors or summary is None:
+        return head + (usage_errors[:1] or lines[-1:] or [""])[0].strip()
+    count_line, failing_ids = summary
+    return _with_failing_ids(head + count_line, failing_ids)
+
+
+def _red_build_naming_pytest_exit(test_run):
+    """A red build that says why the run went red, so a
+    pessimistic 0 explains itself."""
     return CoverageResult(
         hits_by_file={}, has_failed_tests=True,
-        failure_reason=reason[:FAILURE_REASON_MAX_CHARS],
+        failure_reason=_pytest_exit_reason(test_run)[:FAILURE_REASON_MAX_CHARS],
     )
 
 

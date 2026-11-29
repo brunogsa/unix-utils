@@ -673,14 +673,14 @@ VANISHING_SUBPROCESS_REPO_FILES = {
 CoverageStepDone = namedtuple("CoverageStepDone", "returncode stdout stderr")
 
 
-def fake_coverage_steps(failing_step, returncode, stderr):
+def fake_coverage_steps(failing_step, returncode, stderr, stdout=""):
     """A run_command stand-in where every coverage step
-    succeeds except `failing_step`."""
+    succeeds except `failing_step`; the pytest step is `run`."""
 
     def fake_run_command(command, **_):
         step = command[command.index("--") + 2]
         if step == failing_step:
-            return CoverageStepDone(returncode, "", stderr)
+            return CoverageStepDone(returncode, stdout, stderr)
         return CoverageStepDone(0, "", "")
 
     return fake_run_command
@@ -725,3 +725,96 @@ def test_should_name_the_combine_step_and_its_exit_code_when_the_combine_fails(t
 
     assert result.failure_reason == "coverage combine exited 2: Can't combine"
     assert result.hits_by_file == {}
+
+
+def red_pytest_stdout(summary_lines, final_line):
+    """A red pytest run's stdout ending on its short test
+    summary section, as pytest prints it by default."""
+    return "\n".join([
+        "============================= test session starts ==============================",
+        "collected 3 items",
+        "",
+        "test_billing.py F.E                                                      [100%]",
+        "",
+        "=================================== FAILURES ===================================",
+        "------------------------------ Captured stdout call ----------------------------",
+        "FAILED test_inner_run.py::test_printed_by_a_nested_pytest - assert 0",
+        "=========================== short test summary info ============================",
+        *summary_lines,
+        final_line,
+        "",
+    ])
+
+
+def test_should_name_every_failing_and_erroring_test_and_the_summary_when_the_python_test_run_is_red(
+    tmp_path, monkeypatch
+):
+    from quality_metrics import python_coverage
+
+    stdout = red_pytest_stdout(
+        [
+            "FAILED test_billing.py::test_rounds_an_invoice_total - assert 1058.34 == 1058.33",
+            "ERROR test_billing.py::test_charges_a_late_fee - FileNotFoundError: rates.csv",
+        ],
+        "==================== 1 failed, 1 passed, 1 error in 0.12s ====================",
+    )
+    monkeypatch.setattr(python_coverage, "run_command", fake_coverage_steps(
+        "run", 1, "Coverage.py warning: No data was collected. (no-data-collected)\n", stdout=stdout,
+    ))
+    repo = write_repo(tmp_path, SUBPROCESS_REPO_FILES)
+
+    result = python_coverage.collect_python(repo)
+
+    assert result.has_failed_tests
+    assert result.failure_reason == (
+        "pytest exited 1: 1 failed, 1 passed, 1 error in 0.12s | failing: "
+        "test_billing.py::test_rounds_an_invoice_total, test_billing.py::test_charges_a_late_fee"
+    )
+
+
+def test_should_list_whole_failing_test_ids_up_to_the_reason_length_cap_and_count_the_rest(
+    tmp_path, monkeypatch
+):
+    from quality_metrics import python_coverage
+
+    failing_ids = [
+        "configs/ai-docs/claude/scripts/tests/quality-metrics-coverage-run.test.py::"
+        f"test_should_report_the_coverage_of_billing_module_{number}_when_its_suite_runs_red"
+        for number in range(1, 9)
+    ]
+    stdout = red_pytest_stdout(
+        [f"FAILED {failing_id} - AssertionError: assert 0" for failing_id in failing_ids],
+        "====== 8 failed, 5509 passed, 2 skipped, 11 warnings in 483.81s (0:08:03) ======",
+    )
+    monkeypatch.setattr(python_coverage, "run_command", fake_coverage_steps("run", 1, "", stdout=stdout))
+    repo = write_repo(tmp_path, SUBPROCESS_REPO_FILES)
+
+    reason = python_coverage.collect_python(repo).failure_reason
+
+    listed_ids = reason.split(" | failing: ")[1].rsplit(" (+", 1)[0].split(", ")
+    assert reason.startswith("pytest exited 1: 8 failed, 5509 passed, 2 skipped, 11 warnings in 483.81s (0:08:03)")
+    assert len(reason) <= python_coverage.FAILURE_REASON_MAX_CHARS
+    assert len(listed_ids) >= 2
+    assert listed_ids == failing_ids[: len(listed_ids)]
+    assert reason.endswith(f" (+{len(failing_ids) - len(listed_ids)} more)")
+
+
+def test_should_name_only_the_last_output_line_when_a_red_python_test_run_printed_no_short_summary(
+    tmp_path, monkeypatch
+):
+    from quality_metrics import python_coverage
+
+    crash_stdout = "\n".join([
+        "------------------------------ Captured stdout call ----------------------------",
+        "FAILED test_inner_run.py::test_printed_by_a_nested_pytest - assert 0",
+        "INTERNALERROR> Traceback (most recent call last):",
+        "INTERNALERROR> RuntimeError: a plugin hook raised",
+        "",
+    ])
+    monkeypatch.setattr(python_coverage, "run_command", fake_coverage_steps("run", 3, "", stdout=crash_stdout))
+    repo = write_repo(tmp_path, SUBPROCESS_REPO_FILES)
+
+    result = python_coverage.collect_python(repo)
+
+    assert result.has_failed_tests
+    assert result.failure_reason == "pytest exited 3: INTERNALERROR> RuntimeError: a plugin hook raised"
