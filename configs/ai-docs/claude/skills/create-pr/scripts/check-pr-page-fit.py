@@ -35,10 +35,7 @@ from typing import NoReturn
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
-# The fence rule is shared repo-wide: same marker, a run at
-# least as long as the opener, and no info string closes it.
-#
-# Loaded by path because the hyphenated name blocks an import.
+# Loaded by path because a hyphenated name blocks an import.
 def load_shared_script(module_name, path):
     spec = importlib.util.spec_from_file_location(module_name, path)
     try:
@@ -53,6 +50,9 @@ def load_shared_script(module_name, path):
 
 
 SHARED_SCRIPTS_DIR = SCRIPT_DIR.parents[2] / "scripts"
+
+# The fence rule is shared repo-wide: same marker, a run at
+# least as long as the opener, and no info string closes it.
 parse_fences = load_shared_script("parse_fences", SHARED_SCRIPTS_DIR / "parse-fences.py")
 
 # The word total comes from the shared counter, never a copy.
