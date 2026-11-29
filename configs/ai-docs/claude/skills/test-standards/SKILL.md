@@ -322,7 +322,7 @@ expect(myFunc(items)).toEqual(expectedFiltered);
 
 ### Durable regression coverage
 
-- [Instruction] **CRITICAL: Write a failing regression test that reproduces the bug before the fix lands; `debug-standards` holds the full rule.**
+- [Instruction] **CRITICAL: Write a failing regression test that reproduces the bug before the fix, and keep it.**
   - [Why] The failing test proves you've reproduced the real bug and turns into the guard that stops it from regressing.
 
 - [Instruction] When you move code, move its tests too (if they exist) - adapt them to the new path, don't drop the coverage.
