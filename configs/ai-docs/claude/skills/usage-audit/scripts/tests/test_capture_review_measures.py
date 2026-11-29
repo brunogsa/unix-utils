@@ -878,6 +878,22 @@ class CaptureRunnerTest(unittest.TestCase):
 
         self.assertNotIn("applied_fixes", saved)
 
+    def test_should_leave_applied_fixes_out_of_the_PR_s_counts_never_zero_when_there_is_no_learning_folder(self):
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+        changed = self.write_transcript("changed.jsonl")
+
+        self.run_capture(
+            github, {changed: RECENT},
+            search_prs=lambda repo, since: [
+                {**search_merged_pr_7(repo, since)[0],
+                 "commit_shas": [APPLIED_FIX_SHA]}],
+            fetch_comment_pages=lambda pr: [[human_comment(f"{pr['url']}#comment-0")]])
+
+        secret = learning_store.read_secret(self.secret_path)
+        saved = learning_store.read_counts(self.counts_path)[
+            learning_store.id_for_pr(pr_url(7), secret)]
+        self.assertNotIn("applied_fixes", saved)
+
     def test_should_write_only_the_counts_file_s_fixed_keys_each_value_a_number_an_ISO_8601_UTC_time_or_an_opaque_id(self):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
         changed = self.write_transcript("changed.jsonl")
