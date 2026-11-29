@@ -23,7 +23,7 @@ HARNESS = Path("configs/ai-docs/claude")
 
 # (path under the home folder, source under the repo root)
 USER_LINKS = (
-    (Path(".codex/AGENTS.md"), HARNESS / "CLAUDE.md"),
+    (Path(".codex/AGENTS.md"), HARNESS / "AGENTS.md"),
     (Path(".codex/agents"), HARNESS / ".generated" / "codex-agents"),
     (Path(".agents/skills"), HARNESS / "skills"),
 )

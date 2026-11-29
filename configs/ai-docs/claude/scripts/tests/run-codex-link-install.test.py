@@ -19,7 +19,7 @@ def test_help_describes_what_the_script_does():
     assert "Link the harness into the Codex user-side paths" in result.stdout
 
 HARNESS = Path("configs/ai-docs/claude")
-INSTRUCTIONS_SOURCE = HARNESS / "CLAUDE.md"
+INSTRUCTIONS_SOURCE = HARNESS / "AGENTS.md"
 AGENTS_SOURCE = HARNESS / ".generated" / "codex-agents"
 SKILLS_SOURCE = HARNESS / "skills"
 SYSTEM_CONFIG_SOURCE = HARNESS / ".generated" / "codex-config" / "config.toml"
