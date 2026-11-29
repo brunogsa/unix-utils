@@ -100,7 +100,7 @@ def read_record():
 
 def check_non_blank_text(field, value):
     """The readers treat any non-blank text as the developer's
-    words and match it by prefix, so anything else is refused
+    words, so anything else is refused
     rather than stored."""
     if not isinstance(value, str) or not value.strip():
         exit_on_bad_input(
