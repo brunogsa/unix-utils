@@ -2112,6 +2112,20 @@ class InnerLegMarkTest(unittest.TestCase):
 
         self.assertNotIn("inner_leg", saved["auto-review"])
 
+    def test_should_mark_a_review_run_in_a_subagent_transcript_as_an_inner_leg_while_its_session_s_main_transcript_has_a_review_run_open(self):
+        subagent_transcript = (
+            self.session_folder / "session-1" / "subagents" / "agent-7.jsonl")
+        self.write_records(self.main_transcript, [
+            self.invocation("quality-gate", "09:00"),
+            self.done("quality-gate", "09:30")])
+        self.write_records(subagent_transcript, [
+            self.invocation("auto-review", "09:10"),
+            self.done("auto-review", "09:20")])
+
+        saved = self.saved_runs(subagent_transcript)
+
+        self.assertTrue(saved["auto-review"]["inner_leg"])
+
 
 class RepoOfFolderTest(unittest.TestCase):
     def repo_for(self, remote_url, returncode=0):

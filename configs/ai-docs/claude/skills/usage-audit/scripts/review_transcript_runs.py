@@ -26,6 +26,7 @@ parse_ts = usage_report_core.parse_ts
 REVIEW_SKILLS = review_runs.learning_store().REVIEW_SKILLS
 PR_REVIEW_SKILL = "pr-review"
 QUALITY_GATE_SKILL = "quality-gate"
+SUBAGENTS_FOLDER_NAME = "subagents"
 PR_URL_PATTERN = re.compile(r"https://github\.com/[^/\s]+/[^/\s]+/pull/\d+")
 
 
@@ -174,6 +175,20 @@ def found_runs_of(path):
             for found in review_runs.find_runs(path, skill)]
 
 
+def found_runs_of_main_transcript(path):
+    """The review runs of the session's main transcript when
+    path is one of its subagent transcripts
+    (<session>/subagents/agent-<id>.jsonl); none otherwise."""
+    path = Path(path)
+    if path.parent.name != SUBAGENTS_FOLDER_NAME:
+        return []
+    session_folder = path.parent.parent
+    main_transcript = session_folder.parent / f"{session_folder.name}.jsonl"
+    if not main_transcript.exists():
+        return []
+    return found_runs_of(main_transcript)
+
+
 def is_inner_leg(found, open_candidates):
     """True when another review run was still open at the
     moment this one started: it started earlier and has not
@@ -198,6 +213,8 @@ def runs_in_transcript(*, path, prs, repo_of_cwd):
     runs = []
     found_runs = found_runs_of(path)
     open_candidates = [found for _, found in found_runs]
+    open_candidates += [
+        found for _, found in found_runs_of_main_transcript(path)]
     for skill, found in found_runs:
         run = run_from(
             path=path, skill=skill, found=found, prs=prs,
