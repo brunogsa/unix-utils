@@ -67,6 +67,7 @@ skill_caps = importlib.import_module("skill_caps")
 review_baseline = importlib.import_module("review_baseline")
 review_stage_keep_rule = importlib.import_module("review_stage_keep_rule")
 review_verdict_counts = importlib.import_module("review_verdict_counts")
+review_store_invalid = importlib.import_module("review_store_invalid")
 
 CAPTURE_SCRIPT_NAME = "capture-review-measures.py"
 
@@ -95,8 +96,9 @@ PrRecord = namedtuple(
         "lost",
         "skill_findings",
         "classifier_version",
+        "invalid_by_skill",
     ],
-    defaults=[None, None, None, None, None, None, None, None],
+    defaults=[None, None, None, None, None, None, None, None, None],
 )
 
 SkillRun = namedtuple(
@@ -243,9 +245,19 @@ def capped_measures_text(runs, run_caps):
     return ", ".join(parts)
 
 
-def _skill_line(skill, runs, run_caps, counts=None):
+def _skill_line(skill, runs, run_caps, counts=None, invalid=None):
+    invalid_text = ("" if invalid is None
+                    else f", invalid suggestions {invalid}")
     return (f"  {skill}: " + capped_measures_text(runs, run_caps)
-            + _findings_text(counts))
+            + invalid_text + _findings_text(counts))
+
+
+def _skill_invalid(record, skill):
+    """The skill's invalid suggestions on the PR, None while the
+    PR's own count is unavailable."""
+    if record.invalid_suggestions is None or record.invalid_by_skill is None:
+        return None
+    return record.invalid_by_skill.get(skill, 0)
 
 
 def _runs_by_skill(runs):
@@ -298,7 +310,8 @@ def _pr_lines(record, caps, pointers):
     for skill, runs in _runs_by_skill(record.runs).items():
         lines.append(_skill_line(
             skill, runs, caps.get(skill, {}),
-            (record.skill_findings or {}).get(skill)))
+            (record.skill_findings or {}).get(skill),
+            _skill_invalid(record, skill)))
     return lines + breach_lines(record.runs, caps, pr_label)
 
 
@@ -870,13 +883,40 @@ def _read_pointers_or_none(pointers_folder):
     return learning_store.read_pointers(path) if path.exists() else None
 
 
+def _stored_pr_record(pr_id, stored, runs, invalid_by_skill):
+    """The PR's record from its counts entry, its saved runs,
+    and its {skill: invalid suggestions} (None when
+    unavailable)."""
+    return PrRecord(
+        pr_id=pr_id,
+        merged_at=stored.get("merged_at"),
+        escapes=stored.get("escapes"),
+        style_suggestions=stored.get("style_suggestions"),
+        invalid_suggestions=(
+            None if invalid_by_skill is None
+            else sum(invalid_by_skill.values())),
+        unreviewed_code_bugs=stored.get("unreviewed_code_bugs"),
+        skill_escapes=stored.get("skill_escapes"),
+        no_review_run=stored.get("no_review_run"),
+        runs=runs,
+        lost=stored.get("lost"),
+        min_author_date=stored.get("min_author_at"),
+        skill_findings=review_verdict_counts.read_skill_findings(stored),
+        classifier_version=stored.get("classifier_version"),
+        invalid_by_skill=invalid_by_skill,
+    )
+
+
 def read_stores(stores, caps_roots):
     """Read the stores into the renderer's inputs.
 
     stores is a capture-review-measures Stores value. Only what
     the stores hold is read, so a deleted transcript changes
-    nothing. A measure the counts file does not carry (invalid
-    suggestions, in-session-correction escapes, and the style
+    nothing. A PR's invalid suggestions, per review skill, are
+    counted from the INVALID outcome records of the learning
+    folder stores.learning_folder; with no folder, or no record
+    of the PR, they stay None. A measure the counts file does
+    not carry (in-session-correction escapes, and the style
     suggestions and unreviewed-code bugs of a PR saved before
     those were stored) stays None and renders
     "unavailable". Per-skill escapes are read from the counts
@@ -899,26 +939,14 @@ def read_stores(stores, caps_roots):
     run_values = review_runs.read_run_values(
         Path(stores.run_values_folder) / review_runs.RUN_VALUES_FILE_NAME
     )
+    invalid_by_pr = review_store_invalid.read_invalid_by_pr(
+        stores.learning_folder)
     records = []
     for pr_id, stored in counts.items():
         pr_url = (pointers or {}).get(pr_id, {}).get("pr_url")
-        records.append(
-            PrRecord(
-                pr_id=pr_id,
-                merged_at=stored.get("merged_at"),
-                escapes=stored.get("escapes"),
-                style_suggestions=stored.get("style_suggestions"),
-                invalid_suggestions=None,
-                unreviewed_code_bugs=stored.get("unreviewed_code_bugs"),
-                skill_escapes=stored.get("skill_escapes"),
-                no_review_run=stored.get("no_review_run"),
-                runs=_saved_runs(run_values, pr_url),
-                lost=stored.get("lost"),
-                min_author_date=stored.get("min_author_at"),
-                skill_findings=review_verdict_counts.read_skill_findings(stored),
-                classifier_version=stored.get("classifier_version"),
-            )
-        )
+        records.append(_stored_pr_record(
+            pr_id, stored, _saved_runs(run_values, pr_url),
+            review_store_invalid.invalid_for_pr(invalid_by_pr, pr_url)))
     last_success = _capture_module().read_last_success(stores.pointers_folder)
     collected_caps = skill_caps.collect_caps(caps_roots)
     baseline = review_baseline.read_baseline(
