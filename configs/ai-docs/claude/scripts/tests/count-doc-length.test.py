@@ -75,6 +75,24 @@ def test_should_count_an_opened_details_block_in_full(tmp_path):
     assert _stat(result, "lines") == "4"
 
 
+def test_should_count_an_opened_details_block_in_full_when_other_attributes_precede_its_open_flag(
+    tmp_path,
+):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "<details class=x open>\n"
+        "<summary>Shown log</summary>\n\n"
+        "Visible line one has several words.\n"
+        "</details>"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "13"
+    assert _stat(result, "lines") == "3"
+
+
 def test_should_report_one_page_for_every_500_collapsed_words(tmp_path):
     body = " ".join(f"word{k}" for k in range(1, 751))
 
