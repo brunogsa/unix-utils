@@ -260,3 +260,17 @@ def test_should_date_a_developer_noted_learning_that_has_no_raised_by_and_keep_i
     assert landing_dates(tmp_path) == {
         "finding-noted": "2026-12-03T22:30:00Z"}
 
+
+def test_should_list_a_learning_undated_with_the_append_error_and_fail_completeness_when_its_dated_record_is_refused(
+        tmp_path, monkeypatch):
+    refusing = tmp_path / "refuse.py"
+    refusing.write_text("import sys; sys.exit('disk full')")
+    monkeypatch.setattr(backfill_landed_at, "APPEND_SCRIPT", refusing)
+    store(tmp_path, landed_learning("finding-refused"))
+
+    result = backfill(tmp_path, FakeGitHub({ORDERS_PR_PATH: (200, MERGED_BODY)}))
+
+    assert result["undated"] == [
+        {"name": "finding-refused", "cause": "disk full"}]
+    assert result["complete"] is False
+
