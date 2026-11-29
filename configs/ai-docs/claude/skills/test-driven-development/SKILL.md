@@ -104,7 +104,7 @@ The file is owed only when the check is multi-step, environment-dependent, or ir
 
 A single command whose output you read in-session earns no entry. You already verified it, and the entry would cost more to read back than the command costs to re-run.
 
-**Lifecycle:** gitignored, session-scoped - same as the spec and the plan. Delete or archive after PR.
+**Lifecycle:** untracked (never gitignored), session-scoped - same as the spec and the plan. Delete or archive after PR.
 
 **Format:** see template at [`assets/manual-tests-evidences-template.md`](assets/manual-tests-evidences-template.md).
 
