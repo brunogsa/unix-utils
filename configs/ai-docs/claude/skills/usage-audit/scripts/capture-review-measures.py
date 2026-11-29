@@ -345,6 +345,8 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
     no-review-run count. A PR the classifier left unclassified
     (it returns None) raises SourceUnreadable, so it has no
     count and the next capture asks again."""
+    if "min_author_at" in pr and pr["min_author_at"] is None:
+        raise SourceUnreadable(f"the commits of {pr['url']} could not be read")
     pages = classify_comments(pr=pr, pages=fetch_comment_pages(pr=pr))
     if pages is None:
         raise SourceUnreadable(f"the comments of {pr['url']} were not classified")
@@ -368,8 +370,6 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
         **review_verdict_counts.severity_counts_for_pr(runs),
         **review_verdict_counts.escapes_dropped_by_stage(runs, escapes)}
     if "min_author_at" in pr:
-        if pr["min_author_at"] is None:
-            raise SourceUnreadable(f"the commits of {pr['url']} could not be read")
         counts["min_author_at"] = datetime.fromtimestamp(
             pr["min_author_at"], timezone.utc).strftime(UTC_TIME_FORMAT)
     if "no_review_run" in counted:

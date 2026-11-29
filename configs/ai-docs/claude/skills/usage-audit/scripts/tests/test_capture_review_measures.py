@@ -990,6 +990,26 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual(
             {learning_store.id_for_pr(pr_url(8), secret)}, set(counts))
 
+    def test_should_not_call_the_classifier_for_a_PR_whose_commits_page_cannot_be_read_because_the_PR_gets_no_count_anyway(self):
+        classifier_calls = []
+
+        def spying_classifier(*, pr, pages):
+            classifier_calls.append(pr["url"])
+            return pages
+
+        unreadable_commits_pr = {
+            "url": pr_url(7), "number": 7, "merged_at": None,
+            "min_author_at": None}
+
+        with self.assertRaises(capture.SourceUnreadable):
+            capture.count_pr_escapes(
+                pr=unreadable_commits_pr,
+                fetch_comment_pages=lambda pr: [[]],
+                runs_for_pr=lambda pr: [],
+                classify_comments=spying_classifier)
+
+        self.assertEqual([], classifier_calls)
+
     def test_should_give_each_escape_s_learning_record_the_proof_key_of_its_repo_and_thread_root_comment_id_and_catch_position_1_for_a_thread_root_comment_holding_one_bug(self):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
         changed = self.write_transcript("changed.jsonl")
