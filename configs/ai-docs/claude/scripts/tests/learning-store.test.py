@@ -225,6 +225,12 @@ def test_should_accept_a_pr_s_review_rounds(tmp_path):
     assert captured_counts_of(tmp_path, counts) == [counts]
 
 
+def test_should_accept_a_pr_s_applied_fixes(tmp_path):
+    counts = {"escapes": 0, "applied_fixes": 3}
+
+    assert captured_counts_of(tmp_path, counts) == [counts]
+
+
 def test_should_keep_the_number_of_records_with_no_duplicate_pr_record_when_the_pointers_file_is_deleted_and_capture_runs_again(
     tmp_path,
 ):
