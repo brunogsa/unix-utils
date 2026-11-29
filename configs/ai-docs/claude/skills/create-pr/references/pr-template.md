@@ -16,7 +16,7 @@ words-budget: 2048
 
 Each section below opens with its own line allowance. pr-page-budget.md owns those budgets, the measurement, and the cut order; the numbers here are a recap, not a second source of truth.
 
-Images, diagrams, blank lines, and collapsed content are free - a collapsed `<details>` costs only what its `<summary>` renders as.]
+Each image and each mermaid diagram costs one line; blank lines and collapsed content are free - a collapsed `<details>` costs only what its `<summary>` renders as.]
 
 [Heading levels are part of the contract, not a rendering preference: body sections are `##`, their subsections `###`.
 
