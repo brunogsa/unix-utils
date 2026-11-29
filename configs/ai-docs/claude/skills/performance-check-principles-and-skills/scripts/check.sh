@@ -579,7 +579,7 @@ while IFS= read -r f; do
             # missing key and for a non-whole number alike.
             if [ "$is_subtotal_excluded" -eq 0 ]; then
                 if [ -n "$instr_budget_override" ]; then
-                    declared_budget_total=$((declared_budget_total + instr_budget_override))
+                    declared_budget_total=$((declared_budget_total + 10#$instr_budget_override))
                 else
                     declared_budget_invalid=1
                 fi

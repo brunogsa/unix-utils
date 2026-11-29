@@ -229,6 +229,16 @@ it_should_report_the_declared_budget_total_as_over_when_a_standards_skills_budge
     rm -rf "$d"
 }
 
+it_should_read_a_zero_padded_standards_budget_as_decimal_and_report_the_total_as_over() {
+    echo "it_should_read_a_zero_padded_standards_budget_as_decimal_and_report_the_total_as_over"
+    local d; d=$(new_fixture)
+    write_standards "$d" "foo-standards" "instructions-budget: 120"
+    write_standards "$d" "bar-standards" "instructions-budget: 090"
+    assert_eq "total row" "210 OVER" "$(run_total_row "$d")"
+    assert_eq "exits non-zero" "1" "$(run_check_status "$d")"
+    rm -rf "$d"
+}
+
 it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget() {
     echo "it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget"
     local d; d=$(new_fixture)
@@ -253,6 +263,7 @@ it_should_leave_the_skill_writing_and_agent_writing_standards_out_of_the_declare
 it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201
 it_should_report_the_declared_budget_total_as_over_when_a_standards_skill_declares_no_budget
 it_should_report_the_declared_budget_total_as_over_when_a_standards_skills_budget_is_not_a_whole_number
+it_should_read_a_zero_padded_standards_budget_as_decimal_and_report_the_total_as_over
 it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget
 it_should_list_a_standards_skill_as_over_budget_once_its_count_passes_its_own_declared_budget
 
