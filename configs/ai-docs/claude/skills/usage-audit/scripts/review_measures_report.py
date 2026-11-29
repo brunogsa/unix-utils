@@ -97,8 +97,10 @@ PrRecord = namedtuple(
         "skill_findings",
         "classifier_version",
         "invalid_by_skill",
+        "important_findings",
+        "recommended_findings",
     ],
-    defaults=[None, None, None, None, None, None, None, None, None],
+    defaults=[None] * 11,
 )
 
 SkillRun = namedtuple(
@@ -296,6 +298,17 @@ def _pr_label(record, pointers):
     return record.pr_id
 
 
+def _severity_text(record):
+    """The PR's final Important and Recommended counts, empty
+    for a PR with no review run."""
+    if record.important_findings is None:
+        return ""
+    return ", " + ", ".join(
+        _count_text(label, value) for label, value in (
+            ("important findings", record.important_findings),
+            ("recommended findings", record.recommended_findings)))
+
+
 def _pr_lines(record, caps, pointers):
     pr_label = _pr_label(record, pointers)
     counts = ", ".join(
@@ -305,6 +318,7 @@ def _pr_lines(record, caps, pointers):
     counts += ", " + _count_text(
         "in-session-correction escapes", record.session_escapes
     )
+    counts += _severity_text(record)
     merged_at = record.merged_at or UNAVAILABLE
     lines = [f"PR {pr_label} merged {merged_at}: {counts}"]
     for skill, runs in _runs_by_skill(record.runs).items():
@@ -904,6 +918,8 @@ def _stored_pr_record(pr_id, stored, runs, invalid_by_skill):
         skill_findings=review_verdict_counts.read_skill_findings(stored),
         classifier_version=stored.get("classifier_version"),
         invalid_by_skill=invalid_by_skill,
+        important_findings=stored.get("important_findings"),
+        recommended_findings=stored.get("recommended_findings"),
     )
 
 

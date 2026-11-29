@@ -116,6 +116,25 @@ def finding_counts_by_skill(runs):
     return summed
 
 
+def severity_counts_for_pr(runs):
+    """The counts keys of the PR's final Important and
+    Recommended findings, summed over its review runs. Empty for
+    a PR with no review run, and for one with any run that has
+    no counts (verdict file gone, or saved before severities
+    were counted), so its counts read unavailable, never a
+    partial sum."""
+    review_runs = [run for runs_of_skill in _runs_by_skill(runs).values()
+                   for run in runs_of_skill]
+    counts = [run.finding_counts for run in review_runs]
+    if not counts or any(
+            found is None or "important" not in found for found in counts):
+        return {}
+    return dict(zip(
+        learning_store.SEVERITY_FINDING_KEYS,
+        (sum(found["important"] for found in counts),
+         sum(found["recommended"] for found in counts))))
+
+
 def read_skill_findings(stored):
     """Each skill's counts the stored PR record holds, as
     {skill: {"findings": {raw, confirmed, final} or None,

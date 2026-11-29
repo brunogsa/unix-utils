@@ -43,6 +43,15 @@ def quality_gate_line(stores, root):
     return line
 
 
+def pr_line(stores, root):
+    """The merged-PR line of the report over stores."""
+    inputs = report.read_stores(stores, [root / "skills"])
+    text = report.render_report(
+        inputs.records, inputs.caps, inputs.pointers, gaps=inputs.gaps)
+    [line] = [line for line in text.splitlines() if line.startswith("PR ")]
+    return line
+
+
 class ReportedFindingCountsTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
     def test_should_make_the_run_capture_record_that_run_s_raw_confirmed_and_final_finding_counts_and_the_report_show_them_per_merged_pr_and_review_skill_when_the_capture_reads_a_review_run_s_verdict_file(self):
         self.write_verdict(capture_tests.verdict_text(
@@ -89,6 +98,29 @@ class FinalFindingsPerSeverityTest(capture_tests.VerdictCaptureFixture, unittest
             (2, 3),
             (saved["finding_counts"]["important"],
              saved["finding_counts"]["recommended"]))
+
+
+class SeverityCountsOfPrTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
+    def test_should_show_a_merged_PR_s_final_Important_and_Recommended_counts_in_its_report_line_when_its_review_run_s_verdict_file_is_readable(self):
+        self.write_verdict(capture_tests.verdict_text(
+            ["Important", "Recommended", "Nit", "Recommended"], []))
+
+        self.capture_run(
+            [self.write_review_transcript()],
+            [capture_tests.human_comment(f"{capture_tests.pr_url(7)}#c1")])
+
+        self.assertIn(
+            "important findings 1, recommended findings 2",
+            pr_line(self.stores, self.root))
+
+    def test_should_show_no_Important_or_Recommended_count_never_zero_for_a_merged_PR_with_no_review_run(self):
+        self.capture_run(
+            [], [capture_tests.human_comment(f"{capture_tests.pr_url(7)}#c1")])
+
+        line = pr_line(self.stores, self.root)
+
+        self.assertNotIn("important findings", line)
+        self.assertNotIn("recommended findings", line)
 
 
 class EscapeDropStageTraceTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):

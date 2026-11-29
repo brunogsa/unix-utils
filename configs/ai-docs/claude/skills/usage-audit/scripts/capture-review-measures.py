@@ -365,6 +365,7 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
             pages=pages, runs=runs, merged_at=pr["merged_at"]),
         "review_rounds": review_rounds.count_review_rounds(runs),
         **review_verdict_counts.finding_counts_by_skill(runs),
+        **review_verdict_counts.severity_counts_for_pr(runs),
         **review_verdict_counts.escapes_dropped_by_stage(runs, escapes)}
     if "min_author_at" in pr:
         if pr["min_author_at"] is None:

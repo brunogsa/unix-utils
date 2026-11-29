@@ -74,6 +74,12 @@ def escapes_unavailable_key(skill):
     return per_skill_key("escapes_dropped_unavailable", skill)
 
 
+# A PR's final findings tagged Important and Recommended, summed
+# over its review runs. Left out when the PR has no review run,
+# or when any of its runs has no readable verdict counts, so a
+# count is never a guessed zero or a partial sum.
+SEVERITY_FINDING_KEYS = ("important_findings", "recommended_findings")
+
 INJECTED_DEFECTS_KEY = "injected_defects"
 INJECTED_DEFECTS_UNAVAILABLE_KEY = "injected_defects_unavailable"
 
@@ -84,7 +90,7 @@ CAP_ROW_KEYS = (
 
 COUNT_KEYS = frozenset(
     {"escapes", "style_suggestions", "unreviewed_code_bugs", "no_review_run", "review_rounds", "applied_fixes", "merged_at", "lost", "repo", "min_author_at",
-     "classifier_version", "unclassified", INJECTED_DEFECTS_KEY, INJECTED_DEFECTS_UNAVAILABLE_KEY, *CAP_ROW_KEYS}
+     "classifier_version", "unclassified", INJECTED_DEFECTS_KEY, INJECTED_DEFECTS_UNAVAILABLE_KEY, *CAP_ROW_KEYS, *SEVERITY_FINDING_KEYS}
     | {per_skill_key(measure, skill)
        for measure in FINDING_MEASURES for skill in REVIEW_SKILLS}
     | {key(skill) for key in (findings_unavailable_key, escapes_unavailable_key)
