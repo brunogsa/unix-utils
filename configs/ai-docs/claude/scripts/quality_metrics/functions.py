@@ -5,6 +5,10 @@ syntax it misreads (complexity 5 against a hand count of 8, and
 it misses `function name {}`).
 shellmetrics reads Bash instead, with shfmt supplying the end
 line shellmetrics lacks.
+
+A Bash script's top-level code is measured as one more unit,
+named `<main>`, so a change outside every function is never
+left unmeasured.
 """
 
 import csv
@@ -13,14 +17,15 @@ import json
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_DOWN
 from pathlib import Path
-from typing import Optional
+from typing import FrozenSet, Optional
 
 from quality_metrics.tools import (
+    SHELLMETRICS_CODELESS_ROWS,
     SHELLMETRICS_COMPLEXITY,
     SHELLMETRICS_LLOC,
     SHELLMETRICS_NAME,
-    SHELLMETRICS_PSEUDO_FUNCTIONS,
     SHELLMETRICS_START,
+    SHELLMETRICS_TOP_LEVEL,
     ToolError,
     run_tool,
     shellmetrics_rows,
@@ -73,6 +78,21 @@ class FunctionMeasure:
     parameters: Optional[int]
     cognitive_complexity: Optional[int] = None
 
+    # The lines a unit owns when they are not one run from start
+    # to end: a Bash script's top-level statements sit between
+    # its functions.
+    lines: Optional[FrozenSet[int]] = None
+
+    def owns(self, line):
+        if self.lines is None:
+            return self.start <= line <= self.end
+        return line in self.lines
+
+    def is_touched_by(self, target):
+        if self.lines is None:
+            return target.touches(self.start, self.end)
+        return any(target.touches(line, line) for line in self.lines)
+
 
 class FunctionToolError(ToolError):
     """A global function tool is missing, crashed or timed out
@@ -112,10 +132,7 @@ def touched_functions(target):
     functions = measure_functions(
         target.path, target.language, target.tool_policy, target.nesting_reader
     )
-    return [
-        function for function in functions
-        if target.touches(function.start, function.end)
-    ]
+    return [function for function in functions if function.is_touched_by(target)]
 
 
 def measure(target, metrics):
@@ -245,12 +262,18 @@ def _nloc_with_nested(row, rows):
 
 
 def _measure_bash_functions(path, policy):
-    end_lines = _bash_function_end_lines(path, policy)
+    tree = json.loads(run_function_tool(
+        policy, ["shfmt", "--to-json", "-ln=bash"], Path(path).read_text()
+    ))
+    end_lines = _bash_function_end_lines(tree)
     functions = []
     rows = shellmetrics_rows(path, run=lambda command: run_function_tool(policy, command))
     for row in rows:
         name, start = row[SHELLMETRICS_NAME], int(row[SHELLMETRICS_START])
-        if name in SHELLMETRICS_PSEUDO_FUNCTIONS:
+        if name in SHELLMETRICS_CODELESS_ROWS:
+            continue
+        if name == SHELLMETRICS_TOP_LEVEL:
+            functions += _bash_top_level_measures(row, tree, end_lines)
             continue
         if (name, start) not in end_lines:
             raise ToolError(f"shfmt found no function {name} at line {start} of {path}")
@@ -267,7 +290,40 @@ def _measure_bash_functions(path, policy):
     return functions
 
 
-def _bash_function_end_lines(path, policy):
+def _bash_top_level_measures(row, tree, end_lines):
+    """The script's top-level code as one unit, or none when
+    every statement is a function definition.
+
+    shellmetrics gives the top level no line, so the unit owns
+    the lines of shfmt's top-level statements, less any function
+    body among them.
+    """
+    function_lines = {
+        line
+        for (_, start), end in end_lines.items()
+        for line in range(start, end + 1)
+    }
+    statement_lines = {
+        line
+        for statement in tree.get("Stmts", [])
+        for line in range(statement["Pos"]["Line"], statement["End"]["Line"] + 1)
+    }
+    lines = frozenset(statement_lines - function_lines)
+    if not lines:
+        return []
+    return [FunctionMeasure(
+        name=SHELLMETRICS_TOP_LEVEL,
+        start=min(lines),
+        end=max(lines),
+        nloc=int(row[SHELLMETRICS_LLOC]),
+        complexity=int(row[SHELLMETRICS_COMPLEXITY]),
+        nesting=None,
+        parameters=None,
+        lines=lines,
+    )]
+
+
+def _bash_function_end_lines(tree):
     """Map (name, start line) of each Bash function to its end
     line.
 
@@ -275,9 +331,6 @@ def _bash_function_end_lines(path, policy):
     supplies it: a parser knows where a function ends when a
     heredoc or a quoted brace holds a `}`.
     """
-    tree = json.loads(run_function_tool(
-        policy, ["shfmt", "--to-json", "-ln=bash"], Path(path).read_text()
-    ))
     return {
         (node["Name"]["Value"], node["Pos"]["Line"]): node["End"]["Line"]
         for node in _function_declarations(tree)

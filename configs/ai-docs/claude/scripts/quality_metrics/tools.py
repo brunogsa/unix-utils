@@ -7,11 +7,13 @@ import os
 import signal
 import subprocess
 
-# Columns of `shellmetrics --csv`; its pseudo-rows are not
-# functions.
+# Columns of `shellmetrics --csv`. Its `<main>` row measures the
+# script's top-level code, while `<begin>` and `<end>` carry no
+# code.
 SHELLMETRICS_NAME, SHELLMETRICS_START = 1, 2
 SHELLMETRICS_LLOC, SHELLMETRICS_COMPLEXITY = 3, 4
-SHELLMETRICS_PSEUDO_FUNCTIONS = ("<begin>", "<main>", "<end>")
+SHELLMETRICS_TOP_LEVEL = "<main>"
+SHELLMETRICS_CODELESS_ROWS = ("<begin>", "<end>")
 
 
 class ToolError(RuntimeError):

@@ -77,10 +77,7 @@ def crap_record(target, function, score, uncovered_lines=None):
 
 
 def _own_hits(function, line_hits):
-    return {
-        line: hits for line, hits in line_hits.items()
-        if function.start <= line <= function.end
-    }
+    return {line: hits for line, hits in line_hits.items() if function.owns(line)}
 
 
 def function_coverage(function, line_hits):

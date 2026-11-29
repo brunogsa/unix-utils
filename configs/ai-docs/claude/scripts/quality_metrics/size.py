@@ -19,7 +19,7 @@ from quality_metrics.functions import (
     touched_functions,
 )
 from quality_metrics.repo_paths import repo_relative
-from quality_metrics.tools import ToolError, bash_file_lloc
+from quality_metrics.tools import SHELLMETRICS_TOP_LEVEL, ToolError, bash_file_lloc
 
 FUNCTION_LINES_LIMIT = 64
 FILE_LINES_LIMIT = 512
@@ -83,7 +83,13 @@ def function_lines_limit_for(target):
 
 def _function_length_measurements(target):
     limit = function_lines_limit_for(target)
-    functions = touched_functions(target)
+
+    # A Bash script's top-level code is no function, so the file
+    # length limit alone bounds it.
+    functions = [
+        function for function in touched_functions(target)
+        if function.name != SHELLMETRICS_TOP_LEVEL
+    ]
     if _is_test_target(target):
         describe_lines = describe_callback_start_lines(target.path.read_text())
         functions = [
