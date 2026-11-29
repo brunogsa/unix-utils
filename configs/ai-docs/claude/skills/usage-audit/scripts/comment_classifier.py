@@ -26,10 +26,14 @@ from review_session_catches import JUDGED_FIELDS
 CLASSIFIER_VERSION = 1
 TIMEOUT_SECONDS = 300
 
-# The reply is read as text, so the call needs no tools. Only
-# the user's own settings load, so a project .claude/ in the
-# scratch folder never contributes hooks.
-CALL_ARGS = ("--tools", "", "--setting-sources", "user")
+# The reply is read as text, so the call needs no tools, MCP
+# ones included: --strict-mcp-config with no --mcp-config
+# loads no MCP server.
+#
+# Only the user's own settings load, so a project .claude/ in
+# the scratch folder never contributes hooks.
+CALL_ARGS = ("--tools", "", "--strict-mcp-config",
+             "--setting-sources", "user")
 
 # One fixed folder outside the repo, so the call's own
 # transcripts can be told apart from real work. It sits under

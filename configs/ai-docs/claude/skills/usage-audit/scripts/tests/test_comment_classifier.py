@@ -121,7 +121,8 @@ class TestFillJudgedFields(ClassifierCase):
             {key: kwargs[key] for key in
              ("model", "timeout", "extra_args", "cwd")},
             {"model": None, "timeout": 300,
-             "extra_args": ("--tools", "", "--setting-sources", "user"),
+             "extra_args": ("--tools", "", "--strict-mcp-config",
+                            "--setting-sources", "user"),
              "cwd": str(self.scratch)})
         self.assertTrue(self.scratch.is_dir())
 
