@@ -877,10 +877,11 @@ class TestRelativeScriptAfterOneLiteralCd:
     def test_should_name_the_openai_trailer_in_the_deny_message_of_a_codex_session(self, tmp_path):
         command = "cd /Users/brunoagostini/unix-utils && true; ./run-tests.py x.py; rc=$?; exit $rc"
 
-        reason = possible_commit_reason(
-            tmp_path, command, cwd="/Users/brunoagostini/unix-utils", turn_id="turn-7"
-        )
+        records = [codex_session_meta_record(), *codex_checklist_patch_records()]
 
+        reason = check_codex_commit(tmp_path, records, command=command, cwd="/Users/brunoagostini/unix-utils")
+
+        assert reason is not None and str(EVIDENCE) in reason
         assert "Co-Authored-By: <model name> <noreply@openai.com> as the last -m" in reason
         assert "Co-Authored-By: Claude" not in reason
 
@@ -2980,3 +2981,158 @@ class TestReadOnlyCallsBeforeGreen:
     )
     def test_should_still_deny_a_prefix_assignment_that_can_reach_a_program(self, tmp_path, command):
         possible_commit_reason(tmp_path, command, cwd=str(release_script_dir(tmp_path)))
+
+
+# A Codex subagent's own rollout is the file its PreToolUse
+# payload names as transcript_path.
+#
+# Codex records each shell call as a custom_tool_call named
+# exec, whose input is the JavaScript the model wrote, and its
+# output as the exec JSON chunk, as codex-cli 0.172.0 shows.
+CODEX_THREAD_ID = "01a21823-3890-7671-8d28-0a894db6bab6"
+CODEX_TURN_ID = "01a21823-3906-77c2-af99-09c04fcac91e"
+CODEX_SCRIPT_PREAMBLE = "Script completed\nWall time 0.4 seconds\nOutput:\n"
+
+
+def codex_record(record_type, record_payload):
+    return {"timestamp": RUN_START.isoformat().replace("+00:00", "Z"), "type": record_type, "payload": record_payload}
+
+
+def codex_session_meta_record():
+    spawn = {"parent_thread_id": "01a21823-0491-7022-8dce-8fe7abbfc159", "depth": 1, "agent_role": "tdd-coder"}
+    return codex_record("session_meta", {"id": CODEX_THREAD_ID, "source": {"subagent": {"thread_spawn": spawn}}})
+
+
+def codex_exec_records(call_id, script, chunk_output):
+    """The exec call running `script`, and its output record
+    carrying chunk_output as the shell's printed text."""
+    chunk = {"chunk_id": "a7e0d6", "wall_time_seconds": 0.31, "exit_code": 0, "original_token_count": 40}
+    texts = [CODEX_SCRIPT_PREAMBLE, json.dumps({**chunk, "output": chunk_output})]
+    return [
+        codex_record("response_item", {"type": "custom_tool_call", "call_id": call_id, "name": "exec", "input": script}),
+        codex_record(
+            "response_item",
+            {
+                "type": "custom_tool_call_output",
+                "call_id": call_id,
+                "output": [{"type": "input_text", "text": text} for text in texts],
+            },
+        ),
+    ]
+
+
+def codex_shell_script(command):
+    return f"text(await tools.exec_command({{cmd:{json.dumps(command)}}}));\n"
+
+
+def codex_checklist_patch_records():
+    patch = f"*** Begin Patch\n*** Add File: {CHECKLIST}\n+- [ ] Unit 1\n*** End Patch"
+    return codex_exec_records("call_checklist", f"text(await tools.apply_patch({json.dumps(patch)}))\n", "Success.")
+
+
+def codex_capture_script(kind):
+    return codex_shell_script(f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind {kind} -- 'true'")
+
+
+def check_codex_commit(tmp_path, records, command=COMMIT, **payload_fields):
+    """The deny reason for a Codex tdd-coder `command` whose
+    own rollout holds `records`."""
+    rollout = tmp_path / f"rollout-2026-11-29T10-00-00-{CODEX_THREAD_ID}.jsonl"
+    rollout.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+    fields = {"cwd": str(tmp_path), "agent_id": CODEX_THREAD_ID, "turn_id": CODEX_TURN_ID, **payload_fields}
+    return deny_reason(run_hook(json.dumps(payload(command, rollout, **fields))))
+
+
+def codex_stamp_output(entry):
+    return f"{entry}{get_stamp_line(entry)}\n"
+
+
+def codex_lone_capture_records(kind, entry, call_id=None):
+    return codex_exec_records(call_id or f"call_{kind}", codex_capture_script(kind), codex_stamp_output(entry))
+
+
+class TestCodexRollout:
+    def test_should_let_a_codex_commit_through_on_stamps_its_lone_capture_calls_printed(self, tmp_path, monkeypatch):
+        home_capture_install(tmp_path, monkeypatch)
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        records = [
+            codex_session_meta_record(),
+            *codex_checklist_patch_records(),
+            *codex_lone_capture_records("RED", RED_ENTRY),
+            *codex_lone_capture_records("GREEN", GREEN_ENTRY),
+        ]
+
+        assert check_codex_commit(tmp_path, records) is None
+
+    @pytest.mark.parametrize(
+        "green_records",
+        [
+            lambda: codex_exec_records("call_GREEN", f"text({json.dumps(codex_stamp_output(GREEN_ENTRY))})\n", ""),
+            lambda: codex_exec_records(
+                "call_GREEN",
+                "text(await Promise.allSettled([tools.exec_command({cmd:\"echo done\"}),"
+                + codex_capture_script("GREEN").removeprefix("text(await ").removesuffix(");\n")
+                + "]))\n",
+                codex_stamp_output(GREEN_ENTRY),
+            ),
+            lambda: codex_exec_records(
+                "call_GREEN", codex_capture_script("GREEN"), codex_stamp_output(GREEN_ENTRY) + "done\n"
+            ),
+            lambda: codex_exec_records(
+                "call_GREEN",
+                codex_shell_script(f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind GREEN -- 'true' && echo done"),
+                codex_stamp_output(GREEN_ENTRY),
+            ),
+        ],
+        ids=[
+            "stamp-returned-by-model-written-code-with-no-shell-call",
+            "capture-call-sharing-its-exec-with-another-command",
+            "stamp-line-followed-by-more-output",
+            "capture-call-chained-to-another-command",
+        ],
+    )
+    def test_should_deny_a_codex_commit_whose_green_stamp_no_lone_capture_call_printed_last(
+        self, tmp_path, monkeypatch, green_records
+    ):
+        home_capture_install(tmp_path, monkeypatch)
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        records = [
+            codex_session_meta_record(),
+            *codex_checklist_patch_records(),
+            *codex_lone_capture_records("RED", RED_ENTRY),
+            *green_records(),
+        ]
+
+        reason = check_codex_commit(tmp_path, records)
+
+        assert reason is not None and "GREEN entry" in reason and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_a_codex_commit_once_the_capture_script_differs_from_its_committed_bytes(
+        self, tmp_path, monkeypatch
+    ):
+        script, _ = home_capture_install(tmp_path, monkeypatch)
+        script.write_text(script.read_text(encoding="utf-8") + "# edited after its commit\n", encoding="utf-8")
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        records = [
+            codex_session_meta_record(),
+            *codex_checklist_patch_records(),
+            *codex_lone_capture_records("RED", RED_ENTRY),
+            *codex_lone_capture_records("GREEN", GREEN_ENTRY),
+        ]
+
+        reason = check_codex_commit(tmp_path, records)
+
+        assert reason is not None and "matches no evidence-stamp line" in reason
+
+
+class TestCodexCallerOtherThanTddCoder:
+    # Codex runs this gate on every shell call, since it has
+    # no per-agent hooks, so every other caller must pass.
+
+    def test_should_let_a_commit_by_another_codex_subagent_through_with_no_evidence(self, tmp_path):
+        assert check_codex_commit(tmp_path, [codex_session_meta_record()], agent_type="direct-coder") is None
+
+    def test_should_let_a_commit_by_the_codex_main_session_through_with_no_evidence(self, tmp_path):
+        records = [codex_session_meta_record()]
+
+        assert check_codex_commit(tmp_path, records, agent_type=OMITTED, agent_id=OMITTED) is None

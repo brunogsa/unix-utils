@@ -6,6 +6,7 @@ differs per tool reads call.vendor or vendor_of().
 """
 
 import json
+import re
 import sys
 from dataclasses import dataclass
 from typing import NoReturn
@@ -182,6 +183,80 @@ def _as_claude_call(section, path):
             "new_string": "\n".join(section["new"]),
         },
     )
+
+
+# A Codex rollout records each shell or patch call as a
+# custom_tool_call named exec, whose input is JavaScript the
+# model wrote, so only one exact call shape may count.
+#
+# Any other script, such as text("<stamp>") or a
+# Promise.allSettled of two calls, is no tool call here.
+EXEC_TOOL = "exec"
+JSON_STRING = r'("(?:[^"\\\n]|\\.)*")'
+CODEX_SHELL_CALL = re.compile(
+    r"text\(await tools\.exec_command\(\{cmd:" + JSON_STRING + r"(?:,\s*yield_time_ms:\d+)?\}\)\);?\s*"
+)
+CODEX_PATCH_CALL = re.compile(r"text\(await tools\.apply_patch\(" + JSON_STRING + r"\)\);?\s*")
+
+
+def codex_records_as_claude(records):
+    """Turn Codex rollout records into Claude Code transcript
+    records, so one transcript reader serves both tools.
+
+    Each record keeps its timestamp, and only exact exec shell
+    and patch calls, with their outputs, carry content.
+    """
+    return [_codex_record_as_claude(record) for record in records if isinstance(record, dict)]
+
+
+def _codex_record_as_claude(record):
+    item = record.get("payload")
+    stamped = {"timestamp": record.get("timestamp")}
+    is_exec_item = isinstance(item, dict) and record.get("type") == "response_item"
+    if not is_exec_item:
+        return stamped
+    if item.get("type") == "custom_tool_call" and item.get("name") == EXEC_TOOL:
+        blocks = _codex_exec_blocks(item.get("call_id"), item.get("input"))
+        return {**stamped, "type": "assistant", "message": {"content": blocks}}
+    if item.get("type") == "custom_tool_call_output":
+        result = {"type": "tool_result", "tool_use_id": item.get("call_id"), "content": _codex_exec_output(item)}
+        return {**stamped, "type": "user", "message": {"content": [result]}}
+    return stamped
+
+
+def _codex_exec_blocks(call_id, script):
+    if not isinstance(script, str):
+        return []
+    shell_call = CODEX_SHELL_CALL.fullmatch(script)
+    patch_call = CODEX_PATCH_CALL.fullmatch(script)
+    try:
+        if shell_call:
+            command = json.loads(shell_call.group(1))
+            return [{"type": "tool_use", "id": call_id, "name": "Bash", "input": {"command": command}}]
+        if patch_call:
+            calls = parse_apply_patch(json.loads(patch_call.group(1)))
+            return [{"type": "tool_use", "id": call_id, "name": name, "input": args} for name, args in calls]
+    except (json.JSONDecodeError, UnknownPatchMarker):
+        return []
+    return []
+
+
+def _codex_exec_output(item):
+    """The shell's printed text, from the exec JSON chunk that
+    follows the "Script completed" preamble."""
+    texts = [part.get("text") for part in item.get("output") or [] if isinstance(part, dict)]
+    chunks = [_json_object_or_none(text) for text in texts if isinstance(text, str)]
+    outputs = [chunk.get("output") for chunk in chunks if chunk is not None]
+    printed = [output for output in outputs if isinstance(output, str)]
+    return printed[-1] if printed else ""
+
+
+def _json_object_or_none(text):
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    return value if isinstance(value, dict) else None
 
 
 def read_hook_call(stdin):

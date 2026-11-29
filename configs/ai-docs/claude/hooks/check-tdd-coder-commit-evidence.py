@@ -2028,9 +2028,21 @@ def get_commit_problem(payload: dict, command: str) -> str | None:
     return "; ".join([*notes, problem])
 
 
-def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
-    transcript_path = get_agent_transcript_path(payload)
+def get_run_records(payload: dict) -> list[dict]:
+    # Codex names the subagent's own rollout as transcript_path,
+    # per codex-rs/core/src/hook_runtime.rs.
+    is_codex = vendor_adapter.vendor_of(payload) == vendor_adapter.VENDOR_CODEX
+    named_path = payload.get("transcript_path")
+    if is_codex:
+        transcript_path = Path(named_path) if isinstance(named_path, str) and named_path else None
+    else:
+        transcript_path = get_agent_transcript_path(payload)
     records = report_files.read_transcript_records(str(transcript_path)) if transcript_path is not None else []
+    return vendor_adapter.codex_records_as_claude(records) if is_codex else records
+
+
+def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
+    records = get_run_records(payload)
     labels = get_written_labels(records)
     label_problem = get_label_problem(labels)
     if label_problem is not None:
