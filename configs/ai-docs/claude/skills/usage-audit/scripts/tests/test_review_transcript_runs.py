@@ -53,6 +53,9 @@ class ReviewTranscriptRunsTest(unittest.TestCase):
             linked_url(review_transcript_runs.QUALITY_GATE_SKILL),
             pr_opened_after_the_run_ended()["url"])
 
+    def test_should_leave_an_auto_review_run_unlinked_when_it_ended_before_its_PR_opened(self):
+        self.assertIsNone(linked_url("auto-review"))
+
 
 if __name__ == "__main__":
     unittest.main()
