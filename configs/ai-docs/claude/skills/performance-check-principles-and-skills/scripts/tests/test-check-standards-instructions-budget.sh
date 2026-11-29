@@ -142,9 +142,54 @@ EOF
     rm -rf "$d"
 }
 
+# Run check.sh on the fixture and echo the over-budget
+# listing's bullet lines.
+run_over_budget_list() {
+    local dir=$1
+    HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null | awk '
+        /^## Skills over their `instructions-budget`/ { in_section = 1; next }
+        /^## / { in_section = 0 }
+        in_section && /^- / { print }
+    '
+}
+
+# Write a standards skill declaring the given budget line
+# (empty string = no line) with one [Instruction].
+write_standards() {
+    local dir=$1 name=$2 budget_line=$3
+    {
+        echo "---"
+        echo "name: $name"
+        echo 'description: "Demo standards skill."'
+        [ -n "$budget_line" ] && echo "$budget_line"
+        echo "---"
+        echo
+        echo "- [Instruction] Never bundle unrelated changes into one commit."
+        echo "  - [Why] A mixed commit cannot be reverted without losing the unrelated half."
+    } | write_skill "$dir" "$name"
+}
+
+it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget() {
+    echo "it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget"
+    local d; d=$(new_fixture)
+    write_standards "$d" "foo-standards" "instructions-budget: 1"
+    assert_eq "no listing" "" "$(run_over_budget_list "$d")"
+    rm -rf "$d"
+}
+
+it_should_list_a_standards_skill_as_over_budget_once_its_count_passes_its_own_declared_budget() {
+    echo "it_should_list_a_standards_skill_as_over_budget_once_its_count_passes_its_own_declared_budget"
+    local d; d=$(new_fixture)
+    write_standards "$d" "foo-standards" "instructions-budget: 0"
+    assert_eq "lists the skill" "- foo-standards: 1 [Instruction] (>0 budget)" "$(run_over_budget_list "$d")"
+    rm -rf "$d"
+}
+
 it_should_flag_a_standards_skill_that_declares_no_instructions_budget
 it_should_stay_silent_when_a_standards_skill_declares_its_instructions_budget
 it_should_ignore_an_ordinary_skill_that_declares_no_instructions_budget
+it_should_keep_a_standards_skill_off_the_over_budget_list_while_its_count_sits_at_its_own_declared_budget
+it_should_list_a_standards_skill_as_over_budget_once_its_count_passes_its_own_declared_budget
 
 echo
 echo "$passed passed, $failed failed"
