@@ -185,6 +185,15 @@ it_should_leave_the_skill_writing_and_agent_writing_standards_out_of_the_declare
     rm -rf "$d"
 }
 
+it_should_keep_the_declared_budget_total_ok_when_a_subtotal_excluded_standards_skill_declares_no_budget() {
+    echo "it_should_keep_the_declared_budget_total_ok_when_a_subtotal_excluded_standards_skill_declares_no_budget"
+    local d; d=$(new_fixture)
+    write_standards "$d" "foo-standards" "instructions-budget: 200"
+    write_standards "$d" "skill-standards" ""
+    assert_eq "total row" "200 OK" "$(run_total_row "$d")"
+    rm -rf "$d"
+}
+
 it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201() {
     echo "it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201"
     local d; d=$(new_fixture)
@@ -244,6 +253,7 @@ it_should_stay_silent_when_a_standards_skill_declares_its_instructions_budget
 it_should_ignore_an_ordinary_skill_that_declares_no_instructions_budget
 it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_200
 it_should_leave_the_skill_writing_and_agent_writing_standards_out_of_the_declared_budget_total
+it_should_keep_the_declared_budget_total_ok_when_a_subtotal_excluded_standards_skill_declares_no_budget
 it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201
 it_should_report_the_declared_budget_total_as_over_when_a_standards_skill_declares_no_budget
 it_should_report_the_declared_budget_total_as_over_when_a_standards_skills_budget_is_not_a_whole_number
