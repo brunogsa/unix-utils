@@ -135,7 +135,8 @@ CAPTURE_GUIDANCE = (
     "redirected after it, and leave the entry it appends unedited"
 )
 SHELL_OPERATOR = re.compile(r"^[();<>|&]+$")
-OTHER_CODE_MARKERS = ("\n", "`", "$(", "<(", ">(")
+PLAIN_WORD = r"(?:[A-Za-z0-9_./=:,@%+~-]|'[^'\n]*')+"
+PLAIN_CAPTURE_CALL = re.compile(rf"(?:cd +{PLAIN_WORD} +&& +)?{PLAIN_WORD}(?: +{PLAIN_WORD})*")
 STAMP_LINE = re.compile(r"^evidence-stamp: (NEVER-RED|RED|GREEN) ([0-9a-f]{64})$")
 
 EVIDENCE_PATH = "/tmp/tdd-coder_evidences_{label}.txt"
@@ -1675,11 +1676,10 @@ def get_evidence_problem(evidence_path: Path, command: str, cwd: str | None) -> 
 
 
 def can_run_other_code(command: str) -> bool:
-    # A substitution can print a stamp line of its own and a
-    # newline starts another command. Quoting is not tracked,
-    # since a quote inside another quote or after a backslash
-    # would fool any short tracker.
-    return any(marker in command for marker in OTHER_CODE_MARKERS)
+    # Only plain words and single-quoted strings are read, since
+    # bash expands $'', ${}, escapes and the like in ways shlex
+    # does not, and any of them could print a stamp line.
+    return PLAIN_CAPTURE_CALL.fullmatch(command.strip()) is None
 
 
 def get_capture_words(command: str) -> list[str] | None:

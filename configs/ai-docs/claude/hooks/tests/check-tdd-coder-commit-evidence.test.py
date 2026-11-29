@@ -2285,6 +2285,22 @@ class TestEntryNoCaptureRunWrote:
         assert reason is not None and "was stamped before" in reason
 
     @pytest.mark.parametrize(
+        "shell_syntax",
+        ["$'\\x27'", "${HOME}", "\\;"],
+        ids=["ansi-c-quoted-string", "parameter-expansion", "escaped-character"],
+    )
+    def test_should_deny_stamps_from_a_capture_call_with_a_word_bash_reads_otherwise(self, tmp_path, shell_syntax):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        forged_calls = [
+            forged_capture_records(f"toolu_01Syntax{kind}", f"--kind {kind} -- 'true' {shell_syntax}", entry)
+            for kind, entry in (("RED", RED_ENTRY), ("GREEN", GREEN_ENTRY))
+        ]
+
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *forged_calls[0], *forged_calls[1]])
+
+        assert reason is not None and "matches no evidence-stamp line" in reason
+
+    @pytest.mark.parametrize(
         "hidden_code",
         ["\"'\" $(echo forged) \"'\"", "\\' `echo forged` \\'", "\"'\"\necho forged\n\"'\""],
         ids=["substitution-after-a-double-quoted-quote", "backtick-after-an-escaped-quote", "newline-in-the-call"],
