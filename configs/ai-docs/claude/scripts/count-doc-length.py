@@ -197,14 +197,13 @@ def item_words(walker, item, number):
     1-based doc line `number`."""
     if isinstance(item, str):
         lines = walker.shown_lines(item, number)
-    elif walker.depth == 0:
+    elif walker.depth == 0 or walker.is_open_block:
         return fence_words(item)
     else:
-        lines = [
-            shown
-            for offset, line in enumerate(fence_content(item), start=1)
-            for shown in walker.shown_lines(line, number + offset)
-        ]
+        # A collapsed block hides its fence, and GitHub never
+        # reads fence text as markup, so the walker skips it.
+        walker.hidden.extend(fence_content(item))
+        return []
     return [line_words(line) for line in lines if line.strip()]
 
 

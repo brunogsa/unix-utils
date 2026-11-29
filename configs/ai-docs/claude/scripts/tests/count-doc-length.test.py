@@ -67,6 +67,46 @@ def test_should_not_count_the_fence_delimiter_lines_of_a_fence_inside_an_opened_
     assert _stat(result, "lines") == "2"
 
 
+def test_should_count_a_diagram_inside_an_opened_details_block_as_one_diagram_line(tmp_path):
+    # 1 summary word, then the diagram: 3 label words plus
+    # round(3 * 238 / 60) = 15.
+    body = (
+        "<details open>\n"
+        "<summary>Flow</summary>\n\n"
+        "```mermaid\n"
+        "flowchart TD\n"
+        "A[Start here] --> B[End]\n"
+        "```\n"
+        "</details>"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "16"
+    assert _stat(result, "lines") == "2"
+
+
+def test_should_keep_a_block_collapsed_when_its_fenced_sample_quotes_a_closing_details_tag(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "<details>\n"
+        "<summary>Quoted tag</summary>\n\n"
+        "```\n"
+        "</details>\n"
+        "leaked words in the sample\n"
+        "```\n"
+        "Hidden line after the sample.\n"
+        "</details>"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "7"
+    assert _stat(result, "lines") == "2"
+
+
 def test_should_count_a_collapsed_block_as_the_words_of_its_summary_only(tmp_path):
     body = (
         "Intro paragraph of five words.\n\n"
