@@ -282,3 +282,17 @@ def test_should_keep_the_learning_and_fail_completeness_naming_the_cause_when_gi
     assert result["complete"] is False
     assert FEATURE_BRANCH in result["failure"]
     assert cause in result["failure"]
+
+
+def test_should_keep_the_learnings_of_a_still_open_pr_pending_and_stay_complete(
+        tmp_path):
+    append_pending(tmp_path, 1, NOW - timedelta(days=2))
+
+    result = settle(tmp_path, FakeGitHub({ORDERS_PR_PATH: (200, {
+        "state": "open", "merged_at": None})}))
+
+    assert len(result["still_pending"]) == 1
+    assert result["landed"] == []
+    assert result["queued_again"] == []
+    assert result["complete"] is True
+
