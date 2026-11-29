@@ -12,6 +12,8 @@ Usage:
 """
 
 import json
+import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -25,6 +27,7 @@ sys.path.insert(0, str(SCRIPTS))
 comment_classifier = __import__("comment_classifier")
 review_session_catches = __import__("review_session_catches")
 
+DEFAULT_SCRATCH_FOLDER = comment_classifier.SCRATCH_FOLDER
 PR = {"url": "https://github.com/acme/shop/pull/412", "number": 412}
 JUDGED = review_session_catches.JUDGED_FIELDS
 
@@ -117,7 +120,8 @@ class TestFillJudgedFields(ClassifierCase):
         self.assertEqual(
             {key: kwargs[key] for key in
              ("model", "timeout", "extra_args", "cwd")},
-            {"model": None, "timeout": 300, "extra_args": ("--tools", ""),
+            {"model": None, "timeout": 300,
+             "extra_args": ("--tools", "", "--setting-sources", "user"),
              "cwd": str(self.scratch)})
         self.assertTrue(self.scratch.is_dir())
 
@@ -179,6 +183,68 @@ class TestUnclassifiedPr(ClassifierCase):
             [[comment(901, "This drops the retry.")]], "Sorry, I cannot do that.")
 
         self.assertIsNone(result)
+
+
+class TestPrivateScratchFolder(ClassifierCase):
+    PAGES = [[comment(901, "This drops the retry.")]]
+    REPLY = json.dumps({"comments": []})
+
+    def test_should_keep_the_scratch_folder_under_the_users_own_cache_folder(self):
+        self.assertEqual(
+            DEFAULT_SCRATCH_FOLDER,
+            Path.home() / ".cache" / "usage-audit" / "comment-classifier")
+
+    def test_should_create_the_scratch_folder_readable_only_by_its_owner(self):
+        self.classify_with_reply(self.PAGES, self.REPLY)
+
+        self.assertEqual(stat.S_IMODE(self.scratch.stat().st_mode), 0o700)
+
+    def test_should_leave_the_pr_unclassified_without_a_call_when_the_scratch_folder_is_group_writable(self):
+        self.scratch.mkdir(mode=0o700)
+        os.chmod(self.scratch, 0o770)
+
+        result = self.classify_with_reply(self.PAGES, self.REPLY)
+
+        self.assertIsNone(result)
+        self.call.assert_not_called()
+
+    def test_should_leave_the_pr_unclassified_without_a_call_when_the_scratch_folder_is_world_writable(self):
+        self.scratch.mkdir(mode=0o700)
+        os.chmod(self.scratch, 0o707)
+
+        result = self.classify_with_reply(self.PAGES, self.REPLY)
+
+        self.assertIsNone(result)
+        self.call.assert_not_called()
+
+    def test_should_leave_the_pr_unclassified_without_a_call_when_the_scratch_folder_is_a_symlink(self):
+        planted = self.scratch.parent / "planted-by-someone-else"
+        planted.mkdir(mode=0o700)
+        os.symlink(planted, self.scratch)
+
+        result = self.classify_with_reply(self.PAGES, self.REPLY)
+
+        self.assertIsNone(result)
+        self.call.assert_not_called()
+
+    def test_should_leave_the_pr_unclassified_without_a_call_when_another_user_owns_the_scratch_folder(self):
+        self.scratch.mkdir(mode=0o700)
+        other_uid = self.scratch.stat().st_uid + 1
+
+        with mock.patch.object(
+                comment_classifier.os, "getuid", return_value=other_uid):
+            result = self.classify_with_reply(self.PAGES, self.REPLY)
+
+        self.assertIsNone(result)
+        self.call.assert_not_called()
+
+    def test_should_keep_using_a_private_scratch_folder_left_by_an_earlier_call(self):
+        self.scratch.mkdir(mode=0o700)
+
+        result = self.classify_with_reply(self.PAGES, self.REPLY)
+
+        self.assertEqual(result, [[comment(901, "This drops the retry.")]])
+        self.call.assert_called_once()
 
 
 if __name__ == "__main__":
