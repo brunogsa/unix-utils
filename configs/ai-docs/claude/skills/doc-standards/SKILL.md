@@ -2,7 +2,7 @@
 name: doc-standards
 description: "USE PROACTIVELY before you write, edit, or review any doc or comment - especially authoring a standalone .md: design docs, ADRs, RFCs, READMEs, CLAUDE.md/SKILL.md, code comments/JSDoc/docstrings. Not for pure reading."
 user-invocable: false
-instructions-budget: 30
+instructions-budget: 28
 ---
 
 # Doc Standards
@@ -13,22 +13,34 @@ Principles and paired examples for any documentation work; not every principle n
 
 ### WHY at most - never history, never mechanics
 
-- [Instruction] Default to no comment - prefer tests and logs, and add a comment only when the WHY is genuinely non-obvious to names, types, and error/log messages.
-  - [Why] A comment isn't bound to the code, so it drifts and misleads - tests and logs stay bound to behavior instead.
+- [Instruction] **CRITICAL: Write or keep a comment in a file this session edits only when it is one of the eight keep-list kinds** - every other comment is deleted.
+  - [Why] A comment isn't bound to the code, so it drifts and misleads, and agents copy a workaround's justification into new code.
+  - [Example] (i) a legal or license header.
+  - [Example] (ii) non-obvious behavior forced by a dependency, platform, vendor or protocol we cannot reshape.
+  - [Example] (iii) a lint suppression whose rule is style-only.
+  - [Example] (iv) a doc comment defining an interface contract: a public API's, or a script's or hook's usage header.
+  - [Example] (v) a link (issue, RFC, design doc, `path:line`) to where a constraint the code cannot express is explained.
+  - [Example] (vi) a stakeholder business rule no name, type or test can express, with its ticket link.
+  - [Example] (vii) a directive a tool reads: shebang, build tag, encoding, type-checker or coverage pragma, bundler magic comment.
+  - [Example] (viii) address-ai-comments' `INVALID (<why>)` line above an `AI!` marker it rejected.
 
-- [Instruction] When a comment is wrong or stale, re-run the default-to-no-comment test on it and delete it if it fails - reword only a comment that still earns its place.
+- [Instruction] When a comment is wrong or stale, re-run the keep-list test on it and delete it if it fails - reword only a comment that still earns its place.
   - [Why] A reworded comment drifts again, while a deleted one that restated the code never drifts.
-  - [Example] Bad: a fix rewording `// query is LIMIT 1` to `LIMIT 2`. Good: ask whether the query and fixture already say it, then propose deleting it.
 
-- [Instruction] **CRITICAL: When you must comment, the maximum scope is why this code exists in this shape** - never restate what the code shows (rename/restructure instead) or explain how it works.
-  - [Why] Only the reason code exists like this survives commits, refactors, and restating - history and mechanics don't.
+- [Instruction] Fix a surprise in our own code with a rename, extract, type or restructure, never with a comment.
+  - [Why] A comment leaves the surprise in place and drifts, while the fix removes it.
+
+- [Instruction] Delete a comment when you are unsure whether a keep-list kind applies.
+  - [Why] A kept comment of unknown kind is unbound drift.
+
+- [Instruction] Replace a `do not remove` or other constraint comment with a cheap, in-scope check (type, runtime check, test, lint rule), or delete it and report the constraint as unenforced.
+  - [Why] A constraint only a comment holds breaks silently.
+
+- [Instruction] Never keep a comment that suppresses a correctness or safety lint rule - fix the hidden violation, or file a `[Scout][Important]` and report lint red.
+  - [Why] Such a rule is never suppressed, and a silently broken build is worse than a reported red one.
 
 - [Instruction] **CRITICAL: Route history to the commit message body, not source** - PR numbers, "main used to", and mid-refactor justifications like "(was previously inline)", "(moved here from X)".
   - [Why] A history note rots as the code changes; the commit preserves it as a point-in-time snapshot that never goes stale.
-  - [Example] Bad: `// after Task 3 each use case catches its error`, `// first PR to reject CRM data`. Good: `// one bad school never fails the batch`.
-
-- [Instruction] A deferred-work TODO/FIXME in source must link to a tracked ticket (Jira/Linear URL), never to a local `.md` doc or a task named only in prose.
-  - [Why] A ticket URL is durable and checkable; a local .md vanishes and a prose pointer rots with no way to verify it exists.
 
 [Example]
 ```ts
@@ -38,10 +50,9 @@ Principles and paired examples for any documentation work; not every principle n
 // Bad - what the code does (the reader can see it):
 // loop over the conditions and push to the array
 
-// Good - WHY this exact shape is required, and only because the code can't show it:
+// Good - behavior forced by a dependency we cannot reshape:
 // Prisma's typed builder emits `payload #> ARRAY[...]::jsonb`, which the planner
-// cannot match to our partial expression index on `payload->0->>'externalId'`.
-// Switching syntax silently degrades to Seq Scan on 1.2M rows.
+// cannot match to our partial index; switching syntax degrades to a Seq Scan.
 ```
 
 ### Phrasing that survives refactors
@@ -49,21 +60,20 @@ Principles and paired examples for any documentation work; not every principle n
 - [Instruction] Write about the *purpose* a thing serves or the case a guard prevents, never its *current state* - and drop time-anchored vocabulary ("stays", "now", "currently", "as of today", "we just").
   - [Why] Purpose survives refactors while a state note goes stale the moment that state changes.
 
-  - [Example] Bad: `// Value stays '_loadingDeadlineMs' - browser specs hardcode this URL literal` / Good: `// This constant exists so E2E tests can override the timeout, making tests faster`
+  - [Example] Bad: `// Value stays '_loadingDeadlineMs' - browser specs hardcode this URL literal` / Good: `// The vendor SDK requires this exact name: https://vendor.example/docs/loading`
 
 - [Instruction] Link a non-obvious domain rule or field to its durable design doc (LLD/spec/ADR) by file path or URL - only when the full rationale is worth the pointer.
-  - [Why] The comment gives the local why in one line; the design doc holds the full rationale the code can't show.
+  - [Why] The link points at where the constraint is explained, which the code cannot express.
 
 [Example]
 ```ts
 // Bad - restates what the code says
 // Only fires on landing view
-const summaryQuery = trpc.errorCallbacks.summary.useQuery({}, { enabled: currentView === 'landing' });
+const q = useQuery({}, { enabled: view === 'landing' });
 
-// Good - names the case the gate prevents
-// Tabs view fires its own scoped summaries (one per entity tab);
-// firing this one there would batch with those and waste a round-trip.
-const summaryQuery = trpc.errorCallbacks.summary.useQuery({}, { enabled: currentView === 'landing' });
+// Good - a link to where the constraint is explained
+// Batching rule: docs/designs/errors-lld.md#summary-batching
+const q = useQuery({}, { enabled: view === 'landing' });
 ```
 
 ## Comment formatting & fencing
@@ -91,7 +101,6 @@ Applies CLAUDE.md's self-describing-artifacts rule to comments and test titles -
   - [Example] Bad (lookup pointers - spell the behavior out inline): `AC-N`, `Req-N`, `Task-N`, `XYZ-X`, `BR-N` rules, `PR-N` premises, `D-N` decisions, `R-N` risks, `OQ-N` open questions.
 
   - [Example] Bad (bare symbol name): `see handleRetry`. Good: `handleRetry` in `src/net/retry.ts`, or `[HLD → Riscos](./hld.md#riscos)`.
-  - [Example] OK (step order - exempted): `implement/SKILL.md` citing its own `§3-§8 repeat once per PR` - the numbers encode the loop's bounds.
   - [Example] OK (registry anchors - exempted): an HLD/LLD citing its own `D-`/`PR-`/`R-`/`OQ-` items inside that same doc, per `design-docs`.
 
 - [Instruction] Cite only a target the reader can open - never an uncommitted scratch file, nor a task name or term only such a file defines; recap its content inline instead.
@@ -99,9 +108,7 @@ Applies CLAUDE.md's self-describing-artifacts rule to comments and test titles -
 
   - [Example] Bad: `// see evidence_erp-empty-stage.md §9` (untracked). Good: `// Stage proved the ERP rejects an all-bonused, kit-less payload.`
 
-  - [Example] Bad: `// until the schoolErrors task reports it`. Good: `// TODO(<ticket URL>): report it as a school error`.
-
-  - [Example] Bad: "the as-is format / the new-hierarchy format". Good: "an object on Unidade, Escola and intermediary accounts; an array on LegalUnit accounts".
+  - [Example] Bad: `// until the schoolErrors task reports it`. Good: no comment; the ticket tracks the deferred work.
 
 - [Instruction] Keep requirement IDs and source paths out of every runtime string - a test title, an error message, a log message states the rule in plain language alone.
   - [Why] In runner output, a stack trace, or a log query, a path resolves against nothing and crowds out the rule.
@@ -125,7 +132,7 @@ Applies CLAUDE.md's self-describing-artifacts rule to comments and test titles -
 
 - [Instruction] Call a technical reader "engineers" or "on-call" - never "ops", which in my team means the non-engineering operations team.
   - [Why] A comment that says "ops" points the reader at the wrong team.
-  - [Example] Bad: `// why: ops find error callbacks by category`. Good: `// why: on-call engineers find error callbacks by category`.
+  - [Example] Bad: `// vendor quirk: ops see this field empty`. Good: `// vendor quirk: on-call engineers see this field empty`.
 
 ## Standalone doc files
 
