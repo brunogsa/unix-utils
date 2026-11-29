@@ -25,7 +25,7 @@ def _load_improve_description():
     return importlib.import_module("scripts.improve_description")
 
 
-def test_should_call_claude_with_the_prompt_on_stdin_and_claudecode_stripped_before_and_after_the_move_into_call_claude(
+def test_should_call_claude_with_the_prompt_on_stdin_and_without_the_claudecode_variable(
     monkeypatch,
 ):
     calls = []
