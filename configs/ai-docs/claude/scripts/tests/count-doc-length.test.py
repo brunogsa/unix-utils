@@ -189,3 +189,13 @@ def test_should_count_an_image_as_one_line_of_its_alt_words_plus_238(tmp_path):
     assert result.returncode == 0
     assert _stat(result, "words") == "247"
     assert _stat(result, "lines") == "2"
+
+
+def test_should_count_an_image_with_empty_alt_text_as_238_words(tmp_path):
+    body = "Intro paragraph of five words.\n\n![](diagrams/flow.png)"
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "243"
+    assert _stat(result, "lines") == "2"
