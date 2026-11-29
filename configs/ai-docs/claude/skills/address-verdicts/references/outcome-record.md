@@ -23,7 +23,7 @@ Each address skill builds one self-contained record per finding once its outcome
 | `developer_note` | The text after the mark, when one exists |
 | `pr` | The branch's PR; omitted when the branch has no PR yet, since the script adds `repo` and `branch` and rejects a record that sets them |
 | `captured_at` | When the record is written, UTC `Z` |
-| `session_id` | The id of the Claude Code session that wrote the record |
+| `session_id` | The id of the Claude Code or Codex session that wrote the record; a Codex id is the rollout's `session_meta` id |
 | `learning_outcome` | Optional. The developer's decision on the learning, as non-empty text in the shapes `skills/improve-from-user/references/learn-ledger.md` step 5 lists, such as `change landed` |
 | `landed_at` | Optional. When the fix landed, a UTC time ending in `Z`; written on a later record (the landing record), never on the first one |
 | `pre_existing` | Optional. Only `true`, when the defect was already there before this change; omitted otherwise |
