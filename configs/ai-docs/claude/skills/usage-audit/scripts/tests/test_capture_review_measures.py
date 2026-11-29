@@ -838,6 +838,19 @@ class CaptureRunnerTest(unittest.TestCase):
         pr_id = learning_store.id_for_pr(pr_url(7), secret)
         self.assertEqual("2026-10-14T07:30:00Z", counts[pr_id].get("min_author_at"))
 
+    def test_should_store_the_classifier_version_as_a_number_with_each_PR_s_counts(self):
+        counts = self.counted_through_github_api({
+            ("/search/issues", 1): (200, search_body([search_item(7)])),
+            (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7)),
+            (f"/repos/{REPO}/pulls/7/commits", 1): (200, [
+                commit_authored("2026-10-14T07:30:00Z")])})
+
+        secret = learning_store.read_secret(self.secret_path)
+        pr_id = learning_store.id_for_pr(pr_url(7), secret)
+        self.assertEqual(
+            capture.comment_classifier.CLASSIFIER_VERSION,
+            counts[pr_id].get("classifier_version"))
+
     def test_should_leave_a_PR_with_no_count_instead_of_guessing_a_minimum_author_date_when_its_commits_page_cannot_be_read_while_the_other_PRs_still_count(self):
         counts = self.counted_through_github_api({
             ("/search/issues", 1): (200, search_body([search_item(7), search_item(8)])),
