@@ -1357,6 +1357,9 @@ def test_should_refuse_a_path_that_normalizes_to_the_current_directory_or_above_
         pytest.param("git add --pathspec-from-file=list.txt", id="paths read from a file, equals form"),
         pytest.param("git add --pathspec-from-file list.txt", id="paths read from a file, separate-word form"),
         pytest.param("git ls-files -o | xargs git add", id="paths piped into xargs"),
+        pytest.param("git add $FILES", id="paths held in a variable"),
+        pytest.param('git add "$F"', id="paths held in a quoted variable"),
+        pytest.param("git add $((1))", id="paths from an arithmetic expansion"),
     ],
 )
 def test_should_refuse_an_add_whose_paths_come_from_outside_its_own_words(repo, command):
@@ -1417,6 +1420,7 @@ UPDATE_RULE = "-u and --update with no path stage every tracked change"
 ALL_RULE = "-A and --all stage every change"
 PATHSPEC_FILE_RULE = "--pathspec-from-file reads paths"
 SUBSTITUTION_RULE = "a command substitution supplies paths"
+VARIABLE_RULE = "the paths are hidden in a variable"
 
 
 @pytest.mark.parametrize(
@@ -1436,6 +1440,9 @@ SUBSTITUTION_RULE = "a command substitution supplies paths"
         pytest.param(["notes.txt$"], SUBSTITUTION_RULE, id="word ending in a dollar sign"),
         pytest.param(["$(cat p.txt)"], SUBSTITUTION_RULE, id="dollar-parenthesis substitution"),
         pytest.param(["`cat p.txt`"], SUBSTITUTION_RULE, id="backtick substitution"),
+        pytest.param(["$FILES"], VARIABLE_RULE, id="bare variable"),
+        pytest.param(["${FILES}"], VARIABLE_RULE, id="braced variable"),
+        pytest.param(["notes.txt", "a$B"], VARIABLE_RULE, id="variable inside a named word"),
     ],
 )
 def test_should_give_the_reason_for_an_add_that_stages_more_than_named_paths(guard, repo, args, reason):

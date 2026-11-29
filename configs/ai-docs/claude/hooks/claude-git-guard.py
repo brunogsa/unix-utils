@@ -460,6 +460,8 @@ def get_hidden_paths_reason(args, options):
         return "--pathspec-from-file reads paths the command does not show"
     if any(arg.endswith("$") or "$(" in arg or "`" in arg for arg in args):
         return "a command substitution supplies paths the command does not show"
+    if any("$" in arg for arg in args):
+        return "the paths are hidden in a variable the command does not show"
     return None
 
 
