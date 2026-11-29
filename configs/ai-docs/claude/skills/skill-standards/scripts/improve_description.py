@@ -48,7 +48,7 @@ Based on the failures, write a new and improved description that is more likely 
 1. Avoid overfitting
 2. The list might get loooong and it's injected into ALL queries and there might be a lot of skills, so we don't want to blow too much space on any given description.
 
-Concretely, your description should not be more than about 100-200 words, even if that comes at the cost of accuracy. There is a hard limit of 1024 characters - descriptions over that will be truncated, so stay comfortably under it.
+Concretely, your description should not be more than about 100-200 words, even if that comes at the cost of accuracy. There is a hard limit of {max_description_chars} characters -descriptions over that will be truncated, so stay comfortably under it.
 
 Here are some tips that we've found to work well in writing these descriptions:
 - The skill should be phrased in the imperative -- "Use this skill for" rather than "this skill does"
@@ -148,7 +148,10 @@ def _build_prompt(request: ImproveRequest) -> str:
         current_description=request.current_description,
         scores_summary=_scores_summary(request),
     )
-    outro = PROMPT_OUTRO.format(skill_content=request.skill_content)
+    outro = PROMPT_OUTRO.format(
+        skill_content=request.skill_content,
+        max_description_chars=MAX_DESCRIPTION_CHARS,
+    )
     return (
         intro
         + _failure_sections(request.eval_results)
@@ -163,7 +166,7 @@ def _extract_description(text: str) -> str:
 
 
 def _rewrite_too_long(prompt: str, description: str, model: str) -> dict:
-    """Safety net: the prompt already states the 1024-char hard
+    """Safety net: the prompt already states the hard character
     limit, but if the model blew past it anyway, make one
     fresh single-turn call that quotes the too-long version
     and asks for a shorter rewrite.
@@ -175,9 +178,9 @@ def _rewrite_too_long(prompt: str, description: str, model: str) -> dict:
         f"{prompt}\n\n"
         f"---\n\n"
         f"A previous attempt produced this description, which at "
-        f"{len(description)} characters is over the 1024-character hard limit:\n\n"
+        f"{len(description)} characters is over the {MAX_DESCRIPTION_CHARS}-character hard limit:\n\n"
         f'"{description}"\n\n'
-        f"Rewrite it to be under 1024 characters while keeping the most "
+        f"Rewrite it to be under {MAX_DESCRIPTION_CHARS} characters while keeping the most "
         f"important trigger words and intent coverage. Respond with only "
         f"the new description in <new_description> tags."
     )
