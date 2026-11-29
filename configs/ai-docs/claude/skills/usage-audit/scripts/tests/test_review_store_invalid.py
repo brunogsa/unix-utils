@@ -51,7 +51,7 @@ class InvalidSuggestionsOfOneFindingTest(unittest.TestCase):
 
             invalid = review_store_invalid.read_invalid_by_pr(folder)
 
-        self.assertEqual({412: {"quality-gate": 1}}, invalid)
+        self.assertEqual({PR_URL: {"quality-gate": 1}}, invalid)
 
     def test_should_count_two_different_invalid_findings_of_one_PR_separately(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -60,7 +60,22 @@ class InvalidSuggestionsOfOneFindingTest(unittest.TestCase):
 
             invalid = review_store_invalid.read_invalid_by_pr(folder)
 
-        self.assertEqual({412: {"quality-gate": 2}}, invalid)
+        self.assertEqual({PR_URL: {"quality-gate": 2}}, invalid)
+
+    def test_should_keep_invalid_findings_of_two_repos_PR_12_apart(self):
+        repo_a = "https://github.com/owner/repo-a/pull/12"
+        repo_b = "https://github.com/owner/repo-b/pull/12"
+        with tempfile.TemporaryDirectory() as folder:
+            append_record(folder, pr=repo_a)
+            append_record(folder, pr=repo_b, finding_id="finding-late-ack")
+            append_record(folder, pr=repo_b, finding_id="finding-third")
+
+            invalid = review_store_invalid.read_invalid_by_pr(folder)
+
+        self.assertEqual(
+            [{"quality-gate": 1}, {"quality-gate": 2}],
+            [review_store_invalid.invalid_for_pr(invalid, repo_a),
+             review_store_invalid.invalid_for_pr(invalid, repo_b)])
 
 
 if __name__ == "__main__":

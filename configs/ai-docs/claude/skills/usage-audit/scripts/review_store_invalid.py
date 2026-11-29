@@ -55,19 +55,23 @@ def read_invalid_by_pr(learning_folder):
     if learning_folder is None or not Path(learning_folder).is_dir():
         return None
     records = learning_sources.read_store(learning_folder)[0]
-    records_by_pr = learning_sources.group_by(
+    records_by_pr = learning_sources.group_by_same_pr(
         [each for each in records
          if learning_sources.pr_of(each) is not None],
-        learning_sources.pr_of)
+        learning_sources.pr_reference)
     return {
         pr: review_comment_catches.count_invalid_suggestions(
             _ai_review_findings(records))
-        for pr, records in records_by_pr.items()}
+        for pr, records in records_by_pr}
 
 
 def invalid_for_pr(invalid_by_pr, pr_url):
     """The {skill: count} of the PR at pr_url, or None when the
-    store was not read or holds no record of that PR."""
+    store was not read or holds no record of that PR. A PR
+    matches by number and, when both name a repo, by repo."""
     if invalid_by_pr is None or pr_url is None:
         return None
-    return invalid_by_pr.get(learning_sources.pr_key(pr_url))
+    for reference, counts in invalid_by_pr.items():
+        if learning_sources.same_pr(reference, pr_url):
+            return counts
+    return None
