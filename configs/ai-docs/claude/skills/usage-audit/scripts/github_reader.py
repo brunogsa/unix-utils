@@ -32,7 +32,7 @@ HTTP_RATE_LIMITED = 429
 GITHUB_RATE_LIMIT_RETRIES = 3
 GITHUB_RETRY_DELAY_SECONDS = 2
 GITHUB_READ_TIMEOUT_SECONDS = 60
-HTTP_HEAD_END = "\r\n\r\n"
+HTTP_HEAD_END = "\n\n"
 GITHUB_PAGE_SIZE = 100
 GITHUB_SEARCH_RESULT_CAP = 1000
 GITHUB_BOT_USER_TYPE = "Bot"
@@ -93,7 +93,9 @@ def gh_runner(path, *, run=subprocess.run):
     that times out twice, or output that is not an HTTP
     response with a JSON body, raises SourceUnreadable. gh
     exits non-zero for a non-2xx answer but still prints it,
-    so only the output is read."""
+    so only the output is read. The head ends at the first
+    blank line, whether gh's CRLF line ends survive or text
+    mode has already turned them into LF."""
     try:
         completed = run_gh_with_one_retry(
             ["gh", "api", "--include", path], run=run)
@@ -103,7 +105,8 @@ def gh_runner(path, *, run=subprocess.run):
             f"for {path}") from error
     except OSError as error:
         raise SourceUnreadable(f"gh could not run: {error}") from error
-    head, separator, body_text = completed.stdout.partition(HTTP_HEAD_END)
+    stdout = completed.stdout.replace("\r\n", "\n")
+    head, separator, body_text = stdout.partition(HTTP_HEAD_END)
     try:
         if not separator:
             raise ValueError("no HTTP head")

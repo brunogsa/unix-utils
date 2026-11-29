@@ -1910,6 +1910,19 @@ class GhRunnerTest(unittest.TestCase):
         self.assertEqual(
             [["gh", "api", "--include", "repos/example/repo/pulls/7"]], calls)
 
+    def test_should_return_the_HTTP_status_and_parsed_body_when_gh_output_reaches_python_with_LF_line_ends(self):
+        # text=True turns gh's CRLF into LF before Python
+        # reads it.
+        _, run = self.answer(
+            'HTTP/2.0 200 OK\nContent-Type: application/json; charset=utf-8\n'
+            'X-Github-Request-Id: C0A1:3F2B:1A2B3C:1D2E3F:6745A1B2\n\n'
+            '{"login": "octocat", "id": 583231}')
+
+        status, body = capture.gh_runner("user", run=run)
+
+        self.assertEqual(
+            (200, {"login": "octocat", "id": 583231}), (status, body))
+
     def test_should_fail_the_source_when_the_gh_binary_is_missing(self):
         def run(command, **kwargs):
             raise FileNotFoundError("gh")
