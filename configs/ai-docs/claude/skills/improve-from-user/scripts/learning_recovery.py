@@ -36,6 +36,10 @@ STILL_OPEN = "open"
 # What names the finding a landing record closes.
 IDENTITY_FIELDS = ("finding_id", "proof_key", "catch_position", "test_path")
 
+# What the readers need to list a record as a learning again.
+READABLE_FIELDS = ("raised_by", "severity", "severity_source",
+                   "outcome")
+
 
 def pending_pr_url(learning):
     """The PR URL of a "pending: <PR url>" learning_outcome, or
@@ -109,14 +113,19 @@ def read_pr_state(url, learnings, *, runner, resolve_repo, sleep):
 
 
 def landing_record(learning, *, url, landed_at, now):
-    """The record that decides one learning as landed."""
-    record = {field: learning[field] for field in IDENTITY_FIELDS
+    """The record that decides one learning as landed. It also
+    carries the fields that keep it listed as the finding's
+    latest learning, so it replaces the pending one."""
+    record = {field: learning[field]
+              for field in IDENTITY_FIELDS + READABLE_FIELDS
               if learning.get(field) is not None}
     record.update({
         "pr": url, "learning_outcome": LANDED_OUTCOME,
         "landed_at": landed_at,
         "captured_at": github_reader.utc_text(now),
         "written_by": WRITTEN_BY})
+    if "raised_by" not in record and learning.get("note"):
+        record["developer_note"] = learning["note"]
     return record
 
 

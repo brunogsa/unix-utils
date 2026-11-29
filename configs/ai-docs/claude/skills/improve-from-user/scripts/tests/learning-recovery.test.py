@@ -95,7 +95,8 @@ def test_should_write_a_landing_record_dated_at_the_merge_time_for_each_learning
          "pr": ORDERS_PR_URL, "learning_outcome": "change landed",
          "landed_at": "2026-12-03T22:30:00Z",
          "captured_at": "2026-12-05T09:30:00Z",
-         "written_by": "improve-from-user"}
+         "written_by": "improve-from-user",
+         "developer_note": f"comment {number}"}
         for number in (2, 1)]
     assert result["queued_again"] == []
     assert result["complete"] is True
@@ -112,6 +113,38 @@ def test_should_read_a_pending_pr_from_the_repo_its_url_names_not_the_repo_of_th
 
     assert github.paths_read == ["repos/acme/billing/pulls/77"]
     assert result["complete"] is True
+
+
+def test_should_stop_listing_a_learning_as_pending_once_its_landing_record_is_stored_for_an_escaped_comment(
+        tmp_path):
+    append_pending(tmp_path, 4, NOW - timedelta(days=2))
+    github = FakeGitHub({ORDERS_PR_PATH: (200, {
+        "state": "closed", "merged_at": "2026-12-03T22:30:00Z"})})
+
+    for record in settle(tmp_path, github)["landed"]:
+        learning_store.append_record(tmp_path, record, now=NOW)
+
+    assert learning_recovery.pending_learnings(tmp_path) == []
+
+
+def test_should_stop_listing_a_learning_as_pending_once_its_landing_record_is_stored_for_an_ai_finding(
+        tmp_path):
+    learning_store.append_record(tmp_path, {
+        "finding_id": "finding-retry-resend", "raised_by": "quality-gate",
+        "severity": "Important", "severity_source": "reviewer",
+        "outcome": "APPLIED", "pr_url": ORDERS_PR_URL,
+        "repo": ORDERS_CHECKOUT, "written_by": "address-verdicts",
+        "learning_outcome": f"pending: {ORDERS_PR_URL}",
+        "captured_at": f"{NOW - timedelta(days=2):%Y-%m-%dT%H:%M:%SZ}"},
+        now=NOW - timedelta(days=2))
+    github = FakeGitHub({ORDERS_PR_PATH: (200, {
+        "state": "closed", "merged_at": "2026-12-03T22:30:00Z"})})
+    assert len(learning_recovery.pending_learnings(tmp_path)) == 1
+
+    for record in settle(tmp_path, github)["landed"]:
+        learning_store.append_record(tmp_path, record, now=NOW)
+
+    assert learning_recovery.pending_learnings(tmp_path) == []
 
 
 def test_should_list_the_learnings_of_a_pr_closed_unmerged_as_queued_again_and_write_nothing(

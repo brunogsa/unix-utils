@@ -31,10 +31,6 @@ github_reader = learning_recovery.github_reader
 APPEND_SCRIPT = (SKILL_SCRIPTS.parents[2] / "scripts"
                  / "append-learning-record.py")
 
-# What the readers need to list a record as a learning again,
-# so the dated record replaces the undated one.
-READABLE_FIELDS = ("raised_by", "severity", "severity_source",
-                   "outcome")
 NO_PR_CAUSE = "has no PR to take a merge time from"
 
 
@@ -61,15 +57,9 @@ def learnings_by_pr(learnings):
 
 
 def dated_record(learning, *, url, landed_at, now):
-    """The landing record of the recovery read, plus the fields
-    that keep it listed as the finding's latest learning."""
-    record = learning_recovery.landing_record(
+    """The landing record of the recovery read."""
+    return learning_recovery.landing_record(
         learning, url=url, landed_at=landed_at, now=now)
-    record.update({field: learning[field] for field in READABLE_FIELDS
-                   if learning.get(field) is not None})
-    if "raised_by" not in record and learning.get("note"):
-        record["developer_note"] = learning["note"]
-    return record
 
 
 def append_record(folder, record):
