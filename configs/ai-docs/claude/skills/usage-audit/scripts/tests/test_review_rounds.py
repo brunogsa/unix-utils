@@ -54,6 +54,14 @@ class CountReviewRoundsTest(unittest.TestCase):
 
         self.assertEqual(0, review_rounds.count_review_rounds(runs))
 
+    def test_should_not_count_a_leg_that_crashed_before_its_done_marker_as_finished(self):
+        runs = [
+            quality_gate_run("09:00", "09:40"),
+            leg_run("09:05", "09:20", is_done=False),
+        ]
+
+        self.assertEqual(0, review_rounds.count_review_rounds(runs))
+
 
 if __name__ == "__main__":
     unittest.main()
