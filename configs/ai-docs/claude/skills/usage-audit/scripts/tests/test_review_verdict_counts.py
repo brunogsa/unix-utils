@@ -100,6 +100,24 @@ class FinalFindingsPerSeverityTest(capture_tests.VerdictCaptureFixture, unittest
              saved["finding_counts"]["recommended"]))
 
 
+class SeverityOfAddressedFindingsTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
+    def test_should_count_a_finding_s_severity_even_when_address_verdicts_put_a_Done_or_AI_mark_before_it(self):
+        text = capture_tests.verdict_text(
+            ["Important", "Recommended", "Important", "Nit"], [])
+        text = text.replace("### 1. ", "### 1. [Done]")
+        text = text.replace("### 2. ", "### 2. [AI!: split it]")
+        self.write_verdict(text)
+
+        read = report.review_verdict_counts.read_verdict_counts(
+            self.work / capture_tests.VERDICT_NAME)
+
+        self.assertEqual(
+            (4, 2, 1),
+            (read["finding_counts"]["final"],
+             read["finding_counts"]["important"],
+             read["finding_counts"]["recommended"]))
+
+
 class SeverityCountsOfPrTest(capture_tests.VerdictCaptureFixture, unittest.TestCase):
     def test_should_show_a_merged_PR_s_final_Important_and_Recommended_counts_in_its_report_line_when_its_review_run_s_verdict_file_is_readable(self):
         self.write_verdict(capture_tests.verdict_text(

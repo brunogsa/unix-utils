@@ -25,11 +25,15 @@ WRITER_PATH = (Path(__file__).resolve().parents[2]
                / "code-review-pipeline/scripts/get-confirmed-findings.py")
 
 
-# A finding heading's severity is its first bracketed tag,
-# e.g. "### 2. [Important][auto-review] `a.py:3-4`".
-HEADING_TAG = re.compile(r"\[([^\]]+)\]")
 IMPORTANT_TAG = "Important"
 RECOMMENDED_TAG = "Recommended"
+
+# A finding heading's severity is its first severity tag, since
+# address-verdicts may put a "[Done]" or "[AI!: ...]" mark
+# before it, e.g.
+# "### 2. [Done] [Important][auto-review] `a.py:3-4`".
+SEVERITY_TAG = re.compile(
+    rf"\[({IMPORTANT_TAG}|{RECOMMENDED_TAG}|Nit)\]")
 
 
 def _load_writer():
@@ -77,8 +81,8 @@ def read_verdict_counts(path):
     headings = review_run_yield.FINDING_HEADING.findall(findings_text)
     final = len(headings)
     confirmed = final + sum(1 for drop in drops if drop[2] == "nit_cap")
-    tags = [tag for heading in headings
-            for tag in HEADING_TAG.findall(heading)[:1]]
+    tags = [found.group(1) for heading in headings
+            if (found := SEVERITY_TAG.search(heading))]
     return {
         "finding_counts": {
             "raw": confirmed + sum(1 for drop in drops if drop[2] != "nit_cap"),
