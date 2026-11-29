@@ -11,6 +11,10 @@
 # on their first run, but only for a guard chain whose git add
 # steps name test files alone. The deny names any other path.
 #
+# Under NEVER-RED evidence, one lone `git [-C <dir>] restore
+# --staged <files>` naming literal files also passes, since
+# unstaging commits nothing.
+#
 # A deny caused by a relative script after a `;`-joined cd,
 # or by a path part starting with a bare * or ?, names that
 # screen and its rewrite before the evidence it lacks.
@@ -38,6 +42,11 @@
 # So is any git call in a repo whose git config or hooks run
 # a program of their own, and any call that names a git
 # config path or exports a variable.
+#
+# A call made only of git status, diff, log or show reads
+# runs only the hooks those reads fire, so a husky hooks dir
+# passes; an active post-index-change still denies a status
+# or diff, since both may write the index and fire it.
 #
 # A config path counts in any glob or splice, and in every
 # alternative a brace group expands to; a group with no comma
@@ -452,7 +461,7 @@ SCREEN_GUIDANCE = (
     "This hook screens every Bash call: one whose text names the word commit outside one plain "
     "grep or rg, runs git with "
     f"anything but `git <{'|'.join(sorted(NO_COMMIT_GIT_SUBCOMMANDS))}>` or `git -C <plain path> "
-    "<status|diff|log>` in a repo whose config runs no program and has no such alias, runs git "
+    "<status|diff|log|show>` in a repo whose config runs no program and has no such alias, runs git "
     "in a dir that is no repo or a bare one, names a GIT_*, IFS or already "
     "exported variable other than in a $NAME or ${NAME} read, exports any variable (NAME=value before "
     "a command, unless the name is LC_*, LANG, LANGUAGE, TZ, NO_COLOR or COLUMNS with a value of "
@@ -462,7 +471,11 @@ SCREEN_GUIDANCE = (
     "after one leading `cd /plain/absolute/path &&`, before any later ;, ||, & or newline (else call "
     "the script by its absolute path), names a .git, "
     "gitconfig or gitattributes path in any case, glob or splice, runs git in a repo whose git config "
-    "or includes run a program or whose hooks are active or outside the default hooks dir, "
+    "or includes run a program or whose hooks are active or outside the default hooks dir "
+    "(except a call made only of && -joined `git [-C <plain path>] <status|diff|log|show>` reads, "
+    "after at most one leading `cd /plain/absolute/path &&`, with no redirect, substitution or "
+    "--output, which passes unless the config runs a program or, for status and diff, the hooks "
+    "dir holds an active post-index-change hook), "
     "or runs a script not committed unchanged whose text does any of these, counts as a possible "
     "commit. If this call is no commit, reword it so it no longer does that; if it is "
     "one, append the GREEN entry first. To run a new, uncommitted test suite whose fixtures "
