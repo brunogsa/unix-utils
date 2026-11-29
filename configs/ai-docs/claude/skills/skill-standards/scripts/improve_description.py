@@ -168,9 +168,8 @@ def _rewrite_too_long(prompt: str, description: str, model: str) -> dict:
     fresh single-turn call that quotes the too-long version
     and asks for a shorter rewrite.
 
-    (The old SDK path did this as a true multi-turn;
-    `claude -p` is one-shot, so we inline the prior output
-    into the new prompt instead.)
+    `claude -p` is one-shot, so the too-long output is quoted
+    into a fresh prompt instead of sent as a second turn.
     """
     shorten_prompt = (
         f"{prompt}\n\n"
