@@ -193,7 +193,9 @@ def get_stamp_line(entry):
     assert spec is not None and spec.loader is not None
     stamp_lib = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(stamp_lib)
-    kind = FILE_ENTRY_HEADER.match(entry).group(1)
+    header = FILE_ENTRY_HEADER.match(entry)
+    assert header is not None, f"entry opens with no evidence header: {entry!r}"
+    kind = header.group(1)
     return stamp_lib.format_stamp_line(kind, stamp_lib.get_entry_digest(entry))
 
 
@@ -207,8 +209,9 @@ def capture_records_for_typed_entries():
         starts = [header.start() for header in FILE_ENTRY_HEADER.finditer(text)]
         for start, end in zip(starts, [*starts[1:], len(text)]):
             entry = text[start:end]
-            kind = FILE_ENTRY_HEADER.match(entry).group(1)
-            command = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind {kind} -- 'pytest'"
+            header = FILE_ENTRY_HEADER.match(entry)
+            assert header is not None, f"entry opens with no evidence header: {entry!r}"
+            command = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind {header.group(1)} -- 'pytest'"
             records += bash_run_records(f"toolu_01Typed{len(records)}", command, f"{entry}{get_stamp_line(entry)}\n")
     return records
 
@@ -2280,6 +2283,29 @@ class TestEntryNoCaptureRunWrote:
         reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *green_run, *red_run])
 
         assert reason is not None and "was stamped before" in reason
+
+    @pytest.mark.parametrize(
+        "hidden_code",
+        ["\"'\" $(echo forged) \"'\"", "\\' `echo forged` \\'", "\"'\"\necho forged\n\"'\""],
+        ids=["substitution-after-a-double-quoted-quote", "backtick-after-an-escaped-quote", "newline-in-the-call"],
+    )
+    def test_should_deny_stamps_from_a_capture_call_that_hides_other_code_behind_a_quote(self, tmp_path, hidden_code):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        forged_calls = [
+            forged_capture_records(f"toolu_01Forged{kind}", f"--kind {kind} -- 'true' {hidden_code}", entry)
+            for kind, entry in (("RED", RED_ENTRY), ("GREEN", GREEN_ENTRY))
+        ]
+
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *forged_calls[0], *forged_calls[1]])
+
+        assert reason is not None and "matches no evidence-stamp line" in reason
+
+
+def forged_capture_records(tool_use_id, arguments, entry, script=CAPTURE_SCRIPT_CALL):
+    """A Bash call naming the capture script, whose output
+    ends in the stamp of an entry that call never wrote."""
+    command = f"cd /tmp && {script} --label {RUN_LABEL} {arguments}"
+    return bash_run_records(tool_use_id, command, f"{entry}{get_stamp_line(entry)}\n")
 
 
 # A unit whose assertions pass on their first run, because the

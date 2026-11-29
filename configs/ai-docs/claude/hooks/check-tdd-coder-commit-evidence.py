@@ -135,6 +135,7 @@ CAPTURE_GUIDANCE = (
     "redirected after it, and leave the entry it appends unedited"
 )
 SHELL_OPERATOR = re.compile(r"^[();<>|&]+$")
+OTHER_CODE_MARKERS = ("\n", "`", "$(", "<(", ">(")
 STAMP_LINE = re.compile(r"^evidence-stamp: (NEVER-RED|RED|GREEN) ([0-9a-f]{64})$")
 
 EVIDENCE_PATH = "/tmp/tdd-coder_evidences_{label}.txt"
@@ -783,10 +784,11 @@ def get_lone_reads(text: str, cwd: str | None) -> list[tuple[str, str]] | None:
         return None
     steps = segments[1:] if moved_to is not None else segments
     reads = [get_lone_read(step) for step in steps]
-    if not reads or None in reads:
+    known_reads = [read for read in reads if read is not None]
+    if not reads or len(known_reads) < len(reads):
         return None
     base = Path(moved_to or cwd or Path.cwd())
-    return [(str(base / directory), subcommand) for directory, subcommand in reads]
+    return [(str(base / directory), subcommand) for directory, subcommand in known_reads]
 
 
 def runs_only_hook_free_reads(text: str, cwd: str | None) -> bool:
@@ -1672,16 +1674,12 @@ def get_evidence_problem(evidence_path: Path, command: str, cwd: str | None) -> 
     return get_never_red_problem(evidence_path, command, cwd)
 
 
-def has_code_outside_single_quotes(command: str) -> bool:
-    # A substitution runs before the script and can print a
-    # stamp line of its own; a newline starts another command.
-    is_quoted = False
-    for index, character in enumerate(command):
-        if character == "'":
-            is_quoted = not is_quoted
-        elif not is_quoted and (character in "`\n" or command[index : index + 2] in ("$(", "<(", ">(")):
-            return True
-    return False
+def can_run_other_code(command: str) -> bool:
+    # A substitution can print a stamp line of its own and a
+    # newline starts another command. Quoting is not tracked,
+    # since a quote inside another quote or after a backslash
+    # would fool any short tracker.
+    return any(marker in command for marker in OTHER_CODE_MARKERS)
 
 
 def get_capture_words(command: str) -> list[str] | None:
@@ -1706,7 +1704,7 @@ def is_trusted_capture_script(word: str) -> bool:
 
 
 def is_lone_capture_call(command: str) -> bool:
-    words = None if has_code_outside_single_quotes(command) else get_capture_words(command)
+    words = None if can_run_other_code(command) else get_capture_words(command)
     return bool(words) and is_trusted_capture_script(words[0])
 
 
