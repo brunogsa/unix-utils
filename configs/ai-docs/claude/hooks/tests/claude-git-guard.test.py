@@ -1386,6 +1386,11 @@ def test_should_judge_an_add_paths_against_the_directory_named_by_dash_c(repo):
     assert_allowed(run_hook("git -C hooks add ../a.txt", repo))
 
 
+@pytest.mark.parametrize("command", ["git add --al", "git add --no-ign", "git add --pathspec-fr=f"])
+def test_should_refuse_an_abbreviated_long_option_that_widens_the_add(repo, command):
+    assert_blocked_for_broad_add(run_hook(command, repo))
+
+
 @pytest.mark.parametrize("command", ["git add ..env", "git restore ..env"])
 def test_should_allow_a_file_whose_name_merely_starts_with_two_dots(repo, command):
     (repo / "..env").write_text("A=1\n", encoding="utf-8")
@@ -1409,8 +1414,13 @@ SUBSTITUTION_RULE = "a command substitution supplies paths"
         pytest.param(["--update"], UPDATE_RULE, id="long update flag, no path"),
         pytest.param(["-A"], ALL_RULE, id="short all-files flag"),
         pytest.param(["--all"], ALL_RULE, id="long all-files flag"),
+        pytest.param(["--al"], ALL_RULE, id="abbreviated all-files flag"),
+        pytest.param(["--no-ignore-removal"], ALL_RULE, id="the all-files flag spelled as its negated twin"),
+        pytest.param(["--no-ign"], ALL_RULE, id="abbreviated negated twin of the all-files flag"),
+        pytest.param(["--up"], UPDATE_RULE, id="abbreviated update flag, no path"),
         pytest.param(["-vA", "notes.txt"], ALL_RULE, id="all-files letter grouped with another flag"),
         pytest.param(["--pathspec-from-file=p.txt"], PATHSPEC_FILE_RULE, id="paths read from a file"),
+        pytest.param(["--pathspec-fr=f"], PATHSPEC_FILE_RULE, id="abbreviated paths-from-file flag"),
         pytest.param(["notes.txt$"], SUBSTITUTION_RULE, id="word ending in a dollar sign"),
         pytest.param(["$(cat p.txt)"], SUBSTITUTION_RULE, id="dollar-parenthesis substitution"),
         pytest.param(["`cat p.txt`"], SUBSTITUTION_RULE, id="backtick substitution"),
@@ -1460,6 +1470,10 @@ def test_should_give_a_reason_for_a_path_that_climbs_from_a_subfolder_to_the_roo
         pytest.param(["notes.txt"], id="plain named file"),
         pytest.param(["src/module.py"], id="named file in a subfolder"),
         pytest.param(["--dry-run"], id="long flag whose spelling holds the update letter"),
+        pytest.param(["--dry-run", "notes.txt"], id="dry run of a named file"),
+        pytest.param(["--verbose", "notes.txt"], id="verbose staging of a named file"),
+        pytest.param(["--intent-to-add", "notes.txt"], id="intent-to-add of a named file"),
+        pytest.param(["--up", "notes.txt"], id="abbreviated update flag with a named path"),
         pytest.param(["--", "-A"], id="file named like a flag after the end of options"),
         pytest.param(["-p", "notes.txt"], id="short flag that stages nothing extra"),
     ],

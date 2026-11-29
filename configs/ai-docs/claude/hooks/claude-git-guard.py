@@ -456,7 +456,7 @@ def split_add_args(args):
 
 def get_hidden_paths_reason(args, options):
     """Why an add takes paths its words do not show, or None."""
-    if any(option.startswith("--pathspec-from-file") for option in options):
+    if has_flag(options, "--pathspec-from-file", ""):
         return "--pathspec-from-file reads paths the command does not show"
     if any(arg.endswith("$") or "$(" in arg or "`" in arg for arg in args):
         return "a command substitution supplies paths the command does not show"
@@ -464,9 +464,13 @@ def get_hidden_paths_reason(args, options):
 
 
 def has_flag(options, long_name, letter):
-    """Whether options hold the long flag or short letter."""
+    """Whether options hold the long flag, any prefix of it
+    that git accepts as an abbreviation, or the short letter
+    (an empty letter matches no short flag)."""
+    long_options = [option.split("=", 1)[0] for option in options if option.startswith("--")]
     short_flags = [option for option in options if not option.startswith("--")]
-    return long_name in options or any(letter in flags for flags in short_flags)
+    return (any(len(option) > 2 and long_name.startswith(option) for option in long_options)
+            or bool(letter) and any(letter in flags for flags in short_flags))
 
 
 def get_broad_add_reason(args, base_dir):
@@ -475,7 +479,7 @@ def get_broad_add_reason(args, base_dir):
     hidden_reason = get_hidden_paths_reason(args, options)
     if hidden_reason:
         return hidden_reason
-    if has_flag(options, "--all", "A"):
+    if has_flag(options, "--all", "A") or has_flag(options, "--no-ignore-removal", ""):
         return "-A and --all stage every change"
     if not paths and has_flag(options, "--update", "u"):
         return "-u and --update with no path stage every tracked change"
@@ -506,7 +510,8 @@ def check_broad_add(segments, cwd):
 
     Also blocked: a path holding a glob character,
     --pathspec-from-file, and a `$(` or backtick substitution.
-    Other spellings, such as an abbreviated --al, pass."""
+    A long option is refused under any abbreviation that
+    git accepts."""
     for segment in segments:
         for index, options, sub_index in find_git_adds(segment):
             if "xargs" in segment[:index]:
