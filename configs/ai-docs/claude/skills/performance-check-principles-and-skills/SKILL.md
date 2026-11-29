@@ -147,12 +147,11 @@ bash scripts/check.sh <path>    # repo mode
 
 A status table, one `Measured | Budget | OK`-or-`OVER` row per budget, then a section per failing budget naming the offenders, plus a per-skill CRITICAL-ratio table and the density total.
 
-## Why Report-Only
+## Who Triages
 
-Budget violations are signals, not commands.
-
-- Fixes need judgment: which rule to merge, which example to prune, whether to split or move.
-- Blind auto-consolidation damages intent, so the user triages.
+- Fixes need judgment: which rule to merge, prune, split or move.
+- Blind consolidation damages intent, so by default the user triages.
+- `--auto` replaces that triage with 3 independent judges, below.
 
 ### Offer to run the audit on an opus subagent
 
