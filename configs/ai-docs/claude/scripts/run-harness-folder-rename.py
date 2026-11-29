@@ -145,8 +145,12 @@ def print_clearing_commands(dirty_status):
 
 
 def move_harness_folder():
+    """Move the folder, then rename its CLAUDE.md to AGENTS.md
+    unless AGENTS.md already holds the instructions, as it does
+    once CLAUDE.md is only a symlink to it."""
     run_git("mv", OLD_FOLDER, NEW_FOLDER)
-    run_git("mv", f"{NEW_FOLDER}/CLAUDE.md", NEW_INSTRUCTIONS)
+    if not (REPO_ROOT / NEW_INSTRUCTIONS).exists():
+        run_git("mv", f"{NEW_FOLDER}/CLAUDE.md", NEW_INSTRUCTIONS)
 
 
 def rewrite_references():
@@ -168,7 +172,11 @@ def roll_back(originals):
     """Undo the rewrite, then the move, in reverse order."""
     for path, text in originals.items():
         path.write_text(text, encoding="utf-8")
-    run_git("mv", NEW_INSTRUCTIONS, f"{NEW_FOLDER}/CLAUDE.md")
+
+    # A CLAUDE.md still present is the symlink the move kept,
+    # so AGENTS.md was never renamed and stays put.
+    if not (REPO_ROOT / NEW_FOLDER / "CLAUDE.md").is_symlink():
+        run_git("mv", NEW_INSTRUCTIONS, f"{NEW_FOLDER}/CLAUDE.md")
     run_git("mv", NEW_FOLDER, OLD_FOLDER)
 
 

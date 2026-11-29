@@ -56,6 +56,26 @@ class TestRenameMovesHarnessFolder:
         link = home / ".claude" / "CLAUDE.md"
         assert link.resolve() == (repo / NEW_FOLDER / "AGENTS.md").resolve()
 
+    def test_should_move_the_harness_folder_when_its_instructions_already_sit_in_agents_md_beside_a_claude_md_link(self, tmp_path):
+        repo = _make_agents_md_repo(tmp_path)
+
+        result, _ = run_rename(repo, tmp_path)
+
+        assert result.returncode == 0, result.stderr
+        assert (repo / NEW_FOLDER / "AGENTS.md").read_text() == "# Global instructions\n"
+        assert not (repo / OLD_FOLDER).exists()
+
+
+def _make_agents_md_repo(tmp_path):
+    """A fixture repo whose harness folder already holds a
+    regular AGENTS.md and a CLAUDE.md symlink to it."""
+    repo = make_repo(tmp_path)
+    run_git(repo, "mv", f"{OLD_FOLDER}/CLAUDE.md", f"{OLD_FOLDER}/AGENTS.md")
+    (repo / OLD_FOLDER / "CLAUDE.md").symlink_to("AGENTS.md")
+    run_git(repo, "add", f"{OLD_FOLDER}/CLAUDE.md")
+    run_git(repo, "commit", "-q", "-m", "instructions in AGENTS.md")
+    return repo
+
 
 class TestRenameRewritesReferences:
     def test_should_rewrite_every_tracked_reference_to_the_old_folder_that_git_grep_lists_at_run_time(self, tmp_path):
@@ -259,6 +279,16 @@ class TestRenameRollsBackOnFailedInstall:
         assert not (repo / NEW_FOLDER).exists()
         assert (repo / OLD_FOLDER / "CLAUDE.md").read_text() == "# Global instructions\n"
         assert OLD_FOLDER in (repo / "README.md").read_text()
+        assert run_git(repo, "status", "--porcelain").stdout == ""
+
+    def test_should_move_an_agents_md_harness_folder_back_unchanged_when_the_stub_install_command_exits_1(self, tmp_path):
+        repo = _make_agents_md_repo(tmp_path)
+
+        result, _ = run_rename(repo, tmp_path, install_text=FAILING_INSTALL)
+
+        assert result.returncode == 1
+        assert not (repo / NEW_FOLDER).exists()
+        assert (repo / OLD_FOLDER / "AGENTS.md").read_text() == "# Global instructions\n"
         assert run_git(repo, "status", "--porcelain").stdout == ""
 
 
