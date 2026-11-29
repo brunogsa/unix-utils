@@ -23,8 +23,8 @@ noisy?
 
 For every comment/docstring in the diff, ask:
 - Does it still match what the code does right now?
-- Does it explain WHY (intent, non-obvious constraint), or just restate WHAT
-  the code already says?
+- Is it one of the keep-list kinds in `skills/doc-standards/SKILL.md`, or
+  does it just restate WHAT the code already says?
 - Would a better name or a test make it unnecessary?
 
 For every log statement in the diff, ask:
@@ -34,8 +34,9 @@ For every log statement in the diff, ask:
 - Is the level right for the frequency (info for per-request is noisy; debug
   for production-kept logs is missing)?
 
-Per user's CLAUDE.md: comments should be rare and explain the "why", not the
-"what". Tests and logs are more honest because they move with the code.
+Per `skills/doc-standards/SKILL.md`: a comment is kept only if it is one of
+the closed keep-list's kinds; every other comment is a finding. Tests and
+logs are more honest because they move with the code.
 
 ## Signals you should flag
 
@@ -43,12 +44,17 @@ Comments & docs:
 - Comment that contradicts actual code behavior (worst kind - actively
   misleads readers).
 - Outdated comment referencing a renamed or removed function/variable.
-- TODO / FIXME / HACK without context or a tracking reference.
-- Comment explaining WHAT the code does in prose - if code is unclear, fix
-  via better naming, not a comment.
+- Any TODO / FIXME / HACK comment, tracked or not (the tracker holds
+  deferred work, not the source).
+- Comment outside the keep-list kinds in `skills/doc-standards/SKILL.md`,
+  including prose on WHAT the code does or a comment explaining a surprise in
+  our own code - fix via rename, extract or type, not a comment.
+- Lint suppression of a correctness or safety rule - a finding whatever
+  comment sits beside it; a style-only suppression is fine.
 - Misleading docstring (parameter description doesn't match actual usage,
   return description is wrong).
-- Side effects or critical assumptions not documented where they matter.
+- Side effects or critical assumptions that only a comment would hold - ask
+  for a name, type, test or check, never for more comments.
 - WHY comment that is itself the symptom - it reads as a legitimate WHY, but
   the only reason it is needed is an unclear name or structure. Flag the
   restructure, not the comment's wording.
@@ -73,6 +79,8 @@ Logging:
   established at that point, or drops the underlying error. Bad: "internal
   integrator failure while forwarding the agreement to the ERP queue". Good:
   "Failed to publish agreement to ERP X queue. Please, retry this integration."
+
+A finding that claims a runtime log or metric is missing or wrong needs a run: the command and the output that showed it. When no run can execute, keep the finding and label it `unproven (step N)` in the finding's separate label field, never in its `body`. A claim about comment or doc text needs no run.
 
 ## Signals outside your scope
 - Comment style / formatting (linter covers it).

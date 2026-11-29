@@ -67,10 +67,11 @@ Supplementary checklists for code review. Companion to `review-principles.md`.
 
 - Comments that contradict the actual code behavior
 - Outdated comments referencing removed/renamed code
-- TODO/FIXME/HACK comments without context or tracking
+- Any TODO/FIXME/HACK comment, tracked or not (the tracker holds deferred work, not the source)
 - Misleading function/param docstrings
-- Comments explaining "what" instead of "why"
-- Side effects and critical assumptions not documented in function/method comments
+- Comments outside the closed keep-list in `skills/doc-standards/SKILL.md`
+- A comment explaining a surprise in our own code instead of a rename, extract or type fixing it
+- Side effects and critical assumptions that only a comment would hold (ask for a name, type, test or check, never for more comments)
 - Comments that will become stale when code changes (comment rot risk -- prefer tests/logs instead)
 - A decision the diff adds or reverses that its ticket, ADR or LLD doesn't record, such as a param typed `boolean` where the ticket says `string`
   - Ask to update that record in the same PR, marking a reversed ADR superseded, since readers trust the stale source.
@@ -116,6 +117,6 @@ Patterns common in AI-authored or AI-assisted diffs that silently erode codebase
 - Near-duplicate helpers when an existing function already does the job (reuse would be better than re-implementation)
 - Inline copy of a block that already exists as a helper in the same file or a neighboring module
 - Dead code introduced: unreferenced variables, imports, types, helpers, or unreachable branches
-- `TODO` / `FIXME` / `HACK` comments without a tracking reference (they'll outlive the PR)
+- Any `TODO` / `FIXME` / `HACK` comment, tracked or not (the tracker holds deferred work, not the source)
 - Abstractions (interfaces, base classes, generics) introduced with only one caller and no plausible second
 - Wrappers that rename an existing call without adding behavior (retry, logging, validation)
