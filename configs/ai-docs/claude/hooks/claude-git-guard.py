@@ -444,8 +444,8 @@ def run_lib(args, cwd, vendor):
                           env=env, capture_output=True, text=True)
 
 
-def get_broad_add_reason(args, base_dir):
-    """Why a git add stages more than named paths, or None."""
+def split_add_args(args):
+    """Return the options and the paths of a git add's words."""
     options, paths, options_ended = [], [], False
     for arg in args:
         if options_ended or arg == "-" or not arg.startswith("-"):
@@ -454,10 +454,24 @@ def get_broad_add_reason(args, base_dir):
             options_ended = True
         else:
             options.append(arg)
+    return options, paths
+
+
+def get_hidden_paths_reason(args, options):
+    """Why an add takes paths its words do not show, or None."""
     if any(option.startswith("--pathspec-from-file") for option in options):
         return "--pathspec-from-file reads paths the command does not show"
     if any(arg.endswith("$") or "$(" in arg or "`" in arg for arg in args):
         return "a command substitution supplies paths the command does not show"
+    return None
+
+
+def get_broad_add_reason(args, base_dir):
+    """Why a git add stages more than named paths, or None."""
+    options, paths = split_add_args(args)
+    hidden_reason = get_hidden_paths_reason(args, options)
+    if hidden_reason:
+        return hidden_reason
     short_flags = [option for option in options if not option.startswith("--")]
     if "--all" in options or any("A" in flags for flags in short_flags):
         return "-A and --all stage every change"
@@ -471,16 +485,22 @@ def get_broad_add_reason(args, base_dir):
     return None
 
 
+def find_git_adds(segment):
+    """Yield (index, global options, add's first word index) for
+    each git add in a segment."""
+    for index, token in enumerate(segment):
+        if token != "git" and not token.endswith("/git"):
+            continue
+        options, sub_index = skip_globals(segment, index + 1)
+        if sub_index < len(segment) and segment[sub_index] == "add":
+            yield index, options, sub_index
+
+
 def check_broad_add(segments, cwd):
     """Blocks every git add that stages more than named paths,
     wherever its segment sits in the command."""
     for segment in segments:
-        for index, token in enumerate(segment):
-            if token != "git" and not token.endswith("/git"):
-                continue
-            options, sub_index = skip_globals(segment, index + 1)
-            if sub_index >= len(segment) or segment[sub_index] != "add":
-                continue
+        for index, options, sub_index in find_git_adds(segment):
             if "xargs" in segment[:index]:
                 block("git add through xargs stages paths the command does not show", "add")
             directory = next((value for flag, value in zip(options, options[1:]) if flag == "-C"), "")
