@@ -153,6 +153,12 @@ Revisit dropping it only if `~/.ccburn/collect_last.json` still shows `"has_rate
 
 - **`install.sh` installs plugins; `settings.json` tracks which are enabled** -- `enabledPlugins: true` only activates an *already-installed* plugin, it does not fetch it.
   - `install.sh` still needs an explicit `claude plugin install <name>@<marketplace>` line for every plugin, mirroring `enabledPlugins`.
+  - Exception: a plugin that must stay disabled may stay in `enabledPlugins` as `false` with no install line.
+
+    - Why: `claude plugin install` enables a plugin as it installs it, writing through the `settings.json` symlink.
+
+    - So an install line flips the committed `false` back to `true` on every `install.sh` re-run.
+
   - Non-official marketplaces are version-controlled the same way, under `extraKnownMarketplaces` in `configs/ai-docs/claude/settings.json`.
   - `claude plugin install <name>@<marketplace>` writes *through* the symlink (it does NOT detach it the way `/config` and `update-config` do).
 
