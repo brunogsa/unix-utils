@@ -8,12 +8,18 @@ Usage:
   python3 scripts/tests/test_review_rounds.py
 """
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).parent.parent
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS.parents[1] / "improve-from-user" / "scripts"))
+
+learning_sources = __import__("learning_sources")
 
 review_rounds = __import__("review_rounds")
 review_runs = __import__("review_runs")
@@ -98,6 +104,33 @@ class CountAppliedFixesTest(unittest.TestCase):
         records = [applied_record(FIX_SHA)]
 
         self.assertIsNone(review_rounds.count_applied_fixes(records, None))
+
+
+class OutcomeRecordsReaderTest(unittest.TestCase):
+    def test_should_read_each_day_file_of_the_learning_folder_once_however_many_PRs_it_is_asked_for(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "2026-11-23.jsonl").write_text(
+                json.dumps(applied_record(FIX_SHA) | {
+                    "pr": 7, "captured_at": "2026-11-23T10:00:00Z"}) + "\n"
+                + json.dumps(applied_record(OTHER_SHA) | {
+                    "pr": 8, "captured_at": "2026-11-23T10:00:00Z"}) + "\n")
+            read_day_file = learning_sources.read_day_file
+            reads = []
+
+            def counting_read_day_file(day_file):
+                reads.append(day_file)
+                return read_day_file(day_file)
+
+            reader = review_rounds.outcome_records_reader(folder)
+            with mock.patch.object(
+                    learning_sources, "read_day_file", counting_read_day_file):
+                records_of_7 = reader(pr={"url": "https://github.com/o/r/pull/7"})
+                records_of_8 = reader(pr={"url": "https://github.com/o/r/pull/8"})
+
+        self.assertEqual(
+            ([FIX_SHA], [OTHER_SHA], 1),
+            ([r["sha"] for r in records_of_7],
+             [r["sha"] for r in records_of_8], len(reads)))
 
 
 if __name__ == "__main__":

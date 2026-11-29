@@ -48,13 +48,26 @@ def outcome_records_reader(learning_folder):
     the learning folder's day files hold for that PR, or None
     when the folder is missing, so the PR's applied fixes stay
     unavailable rather than 0."""
+    records_by_pr_key = {}
+
+    def read_store_once():
+        """Group the store's records by PR key on the first
+        call, so N PRs read each day file once."""
+        if records_by_pr_key:
+            return
+        for day_file in sorted(Path(learning_folder).glob("*.jsonl")):
+            for record in learning_sources.read_day_file(day_file)[0]:
+                records_by_pr_key.setdefault(
+                    learning_sources.pr_of(record), []).append(record)
+
     def outcome_records_for_pr(*, pr):
         if learning_folder is None or not Path(learning_folder).is_dir():
             return None
+        read_store_once()
         return [
             record
-            for day_file in sorted(Path(learning_folder).glob("*.jsonl"))
-            for record in learning_sources.read_day_file(day_file)[0]
+            for record in records_by_pr_key.get(
+                learning_sources.pr_key(pr["url"]), [])
             if learning_sources.same_pr(
                 learning_sources.pr_reference(record), pr["url"])]
     return outcome_records_for_pr
