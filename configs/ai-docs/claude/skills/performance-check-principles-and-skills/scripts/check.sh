@@ -555,13 +555,6 @@ while IFS= read -r f; do
     # Instruction density - only *-standards skills participate
     case "$name" in
         *-standards)
-            # `instructions-budget` is opt-in for any other
-            # skill, mandatory for these.
-            #
-            # An undeclared cap leaves a *-standards skill's
-            # growth ungated, not merely uncapped.
-            [ -z "$instr_budget_override" ] && standards_missing_instr_budget+=$'\n'"- $name"
-
             skill_criticals=$(count_critical_instructions "$f")
 
             skill_missing_why=$(missing_why_after_critical "$f")
@@ -575,14 +568,19 @@ while IFS= read -r f; do
                 *" $name "*) is_subtotal_excluded=1 ;;
             esac
 
+            # `instructions-budget` is opt-in for any other
+            # skill, mandatory for these.
+            #
+            # An undeclared cap leaves a *-standards skill's
+            # growth ungated, not merely uncapped.
+            #
             # extract_frontmatter_budget prints nothing for a
             # missing key and for a non-whole number alike.
-            if [ "$is_subtotal_excluded" -eq 0 ]; then
-                if [ -n "$instr_budget_override" ]; then
-                    declared_budget_total=$((declared_budget_total + 10#$instr_budget_override))
-                else
-                    declared_budget_invalid=1
-                fi
+            if [ -z "$instr_budget_override" ]; then
+                standards_missing_instr_budget+=$'\n'"- $name"
+                [ "$is_subtotal_excluded" -eq 0 ] && declared_budget_invalid=1
+            elif [ "$is_subtotal_excluded" -eq 0 ]; then
+                declared_budget_total=$((declared_budget_total + 10#$instr_budget_override))
             fi
 
             # An excluded skill's cap is whatever its
