@@ -1312,3 +1312,21 @@ def test_should_allow_a_package_managers_own_add_command(repo, command):
     assert_allowed(run_hook(command, repo))
 
 
+@pytest.mark.parametrize("command", ["git add -u", "git add -uv"])
+def test_should_refuse_update_staging_with_no_path_named(repo, command):
+    assert_blocked_for_broad_add(run_hook(command, repo))
+
+
+def test_should_refuse_update_staging_by_its_long_flag_with_no_path_named(repo):
+    assert_blocked_for_broad_add(run_hook("git add --update", repo))
+
+
+def test_should_refuse_a_parent_directory_path_that_reaches_the_repository_root_from_a_subdirectory(repo):
+    subdirectory = repo / "hooks"
+    subdirectory.mkdir()
+
+    assert_blocked_for_broad_add(run_hook("git add ..", subdirectory))
+
+
+def test_should_refuse_an_add_command_whose_quoting_the_shell_word_splitter_cannot_parse(repo):
+    assert_blocked_for_broad_add(run_hook("git add 'notes.txt", repo))

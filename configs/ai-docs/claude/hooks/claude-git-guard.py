@@ -42,6 +42,10 @@ MAY_NAME_GIT = re.compile(r"\b(git|aigitcommit)\b")
 UNPARSED_GUARDED = re.compile(r"\b(git\b.*?\b(" + "|".join(GUARDED) + r")|aigitcommit)\b", re.S)
 GUARDED_WORD = re.compile(r"\b(" + "|".join(GUARDED) + r")\b")
 
+# add stays out of GUARDED, which would block every narrow add,
+# so a git add this guard cannot parse needs its own pattern.
+UNPARSED_ADD = re.compile(r"\bgit\b.*?\badd\b", re.S)
+
 # The only heredoc readers whose body is never run as code;
 # any other reader keeps its body in the text the guard reads.
 INERT_READER = re.compile(r"cat( >>? ?[\w./~-]+)?|tee( -a)? [\w./~-]+|git commit( [\w-]+)* -F -")
@@ -447,9 +451,13 @@ def get_broad_add_reason(args, base_dir):
     short_flags = [option for option in options if not option.startswith("--")]
     if "--all" in options or any("A" in flags for flags in short_flags):
         return "-A and --all stage every change"
+    if not paths and ("--update" in options or any("u" in flags for flags in short_flags)):
+        return "-u and --update with no path stage every tracked change"
+    repo_root = chain_checks.find_repo_root(base_dir)
     for path in paths:
-        if path in WHOLE_TREE_ADD_PATHS:
-            return f"{path} stages the whole tree"
+        relative = os.path.relpath(os.path.normpath(os.path.join(base_dir, path)), repo_root)
+        if path in WHOLE_TREE_ADD_PATHS or relative == "." or relative.startswith(".."):
+            return f"{path} stages the whole tree or reaches outside it"
     return None
 
 
@@ -723,6 +731,9 @@ def check(command, cwd, vendor):
     except ValueError:
         if unparsed_is_risky(text):
             block("this command does not parse (an unbalanced quote?); run the git command on its own")
+        if UNPARSED_ADD.search(dequote(text)):
+            block("git add must stage only named paths, and this command does not parse"
+                  " (an unbalanced quote?)", "add")
         return
     check_text(text, kept_heredocs)
     segments, operators = split_segments(tokens)
