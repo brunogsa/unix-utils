@@ -1,6 +1,8 @@
 ---
 name: pr-review
 description: "USE for code review on a GitHub PR URL (no URL - use /auto-review on your local branch). Posts a PENDING review you filter and submit."
+cap-harness-minutes: 42
+cap-harness-minutes-runs: 35
 ---
 
 # PR Review

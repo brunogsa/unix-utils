@@ -1,6 +1,10 @@
 ---
 name: quality-gate
 description: "Run the quality sweep over a branch - refactor, auto-review, planned tests, scouts, metrics - in parallel, writing missing tests, optionally auto-solving the rest. Triggers: /quality-gate, 'run the quality gate', 'full review pass', batch-end."
+cap-developer-minutes: 124
+cap-developer-minutes-runs: 7
+cap-harness-minutes: 2488
+cap-harness-minutes-runs: 7
 ---
 
 # Quality Gate

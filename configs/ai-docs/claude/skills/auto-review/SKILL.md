@@ -1,6 +1,10 @@
 ---
 name: auto-review
 description: "USE for code review on a local branch (no PR URL - use /pr-review). Triggers: 'review this branch' / 'audit my changes' / /auto-review."
+cap-developer-minutes: 64
+cap-developer-minutes-runs: 3
+cap-harness-minutes: 682
+cap-harness-minutes-runs: 3
 ---
 
 # Auto Review
