@@ -806,3 +806,13 @@ def test_should_raise_a_value_error_and_leave_the_mark_unresolved_when_the_resol
     assert len(learning_store.unresolved_write_failures(tmp_path)) == 1
 
 
+def test_should_create_the_missing_folders_and_write_the_file_when_its_folder_does_not_exist_yet(
+    tmp_path,
+):
+    path = tmp_path / "run-values" / "nested" / "unlinked-runs.json"
+
+    learning_store.replace_whole_file(path, '{"runs": []}\n')
+
+    assert path.read_text(encoding="utf-8") == '{"runs": []}\n'
+
+

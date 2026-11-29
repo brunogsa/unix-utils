@@ -127,11 +127,15 @@ def locked(folder, *, wait=True):
 
 def replace_whole_file(path, text):
     """Write text to a temp file beside path, fsync it, then
-    rename it over path."""
+    rename it over path, creating its missing folders first."""
     path = Path(path)
-    descriptor, temp_name = tempfile.mkstemp(
-        dir=path.parent, prefix=f"{path.name}.tmp-"
-    )
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, temp_name = tempfile.mkstemp(
+            dir=path.parent, prefix=f"{path.name}.tmp-"
+        )
+    except OSError as error:
+        raise StoreError(path, f"cannot write: {error}") from error
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as temp_file:
             temp_file.write(text)
