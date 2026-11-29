@@ -199,3 +199,18 @@ def test_should_count_an_image_with_empty_alt_text_as_238_words(tmp_path):
     assert result.returncode == 0
     assert _stat(result, "words") == "243"
     assert _stat(result, "lines") == "2"
+
+
+def test_should_count_only_the_body_above_the_appendix_heading(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "# Appendix\n\n"
+        "Raw logs that stay out of the count.\n\n"
+        "Second appendix line."
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "5"
+    assert _stat(result, "lines") == "1"

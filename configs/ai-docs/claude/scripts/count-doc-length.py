@@ -46,6 +46,7 @@ OPEN_ATTRIBUTE = re.compile(r"\sopen(?=\s|=|$)")
 SUMMARY = re.compile(r"<summary>(.*?)</summary>")
 
 IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
+APPENDIX_HEADING = re.compile(r"^# Appendix\s*$")
 
 
 class DetailsWalker:
@@ -163,6 +164,14 @@ def line_words(line):
     return len(text.split()) + len(images) * WORDS_PER_MINUTE
 
 
+def is_appendix_heading(item, walker):
+    return (
+        isinstance(item, str)
+        and walker.depth == 0
+        and bool(APPENDIX_HEADING.match(item))
+    )
+
+
 def rendered_line_words(text):
     """Word count of each nonblank line a reader sees: a
     collapsed block shows only its summary text, an opened
@@ -171,6 +180,8 @@ def rendered_line_words(text):
     walker = DetailsWalker()
     counts = []
     for item in group_fences(text.splitlines()):
+        if is_appendix_heading(item, walker):
+            break
         counts.extend(item_words(walker, item))
     return counts
 
