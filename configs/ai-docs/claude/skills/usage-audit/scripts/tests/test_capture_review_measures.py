@@ -1780,6 +1780,18 @@ class ChangedTranscriptsReaderTest(unittest.TestCase):
 
         self.assertEqual([old], readers.changed_transcripts(since=None))
 
+    def test_should_never_read_a_transcript_that_the_classifier_s_own_agent_call_wrote(self):
+        scratch = Path("/Users/reviewer/.cache/usage-audit/comment-classifier")
+        classifier_project = "-Users-reviewer--cache-usage-audit-comment-classifier"
+        real = touch_at(self.projects_folder / "project-a/real.jsonl", RECENT)
+        touch_at(self.projects_folder / classifier_project / "own-call.jsonl", RECENT)
+        readers = capture.transcript_readers(projects_folder=self.projects_folder)
+
+        with mock.patch.object(capture.comment_classifier, "SCRATCH_FOLDER", scratch):
+            changed = readers.changed_transcripts(since=None)
+
+        self.assertEqual([real], changed)
+
     def test_should_fail_the_transcripts_source_when_the_projects_folder_cannot_be_read(self):
         readers = capture.transcript_readers(projects_folder=self.projects_folder)
 

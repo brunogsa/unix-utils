@@ -384,18 +384,30 @@ def count_found_prs(*, found_prs, readers):
     return counted_prs, unreadable_urls
 
 
+def project_folder_name(working_folder):
+    """The name Claude Code gives a working folder's project
+    directory: every character that is not a letter or digit
+    becomes '-'."""
+    return "".join(
+        char if char.isalnum() else "-" for char in str(working_folder))
+
+
 def changed_transcripts(*, projects_folder, since):
     """The transcript files under projects_folder modified
-    after since (all of them when since is None). A folder that
-    cannot be read raises SourceUnreadable."""
+    after since (all of them when since is None), leaving out
+    the classifier's own agent calls. A folder that cannot be
+    read raises SourceUnreadable."""
     folder = Path(projects_folder)
     if not folder.is_dir():
         raise SourceUnreadable(f"{folder} is not a readable folder")
+    classifier_folder = folder / project_folder_name(
+        comment_classifier.SCRATCH_FOLDER)
     try:
         return [
             path for path in sorted(folder.rglob("*.jsonl"))
-            if since is None or datetime.fromtimestamp(
-                path.stat().st_mtime, timezone.utc) > since]
+            if classifier_folder not in path.parents
+            and (since is None or datetime.fromtimestamp(
+                path.stat().st_mtime, timezone.utc) > since)]
     except OSError as error:
         raise SourceUnreadable(f"{folder} could not be read: {error}") from error
 
