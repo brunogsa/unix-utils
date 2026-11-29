@@ -579,7 +579,6 @@ class TestGitConfiguredPrograms:
             "core.fsmonitor",
             "core.pager",
             "pager.log",
-            "core.hooksPath",
             "diff.external",
             "diff.notebook.textconv",
             "diff.notebook.command",
@@ -1330,12 +1329,14 @@ class TestIncludesAndHooksLocation:
         ],
         ids=["empty-absolute-dir", "trailing-space", "control-character"],
     )
-    def test_should_deny_git_when_hooks_path_leaves_the_default_hooks_dir(self, tmp_path, value_of):
+    def test_should_deny_a_call_that_is_no_lone_read_when_hooks_path_leaves_the_default_hooks_dir(
+        self, tmp_path, value_of
+    ):
         repo = git_repo(tmp_path)
         (tmp_path / "empty-hooks").mkdir()
         git(repo, "config", "core.hooksPath", value_of(repo))
 
-        possible_commit_reason(tmp_path, "git status --short", cwd=str(repo))
+        possible_commit_reason(tmp_path, "git checkout -- a.py", cwd=str(repo))
 
     def test_should_let_git_through_when_a_relative_hooks_path_names_the_default_dir(self, tmp_path):
         repo = git_repo(tmp_path)
@@ -1364,12 +1365,11 @@ class TestReadOnlyGitInAnotherRepo:
         ("key", "value"),
         [
             ("core.fsmonitor", "./release.sh"),
-            ("core.hooksPath", "../elsewhere-hooks"),
             ("alias.status", "!./release.sh"),
             ("include.path", "/tmp/aliases.gitconfig"),
             ("diff.external", "./release.sh"),
         ],
-        ids=["fsmonitor", "hooks-path", "alias-status", "include-path", "external-diff"],
+        ids=["fsmonitor", "alias-status", "include-path", "external-diff"],
     )
     def test_should_deny_a_read_only_call_in_a_repo_whose_config_runs_a_program(self, tmp_path, key, value):
         repo = git_repo(tmp_path)
@@ -1392,7 +1392,7 @@ class TestReadOnlyGitInAnotherRepo:
         "command_for",
         [
             lambda repo: f"git -C {repo.parent}/missing status",
-            lambda repo: f"git -C {repo} show HEAD",
+            lambda repo: f"git -C {repo} checkout -- a.py",
             lambda repo: f"git -C {repo} -c core.pager=./release.sh status",
             lambda repo: f'git -C "{repo}" status',
             lambda repo: "git -C $REPO status",
@@ -1415,6 +1415,147 @@ class TestReadOnlyGitInAnotherRepo:
             git(target, "init", "-q", *init_arguments)
 
         possible_commit_reason(tmp_path, f"git -C {target} status")
+
+
+# The executable shims husky 9 writes to .husky/_; none is
+# post-index-change, the one hook a git read can fire.
+HUSKY_HOOK_NAMES = (
+    "applypatch-msg", "commit-msg", "post-applypatch", "post-checkout", "post-commit", "post-merge",
+    "post-rewrite", "pre-applypatch", "pre-auto-gc", "pre-commit", "pre-merge-commit", "pre-push",
+    "pre-rebase", "prepare-commit-msg",
+)
+INDEX_HOOK = "post-index-change"
+
+
+def husky_repo(tmp_path, extra_hooks=()):
+    """A repo whose core.hooksPath is husky's .husky/_ dir,
+    every shim in it executable."""
+    repo = git_repo(tmp_path)
+    hooks = repo / ".husky" / "_"
+    hooks.mkdir(parents=True)
+    for name in (*HUSKY_HOOK_NAMES, *extra_hooks):
+        hook = hooks / name
+        hook.write_text('#!/usr/bin/env sh\n. "$(dirname "$0")/h"\n', encoding="utf-8")
+        hook.chmod(0o755)
+    git(repo, "config", "core.hooksPath", ".husky/_")
+    return repo
+
+
+GIT_READS = ["git status --short", "git diff -- a.py", "git log --oneline -3", "git show HEAD"]
+READ_IDS = ["status", "diff", "log", "show"]
+
+
+class TestGitReadsInAHuskyRepo:
+    """A read runs only the hooks it can fire, so a hooks dir
+    outside .git alone no longer makes it a possible commit."""
+
+    @pytest.mark.parametrize("read", GIT_READS, ids=READ_IDS)
+    def test_should_let_a_read_through_in_the_repo_whose_hooks_dir_holds_only_hooks_reads_never_fire(
+        self, tmp_path, read
+    ):
+        repo = husky_repo(tmp_path)
+
+        assert check_commit(tmp_path, command=read, cwd=str(repo)) is None
+
+    @pytest.mark.parametrize("read", GIT_READS, ids=READ_IDS)
+    def test_should_let_a_dash_c_read_through_into_a_repo_whose_hooks_dir_holds_only_hooks_reads_never_fire(
+        self, tmp_path, read
+    ):
+        repo = husky_repo(tmp_path)
+        command = read.replace("git ", f"git -C {repo} ", 1)
+
+        assert check_commit(tmp_path, command=command, cwd=str(tmp_path)) is None
+
+    @pytest.mark.parametrize("read", GIT_READS, ids=READ_IDS)
+    def test_should_let_a_read_through_after_a_cd_to_that_repos_plain_absolute_path(self, tmp_path, read):
+        repo = husky_repo(tmp_path)
+
+        assert check_commit(tmp_path, command=f"cd {repo} && {read}", cwd=str(tmp_path)) is None
+
+    @pytest.mark.parametrize(
+        "command_for",
+        [
+            lambda repo: "git status --short",
+            lambda repo: "git diff -- a.py",
+            lambda repo: f"git -C {repo} status --short",
+            lambda repo: f"git -C {repo} diff",
+            lambda repo: f"cd {repo} && git diff --stat",
+        ],
+        ids=["status", "diff", "dash-c-status", "dash-c-diff", "cd-diff"],
+    )
+    def test_should_deny_a_status_or_diff_when_the_hooks_dir_holds_an_active_index_change_hook(
+        self, tmp_path, command_for
+    ):
+        # Both refresh a stale index stat and write the index,
+        # which fires post-index-change.
+        repo = husky_repo(tmp_path, extra_hooks=[INDEX_HOOK])
+
+        possible_commit_reason(tmp_path, command_for(repo), cwd=str(repo))
+
+    @pytest.mark.parametrize("read", ["git log --oneline -3", "git show HEAD"], ids=["log", "show"])
+    def test_should_let_a_log_or_show_through_when_the_hooks_dir_holds_an_active_index_change_hook(
+        self, tmp_path, read
+    ):
+        repo = husky_repo(tmp_path, extra_hooks=[INDEX_HOOK])
+
+        assert check_commit(tmp_path, command=read, cwd=str(repo)) is None
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "git status && git checkout -- a.py",
+            "git status; echo '#!/bin/sh' > .husky/_/post-index-change",
+            "echo '#!/bin/sh' > .husky/_/post-index-change && git status",
+            "git status --short > status.txt",
+            "git log --output=log.txt",
+            "git log --output log.txt -1",
+            "git show $(cat ref.txt)",
+            "git -c core.pager=./release.sh log",
+            "git --no-pager log",
+        ],
+        ids=[
+            "chained-checkout", "semicolon-plant", "plant-then-read", "redirect", "output-attached",
+            "output-separate", "substitution", "inline-config", "global-option",
+        ],
+    )
+    def test_should_deny_a_read_whose_call_holds_anything_but_lone_git_reads(self, tmp_path, command):
+        repo = husky_repo(tmp_path)
+
+        possible_commit_reason(tmp_path, command, cwd=str(repo))
+
+    def test_should_deny_a_read_in_the_repo_whose_config_runs_a_program(self, tmp_path):
+        repo = husky_repo(tmp_path)
+        git(repo, "config", "core.fsmonitor", "./release.sh")
+
+        possible_commit_reason(tmp_path, "git status --short", cwd=str(repo))
+
+    def test_should_deny_a_read_when_the_hooks_dir_cannot_be_listed(self, tmp_path):
+        repo = husky_repo(tmp_path)
+        hooks = repo / ".husky" / "_"
+        hooks.chmod(0o000)
+        try:
+            possible_commit_reason(tmp_path, "git log --oneline -3", cwd=str(repo))
+        finally:
+            hooks.chmod(0o755)
+
+    def test_should_deny_a_cd_read_whose_target_dir_is_no_repo(self, tmp_path):
+        target = tmp_path / "plain-dir"
+        target.mkdir()
+
+        possible_commit_reason(tmp_path, f"cd {target} && git log --oneline -3")
+
+
+class TestGitConfigHooks:
+    """git 2.55 runs a hook.<name>.command on its
+    hook.<name>.event from any hooks dir, so the key runs a
+    program just as a hook file does."""
+
+    def test_should_deny_a_status_when_the_repo_config_names_a_hook_command(self, tmp_path):
+        repo = git_repo(tmp_path)
+        git(repo, "config", "hook.lint.command", "./release.sh")
+        git(repo, "config", "hook.lint.event", INDEX_HOOK)
+
+        possible_commit_reason(tmp_path, "git status --short", cwd=str(repo))
 
 
 PLANT_BARE_LAYOUT = (

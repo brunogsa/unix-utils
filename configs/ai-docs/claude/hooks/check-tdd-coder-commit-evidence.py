@@ -160,10 +160,29 @@ NO_COMMIT_GIT_CALL = re.compile(rf"[ \t]+(?:{'|'.join(sorted(NO_COMMIT_GIT_SUBCO
 
 # A read in another repo runs that repo's config, so only a
 # plain path - no quote, $ or ~ - is read and screened, and
-# its aliases count as programs there. Its hooksPath is
-# judged like any repo's: only the default dir passes.
-READ_ONLY_DIR_CALL = re.compile(r"[ \t]+-C[ \t]+([\w.+/][\w.+/-]*)[ \t]+(?:status|diff|log)(?=[\s;&|()<>]|$)")
-DIR_CALL_PROGRAM_KEY = re.compile(r"alias\.(?:status|diff|log)", re.IGNORECASE)
+# its aliases count as programs there.
+#
+# Its hooksPath is judged like any repo's: only the default
+# dir passes, unless the call holds lone reads only (below).
+PLAIN_DIRECTORY = r"[\w.+/][\w.+/-]*"
+READ_ONLY_DIR_CALL = re.compile(rf"[ \t]+-C[ \t]+({PLAIN_DIRECTORY})[ \t]+(?:status|diff|log|show)(?=[\s;&|()<>]|$)")
+DIR_CALL_PROGRAM_KEY = re.compile(r"alias\.(?:status|diff|log|show)", re.IGNORECASE)
+
+# A call made only of git reads plants no hook, so its repo
+# needs no default hooks dir: it runs only the hooks a read
+# can fire.
+#
+# git 2.55 showed status and diff refresh a stale index stat,
+# writing the index and firing post-index-change; log and
+# show fired no hook.
+INDEX_WRITING_SUBCOMMANDS = frozenset({"status", "diff", "restore"})
+LONE_READ_SUBCOMMANDS = frozenset({"status", "diff", "log", "show"})
+INDEX_CHANGE_HOOK = "post-index-change"
+
+# --output names a file the read writes; git rejects a
+# shortened --outp, so this prefix covers every spelling.
+OUTPUT_OPTION_PREFIX = "--output"
+LONE_READ_UNREADABLE_CHARACTERS = "#\\\n"
 
 # A name already exported hands any new value to every later
 # program, as GIT_* names do to git and IFS does to the
@@ -219,7 +238,7 @@ CONFIG_PROGRAM_KEY = re.compile(
     r"core\.fsmonitor|core\.pager|pager\..+|diff\.external"
     r"|diff\..+\.(?:textconv|command)|filter\..+\.(?:smudge|clean|process)"
     r"|gpg\.(?:.+\.)?program|merge\..+\.driver|interactive\.difffilter"
-    r"|include\.path|includeif\..+\.path|trailer\..+\.(?:cmd|command)",
+    r"|include\.path|includeif\..+\.path|trailer\..+\.(?:cmd|command)|hook\..+\.command",
     re.IGNORECASE,
 )
 SAMPLE_HOOK_SUFFIX = ".sample"
@@ -567,7 +586,9 @@ def reads_in_safe_repo(text: str, end: int, cwd: str | None) -> bool:
         return False
     repo = str(Path(cwd or Path.cwd()) / match.group(1))
     entries = get_config_entries(repo)
-    if entries is None or not has_dot_git_dir(repo) or runs_configured_program(repo):
+    if entries is None or not has_dot_git_dir(repo):
+        return False
+    elif runs_configured_program(repo) and not runs_only_hook_free_reads(text, cwd):
         return False
     return not any(DIR_CALL_PROGRAM_KEY.fullmatch(key) for key, _ in entries)
 
@@ -613,17 +634,25 @@ def names_commit(text: str, cwd: str | None) -> bool:
     return has_commit_name is not None or runs_other_git_subcommand(text, cwd)
 
 
-def has_active_hook(hooks_dir: Path) -> bool:
+def get_active_hook_names(hooks_dir: Path) -> set[str] | None:
+    # Lowercased, since macOS finds post-index-change under any
+    # case. None when the dir cannot be listed: unknown hooks.
     try:
         entries = list(hooks_dir.iterdir())
     except FileNotFoundError:
-        return False
+        return set()
     except OSError:
-        return True
-    return any(
-        entry.is_file() and not entry.name.endswith(SAMPLE_HOOK_SUFFIX) and os.access(entry, os.X_OK)
+        return None
+    return {
+        entry.name.lower()
         for entry in entries
-    )
+        if entry.is_file() and not entry.name.endswith(SAMPLE_HOOK_SUFFIX) and os.access(entry, os.X_OK)
+    }
+
+
+def has_active_hook(hooks_dir: Path) -> bool:
+    hook_names = get_active_hook_names(hooks_dir)
+    return hook_names is None or len(hook_names) > 0
 
 
 def get_config_entries(cwd: str | None) -> list[tuple[str, str]] | None:
@@ -669,10 +698,76 @@ def runs_configured_program(cwd: str | None) -> bool:
     return runs_hooks_elsewhere(cwd, hooks_dir) or has_active_hook(hooks_dir)
 
 
+def names_program_key(entries: list[tuple[str, str]]) -> bool:
+    return any(CONFIG_PROGRAM_KEY.fullmatch(key) or DIR_CALL_PROGRAM_KEY.fullmatch(key) for key, _ in entries)
+
+
+@lru_cache(maxsize=None)
+def fires_program_in_repo(repo: str, subcommand: str) -> bool:
+    # Only the hooks this subcommand can fire count, so a
+    # husky or lefthook dir outside .git passes. A non-repo, an
+    # unreadable answer or an unlistable hooks dir fails closed.
+    entries = get_config_entries(repo)
+    hooks = run_git(repo, "rev-parse", "--git-path", "hooks")
+    if entries is None or hooks is None or hooks.returncode != 0:
+        return True
+    elif names_program_key(entries) or not has_dot_git_dir(repo):
+        return True
+    hooks_dir = Path(repo) / hooks.stdout.removesuffix("\n")
+
+    # A missing dir outside .git may be one git finds by another
+    # path than this join, as a padded or ~ value can be.
+    if not hooks_dir.is_dir() and runs_hooks_elsewhere(repo, hooks_dir):
+        return True
+    hook_names = get_active_hook_names(hooks_dir)
+    if hook_names is None:
+        return True
+    return subcommand in INDEX_WRITING_SUBCOMMANDS and INDEX_CHANGE_HOOK in hook_names
+
+
+def get_lone_read(words: list[str]) -> tuple[str, str] | None:
+    # One `git [-C <plain path>] <read> <arguments>` step: its
+    # -C dir ("." for none) and its subcommand, else None.
+    directory = get_directory_option_value(words)
+    rest = words[3:] if directory is not None else words[1:]
+    is_plain_directory = directory is None or re.fullmatch(PLAIN_DIRECTORY, directory) is not None
+    if words[:1] != ["git"] or not is_plain_directory or not rest or rest[0] not in LONE_READ_SUBCOMMANDS:
+        return None
+    writes_output = any(word.startswith(OUTPUT_OPTION_PREFIX) for word in rest[1:])
+    return None if writes_output else (directory or ".", rest[0])
+
+
+def get_lone_reads(text: str, cwd: str | None) -> list[tuple[str, str]] | None:
+    # Each step's repo and subcommand, for a call that is only
+    # git reads joined by &&, after at most one leading literal
+    # cd. None for any other call.
+    words = get_shell_words(text)
+    segments = get_chain_segments(text)
+    has_unreadable_text = any(character in text for character in LONE_READ_UNREADABLE_CHARACTERS)
+    if has_unreadable_text or words is None or segments is None or not segments[0]:
+        return None
+    moved_to = get_literal_cd_target(text, words) if segments[0][0] == "cd" else None
+    if segments[0][0] == "cd" and moved_to is None:
+        return None
+    steps = segments[1:] if moved_to is not None else segments
+    reads = [get_lone_read(step) for step in steps]
+    if not reads or None in reads:
+        return None
+    base = Path(moved_to or cwd or Path.cwd())
+    return [(str(base / directory), subcommand) for directory, subcommand in reads]
+
+
+def runs_only_hook_free_reads(text: str, cwd: str | None) -> bool:
+    reads = get_lone_reads(text, cwd)
+    return reads is not None and not any(fires_program_in_repo(repo, subcommand) for repo, subcommand in reads)
+
+
 def may_commit(text: str, cwd: str | None, has_moved: bool = False) -> bool:
     if names_commit(text, cwd) or GIT_CONFIG_FILE.search(text):
         return True
     elif GIT_WORD.search(text) is None or is_plain_search(text):
+        return False
+    elif not has_moved and runs_only_hook_free_reads(text, cwd):
         return False
     has_changed_directory = has_moved or DIRECTORY_CHANGE.search(text) is not None
     runs_in_unsafe_cwd = runs_git_in_cwd(text) and not has_dot_git_dir(cwd)
