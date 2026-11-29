@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 sys.path.insert(
     0, str(Path(__file__).resolve().parents[2] / "usage-audit" / "scripts"))
 
+import github_reader
 import learning_dedupe
 import learning_sources
 import learning_store
@@ -122,7 +123,7 @@ def claim_clusters(folder, clusters, *, session_id, now):
     naming each learning's finding key and expiring 24 hours
     after now. A claim holds its learnings out of other batch
     runs until it expires; it takes no lock."""
-    stamp = f"{now.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"
+    stamp = github_reader.utc_text(now)
     expires = now + timedelta(hours=CLAIM_HOURS)
     for cluster in clusters:
         learning_store.append_record(folder, {
@@ -130,8 +131,7 @@ def claim_clusters(folder, clusters, *, session_id, now):
             "finding_keys": [list(finding_key(each)) for each in cluster],
             "session_id": session_id,
             "claimed_at": stamp,
-            "expires_at":
-                f"{expires.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
+            "expires_at": github_reader.utc_text(expires),
         }, now=now)
 
 
