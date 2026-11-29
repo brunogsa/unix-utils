@@ -42,6 +42,9 @@ configs/ai-docs/claude/scripts/.pytest-site-packages
 !configs/ai-docs/claude/scripts/pyrightconfig.json
 !configs/ai-docs/claude/skills/brag/scripts/pyrightconfig.json
 !configs/ai-docs/claude/skills/implement/scripts/pyrightconfig.json
+!configs/ai-docs/claude/skills/improve-from-user/scripts/pyrightconfig.json
+!configs/ai-docs/claude/skills/skill-standards/scripts/pyrightconfig.json
+!configs/ai-docs/claude/skills/usage-audit/scripts/pyrightconfig.json
 # Anthropic's skill sync writes upstream-owned skills here through the
 # symlinked skills/ tree. The next sync re-pushes them, so committing is churn.
 configs/ai-docs/claude/skills/synced/
