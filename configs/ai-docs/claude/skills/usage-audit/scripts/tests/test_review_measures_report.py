@@ -630,6 +630,21 @@ class StoreReaderTest(unittest.TestCase):
         self.assertIsNone(without_keys.records[0].skill_escapes)
         self.assertIsNone(without_keys.records[0].runs[0].money_usd)
 
+    def test_should_show_a_PR_s_saved_style_suggestions_and_bugs_in_unread_code_and_show_unavailable_for_a_PR_saved_before_those_counts_existed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            saved = self._write_stores(
+                Path(folder),
+                counts_extra={"style_suggestions": 3, "unreviewed_code_bugs": 2})
+            saved_text = self._render(saved, Path(folder) / "skills")
+        with tempfile.TemporaryDirectory() as folder:
+            older = self._write_stores(Path(folder))
+            older_text = self._render(older, Path(folder) / "skills")
+
+        self.assertIn("style suggestions 3", saved_text)
+        self.assertIn("unreviewed-code bugs 2", saved_text)
+        self.assertIn("style suggestions unavailable", older_text)
+        self.assertIn("unreviewed-code bugs unavailable", older_text)
+
     def test_should_read_the_shipped_stages_and_the_read_time_from_the_stores_so_the_report_prints_each_stages_keep_verdict_when_a_stages_file_sits_beside_the_counts_file(self):
         stages = [
             {

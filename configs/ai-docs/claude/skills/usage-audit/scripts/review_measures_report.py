@@ -875,9 +875,10 @@ def read_stores(stores, caps_roots):
 
     stores is a capture-review-measures Stores value. Only what
     the stores hold is read, so a deleted transcript changes
-    nothing. A measure the counts file does not carry (style
-    suggestions, invalid suggestions, unreviewed-code bugs,
-    in-session-correction escapes) stays None and renders
+    nothing. A measure the counts file does not carry (invalid
+    suggestions, in-session-correction escapes, and the style
+    suggestions and unreviewed-code bugs of a PR saved before
+    those were stored) stays None and renders
     "unavailable". Per-skill escapes are read from the counts
     value skill_escapes, and a run's money from the saved run
     value money_usd, each only when the store holds it; without
@@ -906,9 +907,9 @@ def read_stores(stores, caps_roots):
                 pr_id=pr_id,
                 merged_at=stored.get("merged_at"),
                 escapes=stored.get("escapes"),
-                style_suggestions=None,
+                style_suggestions=stored.get("style_suggestions"),
                 invalid_suggestions=None,
-                unreviewed_code_bugs=None,
+                unreviewed_code_bugs=stored.get("unreviewed_code_bugs"),
                 skill_escapes=stored.get("skill_escapes"),
                 no_review_run=stored.get("no_review_run"),
                 runs=_saved_runs(run_values, pr_url),
