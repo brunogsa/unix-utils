@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Tests for review_transcript_runs.py - which PR a review run
+in a transcript belongs to.
+
+Fixtures: plain dicts shaped like the PR data a gh call
+returns and like a transcript record; nothing here calls gh
+or the network.
+
+Usage:
+  python3 scripts/tests/test_review_transcript_runs.py
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).parent.parent
+sys.path.insert(0, str(SCRIPTS))
+
+review_transcript_runs = __import__("review_transcript_runs")
+parse_ts = __import__("usage_report_core").parse_ts
+
+REPO = "example/repo"
+BRANCH = "feat/sync-retry"
+RUN_END = parse_ts("2026-11-10T14:00:00Z")
+
+
+def invocation():
+    return {"cwd": "/work/repo", "gitBranch": BRANCH, "message": {"content": ""}}
+
+
+def repo_of_cwd(_cwd):
+    return REPO
+
+
+def pr_opened_after_the_run_ended():
+    return {
+        "url": "https://github.com/example/repo/pull/31",
+        "repo": REPO, "head_branch": BRANCH,
+        "opened_at": parse_ts("2026-11-10T15:30:00Z"),
+        "closed_at": None}
+
+
+def linked_url(skill):
+    return review_transcript_runs.linked_pr_url(
+        skill=skill, invocation=invocation(), run_end=RUN_END,
+        prs=[pr_opened_after_the_run_ended()], repo_of_cwd=repo_of_cwd)
+
+
+class ReviewTranscriptRunsTest(unittest.TestCase):
+    def test_should_link_a_quality_gate_run_that_ended_before_its_PR_opened_to_that_PR(self):
+        self.assertEqual(
+            linked_url(review_transcript_runs.QUALITY_GATE_SKILL),
+            pr_opened_after_the_run_ended()["url"])
+
+
+if __name__ == "__main__":
+    unittest.main()

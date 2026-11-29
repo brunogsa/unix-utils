@@ -60,15 +60,24 @@ def repo_and_branch_of(invocation, repo_of_cwd):
     return repo, invocation.get("gitBranch") or None
 
 
-def pr_url_on_branch(*, repo, branch, run_end, prs):
-    """The URL of the PR open on the repo's branch at run_end,
-    or None. No reviewed commit is passed, so the by-commit
-    link rule never matches here."""
-    linked = review_run_links.link_run(
+def pr_url_on_branch(*, repo, branch, run_end, prs, link_rule):
+    """The URL of the PR link_rule picks for the repo's branch
+    at run_end, or None. No reviewed commit is passed, so the
+    by-commit link rule never matches here."""
+    linked = link_rule(
         {"repo": repo, "branch": branch, "end": run_end,
          "reviewed_commit": None, "commits": []},
         [{**pr, "commits": []} for pr in prs])
     return None if linked is None else linked["url"]
+
+
+def link_rule_for(skill):
+    """The review_run_links rule that links a run of skill to a
+    PR: a quality-gate run also links to the PR opened after it
+    ended."""
+    if skill == QUALITY_GATE_SKILL:
+        return review_run_links.link_run_before_open
+    return review_run_links.link_run
 
 
 def linked_pr_url(*, skill, invocation, run_end, prs, repo_of_cwd):
@@ -76,7 +85,9 @@ def linked_pr_url(*, skill, invocation, run_end, prs, repo_of_cwd):
 
     A pr-review run links by the PR URL passed to it. Any other
     run links by branch, qualified by the repo of the folder it
-    ran in, to the PR open on that branch at the run's end."""
+    ran in, to the PR open on that branch at the run's end.
+    A quality-gate run also links to the PR opened after it
+    ended."""
     if skill == PR_REVIEW_SKILL:
         passed_urls = [match.group(0) for text in record_texts(invocation)
                        if (match := PR_URL_PATTERN.search(text))]
@@ -86,7 +97,8 @@ def linked_pr_url(*, skill, invocation, run_end, prs, repo_of_cwd):
     if not branch or repo is None:
         return None
     return pr_url_on_branch(
-        repo=repo, branch=branch, run_end=run_end, prs=prs)
+        repo=repo, branch=branch, run_end=run_end, prs=prs,
+        link_rule=link_rule_for(skill))
 
 
 def skills_invoked(path):

@@ -48,6 +48,7 @@ invocation_of = review_transcript_runs.invocation_of
 last_record_time = review_transcript_runs.last_record_time
 repo_and_branch_of = review_transcript_runs.repo_and_branch_of
 pr_url_on_branch = review_transcript_runs.pr_url_on_branch
+link_rule_for = review_transcript_runs.link_rule_for
 linked_pr_url = review_transcript_runs.linked_pr_url
 skills_invoked = review_transcript_runs.skills_invoked
 verdict_path_named_in = review_transcript_runs.verdict_path_named_in
@@ -454,7 +455,8 @@ def link_kept_runs(run_values_folder, prs):
     for key, run in kept_runs.items():
         pr_url = pr_url_on_branch(
             repo=run["repo"], branch=run["branch"],
-            run_end=run["end"], prs=prs)
+            run_end=run["end"], prs=prs,
+            link_rule=link_rule_for(run.get("skill")))
         if pr_url is None:
             still_unlinked[key] = run
         else:
