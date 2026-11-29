@@ -62,7 +62,9 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
 
 2. List with `learning_window.read_window(folder, pr=..., weeks=..., transcripts=[...], transcript_items=[...])` from `scripts/learning_window.py`.
    - Pass every transcript path and transcript item the chat-correction sweep found (`extract-session-feedback.py`).
-   - Also pass in `transcript_items` the items `learning_window.codex_transcript_items` returns for `~/.codex/sessions`, so a record a Codex session wrote matches its rollout copy and counts once.
+   - Also pass in `transcript_items` the items `learning_window.codex_transcript_items(sessions_root, since_epoch=...)` returns for `~/.codex/sessions`, so a record a Codex session wrote matches its rollout copy and counts once.
+     - Set `since_epoch` to the window's start, so a rollout last written before it is skipped unread.
+
      - A missing folder adds no items.
 
      - A `CodexLayoutError` names the rollout file, so report it and stop the run.
