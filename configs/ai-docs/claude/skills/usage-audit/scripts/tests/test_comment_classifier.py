@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Tests for comment_classifier.py - how one merged PR's comment
+pages go to one headless agent call and come back with each
+comment's judged fields filled.
+
+Fixtures: plain comment dicts and a replaced
+claude_cli.call_claude; nothing here starts the real claude
+binary or reads ~/.claude.
+
+Usage:
+  ./run-tests.py <path to this file>
+"""
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).parent.parent
+sys.path.insert(0, str(SCRIPTS))
+
+comment_classifier = __import__("comment_classifier")
+review_session_catches = __import__("review_session_catches")
+
+PR = {"url": "https://github.com/acme/shop/pull/412", "number": 412}
+JUDGED = review_session_catches.JUDGED_FIELDS
+
+
+def comment(number, body):
+    return {
+        "id": number,
+        "url": f"https://github.com/acme/shop/pull/412#discussion_r{number}",
+        "body": body,
+        "path": "src/queue/worker.py",
+        "cited_line": "    return retries",
+        "in_reply_to_id": None,
+        "changes_behavior": None,
+        "names_stated_requirement": None,
+        "asks_new_requirement": None,
+        "matches_ai_finding": None,
+    }
+
+
+def judgment(comment_, **fields):
+    return {"url": comment_["url"], **fields}
+
+
+def judged_values(comment_):
+    return {name: comment_[name] for name in JUDGED}
+
+
+class ClassifierCase(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.scratch = Path(scratch.name) / "classifier-scratch"
+        scratch_patch = mock.patch.object(
+            comment_classifier, "SCRATCH_FOLDER", self.scratch)
+        scratch_patch.start()
+        self.addCleanup(scratch_patch.stop)
+
+    def classify_with_reply(self, pages, reply):
+        """Run the classifier with call_claude answering reply
+        (a string, or an exception to raise)."""
+        side_effect = reply if isinstance(reply, Exception) else None
+        return_value = None if side_effect else reply
+        with mock.patch.object(
+                comment_classifier.claude_cli, "call_claude",
+                side_effect=side_effect, return_value=return_value) as call:
+            result = comment_classifier.classify_comments(pr=PR, pages=pages)
+        self.call = call
+        return result
+
+
+class TestFillJudgedFields(ClassifierCase):
+    def test_should_fill_the_four_judged_fields_of_each_comment_from_the_headless_agents_reply(self):
+        first = comment(901, "This drops the retry when the queue is empty.")
+        second = comment(902, "Please rename this variable.")
+        third = comment(903, "The spec says invoices round up.")
+        reply = json.dumps({"comments": [
+            judgment(first, changes_behavior=True,
+                     names_stated_requirement=False,
+                     asks_new_requirement=False, matches_ai_finding=True),
+            judgment(second, changes_behavior=False,
+                     names_stated_requirement=False,
+                     asks_new_requirement=False, matches_ai_finding=False),
+            judgment(third, changes_behavior=False,
+                     names_stated_requirement=True,
+                     asks_new_requirement=False, matches_ai_finding=False),
+        ]})
+
+        pages = self.classify_with_reply([[first, second], [third]], reply)
+
+        self.assertEqual(
+            [[judged_values(c) for c in page] for page in pages],
+            [[{"changes_behavior": True, "names_stated_requirement": False,
+               "asks_new_requirement": False, "matches_ai_finding": True},
+              {"changes_behavior": False, "names_stated_requirement": False,
+               "asks_new_requirement": False, "matches_ai_finding": False}],
+             [{"changes_behavior": False, "names_stated_requirement": True,
+               "asks_new_requirement": False, "matches_ai_finding": False}]])
+
+    def test_should_send_one_call_per_pr_with_the_default_model_300_second_timeout_tools_off_and_the_scratch_folder(self):
+        first = comment(901, "This drops the retry when the queue is empty.")
+        second = comment(903, "The spec says invoices round up.")
+
+        self.classify_with_reply([[first], [second]], json.dumps({"comments": []}))
+
+        self.call.assert_called_once()
+        args, kwargs = self.call.call_args
+        prompt = args[0] if args else kwargs["prompt"]
+        self.assertIn("This drops the retry when the queue is empty.", prompt)
+        self.assertIn("The spec says invoices round up.", prompt)
+        self.assertEqual(
+            {key: kwargs[key] for key in
+             ("model", "timeout", "extra_args", "cwd")},
+            {"model": None, "timeout": 300, "extra_args": ("--tools", ""),
+             "cwd": str(self.scratch)})
+        self.assertTrue(self.scratch.is_dir())
+
+    def test_should_leave_a_field_undecided_when_the_reply_gives_null_or_omits_the_comment(self):
+        decided = comment(901, "This drops the retry when the queue is empty.")
+        half_decided = comment(902, "Is this the intended rounding?")
+        unanswered = comment(903, "Looks odd.")
+        reply = json.dumps({"comments": [
+            judgment(decided, changes_behavior=True,
+                     names_stated_requirement=False,
+                     asks_new_requirement=False, matches_ai_finding=False),
+            judgment(half_decided, changes_behavior=None,
+                     names_stated_requirement=False,
+                     asks_new_requirement="maybe"),
+        ]})
+
+        pages = self.classify_with_reply(
+            [[decided, half_decided, unanswered]], reply)
+
+        self.assertEqual(
+            [judged_values(c) for c in pages[0]],
+            [{"changes_behavior": True, "names_stated_requirement": False,
+              "asks_new_requirement": False, "matches_ai_finding": False},
+             {"changes_behavior": None, "names_stated_requirement": False,
+              "asks_new_requirement": None, "matches_ai_finding": None},
+             {name: None for name in JUDGED}])
+
+    def test_should_keep_a_page_that_failed_to_load_as_failed(self):
+        loaded = comment(901, "This drops the retry when the queue is empty.")
+        reply = json.dumps({"comments": [judgment(
+            loaded, changes_behavior=True, names_stated_requirement=False,
+            asks_new_requirement=False, matches_ai_finding=False)]})
+
+        pages = self.classify_with_reply([None, [loaded]], reply)
+
+        self.assertIsNone(pages[0])
+        self.assertTrue(pages[1][0]["changes_behavior"])
+
+
+if __name__ == "__main__":
+    unittest.main()
