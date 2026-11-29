@@ -36,7 +36,7 @@ Examples:
 
 Load [`references/learn-ledger.md`](references/learn-ledger.md) "Batch run" and follow its steps in order; it owns the capture, the listing, the clustering, the proposals and the landings.
 
-Its "Batch run recovery" section owns what happens when a run crashes, when the developer defers a cluster, and how an earlier landing is found again.
+Its "Batch run recovery" section points to [`references/batch-run-recovery.md`](references/batch-run-recovery.md), which owns what happens when a run crashes, when the developer defers a cluster, and how an earlier landing is found again.
 
 ## Scope
 
