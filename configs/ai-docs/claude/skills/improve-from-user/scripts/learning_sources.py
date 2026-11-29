@@ -128,6 +128,27 @@ def pr_key(reference):
     return reference
 
 
+PR_URL_REPO = re.compile(r"github\.com/([^/\s]+/[^/\s]+)/pull/\d+")
+
+
+def repo_of_pr_url(reference):
+    """The lowercase owner/repo a PR URL names; None for a bare
+    number or any reference with no URL."""
+    found = PR_URL_REPO.search(reference) if isinstance(
+        reference, str) else None
+    return found.group(1).lower() if found else None
+
+
+def same_pr(first, second):
+    """True when two PR references name one PR: the same number,
+    and the same owner/repo when both are URLs. A bare number
+    names no repo, so it matches that number in any repo."""
+    if pr_key(first) != pr_key(second):
+        return False
+    first_repo, second_repo = repo_of_pr_url(first), repo_of_pr_url(second)
+    return not (first_repo and second_repo and first_repo != second_repo)
+
+
 def pr_reference(record):
     """The PR as the record names it: an outcome record's `pr`,
     or the `pr_url` of a capture or CI-failure record."""
@@ -334,7 +355,8 @@ def list_learnings(folder, *, pr=None):
         unreadable.extend(bad)
         for record in records:
             source = learning_source(record)
-            if source and (pr is None or pr_of(record) == pr_key(pr)):
+            if source and (
+                    pr is None or same_pr(pr_reference(record), pr)):
                 learnings.append(to_learning(record, source))
     return learnings, unreadable
 

@@ -240,9 +240,8 @@ def split_by_pr(learnings, pr):
     it. A PR named by number or URL matches either form."""
     if pr is None:
         return learnings, []
-    wanted = learning_sources.pr_key(pr)
     mine = [each for each in learnings
-            if learning_sources.pr_key(each["pr"]) == wanted]
+            if learning_sources.same_pr(each["pr"], pr)]
     return mine, [each for each in learnings if each not in mine]
 
 

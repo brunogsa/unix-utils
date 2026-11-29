@@ -719,6 +719,19 @@ def test_should_list_an_outcome_record_with_pr_12_and_an_escape_record_with_the_
             for group in window["leftovers"]] == [(12, 2)]
 
 
+def test_should_leave_another_repo_s_pr_with_the_same_number_out_of_a_one_pr_run(
+        tmp_path):
+    append(tmp_path, 8, NOW - timedelta(days=1))
+    append(tmp_path, 9, NOW - timedelta(days=1),
+           pr_url="https://github.com/acme/billing/pull/412")
+
+    window = learning_window.read_window(tmp_path, pr=PR_URL, now=NOW)
+
+    assert [each["proof_key"][0] for each in window["queued"]] == [
+        "gh:acme/orders:8"]
+    assert [len(group["learnings"]) for group in window["leftovers"]] == [1]
+
+
 def test_should_append_one_claim_record_per_cluster_awaiting_approval_with_the_learnings_finding_identities_the_session_id_and_an_expiry_24_hours_on(
         tmp_path):
     learning_sources = importlib.import_module("learning_sources")

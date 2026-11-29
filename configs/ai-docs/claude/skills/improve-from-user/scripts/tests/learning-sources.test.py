@@ -545,3 +545,29 @@ def test_should_return_a_day_files_claim_records_from_list_claims(
 
     assert claims == [CLAIM_FIELDS]
 
+
+def test_should_not_list_the_learnings_of_another_repo_s_pr_that_has_the_same_number(
+        tmp_path):
+    store_record(
+        tmp_path, outcome="APPLIED", raised_by="quality-gate",
+        severity="Important", severity_source="reviewer",
+        decided_by="developer")
+
+    learnings, _ = learning_sources.list_learnings(
+        tmp_path, pr="https://github.com/acme/billing/pull/412")
+
+    assert learnings == []
+
+
+def test_should_list_the_learnings_of_a_pr_named_by_its_bare_number_when_the_store_holds_its_url(
+        tmp_path):
+    store_record(
+        tmp_path, outcome="APPLIED", raised_by="quality-gate",
+        severity="Important", severity_source="reviewer",
+        decided_by="developer")
+
+    learnings, _ = learning_sources.list_learnings(tmp_path, pr="412")
+
+    assert [each["finding_id"] for each in learnings] == [
+        "finding-retry-resend"]
+
