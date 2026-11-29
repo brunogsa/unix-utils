@@ -1089,6 +1089,40 @@ class CaptureRunnerTest(unittest.TestCase):
         [pr_counts] = learning_store.read_counts(self.counts_path).values()
         self.assertEqual(2, pr_counts["escapes"])
 
+    def test_should_write_no_counts_for_a_PR_whose_classifier_call_failed_so_the_next_capture_asks_again(self):
+        github_source = capture.github_source(REPO)
+        four_days_ago = NOW - timedelta(days=4)
+        capture.write_last_success(self.pointers_folder, {
+            github_source: four_days_ago})
+        github = FakeGitHub(
+            updated_at_by_number={7: RECENT, 23: RECENT},
+            comments_by_number={7: 2, 23: 1})
+
+        def classifier_failing_on_pr_7(*, pr, pages):
+            return None if pr["number"] == 7 else pages
+
+        failed_run = self.run_capture(
+            github, {}, classify_comments=classifier_failing_on_pr_7)
+
+        self.assertEqual(
+            [capture.SourceFailure(source=github_source, pr_urls=[pr_url(7)])],
+            failed_run.failures)
+        secret = learning_store.read_secret(self.secret_path)
+        unclassified_id = learning_store.id_for_pr(pr_url(7), secret)
+        classified_id = learning_store.id_for_pr(pr_url(23), secret)
+        self.assertEqual(
+            {classified_id: 1},
+            {pr_id: record["escapes"]
+             for pr_id, record in learning_store.read_counts(self.counts_path).items()})
+        self.assertEqual(
+            four_days_ago, capture.read_last_success(self.pointers_folder)[github_source])
+
+        retried_run = self.run_capture(github, {})
+
+        self.assertEqual(0, retried_run.exit_code)
+        self.assertEqual(
+            2, learning_store.read_counts(self.counts_path)[unclassified_id]["escapes"])
+
 
     def test_should_count_a_comment_as_an_escape_when_the_run_it_follows_was_saved_from_a_transcript_in_the_same_capture(self):
         github = FakeGitHub(

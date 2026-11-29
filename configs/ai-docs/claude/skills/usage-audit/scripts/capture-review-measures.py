@@ -321,8 +321,12 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
     escapes, counted over every page of its comments once the
     classifier judged them, and the learning record of each.
     A PR settled through its pr-review run also records its
-    no-review-run count."""
+    no-review-run count. A PR the classifier left unclassified
+    (it returns None) raises SourceUnreadable, so it has no
+    count and the next capture asks again."""
     pages = classify_comments(pr=pr, pages=fetch_comment_pages(pr=pr))
+    if pages is None:
+        raise SourceUnreadable(f"the comments of {pr['url']} were not classified")
     runs = runs_for_pr(pr=pr)
     counted = count_comments(
         pr=pr, pages=pages, runs=runs,
