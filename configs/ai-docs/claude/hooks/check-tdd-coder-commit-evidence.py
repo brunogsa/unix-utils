@@ -109,6 +109,7 @@ report_files = load_module("check_tdd_coder_report_files", HOOKS_DIR / "check-td
 parse_shell_command = load_module("parse_shell_command", HOOKS_DIR / "lib" / "parse-shell-command.py")
 suppression_patterns = load_module("suppression_patterns", HOOKS_DIR / "lib" / "suppression_patterns.py")
 vendor_adapter = load_module("hook_vendor_adapter", HOOKS_DIR / "lib" / "hook_vendor_adapter.py")
+plain_search = load_module("plain_search", HOOKS_DIR / "lib" / "plain_search.py")
 
 EVIDENCE_PATH = "/tmp/tdd-coder_evidences_{label}.txt"
 RED_HEADER = "=== RED <timestamp> ==="
@@ -151,17 +152,6 @@ GIT_TIMEOUT_SECONDS = 3
 # included, is a possible commit, as is any GIT_* variable.
 NO_COMMIT_GIT_SUBCOMMANDS = frozenset({"status", "diff", "log", "show", "restore", "checkout", "worktree"})
 GIT_WORD = re.compile(r"(?<![\w.-])git(?![\w./-])", re.IGNORECASE)
-
-# rg reads a config file only when RIPGREP_CONFIG_PATH names
-# one, and that file can add a program option, so rg is a
-# plain search only while the variable is unset.
-RG_CONFIG_VARIABLE = "RIPGREP_CONFIG_PATH"
-RG_COMMANDS = frozenset() if RG_CONFIG_VARIABLE in os.environ else frozenset({"rg"})
-PLAIN_SEARCH_COMMANDS = frozenset({"grep", "egrep", "fgrep"}) | RG_COMMANDS
-
-# rg runs the program these options name: --pre on every file
-# it searches, --hostname-bin to read the host name.
-RG_PROGRAM_OPTION = re.compile(r"--(?:pre|hostname-bin)(?![\w-])")
 
 # The name must end its shell word: a quote, backslash or $
 # after it splices on more, so diff"tool" runs difftool.
@@ -402,7 +392,9 @@ NO_SCRIPT = object()
 BINARY_PROBE_BYTES = 8192
 
 # find runs the word after these actions as a program, xargs
-# its first operand, and rg the value of RG_PROGRAM_OPTION.
+# its first operand, and rg the value of
+# plain_search.RG_PROGRAM_OPTION.
+#
 # The -dir actions run it in each found dir, so a relative
 # path there resolves nowhere the screen can read.
 FIND_PROGRAM_ACTIONS = frozenset({"-exec", "-ok", "-execdir", "-okdir"})
@@ -632,9 +624,7 @@ def is_plain_search(text: str) -> bool:
     # The raw text is read, since the words drop a comment and
     # its newline; a quoted # or ; in a pattern is denied.
     words = get_command_words(text)
-    if not words or words[0] not in PLAIN_SEARCH_COMMANDS:
-        return False
-    elif any(RG_PROGRAM_OPTION.match(word) for word in words):
+    if not plain_search.is_plain_search(words):
         return False
     return not any(character in SHELL_PUNCTUATION + "#$`" for character in text)
 
@@ -1349,7 +1339,7 @@ def get_option_program(words: list[str], index: int) -> object:
     word = words[index]
     if word in FIND_PROGRAM_ACTIONS:
         return get_find_program(words, index)
-    elif RG_PROGRAM_OPTION.match(word):
+    elif plain_search.RG_PROGRAM_OPTION.match(word):
         return get_rg_program(words, index)
     elif word.rsplit("/", 1)[-1] == "xargs":
         return get_xargs_program(get_arguments(words, index))

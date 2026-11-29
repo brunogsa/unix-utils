@@ -34,6 +34,7 @@ def load_lib_module(name):
 
 
 chain_checks = load_lib_module("commit_chain_checks")
+plain_search = load_lib_module("plain_search")
 
 FOOTER = "See the commit-standards skill."
 GUARDED = ("commit", "push", "reset", "clean", "checkout", "restore", "branch", "worktree")
@@ -597,7 +598,11 @@ def check_command_words(tokens, text):
     """Blocks a guarded word that a literal git may not be
     the one to run: after any other command, or beside a
     command name the shell rewrites. A redirect's target is
-    a file name, never a command name."""
+    a file name, never a command name.
+
+    A plain search such as grep runs no program, so a guarded
+    word in its own command is only the text it looks for;
+    every other command of a chain is still judged alone."""
     names_guarded = GUARDED_WORD.search(text)
     for command in get_commands_without_redirects(tokens):
         words = list(dropwhile(ASSIGNMENT.match, command))
@@ -607,7 +612,7 @@ def check_command_words(tokens, text):
             block("a command name built from $, a backtick, a glob or braces runs beside a"
                   " guarded git word; run git by name", None)
         guarded = next((word for word in words[1:] if word in GUARDED), None)
-        if guarded and words[0] not in LITERAL_COMMANDS:
+        if guarded and words[0] not in LITERAL_COMMANDS and not plain_search.is_plain_search(words):
             block(f"{words[0]} comes before the guarded word {guarded}; run git {guarded}"
                   " with nothing before git", guarded)
 

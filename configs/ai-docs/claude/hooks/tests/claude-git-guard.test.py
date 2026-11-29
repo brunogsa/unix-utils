@@ -15,6 +15,7 @@ Usage:
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -52,7 +53,7 @@ def repo(tmp_path):
     return tmp_path
 
 
-def run_hook(command, cwd, extra_payload=None):
+def run_hook(command, cwd, extra_payload=None, env=None):
     payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd), **(extra_payload or {})}
     return subprocess.run(
         [sys.executable, str(HOOK)],
@@ -61,6 +62,7 @@ def run_hook(command, cwd, extra_payload=None):
         text=True,
         timeout=60,
         cwd=str(cwd),
+        env=env,
     )
 
 
@@ -829,6 +831,75 @@ def test_blocks_checkout_of_an_existing_directory_and_names_the_safe_commands(re
 )
 def test_still_allows_near_misses(repo, command):
     assert_allowed(run_hook(command, repo))
+
+
+# A plain search runs no program, so a guarded word it names is
+# only the text it looks for. rg counts as plain only while no
+# RIPGREP_CONFIG_PATH config can add a program option to it.
+
+RG_CONFIG_VARIABLE = "RIPGREP_CONFIG_PATH"
+
+
+def get_environment_without_rg_config():
+    return {name: value for name, value in os.environ.items() if name != RG_CONFIG_VARIABLE}
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param('grep -n "restore" claude-git-guard.py', id="grep for restore in the git guard"),
+        pytest.param("egrep -n push git-notes.txt", id="egrep for push in a git-named file"),
+        pytest.param("fgrep -rn reset hooks/git", id="fgrep for reset under a git-named folder"),
+        pytest.param("rg -n checkout claude-git-guard.py", id="rg for checkout with no program option"),
+        pytest.param("grep -n restore claude-git-guard.py | head -5", id="grep for restore piped to head"),
+    ],
+)
+def test_allows_a_plain_search_whose_pattern_is_a_guarded_git_word(repo, command):
+    assert_allowed(run_hook(command, repo, env=get_environment_without_rg_config()))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("rg --pre ./x.sh restore claude-git-guard.py", id="rg running a preprocessor"),
+        pytest.param("rg --pre=./x.sh restore claude-git-guard.py", id="rg running a preprocessor given with ="),
+        pytest.param("rg --hostname-bin ./x.sh restore claude-git-guard.py", id="rg running a hostname program"),
+    ],
+)
+def test_blocks_an_rg_search_that_runs_a_program_beside_a_guarded_git_word(repo, command):
+    result = run_hook(command, repo, env=get_environment_without_rg_config())
+    assert_blocked(result)
+    assert "comes before the guarded word restore" in result.stderr
+
+
+def test_blocks_an_rg_search_beside_a_guarded_git_word_while_a_ripgrep_config_can_add_a_program(repo):
+    config = repo / "ripgreprc"
+    config.write_text("--pre=./x.sh\n", encoding="utf-8")
+    environment = {**get_environment_without_rg_config(), RG_CONFIG_VARIABLE: str(config)}
+    result = run_hook("rg -n restore claude-git-guard.py", repo, env=environment)
+    assert_blocked(result)
+    assert "comes before the guarded word restore" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("command", "reason"),
+    [
+        pytest.param("grep restore f && git restore .", "a guarded git command runs alone",
+                     id="grep then git restore of the whole tree"),
+        pytest.param("grep -l x claude-git-guard.py | xargs git commit", "xargs comes before the guarded word commit",
+                     id="grep piped to xargs running git commit"),
+        pytest.param('grep x claude-git-guard.py; sh -c "git commit"', "inside sh -c",
+                     id="grep then sh -c running git commit"),
+        pytest.param("G=grep; $G -n restore claude-git-guard.py", "a command name built from $",
+                     id="grep named through a variable"),
+        pytest.param("gr*p -n restore claude-git-guard.py", "a command name built from $",
+                     id="grep named through a glob"),
+    ],
+)
+def test_still_blocks_a_guarded_git_word_a_plain_search_does_not_own(repo, command, reason):
+    result = run_hook(command, repo, env=get_environment_without_rg_config())
+    assert_blocked(result)
+    assert reason in result.stderr
 
 
 # A redirect target is a file name, never a command name
