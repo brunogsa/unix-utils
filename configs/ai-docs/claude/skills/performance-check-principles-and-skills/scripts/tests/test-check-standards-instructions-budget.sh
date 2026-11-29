@@ -1,25 +1,31 @@
 #!/usr/bin/env bash
 # test-check-standards-instructions-budget.sh - Tests
-# check.sh's "every *-standards skill must declare
-# instructions-budget" gate.
+# check.sh's instructions-budget gates for *-standards
+# skills: every one must declare the key, and the declared
+# values must sum within the shared budget.
+#
+# A zero-padded value such as 090 counts as decimal, not
+# octal, and a skill lists as over once its count passes
+# its own value.
 #
 # Usage:
 #   bash test-check-standards-instructions-budget.sh
 #
-# These assert the missing-instructions-budget section of
-# the report AND the exit code.
+# These assert the missing-instructions-budget section, the
+# declared-budget total row, the over-budget listing, AND
+# the exit code.
 #
 # The exit code is only this gate's own signal while the
 # fixture trips no other budget, so new_fixture() writes a
 # CLAUDE.md that already satisfies every other check.
 #
-# A future budget change that dirties it fails the two
+# A future budget change that dirties it fails the
 # exits-zero assertions loudly, rather than quietly turning
-# the exits-non-zero one into a tautology.
+# the exits-non-zero ones into tautologies.
 #
 # check.sh always audits $HOME/.claude/agents, so an
 # unrelated edit anywhere in the live agents dir (e.g.
-# another session mid-edit) used to flip the two exits-zero
+# another session mid-edit) used to flip the exits-zero
 # assertions.
 #
 # lib-fake-home.sh builds and tears down the fake HOME these
