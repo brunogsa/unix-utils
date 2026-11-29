@@ -83,7 +83,7 @@ CAP_ROW_KEYS = (
     "developer_minutes", "harness_minutes", "money_usd", "period_start")
 
 COUNT_KEYS = frozenset(
-    {"escapes", "no_review_run", "merged_at", "lost", "repo", "min_author_at",
+    {"escapes", "style_suggestions", "unreviewed_code_bugs", "no_review_run", "merged_at", "lost", "repo", "min_author_at",
      "classifier_version", "unclassified", INJECTED_DEFECTS_KEY, INJECTED_DEFECTS_UNAVAILABLE_KEY, *CAP_ROW_KEYS}
     | {per_skill_key(measure, skill)
        for measure in FINDING_MEASURES for skill in REVIEW_SKILLS}

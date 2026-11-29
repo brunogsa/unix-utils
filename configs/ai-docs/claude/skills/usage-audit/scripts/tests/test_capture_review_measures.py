@@ -789,6 +789,38 @@ class CaptureRunnerTest(unittest.TestCase):
         self.assertEqual(counts, learning_store.read_counts(self.counts_path))
         self.assertEqual([record], learning_store.read_learning_records(day_file))
 
+    def capture_one_comment_and_read_its_counts(self, comment_fields):
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+        changed = self.write_transcript("changed.jsonl")
+
+        def fetch_comment_pages(pr):
+            return [[{**human_comment(f"{pr['url']}#comment-0"), **comment_fields}]]
+
+        self.run_capture(
+            github, {changed: RECENT},
+            search_prs=search_merged_pr_7,
+            fetch_comment_pages=fetch_comment_pages)
+
+        secret = learning_store.read_secret(self.secret_path)
+        return learning_store.read_counts(self.counts_path)[
+            learning_store.id_for_pr(pr_url(7), secret)]
+
+    def test_should_save_a_style_suggestion_in_the_PR_s_counts_beside_its_escapes_when_a_human_comment_after_the_review_asks_for_no_behavior_change(self):
+        saved = self.capture_one_comment_and_read_its_counts({
+            "changes_behavior": False, "names_stated_requirement": False})
+
+        self.assertEqual(
+            (0, 1, 0),
+            (saved["escapes"], saved["style_suggestions"], saved["unreviewed_code_bugs"]))
+
+    def test_should_save_a_bug_found_in_code_no_review_read_in_the_PR_s_counts_when_the_code_was_pushed_after_the_review_started(self):
+        saved = self.capture_one_comment_and_read_its_counts({
+            "code_pushed_at": parse_ts("2026-11-22T09:15:00Z")})
+
+        self.assertEqual(
+            (0, 0, 1),
+            (saved["escapes"], saved["style_suggestions"], saved["unreviewed_code_bugs"]))
+
     def test_should_write_only_the_counts_file_s_fixed_keys_each_value_a_number_an_ISO_8601_UTC_time_or_an_opaque_id(self):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
         changed = self.write_transcript("changed.jsonl")

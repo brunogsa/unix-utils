@@ -30,6 +30,7 @@ parse_ts = usage_report_core.parse_ts
 comment_classifier = importlib.import_module("comment_classifier")
 github_reader = importlib.import_module("github_reader")
 
+pr_catch_measures = importlib.import_module("pr_catch_measures")
 review_comment_catches = importlib.import_module("review_comment_catches")
 review_runs = importlib.import_module("review_runs")
 review_verdict_counts = importlib.import_module("review_verdict_counts")
@@ -341,6 +342,8 @@ def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
         "escapes": counted["escapes"],
         "classifier_version": comment_classifier.CLASSIFIER_VERSION,
         "unclassified": review_comment_catches.count_undecided_human_comments(pages),
+        **pr_catch_measures.pr_catch_measures(
+            pages=pages, runs=runs, merged_at=pr["merged_at"]),
         **review_verdict_counts.finding_counts_by_skill(runs),
         **review_verdict_counts.escapes_dropped_by_stage(runs, escapes)}
     if "min_author_at" in pr:
