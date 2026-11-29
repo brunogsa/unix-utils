@@ -14,10 +14,13 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[2] / "usage-audit" / "scripts"))
 
 import learning_dedupe
 import learning_sources
 import learning_store
+import usage_report_codex
 
 SECONDS_PER_DAY = 86400
 CLAIM_HOURS = 24
@@ -173,17 +176,62 @@ def normalized_text(text):
     return " ".join(text.split())
 
 
+def rollout_user_texts(path):
+    """(session id, user messages) of one Codex rollout file.
+    The session id is the id of its session_meta line. A line or
+    file outside the known layout raises a CodexLayoutError that
+    names the file."""
+    session_id = None
+    texts = []
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            _, record = usage_report_codex.parse_rollout_line(path, line)
+            payload = record["payload"]
+            if record["type"] == "session_meta":
+                session_id = payload.get("id")
+            elif (record["type"] == "event_msg"
+                  and payload.get("type") == "user_message"):
+                texts.append(payload.get("message"))
+    if not isinstance(session_id, str) or not all(
+            isinstance(text, str) for text in texts):
+        raise usage_report_codex.CodexLayoutError(
+            path, "no session_meta id or a user_message without text")
+    return session_id, texts
+
+
+def codex_transcript_items(sessions_root):
+    """The user messages of every Codex rollout under
+    sessions_root, as {"transcript_path", "session_id", "text"}
+    items. A missing folder holds no Codex sessions."""
+    items = []
+    for path in usage_report_codex.iter_rollout_paths(sessions_root):
+        session_id, texts = rollout_user_texts(path)
+        items.extend({"transcript_path": path, "session_id": session_id,
+                      "text": text} for text in texts)
+    return items
+
+
+def item_session_id(item):
+    """The session an item belongs to: the id it carries
+    (a rollout file name also holds a timestamp), else
+    its transcript file's stem."""
+    return item.get("session_id") or Path(item["transcript_path"]).stem
+
+
 def unmatched_items(transcript_items, learnings):
     """The transcript items that restate no stored learning: an
-    item is a stored learning when its transcript file's stem is
-    the learning's session id and its text, spacing normalized,
-    equals the learning's feedback text, normalized alike."""
+    item is a stored learning when its session id (see
+    item_session_id) is the learning's session id and its text,
+    spacing normalized, equals the learning's feedback text,
+    normalized alike."""
     stored = {
         (each["session_id"], normalized_text(each["feedback_text"]))
         for each in learnings
         if each.get("session_id") and each.get("feedback_text")}
     return [item for item in transcript_items
-            if (Path(item["transcript_path"]).stem,
+            if (item_session_id(item),
                 normalized_text(item["text"])) not in stored]
 
 

@@ -559,6 +559,45 @@ def test_should_keep_an_item_of_another_session_as_its_own_item_even_with_the_sa
     assert window["unmatched_transcript_items"] == [item]
 
 
+CODEX_SESSION_ID = "019a7c3e-5b1d-7e44-8f02-3d9a6c1b2e57"
+
+
+def rollout_line(kind, payload):
+    return json.dumps({"timestamp": "2026-12-01T10:00:00.000Z",
+                       "type": kind, "payload": payload})
+
+
+def write_rollout(sessions_root, session_id, user_messages=(),
+                  day="2026/12/01"):
+    folder = Path(sessions_root) / day
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"rollout-2026-12-01T10-00-00-{session_id}.jsonl"
+    lines = [rollout_line("session_meta", {"id": session_id})]
+    lines += [rollout_line("event_msg",
+                           {"type": "user_message", "message": message})
+              for message in user_messages]
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+def test_should_count_a_record_written_in_a_codex_session_and_its_rollout_copy_of_the_same_text_once(
+        tmp_path):
+    store = tmp_path / "store"
+    sessions = tmp_path / "codex-sessions"
+    append_finding(store, "chat", NOW - timedelta(days=1),
+                   feedback_text=FEEDBACK, session_id=CODEX_SESSION_ID)
+    write_rollout(sessions, CODEX_SESSION_ID, [FEEDBACK])
+
+    items = learning_window.codex_transcript_items(sessions)
+    window = learning_window.read_window(
+        store, now=NOW, transcript_items=items)
+    counts = learning_window.completeness_counts(window)
+
+    assert len(items) == 1
+    assert window["unmatched_transcript_items"] == []
+    assert counts["items"] == 1
+
+
 def test_should_count_queued_decided_and_outside_window_learnings_over_the_same_window_the_run_lists(
         tmp_path):
     store = tmp_path / "store"
