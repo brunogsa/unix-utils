@@ -10,7 +10,6 @@ pipe to append-learning-record.py.
 
 import sys
 import time
-import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -202,12 +201,15 @@ def learnings_by_branch(learnings):
         learnings, lambda each: (each["repo"], each["branch"]))
 
 
-def branch_pulls_path(owner_and_repo, branch):
-    """The GitHub API path listing every PR, open or closed,
-    whose head is the branch."""
+def read_branch_pulls(owner_and_repo, branch, *, runner):
+    """Every PR, open or closed, whose head is the branch, read
+    through all of GitHub's pages. Raises SourceUnreadable when
+    a page cannot be read."""
     owner = owner_and_repo.split("/")[0]
-    head = urllib.parse.quote(branch, safe="/")
-    return f"repos/{owner_and_repo}/pulls?head={owner}:{head}&state=all"
+    pages = github_reader.read_github_pages(
+        runner=runner, path=f"repos/{owner_and_repo}/pulls",
+        params={"head": f"{owner}:{branch}", "state": "all"})
+    return [pull for page in pages for pull in page]
 
 
 def utc_time_of(text, what):
@@ -232,8 +234,7 @@ def first_pull_opened_since(pulls, captured_at, path):
 
 
 def attach_branch_prs(folder, *, runner=github_reader.gh_runner,
-                      resolve_repo=github_reader.repo_of_cwd,
-                      sleep=time.sleep):
+                      resolve_repo=github_reader.repo_of_cwd):
     """{"attached": each branch learning with "pr" set to the
     first PR opened from its branch after its captured_at,
     "unattached": the learnings with no such PR yet or whose
@@ -251,11 +252,11 @@ def attach_branch_prs(folder, *, runner=github_reader.gh_runner,
         try:
             owner_and_repo = owner_and_repo_of(
                 learnings, resolve_repo=resolve_repo)
-            path = branch_pulls_path(owner_and_repo, branch)
-            pulls = github_reader.github_get(
-                runner=runner, path=path, sleep=sleep)
+            pulls = read_branch_pulls(
+                owner_and_repo, branch, runner=runner)
             urls = [first_pull_opened_since(
-                pulls, each["captured_at"], path) for each in learnings]
+                pulls, each["captured_at"], f"the PRs of {branch}")
+                for each in learnings]
         except github_reader.SourceUnreadable as error:
             failures.append(
                 f"branch {branch} of {checkout} unreadable: {error}")

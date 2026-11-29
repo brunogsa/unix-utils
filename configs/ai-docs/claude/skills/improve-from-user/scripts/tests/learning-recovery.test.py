@@ -209,7 +209,10 @@ def test_should_keep_the_learnings_pending_and_fail_completeness_naming_the_pr_a
 
 FEATURE_BRANCH = "fix/order-total"
 ORDERS_BRANCH_PULLS_PATH = (
-    "repos/acme/orders/pulls?head=acme:fix/order-total&state=all")
+    "repos/acme/orders/pulls?head=acme%3Afix%2Forder-total&state=all"
+    "&per_page=100&page=1")
+ORDERS_BRANCH_PULLS_PAGE_2_PATH = ORDERS_BRANCH_PULLS_PATH.replace(
+    "&page=1", "&page=2")
 BRANCH_CAPTURED_AT = datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc)
 
 
@@ -228,9 +231,16 @@ def branch_pr(number, created_at):
             "html_url": f"https://github.com/acme/orders/pull/{number}"}
 
 
+@pytest.fixture(autouse=True)
+def no_rate_limit_wait(monkeypatch):
+    """The branch PR list is paged by github_reader, which waits
+    GITHUB_RETRY_DELAY_SECONDS between rate-limit retries."""
+    monkeypatch.setattr(github_reader, "GITHUB_RETRY_DELAY_SECONDS", 0)
+
+
 def attach(folder, runner):
     return learning_recovery.attach_branch_prs(
-        folder, runner=runner, resolve_repo=remote_of, sleep=no_sleep)
+        folder, runner=runner, resolve_repo=remote_of)
 
 
 def test_should_attach_a_branch_learning_to_the_first_pr_opened_from_that_branch_after_its_capture(
@@ -249,6 +259,26 @@ def test_should_attach_a_branch_learning_to_the_first_pr_opened_from_that_branch
         (["gh:acme/orders:1", 1],
          "https://github.com/acme/orders/pull/415")]
     assert result["unattached"] == []
+    assert result["complete"] is True
+
+
+def test_should_attach_a_branch_learning_to_a_pr_listed_on_the_second_page_of_the_branchs_prs(
+        tmp_path):
+    append_branch_learning(tmp_path, 1, BRANCH_CAPTURED_AT)
+    full_first_page = [
+        branch_pr(number, "2026-12-01T08:00:00Z")
+        for number in range(1, github_reader.GITHUB_PAGE_SIZE + 1)]
+    github = FakeGitHub({
+        ORDERS_BRANCH_PULLS_PATH: (200, full_first_page),
+        ORDERS_BRANCH_PULLS_PAGE_2_PATH: (200, [
+            branch_pr(415, "2026-12-03T11:30:00Z")])})
+
+    result = attach(tmp_path, github)
+
+    assert github.paths_read == [ORDERS_BRANCH_PULLS_PATH,
+                                 ORDERS_BRANCH_PULLS_PAGE_2_PATH]
+    assert [each["pr"] for each in result["attached"]] == [
+        "https://github.com/acme/orders/pull/415"]
     assert result["complete"] is True
 
 
