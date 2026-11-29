@@ -489,3 +489,15 @@ def test_should_count_the_body_of_a_doc_that_ends_inside_an_open_fence(tmp_path)
     assert result.returncode == 0
     assert _stat(result, "words") == "3"
     assert _stat(result, "lines") == "2"
+
+
+def test_should_exit_1_with_the_usage_line_when_no_doc_is_given():
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT)],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert result.stderr == "usage: count-doc-length.py <doc.md>\n"
+    assert result.stdout == ""
