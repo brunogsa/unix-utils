@@ -16,24 +16,30 @@ Counting rules:
 import importlib
 import importlib.util
 import re
+import sys
 from pathlib import Path
+
+PIPELINE_SCRIPTS = (Path(__file__).resolve().parents[2]
+                    / "code-review-pipeline" / "scripts")
+sys.path.insert(0, str(PIPELINE_SCRIPTS))
+
+from finding_bodies import checks
 
 review_run_yield = importlib.import_module("review_run_yield")
 learning_store = importlib.import_module("learning_store")
 
-WRITER_PATH = (Path(__file__).resolve().parents[2]
-               / "code-review-pipeline/scripts/get-confirmed-findings.py")
+WRITER_PATH = PIPELINE_SCRIPTS / "get-confirmed-findings.py"
 
-
-IMPORTANT_TAG = "Important"
-RECOMMENDED_TAG = "Recommended"
+# The pipeline's severity names, most severe first, so a rename
+# there reaches this reader instead of counting 0.
+IMPORTANT_TAG, RECOMMENDED_TAG, NIT_TAG = checks.SEVERITY_FAROL
 
 # A finding heading's severity is its first severity tag, since
 # address-verdicts may put a "[Done]" or "[AI!: ...]" mark
 # before it, e.g.
 # "### 2. [Done] [Important][auto-review] `a.py:3-4`".
 SEVERITY_TAG = re.compile(
-    rf"\[({IMPORTANT_TAG}|{RECOMMENDED_TAG}|Nit)\]")
+    rf"\[({IMPORTANT_TAG}|{RECOMMENDED_TAG}|{NIT_TAG})\]")
 
 
 def _load_writer():
