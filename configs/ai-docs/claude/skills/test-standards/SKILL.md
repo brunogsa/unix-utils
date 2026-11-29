@@ -3,7 +3,7 @@ name: test-standards
 description: "USE PROACTIVELY whenever you write, edit, or review tests - choosing test type (unit/integration/e2e), mocking, flakes, coverage gaps, regression tests, test titles. Any test edit, not pure reading."
 user-invocable: false
 words-budget: 4096
-instructions-budget: 60
+instructions-budget: 57
 ---
 
 # Test Standards
@@ -254,9 +254,6 @@ Distinguish the two rules above: the code-path rule collapses cases that reach o
 - [Instruction] **Pin the clock with fake timers whenever the system under test reads it (directly or via helpers); test names like "expired", "deadline", "min", "cap" are the tell.**
   - [Why] Without a frozen clock, a time-derived test passes today and silently fails once the wall-clock crosses its threshold.
 
-- [Instruction] **File a `[Scout]` for any observed test flake (intermittent failure, OOM, timing race) immediately, even before the cause is clear.**
-  - [Why] A flake wastes time chasing bugs that aren't there; left unfiled, flakes pile up until the suite guards nothing.
-
 - [Instruction] Tests should not break when the implementation changes the order of items in a collection, unless order is part of the contract.
   - [Why] Asserting exact array order couples tests to implementation - changed iteration order shouldn't break behavior.
 
@@ -338,9 +335,6 @@ expect(myFunc(items)).toEqual(expectedFiltered);
   - [Why] Untested code has no suite to lean on, so pinned current behavior is the only proof the change is equivalent.
 
   - [Example] For a `.sh` script, `scripts/capture-script-behavior.py` records every row's stdout/stderr/exit code and fixture post-state as golden, then replays the table against the rewrite.
-
-- [Instruction] Prefer durable debugging artifacts - a failing test or committed debug script - over throwaway scratchpads.
-  - [Why] A scratchpad vanishes when the session ends, leaving the next person who hits the bug no signal to find.
 
 ### Question every skipped test
 
