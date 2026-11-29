@@ -641,6 +641,12 @@ class StoreReaderTest(unittest.TestCase):
         self.assertIn("money $4.50", text)
         self.assertNotIn("money unavailable", text)
 
+    def test_should_show_cost_as_unavailable_never_zero_when_a_saved_run_carries_no_money(self):
+        text = self._money_text({"money_usd": None})
+
+        self.assertIn("money unavailable", text)
+        self.assertNotIn("money $0", text)
+
     def test_should_show_a_PR_s_saved_style_suggestions_and_bugs_in_unread_code_and_show_unavailable_for_a_PR_saved_before_those_counts_existed(self):
         with tempfile.TemporaryDirectory() as folder:
             saved = self._write_stores(
