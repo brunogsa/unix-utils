@@ -40,14 +40,13 @@ All limits sourced where possible. [`references/research.md`](references/researc
 | Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see `~/.claude/skills/doc-standards/scripts/check-density.sh` |
 | CLAUDE.md [Instruction] count | 100 | [Reserved share for always-loaded principles - deliberately tight vs. IFScale 500 ceiling](references/research-instruction-load-budgets.md#instruction-count-budgets) |
 | *-standards [Instruction] total (sum across `*-standards/SKILL.md`) | 200 | [Reserved share for lazy-loaded standards skills - deliberately tight vs. IFScale 500 ceiling](references/research-instruction-load-budgets.md#instruction-count-budgets) |
+| *-standards declared `instructions-budget` total | 200 | OVER past 200, or when a counted skill declares none |
 | CRITICAL ratio per file ([Instruction] lines marked CRITICAL ÷ [Instruction] count) | 16% | [Emphasis-salience reasoning - not measured](references/research-instruction-load-budgets.md#critical-emphasis-ratio) |
 | CRITICAL [Instruction] lines with no [Why] in the next 3 non-blank lines | 0 | A tiebreaker with no stated rationale can't be weighed against the rule it overrides |
 | [Why] lines over 128 bytes | 0 | User preference - below the median [Why] length, so it binds typical rationale |
 | Agent-authoring contract failures (canonical agents dir) | 0 | Every agent file must pass `agent-standards/scripts/check-agent-contract.sh` |
 
 `synced/` is excluded from every check above: upstream reverts local edits there, so these budgets govern only authored skills.
-
-Skills have no per-line length limit - the per-skill word cap covers overflow.
 
 Density covers CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md` and `~/.claude/agents/*.md`, with per-file counts in the report.
 
@@ -106,8 +105,6 @@ instructions-budget: 90
 ```
 
 The override is enforced **in addition to** the cross-skill `*-standards` total cap (200) - or **instead of** it for a skill that total exempts - allocating the 200 on purpose, e.g. test-standards over doc-standards since testing fires more often.
-
-Exceeding it, the report lists the offending count.
 
 A non-`*-standards` skill without it participates only in the *-standards total, silently - an exempt one is ungated entirely. A `*-standards` skill without it fails the run, naming the skill.
 
