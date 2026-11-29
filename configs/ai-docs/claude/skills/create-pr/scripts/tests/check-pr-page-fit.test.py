@@ -356,3 +356,17 @@ def test_should_treat_a_details_opener_with_an_open_attribute_as_expanded_in_pro
 
 def test_should_treat_a_details_opener_without_an_open_attribute_as_collapsed_in_process():
     assert check_pr_page_fit.is_expanded_details("<details>") is False
+
+
+def test_should_show_the_body_of_a_details_block_opened_mid_line_as_the_word_counter_does(tmp_path):
+    body = (
+        "## Notes\n\n"
+        "Text <details open><summary>S</summary>\n"
+        "body one\n"
+        "body two\n"
+        "</details>"
+    )
+
+    # Heading + the opener line + both body lines: the word
+    # counter shows all of them, so page fit must as well.
+    assert _measure(tmp_path, body, "Notes") == 4

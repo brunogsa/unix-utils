@@ -317,7 +317,7 @@ class PageMeter:
             elif self.is_non_text_line(line):
                 self.charge(self.get_non_text_line_cost(line))
                 index += 1
-            elif "<details" in line:
+            elif count_doc_length.DETAILS_OPEN.match(line):
                 index = self.skip_details_opener(index)
             elif DETAILS_CLOSER_LINE.match(line) or BLANK.match(line):
                 index += 1
