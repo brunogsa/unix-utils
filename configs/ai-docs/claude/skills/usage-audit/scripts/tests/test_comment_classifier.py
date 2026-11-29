@@ -185,6 +185,30 @@ class TestUnclassifiedPr(ClassifierCase):
 
         self.assertIsNone(result)
 
+    def test_should_return_the_pr_as_unclassified_when_the_reply_is_broken_json(self):
+        result = self.classify_with_reply(
+            [[comment(901, "This drops the retry.")]], '{"comments": [')
+
+        self.assertIsNone(result)
+
+    def test_should_return_the_pr_as_unclassified_when_the_reply_object_has_no_comments_list(self):
+        result = self.classify_with_reply(
+            [[comment(901, "This drops the retry.")]], '{"answers": []}')
+
+        self.assertIsNone(result)
+
+
+class TestWrappedReply(ClassifierCase):
+    def test_should_read_the_judgments_of_a_json_reply_wrapped_in_prose_and_a_code_fence(self):
+        first = comment(901, "This drops the retry when the queue is empty.")
+        fence = "`" * 3
+        body = json.dumps({"comments": [judgment(first, changes_behavior=True)]})
+
+        pages = self.classify_with_reply(
+            [[first]], f"Here you go:\n{fence}json\n{body}\n{fence}")
+
+        self.assertTrue(pages[0][0]["changes_behavior"])
+
 
 class TestPrivateScratchFolder(ClassifierCase):
     PAGES = [[comment(901, "This drops the retry.")]]
