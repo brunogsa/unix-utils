@@ -615,6 +615,35 @@ def test_should_fail_loudly_naming_the_file_on_a_rollout_file_in_an_unknown_layo
         learning_window.codex_transcript_items(sessions)
 
 
+def test_should_skip_an_old_layout_rollout_last_written_before_the_window_and_still_read_the_rollouts_inside_it(
+        tmp_path):
+    sessions = tmp_path / "codex-sessions"
+    old = write_rollout(sessions, "old-session", [FEEDBACK], day="2025/06/01")
+    old.write_text('{"id": "old-session", "timestamp": "2025-06-01"}\n')
+    long_ago = (NOW - timedelta(days=100)).timestamp()
+    os.utime(old, (long_ago, long_ago))
+    write_rollout(sessions, CODEX_SESSION_ID, [FEEDBACK])
+    window_start = (NOW - timedelta(weeks=3)).timestamp()
+
+    items = learning_window.codex_transcript_items(
+        sessions, since_epoch=window_start)
+
+    assert [each["session_id"] for each in items] == [CODEX_SESSION_ID]
+
+
+def test_should_still_fail_loudly_on_an_unknown_layout_rollout_written_inside_the_window(
+        tmp_path):
+    sessions = tmp_path / "codex-sessions"
+    path = write_rollout(sessions, CODEX_SESSION_ID, [FEEDBACK])
+    path.write_text('{"unexpected": "layout"}\n')
+    window_start = (NOW - timedelta(weeks=3)).timestamp()
+    os.utime(path, (NOW.timestamp(), NOW.timestamp()))
+
+    with pytest.raises(Exception, match=path.name):
+        learning_window.codex_transcript_items(
+            sessions, since_epoch=window_start)
+
+
 def test_should_count_queued_decided_and_outside_window_learnings_over_the_same_window_the_run_lists(
         tmp_path):
     store = tmp_path / "store"

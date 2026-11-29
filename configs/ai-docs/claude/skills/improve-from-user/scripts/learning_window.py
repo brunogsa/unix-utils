@@ -8,6 +8,7 @@ transcripts, and writes nothing.
 """
 
 import math
+import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -215,12 +216,16 @@ def rollout_user_texts(path):
     return session_id, texts
 
 
-def codex_transcript_items(sessions_root):
+def codex_transcript_items(sessions_root, *, since_epoch=None):
     """The user messages of every Codex rollout under
     sessions_root, as {"transcript_path", "session_id", "text"}
-    items. A missing folder holds no Codex sessions."""
+    items. A missing folder holds no Codex sessions. With
+    since_epoch, a rollout last written before it is skipped
+    unread, since it holds no message inside the window."""
     items = []
     for path in usage_report_codex.iter_rollout_paths(sessions_root):
+        if since_epoch is not None and os.path.getmtime(path) < since_epoch:
+            continue
         session_id, texts = rollout_user_texts(path)
         items.extend({"transcript_path": path, "session_id": session_id,
                       "text": text} for text in texts)
