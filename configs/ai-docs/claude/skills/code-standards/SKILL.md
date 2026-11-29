@@ -119,6 +119,10 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
   - [Why] The client sees the protocol, not the domain, so a policy chosen there binds every caller that will ever use it.
   - [Example] Bad: a contract-lookup use case throwing a terminal "no contract for this ERP" error. Good: it returns `[]`, and the sync caller decides that empty means an error callback.
 
+- [Instruction] Never let shared code import from a feature-specific module; move the symbol both need into a shared location.
+  - [Why] The import inverts the dependency direction, so changing or deleting that one feature breaks every consumer of the shared code.
+  - [Example] Bad: a shared use case importing `ERP_TIMEOUT_ERROR` from the listing module's `errors/`. Good: generic codes live in a shared `errors/`, imported by both.
+
 - [Instruction] Builder/factory functions should only assemble data from explicit parameters. Business decisions (conditionals, calculations, transformations) belong at the use-case/caller level.
   - [Why] Business decisions buried in builders hide the rules; pulling them out keeps logic visible and builders reusable.
 
@@ -270,10 +274,6 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
   - [Why] A bare `string[] | undefined` reads as two spellings of "nothing", so callers collapse both with `?? []`.
 
   - [Example] Bad: `findSchoolContractedBrands(): Promise<string[] | undefined>` alone. Good: its doc says `undefined` = no allowed account holds the CNPJ, `[]` = the account holds no brand.
-
-- [Instruction] Treat every `as` / `as unknown as` cast as a defect to remove - fix the declared type at its source so the compiler and linter prove the shape.
-  - [Why] A cast suppresses the only tool that checks you, so the error it hides surfaces at runtime instead of at build.
-  - [Example] Bad: `kit.bimestre as Bimestre` - a webhook `number` asserted into `1|2|3|4`. Good: settle the shape `Bimestre` where the payload is parsed, or validate and throw.
 
 - [Instruction] Validate runtime-derived enum membership at the boundary and throw a domain error on mismatch.
   - [Why] Validation catches out-of-range values loudly at the boundary, not silently failing downstream as a wrong-typed enum.
