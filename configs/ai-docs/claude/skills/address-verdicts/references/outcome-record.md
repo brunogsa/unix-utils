@@ -53,6 +53,15 @@ Each address skill builds one self-contained record per finding once its outcome
 
 What a failed append does is in `outcome-reopening-and-failures.md`, "Append failures". The severity source rules (`developer`, `reviewer`, `assumed`) and the `SKIPPED (user skipped it)` rules for unmarked and unselected findings are in `outcome-severity-and-unselected.md`. Both are in this folder.
 
+## The `proof_key` of a PR comment
+
+`address-pr-comments` writes each record's `proof_key` as `["gh:<owner>/<repo>:<id>", <position>]`.
+
+- `<id>` is the REST id (GraphQL `databaseId`) of the thread's first comment, never the GraphQL thread node id; a top-level comment uses its own id.
+  - [Why] The escape side keys a PR comment by `in_reply_to_id or id`, so only that id joins its outcome and escape.
+
+- `<position>` is that comment's 1-based order among the thread's comments the record covers, the count the escape side makes.
+
 ## One final record per finding
 
 Every run ends with exactly one final record per finding, or the finding appears in one of these three lists of the run report:

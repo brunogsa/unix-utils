@@ -2,9 +2,9 @@
 
 Executed only by the subagent [`address-pr-comments/SKILL.md`](../SKILL.md) dispatches - main never reads this file. Run the subsections your dispatch prompt names, in file order.
 
-Clustering, ranking and the proposal block (3f-3g) are in [`cluster-and-propose.md`](cluster-and-propose.md); read it only when the prompt names 3f or 3g.
+Clustering, ranking and the proposal block (3f-3g) are in [`cluster-and-propose.md`](cluster-and-propose.md), read only when the prompt names them.
 
-When the prompt names an auto-solve pass, run only the subsections it names, plus the pass's section of `references/auto-solve-judge.md`.
+For an auto-solve pass, add the pass's section of `references/auto-solve-judge.md`.
 
 ## 3a. Inline review comments via GraphQL (need `isResolved`)
 
@@ -42,7 +42,7 @@ Include each review's `body` (when non-empty) plus its `state` - `state` feeds t
 
 ## 3d. Self-AI gate (always applied, before user filters)
 
-Read `~/.claude/skills/address-pr-comments/references/self-ai-gate.md` and apply its gate before 3e. It sets no marker: a comment's own AI mark leaves its finding unmarked.
+Read `~/.claude/skills/address-pr-comments/references/self-ai-gate.md` and apply its gate before 3e. It sets no marker.
 
 ## 3e. Apply user filters
 
@@ -98,12 +98,7 @@ Its first line is `# address-pr-comments: <head branch> vs <base branch> (<OWNER
 
 - Each finding lists its sources: the `thread_id` of each inline thread and the `html_url` of each top-level comment grouped into it.
 
-- Write each record's `proof_key` as `["gh:<owner>/<repo>:<id>", <position>]`.
-  - `<id>` is the REST id (GraphQL `databaseId`) of the thread's first comment, never the GraphQL thread node id; a top-level comment uses its own id.
-    - Why: the escape side keys a PR comment by `in_reply_to_id or id`, so only the same id lets the comment's outcome and its escape list as one learning.
-
-  - `<position>` is that comment's 1-based order among the thread's comments the record covers, the count the escape side makes.
-
+- Write each record's `proof_key` per `../../address-verdicts/references/outcome-record.md`, "The `proof_key`".
   - A finding grouping N threads writes N final records, one per source thread, each with its own thread's key and position.
 
 - A finding carries no mark, whatever its comment says.
@@ -121,4 +116,4 @@ Its first line is `# address-pr-comments: <head branch> vs <base branch> (<OWNER
 
   - When the code is gone at HEAD (file deleted, or the line no longer there), say so in the finding and name the comment's `originalCommit.oid`.
 
-The marks the findings may carry and the outcome record are in `../../address-verdicts/references/mark-grammar.md` and `../../address-verdicts/references/outcome-record.md`.
+The marks and the outcome record: `../../address-verdicts/references/mark-grammar.md`, `outcome-record.md`.
