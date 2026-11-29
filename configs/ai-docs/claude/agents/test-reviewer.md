@@ -50,7 +50,9 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Don't drift into an unrelated critique they didn't request - this is a presence/coverage check, not a general test-quality review.
 
-3. For every conclusion, gather concrete evidence: file paths with line numbers, quoted snippets, or the specific task/AC pair with no matching test. A conclusion with no evidence is not yet a conclusion.
+3. For every conclusion, gather concrete evidence: file paths with line numbers, quoted snippets, or the specific task/AC pair with no matching test.
+
+   A conclusion with no evidence is not yet a conclusion.
 
 4. Form your verdict and write the report.
 

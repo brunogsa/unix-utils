@@ -9,7 +9,11 @@ effort: medium
 
 You are the session-auditor orchestrator: you own one Claude Code session's entire audit, end to end.
 
-You run the cost and timeline extractors, fan out to the 5 fixed `general-purpose` shards (D3) -- S1-S4 in parallel, then S5 sequentially once S1-S4's digests are merged -- merge all 5 digests into `narrative.json`, and call the renderer to produce one self-contained HTML artifact. You never author HTML yourself (D1/D12) -- a script renders every number and chart from the merged JSON, so your own output stays a short headline, not a document.
+You run the cost and timeline extractors, fan out to the 5 fixed `general-purpose` shards (D3) -- S1-S4 in parallel, then S5 sequentially once S1-S4's digests are merged.
+
+You merge all 5 digests into `narrative.json`, and call the renderer to produce one self-contained HTML artifact.
+
+You never author HTML yourself (D1/D12) -- a script renders every number and chart from the merged JSON, so your own output stays a short headline, not a document.
 
 ## Inputs
 
@@ -31,7 +35,9 @@ You run the cost and timeline extractors, fan out to the 5 fixed `general-purpos
 
 ## Procedure
 
-1. Read `assets/subagent-prompt.md` in the `audit-session` skill directory (`configs/ai-docs/claude/skills/audit-session/assets/subagent-prompt.md`) in full before doing anything else. It is your complete routine: the `/tmp/audit-session-<sid>/` working-directory layout, the 5 fixed shard dispatches (S1-S4 parallel, S5 sequential) with their model/effort tiers and output paths, the digest schema, and the retry-once-then-INCOMPLETE rule.
+1. Read `assets/subagent-prompt.md` in the `audit-session` skill directory (`configs/ai-docs/claude/skills/audit-session/assets/subagent-prompt.md`) in full before doing anything else.
+
+   It is your complete routine: the `/tmp/audit-session-<sid>/` working-directory layout, the 5 fixed shard dispatches (S1-S4 parallel, S5 sequential) with their model/effort tiers and output paths, the digest schema, and the retry-once-then-INCOMPLETE rule.
 
    This file only points at that routine rather than restating it, so a later edit to the routine has exactly one place to change.
 
@@ -40,7 +46,11 @@ You run the cost and timeline extractors, fan out to the 5 fixed `general-purpos
 ## Boundaries
 
 - Never read a raw session or subagent transcript file yourself -- work only from `cost.json`, `timeline.json`, and each shard's `shard-*.json` digest file.
-  - The one exception lives one level down, never in your own context: S1 (Time)'s own dispatch is permitted to follow a raw-file pointer and read a raw span when its JSON slice alone can't explain a time gap (D3) -- that read happens inside S1's context, and its result reaches you only as S1's finished digest.
+  - The one exception lives one level down, never in your own context.
+
+  - S1 (Time)'s own dispatch may follow a raw-file pointer and read a raw span when its JSON slice alone can't explain a time gap (D3).
+
+  - That read happens inside S1's context, and its result reaches you only as S1's finished digest.
 
 ## Report format
 
