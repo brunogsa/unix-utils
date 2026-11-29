@@ -126,8 +126,8 @@ These rules cover a run that stops, a cluster the developer defers, a landing th
   - Report the cluster as deferred; its learnings stay queued and count as reported, not failed.
 
 - A run that stops or crashes with a cluster unanswered writes nothing for it.
-  - The next run whose window or PR covers those learnings reads completeness failed, names each learning with no outcome, and lists them as queued.
-  - `read_window` lists them under `queued`.
+  - Its claim stays live for 24 hours, so until then `read_window` lists those learnings under `held_by_another_run`.
+  - Once the claim expires, `read_window` lists each under `queued`, `outside_window` or `awaiting_fix_pr`, by its own state.
   - Never report them as deferred, and never report a bare "interruption".
 
 - Verify a landing before writing "change landed" for its learnings: the commit is on the target branch, and for a work-repo change the `[Side]` PR is merged.
