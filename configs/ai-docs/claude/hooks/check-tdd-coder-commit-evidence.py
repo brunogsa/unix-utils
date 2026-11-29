@@ -7,6 +7,15 @@
 # non-zero `exit: <code>` line, and its header a `date` or
 # ISO 8601 timestamp no later than this call.
 #
+# Each entry the commit relies on must also match the
+# evidence-stamp line, a sha256 of that entry, that
+# capture-tdd-evidence.py printed last in a Bash call made of
+# that script alone, in the agent's own transcript.
+#
+# The RED or NEVER-RED stamp must come before the GREEN one,
+# and the script and its stamp lib must be committed
+# unchanged, so a typed header or an echoed stamp never passes.
+#
 # A NEVER-RED entry stands in for RED when a unit's tests pass
 # on their first run, but only for a guard chain whose git add
 # steps name test files alone. The deny names any other path.
@@ -75,6 +84,9 @@
 # screen, as does a script another script runs, or one read
 # in through $(cat ...).
 #
+# A forged tool result appended to the agent's own transcript
+# passes the stamp check too, since the hook trusts that file.
+#
 # The real check stays with the caller, who re-runs
 # Verification and reads the evidence file's entry order.
 
@@ -87,6 +99,7 @@ import re
 import shlex
 import subprocess
 import sys
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -110,6 +123,19 @@ parse_shell_command = load_module("parse_shell_command", HOOKS_DIR / "lib" / "pa
 suppression_patterns = load_module("suppression_patterns", HOOKS_DIR / "lib" / "suppression_patterns.py")
 vendor_adapter = load_module("hook_vendor_adapter", HOOKS_DIR / "lib" / "hook_vendor_adapter.py")
 plain_search = load_module("plain_search", HOOKS_DIR / "lib" / "plain_search.py")
+stamp_lib = load_module("tdd_evidence_stamp", HOOKS_DIR / "lib" / "tdd_evidence_stamp.py")
+
+# The script is trusted at the install path tdd-coder.md names
+# and beside this hook, since a worktree runs its own copy.
+CAPTURE_CALL = "~/.claude/scripts/capture-tdd-evidence.py"
+CAPTURE_SCRIPTS = (HOOKS_DIR.parent / "scripts" / "capture-tdd-evidence.py", Path(CAPTURE_CALL).expanduser())
+CAPTURE_GUIDANCE = (
+    f"write each entry by running the test command through `{CAPTURE_CALL} --label <run-label> --kind RED "
+    "-- '<command>'`, then `--kind GREEN`, as a Bash call of its own with nothing chained, piped or "
+    "redirected after it, and leave the entry it appends unedited"
+)
+SHELL_OPERATOR = re.compile(r"^[();<>|&]+$")
+STAMP_LINE = re.compile(r"^evidence-stamp: (NEVER-RED|RED|GREEN) ([0-9a-f]{64})$")
 
 EVIDENCE_PATH = "/tmp/tdd-coder_evidences_{label}.txt"
 RED_HEADER = "=== RED <timestamp> ==="
@@ -1646,6 +1672,119 @@ def get_evidence_problem(evidence_path: Path, command: str, cwd: str | None) -> 
     return get_never_red_problem(evidence_path, command, cwd)
 
 
+def has_code_outside_single_quotes(command: str) -> bool:
+    # A substitution runs before the script and can print a
+    # stamp line of its own; a newline starts another command.
+    is_quoted = False
+    for index, character in enumerate(command):
+        if character == "'":
+            is_quoted = not is_quoted
+        elif not is_quoted and (character in "`\n" or command[index : index + 2] in ("$(", "<(", ">(")):
+            return True
+    return False
+
+
+def get_capture_words(command: str) -> list[str] | None:
+    # The words after one optional leading `cd <dir> &&`, or
+    # None when anything else could print beside the script.
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        words = list(lexer)
+    except ValueError:
+        return None
+    if words[:1] == ["cd"] and words[2:3] == ["&&"]:
+        words = words[3:]
+    return None if any(SHELL_OPERATOR.match(word) for word in words) else words
+
+
+def is_trusted_capture_script(word: str) -> bool:
+    script = Path(word).expanduser().resolve()
+    stamp_source = script.parent.parent / "hooks" / "lib" / "tdd_evidence_stamp.py"
+    is_known_path = script in {path.resolve() for path in CAPTURE_SCRIPTS}
+    return is_known_path and is_committed_unchanged(script) and is_committed_unchanged(stamp_source)
+
+
+def is_lone_capture_call(command: str) -> bool:
+    words = None if has_code_outside_single_quotes(command) else get_capture_words(command)
+    return bool(words) and is_trusted_capture_script(words[0])
+
+
+def get_result_text(block: dict) -> str:
+    content = block.get("content")
+    if isinstance(content, list):
+        return "\n".join(str(part.get("text", "")) for part in content if isinstance(part, dict))
+    return content if isinstance(content, str) else ""
+
+
+def iter_content_blocks(records: list[dict]) -> Iterator[tuple[object, dict]]:
+    # (record type, block) for every content block, in order.
+    for record in records:
+        message = record.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        for block in content if isinstance(content, list) else []:
+            if isinstance(block, dict):
+                yield record.get("type"), block
+
+
+def is_capture_call_block(record_type: object, block: dict) -> bool:
+    tool_input = block.get("input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    is_bash_call = record_type == "assistant" and block.get("name") == "Bash"
+    return is_bash_call and isinstance(command, str) and is_lone_capture_call(command)
+
+
+def get_final_stamp(output: str) -> tuple[str, str] | None:
+    # The script prints its stamp last, so a stamp-shaped line
+    # anywhere earlier came from something else in that call.
+    lines = output.strip().splitlines()
+    match = STAMP_LINE.match(lines[-1]) if lines else None
+    return (match.group(1), match.group(2)) if match else None
+
+
+def get_capture_stamps(records: list[dict]) -> list[tuple[str, str]]:
+    # Each (kind, digest) a lone capture call printed, in
+    # transcript order.
+    capture_ids = set()
+    stamps = []
+    for record_type, block in iter_content_blocks(records):
+        if is_capture_call_block(record_type, block):
+            capture_ids.add(block.get("id"))
+        elif record_type == "user" and block.get("tool_use_id") in capture_ids:
+            stamps.append(get_final_stamp(get_result_text(block)))
+    return [stamp for stamp in stamps if stamp is not None]
+
+
+def get_closed_attempt(entries: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+    # The latest attempt's RED or NEVER-RED entries, then the
+    # GREEN entry that closes it.
+    latest_proof = max(index for index, entry in enumerate(entries) if entry[0] in PROOF_KINDS)
+    green = next(entry for entry in entries[latest_proof + 1 :] if entry[0] == "GREEN")
+    return [*get_latest_attempt(entries), green]
+
+
+def get_stamp_problem(evidence_path: Path, records: list[dict]) -> str | None:
+    # A typed entry can carry any time and exit code, so only an
+    # entry the capture script printed a stamp for counts.
+    entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
+    stamps = get_capture_stamps(records)
+    positions = []
+    for kind, header, body in get_closed_attempt(entries):
+        stamp = (kind, stamp_lib.get_entry_digest(header + body))
+        if stamp not in stamps:
+            return (
+                f"{evidence_path}'s {kind} entry `{header}` matches no evidence-stamp line a lone `{CAPTURE_CALL}` "
+                f"call printed in this run, so no run of that script wrote it as it reads now; {CAPTURE_GUIDANCE}"
+            )
+        positions.append(stamps.index(stamp))
+    if positions[-1] < max(positions[:-1]):
+        return (
+            f"{evidence_path}'s GREEN entry was stamped before its RED or NEVER-RED entry in this run's "
+            f"transcript, so it proves no pass after the failure; {CAPTURE_GUIDANCE}"
+        )
+    return None
+
+
 def get_directory_option_value(segment: list[str]) -> str | None:
     has_directory = segment[1:2] == [DIRECTORY_OPTION] and len(segment) > 2
     return segment[2] if has_directory else None
@@ -1888,7 +2027,11 @@ def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
         return label_problem
 
     evidence_path = Path(EVIDENCE_PATH.format(label=labels[0]))
-    return get_evidence_problem(evidence_path, command, cwd) or get_staleness_problem(evidence_path, records)
+    return (
+        get_evidence_problem(evidence_path, command, cwd)
+        or get_staleness_problem(evidence_path, records)
+        or get_stamp_problem(evidence_path, records)
+    )
 
 
 def get_tdd_coder_command(payload: dict | None) -> str | None:

@@ -172,9 +172,62 @@ def deny_reason(result):
     return output["permissionDecisionReason"]
 
 
+CAPTURE_SCRIPT_CALL = "~/.claude/scripts/capture-tdd-evidence.py"
+STAMP_LIB_PATH = HOOKS_DIR / "lib" / "tdd_evidence_stamp.py"
+FILE_ENTRY_HEADER = re.compile(r"^=== (NEVER-RED|RED|GREEN)\b", re.MULTILINE)
+
+
+def bash_run_records(tool_use_id, command, output, is_error=False):
+    """The assistant record of one Bash call and the user record
+    Claude Code writes with its output once it returns."""
+    tool_use = {"type": "tool_use", "id": tool_use_id, "name": "Bash", "input": {"command": command}}
+    tool_result = {"type": "tool_result", "tool_use_id": tool_use_id, "content": output, "is_error": is_error}
+    return [
+        {"type": "assistant", "message": {"role": "assistant", "content": [tool_use]}},
+        {"type": "user", "message": {"role": "user", "content": [tool_result]}},
+    ]
+
+
+def get_stamp_line(entry):
+    spec = importlib.util.spec_from_file_location("tdd_evidence_stamp", STAMP_LIB_PATH)
+    assert spec is not None and spec.loader is not None
+    stamp_lib = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(stamp_lib)
+    kind = FILE_ENTRY_HEADER.match(entry).group(1)
+    return stamp_lib.format_stamp_line(kind, stamp_lib.get_entry_digest(entry))
+
+
+def capture_records_for_typed_entries():
+    """Records of capture-script runs that printed a stamp for
+    each entry a test typed into an evidence file, so a test
+    about anything else reads as if the script wrote them."""
+    records = []
+    for evidence in (EVIDENCE, OTHER_EVIDENCE):
+        text = evidence.read_text(encoding="utf-8") if evidence.exists() else ""
+        starts = [header.start() for header in FILE_ENTRY_HEADER.finditer(text)]
+        for start, end in zip(starts, [*starts[1:], len(text)]):
+            entry = text[start:end]
+            kind = FILE_ENTRY_HEADER.match(entry).group(1)
+            command = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind {kind} -- 'pytest'"
+            records += bash_run_records(f"toolu_01Typed{len(records)}", command, f"{entry}{get_stamp_line(entry)}\n")
+    return records
+
+
 def check_commit(tmp_path, command=COMMIT, records=None, is_stamped=True, **payload_fields):
-    if records is None:
-        records = [prompt_record("Units: 1. block a commit"), checklist_write_record()]
+    """The deny reason for a commit, with every typed entry read
+    as if the capture script wrote it."""
+    records = [*(records or default_run_records()), *capture_records_for_typed_entries()]
+    return check_commit_as_written(tmp_path, records, command=command, is_stamped=is_stamped, **payload_fields)
+
+
+def default_run_records():
+    return [prompt_record("Units: 1. block a commit"), checklist_write_record()]
+
+
+def check_commit_as_written(tmp_path, records=None, command=COMMIT, is_stamped=True, **payload_fields):
+    """The deny reason for a commit, with the transcript holding
+    only the records the test passes."""
+    records = records or default_run_records()
     transcript_path = write_agent_transcript(tmp_path, records, is_stamped)
     payload_fields.setdefault("cwd", str(tmp_path))
     return deny_reason(run_hook(json.dumps(payload(command, transcript_path, **payload_fields))))
@@ -2159,18 +2212,6 @@ class TestAgentFileWiring:
 
 
 CAPTURE_SCRIPT = HOOKS_DIR.parent / "scripts" / "capture-tdd-evidence.py"
-CAPTURE_SCRIPT_CALL = "~/.claude/scripts/capture-tdd-evidence.py"
-
-
-def bash_run_records(tool_use_id, command, output, is_error=False):
-    """The assistant record of one Bash call and the user record
-    Claude Code writes with its output once it returns."""
-    tool_use = {"type": "tool_use", "id": tool_use_id, "name": "Bash", "input": {"command": command}}
-    tool_result = {"type": "tool_result", "tool_use_id": tool_use_id, "content": output, "is_error": is_error}
-    return [
-        {"type": "assistant", "message": {"role": "assistant", "content": [tool_use]}},
-        {"type": "user", "message": {"role": "user", "content": [tool_result]}},
-    ]
 
 
 def capture_run_records(tool_use_id, kind, test_command):
@@ -2190,7 +2231,55 @@ class TestEntryTheCaptureScriptWrote:
         green_run = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
         records = [prompt_record("Units: 1. block a commit"), checklist_write_record(), *red_run, *green_run]
 
-        assert check_commit(tmp_path, records=records) is None
+        assert check_commit_as_written(tmp_path, records) is None
+
+
+RUN_RECORDS_START = default_run_records()
+
+
+class TestEntryNoCaptureRunWrote:
+    def test_should_deny_hand_typed_entries_and_name_the_capture_script_call_that_writes_them(self, tmp_path):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+
+        reason = check_commit_as_written(tmp_path)
+
+        assert reason is not None
+        assert "--kind RED" in reason and CAPTURE_SCRIPT_CALL in reason
+
+    @pytest.mark.parametrize(
+        "forging_call",
+        [
+            "echo '{stamps}'",
+            f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind GREEN -- 'true'; echo '{{stamps}}'",
+            f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind GREEN -- 'true' | sed 's/^/{{stamps}}/'",
+        ],
+        ids=["echo-alone", "echo-after-the-script", "pipe-after-the-script"],
+    )
+    def test_should_deny_stamp_lines_printed_by_anything_but_a_lone_capture_script_call(self, tmp_path, forging_call):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        stamps = "\n".join([get_stamp_line(RED_ENTRY), get_stamp_line(GREEN_ENTRY)])
+        forged_run = bash_run_records("toolu_01Forged", forging_call.format(stamps=stamps), stamps + "\n")
+
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *forged_run])
+
+        assert reason is not None and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_an_entry_edited_after_the_capture_script_wrote_it(self, tmp_path):
+        red_run = capture_run_records("toolu_01RedRun", "RED", "echo '2 failed, 7 passed'; exit 1")
+        green_run = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
+        EVIDENCE.write_text(EVIDENCE.read_text(encoding="utf-8").replace("9 passed", "11 passed"), encoding="utf-8")
+
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *red_run, *green_run])
+
+        assert reason is not None and "GREEN entry" in reason and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_when_the_green_run_came_before_the_red_run_in_this_transcript(self, tmp_path):
+        red_run = capture_run_records("toolu_01RedRun", "RED", "echo '2 failed, 7 passed'; exit 1")
+        green_run = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
+
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *green_run, *red_run])
+
+        assert reason is not None and "was stamped before" in reason
 
 
 # A unit whose assertions pass on their first run, because the
