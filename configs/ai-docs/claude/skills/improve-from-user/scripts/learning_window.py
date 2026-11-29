@@ -7,6 +7,7 @@ outcome. It reads the learning store and the session
 transcripts, and writes nothing.
 """
 
+import importlib
 import math
 import os
 import sys
@@ -22,7 +23,8 @@ import github_reader
 import learning_dedupe
 import learning_sources
 import learning_store
-import usage_report_codex
+
+usage_report_codex = importlib.import_module("usage_report_codex")
 
 SECONDS_PER_DAY = 86400
 CLAIM_HOURS = 24

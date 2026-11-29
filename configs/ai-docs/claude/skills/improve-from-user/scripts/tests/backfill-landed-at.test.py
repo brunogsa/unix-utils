@@ -78,7 +78,7 @@ class FakeGitHub:
         return answer
 
 
-def landed_learning(finding_id, *, pr=ORDERS_PR_URL,
+def landed_learning(finding_id, *, pr: str | None = ORDERS_PR_URL,
                     checkout=ORDERS_CHECKOUT, **extra):
     """A finding the developer decided as "change landed" with
     no landing date, as the address skills wrote it."""
