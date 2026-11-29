@@ -188,6 +188,26 @@ def test_should_fail_and_leave_the_counts_file_unchanged_if_the_committed_counts
     assert (tmp_path / "counts.json").read_text() == PREVIOUS_COUNTS
 
 
+def captured_counts_of(tmp_path, counts):
+    learning_store.capture(
+        counts_path=tmp_path / "counts.json",
+        pointers_folder=tmp_path,
+        prs=[{"pr_url": NEW_PR["pr_url"], "counts": counts}],
+    )
+    return list(json.loads((tmp_path / "counts.json").read_text()).values())
+
+
+def test_should_accept_a_pr_s_classifier_version(tmp_path):
+    counts = {"escapes": 1, "classifier_version": 3}
+
+    assert captured_counts_of(tmp_path, counts) == [counts]
+
+
+def test_should_reject_a_pr_s_classifier_version_that_is_not_a_number(tmp_path):
+    with pytest.raises(learning_store.StoreError):
+        captured_counts_of(tmp_path, {"escapes": 1, "classifier_version": "v3"})
+
+
 def test_should_keep_the_number_of_records_with_no_duplicate_pr_record_when_the_pointers_file_is_deleted_and_capture_runs_again(
     tmp_path,
 ):
