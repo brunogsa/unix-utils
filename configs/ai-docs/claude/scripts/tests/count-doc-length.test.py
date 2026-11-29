@@ -319,3 +319,17 @@ def test_should_flag_a_collapsed_block_that_never_closes_and_exit_2(tmp_path):
 
     assert result.returncode == 2
     assert "FLAG line 3: details block is never closed" in result.stdout
+
+
+def test_should_exit_1_with_an_error_naming_the_path_when_the_doc_does_not_exist(tmp_path):
+    missing = tmp_path / "doc_missing.md"
+
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(missing)],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert result.stderr == f"error: file not found: {missing}\n"
+    assert result.stdout == ""

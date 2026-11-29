@@ -238,7 +238,11 @@ def main(argv):
     if len(argv) != 2:
         print("usage: count-doc-length.py <doc.md>", file=sys.stderr)
         return EXIT_USAGE
-    text = Path(argv[1]).read_text(encoding="utf-8")
+    doc_path = Path(argv[1])
+    if not doc_path.is_file():
+        print(f"error: file not found: {doc_path}", file=sys.stderr)
+        return EXIT_USAGE
+    text = doc_path.read_text(encoding="utf-8")
     counts, flags = rendered_line_words(text)
     words = sum(counts)
     print(f"words: {words}")
