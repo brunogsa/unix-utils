@@ -116,7 +116,7 @@ def _attempt_score(attempt: dict) -> str:
     train_total = attempt.get("train_total", attempt.get("total", 0))
     score = f"train={train_passed}/{train_total}"
     if attempt.get("test_passed") is not None:
-        score += f", test={attempt.get('test_passed', '?')}/{attempt.get('test_total', '?')}"
+        score += f", test={attempt['test_passed']}/{attempt.get('test_total', '?')}"
     return score
 
 
