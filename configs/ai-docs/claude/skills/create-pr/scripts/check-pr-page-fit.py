@@ -184,7 +184,7 @@ class PageMeter:
 
     - A collapsed <details> block - its summary only.
     - An expanded <details open> block - summary + its text.
-    - A ```mermaid fence - 0 lines, it renders as a diagram.
+    - A ```mermaid fence - 1 line, however big the diagram.
     - Any other fenced code block - its lines + both fences.
     - An image - 1 line, whatever its size.
     - HTML comments, link-ref definitions - 0 lines.
@@ -268,8 +268,7 @@ class PageMeter:
                 break
             fenced_cost += self.get_line_cost(index)
             index += 1
-        if not is_mermaid:
-            self.charge(fenced_cost + 2)
+        self.charge(1 if is_mermaid else fenced_cost + 2)
         return index + 1
 
     def is_non_text_line(self, line):

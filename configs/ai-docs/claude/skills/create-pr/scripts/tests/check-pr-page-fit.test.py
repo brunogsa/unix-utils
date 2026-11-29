@@ -277,3 +277,9 @@ class TestImagesAndDiagrams:
 
         # Heading + the image's one line.
         assert _measure(tmp_path, body, "Evidences") == 2
+
+    def test_should_charge_a_diagram_one_rendered_line_whatever_its_size(self, tmp_path):
+        body = "## Flow\n\n```mermaid\ngraph TD\n  A --> B\n  B --> C\n```"
+
+        # Heading + the diagram's one line.
+        assert _measure(tmp_path, body, "Flow") == 2
