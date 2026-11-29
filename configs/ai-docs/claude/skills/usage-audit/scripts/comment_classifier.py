@@ -41,6 +41,12 @@ CALL_ARGS = ("--tools", "", "--strict-mcp-config",
 # local user plant project settings the call would load.
 SCRATCH_FOLDER = Path.home() / ".cache" / "usage-audit" / "comment-classifier"
 OWNER_ONLY_MODE = 0o700
+
+# The CLI rejects a prompt past its context limit, and some bot
+# comments run to 60,000 characters. A long bot summary carries
+# most of its judged meaning in its opening, so each body is cut
+# here in the prompt only.
+MAX_BODY_CHARS = 4000
 SHOWN_COMMENT_FIELDS = (
     "url", "body", "path", "cited_line", "in_reply_to_id")
 PROMPT_INTRO = """\
@@ -63,9 +69,26 @@ Comments:
 """
 
 
+def get_prompt_body(body):
+    """The body as the prompt shows it: its first MAX_BODY_CHARS
+    characters plus a marker naming how many were cut, or the
+    body unchanged when it fits or is None."""
+    if body is None or len(body) <= MAX_BODY_CHARS:
+        return body
+    cut_count = len(body) - MAX_BODY_CHARS
+    return (body[:MAX_BODY_CHARS]
+            + f"\n[... truncated, {cut_count} more characters]")
+
+
+def get_shown_comment(comment):
+    shown = {name: comment[name] for name in SHOWN_COMMENT_FIELDS}
+    shown["body"] = get_prompt_body(comment["body"])
+    return shown
+
+
 def build_prompt(pages):
     shown = [
-        {name: comment[name] for name in SHOWN_COMMENT_FIELDS}
+        get_shown_comment(comment)
         for page in pages if page is not None for comment in page]
     return PROMPT_INTRO + json.dumps(shown, indent=2)
 

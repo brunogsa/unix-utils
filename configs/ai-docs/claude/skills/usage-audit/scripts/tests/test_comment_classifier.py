@@ -162,6 +162,53 @@ class TestFillJudgedFields(ClassifierCase):
         self.assertTrue(pages[1][0]["changes_behavior"])
 
 
+BOT_SUMMARY_LINE = "| src/queue/worker.py | 12 | 3 | coverage 81.4% |\n"
+
+
+def bot_summary(length):
+    """A bot-style summary body of exactly length characters."""
+    repeated = BOT_SUMMARY_LINE * (length // len(BOT_SUMMARY_LINE) + 1)
+    return repeated[:length]
+
+
+class TestPromptBodyCap(ClassifierCase):
+    def shown_bodies(self, pages):
+        """The comment bodies the prompt shows."""
+        self.classify_with_reply(pages, json.dumps({"comments": []}))
+        prompt = self.call.call_args.args[0]
+        shown = json.loads(prompt[len(comment_classifier.PROMPT_INTRO):])
+        return [entry["body"] for entry in shown]
+
+    def test_should_send_only_the_opening_of_a_body_over_the_cap_followed_by_how_many_characters_were_cut(self):
+        cap = comment_classifier.MAX_BODY_CHARS
+        body = bot_summary(cap + 1234)
+
+        bodies = self.shown_bodies([[comment(901, body)]])
+
+        self.assertEqual(
+            bodies, [body[:cap] + "\n[... truncated, 1234 more characters]"])
+
+    def test_should_send_a_body_exactly_at_the_cap_unchanged(self):
+        body = bot_summary(comment_classifier.MAX_BODY_CHARS)
+
+        bodies = self.shown_bodies([[comment(901, body)]])
+
+        self.assertEqual(bodies, [body])
+
+    def test_should_send_a_comment_with_no_body_as_an_empty_body(self):
+        bodies = self.shown_bodies([[comment(901, None)]])
+
+        self.assertEqual(bodies, [None])
+
+    def test_should_return_each_classified_comment_with_its_full_body_even_when_the_prompt_cut_it(self):
+        body = bot_summary(comment_classifier.MAX_BODY_CHARS + 1234)
+
+        pages = self.classify_with_reply(
+            [[comment(901, body)]], json.dumps({"comments": []}))
+
+        self.assertEqual(pages[0][0]["body"], body)
+
+
 class TestUnclassifiedPr(ClassifierCase):
     def test_should_return_the_pr_as_unclassified_when_the_agent_call_times_out(self):
         timeout = subprocess.TimeoutExpired(cmd="claude", timeout=300)
