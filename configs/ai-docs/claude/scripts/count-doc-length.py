@@ -91,6 +91,10 @@ class DetailsWalker:
             has_open_attribute = bool(OPEN_ATTRIBUTE.search(attributes))
             is_in_visible_section = self.section in VISIBLE_SECTIONS
             self.is_open_block = has_open_attribute or is_in_visible_section
+            if is_in_visible_section and not has_open_attribute:
+                self.flags.append(
+                    (number, f"collapsed block under {self.section}")
+                )
             self.summary = ""
             self.opened_at = number
         self.depth += 1

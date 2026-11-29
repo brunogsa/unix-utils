@@ -280,3 +280,13 @@ def test_should_count_a_collapsed_block_under_open_questions_or_verification_in_
     words_of_heading = len(f"## {section}".split())
     assert _stat(result, "words") == str(words_of_heading + 2 + 5)
     assert _stat(result, "lines") == "3"
+
+
+@pytest.mark.parametrize("section", ["Open Questions", "Verification"])
+def test_should_flag_a_collapsed_block_under_open_questions_or_verification(
+    tmp_path, section
+):
+    result = _run(tmp_path, _collapsed_block_under(section))
+
+    assert result.returncode == 2
+    assert f"FLAG line 3: collapsed block under {section}" in result.stdout
