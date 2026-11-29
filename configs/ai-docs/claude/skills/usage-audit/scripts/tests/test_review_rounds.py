@@ -94,6 +94,11 @@ class CountAppliedFixesTest(unittest.TestCase):
         self.assertEqual(
             0, review_rounds.count_applied_fixes(records, [FIX_SHA]))
 
+    def test_should_leave_applied_fixes_unavailable_not_zero_when_the_PR_s_commit_list_could_not_be_read(self):
+        records = [applied_record(FIX_SHA)]
+
+        self.assertIsNone(review_rounds.count_applied_fixes(records, None))
+
 
 if __name__ == "__main__":
     unittest.main()

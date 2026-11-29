@@ -873,6 +873,11 @@ class CaptureRunnerTest(unittest.TestCase):
 
         self.assertEqual(1, saved["applied_fixes"])
 
+    def test_should_leave_applied_fixes_out_of_the_PR_s_counts_never_zero_when_the_PR_s_commit_list_could_not_be_read(self):
+        saved = self.capture_pr_7_with_applied_fix_record(None)
+
+        self.assertNotIn("applied_fixes", saved)
+
     def test_should_write_only_the_counts_file_s_fixed_keys_each_value_a_number_an_ISO_8601_UTC_time_or_an_opaque_id(self):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
         changed = self.write_transcript("changed.jsonl")
