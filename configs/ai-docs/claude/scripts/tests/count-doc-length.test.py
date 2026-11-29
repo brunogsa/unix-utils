@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parent.parent / "count-doc-length.py"
 
 
@@ -257,3 +259,24 @@ def test_should_flag_a_collapsed_block_with_no_summary_and_exit_2(tmp_path):
     assert result.returncode == 2
     assert "FLAG line 3: collapsed block has no summary" in result.stdout
     assert _stat(result, "words") == "5"
+
+
+def _collapsed_block_under(section):
+    return (
+        f"## {section}\n\n"
+        "<details>\n"
+        "<summary>Pending items</summary>\n\n"
+        "Which cache applies here today?\n"
+        "</details>"
+    )
+
+
+@pytest.mark.parametrize("section", ["Open Questions", "Verification"])
+def test_should_count_a_collapsed_block_under_open_questions_or_verification_in_full(
+    tmp_path, section
+):
+    result = _run(tmp_path, _collapsed_block_under(section))
+
+    words_of_heading = len(f"## {section}".split())
+    assert _stat(result, "words") == str(words_of_heading + 2 + 5)
+    assert _stat(result, "lines") == "3"

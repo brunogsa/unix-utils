@@ -38,6 +38,10 @@ EXIT_FLAGGED = 2
 
 FLAG_NO_SUMMARY = "collapsed block has no summary"
 
+# Sections a reader must see in full, even when a collapsed
+# block sits under them.
+VISIBLE_SECTIONS = ("Open Questions", "Verification")
+
 MERMAID_OPENER = re.compile(r"^(```|~~~)\s*mermaid\s*$")
 FENCE_ONLY = re.compile(r"^(`{3,}|~{3,})\s*$")
 FLOWCHART_HEADER = re.compile(r"^\s*(flowchart|graph)\b")
@@ -47,6 +51,7 @@ ARROW = re.compile(r"<?(?:-\.+-|[-=]{2,})>?")
 DETAILS_OPEN = re.compile(r"^\s*<details\b([^>]*)>")
 DETAILS_CLOSE = re.compile(r"^\s*</details>")
 OPEN_ATTRIBUTE = re.compile(r"\sopen(?=\s|=|$)")
+SECTION_HEADING = re.compile(r"^##\s+(.+?)\s*$")
 SUMMARY = re.compile(r"<summary>(.*?)</summary>")
 
 IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
@@ -62,6 +67,7 @@ class DetailsWalker:
         self.is_open_block = False
         self.summary = ""
         self.opened_at = 0
+        self.section = ""
         self.flags = []
 
     def shown_lines(self, line, number):
@@ -72,6 +78,9 @@ class DetailsWalker:
             self._enter(opening.group(1), number)
             return []
         if self.depth == 0:
+            heading = SECTION_HEADING.match(line)
+            if heading:
+                self.section = heading.group(1)
             return [line]
         if DETAILS_CLOSE.match(line):
             return self._leave()
@@ -79,7 +88,9 @@ class DetailsWalker:
 
     def _enter(self, attributes, number):
         if self.depth == 0:
-            self.is_open_block = bool(OPEN_ATTRIBUTE.search(attributes))
+            has_open_attribute = bool(OPEN_ATTRIBUTE.search(attributes))
+            is_in_visible_section = self.section in VISIBLE_SECTIONS
+            self.is_open_block = has_open_attribute or is_in_visible_section
             self.summary = ""
             self.opened_at = number
         self.depth += 1
