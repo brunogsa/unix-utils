@@ -93,7 +93,7 @@ def footed_review_runs(*, capture, pr, runner, known_review_ids):
     for page in capture.read_github_pages(
             runner=runner, path=capture.pr_reviews_path(pr), params={}):
         for review in page:
-            if review["submitted_at"] is None or str(review["id"]) in known_review_ids:
+            if review.get("submitted_at") is None or str(review["id"]) in known_review_ids:
                 continue
             if str(review["id"]) in footed_review_ids:
                 moment = capture.parse_ts(review["submitted_at"])

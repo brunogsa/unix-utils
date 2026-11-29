@@ -255,7 +255,7 @@ def fetch_review_submit(*, pr, review_id, runner):
         runner=runner, path=pr_reviews_path(pr), params={})
     for review in (review for page in pages for review in page):
         if str(review["id"]) == str(review_id):
-            return parse_ts(review["submitted_at"])
+            return parse_ts(review.get("submitted_at"))
     return None
 
 

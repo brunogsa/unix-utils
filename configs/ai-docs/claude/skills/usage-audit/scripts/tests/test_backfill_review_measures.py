@@ -308,6 +308,24 @@ class FootedReviewRunsTest(BackfillFixture):
             [f"repos/{REPO}/pulls/51/reviews", f"repos/{REPO}/pulls/51/comments"],
             read_paths)
 
+    def test_should_skip_a_pending_GitHub_review_that_carries_no_submitted_at_field_and_still_read_the_PR_s_submitted_reviews(self):
+        pr = {"url": f"https://github.com/{REPO}/pull/52", "number": 52}
+        reviews = {52: [
+            {"id": 7101, "state": "PENDING"},
+            {"id": 7102, "state": "COMMENTED", "submitted_at": "2026-09-14T15:20:00Z"}]}
+        footed = inline_comment(f"Retry never stops.\n\n{PR_REVIEW_FOOTER}")
+        inline = {7101: [footed], 7102: [footed]}
+        readers = self.readers([])._replace(runs_for_pr=lambda pr: [])
+
+        wrapped = backfill.read_footed_review_runs(
+            readers, github_runner(reviews, inline), capture)
+        runs = wrapped.runs_for_pr(pr=pr)
+
+        moment = capture.parse_ts("2026-09-14T15:20:00Z")
+        self.assertEqual(
+            [review_runs.Run(moment, moment, True, moment, "pr-review", "7102")],
+            runs)
+
 
 AC7_NOW = datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc)
 FOOTED_COMMENT_BODY = f"The retry never stops.\n\n{PR_REVIEW_FOOTER}"

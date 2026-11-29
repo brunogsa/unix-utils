@@ -1792,6 +1792,13 @@ class ReviewSubmitReaderTest(unittest.TestCase):
 
         self.assertIsNone(self.submit_of(api, "5002"))
 
+    def test_should_read_no_submit_time_for_a_pending_review_github_lists_without_a_submitted_at_field(self):
+        api = self.reviews_api([
+            {"id": 5001, "submitted_at": "2026-11-22T09:31:00Z"},
+            {"id": 5003, "state": "PENDING"}])
+
+        self.assertIsNone(self.submit_of(api, "5003"))
+
     def test_should_read_no_submit_time_for_a_review_github_does_not_list(self):
         api = self.three_reviews_api()
 
