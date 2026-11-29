@@ -165,6 +165,17 @@ Read back the collection total afterwards.
 Visible line after the one-line block."""
         assert _measure(tmp_path, body, "Evidences") == 3
 
+    def test_should_cost_a_details_block_with_open_after_another_attribute_at_its_full_text(self, tmp_path):
+        body = f"""## Evidences
+
+<details class=x open>
+<summary>Scenario 1</summary>
+{_text_lines("shown", 4)}
+</details>"""
+
+        # Heading + summary + 4 text lines, all rendered open.
+        assert _measure(tmp_path, body, "Evidences") == 6
+
 
 class TestDetailsTagsQuotedInFencedCode:
     def test_should_resume_counting_after_a_collapsed_block_whose_fenced_sample_quotes_a_details_opener(self, tmp_path):

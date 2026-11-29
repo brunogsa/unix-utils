@@ -87,7 +87,6 @@ FRONTMATTER_DELIMITER = re.compile(r"^---[ \t]*$")
 HTML_COMMENT_OPENER = re.compile(r"^[ \t]*<!--")
 LINK_REF_DEFINITION = re.compile(r"^[ \t]*\[[^\]]+\]:[ \t]")
 EMPTY_ANCHOR = re.compile(r"^[ \t]*<a[ \t][^>]*></a>[ \t]*$")
-EXPANDED_DETAILS = re.compile(r"<details[ \t]+open")
 DETAILS_CLOSER_LINE = re.compile(r"^[ \t]*</details>")
 CLOSED_FENCE = (False, "", 0)
 
@@ -159,6 +158,15 @@ def get_fence_state(line, fence_state):
 def is_fence_opener(line):
     is_in_fence, _, _ = get_fence_state(line, CLOSED_FENCE)
     return is_in_fence
+
+
+def is_expanded_details(line):
+    """Whether a <details> opener renders open, by the shared
+    counter's rule: `open` anywhere among its attributes."""
+    opening = count_doc_length.DETAILS_OPEN.match(line)
+    if not opening:
+        return False
+    return bool(count_doc_length.OPEN_ATTRIBUTE.search(opening.group(1)))
 
 
 def get_index_after_balanced_closer(lines, opener_index):
@@ -324,7 +332,7 @@ class PageMeter:
     def skip_details_opener(self, opener_index):
         """An expanded block falls through to its inner lines; a
         collapsed one costs its summary and hides the rest."""
-        if EXPANDED_DETAILS.search(self.lines[opener_index]):
+        if is_expanded_details(self.lines[opener_index]):
             return opener_index + 1
         self.charge_collapsed_summary(opener_index)
         return get_index_after_balanced_closer(self.lines, opener_index)
