@@ -16,9 +16,13 @@ Write the evidence section to `<RUN_DIR>/evidence-section_<ts>.md`. This agent c
 
 - Run each checker the repo declares (lint, types, unit tests), scoped to the changed files where the checker allows it.
 
+- A checker counts as declared when the repo's test runner collects it as a suite, such as a lint check written as a test file.
+  - A command named in the runner's own text or the repo's docs counts too.
+  - Why: a linter wired in as a collected suite never appears in the runner's text, so reading only that text skips it.
+
 - A checker green at the reviewed commit is final: never run it at the base commit.
 
-- A repo with no lint, type or unit checker gets one Recommended finding naming the gap, and nothing blocks.
+- A repo with no lint, type or unit checker, after checking the suites its test runner collects, gets one Recommended finding naming the gap, and nothing blocks.
 
 - A checker that exists but cannot run gets one Important finding.
 
