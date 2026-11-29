@@ -171,7 +171,9 @@ def test_should_find_a_chat_correction_older_than_the_30_day_default_but_inside_
     spec = importlib.util.spec_from_file_location(
         "extract_session_feedback",
         SKILL_SCRIPTS / "extract-session-feedback.py")
-    extractor = importlib.util.module_from_spec(spec)
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load extract-session-feedback.py")
+    extractor =importlib.util.module_from_spec(spec)
     spec.loader.exec_module(extractor)
     transcript = tmp_path / "session.jsonl"
     transcript.write_text("\n".join(json.dumps(turn) for turn in [

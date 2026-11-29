@@ -45,7 +45,9 @@ SEVERITY_TAG = re.compile(
 def _load_writer():
     spec = importlib.util.spec_from_file_location(
         "get_confirmed_findings", WRITER_PATH)
-    writer = importlib.util.module_from_spec(spec)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {WRITER_PATH}")
+    writer =importlib.util.module_from_spec(spec)
     spec.loader.exec_module(writer)
     return writer
 
