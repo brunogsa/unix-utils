@@ -152,7 +152,16 @@ def test_a_cap_flag_is_rejected_because_no_cap_exists():
 # Shared intent-fetch step: ref extraction
 
 
-def _make_key_listings(tmp_path, linear_teams, jira_projects, linear_error=None):
+# A listing timeout far above any exec stall seen under load, so
+# a stub that is merely slow to start never reads as timed out.
+#
+# The 30s default once expired on a plain echo stub during a
+# loaded parallel run.
+GENEROUS_LISTING_TIMEOUT_SECONDS = "600"
+
+
+def _make_key_listings(tmp_path, linear_teams, jira_projects, linear_error=None,
+                       linear_sleep_seconds=None):
     """Fake `linear team list` and Jira project listing under
     tmp_path. Each call is logged to linear-listed.log and
     jira-listed.log. Returns the env."""
@@ -160,10 +169,15 @@ def _make_key_listings(tmp_path, linear_teams, jira_projects, linear_error=None)
     bin_dir.mkdir()
     rows = "".join(f"{team}  {team.title()} team\n" for team in linear_teams)
     error_line = f'echo "{linear_error}" >&2; exit 1\n' if linear_error else ""
+
+    # exec, so no sleep child outlives a killed bash holding the
+    # stderr pipe open.
+    sleep_line = f"exec sleep {linear_sleep_seconds}\n" if linear_sleep_seconds else ""
     linear = bin_dir / "linear"
     linear.write_text(
         "#!/bin/bash\n"
         f'echo "$@" >> "{tmp_path}/linear-listed.log"\n'
+        f"{sleep_line}"
         f"{error_line}"
         f"printf '%s' '{rows}'\n",
         encoding="utf-8",
@@ -183,6 +197,7 @@ def _make_key_listings(tmp_path, linear_teams, jira_projects, linear_error=None)
     env["HOME"] = str(tmp_path / "home")
     env["PATH"] = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
     env["JIRA_URL"] = "https://acme.atlassian.net"
+    env["EXTRACT_ISSUE_REFS_LISTING_TIMEOUT_SECONDS"] = GENEROUS_LISTING_TIMEOUT_SECONDS
     return env
 
 
@@ -214,6 +229,22 @@ class TestSharedIntentFetchRefExtraction:
         assert result.returncode == 3
         assert "linear team list" in result.stderr
         assert "401" in result.stderr
+
+    def test_stops_with_exit_three_naming_the_linear_team_listing_as_timed_out_when_it_outlasts_the_listing_timeout_set_in_the_environment(self, tmp_path):
+        env = _make_key_listings(tmp_path, [], [], linear_sleep_seconds=5)
+        env["EXTRACT_ISSUE_REFS_LISTING_TIMEOUT_SECONDS"] = "1"
+        result = _run_known_only("Mentions SHA-256", env)
+        assert result.returncode == 3
+        assert "linear team list" in result.stderr
+        assert "timed out" in result.stderr
+
+    def test_rejects_a_listing_timeout_that_is_not_a_positive_number_with_exit_two_naming_the_variable(self, tmp_path):
+        env = _make_key_listings(tmp_path, ["ABC"], [])
+        env["EXTRACT_ISSUE_REFS_LISTING_TIMEOUT_SECONDS"] = "soon"
+        result = _run_known_only("Closes ABC-12", env)
+        assert result.returncode == 2
+        assert "EXTRACT_ISSUE_REFS_LISTING_TIMEOUT_SECONDS" in result.stderr
+        assert _call_count(tmp_path, "linear-listed.log") == 0
 
     def test_skips_the_jira_listing_when_linear_lists_every_prefix_even_with_jira_url_unset(self, tmp_path):
         env = _make_key_listings(tmp_path, ["ABC"], ["PAY"])

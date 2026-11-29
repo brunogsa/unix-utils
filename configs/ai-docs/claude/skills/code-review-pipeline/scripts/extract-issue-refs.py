@@ -9,19 +9,26 @@
 # stdin: free text
 # stdout: "<jira|linear|unknown> <KEY>" per issue, URLs first.
 #
+# env: EXTRACT_ISSUE_REFS_LISTING_TIMEOUT_SECONDS, seconds each
+# key listing may run (default 30).
+#
 # stderr: a usage message on a bad flag, or a failed key listing
-# exit: 0 on valid input (even with no keys), 2 on a bad flag,
-# 3 when --known-prefixes-only cannot list a tracker's keys
+#
+# exit: 0 on valid input (even with no keys), 2 on a bad flag or
+# a bad listing timeout, 3 when --known-prefixes-only cannot
+# list a tracker's keys
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
 import sys
 
-LISTING_TIMEOUT_SECONDS = 30
+LISTING_TIMEOUT_ENV = "EXTRACT_ISSUE_REFS_LISTING_TIMEOUT_SECONDS"
+DEFAULT_LISTING_TIMEOUT_SECONDS = 30
 EXIT_LISTING_FAILURE = 3
 
 # The Jira helper is sourced, never executed; it lists every
@@ -83,11 +90,24 @@ class KeyListingError(Exception):
     judged."""
 
 
-def _run_listing(command, label):
+def _listing_timeout_seconds(parser):
+    raw = os.environ.get(LISTING_TIMEOUT_ENV)
+    if raw is None:
+        return DEFAULT_LISTING_TIMEOUT_SECONDS
+    try:
+        seconds = float(raw)
+    except ValueError:
+        seconds = math.nan
+    if not (math.isfinite(seconds) and seconds > 0):
+        parser.error(f"{LISTING_TIMEOUT_ENV} must be a positive number of seconds; got {raw!r}")
+    return seconds
+
+
+def _run_listing(command, label, *, timeout_seconds):
     try:
         done = subprocess.run(
             command, capture_output=True, text=True,
-            timeout=LISTING_TIMEOUT_SECONDS, stdin=subprocess.DEVNULL,
+            timeout=timeout_seconds, stdin=subprocess.DEVNULL,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise KeyListingError(f"{label} failed: {error}") from error
@@ -97,22 +117,24 @@ def _run_listing(command, label):
     return done.stdout
 
 
-def _linear_team_keys():
+def _linear_team_keys(*, timeout_seconds):
     """Return the Linear team keys, or an empty set when the
     linear CLI is not installed."""
     if shutil.which("linear") is None:
         return set()
-    out = _run_listing(["linear", "team", "list"], "linear team list")
+    out = _run_listing(["linear", "team", "list"], "linear team list",
+                       timeout_seconds=timeout_seconds)
     firsts = (line.replace("|", " ").split()[:1] for line in out.splitlines())
     return {first[0] for first in firsts if first and PREFIX.fullmatch(first[0])}
 
 
-def _jira_project_keys():
+def _jira_project_keys(*, timeout_seconds):
     if not os.environ.get("JIRA_URL"):
         raise KeyListingError(
             "jira project list failed: JIRA_URL unset"
         )
-    out = _run_listing(JIRA_LISTING_COMMAND, "jira project list")
+    out = _run_listing(JIRA_LISTING_COMMAND, "jira project list",
+                       timeout_seconds=timeout_seconds)
     try:
         return {project["key"] for project in json.loads(out)}
     except (ValueError, KeyError, TypeError) as error:
@@ -121,7 +143,7 @@ def _jira_project_keys():
         ) from error
 
 
-def keep_known_prefixes(refs):
+def keep_known_prefixes(refs, *, timeout_seconds):
     """Drop each bare key whose prefix neither tracker lists.
 
     Jira's projects are listed only when Linear's teams leave a
@@ -130,9 +152,9 @@ def keep_known_prefixes(refs):
                 if tracker == TRACKER_UNKNOWN}
     if not prefixes:
         return refs
-    known = _linear_team_keys()
+    known = _linear_team_keys(timeout_seconds=timeout_seconds)
     if not prefixes <= known:
-        known |= _jira_project_keys()
+        known |= _jira_project_keys(timeout_seconds=timeout_seconds)
     return [
         (tracker, key) for tracker, key in refs
         if tracker != TRACKER_UNKNOWN or key.split("-")[0] in known
@@ -170,11 +192,13 @@ def extract_refs(text):
 
 
 def main():
-    args = _build_parser().parse_args()
+    parser = _build_parser()
+    args = parser.parse_args()
     refs = extract_refs(sys.stdin.read())
     if args.known_prefixes_only:
+        timeout_seconds = _listing_timeout_seconds(parser)
         try:
-            refs = keep_known_prefixes(refs)
+            refs = keep_known_prefixes(refs, timeout_seconds=timeout_seconds)
         except KeyListingError as error:
             print(f"extract-issue-refs.py: {error}", file=sys.stderr)
             sys.exit(EXIT_LISTING_FAILURE)
