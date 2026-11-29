@@ -4,12 +4,15 @@ This file guides any AI coding agent working in this repository. `CLAUDE.md` is 
 
 ## Supported agents: Claude Code and Codex CLI
 
-**This repo MUST support both Claude Code and Codex CLI.** Every harness change - skill, hook, script, agent, config, instruction - must work in both tools, on macOS and Linux.
+**CRITICAL: This repo MUST support both Claude Code and Codex CLI.** Every harness change - skill, hook, script, agent, config, instruction - must work in both tools, on macOS and Linux.
 
 - Claude Code is the primary tool: where the two tools differ, Claude Code's behavior wins, and Codex gets the nearest equivalent.
 - Never make the harness depend on a capability only one vendor provides, such as Claude Code's claude.ai skill sync, unless the other tool degrades to a named fallback.
+  - The same holds for a convention or location only one vendor's tooling defines: a path, folder layout or naming such as a `.claude/` location.
 
 - Why: the harness now serves two vendors, so a single-vendor dependency is a silent hole that surfaces only when work moves to the other tool.
+
+- Example: Bad: defaulting parallel-worktrees to `<repo>/.claude/worktrees/`, Claude Code's own worktree location. Good: `<repo>/../<name>`, the user's own vendor-neutral convention (`~/oh-my-zsh/commands/git-worktree-add.sh:19`).
 
 ## What This Repo Is
 
