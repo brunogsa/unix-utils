@@ -735,12 +735,29 @@ def check_command_words(tokens, text):
                   " with nothing before git", guarded)
 
 
-def check_wrappers(segments, strip_heredoc_bodies):
+def check_wrapped_add(text, strip_heredoc_bodies, cwd):
+    """Judges a shell command string like a command line.
+    A string that does not parse is refused when it names
+    a git add."""
+    try:
+        segments, _ = split_segments(tokenize(text))
+    except ValueError:
+        if UNPARSED_ADD.search(dequote(text)):
+            block("git add must stage only named paths, and this shell string does not parse", "add")
+        return
+    check_wrappers(segments, strip_heredoc_bodies, cwd)
+    check_broad_add(segments, cwd)
+
+
+def check_wrappers(segments, strip_heredoc_bodies, cwd):
     for segment in segments:
         wrapper_at = next((i for i, token in enumerate(segment) if Path(token).name in WRAPPERS), None)
-        if wrapper_at is not None and any(names_guarded_git(arg, strip_heredoc_bodies)
-                                          for arg in segment[wrapper_at + 1:]):
-            block("a guarded git command inside sh -c, bash -c, zsh -c or eval; run git directly")
+        if wrapper_at is None:
+            continue
+        for arg in segment[wrapper_at + 1:]:
+            if names_guarded_git(arg, strip_heredoc_bodies):
+                block("a guarded git command inside sh -c, bash -c, zsh -c or eval; run git directly")
+            check_wrapped_add(arg, strip_heredoc_bodies, cwd)
 
 
 def check_shape(command, segments, operators, first_guarded, cwd):
@@ -782,10 +799,10 @@ def check_text(text, kept_heredocs):
         block("a guarded git command inside a heredoc that may run as code; run git directly", None)
 
 
-def check_tokens(tokens, segments, text, strip_heredoc_bodies):
+def check_tokens(tokens, segments, text, strip_heredoc_bodies, cwd):
     if any(token == "aigitcommit" or token.endswith("/aigitcommit") for token in tokens):
         block("aigitcommit is never allowed; run git commit directly")
-    check_wrappers(segments, strip_heredoc_bodies)
+    check_wrappers(segments, strip_heredoc_bodies, cwd)
     check_glued_redirects(tokens)
     check_command_words(tokens, text)
     check_git_words(tokens)
@@ -809,8 +826,8 @@ def check(command, cwd, vendor):
         return
     check_text(text, kept_heredocs)
     segments, operators = split_segments(tokens)
-    check_tokens(tokens, segments, text, strip_heredoc_bodies)
     base_cwd = os.path.abspath(cwd or ".")
+    check_tokens(tokens, segments, text, strip_heredoc_bodies, base_cwd)
     check_broad_add(segments, base_cwd)
     found = guarded_subcommands(tokens)
     if not found:

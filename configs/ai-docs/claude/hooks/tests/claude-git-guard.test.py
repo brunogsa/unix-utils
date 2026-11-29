@@ -1522,3 +1522,26 @@ def test_should_give_no_reason_for_an_add_of_named_paths(guard, repo, args):
 def test_should_refuse_an_add_run_by_another_command_over_paths_it_finds(guard, repo, segment):
     with pytest.raises(guard.Blocked, match="does not show"):
         guard.check_broad_add([segment], str(repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("sh -c 'git add -A'", id="all-files flag in sh -c"),
+        pytest.param('bash -c "git add ."', id="whole tree in bash -c"),
+        pytest.param("zsh -c 'git add --all'", id="long all-files flag in zsh -c"),
+        pytest.param("sh -c \"sh -c 'git add -A'\"", id="a shell inside a shell"),
+        pytest.param("sh -c \"git add 'x\"", id="inner command that does not parse"),
+    ],
+)
+def test_should_refuse_a_broad_add_inside_a_shell_command_string(guard, repo, command):
+    with pytest.raises(guard.Blocked, match=STAGE_NAMED_PATHS_RULE):
+        guard.check(command, str(repo), "claude")
+
+
+def test_should_refuse_a_broad_add_inside_sh_dash_c_through_the_hook(repo):
+    assert_blocked_for_broad_add(run_hook("sh -c 'git add -A'", repo))
+
+
+def test_should_allow_a_named_file_add_inside_sh_dash_c(repo):
+    assert_allowed(run_hook("sh -c 'git add named.txt'", repo))
