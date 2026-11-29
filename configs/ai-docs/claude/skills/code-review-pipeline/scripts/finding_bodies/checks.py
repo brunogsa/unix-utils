@@ -2,6 +2,7 @@
 body."""
 
 import re
+from pathlib import Path
 
 from finding_bodies.parsing import LEGACY_HEADING_LAST_DAY, fence_body_text
 
@@ -40,18 +41,31 @@ IMPORTANT_CHAR_CAP = 1024
 IMPORTANT_LINE_CAP = 16
 QUOTED_LINE_MAX = 60
 
+# A standards skill name, but not one hyphen-joined into a
+# longer word: `test-check-standards-budget.sh` names a file.
+STANDARDS_SKILL_NAME = r"(?<!-)\b[a-z]+-standards\b(?!-)"
+
 # The reviewer's private rule files: the PR author cannot open
 # them, so a body citing one asks for trust instead of stating
 # the principle.
 INTERNAL_RULE_SOURCE = re.compile(
-    r"\b[a-z]+-standards\b"
-    r"|\b(?:CLAUDE|AGENTS)\.md\b"
+    STANDARDS_SKILL_NAME
+    + r"|\b(?:CLAUDE|AGENTS)\.md\b"
     r"|\b(?:review-principles|review-checklists|common-preamble)\b"
     r"|~/\.claude/[^\s`'\")\]]*",
     re.IGNORECASE,
 )
 HOME_CLAUDE_PREFIX = "~/.claude/"
 TRAILING_PUNCTUATION = ".,;:"
+
+# The installed skills, siblings of this pipeline's own skill
+# dir: a standards name with no dir here is no rule file.
+SKILLS_DIR = Path(__file__).resolve().parents[3]
+CODE_SPAN = re.compile(r"`[^`\n]+`")
+
+# A code span holding one of these quotes the code under review
+# (an assignment, a string literal), not a rule file's name.
+QUOTED_CODE_MARKS = ('"', "'", "=")
 
 
 def _reviewer_lines(finding):
@@ -178,14 +192,41 @@ def _is_finding_own_file(token, path_lower):
     return bool(installed_rest) and path_lower.endswith(installed_rest)
 
 
+def _is_inside_quoted_code(match, quoted_code_spans):
+    return any(
+        span.start() < match.start() and match.end() < span.end()
+        for span in quoted_code_spans
+    )
+
+
+def _is_standards_name_under_review(match, quoted_code_spans):
+    """True when a standards name is code under review: no
+    installed skill has it (a test fixture), or it sits in a
+    code span quoting code."""
+    name = match.group(0)
+    if not re.fullmatch(STANDARDS_SKILL_NAME, name, re.IGNORECASE):
+        return False
+    is_installed_skill = (SKILLS_DIR / name.lower()).is_dir()
+    return not is_installed_skill or _is_inside_quoted_code(match, quoted_code_spans)
+
+
 def _check_citations(prose, path):
     """Flag each distinct internal rule source the prose names,
     unless the finding is about that very file (its path
     contains the name, or ends with the installed path
-    `~/.claude/<rest>` the body cites)."""
+    `~/.claude/<rest>` the body cites), or the name is code
+    under review."""
     path_lower = path.lower()
-    matches = INTERNAL_RULE_SOURCE.finditer("\n".join(prose))
-    tokens = [match.group(0).rstrip(TRAILING_PUNCTUATION) for match in matches]
+    text = "\n".join(prose)
+    quoted_code_spans = [
+        span for span in CODE_SPAN.finditer(text)
+        if any(mark in span.group(0) for mark in QUOTED_CODE_MARKS)
+    ]
+    tokens = [
+        match.group(0).rstrip(TRAILING_PUNCTUATION)
+        for match in INTERNAL_RULE_SOURCE.finditer(text)
+        if not _is_standards_name_under_review(match, quoted_code_spans)
+    ]
     cited = {}
     for token in tokens:
         if not _is_finding_own_file(token, path_lower):

@@ -156,6 +156,47 @@ class TestInternalRuleCitations:
         assert_passes(check_text(tmp_path, make_verdict(make_finding(body=body))))
 
 
+class TestStandardsNamesUnderReview:
+    """A `-standards` word that names the code under review, not
+    a rule file cited as authority."""
+
+    def test_test_fixture_skill_names_that_no_installed_skill_has_pass(self, tmp_path):
+        summary = (
+            "Probe: `aaa-standards` at `090` plus `zzz-standards` at 1 instruction"
+            " against budget 0 reports 0 instructions, so the overage is missed."
+        )
+        body = make_body(summary=summary)
+        assert_passes(check_text(tmp_path, make_verdict(make_finding(body=body))))
+
+    def test_test_file_whose_name_contains_a_standards_word_passes(self, tmp_path):
+        summary = (
+            "test-check-standards-instructions-budget.sh never runs a skill at its"
+            " exact budget, so an off-by-one in the limit compare ships unnoticed."
+        )
+        body = make_body(summary=summary)
+        assert_passes(check_text(tmp_path, make_verdict(make_finding(body=body))))
+
+    def test_installed_skill_named_inside_quoted_code_passes(self, tmp_path):
+        summary = (
+            '`STANDARDS_SUBTOTAL_EXCLUDED="skill-standards agent-standards"` drops both'
+            " skills from the subtotal, so their growth never reaches the budget."
+        )
+        body = make_body(summary=summary)
+        assert_passes(check_text(tmp_path, make_verdict(make_finding(body=body))))
+
+    @pytest.mark.parametrize("citation", [
+        "`code-standards` says so",
+        "`code-standards/SKILL.md` says so",
+        "skills/code-standards/SKILL.md says so",
+    ])
+    def test_installed_skill_cited_as_authority_in_a_code_span_or_path_is_flagged(
+        self, tmp_path, citation,
+    ):
+        body = make_body(summary=f"Fees come out 100x too high, which is wrong: {citation}.")
+        lines = violations_of(check_text(tmp_path, make_verdict(make_finding(body=body))))
+        assert any('"code-standards"' in line for line in lines)
+
+
 class TestFindingsJsonMode:
     def test_array_of_well_formed_portuguese_bodies_passes(self, tmp_path):
         nit = make_body(

@@ -122,8 +122,19 @@ production gets wrong without the fix.
 - Good: "`resolve` não diz o que volta; `replaceS3RefWithStoredPayload`
   mostra na chamada que o payload substitui a referência do S3."
 
-The one exception is a finding whose own `path` is that file - a review of a
-CLAUDE.md or a standards skill names the file under review.
+The exceptions are names of the code under review, not citations:
+
+- a finding whose own `path` is that file - a review of a CLAUDE.md or a
+  standards skill names the file under review;
+
+- a `-standards` word no installed skill has, such as a test fixture's
+  `aaa-standards`, or one hyphen-joined into a longer name, such as
+  `test-check-standards-budget.sh`;
+
+- an installed skill's name inside a code span that quotes code, with a
+  quote or `=` in it, such as `` `EXCLUDED="skill-standards"` ``.
+
+A bare `` `code-standards` `` span still counts as a citation.
 
 Why: the PR author can't open the reviewer's private rule files, so a
 citation teaches nothing they can check - the principle is what they can
