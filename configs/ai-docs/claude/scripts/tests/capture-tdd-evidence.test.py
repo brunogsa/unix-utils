@@ -120,6 +120,20 @@ class TestSharedTmp:
             False,
         )
 
+    def test_should_refuse_a_hardlink_planted_at_the_evidence_path_and_run_nothing(self, tmp_path):
+        target = tmp_path / "victim.txt"
+        target.write_text("a file of my own\n", encoding="utf-8")
+        ran_marker = tmp_path / "ran"
+        os.link(target, EVIDENCE)
+
+        result = capture("RED", f"touch {ran_marker}; exit 1")
+
+        assert (result.returncode, target.read_text(encoding="utf-8"), ran_marker.exists()) == (
+            2,
+            "a file of my own\n",
+            False,
+        )
+
     def test_should_create_a_new_evidence_file_readable_by_its_owner_only(self):
         capture("GREEN", PASSING_RUN)
 

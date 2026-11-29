@@ -26,14 +26,15 @@ Output: the entry on stdout, then
         /tmp/tdd-coder_evidences_<run-label>.txt.
 Exit:   the command's own exit code, 128 + N when signal N
         killed it, or 2 with nothing run or written on bad
-        usage or on an evidence path that is a symlink or
-        another user's file.
+        usage or on an evidence path that is a symlink, a
+        hardlink, no regular file, or another user's file.
 """
 
 import argparse
 import importlib.util
 import os
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -89,12 +90,14 @@ def get_entry(*, arguments: argparse.Namespace, exit_code: int, output: str, fin
 
 def open_evidence(evidence: Path) -> int:
     # /tmp is shared, so another local user could plant a
-    # symlink or a file of their own at this path to make the
-    # append land where they chose.
+    # symlink, a hardlink to one of our files, or a file of
+    # their own here to make the append land where they chose.
     descriptor = os.open(evidence, os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    if os.fstat(descriptor).st_uid != os.getuid():
+    status = os.fstat(descriptor)
+    is_own_lone_file = stat.S_ISREG(status.st_mode) and status.st_nlink == 1 and status.st_uid == os.getuid()
+    if not is_own_lone_file:
         os.close(descriptor)
-        raise PermissionError(f"{evidence} is owned by another user")
+        raise PermissionError(f"{evidence} is not a regular file of ours with a single link")
     return descriptor
 
 
