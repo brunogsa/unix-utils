@@ -112,6 +112,8 @@ def backfill_landed_at(folder, *, runner=github_reader.gh_runner,
     for url, learnings in learnings_by_pr(
             undated_learnings(folder)).items():
         if url is None:
+            undated.extend({"name": name_of(each), "cause": NO_PR_CAUSE}
+                           for each in learnings)
             continue
         landed_at, cause = pr_merge_time(
             url, learnings, runner=runner, resolve_repo=resolve_repo,

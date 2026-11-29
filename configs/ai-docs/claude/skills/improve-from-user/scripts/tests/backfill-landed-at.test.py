@@ -161,3 +161,55 @@ def test_should_not_read_github_again_for_a_learning_an_earlier_run_already_date
     assert second_run.paths_read == []
     assert result["undated"] == []
     assert len(stored_records(tmp_path)) == 2
+
+
+def test_should_leave_a_change_landed_learning_with_no_pr_undated_and_list_it_by_name(
+        tmp_path):
+    store(tmp_path, landed_learning("finding-no-pr", pr=None))
+    store(tmp_path, landed_learning("finding-retry-resend"))
+    records_before = stored_records(tmp_path)
+    github = FakeGitHub({ORDERS_PR_PATH: (200, MERGED_BODY)})
+
+    result = backfill(tmp_path, github)
+
+    assert [each["name"] for each in result["undated"]] == [
+        "finding-no-pr"]
+    assert "no PR" in result["undated"][0]["cause"]
+    assert landing_dates(tmp_path)["finding-no-pr"] is None
+    assert len(stored_records(tmp_path)) == len(records_before) + 1
+
+
+def test_should_stop_listing_a_no_pr_learning_as_undated_once_a_later_record_of_its_finding_identity_carries_a_landing_date(
+        tmp_path):
+    store(tmp_path, landed_learning("finding-no-pr", pr=None))
+    assert [each["name"] for each in
+            backfill(tmp_path, FakeGitHub({}))["undated"]] == [
+        "finding-no-pr"]
+    store(tmp_path, landed_learning(
+        "finding-no-pr", pr=None, captured_at="2026-12-04T09:00:00Z",
+        landed_at="2026-12-03T18:00:00Z"))
+
+    result = backfill(tmp_path, FakeGitHub({}))
+
+    assert result["undated"] == []
+    assert result["complete"] is True
+    assert landing_dates(tmp_path) == {
+        "finding-no-pr": "2026-12-03T18:00:00Z"}
+
+
+def test_should_stop_listing_a_no_pr_learning_keyed_by_proof_key_once_a_later_record_of_that_key_carries_a_landing_date(
+        tmp_path):
+    keyed = {"proof_key": ["gh:acme/orders:9", 1], "comment": "note 9"}
+    first = landed_learning("ignored", pr=None, **keyed)
+    del first["finding_id"]
+    store(tmp_path, first)
+    assert [each["name"] for each in
+            backfill(tmp_path, FakeGitHub({}))["undated"]] == [
+        "gh:acme/orders:9"]
+    later = dict(first, captured_at="2026-12-04T09:00:00Z",
+                 landed_at="2026-12-03T18:00:00Z")
+    store(tmp_path, later)
+
+    result = backfill(tmp_path, FakeGitHub({}))
+
+    assert result["undated"] == []
