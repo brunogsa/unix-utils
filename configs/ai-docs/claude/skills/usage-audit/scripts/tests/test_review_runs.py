@@ -203,6 +203,23 @@ class ReviewRunEndTest(unittest.TestCase):
         self.assertEqual(parse_ts(at("10:50")), run.end)
 
 
+class EveryRunOfSkillTest(unittest.TestCase):
+    def test_should_find_both_runs_when_one_transcript_invokes_a_review_skill_twice_each_ending_at_its_own_done_marker(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/auto-review"),
+                assistant_message("09:30", "first report\n" + DONE_MARKER),
+                user_message("10:00", "/auto-review"),
+                assistant_message("10:40", "second report\n" + DONE_MARKER),
+            ])
+            runs = review_runs.find_runs(path, "auto-review")
+        self.assertEqual(
+            [(parse_ts(at("09:00")), parse_ts(at("09:30"))),
+             (parse_ts(at("10:00")), parse_ts(at("10:40")))],
+            [(run.start, run.end) for run in runs])
+        self.assertTrue(all(run.done_marker_found for run in runs))
+
+
 class ReviewRunTimeOffsetTest(unittest.TestCase):
     def test_should_compare_them_in_utc_when_transcript_and_github_timestamps_carry_different_offsets(self):
         run_end = "2026-11-03T14:00:00Z"

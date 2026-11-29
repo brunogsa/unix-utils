@@ -153,14 +153,16 @@ def done_marker_pattern(skill):
         re.MULTILINE)
 
 
-def find_run(path, skill, submitted_at=None):
-    """The run of skill in a transcript: it starts at the record
-    that invokes it and ends at the record carrying its done
-    marker.
+def find_runs(path, skill, submitted_at=None):
+    """Every run of skill in a transcript, in start order: a run
+    starts at the record that invokes it and ends at the next
+    record carrying its done marker. A run with no marker yet
+    comes last.
 
     Minutes stop at that end. Catches stop at catch_end: the
     time the review was submitted when given, else the end."""
     marker = done_marker_pattern(skill)
+    runs = []
     start = None
     for record in iter_records(path):
         epoch = parse_ts(record.get("timestamp"))
@@ -174,8 +176,18 @@ def find_run(path, skill, submitted_at=None):
             catch_end = epoch if submitted_at is None else submitted_at
             review_key = matches[0].group(3)
             review_id = review_key.split("=", 1)[1] if review_key else None
-            return Run(start, epoch, True, catch_end, skill, review_id)
-    return Run(start, None, False, None, skill)
+            runs.append(Run(start, epoch, True, catch_end, skill, review_id))
+            start = None
+    if start is not None:
+        runs.append(Run(start, None, False, None, skill))
+    return runs
+
+
+def find_run(path, skill, submitted_at=None):
+    """The first run of skill in a transcript; a Run with no
+    start when the skill never ran."""
+    runs = find_runs(path, skill, submitted_at)
+    return runs[0] if runs else Run(None, None, False, None, skill)
 
 
 sys.path.insert(0, str(STORE_SCRIPTS))
