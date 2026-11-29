@@ -105,6 +105,27 @@ class TestAppendOnly:
         assert lines[2].startswith("=== RED ")
 
 
+class TestSharedTmp:
+    def test_should_refuse_a_symlink_planted_at_the_evidence_path_and_run_nothing(self, tmp_path):
+        target = tmp_path / "victim.txt"
+        target.write_text("someone else's file\n", encoding="utf-8")
+        ran_marker = tmp_path / "ran"
+        EVIDENCE.symlink_to(target)
+
+        result = capture("RED", f"touch {ran_marker}; exit 1")
+
+        assert (result.returncode, target.read_text(encoding="utf-8"), ran_marker.exists()) == (
+            2,
+            "someone else's file\n",
+            False,
+        )
+
+    def test_should_create_a_new_evidence_file_readable_by_its_owner_only(self):
+        capture("GREEN", PASSING_RUN)
+
+        assert EVIDENCE.stat().st_mode & 0o777 == 0o600
+
+
 class TestStampLine:
     def test_should_print_as_its_last_line_the_sha256_of_the_entry_it_appended(self):
         EVIDENCE.write_text("=== GREEN Mon Nov 16 11:20:49 -03 2026 ===\nexit: 0\n", encoding="utf-8")

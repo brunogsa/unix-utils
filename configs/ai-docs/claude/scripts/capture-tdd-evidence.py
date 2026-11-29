@@ -25,11 +25,14 @@ Output: the entry on stdout, then
         The entry is appended to
         /tmp/tdd-coder_evidences_<run-label>.txt.
 Exit:   the command's own exit code, 128 + N when signal N
-        killed it, or 2 on bad usage with nothing written.
+        killed it, or 2 with nothing run or written on bad
+        usage or on an evidence path that is a symlink or
+        another user's file.
 """
 
 import argparse
 import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -50,6 +53,7 @@ STAMP_LIB = Path(__file__).resolve().parent.parent / "hooks" / "lib" / "tdd_evid
 
 def load_stamp_lib():
     spec = importlib.util.spec_from_file_location("tdd_evidence_stamp", STAMP_LIB)
+    assert spec is not None and spec.loader is not None, f"cannot load {STAMP_LIB}"
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -83,18 +87,35 @@ def get_entry(*, arguments: argparse.Namespace, exit_code: int, output: str, fin
     return "\n".join(lines) + "\n"
 
 
-def append_entry(evidence: Path, entry: str) -> None:
+def open_evidence(evidence: Path) -> int:
+    # /tmp is shared, so another local user could plant a
+    # symlink or a file of their own at this path to make the
+    # append land where they chose.
+    descriptor = os.open(evidence, os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    if os.fstat(descriptor).st_uid != os.getuid():
+        os.close(descriptor)
+        raise PermissionError(f"{evidence} is owned by another user")
+    return descriptor
+
+
+def append_entry(descriptor: int, entry: str) -> None:
     # A file a hand edit left without a final newline would glue
     # this header onto its last line, where no reader finds it.
-    prior = evidence.read_text(encoding="utf-8") if evidence.exists() else ""
-    separator = "\n" if prior and not prior.endswith("\n") else ""
-    with evidence.open("a", encoding="utf-8") as handle:
-        handle.write(separator + entry)
+    size = os.fstat(descriptor).st_size
+    has_open_line = size > 0 and os.pread(descriptor, 1, size - 1) != b"\n"
+    os.write(descriptor, (("\n" if has_open_line else "") + entry).encode("utf-8"))
 
 
 def main(argv: list[str]) -> int:
     arguments = parse_arguments(argv)
     stamp_lib = load_stamp_lib()
+    evidence = Path(EVIDENCE_PATH.format(label=arguments.label))
+    try:
+        descriptor = open_evidence(evidence)
+    except OSError as error:
+        print(f"capture-tdd-evidence.py: refusing to append to {evidence}: {error}", file=sys.stderr)
+        return 2
+
     run = subprocess.run(
         ["bash", "-c", arguments.command],
         stdout=subprocess.PIPE,
@@ -108,7 +129,8 @@ def main(argv: list[str]) -> int:
         arguments.log.write_text(run.stdout, encoding="utf-8")
 
     entry = get_entry(arguments=arguments, exit_code=run.returncode, output=run.stdout, finished_at=finished_at)
-    append_entry(Path(EVIDENCE_PATH.format(label=arguments.label)), entry)
+    append_entry(descriptor, entry)
+    os.close(descriptor)
     print(entry, end="")
     print(stamp_lib.format_stamp_line(arguments.kind, stamp_lib.get_entry_digest(entry)))
     return run.returncode if run.returncode >= 0 else 128 - run.returncode
