@@ -370,3 +370,9 @@ def test_should_show_the_body_of_a_details_block_opened_mid_line_as_the_word_cou
     # Heading + the opener line + both body lines: the word
     # counter shows all of them, so page fit must as well.
     assert _measure(tmp_path, body, "Notes") == 4
+
+
+def test_should_charge_no_lines_for_a_comment_spanning_several_lines(tmp_path):
+    body = "## Notes\n\n<!--\nhidden\n-->"
+
+    assert _measure(tmp_path, body, "Notes") == 1
