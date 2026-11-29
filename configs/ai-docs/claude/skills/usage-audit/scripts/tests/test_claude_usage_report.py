@@ -1968,9 +1968,11 @@ class TestReviewMeasuresMode(unittest.TestCase):
                 counts_path=Path(tmp) / "review-counts.json",
                 pointers_folder=Path(tmp) / "pointers",
                 run_values_folder=Path(tmp) / "run-values",
+                learning_folder=Path(tmp) / "learning",
             )
             stores.pointers_folder.mkdir()
             stores.run_values_folder.mkdir()
+            stores.learning_folder.mkdir()
             capture_argvs = []
 
             def fake_capture_main(argv=None, *, stores):
