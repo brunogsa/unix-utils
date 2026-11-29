@@ -26,7 +26,7 @@ import learning_sources
 github_reader = importlib.import_module("github_reader")
 
 PENDING_PREFIX = "pending:"
-LANDED_OUTCOME = "change landed"
+LANDED_OUTCOME = learning_sources.LEARNING_OUTCOME_LANDED
 WRITTEN_BY = "improve-from-user"
 STATE_CLOSED = "closed"
 MERGED = "merged"

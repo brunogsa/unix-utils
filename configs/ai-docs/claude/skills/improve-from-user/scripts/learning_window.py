@@ -25,7 +25,7 @@ import usage_report_codex
 
 SECONDS_PER_DAY = 86400
 CLAIM_HOURS = 24
-LANDED_OUTCOME = "change landed"
+LANDED_OUTCOME = learning_sources.LEARNING_OUTCOME_LANDED
 
 def captured_before(learning, cutoff):
     """True when the learning names a capture time earlier than
