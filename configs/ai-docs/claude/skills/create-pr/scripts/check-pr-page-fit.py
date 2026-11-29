@@ -18,9 +18,9 @@
 #                description column at 14px/1.5 body type.
 #
 # stdin: none
-# stdout: a verdict line, then a breakdown per heading -
-#   top-level sections worst-first, each subsection indented
-#   under its parent and included in its total.
+# stdout: a verdict line, `words: <n>` (collapsed words), then
+#   a breakdown per heading - top-level sections worst-first,
+#   each subsection indented under its parent and included.
 #
 # exit: 0 fits one page; 1 bad usage or file not found
 #   (message on stderr); 2 within 20% of the budget; 3 over
@@ -39,16 +39,26 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 # least as long as the opener, and no info string closes it.
 #
 # Loaded by path because the hyphenated name blocks an import.
-PARSE_FENCES = SCRIPT_DIR.parents[2] / "scripts" / "parse-fences.py"
-_spec = importlib.util.spec_from_file_location("parse_fences", PARSE_FENCES)
-try:
-    if _spec is None or _spec.loader is None:
-        raise ImportError("no import spec")
-    parse_fences = importlib.util.module_from_spec(_spec)
-    _spec.loader.exec_module(parse_fences)
-except Exception as error:
-    print(f"error: cannot load {PARSE_FENCES}: {error}", file=sys.stderr)
-    sys.exit(1)
+def load_shared_script(module_name, path):
+    spec = importlib.util.spec_from_file_location(module_name, path)
+    try:
+        if spec is None or spec.loader is None:
+            raise ImportError("no import spec")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except Exception as error:
+        print(f"error: cannot load {path}: {error}", file=sys.stderr)
+        sys.exit(1)
+    return module
+
+
+SHARED_SCRIPTS_DIR = SCRIPT_DIR.parents[2] / "scripts"
+parse_fences = load_shared_script("parse_fences", SHARED_SCRIPTS_DIR / "parse-fences.py")
+
+# The word total comes from the shared counter, never a copy.
+count_doc_length = load_shared_script(
+    "count_doc_length", SHARED_SCRIPTS_DIR / "count-doc-length.py"
+)
 
 DEFAULT_PAGE_LINES = "64"
 DEFAULT_WRAP_WIDTH = "95"
@@ -351,8 +361,17 @@ def read_lines(path):
     return lines
 
 
-def print_report(verdict, rows):
+def count_collapsed_words(lines):
+    """Words of the body a reader sees, as the shared counter
+    counts them."""
+    body = "\n".join(lines[get_body_start(lines) :])
+    counts, _ = count_doc_length.rendered_line_words(body)
+    return sum(counts)
+
+
+def print_report(verdict, words, rows):
     print(verdict)
+    print(f"words: {words}")
     print(BREAKDOWN_HEADER)
     for count, indent, title in rows:
         print(f"  {count:4d}  {'  ' * max(indent, 0)}{title}")
@@ -387,6 +406,7 @@ def main(argv):
     meter.measure()
     total = meter.total
     rows = meter.get_breakdown_rows()
+    words = count_collapsed_words(lines)
     warn_threshold = page_lines * WARN_PERCENT // 100
 
     # The breakdown prints even on success: a passing total does
@@ -394,15 +414,15 @@ def main(argv):
     if total > page_lines:
         cut = total - page_lines
         verdict = f"OVER: ~{total} rendered lines - a one-page body is {page_lines}. Cut ~{cut}."
-        print_report(verdict, rows)
+        print_report(verdict, words, rows)
         return EXIT_OVER
     if total > warn_threshold:
         verdict = f"CLOSE: ~{total} rendered lines of the {page_lines} that fit one page."
-        print_report(verdict, rows)
+        print_report(verdict, words, rows)
         return EXIT_CLOSE
     spare = page_lines - total
     verdict = f"OK: ~{total} rendered lines - fits one page ({page_lines}), {spare} to spare."
-    print_report(verdict, rows)
+    print_report(verdict, words, rows)
     return EXIT_FITS
 
 

@@ -271,6 +271,26 @@ class TestVerdictAndExitCode:
         assert result.stderr == "error: wrap-width must be an integer >= 20, got: 19\n"
 
 
+class TestWordTotal:
+    def test_should_print_the_collapsed_word_total_beside_the_line_count_leaving_the_verdict_unchanged(
+        self, tmp_path
+    ):
+        body = (
+            "Intro paragraph of five words.\n\n"
+            "<details>\n"
+            "<summary>Click for the long log</summary>\n\n"
+            "Hidden line one has several words.\n"
+            "</details>"
+        )
+
+        result = _run(_write_body(tmp_path, body))
+
+        assert result.returncode == 0
+        lines = result.stdout.splitlines()
+        assert lines[0] == "OK: ~2 rendered lines - fits one page (64), 62 to spare."
+        assert lines[1] == "words: 10"
+
+
 class TestImagesAndDiagrams:
     def test_should_charge_an_image_one_rendered_line(self, tmp_path):
         body = "## Evidences\n\n![Flow of the review](diagrams/flow.png)"
