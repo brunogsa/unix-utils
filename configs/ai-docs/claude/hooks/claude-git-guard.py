@@ -463,16 +463,21 @@ def get_hidden_paths_reason(args, options):
     return None
 
 
+def has_flag(options, long_name, letter):
+    """Whether options hold the long flag or short letter."""
+    short_flags = [option for option in options if not option.startswith("--")]
+    return long_name in options or any(letter in flags for flags in short_flags)
+
+
 def get_broad_add_reason(args, base_dir):
     """Why a git add stages more than named paths, or None."""
     options, paths = split_add_args(args)
     hidden_reason = get_hidden_paths_reason(args, options)
     if hidden_reason:
         return hidden_reason
-    short_flags = [option for option in options if not option.startswith("--")]
-    if "--all" in options or any("A" in flags for flags in short_flags):
+    if has_flag(options, "--all", "A"):
         return "-A and --all stage every change"
-    if not paths and ("--update" in options or any("u" in flags for flags in short_flags)):
+    if not paths and has_flag(options, "--update", "u"):
         return "-u and --update with no path stage every tracked change"
     for path in paths:
         if any(char in path for char in "*?["):
