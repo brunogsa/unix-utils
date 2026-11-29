@@ -39,3 +39,20 @@ def test_should_count_prose_outside_any_collapsed_block_in_full(tmp_path):
     assert result.returncode == 0
     assert _stat(result, "words") == "10"
     assert _stat(result, "lines") == "2"
+
+
+def test_should_count_a_collapsed_block_as_the_words_of_its_summary_only(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "<details>\n"
+        "<summary>Click for the long log</summary>\n\n"
+        "Hidden line one has several words.\n"
+        "Hidden line two has several more words.\n"
+        "</details>"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "10"
+    assert _stat(result, "lines") == "2"
