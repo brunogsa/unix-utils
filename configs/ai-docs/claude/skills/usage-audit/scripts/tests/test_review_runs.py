@@ -59,6 +59,44 @@ def write_transcript(folder, name, records):
     return path
 
 
+def priced_message(clock, output_tokens):
+    """An assistant turn billed at the haiku output rate, $5 per
+    million tokens."""
+    return {"type": "assistant", "timestamp": at(clock),
+            "message": {"role": "assistant", "model": "claude-haiku-4-5",
+                        "content": [{"type": "text", "text": "ok"}],
+                        "usage": {"output_tokens": output_tokens}}}
+
+
+class SavedRunMoneyTest(unittest.TestCase):
+    def capture_saved_run(self, records):
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = write_transcript(folder, "session.jsonl", records)
+            run = {"transcript": str(transcript), "skill": "auto-review",
+                   "start": parse_ts(at("09:00")), "end": parse_ts(at("09:30"))}
+            review_runs.capture_run_values(folder, PR_URL, [run])
+            [saved_run] = review_runs.pr_record(folder, PR_URL)
+        return saved_run
+
+    def test_should_save_a_run_s_money_summed_only_over_the_messages_between_its_start_and_its_end(self):
+        saved_run = self.capture_saved_run([
+            priced_message("08:00", 1_000_000),
+            user_message("09:00", "/auto-review"),
+            priced_message("09:10", 200_000),
+            priced_message("09:30", 400_000),
+            priced_message("10:00", 1_000_000),
+        ])
+        self.assertAlmostEqual(3.0, saved_run["money_usd"])
+
+    def test_should_save_no_money_for_a_run_whose_span_holds_no_priced_message(self):
+        saved_run = self.capture_saved_run([
+            priced_message("08:00", 1_000_000),
+            user_message("09:00", "/auto-review"),
+            assistant_message("09:30", "done"),
+        ])
+        self.assertNotIn("money_usd", saved_run)
+
+
 class ReviewRunMinutesTest(unittest.TestCase):
     def test_should_sum_each_turn_end_to_next_message_gap_as_developer_minutes_treat_every_gap_over_30_minutes_as_idle_and_subtract_every_gap_from_harness_minutes_when_a_runs_minutes_are_computed(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -203,6 +203,18 @@ def read_run_values(path):
     return json.loads(text) if text else {}
 
 
+def run_money_value(transcript, start, end):
+    """The run's own money, as a values dict.
+
+    The money reader prices messages in [start, end), so the
+    end moves one second on to take in the run's last message.
+    A span with no priced message saves nothing, so the report
+    reads "unavailable" and never a 0."""
+    group_runs = importlib.import_module("group_runs")
+    money = group_runs.transcript_money(transcript, start, end + 1)
+    return {"money_usd": money} if money > 0 else {}
+
+
 def capture_run_values(folder, pr_url, runs):
     """Save the end and minutes of each run with a readable
     transcript.
@@ -252,6 +264,7 @@ def capture_run_values(folder, pr_url, runs):
             "no_done_marker": not marked_run.done_marker_found,
             "developer_minutes": minutes.developer,
             "harness_minutes": minutes.harness,
+            **run_money_value(transcript, run["start"], end),
             **{name: run[name] for name in OPTIONAL_RUN_VALUES if name in run},
         }
     text = json.dumps(saved, sort_keys=True) + "\n"
