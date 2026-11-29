@@ -816,3 +816,16 @@ def test_should_create_the_missing_folders_and_write_the_file_when_its_folder_do
     assert path.read_text(encoding="utf-8") == '{"runs": []}\n'
 
 
+def test_should_raise_a_store_error_naming_the_file_when_its_folder_path_is_a_plain_file(
+    tmp_path,
+):
+    blocker = tmp_path / "run-values"
+    blocker.write_text("not a folder\n")
+    path = blocker / "unlinked-runs.json"
+
+    with pytest.raises(learning_store.StoreError) as raised:
+        learning_store.replace_whole_file(path, '{"runs": []}\n')
+
+    assert str(path) in str(raised.value)
+
+
