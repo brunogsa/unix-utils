@@ -285,7 +285,10 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
 - Write every entry by running Verification through `~/.claude/scripts/capture-tdd-evidence.py`, never by typing it with Write, Edit or Bash.
   - Twice an agent rewrote its headers with estimated times; the script takes the time, exit code and tail from the run it makes, so none can be estimated.
 
-  - For example: `~/.claude/scripts/capture-tdd-evidence.py --label <run-label> --kind RED --note "runner declared in <file>" --log <scratchpad>/verify.txt -- '<Verification command>'`.
+  - For example: `~/.claude/scripts/capture-tdd-evidence.py --label <run-label> --kind RED --note 'runner declared in <file>' --log <scratchpad>/verify.txt -- '<Verification command>'`.
+
+  - Single-quote every free-text argument, never double-quote it, and give the call no `cd &&`, pipe or redirect.
+    - The hook trusts a stamp only from a lone call made of plain words and single-quoted strings, so any other shape is denied.
 
   - It appends the entry to this run's evidence file, opening it with `=== RED <timestamp> ===` or `=== GREEN <timestamp> ===`, and exits with the command's own exit code.
 
@@ -312,7 +315,7 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
 
   - It denies a RED entry with no non-zero `exit: <code>` line, since that entry proves no failing run.
 
-- When a unit's tests pass on their first run because the behavior already exists, capture that run with `--kind NEVER-RED --reason "<why>"`.
+- When a unit's tests pass on their first run because the behavior already exists, capture that run with `--kind NEVER-RED --reason '<why>'`.
   - That writes a `=== NEVER-RED <timestamp> <reason> ===` entry in place of RED.
 
   - Raise a Deviation naming that unit.
