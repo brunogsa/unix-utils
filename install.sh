@@ -506,7 +506,7 @@ mkdir -p ~/.claude
 # leftover dirs from machines set up before that migration.
 rm -fr ~/.claude/commands ~/.claude/skills ~/.claude/scripts ~/.claude/agents
 
-ln -sf ~/unix-utils/configs/ai-docs/claude/CLAUDE.md ~/.claude/CLAUDE.md
+ln -sf ~/unix-utils/configs/ai-docs/claude/AGENTS.md ~/.claude/CLAUDE.md
 ln -sf ~/unix-utils/configs/ai-docs/claude/skills ~/.claude/
 
 # This directory-level symlink covers statusline-tier.sh
