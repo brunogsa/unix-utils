@@ -2,8 +2,6 @@
 
 Read this in §4.1, right after the legs' merge passes: it turns each `[Scout]`, `[Side]` and `[Harness]` TaskList item of the drain scope into a finding, a `SKIPPED (<reason>)` line or an offload, and removes the item only once its outcome is in the verdict file.
 
-A run without this step leaves every Scout, Side and Harness item filed in the TaskList.
-
 ## Start of the run
 
 Run `~/.claude/scripts/prune-runtime.py skills/quality-gate/task-review-locks/` first.
@@ -81,8 +79,8 @@ Every outcome carries one `**Item**: #<task-id>` line outside code fences: a fin
 
 Append the item to `tasklist.md` through `offload-tasklist`'s append path, before deleting it, in these cases:
 
-- It became a `[Pre-Existing]` finding, with a pointer to the verdict file and the finding number, and the finding's `finding_id` and `catch_position` written next to that pointer.
-  - [Why] A later run that fixes the entry writes its record under that same identity, so the latest-wins merge closes the Pre-Existing learning (`../../address-verdicts/references/outcome-record.md`).
+- It became a `[Pre-Existing]` finding, with a pointer to the verdict file, the finding number, and the finding's `finding_id` and `catch_position`.
+  - [Why] The later fixing run's record reuses that identity (`../../address-verdicts/references/outcome-record.md`).
 
 - It is a work request.
 
