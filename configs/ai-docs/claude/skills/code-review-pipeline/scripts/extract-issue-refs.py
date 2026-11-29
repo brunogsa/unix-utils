@@ -12,7 +12,7 @@
 # env: EXTRACT_ISSUE_REFS_LISTING_TIMEOUT_SECONDS, seconds each
 # key listing may run (default 30).
 #
-# stderr: a usage message on a bad flag, or a failed key listing
+# stderr: a usage message on a bad flag, or a failed key list.
 #
 # exit: 0 on valid input (even with no keys), 2 on a bad flag or
 # a bad listing timeout, 3 when --known-prefixes-only cannot
