@@ -479,3 +479,13 @@ def test_should_show_only_the_summary_words_of_a_collapsed_block_in_process():
 def test_should_count_an_image_as_its_alt_words_plus_one_minute_of_reading_in_process():
     # Two alt words, plus 238 words for one minute of reading.
     assert count_doc_length.line_words("![a b](x.png)") == 240
+
+
+def test_should_count_the_body_of_a_doc_that_ends_inside_an_open_fence(tmp_path):
+    body = "intro\n\n```\ncode here"
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "3"
+    assert _stat(result, "lines") == "2"
