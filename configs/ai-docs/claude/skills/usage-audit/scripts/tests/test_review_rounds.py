@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Tests for review_rounds.py - how many review rounds a PR had.
+
+Fixtures: review_runs.Run tuples at fixed times; nothing here
+reads a transcript.
+
+Usage:
+  python3 scripts/tests/test_review_rounds.py
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).parent.parent
+sys.path.insert(0, str(SCRIPTS))
+
+review_rounds = __import__("review_rounds")
+review_runs = __import__("review_runs")
+review_transcript_runs = __import__("review_transcript_runs")
+parse_ts = __import__("usage_report_core").parse_ts
+
+QUALITY_GATE = review_transcript_runs.QUALITY_GATE_SKILL
+LEG_SKILL = "auto-review"
+
+
+def at(clock):
+    return parse_ts(f"2026-11-22T{clock}:00Z")
+
+
+def quality_gate_run(start, end):
+    return review_runs.Run(at(start), at(end), True, at(end), QUALITY_GATE)
+
+
+def leg_run(start, end, *, is_done=True):
+    return review_runs.Run(at(start), at(end), is_done, at(end), LEG_SKILL)
+
+
+class CountReviewRoundsTest(unittest.TestCase):
+    def test_should_count_each_quality_gate_run_on_the_PR_in_which_at_least_one_leg_finished_as_one_round(self):
+        runs = [
+            quality_gate_run("09:00", "09:40"), leg_run("09:05", "09:20"),
+            quality_gate_run("11:00", "11:50"), leg_run("11:10", "11:30"),
+            leg_run("11:35", "11:45"),
+        ]
+
+        self.assertEqual(2, review_rounds.count_review_rounds(runs))
+
+
+if __name__ == "__main__":
+    unittest.main()

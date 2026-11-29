@@ -821,6 +821,27 @@ class CaptureRunnerTest(unittest.TestCase):
             (0, 0, 1),
             (saved["escapes"], saved["style_suggestions"], saved["unreviewed_code_bugs"]))
 
+    def test_should_save_the_PR_s_review_rounds_in_its_counts_when_a_quality_gate_run_had_a_leg_finish(self):
+        gate_run = review_runs.Run(
+            parse_ts("2026-11-22T09:00:00Z"), parse_ts("2026-11-22T09:40:00Z"),
+            True, parse_ts("2026-11-22T09:40:00Z"), "quality-gate")
+        leg_run = review_runs.Run(
+            parse_ts("2026-11-22T09:05:00Z"), parse_ts("2026-11-22T09:20:00Z"),
+            True, parse_ts("2026-11-22T09:20:00Z"), "auto-review")
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+        changed = self.write_transcript("changed.jsonl")
+
+        self.run_capture(
+            github, {changed: RECENT},
+            search_prs=search_merged_pr_7,
+            fetch_comment_pages=lambda pr: [[human_comment(f"{pr['url']}#comment-0")]],
+            runs_for_pr=lambda pr: [gate_run, leg_run])
+
+        secret = learning_store.read_secret(self.secret_path)
+        saved = learning_store.read_counts(self.counts_path)[
+            learning_store.id_for_pr(pr_url(7), secret)]
+        self.assertEqual(1, saved["review_rounds"])
+
     def test_should_write_only_the_counts_file_s_fixed_keys_each_value_a_number_an_ISO_8601_UTC_time_or_an_opaque_id(self):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
         changed = self.write_transcript("changed.jsonl")
