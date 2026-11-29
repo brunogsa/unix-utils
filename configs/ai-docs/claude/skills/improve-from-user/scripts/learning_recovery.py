@@ -22,6 +22,7 @@ import importlib
 
 import learning_dedupe
 import learning_sources
+import learning_window
 
 github_reader = importlib.import_module("github_reader")
 
@@ -50,11 +51,26 @@ def pending_pr_url(learning):
     return outcome[len(PENDING_PREFIX):].strip()
 
 
+def queued_learnings(folder):
+    """(the latest learning of each defect in the store's day
+    order, the failure texts of reading the store). A missing
+    store or an unreadable line is a failure, never an empty
+    read that looks complete."""
+    learnings, unreadable = learning_sources.list_learnings(folder)
+    failures = []
+    if not Path(folder).is_dir():
+        failures.append(f"learning store {folder} is missing")
+    if unreadable:
+        failures.append(learning_window.failure_text(unreadable))
+    return learning_dedupe.merge_learnings(learnings)["queued"], failures
+
+
 def pending_learnings(folder):
-    """The latest learning of each defect that still reads
-    pending, in the store's day order."""
-    return [each for each in learning_dedupe.latest_learnings(folder)
-            if pending_pr_url(each)]
+    """(the latest learning of each defect that still reads
+    pending, in the store's day order, the store's read
+    failures)."""
+    queued, failures = queued_learnings(folder)
+    return [each for each in queued if pending_pr_url(each)], failures
 
 
 def learnings_by_pending_url(learnings):
@@ -143,9 +159,8 @@ def settle_pending_prs(folder, *, runner=github_reader.gh_runner,
     landed: list[dict] = []
     queued_again: list[dict] = []
     still_pending: list[dict] = []
-    failures: list[str] = []
-    for url, learnings in learnings_by_pending_url(
-            pending_learnings(folder)).items():
+    pending, failures = pending_learnings(folder)
+    for url, learnings in learnings_by_pending_url(pending).items():
         try:
             state, landed_at = read_pr_state(
                 url, learnings, runner=runner,
@@ -171,11 +186,13 @@ def settle_pending_prs(folder, *, runner=github_reader.gh_runner,
 
 
 def branch_learnings(folder):
-    """The latest learning of each defect that names a repo
-    and a branch but no PR, in the store's day order."""
-    return [each for each in learning_dedupe.latest_learnings(folder)
+    """(the latest learning of each defect that names a repo
+    and a branch but no PR, in the store's day order, the
+    store's read failures)."""
+    queued, failures = queued_learnings(folder)
+    return [each for each in queued
             if each.get("repo") and each.get("branch")
-            and not each.get("pr")]
+            and not each.get("pr")], failures
 
 
 def learnings_by_branch(learnings):
@@ -228,9 +245,9 @@ def attach_branch_prs(folder, *, runner=github_reader.gh_runner,
     Writes nothing: the caller records each attachment."""
     attached: list[dict] = []
     unattached: list[dict] = []
-    failures: list[str] = []
+    on_branches, failures = branch_learnings(folder)
     for (checkout, branch), learnings in learnings_by_branch(
-            branch_learnings(folder)).items():
+            on_branches).items():
         try:
             owner_and_repo = owner_and_repo_of(
                 learnings, resolve_repo=resolve_repo)

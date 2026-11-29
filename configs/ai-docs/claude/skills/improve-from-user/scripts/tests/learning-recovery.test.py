@@ -124,7 +124,7 @@ def test_should_stop_listing_a_learning_as_pending_once_its_landing_record_is_st
     for record in settle(tmp_path, github)["landed"]:
         learning_store.append_record(tmp_path, record, now=NOW)
 
-    assert learning_recovery.pending_learnings(tmp_path) == []
+    assert learning_recovery.pending_learnings(tmp_path) == ([], [])
 
 
 def test_should_stop_listing_a_learning_as_pending_once_its_landing_record_is_stored_for_an_ai_finding(
@@ -139,12 +139,12 @@ def test_should_stop_listing_a_learning_as_pending_once_its_landing_record_is_st
         now=NOW - timedelta(days=2))
     github = FakeGitHub({ORDERS_PR_PATH: (200, {
         "state": "closed", "merged_at": "2026-12-03T22:30:00Z"})})
-    assert len(learning_recovery.pending_learnings(tmp_path)) == 1
+    assert len(learning_recovery.pending_learnings(tmp_path)[0]) == 1
 
     for record in settle(tmp_path, github)["landed"]:
         learning_store.append_record(tmp_path, record, now=NOW)
 
-    assert learning_recovery.pending_learnings(tmp_path) == []
+    assert learning_recovery.pending_learnings(tmp_path) == ([], [])
 
 
 def test_should_list_the_learnings_of_a_pr_closed_unmerged_as_queued_again_and_write_nothing(
@@ -295,6 +295,43 @@ def test_should_keep_the_learnings_of_a_still_open_pr_pending_and_stay_complete(
     assert result["landed"] == []
     assert result["queued_again"] == []
     assert result["complete"] is True
+
+
+STORE_READS = [
+    pytest.param(settle, id="settle_pending_prs"),
+    pytest.param(attach, id="attach_branch_prs"),
+]
+
+
+@pytest.mark.parametrize("read", STORE_READS)
+def test_should_fail_completeness_naming_the_folder_when_the_learning_store_is_missing(
+        tmp_path, read):
+    missing_store = tmp_path / "no-such-store"
+
+    result = read(missing_store, FakeGitHub({}))
+
+    assert result["complete"] is False
+    assert str(missing_store) in result["failure"]
+    assert "missing" in result["failure"]
+
+
+@pytest.mark.parametrize("read", STORE_READS)
+def test_should_fail_completeness_naming_the_corrupt_line_when_the_store_holds_an_unreadable_record(
+        tmp_path, read):
+    append_pending(tmp_path, 1, NOW - timedelta(days=2))
+    append_branch_learning(tmp_path, 2, BRANCH_CAPTURED_AT)
+    day_file = sorted(tmp_path.glob("*.jsonl"))[-1]
+    with day_file.open("a") as handle:
+        handle.write('{"learning_outcome": "pending: broken\n')
+    corrupt_line = len(day_file.read_text().splitlines())
+
+    result = read(tmp_path, FakeGitHub({
+        ORDERS_PR_PATH: (200, {"state": "open", "merged_at": None}),
+        ORDERS_BRANCH_PULLS_PATH: (200, [])}))
+
+    assert result["complete"] is False
+    assert "unreadable learning sources" in result["failure"]
+    assert f"{day_file.name}:{corrupt_line}" in result["failure"]
 
 
 def test_should_keep_a_learning_pending_and_fail_completeness_naming_the_checkout_when_its_pr_names_no_repo_and_the_checkout_has_no_known_owner(
