@@ -208,6 +208,17 @@ def test_should_reject_a_pr_s_classifier_version_that_is_not_a_number(tmp_path):
         captured_counts_of(tmp_path, {"escapes": 1, "classifier_version": "v3"})
 
 
+def test_should_accept_a_pr_s_undecided_comment_count(tmp_path):
+    counts = {"escapes": 0, "unclassified": 2}
+
+    assert captured_counts_of(tmp_path, counts) == [counts]
+
+
+def test_should_reject_a_pr_s_undecided_comment_count_that_is_not_a_number(tmp_path):
+    with pytest.raises(learning_store.StoreError):
+        captured_counts_of(tmp_path, {"escapes": 0, "unclassified": "two"})
+
+
 def test_should_keep_the_number_of_records_with_no_duplicate_pr_record_when_the_pointers_file_is_deleted_and_capture_runs_again(
     tmp_path,
 ):
