@@ -8,7 +8,7 @@ Post one reply per reply target of every cluster with a planned reply (apply/ans
 
 A reply target is one `thread_ids` entry, one top-level comment, or one review-summary body - never a comment inside an inline thread, or the same body posts several times.
 
-A finding the developer left unmarked is no reply target: it gets no reply, its record reads `SKIPPED (user skipped it)` per `../../address-verdicts/references/outcome-record.md`, and step 10 names it.
+A finding the developer left unmarked is no reply target: it gets no reply, its record reads `SKIPPED (user skipped it)` per `../../address-verdicts/references/outcome-severity-and-unselected.md`, and step 10 names it.
 
 On a `gh api` failure, retry once, then follow "Failed and undeliverable replies" below - the loop never stops.
 

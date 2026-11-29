@@ -26,24 +26,19 @@ Each address skill builds one self-contained record per finding once its outcome
 | `session_id` | The id of the Claude Code or Codex session that wrote the record; a Codex id is the rollout's `session_meta` id |
 | `learning_outcome` | Optional. The developer's decision on the learning, as non-empty text in the shapes `skills/improve-from-user/references/learn-ledger.md` step 5 lists, such as `change landed` |
 | `landed_at` | Optional. When the fix landed, a UTC time ending in `Z`; written on a later record (the landing record), never on the first one |
-| `pre_existing` | Optional. Only `true`, when the defect was already there before this change; omitted otherwise |
+| `pre_existing` | Optional. Only `true`, written when the finding's heading tags include `[Pre-Existing]`; omitted otherwise |
 | `feedback_text` | Optional. The developer's feedback words; written by `address-ai-comments` only |
 | `proof_key` | Optional. The review thread's key, `["gh:<owner>/<repo>:<root comment id>", <position>]`, so the comment's outcome and its escape list as one learning; written by `address-pr-comments` only, which owns the rule |
 
 - Never set `learning_outcome` from an address skill; only the developer's decision in an `improve-from-user` run sets it.
   - [Why] The learning readers drop a record that carries it from the queue, so an address skill that set it would close a learning nobody decided.
 
-- The script refuses a `learning_outcome` that is empty, blank or not text, with exit 2 and a stderr line naming the field, and appends nothing.
-  - [Why] The readers match the decision by its text prefix, so a non-text value would crash them and a blank one would read as undecided.
+- The script refuses these with exit 2 and a stderr line naming the field, and appends nothing:
+  - A `learning_outcome` or `feedback_text` that is empty, blank or not text.
+  - A `landed_at` that is not text in the UTC `Z` format.
+  - A `pre_existing` other than `true` (`false` included).
 
-- The script refuses a `landed_at` that is not text in the UTC `Z` time format, with exit 2 and a stderr line naming the field, and appends nothing.
-  - [Why] The readers compare landing dates as UTC times, so any other text would misorder.
-
-- The script refuses a `pre_existing` that is anything but `true` (`false` included), the same way.
-  - [Why] The mark means "already there", so a record without it omits the field.
-
-- The script refuses a `feedback_text` that is empty, blank or not text, the same way.
-  - [Why] The readers match it against a transcript item's whitespace-normalized text, so a blank value would match any empty item and a non-text one would crash them.
+  - [Why] Readers match, order and read these fields by exact shape, so any other value crashes or misleads them.
 
 - A finding that fixes a `tasklist.md` entry carrying a finding identity writes its record under that entry's `finding_id` and `catch_position`.
   - [Why] The latest-wins merge then closes the Pre-Existing learning that entry came from.
@@ -54,56 +49,9 @@ Each address skill builds one self-contained record per finding once its outcome
 - The script's git fields (`commit_stamp`, `frozen_code`, `repo`, `branch`, `cwd`) are always written, `null` when git cannot supply them.
   - [Why] A null says "git could not say", never a skipped key.
 
-## Append failures
+## Other record rules
 
-- On exit 1 (failed queue write), warn naming every finding whose append failed, listed together in the run's report, and do not fail the run.
-  - [Why] Only the learning record is lost, and the warning keeps that visible.
-
-- Still apply the finding and post its reply after a failed append.
-  - [Why] The developer's fix must not wait on the learning queue.
-
-- Leave an `address-ai-comments` code-file marker unstripped after a failed append.
-  - [Why] The strip comes only after the record exists (`../../address-ai-comments/references/marker-lifecycle.md`, "Order of writes"), so the next run finds the marker.
-
-- On exit 2 (bad input), report an input error naming the finding, not a queue failure.
-  - [Why] The skill built a bad record, and retrying the write cannot fix it.
-
-- Never append a second record, or re-handle the finding, for a finding that already has an outcome line, even after the store deleted its day file.
-  - [Why] The outcome line proves the finding was handled; a deleted day file does not undo that.
-
-- Except the one missing record for a finding whose code-file marker is still in its file: write that record once, strip the marker, and apply nothing.
-  - [Why] The marker means the first append failed, so only the record is missing.
-
-## Severity
-
-- When a severity rides in the mark (`[Important] AI!: ...`), record it with source `developer`, keeping the reviewer's own beside it.
-  - [Example] A reviewer-rated `[Nit]` finding marked `[Important] AI!: apply this if the cache is shared` records severity `Important`, source `developer`, reviewer severity `Nit`.
-
-- When the developer gives no severity and the reviewer rated it, record the reviewer's severity with source `reviewer`.
-  - [Why] The source tells a reader the rating was not the developer's call.
-
-  - [Example] Finding `### 2. 🟡 [Recommended][correctness] Unbounded retry` marked `AI!:` with no severity records severity `Recommended`, source `reviewer`.
-
-- When neither gave a severity, assume `Important`, `Recommended` or `Nit` from the severity definitions and record source `assumed`.
-  - [Why] An unranked record is useless, and the source keeps a guess apart from a person's rating.
-
-  - [Example] A code-file marker `# AI!: retry once` with no severity records one of the three, source `assumed`.
-
-- Legacy `HIGH`, `MEDIUM` and `LOW` tags and a marker severity outside the three follow "Legacy severities" in `mark-grammar.md`.
-
-## Unmarked and unselected findings
-
-- Record `SKIPPED (user skipped it)` for a finding left unmarked in marked mode, or outside the developer's typed selection.
-
-- That record is decided by `developer` and carries no evidence and no `no_evidence` flag.
-  - [Why] The developer's silence is a decision needing a final record.
-
-  - [Example] Under a floor selection a finding below the floor reads `SKIPPED (user skipped it)` even when it carries an `AI!:` mark - the mark does not count outside the selection.
-
-- Write no outcome line and no record for an unmarked finding in a verdict file whose source the run did not select.
-
-- Write no outcome line and no record for a finding headed `[Done]` that has no outcome line.
-  - [Why] A record would claim a decision nobody made.
+What a failed append does is in `outcome-reopening-and-failures.md`, "Append failures". The severity source rules (`developer`, `reviewer`, `assumed`) and the `SKIPPED (user skipped it)` rules for unmarked and unselected findings are in `outcome-severity-and-unselected.md`. Both are in this folder.
 
 ## One final record per finding
 

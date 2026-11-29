@@ -52,3 +52,23 @@ How an outcome is reopened, how a missing-evidence ruling is recorded, and which
   - [Why] An unreadable ruling would otherwise land in the queue as a decision the judge never made.
 
   - [Example] `SKIPPED ()` for finding 2 leaves it with no outcome line, its mark kept, and the report names it as a judge failure.
+
+## Append failures
+
+- On exit 1 (failed queue write), warn naming every finding whose append failed, listed together in the run's report, and do not fail the run.
+  - [Why] Only the learning record is lost, and the warning keeps that visible.
+
+- Still apply the finding and post its reply after a failed append.
+  - [Why] The developer's fix must not wait on the learning queue.
+
+- Leave an `address-ai-comments` code-file marker unstripped after a failed append.
+  - [Why] The strip comes only after the record exists (`../../address-ai-comments/references/marker-lifecycle.md`, "Order of writes"), so the next run finds the marker.
+
+- On exit 2 (bad input), report an input error naming the finding, not a queue failure.
+  - [Why] The skill built a bad record, and retrying the write cannot fix it.
+
+- Never append a second record, or re-handle the finding, for a finding that already has an outcome line, even after the store deleted its day file.
+  - [Why] The outcome line proves the finding was handled; a deleted day file does not undo that.
+
+- Except the one missing record for a finding whose code-file marker is still in its file: write that record once, strip the marker, and apply nothing.
+  - [Why] The marker means the first append failed, so only the record is missing.
