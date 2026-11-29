@@ -630,6 +630,17 @@ class StoreReaderTest(unittest.TestCase):
         self.assertIsNone(without_keys.records[0].skill_escapes)
         self.assertIsNone(without_keys.records[0].runs[0].money_usd)
 
+    def _money_text(self, run_extra):
+        with tempfile.TemporaryDirectory() as folder:
+            stores = self._write_stores(Path(folder), run_extra=run_extra)
+            return self._render(stores, Path(folder) / "skills")
+
+    def test_should_show_each_skill_s_cost_from_its_saved_runs_money(self):
+        text = self._money_text({"money_usd": 4.5})
+
+        self.assertIn("money $4.50", text)
+        self.assertNotIn("money unavailable", text)
+
     def test_should_show_a_PR_s_saved_style_suggestions_and_bugs_in_unread_code_and_show_unavailable_for_a_PR_saved_before_those_counts_existed(self):
         with tempfile.TemporaryDirectory() as folder:
             saved = self._write_stores(
