@@ -58,6 +58,7 @@ A non-zero exit fails loud. Report the failure, then continue with the unfiltere
 A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` for one PR, which maps to `read_window(..., pr=...)`) turns the learnings queued in the learning store into one proposal per finding class. Run these steps in order.
 
 1. Capture first: run `capture-review-measures.py` (in `skills/usage-audit/scripts/`), so the run lists learnings only after it captured the latest ones.
+   - Then call `learning_recovery.attach_branch_prs(folder)` from `scripts/learning_recovery.py`, so a learning recorded under a branch with no PR attaches to its PR before listing.
 
 2. List with `learning_window.read_window(folder, pr=..., weeks=..., transcripts=[...], transcript_items=[...])` from `scripts/learning_window.py`.
    - Pass every transcript path and transcript item the chat-correction sweep found (`extract-session-feedback.py`).
@@ -96,6 +97,8 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
    - A cluster of 1 learning, a one-off: the proposal is "no change, because one-off: <evidence>".
 
 5. Decide each cluster with the developer, then record outcomes per learning in the record's `learning_outcome` field.
+   - Before presenting the clusters, call `learning_window.claim_clusters(folder, clusters, session_id=<this session's id>, now=...)`, and write that `session_id` on every outcome record, so the outcome closes the claim.
+
    - The record's `outcome` field belongs to the address skill and never decides a learning.
    - Approved one-off: close the learning as "no change, because one-off: <evidence>", no longer queued.
    - Rejected: close every learning in the cluster as "no change, because the developer rejected <proposal>".
