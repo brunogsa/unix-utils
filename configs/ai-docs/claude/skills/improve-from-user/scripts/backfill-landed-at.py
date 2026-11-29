@@ -23,7 +23,6 @@ sys.path.insert(0, str(SKILL_SCRIPTS))
 
 import learning_recovery  # noqa: E402
 import learning_dedupe  # noqa: E402
-import learning_sources  # noqa: E402
 import learning_store  # noqa: E402
 import learning_window  # noqa: E402
 
@@ -37,9 +36,8 @@ NO_PR_CAUSE = "has no PR to take a merge time from"
 def undated_learnings(folder):
     """The latest learning of each finding that reads "change
     landed" and carries no landing date."""
-    learnings, _ = learning_sources.list_learnings(folder)
-    merged = learning_dedupe.merge_learnings(learnings)["queued"]
-    return learning_window.landed_without_date(merged)
+    return learning_window.landed_without_date(
+        learning_dedupe.latest_learnings(folder))
 
 
 def name_of(learning):

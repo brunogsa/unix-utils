@@ -53,9 +53,8 @@ def pending_pr_url(learning):
 def pending_learnings(folder):
     """The latest learning of each defect that still reads
     pending, in the store's day order."""
-    learnings, _ = learning_sources.list_learnings(folder)
-    merged = learning_dedupe.merge_learnings(learnings)["queued"]
-    return [each for each in merged if pending_pr_url(each)]
+    return [each for each in learning_dedupe.latest_learnings(folder)
+            if pending_pr_url(each)]
 
 
 def learnings_by_pr(learnings):
@@ -177,9 +176,7 @@ def settle_pending_prs(folder, *, runner=github_reader.gh_runner,
 def branch_learnings(folder):
     """The latest learning of each defect that names a repo
     and a branch but no PR, in the store's day order."""
-    learnings, _ = learning_sources.list_learnings(folder)
-    merged = learning_dedupe.merge_learnings(learnings)["queued"]
-    return [each for each in merged
+    return [each for each in learning_dedupe.latest_learnings(folder)
             if each.get("repo") and each.get("branch")
             and not each.get("pr")]
 

@@ -6,6 +6,8 @@ reports what the developer must approve; it never writes to
 the learning store.
 """
 
+import learning_sources
+
 ONE_OFF_OUTCOME_PREFIX = "no change, because one-off"
 
 
@@ -58,3 +60,10 @@ def merge_learnings(learnings):
         queued.append(latest)
         not_queued.extend(older)
     return {"queued": queued, "not_queued": not_queued}
+
+
+def latest_learnings(folder):
+    """The latest queued learning of each defect over the whole
+    store, in its day order."""
+    learnings, _ = learning_sources.list_learnings(folder)
+    return merge_learnings(learnings)["queued"]
