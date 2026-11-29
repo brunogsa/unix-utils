@@ -269,3 +269,11 @@ class TestVerdictAndExitCode:
         result = _run(_write_body(tmp_path, "## Summary"), 64, 19)
         assert result.returncode == 1
         assert result.stderr == "error: wrap-width must be an integer >= 20, got: 19\n"
+
+
+class TestImagesAndDiagrams:
+    def test_should_charge_an_image_one_rendered_line(self, tmp_path):
+        body = "## Evidences\n\n![Flow of the review](diagrams/flow.png)"
+
+        # Heading + the image's one line.
+        assert _measure(tmp_path, body, "Evidences") == 2

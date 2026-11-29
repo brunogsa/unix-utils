@@ -186,7 +186,8 @@ class PageMeter:
     - An expanded <details open> block - summary + its text.
     - A ```mermaid fence - 0 lines, it renders as a diagram.
     - Any other fenced code block - its lines + both fences.
-    - Images, HTML comments, link-ref definitions - 0 lines.
+    - An image - 1 line, whatever its size.
+    - HTML comments, link-ref definitions - 0 lines.
     - A heading - 1 line.
     - A long line - ceil(chars / width), since it wraps.
     - A blank line - 0 lines, a separator, not content."""
@@ -271,12 +272,17 @@ class PageMeter:
             self.charge(fenced_cost + 2)
         return index + 1
 
-    def is_never_rendered(self, line):
+    def is_non_text_line(self, line):
         return bool(
             LINK_REF_DEFINITION.match(line)
             or "![" in line
             or EMPTY_ANCHOR.match(line)
         )
+
+    def get_non_text_line_cost(self, line):
+        """An image costs its one rendered line; a link-ref
+        definition or empty anchor shows nothing."""
+        return 1 if "![" in line else 0
 
     def measure(self):
         lines = self.lines
@@ -287,7 +293,8 @@ class PageMeter:
                 while index < len(lines) and "-->" not in lines[index]:
                     index += 1
                 index += 1
-            elif self.is_never_rendered(line):
+            elif self.is_non_text_line(line):
+                self.charge(self.get_non_text_line_cost(line))
                 index += 1
             elif "<details" in line:
                 index = self.skip_details_opener(index)
