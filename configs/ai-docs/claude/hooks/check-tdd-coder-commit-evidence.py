@@ -1697,6 +1697,10 @@ def get_capture_words(command: str) -> list[str] | None:
 
 
 def is_trusted_capture_script(word: str) -> bool:
+    # A relative path would resolve against this hook's cwd, not
+    # the dir the call moved to, so only absolute ones count.
+    if not word.startswith(("/", "~/")):
+        return False
     script = Path(word).expanduser().resolve()
     stamp_source = script.parent.parent / "hooks" / "lib" / "tdd_evidence_stamp.py"
     is_known_path = script in {path.resolve() for path in CAPTURE_SCRIPTS}

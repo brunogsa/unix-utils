@@ -2300,6 +2300,18 @@ class TestEntryNoCaptureRunWrote:
 
         assert reason is not None and "matches no evidence-stamp line" in reason
 
+    def test_should_deny_stamps_from_a_capture_script_named_by_a_relative_path(self, tmp_path):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        relative_script = os.path.relpath(CAPTURE_SCRIPT)
+        forged_calls = [
+            forged_capture_records(f"toolu_01Relative{kind}", f"--kind {kind} -- 'true'", entry, script=relative_script)
+            for kind, entry in (("RED", RED_ENTRY), ("GREEN", GREEN_ENTRY))
+        ]
+
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *forged_calls[0], *forged_calls[1]])
+
+        assert reason is not None and "matches no evidence-stamp line" in reason
+
 
 def forged_capture_records(tool_use_id, arguments, entry, script=CAPTURE_SCRIPT_CALL):
     """A Bash call naming the capture script, whose output
