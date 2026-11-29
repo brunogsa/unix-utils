@@ -1391,6 +1391,10 @@ def test_should_refuse_an_abbreviated_long_option_that_widens_the_add(repo, comm
     assert_blocked_for_broad_add(run_hook(command, repo))
 
 
+def test_should_refuse_a_magic_pathspec_add(repo):
+    assert_blocked_for_broad_add(run_hook("git add ':!x'", repo))
+
+
 @pytest.mark.parametrize("command", ["git add ..env", "git restore ..env"])
 def test_should_allow_a_file_whose_name_merely_starts_with_two_dots(repo, command):
     (repo / "..env").write_text("A=1\n", encoding="utf-8")
@@ -1446,6 +1450,11 @@ def test_should_give_the_reason_for_an_add_that_stages_more_than_named_paths(gua
 )
 def test_should_give_a_reason_for_a_path_that_stages_the_whole_tree_or_a_glob(guard, repo, path):
     assert guard.get_broad_add_reason([path], str(repo)) is not None
+
+
+@pytest.mark.parametrize("path", [":(top)", ":/*", ":!x", ":(exclude)x"])
+def test_should_name_a_magic_pathspec_as_the_reason_to_refuse_a_path_starting_with_a_colon(guard, repo, path):
+    assert "magic pathspec" in guard.get_broad_add_reason([path], str(repo))
 
 
 def test_should_give_a_reason_for_a_path_that_climbs_back_to_its_own_subfolder(guard, repo):

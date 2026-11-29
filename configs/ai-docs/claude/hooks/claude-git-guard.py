@@ -67,7 +67,7 @@ OPERATOR_CHARS = "();<>|&\n"
 REDIRECT_OPERATORS = {"<", ">", ">>", "<<", "<<<", "<>", ">|", "&>", "&>>", ">&", "<&"}
 WRAPPERS = {"sh", "bash", "zsh", "eval"}
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
-WHOLE_TREE_ADD_PATHS = {".", "./", ":/", "*"}
+WHOLE_TREE_ADD_PATHS = {".", "./", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
 PROTECTED_BRANCHES = {"main", "master", "head"}
 BRANCH_LISTING = {"-a", "--all", "-r", "--remotes", "-l", "--list", "-v", "-vv", "--verbose",
@@ -484,6 +484,8 @@ def get_broad_add_reason(args, base_dir):
     if not paths and has_flag(options, "--update", "u"):
         return "-u and --update with no path stage every tracked change"
     for path in paths:
+        if path.startswith(":"):
+            return f"{path} is a magic pathspec, which can reach the whole tree"
         if any(char in path for char in "*?["):
             return f"{path} holds a glob character, and a glob can match the whole tree"
         if path in WHOLE_TREE_ADD_PATHS or stages_cwd_or_more(path, base_dir):
@@ -507,6 +509,7 @@ def check_broad_add(segments, cwd):
     one of these forms: run through xargs, -A or --all, -u or
     --update with no path, a path naming the whole tree or
     resolving to the cwd or above the repo root.
+    A path starting with : (a magic pathspec) is refused.
 
     Also blocked: a path holding a glob character,
     --pathspec-from-file, and a `$(` or backtick substitution.
