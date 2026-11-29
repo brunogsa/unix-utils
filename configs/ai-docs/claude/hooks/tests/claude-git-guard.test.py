@@ -1330,3 +1330,20 @@ def test_should_refuse_a_parent_directory_path_that_reaches_the_repository_root_
 
 def test_should_refuse_an_add_command_whose_quoting_the_shell_word_splitter_cannot_parse(repo):
     assert_blocked_for_broad_add(run_hook("git add 'notes.txt", repo))
+
+
+@pytest.mark.parametrize("command", ["git add x/..", "git add ./.", "git add ../hooks"])
+def test_should_refuse_a_path_that_normalizes_to_the_current_directory_or_above_the_repository_from_a_subdirectory(
+    repo, command
+):
+    subdirectory = repo / "hooks"
+    subdirectory.mkdir()
+
+    assert_blocked_for_broad_add(run_hook(command, subdirectory))
+
+
+@pytest.mark.parametrize("command", ["git add ..env", "git restore ..env"])
+def test_should_allow_a_file_whose_name_merely_starts_with_two_dots(repo, command):
+    (repo / "..env").write_text("A=1\n", encoding="utf-8")
+
+    assert_allowed(run_hook(command, repo))

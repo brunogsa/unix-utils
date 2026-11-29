@@ -250,14 +250,20 @@ def check_push(args, _base_dir):
     return None
 
 
+def stages_cwd_or_more(path, base_dir):
+    """True when a path, once normalized, is base_dir itself,
+    the repository root, or anything above the root."""
+    target = os.path.normpath(os.path.join(base_dir, path))
+    relative = os.path.relpath(target, chain_checks.find_repo_root(base_dir))
+    return target == base_dir or relative in (".", os.pardir) or relative.startswith(os.pardir + os.sep)
+
+
 def pathspec_is_safe(path, base_dir):
     """True when a path names part of the tree, never the whole
     repository, its parent, or a pathspec pattern."""
     if path.startswith(":") or any(char in path for char in "*?["):
         return False
-    target = os.path.normpath(os.path.join(base_dir, path))
-    relative = os.path.relpath(target, chain_checks.find_repo_root(base_dir))
-    return target != base_dir and relative != "." and not relative.startswith("..")
+    return not stages_cwd_or_more(path, base_dir)
 
 
 def check_reset(args, _base_dir):
@@ -453,10 +459,8 @@ def get_broad_add_reason(args, base_dir):
         return "-A and --all stage every change"
     if not paths and ("--update" in options or any("u" in flags for flags in short_flags)):
         return "-u and --update with no path stage every tracked change"
-    repo_root = chain_checks.find_repo_root(base_dir)
     for path in paths:
-        relative = os.path.relpath(os.path.normpath(os.path.join(base_dir, path)), repo_root)
-        if path in WHOLE_TREE_ADD_PATHS or relative == "." or relative.startswith(".."):
+        if path in WHOLE_TREE_ADD_PATHS or stages_cwd_or_more(path, base_dir):
             return f"{path} stages the whole tree or reaches outside it"
     return None
 
