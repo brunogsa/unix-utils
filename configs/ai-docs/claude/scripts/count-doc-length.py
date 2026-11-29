@@ -45,6 +45,8 @@ DETAILS_CLOSE = re.compile(r"^\s*</details>")
 OPEN_ATTRIBUTE = re.compile(r"\sopen(?=\s|=|$)")
 SUMMARY = re.compile(r"<summary>(.*?)</summary>")
 
+IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
+
 
 class DetailsWalker:
     """Tracks the outermost details block, which decides
@@ -150,7 +152,15 @@ def item_words(walker, item):
         return fence_words(item)
     else:
         lines = [shown for line in item for shown in walker.shown_lines(line)]
-    return [len(line.split()) for line in lines if line.strip()]
+    return [line_words(line) for line in lines if line.strip()]
+
+
+def line_words(line):
+    """Words a reader takes from one line: an image counts as
+    its alt text plus one minute of reading."""
+    images = IMAGE.findall(line)
+    text = IMAGE.sub(lambda image: image.group(1), line)
+    return len(text.split()) + len(images) * WORDS_PER_MINUTE
 
 
 def rendered_line_words(text):

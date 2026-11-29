@@ -176,3 +176,16 @@ def test_should_report_one_page_for_every_500_collapsed_words(tmp_path):
 
     assert _stat(result, "words") == "750"
     assert _stat(result, "pages") == "1.5"
+
+
+def test_should_count_an_image_as_one_line_of_its_alt_words_plus_238(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "![Flow of the review](diagrams/flow.png)"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "247"
+    assert _stat(result, "lines") == "2"
