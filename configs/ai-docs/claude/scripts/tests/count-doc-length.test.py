@@ -214,3 +214,17 @@ def test_should_count_only_the_body_above_the_appendix_heading(tmp_path):
     assert result.returncode == 0
     assert _stat(result, "words") == "5"
     assert _stat(result, "lines") == "1"
+
+
+def test_should_count_the_whole_doc_when_it_has_no_appendix_heading(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "## Appendix notes\n\n"
+        "Closing paragraph of five words."
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "13"
+    assert _stat(result, "lines") == "3"
