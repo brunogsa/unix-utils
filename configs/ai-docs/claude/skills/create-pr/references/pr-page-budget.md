@@ -42,7 +42,7 @@ Read before drafting a PR body. `pr-writer` and `pr-finalizer` load this; `SKILL
   - Context: **17** - the heading plus at most 4 paragraphs of at most 4 lines each.
   - Changes: **10** - the heading plus 9 flat bullets, counting the two group labels.
   - Decisions: **15** - 3 headings plus 6 bullets for Functional and 6 for Technical.
-  - Architecture: **5** - the heading plus at most 4 diagrams, every one left expanded.
+  - Architecture: **5** - the heading plus at most 4 diagrams at one line each, every one left expanded.
   - Evidences: **8** - the heading, the collapsed risk block, the counted-tests line, and one line per collapsed manual scenario.
 
     - Each verification-evidence block and each collapsed `<checker> output` block costs one more line, like a scenario.
@@ -53,7 +53,8 @@ Read before drafting a PR body. `pr-writer` and `pr-finalizer` load this; `SKILL
 - **Unused Functional allowance transfers to Technical decisions, and back** -- 3 functional decisions free 3 more lines for technical ones.
   - No other pair transfers -- only these two sections' split swings with the PR's product/implementation mix.
 
-- **Only rendered text counts** -- images, diagrams, blank lines, empty anchors, and collapsed content are free.
+- **Only rendered text counts, plus one line per picture** -- each image and each mermaid diagram costs exactly one line, however large it renders.
+  - Blank lines, empty anchors, and collapsed content are free.
   - A collapsed `<details>` costs only what its `<summary>` renders as - why the appendix fits in 5 lines however long it grows.
   - So the first lever is never "delete content" - it is "move content to where it costs nothing."
 
@@ -62,6 +63,7 @@ Read before drafting a PR body. `pr-writer` and `pr-finalizer` load this; `SKILL
   - Rendered, not source: a markdown link shows only its label, so a 200-character URL costs nothing.
 
 - **Measure it, don't estimate it** -- `~/.claude/skills/create-pr/scripts/check-pr-page-fit.py <file>` prints the total plus a per-section breakdown against the budgets above, on every outcome including a pass.
+  - It also prints `words: N`, the collapsed word total from `count-doc-length.py`, beside the line verdict.
 
 - **CRITICAL: Measure the ideal description, never the final body** -- a repo template's structure is arbitrary, so the script cannot attribute its lines to a budgeted section.
 
