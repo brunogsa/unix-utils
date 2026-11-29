@@ -153,6 +153,22 @@ def test_should_count_a_diagram_as_its_label_words_plus_one_second_of_reading_pe
     assert _stat(result, "lines") == "2"
 
 
+def test_should_count_a_diagram_in_a_tilde_fence_as_a_diagram(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "~~~mermaid\n"
+        "flowchart TD\n"
+        "A[Start here] --> B[End]\n"
+        "~~~"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "20"
+    assert _stat(result, "lines") == "2"
+
+
 def test_should_report_one_page_for_every_500_collapsed_words(tmp_path):
     body = " ".join(f"word{k}" for k in range(1, 751))
 

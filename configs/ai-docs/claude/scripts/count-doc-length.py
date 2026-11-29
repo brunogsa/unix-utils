@@ -34,7 +34,7 @@ SECONDS_PER_MINUTE = 60
 EXIT_OK = 0
 EXIT_USAGE = 1
 
-MERMAID_OPENER = re.compile(r"^```\s*mermaid\s*$")
+MERMAID_OPENER = re.compile(r"^(```|~~~)\s*mermaid\s*$")
 FENCE_ONLY = re.compile(r"^(`{3,}|~{3,})\s*$")
 FLOWCHART_HEADER = re.compile(r"^\s*(flowchart|graph)\b")
 LABEL = re.compile(r"[\[({]+([^\])}]*)[\])}]+|\|([^|]*)\|")
