@@ -1524,7 +1524,43 @@ class GitHubSearchReaderTest(unittest.TestCase):
             "url": pr_url(7), "number": 7, "merged_at": MERGED_AT,
             "merged_sha": MERGED_SHA, "state": "closed", "head_branch": HEAD_BRANCH,
             "repo": REPO, "opened_at": parse_ts(OPENED_AT_TEXT),
-            "closed_at": MERGED_AT, "min_author_at": parse_ts(OPENED_AT_TEXT)}, pr)
+            "closed_at": MERGED_AT, "min_author_at": parse_ts(OPENED_AT_TEXT),
+            "commit_shas": [commit_authored(OPENED_AT_TEXT)["sha"]]}, pr)
+
+    def test_should_record_the_sha_of_every_commit_on_the_PR_s_commits_page_from_the_one_read_it_already_makes(self):
+        first_sha, second_sha = "a1b2c3" * 6 + "d4e5", "f6e5d4" * 6 + "c3b2"
+        api, readers = self.readers_over({
+            ("/search/issues", 1): (200, search_body([search_item(7)])),
+            (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7)),
+            (f"/repos/{REPO}/pulls/7/commits", 1): (200, [
+                {**commit_authored(OPENED_AT_TEXT), "sha": first_sha},
+                {**commit_authored(OPENED_AT_TEXT), "sha": second_sha}])})
+
+        [pr] = readers.search_prs(repo=REPO, since=None)
+
+        self.assertEqual([first_sha, second_sha], pr["commit_shas"])
+        self.assertEqual(
+            1, len([path for path in api.paths if "/pulls/7/commits" in path]))
+
+    def test_should_record_an_empty_commit_list_for_a_PR_whose_commits_page_is_empty_apart_from_unknown_commits(self):
+        _, readers = self.readers_over({
+            ("/search/issues", 1): (200, search_body([search_item(7)])),
+            (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7)),
+            (f"/repos/{REPO}/pulls/7/commits", 1): (200, [])})
+
+        [pr] = readers.search_prs(repo=REPO, since=None)
+
+        self.assertEqual([], pr["commit_shas"])
+
+    def test_should_mark_a_PR_s_commits_as_unknown_when_its_commits_page_cannot_be_read(self):
+        _, readers = self.readers_over({
+            ("/search/issues", 1): (200, search_body([search_item(7)])),
+            (f"/repos/{REPO}/pulls/7", 1): (200, merged_pull(7)),
+            (f"/repos/{REPO}/pulls/7/commits", 1): (404, {"message": "Not Found"})})
+
+        [pr] = readers.search_prs(repo=REPO, since=None)
+
+        self.assertIsNone(pr["commit_shas"])
 
     def test_should_read_an_unmerged_PR_with_no_merge_time_and_no_merge_commit(self):
         open_pull = {"number": 9, "merged_at": None,

@@ -170,13 +170,17 @@ def search_prs(*, repo, since, runner, login):
         pull = github_get(runner=runner, path=f"repos/{repo}/pulls/{item['number']}")
         merged_text = pull["merged_at"]
         try:
-            min_author_at = review_baseline.min_author_epoch(read_github_pages(
+            commit_pages = read_github_pages(
                 runner=runner, path=f"repos/{repo}/pulls/{item['number']}/commits",
-                params={}))
+                params={})
+            min_author_at = review_baseline.min_author_epoch(commit_pages)
+            commit_shas = [commit["sha"] for page in commit_pages for commit in page]
         except SourceUnreadable:
             min_author_at = None
+            commit_shas = None
         found_prs.append({
             "min_author_at": min_author_at,
+            "commit_shas": commit_shas,
             "url": item["html_url"], "number": item["number"],
             "merged_at": parse_ts(merged_text),
             "merged_sha": None if merged_text is None else pull["merge_commit_sha"],
