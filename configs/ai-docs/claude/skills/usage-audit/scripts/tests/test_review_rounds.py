@@ -46,6 +46,14 @@ class CountReviewRoundsTest(unittest.TestCase):
 
         self.assertEqual(2, review_rounds.count_review_rounds(runs))
 
+    def test_should_not_count_a_quality_gate_run_in_which_no_leg_finished(self):
+        runs = [
+            quality_gate_run("09:00", "09:40"),
+            leg_run("10:00", "10:20"),
+        ]
+
+        self.assertEqual(0, review_rounds.count_review_rounds(runs))
+
 
 if __name__ == "__main__":
     unittest.main()
