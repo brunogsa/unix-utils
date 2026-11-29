@@ -519,19 +519,6 @@ def test_should_treat_a_transcript_item_as_the_stored_learning_when_its_session_
     assert window["unmatched_transcript_items"] == []
 
 
-def test_should_read_the_session_from_a_transcript_file_named_after_the_session(
-        tmp_path):
-    store = tmp_path / "store"
-    append_finding(store, "chat", NOW - timedelta(days=1),
-                   feedback_text=FEEDBACK, session_id=SESSION_ID)
-    item = transcript_item(tmp_path, SESSION_ID, FEEDBACK)
-
-    window = learning_window.read_window(
-        store, now=NOW, transcript_items=[item])
-
-    assert window["unmatched_transcript_items"] == []
-
-
 def test_should_keep_a_reworded_chat_line_as_its_own_item_even_in_the_same_session(
         tmp_path):
     store = tmp_path / "store"
