@@ -683,27 +683,23 @@ class StoreReaderTest(unittest.TestCase):
         (learning / "2026-03-02.jsonl").write_text("\n".join(lines) + "\n")
         return learning
 
-    def test_should_show_each_skills_invalid_suggestions_from_the_address_skills_invalid_records_and_show_unavailable_for_a_PR_with_no_such_records_or_no_learning_folder(self):
-        outcomes = [
-            {"pr": 41, "outcome": "INVALID", "raised_by": "auto-review"},
-            {"pr": 41, "outcome": "INVALID", "raised_by": "auto-review"},
-            {"pr": 41, "outcome": "INVALID", "raised_by": "pr-review"},
-            {"pr": 41, "outcome": "APPLIED", "raised_by": "auto-review"},
-            {"pr": 41, "outcome": "INVALID", "raised_by": "a-teammate"},
-            {"pr": 77, "outcome": "INVALID", "raised_by": "auto-review"},
-        ]
+    INVALID_OUTCOMES = [
+        {"pr": 41, "outcome": "INVALID", "raised_by": "auto-review"},
+        {"pr": 41, "outcome": "INVALID", "raised_by": "auto-review"},
+        {"pr": 41, "outcome": "INVALID", "raised_by": "pr-review"},
+        {"pr": 41, "outcome": "APPLIED", "raised_by": "auto-review"},
+        {"pr": 41, "outcome": "INVALID", "raised_by": "a-teammate"},
+        {"pr": 77, "outcome": "INVALID", "raised_by": "auto-review"},
+    ]
+
+    def test_should_count_each_review_skills_invalid_records_on_its_own_skill_line(self):
         with tempfile.TemporaryDirectory() as folder:
             stores = self._write_stores(Path(folder))
-            learning = self._write_outcome_records(Path(folder), outcomes)
+            learning = self._write_outcome_records(
+                Path(folder), self.INVALID_OUTCOMES)
             with_records = stores._replace(learning_folder=learning)
             saved_text = self._render(with_records, Path(folder) / "skills")
             saved = report.read_stores(with_records, [Path(folder) / "skills"])
-            other_pr = self._write_outcome_records(
-                Path(folder), outcomes[-1:], name="other-pr-learning")
-            elsewhere_text = self._render(
-                stores._replace(learning_folder=other_pr),
-                Path(folder) / "skills")
-            no_folder_text = self._render(stores, Path(folder) / "skills")
 
         self.assertEqual(saved.records[0].invalid_suggestions, 3)
         self.assertIn("invalid suggestions 3", saved_text)
@@ -711,7 +707,24 @@ class StoreReaderTest(unittest.TestCase):
             line for line in saved_text.splitlines()
             if line.startswith("  auto-review:"))
         self.assertIn("invalid suggestions 2", skill_line)
+
+    def test_should_show_invalid_suggestions_unavailable_for_a_PR_with_no_outcome_record(self):
+        with tempfile.TemporaryDirectory() as folder:
+            stores = self._write_stores(Path(folder))
+            other_pr = self._write_outcome_records(
+                Path(folder), self.INVALID_OUTCOMES[-1:],
+                name="other-pr-learning")
+            elsewhere_text = self._render(
+                stores._replace(learning_folder=other_pr),
+                Path(folder) / "skills")
+
         self.assertIn("invalid suggestions unavailable", elsewhere_text)
+
+    def test_should_show_invalid_suggestions_unavailable_when_there_is_no_learning_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            stores = self._write_stores(Path(folder))
+            no_folder_text = self._render(stores, Path(folder) / "skills")
+
         self.assertIn("invalid suggestions unavailable", no_folder_text)
 
     def test_should_read_the_shipped_stages_and_the_read_time_from_the_stores_so_the_report_prints_each_stages_keep_verdict_when_a_stages_file_sits_beside_the_counts_file(self):
