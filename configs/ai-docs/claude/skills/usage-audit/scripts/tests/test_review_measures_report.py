@@ -708,6 +708,25 @@ class StoreReaderTest(unittest.TestCase):
             if line.startswith("  auto-review:"))
         self.assertIn("invalid suggestions 2", skill_line)
 
+    def test_should_list_a_skill_that_has_an_invalid_record_but_no_saved_run_on_the_PR_with_its_invalid_count_and_its_run_measures_unavailable(self):
+        records = [
+            _record(
+                [_run("auto-review")],
+                invalid_suggestions=3,
+                invalid_by_skill={"auto-review": 1, "pr-review": 2},
+            )
+        ]
+
+        text = report.render_report(records, CAPS, None)
+
+        skill_line = next(
+            line for line in text.splitlines()
+            if line.startswith("  pr-review:"))
+        self.assertIn("invalid suggestions 2", skill_line)
+        self.assertIn("developer minutes unavailable", skill_line)
+        self.assertIn("harness minutes unavailable", skill_line)
+        self.assertIn("money unavailable", skill_line)
+
     def test_should_show_invalid_suggestions_unavailable_for_a_PR_with_no_outcome_record(self):
         with tempfile.TemporaryDirectory() as folder:
             stores = self._write_stores(Path(folder))

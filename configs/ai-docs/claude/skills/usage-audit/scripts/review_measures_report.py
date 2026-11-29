@@ -173,15 +173,17 @@ def _findings_text(counts):
 
 def capped_measures_text(runs, run_caps):
     """The capped measures of `runs`, comma-joined, with no
-    skill label in front."""
+    skill label in front. No run at all (None) reads
+    unavailable."""
 
     # The cap is per run, so only a lone run shows "of <cap>".
-    show_cap = len(runs) == 1
+    show_cap = runs is not None and len(runs) == 1
     parts = [
         _capped_text(
             field,
             label,
-            _sum_or_none([getattr(run, field) for run in runs]),
+            None if runs is None
+            else _sum_or_none([getattr(run, field) for run in runs]),
             run_caps.get(field),
             (value_format, cap_format, show_cap),
         )
@@ -265,9 +267,12 @@ def _pr_lines(record, caps, pointers):
     counts += _severity_text(record)
     merged_at = record.merged_at or UNAVAILABLE
     lines = [f"PR {pr_label} merged {merged_at}: {counts}"]
-    for skill, runs in _runs_by_skill(record.runs).items():
+    runs_by_skill = _runs_by_skill(record.runs)
+    for skill in [*runs_by_skill, *(
+            skill for skill in record.invalid_by_skill or {}
+            if skill not in runs_by_skill)]:
         lines.append(_skill_line(
-            skill, runs, caps.get(skill, {}),
+            skill, runs_by_skill.get(skill), caps.get(skill, {}),
             (record.skill_findings or {}).get(skill),
             _skill_invalid(record, skill)))
     return lines + breach_lines(record.runs, caps, pr_label)
