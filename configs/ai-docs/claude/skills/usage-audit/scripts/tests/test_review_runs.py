@@ -478,6 +478,31 @@ class JudgedEndReplacedByMarkerTest(unittest.TestCase):
         self.assertEqual(25, saved_run["developer_minutes"])
 
 
+def undated_request_copy(text):
+    """A copy of an API request the transcript stores with no
+    timestamp, replaying earlier message text."""
+    return {"type": "api-request-blob", "message": {
+        "role": "user", "content": [{"type": "text", "text": text}]}}
+
+
+class UndatedMarkerCopyTest(unittest.TestCase):
+    def test_should_end_the_run_at_the_next_dated_done_marker_when_an_undated_request_copy_replays_the_marker_first(self):
+        with tempfile.TemporaryDirectory() as folder:
+            transcript = write_transcript(folder, "session.jsonl", [
+                user_message("09:00", "/quality-gate"),
+                undated_request_copy("<!-- claude-done: quality-gate -->"),
+                assistant_message("09:30", "gate report\n<!-- claude-done: quality-gate -->"),
+                user_message("10:00", "thanks"),
+            ])
+            review_runs.capture_run_values(folder, PR_URL, [{
+                "transcript": str(transcript), "skill": "quality-gate",
+                "start": parse_ts(at("09:00")), "end": parse_ts(at("10:00"))}])
+            [saved_run] = review_runs.pr_record(folder, PR_URL)
+        self.assertEqual(parse_ts(at("09:30")), saved_run["end"])
+        self.assertFalse(saved_run["no_done_marker"])
+        self.assertEqual(30, saved_run["harness_minutes"])
+
+
 class NoticeStartsClaudeTurnTest(unittest.TestCase):
     def test_should_measure_the_gap_from_that_later_turn_end_when_a_notice_starts_a_claude_turn_between_a_turn_end_and_the_developers_next_typed_message(self):
         with tempfile.TemporaryDirectory() as folder:

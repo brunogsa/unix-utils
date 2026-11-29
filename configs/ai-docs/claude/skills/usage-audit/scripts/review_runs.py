@@ -153,6 +153,26 @@ def done_marker_pattern(skill):
         re.MULTILINE)
 
 
+def dated_record_texts(path):
+    """The time and text payloads of each transcript record that
+    carries a timestamp.
+
+    A record with no timestamp, such as a stored copy of an API
+    request replaying earlier text, can bound no run, so it is
+    skipped."""
+    for record in iter_records(path):
+        epoch = parse_ts(record.get("timestamp"))
+        if epoch is not None:
+            content = (record.get("message") or {}).get("content")
+            yield epoch, list(iter_text_payloads(content))
+
+
+def first_marker_match(texts, marker):
+    """The first done-marker match among texts, else None."""
+    return next((match for text in texts
+                 if (match := marker.search(text))), None)
+
+
 def find_runs(path, skill, submitted_at=None):
     """Every run of skill in a transcript, in start order: a run
     starts at the record that invokes it and ends at the next
@@ -164,17 +184,13 @@ def find_runs(path, skill, submitted_at=None):
     marker = done_marker_pattern(skill)
     runs = []
     start = None
-    for record in iter_records(path):
-        epoch = parse_ts(record.get("timestamp"))
-        content = (record.get("message") or {}).get("content")
-        texts = list(iter_text_payloads(content))
+    for epoch, texts in dated_record_texts(path):
         if start is None:
             if any(f"/{skill}" in text for text in texts):
                 start = epoch
-        elif matches := [match for text in texts
-                         if (match := marker.search(text))]:
+        elif match := first_marker_match(texts, marker):
             catch_end = epoch if submitted_at is None else submitted_at
-            review_key = matches[0].group(3)
+            review_key = match.group(3)
             review_id = review_key.split("=", 1)[1] if review_key else None
             runs.append(Run(start, epoch, True, catch_end, skill, review_id))
             start = None
