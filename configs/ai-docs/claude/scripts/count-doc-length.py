@@ -56,6 +56,10 @@ SECTION_HEADING = re.compile(r"^##\s+(.+?)\s*$")
 SUMMARY = re.compile(r"<summary>(.*?)</summary>")
 
 IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
+
+# Markup a reader never sees: a one-line comment and an empty
+# anchor. A comment spanning lines is not stripped.
+HIDDEN_MARKUP = re.compile(r"<!--.*?-->|<a\s[^>]*></a>")
 APPENDIX_HEADING = re.compile(r"^# Appendix\s*$")
 
 
@@ -205,7 +209,14 @@ def item_words(walker, item, number):
         # reads fence text as markup, so the walker skips it.
         walker.hidden.extend(fence_content(item))
         return []
-    return [line_words(line) for line in lines if line.strip()]
+    return shown_line_words(lines)
+
+
+def shown_line_words(lines):
+    """Words of each line a reader still sees once its hidden
+    markup is gone: a line left blank is no line."""
+    visible = [HIDDEN_MARKUP.sub("", line) for line in lines]
+    return [line_words(line) for line in visible if line.strip()]
 
 
 def line_words(line):
@@ -238,7 +249,7 @@ def rendered_line_words(text):
             break
         counts.extend(item_words(walker, item, number))
         number += 1 if isinstance(item, str) else len(item)
-    counts.extend(line_words(line) for line in walker.finish() if line.strip())
+    counts.extend(shown_line_words(walker.finish()))
     return counts, walker.flags
 
 

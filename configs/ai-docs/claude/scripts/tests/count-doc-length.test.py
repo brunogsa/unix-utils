@@ -136,6 +136,34 @@ def test_should_count_a_summary_on_the_opening_tag_line_of_an_opened_block_with_
     assert _stat(result, "lines") == "2"
 
 
+def test_should_not_count_an_html_comment_a_reader_never_sees(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "<!-- reviewer note: remove this before merge -->\n\n"
+        "Visible words <!-- hidden aside --> stay."
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "8"
+    assert _stat(result, "lines") == "2"
+
+
+def test_should_not_count_an_empty_anchor_a_reader_never_sees(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        '<a id="scenario-1"></a>\n\n'
+        "Scenario one text."
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "8"
+    assert _stat(result, "lines") == "2"
+
+
 def test_should_count_a_collapsed_block_as_the_words_of_its_summary_only(tmp_path):
     body = (
         "Intro paragraph of five words.\n\n"
