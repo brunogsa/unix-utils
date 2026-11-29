@@ -93,6 +93,27 @@ def test_should_count_an_opened_details_block_in_full_when_other_attributes_prec
     assert _stat(result, "lines") == "3"
 
 
+def test_should_count_nested_collapsed_blocks_by_the_outermost_summary_only(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "<details>\n"
+        "<summary>Outer summary here</summary>\n\n"
+        "Outer hidden line has words.\n"
+        "<details>\n"
+        "<summary>Inner summary</summary>\n"
+        "Inner hidden line has words.\n"
+        "</details>\n"
+        "More outer hidden words.\n"
+        "</details>"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "8"
+    assert _stat(result, "lines") == "2"
+
+
 def test_should_report_one_page_for_every_500_collapsed_words(tmp_path):
     body = " ".join(f"word{k}" for k in range(1, 751))
 
