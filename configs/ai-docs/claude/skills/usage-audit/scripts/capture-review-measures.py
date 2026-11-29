@@ -187,7 +187,12 @@ class Readers(NamedTuple):
 
     is_counted_pr takes (pr) and returns whether the PR's
     comments are counted; None counts every found PR. A PR that
-    is not counted still takes the review runs linked to it."""
+    is not counted still takes the review runs linked to it.
+
+    outcome_records_for_pr takes (pr) and returns the PR's
+    address-skill outcome records, or None when they cannot be
+    read; None reads them from the learning folder
+    (review_rounds.outcome_records_reader)."""
 
     search_prs: Callable
     fetch_comment_pages: Callable
@@ -198,6 +203,7 @@ class Readers(NamedTuple):
     classify_comments: Callable | None = None
     fetch_review_submit: Callable | None = None
     is_counted_pr: Callable | None = None
+    outcome_records_for_pr: Callable | None = None
 
 
 def default_runs_for_pr(run_values_folder):
@@ -319,6 +325,17 @@ def count_comments(*, pr, pages, runs, fetch_review_submit):
             "submitted_at": fetch_review_submit(pr=pr, run=pr_review_run)})
 
 
+def count_applied_fixes(pr, outcome_records_for_pr):
+    """The PR's applied-fix count, or None when its commit list
+    or its outcome records could not be read."""
+    if outcome_records_for_pr is None or pr.get("commit_shas") is None:
+        return None
+    records = outcome_records_for_pr(pr=pr)
+    if records is None:
+        return None
+    return review_rounds.count_applied_fixes(records, pr["commit_shas"])
+
+
 def count_pr_escapes(*, pr, fetch_comment_pages, runs_for_pr,
                      classify_comments, fetch_review_submit=None):
     """The PR as the store records it: its human-comment
@@ -372,6 +389,20 @@ def search_repo_prs(*, repo, since, readers):
         return SourceFailure(github_source(repo), [], str(error))
 
 
+def count_pr(*, pr, readers):
+    """The PR as count_pr_escapes records it, plus its applied
+    fixes when its commit list and outcome records were read."""
+    counted = count_pr_escapes(
+        pr=pr, fetch_comment_pages=readers.fetch_comment_pages,
+        runs_for_pr=readers.runs_for_pr,
+        classify_comments=readers.classify_comments,
+        fetch_review_submit=readers.fetch_review_submit)
+    applied_fixes = count_applied_fixes(pr, readers.outcome_records_for_pr)
+    if applied_fixes is not None:
+        counted["counts"]["applied_fixes"] = applied_fixes
+    return counted
+
+
 def count_found_prs(*, found_prs, readers):
     """The found PRs counted, and the URLs of those whose
     comments could not be read. An unreadable PR is left out
@@ -382,11 +413,7 @@ def count_found_prs(*, found_prs, readers):
         if readers.is_counted_pr is not None and not readers.is_counted_pr(pr):
             continue
         try:
-            counted_prs.append(count_pr_escapes(
-                pr=pr, fetch_comment_pages=readers.fetch_comment_pages,
-                runs_for_pr=readers.runs_for_pr,
-                classify_comments=readers.classify_comments,
-                fetch_review_submit=readers.fetch_review_submit))
+            counted_prs.append(count_pr(pr=pr, readers=readers))
         except SourceUnreadable:
             unreadable_urls.append(pr["url"])
     return counted_prs, unreadable_urls
@@ -582,12 +609,16 @@ def count_searched_repos(*, repos, found_by_repo, readers):
     return counted_prs, failures
 
 
-def with_default_readers(readers, run_values_folder):
+def with_default_readers(readers, stores):
     """readers with each reader left None replaced by its real
-    default."""
+    default over the stores."""
     transcripts = transcript_readers()
     return readers._replace(
-        runs_for_pr=readers.runs_for_pr or default_runs_for_pr(run_values_folder),
+        runs_for_pr=readers.runs_for_pr or default_runs_for_pr(
+            stores.run_values_folder),
+        outcome_records_for_pr=(
+            readers.outcome_records_for_pr
+            or review_rounds.outcome_records_reader(learning_folder_of(stores))),
         changed_transcripts=(
             readers.changed_transcripts or transcripts.changed_transcripts),
         runs_in_transcript=(
@@ -604,7 +635,7 @@ def run_capture(*, repos, stores, readers, now=None):
     if not readers.is_headroom_go():
         return CaptureResult(failures=[])
     now = now or datetime.now(timezone.utc)
-    readers = with_default_readers(readers, stores.run_values_folder)
+    readers = with_default_readers(readers, stores)
     learning_folder = learning_folder_of(stores)
     prune_warnings = prune_learning_folder(learning_folder, now)
     last_success = read_last_success(stores.pointers_folder)

@@ -63,5 +63,22 @@ class CountReviewRoundsTest(unittest.TestCase):
         self.assertEqual(0, review_rounds.count_review_rounds(runs))
 
 
+def applied_record(sha, *, written_by=QUALITY_GATE, outcome="APPLIED"):
+    return {"finding_id": f"finding-{sha[:7]}", "written_by": written_by,
+            "outcome": outcome, "sha": sha}
+
+
+FIX_SHA = "3f9c1d2e7a4b5c60718293a4b5c6d7e8f9012345"
+OTHER_SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+
+
+class CountAppliedFixesTest(unittest.TestCase):
+    def test_should_count_an_applied_finding_whose_fix_commit_is_among_the_PR_s_commits(self):
+        records = [applied_record(FIX_SHA)]
+
+        self.assertEqual(
+            1, review_rounds.count_applied_fixes(records, [OTHER_SHA, FIX_SHA]))
+
+
 if __name__ == "__main__":
     unittest.main()

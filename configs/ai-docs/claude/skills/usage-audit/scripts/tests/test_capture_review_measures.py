@@ -46,6 +46,7 @@ REPO = "example/repo"
 PR_URL_PREFIX = f"https://github.com/{REPO}/pull/"
 MERGED_AT = parse_ts("2026-11-23T16:00:00Z")
 MERGED_SHA = "9f2c4e7a1b3d5f60718293a4b5c6d7e8f9012345"
+APPLIED_FIX_SHA = "3f9c1d2e7a4b5c60718293a4b5c6d7e8f9012345"
 RECENT = NOW - timedelta(days=1)
 LONG_AGO = NOW - timedelta(days=10)
 
@@ -841,6 +842,36 @@ class CaptureRunnerTest(unittest.TestCase):
         saved = learning_store.read_counts(self.counts_path)[
             learning_store.id_for_pr(pr_url(7), secret)]
         self.assertEqual(1, saved["review_rounds"])
+
+    def capture_pr_7_with_applied_fix_record(self, commit_shas):
+        """Capture PR 7 whose commits are commit_shas, with one
+        quality-gate APPLIED record for it in the learning
+        folder; returns the PR's saved counts."""
+        self.learning_folder.mkdir(exist_ok=True)
+        fix_record = {
+            "finding_id": "finding-3f9c1d2", "written_by": "quality-gate",
+            "outcome": "APPLIED", "sha": APPLIED_FIX_SHA, "pr": 7,
+            "captured_at": "2026-11-23T10:00:00Z"}
+        (self.learning_folder / "2026-11-23.jsonl").write_text(
+            json.dumps(fix_record) + "\n")
+        github = FakeGitHub(updated_at_by_number={}, comments_by_number={})
+        changed = self.write_transcript("changed.jsonl")
+
+        self.run_capture(
+            github, {changed: RECENT},
+            search_prs=lambda repo, since: [
+                {**search_merged_pr_7(repo, since)[0], "commit_shas": commit_shas}],
+            fetch_comment_pages=lambda pr: [[human_comment(f"{pr['url']}#comment-0")]])
+
+        secret = learning_store.read_secret(self.secret_path)
+        return learning_store.read_counts(self.counts_path)[
+            learning_store.id_for_pr(pr_url(7), secret)]
+
+    def test_should_save_the_PR_s_applied_fixes_in_its_counts_when_a_quality_gate_fix_commit_is_among_the_PR_s_commits(self):
+        saved = self.capture_pr_7_with_applied_fix_record(
+            ["a1b2c3d4e5f60718293a4b5c6d7e8f9012345678", APPLIED_FIX_SHA])
+
+        self.assertEqual(1, saved["applied_fixes"])
 
     def test_should_write_only_the_counts_file_s_fixed_keys_each_value_a_number_an_ISO_8601_UTC_time_or_an_opaque_id(self):
         github = FakeGitHub(updated_at_by_number={}, comments_by_number={})

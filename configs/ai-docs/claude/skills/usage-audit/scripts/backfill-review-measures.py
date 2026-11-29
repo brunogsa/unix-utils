@@ -129,7 +129,7 @@ def main(*, stores=None, readers=None, repos_path=None,
     now = now or datetime.now(timezone.utc)
     runner = runner or capture.gh_runner
     readers = capture.with_default_readers(
-        readers or capture.default_readers(), stores.run_values_folder)
+        readers or capture.default_readers(), stores)
     transcript_reads = []
     exit_code = capture.main(
         [], stores=stores, repos_path=repos_path, now=now,
