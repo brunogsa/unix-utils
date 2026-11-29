@@ -1,0 +1,41 @@
+"""Blackbox CLI tests for count-doc-length.py.
+
+Every fixture is a doc body each test writes to tmp_path,
+small enough that the expected word count is checkable by eye.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "count-doc-length.py"
+
+
+def _run(tmp_path, body):
+    path = tmp_path / "doc_fixture.md"
+    path.write_text(body + "\n", encoding="utf-8")
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), str(path)],
+        capture_output=True,
+        text=True,
+    )
+
+
+def _stat(result, name):
+    """The value on the script's `<name>: <n>` output line."""
+    match = re.search(rf"^{name}: (\S+)$", result.stdout, re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def test_should_count_prose_outside_any_collapsed_block_in_full(tmp_path):
+    body = "Reviewers read this opening paragraph first.\n\nIt names the risk."
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "10"
+    assert _stat(result, "lines") == "2"
