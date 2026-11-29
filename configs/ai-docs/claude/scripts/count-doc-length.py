@@ -78,7 +78,8 @@ class DetailsWalker:
         opening = DETAILS_OPEN.match(line)
         if opening:
             self._enter(opening.group(1), number)
-            return []
+            rest = line[opening.end():]
+            return self._inside(rest) if rest.strip() else []
         if self.depth == 0:
             heading = SECTION_HEADING.match(line)
             if heading:

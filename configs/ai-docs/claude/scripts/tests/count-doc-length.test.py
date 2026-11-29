@@ -107,6 +107,35 @@ def test_should_keep_a_block_collapsed_when_its_fenced_sample_quotes_a_closing_d
     assert _stat(result, "lines") == "2"
 
 
+def test_should_count_a_summary_on_the_opening_tag_line_as_the_summary_of_a_collapsed_block(tmp_path):
+    body = (
+        "Intro paragraph of five words.\n\n"
+        "<details><summary>Scenario</summary>\n\n"
+        "Hidden body has four words.\n"
+        "</details>"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "6"
+    assert _stat(result, "lines") == "2"
+
+
+def test_should_count_a_summary_on_the_opening_tag_line_of_an_opened_block_with_its_body(tmp_path):
+    body = (
+        "<details open><summary>Scenario caption</summary>\n\n"
+        "Body has four words.\n"
+        "</details>"
+    )
+
+    result = _run(tmp_path, body)
+
+    assert result.returncode == 0
+    assert _stat(result, "words") == "6"
+    assert _stat(result, "lines") == "2"
+
+
 def test_should_count_a_collapsed_block_as_the_words_of_its_summary_only(tmp_path):
     body = (
         "Intro paragraph of five words.\n\n"
