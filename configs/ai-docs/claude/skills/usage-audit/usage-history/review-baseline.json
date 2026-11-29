@@ -1,0 +1,30 @@
+{
+  "oldest_transcript_date": "2026-10-08",
+  "skills": {
+    "auto-review": {
+      "direct_runs": 3,
+      "p90_developer_minutes": 64,
+      "p90_harness_minutes": 682
+    },
+    "code-review-pipeline": {
+      "direct_runs": 2,
+      "p90_developer_minutes": 64,
+      "p90_harness_minutes": 682
+    },
+    "metrics-review": {
+      "direct_runs": 0,
+      "p90_developer_minutes": null,
+      "p90_harness_minutes": null
+    },
+    "pr-review": {
+      "direct_runs": 35,
+      "p90_developer_minutes": 0,
+      "p90_harness_minutes": 42
+    },
+    "quality-gate": {
+      "direct_runs": 7,
+      "p90_developer_minutes": 124,
+      "p90_harness_minutes": 2488
+    }
+  }
+}
