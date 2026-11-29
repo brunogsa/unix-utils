@@ -23,6 +23,10 @@ from pathlib import Path
 from typing import Callable, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+
+project_folder_name = importlib.import_module(
+    "claude_project_folders").project_folder_name
 
 usage_report_core = importlib.import_module("usage_report_core")
 parse_ts = usage_report_core.parse_ts
@@ -418,14 +422,6 @@ def count_found_prs(*, found_prs, readers):
         except SourceUnreadable:
             unreadable_urls.append(pr["url"])
     return counted_prs, unreadable_urls
-
-
-def project_folder_name(working_folder):
-    """The name Claude Code gives a working folder's project
-    directory: every character that is not a letter or digit
-    becomes '-'."""
-    return "".join(
-        char if char.isalnum() else "-" for char in str(working_folder))
 
 
 def changed_transcripts(*, projects_folder, since):

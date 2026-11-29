@@ -2023,6 +2023,20 @@ class ChangedTranscriptsReaderTest(unittest.TestCase):
 
         self.assertEqual([real], changed)
 
+    def test_should_never_read_a_transcript_the_classifier_wrote_when_its_scratch_folder_path_holds_a_non_ascii_letter(self):
+        # Claude Code keeps only ASCII letters and digits,
+        # so "ã" becomes "-".
+        scratch = Path("/Users/joão/.cache/usage-audit/comment-classifier")
+        classifier_project = "-Users-jo-o--cache-usage-audit-comment-classifier"
+        real = touch_at(self.projects_folder / "project-a/real.jsonl", RECENT)
+        touch_at(self.projects_folder / classifier_project / "own-call.jsonl", RECENT)
+        readers = capture.transcript_readers(projects_folder=self.projects_folder)
+
+        with mock.patch.object(capture.comment_classifier, "SCRATCH_FOLDER", scratch):
+            changed = readers.changed_transcripts(since=None)
+
+        self.assertEqual([real], changed)
+
     def test_should_fail_the_transcripts_source_when_the_projects_folder_cannot_be_read(self):
         readers = capture.transcript_readers(projects_folder=self.projects_folder)
 
