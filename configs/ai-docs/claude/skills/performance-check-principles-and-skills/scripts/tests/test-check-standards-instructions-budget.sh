@@ -73,6 +73,22 @@ write_skill() {
     cat > "$dir/skills/$name/SKILL.md"
 }
 
+# Write a standards skill declaring the given budget line
+# (empty string = no line) with one [Instruction].
+write_standards() {
+    local dir=$1 name=$2 budget_line=$3
+    {
+        echo "---"
+        echo "name: $name"
+        echo 'description: "Demo standards skill."'
+        [ -n "$budget_line" ] && echo "$budget_line"
+        echo "---"
+        echo
+        echo "- [Instruction] Never bundle unrelated changes into one commit."
+        echo "  - [Why] A mixed commit cannot be reverted without losing the unrelated half."
+    } | write_skill "$dir" "$name"
+}
+
 # Run check.sh on the fixture and echo the
 # missing-instructions-budget section's bullet lines.
 run_check() {
@@ -91,15 +107,7 @@ run_check_status() {
 it_should_flag_a_standards_skill_that_declares_no_instructions_budget() {
     echo "it_should_flag_a_standards_skill_that_declares_no_instructions_budget"
     local d; d=$(new_fixture)
-    write_skill "$d" "foo-standards" <<'EOF'
----
-name: foo-standards
-description: "Demo standards skill."
----
-
-- [Instruction] Never bundle unrelated changes into one commit.
-  - [Why] A mixed commit cannot be reverted without losing the unrelated half.
-EOF
+    write_standards "$d" "foo-standards" ""
     assert_eq "flags the skill" "- foo-standards" "$(run_check "$d")"
     assert_eq "exits non-zero" "1" "$(run_check_status "$d")"
     rm -rf "$d"
@@ -108,16 +116,7 @@ EOF
 it_should_stay_silent_when_a_standards_skill_declares_its_instructions_budget() {
     echo "it_should_stay_silent_when_a_standards_skill_declares_its_instructions_budget"
     local d; d=$(new_fixture)
-    write_skill "$d" "foo-standards" <<'EOF'
----
-name: foo-standards
-description: "Demo standards skill."
-instructions-budget: 5
----
-
-- [Instruction] Never bundle unrelated changes into one commit.
-  - [Why] A mixed commit cannot be reverted without losing the unrelated half.
-EOF
+    write_standards "$d" "foo-standards" "instructions-budget: 5"
     assert_eq "no findings" "" "$(run_check "$d")"
     assert_eq "exits zero" "0" "$(run_check_status "$d")"
     rm -rf "$d"
@@ -158,22 +157,6 @@ run_over_budget_list() {
     local dir=$1
     HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null \
         | report_section_lines '^## Skills over their `instructions-budget`'
-}
-
-# Write a standards skill declaring the given budget line
-# (empty string = no line) with one [Instruction].
-write_standards() {
-    local dir=$1 name=$2 budget_line=$3
-    {
-        echo "---"
-        echo "name: $name"
-        echo 'description: "Demo standards skill."'
-        [ -n "$budget_line" ] && echo "$budget_line"
-        echo "---"
-        echo
-        echo "- [Instruction] Never bundle unrelated changes into one commit."
-        echo "  - [Why] A mixed commit cannot be reverted without losing the unrelated half."
-    } | write_skill "$dir" "$name"
 }
 
 it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_200() {
