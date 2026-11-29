@@ -56,3 +56,12 @@ def test_should_count_a_collapsed_block_as_the_words_of_its_summary_only(tmp_pat
     assert result.returncode == 0
     assert _stat(result, "words") == "10"
     assert _stat(result, "lines") == "2"
+
+
+def test_should_report_one_page_for_every_500_collapsed_words(tmp_path):
+    body = " ".join(f"word{k}" for k in range(1, 751))
+
+    result = _run(tmp_path, body)
+
+    assert _stat(result, "words") == "750"
+    assert _stat(result, "pages") == "1.5"
