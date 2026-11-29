@@ -1,0 +1,163 @@
+"""Tests for backfill-landed-at.py: it dates each "change
+landed" learning that has no landing date, from the merge
+time of its PR.
+
+Every store is a fixture under pytest's tmp_path. GitHub is a
+fake runner returning (HTTP status, body) per API path, so no
+test calls gh.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import importlib
+import importlib.util
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+SKILL_SCRIPTS = Path(__file__).resolve().parent.parent
+SCRIPT = SKILL_SCRIPTS / "backfill-landed-at.py"
+SHARED_SCRIPTS = SKILL_SCRIPTS.parents[3] / "scripts"
+AUDIT_SCRIPTS = SKILL_SCRIPTS.parents[1] / "usage-audit" / "scripts"
+sys.path.insert(0, str(AUDIT_SCRIPTS))
+sys.path.insert(0, str(SHARED_SCRIPTS))
+sys.path.insert(0, str(SKILL_SCRIPTS))
+github_reader = importlib.import_module("github_reader")
+learning_store = importlib.import_module("learning_store")
+learning_sources = importlib.import_module("learning_sources")
+learning_dedupe = importlib.import_module("learning_dedupe")
+
+NOW = datetime(2026, 12, 5, 9, 30, tzinfo=timezone.utc)
+ORDERS_PR_URL = "https://github.com/acme/orders/pull/412"
+ORDERS_PR_PATH = "repos/acme/orders/pulls/412"
+BILLING_PR_URL = "https://github.com/acme/billing/pull/77"
+BILLING_PR_PATH = "repos/acme/billing/pulls/77"
+ORDERS_CHECKOUT = "/work/orders"
+BILLING_CHECKOUT = "/work/billing"
+CHECKOUT_REMOTES = {ORDERS_CHECKOUT: "acme/orders",
+                    BILLING_CHECKOUT: "acme/billing"}
+MERGED_BODY = {"state": "closed", "merged_at": "2026-12-03T22:30:00Z"}
+
+
+def load_script():
+    spec = importlib.util.spec_from_file_location(
+        "backfill_landed_at", SCRIPT)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {SCRIPT}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+backfill_landed_at = load_script()
+
+
+def remote_of(checkout):
+    return CHECKOUT_REMOTES.get(checkout)
+
+
+def no_sleep(_seconds):
+    return None
+
+
+class FakeGitHub:
+    """A runner answering each API path with its scripted
+    (status, body), or raising the scripted error."""
+
+    def __init__(self, answers):
+        self.answers = answers
+        self.paths_read = []
+
+    def __call__(self, path):
+        self.paths_read.append(path)
+        answer = self.answers[path]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def landed_learning(finding_id, *, pr=ORDERS_PR_URL,
+                    checkout=ORDERS_CHECKOUT, **extra):
+    """A finding the developer decided as "change landed" with
+    no landing date, as the address skills wrote it."""
+    record = {
+        "finding_id": finding_id, "written_by": "address-verdicts",
+        "catch_position": "review", "captured_at": "2026-12-01T09:00:00Z",
+        "outcome": "APPLIED", "raised_by": "quality-gate",
+        "severity": "Important", "severity_source": "reviewer",
+        "decided_by": "developer", "learning_outcome": "change landed",
+        "repo": checkout}
+    if pr:
+        record["pr"] = pr
+    record.update(extra)
+    return record
+
+
+def store(folder, record):
+    captured = datetime.fromisoformat(record["captured_at"])
+    learning_store.append_record(folder, record, now=captured)
+
+
+def backfill(folder, runner):
+    return backfill_landed_at.backfill_landed_at(
+        folder, runner=runner, resolve_repo=remote_of, sleep=no_sleep,
+        now=NOW)
+
+
+def current_learnings(folder):
+    """The latest learning of each finding, as the readers see
+    the store."""
+    learnings, _ = learning_sources.list_learnings(folder)
+    return learning_dedupe.merge_learnings(learnings)["queued"]
+
+
+def landing_dates(folder):
+    return {each["finding_id"]: each.get("landed_at")
+            for each in current_learnings(folder)}
+
+
+def stored_records(folder):
+    return [json.loads(line) for day_file in sorted(folder.glob("*.jsonl"))
+            for line in day_file.read_text().splitlines()]
+
+
+def test_should_write_a_landing_record_dated_at_its_prs_merge_time_for_each_change_landed_learning_with_no_landing_date(
+        tmp_path):
+    store(tmp_path, landed_learning("finding-retry-resend"))
+    store(tmp_path, landed_learning(
+        "finding-total-rounding", captured_at="2026-11-20T09:00:00Z"))
+    store(tmp_path, landed_learning(
+        "finding-already-dated", landed_at="2026-12-02T08:00:00Z"))
+    github = FakeGitHub({ORDERS_PR_PATH: (200, MERGED_BODY)})
+
+    result = backfill(tmp_path, github)
+
+    assert landing_dates(tmp_path) == {
+        "finding-retry-resend": "2026-12-03T22:30:00Z",
+        "finding-total-rounding": "2026-12-03T22:30:00Z",
+        "finding-already-dated": "2026-12-02T08:00:00Z"}
+    written = [each for each in stored_records(tmp_path)
+               if each.get("landed_at") == "2026-12-03T22:30:00Z"]
+    assert sorted(each["finding_id"] for each in written) == [
+        "finding-retry-resend", "finding-total-rounding"]
+    assert {each["learning_outcome"] for each in written} == {
+        "change landed"}
+    assert {each["pr"] for each in written} == {ORDERS_PR_URL}
+    assert github.paths_read == [ORDERS_PR_PATH]
+    assert result["complete"] is True
+    assert result["undated"] == []
+
+
+def test_should_not_read_github_again_for_a_learning_an_earlier_run_already_dated(
+        tmp_path):
+    store(tmp_path, landed_learning("finding-retry-resend"))
+    backfill(tmp_path, FakeGitHub({ORDERS_PR_PATH: (200, MERGED_BODY)}))
+    second_run = FakeGitHub({})
+
+    result = backfill(tmp_path, second_run)
+
+    assert second_run.paths_read == []
+    assert result["undated"] == []
+    assert len(stored_records(tmp_path)) == 2
