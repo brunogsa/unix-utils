@@ -1287,3 +1287,28 @@ def test_should_refuse_staging_the_whole_tree_by_a_match_everything_wildcard(rep
     assert_blocked_for_broad_add(run_hook("git add '*'", repo))
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git add notes.txt", id="one named file on its own"),
+        pytest.param("git add -- notes.txt", id="one named file after the end-of-options marker"),
+    ],
+)
+def test_should_allow_staging_one_named_file_on_its_own(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
+def test_should_allow_the_diff_check_stage_named_file_and_commit_chain_as_before(repo):
+    assert_allowed(run_hook(ADD_CHAIN, repo))
+
+
+@pytest.mark.parametrize("command", ["git add -u notes.txt", "git add --update notes.txt"])
+def test_should_allow_update_staging_limited_to_a_named_path(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
+@pytest.mark.parametrize("command", ["yarn add left-pad", "npm install && yarn add -D vitest"])
+def test_should_allow_a_package_managers_own_add_command(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
