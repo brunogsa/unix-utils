@@ -7,6 +7,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
 import re
 import subprocess
 import sys
@@ -15,6 +16,19 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "count-doc-length.py"
+
+
+def _load_script():
+    """The script loaded in this process, so a mutation tester
+    can trace it. Loaded by path because the hyphenated name
+    blocks a plain import."""
+    spec = importlib.util.spec_from_file_location("count_doc_length", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+count_doc_length = _load_script()
 
 
 def _run(tmp_path, body):
@@ -454,3 +468,14 @@ def test_should_exit_1_with_an_error_naming_the_path_when_the_doc_does_not_exist
     assert result.returncode == 1
     assert result.stderr == f"error: file not found: {missing}\n"
     assert result.stdout == ""
+
+
+def test_should_show_only_the_summary_words_of_a_collapsed_block_in_process():
+    text = "<details>\n<summary>Two words</summary>\nhidden\n</details>"
+
+    assert count_doc_length.rendered_line_words(text) == ([2], [])
+
+
+def test_should_count_an_image_as_its_alt_words_plus_one_minute_of_reading_in_process():
+    # Two alt words, plus 238 words for one minute of reading.
+    assert count_doc_length.line_words("![a b](x.png)") == 240
