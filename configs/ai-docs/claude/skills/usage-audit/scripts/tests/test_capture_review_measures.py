@@ -2057,6 +2057,62 @@ class TwoRunsOneTranscriptTest(unittest.TestCase):
             [(run.get("finding_counts"), run.get("drops")) for run in saved])
 
 
+class InnerLegMarkTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.run_values_folder = self.root / "run-values"
+        self.run_values_folder.mkdir()
+        self.session_folder = self.root / "-work-retry"
+        self.session_folder.mkdir()
+        self.main_transcript = self.session_folder / "session-1.jsonl"
+
+    def invocation(self, skill, clock):
+        return {**transcript_record("user", clock, f"/{skill}"),
+                "gitBranch": HEAD_BRANCH, "cwd": "/work/retry"}
+
+    def done(self, skill, clock):
+        return transcript_record("assistant", clock, [
+            {"type": "text", "text": f"report\n<!-- claude-done: {skill} -->"}])
+
+    def write_records(self, path, records):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(json.dumps(record) + "\n" for record in records))
+
+    def saved_runs(self, path):
+        capture.save_transcript_runs(
+            path=path, run_values_folder=self.run_values_folder,
+            runs_in_transcript=lambda path, prs: capture.runs_in_transcript(
+                path=path, prs=prs, repo_of_cwd=lambda cwd: REPO),
+            prs=[open_pr()])
+        return {run["skill"]: run for run in review_runs.pr_record(
+            self.run_values_folder, pr_url(7))}
+
+    def test_should_mark_an_auto_review_run_that_starts_while_a_quality_gate_run_is_open_in_the_same_transcript_as_an_inner_leg(self):
+        self.write_records(self.main_transcript, [
+            self.invocation("quality-gate", "09:00"),
+            self.invocation("auto-review", "09:10"),
+            self.done("auto-review", "09:20"),
+            self.done("quality-gate", "09:30")])
+
+        saved = self.saved_runs(self.main_transcript)
+
+        self.assertTrue(saved["auto-review"]["inner_leg"])
+        self.assertNotIn("inner_leg", saved["quality-gate"])
+
+    def test_should_leave_a_review_run_direct_when_the_earlier_review_run_in_the_transcript_had_already_ended(self):
+        self.write_records(self.main_transcript, [
+            self.invocation("quality-gate", "09:00"),
+            self.done("quality-gate", "09:30"),
+            self.invocation("auto-review", "10:00"),
+            self.done("auto-review", "10:20")])
+
+        saved = self.saved_runs(self.main_transcript)
+
+        self.assertNotIn("inner_leg", saved["auto-review"])
+
+
 class RepoOfFolderTest(unittest.TestCase):
     def repo_for(self, remote_url, returncode=0):
         def fake_run(command, **kwargs):

@@ -166,6 +166,24 @@ def run_from(*, path, skill, found, prs, repo_of_cwd):
     return None
 
 
+def found_runs_of(path):
+    """Each review run the transcript holds, as (skill, Run)."""
+    invoked = skills_invoked(path)
+    return [(skill, found)
+            for skill in REVIEW_SKILLS if skill in invoked
+            for found in review_runs.find_runs(path, skill)]
+
+
+def is_inner_leg(found, open_candidates):
+    """True when another review run was still open at the
+    moment this one started: it started earlier and has not
+    ended, or ends later."""
+    return found.start is not None and any(
+        other.start is not None and other.start < found.start
+        and (other.end is None or found.start < other.end)
+        for other in open_candidates)
+
+
 def runs_in_transcript(*, path, prs, repo_of_cwd):
     """The review runs the transcript holds, as the dicts
     review_runs.capture_run_values saves.
@@ -173,14 +191,20 @@ def runs_in_transcript(*, path, prs, repo_of_cwd):
     A run no PR claims yet has pr_url None and carries its repo
     and branch, so a later capture can link it once its PR is
     found. A run with no known repo or branch is left out: no
-    PR could ever claim it."""
+    PR could ever claim it.
+
+    A run that starts while another review run is open carries
+    inner_leg True; a direct run carries no such key."""
     runs = []
-    invoked = skills_invoked(path)
-    for skill in (skill for skill in REVIEW_SKILLS if skill in invoked):
-        for found in review_runs.find_runs(path, skill):
-            run = run_from(
-                path=path, skill=skill, found=found, prs=prs,
-                repo_of_cwd=repo_of_cwd)
-            if run is not None:
-                runs.append(run)
+    found_runs = found_runs_of(path)
+    open_candidates = [found for _, found in found_runs]
+    for skill, found in found_runs:
+        run = run_from(
+            path=path, skill=skill, found=found, prs=prs,
+            repo_of_cwd=repo_of_cwd)
+        if run is None:
+            continue
+        if is_inner_leg(found, open_candidates):
+            run["inner_leg"] = True
+        runs.append(run)
     return runs
