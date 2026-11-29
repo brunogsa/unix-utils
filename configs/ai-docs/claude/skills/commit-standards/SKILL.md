@@ -2,7 +2,7 @@
 name: commit-standards
 description: "USE PROACTIVELY when planning commit boundaries, drafting a message, running git commit/push/checkout, or after the git guard blocks a git command. Conventional format, one logical change per commit."
 user-invocable: false
-instructions-budget: 15
+instructions-budget: 14
 ---
 
 # Commit Standards
@@ -58,12 +58,6 @@ git-hunk stage <id> -l 3,5-7   # stage only lines 3 and 5-7
 - [Instruction] Format the subject as Conventional Commits (`type(scope): subject`), imperative, max 64 chars.
   - [Why] A uniform machine-parseable subject lets tooling group and changelog commits, readable in a one-line log.
 
-- [Instruction] Pass the message as `-m` flags - subject, optional body, attribution - with a multi-line body as one `-m` holding real line breaks, never a HEREDOC or `$( )`.
-  - [Why] The git guard cannot inspect a command built at runtime, so it refuses any `$` or backtick and any `<<`.
-
-- [Instruction] End every commit with `Co-Authored-By: <current Claude model, as the harness instructs> <noreply@anthropic.com>` as its own last `-m`.
-  - [Why] The git guard rejects a commit without it, since the attribution is how a reader tells agent commits from human ones.
-
 - [Example]
 ```bash
 git commit -q -m "fix(sync): skip schools without a CNPJ" -m "A school with no CNPJ failed the whole batch, so one bad record blocked every other school.
@@ -104,11 +98,6 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 - [Instruction] When TDD units share one test-file hunk, stage each unit's lines with a `git-hunk stage <id> -l <lines>` step in that unit's chain.
   - [Why] The delete-commit-restore split records commits whose test file nobody ever ran.
 
-- [Instruction] Run a chain with a `git-hunk stage` step from inside the repository it commits, since git-hunk has no `-C` and the guard denies a `-C` naming another repository.
-  - [Why] git-hunk stages in the cwd's repository, so the commit misses those lines and leaves them staged there.
-
-  - [Example] A subagent whose cwd resets to the main repo cannot line-stage a worktree, so it stages whole files with `git add`.
-
 - [Instruction] When the chain stops on files you did not stage that are still staged 4 seconds later, run `git restore --staged <those paths>`, then run the chain again.
   - [Why] Waiting on another session's staged files can deadlock; unstaging keeps its working-tree edit for the owner to restage.
 
@@ -117,17 +106,6 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 - [Example] Unstage each path that wait still lists as its own `git restore --staged <path>` command.
 
 ## Guarded git commands
-
-- [Instruction] Run each guarded git command alone, as `git -C <literal dir> <subcommand> <literal paths>`, never after `cd` or a variable, nor before a pipe or redirect.
-  - [Why] It guards lost work, peers' staged files, protected branches; it refuses `$` as it can't read a runtime-built command.
-
-- [Example]
-```bash
-# Bad: cd, a variable and a pipe each get refused
-cd $W && git push origin feat/x 2>&1 | tail -3
-# Good: one literal command; read its output, filter in a separate call
-git -C /path/to/repo push origin feat/x
-```
 
 The guarded subcommands are `commit`, `push`, `reset`, `clean`, `checkout`, `restore`, `branch` and `worktree`.
 
