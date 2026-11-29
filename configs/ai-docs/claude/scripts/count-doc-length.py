@@ -29,8 +29,16 @@ except Exception as error:
     sys.exit(1)
 
 WORDS_PER_PAGE = 500
+WORDS_PER_MINUTE = 238
+SECONDS_PER_MINUTE = 60
 EXIT_OK = 0
 EXIT_USAGE = 1
+
+MERMAID_OPENER = re.compile(r"^```\s*mermaid\s*$")
+FENCE_ONLY = re.compile(r"^(`{3,}|~{3,})\s*$")
+FLOWCHART_HEADER = re.compile(r"^\s*(flowchart|graph)\b")
+LABEL = re.compile(r"[\[({]+([^\])}]*)[\])}]+|\|([^|]*)\|")
+ARROW = re.compile(r"<?(?:-\.+-|[-=]{2,})>?")
 
 DETAILS_OPEN = re.compile(r"^\s*<details\b([^>]*)>")
 DETAILS_CLOSE = re.compile(r"^\s*</details>")
@@ -102,9 +110,36 @@ def group_fences(lines):
     return items
 
 
+def diagram_words(block):
+    """Word-equivalent of reading a flowchart: its label
+    words, plus one second per node and per edge.
+
+    An edge is an arrow (`-->`, `---`, `-.->`, `==>`); a
+    node is each distinct id between arrows. Other mermaid
+    diagram kinds are read as if they were flowcharts."""
+    body = block[1:]
+    if body and FENCE_ONLY.match(body[-1]):
+        body = body[:-1]
+    label_words = 0
+    node_ids = set()
+    edges = 0
+    for line in body:
+        if FLOWCHART_HEADER.match(line):
+            continue
+        for bracketed, edge_label in LABEL.findall(line):
+            label_words += len((bracketed or edge_label).split())
+        pieces = ARROW.split(LABEL.sub("", line))
+        edges += len(pieces) - 1
+        node_ids.update(piece.strip() for piece in pieces if piece.strip())
+    seconds = len(node_ids) + edges
+    return label_words + round(seconds * WORDS_PER_MINUTE / SECONDS_PER_MINUTE)
+
+
 def fence_words(block):
-    """Words per line a reader sees for a fenced block:
-    plain text, so every line counts as prose."""
+    """Words per line a reader sees for a fenced block: a
+    diagram reads as one line, any other fence as prose."""
+    if MERMAID_OPENER.match(block[0]):
+        return [diagram_words(block)]
     return [len(line.split()) for line in block if line.strip()]
 
 
