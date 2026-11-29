@@ -1517,11 +1517,30 @@ def test_should_give_no_reason_for_an_add_of_named_paths(guard, repo, args):
         pytest.param(["parallel", "git", "add"], id="parallel"),
         pytest.param(["find", ".", "-exec", "git", "add", "{}", "+"], id="find -exec"),
         pytest.param(["find", ".", "-execdir", "git", "add", "{}", ";"], id="find -execdir"),
+        pytest.param(["fd", "-x", "git", "add"], id="fd -x"),
+        pytest.param(["fdfind", "-X", "git", "add"], id="fdfind -X"),
+        pytest.param(["watch", "git", "add", "x"], id="watch"),
+        pytest.param(["env", "-i", "git", "add", "x"], id="env with an option"),
+        pytest.param(["FOO=1", "xargs", "git", "add"], id="env assignment then xargs"),
     ],
 )
 def test_should_refuse_an_add_run_by_another_command_over_paths_it_finds(guard, repo, segment):
-    with pytest.raises(guard.Blocked, match="does not show"):
+    with pytest.raises(guard.Blocked, match="paths the guard cannot see"):
         guard.check_broad_add([segment], str(repo))
+
+
+@pytest.mark.parametrize(
+    "segment",
+    [
+        pytest.param(["git", "add", "named.txt"], id="git first"),
+        pytest.param(["FOO=1", "git", "add", "named.txt"], id="env assignment before git"),
+        pytest.param(["env", "git", "add", "named.txt"], id="env before git"),
+        pytest.param(["FOO=1", "nice", "git", "add", "named.txt"], id="assignment then nice"),
+        pytest.param(["git", "-C", "dir", "add", "named.txt"], id="git -C"),
+    ],
+)
+def test_should_allow_a_named_add_with_only_plain_prefixes_before_git(guard, repo, segment):
+    guard.check_broad_add([segment], str(repo))
 
 
 @pytest.mark.parametrize(

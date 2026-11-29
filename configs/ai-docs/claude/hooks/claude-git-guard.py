@@ -67,9 +67,10 @@ OPERATOR_CHARS = "();<>|&\n"
 REDIRECT_OPERATORS = {"<", ">", ">>", "<<", "<<<", "<>", ">|", "&>", "&>>", ">&", "<&"}
 WRAPPERS = {"sh", "bash", "zsh", "eval"}
 
-# Commands that feed a git add paths its words never show.
-ADD_RUNNERS = {"xargs", "parallel"}
-FIND_EXEC_FLAGS = {"-exec", "-execdir", "-ok", "-okdir"}
+# The only words that may precede a git add: NAME=value
+# assignments and these option-less prefixes.
+PLAIN_PREFIXES = {"env", "command", "time", "nice", "nohup"}
+ENV_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE_ADD_PATHS = {".", "./", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
@@ -523,9 +524,11 @@ def get_dash_c_directory(options):
 
 def check_broad_add(segments, cwd):
     """Blocks a git add, wherever its segment sits, that uses
-    one of these forms: run through xargs, -A or --all, -u or
-    --update with no path, a path naming the whole tree or
-    resolving to the cwd or above the repo root.
+    one of these forms: a word before git other than
+    NAME=value or env, command, time, nice, nohup;
+    -A or --all, -u or --update with no path, a path
+    naming the whole tree or resolving to the cwd or
+    above the repo root.
     A path starting with : (a magic pathspec) is refused.
     Every -C is joined in order into the add's directory.
 
@@ -535,8 +538,8 @@ def check_broad_add(segments, cwd):
     git accepts."""
     for segment in segments:
         for index, options, sub_index in find_git_adds(segment):
-            if any(Path(word).name in ADD_RUNNERS or word in FIND_EXEC_FLAGS for word in segment[:index]):
-                block("git add run by xargs, parallel or find -exec stages paths the command does not show", "add")
+            if not all(word in PLAIN_PREFIXES or ENV_ASSIGNMENT.match(word) for word in segment[:index]):
+                block("a command before git can feed git add paths the guard cannot see", "add")
             base_dir = os.path.normpath(os.path.join(cwd, get_dash_c_directory(options)))
             reason = get_broad_add_reason(segment[sub_index + 1:], base_dir)
             if reason:
