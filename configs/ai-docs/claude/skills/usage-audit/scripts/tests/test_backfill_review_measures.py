@@ -534,6 +534,42 @@ class BaselineReportTest(BackfillFixture):
             self.baseline_line(after_cap, "auto-review"))
         self.assertNotIn("BREACH", after_cap)
 
+    def save_marked_runs(self, skill, runs):
+        """Saved run values of one skill; runs is a list of
+        (developer minutes, inner_leg or None for no mark)."""
+        saved = {}
+        for index, (minutes, inner_leg) in enumerate(runs):
+            run = {"skill": skill, "start": "2026-11-01T09:00:00Z",
+                   "end": "2026-11-01T10:00:00Z",
+                   "developer_minutes": minutes,
+                   "harness_minutes": minutes + 1}
+            if inner_leg is not None:
+                run["inner_leg"] = inner_leg
+            saved[f"https://github.com/{REPO}/pull/{index}"] = {
+                f"session-{index}.jsonl:{skill}": run}
+        (self.stores.run_values_folder / review_runs.RUN_VALUES_FILE_NAME).write_text(
+            json.dumps(saved))
+
+    def test_should_count_only_direct_runs_in_a_skill_s_direct_run_count_and_both_minute_percentiles(self):
+        self.save_marked_runs(
+            "auto-review", [(10, None)] * 5 + [(90, True)] * 3)
+
+        self.run_backfill(self.readers([]))
+
+        self.assertEqual(
+            {"direct_runs": 5, "p90_developer_minutes": 10,
+             "p90_harness_minutes": 11},
+            self.read_baseline()["skills"]["auto-review"])
+
+    def test_should_count_a_run_saved_before_the_inner_leg_mark_existed_as_direct(self):
+        self.save_marked_runs(
+            "auto-review", [(10, None), (20, None), (90, True)])
+
+        self.run_backfill(self.readers([]))
+
+        self.assertEqual(
+            2, self.read_baseline()["skills"]["auto-review"]["direct_runs"])
+
     def test_should_fill_each_PR_record_s_min_author_date_and_the_oldest_transcript_s_date_from_the_stores(self):
         early_url = f"https://github.com/{REPO}/pull/31"
         on_date_url = f"https://github.com/{REPO}/pull/32"

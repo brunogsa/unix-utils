@@ -56,9 +56,9 @@ def baseline_path(counts_path):
 def skill_baseline(runs, p90_of):
     """p90_of(field, values) is the percentile to store.
 
-    The saved run values carry no inner-leg mark, so every
-    run is direct."""
-    runs = list(runs)
+    A run marked inner_leg is left out; a run saved before the
+    mark existed has none, so it counts as direct."""
+    runs = [run for run in runs if not run.get("inner_leg")]
     baseline: dict[str, int | None] = {"direct_runs": len(runs)}
     for field, key, _ in MINUTE_MEASURES:
         values = [run[field] for run in runs if run.get(field) is not None]
