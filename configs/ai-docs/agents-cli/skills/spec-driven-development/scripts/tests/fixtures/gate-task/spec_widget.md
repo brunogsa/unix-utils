@@ -1,12 +1,20 @@
 # Spec: Widget export
 
-## Background / Context
+## Executive Summary
+
+N/A - fixture for the projection check.
+
+## Background and Context
 
 The widget export button never worked for large batches.
 
 ## Goals and Success Metrics / KPIs
 
 Export completes for batches up to 10k rows.
+
+## How success is verified (final user's view)
+
+N/A - fixture for the projection check.
 
 ## Glossary
 

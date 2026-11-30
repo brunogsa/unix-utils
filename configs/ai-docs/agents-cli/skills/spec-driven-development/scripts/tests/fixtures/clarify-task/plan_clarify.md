@@ -2,6 +2,10 @@
 
 Spec: spec_widget.md
 
+## Executive Summary
+
+N/A - fixture for the projection check.
+
 ## Glossary
 
 None.
@@ -33,6 +37,10 @@ describe("WidgetExportUseCase", () => {
   it("should return a 413 when the batch exceeds the row cap");  // AC-3 T2
 });
 ```
+
+## Verification
+
+N/A - fixture for the projection check.
 
 ## Task Breakdown
 
