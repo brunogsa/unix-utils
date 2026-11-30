@@ -82,7 +82,9 @@ def build_state(**overrides):
 
 
 STATE = build_state()
-LINE_ONE = "GPT-6.2 Astra high on · Ctx 155.5k 78% · $1.37 · ⏱ 3h"
+ADVISOR_POLICY = SCRIPT.with_name("advisor_policy.py")
+ADVISOR_STATUS = subprocess.check_output([sys.executable, str(ADVISOR_POLICY)], text=True).strip()
+LINE_ONE = f"GPT-6.2 Astra high {ADVISOR_STATUS} · Ctx 155.5k 78% · $1.37 · ⏱ 3h"
 LINE_TWO = "5h 17% ▓▓░░░│░░░░ in 2hr 10m · 7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
 
 
@@ -319,7 +321,7 @@ def test_should_drop_the_context_and_cost_segments_instead_of_printing_n_a_when_
 
     first_line = render_text(tmp_path, state).split("\n")[0]
 
-    assert first_line == "GPT-6.2 Astra high on · ⏱ n/a"
+    assert first_line == f"GPT-6.2 Astra high {ADVISOR_STATUS} · ⏱ n/a"
 
 
 @pytest.mark.parametrize(
@@ -332,12 +334,14 @@ def test_should_render_the_advisor_status_without_an_agent_file(tmp_path, policy
     shutil.copy(SCRIPT, script)
     for name in ("codex_subagents.py", "codex_scratchpad.py", "codex_tasklist.py"):
         (tmp_path / name).symlink_to(SCRIPT.with_name(name))
-    policy = SCRIPT.with_name("advisor_policy.py")
     if policy_enabled is not None:
-        source = policy.read_text(encoding="utf-8")
-        if not policy_enabled:
-            source = source.replace("ADVISOR_ENABLED = True", "ADVISOR_ENABLED = False")
-        (tmp_path / policy.name).write_text(source, encoding="utf-8")
+        source = ADVISOR_POLICY.read_text(encoding="utf-8")
+        policy_assignment = f"ADVISOR_ENABLED = {policy_enabled}"
+        source = "\n".join(
+            policy_assignment if line.startswith("ADVISOR_ENABLED = ") else line
+            for line in source.splitlines()
+        )
+        (tmp_path / ADVISOR_POLICY.name).write_text(source + "\n", encoding="utf-8")
 
     text = flatten_text(read_statusline_tree(STATE, script))
 
@@ -461,7 +465,7 @@ def test_should_warn_in_place_of_a_widget_whose_reply_passes_the_text_cap_while_
     text = render_text(tmp_path, state)
 
     assert text == (
-        f"GPT-6.2 Astra ⚠ effort on · Ctx 155.5k 78% · $1.37 · ⏱ 3h\n{LINE_TWO}"
+        f"GPT-6.2 Astra ⚠ effort {ADVISOR_STATUS} · Ctx 155.5k 78% · $1.37 · ⏱ 3h\n{LINE_TWO}"
     )
 
 
@@ -714,7 +718,7 @@ def test_should_print_estimated_subscription_cost_and_the_weekly_window(
     text = render_text(tmp_path, subscription_state())
 
     assert text == (
-        "GPT-6.2 Astra high on · Ctx 155.5k 78% · ~$7.44 · ⏱ 3h\n"
+        f"GPT-6.2 Astra high {ADVISOR_STATUS} · Ctx 155.5k 78% · ~$7.44 · ⏱ 3h\n"
         "7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
     )
 

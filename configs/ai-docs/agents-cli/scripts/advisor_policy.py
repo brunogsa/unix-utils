@@ -1,6 +1,6 @@
 """Custom-advisor policy shared by both harnesses."""
 
-ADVISOR_ENABLED = True
+ADVISOR_ENABLED = False
 
 
 def advisor_status():

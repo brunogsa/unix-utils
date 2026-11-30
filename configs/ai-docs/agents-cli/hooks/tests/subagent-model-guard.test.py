@@ -360,10 +360,10 @@ def _run_codex_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None,
 
 
 class TestCodexHappyPath:
-    def test_should_allow_a_codex_worker_to_spawn_the_advisor_with_the_namespaced_tool(self, tmp_path):
+    def test_should_allow_a_codex_worker_to_spawn_the_advisor_with_the_namespaced_tool(self, tmp_path, enabled_advisor_guard):
         result = _run_codex_guard(
             {"agent_type": "custom-advisor", "fork_turns": "none"}, tmp_path,
-            caller_agent_type="worker", tool_name="collaborationspawn_agent",
+            enabled_advisor_guard, caller_agent_type="worker", tool_name="collaborationspawn_agent",
         )
 
         assert _decision(result) == "allow"
@@ -403,17 +403,17 @@ class TestCodexHappyPath:
 
         assert _decision(result) == "allow"
 
-    def test_should_allow_a_codex_spawn_of_a_codex_only_agent_given_no_model_so_the_model_in_its_codex_agent_file_binds(self, tmp_path):
+    def test_should_allow_a_codex_spawn_of_a_codex_only_agent_given_no_model_so_the_model_in_its_codex_agent_file_binds(self, tmp_path, enabled_advisor_guard):
         _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
 
-        result = _run_codex_guard({"agent_type": "custom-advisor", "fork_turns": "none"}, tmp_path)
+        result = _run_codex_guard({"agent_type": "custom-advisor", "fork_turns": "none"}, tmp_path, enabled_advisor_guard)
 
         assert _decision(result) == "allow"
 
-    def test_should_allow_a_legacy_codex_advisor_started_without_parent_history(self, tmp_path):
+    def test_should_allow_a_legacy_codex_advisor_started_without_parent_history(self, tmp_path, enabled_advisor_guard):
         _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
 
-        result = _run_codex_guard({"agent_type": "custom-advisor", "fork_context": False}, tmp_path)
+        result = _run_codex_guard({"agent_type": "custom-advisor", "fork_context": False}, tmp_path, enabled_advisor_guard)
 
         assert _decision(result) == "allow"
 
@@ -421,35 +421,35 @@ class TestCodexHappyPath:
 class TestCodexFailureScenarios:
     @pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
     @pytest.mark.parametrize("history", [{}, {"fork_turns": "all"}, {"fork_turns": "2"}])
-    def test_should_deny_a_codex_advisor_when_parent_history_would_be_inherited(self, tmp_path, tool_name, history):
+    def test_should_deny_a_codex_advisor_when_parent_history_would_be_inherited(self, tmp_path, tool_name, history, enabled_advisor_guard):
         _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
 
         result = _run_codex_guard(
             {"agent_type": "custom-advisor", "task_name": "advisor", **history},
-            tmp_path, tool_name=tool_name,
+            tmp_path, enabled_advisor_guard, tool_name=tool_name,
         )
 
         assert _decision(result) == "deny"
         assert 'fork_turns="none"' in _deny_reason(result)
 
     @pytest.mark.parametrize("extra_args", [{}, {"fork_turns": "none"}])
-    def test_should_deny_a_legacy_codex_advisor_started_with_parent_history(self, tmp_path, extra_args):
+    def test_should_deny_a_legacy_codex_advisor_started_with_parent_history(self, tmp_path, extra_args, enabled_advisor_guard):
         _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
 
         result = _run_codex_guard(
-            {"agent_type": "custom-advisor", "fork_context": True, **extra_args}, tmp_path,
+            {"agent_type": "custom-advisor", "fork_context": True, **extra_args}, tmp_path, enabled_advisor_guard,
         )
 
         assert _decision(result) == "deny"
         assert "fork_context=false" in _deny_reason(result)
 
     @pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
-    def test_should_deny_a_codex_custom_advisor_spawning_another_custom_advisor(self, tmp_path, tool_name):
+    def test_should_deny_a_codex_custom_advisor_spawning_another_custom_advisor(self, tmp_path, tool_name, enabled_advisor_guard):
         _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
 
         result = _run_codex_guard(
             {"agent_type": "custom-advisor", "fork_turns": "none"}, tmp_path,
-            caller_agent_type="custom-advisor", tool_name=tool_name,
+            enabled_advisor_guard, caller_agent_type="custom-advisor", tool_name=tool_name,
         )
 
         assert _decision(result) == "deny"
@@ -495,12 +495,12 @@ Fixture denying both tiers that share one OpenAI model.
 
         assert _decision(result) == "deny"
 
-    def test_should_deny_a_codex_spawn_of_a_codex_only_agent_given_a_model_other_than_the_one_its_codex_agent_file_pins(self, tmp_path):
+    def test_should_deny_a_codex_spawn_of_a_codex_only_agent_given_a_model_other_than_the_one_its_codex_agent_file_pins(self, tmp_path, enabled_advisor_guard):
         _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
 
         result = _run_codex_guard(
             {"agent_type": "custom-advisor", "fork_turns": "none", "model": CODEX_MODEL_MAP["haiku"]},
-            tmp_path,
+            tmp_path, enabled_advisor_guard,
         )
 
         assert _decision(result) == "deny"
@@ -530,6 +530,20 @@ def _deny_reason(result):
     return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
 
 
+def _guard_with_advisor_policy(home, enabled):
+    root = home / "install"
+    script = _install_guard_copy(root, with_adapter=True, with_renderer=True)
+    (root / "scripts" / ADVISOR_POLICY_NAME).write_text(
+        f"ADVISOR_ENABLED = {enabled}\n", encoding="utf-8",
+    )
+    return script
+
+
+@pytest.fixture
+def enabled_advisor_guard(tmp_path):
+    return _guard_with_advisor_policy(tmp_path, True)
+
+
 def _run_advisor_dispatch(home, script, tool_name, caller_agent_type):
     if tool_name == "Agent":
         _write_agent(home, "custom-advisor", "---\nname: custom-advisor\nmodel: opus\n---\n")
@@ -551,16 +565,7 @@ class TestAdvisorAvailability:
     def test_should_apply_the_same_advisor_policy_to_main_sessions_and_workers(
         self, tmp_path, tool_name, caller_agent_type, enabled,
     ):
-        script = SCRIPT
-        if not enabled:
-            script = _install_guard_copy(tmp_path / "install", with_adapter=True, with_renderer=True)
-            policy = SCRIPT.parent.parent / "scripts" / ADVISOR_POLICY_NAME
-            (script.parent.parent / "scripts" / ADVISOR_POLICY_NAME).write_text(
-                policy.read_text(encoding="utf-8").replace(
-                    "ADVISOR_ENABLED = True", "ADVISOR_ENABLED = False",
-                ),
-                encoding="utf-8",
-            )
+        script = _guard_with_advisor_policy(tmp_path, enabled)
 
         result = _run_advisor_dispatch(tmp_path, script, tool_name, caller_agent_type)
 

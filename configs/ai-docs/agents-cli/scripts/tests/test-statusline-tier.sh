@@ -28,6 +28,7 @@ set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT_UNDER_TEST="$script_dir/../statusline-tier.sh"
+ADVISOR_POLICY="$script_dir/../advisor_policy.py"
 repo_root="$(cd "$script_dir/../../../../.." && pwd)"
 SETTINGS_JSON="$repo_root/configs/ai-docs/agents-cli/settings.json"
 CCSTATUSLINE_CONFIG_SRC="$repo_root/configs/ai-docs/agents-cli/ccstatusline/settings.json"
@@ -632,11 +633,11 @@ JSON
   # the cursor-position assertion in StatusLineRealRender.
   assert_eq \
     "StatusLineRender > happy > should render tier, model, effort, context window, advisor, context percent, cost, duration and both windows" \
-    "Max on · ⏱ 2h true" "$tier $advisor $duration $builtins_present"
+    "Max $(python3 "$ADVISOR_POLICY") · ⏱ 2h true" "$tier $advisor $duration $builtins_present"
   rm -rf "$sandbox"
 }
 
-it_should_render_the_advisor_as_on_without_a_native_advisor_setting() {
+it_should_render_the_shared_advisor_status_without_a_native_advisor_setting() {
   local sandbox bin_dir payload output advisor
   sandbox="$(fresh_sandbox)"
   bin_dir="$sandbox/bin"
@@ -656,8 +657,8 @@ it_should_render_the_advisor_as_on_without_a_native_advisor_setting() {
   advisor=$(marker_value "$output" "advisor")
 
   assert_eq \
-    "StatusLineRender > should render on without a native advisor setting" \
-    "on" "$advisor"
+    "StatusLineRender > should render the shared advisor status without a native advisor setting" \
+    "$(python3 "$ADVISOR_POLICY")" "$advisor"
   rm -rf "$sandbox"
 }
 
@@ -780,7 +781,7 @@ it_should_omit_the_tier_segment_rather_than_surface_an_exit_n_token_when_tier_da
 }
 
 it_should_render_tier_model_effort_context_window_advisor_context_percent_cost_duration_and_both_windows
-it_should_render_the_advisor_as_on_without_a_native_advisor_setting
+it_should_render_the_shared_advisor_status_without_a_native_advisor_setting
 it_should_render_the_remaining_segments_when_the_cost_segment_has_no_data_yet
 it_should_render_nothing_and_exit_zero_when_ccstatusline_or_ccburn_is_not_installed
 it_should_omit_the_tier_segment_rather_than_surface_an_exit_n_token_when_tier_data_is_unavailable
@@ -3437,19 +3438,24 @@ it_should_render_no_duration_when_neither_the_transcript_nor_the_payload_has_one
 # describe("StatusLineAdvisorSegment")
 # ============================================================
 
-it_should_show_the_advisor_is_on_by_default() {
-  local actual
-  actual="$(bash "$SCRIPT_UNDER_TEST" advisor </dev/null)"
+it_should_show_the_advisor_is_on_when_enabled() {
+  local sandbox actual
+  sandbox="$(fresh_sandbox)"
+  cp "$SCRIPT_UNDER_TEST" "$sandbox/statusline-tier.sh"
+  sed 's/^ADVISOR_ENABLED = .*/ADVISOR_ENABLED = True/' \
+    "$ADVISOR_POLICY" >"$sandbox/advisor_policy.py"
+  actual="$(bash "$sandbox/statusline-tier.sh" advisor </dev/null)"
 
-  assert_eq "StatusLineAdvisorSegment > should show on by default" "on" "$actual"
+  assert_eq "StatusLineAdvisorSegment > should show on when enabled" "on" "$actual"
+  rm -rf "$sandbox"
 }
 
 it_should_show_the_advisor_is_off_despite_native_advisor_metadata() {
   local sandbox transcript actual
   sandbox="$(fresh_sandbox)"
   cp "$SCRIPT_UNDER_TEST" "$sandbox/statusline-tier.sh"
-  sed 's/^ADVISOR_ENABLED = True$/ADVISOR_ENABLED = False/' \
-    "$script_dir/../advisor_policy.py" >"$sandbox/advisor_policy.py"
+  sed 's/^ADVISOR_ENABLED = .*/ADVISOR_ENABLED = False/' \
+    "$ADVISOR_POLICY" >"$sandbox/advisor_policy.py"
   transcript="$(write_session_fixture "$sandbox")"
   printf '%s\n' \
     '{"type":"assistant","advisorModel":"claude-opus-5","message":{"id":"msg_014Qk"}}' \
@@ -3474,7 +3480,7 @@ it_should_show_the_advisor_is_off_when_the_policy_is_missing() {
   rm -rf "$sandbox"
 }
 
-it_should_show_the_advisor_is_on_by_default
+it_should_show_the_advisor_is_on_when_enabled
 it_should_show_the_advisor_is_off_despite_native_advisor_metadata
 it_should_show_the_advisor_is_off_when_the_policy_is_missing
 
