@@ -402,8 +402,13 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
   - [Example] `**Status**: in_progress` after a blank line. Status values are `pending`, `in_progress`, `completed`, `dropped`, and `canceled`. Omitted status means `pending`.
 
-- [Instruction] Keep each Codex task heading's prefix in sync with its status line: `✓` for `completed`, `◼` for `in_progress`, and no prefix otherwise.
-  - [Why] The heading marks make progress visible when scanning a collapsed tasklist.
+- [Instruction] Record Codex task prerequisites as `**Blocked by**: #12, #13` below the status, before the description.
+  - [Why] The HUD locks the task until every prerequisite has status `completed`.
+
+- [Instruction] Sync Codex heading prefixes when a task or its prerequisites change.
+  - [Why] The marks show progress in a collapsed tasklist.
+
+  - [Example] `✓` for completed, `🔒` for open with unfinished prerequisites, `◼` for other in-progress tasks, and no prefix otherwise.
 
   - [Example] `### ✓ 24. [#24][Task] Append upcoming open task IDs to the clickable HUD summary`.
 

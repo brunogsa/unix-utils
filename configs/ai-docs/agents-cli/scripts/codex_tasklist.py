@@ -3,13 +3,16 @@ import subprocess
 from pathlib import Path
 
 TASKLIST_ENTRY = re.compile(
-    r"^### (?:[✓◼] )?"
+    r"^### (?:[✓◼🔒] )?"
     r"(?P<heading>(?P<number>[0-9]+)\. \[(?:#(?P<task_id>[0-9]+)(?=\]))?[^\r\n]+)"
-    r"(?:\n(?:[ \t]*\n)*\*\*Status\*\*:[ \t]*(?P<status>[^\r\n]*))?",
+    r"(?:\r?\n(?:[ \t]*\r?\n)*\*\*Status\*\*:[ \t]*(?P<status>[^\r\n]*))?"
+    r"(?:\r?\n(?:[ \t]*\r?\n)*\*\*Blocked by\*\*:[ \t]*(?P<blocked_by>[^\r\n]*))?",
     re.MULTILINE,
 )
 STATUS_PRIORITY = {"in_progress": 0, "pending": 1, "todo": 1, "completed": 2, "done": 2}
-TASK_MARKS = ("◼", "◻", "✔")
+COMPLETED_MARK = "✔"
+BLOCKED_MARK = "🔒"
+TASK_MARKS = ("◼", "◻", COMPLETED_MARK)
 HEADING_WIDTH = 80
 MAX_OPEN_TASK_IDS = 4
 PANE_TASKLIST_OPTION = "@codex_tasklist"
@@ -33,6 +36,28 @@ def first_task_line(markdown):
     return markdown.count("\n", 0, tasks[0][1].start()) + 1 if tasks else None
 
 
+def task_id(entry):
+    return entry["task_id"] or entry["number"]
+
+
+def completed_task_ids(tasks):
+    return {task_id(entry) for priority, entry in tasks if priority == 2}
+
+
+def unmet_prerequisites(entry, completed_ids):
+    blocked_by = entry["blocked_by"]
+    if not blocked_by:
+        return set()
+    prerequisite_ids = {reference.strip().removeprefix("#") for reference in blocked_by.split(",")}
+    return prerequisite_ids - completed_ids
+
+
+def task_heading_mark(priority, entry, tasks):
+    if priority != 2 and unmet_prerequisites(entry, completed_task_ids(tasks)):
+        return BLOCKED_MARK
+    return TASK_MARKS[priority]
+
+
 def tasklist_preview_rows(markdown):
     tasks = ordered_tasks(markdown)
     if not tasks:
@@ -44,22 +69,23 @@ def tasklist_preview_rows(markdown):
     summary = f"{task_count} {noun} ({open_count} open, {done_count} done)"
     if open_count:
         shown_tasks = tasks[:min(open_count, MAX_OPEN_TASK_IDS)]
-        open_ids = [entry["task_id"] or entry["number"] for _, entry in shown_tasks]
+        open_ids = [task_id(entry) for _, entry in shown_tasks]
         summary += " · " + ", ".join(open_ids)
     if open_count > MAX_OPEN_TASK_IDS:
         summary += " …"
     priority, entry = tasks[0]
-    return [summary, format_task_heading(entry["heading"], priority)]
+    mark = task_heading_mark(priority, entry, tasks)
+    return [summary, format_task_heading(heading=entry["heading"], mark=mark)]
 
 
-def format_task_heading(heading, priority):
+def format_task_heading(*, heading, mark):
     title = "".join(char for char in heading.rstrip() if char.isprintable())
-    title_width = HEADING_WIDTH - 2
+    title_width = HEADING_WIDTH - (3 if mark == BLOCKED_MARK else 2)
     if len(title) > title_width:
         title = title[:title_width - 1] + "…"
-    if priority == 2:
+    if mark == COMPLETED_MARK:
         title = "".join(f"{char}\u0336" for char in title)
-    return f"{TASK_MARKS[priority]} {title}"
+    return f"{mark} {title}"
 
 
 def pane_command_output(command):
