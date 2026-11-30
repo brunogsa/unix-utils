@@ -1,5 +1,5 @@
 name = "custom-advisor"
-description = "Second opinion from a stronger model: consult before committing to an approach, when stuck, and before declaring a task done."
+description = "Read-only second opinion on an unresolved blocker or high-impact decision. Input is the specific question, relevant evidence, and options already considered."
 model = "gpt-6.2-astra"
 # No model_reasoning_effort: the consult runs at the session's effort.
 developer_instructions = """

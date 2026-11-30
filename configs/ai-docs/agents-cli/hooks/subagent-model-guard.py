@@ -285,11 +285,8 @@ def load_codex_only_pins():
     """Map every Codex agent TOML's name and filename stem to
     its `model` line, an OpenAI model id.
 
-    Only a Codex-only agent (codex/agents/*.toml, e.g.
-    custom-advisor) needs this: it has no agents/*.md, so the
-    TOML Codex runs is the only place its pin is written. A
-    line regex is enough for the flat keys the renderer and
-    the hand-written TOMLs carry.
+    Agents without a shared Markdown model pin use their
+    Codex TOML pin. A line regex is enough for these flat keys.
     """
     pins = {}
     for toml_file in CODEX_AGENTS_DIR.glob("*.toml"):

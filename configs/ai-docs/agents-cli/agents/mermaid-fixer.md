@@ -4,7 +4,8 @@ description: Fix mermaid diagrams that fail to render, looping edits and mmdc re
 model: haiku
 effort: low
 maxTurns: 16
-tools: Read, Edit, Bash
+tools: Read, Edit, Bash, Agent
+allowedSubagents: custom-advisor
 permissionMode: acceptEdits
 hooks:
   PreToolUse:

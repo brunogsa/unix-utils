@@ -4,10 +4,6 @@ Each test pipes a PreToolUse JSON payload into the guard and
 reads its decision: empty stdout is the guard's allow signal,
 otherwise hookSpecificOutput.permissionDecision is.
 
-Every agent file is a fixture under a tmp HOME, so no test
-reads the real ~/.claude/agents, a live symlink into this
-repo's agents/ directory.
-
 Usage:
   ./run-tests.py <this file>
 """
@@ -18,7 +14,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parent.parent / "subagent-disallowed-tools-guard.py"
+AGENTS_DIR = SCRIPT.parent.parent / "agents"
 
 
 def _write_agent(home, agent_name, frontmatter):
@@ -189,3 +188,27 @@ class TestFailureScenarios:
         result = _run_guard({"tool_name": "Agent", "agent_type": "guard-fixture-malformed"}, tmp_path)
 
         assert result.returncode == 0
+
+
+class TestConfiguredWorkerAdvisorAccess:
+    @pytest.mark.parametrize("worker", ["direct-coder", "tdd-coder"])
+    def test_should_allow_restricted_workers_to_consult_the_advisor(self, tmp_path, worker):
+        _write_agent(tmp_path, worker, (AGENTS_DIR / f"{worker}.md").read_text())
+
+        result = _run_guard(
+            {"tool_name": "Agent", "agent_type": worker, "tool_input": {"subagent_type": "custom-advisor"}},
+            tmp_path,
+        )
+
+        assert _decision(result) == "allow"
+
+    @pytest.mark.parametrize("worker", ["direct-coder", "tdd-coder"])
+    def test_should_deny_unrelated_agents_for_restricted_workers(self, tmp_path, worker):
+        _write_agent(tmp_path, worker, (AGENTS_DIR / f"{worker}.md").read_text())
+
+        result = _run_guard(
+            {"tool_name": "Agent", "agent_type": worker, "tool_input": {"subagent_type": "repo-green-runner"}},
+            tmp_path,
+        )
+
+        assert _decision(result) == "deny"

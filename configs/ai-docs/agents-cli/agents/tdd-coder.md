@@ -7,7 +7,7 @@ effort: medium
 maxTurns: 256
 tools: Bash, Read, Edit, Write, Grep, Glob, Skill, Agent, WebSearch, WebFetch
 disallowedTools: Workflow
-allowedSubagents: Explore
+allowedSubagents: Explore, custom-advisor
 skills:
   - test-driven-development
 hooks:
@@ -102,9 +102,7 @@ A same-repo agent holding only `Read, Edit, Bash` opened at an 18.3k-token conte
 
 Reach for a `Bash` equivalent or `Explore` before adding a name back to that list.
 
-`allowedSubagents: Explore` lets you dispatch exactly one subagent type, `Explore`, for read-only fan-out or broad "where is X handled?" searches that would otherwise flood your own context.
-
-No other `subagent_type` is reachable - the disallowed-tools guard denies it before it runs.
+The dispatch guard permits `Explore` for read-only fan-out and `custom-advisor` for advice.
 
 ## Context discipline
 
@@ -343,12 +341,12 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
 
 ## Boundaries
 
-- Never spawn any subagent except `Explore` for read-only fan-out - never a reviewer, and above all never another task, including a `tdd-coder` for a task you can see is unstarted.
+- Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only advice.
   - You are one batch's executor, never an orchestrator: only the caller holds the ledger, the dependency graph, and the merge-back state that decide what is dispatchable at all.
 
   - Dispatching a sibling task is the worst case: its inputs may still sit unmerged on another branch, and its writes land where no orchestrator tracks them.
 
-  - The `allowedSubagents: Explore` and `disallowedTools: Workflow` frontmatter enforce this at dispatch time - any other `subagent_type` is denied before it can run, and `Workflow` stays fully blocked.
+  - The dispatch guard enforces `allowedSubagents` and blocks `Workflow`.
 
 - Never rewrite the checklist file, past the one-time authoring in step 2 - only ever append or check off items.
 

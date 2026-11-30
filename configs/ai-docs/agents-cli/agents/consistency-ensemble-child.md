@@ -4,7 +4,8 @@ description: One independent sample of a single shard's consistency audit - read
 model: sonnet
 effort: medium
 maxTurns: 128
-disallowedTools: Edit, Write, NotebookEdit, Agent, Artifact, ExitPlanMode
+disallowedTools: Edit, Write, NotebookEdit, Artifact, ExitPlanMode
+allowedSubagents: custom-advisor
 ---
 
 ## Objective
@@ -48,7 +49,7 @@ Your job is to produce your own honest sample of your shard - not to guess what 
 
 ## Boundaries
 
-- Never spawn a subagent. You are already a child; fanout here would recurse.
+- You may dispatch only `custom-advisor` for read-only advice. Score the shard yourself.
 
 - Never modify any file. This audit is report-only, and the shard-orchestrator needs a report, not a fix.
 

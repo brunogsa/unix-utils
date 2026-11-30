@@ -4,7 +4,7 @@ description: Runs the repo's full lint+test suite. `baseline` mode records the p
 model: sonnet
 effort: medium
 maxTurns: 128
-disallowedTools: Agent
+allowedSubagents: custom-advisor
 ---
 
 ## Objective
@@ -117,7 +117,7 @@ Bash to run the suite commands and save their output. Read/Edit to diagnose and 
 
 - On exhausting the fix budget (3 cycles on one signature), return `HALT` with the surviving red set rather than looping further - the caller owns the decision to continue.
 
-- Never dispatch a subagent of any kind - `Agent` is disallowed on this file. Fix batch-caused failures yourself, per step 7's rationale.
+- You may dispatch only `custom-advisor` for read-only advice. Fix batch-caused failures yourself.
 
 - Never push, never commit anything beyond the individual failures you fixed, never open a PR.
 - In `gate` mode with no baseline handed to you, never guess which failures are pre-existing - return `HALT` naming the missing input (step 2).

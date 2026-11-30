@@ -4,7 +4,8 @@ description: Fix doc-standards violations in markdown - over-cap lines, bullets 
 model: haiku
 effort: low
 maxTurns: 64
-tools: Read, Edit, Bash
+tools: Read, Edit, Bash, Agent
+allowedSubagents: custom-advisor
 permissionMode: acceptEdits
 hooks:
   PreToolUse:

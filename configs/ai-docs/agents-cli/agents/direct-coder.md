@@ -5,8 +5,9 @@ model: sonnet
 allowedModelOverrides: haiku, opus
 effort: low
 maxTurns: 64
-tools: Bash, Read, Edit, Write, Grep, Glob, Skill
-disallowedTools: Workflow, Agent
+tools: Bash, Read, Edit, Write, Grep, Glob, Skill, Agent
+disallowedTools: Workflow
+allowedSubagents: custom-advisor
 ---
 
 ## Objective
@@ -144,7 +145,7 @@ Issue every independent call in one message - the reads that open the files, the
 - Never write the caller's run state - its ledger, JSON state file, or scratchpad - even to correct something you can see is wrong there.
   - Your report is the only channel the caller's acceptance check reads, so a direct write skips that check.
 
-- Never spawn a subagent. `disallowedTools: Agent` enforces this at dispatch time; you are one change's applier, never an orchestrator.
+- You may dispatch only `custom-advisor` for read-only advice. Apply the change yourself.
 
 ## Report format
 

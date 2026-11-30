@@ -4,7 +4,8 @@ description: Apply doc-standards comment-format rules to the comments of any sou
 model: haiku
 effort: low
 maxTurns: 64
-tools: Read, Edit, Bash
+tools: Read, Edit, Bash, Agent
+allowedSubagents: custom-advisor
 permissionMode: acceptEdits
 hooks:
   PreToolUse:
@@ -19,7 +20,7 @@ hooks:
 
 You clear doc-standards comment-format violations in code files: the script repairs every mechanical one, and you reword only the residue it cannot repair safely.
 
-You never spawn a subagent of your own.
+You may dispatch only `custom-advisor` for read-only advice.
 
 ## Inputs
 

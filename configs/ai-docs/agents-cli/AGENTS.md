@@ -317,8 +317,13 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] When that `tasklist.md` write fails, fall back to `~/unix-utils/tasklist.md`, then to chat under a loud warning with the full entry.
   - [Why] Each step catches the failure of the one before, so a gap never vanishes with the session.
 
-- [Instruction] In a Codex session, consult the `custom-advisor` subagent before committing to an approach, when stuck, and before declaring a task done.
-  - [Why] Codex has no `advisor` tool, so the Claude advisor rules map to this subagent, which runs the configured model at the session's effort.
+- [Instruction] Consult `custom-advisor` only on user request, for a blocker that survives investigation, or for a decision with costly consequences if wrong.
+  - [Why] Routine decisions and completion checks rarely need another model.
+
+  - [Example] A blocker with two failed fixes and no confirmed cause, or a migration decision that could lose data.
+
+- [Instruction] Allow worker agents to consult `custom-advisor` even when their role restricts subagent dispatch or second opinions, except that the advisor cannot spawn agents.
+  - [Why] A worker can get targeted advice while retaining responsibility for its work.
 
 ### Skills & standards loading
 
