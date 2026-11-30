@@ -26,7 +26,7 @@ sequenceDiagram
 
 [Instruction] **External-system hops are explicit.** Draw `BFF -> External` per call (or per batch with a note); don't hide the trust boundary.
 
-[Why] Sequence diagrams are implementation contracts. Lumped nodes hide fan-out, filter shapes, and trust-boundary crossings - decisions reviewers need.
+[Why] Combining participants hides fan-out, filters and trust boundaries reviewers need to see.
 
 ~~~mermaid
 sequenceDiagram

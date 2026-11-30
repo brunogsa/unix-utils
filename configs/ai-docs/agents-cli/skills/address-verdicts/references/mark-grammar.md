@@ -37,7 +37,7 @@ A legacy mark is still read: a verdict heading tag `[AI!]` or `[AI! <message>]` 
 | `AI?: <question>` on a valid finding, the question rests on a wrong premise | `SKIPPED (<answer summary>)`, evidence below, never INVALID | AI judge |
 
 - Write the judge's answer to an `AI?` into the verdict file, whichever outcome follows.
-  - [Why] The answer is the developer's reply and the record's teaching context, and the outcome line alone holds only a summary.
+  - [Why] The outcome summary omits the answer readers need as a reply and as teaching context.
 
 - When the judge's evidence shows a finding marked `AI: <note>` for a later fix is wrong, write `INVALID (<why>)` with that evidence, never a deferral.
 
@@ -49,7 +49,7 @@ A legacy mark is still read: a verdict heading tag `[AI!]` or `[AI! <message>]` 
 ## Legacy severities
 
 - Read a legacy `HIGH`, `MEDIUM` or `LOW` as `Important`, `Recommended` or `Nit` through 2026-12-31 UTC, and record the mapped severity with source `reviewer`.
-  - [Why] The record vocabulary is the current one, and a legacy tag must not raise a parse error while old verdicts are still being worked.
+  - [Why] Legacy tags still appear in active verdicts, so rejecting them breaks ongoing work.
 
   - [Example] `### 1. [HIGH][correctness] ...` applied at `2026-12-31T23:00:00Z` records severity `Important`, source `reviewer`.
 
@@ -69,7 +69,7 @@ A legacy mark is still read: a verdict heading tag `[AI!]` or `[AI! <message>]` 
   - [Example] `# AI!?: retry once` is not a marker, so the warning lists its file and `AI!?:`.
 
 - Treat `AI:` or `AI?:` with no message as malformed and list it; an `AI!:` with no message applies its finding as written.
-  - [Why] The finding text already carries the instruction for `AI!:`, while the other two leave the judge nothing to weigh or answer.
+  - [Why] `AI!:` inherits the finding's instruction. The other marks need text to judge or answer.
 
 - Select no finding that has an outcome line and no mark written since: dispatch nothing and write no record.
   - [Why] Its outcome is already final, so a second run would write a second record for one decision.

@@ -1,18 +1,18 @@
 <!--
 
-TEMPLATE LEGEND - drop every HTML comment, this one included. Keep headings and fixed PT-BR sentences verbatim, in order. Fill every slot but {EST1} and {EST2}, which the stamp script fills.
+Remove HTML comments. Keep headings and fixed PT-BR sentences verbatim, in order. Fill all slots except script-stamped {EST1} and {EST2}.
 
-- {PR_NUMBER}: the PR number.
-- {SHORT_SHA}: the head commit's first 7 characters.
+- {PR_NUMBER}: PR number.
+- {SHORT_SHA}: first seven head-SHA characters.
 - {COMMIT_URL}: https://github.com/<owner>/<repo>/pull/<number>/commits/<short_sha>.
-- {BLOB}: https://github.com/<owner>/<repo>/blob/<short_sha>, every code link's prefix.
-- {PATH}, {FILE}, {LINE}: a repo-relative path, its basename, a line at the head commit.
-- {STACK_GOAL}, {STACK_GOAL_URL}: the whole stack's business goal, and its own source.
-- {BUSINESS_GOAL}: why the business wants this PR - the outcome, not the code.
-- {GOAL_URL}: the goal's source - the ticket or its project, or the PR for its body or title.
+- {BLOB}: code-link prefix https://github.com/<owner>/<repo>/blob/<short_sha>.
+- {PATH}, {FILE}, {LINE}: repo-relative path, basename, head line.
+- {STACK_GOAL}, {STACK_GOAL_URL}: stack business goal and source.
+- {BUSINESS_GOAL}: intended business outcome.
+- {GOAL_URL}: source ticket, project, PR body or title.
 - {SOURCES_READ}: every source read, each linked.
 - {STACK_PR_NUMBER}, {STACK_PR_TITLE}: one stacked PR, base first.
-- {PARENT_BRIEF}: the parent PR in one or two sentences.
+- {PARENT_BRIEF}: parent PR in one or two sentences.
 - {DELIVERABLE}: the technical deliverable.
 - {RISK_LEVEL}: Baixo, Médio or Alto; {RISK_EVIDENCE}: one sentence, 200 characters at most.
 - {CHANGE_SUMMARY}: what changes; {CHANGE_FACT}: one counted fact.
@@ -22,10 +22,10 @@ TEMPLATE LEGEND - drop every HTML comment, this one included. Keep headings and 
 - {FLAG_NAME}, {FLAG_ON}, {FLAG_OFF}: a flag, and the behavior on and off.
 - {TESTS_RUN}, {TEST_SCOPE}, {NOT_RUN}: the metrics run's test count, scope, kinds not run.
 - {PATH_TITLE}: input → steps → output; {PATH_CONTRACT}: throws or returns errors.
-- {FLOW_NUMBER}, {FLOW_TITLE}: the flow's number in its path, its purpose.
+- {FLOW_NUMBER}, {FLOW_TITLE}: within-path flow number and purpose.
 - {FLOW_TEST_COUNT}, {CATEGORY_COUNT}: test cases, it.each expanded.
 - {SPEC_FILE}, {SPEC_PATH}, {DESCRIBE_PATH}: a spec's name, path, and describe titles joined by " › ".
-- {TEST_TITLE}: a title, verbatim.
+- {TEST_TITLE}: verbatim title.
 - {EACH_REST}, {EACH_TOTAL}, {EACH_LINE}: unlisted cases, all cases, the it.each line.
 - {SHARED_STEPS}, {EARLIER_PATH}, {EARLIER_FLOW_NUMBER}: the shared code and the flow testing it.
 - {FLOW_INPUT}, {FLOW_OUTPUT}: what enters and leaves the diagram.
@@ -39,7 +39,7 @@ TEMPLATE LEGEND - drop every HTML comment, this one included. Keep headings and 
 
 Snapshot gerado sobre o commit [`{SHORT_SHA}`]({COMMIT_URL}).
 
-<!-- STACK BLOCK: include it whenever the caller passes a `stack.md`, since a PR is stacked when it has a parent or a child PR, whatever its base. Omit it when the caller says "not stacked". Keep one goal line, chosen as for the business goal. -->
+<!-- STACK BLOCK: include for a supplied stack.md (parent or child, any base). Omit for "not stacked". Choose one goal line as for the business goal. -->
 
 **Pilha de PRs.** {STACK_GOAL} ([fonte]({STACK_GOAL_URL}))
 

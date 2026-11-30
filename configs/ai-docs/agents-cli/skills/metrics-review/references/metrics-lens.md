@@ -32,58 +32,16 @@ Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py`
 
 Return each `asks` entry verbatim as an `ask` record; main fixes the tool without asking (`metrics-leg.md` §2).
 
-When a coverage source reads as a red build (failed tests or unloaded suites, with an `error` line), open the workspace's `package.json` and look for a `pre<script>` lifecycle hook of the test script. The script runs the test runner directly, so it skipped that hook and any service the hook starts.
-- When one exists, return a `setup ask` record to main: the workspace, the hook's name and its full command chain, and the source's `error` line.
-  - Main runs the safe setup steps and re-dispatches you (`metrics-leg.md` §2a).
+When coverage reports failed tests or unloaded suites with an error, follow `red-coverage-build.md` before scoring it.
 
-- While that ask is open, never accept the 0% as the code's score, and never start a service or fix anything yourself.
-  - [Why] The hook may hold destructive steps, and only main can screen them and start services.
+## 2. Resolve layers
 
-## 2. Infer a layer map when none is declared
+Look for a declared layers config or architecture document. Convert it to `layers: [{name, paths}]`, outermost first, with `source: declared`. Pass it to `--layers`.
 
-1. Look for a declared map first (layers config or architecture doc); if found, convert it to the format below with `source: declared` and skip inference.
-
-2. Otherwise read the repo tree at the base ref (`git ls-tree -r --name-only <BASE>` and the imports in the files there), never the branch head.
-   - [Why] A branch that adds an import must not be able to redraw the layers that judge it.
-
-3. List the layers from outermost to innermost, as path globs. A layer may import itself and any layer after it, never one before it.
-
-4. Write the map in CWD, never under `/tmp`, as `layers_inferred_<timestamp>.yaml`, with a plain Write:
-
-```yaml
-source: inferred, not declared
-layers:
-  - name: infra
-    paths: ["infra/**"]
-  - name: domain
-    paths: ["domain/**"]
-```
-
-5. Pass that file to `--layers`.
-   - [Instruction] When the inferred map holds fewer than 2 layers, skip `--layers` and report dependency direction as "not checked (inferred map has <2 layers)".
-   - [Why] A 1-layer map has no direction to break, so the check runs but can never flag anything, and its silence would read as a clean result.
-
-6. Link the saved file in your report, labelled "inferred, not declared".
-
+If none exists, follow `layer-map.md` to infer the map.
 ## 3. Exception claims
 
-A claimed exception says a function stays over its limit because splitting it reads worse.
-
-For each claim you were given:
-
-1. Judge the split diff the claim names.
-   - Never regenerate it from the range diff, which holds only unsplit code.
-   - A claim naming no saved split is rejected.
-
-2. Rule whether the split reads worse.
-   - Worse: the exception stands.
-   - Better: the claim is rejected, and the function renders as an open violation you rule (§6).
-
-3. Give the evidence: helper names, what each hides, what a reader must jump between.
-
-4. Write the rulings as a JSON list to `<RUN_DIR>/metrics-exceptions.json`, one object per claim with the keys `file`, `function`, `metric`, `diff_path`, `split_value`, `rejected`.
-   - `rejected` is true for a rejected claim, false when the exception stands.
-   - [Why] The render exits 2 on a missing key.
+For each claimed split exception, apply `split-exceptions.md` before the render.
 
 5. Render the verdict, passing `--exceptions` only when you wrote that file:
 
@@ -93,7 +51,7 @@ cd <REPO_ROOT> && ~/unix-utils/configs/ai-docs/agents-cli/scripts/render-metrics
 ```
 
    - Run it from `<REPO_ROOT>`, the reviewed worktree's top level (`git rev-parse --show-toplevel`), never from `<RUN_DIR>`.
-     - [Why] The renderer names the verdict and runs its git check from its working directory, so outside a repo it writes `verdict_quality-gate_no-git_*.md` with a false skipped-check section and no warning.
+     - [Why] The renderer uses the working directory for git and naming. Outside a repo it silently reports a skipped check.
 
    - Exit 2 means bad input, nothing written: report a failed run.
    - Never hand-write that verdict.

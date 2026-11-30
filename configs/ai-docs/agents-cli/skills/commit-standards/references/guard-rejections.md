@@ -1,0 +1,34 @@
+
+## Blocked, and what to run instead
+
+Each row's reason is the guard's own: it keeps lost work, a peer's staged files and protected branches safe.
+
+| Blocked form | Run instead |
+| --- | --- |
+| `git commit -m "$(cat <<'EOF' ... EOF)"`, or a `$` or backtick anywhere | Separate `-m` flags, with real line breaks inside one `-m` for a multi-line body |
+| `git commit -F - <<'EOF' ...` | `-m` flags, or `-F <file>` written with the Write tool |
+| `cd /repo && git commit ...`, `W=/repo; git -C $W ...` | `git -C /repo commit ...` with the literal path |
+| `git add f && git commit ...` | The chain, starting with `git diff --cached --quiet` |
+| Broad `git add` (`-A`, `.`, root), chained or not | Named paths |
+| A chain with a `git-hunk stage` step whose `-C <dir>` is another repository than the cwd's, e.g. a worktree named from the main repo | The chain run from inside `<dir>` with no `-C`, or `git add <paths>` for whole files; a subagent whose cwd resets to the main repo cannot line-stage a worktree, so it stages whole files or leaves the split to a session whose cwd is that worktree |
+| An unquoted `*`, `?`, `[` or `{` in any guarded command or chain step, e.g. `git add configs/*`, `-l {1,2}`, `git push origin {feat/a,main}`, `git reset -- configs/*` | Literal paths and hunk ids, or a quoted pattern such as `--include-matching "foo*"` |
+| `git commit -a`, `--amend`, `--no-edit`, a pathspec | A new commit on named paths through the chain |
+| `git commit --no-verify`, `--no-gpg-sign` | Never run through the guard; when the user asks for one, tell them to run it themselves |
+| `git commit --trailer "Gate: metrics"` | A `Gate: metrics` line directly above the `Co-Authored-By` line, inside the last `-m` |
+| Subject over 64 characters | A shorter subject, with the detail in the body |
+| No `Co-Authored-By: Claude ...` as the last `-m` | Add it |
+| `git ... 2>&1 \| tail`, `> file`, `; git ...`, `git status && git push ...` | The guarded command alone; filter its output in the next call |
+| `X=$(git branch --show-current)`, `date "+$(git branch ...)"` | Run `git branch --show-current` alone, then write its output literally into the next command |
+| `git push`, `git push -u origin HEAD`, `git push origin main` | `git push -u origin <branch name>`, the name from `git branch --show-current` |
+| `git push --force`, `--force-if-includes`, `+branch`, `src:dst` | `--force-with-lease` plus a plain branch name |
+| `git push origin feat/a feat/b` | One push per branch |
+| `git reset --hard`, any other reset option | `--soft` or `--mixed`; `git restore <path>` to drop one path's changes |
+| `git clean -f`, `-fd` | `git clean -nd` to list, then `rm` the named files |
+| `git checkout .`, `git checkout -- .`, `-B`, `--no-track` | Named paths, or `-b <branch> [<start>]`; `git push -u origin <branch>` then sets the upstream |
+| `git checkout <name>` when `<name>` is also a file here | `git switch <branch>` or `git restore <file>` |
+| `git checkout a && git merge b` | Two separate calls |
+| `git restore .`, `--source=` | Named paths |
+| `git branch -D`, `-m` | `git branch -d`; ask the user before dropping an unmerged branch |
+| `git worktree remove --force` | Plain `git worktree remove`; ask the user when the worktree is dirty |
+| `git -c key=value ...`, `GIT_CONFIG` overrides | Plain `git` with no config override |
+| `bash -c "git ..."`, `eval`, `aigitcommit` | `git` run directly |

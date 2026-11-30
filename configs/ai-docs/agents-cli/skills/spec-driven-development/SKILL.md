@@ -7,9 +7,7 @@ description: "Self-review gates and living-doc conventions for spec_[slug].md/pl
 
 Conventions and gates for the two living documents in CWD that drive development, code review, and PR description generation.
 
-This skill is a library, not a procedure.
-
-It defines what the docs are called, how consumers find them, what shape they take, which checks a plan must pass before a human sees it.
+This library defines document naming, discovery, structure and pre-review gates.
 
 The procedure producing them - interview, spec, plan, self-review, handoff - lives in `brainstorm-why`, `to-spec`, `brainstorm-how`, and `to-plan`.
 

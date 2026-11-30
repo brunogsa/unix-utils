@@ -20,7 +20,7 @@ Adding a task writes both entries - a task with only one is incomplete.
 
 A task whose deliverable is prose or markdown (a prompt file, a markdown template, a doc) gets `**Tests (planned)**: N/A - prose deliverable, no test`, never a planned test.
 
-- Why: the global AGENTS.md forbids routing a document or prose edit through TDD, so a test planned over one can never be written and the AC-to-test gate would demand the impossible.
+- Why: the [dispatch rules](../../session-work/references/dispatch.md) exclude prose from TDD, so the AC-to-test gate would demand a test the workflow cannot write.
 
 - A script the same task ships is still tested; only the prose part gets the N/A line.
 

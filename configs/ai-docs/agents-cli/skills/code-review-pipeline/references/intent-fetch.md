@@ -2,6 +2,8 @@
 
 What the shared intent-fetch step of `wave1-context-prep.md` writes, and how the caller reads each exit code.
 
+## First pass and conditional follow-ups
+
 The first pass writes `pr.md`, `parent-<n>.md` and `ticket-<KEY>.md`. It never fetches a Linear project, a Jira epic or a Jira parent, and never a GitHub issue.
 
 The second pass, run only when the caller's need judgment over the first pass found no stated need, fetches those for the tickets the first pass saved.

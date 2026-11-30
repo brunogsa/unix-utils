@@ -47,7 +47,7 @@ The crow's foot (`{` / `}`) always points outward, away from the line.
 
 [Instruction] **Read the glyph nearest an entity as the count of *that* entity.** In `CUSTOMER ||--o{ ORDER`, the `o{` next to `ORDER` means one customer has zero or more orders.
 
-[Why] The instinct is to read the pair left-to-right as one phrase, which inverts the relationship on every asymmetric edge - the most common ERD bug, and one no parser catches.
+[Why] Reading an asymmetric pair left to right reverses its relationship without triggering a parser error.
 
 ## Solid vs dotted - identifying vs non-identifying
 
@@ -55,7 +55,7 @@ The crow's foot (`{` / `}`) always points outward, away from the line.
 
 [Instruction] Use `..` (dotted) when the child stands on its own and the foreign key is optional or nullable.
 
-[Why] The line style is the only place an ERD records whether deleting the parent must cascade - prose next to the diagram drifts, the glyph doesn't.
+[Why] The ERD line style records parent-deletion behavior where readers check the relationship.
 
 ~~~mermaid
 erDiagram
@@ -83,10 +83,10 @@ erDiagram
 
 [Instruction] Include primary keys, foreign keys, uniqueness constraints, and the fields the change actually touches - omit every other column.
 
-[Why] The schema file and the ORM model already list every column and stay current for free, so a full dump in the diagram is a second copy that drifts.
+[Why] The schema and ORM already list every column. A second complete list can drift.
 
 It also buries the three fields the reader actually came for.
 
 [Instruction] Keep the diagram to 5-10 entities; past that, split it by bounded context rather than shrinking the boxes.
 
-[Why] Cardinality is the payload of an ERD, and past ~10 entities the edges cross enough that the reader can no longer trace any single one.
+[Why] Past roughly ten entities, crossing edges make individual cardinalities hard to trace.

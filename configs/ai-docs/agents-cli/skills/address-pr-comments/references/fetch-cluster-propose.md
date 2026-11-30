@@ -60,7 +60,7 @@ Read `~/.claude/skills/address-pr-comments/references/self-ai-gate.md` and apply
 
 If nothing remains after filtering, report and stop.
 
-- An auto-solve fetch pass never stops here; see `auto-solve-judge.md` "Fetch pass".
+- The [auto-solve fetch pass](candidate-and-judge-contracts.md#fetch-pass-step-3-subagent) continues on zero items.
 
 ## 3h. Write the verdict file
 

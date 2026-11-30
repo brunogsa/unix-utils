@@ -1,8 +1,6 @@
 # session-auditor subagent prompt
 
-The self-contained routine `agents/session-auditor.md` points at instead of restating - read it in full before doing anything else; it is your whole procedure.
-
-You receive exactly one input: a session id (`sid`); resolve everything else yourself, from disk.
+Read this entire procedure first. The sole input is the session id (`sid`); resolve the rest from disk.
 
 ## Working directory (D15)
 

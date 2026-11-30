@@ -92,7 +92,7 @@ slice of subagent spend in usage telemetry and had no native turn cap.
   - [Example] The guard denies an absent `subagent_type`, a missing `tool_input.subagent_type`, an empty list, or an unparseable value -- the same posture as malformed `disallowedTools:`.
 
 - [Instruction] Declare a cap only where it can be measured reliably, in the optional keys `cap-usd`, `cap-developer-minutes` and `cap-harness-minutes`, each a positive number with no unit sign.
-  - [Why] `scripts/check-skill-caps.py` fails on a cap that breaks its key's format, so no audit compares against a malformed value.
+  - [Why] The cap checker rejects malformed values before an audit compares them.
 
   - [Example] `cap-usd` takes at most 2 decimals, and each minutes cap takes whole minutes.
 
@@ -130,7 +130,7 @@ Any other exemption is a deliberate edit to that script's `DESC_BUDGET_EXEMPT` l
 - [Instruction] Give a recurring, repeatable unit of work its own dedicated agent type, rather than running it inline in the main session.
   - [Why] Inline work reads as the session's spend and can't be budgeted or compared; a type gets its own report row.
 
-- [Instruction] Name the model on every dispatch to an unpinned agent type - one with no file, or a file omitting `model:` - by AGENTS.md's "Pick the pin per task" rule.
+- [Instruction] Name the model when dispatching to an agent with no file or no `model:` pin. Follow [the pin selection rule](../session-work/references/tasklists.md).
   - [Why] subagent-model-guard.py denies an omitted model only there - that call inherits the session's model, often priciest.
 
 - [Instruction] Omit the model on a dispatch to a pinned agent type, letting that file's `model:` bind.

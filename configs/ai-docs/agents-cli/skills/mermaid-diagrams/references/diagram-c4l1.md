@@ -20,7 +20,7 @@ flowchart TD
 
 Don't draw inter-third-party arrows for "completeness" - they belong in a wider ecosystem diagram or in L2.
 
-[Why] L1's purpose is X's contract with its surroundings. Inter-third-party edges misrepresent that focus and clutter the diagram with information that doesn't decide anything about X.
+[Why] Edges between third parties obscure the focal system's contract in an L1 diagram.
 
 [Example] If a Hub posts orders directly to OMS (bypassing X), don't draw `Hub --> OMS` in X's L1 - drop the arrow even though the relationship exists.
 
@@ -30,7 +30,7 @@ Annotate it inside the Hub's node label if context-critical.
 
 [Instruction] L1 talks about ROLES (orders, invoices, sync, fan-out). L2 talks about specific containers/objects/fields. Don't leak L2 detail into L1.
 
-[Why] L1 is the role-level story (who plays what part); L2 zooms into the specific machinery. Leaking field names buries the role under noise the reader can't act on at this level.
+[Why] L1 explains roles. Field-level detail belongs in L2 and obscures the L1 view.
 
 [Example] Bad (L2 detail in L1): `Integrator --> ERP: reads sales agreements, branches, carriers, segments, payment-info`. Good (L1 role-level): `Integrator --> ERP: reads sales agreements and products`.
 

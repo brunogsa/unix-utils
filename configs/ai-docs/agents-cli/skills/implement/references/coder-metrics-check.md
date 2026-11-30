@@ -10,7 +10,7 @@ The trigger and the dispatch are the ones in [`metrics-leg.md`](../../metrics-re
 
 Push `session-id: <your own session id>` into the Optional block of every coder dispatch, in either lane.
 
-- [Why] The map is keyed by the orchestrator's id and a coder has another, so without it the coder's run falls back to global tools.
+- [Why] The orchestrator owns the map. A coder using its own id would fall back to global tools.
 
 The session id is the path segment just above `scratchpad` in the main session's scratchpad path; the coders' session id, the implement state file's `session_id` and `<SESSION_ID>` are this one value.
 

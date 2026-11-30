@@ -1,12 +1,6 @@
 # Batch-end - open the PR
 
-Read this only when §1.2's draft-PR choice is on.
-
-On a PR-label run, the branch-record and PR-level status-marker edits live in [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md) instead, reached from that same §8.1 step whether or not a PR is also opened.
-
-**Dispatched from inside §8.1, right after its always-run push** (`batch-end-review.md`'s §8.1 step 2), before either gate runs.
-
-The body describes the pre-gate diff; §8.4 refreshes it once the quality-gate and repo-green fixes land - why the PR opens as a draft.
+When draft PRs are enabled, open the draft after §8.1’s push and before either gate. §8.4 refreshes it after fixes. PR-label branch and status updates always follow [the branch-record procedure](batch-end-pr-branch-record.md).
 
 ## Rate the tier first
 

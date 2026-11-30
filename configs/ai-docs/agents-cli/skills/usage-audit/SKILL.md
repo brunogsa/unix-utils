@@ -5,19 +5,13 @@ description: Audit Claude Code cost/health KPIs from local transcripts and run t
 
 # Usage Audit
 
-Deterministic KPI measurement over `~/.claude/projects` transcripts, plus a durable improvement loop. The script does all counting and pricing; the AI compares, settles experiments, and hypothesizes.
+The script counts and prices usage.
 
 The three KPIs (defined in `./usage-history/README.md`): **session time up** (longer autonomous stretches per human touch), **money down** (`kpis.cost_per_day`), **user messages/corrections down** (`user_messages`, `interruptions`).
 
 ## The run order - Steps 0-7, every invocation, in order
 
-- **This skill takes no arguments.** Step 1 derives the day range; if the user passes one anyway, say you are ignoring it and run the standard flow.
-
-  - Deriving the range from committed state is what makes every run reproducible.
-
-- **Never reorder or drop a step**, even when a step looks like it has nothing to do.
-
-  - A long run silently skips the late steps - interview, close, viewer, new experiments - leaving a report with no loop.
+- Run Steps 0-7 in order, even when a step seems empty. Ignore arguments and tell the user. Step 1 derives the reproducible range from committed state.
 
 ### Step 0 - Seed the tasklist before running anything
 
@@ -210,64 +204,8 @@ Steps 2, 5, and 6 quote figures; these rules bind every one.
 
   - Subscription coverage and corporate rates change absolute dollars, not proportions.
 
-## Review-skill measures report
-
-A separate report on the review skills' escape counts, outside the run order above. It adds no step; Steps 0-7 stay as they are.
-
-```bash
-$S/claude-usage-report.py --review-measures [--change-date YYYY-MM-DD] > <scratchpad>/review-measures.txt 2>&1; echo "exit: $?"; tail -60 <scratchpad>/review-measures.txt
-```
-
-- `--change-date` is a UTC date; with it, each skill's rates and percentiles also read before and after that date.
-
-- **The mode runs the capture first**, so every read starts from current stores.
-
-  - A non-zero exit after a printed report means a source could not be read. The capture message at the top names which PRs were not read.
-
-- **Read `unavailable` as "the stores do not hold this measure", never as zero.**
-
-  - The counts file carries only escapes, no-review-run catches, merge date, minimum author date, lost flag and repo.
-
-  - So these all print `unavailable`: style suggestions, invalid suggestions, unreviewed-code bugs, in-session-correction escapes and unlinked runs.
-
-  - Per-skill escape rates read the counts record's `skill_escapes` key, and a run's money reads the saved run value's `money_usd` key, when the stores hold them.
-
-  - No writer produces either key yet, so per-skill escape rates and money still print `unavailable` from real stores.
-
-- **Shipped stages come from `review-stages.json`**, beside the counts file, and nothing writes it yet: it is hand-maintained.
-
-  - It is a JSON list of objects with `name`, `ship_date` (an ISO day or datetime, read as UTC) and `skills` (the review skills the stage changes).
-
-  - Each object may add `shipped_caps` (the caps as the stage shipped them, same shape as the renderer caps) and `raises` (`{skill: {field: {cap, measured, by_developer, own_commit, reason}}}`).
-
-  - A missing file means no stage has shipped.
-
-- **On a fresh clone there is no pointers file**, so PRs show as opaque ids and carry no runs.
-
-  - With no runs attached, no cap breach can show for those PRs.
-
-## Code-writing skills report
-
-A separate report on the skills that write code, outside the run order above. It adds no step; Steps 0-7 stay as they are.
-
-```bash
-$S/code-writing-report.py [--counts <counts-file>] > <scratchpad>/code-writing.txt 2>&1; echo "exit: $?"; tail -60 <scratchpad>/code-writing.txt
-```
-
-- **It reads the transcripts under `~/.claude/projects/*/` and the committed counts file.**
-
-  - It prints one row per skill and mode, then each skill's 90th-percentile line.
-
-  - A run's counts row is found by an id hashed from its transcript file name and skill.
-
-  - A run with no row yet reads `pending`, never 0 defects.
-
-- **Read `unavailable` as "the stores do not hold this measure", never as zero.**
-
-  - No code yet counts a run's changed lines, so every defect rate prints `n/a`.
-
-  - A cap prints beside a measure only when the skill's frontmatter declares it.
-
+For a review-skill measures request, read `references/review-measures.md`.
+For a code-writing report, read `references/code-writing-measures.md`.
 ## Context: the history and the repertoire
 
 Everything durable lives in `./usage-history/`: the per-day series in `snapshots/`, live experiments in `experiments.md`, settled ones in `experiments-archive.md`, the shipped-work denominator in `delivered-work.json`.
@@ -282,9 +220,7 @@ Per-skill-invocation dollar caps live in each skill's or agent's frontmatter as 
 
   - `audit-session` reads caps through the same reader - change a cap in the skill's frontmatter, never duplicate a number into this skill.
 
-There is no single baseline file: the day series is the baseline, and any two closed days compare directly.
-
-For scale: the 2026-07 days run roughly $20-$455 each with a median near $116, and the main loop is 54-98% of spend with a median of 81%.
+The baseline is the series of closed days.
 
 - **Read `./usage-history/README.md` before comparing snapshots.**
 

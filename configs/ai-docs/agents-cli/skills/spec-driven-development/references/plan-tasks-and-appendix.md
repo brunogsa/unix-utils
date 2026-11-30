@@ -106,21 +106,23 @@ Splitting rules:
 PR slicing (set by the user on 2026-11-06; replaces the earlier "prefer independent PRs; a dependent sequence is fine" and "each PR independently reviewable/mergeable, in order if dependent" bullets). `plan-reviewer` checks each:
 
 - [Instruction] Make each PR one deliverable the author can explain to their team in one paragraph, stated as what changes for the team or the systems, not as code.
-  - [Why] In the `sf-account-hierarchy` plan, PR-2 held 5 unrelated deliverables, so no one paragraph described it; regrouping by deliverable gave 13 PRs, each the same size or smaller.
+  - [Why] One PR mixed five deliverables. Regrouping yielded 13 PRs of equal or smaller size.
 
 - [Instruction] Add no code that has no caller until a later PR; ship a constant, type, or schema in the PR that first uses it.
-  - [Why] In the `sf-account-hierarchy` plan, PR-1 shipped constants and an OpenAPI schema with no caller until later PRs, so its review judged code with no behavior to check it against.
+  - [Why] PR-1 shipped constants and an OpenAPI schema before a caller existed to demonstrate their behavior.
 
   - [Example] Bad: PR-1 adds a constant and an OpenAPI schema, and PR-3 first calls them. Good: PR-3 adds the constant, the schema, and the call.
 
 - [Instruction] Make each PR deployable to prod by itself once its gate has run, and merge it into the main branch, never into a long-lived feature branch that ships at once.
-  - [Why] A feature branch that ships at once turns a 7-PR chain into one all-or-nothing release, so a blocked PR holds every PR stacked on it.
+  - [Why] A single release branch makes all seven PRs wait when any one PR blocks.
 
 - [Instruction] Make a PR depend only on PRs whose code it calls; never chain PRs in sequence for ordering alone.
-  - [Why] In the `sf-account-hierarchy` plan, a PDP answer gating PR-2 blocked every PR stacked after it; regrouping cut the longest dependency chain from 8 to 4.
+  - [Why] A PDP decision blocked every PR above PR-2. Regrouping cut the longest chain from eight to four.
 
 - [Instruction] If a PR's refactors total over 5 files or 100 lines (insertions plus deletions), give them their own PR ahead of the behavior PR; else they stay isolated commits there.
-  - [Why] A refactor over 100 lines, a quarter of a ~400-line review, buries the behavior change; 5 files is a guess aimed at wide moves and renames, retuned with `split-forced-refactors.py`.
+  - [Why] A 100-line refactor takes a quarter of a 400-line review. Five files estimates the cost of wide moves.
+
+Retune the five-file threshold with `split-forced-refactors.py`.
 
   - [Example] SmartBear's Cisco study: 200-400 lines per review, about 400 at most (https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/).
 
@@ -129,7 +131,7 @@ PR slicing (set by the user on 2026-11-06; replaces the earlier "prefer independ
   - [Example] No code exists yet, so estimate from the files and functions the task names.
 
 - [Instruction] Treat a task with no code as a gate on the PR whose behavior it guards, never as a member of a PR.
-  - [Why] In the `sf-account-hierarchy` plan, prod gates sat on the last PR although they guarded the first ones, so the first PRs reached prod unguarded.
+  - [Why] Production gates on the last PR left the earliest changes unguarded.
 
   - [Example] No-code tasks: a Stage proof of concept, a read-only query, a question to another team, a team notice, a prod check.
 
@@ -139,7 +141,7 @@ PR slicing (set by the user on 2026-11-06; replaces the earlier "prefer independ
 Revert and flag rules, which `plan-reviewer` also checks:
 
 - [Instruction] Give every PR entry a `**Revert steps**:` field naming how to undo the PR once merged, including any step the revert commit alone cannot do, such as a data migration.
-  - [Why] Review judges a merge's risk by how it is undone, and a plan with no revert path leaves that open until the PR is already in review.
+  - [Why] Without a revert path, reviewers first discover rollback risk during PR review.
 
 - [Instruction] Give every PR entry a `**Flag or smaller first step**:` field holding the flag it ships behind, the smaller first step it could ship as, or why neither fits.
   - [Why] Review poses this question for a Medium or High PR, so the answer written at planning time spares a finding later.
@@ -148,10 +150,10 @@ Revert and flag rules, which `plan-reviewer` also checks:
   - [Why] Each team can start on the contract at once, so holding it back until a consumer exists would serialize the teams.
 
 - [Instruction] Accept a PR that ships foundation code with no caller yet only when 2 or more other deliverables use that code.
-  - [Why] Shipping it inside the first user would make every later user depend on that PR's review, while 2 users justify the shared PR.
+  - [Why] Two consumers justify a shared PR. Putting it in the first consumer makes later users wait for that review.
 
 - [Instruction] Name an accepted exception on an `**Exception**:` line in the PR entry, with the reason, so review reads it from the plan.
-  - [Why] Review raises a self-contained finding for any PR without a named exception, and a named one that does not fit gets a finding saying so.
+  - [Why] Review flags each PR with a missing or inapplicable exception.
 
 One `### PR-N.` heading per PR, one level above Task Breakdown's `### N.`.
 

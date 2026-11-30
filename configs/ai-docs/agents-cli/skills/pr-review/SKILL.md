@@ -29,36 +29,36 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
   - Stop on the closed/merged guard's stop condition, printing its `abort: PR <state>` message, and start nothing else.
 
   - A prior review is no longer a stop: the prior-review guard's match means this run is a re-review, so print `prior review detected, running a re-review` and go on.
-    - Why: a PR gets new commits after its first review, and aborting would leave them unreviewed.
+    - Why: Later commits still need review.
 
-  - Why: without the closed/merged guard a closed PR gets a full review, and the re-review rules below keep a reviewed PR from getting duplicate comments.
+  - Why: Closed PRs waste review time; re-review rules prevent duplicate comments.
 
 - Prepare the PR's clone as the github mode of `~/.claude/skills/code-review-pipeline/references/wave1-context-prep.md` does.
   - That gives the work dir `/tmp/pr-review-<pr number>/` with its `pr.json` and `commentable-lines.txt`, and the clone at `<work dir>/repo` on the PR's head commit.
 
   - Never check out the PR in the developer's own working tree, which holds their uncommitted work; the git guard also restricts `checkout`.
 
-  - Why: the clone is in `/tmp`, so the review never touches the developer's tree or branch.
+  - Why: The temporary clone isolates the developer’s tree.
 
 - Fetch the intent and judge the business need per [`references/intent-and-context-finding.md`](references/intent-and-context-finding.md), before starting `/quality-gate`.
   - A failed fetch, or a failed `gh` read of the PR or a stack parent's PR, stops the run before any leg, with nothing posted and the failure named.
 
   - When no source states the business need, that file's one `🟡 [Recommended]` context finding joins the findings to post, and so does each `intent/broken-refs.md` entry.
 
-  - Why: a review with no stated need judges the code against a guess, so the author is asked once instead.
+  - Why: Without the stated need, reviewers would guess the author’s intent.
 
 - Run `git -C <work dir>/repo fetch --unshallow origin "+refs/heads/<baseRefName>:refs/remotes/origin/<baseRefName>"`, with `<baseRefName>` from `pr.json`, before starting `/quality-gate`.
-  - Why: the shallow clone is single-branch, so a PR against a non-default branch has no base ref, and depth 50 can hide the merge base of an older branch.
+  - Why: A shallow single-branch clone can omit non-default bases and older merge bases.
 
 - Rate the PR's risk with the `review-risk` skill before starting `/quality-gate` or the guide, over the diff of the head against `origin/<baseRefName>`.
   - Store it with `write` in `<work dir>/repo/risk-tier_pr-<pr number>.md`, with the full head SHA from `pr.json`, and name a failed rating and its error in the local run report.
 
 - Write the local run report to `<work dir>/pr-review-report_pr-<pr number>.md`, in the work dir, never inside its `repo/` clone.
-  - Why: the name avoids the `verdict_` prefix, because `/address-verdicts` globs `verdict_quality-gate_*.md` in CWD and would apply personal-tooling fixes inside the teammate's repo.
+  - Why: A verdict_ name lets /address-verdicts apply personal tooling fixes in a teammate’s repo.
 
   - Give each item one bullet: its severity mark, the target as `path:line`, what is wrong, and the fix.
 
-  - Why: both consumers read the one stored rating, so neither rates again.
+  - Why: Both consumers reuse the stored tier.
 
 - Run `/quality-gate --report-only` with the clone as CWD, `--base-ref` set to `origin/<baseRefName>`, `--intent-dir <work dir>/intent`, and `--risk-tier-file <work dir>/repo/risk-tier_pr-<pr number>.md`.
   - Why: the intent fetch already ran, so a second fetch by the engine would double the tracker calls.

@@ -1,6 +1,6 @@
 ---
 name: address-ai-comments
-description: "Sweep AI!/AI?/AI: markers in code/docs into verdict-file findings inline in the main session, turn clusters into tasklist tasks, execute, strip the marker when done. Triggers: 'raise/gather/check/find/see the AI?/AI!/AI: comments I left on [path]', or /address-ai-comments [path(s)]."
+description: "Gather AI!/AI?/AI: comments left in code or docs as verdict findings, cluster, apply and strip resolved marks. Use for raise/gather/check/find/see the AI comments I left on [paths], or /address-ai-comments [paths]."
 ---
 
 # Address AI Comments

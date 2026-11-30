@@ -14,7 +14,9 @@ That containment is exactly what you want sometimes - and exactly what fights yo
 
 - **Annotation boxes are the exception** - a `subgraph "Legend"` or "Open decisions" box with *no* edges to the main graph costs nothing, so keep those even when you flatten domain clusters.
 
-[Why] The same node/edge set renders very differently with vs. without containment. On a dense graph, **render both flat and grouped and compare the PNGs** - the better layout is obvious.
+[Why] Grouping changes edge routing even when the nodes and edges stay the same.
+
+On a dense graph, render flat and grouped layouts and compare their PNGs.
 
 ## TD vs LR - render both and pick
 

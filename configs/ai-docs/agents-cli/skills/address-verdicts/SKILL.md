@@ -10,17 +10,7 @@ description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place
 ```
 
 `<which ones>` selects which findings to work. It matches, in this order:
-
-- Empty, or `marked` - **marked mode**: every finding whose heading the human tagged `[AI!]` (`### 3. [AI!]🟡 [Recommended][refactor] ...`), across every `verdict_quality-gate_*.md` and `verdict_scouts*.md`.
-  - `[AI!: <message>]` in the same slot selects the finding too, and its message is the human's instruction for the fix (§4).
-
-  - The colon is optional: `[AI! <message>]` works the same.
-
-  - `[AI: <note>]` and `[AI?: <question>]` in the same slot select the finding too, and the AI judge rules on the note or answers the question, per the shared mark grammar below.
-
-  - Branch, push, and merge-up: `references/stack-mode.md`.
-
-  - An unmarked finding is never selected. With no `[AI!]`, `[AI:]` or `[AI?:]` anywhere, stop and say to mark one - never fall back to `all`.
+For empty or `marked` selection, follow `references/marked-selection.md`.
 
 - `all` - every finding in every located verdict file, on the current branch.
 - A lens name, `refactor`, `auto-review`, `test-sdd`, `metrics`, `scout`, or `quality-gate` - every finding in that lens's file only.
@@ -32,14 +22,7 @@ description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place
   - A verdict file path inside the list pins that exact generation, instead of §1's newest-per-lens default.
 
 `--auto` and `--test-cmd` serve a caller with no human standing by.
-
-- `--auto` - never prompt; the AI judge rules every finding the developer would otherwise mark, and each ends `APPLIED`, `SKIPPED (<reason>)` or `INVALID`, with the AI judge as decider.
-
-  - A valid finding the judge declines reads `SKIPPED (<why the judge declined it>)` with its evidence below, never `INVALID`.
-
-  - A finding the judge cannot decide reads `SKIPPED (<why the judge could not decide>)` with its evidence below.
-
-  - With an explicit list a caller passed, the judge rules only what would otherwise prompt, an ambiguity §2 would ask about; every other listed finding is applied as listed.
+With `--auto`, follow `references/auto-selection.md` for rulings and explicit lists.
 
 - `--no-ask` and `--auto-solve` are retired: stop before any work, change no file and post no reply, with an error naming `--auto`, such as `--no-ask is retired; use --auto`.
 
@@ -124,36 +107,9 @@ A lens with only non-code findings dispatches its own agent zero times; §3 stil
 
 Each dispatch carries **all** findings assigned to it at once, each with the identifier, scope, and evidence its report gives, plus the test command from §2:
 
-- Before dispatching a finding with a `**Sites file**:` line, run `get-fix-apply-list.py --sites <verdict>`.
-  - Pass that finding's full site list into the dispatch, so the fix covers every site.
-  - [Why] A bug-class finding's body lists only some of its sites, and the rest stay broken.
+When a finding names a Sites file, follow `references/sites-dispatch.md`.
 
-  - On exit 1 (`sites file missing: <path>`), record that finding as Failed to apply and dispatch no agent for it; the other findings still go ahead. Detail: `references/outcome-reopening-and-failures.md`, Sites file missing.
-
-- **`test-sdd` entry** (from `verdict_test-sdd_*.md`, or a `[test-sdd]` merged finding): `agent(subAgent=tdd-coder, title=Apply all test-sdd findings)`.
-  - Dispatch only `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` output, which omits the unplanned-tests finding, left unannotated.
-
-  - A test-sdd finding names a planned test the repo lacks, so writing that test IS the fix.
-
-  - Pass every planned title verbatim.
-
-- **`auto-review` entry** (from `verdict_auto-review_*.md`, or an `[auto-review]`-tagged finding in `verdict_quality-gate_*.md`): `agent(subAgent=tdd-coder, title=Apply all auto-review findings)`.
-  - Strict TDD, RED before GREEN, once per finding.
-
-- **`refactor` entry** (from `verdict_refactor_*.md`, or a `[refactor]`-tagged finding in `verdict_quality-gate_*.md`): `agent(subAgent=refactor, title=Apply all refactor findings)`.
-  - It applies the changes itself and confirms tests are green before and after.
-
-- **`metrics` entry** (a `[metrics]` judge finding citing its record keys), split by what the fix edits - a default classification, not a spec rule:
-  - Size, nesting or complexity violations, extract-a-helper findings for duplicate code, and hotspots → `refactor`.
-  - Coverage or CRAP violations whose fix is a missing, vacuous or entangled test → `tdd-coder`.
-  - A prose or config target → `direct-coder`.
-
-- **`scout` entry** (a `[scout]` merged finding), split by what the fix edits:
-  - A behavior change → `tdd-coder`.
-  - A test-only fix (failing, flaky or skipped test) → `tdd-coder`; the failing test is the RED.
-  - A structure-only change → `refactor`.
-  - A document, prose, config or comment change → `direct-coder`.
-
+For each contributing lens, read its named section in `references/lens-dispatch.md` before dispatch.
 **Size every entry to the same cap** before dispatching - neither `tdd-coder` nor the `refactor` agent splits an oversized batch itself.
 
 - Cluster related findings, and findings too small for their own RED-GREEN cycle, into the same dispatch - each still its own unit and commit.

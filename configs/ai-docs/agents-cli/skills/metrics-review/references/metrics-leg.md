@@ -23,7 +23,7 @@ Main dispatches the read-only inspector before the leg, never the leg itself.
 ## 1a. Measure the real checkout
 
 Run `measure-quality-metrics.py` against the real checkout, never against a fresh `git clone` of the repo.
-- [Why] The script already builds its own temp tree and links each `node_modules` into it, while a clone lacks the gitignored `node_modules`, so 6 metric groups read pessimistic.
+- [Why] Clones omit gitignored dependencies. The script links them into its temp tree, preserving six metric groups.
 
 ## 2. Tooling asks
 

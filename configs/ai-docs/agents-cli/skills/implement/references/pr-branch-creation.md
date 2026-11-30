@@ -1,8 +1,6 @@
 # Creating a PR's branch when a checkout is needed
 
-Read this only when `need-git-checkout.sh` printed `yes` for this PR - [`pr-awareness.md`](pr-awareness.md) owns that question and the `no` path, where no branch is ever created.
-
-It covers resolving `<pr_branch>`, the existing-branch check for a branch already present, and the zero-parent / single-parent / diamond branch-creation cases with their dependency guards.
+When `need-git-checkout.sh` prints `yes`, create or adopt the PR branch below. [PR awareness](pr-awareness.md) owns the checkout decision and the no-branch path.
 
 ## Resolving the branch name, and adopting one that already exists
 
@@ -34,7 +32,7 @@ It covers resolving `<pr_branch>`, the existing-branch check for a branch alread
 
 ## Creating the branch - zero, one, or many parents
 
-- Branch doesn't exist yet (first time through) → count `PR-N`'s parents from its PR Breakdown entry's `Depends on:` field (already open from §1.1):
+- For a new branch, count its parents in the PR Breakdown’s `Depends on:` field.
 
   - **Zero parents** (a second independent root reached after an earlier PR's batch already ran) → branch explicitly from §1.2's base branch: `git checkout -b <pr_branch> <base-branch>`.
 

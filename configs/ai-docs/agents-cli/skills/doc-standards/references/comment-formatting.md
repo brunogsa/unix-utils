@@ -22,7 +22,7 @@ A Python docstring - the first statement of a module, class, or function body - 
 ## WIDTH - over-64-char lines
 
 - [Instruction] When a trailing comment pushes its physical line over 64 chars, move the comment above the code as its own line(s) rather than shortening it in place.
-  - [Why] Squeezing an overflowing trailing comment onto the code line relocates the overflow instead of fixing it, and the reader still loses the comment in the right margin.
+  - [Why] An overflowing end-of-line comment stays out of sight at the right margin.
 
 ```ts
 // Bad (88 chars total; comment squeezed onto the code line):
@@ -37,10 +37,10 @@ quantidadeVenda: 7,
 ## CODE-GAP - a comment block glued to the code above
 
 - [Instruction] Put a blank line above any standalone comment block whose preceding physical line is code.
-  - [Why] A comment touching the code above still reads as attached to that line; the gap is what turns it into an introduction to the code below.
+  - [Why] A blank line separates the comment from the code above and associates it with the code below.
 
 - [Instruction] Skip that blank line when the preceding line OPENS the comment's scope - it ends in `{`, `(`, `[`, or is a `case`/`default` label - or is a `#!` shebang.
-  - [Why] Inside a freshly opened scope no sibling statement sits above the comment to confuse it with, so the gap would only separate it from the scope it opens.
+  - [Why] An opening scope has no preceding sibling that readers could associate with the comment.
 
 ```ts
 // Bad (promoted comment glued to the previous line's code):
@@ -67,7 +67,7 @@ const envOverrides = {
 ## PARAGRAPH and SENTENCE-BREAK - where a break may land
 
 - [Instruction] When sentence-aligned breaks still leave a paragraph over 4 lines, trim the sentence or split it in two - never cut at an arbitrary line count.
-  - [Why] The 4-line cap and the sentence-boundary rule can conflict, and resolving it by cutting mid-sentence trades a readable paragraph for a passing check.
+  - [Why] Breaking a sentence to hit four lines makes the paragraph harder to read.
 
 ```ts
 Bad (7-line paragraph, no break):
@@ -115,7 +115,7 @@ Good (rewritten as two complete sentences, break lands on the period):
 ## Bullets inside comments
 
 - [Instruction] Follow any bullet whose text wraps across 2 or more physical lines with a blank comment line before the next bullet or prose.
-  - [Why] A short bullet reads as one visual unit on its own line; a wrapped one needs the same pause a paragraph gets, or its tail blurs into the next bullet.
+  - [Why] A wrapped bullet's last line blurs into the next bullet without a gap.
 
 - [Instruction] Indent a top-level bullet marker with exactly one space after the comment prefix (` * - text`, `// - text`).
   - [Why] Extra spaces before a top-level bullet imply a nesting level that doesn't exist.

@@ -6,7 +6,7 @@ Load this on an unresolvable reported commit (§5.1), a §4 timeout, a self-repo
 
 ### The full verdict set - for orientation
 
-`implement-loop-state.py` emits eight verdicts, all in the table below.
+`implement-loop-state.py` emits eight verdicts.
 
 This file obeys only `retry`, `stuck`, and `halt-budget`, the ones a failed or blocked attempt can produce. The other five only follow a `pass` (§5.4).
 

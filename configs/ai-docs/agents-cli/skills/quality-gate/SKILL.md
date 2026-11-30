@@ -9,29 +9,11 @@ cap-harness-minutes-runs: 7
 
 # Quality Gate
 
-Run every review lens over one branch in parallel, then write the planned tests the plan is missing. By default, also apply what a judge rules Fix.
+Review the branch in parallel. §3 specifies each leg and its scope. §4.1 merges findings into `verdict_quality-gate_<branch>_<ts>.md` in CWD, metrics first.
 
-Seven legs, each a fresh-context reviewer; §4.1 merges them into one verdict in CWD, `verdict_quality-gate_<branch>_<ts>.md`:
+Time each §3 leg, §4.1, §4.2 and each §6 apply dispatch using `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end`. Use distinct labels (e.g. `3-refactor`, `6-apply-1`) and pair each end with its start or it exits 2.
 
-| Leg | Lens | Entries in the merged file |
-|---|---|---|
-| `metrics` | measured size, complexity, coverage, dependency direction; judged splits and tests | first, tagged `[metrics]` |
-| `refactor` | structure, duplication, dead code, naming | `[refactor]` |
-| `auto-review` | correctness, edge cases, contract and spec conformance | `[auto-review]` |
-| `test-sdd` | planned tests the plan declared but the repo lacks | `[test-sdd]` |
-| `scout` | pending `[Scout]` tasks that belong to this branch, judged fresh | `[scout]` |
-| `agents-md-compliance` | the diff against the repo's CLAUDE.md and AGENTS.md rules at the base commit | its own findings file |
-| `verification-evidence` | checkers and the tier's real run, run by the leg itself | its own findings file |
-
-The §3 legs target 30 minutes or less, never a reason to cut a gate short; judge, apply and total sit outside that.
-
-Main records each phase with `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end`, using labels like `3-refactor`, `4.1-judge`, `6-apply-1`.
-
-An `end` mark exits 2 and writes nothing unless the same label already has a `start` mark, so a mislabeled end fails at the mark rather than leaving its phase unclosed at `report` time.
-
-The phases are each §3 leg with its own end, §4.1, §4.2, and §6 with each `/address-verdicts` dispatch. `<RUN_DIR>` is minted at the top of §3.
-
-§7 is not a phase: its report stops the clock, so a §7 mark would read unclosed.
+The §3 span targets 30 minutes. Finish every leg regardless. Judge, apply and total fall outside that target. §7 reports the clock without a phase mark.
 
 ## Usage
 

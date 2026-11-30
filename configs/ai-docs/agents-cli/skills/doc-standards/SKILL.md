@@ -14,7 +14,7 @@ Principles and paired examples for any documentation work; not every principle n
 ### Only the keep-list kinds - never history, never mechanics
 
 - [Instruction] **CRITICAL: Write or keep a comment in a file this session edits only when it is one of the eight keep-list kinds** - every other comment is deleted.
-  - [Why] A comment isn't bound to the code, so it drifts and misleads, and agents copy a workaround's justification into new code.
+  - [Why] Comments drift from code, and copied workaround explanations can mislead new callers.
   - [Example] (i) a legal or license header.
   - [Example] (ii) non-obvious behavior forced by a dependency, platform, vendor or protocol we cannot reshape.
   - [Example] (iii) a lint suppression whose rule is style-only.

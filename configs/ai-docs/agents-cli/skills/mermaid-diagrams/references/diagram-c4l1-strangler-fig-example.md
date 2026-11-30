@@ -10,19 +10,19 @@ A C4L1 (the Integrador as anti-corruption layer between Plataforma 1.0 and 2.0).
 
 [Instruction] **Focal system = one rich, self-documenting node, visually dominant.** Put its mission + responsibilities *inside the label* and give it a distinct `classDef` (thick border) so the eye lands there first.
 
-[Why] In L1 the focal system's contract IS the diagram. A bare `["Integrador"]` box forces the reader to reconstruct its role from the surrounding arrows; a self-documenting node states it outright.
+[Why] The focal node's contract explains its role without making readers reconstruct it from arrows.
 
 [Instruction] **Subgraph per environment / tenant / lifecycle-group, not per arbitrary cluster.** Group third-party systems by the business unit or migration cohort they belong to (here: Marca A, Marca B, Marca C, Marca D, Plataforma 2.0).
 
-[Why] The grouping is itself information - it tells the reader which systems share a lifecycle and will be retired together. 18 scattered boxes become 5 legible clusters.
+[Why] Grouping 18 boxes into five clusters shows which systems share a lifecycle and retire together.
 
 [Instruction] **Encode migration direction with color AND state the convention in a `%%` comment.** Legacy clusters red, modern target green, plus a comment naming the scheme.
 
-[Why] Color carries the strangler-fig story; the comment means the next reader never has to guess what red/green mean. An unexplained color forces readers to infer semantics they can't verify.
+[Why] A color legend tells readers which colors denote retiring systems and their replacements.
 
 [Instruction] **A bypass that skips the focal system goes in a node label, not as an arrow.** Configurador's label notes "envia Remessas B2C direto ao OMS" rather than drawing `config --> orders`.
 
-[Why] Preserves edge-incidence (every arrow touches the focal system) while still recording the bypass fact where it's relevant. The arrow would clutter; the annotation informs.
+[Why] An annotation records the bypass while keeping every arrow incident on the focal system.
 
 ## The diagram
 

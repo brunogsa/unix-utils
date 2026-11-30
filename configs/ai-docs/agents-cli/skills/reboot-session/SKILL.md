@@ -37,7 +37,7 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 
 2. **Write down what lives only in your head.**
 
-   - Every piece of state a later step needs becomes a tasklist entry, per the global AGENTS.md's tasklist rules.
+   - Every piece of state a later step needs becomes an entry under the [tasklist rules](../session-work/references/tasklists.md).
 
      - Example: a local service you pointed at prod values gets a task to restore its local values.
 

@@ -27,7 +27,7 @@ skill-name/
   - [Why] A cap on a noisy measure flags runs that are fine, so audits learn to ignore it and a real overrun slips by.
 
 - [Instruction] Write each cap key's value as a positive number with no unit sign.
-  - [Why] `scripts/check-skill-caps.py` fails on a cap that breaks its key's format, so no audit compares against a malformed value.
+  - [Why] The cap checker rejects malformed values before an audit compares them.
 
   - [Example] `cap-usd` takes at most 2 decimals, and each minutes cap takes whole minutes.
 
@@ -190,8 +190,9 @@ This specializes the intact-move rule above: examples are what moves, and each s
 - [Instruction] Read [`references/flowchart-authoring.md`](references/flowchart-authoring.md) before writing or regenerating a flowchart.
   - [Why] It carries the node-numbering scheme, collapse rule, classDef legend, and the `mmdc` validation step.
 
-- [Instruction] Never restate a rule the global AGENTS.md already owns - tasklist seeding for step-shaped skills, the dispatch-line render format.
+- [Instruction] Cite shared session rules instead of repeating them.
   - [Why] A restated rule drifts from its source on the next edit, leaving two versions and no way to tell which one binds.
+  - [Example] Tasklist seeding in the global AGENTS.md and dispatch-line formatting in [the dispatch rules](../session-work/references/dispatch.md).
 
 ## Shared names and modes
 

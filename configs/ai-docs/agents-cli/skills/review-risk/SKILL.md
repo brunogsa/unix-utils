@@ -29,7 +29,7 @@ The scale is adapted from the Low / Medium / High table in https://claude.dev/bl
   - [Why] Who wrote the change says nothing about what it can break.
 
 - [Instruction] Rate the impact of the source change only: tests, evidence, the PR description and metrics never lower the tier and never appear among its reasons.
-  - [Why] Two PRs that make the same source change carry the same risk, and a rating that rewards good tests or a good description lets a risky change look safe.
+  - [Why] Identical source changes carry identical risk regardless of test coverage or PR wording.
 
   - [Example] Two PRs change one payment handler; only one adds tests, a prod-like E2E run, a description and clean metrics. Both get one tier.
 
@@ -58,7 +58,7 @@ Concern text is optional text the developer passes when running a review, such a
 The tier lives in the risk-tier file the caller names (`risk-tier_<branch-slug>.md` in CWD by default; `/pr-review` uses `risk-tier_pr-<pr number>.md` in its clone), managed by `scripts/risk-tier-file.py`. Every rating, a reader's re-rating included, is stored through its `write` mode.
 
 - [Instruction] After every rating, store the result with `scripts/risk-tier-file.py write --file <path> --tier <tier> --sha <commit sha> [--concern <text>] [--reason <text> ...]`.
-  - [Why] The file is the one place every reader looks, so an unstored rating is invisible to create-pr and code-review-guide and forces a second rating.
+  - [Why] create-pr and code-review-guide read the stored rating. A missing value forces a second rating.
 
 - [Instruction] Let the last writer win when two ratings of one branch both write the file.
   - [Why] The file is replaced whole, so a reader never sees a half-written tier.
@@ -81,7 +81,7 @@ The tier lives in the risk-tier file the caller names (`risk-tier_<branch-slug>.
   - [Why] Defaulting to Low would skip review on exactly the runs where the rater broke.
 
 - [Instruction] Treat a rating outside Low, Medium and High, such as "Critical" or the PT-BR "Médio", as failed, so the PR is treated as High.
-  - [Why] The rater returns the English scale word only, and a near-match guessed into a tier hides a broken rater; `write` also exits 2 and stores nothing for such a word.
+  - [Why] Guessing masks a broken rater. An invalid English tier makes `write` exit 2 without storing it.
 
 - [Instruction] Show High in the create-pr risk section when its own re-rating fails.
   - [Why] A failed re-rating leaves no tier to show, and Low would skip review where the rater broke.

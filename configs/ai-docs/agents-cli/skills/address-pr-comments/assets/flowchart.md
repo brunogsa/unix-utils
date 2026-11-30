@@ -30,7 +30,7 @@ def address_pr_comments(pr, filters, auto_solve):
     state = create(f"{scratchpad_dir}/address-pr-comments_{session_id}_{ts}.json")   # 2
 
     if auto_solve:                                         # 2a
-        # 2a1 · load references/auto-solve-judge.md; ask nothing. The defaults
+        # 2a1 · load references/auto-judge-entry.md; ask nothing. The defaults
         #       abort off the PR branch, on a dirty tree or when HEAD is not the
         #       PR's head commit (headRefOid), and turn off the
         #       baseline, the repo-green gate and the tails.
@@ -346,7 +346,7 @@ flowchart TD
   n1(["1. /address-pr-comments PR# [filters] [--auto] [--in-watch]"]):::start
   n2["2. Create run-state file<br/>scratchpad/address-pr-comments_&lt;session_id&gt;_&lt;ts&gt;.json"]:::state
   n2a{"2a. --auto passed?"}
-  n2a1["2a1. Load references/auto-solve-judge.md; ask nothing<br/>defaults: abort off the PR branch, on a dirty tree,<br/>or when HEAD is not the PR head commit;<br/>no baseline, no repo-green gate, no tails"]:::skill
+  n2a1["2a1. Load references/auto-judge-entry.md; ask nothing<br/>defaults: abort off the PR branch, on a dirty tree,<br/>or when HEAD is not the PR head commit;<br/>no baseline, no repo-green gate, no tails"]:::skill
   n3["3. Step 0: git status --porcelain;<br/>probe lint/test runner markers;<br/>compare PR head branch to current branch;<br/>git worktree list (all read-only)"]
   n4["4. Step 0: ask-me call, 4 per call<br/>(only conditions that hold; a 5th/6th goes in a second call)<br/><br/>- Switch this checkout to the PR branch?<br/>(if not on it and no other worktree holds it)<br/>- Dirty tree -&gt; commit now? (if dirty)<br/>- Green baseline check? (default no)<br/>- Runner pick (if ambiguous/none)<br/>- Repo-green gate after changes? (default no)<br/>- Tails after this batch? (default no)"]:::gate
   n5["5. Persist step-0 answers to<br/>run-state file - survives compaction"]:::state

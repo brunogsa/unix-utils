@@ -9,19 +9,7 @@ description: "Address PR review comments in unresolved threads, or resolved ones
 
 `/address-pr-comments <PR#> [filters] [--auto] [--in-watch]`
 
-**`--auto`:** a judge reads the PR branch's code and rules each thread you did not reply to last (`AI!` act, `none` reply with evidence, `AI?` ask you). It covers unresolved threads, and resolved threads with no reply of this skill's in them.
-
-The run addresses its rulings with no approval and aborts when your checkout is not the PR's head commit. Load [`references/auto-solve-judge.md`](references/auto-solve-judge.md) at skill start; its overrides win.
-
-Under `--auto`, a comment a review run raised wrong gets an `INVALID` record:
-
-- When the judge rules it `none` with an `Incorreto` case, main writes `INVALID (<why>)` to the run-state file, with the judge's `evidence` directly below it.
-  - Use an Edit or Write call, so the line lands in the run's transcript.
-
-- Without `--auto` no `INVALID` is written: the developer decides, and a declined comment is never invalid.
-
-- A comment a human wrote is never marked `INVALID`, written or counted.
-
+For `--auto`, load `references/auto-judge-entry.md` at skill start; its overrides win.
 **`--in-watch`:** `watch-pr` passes it when it runs this skill inside a watch, and nothing else sets it.
 
 - The run starts no watch and asks no question, and the "Watch CI after pushing?" toggle reads no.
@@ -122,51 +110,9 @@ Both go into the step-3 dispatch prompt - main never fetches comments itself. `M
 
 ## Step 3: Fetch, filter, write the verdict file (subagent), pause, then cluster and propose
 
-Dispatch `agent(subAgent=general-purpose, title=Fetch PR review comments and write the verdict file, model=sonnet, effort=high)` in the background with this prompt, filling in `<n>`, `OWNER_REPO`, `ME`, and the parsed filters:
+Dispatch the background fetch agent with `references/fetch-agent-prompt.md`.
 
-```
-Read ~/.claude/skills/address-pr-comments/references/fetch-cluster-propose.md
-and execute its 3a-3e and 3h yourself for PR <n> in <OWNER_REPO>, reusing the
-PR's earlier verdict file as 3h says. Ignore SKILL.md's other steps - they
-run in the caller's session.
-
-ME="<ME>". Filters: by=<logins or "none">, in=<paths or "none">.
-
-Mark each comment's is_self = (author == ME). If nothing survives the
-filters, report zero matches and stop - don't write a file.
-
-Return ONLY the verdict file's path and its finding counts (new, reused).
-```
-
-Persist the path to the run-state file. This step launches no `/improve-from-user` run: learnings reach the learning store through each finding's outcome record.
-
-### Pause for marks (main, without `--auto`)
-
-Post one chat message naming the verdict file and its finding count, then stop: no cluster, commit, push or reply yet.
-
-- The developer writes marks in that file (`../address-verdicts/references/mark-grammar.md`) and says the marks are in; that message approves every commit, push and reply, with no further prompt.
-  - Why: the developer decides which findings act, and only after marking them.
-
-- A session that dies during the pause loses nothing: a re-run finds the same file (`references/fetch-cluster-propose.md` 3h), keeps its marks and pauses again.
-
-- Under `--auto` there is no pause: the judge marks the findings.
-
-### Marks pass
-
-Once the marks are in, dispatch the same agent in the background:
-
-```
-Read ~/.claude/skills/address-pr-comments/references/fetch-cluster-propose.md
-and cluster-and-propose.md in the same folder, and execute 3a-3g, skipping 3h,
-for PR <n> in <OWNER_REPO> with the same
-ME and filters, reading the developer's marks from the verdict file <path>
-and nothing else for marks.
-
-Return ONLY the proposal block - never the raw fetched JSON.
-```
-
-Under `--auto` the cluster pass in `references/auto-solve-judge.md` runs 3f-3g in place of this dispatch.
-
+Follow `references/mark-round.md` to pause for manual marks, then dispatch the marks pass. Under `--auto` use the judge’s cluster pass.
 ## Step 4: Create the tasklist (main)
 
 The marks pass returns per-cluster data in `references/cluster-and-propose.md`'s 3g format - main never relays it raw. Right after it returns, before any chat or edit, create the tasklist so the ledger survives compaction.
@@ -182,32 +128,9 @@ A parent with no commit of its own (an answer-only cluster) still gets a `[Task]
 
 This step ends only once every marked finding has its sub-step.
 
-## Step 5: Q&A + debate (main, in chat)
+## Step 5: Q&A + debate
 
-Send one message (the order `address-ai-comments` step 4 uses) that answers **every** finding the developer marked `AI?` in the verdict file first, composing each answer from the finding and the code at its `path:line` and writing it into the verdict file (`../address-verdicts/references/mark-grammar.md`), then challenges each one marked `AI!` that you disagree with, naming the evidence.
-
-Tie each item to its `path:line`. List the proposal's `Dropped as already answered` items; one the user names by number or URL is a candidate again.
-
-It also lists every `apply` cluster's Rule and Sites, contested or not, and asks for no approval: the "marks are in" message (or the judge under `--auto`) already approved every commit, the push and every reply.
-
-The user wants to be challenged: a command that looks wrong, over-reaching, or already handled gets named out loud, never quietly queued.
-
-Debate rules:
-
-- Mark a question's sub-step done only when the user says it is clear, since an unread answer gets misstated in the reply.
-
-- A bare "ok" while several items are open gets a clarifying question naming the open items - never a guess at which one it closes.
-
-- A conclusion the user names ("change X", "tell the reviewer Y", "drop it") becomes a planned command or reply right away, persisted to the run-state file, with no GitHub round-trip.
-
-- That conclusion gets its own `[Sub-Step]` under the cluster's `[Task]`.
-
-- Wait for a user reply only when this message answered an `AI?` finding or challenged an `AI!` one; with nothing to say, go straight to step 6.
-
-- Leave once a reply, handled, leaves no question or challenge open and changes no decision. A challenge the developer answers can change a decision, but no extra approval round exists.
-
-The "marks are in" message is the single gate for the irreversible writes: `settings.json` runs bypassPermissions, so no commit, push or reply fires a prompt.
-
+For marked findings, follow `references/questions-and-debate.md` before planning.
 ## Step 6: Plan subagent (dispatched by main)
 
 Dispatch `agent(subAgent=Plan, title=Draft the PR comment address plan, model=sonnet, effort=medium)` in the foreground - sonnet, since it composes reply previews - with this prompt:
@@ -223,60 +146,16 @@ Fix a mismatch from that file; if the agent errors or returns no plan, build the
 
 Persist the checked plan to the run-state file, where steps 7, 9 and 10 re-read it after a compaction, then post one chat line - `next: commits, push, replies per the plan in <run-state path>` - and start step 7.
 
-## Step 7: Per-cluster commits (main, applied clusters only)
+## Step 7: Per-cluster commits
 
-If step 1d's toggle is on, capture `BATCH_BASE_SHA=$(git rev-parse HEAD)` before the first commit below - step 9b's tails review this range. If step 0's "Repo-green gate after changes?" is on, capture the repo-green baseline now, before the first cluster edit - see [`references/opt-in-gates.md`](references/opt-in-gates.md).
-
-For each `apply` cluster, **in the plan's order**:
-
-1. Edit every entry of the cluster's `sites`, not only the commented lines. Locate each by its content, not its line number - earlier cluster commits shift lines.
-
-   A site whose content no longer matches is skipped and listed in step 10.
-
-2. Stage **only** files relevant to this cluster - see `commit-standards` for the `git add` rules.
-
-3. Commit using `commit-standards` (via a skill load, the glossary's "load a skill"), titling it `<type>(<scope>): <cluster title>`.
-
-   Its body lists the cluster's comment URLs under an `Addresses:` block and its edited sites under a `Sites:` block.
-
-   Leave a blank line between the `Addresses:` label and its first URL - commitlint reads a URL's `#discussion_r…` fragment as an issue reference that starts the footer, and warns `footer-leading-blank` when no blank line precedes it.
-
-4. Capture the commit SHA into the cluster's tasklist metadata and the run-state file as a list, since the fix verification below can add commits, and step 9's reply links every one.
-
-   Mark the cluster's command sub-steps done.
-
-If a cluster's edits touch files outside its scope (drift), always split them into a separate `[Drift]` commit per the `task-breakdown` skill and list it in step 10's report. The user is away, and a separate commit stays revertable.
-
+With any apply cluster, follow `references/apply-cluster.md` before the first edit.
 ### Repo-green gate (opt-in, after all apply clusters are committed, before step 8's push)
 
 Runs only when step 0's "Repo-green gate after changes?" is on - otherwise go straight to step 8. Load [`references/opt-in-gates.md`](references/opt-in-gates.md). On `HALT`, stop here - never push broken commits, and never hand-fix a failure the gate returned.
 
-### Fix verification (every run, after the commits and the gate, before step 8's push)
+### Fix verification
 
-Why: fixes were posted that did not solve their thread, and the session that wrote a fix reads it as done, so fresh eyes check it before anything is irreversible.
-
-It runs once, with and without `--auto`. It never loops: no second verification after the fixes, and a failed fix is reported, never retried within the run. A failed fix writes no outcome record and the next run retries it (`../address-verdicts/references/outcome-reopening-and-failures.md`, Runs that produce no outcome).
-
-1. Dispatch one `agent(subAgent=general-purpose, title=Verify fix for <thread URL>, model=opus)` per cluster that gets a reply, in the background, all in one message.
-
-   That means an `apply` cluster, an answer-only `AI?` cluster, and under `--auto` each judge `none` / `AI?` reply.
-
-   `general-purpose` carries the `model=opus` override because `agents/code-reviewer.md` lists no `allowedModelOverrides` entry for `opus`; use `code-reviewer` with `model=opus` if that list ever does.
-
-   Each reviewer gets only the thread's comment text and URL, the cluster's Rule and Sites, its commit SHA(s) (it reads `git show <sha>` and the code at HEAD) and the planned reply text - never the run's reasoning, so it is not anchored on it.
-
-   Its one question per thread: does this commit really solve what the thread asks, and does this reply really answer it? It returns `solved` or `not solved`, with the gap and `path:line` evidence.
-
-2. For each `not solved`, main fixes it once:
-
-   - Code gap: dispatch the agent step 7's fix used (`tdd-coder` for behavior, `refactor` for structure, `direct-coder` for prose/config) for a follow-up commit.
-
-   - Never amend or rebase. Add the new SHA to the cluster's commit list in the tasklist metadata and the run-state file.
-
-   - Reply gap only: rewrite the reply text in the run-state file.
-
-3. A thread whose fix failed still gets its reply, saying what remains open.
-
+Before pushing, verify every cluster that gets a reply per `references/verify-thread-fixes.md`.
 ## Step 8: Batch push (main)
 
 After all `apply` clusters are committed, run a single `git push origin <CUR_BRANCH>` (the branch name written literally) - no confirmation prompt. The "marks are in" message (or `--auto`) covered the push.
@@ -289,32 +168,9 @@ Before the first reply, load [`references/reply-patterns.md`](references/reply-p
 
 Replies post after step 8's last push, with no prompt under `--auto` too, and resolve no thread. Each carries a trace naming the outcome kind and the comment it answers, and a finding the developer left unmarked gets none. Posting failures, held replies and the pending replies a later run posts: `references/reply-posting-and-pending.md`, "Traces" and "Pending replies".
 
-### 9b. Optional refactor + auto-review tails (main, when step 1d's toggle is on)
+### After replies
 
-When the toggle is off, skip to step 9c. Otherwise load [`references/opt-in-gates.md`](references/opt-in-gates.md).
-
-### 9c. Merge forward into the direct child, only when asked (main)
-
-Skip this step unless the developer asked for a merge forward in the invocation or the conversation. Never ask it, and `--auto` never turns it on. Why: in a stack the next PR to merge is the lowest one, so syncing children costs a re-validation each (about 6 minutes on the integrator repo) for PRs not yet next.
-
-When asked, run `check-stack-merged-forward.py <n> --json`. When it exits 1, load [`references/stack-merge-forward.md`](references/stack-merge-forward.md) and merge this PR's branch into its direct child PR only, never further down the stack, per that reference's "How far to walk" section.
-
-### 9d. Watch CI after the last push (main)
-
-Step 0 also asks one toggle in its call, "Watch CI after pushing?", default yes.
-
-- Under `--auto` with no flag answering it, take the default yes and ask nothing.
-- Under `--in-watch`, the toggle is no, so no watch starts.
-
-On yes, and only after the last push, start `watch-pr` on this PR. That is step 9c's merge-forward push when the developer asked for one, else step 8's push. A run that pushed nothing starts no watch.
-
-- Pass `watch-pr` the auto-solve mode this run used.
-  - A run with `--auto` starts a watch with auto-solve on.
-
-  - A run without it starts a watch with auto-solve off, which addresses no review thread.
-
-  - Why: the developer who chose to review every reply by hand never gets a watch that posts replies unasked.
-
+Read `references/after-replies.md` for an enabled tail, an explicitly requested direct-child merge or a watch after pushing.
 ## Step 10: Final report (main)
 
 Print:

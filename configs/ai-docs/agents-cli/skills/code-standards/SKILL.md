@@ -117,7 +117,7 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
   - [Example] Bad: a contract-lookup use case throwing a terminal "no contract for this ERP" error. Good: it returns `[]`, and the sync caller decides that empty means an error callback.
 
 - [Instruction] Never let shared code import from a feature-specific module; move the symbol both need into a shared location.
-  - [Why] The import inverts the dependency direction, so changing or deleting that one feature breaks every consumer of the shared code.
+  - [Why] Importing a feature from shared code ties every consumer to that feature's lifetime.
   - [Example] Bad: a shared use case importing `ERP_TIMEOUT_ERROR` from the listing module's `errors/`. Good: generic codes live in a shared `errors/`, imported by both.
 
 - [Instruction] Builder/factory functions should only assemble data from explicit parameters. Business decisions (conditionals, calculations, transformations) belong at the use-case/caller level.

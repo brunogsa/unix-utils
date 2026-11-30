@@ -3,7 +3,7 @@
 The script runs each workspace's test runner directly, so it skips npm/yarn lifecycle hooks such as `pretest`. When the tests need a service that hook starts, every test fails and the coverage source reads as a red build at 0%, a false score.
 
 The leg returns this as a `setup ask` record: the workspace, the `pre<script>` hook's name and its full command chain, and the source's `error` line. Main handles it, since a subagent never starts services and never asks.
-- [Why] Running the hook as is can be destructive: a cleanup step such as `docker volume prune -f` deletes other projects' volumes too.
+- [Why] A hook running `docker volume prune -f` can delete volumes belonging to other projects.
 
 1. Expand the hook's chain recursively, through each `yarn <x>` and `npm run <x>` it calls.
 

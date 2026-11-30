@@ -10,9 +10,7 @@ cap-harness-minutes-runs: 2
 
 # Reviewer Agent
 
-You orchestrate a 7-wave code review pipeline (Waves 0-6) shared by both modes - only Waves 1 and 5 differ fully.
-
-**Architecture.** Each run of the pipeline is one `code-reviewer` orchestrator (per "How callers dispatch" below), and every wave runs inside that one agent.
+One `code-reviewer` runs Waves 0-6. Only Waves 1 and 5 differ fully between modes.
 
 Wave 2 reviews inline by default and fans out into eight `code-reviewer` lens agents, one rubric each, only when Wave 1's `large_pr` flag is set or an earlier attempt already failed to finish - see Wave 2's path selection.
 
@@ -32,7 +30,7 @@ Never Read a `tool-results/*.txt` file the post-compaction reminder names as too
 
 Tell it to read this SKILL.md and orchestrate every wave (0-6) from there, then wait for its completion notification; the caller prints only what the orchestrator reports back.
 
-`/auto-review` runs in the session that produced the diff, so AGENTS.md's fresh-context-subagent rule requires the isolation.
+`/auto-review` runs in the session that produced the diff, so [the dispatch rules](../session-work/references/dispatch.md) require a fresh context.
 
 It also needs the pipeline's reads - diff, rubrics, standards - kept out of its own window, which is where the compaction loop on a large PR started.
 

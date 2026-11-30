@@ -133,51 +133,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **Use web search, preferring trusted/official sources** -- triggers: complex themes, walls, consecutive failures, confirmation requests.
   - [Why] Training-data drift makes stale answers feel current, and only current primary sources detect it.
 
-### Scout discipline
-
-- [Instruction] **Scout rule** -- when you notice pre-existing issues, auto-add them to the task list as `[Scout]` items.
-  - [Why] Per-Scout confirmation friction tempts skipping; auto-add neutralizes the temptation and keeps commits clean.
-  - [Example] Budget overruns, lint gaps, dead config, type-check failures, circular deps, dead code.
-
-- [Instruction] **Surface every Scout in its own tasklist entry** -- never pre-filter; give each your fix-or-skip prior, and never bundle findings under an umbrella like "investigate the failures".
-  - [Why] Only the human, or a qualified fresh judge they requested, triages a scout as now-vs-later - each as its own entry.
-
-- [Instruction] Write each Scout entry with what is wrong, where it is (`path:line`), and the impact if it is left alone.
-  - [Why] A bare label made me ask what a Scout meant and what it risked before I could triage it.
-  - [Example] Bad: "Scout 1: SOQL limit". Good: "`getSchools` SOQL caps at 10 schools, so an 11th school's sync silently drops. Prior: fix, 1 line."
-
-- [Instruction] Fix an approved Scout whose defect already exists on the default branch in its own small PR, cut from that branch.
-  - [Why] Inside a feature PR, the fix waits on that feature's release; I restated this routing in 4 sessions.
-
-- [Instruction] Fix an approved Scout that the current change introduced inside the PR that owns that change.
-  - [Why] The fix then reviews, ships and reverts together with the code that caused it.
-
-- [Instruction] Drop a Scout whose defect a later PR in the same stack already fixes.
-  - [Why] The fix ships with the stack, so a separate fix is duplicate work.
-
-- [Instruction] File a flaky or missing test inside the current goal as `[Harness]`, not `[Scout]`.
-  - [Why] A test gap in the goal's own code is harness work fixed as we go, not a defect for me to triage.
-
-- [Instruction] File a missing test outside the current goal as `[Side]`, not `[Scout]`.
-  - [Why] A test the goal does not need is separate work, and a Scout would imply a defect in code the goal never touches.
-
-- [Instruction] File a wrong doc, code comment, or PR text as `[Harness]` with the `[Recommended]` mark, never as a `[Scout]`.
-  - [Why] The fix is small and I do not review it, but wrong text misleads the AI and the harness.
-
-- [Instruction] Fix a wrong doc, code comment, or PR text as we go in the PR that owns the text, never in its own PR.
-  - [Why] The fix is too small to review on its own, and the owning PR already carries the context.
-
-- [Instruction] Never raise a Scout from a commit-message fix.
-  - [Why] A commit-message fix changes no code, so a Scout raised during it is about code the task never touched.
-
-- [Instruction] Give every `[Scout]`, `[Harness]` and `[Side]` task subject a second mark right after its category.
-  - [Why] I triage by impact, `[Important]` first, and the mark lets me do that without opening each entry.
-
-  - [Example] `[Important]` when code behavior is wrong or unguarded.
-
-  - [Example] `[Recommended]` when a doc, code comment or PR text is outdated or wrong, or a test is missing or flaky.
-
-  - [Example] `[Nit]` when behavior is unchanged and nothing is outdated: structure, naming, duplication, readability, or wording that could read better.
+- [Instruction] When you notice a pre-existing issue, test gap or incorrect text, follow the Scout classification and routing rules. Load `session-work` and read `references/scouts.md`.
 
 ### PR stacks
 
@@ -214,7 +170,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
   - [Why] The gap should teach the next reader once; the "blocks the task" trigger keeps the fix in scope, not a derail.
 
 - [Instruction] When a tool in my global setup is missing, crashes, or reads wrong mid-task, look into the cause and fix it without asking, unless I explicitly said to defer it.
-  - [Why] An ask stalls the delivery for a decision I already made once as a default: understand the problem, solve it and keep things going.
+  - [Why] The user already authorized global tooling repairs, so asking stalls delivery.
 
 - [Instruction] Never block a delivery on a work repo's missing or broken tooling - report the gap to me instead.
   - [Why] Repo tooling is the team's work and can take days, while I only need to know the gap exists to fix it for the team.
@@ -283,12 +239,12 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] When the SessionStart hook injects the nested-vendor ask (a Codex env var such as `CODEX_THREAD_ID` and `CLAUDE_CODE_ENTRYPOINT` both set), ask the user which tool runs this session.
 
 - [Instruction] Write the answer as `{"vendor": "codex"}` or `{"vendor": "claude"}` to `/tmp/agent-cli/nested/<session-id>/vendor.json`.
-  - [Why] A tool nested in the other tool cannot be told from the environment, and `scripts/get-agent-vendor.py` reads that file first to name the tool for every harness script.
+  - [Why] A nested session's environment is ambiguous. Harness scripts consult this file first.
 
   - [Example] The hook (`hooks/session-start-nested-vendor.py`) injects the full path with the session id filled in; write to that exact path.
 
 - [Instruction] Pass `HEAD` as the base of every Codex worktree.
-  - [Why] Claude's `worktree.baseRef = "head"` branches from the current commit, so Codex must branch from the same point or the two tools start work from different code.
+  - [Why] Claude branches from HEAD, so Codex needs the same base to start from the same commit.
 
 - [Instruction] When the user names a glossary term, use the entry for your tool.
 
@@ -300,7 +256,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
     | Term | Claude Code | Codex |
     |---|---|---|
     | tasklist | the Task tools | session scratchpad `tasklist.md` |
-    | ask me / interview me | AskUserQuestion | numbered options in chat, several picks where the skill allows, question line last after the options; leave `request_user_input` unused so every question can tint the tmux window |
+    | ask me / interview me | AskUserQuestion | numbered chat options, multiple picks where allowed, question last. Leave `request_user_input` unused to tint tmux for every question. |
     | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
     | subagent | `Agent` | `spawn_agent` |
     | edit a file | Edit and Write | `apply_patch` |
@@ -309,7 +265,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
     | publish a page | Artifact | fallback: a self-contained HTML file |
 
 - [Instruction] In a Codex session, warn the user that hooks are blocked when `/tmp/agent-cli/session-start/<session-id>.ok` is missing, where `<session-id>` is the session's own id.
-  - [Why] The SessionStart policy check writes that marker on every start and resume, so a missing one means Codex never ran the hooks and every guard is silently off.
+  - [Why] SessionStart writes this marker on start and resume. Its absence means hooks never ran.
 
   - [Example] Hooks disabled, the project untrusted, or a workspace policy each leave the marker missing.
 
@@ -349,7 +305,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
   - [Example] DO NOT pre-show + ask "does this look good?" or "confirm and I'll run it". UNLESS: the irreversible `address-pr-comments` `git push`, confirmed by the developer's "marks are in" message.
 
 - [Instruction] Commit each change you made the moment its checks pass, without asking - this overrides the harness default of committing only when asked.
-  - [Why] Uncommitted work sits in a tree other sessions share, where their commits can sweep it in, and asking costs me a round-trip.
+  - [Why] Other sessions sharing the tree can accidentally commit pending work.
   - [Example] Bad: "tell me once the other session commits and I'll commit". Good: the stage-and-commit chain, run as soon as the guard allows it.
 
 - [Instruction] **CRITICAL: Never delete or overwrite an existing artifact without explicit instruction.**
@@ -361,104 +317,11 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] **CRITICAL: Change file contents with Edit or Write, never through Bash** (sed, awk, perl, heredoc), whatever the harness prompt allows - except an editor-style replace-all of the same text.
   - [Why] A Bash edit can silently change the wrong line or nothing, with no diff prompt, mismatch error or hook to catch it.
 
-### TaskList discipline
+- [Instruction] For two or more things to do, or a tasklist request, follow the tasklist rules before recording or dispatching work. Load `session-work` and read `references/tasklists.md`.
 
-- [Instruction] **Leverage the tasklist proactively** whenever there are 2+ things to do.
-  - [Why] Tracking open items keeps them visible while work proceeds.
+- [Instruction] Update subagent-model-guard.py’s docstring before revising the corresponding pin rule.
 
-- [Instruction] Use `<session scratchpad>/tasklist.md` as the sole live tasklist in Codex.
-  - [Why] The HUD reads this session's file, so it reflects the same task state the agent sees.
-
-- [Instruction] In Codex, treat "add to tasklist" from the user as a request to queue and execute work this session as prerequisites clear, unless the user explicitly defers it.
-  - [Why] The user can queue dependent work without asking again when it becomes runnable.
-
-- [Instruction] Keep Codex task headings in creation order.
-  - [Why] The HUD uses heading order to break ties between tasks at the same execution priority.
-
-  - [Example] Append each new heading with the next ID and edit existing entries in place.
-
-- [Instruction] On request, use `open-in-tmux` to show Codex's full tasklist file in a side pane.
-  - [Why] The HUD preview leaves details and past work in the file.
-
-- [Instruction] Create a TaskList entry as a Task only when it produces one or more small, isolated commits of its own; anything smaller is a Sub-Step under its parent.
-  - [Why] Without a commit boundary an AI fragments the plan into steps no reviewer can take one at a time.
-
-- [Instruction] In Claude Code, build the task subject using the ID returned by `TaskCreate`.
-  - [Why] The manual id is referenceable in chat immediately, and pinning the system id keeps later updates unambiguous.
-
-  - [Example] Create ` <id>. <description>`, then use `TaskUpdate` to insert the system ID and category.
-
-  - [Example] Final shape ` <id>. [#<returned-id>][<category>] <description>`. Default `[Task]`; also `[Feature]`, `[Spike]`, `[Debt]`, `[Refactor]`.
-
-  - [Example] A `[Scout]`, `[Harness]` or `[Side]` subject adds its second mark after the category: ` 289. [#289][Harness][Recommended] LLD says isSupplementary is always present`.
-
-- [Instruction] Store machine-checkable task state in Claude Code's task `metadata` field.
-  - [Why] Metadata survives compaction and reads back as structured fields, so a resumed skill needn't re-parse prose.
-
-- [Instruction] Write each Codex task heading with its ID, category, applicable priority, and title.
-  - [Why] The HUD shows only the heading, so those labels make it usable on its own.
-
-  - [Example] `### 12. [#12][Harness][Important] Enable advisor calls`, with commit IDs and other metadata below.
-
-- [Instruction] Record each Codex task's status directly below its heading.
-  - [Why] The HUD uses the status line as the source of truth.
-
-  - [Example] `**Status**: in_progress` after a blank line. Status values are `pending`, `in_progress`, `completed`, `dropped`, and `canceled`. Omitted status means `pending`.
-
-- [Instruction] Record Codex task prerequisites as `**Blocked by**: #12, #13` below the status, before the description.
-  - [Why] The HUD locks the task until every prerequisite has status `completed`.
-
-- [Instruction] Sync Codex heading prefixes when a task or its prerequisites change.
-  - [Why] The marks show progress in a collapsed tasklist.
-
-  - [Example] `✓` for completed, `🔒` for open with unfinished prerequisites, `◼` for other in-progress tasks, and no prefix otherwise.
-
-  - [Example] `### ✓ 24. [#24][Task] Append upcoming open task IDs to the clickable HUD summary`.
-
-- [Instruction] Keep narrative findings, evidence, and decision rationale in the session scratchpad.
-  - [Why] Narrative in the TaskList taxes every turn; the scratchpad reads on demand (https://code.claude.com/docs/en/memory).
-
-- [Instruction] Cross-reference the two surfaces by task id and file path - never duplicate the same content on both.
-  - [Why] Content stored twice drifts into two versions on the next edit; a pointer keeps one source of truth.
-
-- [Instruction] On a leveraged tasklist, execute each task via a pinned subagent - main orchestrates and validates against artifacts with fresh eyes.
-  - [Why] Inline execution burns the main window that compactions are rationed by.
-
-- [Instruction] **Pick the pin per task** -- haiku when the dispatch prompt carries the exact content to place (trivial transform), sonnet when the subagent must compose or restructure under conventions.
-  - [Why] Tier follows judgment required, not habit - haiku suffices when nothing is left to decide, at ~3x less than sonnet.
-
-- [Instruction] Pick only a model the agent's frontmatter allows: omit `model` for a pinned agent or name one its `allowedModelOverrides:` lists; an unpinned type must name one outside its `deniedModels:`.
-  - [Why] `~/unix-utils/configs/ai-docs/agents-cli/hooks/subagent-model-guard.py` denies other dispatches; update its docstring first, then this line.
-
-### Note-taking discipline
-
-- [Instruction] Within your system prompt's scratchpad directory, keep two files with two contracts: `notes.md` for terse, continuous working notes, and `<skill>-brief.md` for a zero-context hand-off.
-  - [Why] One file serving a terse-memory reader and a zero-context reader at once inflated notes past what the first wants.
-
-- [Instruction] Route each `notes.md` note under one fixed heading (`## Findings`, `## Decisions`, `## Rejected`, `## Open questions`, `## Artifacts`) as `trigger - short why`, aiming ~128 chars, unenforced.
-  - [Why] Headings keep notes findable without taxing every turn, and a hard cap would fight a rare longer note.
-
-- [Instruction] **Write every note-worthy item to its surface the moment it appears - never carry it in working memory.**
-  - [Why] AI memory is lossy and silently so - unwritten items vanish on compaction or session end.
-
-- [Instruction] When no scratchpad is named in Codex, use `codex_scratchpad.py` with the session ID to prepare `/tmp/agent-cli/codex/<sessionId>/scratchpad`.
-  - [Why] A session keeps its scratch files across workspace changes, and the resolver reuses an existing legacy directory.
-  - [Example] `python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/codex_scratchpad.py "$CODEX_THREAD_ID"`
-
-- [Instruction] Persist to `notes.md` only state expensive to reconstruct - counts, verdicts, decisions, rejected approaches - pointing at large payloads and references (path, line range, link) instead of copying them in.
-  - [Why] An unneeded note buries the notes that matter, and a copied payload goes stale where a pointer re-reads fresh.
-
-- [Instruction] Update or delete a `notes.md` entry the moment reality diverges from it.
-  - [Why] A stale entry gets trusted as current and steers work wrong - currency is what keeps the surface worth consulting.
-
-- [Instruction] When a `notes.md` question, concern, or insight becomes actionable, move it to the TaskList, deleting the note.
-  - [Why] An actionable item left in `notes.md` has no status to flip, so it silently never runs.
-
-- [Instruction] On resume or after compaction, re-ground from `notes.md` - re-read the file and trust it over recalled context.
-  - [Why] Post-compaction recall feels complete but is a summary; the file re-reads verbatim as a checkable fact.
-
-- [Instruction] A dispatched subagent gets its own, different scratchpad directory - pass your own resolved path explicitly in its dispatch prompt if it must read yours.
-  - [Why] Its environment carries only its own directory, so an unstated path leaves it with no way to find your notes at all.
+- [Instruction] When recording findings, resuming after compaction, or handing off context, follow the scratchpad rules. Load `session-work` and read `references/notes.md`.
 
 ### Slow commands
 
@@ -522,50 +385,11 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
   - [Why] A rule must fire on cases nobody has written yet: opus judgment, plus a RED proof that blocks a wrong-but-green check.
 
 - [Instruction] Execute a `[Harness]` task that changes only prose (a skill, agent, reference or AGENTS.md `.md`) through the `direct-coder` agent dispatched with `model=opus`, passing that file's checker command.
-  - [Why] A prose rule must also fire on unwritten cases, so it keeps opus judgment, but it has no RED to write and TDD on prose is barred.
+  - [Why] Unwritten cases need opus judgment. Prose has no executable RED test.
 
 - [Instruction] On this machine's Bash tool (zsh, not bash), never rely on an unquoted `$VAR` to split a space-separated path list - use an array or literal paths instead.
   - [Why] zsh has word-splitting off by default, so an unquoted multi-path variable collapses to one argument.
 
   - [Example] Bad: `FILES="a.md b.md"; git add $FILES` → fails, pathspec matches nothing. Good: `files=(a.md b.md); git add "${files[@]}"`.
 
-### Subagents
-
-- [Instruction] **CRITICAL: Default to parallel fan-out** -- when a task splits into independent chunks (one per file/module/target/ERP/service), dispatch one subagent each, all in a single message.
-  - [Why] Wall-clock, not token spend, is the real cost of serializing independent chunks.
-  - [Example] Bad: a 6-task wave run serially because the plan lists it in order. Good: group pending tasks by files touched, then dispatch every file-disjoint group at once.
-
-- [Instruction] Execute any TaskList item whose goal diverges from main's (e.g. `[Side]`/`[Scout]`) through a subagent, or `lateral-session` only if I ask for a new session, window or tmux - never inline.
-  - [Why] Inline execution pulls the off-goal task's files into the main context, taxing the budget the actual goal needs.
-
-- [Instruction] Route a change to `tdd-coder` when you can name an input for which the pre- and post-change versions behave differently, and to `direct-coder` when you cannot.
-  - [Why] With no such input there is no RED to write, so a TDD cycle manufactures a test that asserts the text you typed.
-
-- [Instruction] Never route a document, spec, plan, or other non-code artifact edit through TDD (`tdd-coder`) - TDD applies to code only, even when a distinguishing input can be named.
-  - [Why] Tests over prose have a bad ROI - authoring and maintaining them costs more than the regressions they'd ever catch.
-
-- [Instruction] Run a permission-gated action (commit, push, reply) in main even when its task is delegated - hand the subagent everything else.
-  - [Why] Permission UIs only render in main, so a subagent cannot complete one at all - a harness limit.
-
-- [Instruction] Size every dispatch to finish well inside the 64-turn subagent cap - 4-6 files per mechanical batch, an explicit stop criterion for any collection or checker loop.
-  - [Why] Five sessions hit the cap or a silent 45-minute agent, each losing the whole slice's work.
-
-- [Instruction] Treat a turn-cap stop, or a subagent with 16 minutes of no transcript writes from it or its children, as a stall - kill it, re-dispatch smaller.
-  - [Why] A healthy subagent's longest silence is under 10.2 minutes in 99% of runs, so waiting past 16 buys only wall-clock.
-
-- [Instruction] Treat a subagent running past 32 minutes as a soft-limit breach - decide whether to split its scope or treat it as stuck, rather than letting it run on unexamined.
-  - [Why] Half of all subagents finish within 3.3 minutes, so a run past 32 means a scope too big or a stall.
-
-- [Instruction] Identify each dispatch using its brief goal, task number if assigned, and effective model and effort in the vendor format below.
-  - [Why] The user can audit what each agent is doing and the tier it uses as it starts.
-
-  - [Example] Claude Code `Agent` description uses `<goal> - <model> <effort>`. The UI adds the agent type and parentheses.
-
-  - [Example] In Codex, post `⏺ <agent-type>(<goal> - <model> <effort>)` in commentary before `spawn_agent`, as in `⏺ direct-coder(Task 3 show dispatch details - gpt-6.2-sol low)`.
-
-- [Instruction] **CRITICAL: Spawn a fresh-context subagent when writing-session bias would distort the check** -- verification, semantic match, or quality judgment over your own output.
-  - [Why] In-session reading carries "I already convinced myself" residue; a subagent sees only the artifact + the question.
-
-- [Instruction] **Verify every subagent claim** -- check a mutation against the artifact (diff, file, output); re-run a finding at higher tier/effort, or across two subagents cross-checked in main.
-  - [Why] Re-reading its files in main burns the context the delegation saved, so the check has to run outside main too.
-  - [Example] A finding the user repeats back to you is still that subagent's claim, not evidence - it earns the same check.
+- [Instruction] Before splitting work, dispatching, or verifying your own or a subagent’s output, follow the subagent rules. Load `session-work` and read `references/dispatch.md`.

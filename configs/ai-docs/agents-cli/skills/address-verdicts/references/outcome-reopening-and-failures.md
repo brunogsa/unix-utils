@@ -62,7 +62,7 @@ How an outcome is reopened, how a missing-evidence ruling is recorded, and which
   - [Why] The developer's fix must not wait on the learning queue.
 
 - Leave an `address-ai-comments` code-file marker unstripped after a failed append.
-  - [Why] The strip comes only after the record exists (`../../address-ai-comments/references/marker-lifecycle.md`, "Order of writes"), so the next run finds the marker.
+  - [Why] Recording before stripping leaves the marker available for retry after a failed write.
 
 - On exit 2 (bad input), report an input error naming the finding, not a queue failure.
   - [Why] The skill built a bad record, and retrying the write cannot fix it.

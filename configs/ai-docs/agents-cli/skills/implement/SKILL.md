@@ -199,7 +199,7 @@ On a PR-label run, prefix each subject with its owning label: `PR-2 · 5. <task 
 
 The tasklist carries **status only** - attempt counts, gate outcomes, and fix SHAs live in the JSON state file (§2.3).
 
-AGENTS.md's `metadata` rule yields here: the verdict script and Stop hook are shell processes blind to it.
+The [tasklist `metadata` rule](../session-work/references/tasklists.md) yields here because the verdict script and Stop hook cannot read it.
 
 ### 2.2. One reminder per batch-end step this run will perform (they survive compaction)
 
@@ -237,7 +237,7 @@ Create the run's durable state **immediately after §2.2's reminders land**, nev
   - `/tmp/implement_<session_id>.json` on a plain `<task-ids>` run.
   - `/tmp/implement_<session_id>_pr<n>.json` per PR on a PR-label run (`_pr1`, `_pr2`, …) - one per label, **all created now**, never lazily.
 
-- **`<scratchpad>/notes.md`**, per AGENTS.md's Note-taking discipline. Holds what the JSON cannot: blocked-task notes (§5.5).
+- **`<scratchpad>/notes.md`**, per the [scratchpad rules](../session-work/references/notes.md). Holds blocked-task notes (§5.5).
 
 Each state file's shape and field meanings live in [`references/state-file.md`](references/state-file.md), loaded here.
 
@@ -311,7 +311,9 @@ When a helper or drift surfaces mid-task, the subagent inserts new RED-GREEN lin
 
 ### 4.0. Pick the lane, per task
 
-Run `~/.claude/skills/spec-driven-development/scripts/extract-planned-tests-for-task.sh <plan-path> <task-N>` before dispatch: non-empty stdout → `tdd-coder`, §4.1; empty stdout → `direct-coder`, [`references/direct-coder-dispatch.md`](references/direct-coder-dispatch.md) - AGENTS.md's Subagents section owns why.
+Run `~/.claude/skills/spec-driven-development/scripts/extract-planned-tests-for-task.sh <plan-path> <task-N>` before dispatch.
+Non-empty stdout routes to `tdd-coder` (§4.1). Empty stdout routes to [`direct-coder`](references/direct-coder-dispatch.md).
+See the [dispatch rules](../session-work/references/dispatch.md) for the rationale.
 
 Exit 1 (malformed task section) is a plan defect, not a lane choice - stop, per §1.3's non-zero-exit rule.
 
@@ -333,32 +335,7 @@ The prompt pushes only the per-task data below.
 
 ### 4.1. Context contract - tdd-coder lane
 
-Push a `Context`/`Units`/`Verification`/`Optional` block verbatim, using `tdd-coder.md`'s Inputs field names; the subagent pulls nothing from CWD.
-
-Read Units (ACs), Verification, and Files from the task's `## Task Details` entry; fall back to `### N.` only on an old-shape plan, never silently on a new-shape one.
-
-- **Context**: the task's heading and brief description, plan's own words.
-- **Units**: the task's ACs and planned-test titles, one unit per forcing case, in the plan slice's order.
-  - Cap one dispatch at **3 units**; a bigger task splits into ≤3-unit dispatches, each its own `<run-label>`. `tdd-coder.md` forbids self-splitting; enforce it here.
-  - Even a single-unit dispatch has auto-compacted before, so keep the pushed prompt small.
-  - Chunks of one task run **sequentially**, never in parallel - same branch, same git index. Cross-task parallelism stays with `parallel-worktrees` (§5.4).
-  - Give a later chunk's **Context** a one-line summary of earlier chunks' landing, plus `base:`, so it can `git log` the *why*.
-  - A test and the change it covers are **one unit, never two**: `tdd-coder` commits one per unit; splitting them violates commit-standards.
-
-- **Verification**: the task's **task-scoped verification commands only**, when the plan names any.
-  - Strip any repo-wide/full-suite command (e.g. `test:agentic`, `yarn lint`) before pushing - a subagent verifies only its own change.
-  - A stripped requirement isn't dropped: §8.3's gate re-covers it when on; §8.4's package names it when off.
-  - When the plan names none, **omit the field**; `tdd-coder.md` derives one, and [`derived-verification.md`](references/derived-verification.md) says how to check it.
-
-- **Optional**:
-  - `files:` - the task's **Files (logical order)** list as the **starting set** - touch more when needed, per §4.3.
-  - `references:` - `plan_<slug>.md`, plus `spec_<slug>.md` when one exists.
-  - `base:` - `BATCH_BASE_SHA` and the base branch.
-  - `worktree:` - left unset: a single-worktree run sits inside that worktree via CWD (§1.4); a per-task worktree routes through `parallel-worktrees`'s four-input contract (§5.4).
-  - `<run-label>` - this task's number.
-
-Everything else is baked into `tdd-coder.md`. Don't re-push any of it.
-
+For a TDD dispatch, follow `references/tdd-dispatch-inputs.md`.
 ### 4.2. Mid-execution design forks - the subagent never spawns a reviewer
 
 `tdd-coder.md` owns how it resolves a fork the plan didn't pre-decide; only the outcome reaches you (§4.4) - a **soft** fork as a Deviation, a rare **hard** one as `blocked`.

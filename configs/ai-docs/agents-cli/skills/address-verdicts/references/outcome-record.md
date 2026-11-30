@@ -31,7 +31,7 @@ Each address skill builds one self-contained record per finding once its outcome
 | `proof_key` | Optional. The review thread's key, `["gh:<owner>/<repo>:<root comment id>", <position>]`, so the comment's outcome and its escape list as one learning; written by `address-pr-comments` only, which owns the rule |
 
 - Never set `learning_outcome` from an address skill; only the developer's decision in an `improve-from-user` run sets it.
-  - [Why] The learning readers drop a record that carries it from the queue, so an address skill that set it would close a learning nobody decided.
+  - [Why] Learning readers drop records with that field, which would close a learning before anyone decided.
 
 - The script refuses these with exit 2 and a stderr line naming the field, and appends nothing:
   - A `learning_outcome` or `feedback_text` that is empty, blank or not text.

@@ -99,7 +99,7 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
   - [Why] The delete-commit-restore split records commits whose test file nobody ever ran.
 
 - [Instruction] When the chain stops on files you did not stage that are still staged 4 seconds later, run `git restore --staged <those paths>`, then run the chain again.
-  - [Why] Waiting on another session's staged files can deadlock; unstaging keeps its working-tree edit for the owner to restage.
+  - [Why] Waiting can deadlock. Unstaging preserves the owner's edits for restaging.
 
 - [Example] Foreground `sleep` is blocked in Claude Code's Bash tool, so wait with a `run_in_background` call such as `sleep 4; git diff --cached --name-only`.
 

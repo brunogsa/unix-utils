@@ -78,7 +78,8 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
 ## Prose-target planned tests
 
-One exception to the planned-test rule: a planned test whose target is prose is never written, because AGENTS.md forbids tests over non-code artifacts. It still enters the list, and `/address-verdicts` §4 annotates it `SKIPPED`.
+The [dispatch rules](../../session-work/references/dispatch.md) bar writing a planned test that targets prose.
+It still enters the list, and `/address-verdicts` §4 annotates it `SKIPPED`.
 
 ## 3. Main's checks after the judge
 
