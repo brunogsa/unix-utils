@@ -2,7 +2,7 @@
 name: custom-advisor
 description: Read-only second opinion on an unresolved blocker or high-impact decision. Input is the specific question, relevant evidence, and options already considered.
 model: opus
-effort: medium
+effort: high
 tools: Read, Grep, Glob
 maxTurns: 64
 ---
