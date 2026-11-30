@@ -1054,10 +1054,10 @@ def test_should_register_the_displayed_thread_only_in_its_tmux_pane(
 
 def test_should_show_metrics_limits_agents_totals_and_the_oldest_in_progress_task(tmp_path):
     markdown = (
-        "### 1. [Task] Pending first\n\n"
-        "### 2. [Task] In progress first\n\n**Status**: in_progress\n\n"
+        "### 1. [#3][Task] Pending first\n\n"
+        "### 2. [#12][Task] In progress first\n\n**Status**: in_progress\n\n"
         "### 3. [Task] Completed\n\n**Status**: completed\n\n"
-        "### 4. [Task] In progress second\n\n**Status**: in_progress\n\n"
+        "### 4. [#17][Task] In progress second\n\n**Status**: in_progress\n\n"
         "### 5. [Task] Pending second\n\n**Status**: pending\n\n"
         "### 6. [Task] Dropped\n\n**Status**: dropped\n\n"
         "### 7. [Task] Pending third\n\n**Status**: TODO\n\n"
@@ -1073,20 +1073,21 @@ def test_should_show_metrics_limits_agents_totals_and_the_oldest_in_progress_tas
     assert text.splitlines() == [
         LINE_ONE,
         f"{LINE_TWO} · ◐ 1 agent",
-        "8 tasks (6 open, 2 done)",
-        "◼ 2. [Task] In progress first",
+        "8 tasks (6 open, 2 done) · 12, 17, 3, 5 …",
+        "◼ 2. [#12][Task] In progress first",
     ]
 
 
 @pytest.mark.parametrize(
     ("pending_count", "completed_count", "summary"),
     [
-        pytest.param(10, 11, "21 tasks (10 open, 11 done)", id="open and done tasks"),
-        pytest.param(3, 0, "3 tasks (3 open, 0 done)", id="only open tasks"),
-        pytest.param(1, 0, "1 task (1 open, 0 done)", id="one open task"),
+        pytest.param(10, 11, "21 tasks (10 open, 11 done) · 1, 2, 3, 4 …", id="extra open tasks"),
+        pytest.param(4, 1, "5 tasks (4 open, 1 done) · 1, 2, 3, 4", id="exactly four open tasks"),
+        pytest.param(3, 0, "3 tasks (3 open, 0 done) · 1, 2, 3", id="only open tasks"),
+        pytest.param(1, 0, "1 task (1 open, 0 done) · 1", id="one open task"),
     ],
 )
-def test_should_summarize_all_eligible_tasks(tmp_path, pending_count, completed_count, summary):
+def test_should_summarize_task_counts_and_limit_open_ids(tmp_path, pending_count, completed_count, summary):
     pending = (f"### {number}. [Task] Pending\n\n" for number in range(1, pending_count + 1))
     done = (
         f"### {number}. [Task] Completed\n\n**Status**: completed\n\n"
@@ -1103,7 +1104,7 @@ def test_should_preserve_task_rows_when_limits_and_agents_are_absent(tmp_path):
 
     text = tasklist_hud(tmp_path, "### 1. [Task] Pending\n", state=state)
 
-    assert text.splitlines() == [LINE_ONE, "", "1 task (1 open, 0 done)", "◻ 1. [Task] Pending"]
+    assert text.splitlines() == [LINE_ONE, "", "1 task (1 open, 0 done) · 1", "◻ 1. [Task] Pending"]
 
 
 @pytest.mark.parametrize(
@@ -1135,7 +1136,7 @@ def test_should_prefer_pending_to_completed_regardless_of_creation_order(tmp_pat
     text = tasklist_hud(tmp_path, markdown)
 
     assert text.splitlines()[2:] == [
-        "5 tasks (1 open, 4 done)",
+        "5 tasks (1 open, 4 done) · 2",
         "◻ 2. [Task] Pending",
     ]
 

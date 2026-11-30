@@ -3,13 +3,14 @@ import subprocess
 from pathlib import Path
 
 TASKLIST_ENTRY = re.compile(
-    r"^### (?P<heading>[0-9]+\. \[[^\r\n]+)"
+    r"^### (?P<heading>(?P<number>[0-9]+)\. \[(?:#(?P<task_id>[0-9]+)(?=\]))?[^\r\n]+)"
     r"(?:\n(?:[ \t]*\n)*\*\*Status\*\*:[ \t]*(?P<status>[^\r\n]*))?",
     re.MULTILINE,
 )
 STATUS_PRIORITY = {"in_progress": 0, "pending": 1, "todo": 1, "completed": 2, "done": 2}
 TASK_MARKS = ("◼", "◻", "✔")
 HEADING_WIDTH = 80
+MAX_OPEN_TASK_IDS = 4
 PANE_TASKLIST_OPTION = "@codex_tasklist"
 PANE_OWNER_OPTION = "@codex_tasklist_owner"
 PANE_LOOKUP_TIMEOUT = 0.05
@@ -37,8 +38,15 @@ def tasklist_preview_rows(markdown):
         return []
     task_count = len(tasks)
     done_count = sum(priority == 2 for priority, _ in tasks)
+    open_count = task_count - done_count
     noun = "task" if task_count == 1 else "tasks"
-    summary = f"{task_count} {noun} ({task_count - done_count} open, {done_count} done)"
+    summary = f"{task_count} {noun} ({open_count} open, {done_count} done)"
+    if open_count:
+        shown_tasks = tasks[:min(open_count, MAX_OPEN_TASK_IDS)]
+        open_ids = [entry["task_id"] or entry["number"] for _, entry in shown_tasks]
+        summary += " · " + ", ".join(open_ids)
+    if open_count > MAX_OPEN_TASK_IDS:
+        summary += " …"
     priority, entry = tasks[0]
     return [summary, format_task_heading(entry["heading"], priority)]
 
