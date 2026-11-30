@@ -3,7 +3,7 @@ name: test-standards
 description: "USE PROACTIVELY whenever you write, edit, or review tests - choosing test type (unit/integration/e2e), mocking, flakes, coverage gaps, regression tests, test titles. Any test edit, not pure reading."
 user-invocable: false
 words-budget: 4096
-instructions-budget: 57
+instructions-budget: 58
 ---
 
 # Test Standards
@@ -48,8 +48,11 @@ Open `references/more-examples.md` only when a case falls outside the inline exa
 
 ## Coverage & the manual-verification checklist
 
-- [Instruction] **Before writing tests, ask "if I had to verify this change by hand, what steps would I take?" - automate that list and each manual check run, unless too costly.**
-  - [Why] Coverage tools show touched lines, not what a tester would notice, and a manual check proves the code once.
+- [Instruction] **Before writing tests, ask "if I had to verify this change by hand, what steps would I take?" - then automate that list, for backend and frontend alike.**
+  - [Why] Coverage tools show touched lines, not what a tester would notice.
+
+- [Instruction] Turn each manual check you ran to verify a change into an automated test whenever the real data it captured can feed one.
+  - [Why] A manual check proves the code once, while the test built from its captured data keeps proving it.
 
   - [Example] Bad: 9 CNPJs checked by hand against prod Protheus, nothing kept. Good: the Protheus responses the debug logs recorded, replayed through nock, with LocalStack for the rest.
 
