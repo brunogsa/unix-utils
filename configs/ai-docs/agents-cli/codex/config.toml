@@ -54,6 +54,7 @@ args = ["-y", "chrome-devtools-mcp@1.13.0"]
 # Status-line widgets that Codex's built-in items lack; the script is stdlib-only Python.
 [mcp_servers.harness-statusline]
 command = "$HOME/unix-utils/configs/ai-docs/agents-cli/scripts/run-codex-statusline-server.py"
+env_vars = ["TMUX", "TMUX_PANE"]
 
 # Linear on its official server. Linear stays in this file, never in a `codex mcp add` line.
 [mcp_servers.linear]

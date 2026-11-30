@@ -10,6 +10,7 @@
 # stdout: one JSON-RPC reply per request that carries an id.
 # exit: 0 when stdin closes, 2 on a usage error.
 import json
+import os
 import re
 import sys
 import threading
@@ -21,6 +22,13 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 import codex_subagents
+from codex_tasklist import (
+    PANE_OWNER_OPTION,
+    PANE_TASKLIST_OPTION,
+    codex_process_tty,
+    pane_command_output,
+    tasklist_preview_rows,
+)
 
 USAGE = "usage: run-codex-statusline-server.py [--help]  (JSON-RPC over stdio)"
 STATE_META_KEY = "com.openai/codex-statusline-state"
@@ -100,12 +108,8 @@ DURATION_ICON = "⏱"
 AGENTS_ICON = "◐"
 HUD_LINE_MAX_CHARACTERS = 80
 AGENTS_ELLIPSIS = "..."
-TASKLIST_ENTRY = re.compile(
-    r"^### (?P<heading>[0-9]+\. \[[^\r\n]+)"
-    r"(?:\n(?:[ \t]*\n)*\*\*Status\*\*:[ \t]*(?P<status>[^\r\n]*))?",
-    re.MULTILINE,
-)
 CODEX_SCRATCH_ROOT = Path("/tmp/agent-cli/codex")
+TMUX_REGISTRATION_RETRY_SECONDS = 2
 ESTIMATE_MARK = "~"
 FIVE_HOUR_WINDOW_MINUTES = 300
 
@@ -329,7 +333,7 @@ def format_running_agents(running_roles):
     return f"{line}{suffix}"
 
 
-def read_tasklist(state):
+def tasklist_path(state):
     thread = state.get("thread", {})
     thread_id = thread.get("id", "")
     cwd = (thread.get("workspace") or {}).get("cwd", "")
@@ -339,7 +343,13 @@ def read_tasklist(state):
         return None
 
     cwd_slug = cwd.replace("/", "-")
-    tasklist = CODEX_SCRATCH_ROOT / cwd_slug / thread_id / "scratchpad" / "tasklist.md"
+    return CODEX_SCRATCH_ROOT / cwd_slug / thread_id / "scratchpad" / "tasklist.md"
+
+
+def read_tasklist(state):
+    tasklist = tasklist_path(state)
+    if tasklist is None:
+        return None
     try:
         markdown = tasklist.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -351,41 +361,52 @@ def read_tasklist(state):
     return [plain_span(LINE_SEPARATOR.join(rows))] if rows else None
 
 
-def tasklist_preview_rows(markdown):
-    in_progress = []
-    pending = []
-    done = []
-    for entry in TASKLIST_ENTRY.finditer(markdown):
-        heading = entry["heading"].rstrip()
-        raw_status = entry["status"]
-        status = raw_status.strip().casefold() if raw_status is not None else "pending"
-        if status in {"pending", "todo"}:
-            pending.append(f"◻ {heading}")
-        elif status == "in_progress":
-            in_progress.append(f"◼ {heading}")
-        elif status in {"completed", "done"}:
-            done.append(heading)
+class TasklistPaneRegistration:
+    def __init__(self):
+        self.path = None
+        self.codex_pane = None
+        self.retry_at = 0.0
+        self.disabled = False
 
-    open_rows = in_progress + pending
-    open_count = len(open_rows)
-    done_count = len(done)
-    task_count = open_count + done_count
-    if not task_count:
-        return []
+    def local_codex_pane(self):
+        pane = os.environ.get("TMUX_PANE", "")
+        if not os.environ.get("TMUX") or not re.fullmatch(r"%[0-9]+", pane):
+            self.disabled = True
+            return None
 
-    noun = "task" if task_count == 1 else "tasks"
-    summary = f"{task_count} {noun} ({open_count} open, {done_count} done)"
-    if open_rows:
-        return [summary, truncate_tasklist_row(open_rows[0])]
-    mark, title = truncate_tasklist_row(f"✔ {done[0]}").split(" ", 1)
-    return [summary, f"{mark} " + "".join(f"{char}\u0336" for char in title)]
+        # A daemon can inherit a stale pane ID.
+        pid = str(os.getppid())
+        tty = pane_command_output(["tmux", "display-message", "-p", "-t", pane, "#{pane_tty}"])
+        process_tty = codex_process_tty(pid)
+        if tty is None or process_tty is None:
+            return None
+        if not tty or tty != process_tty:
+            self.disabled = True
+            return None
+        return pane, pid
+
+    def publish(self, path):
+        now = time.monotonic()
+        if self.disabled or path is None or path == self.path or now < self.retry_at:
+            return
+        if self.codex_pane is None:
+            self.codex_pane = self.local_codex_pane()
+        if self.codex_pane is None:
+            self.retry_at = now + TMUX_REGISTRATION_RETRY_SECONDS
+            return
+        pane, pid = self.codex_pane
+        set_option = ["set-option", "-p", "-t", pane]
+        result = pane_command_output([
+            "tmux", *set_option, PANE_TASKLIST_OPTION, str(path),
+            ";", *set_option, PANE_OWNER_OPTION, pid,
+        ])
+        if result is not None:
+            self.path = path
+        else:
+            self.retry_at = now + TMUX_REGISTRATION_RETRY_SECONDS
 
 
-def truncate_tasklist_row(row):
-    printable = "".join(char for char in row if char.isprintable())
-    if len(printable) > HUD_LINE_MAX_CHARACTERS:
-        return printable[:HUD_LINE_MAX_CHARACTERS - 1] + "…"
-    return printable
+TASKLIST_REGISTRATION = TasklistPaneRegistration()
 
 
 def find_rate_limit_snapshot(state):
@@ -631,6 +652,7 @@ def build_widget_tree(state, deadline_seconds=WIDGET_DEADLINE_SECONDS):
 
 def read_resource(params):
     state = params.get("_meta", {}).get(STATE_META_KEY, {})
+    TASKLIST_REGISTRATION.publish(tasklist_path(state))
     tree = build_widget_tree(state, deadline_seconds=WIDGET_DEADLINE_SECONDS)
     content = {
         "uri": params["uri"],

@@ -19,7 +19,9 @@ import subprocess
 import sys
 import threading
 import time
+import tomllib
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -975,6 +977,79 @@ def tasklist_hud(tmp_path, markdown, *, thread_id=THREAD_ID, state=None, has_run
     tasklist.write_text(markdown, encoding="utf-8")
     setattr(server, "CODEX_SCRATCH_ROOT", scratch_root)
     return flatten_text(server.build_widget_tree(state))
+
+
+def test_should_forward_the_tmux_location_to_the_statusline_provider():
+    source_config = SCRIPT.parent.parent / "codex" / "config.toml"
+    config = tomllib.loads(source_config.read_text(encoding="utf-8"))
+
+    assert config["mcp_servers"]["harness-statusline"]["env_vars"] == ["TMUX", "TMUX_PANE"]
+
+
+@pytest.mark.parametrize(
+    ("parent_tty", "registered", "lookup_times_out"),
+    [
+        pytest.param("ttys001", True, False, id="local macOS"),
+        pytest.param("?", False, False, id="daemon"),
+        pytest.param("ttys002", False, False, id="other pane"),
+        pytest.param("pts/1", True, False, id="local Linux"),
+        pytest.param("ttys001", True, True, id="temporary tmux timeout"),
+    ],
+)
+def test_should_register_the_displayed_thread_only_in_its_tmux_pane(
+    tmp_path, monkeypatch, parent_tty, registered, lookup_times_out,
+):
+    server = load_server_with_fixed_clock(tmp_path)
+    monkeypatch.setenv("TMUX", "/tmp/tmux-1000/default,40001,0")
+    monkeypatch.setenv("TMUX_PANE", "%17")
+    pane_tty = "/dev/pts/1" if parent_tty == "pts/1" else "/dev/ttys001"
+    updates = []
+    lookups = []
+    now = 0
+    monkeypatch.setattr(server, "time", SimpleNamespace(monotonic=lambda: now))
+
+    def run(command, **kwargs):
+        if command[0] == "ps":
+            return subprocess.CompletedProcess(command, 0, f"{parent_tty} /usr/local/bin/codex\n")
+        if command[1] == "display-message":
+            lookups.append(command)
+            if lookup_times_out and len(lookups) == 1:
+                raise subprocess.TimeoutExpired(command, kwargs["timeout"])
+            return subprocess.CompletedProcess(command, 0, f"{pane_tty}\n")
+        if command[1] == "set-option":
+            updates.append(command)
+        return subprocess.CompletedProcess(command, 0, "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    resumed_thread = "019b3c52-7e1a-7d44-8f0b-000000000002"
+    cwd = "/Users/brunoagostini/project folder"
+    if lookup_times_out:
+        state = build_state(thread={"id": THREAD_ID, "workspace": {"cwd": cwd}})
+        params = {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: state}}
+        server.read_resource(params)
+        server.read_resource(params)
+        assert len(lookups) == 1
+        assert not updates
+        now = 3
+    for thread_id in (THREAD_ID, THREAD_ID, resumed_thread):
+        state = build_state(thread={"id": thread_id, "workspace": {"cwd": cwd}})
+        server.read_resource({"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: state}})
+
+    paths = [
+        option
+        for command in updates
+        for option in command
+        if option.endswith("/tasklist.md")
+    ]
+    assert paths == (
+        [
+            f"/tmp/agent-cli/codex/-Users-brunoagostini-project folder/{thread_id}/scratchpad/tasklist.md"
+            for thread_id in (THREAD_ID, resumed_thread)
+        ]
+        if registered else []
+    )
+    if registered:
+        assert all("%17" in command and "@codex_tasklist_owner" in command for command in updates)
 
 
 def test_should_show_metrics_limits_agents_totals_and_the_oldest_in_progress_task(tmp_path):
