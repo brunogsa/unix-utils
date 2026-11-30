@@ -85,11 +85,12 @@ def sessions_root(tmp_path):
 
 
 def count(subagents, sessions_root, now_epoch=NOW):
-    return subagents.count_running_children(
+    running = subagents.running_child_nicknames(
         sessions_root=sessions_root,
         parent_thread_id=PARENT_THREAD_ID,
         now_epoch=now_epoch,
     )
+    return len(running) if running is not None else None
 
 
 @pytest.mark.parametrize(

@@ -14,6 +14,7 @@ Usage:
 import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -724,16 +725,18 @@ def test_should_show_a_duration_of_n_a_when_the_rollout_first_line_has_no_timest
 
 def write_child_rollout(
     sessions_root, child_id, last_event_type, *, parent_id=THREAD_ID,
-    usage_records=(), copied_records=(),
+    usage_records=(), copied_records=(), metadata_fields=None, spawn_fields=None,
+    first_record_epoch=NOW,
 ):
     """A subagent rollout of THREAD_ID beside the session's own,
     ending in an event of last_event_type."""
-    source = {"subagent": {"thread_spawn": {"parent_thread_id": parent_id}}}
-    metadata = {"id": child_id, "source": source}
+    spawn = {"parent_thread_id": parent_id, **(spawn_fields or {})}
+    source = {"subagent": {"thread_spawn": spawn}}
+    metadata = {"id": child_id, "source": source, **(metadata_fields or {})}
     if copied_records:
         metadata["subagent_history_start_ordinal"] = len(copied_records) + 1
     records = [
-        {"timestamp": iso_utc(NOW), "type": "session_meta",
+        {"timestamp": iso_utc(first_record_epoch), "type": "session_meta",
          "payload": metadata},
         *copied_records,
         *usage_records,
@@ -896,6 +899,51 @@ def test_should_hide_the_agents_line_when_no_subagent_is_running_as_the_claude_h
     text = render_with_children(tmp_path, STATE, ["task_complete"])
 
     assert text == f"{LINE_ONE}\n{LINE_TWO}"
+
+
+def test_should_list_running_direct_subagents_in_creation_order(tmp_path):
+    server = load_server_with_fixed_clock(tmp_path)
+    sessions_root = tmp_path / "sessions"
+    child_ids = [f"019b3c52-7e1a-7d44-8f0b-{number:012d}" for number in range(5)]
+    curie = write_child_rollout(
+        sessions_root, child_ids[0], "task_started",
+        first_record_epoch=NOW - 30, spawn_fields={"agent_nickname": "Curie"},
+    )
+    euler = write_child_rollout(
+        sessions_root, child_ids[1], "task_started", first_record_epoch=NOW - 10,
+        metadata_fields={"agent_nickname": "Euler", "timestamp": iso_utc(NOW - 60)},
+    )
+    os.utime(curie, (NOW - 10, NOW - 10))
+    os.utime(euler, (NOW, NOW))
+    write_child_rollout(
+        sessions_root, child_ids[2], "task_complete",
+        metadata_fields={"agent_nickname": "Noether"},
+    )
+    write_child_rollout(
+        sessions_root, child_ids[3], "task_started", parent_id=child_ids[0],
+        metadata_fields={"agent_nickname": "Hopper"},
+    )
+    write_child_rollout(sessions_root, child_ids[4], "task_started")
+
+    text = flatten_text(server.build_widget_tree(STATE))
+
+    assert text.splitlines()[2] == "◐ 3 agents · Euler · Curie"
+
+
+def test_should_omit_names_that_cannot_fit_on_the_running_agents_line(tmp_path):
+    server = load_server_with_fixed_clock(tmp_path)
+    sessions_root = tmp_path / "sessions"
+    names = ("Euler", "Curie", "Ada-" + "x" * 53)
+    for number, nickname in enumerate(names):
+        child_id = f"019b3c52-7e1a-7d44-8f0b-{number:012d}"
+        write_child_rollout(
+            sessions_root, child_id, "task_started", first_record_epoch=NOW + number,
+            metadata_fields={"agent_nickname": nickname},
+        )
+
+    text = flatten_text(server.build_widget_tree(STATE))
+
+    assert text.splitlines()[2] == "◐ 3 agents · Euler · Curie · ..."
 
 
 def state_without_thread_id():

@@ -100,6 +100,8 @@ MINUTES_PER_HOUR = 60
 SECONDS_PER_HOUR = SECONDS_PER_MINUTE * MINUTES_PER_HOUR
 DURATION_ICON = "⏱"
 AGENTS_ICON = "◐"
+AGENTS_LINE_MAX_CHARACTERS = 80
+AGENTS_ELLIPSIS = "..."
 ESTIMATE_MARK = "~"
 FIVE_HOUR_WINDOW_MINUTES = 300
 FIVE_HOUR_LABEL = "5h"
@@ -290,23 +292,38 @@ def read_session_duration(state):
 
 
 def read_running_agents(state):
-    """How many subagents are mid-turn, hidden at 0 as the
-    Claude HUD hides its agents line; n/a without the session
-    rollout."""
     thread_id = state.get("thread", {}).get("id")
     running = None
     if isinstance(thread_id, str):
-        running = codex_subagents.count_running_children(
+        running = codex_subagents.running_child_nicknames(
             sessions_root=CODEX_SESSIONS_ROOT,
             parent_thread_id=thread_id,
             now_epoch=current_time(),
         )
     if running is None:
         return [plain_span(f"{AGENTS_ICON} agents {NOT_AVAILABLE}")]
-    if running == 0:
+    if not running:
         return None
-    noun = "agent" if running == 1 else "agents"
-    return [plain_span(f"{AGENTS_ICON} {running} {noun}")]
+    return [plain_span(format_running_agents(running))]
+
+
+def format_running_agents(running_nicknames):
+    count = len(running_nicknames)
+    noun = "agent" if count == 1 else "agents"
+    count_text = f"{AGENTS_ICON} {count} {noun}"
+    names = [name for name in running_nicknames if name is not None]
+    full_line = GROUP_SEPARATOR.join([count_text, *names])
+    if len(full_line) <= AGENTS_LINE_MAX_CHARACTERS:
+        return full_line
+
+    line = count_text
+    suffix = f"{GROUP_SEPARATOR}{AGENTS_ELLIPSIS}"
+    for name in names:
+        next_line = f"{line}{GROUP_SEPARATOR}{name}"
+        if len(next_line) + len(suffix) > AGENTS_LINE_MAX_CHARACTERS:
+            break
+        line = next_line
+    return f"{line}{suffix}"
 
 
 def find_rate_limit_snapshot(state):

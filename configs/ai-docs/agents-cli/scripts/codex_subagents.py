@@ -63,22 +63,29 @@ def read_start_epoch(rollout_path):
     """Epoch of the rollout's first line, or None without a
     usable timestamp."""
     record = read_first_record(rollout_path)
-    if record is None:
-        return None
+    return parse_timestamp_epoch(record.get("timestamp")) if record is not None else None
+
+
+def parse_timestamp_epoch(timestamp):
     try:
-        return datetime.fromisoformat(record["timestamp"]).timestamp()
-    except (ValueError, KeyError, TypeError):
+        return datetime.fromisoformat(timestamp).timestamp()
+    except (ValueError, TypeError, OverflowError, OSError):
         return None
 
 
-def read_parent_thread_id(first_record):
-    """The thread that spawned this one, or None for a thread a
-    person started."""
-    source = first_record.get("payload", {}).get("source")
-    if not isinstance(source, dict):
-        return None
-    thread_spawn = source.get("subagent", {}).get("thread_spawn", {})
-    return thread_spawn.get("parent_thread_id")
+def read_thread_spawn(first_record):
+    payload = first_record.get("payload")
+    source = payload.get("source") if isinstance(payload, dict) else None
+    subagent = source.get("subagent") if isinstance(source, dict) else None
+    thread_spawn = subagent.get("thread_spawn") if isinstance(subagent, dict) else None
+    return thread_spawn if isinstance(thread_spawn, dict) else {}
+
+
+def read_agent_nickname(payload, *, thread_spawn):
+    for nickname in (payload.get("agent_nickname"), thread_spawn.get("agent_nickname")):
+        if isinstance(nickname, str) and nickname.strip():
+            return " ".join(nickname.split())
+    return None
 
 
 def read_turn_event(line):
@@ -117,14 +124,24 @@ def is_turn_running(rollout_path):
     return True
 
 
-def is_running_child(rollout_path, parent_thread_id):
+def read_running_child(rollout_path, *, parent_thread_id):
     try:
         first_record = read_first_record(rollout_path)
-        is_child = first_record is not None and (
-            read_parent_thread_id(first_record) == parent_thread_id)
-        return is_child and is_turn_running(rollout_path)
+        if first_record is None:
+            return None
+        thread_spawn = read_thread_spawn(first_record)
+        if thread_spawn.get("parent_thread_id") != parent_thread_id:
+            return None
+        if not is_turn_running(rollout_path):
+            return None
     except FileNotFoundError:
-        return False
+        return None
+    payload = first_record["payload"]
+    created = parse_timestamp_epoch(payload.get("timestamp"))
+    if created is None:
+        created = parse_timestamp_epoch(first_record.get("timestamp"))
+    nickname = read_agent_nickname(payload, thread_spawn=thread_spawn)
+    return created, nickname
 
 
 def read_folder_day(rollout_path):
@@ -181,15 +198,26 @@ def candidate_rollouts_for_thread(*, sessions_root, parent_thread_id, now_epoch)
     return list_candidate_rollouts(parent_rollout, start_epoch, now_epoch)
 
 
-def count_running_children(*, sessions_root, parent_thread_id, now_epoch):
-    """How many subagents of the thread are mid-turn, or None
-    when no rollout holds the thread or its start time."""
+def running_child_nicknames(*, sessions_root, parent_thread_id, now_epoch):
+    """Give each running direct child a slot, oldest first.
+
+    A slot is None when Codex recorded no nickname. The list
+    is None when the parent rollout or its start time is
+    unavailable.
+    """
     candidates = candidate_rollouts_for_thread(
         sessions_root=sessions_root, parent_thread_id=parent_thread_id, now_epoch=now_epoch,
     )
     if candidates is None:
         return None
-    return sum(1 for path in candidates if is_running_child(path, parent_thread_id))
+    running = []
+    for path in candidates:
+        child = read_running_child(path, parent_thread_id=parent_thread_id)
+        if child is not None:
+            created, nickname = child
+            sort_epoch = created if created is not None else float("inf")
+            running.append((sort_epoch, path, nickname))
+    return [nickname for _, _, nickname in sorted(running)]
 
 
 def descendant_rollouts(candidates, *, parent_thread_id):
@@ -199,7 +227,7 @@ def descendant_rollouts(candidates, *, parent_thread_id):
             metadata = read_first_record(path)
             if metadata is None:
                 continue
-            parent_id = read_parent_thread_id(metadata)
+            parent_id = read_thread_spawn(metadata).get("parent_thread_id")
             if isinstance(parent_id, str):
                 children[parent_id].append((path, metadata["payload"]))
         except (OSError, AttributeError, KeyError):
