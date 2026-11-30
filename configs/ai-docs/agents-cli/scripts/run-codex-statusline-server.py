@@ -104,7 +104,7 @@ DURATION_ICON = "⏱"
 AGENTS_ICON = "◐"
 HUD_LINE_MAX_CHARACTERS = 80
 AGENTS_ELLIPSIS = "..."
-TASKLIST_MAX_ROWS = 5
+TASKLIST_MAX_HEADINGS = 3
 TASKLIST_ENTRY = re.compile(
     r"^### (?P<heading>[0-9]+\. \[[^\r\n]+)"
     r"(?:\n(?:[ \t]*\n)*\*\*Status\*\*:[ \t]*(?P<status>[^\r\n]*))?",
@@ -360,20 +360,27 @@ def read_tasklist(state):
 def open_tasklist_rows(markdown):
     in_progress = []
     pending = []
+    done_count = 0
     for entry in TASKLIST_ENTRY.finditer(markdown):
         heading = entry["heading"].rstrip()
-        status = entry["status"]
-        if status is None or status.strip().casefold() in {"pending", "todo"}:
+        raw_status = entry["status"]
+        status = raw_status.strip().casefold() if raw_status is not None else "pending"
+        if status in {"pending", "todo"}:
             pending.append(f"◻ {heading}")
-        elif status.strip().casefold() == "in_progress":
+        elif status == "in_progress":
             in_progress.append(f"◼ {heading}")
+        elif status in {"completed", "done"}:
+            done_count += 1
 
     open_rows = in_progress + pending
-    preview = [truncate_tasklist_row(row) for row in open_rows[:TASKLIST_MAX_ROWS]]
-    overflow = len(open_rows) - len(preview)
-    if overflow:
-        noun = "task" if overflow == 1 else "tasks"
-        preview.append(f"… +{overflow} open {noun}")
+    if not open_rows:
+        return []
+
+    preview = [truncate_tasklist_row(row) for row in open_rows[:TASKLIST_MAX_HEADINGS]]
+    hidden_open_count = len(open_rows) - len(preview)
+    hidden_count = hidden_open_count + done_count
+    if hidden_count:
+        preview.append(f"+{hidden_count} tasks ({hidden_open_count} open, {done_count} done)")
     return preview
 
 

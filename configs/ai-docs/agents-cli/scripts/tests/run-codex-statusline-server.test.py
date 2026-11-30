@@ -972,7 +972,7 @@ def tasklist_hud(tmp_path, markdown, *, thread_id=THREAD_ID):
     return flatten_text(server.build_widget_tree(state))
 
 
-def test_should_show_oldest_in_progress_then_pending_with_an_open_overflow_count(tmp_path):
+def test_should_show_the_three_oldest_open_headings_with_in_progress_first(tmp_path):
     markdown = (
         "### 1. [Task] Pending first\n\n"
         "### 2. [Task] In progress first\n\n**Status**: in_progress\n\n"
@@ -984,6 +984,8 @@ def test_should_show_oldest_in_progress_then_pending_with_an_open_overflow_count
         "### 8. [Task] Pending fourth\n\n"
         "### 9. [Task] Canceled\n\n**Status**: canceled\n\n"
         "### 10. [Task] Done\n\n**Status**: done\n"
+        "### 11. [Task] Unknown\n\n**Status**: skipped\n"
+        "### 12. [Task] Empty status\n\n**Status**:\n"
     )
 
     text = tasklist_hud(tmp_path, markdown)
@@ -992,10 +994,31 @@ def test_should_show_oldest_in_progress_then_pending_with_an_open_overflow_count
         "◼ 2. [Task] In progress first",
         "◼ 4. [Task] In progress second",
         "◻ 1. [Task] Pending first",
-        "◻ 5. [Task] Pending second",
-        "◻ 7. [Task] Pending third",
-        "… +1 open task",
+        "+5 tasks (3 open, 2 done)",
     ]
+
+
+@pytest.mark.parametrize(
+    ("pending_count", "completed_count", "summary"),
+    [
+        pytest.param(15, 49, "+61 tasks (12 open, 49 done)", id="open and done overflow"),
+        pytest.param(3, 2, "+2 tasks (0 open, 2 done)", id="done-only overflow"),
+        pytest.param(3, 0, None, id="exactly three eligible tasks"),
+    ],
+)
+def test_should_summarize_undisplayed_eligible_tasks(tmp_path, pending_count, completed_count, summary):
+    pending = (f"### {number}. [Task] Pending\n\n" for number in range(1, pending_count + 1))
+    done = (
+        f"### {number}. [Task] Completed\n\n**Status**: completed\n\n"
+        for number in range(pending_count + 1, pending_count + completed_count + 1)
+    )
+
+    text = tasklist_hud(tmp_path, "".join((*pending, *done)))
+
+    expected_rows = [f"◻ {number}. [Task] Pending" for number in range(1, 4)]
+    if summary:
+        expected_rows.append(summary)
+    assert text.splitlines()[2:] == expected_rows
 
 
 @pytest.mark.parametrize(
