@@ -1564,3 +1564,22 @@ def test_should_refuse_a_broad_add_inside_sh_dash_c_through_the_hook(repo):
 
 def test_should_allow_a_named_file_add_inside_sh_dash_c(repo):
     assert_allowed(run_hook("sh -c 'git add named.txt'", repo))
+
+
+@pytest.mark.parametrize("command", ["echo git add .", "grep -rn git add ."])
+def test_should_allow_text_that_only_mentions_git_add_after_a_harmless_command(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("sudo git add .", id="sudo"),
+        pytest.param("timeout 5 git add -A", id="timeout with a duration"),
+        pytest.param("exec git add x", id="exec with a named path"),
+        pytest.param("env FOO=1 git add .", id="env with an assignment"),
+    ],
+)
+def test_should_still_refuse_an_add_run_through_a_wrapper_prefix(repo, command):
+    assert_blocked_for_broad_add(run_hook(command, repo))
+

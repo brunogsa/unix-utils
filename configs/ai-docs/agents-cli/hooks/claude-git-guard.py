@@ -71,6 +71,10 @@ WRAPPERS = {"sh", "bash", "zsh", "eval"}
 # assignments and these option-less prefixes.
 PLAIN_PREFIXES = {"env", "command", "time", "nice", "nohup"}
 ENV_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+
+# Commands that only print or search their words, so a git word
+# after one is text and never runs.
+TEXT_COMMANDS = {"echo", "printf", "grep", "egrep", "fgrep", "rg"}
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE_ADD_PATHS = {".", "./", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
@@ -522,10 +526,18 @@ def get_dash_c_directory(options):
     return os.path.join("", *directories)
 
 
+def is_text_command(segment):
+    """Whether the segment's command, after NAME=value words,
+    only prints or searches its words."""
+    command = next((word for word in segment if not ENV_ASSIGNMENT.match(word)), "")
+    return Path(command).name in TEXT_COMMANDS
+
+
 def check_broad_add(segments, cwd):
     """Blocks a git add, wherever its segment sits, that uses
     one of these forms: a word before git other than
-    NAME=value or env, command, time, nice, nohup;
+    NAME=value or env, command, time, nice, nohup,
+    unless the segment's command only prints or searches text;
     -A or --all, -u or --update with no path, a path
     naming the whole tree or resolving to the cwd or
     above the repo root.
@@ -537,6 +549,8 @@ def check_broad_add(segments, cwd):
     A long option is refused under any abbreviation that
     git accepts."""
     for segment in segments:
+        if is_text_command(segment):
+            continue
         for index, options, sub_index in find_git_adds(segment):
             if not all(word in PLAIN_PREFIXES or ENV_ASSIGNMENT.match(word) for word in segment[:index]):
                 block("a command before git can feed git add paths the guard cannot see", "add")
