@@ -18,7 +18,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REAL_PYTEST = Path.home() / ".local" / "bin" / "pytest"
-GIT_IGNORED_HELPER = "configs/ai-docs/claude/scripts/git_ignored.py"
+GIT_IGNORED_HELPER = "configs/ai-docs/agents-cli/scripts/git_ignored.py"
 OPERAND_DIFF_LINE = "At index 0 diff"
 PASSING_TEST_BODY = "def test_should_pass():\n    assert True\n"
 FAILING_TEST_BODY = (

@@ -20,7 +20,7 @@ System setup and configuration versioning repo. Part of a five-repo tooling stac
 
 `configs/` holds dotfiles that `install.sh` symlinks to their expected locations.
 
-`configs/ai-docs/claude/` holds the **global** Claude Code config (CLAUDE.md, skills, settings.json, hooks), symlinked to `~/.claude/`. Changes there affect every Claude Code session.
+`configs/ai-docs/agents-cli/` holds the **global** Claude Code config (CLAUDE.md, skills, settings.json, hooks), symlinked to `~/.claude/`. Changes there affect every Claude Code session.
 
 ## Git workflow
 
@@ -56,9 +56,9 @@ Run the full suite only in these two cases:
 
 Why: a full run executes every suite in the repo on the human's daily-driver machine, while a targeted run already covers everything the change can break.
 
-Once `configs/ai-docs/claude/.generated/` exists, an edit to `configs/ai-docs/claude/agents/*.md` or `configs/ai-docs/claude/codex/agents/*.toml` turns the suite red until `configs/ai-docs/claude/scripts/render-codex-agents.py` re-runs.
+Once `configs/ai-docs/agents-cli/.generated/` exists, an edit to `configs/ai-docs/agents-cli/agents/*.md` or `configs/ai-docs/agents-cli/codex/agents/*.toml` turns the suite red until `configs/ai-docs/agents-cli/scripts/render-codex-agents.py` re-runs.
 
-Codex re-renders on its own, on every session start and after its own `apply_patch` edits to an agent `.md` or a Codex-only agent `.toml`, through `configs/ai-docs/claude/hooks/render-codex-agents-hook.py`.
+Codex re-renders on its own, on every session start and after its own `apply_patch` edits to an agent `.md` or a Codex-only agent `.toml`, through `configs/ai-docs/agents-cli/hooks/render-codex-agents-hook.py`.
 
 A Claude Code edit to either kind of agent file still needs a manual run of the renderer, or the next Codex session, before the suite's staleness test goes green.
 
@@ -90,7 +90,7 @@ A named path that does not exist, or is none of those three kinds, exits 1 with 
 
 When you do call the `pytest` binary directly (`pytest <path>`), never use `python3 -m pytest`: `install.sh` installs pytest into its own pipx venv, so no system interpreter can import it and the module form fails with "No module named pytest".
 
-Before any suite runs, `run-tests.py` calls `configs/ai-docs/claude/scripts/check-machine-headroom.py` and refuses to start when it isn't GO - a profiled run averages only ~0.47 cores, so this exists to protect a machine that's already busy, not to serialize otherwise-light runs against each other.
+Before any suite runs, `run-tests.py` calls `configs/ai-docs/agents-cli/scripts/check-machine-headroom.py` and refuses to start when it isn't GO - a profiled run averages only ~0.47 cores, so this exists to protect a machine that's already busy, not to serialize otherwise-light runs against each other.
 
 A refused or missing gate exits 2, distinct from exit 1 (a red suite) - that's how a caller tells "didn't run" apart from "ran and failed."
 
@@ -108,13 +108,13 @@ Always edit source in `configs/`, never the symlink targets.
 
 This **replaces the symlink with a regular file** and detaches it from the repo - same hazard, four triggers.
 
-Always edit `configs/ai-docs/claude/settings.json` and `configs/git/.gitconfig` directly. If a symlink has been broken, re-run `install.sh` to restore it.
+Always edit `configs/ai-docs/agents-cli/settings.json` and `configs/git/.gitconfig` directly. If a symlink has been broken, re-run `install.sh` to restore it.
 
 **`/model`, `/effort`, and `/advisor` write to `settings.json` - never commit that**: these three keys get changed session by session on purpose, so their diff is expected noise, not drift.
 
 Leave it dirty: don't flag it, don't ask whether to commit it, don't commit it. Every other `settings.json` key change still earns its own commit.
 
-The committed values are the declared defaults: `model` `sonnet`, `effortLevel` `medium` (no per-model `modelSettings` overrides), `advisorModel` `opus`. Restore them any time with `git checkout -- configs/ai-docs/claude/settings.json`.
+The committed values are the declared defaults: `model` `sonnet`, `effortLevel` `medium` (no per-model `modelSettings` overrides), `advisorModel` `opus`. Restore them any time with `git checkout -- configs/ai-docs/agents-cli/settings.json`.
 
 The writes are documented at code.claude.com/docs/en/model-config.md and .../advisor.md.
 
@@ -162,14 +162,14 @@ Revisit dropping it only if `~/.ccburn/collect_last.json` still shows `"has_rate
 
     - So an install line flips the committed `false` back to `true` on every `install.sh` re-run.
 
-  - Non-official marketplaces are version-controlled the same way, under `extraKnownMarketplaces` in `configs/ai-docs/claude/settings.json`.
+  - Non-official marketplaces are version-controlled the same way, under `extraKnownMarketplaces` in `configs/ai-docs/agents-cli/settings.json`.
   - `claude plugin install <name>@<marketplace>` writes *through* the symlink (it does NOT detach it the way `/config` and `update-config` do).
 
     - The new `enabledPlugins` entry lands in the repo file directly - just commit it.
 
   - The official `claude-plugins-official` marketplace is built-in; only non-official marketplaces need an `extraKnownMarketplaces` entry.
 
-- **Read skills from source, not the symlink** -- when reading or auditing a skill, use `configs/ai-docs/claude/skills/<name>/SKILL.md`, not `~/.claude/skills/<name>/`.
+- **Read skills from source, not the symlink** -- when reading or auditing a skill, use `configs/ai-docs/agents-cli/skills/<name>/SKILL.md`, not `~/.claude/skills/<name>/`.
   - The symlink target can be replaced silently - same caveat as `settings.json`.
   - **Native skills** (`simplify`, `init`, `review`, `security-review`, `code-review`, `verify`) are built into Claude Code; no local file exists.
 

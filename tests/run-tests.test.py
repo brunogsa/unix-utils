@@ -53,19 +53,19 @@ GITIGNORE_PATH_TOOLS = ("bash", "git")
 
 # The runner imports this sibling helper to skip suites that
 # sit in a gitignored folder, so a sandbox must carry it.
-GIT_IGNORED_HELPER = "configs/ai-docs/claude/scripts/git_ignored.py"
-GIT_IGNORED_FILTER_CLI = "configs/ai-docs/claude/scripts/filter-git-ignored.py"
+GIT_IGNORED_HELPER = "configs/ai-docs/agents-cli/scripts/git_ignored.py"
+GIT_IGNORED_FILTER_CLI = "configs/ai-docs/agents-cli/scripts/filter-git-ignored.py"
 WAITING_SUITE_PATH_TOOLS = ("bash", "sleep")
 
-GATE_RELATIVE_PATH = "configs/ai-docs/claude/scripts/check-machine-headroom.py"
-BODY_PROBE_SUITE = "configs/ai-docs/claude/tests/test-gate-body-probe.sh"
-FAKE_BASH_SUITE = "configs/ai-docs/claude/tests/test-fake-bash-suite.sh"
+GATE_RELATIVE_PATH = "configs/ai-docs/agents-cli/scripts/check-machine-headroom.py"
+BODY_PROBE_SUITE = "configs/ai-docs/agents-cli/tests/test-gate-body-probe.sh"
+FAKE_BASH_SUITE = "configs/ai-docs/agents-cli/tests/test-fake-bash-suite.sh"
 SUITE_TREES = (
-    "configs/ai-docs/claude/scripts",
-    "configs/ai-docs/claude/tests",
-    "configs/ai-docs/claude/scripts/tests",
-    "configs/ai-docs/claude/hooks/tests",
-    "configs/ai-docs/claude/skills/fake-skill/scripts/tests",
+    "configs/ai-docs/agents-cli/scripts",
+    "configs/ai-docs/agents-cli/tests",
+    "configs/ai-docs/agents-cli/scripts/tests",
+    "configs/ai-docs/agents-cli/hooks/tests",
+    "configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests",
 )
 
 GO_LINE = (
@@ -476,10 +476,10 @@ class TestNodeSuites:
                 tmp_path_factory,
                 shared_stub,
                 node_suites=(
-                    "configs/ai-docs/claude/tests/fake-top.test.js",
-                    "configs/ai-docs/claude/scripts/tests/fake-scripts.test.js",
-                    "configs/ai-docs/claude/hooks/tests/fake-hooks.test.js",
-                    "configs/ai-docs/claude/skills/fake-skill/scripts/tests/fake-skill.test.js",
+                    "configs/ai-docs/agents-cli/tests/fake-top.test.js",
+                    "configs/ai-docs/agents-cli/scripts/tests/fake-scripts.test.js",
+                    "configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js",
+                    "configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests/fake-skill.test.js",
                 ),
             )
 
@@ -489,19 +489,19 @@ class TestNodeSuites:
         def test_should_run_a_node_suite_sitting_in_the_top_level_tests_tree(
             self, result
         ):
-            assert "PASS  configs/ai-docs/claude/tests/fake-top.test.js" in result.output
+            assert "PASS  configs/ai-docs/agents-cli/tests/fake-top.test.js" in result.output
 
         def test_should_run_a_node_suite_sitting_in_the_scripts_tests_tree(
             self, result
         ):
             assert (
-                "PASS  configs/ai-docs/claude/scripts/tests/fake-scripts.test.js"
+                "PASS  configs/ai-docs/agents-cli/scripts/tests/fake-scripts.test.js"
                 in result.output
             )
 
         def test_should_run_a_node_suite_sitting_in_the_hooks_tests_tree(self, result):
             assert (
-                "PASS  configs/ai-docs/claude/hooks/tests/fake-hooks.test.js"
+                "PASS  configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js"
                 in result.output
             )
 
@@ -509,7 +509,7 @@ class TestNodeSuites:
             self, result
         ):
             assert (
-                "PASS  configs/ai-docs/claude/skills/fake-skill/scripts/tests/"
+                "PASS  configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests/"
                 "fake-skill.test.js"
             ) in result.output
 
@@ -520,7 +520,7 @@ class TestNodeSuites:
 
     class TestFailingSuite:
         failing_suite = (
-            "configs/ai-docs/claude/skills/fake-skill/scripts/tests/fake-skill.test.js"
+            "configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests/fake-skill.test.js"
         )
 
         @pytest.fixture(scope="class")
@@ -556,7 +556,7 @@ class TestNodeSuites:
                 tmp_path_factory,
                 shared_stub,
                 node=None,
-                node_suites=("configs/ai-docs/claude/hooks/tests/fake-hooks.test.js",),
+                node_suites=("configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js",),
             )
 
         def test_should_exit_non_zero_rather_than_silently_reading_as_a_pass(
@@ -593,7 +593,7 @@ class TestNodeSuites:
                 tmp_path_factory,
                 shared_stub,
                 bash_suites={FAKE_BASH_SUITE: 1},
-                node_suites=("configs/ai-docs/claude/hooks/tests/fake-hooks.test.js",),
+                node_suites=("configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js",),
             )
 
         def test_should_exit_non_zero_because_the_bash_suite_failed(self, result):
@@ -603,7 +603,7 @@ class TestNodeSuites:
             self, result
         ):
             assert (
-                "PASS  configs/ai-docs/claude/hooks/tests/fake-hooks.test.js"
+                "PASS  configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js"
                 in result.output
             )
 
@@ -614,7 +614,7 @@ class TestNodeSuites:
 
 
 class TestSuitesInGitignoredFolders:
-    SKILLS_TREE = "configs/ai-docs/claude/skills"
+    SKILLS_TREE = "configs/ai-docs/agents-cli/skills"
     KEPT_BASH_SUITE = f"{SKILLS_TREE}/fake-skill/scripts/tests/test-kept.sh"
     KEPT_NODE_SUITE = f"{SKILLS_TREE}/fake-skill/scripts/tests/kept.test.js"
     IGNORED_BASH_SUITE = f"{SKILLS_TREE}/ignored-skill/scripts/tests/test-ignored.sh"
@@ -659,7 +659,7 @@ def run_with_a_crashing_ignored_path_filter(tmp_path_factory, shared_stub, suite
 
 
 class TestIgnoredPathFilterCrash:
-    SUITE = "configs/ai-docs/claude/skills/fake-skill/scripts/tests/test-kept.sh"
+    SUITE = "configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests/test-kept.sh"
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -767,9 +767,9 @@ class TestPytestStep:
             assert "1 passed, 1 failed" in result.output
 
 
-OTHER_BASH_SUITE = "configs/ai-docs/claude/hooks/tests/test-other-suite.sh"
-NAMED_NODE_SUITE = "configs/ai-docs/claude/tests/named.test.js"
-OTHER_NODE_SUITE = "configs/ai-docs/claude/tests/other.test.js"
+OTHER_BASH_SUITE = "configs/ai-docs/agents-cli/hooks/tests/test-other-suite.sh"
+NAMED_NODE_SUITE = "configs/ai-docs/agents-cli/tests/named.test.js"
+OTHER_NODE_SUITE = "configs/ai-docs/agents-cli/tests/other.test.js"
 FIRST_PYTHON_FILE = "tests/first.test.py"
 SECOND_PYTHON_FILE = "tests/second.test.py"
 
@@ -886,13 +886,13 @@ class TestPathArguments:
             return run_with_paths(
                 tmp_path_factory,
                 shared_stub,
-                [FAKE_BASH_SUITE, "configs/ai-docs/claude/tests/missing.test.js"],
+                [FAKE_BASH_SUITE, "configs/ai-docs/agents-cli/tests/missing.test.js"],
                 bash_suites={FAKE_BASH_SUITE: 0},
             )
 
         def test_should_exit_one_naming_a_path_that_does_not_exist(self, result):
             assert result.status == 1
-            assert "configs/ai-docs/claude/tests/missing.test.js" in result.output
+            assert "configs/ai-docs/agents-cli/tests/missing.test.js" in result.output
 
         def test_should_run_nothing_when_any_named_path_is_unusable(self, result):
             assert not suite_bodies_ran(result)
@@ -919,7 +919,7 @@ WAIT_BOUND_SECONDS = 10
 
 
 class TestIgnoredPathFilterCrashReport:
-    SUITE = "configs/ai-docs/claude/skills/fake-skill/scripts/tests/test-kept.sh"
+    SUITE = "configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests/test-kept.sh"
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -951,7 +951,7 @@ def bash_wait_until(condition):
 class TestParallelRun:
     class TestSuitesRunAtOnce:
         suites = tuple(
-            f"configs/ai-docs/claude/tests/test-waits-for-all-four-{number}.sh"
+            f"configs/ai-docs/agents-cli/tests/test-waits-for-all-four-{number}.sh"
             for number in range(1, 5)
         )
 
@@ -992,9 +992,9 @@ class TestParallelRun:
             ]
 
     class TestLaterSuiteFinishesFirst:
-        earlier_suite = "configs/ai-docs/claude/tests/test-a-waits-for-later-suite.sh"
-        later_suite = "configs/ai-docs/claude/tests/test-b-finishes-first.sh"
-        node_suite = "configs/ai-docs/claude/hooks/tests/fake-hooks.test.js"
+        earlier_suite = "configs/ai-docs/agents-cli/tests/test-a-waits-for-later-suite.sh"
+        later_suite = "configs/ai-docs/agents-cli/tests/test-b-finishes-first.sh"
+        node_suite = "configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js"
 
         @pytest.fixture(scope="class")
         @classmethod
@@ -1167,7 +1167,7 @@ STOPPED_WITHIN_SECONDS = 8
 INTERRUPTED_STATUS = 130
 TERMINATED_STATUS = 143
 
-STOP_TESTS_DIR = "configs/ai-docs/claude/tests"
+STOP_TESTS_DIR = "configs/ai-docs/agents-cli/tests"
 
 
 @dataclass(frozen=True)

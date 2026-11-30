@@ -315,14 +315,14 @@ fi
 
 # Undo the OpenCode and Gemini CLI setup an earlier install.sh
 # left behind.
-python3 ~/unix-utils/configs/ai-docs/claude/scripts/run-legacy-cli-cleanup.py
+python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/run-legacy-cli-cleanup.py
 
 # Codex side: render the agent TOMLs first, since
 # ~/.codex/agents links to the rendered folder; the link
 # script asks for sudo only when an /etc/codex link is
 # missing or wrong
-python3 ~/unix-utils/configs/ai-docs/claude/scripts/render-codex-agents.py
-python3 ~/unix-utils/configs/ai-docs/claude/scripts/run-codex-link-install.py \
+python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/render-codex-agents.py
+python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/run-codex-link-install.py \
   --home "$HOME" --repo ~/unix-utils
 npm install -g trash-cli
 npm install -g beautiful-mermaid
@@ -379,12 +379,12 @@ npm install -g ccusage
 # Installed beside the script instead of globally, so the `tsc`
 # on PATH stays whichever version the user wants for their own
 # work.
-npm install --prefix ~/unix-utils/configs/ai-docs/claude/skills/doc-standards/scripts
+npm install --prefix ~/unix-utils/configs/ai-docs/agents-cli/skills/doc-standards/scripts
 
 # The quality metrics' pyright, eslint, knip and Stryker are
 # pinned beside the harness, so the copies on PATH stay
 # whichever versions the user wants for their own work.
-npm install --prefix ~/unix-utils/configs/ai-docs/claude/scripts/quality_metrics/node_tools
+npm install --prefix ~/unix-utils/configs/ai-docs/agents-cli/scripts/quality_metrics/node_tools
 
 # AI setup: Claude Code configuration
 npm install -g ccstatusline
@@ -399,7 +399,7 @@ pipx install 'lizard>=1.26.0'
 # import-linter: Python dependency direction. The line patterns
 # of the dependency check read its output, so a release that
 # rewords it is adopted by bumping this pin. The check lives in
-# configs/ai-docs/claude/scripts/quality_metrics/
+# configs/ai-docs/agents-cli/scripts/quality_metrics/
 pipx install import-linter==2.16
 
 # shellmetrics: Bash function complexity. No releases
@@ -418,7 +418,7 @@ else
 fi
 
 # pytest - the test runner for every .py script in
-# configs/ai-docs/claude, per pytest.ini's discovery config.
+# configs/ai-docs/agents-cli, per pytest.ini's discovery config.
 if pipx list --short 2>/dev/null | grep -q '^pytest '; then
     echo "pytest already installed, skipping"
 else
@@ -455,7 +455,7 @@ pytest_site_packages="${pytest_site_packages_matches[${#pytest_site_packages_mat
 if [[ -d "$pytest_site_packages" ]]; then
     cat > ~/unix-utils/pyrightconfig.json <<EOF
 {
-  "extraPaths": ["configs/ai-docs/claude/scripts", "$pytest_site_packages"]
+  "extraPaths": ["configs/ai-docs/agents-cli/scripts", "$pytest_site_packages"]
 }
 EOF
     echo "pyrightconfig.json -> $pytest_site_packages"
@@ -463,7 +463,7 @@ EOF
     # The scripts tree's committed pyrightconfig.json shadows
     # this root one for files under it and cannot name this
     # path either, so it points at this gitignored link.
-    ln -sfn "$pytest_site_packages" ~/unix-utils/configs/ai-docs/claude/scripts/.pytest-site-packages
+    ln -sfn "$pytest_site_packages" ~/unix-utils/configs/ai-docs/agents-cli/scripts/.pytest-site-packages
 else
     # Unresolvable rather than silently wrong: a stale config
     # would keep reporting the import error it exists to fix.
@@ -517,16 +517,16 @@ mkdir -p ~/.claude
 # leftover dirs from machines set up before that migration.
 rm -fr ~/.claude/commands ~/.claude/skills ~/.claude/scripts ~/.claude/agents
 
-ln -sf ~/unix-utils/configs/ai-docs/claude/AGENTS.md ~/.claude/CLAUDE.md
-ln -sf ~/unix-utils/configs/ai-docs/claude/skills ~/.claude/
+ln -sf ~/unix-utils/configs/ai-docs/agents-cli/AGENTS.md ~/.claude/CLAUDE.md
+ln -sf ~/unix-utils/configs/ai-docs/agents-cli/skills ~/.claude/
 
 # This directory-level symlink covers statusline-tier.sh
 # (the ccstatusline Custom Command widget script) too.
 #
 # No separate ln -sf line is needed for it specifically.
-ln -sf ~/unix-utils/configs/ai-docs/claude/scripts ~/.claude/
-ln -sf ~/unix-utils/configs/ai-docs/claude/agents ~/.claude/
-ln -sf ~/unix-utils/configs/ai-docs/claude/settings.json ~/.claude/
+ln -sf ~/unix-utils/configs/ai-docs/agents-cli/scripts ~/.claude/
+ln -sf ~/unix-utils/configs/ai-docs/agents-cli/agents ~/.claude/
+ln -sf ~/unix-utils/configs/ai-docs/agents-cli/settings.json ~/.claude/
 
 # Pyright walks up from a file's path as opened, not from
 # its symlink target, and ~/.claude has no .git, so files
@@ -542,7 +542,7 @@ fi
 # (see ccstatusline's getConfigPath()), so it must live
 # at this exact default location.
 mkdir -p ~/.config/ccstatusline
-ln -sf ~/unix-utils/configs/ai-docs/claude/ccstatusline/settings.json ~/.config/ccstatusline/settings.json
+ln -sf ~/unix-utils/configs/ai-docs/agents-cli/ccstatusline/settings.json ~/.config/ccstatusline/settings.json
 
 # Claude MCP configuration (optional, requires API keys)
 if [ -n "$ANTHROPIC_API_KEY" ]; then
@@ -579,6 +579,6 @@ claude plugin install sdk@arco-ai-plugins
 echo "[MANUAL] Run :Lazy sync in neovim to install claudecode.nvim"
 
 rm -fr ~/.claude/hooks
-ln -sf ~/unix-utils/configs/ai-docs/claude/hooks ~/.claude/
+ln -sf ~/unix-utils/configs/ai-docs/agents-cli/hooks ~/.claude/
 
 echo "Installation complete for $OS!"

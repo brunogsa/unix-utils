@@ -53,14 +53,14 @@ from dataclasses import dataclass, field
 
 IGNORED_PATH_FILTER = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
-    "configs/ai-docs/claude/scripts/filter-git-ignored.py",
+    "configs/ai-docs/agents-cli/scripts/filter-git-ignored.py",
 )
 
 BASH_SUITE_GLOBS = (
-    "configs/ai-docs/claude/tests/test-*.sh",
-    "configs/ai-docs/claude/scripts/tests/test-*.sh",
-    "configs/ai-docs/claude/hooks/tests/test-*.sh",
-    "configs/ai-docs/claude/skills/*/scripts/tests/test-*.sh",
+    "configs/ai-docs/agents-cli/tests/test-*.sh",
+    "configs/ai-docs/agents-cli/scripts/tests/test-*.sh",
+    "configs/ai-docs/agents-cli/hooks/tests/test-*.sh",
+    "configs/ai-docs/agents-cli/skills/*/scripts/tests/test-*.sh",
 )
 
 # node:test suites run as one more leg, globbed over the
@@ -68,10 +68,10 @@ BASH_SUITE_GLOBS = (
 # anywhere a bash suite can live needs no registration
 # step either.
 NODE_SUITE_GLOBS = (
-    "configs/ai-docs/claude/tests/*.test.js",
-    "configs/ai-docs/claude/scripts/tests/*.test.js",
-    "configs/ai-docs/claude/hooks/tests/*.test.js",
-    "configs/ai-docs/claude/skills/*/scripts/tests/*.test.js",
+    "configs/ai-docs/agents-cli/tests/*.test.js",
+    "configs/ai-docs/agents-cli/scripts/tests/*.test.js",
+    "configs/ai-docs/agents-cli/hooks/tests/*.test.js",
+    "configs/ai-docs/agents-cli/skills/*/scripts/tests/*.test.js",
 )
 
 # What a path argument may name, one kind per runner.
@@ -101,7 +101,7 @@ PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors"]
 LAUNCH_PRIORITY = {"pytest": 0, "node": 1}
 LAUNCH_PRIORITY_DEFAULT = 2
 
-HEADROOM_GATE_RELATIVE_PATH = "configs/ai-docs/claude/scripts/check-machine-headroom.py"
+HEADROOM_GATE_RELATIVE_PATH = "configs/ai-docs/agents-cli/scripts/check-machine-headroom.py"
 HEADROOM_WAIT_SECONDS = 300
 
 # The gate itself failed to run, not a verdict it reported.

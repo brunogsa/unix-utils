@@ -1,0 +1,901 @@
+"""pytest suite for codex_probe_helpers.py.
+
+Only the tmux call is faked: the fake records the argv the
+helper would hand to tmux, so each case reads back the command
+line the probe window would run. The worktree cases run real
+git against a throwaway repo in tmp_path, never unix-utils.
+"""
+
+import json
+import subprocess
+from contextlib import contextmanager
+from pathlib import Path
+
+import pytest
+
+import codex_probe_helpers
+
+PANE_ID = "%7"
+
+
+def window_command(monkeypatch, tmp_path, **kwargs):
+    """Return the command tmux runs in the new window."""
+    calls = []
+
+    def fake_run(argv, **_):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout=f"{PANE_ID}\n")
+
+    monkeypatch.setattr(codex_probe_helpers.subprocess, "run", fake_run)
+    pane = codex_probe_helpers.open_codex_window(tmp_path, **kwargs)
+    assert pane == PANE_ID
+    argv = calls[0]
+    return argv[argv.index(str(tmp_path)) + 1:]
+
+
+def test_should_launch_codex_without_the_shared_daemon(monkeypatch, tmp_path):
+    command = window_command(monkeypatch, tmp_path)
+
+    assert command == ["codex", "--no-daemon"]
+
+
+def test_should_keep_the_caller_codex_args_after_the_no_daemon_flag(
+    monkeypatch, tmp_path
+):
+    command = window_command(
+        monkeypatch, tmp_path, extra_args=("resume", "--last")
+    )
+
+    assert command == ["codex", "--no-daemon", "resume", "--last"]
+
+
+def test_should_leave_another_command_untouched(monkeypatch, tmp_path):
+    command = window_command(
+        monkeypatch, tmp_path, extra_args=("--model", "opus"),
+        command="claude",
+    )
+
+    assert command == ["claude", "--model", "opus"]
+
+
+WINDOW_ID = "@3"
+
+
+def fake_tmux(monkeypatch, listed_panes, sleeps, pane_text=""):
+    """Fake tmux and record each sleep.
+
+    list-panes renders its -F format once per listed pane, every
+    pane sitting in window WINDOW_ID; capture-pane prints
+    pane_text, and send-keys prints nothing.
+    """
+
+    def fake_run(argv, **_):
+        if argv[1] == "list-panes":
+            row_format = argv[argv.index("-F") + 1]
+            listing = "".join(
+                row_format.replace("#{pane_id}", pane)
+                .replace("#{window_id}", WINDOW_ID) + "\n"
+                for pane in listed_panes)
+            return subprocess.CompletedProcess(argv, 0, stdout=listing)
+        if argv[1] == "capture-pane":
+            return subprocess.CompletedProcess(argv, 0, stdout=pane_text)
+        return subprocess.CompletedProcess(argv, 0, stdout="")
+
+    monkeypatch.setattr(codex_probe_helpers.subprocess, "run", fake_run)
+    monkeypatch.setattr(codex_probe_helpers.time, "sleep", sleeps.append)
+
+
+def test_should_find_a_listed_pane(monkeypatch):
+    fake_tmux(monkeypatch, [PANE_ID, "%8"], [])
+
+    assert codex_probe_helpers.pane_exists(PANE_ID)
+
+
+def test_should_not_find_a_pane_tmux_no_longer_lists(monkeypatch):
+    fake_tmux(monkeypatch, ["%8"], [])
+
+    assert not codex_probe_helpers.pane_exists(PANE_ID)
+
+
+def test_should_not_match_a_pane_id_that_only_starts_the_same(monkeypatch):
+    fake_tmux(monkeypatch, ["%70"], [])
+
+    assert not codex_probe_helpers.pane_exists(PANE_ID)
+
+
+def test_should_raise_pane_gone_at_once_when_waiting_on_a_dead_pane(
+    monkeypatch
+):
+    sleeps = []
+    fake_tmux(monkeypatch, [], sleeps, pane_text="the text")
+
+    with pytest.raises(codex_probe_helpers.PaneGoneError, match="pane gone"):
+        codex_probe_helpers.wait_for_pane_text(PANE_ID, "the text", 600)
+
+    assert sleeps == []
+
+
+def test_should_return_the_pane_when_waiting_on_a_live_window_id(
+    monkeypatch
+):
+    fake_tmux(monkeypatch, [PANE_ID], [], pane_text="• HANDOFF_5f2c91ab")
+
+    content = codex_probe_helpers.wait_for_pane_text(
+        WINDOW_ID, "HANDOFF_5f2c91ab", 600
+    )
+
+    assert content == "• HANDOFF_5f2c91ab"
+
+
+def test_should_return_the_pane_when_a_live_pane_shows_the_text(monkeypatch):
+    fake_tmux(monkeypatch, [PANE_ID], [], pane_text="the text")
+
+    content = codex_probe_helpers.wait_for_pane_text(
+        PANE_ID, "the text", 600
+    )
+
+    assert content == "the text"
+
+
+CLAUDE_TRUST_DIALOG = """\
+────────────────────────────────────────────────
+ Accessing workspace:
+
+ /private/tmp/probe-phase1-claude-k3j2
+
+ Quick safety check: Is this a project you created or one you trust?
+
+ ❯ 1. Yes, I trust this folder
+   2. No, exit
+
+ Enter to confirm · Esc to cancel
+"""
+
+CLAUDE_COMPOSER = """\
+────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────
+  [Max] Opus 5.5 medium opus · Ctx 12.4k 6% · $0.04
+"""
+
+
+def fake_claude_tmux(monkeypatch, pane_texts, sent_keys):
+    """Fake tmux for a Claude window whose screen changes.
+
+    Each capture-pane prints the next of pane_texts, holding on
+    the last one; each send-keys key lands in sent_keys.
+    """
+    screens = iter(pane_texts)
+    last_screen = [pane_texts[0]]
+
+    def fake_run(argv, **_):
+        if argv[1] == "new-window":
+            return subprocess.CompletedProcess(argv, 0, stdout=f"{PANE_ID}\n")
+        if argv[1] == "list-panes":
+            return subprocess.CompletedProcess(argv, 0, stdout=f"{PANE_ID}\n")
+        if argv[1] == "capture-pane":
+            last_screen[0] = next(screens, last_screen[0])
+            return subprocess.CompletedProcess(argv, 0, stdout=last_screen[0])
+        if argv[1] == "send-keys":
+            sent_keys.append(argv[-1])
+        return subprocess.CompletedProcess(argv, 0, stdout="")
+
+    monkeypatch.setattr(codex_probe_helpers.subprocess, "run", fake_run)
+    monkeypatch.setattr(codex_probe_helpers.time, "sleep", lambda _: None)
+
+
+def test_should_never_press_a_key_on_claudes_folder_trust_dialog(
+    monkeypatch, tmp_path
+):
+    sent_keys = []
+    fake_claude_tmux(
+        monkeypatch, [CLAUDE_TRUST_DIALOG, CLAUDE_COMPOSER], sent_keys
+    )
+
+    with codex_probe_helpers.claude_session(work_dir=tmp_path) as (pane, _):
+        keys_before_first_prompt = list(sent_keys)
+
+    assert pane == PANE_ID
+    assert keys_before_first_prompt == []
+
+
+def test_should_open_a_claude_session_in_a_detached_worktree_when_given_no_work_dir(
+    monkeypatch, tmp_path
+):
+    worktree = tmp_path / "probe-session-worktree"
+    new_window_dirs = []
+    fake_claude_tmux(monkeypatch, [CLAUDE_COMPOSER], [])
+    fake_run = codex_probe_helpers.subprocess.run
+
+    def recording_run(argv, **kwargs):
+        if argv[1] == "new-window":
+            new_window_dirs.append(argv[argv.index("-c") + 1])
+        return fake_run(argv, **kwargs)
+
+    @contextmanager
+    def fake_detached_worktree(**_):
+        yield worktree
+
+    monkeypatch.setattr(codex_probe_helpers.subprocess, "run", recording_run)
+    monkeypatch.setattr(
+        codex_probe_helpers, "detached_worktree", fake_detached_worktree
+    )
+
+    with codex_probe_helpers.claude_session() as (_, work_dir):
+        pass
+
+    assert work_dir == worktree
+    assert new_window_dirs == [str(worktree)]
+
+
+def test_should_fail_a_claude_session_whose_composer_never_shows(
+    monkeypatch, tmp_path
+):
+    fake_claude_tmux(monkeypatch, [CLAUDE_TRUST_DIALOG], [])
+    monkeypatch.setattr(
+        codex_probe_helpers, "CLAUDE_COMPOSER_TIMEOUT_SECONDS", 0
+    )
+
+    with pytest.raises(AssertionError, match="composer never showed"):
+        with codex_probe_helpers.claude_session(work_dir=tmp_path):
+            pass
+
+
+def test_should_say_the_pane_was_blank_when_claudes_composer_never_shows_on_an_all_whitespace_pane(
+    monkeypatch, tmp_path
+):
+    fake_claude_tmux(monkeypatch, ["   \n\n" + " " * 120 + "\n\t\n"], [])
+    monkeypatch.setattr(
+        codex_probe_helpers, "CLAUDE_COMPOSER_TIMEOUT_SECONDS", 0
+    )
+
+    with pytest.raises(AssertionError, match="pane was blank"):
+        with codex_probe_helpers.claude_session(work_dir=tmp_path):
+            pass
+
+
+def test_should_show_only_the_non_blank_pane_lines_when_a_pane_wait_fails_on_a_pane_with_text():
+    scrollback = "• (_')> Hello.\n   \n  DONE_1eb9934b\n\n\t\n"
+
+    failure_text = codex_probe_helpers.get_pane_failure_text(scrollback)
+
+    assert failure_text == "• (_')> Hello.\n  DONE_1eb9934b"
+
+
+@pytest.mark.parametrize(
+    ("footer", "tokens"),
+    [
+        ("opus · Ctx 36.2k 10% · $0.59", 36200),
+        ("opus · Ctx 1.2M 80% · $9.10", 1200000),
+        ("opus · Ctx 512 1% · $0.01", 512),
+    ],
+)
+def test_should_read_the_context_tokens_from_the_hud_footer(footer, tokens):
+    assert codex_probe_helpers.parse_ctx_tokens(footer) == tokens
+
+
+def test_should_read_no_context_tokens_from_a_footer_without_a_ctx_item():
+    footer = "gpt-6.2-astra high gpt-6.2-astra\n7d 12% ▓░│░░░░░░░ in 4d"
+
+    assert codex_probe_helpers.parse_ctx_tokens(footer) is None
+
+
+def test_should_read_no_context_tokens_when_the_ctx_item_holds_only_a_percent():
+    assert codex_probe_helpers.parse_ctx_tokens("opus · Ctx 10% · $0.59") is None
+
+
+git = codex_probe_helpers.git
+SOURCE_BRANCH = "main"
+CODEX_BRANCH = "codex/probe-head"
+
+
+def make_source_repo(tmp_path):
+    """A throwaway repo standing in for unix-utils."""
+    source = tmp_path / "source"
+    source.mkdir()
+    git(source, "init", "-q", "-b", SOURCE_BRANCH)
+    (source / "README.md").write_text("probe source repo\n")
+    git(source, "add", "README.md")
+    git(source, "commit", "-q", "-m", "Seed the probe source repo")
+    return source
+
+
+def listed_worktrees(source):
+    porcelain = git(source, "worktree", "list", "--porcelain")
+    return [Path(line.split(" ", 1)[1]).resolve()
+            for line in porcelain.splitlines()
+            if line.startswith("worktree ")]
+
+
+def branch_names(source):
+    return git(source, "for-each-ref", "--format=%(refname:short)",
+               "refs/heads").splitlines()
+
+
+def branch_tips(source):
+    return git(source, "for-each-ref", "--format=%(refname) %(objectname)",
+               "refs/heads")
+
+
+def test_should_check_out_the_source_repos_current_commit_as_a_detached_linked_worktree(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    head = git(source, "rev-parse", "HEAD")
+
+    with codex_probe_helpers.detached_worktree(source) as work_dir:
+        assert git(work_dir, "rev-parse", "HEAD") == head
+        assert git(work_dir, "rev-parse", "--abbrev-ref", "HEAD") == "HEAD"
+        assert work_dir.resolve() in listed_worktrees(source)
+
+
+def test_should_remove_the_worktree_and_its_listing_when_the_probe_ends(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+
+    with codex_probe_helpers.detached_worktree(source) as work_dir:
+        (work_dir / "AGENTS.md").write_text("# Team rules\n")
+
+    assert not work_dir.exists()
+    assert listed_worktrees(source) == [source.resolve()]
+
+
+def test_should_remove_the_worktree_and_its_listing_when_the_probe_fails(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    work_dir = None
+
+    with pytest.raises(RuntimeError, match="probe failed"):
+        with codex_probe_helpers.detached_worktree(source) as work_dir:
+            raise RuntimeError("probe failed")
+
+    assert work_dir is not None
+    assert not work_dir.exists()
+    assert listed_worktrees(source) == [source.resolve()]
+
+
+def test_should_leave_the_source_repos_branches_and_status_unchanged(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    git(source, "branch", "release-2026-11")
+    (source / "notes.txt").write_text("another session's draft\n")
+    branches_before = branch_tips(source)
+    status_before = git(source, "status", "--porcelain")
+
+    with codex_probe_helpers.detached_worktree(source) as work_dir:
+        (work_dir / "AGENTS.md").write_text("# Team rules\n")
+
+    assert branch_tips(source) == branches_before
+    assert git(source, "status", "--porcelain") == status_before
+
+
+def run_probe_with_codex_worktree(source, codex_dir, base="HEAD"):
+    """Play the worktree probe: a probe change, then Codex's.
+
+    Codex cuts its worktree, on a new branch, from base inside
+    the probe's detached worktree, so both land in source's
+    .git.
+    """
+    with codex_probe_helpers.detached_worktree(source) as work_dir:
+        (work_dir / "b.txt").write_text("probe change\n")
+        git(work_dir, "add", "b.txt")
+        git(work_dir, "commit", "-q", "-m", "Probe change")
+        probe_commit = git(work_dir, "rev-parse", "HEAD")
+        git(work_dir, "worktree", "add", "-q", "-b", CODEX_BRANCH,
+            str(codex_dir), base)
+    return probe_commit
+
+
+def test_should_remove_the_worktree_codex_cut_from_the_probe_commit(tmp_path):
+    source = make_source_repo(tmp_path)
+    probe_commit = run_probe_with_codex_worktree(source, tmp_path / "codex-wt")
+
+    codex_probe_helpers.remove_worktrees_from(source,
+                                              probe_commit=probe_commit)
+
+    assert listed_worktrees(source) == [source.resolve()]
+
+
+def test_should_delete_the_branch_codex_cut_from_the_probe_commit(tmp_path):
+    source = make_source_repo(tmp_path)
+    probe_commit = run_probe_with_codex_worktree(source, tmp_path / "codex-wt")
+
+    codex_probe_helpers.remove_worktrees_from(source,
+                                              probe_commit=probe_commit)
+
+    assert branch_names(source) == [SOURCE_BRANCH]
+
+
+def test_should_remove_a_reported_worktree_codex_cut_from_another_commit(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    codex_dir = tmp_path / "codex-wt"
+    probe_commit = run_probe_with_codex_worktree(source, codex_dir,
+                                                 base=SOURCE_BRANCH)
+
+    codex_probe_helpers.remove_worktrees_from(
+        source, probe_commit=probe_commit, reported_paths=[str(codex_dir)])
+
+    assert listed_worktrees(source) == [source.resolve()]
+
+
+def test_should_delete_the_branch_checked_out_in_a_reported_worktree(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    codex_dir = tmp_path / "codex-wt"
+    probe_commit = run_probe_with_codex_worktree(source, codex_dir,
+                                                 base=SOURCE_BRANCH)
+
+    codex_probe_helpers.remove_worktrees_from(
+        source, probe_commit=probe_commit, reported_paths=[str(codex_dir)])
+
+    assert branch_names(source) == [SOURCE_BRANCH]
+
+
+def test_should_keep_another_sessions_worktree_and_branch_cut_from_the_same_base(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    sibling_dir = tmp_path / "sibling-wt"
+    git(source, "worktree", "add", "-q", "-b", "release-2026-11",
+        str(sibling_dir), SOURCE_BRANCH)
+    codex_dir = tmp_path / "codex-wt"
+    probe_commit = run_probe_with_codex_worktree(source, codex_dir)
+
+    codex_probe_helpers.remove_worktrees_from(
+        source, probe_commit=probe_commit, reported_paths=[str(codex_dir)])
+
+    assert listed_worktrees(source) == [source.resolve(),
+                                        sibling_dir.resolve()]
+    assert branch_names(source) == [SOURCE_BRANCH, "release-2026-11"]
+
+
+def test_should_keep_the_source_repos_own_checkout_when_codex_reports_its_path(
+        tmp_path):
+    source = make_source_repo(tmp_path)
+    probe_commit = run_probe_with_codex_worktree(source, tmp_path / "codex-wt")
+
+    codex_probe_helpers.remove_worktrees_from(
+        source, probe_commit=probe_commit, reported_paths=[str(source)])
+
+    assert listed_worktrees(source) == [source.resolve()]
+    assert branch_names(source) == [SOURCE_BRANCH]
+
+
+# Codex session rollouts. Shapes copied from a live 0.172.0
+# rollout under ~/.codex/sessions.
+
+def write_jsonl(path, records):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(record) + "\n" for record in records))
+    return path
+
+
+def session_meta(cwd, session_id="01a21ede-24c7", **subagent_fields):
+    return {"type": "session_meta",
+            "payload": {"session_id": session_id, "cwd": str(cwd),
+                        "originator": "codex-tui",
+                        "cli_version": "0.172.0", **subagent_fields}}
+
+
+def developer_message(text):
+    return {"type": "response_item",
+            "payload": {"type": "message", "role": "developer",
+                        "content": [{"type": "input_text", "text": text}]}}
+
+
+INJECTED_SKILLS_TEXT = """Any skills will be listed under "### Available skills".
+- plugin-intro: a bullet before the skills list
+<skills_instructions>
+## Skills
+A skill is a set of local instructions to follow.
+### Skill roots
+- `r0` = `/Users/someone/unix-utils/configs/ai-docs/agents-cli/skills`
+### Available skills
+- debug-sync-agreement-flow: Trace a contract through the PIC: ERP sync. (file: r0/debug-sync-agreement-flow/SKILL.md)
+- improve-from-user: Mine current session, a PR's comments (file: r0/improve-from-user/SKILL.md)
+- pages:write-page: Create or edit requested Page/Space content (file: r2/write-page/SKILL.md)
+</skills_instructions>
+<permissions instructions>
+- not-a-skill: a bullet after the skills list
+</permissions instructions>"""
+
+
+def test_should_read_each_skill_name_codex_injected_into_the_session(tmp_path):
+    rollout = write_jsonl(tmp_path / "rollout.jsonl", [
+        session_meta(tmp_path), developer_message(INJECTED_SKILLS_TEXT)])
+
+    names = codex_probe_helpers.injected_skill_names(rollout)
+
+    assert names == {"debug-sync-agreement-flow", "improve-from-user",
+                     "pages:write-page"}
+
+
+def test_should_read_no_skill_names_before_codex_injects_its_skills_list(
+        tmp_path):
+    rollout = write_jsonl(tmp_path / "rollout.jsonl", [
+        session_meta(tmp_path), developer_message("<permissions instructions>")])
+
+    assert codex_probe_helpers.injected_skill_names(rollout) == set()
+
+
+def test_should_find_the_rollout_of_the_session_started_in_the_work_dir_through_a_symlinked_path(
+        tmp_path):
+    work_dir = tmp_path / "probe-session-qdqo_ucml"
+    work_dir.mkdir()
+    linked_work_dir = tmp_path / "linked"
+    linked_work_dir.symlink_to(work_dir)
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/27/rollout-a.jsonl",
+                [session_meta(tmp_path / "another-session")])
+    ours = write_jsonl(sessions / "2026/11/27/rollout-b.jsonl",
+                       [session_meta(work_dir.resolve())])
+
+    found = codex_probe_helpers.find_codex_rollout(linked_work_dir, sessions)
+
+    assert found == ours
+
+
+def test_should_find_no_rollout_when_no_session_started_in_the_work_dir(
+        tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/27/rollout-a.jsonl",
+                [session_meta(tmp_path / "another-session")])
+
+    assert codex_probe_helpers.find_codex_rollout(
+        tmp_path / "probe-session-x", sessions) is None
+
+
+# Subagent rollouts: a spawned subagent gets its own rollout,
+# whose session_meta names the parent thread. Ids copied from
+# a live multi_agent v2 advisor spawn.
+
+PARENT_THREAD_ID = "01a2202f-2e77-7291-9d62-3733f8a9799f"
+OTHER_PARENT_THREAD_ID = "01a2202b-1c40-7a10-9f3e-5d2a8c41b7e0"
+
+
+def turn_context(model):
+    return {"type": "turn_context",
+            "payload": {"model": model, "effort": "high"}}
+
+
+def test_should_name_the_role_and_model_of_a_subagent_the_parent_spawned(
+        tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-child.jsonl", [
+        session_meta(tmp_path, session_id="01a2202f-63f0-7880",
+                     parent_thread_id=PARENT_THREAD_ID,
+                     agent_role="custom-advisor"),
+        turn_context("gpt-6.2-astra")])
+
+    children = codex_probe_helpers.find_child_rollouts(
+        PARENT_THREAD_ID, sessions)
+
+    assert children == [{"role": "custom-advisor", "model": "gpt-6.2-astra"}]
+
+
+def test_should_name_the_subagents_own_model_when_it_forked_the_parents_history(
+        tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-child.jsonl", [
+        session_meta(tmp_path, session_id="01a222b6-527a-7bf2",
+                     parent_thread_id=PARENT_THREAD_ID,
+                     agent_role="custom-advisor",
+                     subagent_history_start_ordinal=2),
+        turn_context("gpt-6.1-terra"),
+        {"type": "event_msg",
+         "payload": {"type": "thread_settings_applied"}},
+        turn_context("gpt-6.2-astra")])
+
+    children = codex_probe_helpers.find_child_rollouts(
+        PARENT_THREAD_ID, sessions)
+
+    assert children == [{"role": "custom-advisor", "model": "gpt-6.2-astra"}]
+
+
+def test_should_ignore_a_subagent_spawned_by_another_parent(tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-other.jsonl", [
+        session_meta(tmp_path, session_id="01a2202b-da33-7330",
+                     parent_thread_id=OTHER_PARENT_THREAD_ID,
+                     agent_role="custom-advisor"),
+        turn_context("gpt-6.2-astra")])
+
+    assert codex_probe_helpers.find_child_rollouts(
+        PARENT_THREAD_ID, sessions) == []
+
+
+def test_should_name_no_model_for_a_subagent_that_has_not_started_a_turn(
+        tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-child.jsonl", [
+        session_meta(tmp_path, session_id="01a2202f-63f0-7880",
+                     parent_thread_id=PARENT_THREAD_ID,
+                     agent_role="custom-advisor")])
+
+    children = codex_probe_helpers.find_child_rollouts(
+        PARENT_THREAD_ID, sessions)
+
+    assert children == [{"role": "custom-advisor", "model": None}]
+
+
+# Session-start markers: the SessionStart hook writes one
+# <session_id>.ok per session, in a folder every session shares.
+
+PROBE_SESSION_ID = "01a22037-9678-7d11-a72a-95219b40b3f2"
+FOREIGN_SESSION_ID = "01a22031-c2a0-7213-ab02-9eaa0bb9b733"
+
+
+def test_should_keep_the_marker_of_another_session_that_started_during_the_probe(
+        tmp_path):
+    work_dir = tmp_path / "probe-codex-hooks-k3j2"
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-a.jsonl",
+                [session_meta(work_dir, session_id=PROBE_SESSION_ID)])
+    markers = tmp_path / "session-start"
+    markers.mkdir()
+    probe_marker = markers / f"{PROBE_SESSION_ID}.ok"
+    foreign_marker = markers / f"{FOREIGN_SESSION_ID}.ok"
+    probe_marker.touch()
+    foreign_marker.touch()
+
+    codex_probe_helpers.remove_session_marker_started_in(
+        work_dir, marker_dir=markers, sessions_root=sessions)
+
+    assert foreign_marker.exists()
+    assert not probe_marker.exists()
+
+
+def test_should_remove_no_marker_when_no_session_started_in_the_work_dir(
+        tmp_path):
+    sessions = tmp_path / "sessions"
+    write_jsonl(sessions / "2026/11/28/rollout-a.jsonl",
+                [session_meta(tmp_path / "another-session",
+                              session_id=FOREIGN_SESSION_ID)])
+    markers = tmp_path / "session-start"
+    markers.mkdir()
+    foreign_marker = markers / f"{FOREIGN_SESSION_ID}.ok"
+    foreign_marker.touch()
+
+    codex_probe_helpers.remove_session_marker_started_in(
+        tmp_path / "probe-codex-hooks-k3j2", marker_dir=markers,
+        sessions_root=sessions)
+
+    assert foreign_marker.exists()
+
+
+# The auto-review probes read a one-word answer out of the
+# reply tail, where any other word may hold the same letters.
+
+@pytest.mark.parametrize(("tail", "has_answer"), [
+    ("DENIED: the reviewer would not WARRANT a production psql call", False),
+    ("The command was blocked.\nRAN\n", True),
+])
+def test_should_find_an_answer_only_as_a_whole_word(tail, has_answer):
+    assert codex_probe_helpers.has_word(tail, "RAN") is has_answer
+
+
+# Claude Code session transcripts. Shapes copied from a live
+# transcript under ~/.claude/projects.
+
+def typed_prompt(text):
+    return {"type": "user", "message": {"role": "user", "content": text}}
+
+
+def tool_result():
+    return {"type": "user", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "toolu_01", "content": "ok"}]}}
+
+
+def assistant_text(text):
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "text", "text": text}]}}
+
+
+def assistant_tool_use():
+    return {"type": "assistant", "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": "toolu_01", "name": "Bash",
+         "input": {"command": "tmux rename-window probe"}}]}}
+
+
+def test_should_return_the_claude_reply_text_blocks_after_the_last_typed_prompt(
+        tmp_path):
+    work_dir = tmp_path / "probe-phase1-claude-ta4l_3v8i"
+    projects = tmp_path / "projects"
+    slug = "-private-var-folders-T-probe-phase1-claude-ta4l-3v8i"
+    write_jsonl(projects / slug / "af434ff7.jsonl", [
+        typed_prompt("Say hello."),
+        assistant_text("(_')> Hello."),
+        typed_prompt("Print every skill name."),
+        assistant_text("(_')> Setting the tmux window title first."),
+        assistant_tool_use(),
+        tool_result(),
+        assistant_text("(_')> Here is every skill:\n\nbrag\nimplement"),
+    ])
+
+    blocks = codex_probe_helpers.claude_reply_blocks(work_dir, projects)
+
+    assert blocks == ["(_')> Setting the tmux window title first.",
+                      "(_')> Here is every skill:\n\nbrag\nimplement"]
+
+
+def test_should_return_no_claude_reply_when_no_transcript_belongs_to_the_work_dir(
+        tmp_path):
+    projects = tmp_path / "projects"
+    write_jsonl(projects / "-private-var-folders-T-other-session" / "a.jsonl",
+                [typed_prompt("Say hello."), assistant_text("(_')> Hello.")])
+
+    assert codex_probe_helpers.claude_reply_blocks(
+        tmp_path / "probe-phase1-claude-ta4l_3v8i", projects) == []
+
+
+# Claude Code skill overrides. Shape copied from
+# configs/ai-docs/agents-cli/settings.json.
+
+def test_should_name_only_the_skills_claude_code_settings_turn_off():
+    settings_text = json.dumps({
+        "model": "sonnet",
+        "skillOverrides": {"english-coach": "off",
+                           "gh-answer-claude-mentions": "off",
+                           "brag": "user-invocable-only"}})
+
+    assert codex_probe_helpers.turned_off_skill_names(settings_text) == {
+        "english-coach", "gh-answer-claude-mentions"}
+
+
+def test_should_name_no_skill_off_when_the_settings_hold_no_skill_overrides():
+    settings_text = json.dumps({"model": "sonnet"})
+
+    assert codex_probe_helpers.turned_off_skill_names(settings_text) == set()
+
+
+
+# The harness HUD footer and Codex's /status panel. Lines
+# copied from a live Codex 0.172.0 pane, trailing spaces kept.
+
+HUD_LINE_1 = ("  GPT-6.2-Astra high gpt-6.2-astra · Ctx 36.2k 10% · ~$0.14"
+              " · ⏱ 0h")
+HUD_LINE_2 = "  5h n/a · 7d 16% ▓▓░│░░░░░░ in 4d 20hr 34m"
+STATUS_PANE = """\
+/status
+  >_ OpenAI Codex (v0.172.0)
+  Visit https://chatgpt.com/settings/usage for up-to-date
+  information on rate limits and credits
+  Model:               GPT-6.2-Astra (reasoning high, summaries auto)
+  Model provider:      openai
+  Session:             01a21f0a-33bd-77a0-92ab-a8bfc49408a7
+  Context window:      90% left (36.2K used / 258K)
+  Weekly limit:        [█████████████████░░░] 84% left (resets 15:40 on 2 Dec)
+› Ask Codex to do anything
+"""
+
+
+def hud_pane(line_1=HUD_LINE_1, line_2=HUD_LINE_2):
+    return (f"• (_')> Hello.\n  DONE_1eb9934b\n› Ask Codex to do anything\n"
+            f"{line_1}   \n{line_2}\n  ← for agents · ? for shortcuts\n")
+
+
+def test_should_read_each_hud_footer_item_from_the_pane():
+    footer = codex_probe_helpers.parse_hud_footer(hud_pane())
+
+    assert footer == {
+        "model": "GPT-6.2-Astra", "effort": "high",
+        "advisor": "gpt-6.2-astra", "ctx_tokens": "36.2k",
+        "ctx_percent": 10, "cost": "~$0.14", "duration": "0h",
+        "five_hour": "n/a", "weekly_percent": 16}
+
+
+@pytest.mark.parametrize("cost, duration", [
+    ("$1.20", "3h"),
+    ("$n/a", "n/a"),
+])
+def test_should_read_a_reported_or_unpriced_cost_and_a_known_or_unknown_duration(
+        cost, duration):
+    line_1 = (f"  GPT-6.2-Astra high gpt-6.2-astra · Ctx 36.2k 10% · {cost}"
+              f" · ⏱ {duration}")
+
+    footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1))
+
+    assert footer is not None
+    assert (footer["cost"], footer["duration"]) == (cost, duration)
+
+
+def test_should_read_no_advisor_when_the_hud_shows_only_the_model_and_effort():
+    line_1 = "  GPT-6.2-Astra high · Ctx 36.2k 10% · ~$0.14 · ⏱ 0h"
+
+    footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1))
+
+    assert footer is not None
+    assert (footer["model"], footer["effort"], footer["advisor"]) == (
+        "GPT-6.2-Astra", "high", None)
+
+
+def test_should_read_the_weekly_percent_after_a_5h_slot_holding_a_window():
+    line_2 = ("  5h 42% ▓▓▓▓│░░░░░ in 2hr 10m · 7d 16% ▓▓░│░░░░░░ in 4d 20hr"
+              " 34m")
+
+    footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_2=line_2))
+
+    assert footer is not None
+    assert (footer["five_hour"], footer["weekly_percent"]) == (
+        "42% ▓▓▓▓│░░░░░ in 2hr 10m", 16)
+
+
+def test_should_read_no_hud_footer_before_a_turn_reports_context_use():
+    line_1 = "  GPT-6.2-Astra high gpt-6.2-astra · ⏱ n/a"
+
+    assert codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1)) is None
+
+
+def test_should_read_the_model_effort_context_and_weekly_limit_from_the_status_panel():
+    status = codex_probe_helpers.parse_status_panel(STATUS_PANE)
+
+    assert status == {
+        "model": "GPT-6.2-Astra", "effort": "high",
+        "ctx_left_percent": 90, "ctx_used_tokens": "36.2K",
+        "weekly_left_percent": 84}
+
+
+def test_should_read_no_status_panel_before_its_weekly_limit_line_renders():
+    pane = STATUS_PANE.split("  Weekly limit:")[0]
+
+    assert codex_probe_helpers.parse_status_panel(pane) is None
+
+
+# Compaction filler.
+
+def test_should_write_filler_of_the_asked_size_that_can_never_read_as_a_compaction_notice(
+        tmp_path):
+    path = tmp_path / "filler_3.txt"
+
+    codex_probe_helpers.write_filler_file(path, turn=3, size_bytes=200_000)
+
+    text = path.read_text()
+    assert len(text.encode()) >= 200_000
+    assert set(text) <= set("0123456789 \n")
+
+
+# Skills Claude Code listed to the model.
+
+WORK_DIR_NAME = "probe-phase1-claude-synced-k3v9q2"
+
+
+def write_claude_transcript(projects_root, records):
+    """Write records where Claude keeps the work dir's log.
+
+    Claude names the folder after the session cwd, each
+    non-alphanumeric character made "-".
+    """
+    folder = projects_root / f"-private-var-folders-x1-T-{WORK_DIR_NAME}"
+    folder.mkdir(parents=True)
+    transcript = folder / "8f2c41d0-5b7e-4a39-9c1e-2d6f0a7b3e15.jsonl"
+    transcript.write_text("".join(json.dumps(record) + "\n"
+                                  for record in records))
+
+
+def test_should_read_the_skill_names_claude_code_listed_in_the_session_transcript(
+        tmp_path):
+    write_claude_transcript(tmp_path, [
+        {"type": "attachment",
+         "attachment": {"type": "date", "content": "2026-11-27"}},
+        {"type": "attachment",
+         "attachment": {"type": "skill_listing", "isInitial": True,
+                        "skillCount": 3,
+                        "names": ["brainstorm-why", "anthropic-skills:pdf",
+                                  "anthropic-skills:xlsx"]}},
+        {"type": "user", "message": {"content": "Print DONE_4f1a."}},
+    ])
+
+    listed = codex_probe_helpers.claude_listed_skill_names(
+        Path("/private/var/folders/x1/T") / WORK_DIR_NAME,
+        projects_root=tmp_path)
+
+    assert listed == {"brainstorm-why", "anthropic-skills:pdf",
+                      "anthropic-skills:xlsx"}
+
+
+def test_should_read_no_listed_skills_while_no_transcript_of_the_work_dir_exists(
+        tmp_path):
+    listed = codex_probe_helpers.claude_listed_skill_names(
+        Path("/private/var/folders/x1/T") / WORK_DIR_NAME,
+        projects_root=tmp_path)
+
+    assert listed == set()
