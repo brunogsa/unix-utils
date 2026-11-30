@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import tomllib
+from functools import lru_cache
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -72,15 +73,15 @@ CODEX_SYSTEM_CONFIG_PATH = Path("/etc/codex/config.toml")
 # Claude's HUD layout: widgets in a group share a space, groups
 # share " · ", and each inner list is one footer line.
 #
-# Claude's tier, spend-limit and extra-usage-used
-# widgets are absent: Codex's state carries no field for them
-# (StatuslineState, statusline_state.rs).
+# Codex's status-line state omits the subscription plan.
+# Rollout token-count events carry it in their rate limits.
+# Spend limit and extra usage are absent from the HUD.
 #
 # Duration is kept although the state has no start-time field:
 # it is read from the session's rollout file instead.
 WIDGET_LAYOUT = [
     [
-        ("model", "effort", "advisor"),
+        ("subscription plan", "model", "effort", "advisor"),
         ("context",),
         ("cost", "subagent cost"),
         ("duration",),
@@ -119,6 +120,30 @@ FIVE_HOUR_WINDOW_MINUTES = 300
 # (usage_report_codex.py reads the same layout).
 CODEX_SESSIONS_ROOT = Path.home() / ".codex" / "sessions"
 
+# Labels mirror Codex's /status subscription display.
+# https://github.com/openai/codex/blob/rust-v0.172.0/codex-rs/tui/src/subscription.rs
+SUBSCRIPTION_PLAN_LABELS = {
+    "free": "Free",
+    "go": "Go",
+    "plus": "Plus",
+    "pro": "Pro 200",
+    "prolite": "Pro 100",
+    "promax": "Pro 500",
+    "team": "Business",
+    "self_serve_business_usage_based": "Business",
+    "self_serve_business_prolite": "Business Premium",
+    "business": "Enterprise",
+    "ent26": "Enterprise",
+    "enterprise": "Enterprise",
+    "enterprise_cbp_usage_based": "Enterprise",
+    "enterprise_cbp_automation": "Enterprise (Automation)",
+    "edu": "Edu",
+    "edu_plus": "Edu Plus",
+    "edu_pro": "Edu Pro",
+    "sci": "Academic Researchers",
+    "sci_plus": "Academic Researchers Plus",
+}
+
 # USD per 1M tokens: (input, cached input, output), standard
 # tier, up to 272K input tokens. Read from
 # https://developers.openai.com/api/docs/pricing on 2026-11-27.
@@ -153,6 +178,63 @@ def current_time():
 
 def plain_span(text):
     return (text, None)
+
+
+def plan_type_from_record(line):
+    if b'"plan_type"' not in line:
+        return None
+    try:
+        record = json.loads(line)
+        payload = record["payload"]
+        if record["type"] != "event_msg" or payload["type"] != "token_count":
+            return None
+        plan_type = payload["rate_limits"]["plan_type"]
+    except (KeyError, TypeError, ValueError):
+        return None
+    return plan_type if isinstance(plan_type, str) and plan_type else None
+
+
+class RolloutPlan:
+    def __init__(self):
+        self.offset = 0
+        self.plan_type = None
+        self.lock = threading.Lock()
+
+    def read_appended_records(self, stream):
+        with self.lock:
+            if os.fstat(stream.fileno()).st_size < self.offset:
+                self.offset = 0
+                self.plan_type = None
+            stream.seek(self.offset)
+            while (line := stream.readline()).endswith(b"\n"):
+                self.plan_type = plan_type_from_record(line) or self.plan_type
+                self.offset += len(line)
+            return self.plan_type
+
+
+@lru_cache(maxsize=16)
+def cached_rollout_plan(path, device, inode):
+    return RolloutPlan()
+
+
+def read_subscription_plan(state):
+    thread_id = state.get("thread", {}).get("id")
+    if not isinstance(thread_id, str):
+        return None
+    rollout = codex_subagents.find_thread_rollout(CODEX_SESSIONS_ROOT, thread_id)
+    if rollout is None:
+        return None
+    try:
+        with rollout.open("rb") as stream:
+            file = os.fstat(stream.fileno())
+            plan = cached_rollout_plan(rollout, file.st_dev, file.st_ino)
+            plan_type = plan.read_appended_records(stream)
+    except OSError:
+        return None
+    if plan_type is None:
+        return None
+    label = SUBSCRIPTION_PLAN_LABELS.get(plan_type, "Unknown")
+    return [plain_span(f"[{label}]")]
 
 
 def read_model(state):
@@ -528,6 +610,7 @@ def read_longer_window_usage(state):
 # when Codex sends no value for it, so the widget is dropped
 # instead of printing n/a.
 WIDGET_READERS = {
+    "subscription plan": read_subscription_plan,
     "model": read_model,
     "effort": read_effort,
     "advisor": read_advisor,

@@ -255,6 +255,27 @@ def test_should_render_the_two_claude_hud_lines_from_a_real_codex_state(tmp_path
     assert text == f"{LINE_ONE}\n{LINE_TWO}"
 
 
+def test_should_prefix_the_first_hud_line_with_the_latest_subscription_plan(tmp_path):
+    server = load_server_with_fixed_clock(tmp_path)
+    rollout = server.codex_subagents.find_thread_rollout(server.CODEX_SESSIONS_ROOT, THREAD_ID)
+    with rollout.open("a") as stream:
+        for plan_type in ("plus", "prolite"):
+            record = {
+                "timestamp": iso_utc(NOW),
+                "type": "event_msg",
+                "payload": {
+                    "type": "token_count",
+                    "info": None,
+                    "rate_limits": {"limit_id": "codex", "plan_type": plan_type},
+                },
+            }
+            stream.write(json.dumps(record) + "\n")
+
+    text = flatten_text(server.build_widget_tree(STATE))
+
+    assert text == f"[Pro 100] {LINE_ONE}\n{LINE_TWO}"
+
+
 def test_should_show_the_percentage_of_the_shared_compaction_limit(tmp_path):
     (tmp_path / "config.toml").write_text("model_auto_compact_token_limit = 200000\n")
     state = build_state(thread={"usage": {"context": {
