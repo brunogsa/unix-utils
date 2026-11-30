@@ -134,7 +134,7 @@ Mid-run `.env` needs are self-served (copied from the original checkout), never 
 - **Watch CI after the last push**: yes, with auto-solve of review threads yes - an answer independent of the quality-gate's auto-fix choice.
   - Yes starts `watch-pr` after the run's last push, per [`references/watch-after-push.md`](references/watch-after-push.md), which owns the flags, the cases that start no watch, and the interrupted-watch report.
 
-- **Base branch**: `~/.claude/scripts/resolve-base-ref.sh`'s output.
+- **Base branch**: `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh`'s output.
 
 Ask only what has no default, in one ask-me call (the glossary's "ask me"):
 
@@ -296,7 +296,7 @@ Per task, as it becomes the active one - the only orchestrator work between two 
 - `tasklist_update` that task to `in_progress`. Task-level status only; sub-steps never become tasklist items.
 - Give it a **breadcrumb** - a coarse outline of its sub-steps (e.g. the plan's acceptance-criteria titles).
 - **Claim its Linear issue** per [`references/linear-issue-start.md`](references/linear-issue-start.md); a Linear failure never halts the run.
-  - Only when `~/.claude/scripts/get-enabled-modules.py`, run once per run, prints `linear=true`.
+  - Only when `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-enabled-modules.py`, run once per run, prints `linear=true`.
   - Only when the task's `### PR-N.` entry has a non-empty `**Linear**:` field with no outcome recorded in `notes.md` yet.
 
 **The checklist file is the subagent's, end to end.** The orchestrator supplies only the `<run-label>` key that names it.

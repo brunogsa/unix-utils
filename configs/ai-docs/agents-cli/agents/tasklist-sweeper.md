@@ -23,7 +23,7 @@ When it does, remove exactly those entries before anything else.
 
 ## Sources and tools
 
-`Bash`, to run `~/.claude/scripts/run-tasklist-merged-write.py` on the tasklist file, in the entry format below.
+`Bash`, to run `~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist-merged-write.py` on the tasklist file, in the entry format below.
 - `--snapshot <file>` prints the file's content and records its length and hash.
 - `--write <file>` takes the swept content on stdin. It writes that content, then any tail appended to the file since the snapshot.
 - `--write` exits 1 and leaves the file unchanged when the file was edited in the middle, shrank, or has no snapshot.
@@ -60,7 +60,7 @@ Each entry is a Markdown header line, an optional Status line, an optional Depen
 
 ## Procedure
 
-1. Run `~/.claude/scripts/run-tasklist-merged-write.py --snapshot <file>` and read the printed content in place of a plain read. If the file does not exist, do nothing and report there was nothing to sweep.
+1. Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist-merged-write.py --snapshot <file>` and read the printed content in place of a plain read. If the file does not exist, do nothing and report there was nothing to sweep.
 
 2. If the caller gave you already-imported local ids, remove those entries first, matched by local id.
 
@@ -74,7 +74,7 @@ Each entry is a Markdown header line, an optional Status line, an optional Depen
 
 4. Renumber every surviving entry's local id into a gapless sequence starting at 1, in the order entries appear in the file.
 
-5. Pipe the whole swept content, entries in that renumbered order, into `~/.claude/scripts/run-tasklist-merged-write.py --write <file>`.
+5. Pipe the whole swept content, entries in that renumbered order, into `~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist-merged-write.py --write <file>`.
    - On exit 1, take a new snapshot, redo the sweep on the fresh content, and retry the write once.
    - If the retry also exits 1, report the refusal to the caller and stop, leaving the file unchanged.
 

@@ -49,7 +49,7 @@ Create the run dir with `mktemp -d /tmp/address-pr-comments.XXXXXX` and persist 
    then auto-solve-judge.md "Fetch pass". Return only its counts line.
    ```
 
-   Then run `~/.claude/scripts/check-auto-solve-fetch-candidates.py --threads <run>/gql.json --candidates <run>/candidates.json --me <ME>`, plus the parsed `--by`/`--in` filters, and handle a non-zero exit as pass 3 does.
+   Then run `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-auto-solve-fetch-candidates.py --threads <run>/gql.json --candidates <run>/candidates.json --me <ME>`, plus the parsed `--by`/`--in` filters, and handle a non-zero exit as pass 3 does.
 
 2. **Judge.** Skip to pass 4 when `<run>/candidates.json` is `[]`. Otherwise dispatch `agent(subAgent=code-reviewer, title=Rule each open or unreplied PR review thread)` in the foreground, with no `model=` (it is pinned):
 
@@ -58,7 +58,7 @@ Create the run dir with `mktemp -d /tmp/address-pr-comments.XXXXXX` and persist 
    and follow its "Judge brief" for run dir <run>.
    ```
 
-3. **Coverage check.** Run `~/.claude/scripts/check-auto-solve-judge-coverage.py --candidates <run>/candidates.json --rulings <run>/judge-rulings.json`.
+3. **Coverage check.** Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-auto-solve-judge-coverage.py --candidates <run>/candidates.json --rulings <run>/judge-rulings.json`.
    - On a non-zero exit, re-dispatch the checked pass once with the checker's output in its prompt, then re-run the check.
    - A second non-zero exit stops the run and prints that output; nothing is committed or posted yet.
 

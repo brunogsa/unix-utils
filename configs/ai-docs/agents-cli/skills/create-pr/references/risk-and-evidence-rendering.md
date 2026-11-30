@@ -48,7 +48,7 @@ Shape:
 - **Every refresh applies this rule, whoever runs it** -- create-pr step 5, `implement`'s batch-end refresh through `pr-creator`, and `quality-gate`'s own-branch refresh.
 
 - **Check it with `check-pr-evidence.sh --ci-badges <path>`** -- the file holds one `<checker> <conclusion>` line per badge, and the check fails on a finished badge whose `<checker> output` block is still there.
-  - Write that file from the PR's checks before the call: `gh pr checks <n> --json name,state --jq '.[] | "\(.name) \(.state | ascii_downcase)"'`, piped into `~/.claude/scripts/write-atomically.py <badges path>`.
+  - Write that file from the PR's checks before the call: `gh pr checks <n> --json name,state --jq '.[] | "\(.name) \(.state | ascii_downcase)"'`, piped into `~/unix-utils/configs/ai-docs/agents-cli/scripts/write-atomically.py <badges path>`.
 
   - A PR with no checks yet gives an empty file, which drops nothing.
 

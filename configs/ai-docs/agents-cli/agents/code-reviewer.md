@@ -10,7 +10,7 @@ hooks:
     - matcher: "Write|Edit|Bash"
       hooks:
         - type: command
-          command: "bash ~/.claude/hooks/check-reviewer-writes.sh"
+          command: "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh"
 ---
 
 ## Objective

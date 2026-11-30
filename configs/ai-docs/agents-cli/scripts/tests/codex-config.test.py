@@ -7,13 +7,13 @@ CONFIG_PATH = Path(__file__).resolve().parents[2] / "codex" / "config.toml"
 HOOKS_JSON_PATH = Path(__file__).resolve().parents[2] / "codex" / "hooks.json"
 SESSION_START_SOURCES = ("startup", "resume", "clear", "fork")
 COMPACT_SOURCE = "compact"
-TITLE_REMINDER = "bash ~/.claude/hooks/claude-tmux-title-reminder.sh"
-TITLE_COMPACT_REMINDER = "bash ~/.claude/hooks/claude-tmux-title-compact-reminder.sh"
-TITLE_RESET_COUNTER = "bash ~/.claude/scripts/tmux-window-title.sh --reset-counter"
-TITLE_BUMP_COUNTER = "bash ~/.claude/scripts/tmux-window-title.sh --bump-counter"
-IMPLEMENT_COMPACT_REMINDER = "bash ~/.claude/hooks/claude-implement-compact-reminder.sh"
-SKILL_RELOAD = "bash ~/.claude/hooks/claude-compact-skill-reload.sh"
-TITLE_RELEASE_OWNER = "bash ~/.claude/scripts/tmux-window-title.sh --release-owner"
+TITLE_REMINDER = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-tmux-title-reminder.sh"
+TITLE_COMPACT_REMINDER = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-tmux-title-compact-reminder.sh"
+TITLE_RESET_COUNTER = "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --reset-counter"
+TITLE_BUMP_COUNTER = "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --bump-counter"
+IMPLEMENT_COMPACT_REMINDER = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-implement-compact-reminder.sh"
+SKILL_RELOAD = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-compact-skill-reload.sh"
+TITLE_RELEASE_OWNER = "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --release-owner"
 
 
 # The one repo path the source may hold: the harness's own

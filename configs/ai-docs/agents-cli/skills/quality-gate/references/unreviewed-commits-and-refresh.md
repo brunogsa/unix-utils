@@ -7,7 +7,7 @@ Read this in §6.2, after §6 applied the fixes or §4.2 left nothing to apply, 
 The unreviewed commits are the ones `git log --format='%h %s' <REVIEWED>..HEAD` prints, which are this run's own fix commits; with none, the list reads `none`.
 - Why: the legs reviewed `<REVIEWED>`, so a commit landed after it has no review yet.
 
-Append `## Unreviewed commits` with that list to the verdict, rewriting it through `~/.claude/scripts/write-atomically.py`.
+Append `## Unreviewed commits` with that list to the verdict, rewriting it through `~/unix-utils/configs/ai-docs/agents-cli/scripts/write-atomically.py`.
 
 ## Refresh the PR description
 

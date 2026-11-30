@@ -18,7 +18,7 @@ Why: one task per item once left 95 open finding tasks after a single run, and t
 | An item already fixed | Dropped |
 | A process slip, such as a hand-set RED timestamp or two units in one commit | Dropped |
 
-For a working unplanned test, pipe this JSON object on stdin to `~/.claude/scripts/append-learning-record.py`:
+For a working unplanned test, pipe this JSON object on stdin to `~/unix-utils/configs/ai-docs/agents-cli/scripts/append-learning-record.py`:
 
 `{"kind":"unplanned_test","finding_id":"unplanned-test:<path>::<title>","catch_position":"unplanned-test","test_path":"<path>","test_title":"<title>","target_phases":["to-spec","to-plan"],"written_by":"implement","captured_at":"<ISO time>","session_id":"<id>"}`
 

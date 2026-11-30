@@ -48,7 +48,7 @@ work_dir=$(mktemp -d <scratchpad>/refactor.XXXXXX)
 bash ~/.claude/skills/refactor/scripts/prep-refactor-context.sh [--base-ref <ref>] "$work_dir" [<path>...]
 ```
 
-A caller-given `--base-ref <ref>` wins; otherwise base resolution tries `@{upstream}` first, falling back to `~/.claude/scripts/resolve-base-ref.sh` -- see the script's own `if`/`else` for the exact fallback and its failure message.
+A caller-given `--base-ref <ref>` wins; otherwise base resolution tries `@{upstream}` first, falling back to `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh` -- see the script's own `if`/`else` for the exact fallback and its failure message.
 
 Without that fallback the unpushed half either dies on `fatal: no upstream configured` or yields nothing, and the run writes a near-empty report that reads as "nothing to refactor".
 
@@ -57,8 +57,8 @@ If the script reports nothing to refactor, inform the user and stop.
 **With `--metrics` only**, measure once from the repo root, after step 1:
 
 ```bash
-base=${BASE_REF:-$(git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}" 2>/dev/null || ~/.claude/scripts/resolve-base-ref.sh)}
-~/.claude/scripts/measure-quality-metrics.py --diff "$base...HEAD" --session-id <session id> > "$work_dir/quality-metrics.json"
+base=${BASE_REF:-$(git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}" 2>/dev/null || ~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh)}
+~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py --diff "$base...HEAD" --session-id <session id> > "$work_dir/quality-metrics.json"
 ```
 
 - `BASE_REF` is a caller-given `--base-ref`; otherwise the fallback is the one step 1's script uses.
@@ -77,7 +77,7 @@ base=${BASE_REF:-$(git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}"
 - The branch name sits before the timestamp so multiple PRs run in series, each on its own branch, produce verdict files that stay distinguishable at a glance.
   - Slashes are swapped for hyphens since a raw `/` in the branch name would create a subdirectory instead of a filename.
 
-- The `verdict_` prefix is mandatory, not cosmetic - `~/.claude/hooks/check-reviewer-writes.sh` denies every other basename at exit 2.
+- The `verdict_` prefix is mandatory, not cosmetic - `~/unix-utils/configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh` denies every other basename at exit 2.
 
 - It reads `verdict_` and not `report_`/`findings_` because the Claude Code harness intercepts those two before any hook runs; the guard's own header records that.
 

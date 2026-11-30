@@ -10,7 +10,7 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
 - Load `code-standards` and `test-standards` (the glossary's "load a skill") first. The global principles are already in your context.
 - Read the code each entry cites, at HEAD.
-- Rule only the entries `~/.claude/scripts/get-fix-apply-list.py <merged>` lists, never a scope you derive yourself.
+- Rule only the entries `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py <merged>` lists, never a scope you derive yourself.
   - Exit 1 with `sites file missing: <path>` on stderr means the printed numbers still apply, and that finding counts as not fixed.
 
 - Rule a `[scout]` finding, or any finding carrying a `**Scout task**:` line, like a `refactor`, `auto-review` or `metrics` one: the same Fix or Skip lines, judged against the code at HEAD.
@@ -67,8 +67,8 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
 ## 2. The apply list
 
-- Report-only: the numbers `~/.claude/scripts/get-test-sdd-dispatch-list.py <merged>` prints, nothing else.
-- Auto-solve: that list plus the numbers `~/.claude/scripts/get-fix-apply-list.py <merged>` prints.
+- Report-only: the numbers `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <merged>` prints, nothing else.
+- Auto-solve: that list plus the numbers `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py <merged>` prints.
 
 - No section of the rendered metrics verdict enters. Metrics reach the list only through `[metrics]` metrics-judge findings under `## Findings`, a duplication candidate only through one that says to extract it.
 
@@ -85,7 +85,7 @@ One exception to the planned-test rule: a planned test whose target is prose is 
 None of these reads the merged file into main.
 
 1. `diff <RUN_DIR>/pre-judge.md <merged> | grep -c '^<'` prints 0: no line was deleted or changed, headings included.
-2. `~/.claude/scripts/get-fix-apply-list.py --check <merged>` exits 0.
+2. `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py --check <merged>` exits 0.
 3. The finding-body checker exits 0 on the `## Findings` slice, catching a stray line the judge appended:
 
    ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^## Findings/{p=1} p' <merged> | ~/.claude/skills/code-review-pipeline/scripts/check-finding-bodies.py /dev/stdin``

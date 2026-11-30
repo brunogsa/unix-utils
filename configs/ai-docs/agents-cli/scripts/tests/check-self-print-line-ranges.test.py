@@ -210,7 +210,7 @@ FORMER_FIXED_RANGE_PRINTERS = [
     "refactor/scripts/prep-refactor-context.sh",
 ]
 
-SKILLS_DIR = REPO_ROOT / "configs" / "ai-docs" / "claude" / "skills"
+SKILLS_DIR = REPO_ROOT / "configs" / "ai-docs" / "agents-cli" / "skills"
 
 
 def _last_header_line(script_path):

@@ -103,7 +103,7 @@ it('should filter by assignee', ...);
 
 - [Instruction] **Hold tests to the limits `metrics-review` measures, reading each from its constant in [`quality_metrics/`](../../scripts/quality_metrics/), and check them once the tests pass.**
   - [Why] Limits change often, so a copied number goes stale, while coverage and mutant limits catch what green tests miss.
-  - [Example] `grep -n '^[A-Z_]*LIMIT' ~/.claude/scripts/quality_metrics/*.py` prints each limit beside its module, test-file limits included.
+  - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/ai-docs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module, test-file limits included.
 
 ## Test titles
 

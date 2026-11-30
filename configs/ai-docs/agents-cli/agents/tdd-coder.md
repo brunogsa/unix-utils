@@ -130,7 +130,7 @@ Compaction fires on total context, not on how hard the work was - so what you re
 
 Before touching code:
 
-1. Read the caller's Context/Units/Verification/Optional block, then open the repo with ONE `~/.claude/scripts/get-repo-preflight.py` call.
+1. Read the caller's Context/Units/Verification/Optional block, then open the repo with ONE `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-repo-preflight.py` call.
    - Pass `--base <base-sha>` when the caller gave one, and `--check-path` for the checklist path step 2 needs plus any other file whose mere existence would change what you do next.
 
    - Its `[repo]`, `[status]` and `[log]` sections are the `git status`, `git log`, and existence probes you would otherwise spend one turn each on.
@@ -184,7 +184,7 @@ PHASE GREEN:
 
 - Run Verification once. Read the per-unit result.
 - All N green: append a confirmed-GREEN entry to the evidence file, then proceed to PHASE METRICS, then PHASE COMMIT, for all N units.
-  - Before committing, run `~/.claude/scripts/get-excluded-specs-for-range.py <base-sha>`, passing the `base:` input, else step 1's `head:`.
+  - Before committing, run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-excluded-specs-for-range.py <base-sha>`, passing the `base:` input, else step 1's `head:`.
     - It lists the integration and e2e specs importing a file the batch changed - the files a default test command ignores, so one broke in CI past a green Verification.
 
   - Run each listed file with a targeted command from the repo's own integration runner, e.g. `npx jest --testRegex='<file>$' --runInBand`.
@@ -206,7 +206,7 @@ PHASE GREEN:
 
 PHASE METRICS, after GREEN and before any commit:
 
-- Run `~/.claude/scripts/measure-quality-metrics.py --per-unit --session-id <id> --files <file>...` once for the whole batch, after GREEN, with `<id>` from the dispatch's `session-id:`.
+- Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py --per-unit --session-id <id> --files <file>...` once for the whole batch, after GREEN, with `<id>` from the dispatch's `session-id:`.
   - A dispatch with no `session-id:` runs the command without `--session-id` (global tools); never invent an id.
     - [Why] Only the main session's id keys the per-session tool map, so a made-up id finds no map and drops the repo's own coverage tools.
 
@@ -224,7 +224,7 @@ PHASE METRICS, after GREEN and before any commit:
   - [Why] GREEN proved the code as it was; a commit of code changed after it ships an untested edit, and flagging the expected re-run as a Deviation buries the real deviations.
 
 - Claim an exception only when splitting the function reads worse than leaving it whole.
-  - Write the split version's diff to CWD through `~/.claude/scripts/write-atomically.py <path>` with the diff on stdin, then restore the unsplit code.
+  - Write the split version's diff to CWD through `~/unix-utils/configs/ai-docs/agents-cli/scripts/write-atomically.py <path>` with the diff on stdin, then restore the unsplit code.
   - Name the claim in the report and the commit body: file, function, metric, saved diff path, and the metric value after the split.
   - A claim with no saved diff is no claim: a fresh-context judge rules on it, never you.
 

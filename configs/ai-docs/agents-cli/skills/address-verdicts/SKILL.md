@@ -131,7 +131,7 @@ Each dispatch carries **all** findings assigned to it at once, each with the ide
   - On exit 1 (`sites file missing: <path>`), record that finding as Failed to apply and dispatch no agent for it; the other findings still go ahead. Detail: `references/outcome-reopening-and-failures.md`, Sites file missing.
 
 - **`test-sdd` entry** (from `verdict_test-sdd_*.md`, or a `[test-sdd]` merged finding): `agent(subAgent=tdd-coder, title=Apply all test-sdd findings)`.
-  - Dispatch only `~/.claude/scripts/get-test-sdd-dispatch-list.py <verdict>` output, which omits the unplanned-tests finding, left unannotated.
+  - Dispatch only `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` output, which omits the unplanned-tests finding, left unannotated.
 
   - A test-sdd finding names a planned test the repo lacks, so writing that test IS the fix.
 
@@ -188,7 +188,9 @@ Write all of that lens's outcomes in place, next to each finding - never held ba
   - `SKIPPED (<reason>)` - why not applied; final - no later run selects it until the human deletes the line.
   - `INVALID (<why>)` - the agent judged the finding wrong, with its evidence directly below; held out of every later run exactly like `SKIPPED`, so no later run writes a second one.
 
-The mark forms (`AI!`, `AI`, `AI?`), and the outcome each leads to and its decider: [`references/mark-grammar.md`](references/mark-grammar.md). The outcome record written per finding, which the skill pipes to `~/.claude/scripts/append-learning-record.py --stamp <the finding's commit stamp>` once the outcome is final: [`references/outcome-record.md`](references/outcome-record.md); a failed append: [`references/outcome-reopening-and-failures.md`](references/outcome-reopening-and-failures.md).
+The mark forms (`AI!`, `AI`, `AI?`), and the outcome each leads to and its decider: [`references/mark-grammar.md`](references/mark-grammar.md).
+
+The outcome record written per finding, which the skill pipes to `~/unix-utils/configs/ai-docs/agents-cli/scripts/append-learning-record.py --stamp <the finding's commit stamp>` once the outcome is final: [`references/outcome-record.md`](references/outcome-record.md); a failed append: [`references/outcome-reopening-and-failures.md`](references/outcome-reopening-and-failures.md).
 
 **An `[AI!]` tag is the human's selection mark, in the same slot `[Done]` takes.**
 

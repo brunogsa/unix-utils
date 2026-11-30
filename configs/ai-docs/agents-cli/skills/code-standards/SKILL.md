@@ -22,7 +22,7 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
 
 - [Instruction] Write code within the limits `metrics-review` measures, reading each from its constant in [`quality_metrics/`](../../scripts/quality_metrics/), never from a copied number.
   - [Why] Limits change often, so a copied number goes stale; code blind to them is reworked once the gate flags it.
-  - [Example] `grep -n '^[A-Z_]*LIMIT' ~/.claude/scripts/quality_metrics/*.py` prints each limit beside its module.
+  - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/ai-docs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module.
 
 - [Instruction] **CRITICAL: Split a statement that chains 2+ array operations (filter/map/flatMap/reduce/groupBy), nests callbacks, or wraps an unfamiliar API into intermediate variables, each named for what it holds, not for the operation.**
   - [Why] A chained one-liner hides what each step holds.

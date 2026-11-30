@@ -7,15 +7,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/claude-git-guard.py || exit 2"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-git-guard.py || exit 2"
           },
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/secret-read-guard.py || exit 2"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/secret-read-guard.py || exit 2"
           },
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-coder-commit-evidence.py || true"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/run-committed-hook.py ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-tdd-coder-commit-evidence.py || true"
           }
         ]
       },
@@ -24,15 +24,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/dash-guard.py || exit 2"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/dash-guard.py || exit 2"
           },
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/subagent-notes-guard.py || exit 2"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/subagent-notes-guard.py || exit 2"
           },
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/type-cast-guard.py || exit 2"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/type-cast-guard.py || exit 2"
           }
         ]
       },
@@ -41,7 +41,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/subagent-model-guard.py || exit 2"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/subagent-model-guard.py || exit 2"
           }
         ]
       }
@@ -52,7 +52,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/render-codex-agents-hook.py"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-agents-hook.py"
           }
         ]
       }
@@ -62,7 +62,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/session-start-nested-vendor.py"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/session-start-nested-vendor.py"
           }
         ]
       },
@@ -70,7 +70,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/check-codex-session-policy.py"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-codex-session-policy.py"
           }
         ]
       },
@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/render-codex-agents-hook.py"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-agents-hook.py"
           }
         ]
       },
@@ -87,11 +87,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-tmux-title-reminder.sh"
+            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-tmux-title-reminder.sh"
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/scripts/tmux-window-title.sh --reset-counter"
+            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --reset-counter"
           }
         ]
       },
@@ -100,15 +100,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-implement-compact-reminder.sh"
+            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-implement-compact-reminder.sh"
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-tmux-title-compact-reminder.sh"
+            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-tmux-title-compact-reminder.sh"
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/scripts/tmux-window-title.sh --bump-counter"
+            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --bump-counter"
           }
         ]
       }
@@ -118,7 +118,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/scripts/tmux-window-title.sh --release-owner",
+            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --release-owner",
             "timeout": 3
           }
         ]
@@ -129,7 +129,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/post-codex-tmux-state.py"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-state.py"
           }
         ]
       }
@@ -139,7 +139,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/post-codex-tmux-state.py"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-state.py"
           }
         ]
       }

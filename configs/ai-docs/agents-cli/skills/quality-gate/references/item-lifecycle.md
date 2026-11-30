@@ -4,7 +4,7 @@ Read this in §4.1, right after the legs' merge passes: it turns each `[Scout]`,
 
 ## Start of the run
 
-Run `~/.claude/scripts/prune-runtime.py skills/quality-gate/task-review-locks/` first.
+Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/prune-runtime.py skills/quality-gate/task-review-locks/` first.
 
 ## The drain scope
 

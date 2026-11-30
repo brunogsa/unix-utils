@@ -37,7 +37,7 @@ Run independent commands in parallel.
 
 The header's `Metrics` input gates this section: absent or `off`, skip the run and write `not-available: not requested (pass --metrics)` to `$work_dir/quality-metrics.json`, so Wave 2 reports the values as not measured. This is the raw measuring script only, never the `metrics-review` skill's judge or verdict.
 
-When `Metrics` is `on`, run `base_rev=$(cat "$work_dir/base-rev.txt") && ~/.claude/scripts/measure-quality-metrics.py --diff "$base_rev...HEAD" --session-id <session id> > $work_dir/quality-metrics.json`, once, from the repo root (`prep-local-context.sh` writes that file).
+When `Metrics` is `on`, run `base_rev=$(cat "$work_dir/base-rev.txt") && ~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py --diff "$base_rev...HEAD" --session-id <session id> > $work_dir/quality-metrics.json`, once, from the repo root (`prep-local-context.sh` writes that file).
 
 - `<session id>` is the header's `Session id`; omit the flag when the header has none.
   - [Why] Only the main session's id keys the per-session tool map, so without it every metric uses global tools.

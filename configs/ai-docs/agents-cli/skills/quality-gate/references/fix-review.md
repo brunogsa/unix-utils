@@ -21,7 +21,7 @@ Use `auto-review` when behavior changed and `refactor` when only structure chang
 Main then checks that `check-finding-bodies.py` exits 0 on that file and that `SKILL.md` §4.1's lens-tag awk prints 0 on it. Then it appends:
 
 ```bash
-cat <merged> <RUN_DIR>/fix-review_<ts>.md | ~/.claude/scripts/write-atomically.py <merged>
+cat <merged> <RUN_DIR>/fix-review_<ts>.md | ~/unix-utils/configs/ai-docs/agents-cli/scripts/write-atomically.py <merged>
 ```
 
 `write-atomically.py` reads all of stdin before it replaces the file.

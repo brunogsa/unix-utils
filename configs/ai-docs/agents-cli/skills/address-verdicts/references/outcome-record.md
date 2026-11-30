@@ -2,7 +2,7 @@
 
 `address-verdicts`, `address-pr-comments`, `address-ai-comments`, quality-gate's fix judge and the code-reviewer tail write the same outcome record. Each points here and never restates it. Marks and outcome lines are in `mark-grammar.md`; reopen and failure rules are in `outcome-reopening-and-failures.md`, both in this folder.
 
-Each address skill builds one self-contained record per finding once its outcome is final, and pipes it as one JSON object on stdin to `~/.claude/scripts/append-learning-record.py --stamp <the finding's commit stamp>`, which adds `commit_stamp`, `frozen_code`, `repo`, `branch` and `cwd` and appends it to the gitignored learning queue. Fields are snake_case and every time is UTC ISO-8601 ending in `Z`, such as `2026-11-22T14:03:00Z`.
+Each address skill builds one self-contained record per finding once its outcome is final, and pipes it as one JSON object on stdin to `~/unix-utils/configs/ai-docs/agents-cli/scripts/append-learning-record.py --stamp <the finding's commit stamp>`, which adds `commit_stamp`, `frozen_code`, `repo`, `branch` and `cwd` and appends it to the gitignored learning queue. Fields are snake_case and every time is UTC ISO-8601 ending in `Z`, such as `2026-11-22T14:03:00Z`.
 
 | Field | Holds |
 |---|---|

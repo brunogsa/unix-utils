@@ -66,7 +66,7 @@ YOU MUST:
 Violating any of the MUST NOT items aborts the whole run.
 ```
 
-A `PreToolUse` hook (`~/.claude/hooks/check-reviewer-writes.sh`) backs this at the tool layer.
+A `PreToolUse` hook (`~/unix-utils/configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh`) backs this at the tool layer.
 
 It auto-approves a write whose basename matches `verdict_*.md` or `verdict_*.html`, `layers_inferred_*.yaml` in the working directory only, and any write under `/tmp`; everything else is denied (exit 2).
 

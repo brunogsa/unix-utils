@@ -17,7 +17,7 @@ Dispatch ONE `code-reviewer` (fresh context, foreground) with exactly those sour
 
 When N is above 1, or §4 found a leg with no finished run, give the merge agent the extra rules in [`failed-runs-and-multi-run-merge.md`](failed-runs-and-multi-run-merge.md) "Merge rules for several runs".
 
-Then assemble in `<RUN_DIR>` first: `cat <RUN_DIR>/stamp.md <tooling> <RUN_DIR>/leg-failures.md <RUN_DIR>/merged-findings.md | ~/.claude/scripts/write-atomically.py <RUN_DIR>/assembled.md`, so the human reads only the stamp, tooling problems and failed runs above `## Findings`. Leave `leg-failures.md` out of the `cat` when no run failed.
+Then assemble in `<RUN_DIR>` first: `cat <RUN_DIR>/stamp.md <tooling> <RUN_DIR>/leg-failures.md <RUN_DIR>/merged-findings.md | ~/unix-utils/configs/ai-docs/agents-cli/scripts/write-atomically.py <RUN_DIR>/assembled.md`, so the human reads only the stamp, tooling problems and failed runs above `## Findings`. Leave `leg-failures.md` out of the `cat` when no run failed.
 
 Then write `<RUN_DIR>/assembled.md`'s content to `<merged path>` with the Write tool.
 - Why: the merged path sits in CWD, and `claude-bash-write-guard.sh` blocks every Bash write into a repo work tree, while a Write-tool write passes it.

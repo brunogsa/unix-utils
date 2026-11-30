@@ -38,7 +38,7 @@ assert_status() {
 }
 
 # Build a fixture repo laid out like this repo:
-# <root>/configs/ai-docs/agents-cli with CLAUDE.md, skills/, and
+# <root>/configs/ai-docs/agents-cli with AGENTS.md, skills/, and
 # agents/ siblings - the "sibling" branch of check.sh's
 # nested-then-sibling resolution.
 new_fixture() {
@@ -110,7 +110,7 @@ EOF
     local expected; expected=$(printf '%s\n%s\n' \
         "$root/skills/demo-skill/SKILL.md" \
         "$root/skills/demo-skill/references/notes.md" | LC_ALL=C sort)
-    local actual; actual=$(shard_files "$output" "demo-skill" | grep -v CLAUDE.md | LC_ALL=C sort)
+    local actual; actual=$(shard_files "$output" "demo-skill" | grep -v AGENTS.md | LC_ALL=C sort)
     assert_eq "demo-skill shard has both files" "$expected" "$actual"
     rm -rf "$d"
 }
@@ -337,7 +337,7 @@ Demo.
 EOF
     local output; output=$(run_gen "$d")
     local actual; actual=$(shard_files "$output" "claude-md")
-    assert_eq "claude-md shard has only CLAUDE.md" "$root/CLAUDE.md" "$actual"
+    assert_eq "claude-md shard has only AGENTS.md" "$root/AGENTS.md" "$actual"
     rm -rf "$d"
 }
 
@@ -353,8 +353,8 @@ description: "Demo."
 Demo.
 EOF
     local output; output=$(run_gen "$d")
-    local actual; actual=$(shard_files "$output" "demo-skill" | grep -c "^$root/CLAUDE.md\$")
-    assert_eq "demo-skill shard contains CLAUDE.md" "1" "$actual"
+    local actual; actual=$(shard_files "$output" "demo-skill" | grep -c "^$root/AGENTS.md\$")
+    assert_eq "demo-skill shard contains AGENTS.md" "1" "$actual"
     rm -rf "$d"
 }
 
@@ -408,17 +408,17 @@ EOF
 it_should_resolve_a_repo_path_argument_the_same_way_check_sh_does() {
     echo "it_should_resolve_a_repo_path_argument_the_same_way_check_sh_does"
     local d; d=$(mktemp -d)
-    # Nested layout: <path>/.claude/skills, with CLAUDE.md at
+    # Nested layout: <path>/.claude/skills, with AGENTS.md at
     # <path> itself.
     #
-    # check.sh's CLAUDE_MD is always "$1/CLAUDE.md" regardless
+    # check.sh's CLAUDE_MD is always "$1/AGENTS.md" regardless
     # of which skills-dir branch resolves, so a real repo keeps
-    # project CLAUDE.md at its root while skills live nested
+    # project AGENTS.md at its root while skills live nested
     # under .claude/.
     #
     # Nested skills wins over sibling when both exist.
     mkdir -p "$d/.claude/skills/demo-skill"
-    printf '# Principles\n' > "$d/CLAUDE.md"
+    printf '# Principles\n' > "$d/AGENTS.md"
     cat > "$d/.claude/skills/demo-skill/SKILL.md" <<'EOF'
 ---
 name: demo-skill
@@ -443,8 +443,8 @@ EOF
     rm -rf "$d"
 }
 
-# Regression: a symlinked CLAUDE.md (this repo's own
-# ~/.claude/CLAUDE.md layout) must resolve to one physical path
+# Regression: a symlinked AGENTS.md (this repo's own
+# ~/.claude/AGENTS.md layout) must resolve to one physical path
 # everywhere it appears - as the shard root AND via a
 # cross-reference.
 #
@@ -453,24 +453,24 @@ it_should_collapse_a_symlinked_claude_md_to_one_physical_path() {
     echo "it_should_collapse_a_symlinked_claude_md_to_one_physical_path"
     local d; d=$(mktemp -d)
     mkdir -p "$d/real/configs/claude"
-    printf '# Principles\n' > "$d/real/configs/claude/CLAUDE.md"
+    printf '# Principles\n' > "$d/real/configs/claude/AGENTS.md"
     mkdir -p "$d/link"
-    ln -s "$d/real/configs/claude/CLAUDE.md" "$d/link/CLAUDE.md"
+    ln -s "$d/real/configs/claude/AGENTS.md" "$d/link/AGENTS.md"
     mkdir -p "$d/link/skills/demo-skill"
     cat > "$d/link/skills/demo-skill/SKILL.md" <<'EOF'
 ---
 name: demo-skill
 description: "Demo."
 ---
-See `CLAUDE.md` for the governing principles.
+See `AGENTS.md` for the governing principles.
 EOF
     local output; output=$(bash "$GEN" "$d/link" 2>/dev/null)
-    local physical="$d/real/configs/claude/CLAUDE.md"
+    local physical="$d/real/configs/claude/AGENTS.md"
     local occurrences
     occurrences=$(shard_files "$output" "demo-skill" | grep -c -F "$physical")
-    assert_eq "physical CLAUDE.md appears exactly once in demo-skill shard" "1" "$occurrences"
+    assert_eq "physical AGENTS.md appears exactly once in demo-skill shard" "1" "$occurrences"
     local symlink_spelling
-    symlink_spelling=$(printf '%s\n' "$output" | grep -c -F "$d/link/CLAUDE.md")
+    symlink_spelling=$(printf '%s\n' "$output" | grep -c -F "$d/link/AGENTS.md")
     assert_eq "symlink spelling never appears" "0" "$symlink_spelling"
     rm -rf "$d"
 }
@@ -514,7 +514,7 @@ EOF
 it_should_hard_fail_when_the_skills_directory_is_missing() {
     echo "it_should_hard_fail_when_the_skills_directory_is_missing"
     local d; d=$(mktemp -d)
-    printf '# Principles\n' > "$d/CLAUDE.md"
+    printf '# Principles\n' > "$d/AGENTS.md"
     bash "$GEN" "$d" >/dev/null 2>"$RUN_TMP/gen-shard-manifest-stderr.txt"
     local status=$?
     assert_status "exits non-zero" "1" "$status"
@@ -598,7 +598,7 @@ EOF
     local output; output=$(run_gen "$d")
     assert_eq "demo-skill shard lists only the file git does not ignore" \
         "$root/skills/demo-skill/SKILL.md" \
-        "$(shard_files "$output" "demo-skill" | grep -v CLAUDE.md)"
+        "$(shard_files "$output" "demo-skill" | grep -v AGENTS.md)"
     assert_eq "a skill dir holding only ignored files gets no shard" "0" \
         "$(printf '%s\n' "$output" | grep -c '^\[SHARD\] runtime-only$')"
     rm -rf "$d"

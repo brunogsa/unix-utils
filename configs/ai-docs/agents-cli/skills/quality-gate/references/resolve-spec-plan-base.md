@@ -24,7 +24,7 @@ ls -1 spec_*.md plan_*.md 2>/dev/null
 Also resolve `<BASE_REF>`:
 
 ```bash
-~/.claude/scripts/resolve-base-ref.sh
+~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh
 ```
 
 If detection fails, ask which branch to diff against; under either flag, stop and print what failed, since a missing base has no safe default.

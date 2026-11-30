@@ -56,7 +56,7 @@ Issue every independent call in one message - the reads that open the files, the
 
 ## Procedure
 
-1. Open the repo with ONE `~/.claude/scripts/get-repo-preflight.py` call, passing `--base <base-sha>` when the caller gave one.
+1. Open the repo with ONE `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-repo-preflight.py` call, passing `--base <base-sha>` when the caller gave one.
    - Its `[test-commands]` section names each declared command and the file declaring it, which is the attribution Verification demands.
    - Read the caller's Files in that same message; nothing about them depends on the preflight's result.
 
@@ -72,7 +72,7 @@ Issue every independent call in one message - the reads that open the files, the
 5. Run Verification once more and diff against step 2's red set. Anything newly red is yours to fix before committing.
    - Budget Verification at these two runs. Re-check a single repair with a targeted command - the one file or test name - never the whole Verification command.
 
-6. When the diff changed code, run `~/.claude/scripts/measure-quality-metrics.py --per-unit --session-id <id> --files <file>...` once before committing, with `<id>` from the dispatch's `session-id:`.
+6. When the diff changed code, run `~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py --per-unit --session-id <id> --files <file>...` once before committing, with `<id>` from the dispatch's `session-id:`.
    - A dispatch with no `session-id:` runs the command without `--session-id` (global tools); never invent an id.
      - [Why] Only the main session's id keys the per-session tool map, so a made-up id finds no map and drops the repo's own coverage tools.
 
@@ -90,7 +90,7 @@ Issue every independent call in one message - the reads that open the files, the
 
    - Read pending tooling asks from the JSON's `asks` list, never from the exit code. Exit 1 with `holds_commit` false and no `asks` is a pessimistic or deferred record that holds nothing.
 
-   - A claim needs the split version's diff saved to CWD through `~/.claude/scripts/write-atomically.py <path>`, with the diff on stdin. Restore the unsplit code afterward.
+   - A claim needs the split version's diff saved to CWD through `~/unix-utils/configs/ai-docs/agents-cli/scripts/write-atomically.py <path>`, with the diff on stdin. Restore the unsplit code afterward.
 
    - Name the claim's file, function, metric, diff path and split value in the commit body and the report.
 

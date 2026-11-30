@@ -272,7 +272,7 @@ $S/code-writing-report.py [--counts <counts-file>] > <scratchpad>/code-writing.t
 
 Everything durable lives in `./usage-history/`: the per-day series in `snapshots/`, live experiments in `experiments.md`, settled ones in `experiments-archive.md`, the shipped-work denominator in `delivered-work.json`.
 
-Per-skill-invocation dollar caps live in each skill's or agent's frontmatter as `cap-usd`, and `~/.claude/scripts/skill_caps.py` is the one reader that returns them.
+Per-skill-invocation dollar caps live in each skill's or agent's frontmatter as `cap-usd`, and `~/unix-utils/configs/ai-docs/agents-cli/scripts/skill_caps.py` is the one reader that returns them.
 
 - **Compare `by_skill`/`by_skill_marginal` cost-per-load against the `cap-usd` that `skill_caps.py` returns during Step 5** - a skill over its cap is grounds for a new `## Proposed` entry, like any other cost signal.
 

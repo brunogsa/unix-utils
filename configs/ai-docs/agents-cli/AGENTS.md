@@ -387,7 +387,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
   - [Why] Tier follows judgment required, not habit - haiku suffices when nothing is left to decide, at ~3x less than sonnet.
 
 - [Instruction] Pick only a model the agent's frontmatter allows: omit `model` for a pinned agent or name one its `allowedModelOverrides:` lists; an unpinned type must name one outside its `deniedModels:`.
-  - [Why] `~/.claude/hooks/subagent-model-guard.py` denies other dispatches; update its docstring first, then this line.
+  - [Why] `~/unix-utils/configs/ai-docs/agents-cli/hooks/subagent-model-guard.py` denies other dispatches; update its docstring first, then this line.
 
 ### Note-taking discipline
 

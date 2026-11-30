@@ -48,7 +48,7 @@ git rev-parse --show-toplevel >/dev/null 2>&1 \
 # a fresh /implement branch has: its tail runs before the
 # first push.
 base=${explicit_base:-$(git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}" 2>/dev/null)} \
-  || base=$(~/.claude/scripts/resolve-base-ref.sh) \
+  || base=$(~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh) \
   || { echo "prep-refactor-context: could not resolve a base ref (no upstream, no origin/HEAD, no local main or master)" >&2; exit 1; }
 
 # The merge-base, not $base directly: if $base has advanced past

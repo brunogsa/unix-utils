@@ -19,7 +19,7 @@ from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent.parent / "check-codex-session-policy.py"
 HOOKS_JSON = Path(__file__).resolve().parents[2] / "codex" / "hooks.json"
-HOOK_COMMAND = "python3 ~/.claude/hooks/check-codex-session-policy.py"
+HOOK_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-codex-session-policy.py"
 DEFAULT_MARKER_DIR = Path("/tmp/agent-cli/session-start")
 ASTRA = "gpt-6.2-astra"
 

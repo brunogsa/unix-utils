@@ -51,7 +51,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
   - Single PR plan or no plan resolved → omit `_pr<N>`, auto-resolved.
   - Count the entries with `~/.claude/skills/implement/scripts/parse-pr-breakdown.sh <plan>`, one line per `PR-N`; 2+ → open question **(B) Which PR-N**, setting `<N>` to that number.
 
-- **Resolve the base branch (used by `changes-gatherer` below and by step 4)**: default is `~/.claude/scripts/resolve-base-ref.sh`, which falls back from origin/HEAD to local main to local master.
+- **Resolve the base branch (used by `changes-gatherer` below and by step 4)**: default is `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh`, which falls back from origin/HEAD to local main to local master.
   - Empty result (none of the three resolve) → omit `--base` in step 4.
 
 - **Resolve the Jira/Linear ticket ID** -- it prefixes the PR title and fills the `## Jira link` bullet; [`references/ticket-id.md`](references/ticket-id.md) holds the rule and open question **(D) Ticket ID**.

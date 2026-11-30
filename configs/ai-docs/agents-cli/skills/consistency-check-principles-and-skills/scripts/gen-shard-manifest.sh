@@ -16,7 +16,7 @@
 #   gen-shard-manifest.sh [path]
 #
 # No arg: shards ~/.claude/CLAUDE.md and ~/.claude/skills/
-# Path:   shards <path>/CLAUDE.md; skills dir tried as
+# Path:   shards <path>/AGENTS.md; skills dir tried as
 #         <path>/.claude/skills/, then <path>/skills/
 #
 # Examples:
@@ -66,7 +66,7 @@ if [ -z "${1:-}" ]; then
     SKILLS_DIR_TRIED="$SKILLS_DIR"
     AGENTS_DIR_CANDIDATE="$HOME/.claude/agents"
 else
-    CLAUDE_MD="$1/CLAUDE.md"
+    CLAUDE_MD="$1/AGENTS.md"
     skills_dir_nested="$1/.claude/skills"
     skills_dir_sibling="$1/skills"
     if [ -d "$skills_dir_nested" ]; then
@@ -200,7 +200,7 @@ resolve_candidate() {
             base="$HOME/${candidate#\~/}" ;;
         skills/*)
             base="$CLAUDE_ROOT/$candidate" ;;
-        CLAUDE.md)
+        CLAUDE.md|AGENTS.md)
             base="$CLAUDE_MD" ;;
         *)
             base="$(dirname "$referencing_file")/$candidate" ;;

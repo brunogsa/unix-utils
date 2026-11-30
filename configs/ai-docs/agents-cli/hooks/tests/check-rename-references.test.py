@@ -305,7 +305,7 @@ class TestCheckRenameReferencesCorner:
         # convention, alongside the 2-second-budget corner test
         # above.
         repo_root = SCRIPT.parents[4]
-        settings_path = repo_root / "configs" / "ai-docs" / "claude" / "settings.json"
+        settings_path = repo_root / "configs" / "ai-docs" / "agents-cli" / "settings.json"
         hooks_dir = SCRIPT.parent
         orchestrator_path = hooks_dir / "claude-stop-orchestrator.sh"
         wrapper_path = hooks_dir / "claude-rename-guard-stop-hook.sh"

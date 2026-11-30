@@ -8,7 +8,7 @@ Step 9c loads it only when the developer asked for a merge forward, and that req
 
 ## Detect
 
-Run `~/.claude/scripts/check-stack-merged-forward.py <n> --repo <owner/repo> --json` and persist its stdout to the run-state file.
+Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-stack-merged-forward.py <n> --repo <owner/repo> --json` and persist its stdout to the run-state file.
 
 - Exit 0: nothing to merge. Step 10's line reads `all merged`, or `not stacked` when `pairs` is empty.
 

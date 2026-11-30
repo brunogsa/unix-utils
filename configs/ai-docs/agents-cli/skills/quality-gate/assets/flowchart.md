@@ -53,7 +53,7 @@ def quality_gate(arg):
     else:
         # 7 · Step 2 - from --base-ref when passed, else resolve-base-ref.sh:
         #     origin/HEAD, then local main, then local master.
-        BASE_REF = arg.base_ref or sh("~/.claude/scripts/resolve-base-ref.sh")
+        BASE_REF = arg.base_ref or sh("~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh")
         if base_ref_detection_failed(BASE_REF):              # 8 · detection failed?
             if flag_passed:                                  # 8a · nobody standing by?
                 halt("base ref detection failed")            # 8b · no safe default the way a missing spec has
@@ -92,7 +92,7 @@ def quality_gate(arg):
         halt("ticket fetch failed")                          # exit non-zero; no leg, no leg-failure finding, nothing posted
         return
     # 10 · export-open-scouts.py prints the count of pending [Scout] tasks.
-    rc, out, err = sh_rc(f"~/.claude/scripts/export-open-scouts.py {session_id} {run_dir}/open-scouts.md")
+    rc, out, err = sh_rc(f"~/unix-utils/configs/ai-docs/agents-cli/scripts/export-open-scouts.py {session_id} {run_dir}/open-scouts.md")
     open_scouts = None
     if rc != 0:                                              # 10a · export failed?
         # 10b · the scout leg is not dispatched; a failing outcome, never a clean one
@@ -106,7 +106,7 @@ def quality_gate(arg):
     # 11b · before each leg, retry or checker run: check-machine-headroom.py must
     #       exit 0 (GO); --wait blocks with backoff, re-run it up to 3 calls (30 minutes),
     #       then count one failed run.
-    wait_until(lambda: sh_rc("~/.claude/scripts/check-machine-headroom.py --wait")[0] == 0,
+    wait_until(lambda: sh_rc("~/unix-utils/configs/ai-docs/agents-cli/scripts/check-machine-headroom.py --wait")[0] == 0,
                calls=3)
     # 11c · check the --risk-tier-file file; use its tier on a match, otherwise re-rate
     #       with review-risk and store it with write; a failed re-rating counts as High.

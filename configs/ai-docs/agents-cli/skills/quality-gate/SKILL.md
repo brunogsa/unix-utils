@@ -93,11 +93,11 @@ Then follow [`references/re-review.md`](references/re-review.md) to find the pre
 Then follow [`references/intent-sources.md`](references/intent-sources.md) to read every intent source the PR has and learn the plan rules the `auto-review` leg applies; a named ticket whose fetch fails stops the run before any leg starts.
 - Why: a verdict written without the ticket judges the PR against an intent never read.
 
-Then export the pending scouts: `~/.claude/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`, which prints their count.
+Then export the pending scouts: `~/unix-utils/configs/ai-docs/agents-cli/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`, which prints their count.
 
 With no git, skip the export. Settle each outcome per [`scout-leg.md`](references/scout-leg.md) "Export outcomes".
 
-Before starting each leg, retry or checker run, wait for a GO from `~/.claude/scripts/check-machine-headroom.py --wait` per [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Machine headroom"; read that file now for it and the three legs after the metrics leg.
+Before starting each leg, retry or checker run, wait for a GO from `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-machine-headroom.py --wait` per [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Machine headroom"; read that file now for it and the three legs after the metrics leg.
 
 Spawn each leg as its own agent, all in the **same turn**, all in the background.
 
@@ -167,13 +167,13 @@ On §4.1's fallback under auto-solve, apply `test-sdd` only and report `judge: n
 
 ### 5.1. Every missing-planned-test finding goes in, without triage
 
-Every finding `~/.claude/scripts/get-test-sdd-dispatch-list.py <merged file>` prints enters the apply list (the `test-sdd` file on §4.1's fallback), in both modes; §7 reports the unplanned-tests finding it omits.
+Every finding `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <merged file>` prints enters the apply list (the `test-sdd` file on §4.1's fallback), in both modes; §7 reports the unplanned-tests finding it omits.
 
 A prose-target planned test still enters the list but is never written: [`references/fix-judge.md`](references/fix-judge.md) "Prose-target planned tests".
 
 ### 5.2. Fix-ruled findings go in on an auto-solve run
 
-Auto-solve adds the numbers `~/.claude/scripts/get-fix-apply-list.py <merged>` prints, per [`references/fix-judge.md`](references/fix-judge.md) §2. The tooling entries above `## Findings` never enter; only the judge's `[metrics]` findings do.
+Auto-solve adds the numbers `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py <merged>` prints, per [`references/fix-judge.md`](references/fix-judge.md) §2. The tooling entries above `## Findings` never enter; only the judge's `[metrics]` findings do.
 
 Report-only adds nothing else.
 

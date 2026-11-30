@@ -50,7 +50,7 @@ def _make_git_repo(tmp_path, name):
 def _add_unix_utils_marker(repo):
     """The harness folder of an older checkout, holding only a
     regular CLAUDE.md."""
-    marker_dir = repo / "configs" / "ai-docs" / "claude"
+    marker_dir = repo / "configs" / "ai-docs" / "agents-cli"
     marker_dir.mkdir(parents=True)
     (marker_dir / "CLAUDE.md").write_text("", encoding="utf-8")
 
@@ -58,7 +58,7 @@ def _add_unix_utils_marker(repo):
 def _add_unix_utils_agents_md(repo, *, with_claude_md_link):
     """The current harness folder: a regular AGENTS.md, plus
     the CLAUDE.md symlink to it when with_claude_md_link."""
-    marker_dir = repo / "configs" / "ai-docs" / "claude"
+    marker_dir = repo / "configs" / "ai-docs" / "agents-cli"
     marker_dir.mkdir(parents=True)
     (marker_dir / "AGENTS.md").write_text("# Principles\n", encoding="utf-8")
     if with_claude_md_link:
@@ -187,14 +187,14 @@ class TestHappyPath:
 
         assert verdict["claude_md_target"] == f"{repo}/configs/ai-docs/agents-cli/AGENTS.md"
 
-    def test_should_resolve_the_write_target_to_configs_ai_docs_claude_claude_md_when_an_older_unix_utils_checkout_has_no_agents_md(self, tmp_path):
+    def test_should_resolve_the_write_target_to_configs_ai_docs_agents_cli_claude_md_when_an_older_unix_utils_checkout_has_no_agents_md(self, tmp_path):
         home = _make_home(tmp_path)
         repo = _make_git_repo(tmp_path, "unix-utils")
         _add_unix_utils_marker(repo)
 
         verdict = _verdict(repo, home)
 
-        assert verdict["claude_md_target"] == f"{repo}/configs/ai-docs/agents-cli/AGENTS.md"
+        assert verdict["claude_md_target"] == f"{repo}/configs/ai-docs/agents-cli/CLAUDE.md"
 
     def test_should_resolve_the_write_target_to_the_current_repos_own_claude_md_when_run_from_another_repo(self, tmp_path):
         home = _make_home(tmp_path)
@@ -247,7 +247,7 @@ class TestCornerCases:
         home = _make_home(tmp_path)
         repo = _make_git_repo(tmp_path, "unix-utils")
         _add_unix_utils_marker(repo)
-        nested = repo / "configs" / "ai-docs" / "claude" / "skills"
+        nested = repo / "configs" / "ai-docs" / "agents-cli" / "skills"
         nested.mkdir()
 
         verdict = _verdict(nested, home)
@@ -258,7 +258,7 @@ class TestCornerCases:
         home = _make_home(tmp_path)
         repo = _make_git_repo(tmp_path, "unix-utils")
         _add_unix_utils_marker(repo)
-        nested = repo / "configs" / "ai-docs" / "claude" / "skills"
+        nested = repo / "configs" / "ai-docs" / "agents-cli" / "skills"
         nested.mkdir()
 
         verdict = _verdict(nested, home)

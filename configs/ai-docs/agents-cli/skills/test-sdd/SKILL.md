@@ -20,7 +20,7 @@ Fixing what it finds is a separate step, run by hand or by `/quality-gate`, whic
 - `plan-file` - the plan to check. Omit it, or pass the bare word `plan`, to discover `plan_*.md` in CWD.
 - `task-ids` - comma-list of numeric task prefixes, `1,2,5`. Omit it to check **every** task in the plan.
 
-- `--base-ref <ref>` - the ref the branch's added tests are measured from, for the unplanned-tests finding (§5, §6). Omit it and run `~/.claude/scripts/resolve-base-ref.sh`, the same default `/quality-gate` uses.
+- `--base-ref <ref>` - the ref the branch's added tests are measured from, for the unplanned-tests finding (§5, §6). Omit it and run `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh`, the same default `/quality-gate` uses.
   - If that base equals HEAD, stop and ask for `--base-ref` - never report 0 unplanned tests.
   - A caller that already knows its range, as `/quality-gate` does, passes it here, so both skills diff the same range.
 
@@ -84,7 +84,7 @@ Standalone (no `--out-dir`), never use `/tmp/`, since the user reads the file al
 
 The branch name sits before the timestamp so multiple PRs run in series, each on its own branch, produce verdict files that stay distinguishable at a glance. Slashes are swapped for hyphens since a raw `/` in the branch name would create a subdirectory instead of a filename.
 
-The `verdict_` prefix is load-bearing, not cosmetic: `~/.claude/hooks/check-reviewer-writes.sh` auto-approves exactly that basename pattern and denies every other write.
+The `verdict_` prefix is load-bearing, not cosmetic: `~/unix-utils/configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh` auto-approves exactly that basename pattern and denies every other write.
 
 One file per invocation; never reuse a prior run's path. Repeated runs accumulate as separate timestamped files, preserving their order.
 
@@ -142,7 +142,7 @@ Classify every title as `found` (with its `path:line`) or `missing`.
 Then list the tests the branch added that the plan never named:
 
 ```bash
-~/.claude/scripts/get-unplanned-tests.py <plan-path> --base <base-ref>
+~/unix-utils/configs/ai-docs/agents-cli/scripts/get-unplanned-tests.py <plan-path> --base <base-ref>
 ```
 
 It runs over the whole plan, whatever `--tasks` narrows, because a test planned under a skipped task is still planned.
@@ -212,7 +212,7 @@ Rules the schema depends on:
   - Its title is exactly `Unplanned tests added by the branch`, which `get-test-sdd-dispatch-list.py` matches to keep it away from `tdd-coder`.
   - The gate is the `Gate: <name>` trailer value the script returns, and `gate unknown` when it has none.
   - Zero unplanned tests → write no such finding and no learning record.
-  - For each unplanned test it lists, also pipe one JSON record on stdin to `~/.claude/scripts/append-learning-record.py`.
+  - For each unplanned test it lists, also pipe one JSON record on stdin to `~/unix-utils/configs/ai-docs/agents-cli/scripts/append-learning-record.py`.
 
   - The record is this object:
 

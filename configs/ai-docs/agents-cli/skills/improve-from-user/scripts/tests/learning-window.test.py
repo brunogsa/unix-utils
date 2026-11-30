@@ -415,7 +415,10 @@ def test_should_fail_completeness_in_every_batch_run_until_a_run_covers_the_affe
     store = tmp_path / "store"
     other_pr = "https://github.com/acme/orders/pull/999"
     assert fail_a_capture_write(store, 7).returncode == 1
-    append(store, 1, NOW - timedelta(days=2))
+
+    # Three days back is a past date, so this record's day file
+    # never matches the blocker made for the real UTC today.
+    append(store, 1, NOW - timedelta(days=3))
 
     first = learning_window.read_window(store, weeks=3, now=NOW)
     elsewhere = learning_window.read_window(store, pr=other_pr, now=NOW)

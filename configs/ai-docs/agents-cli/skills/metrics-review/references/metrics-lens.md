@@ -1,16 +1,16 @@
 # Metrics Lens
 
-The prompt for a `code-reviewer` dispatched with the `metrics` lens. You report only: never edit a source file, `~/.claude/scripts/quality-metrics.yaml`, or a limit.
+The prompt for a `code-reviewer` dispatched with the `metrics` lens. You report only: never edit a source file, `~/unix-utils/configs/ai-docs/agents-cli/scripts/quality-metrics.yaml`, or a limit.
 
 Main passes you a run directory, `<RUN_DIR>`. Every file you hand back lands there, except the layer map (section 2, CWD).
 
 ## 1. Run the script
 
-Run `~/.claude/scripts/measure-quality-metrics.py` once, from the repo root, redirecting its JSON to the run directory:
+Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py` once, from the repo root, redirecting its JSON to the run directory:
 - [Why] A repo-relative path resolves only inside the config repo.
 
 ```bash
-~/.claude/scripts/measure-quality-metrics.py \
+~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py \
   --diff <BASE>...<HEAD> --mutation --layers <layer-map-file> \
   --session-id <SESSION_ID> > <RUN_DIR>/metrics-report.json
 ```
@@ -88,7 +88,7 @@ For each claim you were given:
 5. Render the verdict, passing `--exceptions` only when you wrote that file:
 
 ```bash
-cd <REPO_ROOT> && ~/.claude/scripts/render-metrics-verdict.py --report <RUN_DIR>/metrics-report.json \
+cd <REPO_ROOT> && ~/unix-utils/configs/ai-docs/agents-cli/scripts/render-metrics-verdict.py --report <RUN_DIR>/metrics-report.json \
   [--exceptions <RUN_DIR>/metrics-exceptions.json] --out-dir <RUN_DIR>
 ```
 
@@ -156,7 +156,7 @@ When main passes in a repo-harness observation after a `setup ask`, write it as 
 Fix every line this prints until it exits 0:
 
 ```bash
-~/.claude/scripts/check-metrics-judge-coverage.py --report <RUN_DIR>/metrics-report.json \
+~/unix-utils/configs/ai-docs/agents-cli/scripts/check-metrics-judge-coverage.py --report <RUN_DIR>/metrics-report.json \
   [--exceptions <RUN_DIR>/metrics-exceptions.json] --judge <judge file>
 ```
 

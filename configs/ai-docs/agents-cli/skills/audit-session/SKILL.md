@@ -54,4 +54,4 @@ With `[sid]`, audits that session instead - this is what makes a finished, possi
 
 - `assets/subagent-prompt.md` - the self-contained routine the `session-auditor` agent reads for the full procedure.
   - The 5 fixed shard dispatches (S1-S4 parallel, S5 sequential), the digest schema, the retry-once-then-INCOMPLETE rule, and the `/tmp/audit-session-<sid>/` working-directory layout.
-  - S2 (money) compares the session's per-skill spend against each skill's `cap-usd`, read through `~/.claude/scripts/skill_caps.py` - the same reader `usage-audit` uses, so a cap has one parser.
+  - S2 (money) compares the session's per-skill spend against each skill's `cap-usd`, read through `~/unix-utils/configs/ai-docs/agents-cli/scripts/skill_caps.py` - the same reader `usage-audit` uses, so a cap has one parser.

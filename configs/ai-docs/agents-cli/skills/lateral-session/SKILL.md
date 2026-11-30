@@ -55,7 +55,7 @@ The user names the tool the new session runs: "in Codex" or "in Claude", or "in 
 
 - Pass `--tool codex` or `--tool claude` before the repo dir.
 
-- For "the other tool", run `~/.claude/scripts/get-agent-vendor.py` and pass the one it does not print.
+- For "the other tool", run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-agent-vendor.py` and pass the one it does not print.
 
 - With no `--tool`, the new session runs `claude`.
 

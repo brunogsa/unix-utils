@@ -13,16 +13,16 @@ import re
 from pathlib import Path
 
 HOOKS_JSON = Path(__file__).resolve().parents[2] / "codex" / "hooks.json"
-GIT_GUARD_COMMAND = "python3 ~/.claude/hooks/claude-git-guard.py || exit 2"
-DASH_GUARD_COMMAND = "python3 ~/.claude/hooks/dash-guard.py || exit 2"
-NOTES_GUARD_COMMAND = "python3 ~/.claude/hooks/subagent-notes-guard.py || exit 2"
-TYPE_CAST_GUARD_COMMAND = "python3 ~/.claude/hooks/type-cast-guard.py || exit 2"
-SECRET_READ_GUARD_COMMAND = "python3 ~/.claude/hooks/secret-read-guard.py || exit 2"
-SUBAGENT_MODEL_GUARD_COMMAND = "python3 ~/.claude/hooks/subagent-model-guard.py || exit 2"
-RENDER_AGENTS_HOOK_COMMAND = "python3 ~/.claude/hooks/render-codex-agents-hook.py"
+GIT_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-git-guard.py || exit 2"
+DASH_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/dash-guard.py || exit 2"
+NOTES_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/subagent-notes-guard.py || exit 2"
+TYPE_CAST_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/type-cast-guard.py || exit 2"
+SECRET_READ_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/secret-read-guard.py || exit 2"
+SUBAGENT_MODEL_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/subagent-model-guard.py || exit 2"
+RENDER_AGENTS_HOOK_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-agents-hook.py"
 TDD_CODER_GATE_COMMAND = (
-    "python3 ~/.claude/hooks/run-committed-hook.py"
-    " ~/.claude/hooks/check-tdd-coder-commit-evidence.py || true"
+    "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/run-committed-hook.py"
+    " ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-tdd-coder-commit-evidence.py || true"
 )
 EXPLORE_MANDATE_SCRIPT ="claude-explore-mandate-hook.sh"
 

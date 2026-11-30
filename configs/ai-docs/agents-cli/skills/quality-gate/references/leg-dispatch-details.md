@@ -4,7 +4,7 @@ Read this in §3, before spawning the legs: the machine-headroom wait, the chang
 
 ## Machine headroom before each leg
 
-Before starting each leg, retry or checker run, run `~/.claude/scripts/check-machine-headroom.py --wait && <start the leg>`.
+Before starting each leg, retry or checker run, run `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-machine-headroom.py --wait && <start the leg>`.
 
 - Start nothing while it does not exit 0 (GO); `--wait` blocks with backoff, so re-run it up to 3 consecutive times (30 minutes total), then start the held leg or run.
   - One foreground Bash call is killed at 10 minutes, so a single `--wait` (default 540 seconds) cannot cover the 30 minutes.
@@ -71,7 +71,7 @@ Before starting each leg, retry or checker run, run `~/.claude/scripts/check-mac
 
 ## Scope the test-sdd leg
 
-**Scope the test-sdd leg** (plan resolved, no `--tasks`): main runs `git branch --show-current` as its own call, then `~/.claude/scripts/get-plan-tasks-for-branch.py <plan> <branch>` with the branch name written literally.
+**Scope the test-sdd leg** (plan resolved, no `--tasks`): main runs `git branch --show-current` as its own call, then `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-plan-tasks-for-branch.py <plan> <branch>` with the branch name written literally.
 - **Non-empty output** → pass it as the leg's `--tasks`.
 - **Empty output, exit 0** → no `--tasks`; §7 reads `test-sdd: every plan task (no PR entry names <branch>)`.
 - **Non-zero exit** → dispatch no test-sdd leg; §7 reads `test-sdd leg: FAIL (task scoping exited <rc>: <its stderr>)`, a failing outcome, never a clean one.

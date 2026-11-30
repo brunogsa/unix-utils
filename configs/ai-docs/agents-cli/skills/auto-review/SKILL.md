@@ -45,7 +45,7 @@ The base argument accepts any git ref (commit SHA, branch name, `HEAD~N`), so yo
 Resolve `<BASE_REF>`:
 
 - If the user passed an argument, use it as-is.
-- Else run `~/.claude/scripts/resolve-base-ref.sh` and use that.
+- Else run `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh` and use that.
 
   It falls back from origin/HEAD to local main to local master.
 - If detection fails (none of the three resolve), ask the user which branch to diff against rather than guessing.

@@ -15,7 +15,7 @@ def auto_review(base_ref_arg=None, metrics=False):                            # 
     if base_ref_arg:                                           # 2
         base_ref = base_ref_arg          # used as-is, any git ref
     else:
-        base_ref = run("~/.claude/scripts/resolve-base-ref.sh")   # 2a
+        base_ref = run("~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh")   # 2a
         if not base_ref:                                       # 2b
             # 2b1 · never guess a base -- the diff would be against the wrong branch
             base_ref = ask_user("Which branch should I diff against?")
@@ -74,7 +74,7 @@ def auto_review(base_ref_arg=None, metrics=False):                            # 
 flowchart TD
   n1(["1. Invoke /auto-review [base-ref] [--metrics], or a phrase like<br/>'review this branch', or another skill's flow"]):::start
   n2{"2. base-ref argument passed?"}
-  n2a["2a. Run ~/.claude/scripts/resolve-base-ref.sh<br/>(origin/HEAD, then local main, then local master)"]:::hook
+  n2a["2a. Run ~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh<br/>(origin/HEAD, then local main, then local master)"]:::hook
   n2b{"2b. Resolved?"}
   n2b1["2b1. Ask the user which branch to diff against<br/>-- never guess"]:::gate
   n3["3. Discover candidates in CWD, top-level only:<br/>ls -1 spec_*.md plan_*.md"]:::hook
