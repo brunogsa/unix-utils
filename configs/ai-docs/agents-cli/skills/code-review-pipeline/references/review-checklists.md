@@ -117,6 +117,6 @@ Patterns common in AI-authored or AI-assisted diffs that silently erode codebase
 - Near-duplicate helpers when an existing function already does the job (reuse would be better than re-implementation)
 - Inline copy of a block that already exists as a helper in the same file or a neighboring module
 - Dead code introduced: unreferenced variables, imports, types, helpers, or unreachable branches
-- Any `TODO` / `FIXME` / `HACK` comment, tracked or not (the tracker holds deferred work, not the source)
+- Any `TODO` / `FIXME` / `HACK` comment (Comment & Documentation Checklist)
 - Abstractions (interfaces, base classes, generics) introduced with only one caller and no plausible second
 - Wrappers that rename an existing call without adding behavior (retry, logging, validation)

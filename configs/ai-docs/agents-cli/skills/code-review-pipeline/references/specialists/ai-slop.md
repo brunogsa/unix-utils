@@ -25,8 +25,8 @@ For each added or changed section of the diff, ask:
 - Is a correctness or safety lint rule or type check being suppressed?
 - Are tests being skipped, disabled, or removed? What's the replacement?
 - Is a new helper introduced that's near-identical to an existing one?
-- Is there dead code (unreferenced variables, unreachable branches, any `TODO
-  fix later`, ticketed or not) left behind?
+- Is there dead code (unreferenced variables, unreachable branches, any
+  `TODO` / `FIXME` / `HACK` comment) left behind?
 - Is there an abstraction added with no current caller that justifies it?
 
 AI-authored code often accumulates these patterns because they make a PR
@@ -59,8 +59,7 @@ Dead code:
 - New variables, imports, types, or helpers declared but never referenced
   in the diff's surviving code.
 - Branches that can never be reached given the types or guards in place.
-- Any `TODO` / `FIXME` / `HACK` comment, tracked or not - the tracker
-  holds deferred work, not the source.
+- Any `TODO` / `FIXME` / `HACK` comment (Comment & Documentation Checklist).
 
 Over-abstraction:
 - A new interface, base class, or generic helper introduced with only one

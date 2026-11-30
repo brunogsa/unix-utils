@@ -44,8 +44,7 @@ Comments & docs:
 - Comment that contradicts actual code behavior (worst kind - actively
   misleads readers).
 - Outdated comment referencing a renamed or removed function/variable.
-- Any TODO / FIXME / HACK comment, tracked or not (the tracker holds
-  deferred work, not the source).
+- Any TODO / FIXME / HACK comment (Comment & Documentation Checklist).
 - Comment outside the keep-list kinds in `doc-standards`,
   including prose on WHAT the code does or a comment explaining a surprise in
   our own code - fix via rename, extract or type, not a comment. Flag the
