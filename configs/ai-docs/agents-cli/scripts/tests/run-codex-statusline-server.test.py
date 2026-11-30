@@ -20,8 +20,11 @@ import sys
 import threading
 import time
 import tomllib
+from datetime import datetime, timedelta
 from pathlib import Path
+from select import select
 from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 
@@ -198,16 +201,17 @@ def load_server_module():
     return module
 
 
-def write_rollout(sessions_root, thread_id, start_iso):
+def write_rollout(sessions_root, thread_id, start_iso, *, day_dir=None):
     """A rollout file named the way Codex names it.
 
     Path: sessions/YYYY/MM/DD/rollout-<ts>-<thread id>.jsonl,
     opening with a timestamped line."""
-    day_dir = sessions_root / "2026" / "11" / "27"
-    day_dir.mkdir(parents=True)
+    day_dir = day_dir or sessions_root / "2026" / "11" / "27"
+    day_dir.mkdir(parents=True, exist_ok=True)
     first_line = {"timestamp": start_iso, "type": "session_meta", "payload": {"id": thread_id}}
     rollout = day_dir / f"rollout-2026-11-27T10-00-00-{thread_id}.jsonl"
     rollout.write_text(json.dumps(first_line) + "\n" + json.dumps({"timestamp": start_iso}) + "\n")
+    return rollout
 
 
 def iso_utc(epoch):
@@ -749,7 +753,7 @@ def test_should_show_a_duration_of_n_a_when_the_rollout_first_line_has_no_timest
 def write_child_rollout(
     sessions_root, child_id, last_event_type, *, parent_id=THREAD_ID,
     usage_records=(), copied_records=(), metadata_fields=None, spawn_fields=None,
-    first_record_epoch=NOW,
+    first_record_epoch=NOW, day_dir=None,
 ):
     """A subagent rollout of THREAD_ID beside the session's own,
     ending in an event of last_event_type."""
@@ -766,7 +770,7 @@ def write_child_rollout(
         {"timestamp": iso_utc(NOW), "type": "event_msg",
          "payload": {"type": last_event_type}},
     ]
-    day_dir = sessions_root / "2026" / "11" / "27"
+    day_dir = day_dir or sessions_root / "2026" / "11" / "27"
     rollout = day_dir / f"rollout-2026-11-27T11-00-00-{child_id}.jsonl"
     rollout.write_text("".join(json.dumps(record) + "\n" for record in records))
     return rollout
@@ -792,6 +796,111 @@ def child_usage_records(model, *, input_tokens, cached_tokens, output_tokens):
             "total_token_usage": counts, "last_token_usage": counts,
         }}},
     ]
+
+
+def write_resumed_session_history(sessions_root, thread_id):
+    start_epoch = time.time() - 3 * 86400
+    start_iso = iso_utc(start_epoch)
+    start_day = datetime.fromtimestamp(start_epoch).date()
+    day_dir = sessions_root / f"{start_day:%Y/%m/%d}"
+    parent = write_rollout(sessions_root, thread_id, start_iso, day_dir=day_dir)
+    message = json.dumps({
+        "timestamp": start_iso,
+        "type": "response_item",
+        "payload": {
+            "type": "message", "role": "assistant",
+            "content": [{"type": "output_text", "text": "x" * 4096}],
+        },
+    }) + "\n"
+    plan = {
+        "timestamp": start_iso,
+        "type": "event_msg",
+        "payload": {
+            "type": "token_count", "info": None,
+            "rate_limits": {"limit_id": "codex", "plan_type": "plus"},
+        },
+    }
+    with parent.open("a", encoding="utf-8") as stream:
+        stream.writelines([message] * (21 * 1024**2 // len(message)))
+        stream.write(json.dumps(plan) + "\n")
+    write_child_rollout(
+        sessions_root, str(uuid4()), "task_started",
+        parent_id=thread_id, first_record_epoch=start_epoch + 60, day_dir=day_dir,
+        spawn_fields={"agent_role": "reviewer"},
+        usage_records=child_usage_records(
+            "gpt-6.2-sol", input_tokens=90_000, cached_tokens=31_000, output_tokens=850,
+        ),
+    )
+    for number in range(433):
+        day = start_day + timedelta(days=number % 3)
+        write_rollout(
+            sessions_root, f"019b3c52-7e1a-7d44-8f0b-{number:012d}", start_iso,
+            day_dir=sessions_root / f"{day:%Y/%m/%d}",
+        )
+
+
+def exchange_stdio_request(provider, request, budget_seconds, description):
+    line = (json.dumps(request) + "\n").encode()
+    started = time.monotonic()
+    provider.stdin.write(line)
+    provider.stdin.flush()
+    reply = bytearray()
+    budget_message = f"{description} exceeded {budget_seconds * 1000:.0f} ms"
+    while not reply.endswith(b"\n"):
+        remaining = budget_seconds - (time.monotonic() - started)
+        assert remaining > 0, budget_message
+        readable, _, _ = select([provider.stdout], [], [], remaining)
+        assert readable, budget_message
+        chunk = os.read(provider.stdout.fileno(), 65536)
+        assert chunk, f"{description} ended before a complete reply"
+        reply.extend(chunk)
+    elapsed = time.monotonic() - started
+    print(f"{description} took {elapsed * 1000:.1f} ms", flush=True)
+    assert elapsed <= budget_seconds, budget_message
+    decoded = json.loads(reply)
+    assert decoded["id"] == request["id"]
+    return decoded["result"]
+
+
+def assert_resumed_hud(result):
+    content = result["contents"][0]
+    assert content["uri"] == STATUSLINE_URI
+    tree = json.loads(content["text"])
+    validate_ui_tree(tree, content["text"])
+    text = flatten_text(tree)
+    assert "⚠" not in text
+    for expected in (
+        "[Plus] GPT-6.2 Astra high", "Ctx 155.5k", "$1.37 + $0.13",
+        "⏱ 72h", "5h 17%", "7d 9%", "◐ 1 agent · reviewer",
+    ):
+        assert expected in text
+
+
+def test_should_return_resumed_session_hud_within_800_ms_on_every_read(tmp_path):
+    thread_id = str(uuid4())
+    write_resumed_session_history(tmp_path / ".codex" / "sessions", thread_id)
+    state = build_state()
+    state["thread"]["id"] = thread_id
+    env = {key: value for key, value in os.environ.items() if key not in {"TMUX", "TMUX_PANE"}}
+    env["HOME"] = str(tmp_path)
+    with subprocess.Popen(
+        [sys.executable, str(SCRIPT)], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    ) as provider:
+        try:
+            result = exchange_stdio_request(
+                provider, {"jsonrpc": "2.0", "id": 0, "method": "initialize"},
+                5, "Provider initialization",
+            )
+            assert result["serverInfo"]["name"] == "harness-statusline"
+            for index in range(6):
+                description = f"Warm HUD read {index}" if index else "Cold HUD read"
+                result = exchange_stdio_request(provider, {
+                    "jsonrpc": "2.0", "id": index + 1, "method": "resources/read",
+                    "params": {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: state}},
+                }, 0.8, description)
+                assert_resumed_hud(result)
+        finally:
+            provider.kill()
 
 
 def test_should_show_running_and_completed_subagent_cost_beside_the_parent_cost(
