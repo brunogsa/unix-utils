@@ -1,6 +1,6 @@
 ---
 name: watch-pr
-description: "USE to watch one or more open PRs' CI until they settle, when the user says /watch-pr, 'watch this PR', or 'babysit CI'. Polls, fixes red checks, addresses review threads, decides when the watch stops and prints the CI outcome block."
+description: "USE when the user says /watch-pr, 'watch this PR', or 'babysit CI'. Watches PR checks and optionally follows a named GitHub Actions deploy workflow after merge."
 ---
 
 # Watch PR
@@ -11,7 +11,7 @@ Polling, waiting, clones, fixing and review-thread handling are all documented, 
 
 ## Usage
 
-`/watch-pr [PR...] [--no-auto-solve] [--resume]`
+`/watch-pr [PR...] [--no-auto-solve] [--deploy-workflow <workflow>] [--resume]`
 
 - Name no PR to watch the current branch's PR, and its whole stack when it is one layer of a stack.
 
@@ -19,6 +19,10 @@ Polling, waiting, clones, fixing and review-thread handling are all documented, 
   - `address-pr-comments` and `implement` pass the auto-solve answer they hold.
 
 - `--resume` re-enters a running watch, as `references/polling.md` describes.
+
+- `--deploy-workflow` names the default branch's GitHub Actions deploy workflow. Supply one target PR or use the current branch's PR.
+
+- For a watch without the flag or a deploy outside GitHub Actions, the user's “merged” or “deployed” message starts implement's after-deploy resume.
 
 ## Start statement
 
@@ -103,7 +107,7 @@ A round is one fix attempt on one PR.
 
 ## Stop rules
 
-Check them at the end of every poll, in this order.
+Check them at the end of every poll, in this order. The deploy flag adds the merge wait and handoff below.
 
 - The watched set is empty: stop with stop reason "no PR left to watch".
   - A PR that merged, closed, was not found, or left the set on a failure no longer counts as watched.
@@ -129,6 +133,54 @@ Never start another poll after a stop.
 
 - On every stop, release the watch's locks with `release_watch` in `scripts/watch_state.py`, then print the outcome block.
   - Why: a lock lasts until its expiry (4 hours 45 minutes after the start), so an unreleased one keeps a later watch off the same PRs after this one ended.
+
+## After-merge deploy watch
+
+With `--deploy-workflow`, persist the workflow and target PR in watch state for `--resume`.
+
+Use the original four-hour deadline for the merge wait, run discovery and run watch.
+
+1. Check the target PR's merge status before applying the stop rules on every poll. If it merged, go to step 2 even if it has left the watched set.
+
+   - At the all-green stop with the target still open, wait for its merge using the usual poll schedule.
+
+   - If the target closes without merging or the window ends before merge, stop and report that the merge was never observed.
+
+2. When the target merges, leave PR-head polling and inspect the merge in the base repository.
+
+   ```sh
+   gh pr view "$pr" --repo "$repo" --json state,mergeCommit,baseRefName
+   gh repo view "$repo" --json defaultBranchRef --jq '.defaultBranchRef.name'
+   ```
+
+   - For a `MERGED` PR targeting the default branch, use `mergeCommit.oid` as `sha` and `baseRefName` as `branch`.
+
+   - If the PR merged into another branch, stop the deploy watch and report its base. The manual fallback applies to the eventual default-branch deploy.
+
+   ```sh
+   gh run list --repo "$repo" --workflow "$workflow" --branch "$branch" --commit "$sha" \
+     --json databaseId,headBranch,headSha,status,conclusion,url
+   ```
+
+   - If the merge SHA or a matching run is missing, retry within the window. If multiple runs match, ask which run ID belongs to this deploy.
+
+   - Confirm the run's exact `headSha` and `headBranch` before passing its `databaseId` to the watch.
+
+3. Check the merge commit's CI with `gh run list --commit "$sha" --branch "$branch" --repo "$repo"` and inspect its CI runs with `gh run view`.
+
+   - On red CI, report the failing run link and go to the decision below.
+
+4. Run `gh run watch "$run_id" --repo "$repo" --exit-status` using Python's `subprocess.run` timeout for the remaining window.
+
+   - Read back the same run's status and conclusion with `gh run view`. Recheck merge CI before the success handoff.
+
+   - On completed `success` with no red merge CI, pass the PR, SHA and verified run links to [implement's after-deploy resume](../implement/references/after-deploy-resume.md).
+
+   - A completed deploy with any other conclusion failed. Report an unconfirmed result at the deadline as unfinished, with any lookup or watch error.
+
+5. On a failed or unfinished deploy, write the resume reference's `NOT PROVEN` line in the delivery report. Include the run link or merge SHA.
+
+   - For red CI, a failed deploy or an unfinished deploy, keep the checks open. Present a hotfix or revert proposal and wait for the user's decision.
 
 ## Red reasons
 
