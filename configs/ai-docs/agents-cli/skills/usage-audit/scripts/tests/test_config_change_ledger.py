@@ -15,6 +15,7 @@ Usage:
 import importlib.util
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).parent.parent
 
@@ -35,6 +36,21 @@ def _load_module(filename, module_name):
 
 
 cur = _load_module("config-change-ledger.py", "config_change_ledger")
+
+
+def test_config_ledger_includes_the_path_from_before_the_harness_rename():
+    old_settings = "configs/ai-docs/claude/settings.json"
+    output = (
+        f"{cur.RECORD_SEP}2026-11-28{cur.FIELD_SEP}abc123"
+        f"{cur.FIELD_SEP}Edit Claude settings\n{old_settings}\n"
+    )
+    with patch.object(cur.subprocess, "run") as git:
+        git.return_value.stdout = output
+        rows = cur.read_commits("/repo", "2026-11-28", "2026-11-29")
+
+    assert "configs/ai-docs/claude" in git.call_args.args[0]
+    assert rows[0]["surfaces"] == ["settings.json"]
+    assert rows[0]["tools"] == ["claude"]
 
 
 class TestClassify(unittest.TestCase):

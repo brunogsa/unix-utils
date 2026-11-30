@@ -56,6 +56,7 @@ SNAPSHOT_DAY_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.json$")
 # The config tree that can move a usage KPI, relative to the
 # repo root.
 CONFIG_PATH = "configs/ai-docs/agents-cli"
+CONFIG_PATHS = (CONFIG_PATH, "configs/ai-docs/claude")
 
 # Record separator: a byte sequence that cannot occur in a
 # commit subject.
@@ -75,6 +76,14 @@ def repo_root():
     return out.stdout.strip() or None
 
 
+def relative_config_path(path):
+    for root in CONFIG_PATHS:
+        prefix = root + "/"
+        if path.startswith(prefix):
+            return path.removeprefix(prefix)
+    return path
+
+
 def classify(path):
     """A changed file -> the config surface it belongs to.
 
@@ -83,8 +92,7 @@ def classify(path):
     paths into them keeps a day with 40 commits readable without
     dropping which levers actually moved.
     """
-    rest = path[len(CONFIG_PATH) + 1:] if path.startswith(CONFIG_PATH + "/") else path
-    parts = rest.split("/")
+    parts = relative_config_path(path).split("/")
     if parts[0] in ("skills", "agents", "hooks", "scripts") and len(parts) > 1:
         # A skill is a directory; an agent/hook/script is a
         # single file.
@@ -94,7 +102,7 @@ def classify(path):
 
 
 def affected_tools(path):
-    relative = path.removeprefix(CONFIG_PATH + "/")
+    relative = relative_config_path(path)
     if relative.startswith(("codex/", "hooks/codex-", "scripts/codex_")):
         return {"codex"}
     if relative == "settings.json" or relative.startswith("hooks/claude-"):
@@ -117,7 +125,7 @@ def read_commits(root, since_day, until_day):
             ["git", "-C", root, "log",
              f"--since={since_day} 00:00:00", f"--until={until_day} 23:59:59",
              "--date=short", f"--pretty=format:{fmt}", "--name-only",
-             "--", CONFIG_PATH],
+             "--", *CONFIG_PATHS],
             capture_output=True, text=True, check=True)
     except (OSError, subprocess.CalledProcessError) as err:
         print(f"git log failed: {err}", file=sys.stderr)
