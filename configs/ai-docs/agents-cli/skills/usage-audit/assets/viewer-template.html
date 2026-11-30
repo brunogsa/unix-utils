@@ -1521,6 +1521,7 @@ function render() {
   const days = visibleDays();
   const measured = isCodex || isCombined ? citableDays(days) : days;
   const total = sumDays(measured, d => d.total), msgs = sumDays(measured, d => d.kpis.user_messages);
+  const unavailable = 'Unavailable';
 
   $('range').textContent =
     `${ALL_DAYS[0]} → ${ALL_DAYS[ALL_DAYS.length-1]} · ${ALL_DAYS.length} closed days · ` +
@@ -1559,12 +1560,12 @@ function render() {
   $('totals').innerHTML =
     kv('Days shown', num(days.length)) +
     kv('Citable days', num(days.filter(d => isCitable(DATA.days[d])).length)) +
-    kv('Total', usd(total)) +
+    kv('Total', measured.length ? usd(total) : unavailable) +
     kv('Mean / day', measured.length ? usd(total / measured.length) : '-') +
     kv('Peak day', measured.length ? usd(Math.max(...measured.map(d => DATA.days[d].total), 0)) : '-') +
-    kv('User msgs', num(msgs)) +
-    kv('$ / msg', usd(msgs ? total / msgs : 0)) +
-    kv('Compactions', num(sumDays(measured, d => d.compactions))) +
+    kv('User msgs', measured.length ? num(msgs) : unavailable) +
+    kv('$ / msg', measured.length ? usd(per(total, msgs)) : unavailable) +
+    kv('Compactions', measured.length ? num(sumDays(measured, d => d.compactions)) : unavailable) +
     kv('Config commits', num(days.reduce((t, d) => t + (DATA.ledger[d]||[]).length, 0)));
 
   $('hint').textContent = state.weekly
