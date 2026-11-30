@@ -125,9 +125,9 @@ Mid-run `.env` needs are self-served (copied from the original checkout), never 
   - Auto-fix yes passes `--auto`: a fresh judge rules each finding Fix or Skip, every Fix applies, then one fix review reports on the commits.
   - Auto-fix no passes `--report-only`: only `test-sdd` findings apply and the rest wait for you.
 
-- **Repo-green gate at batch end**: yes, independent of the quality-gate choice.
-  - Yes runs BOTH §1.6's baseline capture and §8.3's batch-end gate; no runs NEITHER.
-  - The gate classifies pre-existing red only by diffing against a baseline, so a gate with none never terminates.
+- **Repo-green gate at batch end**: for each PR, default to yes only when the [local full-suite policy](../../AGENTS.md#slow-commands) allows a local run, independent of the quality-gate choice.
+  - When ineligible, run focused tests locally and use PR CI for the full suite when available.
+  - When eligible, run both §1.6's baseline and §8.3's gate unless the developer opts out. The gate needs the baseline to classify pre-existing failures.
 
 - **Watch CI after the last push**: yes, with auto-solve of review threads yes - an answer independent of the quality-gate's auto-fix choice.
   - Yes starts `watch-pr` after the run's last push, per [`references/watch-after-push.md`](references/watch-after-push.md), which owns the flags, the cases that start no watch, and the interrupted-watch report.

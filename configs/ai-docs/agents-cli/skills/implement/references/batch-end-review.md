@@ -82,7 +82,7 @@ The `Batch-end` reminder §2.2 seeded (only when `quality_gate.wanted`) tracks t
 
 ## Repo-green GATE, run by the repo-green-runner agent (§8.3)
 
-**Entry: only when `repo_green_gate.wanted: true` (§1.2).** Otherwise skip to Finalize (§8.4); the package then says the gate was skipped by request, with no repo-green result.
+**Entry: only when `repo_green_gate.wanted: true` (§1.2).** Otherwise skip to Finalize (§8.4) and give the reason in the package, whether the local full-suite policy ruled out the run or the developer opted out.
 
 Dispatch ONE fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)`, handing it `mode: gate`, the repo's full lint + full test commands repo-wide, and the state file's `baseline.failures` + `baseline.log_path` + `baseline.inventory`.
 
