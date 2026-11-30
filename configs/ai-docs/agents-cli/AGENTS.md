@@ -260,6 +260,9 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Write `delivery-report_<slug>.md` in CWD only when an `implement` run has finished or the user explicitly asks for a delivery report.
   - [Why] Completed batches benefit from one place for evidence. Routine changes can report verification in chat.
 
+- [Instruction] Persist a multi-step, environment-dependent or irreversible manual verification to `evidence_<slug>.md` in CWD, even when a delivery report exists.
+  - [Why] `create-pr` reads only `evidence_*.md` into the PR's Evidences, so a manual proof kept elsewhere drops out silently.
+
 - [Instruction] **CRITICAL: Verify proof more than code** -- load `evidence-standards`, building on "Verify everything you build, accept, or claim" and "Fresh evidence only".
   - [Why] Otherwise the human stays the bottleneck, re-checking what the proof should have shown.
 
