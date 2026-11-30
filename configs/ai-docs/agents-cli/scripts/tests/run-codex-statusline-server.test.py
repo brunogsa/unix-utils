@@ -960,23 +960,69 @@ def test_should_omit_types_that_cannot_fit_on_the_running_agents_line(tmp_path):
     assert text.splitlines()[1] == f"{LINE_TWO} · ◐ 3 agents · tdd-coder · code-reviewer · ..."
 
 
+def write_scratchpad_tasklist(session_dir, markdown):
+    tasklist = session_dir / "scratchpad" / "tasklist.md"
+    tasklist.parent.mkdir(parents=True)
+    tasklist.write_text(markdown, encoding="utf-8")
+
+
 def tasklist_hud(tmp_path, markdown, *, thread_id=THREAD_ID, state=None, has_running_agent=False):
     server = load_server_with_fixed_clock(tmp_path)
     scratch_root = tmp_path / "codex"
-    cwd_slug = "-Users-brunoagostini-unix-utils"
-    cwd = "/Users/brunoagostini/unix-utils"
     if state is None:
         state = build_state()
     if has_running_agent:
         write_child_rollout(
             server.CODEX_SESSIONS_ROOT, "019b3c52-7e1a-7d44-8f0b-000000000001", "task_started",
         )
-    state["thread"]["workspace"] = {"cwd": cwd}
-    tasklist = scratch_root / cwd_slug / thread_id / "scratchpad" / "tasklist.md"
-    tasklist.parent.mkdir(parents=True)
-    tasklist.write_text(markdown, encoding="utf-8")
+    write_scratchpad_tasklist(scratch_root / thread_id, markdown)
     setattr(server, "CODEX_SCRATCH_ROOT", scratch_root)
     return flatten_text(server.build_widget_tree(state))
+
+
+@pytest.mark.parametrize("legacy", [False, True], ids=["canonical", "legacy"])
+def test_should_keep_the_same_tasklist_after_the_workspace_changes(tmp_path, legacy):
+    server = load_server_with_fixed_clock(tmp_path)
+    scratch_root = tmp_path / "codex"
+    setattr(server, "CODEX_SCRATCH_ROOT", scratch_root)
+    tasklist_root = scratch_root / "-original-workspace" if legacy else scratch_root
+    original = tasklist_root / THREAD_ID
+    write_scratchpad_tasklist(original, "### 1. [Task] Continue this session\n")
+    state = build_state()
+    state["thread"]["workspace"] = {"cwd": "/new/workspace"}
+
+    text = flatten_text(server.build_widget_tree(state))
+
+    assert text.splitlines()[2:] == ["1 task (1 open, 0 done) · 1", "◻ 1. [Task] Continue this session"]
+    if legacy:
+        canonical = scratch_root / THREAD_ID
+        assert canonical.is_symlink() and canonical.samefile(original)
+
+
+@pytest.mark.parametrize("legacy", [False, True], ids=["new session", "resumed legacy session"])
+def test_should_prepare_the_session_scratchpad_before_the_first_turn(tmp_path, monkeypatch, legacy):
+    hooks_config = SCRIPT.parent.parent / "codex" / "hooks.json"
+    startup_hooks = json.loads(hooks_config.read_text())["hooks"]["SessionStart"]
+    commands = [hook["command"] for group in startup_hooks for hook in group["hooks"]]
+    assert any(command.endswith("/scripts/codex_scratchpad.py --session-start") for command in commands)
+
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    scratchpad = importlib.import_module("codex_scratchpad")
+    root = tmp_path / "codex"
+    original = root / "-original-workspace" / THREAD_ID / "scratchpad"
+    if legacy:
+        original.mkdir(parents=True)
+        (original / "notes.md").write_text("## Findings\n", encoding="utf-8")
+    source = "resume" if legacy else "startup"
+    payload = {"session_id": THREAD_ID, "source": source, "cwd": "/new/workspace"}
+
+    exit_code = scratchpad.main(["--session-start"], io.StringIO(json.dumps(payload)), root)
+
+    canonical = root / THREAD_ID / "scratchpad"
+    assert exit_code == 0 and canonical.is_dir()
+    if legacy:
+        assert canonical.samefile(original)
+        assert (canonical / "notes.md").read_text(encoding="utf-8") == "## Findings\n"
 
 
 def test_should_forward_the_tmux_location_to_the_statusline_provider():
@@ -1043,7 +1089,7 @@ def test_should_register_the_displayed_thread_only_in_its_tmux_pane(
     ]
     assert paths == (
         [
-            f"/tmp/agent-cli/codex/-Users-brunoagostini-project folder/{thread_id}/scratchpad/tasklist.md"
+            f"/tmp/agent-cli/codex/{thread_id}/scratchpad/tasklist.md"
             for thread_id in (THREAD_ID, resumed_thread)
         ]
         if registered else []

@@ -64,7 +64,7 @@ The user names the tool the new session runs: "in Codex" or "in Claude", or "in 
 Add these flags when the user hands the current task to the other tool, so the new session starts with the open tasks, `notes.md` and scratchpad files.
 
 - `--handoff-dest <dir>`: a hand-off folder I create, for example `<my scratchpad>/handoff/`.
-  - The sender cannot know the receiving session's own id, so never aim at `/tmp/agent-cli/codex/<cwd-slug>/<sessionId>/`: Codex picks that id at start and would never read the copy.
+  - Use the hand-off folder because Codex assigns the receiving session's ID only at startup. Its scratchpad lives at `/tmp/agent-cli/codex/<sessionId>/scratchpad`.
 
   - The prompt's first line tells the new session to adopt it: "Read `<dir>/tasklist.md` as your tasklist and `<dir>/scratchpad/notes.md` as your notes before anything else."
 

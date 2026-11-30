@@ -22,6 +22,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 import codex_subagents
+from codex_scratchpad import CODEX_SCRATCH_ROOT, reuse_legacy_scratchpad, scratchpad_path
 from codex_tasklist import (
     PANE_OWNER_OPTION,
     PANE_TASKLIST_OPTION,
@@ -108,7 +109,6 @@ DURATION_ICON = "⏱"
 AGENTS_ICON = "◐"
 HUD_LINE_MAX_CHARACTERS = 80
 AGENTS_ELLIPSIS = "..."
-CODEX_SCRATCH_ROOT = Path("/tmp/agent-cli/codex")
 TMUX_REGISTRATION_RETRY_SECONDS = 2
 ESTIMATE_MARK = "~"
 FIVE_HOUR_WINDOW_MINUTES = 300
@@ -334,16 +334,9 @@ def format_running_agents(running_roles):
 
 
 def tasklist_path(state):
-    thread = state.get("thread", {})
-    thread_id = thread.get("id", "")
-    cwd = (thread.get("workspace") or {}).get("cwd", "")
-    if not isinstance(thread_id, str) or not codex_subagents.THREAD_ID_PATTERN.fullmatch(thread_id):
-        return None
-    if not isinstance(cwd, str) or not cwd.startswith("/"):
-        return None
-
-    cwd_slug = cwd.replace("/", "-")
-    return CODEX_SCRATCH_ROOT / cwd_slug / thread_id / "scratchpad" / "tasklist.md"
+    thread_id = state.get("thread", {}).get("id")
+    scratchpad = scratchpad_path(thread_id, CODEX_SCRATCH_ROOT)
+    return scratchpad / "tasklist.md" if scratchpad is not None else None
 
 
 def read_tasklist(state):
@@ -351,6 +344,7 @@ def read_tasklist(state):
     if tasklist is None:
         return None
     try:
+        reuse_legacy_scratchpad(tasklist.parent)
         markdown = tasklist.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None

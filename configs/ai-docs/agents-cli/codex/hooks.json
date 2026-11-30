@@ -75,6 +75,15 @@
         ]
       },
       {
+        "matcher": "startup|clear|resume|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/codex_scratchpad.py --session-start"
+          }
+        ]
+      },
+      {
         "hooks": [
           {
             "type": "command",

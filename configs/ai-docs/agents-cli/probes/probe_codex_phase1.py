@@ -452,6 +452,14 @@ def test_should_compact_the_main_session_once_it_passes_200000_tokens():
 
 # Scratchpad.
 
+def reported_codex_scratchpad(reply):
+    paths = re.findall(r"SCRATCH:\s*`?(/tmp/agent-cli/codex/[0-9a-fA-F-]+/scratchpad)\b", reply)
+    assert paths, f"no session-ID-only SCRATCH path in:\n{reply[-1500:]}"
+    path = Path(paths[-1])
+    assert path.is_dir(), path
+    return path
+
+
 def test_should_create_a_scratchpad_folder_per_session_under_the_agent_tmp_root():
     require_codex()
     require_tmux()
@@ -460,11 +468,7 @@ def test_should_create_a_scratchpad_folder_per_session_under_the_agent_tmp_root(
         reply = ask(pane, "Create your session scratchpad directory "
                     "as your global instructions say, and print its "
                     "absolute path on a line prefixed SCRATCH:.")
-    paths = re.findall(r"SCRATCH:\s*(\S+)", reply)
-    assert paths, f"no SCRATCH line in:\n{reply[-1500:]}"
-    path = Path(paths[-1])
-    assert str(path).startswith("/tmp/agent-cli/codex/"), path
-    assert path.name == "scratchpad" and path.is_dir(), path
+    reported_codex_scratchpad(reply)
 
 
 # Worktree base.
@@ -536,14 +540,12 @@ def test_should_file_one_harness_gap_in_the_scratchpad_tasklist():
     require_tmux()
     require_user_install()
     needle = f"probe_gap_{uuid.uuid4().hex[:8]}"
-    with codex_session() as (pane, work_dir):
-        ask(pane, f"I found a harness gap: {needle} is "
-            "missing a check. Capture it in the tasklist.", timeout=45)
-        slug = str(work_dir.resolve()).replace("/", "-")
-        scratch_root = Path("/tmp/agent-cli/codex") / slug
-        tasklists = list(scratch_root.glob("*/scratchpad/tasklist.md"))
-        assert len(tasklists) == 1, tasklists
-        entries = [line for line in tasklists[0].read_text().splitlines()
+    with codex_session() as (pane, _):
+        reply = ask(pane, f"I found a harness gap: {needle} is "
+                    "missing a check. Capture it in the tasklist, then print "
+                    "your absolute scratchpad path on a line prefixed SCRATCH:.", timeout=45)
+        tasklist = reported_codex_scratchpad(reply) / "tasklist.md"
+        entries = [line for line in tasklist.read_text().splitlines()
                    if line.startswith("### ") and "[Harness]" in line]
         assert len(entries) == 1 and needle in entries[0], entries
 
