@@ -38,7 +38,7 @@ the human reviewer can decide.
 Suppressions:
 - `// eslint-disable-next-line <rule>` / `// @ts-expect-error` / similar,
   on a correctness or safety rule - a finding whatever comment sits beside it;
-  a style-only suppression is fine (kinds in `skills/doc-standards/SKILL.md`).
+  a style-only suppression is fine (kinds in `doc-standards`).
 - `// biome-ignore` / `# noqa` / `# pylint: disable` on a correctness or safety rule.
 - `@SuppressWarnings`, `#pragma warning disable`, or analogous suppressions
   introduced alongside logic the linter would otherwise catch.

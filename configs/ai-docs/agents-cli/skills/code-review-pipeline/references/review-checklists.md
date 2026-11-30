@@ -69,7 +69,7 @@ Supplementary checklists for code review. Companion to `review-principles.md`.
 - Outdated comments referencing removed/renamed code
 - Any TODO/FIXME/HACK comment, tracked or not (the tracker holds deferred work, not the source)
 - Misleading function/param docstrings
-- Comments outside the closed keep-list in `skills/doc-standards/SKILL.md`
+- Comments outside the closed keep-list in `doc-standards`
 - A comment explaining a surprise in our own code instead of a rename, extract or type fixing it
 - Side effects and critical assumptions that only a comment would hold (ask for a name, type, test or check, never for more comments)
 - Comments that will become stale when code changes (comment rot risk -- prefer tests/logs instead)

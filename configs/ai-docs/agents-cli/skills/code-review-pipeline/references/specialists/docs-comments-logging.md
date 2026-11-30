@@ -23,7 +23,7 @@ noisy?
 
 For every comment/docstring in the diff, ask:
 - Does it still match what the code does right now?
-- Is it one of the keep-list kinds in `skills/doc-standards/SKILL.md`, or
+- Is it one of the keep-list kinds in `doc-standards`, or
   does it just restate WHAT the code already says?
 - Would a better name or a test make it unnecessary?
 
@@ -34,7 +34,7 @@ For every log statement in the diff, ask:
 - Is the level right for the frequency (info for per-request is noisy; debug
   for production-kept logs is missing)?
 
-Per `skills/doc-standards/SKILL.md`: a comment is kept only if it is one of
+Per `doc-standards`: a comment is kept only if it is one of
 the closed keep-list's kinds; every other comment is a finding. Tests and
 logs are more honest because they move with the code.
 
@@ -46,7 +46,7 @@ Comments & docs:
 - Outdated comment referencing a renamed or removed function/variable.
 - Any TODO / FIXME / HACK comment, tracked or not (the tracker holds
   deferred work, not the source).
-- Comment outside the keep-list kinds in `skills/doc-standards/SKILL.md`,
+- Comment outside the keep-list kinds in `doc-standards`,
   including prose on WHAT the code does or a comment explaining a surprise in
   our own code - fix via rename, extract or type, not a comment.
 - Lint suppression of a correctness or safety rule - a finding whatever
