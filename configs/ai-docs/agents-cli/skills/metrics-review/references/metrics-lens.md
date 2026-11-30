@@ -11,7 +11,7 @@ Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py`
 
 ```bash
 ~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py \
-  --diff <BASE>...<HEAD> --mutation --layers <layer-map-file> \
+  --diff <BASE>...<HEAD> --layers <layer-map-file> \
   --session-id <SESSION_ID> > <RUN_DIR>/metrics-report.json
 ```
 
@@ -20,7 +20,10 @@ Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py`
 
 - `--diff BASE...HEAD` measures the range's changed code and lists removed over-limit functions as resolved.
 
-- `--mutation` adds the 5-minute mutation run of the changed lines.
+- In standalone `$metrics-review`, add `--mutation` to test the changed lines.
+  In `$quality-gate`'s metrics leg, omit `--mutation` and skip separate mutation follow-ups
+  while mutation testing is temporarily disabled at the user's request.
+  Report mutation testing as disabled in the quality gate results.
 
 - `--files FILE...` measures whole files; use it only when handed no range.
 
