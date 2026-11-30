@@ -406,10 +406,7 @@ HUD_CHILD_COST = rf"(?: \+ (?:{HUD_ESTIMATE_MARK}?\${HUD_COST_AMOUNT}|\?))?"
 HUD_LINE_1_PATTERN = re.compile(
     r"(?P<model>\S+) (?P<effort>\S+)(?: (?P<advisor>\S+))?"
     + HUD_GROUP
-    + r"Ctx (?P<ctx_tokens>\d+(?:\.\d+)?[kM]?)"
-    + rf"(?: (?P<ctx_percent>\d+)%|{HUD_GROUP}"
-    + re.escape(statusline_server.COMPACT_LABEL)
-    + r" (?P<compact_percent>\d+)%)"
+    + r"Ctx (?P<ctx_tokens>\d+(?:\.\d+)?[kM]?) (?P<ctx_percent>\d+)%"
     + HUD_GROUP
     + rf"(?P<cost>{HUD_ESTIMATE_MARK}?\$(?:{HUD_COST_AMOUNT}|{HUD_NOT_AVAILABLE}))"
     + HUD_CHILD_COST
@@ -421,7 +418,7 @@ HUD_LINE_2_PATTERN = re.compile(
     + rf" (?P<five_hour>{HUD_NOT_AVAILABLE}|\d+%.*?)"
     + HUD_GROUP
     + r"7d (?P<weekly_percent>\d+)%")
-HUD_PERCENT_FIELDS = ("ctx_percent", "compact_percent", "weekly_percent")
+HUD_PERCENT_FIELDS = ("ctx_percent", "weekly_percent")
 
 
 def parse_hud_footer(pane_text):
@@ -435,9 +432,7 @@ def parse_hud_footer(pane_text):
         if line_1 and line_2:
             footer = {**line_1.groupdict(), **line_2.groupdict()}
             for field in HUD_PERCENT_FIELDS:
-                percentage = footer.pop(field)
-                if percentage is not None:
-                    footer[field] = int(percentage)
+                footer[field] = int(footer[field])
             return footer
     return None
 

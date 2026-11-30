@@ -256,13 +256,13 @@ def test_should_show_the_percentage_of_the_shared_compaction_limit(tmp_path):
     (tmp_path / "config.toml").write_text("model_auto_compact_token_limit = 200000\n")
     state = build_state(thread={"usage": {"context": {
         "context_window_size": 475000,
-        "used_tokens": 51308,
-        "used_percentage": 8,
+        "used_tokens": 114400,
+        "used_percentage": 22,
     }}})
 
     text = render_text(tmp_path, state)
 
-    assert "Ctx 51.3k · Compact 26%" in text
+    assert "Ctx 114.4k 57%" in text
 
 
 @pytest.mark.parametrize("config", ["invalid toml", "model_auto_compact_token_limit = 0"])

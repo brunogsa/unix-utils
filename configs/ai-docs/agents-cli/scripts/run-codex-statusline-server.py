@@ -88,7 +88,6 @@ WIDGET_LABELS = [
     for label in group
 ]
 GROUP_SEPARATOR = " · "
-COMPACT_LABEL = "Compact"
 WIDGET_SEPARATOR = " "
 LINE_SEPARATOR = "\n"
 
@@ -179,19 +178,15 @@ def format_token_count(tokens):
 def read_context(state):
     context = state.get("thread", {}).get("usage", {}).get("context", {})
     used_tokens = context.get("used_tokens")
-    used_percentage = context.get("used_percentage")
+    displayed_percentage = context.get("used_percentage")
     parts = ["Ctx"]
     if used_tokens is not None:
         parts.append(format_token_count(used_tokens))
         compact_limit = read_system_compaction_limit()
         if compact_limit is not None:
-            compact_percentage = round(100 * used_tokens / compact_limit)
-            context_text = " ".join(parts)
-            return [plain_span(
-                f"{context_text}{GROUP_SEPARATOR}{COMPACT_LABEL} {compact_percentage}%"
-            )]
-    if used_percentage is not None:
-        parts.append(f"{round(used_percentage)}%")
+            displayed_percentage = 100 * used_tokens / compact_limit
+    if displayed_percentage is not None:
+        parts.append(f"{round(displayed_percentage)}%")
     return [plain_span(" ".join(parts))] if len(parts) > 1 else None
 
 
