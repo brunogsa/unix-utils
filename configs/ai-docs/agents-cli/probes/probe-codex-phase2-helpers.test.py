@@ -16,7 +16,7 @@ import probe_codex_session_hooks as hooks
 # Footer lines as the provider rendered them live on 2026-11-28.
 FOOTER_LINE_1 = ("GPT-6.2-Astra high gpt-6.2-astra · Ctx 37.9k 11% · "
                  "~$0.25 · ⏱ 0h")
-FOOTER_LINE_2 = "5h n/a · 7d 19% ▓▓░│░░░░░░ in 4d 15hr 32m"
+FOOTER_LINE_2 = "7d 19% ▓▓░│░░░░░░ in 4d 15hr 32m"
 PRE_TURN_LINE_1 = "GPT-6.2-Astra high gpt-6.2-astra · ⏱ 0h"
 
 PROBE_SESSION_ID = "019ac1d2-7e4f-7b31-9c2a-5d8e4f1a2b3c"

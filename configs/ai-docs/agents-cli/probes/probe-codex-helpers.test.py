@@ -748,18 +748,15 @@ def test_should_name_no_skill_off_when_the_settings_hold_no_skill_overrides():
 
 
 
-# The harness HUD footer and Codex's /status panel. Lines
-# copied from a live Codex 0.172.0 pane, trailing spaces kept.
-
-HUD_LINE_1 = ("  GPT-6.2-Astra high gpt-6.2-astra · Ctx 36.2k 10% · ~$0.14"
+HUD_LINE_1 = ("  [Pro 100] GPT-6.2 Astra high gpt-6.2-astra · Ctx 36.2k 10% · ~$0.14"
               " · ⏱ 0h")
-HUD_LINE_2 = "  5h n/a · 7d 16% ▓▓░│░░░░░░ in 4d 20hr 34m"
+HUD_LINE_2 = "  7d 16% ▓▓░│░░░░░░ in 4d 20hr 34m"
 STATUS_PANE = """\
 /status
   >_ OpenAI Codex (v0.172.0)
   Visit https://chatgpt.com/settings/usage for up-to-date
   information on rate limits and credits
-  Model:               GPT-6.2-Astra (reasoning high, summaries auto)
+  Model:               GPT-6.2 Astra (reasoning high, summaries auto)
   Model provider:      openai
   Session:             01a21f0a-33bd-77a0-92ab-a8bfc49408a7
   Context window:      90% left (36.2K used / 258K)
@@ -776,16 +773,16 @@ def hud_pane(line_1=HUD_LINE_1, line_2=HUD_LINE_2):
 @pytest.mark.parametrize("child_cost", ["", " + $1.23", " + ~$1.23", " + ?"])
 def test_should_read_the_parent_cost_and_other_footer_items_with_or_without_child_cost(
         child_cost):
-    line_1 = ("  GPT-6.2-Astra high gpt-6.2-astra · Ctx 36.2k 10% · ~$0.14"
+    line_1 = ("  [Pro 100] GPT-6.2 Astra high gpt-6.2-astra · Ctx 36.2k 10% · ~$0.14"
               f"{child_cost} · ⏱ 0h")
 
     footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1))
 
     assert footer == {
-        "model": "GPT-6.2-Astra", "effort": "high",
+        "model": "GPT-6.2 Astra", "effort": "high",
         "advisor": "gpt-6.2-astra", "ctx_tokens": "36.2k",
         "ctx_percent": 10, "cost": "~$0.14", "duration": "0h",
-        "five_hour": "n/a", "weekly_percent": 16}
+        "five_hour": None, "weekly_percent": 16}
 
 
 @pytest.mark.parametrize("cost, duration", [
@@ -804,24 +801,30 @@ def test_should_read_a_reported_or_unpriced_cost_and_a_known_or_unknown_duration
 
 
 def test_should_read_no_advisor_when_the_hud_shows_only_the_model_and_effort():
-    line_1 = "  GPT-6.2-Astra high · Ctx 36.2k 10% · ~$0.14 · ⏱ 0h"
+    line_1 = "  GPT-6.2 Astra high · Ctx 36.2k 10% · ~$0.14 · ⏱ 0h"
 
     footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1))
 
     assert footer is not None
     assert (footer["model"], footer["effort"], footer["advisor"]) == (
-        "GPT-6.2-Astra", "high", None)
+        "GPT-6.2 Astra", "high", None)
 
 
 def test_should_read_the_weekly_percent_after_a_5h_slot_holding_a_window():
     line_2 = ("  5h 42% ▓▓▓▓│░░░░░ in 2hr 10m · 7d 16% ▓▓░│░░░░░░ in 4d 20hr"
-              " 34m")
+              " 34m · ◐ 1 agent")
 
     footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_2=line_2))
 
     assert footer is not None
     assert (footer["five_hour"], footer["weekly_percent"]) == (
         "42% ▓▓▓▓│░░░░░ in 2hr 10m", 16)
+
+
+def test_should_read_no_full_hud_footer_when_only_the_five_hour_window_renders():
+    line_2 = "  5h 42% ▓▓▓▓│░░░░░ in 2hr 10m"
+
+    assert codex_probe_helpers.parse_hud_footer(hud_pane(line_2=line_2)) is None
 
 
 def test_should_read_no_hud_footer_before_a_turn_reports_context_use():
@@ -834,7 +837,7 @@ def test_should_read_the_model_effort_context_and_weekly_limit_from_the_status_p
     status = codex_probe_helpers.parse_status_panel(STATUS_PANE)
 
     assert status == {
-        "model": "GPT-6.2-Astra", "effort": "high",
+        "model": "GPT-6.2 Astra", "effort": "high",
         "ctx_left_percent": 90, "ctx_used_tokens": "36.2K",
         "weekly_left_percent": 84}
 

@@ -530,8 +530,7 @@ REFRESH_TIMEOUT_SECONDS = 120
 
 
 def read_weekly_item(pane):
-    """The weekly percent on the HUD's line 2, such as 19, or
-    None: line 2 renders as `5h n/a · 7d 19% ...`."""
+    """Return the weekly HUD percentage, or None if absent."""
     lines = [line.strip() for line in read_pane(pane).splitlines()]
     matches = [HUD_LINE_2_PATTERN.match(line) for line in lines]
     weekly = [match["weekly_percent"] for match in matches if match]

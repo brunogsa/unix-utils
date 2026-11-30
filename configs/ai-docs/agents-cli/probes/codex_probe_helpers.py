@@ -403,8 +403,10 @@ HUD_NOT_AVAILABLE = re.escape(statusline_server.NOT_AVAILABLE)
 HUD_ESTIMATE_MARK = re.escape(statusline_server.ESTIMATE_MARK)
 HUD_COST_AMOUNT = r"\d+\.\d{2}"
 HUD_CHILD_COST = rf"(?: \+ (?:{HUD_ESTIMATE_MARK}?\${HUD_COST_AMOUNT}|\?))?"
+HUD_EFFORT = r"none|minimal|low|medium|high|xhigh|max|ultra"
 HUD_LINE_1_PATTERN = re.compile(
-    r"(?P<model>\S+) (?P<effort>\S+)(?: (?P<advisor>\S+))?"
+    rf"(?:\[[^\]]+\] )?(?P<model>.+?) (?P<effort>{HUD_EFFORT})"
+    + r"(?: (?P<advisor>\S+))?"
     + HUD_GROUP
     + r"Ctx (?P<ctx_tokens>\d+(?:\.\d+)?[kM]?) (?P<ctx_percent>\d+)%"
     + HUD_GROUP
@@ -413,11 +415,11 @@ HUD_LINE_1_PATTERN = re.compile(
     + HUD_GROUP
     + re.escape(statusline_server.DURATION_ICON)
     + rf" (?P<duration>\d+h|{HUD_NOT_AVAILABLE})")
+HUD_FIVE_HOUR_WINDOW = statusline_server.format_window_length(
+    statusline_server.FIVE_HOUR_WINDOW_MINUTES)
 HUD_LINE_2_PATTERN = re.compile(
-    re.escape(statusline_server.FIVE_HOUR_LABEL)
-    + rf" (?P<five_hour>{HUD_NOT_AVAILABLE}|\d+%.*?)"
-    + HUD_GROUP
-    + r"7d (?P<weekly_percent>\d+)%")
+    rf"(?:{HUD_FIVE_HOUR_WINDOW} (?P<five_hour>\d+%.*?){HUD_GROUP})?"
+    + r"7d (?P<weekly_percent>\d+)%(?= |$)")
 HUD_PERCENT_FIELDS = ("ctx_percent", "weekly_percent")
 
 
@@ -439,7 +441,7 @@ def parse_hud_footer(pane_text):
 
 # Codex's /status panel, as Codex 0.172.0 renders it.
 STATUS_PATTERNS = (
-    re.compile(r"Model:\s+(?P<model>\S+) \(reasoning (?P<effort>\w+)"),
+    re.compile(r"Model:[ \t]+(?P<model>.+?) \(reasoning (?P<effort>\w+)"),
     re.compile(r"Context window:\s+(?P<ctx_left_percent>\d+)% left "
                r"\((?P<ctx_used_tokens>\S+) used / "),
     re.compile(r"Weekly limit:.*?(?P<weekly_left_percent>\d+)% left"),
