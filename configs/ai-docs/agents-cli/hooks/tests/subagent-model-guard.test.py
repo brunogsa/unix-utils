@@ -360,7 +360,7 @@ def _run_codex_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None,
 class TestCodexHappyPath:
     def test_should_allow_a_codex_worker_to_spawn_the_advisor_with_the_namespaced_tool(self, tmp_path):
         result = _run_codex_guard(
-            {"agent_type": "custom-advisor"}, tmp_path,
+            {"agent_type": "custom-advisor", "fork_turns": "none"}, tmp_path,
             caller_agent_type="worker", tool_name="collaborationspawn_agent",
         )
 
@@ -404,22 +404,54 @@ class TestCodexHappyPath:
     def test_should_allow_a_codex_spawn_of_a_codex_only_agent_given_no_model_so_the_model_in_its_codex_agent_file_binds(self, tmp_path):
         _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
 
-        result = _run_codex_guard({"agent_type": "custom-advisor"}, tmp_path)
+        result = _run_codex_guard({"agent_type": "custom-advisor", "fork_turns": "none"}, tmp_path)
+
+        assert _decision(result) == "allow"
+
+    def test_should_allow_a_legacy_codex_advisor_started_without_parent_history(self, tmp_path):
+        _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
+
+        result = _run_codex_guard({"agent_type": "custom-advisor", "fork_context": False}, tmp_path)
 
         assert _decision(result) == "allow"
 
 
 class TestCodexFailureScenarios:
     @pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
+    @pytest.mark.parametrize("history", [{}, {"fork_turns": "all"}, {"fork_turns": "2"}])
+    def test_should_deny_a_codex_advisor_when_parent_history_would_be_inherited(self, tmp_path, tool_name, history):
+        _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
+
+        result = _run_codex_guard(
+            {"agent_type": "custom-advisor", "task_name": "advisor", **history},
+            tmp_path, tool_name=tool_name,
+        )
+
+        assert _decision(result) == "deny"
+        assert 'fork_turns="none"' in _deny_reason(result)
+
+    @pytest.mark.parametrize("extra_args", [{}, {"fork_turns": "none"}])
+    def test_should_deny_a_legacy_codex_advisor_started_with_parent_history(self, tmp_path, extra_args):
+        _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
+
+        result = _run_codex_guard(
+            {"agent_type": "custom-advisor", "fork_context": True, **extra_args}, tmp_path,
+        )
+
+        assert _decision(result) == "deny"
+        assert "fork_context=false" in _deny_reason(result)
+
+    @pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
     def test_should_deny_a_codex_custom_advisor_spawning_another_custom_advisor(self, tmp_path, tool_name):
         _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
 
         result = _run_codex_guard(
-            {"agent_type": "custom-advisor"}, tmp_path,
+            {"agent_type": "custom-advisor", "fork_turns": "none"}, tmp_path,
             caller_agent_type="custom-advisor", tool_name=tool_name,
         )
 
         assert _decision(result) == "deny"
+        assert "cannot spawn another custom-advisor" in _deny_reason(result)
 
     def test_should_deny_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_opus_openai_model_when_no_override_is_declared(self, tmp_path):
         _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
@@ -464,9 +496,13 @@ Fixture denying both tiers that share one OpenAI model.
     def test_should_deny_a_codex_spawn_of_a_codex_only_agent_given_a_model_other_than_the_one_its_codex_agent_file_pins(self, tmp_path):
         _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
 
-        result = _run_codex_guard({"agent_type": "custom-advisor", "model": CODEX_MODEL_MAP["haiku"]}, tmp_path)
+        result = _run_codex_guard(
+            {"agent_type": "custom-advisor", "fork_turns": "none", "model": CODEX_MODEL_MAP["haiku"]},
+            tmp_path,
+        )
 
         assert _decision(result) == "deny"
+        assert "pinned to model=" in _deny_reason(result)
 
 
 VENDOR_ADAPTER_NAME = "hook_vendor_adapter.py"

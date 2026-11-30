@@ -1,6 +1,6 @@
 ---
 name: custom-advisor
-description: Read-only second opinion on an unresolved blocker or high-impact decision. Input is the specific question, relevant evidence, and options already considered.
+description: Read-only second opinion on an unresolved blocker or high-impact decision. Start fresh with Agent and subagent_type="custom-advisor". Supply the question, relevant evidence, and options considered.
 model: opus
 effort: high
 tools: Read, Grep, Glob

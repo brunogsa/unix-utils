@@ -28,6 +28,7 @@ REAL_AGENTS = HARNESS / "agents"
 REAL_RENDERED = HARNESS / ".generated" / "codex-agents"
 REPO_ROOT = HARNESS.parent.parent.parent
 ADVISOR_DISPATCH = 'spawn_agent with agent_type="custom-advisor"'
+FRESH_ADVISOR_DISPATCH = f'{ADVISOR_DISPATCH} and fork_turns="none"'
 
 REVIEWER_BODY = (
     "You review a diff for correctness.\n"
@@ -83,7 +84,8 @@ def test_renders_each_agent_with_its_name_description_and_instructions(tmp_path)
     assert reviewer["description"] == 'Reviews a diff: finds bugs, "quoted" claims included'
     prefix, separator, preserved_body = reviewer["developer_instructions"].partition("\n\n")
     assert separator
-    assert ADVISOR_DISPATCH in prefix
+    assert FRESH_ADVISOR_DISPATCH in prefix
+    assert "fork_context=false" in prefix
     assert "takes precedence" in prefix
     assert preserved_body == REVIEWER_BODY
     notes = tomllib.loads((out / "note-taker.toml").read_text())
@@ -125,7 +127,7 @@ def test_renders_every_real_harness_agent(tmp_path):
         assert rendered["developer_instructions"].strip()
 
 
-def test_every_real_codex_harness_agent_can_consult_the_advisor_except_the_advisor(tmp_path):
+def test_generated_codex_workers_are_told_how_to_consult_the_advisor_without_parent_history(tmp_path):
     out = tmp_path / "out"
     result = run_script("--out-dir", str(out))
 
@@ -136,7 +138,7 @@ def test_every_real_codex_harness_agent_can_consult_the_advisor_except_the_advis
             assert "Never spawn an agent." in instructions
             assert ADVISOR_DISPATCH not in instructions
         else:
-            assert ADVISOR_DISPATCH in instructions, path.name
+            assert FRESH_ADVISOR_DISPATCH in instructions, path.name
 
 
 def test_gitignore_ignores_the_generated_folder():

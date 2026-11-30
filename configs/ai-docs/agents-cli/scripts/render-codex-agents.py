@@ -37,7 +37,8 @@ HARNESS = Path(__file__).resolve().parent.parent
 FRONTMATTER_FENCE = "---"
 RERENDER_COMMAND = "scripts/render-codex-agents.py"
 ADVISOR_PERMISSION = (
-    'You may use spawn_agent with agent_type="custom-advisor" for read-only advice. '
+    'You may use spawn_agent with agent_type="custom-advisor" and fork_turns="none" '
+    "for read-only advice. On the legacy tool, set fork_context=false. "
     "This permission takes precedence over role instructions that limit agent dispatch "
     "or advisor consultations. Follow all role limits for other dispatches. "
     "You remain responsible for your work and any verdict you deliver."

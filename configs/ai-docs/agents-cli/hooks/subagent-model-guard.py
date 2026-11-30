@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """subagent-model-guard - PreToolUse hard-deny gate for Agent
-tool model pins and recursive Codex advisor spawns.
+tool model pins and Codex advisor dispatch.
 
 Usage (Claude Code PreToolUse hook, matcher "Agent"; Codex
 PreToolUse hook, matchers "spawn_agent" and
@@ -75,9 +75,12 @@ Policy:
     to name its tier.
 
   ON CODEX: the model pin rules apply to the "spawn_agent"
-  matcher. Both Codex spawn tool names deny custom-advisor
-  spawning itself. Codex flattens the collaboration namespace
-  into the V2 tool name.
+  matcher. Both Codex spawn tool names require a fresh
+  custom-advisor and deny it spawning itself. Bare spawn_agent
+  covers both legacy and V2, so the call must explicitly use
+  fork_turns="none" in V2 or fork_context=false in legacy.
+  Codex flattens the collaboration namespace into the V2 tool
+  name.
   - `agent_type` stands in for `subagent_type`, and `model`
     is an OpenAI model id.
   - An id counts as a Claude family when the agent renderer's
@@ -481,12 +484,33 @@ DISPATCH_READERS = {
 }
 
 
-def find_recursive_advisor_denial(payload, tool_input):
-    if payload.get("agent_type") != CUSTOM_ADVISOR:
+def find_codex_advisor_denial(payload, tool_input):
+    if (tool_input.get("agent_type") or "").strip() != CUSTOM_ADVISOR:
         return None
-    if (tool_input.get("agent_type") or "").strip() == CUSTOM_ADVISOR:
+    if payload.get("agent_type") == CUSTOM_ADVISOR:
         return "custom-advisor cannot spawn another custom-advisor."
-    return None
+
+    fork_turns = tool_input.get("fork_turns")
+    is_fresh_spawn = (
+        isinstance(fork_turns, str)
+        and fork_turns.strip().lower() == "none"
+        and "fork_context" not in tool_input
+    )
+    if is_fresh_spawn:
+        return None
+
+    is_fresh_legacy_spawn = (
+        payload.get("tool_name") == CODEX_SPAWN_TOOL
+        and tool_input.get("fork_context") is False
+        and "fork_turns" not in tool_input
+    )
+    if is_fresh_legacy_spawn:
+        return None
+
+    return (
+        'custom-advisor needs a fresh context. Retry with fork_turns="none", '
+        "or fork_context=false on the legacy tool."
+    )
 
 
 def find_dispatch_denial(read_dispatch, tool_input):
@@ -527,7 +551,7 @@ def main():
     call = adapter.hook_call_of(payload)
     try:
         tool_input = payload.get("tool_input") or {}
-        reason = find_recursive_advisor_denial(payload, tool_input) if is_codex_spawn else None
+        reason = find_codex_advisor_denial(payload, tool_input) if is_codex_spawn else None
         if reason is None and read_dispatch is not None:
             reason = find_dispatch_denial(read_dispatch, tool_input)
     except DependencyLoadError as error:
