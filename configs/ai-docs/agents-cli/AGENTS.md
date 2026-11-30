@@ -139,7 +139,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
   - [Why] Per-Scout confirmation friction tempts skipping; auto-add neutralizes the temptation and keeps commits clean.
   - [Example] Budget overruns, lint gaps, dead config, type-check failures, circular deps, dead code.
 
-- [Instruction] **Surface every Scout, one TaskCreate each** -- never pre-filter; give each your fix-or-skip prior, and never bundle findings under an umbrella like "investigate the failures".
+- [Instruction] **Surface every Scout in its own tasklist entry** -- never pre-filter; give each your fix-or-skip prior, and never bundle findings under an umbrella like "investigate the failures".
   - [Why] Only the human, or a qualified fresh judge they requested, triages a scout as now-vs-later - each as its own entry.
 
 - [Instruction] Write each Scout entry with what is wrong, where it is (`path:line`), and the impact if it is left alone.
@@ -291,7 +291,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
     | Term | Claude Code | Codex |
     |---|---|---|
-    | tasklist | the Task tools | `update_plan` for display, backed by the session `tasklist.md` |
+    | tasklist | the Task tools | `update_plan` |
     | ask me / interview me | AskUserQuestion | numbered options in chat, several picks where the skill allows, question line last after the options; leave `request_user_input` unused so every question can tint the tmux window |
     | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
     | subagent | `Agent` | `spawn_agent` |
@@ -300,22 +300,13 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
     | fetch a page | WebFetch | fallback: `curl -sL <url>`, since Codex has no fetch tool |
     | publish a page | Artifact | fallback: a self-contained HTML file |
 
-- [Instruction] In a Codex session, keep the tasklist in `/tmp/agent-cli/codex/<cwd-slug>/<sessionId>/tasklist.md`, in the repo tasklist's entry format plus a `**Metadata**:` line.
-  - [Why] `update_plan` is not persisted, so the file holds each task's id, category, status and metadata.
-
 - [Instruction] In a Codex session, warn the user that hooks are blocked when `/tmp/agent-cli/session-start/<session-id>.ok` is missing, where `<session-id>` is the session's own id.
   - [Why] The SessionStart policy check writes that marker on every start and resume, so a missing one means Codex never ran the hooks and every guard is silently off.
 
   - [Example] Hooks disabled, the project untrusted, or a workspace policy each leave the marker missing.
 
-- [Instruction] Re-read that `tasklist.md` after a compaction and on resume.
-  - [Why] Recall after either is a summary, while the file reads back verbatim.
-
-- [Instruction] Capture each harness gap, user-reported or self-found, as one `[Harness]` entry in the session `tasklist.md`.
-  - [Why] The entry outlives the session, where a gap left unwritten would be lost.
-
-- [Instruction] When that `tasklist.md` write fails, fall back to `~/unix-utils/tasklist.md`, then to chat under a loud warning with the full entry.
-  - [Why] Each step catches the failure of the one before, so a gap never vanishes with the session.
+- [Instruction] Capture each harness gap, user-reported or self-found, as one `[Harness]` entry in the tasklist.
+  - [Why] One entry per gap makes it possible to verify and close each fix independently.
 
 - [Instruction] Consult `custom-advisor` only on user request, for a blocker that survives investigation, or for a decision with costly consequences if wrong.
   - [Why] Routine decisions and completion checks rarely need another model.
@@ -364,23 +355,36 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
 ### TaskList discipline
 
-- [Instruction] **Leverage TaskList proactively** -- whenever there are 2+ things to do, use TaskCreate/TaskUpdate; never skip it.
-  - [Why] It's the only durable surface that survives compaction and session ends, so untracked items get forgotten.
+- [Instruction] **Leverage the tasklist proactively** whenever there are 2+ things to do.
+  - [Why] Tracking open items keeps them visible while work proceeds.
+
+- [Instruction] Use `update_plan` as the sole live tasklist in Codex.
+  - [Why] A parallel file can drift from the checklist the user sees.
+
+- [Instruction] Include all existing entries when updating the Codex tasklist.
+  - [Why] `update_plan` replaces the list, so omitted entries disappear from view.
 
 - [Instruction] Create a TaskList entry as a Task only when it produces one or more small, isolated commits of its own; anything smaller is a Sub-Step under its parent.
   - [Why] Without a commit boundary an AI fragments the plan into steps no reviewer can take one at a time.
 
-- [Instruction] Build a task subject in two steps: create it as ` <id>. <description>` (leading space, number, period, trailing space); once TaskCreate returns its id, TaskUpdate `[#<returned-id>][<category>]` before the description.
+- [Instruction] In Claude Code, build the task subject using the ID returned by `TaskCreate`.
   - [Why] The manual id is referenceable in chat immediately, and pinning the system id keeps later updates unambiguous.
+
+  - [Example] Create ` <id>. <description>`, then use `TaskUpdate` to insert the system ID and category.
 
   - [Example] Final shape ` <id>. [#<returned-id>][<category>] <description>`. Default `[Task]`; also `[Feature]`, `[Spike]`, `[Debt]`, `[Refactor]`.
 
   - [Example] A `[Scout]`, `[Harness]` or `[Side]` subject adds its second mark after the category: ` 289. [#289][Harness][Recommended] LLD says isSupplementary is always present`.
 
-- [Instruction] Persist machine-checkable task state - step counters, gate outcomes, attempt counts, decisions, artifact/experiment links - in the task's `metadata` field, not in prose subjects or descriptions.
+- [Instruction] Store machine-checkable task state in Claude Code's task `metadata` field.
   - [Why] Metadata survives compaction and reads back as structured fields, so a resumed skill needn't re-parse prose.
 
-- [Instruction] Split durable state by surface - the TaskList carries status plus machine-checkable metadata; the session scratchpad carries narrative findings, evidence, and decision rationale.
+- [Instruction] Include the task ID, category, applicable priority, and metadata in Codex plan step text.
+  - [Why] Codex has no per-step metadata field, and inline details keep each item identifiable.
+
+  - [Example] `#12 [Harness][Important] Enable advisor calls (commit=10ce6e4d5)` with status `completed`.
+
+- [Instruction] Keep narrative findings, evidence, and decision rationale in the session scratchpad.
   - [Why] Narrative in the TaskList taxes every turn; the scratchpad reads on demand (https://code.claude.com/docs/en/memory).
 
 - [Instruction] Cross-reference the two surfaces by task id and file path - never duplicate the same content on both.
