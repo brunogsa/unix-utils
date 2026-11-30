@@ -86,6 +86,8 @@ def code_review_pipeline(arg):   # runs inside the code-reviewer orchestrator
             #       the file is the only thing a compaction cannot erase.
             for lens in remaining:
                 load_skill(f"specialists/{lens}.md")
+                #       A runtime claim carries run_command/run_output/intended_output,
+                #       or unproven_step when the run cannot execute.
                 persist(f"{work_dir}/wave2-lens-{lens}.json", review_one_lens(lens))
         else:
             # 10c · one message, background, ∥: one code-reviewer per remaining
@@ -132,7 +134,8 @@ def code_review_pipeline(arg):   # runs inside the code-reviewer orchestrator
         # 13c · per-finding validation: drop false positives, tighten line
         #       anchors. Threshold LOW -- keep when in doubt. On the fan-out
         #       path read only each finding's anchored sed -n range, never
-        #       the whole diff or file.
+        #       the whole diff or file. Drop a finding whose run_output equals
+        #       its intended_output; keep one with unproven_step set, labeled.
         findings = validate(findings)
         persist(f"{work_dir}/wave3-findings.json", f"{work_dir}/wave3-drop-log.txt")
 
@@ -196,7 +199,7 @@ flowchart TD
   n9{"9. Any lenses remaining?"}
   n10{"10. Fan out? large_pr, or<br/>attempts >= 2 with fewer<br/>than 8 lens files"}
   n10a["10a. Inline setup (once): read<br/>common-preamble.md, load code-standards<br/>+ CLAUDE.md; test-/doc-standards only<br/>when a remaining lens triggers them"]:::skill
-  n10b["10b. Inline, one lens at a time (of 8:<br/>correctness, corner-cases, testing, security,<br/>design, ai-slop, docs, performance): read<br/>ONLY that rubric, walk the diff, tag findings<br/>scope_tag=&lt;lens&gt;, write wave2-lens-&lt;name&gt;.json<br/>BEFORE reading the next rubric"]:::state
+  n10b["10b. Inline, one lens at a time (of 8:<br/>correctness, corner-cases, testing, security,<br/>design, ai-slop, docs, performance): read<br/>ONLY that rubric, walk the diff, tag findings<br/>scope_tag=&lt;lens&gt;, write wave2-lens-&lt;name&gt;.json<br/>BEFORE reading the next rubric.<br/>A runtime claim carries run_command, run_output,<br/>intended_output, or unproven_step if the run cannot execute"]:::changed
   n10c["10c. Fan out, one message, ∥ background:<br/>one code-reviewer per remaining lens<br/>(agent-pinned) with resolved preamble<br/>placeholders, its single rubric path and<br/>output path; returns one line (path + count).<br/>Orchestrator never reads the diff here.<br/>attempts &gt;= 2: ListAgents first, skip<br/>lenses with a live agent"]:::dispatch
   n10d["10d. Wait for every completion, then<br/>jq -e 'type==&quot;array&quot;' on each expected<br/>wave2-lens-&lt;name&gt;.json"]
   n10e{"10e. Any lens file missing<br/>or unparsable?"}
@@ -212,7 +215,7 @@ flowchart TD
   n13a{"13a. tiny_pr? (not yet<br/>completed)"}
   n13a1["13a1. Copy wave2-findings.json to<br/>wave3-findings.json verbatim,<br/>write empty wave3-drop-log.txt --<br/>skip the validator entirely"]
   n13b["13b. Wave 3: dedup pre-pass across all<br/>8 lens arrays -- same path,<br/>overlapping lines, same underlying<br/>defect = duplicate; keep highest<br/>severity/confidence; log each drop"]
-  n13c["13c. Wave 3: per-finding validation --<br/>false-positive check, then line-range<br/>check; threshold LOW -- keep when in doubt.<br/>Fan-out path: read only each finding's<br/>anchored sed -n range, never the whole diff.<br/>persist wave3-findings.json + wave3-drop-log.txt"]
+  n13c["13c. Wave 3: per-finding validation --<br/>false-positive check, then line-range<br/>check; threshold LOW -- keep when in doubt.<br/>Fan-out path: read only each finding's<br/>anchored sed -n range, never the whole diff.<br/>persist wave3-findings.json + wave3-drop-log.txt.<br/>Drop a finding whose run_output equals intended_output;<br/>keep one with unproven_step set, labeled"]:::changed
 
   n14{"14. $work_dir/wave4-findings.json<br/>exists?"}
   n14a["14a. Wave 4: filter-off-diff-findings.sh<br/>(anchor outside commentable-lines.txt)<br/>persist wave4-findings.json + wave4-drop-log.txt"]:::hook
@@ -316,6 +319,13 @@ flowchart TD
   n20 --> n21
   n21 --> n22
 
+  subgraph Legend["Legend"]
+    lg1["added step"]:::added
+    lg2["changed step"]:::changed
+  end
+
+  classDef added fill:#d5e8d4,stroke:#82b366
+  classDef changed fill:#fff2cc,stroke:#d6b656
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px

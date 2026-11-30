@@ -36,6 +36,11 @@ Each lens prompt also tells the lens to:
 
   - Report any violations still remaining in the final message rather than looping.
 
+- Back every finding that claims a wrong runtime result, state, output, latency or crash with a run: the command, its printed output and the intended output.
+  - Drop the finding when the printed output equals the intended output.
+
+  - Keep a finding whose run cannot execute, labeled `unproven (step N)` with the error quoted.
+
 Without a named layout the lens falls back to its own Verdict/Reasoning/Evidence format, which neither `address-verdicts` nor the `pr-review` layout parses.
 
 Keep that layout instruction outside the preamble block below - `test-sdd` reuses the preamble verbatim with its own schema.

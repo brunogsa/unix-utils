@@ -153,8 +153,22 @@ JSON. Each finding object:
   "severity": "IMPORTANT|RECOMMENDED|NIT",
   "body": "**🔴 [Important]**\n\n<resumo de uma linha>\n\n**Sugestão**\n\n<bloco suggestion com o código corrigido>\n\n**Trade-off de não fazer**\n\n- [-] ...\n  - [-] ...\n- [+] ...",
   "confidence": 0.85,                // 0.0-1.0 self-reported
-  "scope_tag": "<current lens name>"     // e.g. "security"; used for dedup
+  "scope_tag": "<current lens name>",    // e.g. "security"; used for dedup
+  "run_command": "<exact command run>",  // runtime claims only, else omit
+  "run_output": "<output it printed>",   // runtime claims only, else omit
+  "intended_output": "<output the code's intent requires>", // runtime claims only
+  "unproven_step": 3                     // only when the run could not execute; else omit
 }
+
+A finding that claims a wrong runtime result, state, output, latency or crash
+carries `run_command`, `run_output` and `intended_output` for a run you executed,
+whichever lens raised it. A claim about the text or shape of the change needs
+no run, and neither does a claim about comment or doc text.
+
+- If `run_output` equals `intended_output`, drop the finding.
+- If the run cannot execute, keep the finding and set `unproven_step` to the
+  step that failed. Quote the error in `run_output`.
+- Write these in their own fields, never in `body`.
 
 `body` holds only the tag, summary, Suggestion, and Trade-off parts - no
 verification labels, fix priors, or scope notes, because the verdict file

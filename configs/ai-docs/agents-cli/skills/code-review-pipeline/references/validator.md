@@ -58,6 +58,10 @@ Ask yourself: **is the claim visibly present in the code?**
 **Keep** in every other case - including when uncertain. Wave 2's lens had
 the same context you have. Dropping a real finding is worse than keeping noise.
 
+For a finding with `run_command`, compare `run_output` to `intended_output`: **drop** it when they match.
+
+**Keep** a finding with `unproven_step` set, and leave that field in place so the label `unproven (step N)` reaches the report.
+
 When you drop, record one sentence: `path:line - <first 80 chars of body> - dropped because <reason>`.
 
 ### Check 2 - Line range (kept findings only)
