@@ -773,8 +773,13 @@ def hud_pane(line_1=HUD_LINE_1, line_2=HUD_LINE_2):
             f"{line_1}   \n{line_2}\n  ← for agents · ? for shortcuts\n")
 
 
-def test_should_read_each_hud_footer_item_from_the_pane():
-    footer = codex_probe_helpers.parse_hud_footer(hud_pane())
+@pytest.mark.parametrize("child_cost", ["", " + $1.23", " + ~$1.23", " + ?"])
+def test_should_read_the_parent_cost_and_other_footer_items_with_or_without_child_cost(
+        child_cost):
+    line_1 = ("  GPT-6.2-Astra high gpt-6.2-astra · Ctx 36.2k 10% · ~$0.14"
+              f"{child_cost} · ⏱ 0h")
+
+    footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1))
 
     assert footer == {
         "model": "GPT-6.2-Astra", "effort": "high",

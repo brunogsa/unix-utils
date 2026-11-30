@@ -61,7 +61,7 @@ ADVISOR_AGENT_PATH = SCRIPTS_DIR.parent / "codex/agents/custom-advisor.toml"
 # Claude's HUD layout: widgets in a group share a space, groups
 # share " · ", and each inner list is one footer line.
 #
-# Claude's tier, subagent-cost, spend-limit and extra-usage-used
+# Claude's tier, spend-limit and extra-usage-used
 # widgets are absent: Codex's state carries no field for them
 # (StatuslineState, statusline_state.rs).
 #
@@ -74,7 +74,7 @@ WIDGET_LAYOUT = [
     [
         ("model", "effort", "advisor"),
         ("context",),
-        ("cost",),
+        ("cost", "subagent cost"),
         ("duration",),
     ],
     [("short limit",), ("long limit",)],
@@ -217,6 +217,38 @@ def read_session_cost(state):
     if estimate is None:
         return [(f"${NOT_AVAILABLE}", COST_COLOR)]
     return [(f"{ESTIMATE_MARK}${estimate:.2f}", COST_COLOR)]
+
+
+def read_subagent_cost(state):
+    thread_id = state.get("thread", {}).get("id")
+    if not isinstance(thread_id, str):
+        return None
+    usages = codex_subagents.descendant_token_counts(
+        sessions_root=CODEX_SESSIONS_ROOT, parent_thread_id=thread_id, now_epoch=current_time(),
+    )
+    total = 0
+    is_partial = False
+    for usage in usages:
+        if usage is None:
+            is_partial = True
+            continue
+        model, (input_tokens, cached_tokens, output_tokens) = usage
+        if input_tokens == output_tokens == 0:
+            continue
+        estimate = estimate_cost_usd(model, {
+            "total_input_tokens": input_tokens,
+            "cache_read_input_tokens": cached_tokens,
+            "output_tokens": output_tokens,
+        })
+        if estimate is None:
+            is_partial = True
+        else:
+            total += estimate
+    amount = f"{total:.2f}"
+    if amount == "0.00":
+        return [plain_span("+ ?")] if is_partial else None
+    mark = ESTIMATE_MARK if is_partial else ""
+    return [plain_span(f"+ {mark}${amount}")]
 
 
 def read_rollout_start_epoch(thread_id):
@@ -398,6 +430,7 @@ WIDGET_READERS = {
     "advisor": read_advisor,
     "context": read_context,
     "cost": read_session_cost,
+    "subagent cost": read_subagent_cost,
     "duration": read_session_duration,
     "agents": read_running_agents,
     "short limit": read_shorter_window_usage,

@@ -699,19 +699,28 @@ def test_should_show_a_duration_of_n_a_when_the_rollout_first_line_has_no_timest
     assert first_line.endswith(" · ⏱ n/a")
 
 
-def write_child_rollout(sessions_root, child_id, last_event_type):
+def write_child_rollout(
+    sessions_root, child_id, last_event_type, *, parent_id=THREAD_ID,
+    usage_records=(), copied_records=(),
+):
     """A subagent rollout of THREAD_ID beside the session's own,
     ending in an event of last_event_type."""
-    source = {"subagent": {"thread_spawn": {"parent_thread_id": THREAD_ID}}}
+    source = {"subagent": {"thread_spawn": {"parent_thread_id": parent_id}}}
+    metadata = {"id": child_id, "source": source}
+    if copied_records:
+        metadata["subagent_history_start_ordinal"] = len(copied_records) + 1
     records = [
         {"timestamp": iso_utc(NOW), "type": "session_meta",
-         "payload": {"id": child_id, "source": source}},
+         "payload": metadata},
+        *copied_records,
+        *usage_records,
         {"timestamp": iso_utc(NOW), "type": "event_msg",
          "payload": {"type": last_event_type}},
     ]
     day_dir = sessions_root / "2026" / "11" / "27"
     rollout = day_dir / f"rollout-2026-11-27T11-00-00-{child_id}.jsonl"
     rollout.write_text("".join(json.dumps(record) + "\n" for record in records))
+    return rollout
 
 
 def render_with_children(tmp_path, state, last_event_types):
@@ -720,6 +729,127 @@ def render_with_children(tmp_path, state, last_event_types):
         child_id = f"019b3c52-7e1a-7d44-8f0b-{number:012d}"
         write_child_rollout(tmp_path / "sessions", child_id, last_event_type)
     return flatten_text(server.build_widget_tree(state))
+
+
+def child_usage_records(model, *, input_tokens, cached_tokens, output_tokens):
+    counts = {
+        "input_tokens": input_tokens,
+        "cached_input_tokens": cached_tokens,
+        "output_tokens": output_tokens,
+    }
+    return [
+        {"type": "turn_context", "payload": {"model": model}},
+        {"type": "event_msg", "payload": {"type": "token_count", "info": {
+            "total_token_usage": counts, "last_token_usage": counts,
+        }}},
+    ]
+
+
+def test_should_show_running_and_completed_subagent_cost_beside_the_parent_cost(
+    tmp_path,
+):
+    server = load_server_with_fixed_clock(tmp_path)
+    child_id = "019b3c52-7e1a-7d44-8f0b-000000000001"
+    child_usage = child_usage_records(
+        "gpt-6.2-sol", input_tokens=90_000, cached_tokens=31_000, output_tokens=850,
+    )
+    write_child_rollout(
+        server.CODEX_SESSIONS_ROOT, child_id, "task_complete",
+        usage_records=child_usage,
+    )
+    grandchild_usage = child_usage_records(
+        "gpt-6.2-astra", input_tokens=78_000, cached_tokens=38_000, output_tokens=990,
+    )
+    grandchild_usage.append({"type": "response_item", "payload": "x" * 70_000})
+    write_child_rollout(
+        server.CODEX_SESSIONS_ROOT, "019b3c52-7e1a-7d44-8f0b-000000000002",
+        "task_started", parent_id=child_id, usage_records=grandchild_usage,
+    )
+    write_child_rollout(
+        server.CODEX_SESSIONS_ROOT, "019b3c52-7e1a-7d44-8f0b-000000000003",
+        "task_complete", parent_id="019b3c52-7e1a-7d44-8f0b-000000000004",
+        usage_records=child_usage,
+    )
+
+    first_line = flatten_text(server.build_widget_tree(STATE)).splitlines()[0]
+
+    assert " · $1.37 + $0.50 · " in first_line
+
+
+def test_should_price_only_the_subagents_own_calls_at_each_calls_model(tmp_path):
+    server = load_server_with_fixed_clock(tmp_path)
+    sessions_root = server.CODEX_SESSIONS_ROOT
+    copied_records = child_usage_records(
+        "gpt-6.2-astra", input_tokens=200_000, cached_tokens=31_000, output_tokens=850,
+    )
+    first_call = child_usage_records(
+        "gpt-6.2-sol", input_tokens=90_000, cached_tokens=31_000, output_tokens=850,
+    )
+    rollout = write_child_rollout(
+        sessions_root, "019b3c52-7e1a-7d44-8f0b-000000000001", "task_started",
+        copied_records=copied_records, usage_records=first_call,
+    )
+    first_render = flatten_text(server.build_widget_tree(STATE)).splitlines()[0]
+    assert " · $1.37 + $0.13 · " in first_render
+
+    second_call = child_usage_records(
+        "gpt-6.2-astra", input_tokens=78_000, cached_tokens=38_000, output_tokens=990,
+    )
+    info = second_call[1]["payload"]["info"]
+    first_total = first_call[1]["payload"]["info"]["total_token_usage"]
+    info["total_token_usage"] = {
+        key: first_total[key] + value for key, value in info["last_token_usage"].items()
+    }
+    with rollout.open("a") as stream:
+        for record in second_call:
+            stream.write(json.dumps(record) + "\n")
+    next_render = flatten_text(server.build_widget_tree(STATE)).splitlines()[0]
+    assert " · $1.37 + $0.50 · " in next_render
+
+
+@pytest.mark.parametrize(
+    ("other_model", "suffix"),
+    [(None, "+ ?"), ("gpt-6.2-sol", "+ ~$0.13")],
+)
+def test_should_mark_subagent_costs_incomplete_when_a_model_has_no_rate(
+    tmp_path, other_model, suffix,
+):
+    server = load_server_with_fixed_clock(tmp_path)
+    for index, model in enumerate((other_model, "gpt-with-no-known-price")):
+        if model is None:
+            continue
+        usage = child_usage_records(
+            model, input_tokens=90_000, cached_tokens=31_000, output_tokens=850,
+        )
+        write_child_rollout(
+            server.CODEX_SESSIONS_ROOT, f"019b3c52-7e1a-7d44-8f0b-{index:012d}",
+            "task_complete", usage_records=usage,
+        )
+
+    first_line = flatten_text(server.build_widget_tree(STATE)).splitlines()[0]
+
+    assert f" · $1.37 {suffix} · " in first_line
+
+
+def test_should_keep_priced_subagent_calls_on_both_sides_of_a_malformed_call(
+    tmp_path,
+):
+    server = load_server_with_fixed_clock(tmp_path)
+    first_call = child_usage_records(
+        "gpt-6.2-sol", input_tokens=90_000, cached_tokens=31_000, output_tokens=850,
+    )
+    incomplete_call = {"type": "event_msg", "payload": {"type": "token_count", "info": {}}}
+    last_call = child_usage_records(
+        "gpt-6.2-astra", input_tokens=78_000, cached_tokens=38_000, output_tokens=990,
+    )
+    write_child_rollout(
+        server.CODEX_SESSIONS_ROOT, "019b3c52-7e1a-7d44-8f0b-000000000001",
+        "task_complete", usage_records=[*first_call, incomplete_call, *last_call],
+    )
+
+    first_line = flatten_text(server.build_widget_tree(STATE)).splitlines()[0]
+
+    assert " · $1.37 + ~$0.50 · " in first_line
 
 
 @pytest.mark.parametrize(

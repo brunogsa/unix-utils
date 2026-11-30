@@ -1,4 +1,4 @@
-"""Count a Codex session's running subagent threads from the
+"""Read a Codex session's subagent activity and usage from the
 rollout files Codex writes under ~/.codex/sessions.
 
 Codex writes one rollout per thread, named
@@ -8,13 +8,17 @@ session_meta, whose payload.source.subagent.thread_spawn names
 the parent thread.
 
 The status-line server calls this inside a 0.7 s widget budget,
-so it reads only each rollout's first line and the tail window,
-never a whole file.
+so activity reads the first line and a tail window, and usage
+resumes at the last complete line scanned.
 """
 import json
 import os
 import re
+import threading
+from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 
 THREAD_ID_PATTERN = re.compile(r"[0-9a-fA-F-]+")
 
@@ -163,9 +167,8 @@ def is_written_since(rollout_path, start_epoch):
         return False
 
 
-def count_running_children(*, sessions_root, parent_thread_id, now_epoch):
-    """How many subagents of the thread are mid-turn, or None
-    when no rollout holds the thread or its start time."""
+def candidate_rollouts_for_thread(*, sessions_root, parent_thread_id, now_epoch):
+    """Return None if the parent's start time is unavailable."""
     parent_rollout = find_thread_rollout(sessions_root, parent_thread_id)
     if parent_rollout is None:
         return None
@@ -175,5 +178,131 @@ def count_running_children(*, sessions_root, parent_thread_id, now_epoch):
         return None
     if start_epoch is None:
         return None
-    candidates = list_candidate_rollouts(parent_rollout, start_epoch, now_epoch)
+    return list_candidate_rollouts(parent_rollout, start_epoch, now_epoch)
+
+
+def count_running_children(*, sessions_root, parent_thread_id, now_epoch):
+    """How many subagents of the thread are mid-turn, or None
+    when no rollout holds the thread or its start time."""
+    candidates = candidate_rollouts_for_thread(
+        sessions_root=sessions_root, parent_thread_id=parent_thread_id, now_epoch=now_epoch,
+    )
+    if candidates is None:
+        return None
     return sum(1 for path in candidates if is_running_child(path, parent_thread_id))
+
+
+def descendant_rollouts(candidates, *, parent_thread_id):
+    children = defaultdict(list)
+    for path in candidates:
+        try:
+            metadata = read_first_record(path)
+            if metadata is None:
+                continue
+            parent_id = read_parent_thread_id(metadata)
+            if isinstance(parent_id, str):
+                children[parent_id].append((path, metadata["payload"]))
+        except (OSError, AttributeError, KeyError):
+            continue
+
+    remaining = [parent_thread_id]
+    seen = {parent_thread_id}
+    while remaining:
+        for path, metadata in children[remaining.pop()]:
+            thread_id = metadata.get("id")
+            if isinstance(thread_id, str) and thread_id not in seen:
+                seen.add(thread_id)
+                remaining.append(thread_id)
+                yield path, metadata
+
+
+@dataclass
+class RolloutUsage:
+    offset: int = 0
+    ordinal: int = 0
+    model: str | None = None
+    last_total: dict | None = None
+    is_partial: bool = False
+    token_counts_by_model: dict = field(default_factory=dict)
+
+    def add_token_usage(self, info):
+        if not isinstance(info, dict):
+            return
+        total = info.get("total_token_usage")
+        if total is not None and total == self.last_total:
+            return
+        last = info["last_token_usage"]
+        input_tokens = last["input_tokens"]
+        cached_tokens = last["cached_input_tokens"]
+        output_tokens = last["output_tokens"]
+        old_input, old_cached, old_output = self.token_counts_by_model.get(self.model, (0, 0, 0))
+        self.token_counts_by_model[self.model] = (
+            old_input + input_tokens, old_cached + cached_tokens, old_output + output_tokens,
+        )
+        self.last_total = total
+
+    def read_record(self, line):
+        if b'"turn_context"' not in line and b'"token_count"' not in line:
+            return
+        record = json.loads(line)
+        payload = record["payload"]
+        if record["type"] == "turn_context":
+            self.model = payload.get("model")
+        elif record["type"] == "event_msg" and payload.get("type") == "token_count":
+            self.add_token_usage(payload.get("info"))
+
+    def read_appended_records(self, stream, *, start_ordinal):
+        stream.seek(self.offset)
+        while (line := stream.readline()).endswith(b"\n"):
+            if self.ordinal >= start_ordinal:
+                try:
+                    self.read_record(line)
+                except (AttributeError, KeyError, TypeError, ValueError):
+                    self.is_partial = True
+            self.ordinal += 1
+            self.offset += len(line)
+
+
+@lru_cache(maxsize=128)
+def cached_rollout_usage(path, device, inode):
+    return RolloutUsage()
+
+
+USAGE_LOCK = threading.Lock()
+
+
+def read_rollout_usage(path, *, start_ordinal):
+    with path.open("rb") as stream:
+        file = os.fstat(stream.fileno())
+        usage = cached_rollout_usage(path, file.st_dev, file.st_ino)
+        if file.st_size < usage.offset:
+            cached_rollout_usage.cache_clear()
+            usage = cached_rollout_usage(path, file.st_dev, file.st_ino)
+        usage.read_appended_records(stream, start_ordinal=start_ordinal)
+        counts = list(usage.token_counts_by_model.items())
+        if usage.is_partial:
+            counts.append(None)
+        return counts
+
+
+def descendant_token_counts(*, sessions_root, parent_thread_id, now_epoch):
+    """Yield None for each rollout with missing usage."""
+    candidates = candidate_rollouts_for_thread(
+        sessions_root=sessions_root, parent_thread_id=parent_thread_id, now_epoch=now_epoch,
+    )
+    if candidates is None:
+        return
+    for path, metadata in descendant_rollouts(candidates, parent_thread_id=parent_thread_id):
+        if not USAGE_LOCK.acquire(blocking=False):
+            yield None
+            continue
+        try:
+            # Codex writes copied history before this zero-based
+            # rollout ordinal.
+            start_ordinal = metadata.get("subagent_history_start_ordinal", 1)
+            counts = read_rollout_usage(path, start_ordinal=start_ordinal)
+        except (OSError, KeyError, TypeError, ValueError):
+            counts = [None]
+        finally:
+            USAGE_LOCK.release()
+        yield from counts

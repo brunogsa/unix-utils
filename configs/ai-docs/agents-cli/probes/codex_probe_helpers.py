@@ -400,13 +400,16 @@ statusline_server = load_script(
 # marks the status-line server renders them with.
 HUD_GROUP = re.escape(statusline_server.GROUP_SEPARATOR)
 HUD_NOT_AVAILABLE = re.escape(statusline_server.NOT_AVAILABLE)
+HUD_ESTIMATE_MARK = re.escape(statusline_server.ESTIMATE_MARK)
+HUD_COST_AMOUNT = r"\d+\.\d{2}"
+HUD_CHILD_COST = rf"(?: \+ (?:{HUD_ESTIMATE_MARK}?\${HUD_COST_AMOUNT}|\?))?"
 HUD_LINE_1_PATTERN = re.compile(
     r"(?P<model>\S+) (?P<effort>\S+)(?: (?P<advisor>\S+))?"
     + HUD_GROUP
     + r"Ctx (?P<ctx_tokens>\d+(?:\.\d+)?[kM]?) (?P<ctx_percent>\d+)%"
     + HUD_GROUP
-    + rf"(?P<cost>{re.escape(statusline_server.ESTIMATE_MARK)}?"
-    + rf"\$(?:\d+\.\d{{2}}|{HUD_NOT_AVAILABLE}))"
+    + rf"(?P<cost>{HUD_ESTIMATE_MARK}?\$(?:{HUD_COST_AMOUNT}|{HUD_NOT_AVAILABLE}))"
+    + HUD_CHILD_COST
     + HUD_GROUP
     + re.escape(statusline_server.DURATION_ICON)
     + rf" (?P<duration>\d+h|{HUD_NOT_AVAILABLE})")
