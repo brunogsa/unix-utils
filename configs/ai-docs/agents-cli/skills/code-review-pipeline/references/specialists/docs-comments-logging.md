@@ -80,7 +80,7 @@ Logging:
   integrator failure while forwarding the agreement to the ERP queue". Good:
   "Failed to publish agreement to ERP X queue. Please, retry this integration."
 
-A finding that claims a runtime log or metric is missing or wrong needs a run: the command and the output that showed it. When no run can execute, keep the finding and label it `unproven (step N)` in the finding's separate label field, never in its `body`. A claim about comment or doc text needs no run.
+A finding that claims a runtime log is missing or wrong needs a run: the command and the output that showed it. When no run can execute, keep the finding and label it `unproven (step N)` in the finding's separate label field, never in its `body`. A claim about comment or doc text needs no run.
 
 ## Signals outside your scope
 - Comment style / formatting (linter covers it).
