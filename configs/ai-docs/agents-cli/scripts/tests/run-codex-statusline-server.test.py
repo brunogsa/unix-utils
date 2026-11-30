@@ -1003,6 +1003,7 @@ def test_should_show_the_three_oldest_open_headings_with_in_progress_first(tmp_p
     [
         pytest.param(15, 49, "+61 tasks (12 open, 49 done)", id="open and done overflow"),
         pytest.param(3, 2, "+2 tasks (0 open, 2 done)", id="done-only overflow"),
+        pytest.param(3, 1, "+1 task (0 open, 1 done)", id="exactly four eligible tasks"),
         pytest.param(3, 0, None, id="exactly three eligible tasks"),
     ],
 )
@@ -1024,7 +1025,7 @@ def test_should_summarize_undisplayed_eligible_tasks(tmp_path, pending_count, co
 @pytest.mark.parametrize(
     ("thread_id", "markdown"),
     [
-        pytest.param(THREAD_ID, "### 1. [Task] Closed\n\n**Status**: done\n", id="no open tasks"),
+        pytest.param(THREAD_ID, "### 1. [Task] Dropped\n\n**Status**: dropped\n", id="no eligible tasks"),
         pytest.param(
             "019b3c52-7e1a-7d44-8f0b-000000000002",
             "### 1. [Task] Other session's pending work\n",
@@ -1032,18 +1033,44 @@ def test_should_summarize_undisplayed_eligible_tasks(tmp_path, pending_count, co
         ),
     ],
 )
-def test_should_hide_the_tasklist_when_this_thread_has_no_open_tasks(tmp_path, thread_id, markdown):
+def test_should_hide_the_tasklist_when_this_thread_has_no_eligible_tasks(tmp_path, thread_id, markdown):
     text = tasklist_hud(tmp_path, markdown, thread_id=thread_id)
 
     assert text == f"{LINE_ONE}\n{LINE_TWO}"
 
 
-def test_should_truncate_a_long_task_heading_to_one_short_row(tmp_path):
+def test_should_show_completed_tasks_after_pending_and_only_count_hidden_tasks(tmp_path):
+    markdown = (
+        "### 1. [Task] First completed\n\n**Status**: done\n\n"
+        "### 2. [Task] Pending\n\n"
+        "### 3. [Task] Second completed\n\n**Status**: completed\n\n"
+        "### 4. [Task] Third completed\n\n**Status**: completed\n\n"
+        "### 5. [Task] Fourth completed\n\n**Status**: completed\n"
+    )
+
+    text = tasklist_hud(tmp_path, markdown)
+
+    assert text.splitlines()[2:] == [
+        "◻ 2. [Task] Pending",
+        completed_task_row("1. [Task] First completed"),
+        completed_task_row("3. [Task] Second completed"),
+        "+2 tasks (0 open, 2 done)",
+    ]
+
+
+def completed_task_row(heading):
+    return "✔ " + "".join(f"{char}\u0336" for char in heading)
+
+
+@pytest.mark.parametrize("status", ["pending", "completed"])
+def test_should_truncate_a_long_task_heading_to_one_short_row(tmp_path, status):
     title = "Harden tasklist rendering " + "x" * 120
+    expected_heading = "1. [Task] Harden tasklist rendering " + "x" * 41 + "…"
 
-    text = tasklist_hud(tmp_path, f"### 1. [Task] {title}\n")
+    text = tasklist_hud(tmp_path, f"### 1. [Task] {title}\n\n**Status**: {status}\n")
 
-    assert text.splitlines()[2:] == ["◻ 1. [Task] Harden tasklist rendering " + "x" * 41 + "…"]
+    expected_row = completed_task_row(expected_heading) if status == "completed" else f"◻ {expected_heading}"
+    assert text.splitlines()[2:] == [expected_row]
 
 
 def state_without_thread_id():

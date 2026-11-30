@@ -353,14 +353,14 @@ def read_tasklist(state):
     except OSError:
         return warning_spans("tasklist")
 
-    open_rows = open_tasklist_rows(markdown)
-    return [plain_span(LINE_SEPARATOR.join(open_rows))] if open_rows else None
+    rows = tasklist_preview_rows(markdown)
+    return [plain_span(LINE_SEPARATOR.join(rows))] if rows else None
 
 
-def open_tasklist_rows(markdown):
+def tasklist_preview_rows(markdown):
     in_progress = []
     pending = []
-    done_count = 0
+    done = []
     for entry in TASKLIST_ENTRY.finditer(markdown):
         heading = entry["heading"].rstrip()
         raw_status = entry["status"]
@@ -370,17 +370,20 @@ def open_tasklist_rows(markdown):
         elif status == "in_progress":
             in_progress.append(f"◼ {heading}")
         elif status in {"completed", "done"}:
-            done_count += 1
+            done.append(heading)
 
     open_rows = in_progress + pending
-    if not open_rows:
-        return []
-
     preview = [truncate_tasklist_row(row) for row in open_rows[:TASKLIST_MAX_HEADINGS]]
     hidden_open_count = len(open_rows) - len(preview)
-    hidden_count = hidden_open_count + done_count
+    visible_done = done[:TASKLIST_MAX_HEADINGS - len(preview)]
+    for heading in visible_done:
+        mark, title = truncate_tasklist_row(f"✔ {heading}").split(" ", 1)
+        preview.append(f"{mark} " + "".join(f"{char}\u0336" for char in title))
+    hidden_done_count = len(done) - len(visible_done)
+    hidden_count = hidden_open_count + hidden_done_count
     if hidden_count:
-        preview.append(f"+{hidden_count} tasks ({hidden_open_count} open, {done_count} done)")
+        noun = "task" if hidden_count == 1 else "tasks"
+        preview.append(f"+{hidden_count} {noun} ({hidden_open_count} open, {hidden_done_count} done)")
     return preview
 
 
