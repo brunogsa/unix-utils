@@ -80,7 +80,7 @@ ENV_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 # Commands that only print or search their words, so a git word
 # after one is text and never runs.
 TEXT_COMMANDS = {"echo", "printf", "grep", "egrep", "fgrep", "rg"}
-TEXT_CARRIER = re.compile(r"\||<\(|>\(")
+TEXT_CARRIER = re.compile(r"(?<![|>])\|(?!\|)|<\(|>\(")
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE_ADD_PATHS = {".", "./", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}

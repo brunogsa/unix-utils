@@ -1568,7 +1568,14 @@ def test_should_allow_a_named_file_add_inside_sh_dash_c(repo):
 
 @pytest.mark.parametrize(
     "command",
-    ["echo git add .", "grep -rn git add . src", "echo git add . && git status"],
+    [
+        "echo git add .",
+        "grep -rn git add . src",
+        "echo git add . && git status",
+        pytest.param('grep -rn "git add ." docs || true', id="grep joined to a fallback by an OR"),
+        pytest.param('echo "git add ." || true', id="echo joined to a fallback by an OR"),
+        pytest.param("echo git add . >| out.txt", id="echo redirected with a clobber redirect"),
+    ],
 )
 def test_should_allow_text_that_only_mentions_git_add_after_a_harmless_command(repo, command):
     assert_allowed(run_hook(command, repo))
