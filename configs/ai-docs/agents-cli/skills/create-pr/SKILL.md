@@ -11,9 +11,9 @@ description: "Create or update a GitHub PR with a rich description. Auto-detects
 
 ## PR body budget rules
 
-The non-overlap invariant and the one-page goal -- the 64-line budget, its per-section split, cut order, and measurement script -- live in [`references/pr-page-budget.md`](references/pr-page-budget.md).
+Read [`references/pr-page-budget.md`](references/pr-page-budget.md) before drafting or reviewing a PR body. It owns the one-page budget and cut order.
 
-Read it before drafting or reviewing a PR body; `pr-writer` and `pr-finalizer` load it every dispatch.
+Load `evidence-standards` before resolving proof sources. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, including draft-only agent runs.
 
 ## Process
 
@@ -41,10 +41,9 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
   - None found → proceed from the changes digest (below) only, auto-resolved.
 
-- **Discover a manual-evidence artifact in cwd by glob `evidence_*.md` (top-level)** -- a persisted file is the only path a manual scenario reaches the PR through.
-  - The session's own recollection is never a source; that gap is what let narrated, unbacked bullets ship.
-  - How the risk block and `## Evidences` render: [`references/risk-and-evidence-rendering.md`](references/risk-and-evidence-rendering.md).
-  - One found → use it. None → "none", and Evidences carries automated coverage only. Several → open question **(C) Evidence artifact**, listed numbered.
+- **Discover proof sources in cwd** by separate top-level globs `evidence_*.md` and `delivery-report_*.md`.
+  - Resolve each independently. One → use it. Zero → "none". Several → number the candidates in **(C) Evidence artifact** or **(E) Delivery report**.
+  - [`references/risk-and-evidence-rendering.md`](references/risk-and-evidence-rendering.md) owns rendering and missing-report handling.
 
 - **Resolve the output filename's `<slug>` and `<N>` (used in step 2)**: `<slug>` is the shared filename slug from the resolved spec/plan filenames.
   - Fall back to the current branch name (`/` → `-`) when neither spec nor plan resolved.
@@ -67,12 +66,12 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
   - The digest is what step 2 authors from, so the raw diff never enters the main session's context.
 
-- **Ask (A), (B), (C), and (D) together, as separate questions, in one pre-flight ask-me call (the glossary's "ask me")**.
+- **Ask (A) through (E) together as separate questions in one pre-flight ask-me call (the glossary's "ask me")**.
   - Skip any that auto-resolved, and the call itself when all did.
   - Each resolves a different thing, so merging forces one answer to cover several.
 
 - Once answered, create `./pr_<slug>_pr<N>.ideal.md` with an HTML comment logging each answer.
-  - Example: `<!-- step 1: spec=<resolved spec>; PR=2/3; base=<resolved base>; evidence=<resolved evidence artifact or none>; ticket=<ID or none> -->` -- GitHub hides HTML comments in rendered bodies.
+  - Record spec/plan, PR-N, base, evidence artifact, delivery report and ticket in that hidden comment.
 
   - It is this skill's durable record, not a separate scratchpad -- it survives a mid-flow compaction that would drop the answers.
 
@@ -85,7 +84,9 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 **CRITICAL: The main session orchestrates and never composes the prose itself** -- dispatch the agent and let it hand back a finished file.
 
 - `agent(subAgent=pr-writer, title=Compose ideal PR description)` in the background, waiting for it - step 3 reads the file it writes.
-  - Give it the changes digest, the resolved spec/plan paths, the manual-evidence path and ticket ID (each "none" when unresolved), the appendix section list, the output path `./pr_<slug>_pr<N>.ideal.md`, and any resolved `<parent>`.
+  - Pass the digest, spec/plan paths, evidence artifact, delivery report, ticket, appendix sections, output path and any `<parent>`. Use "none" for absent inputs.
+
+  - Tell it to read the resolved proof sources and apply [the rendering rules](references/risk-and-evidence-rendering.md#verification-evidence), including when manual evidence is "none".
 
   - Also give it the risk tier resolved per `references/risk-and-evidence-rendering.md`, which the `--risk` gate checks.
 

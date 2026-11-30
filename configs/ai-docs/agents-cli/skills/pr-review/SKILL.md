@@ -122,8 +122,8 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
 
   - Why: the PR's author can act on their own repo, while personal-tooling notes are the reviewer's to fix and would only confuse a teammate.
 
-- When the PR body has no verification-evidence section, or only its heading, add one finding asking the author for verification evidence, whatever the tier.
-  - A Low-tier PR with no such section still gets a read list of 0 files.
+- At every tier, raise one finding for missing or empty verification evidence. See [create-pr's evidence rules](../create-pr/references/risk-and-evidence-rendering.md#verification-evidence).
+  - Low tier still gets 0 files.
 
 - Take a per-PR lock before the first GitHub write, by creating the directory `/tmp/pr-review-lock-<owner>-<repo>-<pr number>.d` with `mkdir`, and remove it after the last write.
   - A held lock makes the run wait; treat a lock whose directory is over 30 minutes old as stale and remove it.

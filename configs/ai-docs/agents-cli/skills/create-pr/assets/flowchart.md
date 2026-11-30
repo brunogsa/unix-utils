@@ -33,11 +33,10 @@ def create_pr(parent=None, risk_tier_file=None):
     # 3 · Step 1 - none found means authoring from the changes digest alone.
     sources = glob("spec_*.md", "plan_*.md", top_level_of=CWD)
 
-    # 3a · A persisted artifact file is the only path a manual scenario can
-    #      reach the PR through. The session's own recollection is never a
-    #      source - that gap is what let narrated, unbacked bullets ship.
-    #      None found → "none", and Evidences carries automated coverage only.
+    # 3a · Discover both proof sources independently. Zero matches resolve
+    #      to "none"; several matches open separate questions.
     evidence = glob("evidence_*.md", top_level_of=CWD)
+    report = glob("delivery-report_*.md", top_level_of=CWD)
 
     # 4 · Resolve the base branch. Default: the repo's default branch; empty →
     #     omit --base at create time. The optional <parent> invocation arg is
@@ -57,20 +56,15 @@ def create_pr(parent=None, risk_tier_file=None):
 
     # 6 · (A) several spec/plan files matched, (B) several PR-N entries in the
     #     plan's PR Breakdown, (C) several evidence_*.md matched, (D) zero, 2+,
-    #     or an unsure ticket ID candidate - collected from a caller-passed ID,
-    #     the session, the branch name, and every matched spec/plan.
+    #     or an unsure ticket ID candidate, (E) several delivery reports.
     ticket = resolve_ticket()  # references/ticket-id.md; None while (D) is open
-    if ambiguous(sources, evidence, ticket):
-        # 6a · ONE ask-me call carrying (A), (B), (C) and (D) as four
-        #      SEPARATE questions. They resolve different things - which
-        #      source file to read, which plan slice this is, which artifact
-        #      backs the manual evidence, which ticket names the PR - so
-        #      merging them would force several answers into one.
-        answers = ask_user_question([question_A, question_B, question_C, question_D])
+    if ambiguous(sources, evidence, ticket, report):
+        # 6a · One ask-me call with each unresolved question separate.
+        answers = ask_unresolved_questions(question_A, question_B, question_C, question_D, question_E)
 
     # 7 · created right away, with an HTML comment logging each answer - spec,
-    #     PR-N, base, the resolved evidence artifact or "none", and the
-    #     resolved ticket or "none" - this skill's durable record, surviving a
+    #     PR-N, base, the resolved proof sources and ticket (or "none").
+    #     This durable record survives a
     #     mid-flow compaction that drops it.
     ideal_path = write(f"./pr_{slug}_pr{N}.ideal.md", log_answers_as_html_comment())
 
@@ -96,12 +90,12 @@ def create_pr(parent=None, risk_tier_file=None):
     #      parse error in place of a broken diagram), and fixes
     #      check-density.sh flags itself by splitting its own lines - main
     #      never sends it back for density and files no [Scout] for the
-    #      unsplittable lines it reports. The evidence gate is why the
-    #      artifact path travels with the dispatch: with no artifact to
-    #      paste from, a manual scenario has to
-    #      be dropped rather than narrated.
+    #      unsplittable lines it reports. The writer reads both proof sources,
+    #      runs the delivery-report checker and pastes shareable proof. It dates
+    #      missing, unproven and pending statuses and records human-owned rows
+    #      in the delivery report's Attention list.
     dispatch("pr-writer", digest=digest, appendix=appendix_sections,
-             evidence=evidence, ticket=ticket)
+             evidence=evidence, report=report, ticket=ticket)
     # 11 · written in THIS skill's own format, ignoring any repo template -
     #      page-fit can only budget a section it recognizes.
 
@@ -212,17 +206,17 @@ flowchart TD
   end
 
   n3["3. Step 1 · Glob cwd top-level for spec_*.md / plan_*.md;<br/>none found -&gt; author from the changes digest alone"]
-  n3a["3a. Glob cwd top-level for evidence_*.md - a persisted artifact file is<br/>the only path a manual scenario can reach the PR through. The session's own<br/>recollection is never a source, which is the gap that let narrated, unbacked<br/>bullets ship. None found -&gt; 'none', and Evidences carries automated<br/>coverage only"]
+  n3a["3a. Glob cwd top-level separately for evidence_*.md and<br/>delivery-report_*.md. Zero matches resolve to 'none'"]
   n4["4. Resolve the base branch: default is origin/HEAD (empty -&gt; omit --base<br/>at create time). The optional &lt;parent&gt; invocation arg is this skill's whole<br/>stacked-PR surface: base becomes the parent's head branch, which also scopes<br/>the changes digest to this PR's own delta. Never inferred from ancestry or<br/>the plan - only the explicit arg stacks a PR.<br/>Chain workflow lives in implement's references/stacked-prs.md"]
   n5[["5. Dispatch: Gather PR changes digest<br/>changes-gatherer · agent-pinned · background, NOT awaited<br/>dispatched the moment the base branch resolves (parent override applied),<br/>so the interview below runs CONCURRENTLY with it - writes the full commit<br/>log + diff to a session-scratchpad artifact and returns only the digest, diffed against<br/>the resolved base so a stacked PR digests only its own delta"]]:::dispatch
 
-  n6{"6. Anything left ambiguous?<br/>(A) several spec/plan files matched<br/>(B) several PR-N entries in the plan's PR Breakdown<br/>(C) several evidence_*.md matched<br/>(D) zero, 2+, or an unsure ticket ID candidate, collected from a<br/>caller-passed ID, the session, the branch name, and every spec/plan"}
-  n6a["6a. ONE ask-me call carrying (A), (B), (C) and (D) as four SEPARATE<br/>questions - they resolve different things (which source file to read,<br/>which plan slice this is, which artifact backs the manual evidence,<br/>which ticket names the PR), so one merged question would force several<br/>answers into one choice"]:::gate
-  n7["7. Create ./pr_&lt;slug&gt;_pr&lt;N&gt;.ideal.md right away, with an HTML comment<br/>logging each answer - spec, PR-N, base, the resolved evidence artifact<br/>or 'none', and the resolved ticket or 'none' - this skill's durable<br/>record, surviving a mid-flow compaction"]:::state
+  n6{"6. Anything left ambiguous?<br/>(A) spec or plan, (B) PR-N, (C) evidence artifact,<br/>(D) ticket ID, (E) delivery report"}
+  n6a["6a. One ask-me call with each unresolved question separate"]:::gate
+  n7["7. Record spec, PR-N, base, proof sources and ticket in the<br/>ideal draft's hidden comment so the answers survive compaction"]:::state
   n8["8. Derive the appendix's section list - never ask for it:<br/>the resolved spec/plan MINUS every section the body renders.<br/>The list is handed to step 2's agent, which extracts sections with<br/>extract-md-sections.sh and diagrams with extract-mermaid-blocks.sh -<br/>a re-summarized section or re-drawn diagram diverges silently"]
   n9["9. Step 1's last act · Collect the changes-gatherer digest - step 2<br/>cannot start without it, so wait here if it's still running. By this point<br/>it has had the whole interview to run in, so a wait that used to cost its<br/>full duration usually costs nothing"]
 
-  n10[["10. Step 2 · Dispatch: Compose ideal PR description<br/>pr-writer · agent-pinned · background - the resolved evidence artifact<br/>and the resolved ticket ID (or 'none') travel with the dispatch, since<br/>with nothing to paste from a manual scenario must be dropped rather than<br/>narrated, and with no ticket the Jira link section names none<br/>it loads doc-standards itself and loops check-pr-page-fit.py,<br/>check-pr-evidence.sh and check-pr-mermaid.sh until all pass<br/>(a mermaid failure goes to mermaid-fixer, since GitHub shows a parse<br/>error in place of a broken diagram), and fixes what<br/>check-density.sh flags itself by splitting its own lines - main files<br/>no [Scout] for unsplittable lines, re-runs nothing, and never hand-fixes its prose"]]:::dispatch
+  n10[["10. Step 2 · Dispatch pr-writer with proof sources and ticket<br/>Writer checks the delivery report, embeds shareable proof, dates<br/>unproven and pending lines, and lists human checks under Attention.<br/>Writer fixes density and runs page-fit, evidence and Mermaid gates."]]:::dispatch
   n11["11. Ideal description written to ./pr_&lt;slug&gt;_pr&lt;N&gt;.ideal.md<br/>in THIS skill's own format, ignoring any repo template -<br/>page-fit can only budget a section it recognizes"]:::state
 
   n12["12. Step 3 · Check .github/ for pull_request_template.md /<br/>PULL_REQUEST_TEMPLATE.md - the result is one of the agent's four inputs<br/>(with ideal_path, out, and the ticket ID), a template path or an explicit<br/>'no template', not a branch here"]
