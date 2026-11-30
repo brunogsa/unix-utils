@@ -10,7 +10,7 @@ Why bundled: all three are "writing for future readers".
 - Docstrings - for API consumers.
 - Logs - for the on-call engineer.
 
-Same discipline: explain the WHY and provide actionable context; avoid restating what the code already says.
+Same discipline: provide actionable context, never restate what the code already says; a comment must be one of the keep-list kinds in `doc-standards`.
 
 ---
 
