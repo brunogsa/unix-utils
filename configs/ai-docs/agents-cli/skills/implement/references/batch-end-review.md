@@ -111,9 +111,9 @@ That budget is the outer bound over the whole run; the runner's own 3-cycle-per-
 
 ## The review package (§8.4)
 
-The package is the single async pass the human reviews, replacing the per-task handshake:
+The human reviews this package once every task is `[Done]`. Unfinished units halt at §5.5.
 
-A unit only reaches this package with every task `[Done]` - anything unfinished halted at §5.5 instead, so the package is never partial:
+- **Delivery report** - link to the changelog and checked proofs.
 
 - **Per-task outcomes** - every task, all `done`, with its commit SHAs.
 - **Dropped full-suite checks** (only when §8.3 was skipped) - any plan-declared full-suite/repo-wide command §4.1 stripped from a task's dispatch that the gate would otherwise have re-covered.
@@ -176,21 +176,19 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
 
 1. **Split forced refactors off the feature PR - only when `pr.wanted: true`.** Follow [`forced-refactor-split.md`](forced-refactor-split.md), which also says why it runs first.
 
-2. **Re-push and refresh the PR description - only when §8.2 or §8.3 landed commits.** Decide from the tree: `git rev-list --count @{u}..HEAD` above zero is the trigger.
-   - **Nothing landed → skip both halves.** Never re-push an unmoved branch, and never rewrite a description whose diff is unchanged.
+2. **Re-push gate fixes.** If `git rev-list --count @{u}..HEAD` is positive, run `git push -u origin <branch>` so the remote has the gate fixes.
 
-   - **Something landed → `git push -u origin <branch>` first**, so the remote carries the gate fixes before anything describes them.
-     - Any push failure here is a §5.5 halt, and `by-hand` skips it, per §8.1.
+   - A push failure halts at §5.5. The `by-hand` route skips the push per §8.1.
 
-   - **Then update the PR body**, only when `pr.wanted: true` and §8.1 opened one - via the `pr-creator` dispatch and REST-API path [`batch-end-pr.md`](batch-end-pr.md) owns.
-     - The gate commits belong under its **"Unexpected extras"** section.
+3. **Write and check the [delivery report](delivery-evidence.md#write-the-delivery-report)** for final HEAD, including deliveries without a PR or gate commits.
 
-3. **Post the review guide when §8.1 opened a PR**, re-pushed or not: run `code-review-guide <number> --risk-tier-file risk-tier_<branch-slug>.md` in main, since `pr-creator` cannot post it as a subagent.
-   - Why here: the guide snapshots one head commit, and the branch is now final.
+4. **Refresh the PR description** when gate commits landed and §8.1 opened a PR. Use [`batch-end-pr.md`](batch-end-pr.md) and list gate commits under **"Unexpected extras"**.
 
-4. **Assemble the package** (contents under "The review package") and **print it** to chat, closing with the review notification.
+5. **Post the review guide if §8.1 opened a PR.** Run `code-review-guide <number> --risk-tier-file risk-tier_<branch-slug>.md` in main to snapshot final HEAD.
 
-5. **Finalize the phase.**
+6. **Print the package**, closing with the review notification.
+
+7. **Finalize the phase.**
    - Set `phase: "presented"`, then dispose of the state file with `trash <state-file>`, never `rm`.
    - It lives in `/tmp`, outside any git repo, the unrecoverable case `claude-rm-guard.sh` blocks `rm` on.
    - With the last state file, `trash /tmp/implement_<session_id>.expected` if present; left armed, it blocks this Stop.

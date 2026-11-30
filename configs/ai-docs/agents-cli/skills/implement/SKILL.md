@@ -64,11 +64,15 @@ Per-PR iteration order, the fail-fast stop predicate, label resolution, branch c
 
 - **Work that fails verification** → re-dispatch the same task with the failure as feedback; the verdict script decides the attempt count (§5.2), surfaced only if it still fails.
 
+## Skills to load
+
+- `evidence-standards`
+
 ## 1. Pre-flight (orchestrator)
 
-This skill **never merges or deletes §1.2's worktree**; `parallel-worktrees` carves that exception for it.
+Keep §1.2's worktree for the human. `parallel-worktrees` owns its own worktrees.
 
-**§1.1-§1.6 and §2 run once per invocation**, in that order, before execution; §3 starts each unit.
+**Run §1 and §2 once** before execution. §3 starts each unit.
 
 **Add a lightweight tasklist tracking entry for any §1.4-§1.6 step before running it**, when that step takes non-trivial wall-clock (worktree creation, dependency install/build, baseline capture) - flip it `in_progress`/`completed` around the step.
 
@@ -86,8 +90,6 @@ Resolve candidates with this decision tree - it never prompts; ambiguity becomes
 - **Multiple plans (or multiple specs)** → the plan-pick question lists the matches numbered; pair each plan with the spec sharing its `<slug>`.
 - **No plan found** → §1.2 asks for the path; if none provided, **hard-stop** with nothing executed, naming `to-plan` as how to produce one.
 - **Plan but no spec** → proceed plan-only, spec is optional context.
-
-A plan present means proceed, the plan file its only input, through the user's own `tdd-coder`, `quality-gate`, `create-pr` and `address-pr-comments`.
 
 `implement`'s one Linear write is §3.4's: when a task starts, assign its PR's issue to the user and set it In Progress. Every other Linear write belongs to `sdd-to-linear`, and `implement` runs no drift detection. It has no module opt-in to offer on any machine, so it never asks one - §3.4's claim runs whenever the Linear module is enabled.
 
@@ -375,9 +377,9 @@ The gate turns an in-goal scout into a finding (its `**Scout task**: #<id>` line
 
 ### 4.4. Report back
 
-The dispatched lane's agent file authors the report's full shape (§4.0) - restating it here would duplicate it.
+On each `tdd-coder` return, [preserve RED evidence](references/delivery-evidence.md#preserve-red-on-return) before another dispatch or worktree cleanup.
 
-Three of its fields drive this section:
+The agent file (§4.0) defines the report:
 
 - **Commits** - the SHAs §5.1 resolves.
 - **Scouts** - the `[Scout]` items you file per §4.3.
@@ -495,8 +497,7 @@ Run the batch-end flow over `<BATCH_BASE_SHA>..HEAD`, then present the batch for
 
 - **§8.3 - repo-green gate.** Full lint + full test suite, repo-wide, fixed in a loop until green. Skipped entirely when §1.2 turned it off.
 
-- **§8.4 - re-push, refresh the PR description, package & finalize.** The re-push and the package refresh are skipped when §8.2 and §8.3 landed no commits.
-  - The description refresh through `pr-creator` still runs, so the stamp and the unreviewed list are current.
+- **§8.4 - re-push gate fixes, check the delivery report, refresh the PR description, package & finalize.** Write the report on every delivery.
 
 **After §8.4 prints the package of the run's last unit**, the watch starts when §1.2's watch default is yes: `phase` becomes `watching`, `watch-pr` runs nested, and `presented` is written only after its CI outcome block, per [`references/watch-after-push.md`](references/watch-after-push.md).
 

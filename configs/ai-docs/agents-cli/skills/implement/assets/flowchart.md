@@ -23,12 +23,10 @@ Python-shaped for readability only; nothing here is runnable, and the function n
 # 1 · Entry: /implement <task-ids> | <PR-label(s)> [--auto]
 #     or natural language ("let's implement that") when plan_<slug>.md exists.
 def implement(arg):
+    load_skill("evidence-standards")
     plan, spec = locate_plan_and_spec()                    # 2 · §1.1, CWD top-level glob
     if not plan:                                            # 3
         return stop("no plan given")                       # 3a
-    # A plan with no spec is a supported mode, not a missing input: a plan-only
-    # run works unchanged, and the spec is simply passed nowhere.
-
     # 4 · §1.2 - pre-flight DEFAULTS, stated in chat as one assumptions block
     #     before the first dispatch, never asked: worktree no · stacked no
     #     · quality-gate tail yes, auto-fix yes · repo-green gate yes (runs
@@ -354,30 +352,25 @@ def run_unit(unit):
             # A failure the batch didn't cause is a [Scout], never a blocker.
             if not fix_attempts_left():                     # 43b
                 halt()
-            dispatch("tdd-coder", failure,                  # 43c · attempt recorded,
-                     timeout_ms=3_600_000)                   #       RE-RUN THE FULL SUITE
+            report = dispatch("tdd-coder", failure, timeout_ms=3_600_000)  # 43c
+            preserve_red(report)
 
     # ---- 44-45a · §8.4 · re-push, refresh the PR body, package, finalize ----
-    # 44 · §8.4 step 1 - fires ONLY when 40-43 landed commits, decided from the
-    #      tree and never from memory. Skipped outright otherwise: a no-op push
-    #      and a rewritten body saying nothing each cost the reviewer a diff to
-    #      discover that.
-    if git_rev_list_count("@{u}..HEAD") > 0:                # 44
+    landed = git_rev_list_count("@{u}..HEAD") > 0            # 44
+    if landed and route != "by-hand":
         if not git_push("origin", *branches):               # 44a · push; 44b checks
             halt()                                          #      it succeeded, on
                                                               #      33's terms
-        if answers.draft_pr:                                # 44c · did 37 open a
-            dispatch("pr-creator", batch_diff,               #      draft PR? 44d
-                     update_existing=True)                    #      refreshes it under
-                                                                #      "Unexpected extras"
+    report = write_delivery_report()                       # 44r
+    check_and_recapture_stale_proof(report)                 # 44s
+    cleanup_verification_and_mark_dead_links(report)       # 44t
+    if landed and answers.draft_pr:                         # 44c
+        dispatch("pr-creator", batch_diff, update_existing=True)  # 44d
     if answers.draft_pr:                                    # 44e · did 37 open a PR?
         skill("code-review-guide", pr_number)               # 44f · main posts the guide,
                                                             #       landed commits or not
 
     print_review_package()          # 45 · §8.4 step 2 - the package, closing with
-                                    #      the review notification: base SHA + its
-                                    #      subject, then one line per unit - label ·
-                                    #      branch · commit count · PR URL when one exists
     complete_remaining_reminders()
     if last_unit and answers.watch and watched_prs:         # 45w · §8.4 · watch-after-push.md:
         state.phase = "watching"    #      no watch on a by-hand route, a unit with
@@ -448,6 +441,9 @@ def run_one_task(task):
                                                                 #      falls through to
                                                                 #      the status check
                                                                 #      below on ITS report
+
+        if report.agent_type == "tdd-coder" and not report.timed_out:
+            preserve_red(report)                           # 25d · §4.4
 
         if report.status == "done":                        # 26 · §4.4
             # 27 · §5.1 - the orchestrator's whole part: no dispatch, no re-run,
@@ -522,11 +518,13 @@ def run_parallel_wave(wave):
         #       already in flight.
         reports = parallel_worktrees.create_and_dispatch(lane_wave, agent=agent_name)
 
-        for r in reports:                                   # 22e · §5.1 per report, as
-            if all_reported_commits_resolve(r):              #      each lands - so a
-                advance(r.task, r)                            #      failure re-dispatches
-            else:                                            #      (into its OWN worktree)
-                handle_failure(r)   # 28a-28e, unchanged      #      while its siblings work
+        for r in reports:                                   # 22e · as each report lands
+            if agent_name == "tdd-coder":
+                preserve_red(r)
+            if all_reported_commits_resolve(r):
+                advance(r.task, r)
+            else:
+                handle_failure(r)
 
         # 22f · Ascending task-id order, rebase inside each worktree then --ff-only
         #       in the main tree, cleanup per merge. A conflict means a file
@@ -559,6 +557,7 @@ flowchart TD
   n1(["1. /implement &lt;task-ids&gt; | &lt;PR-label(s)&gt; [--auto]<br/><br/>or natural language ('let's implement that')<br/>when plan_&lt;slug&gt;.md exists"]):::start
   n2["2. Step 1.1 · Locate plan_&lt;slug&gt;.md (+ the spec when one<br/>exists - a plan-only run is a supported mode)"]
   n3{"3. Plan found?"}
+  n1a["1a. Load evidence-standards"]:::skill
   n3a(["3a. Stop: no plan given"])
   n4["4. Step 1.2 · Pre-flight DEFAULTS, stated in chat<br/>as one assumptions block, never asked:<br/><br/>- Worktree: no<br/>- Stacked PR per task: no<br/>- Quality-gate tail: yes, auto-fix yes<br/>- Repo-green gate: yes (runs both the full-suite<br/>baseline and the batch-end gate, or neither)<br/>- Base branch: resolve-base-ref.sh's output<br/>- Draft PR: yes, unless the repo's CLAUDE.md<br/>says commit straight to the default branch<br/>- Ticket ID: resolved without asking, else none<br/>(passed to pr-creator, which cannot ask)<br/>- An explicit developer choice overrides a default<br/><br/>Asked only when no default exists:<br/>plan pick (multiple candidates) or<br/>plan path (none found, §1.1)<br/>Under --auto: stop with an error naming<br/>plan pick or plan path, before any dispatch"]:::gate
   n5{"5. Step 1.2 · Developer explicitly asked for stacked? Stacked is<br/>OPT-IN because it turns the whole unit strictly<br/>sequential - no parallel dispatch for the run"}
@@ -611,7 +610,7 @@ flowchart TD
     n22b["22b. Load the parallel-worktrees skill once per non-empty<br/>lane subset, handing it that subset's ids, each task's<br/>Files list, batch_base_sha and the plan slug. Every<br/>worktree, branch, dispatch and merge below is its flow,<br/>authored in its own file: this run supplies those four<br/>inputs per lane and judges the reports"]:::skill
     n22c{"22c. After its own two file predicates and its cap of 4,<br/>does this lane subset still hold 2 or more? (a DAG says<br/>ordering, never shared files, so undeclared-independent<br/>tasks can still collide - and a subset of 1 needs no<br/>worktree at all)"}
     n22d["22d. Opens one worktree + branch per task in this subset<br/>and dispatches one tdd-coder or direct-coder into each -<br/>whichever this lane is (agent-pinned, background, ∥),<br/>marking every task in_progress in THIS state file first -<br/>its ledger is ours, because --eligible-set is what reads<br/>that mark back to skip a task already in flight"]:::dispatch
-    n22e["22e. Step 5.1 · Accept each report as it lands, so a failure<br/>re-dispatches - into its OWN worktree - while its siblings<br/>still work. A failure or block is that task's alone"]
+    n22e["22e. Preserve RED from each tdd-coder return before cleanup.<br/>Accept or retry each report as it lands."]
     n22f["22f. Once every task in this lane is accepted it merges each<br/>branch back in ascending task-id order (mixed across lanes<br/>where both ran) and removes that worktree per merge,<br/>leaving history identical to a sequential run's"]:::state
     n23["23. Step 3.4 · Activate a task: tasklist_update<br/>in_progress + breadcrumb. The checklist key,<br/>if any, is lane-conditional - decided at 24,<br/>not here. Also per task: when get-enabled-modules.py<br/>(run once per run) said linear=true and this task's PR-N<br/>entry has a non-empty **Linear**: field not yet claimed<br/>this run, assign that issue to the user and set it In<br/>Progress per linear-issue-start.md (never moves an issue<br/>past In Progress; reassigns a teammate's; a Linear<br/>failure never halts the run)"]:::state
     n24{"24. Step 4.0 · Pick the lane, before EVERY dispatch<br/>(including every retry): extract-planned-tests-for-task.sh<br/>&lt;plan-path&gt; &lt;task-N&gt; - exit code / stdout?"}:::hook
@@ -624,6 +623,7 @@ flowchart TD
     n25a["25a. Hooks: subagent-model-guard + git-guard"]:::hook
     n25b["25b. THE SUBAGENT owns its RED-GREEN checklist<br/>end to end: it derives<br/>/tmp/tdd-coder_substeps_&lt;run-label&gt;.md, writes it,<br/>and resumes from it. The orchestrator never<br/>names it, reads it, or gates on it"]:::state
     n25c["25c. 1h Monitor expires: TaskStop the<br/>subagent (resolves as timeout)"]:::hook
+    n25d["25d. Preserve masked RED in evidences/<br/>or record the missing proof"]
     n26{"26. Step 4.4 · Subagent report: status, plus (direct-coder<br/>only) does it carry Needs-TDD?<br/>(tdd-coder: done/blocked;<br/>direct-coder: done/partial/blocked)"}
     n27["27. Step 5.1 · Accept the result: the orchestrator<br/>dispatches no reviewer, re-runs nothing and reads no<br/>checklist - its whole part is one<br/>git cat-file -e &lt;sha&gt;^{commit} per reported SHA"]
     n28{"28. Every reported commit resolves?<br/>(a 'done' reporting none fails too;<br/>existence only, never content)"}
@@ -663,11 +663,14 @@ flowchart TD
     n43["43. Step 8.3 · Repo-green GATE: full lint + full test<br/>suite, repo-wide, never scoped to the batch's own<br/>files. Runs AFTER the quality gate, so it measures a<br/>tree already holding whatever the tail applied: the<br/>test-sdd leg's written tests under either flag, plus every<br/>Fix-ruled finding under --auto. Why<br/>no 'it applied something, so re-run the suite' rule<br/>exists"]:::gate
     n43a{"43a. Green? (a failure the batch didn't<br/>cause is a [Scout], never a blocker)"}
     n43b{"43b. Fix attempts left?"}
-    n43c["43c. Step 8.3 · Dispatch tdd-coder to fix it<br/>(agent-pinned, 1h Monitor cap, attempt<br/>recorded); RE-RUN THE FULL SUITE"]:::dispatch
-    n44{"44. Step 8.4 · Did 40-43 land any commit?<br/>git rev-list --count @{u}..HEAD &gt; 0, read off the<br/>tree and never from memory. Nothing landed: skip both<br/>halves below, since a no-op push and a body rewritten<br/>to say nothing each cost the reviewer a diff to<br/>discover that"}
+    n43c["43c. Step 8.3 · Dispatch tdd-coder to fix it<br/>(agent-pinned, 1h Monitor cap, attempt recorded).<br/>Preserve RED on return, then re-run the suite."]:::dispatch
+    n44{"44. Step 8.4 · New commits to push?<br/>git rev-list --count @{u}..HEAD &gt; 0"}
     n44a["44a. Step 8.4 · First run git branch --show-current as its<br/>own call, then git push origin &lt;branch&gt; with that name<br/>written literally (one push per branch), so the<br/>remote carries the gate fixes before anything<br/>describes them"]:::gate
     n44b{"44b. Re-push succeeded?<br/>(halts on 33's terms)"}
-    n44c{"44c. Did 37 open a draft PR?"}
+    n44r["44r. Write the delivery report at final HEAD"]
+    n44s["44s. Check links and re-capture stale proof"]
+    n44t["44t. Clean up verification resources, then<br/>re-check links and mark dead proofs NOT PROVEN"]
+    n44c{"44c. New commits and a PR opened at 37?"}
     n44d["44d. Refresh that PR's body through the same<br/>pr-creator dispatch: the gate commits land under its<br/>'Unexpected extras' section"]:::dispatch
     n44e{"44e. Did 37 open a PR?<br/>Landed commits or not"}
     n44f["44f. Main runs code-review-guide &lt;number&gt;:<br/>a guide comment on the final head commit.<br/>pr-creator cannot post it as a subagent"]:::skill
@@ -684,7 +687,7 @@ flowchart TD
   n49(["49. Invocation ends"])
   n49a["49a. Stop hook: releases only on<br/>phase presented or halted"]:::hook
 
-  n1 --> n2 --> n3
+  n1 --> n1a --> n2 --> n3
   n3 -->|"no"| n3a
   n3 -->|"yes"| n4 --> n5
   n5 -->|"no (default)"| n5a --> n10
@@ -729,7 +732,7 @@ flowchart TD
   n25 -.->|"guards"| n25a
   n25 -.->|"owns"| n25b
   n25 -->|"1h timeout"| n25c --> n28a
-  n25 --> n26
+  n25 --> n25d --> n26
   n26 -->|"Needs-TDD (direct-coder lane only):<br/>bounces that named part back to 25,<br/>same task &amp; run-label"| n25
   n26 -->|"blocked / partial"| n28a
   n26 -->|"done"| n27 --> n28
@@ -774,10 +777,11 @@ flowchart TD
   n42 -->|"no, skipped by request"| n44
   n44 -->|"yes"| n44a --> n44b
   n44b -->|"no"| n47
-  n44b -->|"yes"| n44c
+  n44b -->|"yes"| n44r
   n44c -->|"yes"| n44d --> n44e
   n44c -->|"no"| n44e
-  n44 -->|"no, nothing landed"| n44e
+  n44 -->|"no push needed"| n44r
+  n44r --> n44s --> n44t --> n44c
   n44e -->|"yes"| n44f --> n45
   n44e -->|"no"| n45
   n45 --> n45w --> n45a --> n46

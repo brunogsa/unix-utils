@@ -1,0 +1,69 @@
+# Delivery evidence
+
+Keep proof at the delivery checkout root so it survives cleanup and later sessions.
+
+## Preserve RED on return
+
+- On every `tdd-coder` return, including retries, parallel waves, lane bounces and batch-end fixes, open the report's **Evidence** file immediately.
+
+  - Read the current attempt's confirmed `=== RED ... ===` entry in `/tmp/tdd-coder_evidences_<run-label>.txt`.
+
+- Capture the command, `exit:` line and failing test output using the rules below. Preserve the RED run date and cite the corresponding GREEN commit from **Commits** when it lands.
+
+  - The copy's stamp describes the checkout at copy time. The entry describes the earlier failing run.
+
+- If the confirmed entry was lost before copy, record `NOT PROVEN: RED entry - reached step <N>, needs step <M> - lost before copy`.
+
+  - Use the agreed proof list for the required step and the strongest surviving proof for the reached step.
+
+  - For `NEVER-RED`, record why no failing run was available.
+
+- Record each capture path or proof gap in the unit's scratchpad notes for §8.4. Keep the captured content in `evidences/`.
+
+## Store captures
+
+- Read `git rev-parse --short=7 HEAD` and use the first seven hex characters.
+
+  - Append `-dirty` if `git status --porcelain --untracked-files=no` is non-empty in the checkout where the proof was captured.
+
+- Write to `evidences/<slug>/<commit7>[-dirty]-<what>-<session8>.<ext>` in the delivery checkout.
+
+  - Use the first eight characters of the writing session ID and a distinct filesystem-safe `what` per proof and attempt.
+
+  - In a parallel wave, stamp the worker checkout before cleanup and save the copy in the delivery checkout.
+
+  - Keep the directory untracked.
+
+- Before writing any bytes, mask tokens, authorization and cookie headers, secrets and PII in the stream or in memory.
+
+  - Inspect the masked content before saving it. Keep commands, exit codes and test names so the sanitized entry still shows what ran.
+
+## Write the delivery report
+
+- At §8.4, write untracked `delivery-report_<slug>.md` in English at the delivery checkout root. Use a distinct delivery slug per PR.
+
+  - Start with `## Changelog` and one `<path:line> - <behavior change> - proof: <link or pending line>` bullet per change.
+
+  - A prose-only change with unchanged flow can cite its changed `path:line` as step 2 proof.
+
+- Below the changelog, give each agreed proof item its result, reached and required steps, commit stamp and a relative link to its full capture in `evidences/`.
+
+  - A TDD item links the RED entry and cites its GREEN commit.
+
+  - Put `NOT PROVEN` and `PENDING AFTER DEPLOY` proof lines in fenced blocks dated YYYY-MM-DD.
+
+- From the delivery checkout, run `python3 <implement-skill-dir>/scripts/check-delivery-report.py delivery-report_<slug>.md`.
+
+  - Re-capture every `stale` item, replace its report links with the new stamp and re-check.
+
+  - For RED proof, reproduce the failure before the fix in isolation and verify the test passes at final HEAD. Record both contexts and stamp the final verification.
+
+  - If a re-run is unavailable, use `NOT PROVEN: <item> - reached step <N>, needs step <M> - stale, ran against <commit>` and state why.
+
+  - Resolve or record other checker findings before publishing the report.
+
+- Clean up only verification worktrees and processes this run created, keeping `evidences/` and the report available.
+
+  - Run the checker again after cleanup. Replace every occurrence of each dead link, including its changelog entry.
+
+  - Use `NOT PROVEN: <item> - reached step <N>, needs step <M> - evidence link dead after cleanup`.
