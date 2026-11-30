@@ -91,14 +91,10 @@ it('should filter by assignee', ...);
 - [Instruction] **Observably-non-empty BEFORE and AFTER** - for filter/transition tests (UI or API), baseline and final state must both be non-empty.
   - [Why] Empty-to-something only proves the filter renders/returns something - not that it changes the result meaningfully.
 
-- [Instruction] Run focused suites while iterating and the full suite once at batch or PR end - or in CI when it outruns your loop or the machine is saturated.
-  - [Why] A focused run covers one edit's reach at a fraction of the time and load; deferring the full run keeps its catch.
+- [Instruction] Follow [AGENTS.md's test policy](../../AGENTS.md#slow-commands) when choosing focused local tests, a full local suite, or PR CI.
+  - [Why] A shared policy keeps batch-end verification within the same runtime and risk limits as other work.
 
   - [Example] Full suite: every tier the change could reach - unit, integration/contract, e2e - workspace-wide, never the diff-scoped subset.
-
-  - [Example] Outruns the loop: wall-clock exceeds your edit-test cycle. Saturated: `check-machine-headroom.py` reports NO-GO.
-
-  - [Example] In a work repo with a slow suite, open the draft PR and fix from its CI logs instead of running the suite locally.
 
 - [Instruction] Prefer the project's ci/agentic test variant when one exists over the bare test runner.
   - [Why] The ci/agentic variant exits non-zero cleanly, so automation can trust its exit code instead of scraping output.

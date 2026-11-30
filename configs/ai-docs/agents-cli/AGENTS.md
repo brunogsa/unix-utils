@@ -328,6 +328,14 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
 ### Slow commands
 
+- [Instruction] Run the full suite locally only if a recent comparable local run finished in under 4 minutes, or if PR CI cannot run the suite and the change is High risk or Medium with a named cross-module regression risk focused tests leave uncovered.
+  - [Why] Slow local runs cost time and machine capacity that PR CI can usually provide.
+
+- [Instruction] Run focused tests locally and rely on PR CI for the full suite when neither exception applies.
+  - [Why] Focused tests give quick feedback while CI checks regressions outside the edited paths.
+
+  - [Example] With no comparable timing, run the affected specs and use PR CI. A full run just to measure its duration does not qualify.
+
 - [Instruction] **Save slow command output, verify from the file** -- any command taking 4+ seconds: redirect full output to a stable, reused scratchpad path, then filter from the file.
   - [Why] Rerunning is costly, and the exit code lies twice: a partial-failure runner exits 0, and so does a trailing `echo`.
 
