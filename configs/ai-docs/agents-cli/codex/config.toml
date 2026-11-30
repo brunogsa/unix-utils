@@ -15,6 +15,7 @@ max_bytes = 10485760
 enabled = true
 
 [tui]
+collapse_turn_details = true
 status_line = ["model-with-reasoning", "context-used", "weekly-limit", "estimated-thread-cost"]
 
 # Custom widgets (weekly usage, tier, advisor) come from the harness MCP server below.
