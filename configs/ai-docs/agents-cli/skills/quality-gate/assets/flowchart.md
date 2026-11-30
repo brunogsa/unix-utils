@@ -132,7 +132,7 @@ def quality_gate(arg):
         ("main",          "change-coupling", "code-review-pipeline/scripts/find-change-coupling.py", "stdout"),
         # 12j · applied like the other legs, except [Pre-Existing] findings.
         ("code-reviewer", "agents-md-compliance", "code-review-pipeline/references/agents-md-compliance-leg.md", f"{run_dir}/agents-md-compliance_{ts}.md"),
-        # 12k · report-only; N runs after the 11c rating; each writes an evidence section, main copies them into the CWD once after all return.
+        # 12k · report-only; N runs after the 11c rating; judges every agreed proof item on every tier, a NOT PROVEN line is an Important finding that fails its item and blocks nothing; each writes an evidence section, main copies them into the CWD once after all return.
         ("code-reviewer", "verification-evidence", "code-review-pipeline/references/verification-evidence-leg.md", f"{run_dir}/verification-evidence_{ts}.md + evidence-section_{ts}.md"),
     ] if in_git else [metrics_leg_only])
     # 12f · hook: check-reviewer-writes. Each leg is told /tmp is writable.
@@ -302,7 +302,7 @@ flowchart TD
     n12e["12e. Main runs the metrics-review skill (no-git or not, plan or no plan),<br/>which dispatches the read-only metrics-tool-inspector (Explore) only when the<br/>tool map has no entry for this repo, then a code-reviewer following<br/>metrics-lens.md with RUN_DIR, BASE_REF, HEAD (background, ∥)<br/>→ RUN_DIR/verdict_metrics_&lt;ts&gt;.md + metrics-judge_&lt;ts&gt;.md.<br/>Main runs check-metrics-judge-coverage.py; non-zero after one re-dispatch fails the leg"]:::dispatch
     n12i["12i. Main runs find-change-coupling.py (change-coupling leg, no agent, ∥)<br/>→ stdout; report-only"]:::dispatch
     n12j["12j. code-reviewer · follows agents-md-compliance-leg.md<br/>(agent-pinned, background, ∥) → RUN_DIR/agents-md-compliance_&lt;ts&gt;.md;<br/>applied like the other legs, except Pre-Existing findings"]:::dispatch
-    n12k["12k. code-reviewer · follows verification-evidence-leg.md, N runs after the 11c rating<br/>(agent-pinned, background, ∥) → RUN_DIR/verification-evidence_&lt;ts&gt;.md<br/>+ evidence-section_&lt;ts&gt;.md; report-only"]:::dispatch
+    n12k["12k. code-reviewer · follows verification-evidence-leg.md, N runs after the 11c rating<br/>(agent-pinned, background, ∥) → RUN_DIR/verification-evidence_&lt;ts&gt;.md<br/>+ evidence-section_&lt;ts&gt;.md; report-only.<br/>Judges every agreed proof item on every tier, Low included;<br/>a NOT PROVEN line is an Important finding that fails its item, never blocks the delivery"]:::changed
   end
   n12f["12f. Hook: check-reviewer-writes.<br/>Each leg is told /tmp is writable"]:::hook
   n12g{"12g. Does a leg report a tooling ask?<br/>MAIN fixes the tool, never the subagent"}
@@ -453,6 +453,11 @@ flowchart TD
   n17 -->|"no"| n18a
   n18g --> n19 --> n19a --> n20
 
+  subgraph Legend["Legend"]
+    lg1["changed step"]:::changed
+  end
+
+  classDef changed fill:#fff2cc,stroke:#d6b656
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px

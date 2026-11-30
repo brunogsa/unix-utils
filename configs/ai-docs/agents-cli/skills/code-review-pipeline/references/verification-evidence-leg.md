@@ -2,6 +2,10 @@
 
 This leg runs the repo's checkers and the required runs of the changed path itself, and never takes the PR text's word for a result. It edits no source file: it writes only its findings file and its evidence section.
 
+## Skills to load
+
+- `evidence-standards` - the catalog and cross-cutting rules each agreed proof item is judged against in section 3.
+
 The dispatch pushes in `<RUN_DIR>`, `<BASE_REF>`, the branch name and the risk tier. The tier sets the depth of the real run in section 3.
 
 Write the findings to `<RUN_DIR>/verification-evidence_<ts>.md`, one file per run. Quality-gate's §4 confirms that file exists and is non-empty.
@@ -72,3 +76,10 @@ Write the evidence section to `<RUN_DIR>/evidence-section_<ts>.md`. This agent c
   - The run errors before the change is exercised.
 
 - A Low tier raises no such finding.
+
+- Judge every item of the delivery's agreed proof list on every tier, Low included, against `evidence-standards`.
+  - The tier sets only the depth of the real run above, never which items are judged.
+
+- A `NOT PROVEN` line counts as one Important finding that fails its item.
+  - It never blocks the delivery: the findings go in the report and the delivery proceeds.
+  - Why: an item that cannot be proven is a fact the reader needs, not a reason to halt work.

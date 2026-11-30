@@ -2,6 +2,10 @@
 
 Read this when `--intent-dir`, `--runs` or `--risk-tier-file` is passed, when a flag is not one `SKILL.md`'s Usage list names, and every run before §3 dispatches, to rate the tier and set N.
 
+## Skills to load
+
+- `evidence-standards` - the catalog and cross-cutting rules the evidence leg judges the agreed proof list against.
+
 ## Extra flags
 
 - `--intent-dir <dir>` - a directory of intent files an earlier fetch already wrote, such as `/pr-review`'s `<work dir>/intent`; `references/intent-sources.md` §1 reads its `.md` files and fetches nothing.
@@ -67,6 +71,9 @@ N is 1 for every tier unless the developer explicitly asks for more runs with `-
 | High | 1 | a prod-like E2E run of every scenario, external services mocked | at most 4 |
 
 - Why N is 1: running each reviewer leg 2 or 3 times cost too much money.
+
+- The agreed proof list is checked on every tier, Low included; the tier sets only the depth of the real run in the table above.
+  - Why: a Low delivery still claims results, and an unchecked claim is the failure the proof list exists to catch.
 
 - The defect-hunting legs, the `refactor` leg and the verification-evidence leg wait for the rating, since it sets the evidence depth.
 
