@@ -2,7 +2,7 @@
 name: evidence-standards
 description: "USE PROACTIVELY when choosing, collecting, or reporting proof that a delivery works: spec and plan proof lists, verification runs, delivery reports, PR Evidences, NOT PROVEN or PENDING AFTER DEPLOY lines."
 user-invocable: false
-instructions-budget: 13
+instructions-budget: 15
 ---
 
 # Evidence Standards
@@ -38,14 +38,12 @@ Every proof item reaches one step of this 7-step scale, lowest first.
 
   - [Example] Prod-like means a non-local environment only: a QA sandbox, or prod read-only. A mock replaying captured real responses still counts as mocked.
 
-- [Instruction] Write the line `NOT PROVEN: <item> - reached step <N>, needs step <M> - <why>` for every agreed item that cannot reach its row's step.
+- [Instruction] Write `NOT PROVEN: <item> - reached step <N>, needs step <M> - <why>` for each agreed item short of its step, as an Important finding that never blocks.
   - [Why] Without the step, `NOT PROVEN` says only that proof is missing, not how far it got.
 
   - [Example] `NOT PROVEN: Protheus readback - reached step 4, needs step 6 - no Protheus sandbox reachable`.
 
   - [Example] The line sits in a fenced block under its scenario, in the delivery report and in the PR `## Evidences` copied from it.
-
-  - [Example] It counts as failing, an Important finding of quality-gate's verification-evidence leg, and never blocks the delivery.
 
 - [Instruction] Mark a proof that only runs after merge `PENDING AFTER DEPLOY: <item> - step <N> - <who checks, when>`, never `NOT PROVEN`.
   - [Why] A check not yet runnable is not a failed proof, so it raises no finding.
@@ -56,7 +54,8 @@ Every proof item reaches one step of this 7-step scale, lowest first.
 
   - [Example] Infra in that repo still reaches step 6 before merge through the real-account `terraform plan`; only its post-apply read is pending.
 
-  - [Example] Every pending item is also described in the PR body with who runs it and when; one missing from the PR body is an Important finding.
+- [Instruction] Describe every `PENDING AFTER DEPLOY` item in the PR body with who runs it and when, and raise one missing there as an Important finding.
+  - [Why] A reviewer sees only the PR body, so a pending item missing there is never run.
 
 - [Instruction] Record the proof of a test written under `tdd-coder` as the RED evidence entry plus the GREEN commit.
   - [Why] `tdd-coder` blocks a commit until GREEN, so no red commit exists to cite.
@@ -86,9 +85,7 @@ Turning a manual check into an automated test follows the manual-verification ch
 
   - [Example] Infra gets its step 6 from a pre-prod/UAT/stage environment or the real account (`terraform plan`); Observability only from the alarm reproduced in a pre-prod/UAT/stage environment.
 
-  - [Example] A prod-behavior check can run on the user's own branch with the local app's env vars set to prod's and the rest mocked or emulated.
-
-  - [Example] Prod writes are mocked or blocked; a run that cannot guarantee it does not run against prod, and the item becomes `NOT PROVEN`.
+  - [Example] A prod-behavior check can run on the user's own branch with the local app's env vars set to prod's, prod writes mocked or blocked, and the rest mocked or emulated.
 
   - [Example] A missing ability is a `[Side][Recommended]` task in a work repo, fixed in a PR apart from the delivery's.
 
@@ -122,7 +119,8 @@ Turning a manual check into an automated test follows the manual-verification ch
 
   - [Example] An image or video gets a GitHub upload link plus its CWD path.
 
-  - [Example] Tokens, `Authorization:` and cookie headers, secrets and PII are masked before they are written to `evidences/` or pasted into a PR.
+- [Instruction] Mask tokens, `Authorization:` and cookie headers, secrets and PII before writing them to `evidences/` or pasting them into a PR.
+  - [Why] A PR body and a shared folder outlive the session, so an unmasked secret leaks to every later reader.
 
   - [Example] Cleanup leaves proof intact. When a delivery report is due, re-check that its evidence links resolve. A dead link counts as `NOT PROVEN`.
 
@@ -131,9 +129,7 @@ Turning a manual check into an automated test follows the manual-verification ch
 
   - [Example] `a1b2c3d-dirty-api-call-1a2b3c4d.json`; the `-dirty` suffix is the one `git describe --dirty` appends, and untracked files do not count.
 
-  - [Example] A stale proof counts as `NOT PROVEN` until re-run.
-
-  - [Example] Stale: a non-test, non-doc path changed between the stamped commit and HEAD; it was captured dirty; or the stamped commit is not an ancestor of HEAD.
+  - [Example] Stale, so `NOT PROVEN` until re-run: a non-test, non-doc path changed since the stamped commit; captured dirty; or the stamped commit is not an ancestor of HEAD.
 
   - [Example] A commit is test- or doc-only when every path matches a test glob (`**/tests/**`, `*.test.*`, `test-*.sh`) or a doc glob (repo-root `*.md`, `docs/**`, `README*`).
 
@@ -142,12 +138,8 @@ Turning a manual check into an automated test follows the manual-verification ch
 - [Instruction] Show a check, gate, script or manual probe failing on a broken variant of what it guards before offering it as proof; until then its item is `NOT PROVEN`.
   - [Why] A check never seen failing proves nothing, since it may pass whatever the code does.
 
-  - [Example] Source: `pstack/skills/create-formal-verification-skill/SKILL.md` in <https://github.com/cursor/plugins/tree/main/pstack>.
-
 - [Instruction] Reproduce the before-state, twice where the symptom is intermittent, before any before/after or bug-fix claim, and name the missing half in a `NOT PROVEN` line.
   - [Why] Without a reproduced symptom there is no baseline, so a fix claim has nothing to compare against.
-
-  - [Example] Source: `pstack/automations/benny/skills/reproduce-and-fix-issues/references/verify-existing-fix.md`.
 
   - [Example] The missing half is the before-state, the after-state, or the agreed path; proof through a different path than the agreed one is `NOT PROVEN`, not a pass.
 
