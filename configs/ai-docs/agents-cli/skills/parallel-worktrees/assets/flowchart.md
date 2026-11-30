@@ -48,8 +48,9 @@ def parallel_worktrees(candidates, files_by_item, base_sha, slug):
     for item in wave:
         # 6 · Off base_sha, NOT HEAD: one common base is what makes 12's
         #     ascending-id merge order deterministic.
-        git("worktree", "add", "-b", f"parallel/{slug}/t{item.id}",
-            f"/tmp/parallel-wt/{slug}/t{item.id}", base_sha)
+        dirname = f"{original_checkout.name}-{slug}-t{item.id}"
+        item.worktree = original_checkout.parent / dirname
+        git("worktree", "add", "-b", f"parallel/{slug}/t{item.id}", item.worktree, base_sha)
 
         # 7 · That checkout carries TRACKED files only, so every untracked
         #     artifact the agent must read is brought in by hand. Symlink, so
@@ -105,16 +106,21 @@ def parallel_worktrees(candidates, files_by_item, base_sha, slug):
             raise CallerHalt(item.branch)   # cleanup stops entirely below
 
         git("merge", "--ff-only", item.branch)              # 12c
-        # 12d · Per merge, never batched to the end of the wave. git branch -d
+        # 12h · Per merge, never batched to the end of the wave. git branch -d
         #       refuses an unmerged branch, so the delete cannot outrun the
         #       merge that made it safe.
-        git("worktree", "remove", item.worktree)
-        git("branch", "-d", item.branch)
+        if is_directory(item.worktree / "evidences"):       # 12e
+            caller.report_retained(item.worktree, item.branch)  # 12f
+            continue
+        removal = git("worktree", "remove", item.worktree)  # 12g
+        if removal.succeeded:
+            git("branch", "-d", item.branch)                # 12h
+        else:
+            caller.report_retained(item.worktree, item.branch, removal.error)  # 12f
 
     # 13 · Back to the caller. A worktree the caller made for its own reasons
     #      was never touched here: it may exist for a human to review, so it
-    #      has to outlive the run. The ones above are the opposite - per-item,
-    #      commits already on the branch, and no human was meant to open one.
+    #      has to outlive the run.
     return Done()
 ```
 
@@ -133,7 +139,7 @@ flowchart TD
 
   subgraph perItem["Per item in the set - the whole loop runs before any agent is spawned, so the ledger is complete when the fan-out goes out"]
     direction TB
-    n6["6. git worktree add -b parallel/&lt;slug&gt;/t&lt;id&gt; off the base SHA<br/>rather than HEAD: one common base is what makes 12's<br/>ascending-id merge order deterministic"]
+    n6["6. Add parallel/&lt;slug&gt;/t&lt;id&gt; from the common base SHA<br/>at &lt;repo&gt;/../&lt;repo&gt;-&lt;slug&gt;-t&lt;id&gt; so it survives reboots"]
     n7["7. Symlink every untracked artifact the agent must read into<br/>the worktree - the checkout carries tracked files only - plus<br/>every gitignored dependency dir the repo's tests or hooks load<br/>(node_modules, found via git ls-files --ignored), and<br/>COPY any .env*, which is worktree-local by design. A symlink<br/>keeps one file; a copy would drift on the next append"]:::state
     n8["8. Mark the item in-flight in the CALLER's ledger, with its<br/>branch and worktree path - BEFORE the spawn, never after.<br/>That mark is the only thing stopping a later round from<br/>dispatching the same item into a second worktree"]:::state
   end
@@ -150,9 +156,12 @@ flowchart TD
   n12b{"12b. Did the rebase apply cleanly?"}
   n12b1["12b1. git rebase --abort, leave that worktree AND branch<br/>untouched, then halt down the caller's own halt path naming<br/>the branch. Cleanup stops entirely on the way out: these<br/>branches hold work only a human can resolve"]:::gate
   n12c["12c. git merge --ff-only &lt;branch&gt; in the main tree"]
-  n12d["12d. git worktree remove + git branch -d, per merge and never<br/>batched to the end of the wave. git branch -d refuses an<br/>unmerged branch, so the delete cannot outrun the merge"]:::state
+  n12e{"12e. Does the worktree root contain evidences/?"}
+  n12f["12f. Keep the worktree and branch. Report both for batch cleanup<br/>and include Git's error if removal failed"]
+  n12g{"12g. Did git worktree remove succeed without forcing?"}
+  n12h["12h. Delete the merged branch with git branch -d"]:::state
 
-  n13["13. Back to the caller. A worktree the caller made for its own<br/>reasons was never touched: it may exist for a human to review,<br/>so it outlives the run. The ones above are the opposite -<br/>per-item, commits already on the branch, never opened"]
+  n13["13. Return to the caller. Caller-created worktrees stay available for review"]
 
   n1 --> n2 --> n3 --> n4 --> n5
   n5 -->|"fewer than 2"| n5a
@@ -163,7 +172,11 @@ flowchart TD
   n11 -->|"yes"| n12
   n12 -->|"yes"| n12a --> n12b
   n12b -->|"no - conflict"| n12b1
-  n12b -->|"yes"| n12c --> n12d --> n12
+  n12b -->|"yes"| n12c --> n12e
+  n12e -->|"yes"| n12f --> n12
+  n12e -->|"no"| n12g
+  n12g -->|"yes"| n12h --> n12
+  n12g -->|"no"| n12f
   n12 -->|"no - all merged"| n13
 
 classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px

@@ -42,10 +42,14 @@ A set that falls below 2 after all this is not a wave: hand it back to the calle
 
 ## Naming and creating each worktree
 
-One worktree and one branch per item, both carrying the item id so nothing collides inside a run:
+Create one sibling checkout per item at `<repo>/../<repo>-<worktree-slug>`.
+
+Use `<slug>-t<id>` as the worktree slug and the checkout directory's basename as the repo name.
+
+The repo prefix and item id avoid collisions, and a sibling directory survives reboots that clear temporary storage.
 
 ```bash
-git worktree add -b "parallel/<slug>/t<id>" "/tmp/parallel-wt/<slug>/t<id>" "<base-sha>"
+git worktree add -b "parallel/<slug>/t<id>" "<repo-root>/../<repo>-<slug>-t<id>" "<base-sha>"
 ```
 
 Branching from the base commit rather than `HEAD` keeps every sibling on one common base, which is what makes the merge-back order below deterministic.
@@ -105,7 +109,7 @@ Merge back only after every item in the set has reported and been accepted by th
 Ascending id makes the resulting history identical to a sequential run's - the same commits, in the same order, on one line.
 
 ```bash
-git -C "/tmp/parallel-wt/<slug>/t<id>" rebase "<base-branch>"
+git -C "<worktree-path>" rebase "<base-branch>"
 git -C "<repo-root>" merge --ff-only "parallel/<slug>/t<id>"
 ```
 
@@ -119,19 +123,22 @@ Preserving the work is what lets a human resolve it, where guessing at the confl
 
 ## Cleanup, and the exception it carves
 
-Remove each worktree and delete its branch as soon as that branch merges - per merge, never batched to the end of the wave:
+After each merge, check for `evidences/` in the worktree root. If present, retain the worktree and branch and report both for the user's batch cleanup, so the proof stays available for review.
+
+Otherwise, remove the worktree and delete its branch only if removal succeeds:
 
 ```bash
-git worktree remove "/tmp/parallel-wt/<slug>/t<id>"
-git branch -d "parallel/<slug>/t<id>"
+git worktree remove "<worktree-path>" &&
+  git branch -d "parallel/<slug>/t<id>"
 ```
 
 `git branch -d` refuses an unmerged branch, so the delete cannot outrun the merge.
 
+If removal fails, retain the worktree and branch and report both with Git's error for the user's batch cleanup. Never use `--force`, because it can erase local files.
+
 Cleanup stops entirely on the way out of a halt or a rebase conflict - those branches hold unmerged work, so every worktree stays and the halt message names each one.
 
-A worktree the caller made for its own reasons is never this skill's to remove: it may exist for a human to review, so it has to outlive the run.
-The ones here are the opposite - per-item implementation detail, commits already on the branch, and no human was meant to open one.
+Leave caller-created worktrees alone. They may hold material the user still needs to review.
 
 ## What parallelism does not change
 
