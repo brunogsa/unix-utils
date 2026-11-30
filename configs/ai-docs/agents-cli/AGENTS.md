@@ -369,6 +369,9 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] Use `<session scratchpad>/tasklist.md` as the sole live tasklist in Codex.
   - [Why] The HUD reads this session's file, so it reflects the same task state the agent sees.
 
+- [Instruction] In Codex, treat "add to tasklist" from the user as a request to queue and execute work this session as prerequisites clear, unless the user explicitly defers it.
+  - [Why] The user can queue dependent work without asking again when it becomes runnable.
+
 - [Instruction] Keep Codex task headings in creation order.
   - [Why] The HUD uses heading order to break ties between tasks at the same execution priority.
 
