@@ -11,6 +11,9 @@ project_doc_max_bytes = 65536
 [history]
 max_bytes = 10485760
 
+[tools.update_plan]
+enabled = true
+
 [tui]
 status_line = ["model-with-reasoning", "context-used", "weekly-limit", "estimated-thread-cost"]
 
