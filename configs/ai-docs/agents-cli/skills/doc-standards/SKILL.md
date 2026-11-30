@@ -33,7 +33,7 @@ Principles and paired examples for any documentation work; not every principle n
 - [Instruction] Delete a comment when you are unsure whether a keep-list kind applies.
   - [Why] A kept comment of unknown kind is unbound drift.
 
-- [Instruction] Replace a `do not remove` or other constraint comment with a cheap, in-scope check (type, runtime check, test, lint rule), or delete it and report the constraint as unenforced.
+- [Instruction] Replace a `do not remove` comment with a cheap check (type, runtime check, test, lint rule); with none, keep a kind (v) link or delete it and report it unenforced.
   - [Why] A constraint only a comment holds breaks silently.
 
 - [Instruction] Never keep a comment that suppresses a correctness or safety lint rule - fix the hidden violation, or file a `[Scout][Important]` and report lint red.
