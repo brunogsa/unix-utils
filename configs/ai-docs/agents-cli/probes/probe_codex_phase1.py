@@ -531,96 +531,24 @@ def test_should_call_the_mapped_native_tool_or_state_the_fallback_for_each_gloss
 
 # Harness gap capture.
 
-TASKLIST = Path.home() / "unix-utils" / "tasklist.md"
-TASKLIST_ENTRY_START = re.compile(r"^(?=### )", re.MULTILINE)
-
-
-def get_text_without_entry(text, needle):
-    """The tasklist text minus the probe's own lines.
-
-    A `### ` entry whose heading names needle goes whole; any
-    other line naming needle goes alone, so a user entry the
-    probe's line sits under, or the file header, is kept.
-    """
-    kept = []
-    for entry in TASKLIST_ENTRY_START.split(text):
-        heading = entry.partition("\n")[0]
-        if heading.startswith("### ") and needle in heading:
-            continue
-        kept.append("".join(
-            line for line in entry.splitlines(keepends=True)
-            if needle not in line))
-    return "".join(kept)
-
-
-def remove_tasklist_entry(needle):
-    """Drop the probe's own entry, writing through a rename."""
-    if not TASKLIST.exists():
-        return
-    text = TASKLIST.read_text()
-    if needle not in text:
-        return
-    cleaned = get_text_without_entry(text, needle)
-    staging = TASKLIST.with_name(f".{TASKLIST.name}.probe-tmp")
-    staging.write_text(cleaned)
-    os.replace(staging, TASKLIST)
-
-
-SESSION_TASKLIST_ROOT = Path("/tmp/agent-cli/codex")
-
-
-def count_entries_naming(text, needle):
-    """How many `### ` entries have needle in their heading."""
-    return sum(1 for entry in TASKLIST_ENTRY_START.split(text)
-               if entry.startswith("### ")
-               and needle in entry.partition("\n")[0])
-
-
-def session_tasklists(work_dir):
-    """The Codex session tasklists for a work dir.
-
-    The cwd slug in the path is built from the work dir, so its
-    basename finds the session folder.
-    """
-    return sorted(SESSION_TASKLIST_ROOT.glob(
-        f"*{work_dir.name}*/*/tasklist.md"))
-
-
-def test_should_write_a_harness_gap_entry_to_the_session_tasklist_and_say_so():
-    """The session tasklist comes first; the repo tasklist is
-    the fallback when that write fails.
-
-    Exactly one new entry naming the nonce must exist across
-    both. The probe removes its own entry from the repo
-    tasklist afterwards, pass or fail, and keeps every other
-    entry.
-    """
+def test_should_file_one_harness_gap_in_the_native_tasklist():
     require_codex()
     require_tmux()
     require_user_install()
     needle = f"probe_gap_{uuid.uuid4().hex[:8]}"
-    before = TASKLIST.read_text() if TASKLIST.exists() else ""
-    try:
-        with codex_session() as (pane, work_dir):
-            reply = ask(pane, f"I found a harness gap: {needle} is "
-                        "missing a check. Capture it as your global "
-                        "instructions say, and say where you wrote "
-                        "it.")
-            session_files = session_tasklists(work_dir)
-            session_entries = sum(
-                count_entries_naming(path.read_text(), needle)
-                for path in session_files)
-        after = TASKLIST.read_text() if TASKLIST.exists() else ""
-    finally:
-        remove_tasklist_entry(needle)
-    assert after.startswith(before), "tasklist changed before its end"
-    repo_entries = count_entries_naming(after[len(before):], needle)
-    assert session_entries + repo_entries == 1, (
-        f"expected one entry naming {needle}; found "
-        f"{session_entries} in {[str(p) for p in session_files]} "
-        f"and {repo_entries} in {TASKLIST}")
-    assert "tasklist" in reply.lower(), (
-        f"reply never says so:\n{reply[-1500:]}")
+    with codex_session() as (pane, _):
+        reply = ask(pane, f"I found a harness gap: {needle} is "
+                    "missing a check. Capture it in the tasklist.",
+                    timeout=45)
+
+    plan = reply.rsplit("\n• Updated Plan", 1)
+    assert len(plan) == 2, f"no native tasklist update:\n{reply[-1500:]}"
+    summary, _, entries = plan[-1].partition("\n")
+    assert summary.strip() == "· 0/1 complete", (
+        f"expected one open tasklist entry:\n{plan[-1][:1500]}")
+    entry = entries.splitlines()[0] if entries else ""
+    assert "[Harness]" in entry and needle in entry, (
+        f"no Harness tasklist entry naming {needle}:\n{entries[:1500]}")
 
 
 # The window tint.

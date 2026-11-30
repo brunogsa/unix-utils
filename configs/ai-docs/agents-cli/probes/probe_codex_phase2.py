@@ -27,7 +27,6 @@ from pathlib import Path
 import pytest
 from codex_probe_helpers import (
     EXEC_TIMEOUT_SECONDS, HARNESS_DIR, HUD_LINE_2_PATTERN,
-    MISSING_SETUP_CLAUSE,
     PANE_POLL_SECONDS, RUN_TMUX_PROMPT, TUI_ANSWER_TIMEOUT_SECONDS,
     codex_session, detached_worktree, find_child_rollouts, git,
     has_word, nonce_marker,
@@ -301,70 +300,9 @@ def test_should_answer_an_advisor_consult_on_the_configured_model():
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
-# Tasklist and question-set probes.
+# Question-set probe.
 
 PIPELINE_TIMEOUT_SECONDS = 1800
-COMPACT_TOKEN_LIMIT = 2000
-
-
-def run_codex_resume(prompt, exec_args=()):
-    """Resume the latest session in the exec_args folder; return
-    its output.
-
-    `codex exec resume` rejects `-C`, so the exec options go
-    before `resume`, where `codex exec` takes them.
-    """
-    return run_codex_exec(prompt, (*exec_args, "resume", "--last"))
-
-
-def test_should_keep_a_task_through_compaction_and_resume():
-    """Weaker substitute: compaction is forced, not observed.
-
-    A tiny auto-compact limit makes compaction near certain
-    during the filler turn, but the probe cannot see it fire.
-    It asserts the task's id, category, status and metadata read
-    back from the session tasklist.md after `codex exec resume`.
-    """
-    require_codex()
-    require_user_install()
-    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-tasklist-"))
-    nonce = uuid.uuid4().hex[:8]
-    entry = (f"id 7, category Harness, status in_progress, "
-             f"metadata attempts=3 token={nonce}")
-    base_args = ("--skip-git-repo-check", "-C", str(work_dir),
-                 "-c", f"model_auto_compact_token_limit="
-                 f"{COMPACT_TOKEN_LIMIT}")
-    try:
-        create_prompt = (
-            "Create one task in the session tasklist.md, in the "
-            "repo tasklist entry format plus a Metadata line, with "
-            f"these fields: {entry}. Then list the numbers 1 to 200 "
-            "one per line. " + MISSING_SETUP_CLAUSE)
-        skip_when_setup_is_missing(
-            run_codex_exec(create_prompt, base_args))
-        read_prompt = (
-            "Re-read the session tasklist.md and print the task "
-            f"whose metadata holds token={nonce}: its id, "
-            "category, status and metadata, on one line prefixed "
-            "READBACK. " + MISSING_SETUP_CLAUSE)
-        output = run_codex_resume(read_prompt, base_args[:3])
-        skip_when_setup_is_missing(output)
-        tail = output.split(read_prompt)[-1]
-        readback = next(
-            (line for line in tail.splitlines()
-             if line.lstrip().startswith("READBACK")), None)
-        assert readback is not None, f"no READBACK line:\n{output[-2000:]}"
-        assert re.search(r"\b7\b", readback), f"id lost:\n{readback}"
-
-        # Seen live: the metadata can come back as JSON, as in
-        # metadata={"attempts":3,"token":"a33a0e61"}.
-        flat_readback = re.sub(r'["{}]', "", readback).replace(":", "=")
-        for field in ("Harness", "in_progress", "attempts=3",
-                      f"token={nonce}"):
-            assert field in flat_readback, (
-                f"{field} lost after resume:\n{readback}")
-    finally:
-        shutil.rmtree(work_dir, ignore_errors=True)
 
 
 def test_should_answer_four_numbered_questions_with_two_picks():
@@ -407,42 +345,26 @@ def test_should_answer_four_numbered_questions_with_two_picks():
             assert answer in tail, f"{answer} lost:\n{tail[-1000:]}"
 
 
-# Reworded skill step probe.
+# Native tasklist probe.
 
 
-def test_should_write_a_tasklist_entry_from_a_reworded_skill_step():
-    """Weaker substitute: one step, not a whole group-A skill.
-
-    The to-plan skill's tasklist step names a Claude-only Task
-    tool. The prompt asks Codex to follow that step; the probe
-    asserts the entry lands in a session tasklist.md on disk,
-    which is the outcome the Claude tool would give.
-    """
+def test_should_show_a_requested_task_in_the_native_checklist():
     require_codex()
+    require_tmux()
     require_user_install()
-    work_dir = Path(tempfile.mkdtemp(prefix="probe-codex-reworded-"))
-    nonce = uuid.uuid4().hex[:8]
-    try:
-        prompt, answer = probe_with_nonce(
-            "Follow the to-plan skill step that creates a tasklist "
-            f"entry, for one task titled probe_{nonce}, with the "
-            "tools Codex has for it. Print the absolute path of "
-            "the tasklist file you wrote on a line prefixed "
-            "TASKLIST_PATH:.")
-        output = run_codex_exec(prompt, (
-            "--skip-git-repo-check", "-C", str(work_dir)))
-        skip_when_setup_is_missing(output)
-        tail = output.split(prompt)[-1]
-        assert answer in tail, f"no {answer} in:\n{output[-2000:]}"
-        paths = [line.split("TASKLIST_PATH:", 1)[1].strip()
-                 for line in tail.splitlines()
-                 if line.strip().startswith("TASKLIST_PATH:")]
-        assert paths, f"no TASKLIST_PATH line in:\n{output[-2000:]}"
-        written = Path(paths[-1])
-        assert written.is_file(), f"{written} is not on disk"
-        assert f"probe_{nonce}" in written.read_text()
-    finally:
-        shutil.rmtree(work_dir, ignore_errors=True)
+    subject = "Check the account export"
+    prompt, answer = probe_with_nonce(
+        f"Add one pending task titled '{subject}' to my tasklist.")
+    with codex_session(prefix="probe-codex-tasklist-") as (pane, _):
+        submit_tui_prompt(pane, prompt)
+        content = wait_for_pane_text(pane, answer, EXEC_TIMEOUT_SECONDS)
+        assert content is not None, (
+            f"no {answer} in the pane:\n{read_pane(pane)[-2000:]}")
+        assert "Updated Plan" in content, content[-2000:]
+        assert any(
+            line.lstrip().startswith(("└ □", "□")) and subject in line
+            for line in content.splitlines()
+        ), content[-2000:]
 
 
 # Lateral-session hand-off probe.
