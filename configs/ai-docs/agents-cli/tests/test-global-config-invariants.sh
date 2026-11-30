@@ -161,9 +161,18 @@ it_should_fail_when_the_committed_env_block_defines_claude_code_subagent_model()
     "false" "$actual"
 }
 
+it_should_disable_the_native_advisor_in_the_committed_env_block() {
+  local actual
+  actual=$(committed_settings | jq -c '.env.CLAUDE_CODE_DISABLE_ADVISOR_TOOL')
+  assert_eq \
+    "SettingsEnvContract > happy > should disable the native advisor in the committed env block" \
+    '"1"' "$actual"
+}
+
 it_should_set_max_concurrent_subagents_to_the_string_16_in_the_committed_env_block
 it_should_keep_the_three_pre_existing_env_keys_intact_alongside_the_new_cap
 it_should_fail_when_the_committed_env_block_defines_claude_code_subagent_model
+it_should_disable_the_native_advisor_in_the_committed_env_block
 
 # ============================================================
 # describe("SettingsModelDefaults")
@@ -177,16 +186,7 @@ it_should_record_model_as_sonnet_in_the_committed_settings_json() {
     "sonnet" "$actual"
 }
 
-it_should_record_advisormodel_as_opus_in_the_committed_settings_json() {
-  local actual
-  actual=$(committed_settings | jq -r '.advisorModel')
-  assert_eq \
-    "SettingsModelDefaults > happy > should record advisorModel as opus in the committed settings.json" \
-    "opus" "$actual"
-}
-
 it_should_record_model_as_sonnet_in_the_committed_settings_json
-it_should_record_advisormodel_as_opus_in_the_committed_settings_json
 
 # ============================================================
 # describe("ClaudeHudRemoval")
