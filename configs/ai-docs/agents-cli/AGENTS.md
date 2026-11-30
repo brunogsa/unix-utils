@@ -260,10 +260,13 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Write `delivery-report_<slug>.md` in CWD only when an `implement` run has finished or the user explicitly asks for a delivery report.
   - [Why] Completed batches benefit from one place for evidence. Routine changes can report verification in chat.
 
-- [Instruction] **CRITICAL: Verify proof more than code** -- load `evidence-standards` and the `code-review-guide` read-list cap, building on the two rules above.
+- [Instruction] **CRITICAL: Verify proof more than code** -- load `evidence-standards`, building on "Verify everything you build, accept, or claim" and "Fresh evidence only".
   - [Why] Otherwise the human stays the bottleneck, re-checking what the proof should have shown.
 
   - [Example] If `evidence-standards` cannot load, write `NOT PROVEN: evidence check - skill not loaded`.
+
+- [Instruction] Hold the code files a review lists for the human to the `code-review-guide` read-list cap.
+  - [Why] The human's review time then goes to the proof, not to re-reading every changed file.
 
 ## Tool Use
 
