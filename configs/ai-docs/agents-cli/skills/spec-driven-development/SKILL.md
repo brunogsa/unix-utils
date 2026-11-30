@@ -20,7 +20,7 @@ Why the split: `/implement`, `/auto-review`, `/create-pr` consume these docs wit
 
 Two living documents in CWD. Templates live in `assets/`, populated from the user's input.
 
-Each doc is a short human body, then a literal H1 `# Appendix` line, then AI-execution detail in collapsed `<details>` blocks. Reading stops at `# Appendix` - the body alone is the 1-6 page human read.
+Each doc is a short human body, then a literal H1 `# Appendix` line, then AI-execution detail in collapsed `<details>` blocks. Reading stops at `# Appendix` - the body alone is the human read, sized by the page target in the `design-docs` skill.
 
 Body guidance lives in `references/spec-writing.md` (spec) and `references/plan-writing.md` (plan). The spec's Testable Acceptance Criteria authoring (EARS titles, Given/When/Then, coverage checklists) lives in `references/spec-acceptance-criteria.md`, read alongside `spec-writing.md`. The plan's Test Design, Task Breakdown, and PR Breakdown sections live in `references/plan-tasks-and-appendix.md`.
 
@@ -181,7 +181,8 @@ A toggled-off check or pass is omitted; self-review's output states what was ski
 
 - **CRITICAL: The spec and the plan are session-scoped and untracked**.
   - Never reference them in committed artifacts (code comments, commit bodies, docs).
-  - They stay local and get removed after the session; the next reader won't have them. Put the why in the code comment itself or other appropriated place.
+  - They stay local and get removed after the session; the next reader won't have them.
+  - Keep the reasoning: put the why in the commit body, or in a code comment only when it is one of `doc-standards`' keep-list kinds.
 
 - **CRITICAL: Keep spec and plan as lean as the change allows - brief and didactic beats exhaustive**:
   - Fill only the sections the change needs; use each section's `N/A - <reason>` escape freely instead of padding.

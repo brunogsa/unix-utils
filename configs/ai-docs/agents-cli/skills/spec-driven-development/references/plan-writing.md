@@ -52,7 +52,9 @@ The human body is everything above the literal `# Appendix` heading. Appendix `#
 
 ## Size guideline
 
-Keep the human body (everything above `# Appendix`) to 1-6 pages (~500-3,000 words) depending on the problem; simpler and shorter is better. A soft guideline, never a gate.
+The human body (everything above `# Appendix`) follows the page target, Appendix, Glossary and Executive Summary rules in the `design-docs` skill; simpler and shorter is better. A soft guideline, never a gate.
+
+Load `evidence-standards` when writing the plan's verification or proof list, and use its catalog as the guide.
 
 Keep each task's entry to ≤256 words total, counting the body's Task Breakdown entry (title, Depends on, Brief Description, Commits sketch) together with the matching Appendix Task Details entry (AC, Verification, Files) - the two spans of one task, not two separate budgets. Together they replace the old single 240-406-word median entry, which held a per-task `Tests (planned)` field now folded into Test Design.
 

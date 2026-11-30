@@ -41,6 +41,10 @@ You inherit no session context. Every fact you write down has to come from the s
 
    - Why: plans shipped a wrapper helper, a vague-verb name, silent degradation and an open string type.
 
+7. The `design-docs` skill (Skill tool), once - it owns the page target, Appendix, Glossary and Executive Summary rules.
+
+8. The `evidence-standards` skill (Skill tool), once, when writing the plan's verification or proof list, using its catalog as the guide.
+
 6. `~/.claude/skills/to-plan/references/plan_2027-contract-merge.md` - a finished, real-sized plan (about 19,000 words).
    - Open it only when sources 1, 2 and 4 leave a section's finished shape unclear.
 

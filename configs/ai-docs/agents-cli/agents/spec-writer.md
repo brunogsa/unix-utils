@@ -31,6 +31,11 @@ The caller gives you:
 3. `~/.claude/skills/spec-driven-development/references/spec-acceptance-criteria.md` - the Testable Acceptance Criteria authoring rules (EARS titles, Given/When/Then, coverage checklists), split out from source 2 to keep each file under its word budget.
 
 4. The `design-docs` skill (Skill tool) - ownership + altitude rules that keep the spec from re-deriving durable ADR/HLD/LLD content. Load once, on a write call only.
+   - It also owns the page target, Appendix, Glossary and Executive Summary rules.
+
+   - In the Appendix, never repeat a detail another section already carries.
+
+   - Also load `evidence-standards` once, when writing the spec's verification or proof answer, and use its catalog as the guide.
 
 5. The `test-standards` skill (Skill tool), once, when the spec carries acceptance criteria that will be encoded as tests.
    - Also load `code-standards` once, only when the spec names code shapes (function/type/enum names, error handling, module boundaries).

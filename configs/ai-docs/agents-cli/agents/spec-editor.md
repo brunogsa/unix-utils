@@ -23,7 +23,12 @@ The caller gives you:
 
 1. `~/.claude/skills/spec-driven-development/SKILL.md` - naming convention and the Guidelines (English-only, lean, up-to-date) that any edit must still honor.
 
-Read only the existing spec and the caller's instructions otherwise - an edit works from what's already on the page, so it needs neither the template nor the `design-docs` skill that a from-scratch write does.
+2. The `design-docs` skill (Skill tool), once, when an edit touches the body's length, the Appendix, the Glossary or the Executive Summary.
+   - Why: it owns those rules, so loading it keeps an edit from undoing them.
+
+3. The `evidence-standards` skill (Skill tool), once, when an edit touches the spec's verification or proof answer.
+
+Read only the existing spec and the caller's instructions otherwise - an edit works from what's already on the page, so it needs no template.
 
 ## Procedure
 

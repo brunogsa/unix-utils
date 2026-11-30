@@ -14,7 +14,11 @@ Appendix `## ` headings come heading-first, with a `<details>` collapsible insid
 
 ## Size guideline
 
-Keep the human body (everything above `# Appendix`) to 1-6 pages (~500-3,000 words) depending on the problem; simpler and shorter is better. This is a soft guideline, never a gate.
+The human body (everything above `# Appendix`) follows the page target, Appendix, Glossary and Executive Summary rules in the `design-docs` skill; simpler and shorter is better. This is a soft guideline, never a gate.
+
+When a detail the AI needs is already carried by another section, the Appendix does not repeat it - a rejected alternative lives once, in the Functional Decisions log.
+
+Load `evidence-standards` when writing the spec's verification or proof answer, and use its catalog as the guide.
 
 Keep each AC's Given/When/Then body to ≤128 words - roughly the 70th percentile of what specs already write, so this tightens existing practice instead of inventing new discipline.
 
