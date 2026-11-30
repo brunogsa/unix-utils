@@ -1,7 +1,6 @@
 ---
 name: brag
-description: "Log work accomplishments as BRAG/STAR entries. Use on 'brag', 'log this', 'add win', 'record accomplishment', 'brag from calendar', 'save for perf review', or when user describes a work achievement to capture."
-disable-model-invocation: false
+description: "Log wins as BRAG/STAR entries, from the user's words or a calendar week crossed with Slack, Linear/Jira, GitHub, Drive. Use on 'brag', 'log this', 'add win', 'brag from calendar', 'weekly brag', 'backfill brag', 'perf review', or an achievement."
 ---
 
 # BRAG - Log Work Accomplishments
@@ -27,12 +26,15 @@ R: [outcome]
 **Format 3 - Freeform natural language:**
 User describes what happened conversationally.
 
-**Format 4 - Calendar review:**
+**Format 4 - Calendar review, crossed with work sources:**
 ```
 brag from calendar 2026-03-15 to 2026-03-21
 brag from calendar
+brag from calendar, github acme-org/acme-repo, linear <view URL>, drive <folder URL>
 ```
 If no date range provided, default to current week Monday-Friday.
+
+A repo, org, Linear view, or Drive folder named in the invocation narrows that source; without one, each source covers everything the user touched.
 
 ## brag.md Format Rules
 
@@ -89,6 +91,8 @@ Year and month sections are created as needed.
 
 Weekly ritual, typically Friday. Turns a calendar export into BRAG entries.
 
+The control flow is in [`assets/flowchart.md`](assets/flowchart.md), a diagram for humans: do not load it.
+
 ### Step 1 - Parse & deduplicate
 
 Two paths - try MCP first, fall back to ICS.
@@ -121,6 +125,18 @@ Display the total event count and date range.
 **Stale calendar entries:** some events may appear as accepted but were declined verbally or never attended.
 
 When the user flags them during review, drop them and restore the decremented time to overlapping events if applicable.
+
+### Step 1.2 - Gather work-source signals
+
+Right after Step 1, dispatch four background subagents in one message - **Slack**, **issue tracker** (Linear, or Jira when Linear is absent), **GitHub**, **Google Drive** (Docs, Sheets, Slides) - before showing the Step 1.5 table.
+
+- Why: the sources take minutes to page through, and the user's per-day validation costs no wall-clock while they run.
+
+Each dispatch prompt passes the date range (`YYYY-MM-DD`, both ends inclusive), any narrowing from the invocation, the main scratchpad path, and the instruction to follow `references/work-sources.md`.
+
+Each subagent checks its own tools, then writes `<scratchpad>/brag-sources/<source>.md` with dated leads and links, or returns why its source was unavailable.
+
+Wait for all four before Step 2, and list any unavailable or partial source at the top of the Step 2 summary.
 
 ### Step 1.5 - Per-day validation
 
@@ -159,12 +175,31 @@ This helps the user quickly judge if events landed in the right cluster.
 
 When showing a cluster's event table, include the cluster's total time and its percentage of the total week in the header.
 
+Attach the Step 1.2 leads to the clusters whose topic they match (a PR to its coding block, a Slack thread to its meeting).
+
+- Put leads that match no calendar block in an extra **Off-calendar work** cluster, listed last with no hours.
+  - Why: PRs, reviews, and incident threads often happen in Slack-time gaps the calendar never shows.
+
+- Add each cluster's lead count to its summary line, e.g. "Coding (...) - 6h, 15% - 4 PRs, 2 issues".
+
 ### Step 3 - Iterate cluster by cluster
 
 Walk through one cluster at a time:
 1. Show the full event table for the current cluster (with #, day/time, title, duration)
-2. Ask: "Anything worth logging from these?"
-3. Wait for user input before moving to the next cluster
+2. Under it, list the cluster's source leads, each with its link and the user's role in it.
+3. Phrase as candidate-entry questions the leads where the user is author or assignee, or took part in a decision, incident, or design thread.
+4. Ask: "Anything worth logging from these?"
+5. Wait for user input before moving to the next cluster
+
+A candidate question names what the artifact shows and asks only what it cannot show. Example: "PR #2183 by Rodrigo, titled 'corrige substituição de kit por SKU filho', approved by you on 07-02. Log it? What was your part beyond the review?"
+
+Lead rules, because a lead is a summary and summaries drift:
+
+- Open the artifact (PR, issue, thread) before citing it in an entry; never quote a lead's wording.
+- Re-read every number at its source, or drop it.
+- An unmerged PR is "opened", never "shipped"; a PR someone else authored gets their name in the entry.
+- Praise goes in only as a quote from the artifact, and only when it names the user, not a whole team.
+- A calendar title with no lead and no user answer counts toward hours only, never an entry.
 
 User may respond:
 - "skip" - move to next cluster
@@ -195,7 +230,7 @@ After writing entries, adopt the perspective of a senior staff+ engineer coachin
 After the coaching debrief, read `~/brag/retro.md` and add a new weekly entry under the correct year section.
 
 **Newest entries (by date) go at the top** - sort descending, same as `brag.md`. Each entry should include:
-- **Summary line:** total hours, top 3 clusters by time, coding hours
+- **Summary line:** total hours, top 3 clusters by time, coding hours, and the GitHub counts line from `brag-sources/github.md` when Step 1.2 gathered it
 - **Observations:** patterns, trends vs previous weeks, highest-leverage moments
 - **vs. last week's next steps:** check each item from the previous entry (done / partial / not done)
 - **Next steps:** 3-5 actionable items for the following week
@@ -205,7 +240,8 @@ Reference the targets table at the top of `retro.md` when comparing actuals. The
 ## Anti-patterns
 
 - Don't inflate. A config fix is a config fix, not "ensured system reliability."
-- Don't add entries the user didn't describe. One input = one entry.
+- Don't add entries the user didn't describe or confirm. One input = one entry; a source lead is a question, not an entry.
+- Don't write to Slack, Linear, Jira, GitHub or Google Drive. Every source is read-only.
 - Don't reformat existing entries unless asked.
 - Don't suggest "you could also add..."
 - Don't guess results. Ask.

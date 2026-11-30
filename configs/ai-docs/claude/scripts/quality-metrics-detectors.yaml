@@ -5,6 +5,10 @@
 # A config that exists only on the branch is never read, so a
 # branch cannot swap in its own measuring tool.
 #
+# A rule with `config_in_any_folder: true` (jest only) also
+# matches a config in any folder outside node_modules.
+# Monorepos keep the jest config per workspace, not the root.
+#
 # Adding a tool is one new entry: its name, the metric it
 # measures (a name from quality-metrics.yaml), the languages it
 # measures it for, and its config file names.
@@ -16,6 +20,7 @@ tools:
   - tool: jest
     metric: coverage
     languages: [js, ts]
+    config_in_any_folder: true
     configs:
       - jest.config.js
       - jest.config.cjs

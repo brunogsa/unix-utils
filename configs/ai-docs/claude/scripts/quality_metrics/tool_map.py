@@ -1,16 +1,21 @@
 """Detects the repo's own measuring tools and keeps the
 per-session tool map.
 
-Detection reads the repo's root file list at the base ref, never
-the working tree, so a branch cannot add a config and have it
+Detection reads the repo's file list at the base ref, never the
+working tree, so a branch cannot add a config and have it
 measured.
+
+Most tools are detected from the root file list only. A rule
+marked `config_in_any_folder` (jest) reads the whole file list,
+because monorepos keep that config per workspace folder, with
+none at the root.
 """
 
 import fcntl
 import importlib
 import json
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from quality_metrics.atomic_write import write_text_atomically
 from quality_metrics.tools import ToolError, run_tool
@@ -32,27 +37,48 @@ def load_detector_rules(path):
 
 
 def detect_tools(repo, base_sha, rules):
-    """The rules whose config file is in the repo root at
-    `base_sha`."""
-    root_files = set(run_tool(
-        ["git", "-C", str(repo), "ls-tree", "--name-only", base_sha]
-    ).splitlines())
+    """The rules whose config file is at `base_sha`: in the repo
+    root, or, for a rule marked `config_in_any_folder`, in any
+    folder.
+    """
+    root_files = _listed_files(repo, base_sha, ["ls-tree", "--name-only"])
+    all_files = None
     detected = []
     for rule in rules:
-        config = _config_in_root(rule, root_files)
-        if config is not None:
-            detected.append(_detected_tool(rule, config))
+        has_config = _config_in_root(rule, root_files)
+        if not has_config and rule.get("config_in_any_folder"):
+            if all_files is None:
+                all_files = _listed_files(repo, base_sha, ["ls-tree", "-r", "--name-only"])
+            has_config = _config_in_any_folder(rule, all_files)
+        if has_config:
+            detected.append(_detected_tool(rule))
     return detected
 
 
+def _listed_files(repo, base_sha, ls_tree_args):
+    return set(run_tool(["git", "-C", str(repo), *ls_tree_args, base_sha]).splitlines())
+
+
 def _config_in_root(rule, root_files):
-    return next((name for name in rule["configs"] if name in root_files), None)
+    return any(name in root_files for name in rule["configs"])
 
 
-def _detected_tool(rule, config):
+def _config_in_any_folder(rule, all_files):
+    """Whether any folder holds one of the rule's config names,
+    skipping anything under `node_modules`, which holds
+    installed packages' files and never the repo's own."""
+    config_names = set(rule["configs"])
+    return any(
+        PurePosixPath(path).name in config_names
+        and "node_modules" not in PurePosixPath(path).parts
+        for path in all_files
+    )
+
+
+def _detected_tool(rule):
     return {
         "tool": rule["tool"], "metric": rule["metric"],
-        "config": config, "languages": rule["languages"],
+        "languages": rule["languages"],
     }
 
 

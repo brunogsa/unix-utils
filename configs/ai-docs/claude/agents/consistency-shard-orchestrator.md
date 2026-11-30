@@ -23,6 +23,8 @@ Main never talks to your children directly - you are the layer between the corpu
 
 - Wave number (1 or 2) - wave 2 additionally carries the paired shard's already-filed findings, needed for the dedup pass against wave-1 findings before you emit your digest (D20).
 
+- Report path - the absolute path main minted in the session scratchpad (`consistency_{runid}_{shard-slug}.md`); write the report to exactly this path, never one you choose.
+
 - Round number - the caller's round counter, forwarded so your `[BLOCKING] count=N` trailer and INCOMPLETE reports read correctly against the run's overall round cap (D8);
   - you don't enforce the cap, you just report your own count honestly each round.
 
@@ -50,7 +52,7 @@ Main never talks to your children directly - you are the layer between the corpu
 4. Wave 2 only (D20): drop any surviving finding that duplicates one already filed in wave 1 by either paired shard, using `majority-merge.md`'s existing matching rules;
    - resolve a cross-shard finding's primary file with its existing lowest-path-alphabetically rule.
 
-5. Write the full merged report, in `consistency-check-principles-and-skills`'s Report Format, to `/tmp/consistency_{runid}_{shard-slug}.md`.
+5. Write the full merged report, in `consistency-check-principles-and-skills`'s Report Format, to the report path from your dispatch.
 
 6. Return the fixed-schema digest as your final message (see Report format).
 
@@ -75,10 +77,10 @@ Your final message is the fixed-schema digest, not the full report (that lives i
 ```
 STATUS: OK | INCOMPLETE (<reason>)
 BLOCKING: <N>
-<one line per BLOCKING finding: ID - one-line description - /tmp/consistency_{runid}_{shard-slug}.md#<finding-id>>
+<one line per BLOCKING finding: ID - one-line description - <report path>#<finding-id>>
 ADVISORY: <N>
 GOVERNS: <activities/paths this shard's rules cover>
-REPORT: /tmp/consistency_{runid}_{shard-slug}.md
+REPORT: <report path from your dispatch>
 ```
 
 Main parses `BLOCKING`/`ADVISORY`/`STATUS` from this digest - never change these three field names or their order without updating every caller.

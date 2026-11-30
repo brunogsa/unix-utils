@@ -51,7 +51,7 @@ def test_should_list_a_jest_coverage_config_read_at_the_base_ref_as_the_repos_co
     entry = detect(repo, tmp_path, head_of(repo))
 
     assert entry["tools"] == [
-        {"tool": "jest", "metric": "coverage", "config": "jest.config.js", "languages": ["js", "ts"]}
+        {"tool": "jest", "metric": "coverage", "languages": ["js", "ts"]}
     ]
 
 
@@ -77,6 +77,53 @@ def test_should_leave_out_a_tool_whose_config_exists_only_on_the_branch_not_at_t
     entry = detect(repo, tmp_path, base_sha)
 
     assert tool_names(entry) == ["jscpd"]
+
+
+def test_should_list_jest_for_a_monorepo_whose_base_ref_keeps_its_jest_config_only_in_a_workspace_folder(tmp_path):
+    repo = make_repo(tmp_path, {"core/jest.config.js": JEST_CONFIG, "core/src/index.js": "module.exports = 1;\n"})
+
+    entry = detect(repo, tmp_path, head_of(repo))
+
+    assert entry["tools"] == [
+        {"tool": "jest", "metric": "coverage", "languages": ["js", "ts"]}
+    ]
+
+
+def test_should_list_jest_once_when_the_base_ref_has_both_a_root_and_workspace_jest_configs(tmp_path):
+    repo = make_repo(tmp_path, {"packages/api/jest.config.ts": JEST_CONFIG, "jest.config.js": JEST_CONFIG})
+
+    entry = detect(repo, tmp_path, head_of(repo))
+
+    assert tool_names(entry) == ["jest"]
+    assert len(entry["tools"]) == 1
+
+
+def test_should_leave_out_jest_whose_workspace_config_exists_only_on_the_branch_not_at_the_base_ref(tmp_path):
+    repo = make_repo(tmp_path, {".jscpd.json": JSCPD_CONFIG})
+    base_sha = head_of(repo)
+    (repo / "core").mkdir()
+    (repo / "core" / "jest.config.js").write_text(JEST_CONFIG)
+    commit_all(repo, "branch adds a workspace jest config")
+
+    entry = detect(repo, tmp_path, base_sha)
+
+    assert tool_names(entry) == ["jscpd"]
+
+
+def test_should_ignore_a_jest_config_that_sits_only_inside_node_modules(tmp_path):
+    repo = make_repo(tmp_path, {"node_modules/some-package/jest.config.js": JEST_CONFIG})
+
+    entry = detect(repo, tmp_path, head_of(repo))
+
+    assert entry["tools"] == []
+
+
+def test_should_not_list_a_non_jest_tool_whose_config_sits_only_in_a_subfolder(tmp_path):
+    repo = make_repo(tmp_path, {"core/.jscpd.json": JSCPD_CONFIG, "core/.coveragerc": "[run]\n"})
+
+    entry = detect(repo, tmp_path, head_of(repo))
+
+    assert entry["tools"] == []
 
 
 def test_should_list_no_tool_for_a_repo_whose_base_ref_has_only_an_eslint_config(tmp_path):

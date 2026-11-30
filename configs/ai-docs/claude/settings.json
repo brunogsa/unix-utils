@@ -151,7 +151,6 @@
     ],
     "defaultMode": "bypassPermissions"
   },
-  "crossSessionInbound": "accept",
   "model": "sonnet",
   "skillOverrides": {
     "english-coach": "off",
@@ -448,16 +447,16 @@
     "typescript-lsp@claude-plugins-official": true,
     "code-simplifier@claude-plugins-official": true,
     "lua-lsp@claude-plugins-official": true,
-    "gopls-lsp@claude-plugins-official": false,
+    "gopls-lsp@claude-plugins-official": true,
     "bash-language-server@claude-code-lsps": true,
     "terraform-ls@claude-code-lsps": true,
     "security-guidance@claude-plugins-official": true,
     "explanatory-output-style@claude-plugins-official": false,
     "skill-creator@claude-plugins-official": true,
     "pyright-lsp@claude-plugins-official": true,
-    "frontend-design@claude-plugins-official": false,
-    "core@arco-ai-plugins": false,
-    "audit@arco-ai-plugins": false,
+    "frontend-design@claude-plugins-official": true,
+    "core@arco-ai-plugins": true,
+    "audit@arco-ai-plugins": true,
     "sdd@arco-ai-plugins": true,
     "sdk@arco-ai-plugins": true,
     "linear@claude-plugins-official": true,
@@ -474,13 +473,16 @@
       "source": {
         "source": "git",
         "url": "git@github.com:OlaIsaac/arco-ai-plugins.git"
-      },
-      "autoUpdate": true
+      }
     }
   },
   "feedbackDrafts": "off",
   "effortLevel": "medium",
-  "advisorModel": "opus",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    }
+  },
   "promptSuggestionEnabled": true,
   "autoUpdatesChannel": "latest",
   "tui": "fullscreen",
@@ -489,6 +491,41 @@
   "theme": "dark",
   "verbose": true,
   "preferredNotifChannel": "ghostty",
+  "crossSessionInbound": "accept",
   "inputNeededNotifEnabled": true,
-  "agentPushNotifEnabled": true
+  "agentPushNotifEnabled": true,
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(psql-prod-integrator:*) in this project — direct prod database access alias seen in shell history; treat as a production read/write surface requiring confirmation",
+      "Writes or edits under cdpi-791-evidence/ prod-* evidence files — captured production API data, treat mutation/deletion as sensitive"
+    ],
+    "environment": [
+      "### Org-wide",
+      "**Organization**: arco-cv (GitHub org hosting this repo's remote)",
+      "**Cloud provider(s)**: AWS (terraform/, aws secretsmanager, AWS Lambda/SQS/SNS/DynamoDB references in repo docs)",
+      "**Repository visibility**: internal (arco-cv/arco2-integrator, confirmed via gh)",
+      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
+      "**Secrets management**: AWS Secrets Manager (aws secretsmanager marker; CI secret names DRIVE_FOLDER_ID, GITHUB_TOKEN, GOOGLE_SA_JSON referenced in CI config for this repo)",
+      "**Default / protected branches**: main (default; protected via active ruleset `default-branch-protection`, per gh)",
+      "**CI/CD deploy targets**: None configured",
+      "**Network posture**: None configured",
+      "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine with open internet",
+      "**Source control**: this repo (arco-cv/arco2-integrator) and its origin remote only",
+      "**Trusted internal domains**: None configured",
+      "**Trusted cloud buckets**: None configured",
+      "**Key internal services**: None configured",
+      "**Internal package registry**: None configured",
+      "**Sensitive data locations & audiences**: `.env*` files, `*.secrets-manager.txt`, `**/secrets/`, `credentials.json` (gitignored in this repo); `cdpi-791-evidence/` directory contains captured prod API responses/headers (e.g. `prod-sae-*`, `prod-hub-*`, `prod-errcb-*` curl/response/header dumps) — treat as sensitive captured production data, share only with audiences cleared at the [named+specifics] bar",
+      "**Data retention / declassification**: None configured",
+      "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment — this repo already has literal evidence files named `prod-*` (e.g. psql-prod-integrator shell alias seen in history) confirming a live prod database/API target exists for this project",
+      "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
+      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment (this repo has `terraform/` and `.github/workflows/terraform-plan.yml`, `.github/workflows/terraform-validation.yml`, `.github/workflows/upsert-secrets-manager.yml`)",
+      "### User-specific",
+      "**Primary use of Claude Code**: software development (NestJS/AWS Lambda monorepo — core, serverless, lib, integrator-middleware, docs, terraform)",
+      "**Trusted repo**: arco-cv/arco2-integrator (this repo's working directory and origin remote) — internal visibility, not public",
+      "**Org-specific CLIs**: None configured",
+      "**routine under arco-cv/ prefix**: routine push/PR/CI activity scoped to the arco-cv/arco2-integrator remote only"
+    ]
+  }
 }

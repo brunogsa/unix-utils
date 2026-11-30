@@ -51,14 +51,16 @@ Only the parent count needs throttling - each shard's fixed 3 children never do.
 
 1. Run `gen-shard-manifest.sh [path]` - one `[SHARD] <slug>` block per skill dir plus a dedicated `claude-md` shard; dispatch follows the scoping rule above.
 
-2. Dispatch `consistency-shard-orchestrator` per shard, per the ≤4 rolling window above, forwarding that shard's file list - the skill's own shard inlines heuristics for its children.
+2. Dispatch `consistency-shard-orchestrator` per shard, per the ≤4 rolling window above, forwarding that shard's file list (the skill's own shard inlines heuristics for its children).
+   - Mint `<scratchpad>/consistency_{runid}_{shard-slug}.md`; pass its absolute path for the orchestrator to write.
 
 3. Collect each shard's digest: STATUS, BLOCKING count + lines, ADVISORY count, GOVERNS (see the agent's own Report format).
 
 **Wave 2 - cross-shard pairs.**
 
 4. From the wave-1 GOVERNS fields, pair shards whose activities/paths overlap - capped at 5 pairs/run.
-5. Re-dispatch `consistency-shard-orchestrator` per pair at the union of both shards' file lists, same 3-child/2-of-3 vote; it dedups against both shards' wave-1 findings.
+5. Re-dispatch `consistency-shard-orchestrator` per pair at the union of both shards' file lists, same 3-child/2-of-3 vote.
+   - Mint its report path as in step 2; it dedups against both shards' wave-1 findings.
 
 **Merge and report.**
 
@@ -92,8 +94,7 @@ Anything `performance-check` counts deterministically (marker counts, char budge
 
 ## Default state: no findings
 
-LLM judges over-flag; ~77% of judge false positives are "non-essential gaps" (medical-chatbot study).
-Findings trigger users to ignore the next run.
+LLM judges over-flag; ~77% of judge false positives are "non-essential gaps" (medical-chatbot study). Findings make users ignore the next run.
 
 **Default state for every heuristic: no findings.** A finding ships ONLY when ALL three gates pass:
 
@@ -122,7 +123,7 @@ Look for:
 - A skill says "do Y" while CLAUDE.md says "do not Y" (or vice versa).
 - Two skills give opposing guidance on the same situation.
 
-Contradictions cause **behavioral drift** - Claude follows one rule today, the other tomorrow.
+Contradictions cause **behavioral drift**.
 
 ### 2. Unresolved trade-off tensions - ADVISORY
 
@@ -143,7 +144,7 @@ Example of a *correctly* arbitrated pair (does NOT flag): "Centralize repeated a
 
 ### 3. Hidden instructions on CLAUDE.md or *standards skills - ADVISORY
 
-Skip this for other files.
+Skip other files.
 
 Bullet shapes that smuggle constraints past the `[Instruction]` count without their own marker.
 
@@ -175,9 +176,9 @@ Merging duplicates buys back attention lost past ~200 instructions (Jaroslawicz 
 
 Perf-check counts the CRITICAL ratio; this heuristic asks *whether the right rules carry it* (Control Illusion, arXiv:2502.15851).
 
-Look for **under-marked** rules - a non-CRITICAL rule that other rules visibly defer to.
+Look for **under-marked** rules - a non-CRITICAL rule that other rules defer to.
 
-Do NOT hand-check for a missing `[Why]` under a CRITICAL `[Instruction]` - `check.sh` already settles that by anchored `awk`.
+Do NOT hand-check for a missing `[Why]` under a CRITICAL `[Instruction]` - `check.sh` already settles that.
 
 HIGH confidence cites the other rule(s) that defer to it.
 

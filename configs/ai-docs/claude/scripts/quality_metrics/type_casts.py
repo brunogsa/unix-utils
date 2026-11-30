@@ -1,9 +1,11 @@
 """Counts the TypeScript type assertions a change adds.
 
 An assertion (`x as T`, `<T>x`) tells the compiler to stop
-checking a value's shape, so code-standards treats each one as
-a defect. `as const` and `satisfies` keep the compiler checking,
-so they are no finding.
+checking a value's shape, so the error it hides surfaces at
+runtime instead of at build, and each one counts as a defect.
+The fix settles the type where the value is parsed, or
+validates it and throws. `as const` and `satisfies` keep the
+compiler checking, so they are no finding.
 
 Only a cast on a line the change touched counts: an older cast
 elsewhere in the file belongs to code the change left alone.

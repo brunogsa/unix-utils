@@ -1,39 +1,167 @@
 {
-  "version": 3,
+  "version": 4,
   "lines": [
     [
-      { "id": "bracket-open", "type": "custom-text", "customText": "[", "merge": "no-padding" },
-      { "id": "tier", "type": "custom-command", "commandPath": "$HOME/.claude/scripts/statusline-tier.sh tier", "timeout": 4000, "merge": "no-padding" },
-      { "id": "bracket-close", "type": "custom-text", "customText": "]" },
-      { "id": "model", "type": "model", "color": "cyan", "rawValue": true },
-      { "id": "effort", "type": "thinking-effort", "rawValue": true },
-      { "id": "advisor", "type": "custom-command", "commandPath": "$HOME/.claude/scripts/statusline-tier.sh advisor" },
-      { "id": "sep-1", "type": "custom-text", "customText": "·" },
-      { "id": "context-label", "type": "custom-text", "customText": "Ctx ", "merge": "no-padding" },
-      { "id": "context-length", "type": "context-length", "rawValue": true },
-      { "id": "context-percentage", "type": "context-percentage", "rawValue": true },
-      { "id": "sep-2", "type": "custom-text", "customText": "·" },
-      { "id": "session-cost", "type": "custom-command", "commandPath": "$HOME/.claude/scripts/statusline-tier.sh session-cost", "timeout": 4000, "color": "green" },
-      { "id": "subagent-cost", "type": "custom-command", "commandPath": "$HOME/.claude/scripts/statusline-tier.sh subagent-cost", "timeout": 4000 },
-      { "id": "duration", "type": "custom-command", "commandPath": "$HOME/.claude/scripts/statusline-tier.sh duration" }
+      {
+        "id": "bracket-open",
+        "type": "custom-text",
+        "customText": "[",
+        "merge": "no-padding"
+      },
+      {
+        "id": "tier",
+        "type": "custom-command",
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh tier",
+        "timeout": 4000,
+        "merge": "no-padding"
+      },
+      {
+        "id": "bracket-close",
+        "type": "custom-text",
+        "customText": "]"
+      },
+      {
+        "id": "model",
+        "type": "model",
+        "color": "cyan",
+        "rawValue": true
+      },
+      {
+        "id": "effort",
+        "type": "thinking-effort",
+        "rawValue": true
+      },
+      {
+        "id": "advisor",
+        "type": "custom-command",
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh advisor"
+      },
+      {
+        "id": "sep-1",
+        "type": "custom-text",
+        "customText": "·"
+      },
+      {
+        "id": "context-label",
+        "type": "custom-text",
+        "customText": "Ctx ",
+        "merge": "no-padding"
+      },
+      {
+        "id": "context-length",
+        "type": "context-length",
+        "rawValue": true
+      },
+      {
+        "id": "context-percentage",
+        "type": "context-percentage",
+        "rawValue": true
+      },
+      {
+        "id": "sep-2",
+        "type": "custom-text",
+        "customText": "·"
+      },
+      {
+        "id": "session-cost",
+        "type": "custom-command",
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh session-cost",
+        "timeout": 4000,
+        "color": "green"
+      },
+      {
+        "id": "subagent-cost",
+        "type": "custom-command",
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh subagent-cost",
+        "timeout": 4000
+      },
+      {
+        "id": "duration",
+        "type": "custom-command",
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh duration"
+      }
     ],
     [
-      { "id": "5h-label", "type": "custom-text", "customText": "5h" },
-      { "id": "session-usage", "type": "session-usage", "rawValue": true },
-      { "id": "5h-bar", "type": "session-usage", "rawValue": true, "metadata": { "display": "slider-only", "cursor": "true" } },
-      { "id": "5h-in", "type": "custom-text", "customText": "in" },
-      { "id": "reset-timer", "type": "reset-timer", "rawValue": true },
-      { "id": "sep-5", "type": "custom-text", "customText": "·" },
-      { "id": "7d-label", "type": "custom-text", "customText": "7d" },
-      { "id": "weekly-usage", "type": "weekly-usage", "rawValue": true },
-      { "id": "7d-bar", "type": "weekly-usage", "rawValue": true, "metadata": { "display": "slider-only", "cursor": "true" } },
-      { "id": "7d-in", "type": "custom-text", "customText": "in" },
-      { "id": "weekly-reset-timer", "type": "weekly-reset-timer", "rawValue": true }
+      {
+        "id": "5h-label",
+        "type": "custom-text",
+        "customText": "5h"
+      },
+      {
+        "id": "session-usage",
+        "type": "session-usage",
+        "rawValue": true
+      },
+      {
+        "id": "5h-bar",
+        "type": "session-usage",
+        "rawValue": true,
+        "metadata": {
+          "display": "slider-only",
+          "cursor": "true"
+        }
+      },
+      {
+        "id": "5h-in",
+        "type": "custom-text",
+        "customText": "in"
+      },
+      {
+        "id": "reset-timer",
+        "type": "reset-timer",
+        "rawValue": true
+      },
+      {
+        "id": "sep-5",
+        "type": "custom-text",
+        "customText": "·"
+      },
+      {
+        "id": "7d-label",
+        "type": "custom-text",
+        "customText": "7d"
+      },
+      {
+        "id": "weekly-usage",
+        "type": "weekly-usage",
+        "rawValue": true
+      },
+      {
+        "id": "7d-bar",
+        "type": "weekly-usage",
+        "rawValue": true,
+        "metadata": {
+          "display": "slider-only",
+          "cursor": "true"
+        }
+      },
+      {
+        "id": "7d-in",
+        "type": "custom-text",
+        "customText": "in"
+      },
+      {
+        "id": "weekly-reset-timer",
+        "type": "weekly-reset-timer",
+        "rawValue": true
+      }
     ],
     [
-      { "id": "spend-used", "type": "extra-usage-used", "rawValue": true },
-      { "id": "spend-of", "type": "custom-text", "customText": "of" },
-      { "id": "spend-limit", "type": "custom-command", "commandPath": "$HOME/.claude/scripts/statusline-tier.sh spend-limit" }
+      {
+        "id": "spend-used",
+        "type": "extra-usage-used",
+        "rawValue": true
+      },
+      {
+        "id": "spend-of",
+        "type": "custom-text",
+        "customText": "of"
+      },
+      {
+        "id": "spend-limit",
+        "type": "custom-command",
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh spend-limit"
+      }
     ]
   ],
   "flexMode": "full-until-compact",
@@ -44,10 +172,19 @@
   "minimalistMode": false,
   "powerline": {
     "enabled": false,
-    "separators": [""],
-    "separatorInvertBackground": [false],
-    "startCaps": ["", ""],
-    "endCaps": [""],
+    "separators": [
+      ""
+    ],
+    "separatorInvertBackground": [
+      false
+    ],
+    "startCaps": [
+      "",
+      ""
+    ],
+    "endCaps": [
+      ""
+    ],
     "autoAlign": false,
     "continueThemeAcrossLines": false,
     "theme": "nord-aurora"
