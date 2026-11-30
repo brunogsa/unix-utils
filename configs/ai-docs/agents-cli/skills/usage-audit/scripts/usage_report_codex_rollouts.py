@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from usage_report_codex import CodexLayoutError, iter_rollout_paths, parse_rollout_line
+from usage_report_codex_skills import explicit_skill_loads
 from usage_report_core import local_day
 from usage_report_scan import note_ab_markers
 
@@ -43,6 +44,7 @@ class Rollout:
     compactions: list = field(default_factory=list)
     validation: dict = field(default_factory=dict)
     ab_markers: dict = field(default_factory=dict)
+    explicit_skills: dict = field(default_factory=dict)
     has_message_source: bool = False
 
 
@@ -110,6 +112,9 @@ def read_rollout(path):
                     if isinstance(content, dict) and isinstance(content.get("text"), str):
                         note_ab_markers(rollout.ab_markers.setdefault(local_day(epoch), {}),
                                         content["text"])
+            elif kind == "response_item":
+                for skill in explicit_skill_loads(payload):
+                    rollout.explicit_skills.setdefault(skill, epoch)
             elif kind == "event_msg":
                 if payload.get("type") in ("task_started", "turn_started"):
                     current_turn = payload.get("turn_id") or current_turn

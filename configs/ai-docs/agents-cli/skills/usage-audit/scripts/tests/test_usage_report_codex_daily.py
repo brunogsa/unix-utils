@@ -134,6 +134,29 @@ def test_attributes_a_local_skill_export_to_matching_turns_only(tmp_path):
     assert row["by_skill_marginal"]["usage-audit"]["dedicated_cost"] == row["total"]
 
 
+def test_recovers_explicit_skill_loads_from_tagged_rollout_items(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    content = [{"type": "input_text", "text":
+                "<skill>\n<name>usage-audit</name>\n<path>/skills/usage-audit/SKILL.md</path>\n</skill>"}]
+    tagged = record(start, "response_item", type="message", role="user", content=content,
+                    internal_chat_message_metadata_passthrough={
+                        "turn_id": "turn",
+                        "content_item_kinds": ["skills.selected_skill_instructions"]})
+    write_rollout(sessions, "main", [
+        record("2026-11-28T22:00:00", "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        record(start, "response_item", type="message", role="user", content=content),
+        tagged, tagged,
+        response(start, "first", total=19, cumulative=19),
+        response(start, "second", total=23, cumulative=42),
+    ])
+    row = read_days(sessions)[DAY]
+    assert row["skill_coverage"] == "partial"
+    assert row["by_skill"]["usage-audit"]["invocations"] == 1
+    assert row["by_skill_marginal"]["usage-audit"]["dedicated_cost"] == row["total"]
+
+
 def test_closed_day_command_records_codex_only_and_preserves_it_after_pruning(tmp_path, monkeypatch):
     day = "2026-11-27"
     start = day + "T13:00:00"

@@ -73,6 +73,7 @@
                background: var(--panel); padding: 10px 6px 4px; overflow-x: auto; }
   svg { display: block; width: 100%; height: auto; }
   .bar { cursor: pointer; }
+  .bar.recorded { opacity: .55; }
   .bar:hover { opacity: .75; }
   .grid { stroke: var(--line); stroke-width: 1; }
   .axis { fill: var(--muted); font-size: 9px; }
@@ -314,7 +315,7 @@ const METRICS = [
 });
 
 const COST_METRICS = new Set(['cost', 'cpm', 'cpship', 'cppr', 'cpsess', 'cphour', 'subshare', 'worksub', 'toolsub']);
-const MESSAGE_METRICS = new Set(['msgs', 'cpm', 'autonomy', 'outmsg']);
+const MESSAGE_METRICS = new Set(['msgs', 'cpm', 'autonomy', 'outmsg', 'interrupt']);
 
 // Every normalized row divides by a count that
 // is 0 on an idle day, and a NaN there would
@@ -424,8 +425,18 @@ function citableDays(days) {
   return days.filter(day => isCitable(DATA.days[day]));
 }
 
+function metricDays(days, ...ids) {
+  if (!isCodex && !isCombined) return citableDays(days);
+  const metrics = ids.map(id => METRICS.find(metric => metric.id === id));
+  return days.filter(day => {
+    const row = DATA.days[day];
+    return row.session_count > 0 && metrics.every(metric => canCompareMetric(metric, row));
+  });
+}
+
 function citableSkillDays(days) {
-  return citableDays(days).filter(day => !isCodex || DATA.days[day].skill_coverage === 'complete');
+  if (!isCodex) return metricDays(days, 'cost');
+  return metricDays(days, 'cost').filter(day => DATA.days[day].skill_coverage !== 'unavailable');
 }
 
 function sumDays(days, pick) {
@@ -446,24 +457,27 @@ function weekRate(days, pick) {
 // retention floor and reads near zero, so a
 // before/after split across it would measure when
 // the transcripts were deleted.
-const firstCitableDay = ALL_DAYS.findIndex(day => isCitable(DATA.days[day]));
-const GOAL_DAYS = firstCitableDay < 0 ? [] : ALL_DAYS.slice(firstCitableDay);
+const goalStart = ALL_DAYS.findIndex(day => isCodex || isCombined
+  ? DATA.days[day].session_count > 0 : isCitable(DATA.days[day]));
+const GOAL_DAYS = goalStart < 0 ? [] : ALL_DAYS.slice(goalStart);
 
 // Both halves of a ratio have to come from the
 // same days, or a PR merged on an unreadable day
 // divides a cost nobody was able to measure.
-function citableSum(days, pick) {
-  return sumDays(citableDays(days), pick);
+function citableSum(days, pick, ...metrics) {
+  return sumDays(metricDays(days, ...metrics), pick);
 }
 
-function pooledOverCitable(days, numerator, denominator) {
-  return per(citableSum(days, numerator), citableSum(days, denominator));
+function pooledOverCitable(days, numerator, denominator, ...metrics) {
+  const sample = metricDays(days, ...metrics);
+  return per(sumDays(sample, numerator), sumDays(sample, denominator));
 }
 
 // A PR whose branch transcripts aged out leaves
 // BOTH sides of the ratio, rather than entering
 // the denominator as a PR that took zero hours.
 function attributedPRs(days) {
+  if (isCodex || isCombined) return [];
   const span = new Set(days);
   return DATA.pull_requests.filter(
     pr => pr.records > 0 && span.has(pr.merged_day));
@@ -489,20 +503,21 @@ const GOALS = [
     id: 'costpr', label: 'Work $ per merged PR', short: '$/PR',
     fmt: usd, better: 'down',
     note: 'What one shipped pull request costs. If it falls, the money is buying more delivery.',
-    value: days => pooledOverCitable(days, workCost, d => d.merged_prs),
-    denom: days => citableSum(days, d => d.merged_prs),
+    value: days => pooledOverCitable(days, workCost, d => d.merged_prs, 'cost'),
+    denom: days => citableSum(days, d => d.merged_prs, 'cost'),
   },
   {
     id: 'touchpr', label: 'Work touches per merged PR', short: 'Touch/PR',
     fmt: n1, better: 'down',
     note: 'Messages plus interruptions per shipped PR. Falls when the model needs less steering.',
-    value: days => pooledOverCitable(days, workTouches, d => d.merged_prs),
-    denom: days => citableSum(days, d => d.merged_prs),
+    value: days => pooledOverCitable(days, workTouches, d => d.merged_prs, 'msgs'),
+    denom: days => citableSum(days, d => d.merged_prs, 'msgs'),
   },
   {
     id: 'hourspr', label: 'Work hours per merged PR', short: 'Hours/PR',
     fmt: n1, better: 'down',
-    note: 'Hours worked on the branch per shipped PR. Falls when a ticket takes less of your day.',
+    note: isCodex || isCombined ? 'Unavailable. Codex session time is missing from the PR ledger.'
+      : 'Hours worked on the branch per shipped PR. Falls when a ticket takes less of your day.',
     value: days => {
       const rows = attributedPRs(days);
       return per(rows.reduce((t, pr) => t + pr.work_minutes, 0) / 60, rows.length);
@@ -524,8 +539,8 @@ const GOALS = [
     id: 'total', label: 'Spend per 7 days, tooling included', short: '$/week',
     fmt: usd, better: 'down',
     note: 'Everything spent at list price, scaled to a full week. This is the figure that has to fit the plan cap comfortably.',
-    value: days => weekRate(isCodex || isCombined ? citableDays(days) : days, d => d.total),
-    denom: days => (isCodex || isCombined ? citableDays(days) : days).length,
+    value: days => weekRate(isCodex || isCombined ? metricDays(days, 'cost') : days, d => d.total),
+    denom: days => (isCodex || isCombined ? metricDays(days, 'cost') : days).length,
 
     // The pale half is the REMAINDER, not the
     // tooling figure, so the two segments always
@@ -535,7 +550,7 @@ const GOALS = [
     // split; taking tooling directly would draw
     // their spend as no segment at all.
     stack: days => {
-      if (isCodex || isCombined) days = citableDays(days);
+      if (isCodex || isCombined) days = metricDays(days, 'cost');
       const work = weekRate(days, workCost);
       return [work, weekRate(days, d => d.total) - work];
     },
@@ -544,25 +559,25 @@ const GOALS = [
     id: 'workunit', label: 'Work $ per work touch', short: '$/work touch',
     fmt: usd, better: 'down',
     note: 'What one work touch costs. Separates a cheaper run from simply having asked for less.',
-    value: days => pooledOverCitable(days, workCost, workTouches),
-    denom: days => citableSum(days, workTouches),
+    value: days => pooledOverCitable(days, workCost, workTouches, 'cost', 'msgs'),
+    denom: days => citableSum(days, workTouches, 'cost', 'msgs'),
   },
   {
     id: 'toolunit', label: 'Tooling $ per tooling touch', short: '$/tool touch',
     fmt: usd, better: 'down',
     note: 'The same for the config repos, so tuning the setup never hides inside the delivery numbers.',
-    value: days => pooledOverCitable(days, toolingCost, toolingTouches),
-    denom: days => citableSum(days, toolingTouches),
+    value: days => pooledOverCitable(days, toolingCost, toolingTouches, 'cost', 'msgs'),
+    denom: days => citableSum(days, toolingTouches, 'cost', 'msgs'),
   },
   {
     id: 'autonomy', label: 'Autonomous minutes per user message', short: 'Auton. min',
     fmt: n1, better: 'up',
     note: 'Minutes the model ran per message you sent. Rises as sessions get more autonomous.',
     value: days => pooledOverCitable(
-      days, d => d.kpis.session_hours * 60, d => d.kpis.user_messages),
-    denom: days => citableSum(days, d => d.kpis.user_messages),
+      days, d => d.kpis.session_hours * 60, d => d.kpis.user_messages, 'msgs'),
+    denom: days => citableSum(days, d => d.kpis.user_messages, 'msgs'),
   },
-].filter(goal => (!isCodex && !isCombined) || goal.id !== 'hourspr');
+];
 
 // A span that divided by nothing has no reading at
 // all, and a formatted 0 would be indistinguishable
@@ -653,7 +668,7 @@ function goalTip(g, p) {
   let t = `week of ${p.key}  ·  ${g.label}: ${goalCell(g, p.days)}`;
   t += `\n${sumDays(p.days, d => d.merged_prs)} PR(s) merged`;
   t += `, ${usd(sumDays(p.days, d => d.total))} spent`;
-  t += `\n${p.read} of ${p.days.length} day(s) citable`;
+  t += `\n${p.read} of ${p.days.length} day(s) pass all usage checks`;
   if (!p.citable) t += `\nno reading this week - left out of the trend`;
   return t.replace(/"/g, '&quot;');
 }
@@ -745,9 +760,8 @@ const lensDef = () => SHARE_LENSES.find(l => l.id === state.lens);
 // A day that spent nothing in the chosen half is
 // dropped: its 0% would rank as light delegation
 // when it is really no delegation to measure.
-function shareTerciles(lens) {
-  const ranked = citableDays(GOAL_DAYS)
-    .filter(day => lens.spent(DATA.days[day]) > 0)
+function shareTerciles(lens, days) {
+  const ranked = [...days]
     .sort((a, b) => lens.share(DATA.days[a]) - lens.share(DATA.days[b]));
   if (ranked.length < 3) return [];  // too few days to group
   const at = i => Math.round((ranked.length * i) / 3);
@@ -778,11 +792,13 @@ function leverMove(g, buckets) {
 // five weeks of data make a correlation coefficient
 // read as signal when it is noise.
 function leverTable(buckets) {
+  const title = '<h2>Does leaning on subagents help?</h2>';
+  if (!buckets.length) return title;
   const head = ['KPI'].concat(buckets.map(b => b.label), ['Low → high']);
   const rows = GOALS.map(g => [g.label,
     ...buckets.map(b => goalCell(g, b.days)),
     leverMove(g, buckets)]);
-  return `<h2>Does leaning on subagents help?</h2>${tableOf(head, rows)}`;
+  return title + tableOf(head, rows);
 }
 
 // The correlation against spend is computed here
@@ -795,7 +811,7 @@ function leverHint(lens, buckets) {
                       days.map(d => lens.spent(DATA.days[d])));
   const spread = buckets.map(b =>
     `${b.label} ${pct(b.lo)}-${pct(b.hi)} (${b.days.length}d)`).join(', ');
-  const dropped = citableDays(GOAL_DAYS).length - days.length;
+  const dropped = metricDays(GOAL_DAYS, 'cost').length - days.length;
   const thinnest = Math.min(...buckets.map(b => b.days.length));
   return `Citable days ranked by the subagent share of ${lens.scope} ` +
     `spend, then split into three groups: ${spread}. ` +
@@ -917,8 +933,10 @@ function skillHint() {
   const days = citableSkillDays(GOAL_DAYS);
   if (isCombined) return 'Skill attribution is available in each tool view.';
   if (isCodex) {
-    if (!days.length) return 'No verified days with a complete Codex skill export.';
-    return `${SKILL_NAMES.length} skills across ${days.length} citable days. Costs follow the matching turns.`;
+    if (!days.length) return 'No skill records on verified spend days. A Codex skill export supplies complete coverage.';
+    const partial = days.filter(day => DATA.days[day].skill_coverage === 'partial').length;
+    return `${SKILL_NAMES.length} skills across ${days.length} verified spend days. Costs follow matching turns.` +
+      (partial ? ` Partial skill coverage on ${partial} days. Counts reflect the skill loads captured in those records.` : '');
   }
   return `${SKILL_NAMES.length} skills across ${days.length} citable days ` +
     `from ${days[0]}, every one of them listed. Sessions and loads are ` +
@@ -1040,6 +1058,11 @@ function canCompareMetric(metric, d) {
   return !MESSAGE_METRICS.has(metric.id) || d.message_coverage === 'complete';
 }
 
+function showsRecordedSpend(metric, day) {
+  return (isCodex || isCombined) && metric.id === 'cost' && day.total > 0
+    && !canCompareMetric(metric, day);
+}
+
 // A cost-per-delivery row divides by something a
 // day can legitimately have none of, and per()
 // returns 0 there.
@@ -1108,8 +1131,9 @@ function chartPoints(m) {
     // A weekly bar medians only its citable days,
     // so a pruned day shrinks the sample rather
     // than voting $0.00 into the level.
+    const recorded = !state.weekly && showsRecordedSpend(m, DATA.days[key]);
     const sample = state.weekly ? citableDays : days.filter(day =>
-      (!isCodex && !isCombined) || canCompareMetric(m, DATA.days[day]));
+      (!isCodex && !isCombined) || recorded || canCompareMetric(m, DATA.days[day]));
     const values = sample.map(day => m.get(DATA.days[day]) || 0);
     return {
       key,
@@ -1117,6 +1141,7 @@ function chartPoints(m) {
       citableDays,
       value: state.weekly ? median(values) : (values[0] || 0),
       citable: citableDays.length > 0,
+      recorded,
       inRange: days.some(day => day >= state.from && day <= state.to),
     };
   });
@@ -1164,7 +1189,8 @@ function drawChart() {
     const day = state.weekly ? null : p.days[0];
     const d = day ? DATA.days[day] : null;
     const x = PAD_L + i * bw, w = Math.max(bw - 1.5, 1);
-    const sel = day && state.selected.includes(day) ? ' selected' : '';
+    const classes = 'bar' + (day && state.selected.includes(day) ? ' selected' : '')
+      + (p.recorded ? ' recorded' : '');
 
     // A weekly bar has no single day to open, so it
     // carries a tooltip without the click target.
@@ -1172,10 +1198,11 @@ function drawChart() {
     const tip = state.weekly ? tooltipForWeek(p, m) : tooltipFor(day);
     if (m.stack && d && p.value) {
       const hMain = (d.main_cost / max) * plotH, hSub = (d.subagent_cost / max) * plotH;
-      parts.push(`<rect class="bar${sel}"${ref} data-tip="${tip}" x="${x}" y="${y(p.value)}" width="${w}" height="${hSub}" fill="var(--sub)"/>`);
-      parts.push(`<rect class="bar${sel}"${ref} data-tip="${tip}" x="${x}" y="${y(p.value)+hSub}" width="${w}" height="${hMain}" fill="var(--main)"/>`);
+      parts.push(`<rect class="${classes}"${ref} data-tip="${tip}" x="${x}" y="${y(p.value)}" width="${w}" height="${hSub}" fill="var(--sub)"/>`);
+      parts.push(`<rect class="${classes}"${ref} data-tip="${tip}" x="${x}" y="${y(p.value)+hSub}" width="${w}" height="${hMain}" fill="var(--main)"/>`);
     } else {
-      parts.push(`<rect class="bar${sel}"${ref} data-tip="${tip}" x="${x}" y="${y(p.value)}" width="${w}" height="${Math.max(plotH-(y(p.value)-PAD_T),0)}" fill="var(--main)"/>`);
+      const height = Math.max(plotH - (y(p.value) - PAD_T), day ? 3 : 0);
+      parts.push(`<rect class="${classes}"${ref} data-tip="${tip}" x="${x}" y="${H-PAD_B-height}" width="${w}" height="${height}" fill="var(--main)"/>`);
     }
     // A day with config commits gets a marker, so a spend jump can be read
     // against what shipped the day before it.
@@ -1234,7 +1261,9 @@ function tooltipFor(day) {
   const commits = DATA.ledger[day] || [];
   const reading = (!isCodex && !isCombined) || canCompareMetric(m, d) ? m.fmt(m.get(d)) : 'unavailable';
   let t = `${day}  ·  ${m.label}: ${reading}`;
-  if (!isCombined || isCitable(d)) {
+  if (showsRecordedSpend({id: 'cost'}, d)) {
+    t += `\nRecorded priced spend: ${usd(d.total)} · excluded from spend comparisons`;
+  } else if (!isCodex && !isCombined) {
     t += `\n${usd(d.total)}  ·  ${d.kpis.user_messages} msgs  ·  ${d.compactions} compactions`;
   }
   if (commits.length) t += `\n${commits.length} config commit(s) - click to see them`;
@@ -1251,7 +1280,7 @@ function tooltipFor(day) {
     t += `\nnothing shipped - no ${m.label.toLowerCase()} to read,`;
     t += ` so this day is left out of both trends`;
   }
-  if (d.coverage !== 'complete') t += `\nCOVERAGE: ${d.coverage} - transcripts aged out`;
+  if (d.coverage !== 'complete') t += `\nCOVERAGE: ${d.coverage}`;
   const warn = recWarn(d);
   if (warn) t += `\n${warn.toUpperCase()} - do not cite this day's figures`;
   return t.replace(/"/g, '&quot;');
@@ -1429,8 +1458,9 @@ function experimentDetail(d) {
 
 function combinedSources(d) {
   const sourceLabel = (usage, status) => {
-    const measurement = usage.coverage === 'complete' && status === 'ok' && usage.pricing_complete !== false
-      ? usd(usage.total) : 'spend unavailable';
+    const verified = usage.coverage === 'complete' && status === 'ok' && usage.pricing_complete !== false;
+    const measurement = verified ? usd(usage.total)
+      : usage.total > 0 ? `${usd(usage.total)} recorded priced spend` : 'spend unavailable';
     return `${usage.coverage} · token check ${status} · ${measurement}`;
   };
   return kv('Claude Code', sourceLabel(d.sources.claude, d.claudeCheck))
@@ -1439,10 +1469,9 @@ function combinedSources(d) {
 
 function dayDetail(day) {
   const d = DATA.days[day];
-  if (isCombined && !isCitable(d)) {
-    return `<h2>${day}</h2><div class="strip">${combinedSources(d)}</div>
-      <p>Combined totals require usable data from both tools.</p>${commitsBlock(day)}`;
-  }
+  const spendVerified = (!isCodex && !isCombined) || canCompareMetric({id: 'cost'}, d);
+  const spend = spendVerified || d.total > 0 ? usd(d.total) : 'Unavailable';
+  const messagesVerified = (!isCodex && !isCombined) || canCompareMetric({id: 'msgs'}, d);
   const fam = Object.entries(d.by_family).sort((a,b)=>b[1]-a[1])
     .map(([k,v]) => [escape_(k), usd(v), pct(d.total ? v/d.total : 0)]);
   const sub = Object.entries(d.by_subagent_type).sort((a,b)=>b[1].cost-a[1].cost)
@@ -1457,7 +1486,7 @@ function dayDetail(day) {
   const warn = recWarn(d);
   const codexDetails = isCodex ? `
     ${kv('Human message coverage', d.message_coverage)}
-    ${kv('Skill export coverage', d.skill_coverage)}
+    ${kv('Skill coverage', d.skill_coverage)}
     ${kv('Unpriced tokens', num(Object.values(d.unpriced_tokens || {}).reduce((a, b) => a + b, 0)))}
     ${kv('Reasoning-token share', pct(d.reasoning_token_share))}
     ${kv('Responses by effort', Object.entries(d.responses_by_effort || {}).map(([k, v]) => `${escape_(k)} ${num(v)}`).join(', ') || '-')}
@@ -1467,11 +1496,14 @@ function dayDetail(day) {
   <h2>${day} ${d.coverage !== 'complete' ? `<span class="up">· coverage: ${d.coverage}</span>` : ''}${warn ? `<span class="up">· ${warn}</span>` : ''}</h2>
   <div class="strip">
     ${isCombined ? combinedSources(d) : ''}
-    ${kv(isCodex && !d.pricing_complete ? 'Priced subtotal' : 'Total', usd(d.total))}
-    ${kv('Main', usd(d.main_cost))}${kv('Subagents', usd(d.subagent_cost))}
-    ${kv('User msgs', num(d.kpis.user_messages))}${kv('$/msg', usd(d.kpis.cost_per_user_message))}
-    ${kv('Interruptions', num(d.kpis.interruptions))}${kv('Compactions', num(d.compactions))}
-    ${kv('Session hours', n1(d.kpis.session_hours))}
+    ${kv(spendVerified ? 'Total' : 'Recorded priced spend', spend)}
+    ${kv('Main', spend === 'Unavailable' ? spend : usd(d.main_cost))}
+    ${kv('Subagents', spend === 'Unavailable' ? spend : usd(d.subagent_cost))}
+    ${kv(messagesVerified ? 'User msgs' : 'Recorded user msgs', d.kpis.user_messages == null ? 'Unavailable' : num(d.kpis.user_messages))}
+    ${kv('$/msg', messagesVerified && spendVerified && d.kpis.user_messages ? usd(d.kpis.cost_per_user_message) : '-')}
+    ${kv('Interruptions', d.kpis.interruptions == null ? 'Unavailable' : num(d.kpis.interruptions))}
+    ${kv('Compactions', d.session_count ? num(d.compactions) : '-')}
+    ${kv('Session hours', d.kpis.session_hours == null ? 'Unavailable' : n1(d.kpis.session_hours))}
     ${isCombined ? '' : kv('Cache hit', pct(d.cache_hit_rate))}
     ${isCombined ? '' : isCodex ? codexDetails : kv('1h cache-write', pct(ttl1h(d))) + kv('Thinking blocks', pct(d.thinking_block_share))}
   </div>
@@ -1519,8 +1551,13 @@ function compare(a, b) {
 
 function render() {
   const days = visibleDays();
-  const measured = isCodex || isCombined ? citableDays(days) : days;
-  const total = sumDays(measured, d => d.total), msgs = sumDays(measured, d => d.kpis.user_messages);
+  const measured = isCodex || isCombined ? metricDays(days, 'cost') : days;
+  const messages = isCodex || isCombined ? metricDays(days, 'msgs') : days;
+  const pricedMessages = isCodex || isCombined ? metricDays(days, 'cpm') : days;
+  const activity = isCodex || isCombined ? metricDays(days, 'compact') : days;
+  const total = sumDays(measured, d => d.total);
+  const msgs = sumDays(messages, d => d.kpis.user_messages);
+  const showRecorded = days.some(day => showsRecordedSpend({id: 'cost'}, DATA.days[day]));
   const unavailable = 'Unavailable';
 
   $('range').textContent =
@@ -1535,22 +1572,20 @@ function render() {
   // than the chart below it and a reader would
   // otherwise read these cards as the whole record.
   const [older, recent] = halves();
-  $('halves').textContent = !GOAL_DAYS.length ? 'No days meet all comparison checks.' :
-    `${GOAL_DAYS[0]} onward - ${citableDays(GOAL_DAYS).length} of ` +
-    `${GOAL_DAYS.length} days readable; earlier ones lost their transcripts. ` +
-    `Each card pools that whole span, then compares ` +
-    `${older[0]}…${older[older.length-1]} against ` +
-    `${recent[0]}…${recent[recent.length-1]}. Green is the way you want it moving.`;
+  $('halves').textContent = GOAL_DAYS.length
+    ? `${GOAL_DAYS[0]} onward · Each card uses days that meet its coverage checks. ` +
+      (recent.length ? `Comparing ${older[0]}…${older[older.length-1]} with ` +
+        `${recent[0]}…${recent[recent.length-1]}.` : '')
+    : 'No recorded days for the comparison.';
   $('goals').innerHTML = goalCards();
   $('goaltable').innerHTML = goalTable();
 
-  // Both surfaces stay empty when there are too few
-  // citable days to rank, rather than showing a
-  // header over a table with nothing under it.
   const lens = lensDef();
-  const buckets = shareTerciles(lens);
-  $('levertable').innerHTML = buckets.length ? leverTable(buckets) : '';
-  $('leverhint').textContent = buckets.length ? leverHint(lens, buckets) : '';
+  const delegationDays = metricDays(GOAL_DAYS, 'cost').filter(day => lens.spent(DATA.days[day]) > 0);
+  const buckets = shareTerciles(lens, delegationDays);
+  $('levertable').innerHTML = leverTable(buckets);
+  $('leverhint').textContent = buckets.length ? leverHint(lens, buckets)
+    : `Needs at least 3 verified spend days for these repos (${delegationDays.length} available).`;
   drawGoalChart();
 
   $('skilltable').innerHTML = skillTable();
@@ -1561,11 +1596,13 @@ function render() {
     kv('Days shown', num(days.length)) +
     kv('Citable days', num(days.filter(d => isCitable(DATA.days[d])).length)) +
     kv('Total', measured.length ? usd(total) : unavailable) +
+    (showRecorded ? kv('Recorded priced spend', usd(sumDays(days, d => d.total))) : '') +
     kv('Mean / day', measured.length ? usd(total / measured.length) : '-') +
     kv('Peak day', measured.length ? usd(Math.max(...measured.map(d => DATA.days[d].total), 0)) : '-') +
-    kv('User msgs', measured.length ? num(msgs) : unavailable) +
-    kv('$ / msg', measured.length ? usd(per(total, msgs)) : unavailable) +
-    kv('Compactions', measured.length ? num(sumDays(measured, d => d.compactions)) : unavailable) +
+    kv('User msgs', messages.length ? num(msgs) : unavailable) +
+    kv('$ / msg', pricedMessages.length ? usd(per(sumDays(pricedMessages, d => d.total),
+      sumDays(pricedMessages, d => d.kpis.user_messages))) : unavailable) +
+    kv('Compactions', activity.length ? num(sumDays(activity, d => d.compactions)) : unavailable) +
     kv('Config commits', num(days.reduce((t, d) => t + (DATA.ledger[d]||[]).length, 0)));
 
   $('hint').textContent = state.weekly
@@ -1575,6 +1612,9 @@ function render() {
     : state.selected.length === 1
       ? `Selected ${state.selected[0]} - click another day to compare.`
       : `Comparing ${state.selected[0]} → ${state.selected[1]}.`;
+  if (showRecorded && !state.weekly && state.metric === 'cost') {
+    $('hint').textContent += ' Faded bars show recorded priced spend with incomplete coverage or checks.';
+  }
 
   drawChart();
   drawScatter();

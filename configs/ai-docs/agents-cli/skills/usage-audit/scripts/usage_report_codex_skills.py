@@ -1,8 +1,30 @@
 import json
+import re
 from collections import defaultdict
 from pathlib import Path
 
 from usage_report_core import parse_ts
+
+
+EXPLICIT_SKILL = re.compile(r"^<skill>\n<name>([^<>\n]+)</name>\n<path>[^<>\n]+/SKILL\.md</path>\n")
+
+
+def explicit_skill_loads(payload):
+    if payload.get("type") != "message" or payload.get("role") != "user":
+        return
+    metadata = payload.get("internal_chat_message_metadata_passthrough")
+    if not isinstance(metadata, dict):
+        return
+    turn = metadata.get("turn_id")
+    if not isinstance(turn, str) or not turn:
+        return
+    for kind, item in zip(metadata.get("content_item_kinds") or (), payload.get("content") or ()):
+        if (kind == "skills.selected_skill_instructions" and isinstance(item, dict)
+                and item.get("type") == "input_text"):
+            text = item.get("text")
+            match = EXPLICIT_SKILL.match(text) if isinstance(text, str) else None
+            if match and text.rstrip().endswith("</skill>"):
+                yield turn, match[1]
 
 
 def read_skill_export(path):

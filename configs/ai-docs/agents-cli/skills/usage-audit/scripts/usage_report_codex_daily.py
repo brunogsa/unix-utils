@@ -16,9 +16,14 @@ def codex_days(*, sessions_root, bounds, top_n, skills_path):
         problems_with_skills = [f"Codex skill export: {error}"]
     else:
         problems_with_skills = []
+    events_by_thread = skill_export[2] if skill_export else {
+        thread: [(turn, name, "explicit", epoch)
+                 for (turn, name), epoch in rollout.explicit_skills.items()]
+        for thread, rollout in rollouts.items() if rollout.explicit_skills
+    }
     days = {day: CodexDay(day) for day in bounds}
     for rollout in rollouts.values():
-        add_rollout(days, bounds, rollout, rollouts, skill_export)
+        add_rollout(days, bounds, rollout, rollouts, events_by_thread)
     for day, totals in days.items():
         start, end = bounds[day]
         if skill_export is not None:
@@ -27,6 +32,8 @@ def codex_days(*, sessions_root, bounds, top_n, skills_path):
                 totals.skill_coverage = "complete"
             elif export_start < end and start < export_end:
                 totals.skill_coverage = "partial"
+        elif totals.skills or totals.skill_costs:
+            totals.skill_coverage = "partial"
         totals.coverage = coverage(day, floor, bool(problems))
     warnings = problems + problems_with_skills
     if projection_error:
@@ -50,8 +57,8 @@ def rollout_root(rollout, rollouts):
     return rollout
 
 
-def add_rollout(days, bounds, rollout, rollouts, skill_export):
-    events = skill_export[2].get(rollout.thread, ()) if skill_export else ()
+def add_rollout(days, bounds, rollout, rollouts, events_by_thread):
+    events = events_by_thread.get(rollout.thread, ())
     root = rollout_root(rollout, rollouts)
     skills_by_turn = defaultdict(set)
     for turn, name, _kind, epoch in events:
@@ -63,8 +70,8 @@ def add_rollout(days, bounds, rollout, rollouts, skill_export):
         day = days.get(local_day(usage.epoch))
         if day is not None:
             skills = skills_by_turn.get(usage.turn, set())
-            if not skills and skill_export and rollout.parent in rollouts:
-                skills = parent_turn_skills(rollout, rollouts[rollout.parent], skill_export[2])
+            if not skills and events_by_thread and rollout.parent in rollouts:
+                skills = parent_turn_skills(rollout, rollouts[rollout.parent], events_by_thread)
             day.add_usage(usage, rollout, root, skills)
     for field in ("messages", "interruptions", "compactions"):
         for epoch in getattr(rollout, field):

@@ -525,7 +525,7 @@ def prime_ccusage(first_day, last_day):
         return False
     try:
         out = subprocess.run(
-            ["ccusage", "daily", "--json",
+            ["ccusage", "claude", "daily", "--json",
              "--since", first_day.replace("-", ""),
              "--until", last_day.replace("-", "")],
             capture_output=True, text=True, check=True, timeout=900)
@@ -536,15 +536,6 @@ def prime_ccusage(first_day, last_day):
         # half-filled with an unusable range.
         parsed = {}
         for entry in entries:
-            # ccusage 20.x renamed this key `date` ->
-            # `period` and added an `agent`
-            # dimension whose non-"all" rows break the same day
-            # down per agent.
-            #
-            # Reading those on top of "all" would double-count
-            # the day, so keep only the aggregate row.
-            if entry.get("agent", "all") != "all":
-                continue
             parsed[entry.get("period") or entry["date"]] = {
                 "input": entry.get("inputTokens", 0) or 0,
                 "output": entry.get("outputTokens", 0) or 0,

@@ -1181,6 +1181,23 @@ class TestSnapshotMechanics(unittest.TestCase):
             with open(path) as fh:
                 return json.load(fh)
 
+    def test_reconciliation_uses_claude_tokens_when_ccusage_also_reads_codex(self):
+        cur._ccusage_days.clear()
+        day = "2026-11-29"
+        claude = {"date": day, "inputTokens": 100}
+        all_agents = {"period": day, "agent": "all", "inputTokens": 150}
+
+        def ccusage(args, **_kwargs):
+            row = claude if args[:3] == ["ccusage", "claude", "daily"] else all_agents
+            return subprocess.CompletedProcess(args, 0, json.dumps({"daily": [row]}), "")
+
+        tokens = dict.fromkeys(cur.TOKEN_KINDS, 0)
+        tokens["input"] = 100
+        with mock.patch.object(cur.shutil, "which", return_value="/usr/bin/ccusage"), \
+             mock.patch.object(cur.subprocess, "run", side_effect=ccusage):
+            result = cur.reconcile_tokens({"tokens": tokens}, day)
+        self.assertEqual(result["status"], "ok")
+
     def test_reconciliation_degrades_to_unavailable_when_ccusage_is_not_installed(self):
         """When the ccusage binary is absent, the token
         cross-check must degrade to status "unavailable"
