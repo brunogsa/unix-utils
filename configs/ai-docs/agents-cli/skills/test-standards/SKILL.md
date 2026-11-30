@@ -48,8 +48,10 @@ Open `references/more-examples.md` only when a case falls outside the inline exa
 
 ## Coverage & the manual-verification checklist
 
-- [Instruction] **Before writing tests, ask "if I had to verify this change by hand, what steps would I take?" - then automate that list, for backend and frontend alike.**
-  - [Why] Coverage tools answer "is this line touched?" not "would a tester notice this?" - that's the test checklist.
+- [Instruction] **Before writing tests, ask "if I had to verify this change by hand, what steps would I take?" - automate that list and each manual check run, unless too costly.**
+  - [Why] Coverage tools show touched lines, not what a tester would notice, and a manual check proves the code once.
+
+  - [Example] Bad: 9 CNPJs checked by hand against prod Protheus, nothing kept. Good: the Protheus responses the debug logs recorded, replayed through nock, with LocalStack for the rest.
 
 - [Instruction] **Probe corner-case and failure-mode coverage against the canonical checklists in `references/coverage-taxonomy.md`** - that file owns the category lists; other skills only recap it.
   - [Why] One canonical taxonomy keeps probes, checklists, and test design aligned; parallel copies drift and ship gaps.
