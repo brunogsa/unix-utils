@@ -67,6 +67,11 @@ OPERATOR_CHARS = "();<>|&\n"
 REDIRECT_OPERATORS = {"<", ">", ">>", "<<", "<<<", "<>", ">|", "&>", "&>>", ">&", "<&"}
 WRAPPERS = {"sh", "bash", "zsh", "eval"}
 
+# Commands that run a shell string given as an argument:
+# su -c <string>, ssh <host> <string>, watch <string>,
+# parallel <string>.
+STRING_RUNNERS = {"su", "ssh", "watch", "parallel"}
+
 # The only words that may precede a git add: NAME=value
 # assignments and these option-less prefixes.
 PLAIN_PREFIXES = {"env", "command", "time", "nice", "nohup"}
@@ -471,6 +476,8 @@ def get_hidden_paths_reason(args, options):
         return "a command substitution supplies paths the command does not show"
     if any("$" in arg for arg in args):
         return "the paths are hidden in a variable the command does not show"
+    if "{}" in args:
+        return "a {} placeholder stands for paths the command does not show"
     return None
 
 
@@ -768,6 +775,10 @@ def check_wrapped_add(text, strip_heredoc_bodies, cwd):
 
 def check_wrappers(segments, strip_heredoc_bodies, cwd):
     for segment in segments:
+        string_runner_at = next((i for i, token in enumerate(segment) if Path(token).name in STRING_RUNNERS), None)
+        if string_runner_at is not None:
+            for arg in segment[string_runner_at + 1:]:
+                check_wrapped_add(arg, strip_heredoc_bodies, cwd)
         wrapper_at = next((i for i, token in enumerate(segment) if Path(token).name in WRAPPERS), None)
         if wrapper_at is None:
             continue

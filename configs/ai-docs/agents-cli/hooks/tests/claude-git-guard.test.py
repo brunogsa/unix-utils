@@ -1583,3 +1583,31 @@ def test_should_allow_text_that_only_mentions_git_add_after_a_harmless_command(r
 def test_should_still_refuse_an_add_run_through_a_wrapper_prefix(repo, command):
     assert_blocked_for_broad_add(run_hook(command, repo))
 
+
+# Broad git add hidden in a shell string a wrapper runs
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("xargs sh -c 'git add {}'", id="xargs running sh -c"),
+        pytest.param("parallel 'git add {}'", id="parallel"),
+        pytest.param("watch 'git add .'", id="watch"),
+        pytest.param("ssh host 'git add .'", id="ssh"),
+        pytest.param("su -c 'git add .'", id="su -c"),
+        pytest.param("sh -c 'git add .'", id="sh -c"),
+        pytest.param('bash -c "git add -A"', id="bash -c"),
+        pytest.param("git add {}", id="a placeholder as the add path"),
+    ],
+)
+def test_should_refuse_a_broad_add_hidden_in_a_shell_string_a_wrapper_runs(repo, command):
+    assert_blocked_for_broad_add(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["xargs sh -c 'git add named.txt'", "watch 'git add named.txt'", "ssh host 'ls'", "su -c 'ls'"],
+)
+def test_should_allow_a_named_add_or_no_add_inside_a_wrapper_string(repo, command):
+    assert_allowed(run_hook(command, repo))
+
