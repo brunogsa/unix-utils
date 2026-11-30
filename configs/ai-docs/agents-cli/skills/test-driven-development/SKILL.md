@@ -111,4 +111,5 @@ A single command whose output you read in-session earns no entry. You already ve
 - Each entry is a bold one-liner (timestamp + what + outcome marker).
 - Plus an indented code block with the smallest verifiable artifact (command output, HTTP response, log line, JSON payload, file diff excerpt).
 - Avoid screenshots - text artifacts are diff-able and grep-able.
+- Exception: before and after screenshots or videos of each state when the agreed proof list holds them (evidence-standards catalog, "Frontend & design" row).
 - Append-only, grouped by task.
