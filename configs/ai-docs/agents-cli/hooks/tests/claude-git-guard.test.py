@@ -1582,6 +1582,11 @@ def test_should_allow_text_that_only_mentions_git_add_after_a_harmless_command(r
         pytest.param("echo git add . | xargs sh -c", id="echo piped into xargs"),
         pytest.param("echo git add . |& sh", id="echo piped with stderr into sh"),
         pytest.param("sh <(echo git add .)", id="echo inside a process substitution"),
+        pytest.param('echo "git add ." 2>&1 | sh', id="a redirect between the text and the pipe"),
+        pytest.param("echo git add . >/dev/null | sh", id="a redirect to a file before the pipe"),
+        pytest.param('(echo "git add .") | sh', id="a parenthesis group piped on"),
+        pytest.param('{ echo "git add ."; } | sh', id="a brace group piped on"),
+        pytest.param('sh <(cat <(echo "git add ."))', id="a nested process substitution"),
     ],
 )
 def test_should_refuse_text_naming_a_broad_add_whose_output_another_command_runs(repo, command):

@@ -80,8 +80,7 @@ ENV_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 # Commands that only print or search their words, so a git word
 # after one is text and never runs.
 TEXT_COMMANDS = {"echo", "printf", "grep", "egrep", "fgrep", "rg"}
-PIPE_OPERATORS = {"|", "|&"}
-PROCESS_SUBSTITUTIONS = {"<(", ">("}
+TEXT_CARRIERS = {"|", "|&", "<(", ">("}
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE_ADD_PATHS = {".", "./", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
@@ -536,29 +535,15 @@ def get_dash_c_directory(options):
 
 
 def is_text_command(segment):
-    """Whether the segment's command, after NAME=value words,
-    only prints or searches its words."""
-    command = next((word for word in segment if not ENV_ASSIGNMENT.match(word)), "")
+    """Whether the segment's command, after NAME=value words and
+    a { group opener, only prints or searches its words."""
+    command = next((word for word in segment if word != "{" and not ENV_ASSIGNMENT.match(word)), "")
     return Path(command).name in TEXT_COMMANDS
 
 
-def feeds_another_command(operators, index):
-    """Whether the segment at index pipes its output on (a | or
-    |& after it) or sits in a <( or >( process substitution."""
-    after = operators[index] if index < len(operators) else ""
-    before = operators[index - 1] if index > 0 else ""
-    return after in PIPE_OPERATORS or before in PROCESS_SUBSTITUTIONS
-
-
-def is_unfed_text(segment, operators, position):
-    """Whether a text segment's output goes to no other command.
-    A fed one that names git add is blocked here, since the
-    next command may run the text."""
-    if not feeds_another_command(operators, position):
-        return True
-    if UNPARSED_ADD.search(dequote(" ".join(segment))):
-        block("git add must stage only named paths, and this text is piped to a command that may run it", "add")
-    return False
+def refuse_runnable_add_text(segment, text_may_run):
+    if text_may_run and UNPARSED_ADD.search(dequote(" ".join(segment))):
+        block("git add must stage only named paths, and this text may be run by another command", "add")
 
 
 def check_broad_add(segments, operators, cwd):
@@ -566,10 +551,11 @@ def check_broad_add(segments, operators, cwd):
     one of these forms: a word before git other than
     NAME=value or env, command, time, nice, nohup,
     unless the segment's command only prints or searches text
-    and its output goes to no other command: text piped on
-    with | or |&, or inside <( or >(, is refused because
-    the next command may run it. A redirect to a file that a
-    later command runs is not covered;
+    and the whole line has no |, |&, <( or >(: any of them
+    may carry the text to a command that runs it, through a
+    redirect or group the segment's neighbours would hide.
+    A redirect to a file that a later command runs
+    (echo git add . > f && sh f) is not covered;
     -A or --all, -u or --update with no path, a path
     naming the whole tree or resolving to the cwd or
     above the repo root.
@@ -580,8 +566,10 @@ def check_broad_add(segments, operators, cwd):
     --pathspec-from-file, and a `$(` or backtick substitution.
     A long option is refused under any abbreviation that
     git accepts."""
-    for position, segment in enumerate(segments):
-        if is_text_command(segment) and is_unfed_text(segment, operators, position):
+    text_may_run = any(operator in TEXT_CARRIERS for operator in operators)
+    for segment in segments:
+        if is_text_command(segment):
+            refuse_runnable_add_text(segment, text_may_run)
             continue
         for index, options, sub_index in find_git_adds(segment):
             if not all(word in PLAIN_PREFIXES or ENV_ASSIGNMENT.match(word) for word in segment[:index]):
