@@ -1526,7 +1526,7 @@ def test_should_give_no_reason_for_an_add_of_named_paths(guard, repo, args):
 )
 def test_should_refuse_an_add_run_by_another_command_over_paths_it_finds(guard, repo, segment):
     with pytest.raises(guard.Blocked, match="paths the guard cannot see"):
-        guard.check_broad_add([segment], str(repo))
+        guard.check_broad_add([segment], [], str(repo))
 
 
 @pytest.mark.parametrize(
@@ -1540,7 +1540,7 @@ def test_should_refuse_an_add_run_by_another_command_over_paths_it_finds(guard, 
     ],
 )
 def test_should_allow_a_named_add_with_only_plain_prefixes_before_git(guard, repo, segment):
-    guard.check_broad_add([segment], str(repo))
+    guard.check_broad_add([segment], [], str(repo))
 
 
 @pytest.mark.parametrize(
@@ -1566,9 +1566,26 @@ def test_should_allow_a_named_file_add_inside_sh_dash_c(repo):
     assert_allowed(run_hook("sh -c 'git add named.txt'", repo))
 
 
-@pytest.mark.parametrize("command", ["echo git add .", "grep -rn git add ."])
+@pytest.mark.parametrize(
+    "command",
+    ["echo git add .", "grep -rn git add . src", "echo git add . && git status"],
+)
 def test_should_allow_text_that_only_mentions_git_add_after_a_harmless_command(repo, command):
     assert_allowed(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param('echo "git add ." | sh', id="echo piped into sh"),
+        pytest.param("printf 'git add -A' | bash", id="printf piped into bash"),
+        pytest.param("echo git add . | xargs sh -c", id="echo piped into xargs"),
+        pytest.param("echo git add . |& sh", id="echo piped with stderr into sh"),
+        pytest.param("sh <(echo git add .)", id="echo inside a process substitution"),
+    ],
+)
+def test_should_refuse_text_naming_a_broad_add_whose_output_another_command_runs(repo, command):
+    assert_blocked_for_broad_add(run_hook(command, repo))
 
 
 @pytest.mark.parametrize(

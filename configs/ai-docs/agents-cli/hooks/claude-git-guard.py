@@ -80,6 +80,8 @@ ENV_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 # Commands that only print or search their words, so a git word
 # after one is text and never runs.
 TEXT_COMMANDS = {"echo", "printf", "grep", "egrep", "fgrep", "rg"}
+PIPE_OPERATORS = {"|", "|&"}
+PROCESS_SUBSTITUTIONS = {"<(", ">("}
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE_ADD_PATHS = {".", "./", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
@@ -540,11 +542,34 @@ def is_text_command(segment):
     return Path(command).name in TEXT_COMMANDS
 
 
-def check_broad_add(segments, cwd):
+def feeds_another_command(operators, index):
+    """Whether the segment at index pipes its output on (a | or
+    |& after it) or sits in a <( or >( process substitution."""
+    after = operators[index] if index < len(operators) else ""
+    before = operators[index - 1] if index > 0 else ""
+    return after in PIPE_OPERATORS or before in PROCESS_SUBSTITUTIONS
+
+
+def is_unfed_text(segment, operators, position):
+    """Whether a text segment's output goes to no other command.
+    A fed one that names git add is blocked here, since the
+    next command may run the text."""
+    if not feeds_another_command(operators, position):
+        return True
+    if UNPARSED_ADD.search(dequote(" ".join(segment))):
+        block("git add must stage only named paths, and this text is piped to a command that may run it", "add")
+    return False
+
+
+def check_broad_add(segments, operators, cwd):
     """Blocks a git add, wherever its segment sits, that uses
     one of these forms: a word before git other than
     NAME=value or env, command, time, nice, nohup,
-    unless the segment's command only prints or searches text;
+    unless the segment's command only prints or searches text
+    and its output goes to no other command: text piped on
+    with | or |&, or inside <( or >(, is refused because
+    the next command may run it. A redirect to a file that a
+    later command runs is not covered;
     -A or --all, -u or --update with no path, a path
     naming the whole tree or resolving to the cwd or
     above the repo root.
@@ -555,8 +580,8 @@ def check_broad_add(segments, cwd):
     --pathspec-from-file, and a `$(` or backtick substitution.
     A long option is refused under any abbreviation that
     git accepts."""
-    for segment in segments:
-        if is_text_command(segment):
+    for position, segment in enumerate(segments):
+        if is_text_command(segment) and is_unfed_text(segment, operators, position):
             continue
         for index, options, sub_index in find_git_adds(segment):
             if not all(word in PLAIN_PREFIXES or ENV_ASSIGNMENT.match(word) for word in segment[:index]):
@@ -764,13 +789,13 @@ def check_wrapped_add(text, strip_heredoc_bodies, cwd):
     A string that does not parse is refused when it names
     a git add."""
     try:
-        segments, _ = split_segments(tokenize(text))
+        segments, operators = split_segments(tokenize(text))
     except ValueError:
         if UNPARSED_ADD.search(dequote(text)):
             block("git add must stage only named paths, and this shell string does not parse", "add")
         return
     check_wrappers(segments, strip_heredoc_bodies, cwd)
-    check_broad_add(segments, cwd)
+    check_broad_add(segments, operators, cwd)
 
 
 def check_wrappers(segments, strip_heredoc_bodies, cwd):
@@ -856,7 +881,7 @@ def check(command, cwd, vendor):
     segments, operators = split_segments(tokens)
     base_cwd = os.path.abspath(cwd or ".")
     check_tokens(tokens, segments, text, strip_heredoc_bodies, base_cwd)
-    check_broad_add(segments, base_cwd)
+    check_broad_add(segments, operators, base_cwd)
     found = guarded_subcommands(tokens)
     if not found:
         return
