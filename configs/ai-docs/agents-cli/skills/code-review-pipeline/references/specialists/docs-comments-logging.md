@@ -48,16 +48,14 @@ Comments & docs:
   deferred work, not the source).
 - Comment outside the keep-list kinds in `doc-standards`,
   including prose on WHAT the code does or a comment explaining a surprise in
-  our own code - fix via rename, extract or type, not a comment.
+  our own code - fix via rename, extract or type, not a comment. Flag the
+  restructure, not the comment's wording.
 - Lint suppression of a correctness or safety rule - a finding whatever
   comment sits beside it; a style-only suppression is fine.
 - Misleading docstring (parameter description doesn't match actual usage,
   return description is wrong).
 - Side effects or critical assumptions that only a comment would hold - ask
   for a name, type, test or check, never for more comments.
-- WHY comment that is itself the symptom - it reads as a legitimate WHY, but
-  the only reason it is needed is an unclear name or structure. Flag the
-  restructure, not the comment's wording.
 
 Logging:
 - I/O loop without progress logs - a loop of external calls should log a
