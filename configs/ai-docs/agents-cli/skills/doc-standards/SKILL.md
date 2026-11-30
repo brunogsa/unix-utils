@@ -2,7 +2,7 @@
 name: doc-standards
 description: "USE PROACTIVELY before you write, edit, or review any doc or comment - especially authoring a standalone .md: design docs, ADRs, RFCs, READMEs, CLAUDE.md/SKILL.md, code comments/JSDoc/docstrings. Not for pure reading."
 user-invocable: false
-instructions-budget: 28
+instructions-budget: 27
 ---
 
 # Doc Standards
@@ -19,10 +19,23 @@ Principles and paired examples for any documentation work; not every principle n
   - [Example] (ii) non-obvious behavior forced by a dependency, platform, vendor or protocol we cannot reshape.
   - [Example] (iii) a lint suppression whose rule is style-only.
   - [Example] (iv) a doc comment defining an interface contract: a public API's, or a script's or hook's usage header.
-  - [Example] (v) a link (issue, RFC, design doc, `path:line`) to where a constraint the code cannot express is explained.
+  - [Example] (v) a link (issue, RFC, LLD/spec/ADR, `path:line`) to where a constraint the code cannot express is explained, when the full rationale is worth the pointer.
+
   - [Example] (vi) a stakeholder business rule no name, type or test can express, with its ticket link.
   - [Example] (vii) a directive a tool reads: shebang, build tag, encoding, type-checker or coverage pragma, bundler magic comment.
   - [Example] (viii) address-ai-comments' `INVALID (<why>)` line above an `AI!` marker it rejected.
+
+  - [Example] Kind (v), bad then good:
+
+```ts
+// Bad - restates what the code says
+// Only fires on landing view
+const q = useQuery({}, { enabled: view === 'landing' });
+
+// Good - a link to where the constraint is explained
+// Batching rule: docs/designs/errors-lld.md#summary-batching
+const q = useQuery({}, { enabled: view === 'landing' });
+```
 
 - [Instruction] When a comment is wrong or stale, re-run the keep-list test on it and delete it if it fails - reword only a comment that still earns its place.
   - [Why] A reworded comment drifts again, while a deleted one that restated the code never drifts.
@@ -61,20 +74,6 @@ Principles and paired examples for any documentation work; not every principle n
   - [Why] Purpose survives refactors while a state note goes stale the moment that state changes.
 
   - [Example] Bad: `// Value stays '_loadingDeadlineMs' - browser specs hardcode this URL literal` / Good: `// The vendor SDK requires this exact name: https://vendor.example/docs/loading`
-
-- [Instruction] Link a non-obvious domain rule or field to its durable design doc (LLD/spec/ADR) by file path or URL - only when the full rationale is worth the pointer.
-  - [Why] The link points at where the constraint is explained, which the code cannot express.
-
-[Example]
-```ts
-// Bad - restates what the code says
-// Only fires on landing view
-const q = useQuery({}, { enabled: view === 'landing' });
-
-// Good - a link to where the constraint is explained
-// Batching rule: docs/designs/errors-lld.md#summary-batching
-const q = useQuery({}, { enabled: view === 'landing' });
-```
 
 ## Comment formatting & fencing
 
