@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from usage_report_codex import CodexLayoutError, iter_rollout_paths, parse_rollout_line
-from usage_report_codex_skills import explicit_skill_loads
+from usage_report_codex_skills import explicit_skill_loads, skill_read_output, skill_read_targets
 from usage_report_core import local_day
 from usage_report_scan import note_ab_markers
 
@@ -45,6 +45,7 @@ class Rollout:
     validation: dict = field(default_factory=dict)
     ab_markers: dict = field(default_factory=dict)
     explicit_skills: dict = field(default_factory=dict)
+    skill_reads: dict = field(default_factory=dict)
     has_message_source: bool = False
 
 
@@ -81,6 +82,7 @@ def read_rollout(path):
     modern, legacy = {}, []
     prior_modern = None
     prior_legacy = None
+    pending_skill_reads = {}
     with open(path) as stream:
         for index, line in enumerate(stream, 1):
             if not line.endswith("\n"):
@@ -115,6 +117,16 @@ def read_rollout(path):
             elif kind == "response_item":
                 for skill in explicit_skill_loads(payload):
                     rollout.explicit_skills.setdefault(skill, epoch)
+                call_id = payload.get("call_id")
+                if current_turn and call_id and payload.get("type") in ("custom_tool_call", "function_call"):
+                    targets = skill_read_targets(payload)
+                    if targets:
+                        pending_skill_reads[call_id] = current_turn, targets
+                elif (payload.get("type") in ("custom_tool_call_output", "function_call_output")
+                      and call_id in pending_skill_reads):
+                    turn, targets = pending_skill_reads.pop(call_id)
+                    for name in targets.intersection(skill_read_output(payload.get("output"))):
+                        rollout.skill_reads.setdefault((turn, name), epoch)
             elif kind == "event_msg":
                 if payload.get("type") in ("task_started", "turn_started"):
                     current_turn = payload.get("turn_id") or current_turn

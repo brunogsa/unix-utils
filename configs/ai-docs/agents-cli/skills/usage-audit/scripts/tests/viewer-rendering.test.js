@@ -126,3 +126,25 @@ test('Codex shows verified spend, recorded skills, and shared sections with part
   hasValue(element('skilltable'), 'review', '$8.00');
   assert.match(element('skillhint').textContent, /partial skill coverage/i);
 });
+
+test('Codex ranks recorded subagent and skill spend even on days with some unpriced usage', () => {
+  const {element} = render('#codex', {
+    [firstDay]: claude({codex: codex({
+      subagent_cost: 3,
+      by_subagent_type: {reviewer: {cost: 3, runs: 1}},
+    })}),
+    [lastDay]: claude({codex: codex({
+      pricing_complete: false,
+      skill_coverage: 'partial',
+      subagent_cost: 7,
+      by_subagent_type: {reviewer: {cost: 7, runs: 2, unpriced_tokens: 500}},
+      by_skill: {review: {by_repo_class: {work: {invocations: 2, sessions: 2}}}},
+      by_skill_marginal: {review: {
+        dedicated_cost: 0, mixed_cost_estimate: 8, by_repo_class: {work: {cost: 8, sessions: 2}},
+      }},
+    })}),
+  });
+  assert.match(element('subagenttable').innerHTML, /reviewer<.*\$10\.00<.*500</);
+  assert.match(element('skilltable').innerHTML, /review<.*\$8\.00<.*\$4\.00</);
+  assert.match(element('skillhint').textContent, /partial/i);
+});

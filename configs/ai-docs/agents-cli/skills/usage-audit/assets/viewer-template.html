@@ -73,7 +73,7 @@
                background: var(--panel); padding: 10px 6px 4px; overflow-x: auto; }
   svg { display: block; width: 100%; height: auto; }
   .bar { cursor: pointer; }
-  .bar.recorded { opacity: .55; }
+  .bar.recorded, .dot.recorded { opacity: .55; }
   .bar:hover { opacity: .75; }
   .grid { stroke: var(--line); stroke-width: 1; }
   .axis { fill: var(--muted); font-size: 9px; }
@@ -139,6 +139,8 @@
 
 <div id="levertable"></div>
 <div class="sub" id="leverhint"></div>
+
+<div id="subagenttable"></div>
 
 <h2>What each skill costs</h2>
 
@@ -434,9 +436,9 @@ function metricDays(days, ...ids) {
   });
 }
 
-function citableSkillDays(days) {
+function skillDays(days) {
   if (!isCodex) return metricDays(days, 'cost');
-  return metricDays(days, 'cost').filter(day => DATA.days[day].skill_coverage !== 'unavailable');
+  return days.filter(day => ['complete', 'partial'].includes(DATA.days[day].skill_coverage));
 }
 
 function sumDays(days, pick) {
@@ -886,7 +888,7 @@ const REPO_HALVES = [
 // selector defaults to the skill worth watching.
 const SKILL_NAMES = (() => {
   const spend = new Map();
-  citableSkillDays(GOAL_DAYS).forEach(day => {
+  skillDays(GOAL_DAYS).forEach(day => {
     const rows = DATA.days[day].by_skill_marginal || {};
     Object.entries(rows).forEach(([name, row]) => {
       spend.set(name, (spend.get(name) || 0)
@@ -917,26 +919,28 @@ function skillRow(days, name) {
   const capReading = cap && loads
     ? `<span class="${costPerLoad > cap ? 'up' : ''}">${usd(costPerLoad)} / ${usd(cap)}</span>`
     : '-';
-  return [escape_(name)].concat(cells, capReading);
+  return [escape_(name), ...(isCodex ? [usd(cost)] : []), ...cells, capReading];
 }
 
 function skillTable() {
-  const days = citableSkillDays(GOAL_DAYS);
+  const days = skillDays(GOAL_DAYS);
   if (!days.length) return '';
-  const head = ['Skill',
+  const head = ['Skill', ...(isCodex ? ['Attributed priced spend'] : []),
     'Work sessions', 'Work $/session', 'Work loads/session',
     'Tooling sessions', 'Tooling $/session', 'Tooling loads/session', 'Cost/load vs cap'];
   return tableOf(head, SKILL_NAMES.map(name => skillRow(days, name)));
 }
 
 function skillHint() {
-  const days = citableSkillDays(GOAL_DAYS);
+  const days = skillDays(GOAL_DAYS);
   if (isCombined) return 'Skill attribution is available in each tool view.';
   if (isCodex) {
-    if (!days.length) return 'No skill records on verified spend days. A Codex skill export supplies complete coverage.';
+    if (!SKILL_NAMES.length) return 'No skill loads found in the retained records. A Codex skill export supplies complete coverage.';
     const partial = days.filter(day => DATA.days[day].skill_coverage === 'partial').length;
-    return `${SKILL_NAMES.length} skills across ${days.length} verified spend days. Costs follow matching turns.` +
-      (partial ? ` Partial skill coverage on ${partial} days. Counts reflect the skill loads captured in those records.` : '');
+    const unverified = days.filter(day => !canCompareMetric({id: 'cost'}, DATA.days[day])).length;
+    return `${SKILL_NAMES.length} skills across ${days.length} days. Costs are estimates from recorded turns.` +
+      (partial ? ` Partial skill coverage on ${partial} day(s).` : '') +
+      (unverified ? ` ${unverified} day(s) had incomplete pricing or usage checks.` : '');
   }
   return `${SKILL_NAMES.length} skills across ${days.length} citable days ` +
     `from ${days[0]}, every one of them listed. Sessions and loads are ` +
@@ -952,14 +956,16 @@ function skillHint() {
 // A day it sat out leaves a gap instead of a zero,
 // which the fit would otherwise read as the skill
 // getting cheaper.
-function skillPoints() {
+function skillPoints(days) {
   const metric = skillMetricDef();
-  return citableSkillDays(GOAL_DAYS)
+  return days
     .map((day, index) => ({
       day, index, totals: skillTotals([day], state.skill, state.skillHalf)}))
     .filter(point => point.totals.sessions > 0)
     .map(point => ({
       day: point.day, index: point.index,
+      recorded: isCodex && (DATA.days[point.day].skill_coverage !== 'complete'
+        || !canCompareMetric({id: 'cost'}, DATA.days[point.day])),
       value: metric.value(point.totals)}));
 }
 
@@ -969,8 +975,8 @@ function skillPoints() {
 // distance a fortnight takes.
 function drawSkillChart() {
   const metric = skillMetricDef();
-  const window_ = citableSkillDays(GOAL_DAYS);
-  const points = state.skill ? skillPoints() : [];
+  const window_ = skillDays(GOAL_DAYS);
+  const points = state.skill ? skillPoints(window_) : [];
   const plotW = SW - S_L - S_R, plotH = SH - S_T - S_B;
   const yMax = Math.max(...points.map(p => p.value), 0) || 1;
   const lastIndex = Math.max(window_.length - 1, 1);
@@ -990,21 +996,24 @@ function drawSkillChart() {
     parts.push(`<text class="axis" x="${px(i).toFixed(1)}" y="${SH-12}" text-anchor="middle">${day.slice(5)}</text>`);
   });
 
-  const fit = pearson(points.map(p => p.index), points.map(p => p.value));
+  const comparable = points.filter(p => !p.recorded);
+  const fit = pearson(comparable.map(p => p.index), comparable.map(p => p.value));
   if (fit) {
     const yAt = i => fit.my + fit.slope * (i - fit.mx);
-    const first = points[0].index, last = points[points.length-1].index;
+    const first = comparable[0].index, last = comparable[comparable.length-1].index;
     parts.push(`<line class="fit" x1="${px(first).toFixed(1)}" y1="${py(yAt(first)).toFixed(1)}" x2="${px(last).toFixed(1)}" y2="${py(yAt(last)).toFixed(1)}"/>`);
   }
 
   points.forEach(point => {
-    const sel = state.selected.includes(point.day) ? ' selected' : '';
+    const classes = 'dot' + (state.selected.includes(point.day) ? ' selected' : '')
+      + (point.recorded ? ' recorded' : '');
     const totals = skillTotals([point.day], state.skill, state.skillHalf);
     const tip = (`${point.day}\n${state.skill} · ${state.skillHalf}\n` +
       `${metric.label}: ${metric.fmt(point.value)}\n` +
       `${totals.sessions} session(s), ${totals.invocations} load(s), ` +
-      `${usd(totals.cost)}`).replace(/"/g, '&quot;');
-    parts.push(`<circle class="dot${sel}" data-day="${point.day}" data-tip="${tip}" cx="${px(point.index).toFixed(1)}" cy="${py(point.value).toFixed(1)}" r="4.5"/>`);
+      `${usd(totals.cost)}` +
+      (point.recorded ? '\nPartial or unverified reading' : '')).replace(/"/g, '&quot;');
+    parts.push(`<circle class="${classes}" data-day="${point.day}" data-tip="${tip}" cx="${px(point.index).toFixed(1)}" cy="${py(point.value).toFixed(1)}" r="4.5"/>`);
   });
 
   $('skillchart').innerHTML = parts.join('');
@@ -1013,7 +1022,7 @@ function drawSkillChart() {
     el.addEventListener('mousemove', e => showTip(e, el.dataset.tip));
     el.addEventListener('mouseleave', hideTip);
   });
-  $('skillfit').textContent = skillFitLabel(fit, points.length, metric);
+  $('skillfit').textContent = skillFitLabel(fit, comparable.length, metric);
 }
 
 // The slope is quoted per 7 READABLE days, not per
@@ -1424,6 +1433,25 @@ function tableOf(head, rows) {
   return `<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
 }
 
+function subagentTable(days) {
+  const roles = new Map();
+  for (const day of days) {
+    for (const [role, usage] of Object.entries(DATA.days[day].by_subagent_type)) {
+      roles.set(role, addCounters(roles.get(role), usage));
+    }
+  }
+  const rows = [...roles.entries()].sort((a, b) => b[1].cost - a[1].cost)
+    .map(([role, usage]) => [
+      escape_(role === 'unknown' ? 'Unknown role' : role),
+      usd(usage.cost), num(usage.runs), num(usage.unpriced_tokens),
+    ]);
+  return '<h2>Subagent spend by role</h2>' +
+    tableOf(['Role', 'Recorded priced spend', 'Agent-days', 'Unpriced tokens'], rows) +
+    (rows.length
+      ? '<p class="sub">Agent-days count each agent once per day. Spend covers priced usage in the displayed date range.</p>'
+      : '<p class="sub">No subagent usage recorded in the displayed date range.</p>');
+}
+
 function commitsBlock(day) {
   const commits = DATA.ledger[day] || [];
   if (!commits.length) return '<p class="empty">no config commits this day</p>';
@@ -1588,6 +1616,7 @@ function render() {
     : `Needs at least 3 verified spend days for these repos (${delegationDays.length} available).`;
   drawGoalChart();
 
+  $('subagenttable').innerHTML = isCodex || isCombined ? subagentTable(days) : '';
   $('skilltable').innerHTML = skillTable();
   $('skillhint').textContent = skillHint();
   drawSkillChart();

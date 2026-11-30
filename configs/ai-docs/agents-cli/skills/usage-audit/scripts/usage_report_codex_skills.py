@@ -1,5 +1,6 @@
 import json
 import re
+import shlex
 from collections import defaultdict
 from pathlib import Path
 
@@ -7,6 +8,84 @@ from usage_report_core import parse_ts
 
 
 EXPLICIT_SKILL = re.compile(r"^<skill>\n<name>([^<>\n]+)</name>\n<path>[^<>\n]+/SKILL\.md</path>\n")
+SHELL_COMMAND = re.compile(r'\btools\.exec_command\(\s*\{\s*cmd\s*:\s*("(?:[^"\\]|\\.)*")')
+SKILL_PATH = re.compile(r"(?:.*/)?skills/(?:[^/]+/)*([a-zA-Z0-9_-]+)/SKILL\.md")
+SKILL_HEADER = re.compile(r"^---\r?\nname:[ \t]*([a-zA-Z0-9_-]+)[ \t]*\r?$", re.MULTILINE)
+JSON_DECODER = json.JSONDecoder()
+
+
+def shell_commands(payload):
+    script = payload.get("input")
+    if (payload.get("type") == "custom_tool_call" and payload.get("name") == "exec"
+            and isinstance(script, str) and "SKILL.md" in script):
+        for match in SHELL_COMMAND.finditer(script):
+            try:
+                yield json.loads(match[1])
+            except ValueError:
+                continue
+    if payload.get("type") == "function_call" and payload.get("name") == "exec_command":
+        try:
+            args = json.loads(payload.get("arguments") or "{}")
+        except (ValueError, TypeError):
+            return
+        if isinstance(args, dict) and isinstance(args.get("cmd"), str):
+            yield args["cmd"]
+
+
+def skill_read_targets(payload):
+    names = set()
+    for command in shell_commands(payload):
+        for line in command.splitlines():
+            if "SKILL.md" not in line:
+                continue
+            try:
+                lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|")
+                lexer.whitespace_split = True
+                words = list(lexer)
+            except ValueError:
+                continue
+            start = 0
+            for end, word in enumerate([*words, ";"]):
+                if word.strip(";&|"):
+                    continue
+                names.update(skill_read_paths(words[start:end]))
+                start = end + 1
+    return names
+
+
+def skill_read_paths(words):
+    if not words or words[0] not in {"cat", "head", "sed"}:
+        return
+    if words[0] == "sed" and "-n" not in words:
+        return
+    for word in words[1:]:
+        match = SKILL_PATH.fullmatch(word)
+        if match:
+            yield match[1]
+
+
+def skill_read_output(output):
+    if isinstance(output, list):
+        for item in output:
+            yield from skill_read_output(item)
+    elif isinstance(output, dict):
+        if output.get("exit_code") not in (None, 0):
+            return
+        for key in ("output", "text", "value"):
+            if key in output:
+                yield from skill_read_output(output[key])
+    elif isinstance(output, str):
+        if re.search(r"Process exited with code [1-9]", output):
+            return
+        yield from SKILL_HEADER.findall(output)
+        for line in output.splitlines():
+            if not line.startswith(("{", "[")):
+                continue
+            try:
+                nested, _ = JSON_DECODER.raw_decode(line)
+            except ValueError:
+                continue
+            yield from skill_read_output(nested)
 
 
 def explicit_skill_loads(payload):

@@ -30,7 +30,15 @@ The detail pane shows each tool's coverage when a combined reading is unavailabl
 
   Count invocation events by thread and turn. Attribute a turn's priced usage to its recorded skills in equal shares when several were loaded. Keep the manifest and exports outside the repository.
 
-  Without an export, the audit reads explicit skill loads tagged in the rollout and marks those days as partial.
+  Outside the export interval, the audit uses tagged skill loads and recorded
+  shell reads that return matching skill frontmatter. It counts each skill
+  once per turn and attributes usage after a confirmed shell read. This
+  source has partial coverage.
+
+- The ranked Codex breakdowns show priced spend from retained records.
+  Subagent rows include unpriced tokens and one agent-day per active
+  subagent thread per day. Skill estimates can include attributed subagent
+  usage, so the two breakdowns overlap.
 
 - Experiment entries can name `Claude Code`, `Codex CLI`, or both. Entries without a tool name apply to Claude Code. Compare each tool on its own valid days.
 

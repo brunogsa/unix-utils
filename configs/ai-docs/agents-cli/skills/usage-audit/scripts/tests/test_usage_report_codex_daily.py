@@ -157,6 +157,52 @@ def test_recovers_explicit_skill_loads_from_tagged_rollout_items(tmp_path):
     assert row["by_skill_marginal"]["usage-audit"]["dedicated_cost"] == row["total"]
 
 
+def test_attributes_only_usage_after_a_confirmed_skill_read_in_the_same_turn(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    read = DAY + "T13:01:00"
+    after = DAY + "T13:02:00"
+    path = "skills/review/SKILL.md"
+    frontmatter = "---\nname: review\ndescription: Review code\n---\n"
+    write_rollout(sessions, "main", [
+        record("2026-11-28T22:00:00", "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        record(start, "response_item", type="custom_tool_call", name="exec", call_id="search",
+               input=f'text(await tools.exec_command({{cmd:"rg name {path}"}}))'),
+        record(start, "response_item", type="custom_tool_call_output", call_id="search",
+               output=[{"type": "input_text", "text": frontmatter}]),
+        response(start, "before-read", total=19, cumulative=19),
+        record(read, "response_item", type="custom_tool_call", name="exec", call_id="failed",
+               input=f'text(await tools.exec_command({{cmd:"cat {path}"}}))'),
+        record(read, "response_item", type="custom_tool_call_output", call_id="failed",
+               output=[{"type": "input_text", "text":
+                        json.dumps({"exit_code": 1, "output": frontmatter})}]),
+        response(read, "after-failure", total=23, cumulative=42),
+        record(after, "response_item", type="custom_tool_call", name="exec", call_id="read",
+               input=f'const r=await tools.exec_command({{cmd:"sed -n \'1,80p\' {path}"}}); text(r)'),
+        record(after, "response_item", type="custom_tool_call_output", call_id="read",
+               output=[{"type": "input_text", "text":
+                        json.dumps({"exit_code": 0, "output": frontmatter})}]),
+        response(after, "after-read", total=31, cumulative=73),
+    ])
+    row = read_days(sessions)[DAY]
+    assert row["skill_coverage"] == "partial"
+    assert row["by_skill"]["review"]["invocations"] == 1
+    assert row["by_skill"]["review"]["cost"] == 0.000750
+
+
+def test_tracks_unpriced_tokens_by_subagent_role(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    write_rollout(sessions, "agent", [
+        record("2026-11-28T22:00:00", "session_meta", id="agent", agent_role="reviewer"),
+        record(start, "turn_context", turn_id="turn", model="unlisted-model"),
+        response(start, "first", total=19, cumulative=19),
+    ])
+    row = read_days(sessions)[DAY]
+    assert row["by_subagent_type"]["reviewer"]["unpriced_tokens"] == 190
+
+
 def test_closed_day_command_records_codex_only_and_preserves_it_after_pruning(tmp_path, monkeypatch):
     day = "2026-11-27"
     start = day + "T13:00:00"

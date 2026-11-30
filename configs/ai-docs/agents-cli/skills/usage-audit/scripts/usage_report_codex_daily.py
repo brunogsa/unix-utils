@@ -16,11 +16,7 @@ def codex_days(*, sessions_root, bounds, top_n, skills_path):
         problems_with_skills = [f"Codex skill export: {error}"]
     else:
         problems_with_skills = []
-    events_by_thread = skill_export[2] if skill_export else {
-        thread: [(turn, name, "explicit", epoch)
-                 for (turn, name), epoch in rollout.explicit_skills.items()]
-        for thread, rollout in rollouts.items() if rollout.explicit_skills
-    }
+    events_by_thread = skill_events_by_thread(rollouts, skill_export)
     days = {day: CodexDay(day) for day in bounds}
     for rollout in rollouts.values():
         add_rollout(days, bounds, rollout, rollouts, events_by_thread)
@@ -32,7 +28,7 @@ def codex_days(*, sessions_root, bounds, top_n, skills_path):
                 totals.skill_coverage = "complete"
             elif export_start < end and start < export_end:
                 totals.skill_coverage = "partial"
-        elif totals.skills or totals.skill_costs:
+        if totals.skill_coverage == "unavailable" and (totals.skills or totals.skill_costs):
             totals.skill_coverage = "partial"
         totals.coverage = coverage(day, floor, bool(problems))
     warnings = problems + problems_with_skills
@@ -49,6 +45,19 @@ def coverage(day, floor, has_problems):
     return "partial" if day == floor else "complete"
 
 
+def skill_events_by_thread(rollouts, skill_export):
+    start, end, exported = skill_export or (0, 0, {})
+    events = {thread: list(rows) for thread, rows in exported.items()}
+    for thread, rollout in rollouts.items():
+        covered = {(turn, name) for turn, name, _, _ in events.get(thread, ())}
+        for kind, loads in (("explicit", rollout.explicit_skills), ("read", rollout.skill_reads)):
+            for (turn, name), epoch in loads.items():
+                if (turn, name) not in covered and not start <= epoch < end:
+                    events.setdefault(thread, []).append((turn, name, kind, epoch))
+                    covered.add((turn, name))
+    return events
+
+
 def rollout_root(rollout, rollouts):
     seen = {rollout.thread}
     while rollout.parent in rollouts and rollout.parent not in seen:
@@ -60,16 +69,17 @@ def rollout_root(rollout, rollouts):
 def add_rollout(days, bounds, rollout, rollouts, events_by_thread):
     events = events_by_thread.get(rollout.thread, ())
     root = rollout_root(rollout, rollouts)
-    skills_by_turn = defaultdict(set)
-    for turn, name, _kind, epoch in events:
+    skills_by_turn = defaultdict(list)
+    for turn, name, kind, epoch in events:
         day = days.get(local_day(epoch))
         if day is not None:
             day.add_skill_load(name, root)
-        skills_by_turn[turn].add(name)
+        skills_by_turn[turn].append((name, kind, epoch))
     for usage in rollout.usage:
         day = days.get(local_day(usage.epoch))
         if day is not None:
-            skills = skills_by_turn.get(usage.turn, set())
+            skills = {name for name, kind, epoch in skills_by_turn[usage.turn]
+                      if kind != "read" or epoch <= usage.epoch}
             if not skills and events_by_thread and rollout.parent in rollouts:
                 skills = parent_turn_skills(rollout, rollouts[rollout.parent], events_by_thread)
             day.add_usage(usage, rollout, root, skills)
@@ -108,7 +118,8 @@ def parent_turn_skills(rollout, parent, events_by_thread):
     turns = {turn for start, end, turn in parent.intervals if start <= rollout.spawned <= end}
     if len(turns) != 1:
         return set()
-    return {name for turn, name, _, _ in events_by_thread.get(parent.thread, ()) if turn in turns}
+    return {name for turn, name, kind, epoch in events_by_thread.get(parent.thread, ())
+            if turn in turns and (kind != "read" or epoch <= rollout.spawned)}
 
 
 def ratio(numerator, denominator):
@@ -179,12 +190,13 @@ class CodexDay:
         repo["cost"] += amount
         self.models[model_name] += amount
         self.efforts[usage.effort or "unknown"] += 1
-        self.add_agent_usage(rollout, repo, session, amount)
+        self.add_agent_usage(rollout, repo, session, amount,
+                             tokens["total_tokens"] if cost is None else 0)
         self.add_validation(rollout)
         for name in skills:
             self.skill_costs[name][root.thread] += amount / len(skills)
 
-    def add_agent_usage(self, rollout, repo, session, amount):
+    def add_agent_usage(self, rollout, repo, session, amount, unpriced_tokens):
         if rollout.role is None:
             self.main_cost += amount
             repo["main_cost"] += amount
@@ -194,6 +206,8 @@ class CodexDay:
         session["subagent_cost"] += amount
         agent = self.agents[rollout.role]
         agent["cost"] += amount
+        if unpriced_tokens:
+            agent["unpriced_tokens"] += unpriced_tokens
         if rollout.thread not in self.agent_threads:
             agent["runs"] += 1
             self.agent_threads.add(rollout.thread)
