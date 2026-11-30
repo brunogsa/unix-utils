@@ -800,16 +800,13 @@ def check_wrapped_add(text, strip_heredoc_bodies, cwd):
 
 def check_wrappers(segments, strip_heredoc_bodies, cwd):
     for segment in segments:
-        string_runner_at = next((i for i, token in enumerate(segment) if Path(token).name in STRING_RUNNERS), None)
-        if string_runner_at is not None:
-            for arg in segment[string_runner_at + 1:]:
-                check_wrapped_add(arg, strip_heredoc_bodies, cwd)
-        wrapper_at = next((i for i, token in enumerate(segment) if Path(token).name in WRAPPERS), None)
-        if wrapper_at is None:
+        runner_at = next((i for i, token in enumerate(segment) if Path(token).name in WRAPPERS | STRING_RUNNERS), None)
+        if runner_at is None:
             continue
-        for arg in segment[wrapper_at + 1:]:
+        for arg in segment[runner_at + 1:]:
             if names_guarded_git(arg, strip_heredoc_bodies):
-                block("a guarded git command inside sh -c, bash -c, zsh -c or eval; run git directly")
+                block("a guarded git command inside sh -c, bash -c, zsh -c, eval, su -c, ssh, watch or parallel;"
+                      " run git directly")
             check_wrapped_add(arg, strip_heredoc_bodies, cwd)
 
 

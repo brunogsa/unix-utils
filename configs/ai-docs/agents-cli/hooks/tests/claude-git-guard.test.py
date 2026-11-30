@@ -1628,3 +1628,23 @@ def test_should_refuse_a_broad_add_hidden_in_a_shell_string_a_wrapper_runs(repo,
 def test_should_allow_a_named_add_or_no_add_inside_a_wrapper_string(repo, command):
     assert_allowed(run_hook(command, repo))
 
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("ssh host 'git commit -m x'", id="ssh"),
+        pytest.param("watch 'git push origin master'", id="watch"),
+        pytest.param("parallel 'git commit -m x'", id="parallel"),
+        pytest.param("su -c 'git commit -m x'", id="su -c"),
+    ],
+)
+def test_should_refuse_a_commit_or_push_hidden_in_a_shell_string_a_runner_executes(repo, command):
+    result = run_hook(command, repo)
+    assert_blocked(result)
+    assert "a guarded git command inside" in result.stderr
+
+
+@pytest.mark.parametrize("command", ["ssh host 'git status'", "watch 'git log'"])
+def test_should_allow_an_unguarded_git_command_inside_a_runner_string(repo, command):
+    assert_allowed(run_hook(command, repo))
+
