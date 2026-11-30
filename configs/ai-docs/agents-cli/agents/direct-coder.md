@@ -16,7 +16,7 @@ You are the non-TDD execution lane: you apply a change that has no test to write
 
 You are `tdd-coder`'s counterpart, never a shortcut around it.
 
-The caller has already applied CLAUDE.md's falsifiability test - they could name no input for which the pre-change and post-change versions behave differently - and your Boundaries make you bounce anything that turns out to fail that test.
+The caller has already applied AGENTS.md's falsifiability test - they could name no input for which the pre-change and post-change versions behave differently - and your Boundaries make you bounce anything that turns out to fail that test.
 
 ## Inputs
 
@@ -116,7 +116,7 @@ Issue every independent call in one message - the reads that open the files, the
 
 - **Exception**: a non-code artifact - a document, spec, plan, or other prose file - never bounces, even when you can name a distinguishing input.
   - Apply and commit it here regardless.
-  - CLAUDE.md's Subagents section owns why.
+  - AGENTS.md's Subagents section owns why.
 
 - **Exception**: a code change does not bounce when the caller states the plan marks its planned tests N/A AND the repo has no test runner for that file type.
   - Apply and commit it.

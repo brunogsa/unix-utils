@@ -22,7 +22,7 @@ flowchart TD
   n4a["4a. Request looks decomposable:<br/>follow references/decompose-scope.md"]
   n5["5. Close criterion met: compose<br/>brainstorm-why-brief.md once"]
   n6{"6. Step 3 · Module selected?"}
-  n7["7. Seed two Reminders with the resolved scratchpad path inline:<br/>Persist the grill findings into notes.md and the brief,<br/>Offer to-spec. State the CLAUDE.md-wins override as a pointer"]
+  n7["7. Seed two Reminders with the resolved scratchpad path inline:<br/>Persist the grill findings into notes.md and the brief,<br/>Offer to-spec. State the AGENTS.md-wins override as a pointer"]
   n8{"8. Invoke sdd-grill as this skill's LAST ACT.<br/>Module unavailable or failing?"}
   n8a["8a. Tell the user loudly, never abort, never fail closed.<br/>Run this skill's own interview from step 2 to its close,<br/>then complete the Persist and Offer reminders"]:::gate
   n9(["9. Step 4 · ask-me call, recommended first:<br/>to-spec or something else, free text always open.<br/>Do not run to-spec until the user picks it. No /clear"]):::done

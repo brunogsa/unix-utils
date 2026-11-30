@@ -1,11 +1,11 @@
 ---
 name: improve-from-user
-description: "Mine the current session's user turns, or a batch window of stored learnings, for CLAUDE.md / skill updates."
+description: "Mine the current session's user turns, or a batch window of stored learnings, for AGENTS.md / skill updates."
 ---
 
 # Improve from User
 
-Review user feedback - from the current session's transcripts - and identify learnings to add to CLAUDE.md or skills.
+Review user feedback - from the current session's transcripts - and identify learnings to add to AGENTS.md or skills.
 
 Steps 2-7 run inline; only step 1's read stage can fan out to background subagents (session-sweep mode only, per its reference).
 
@@ -13,7 +13,7 @@ This skill is **read-only on input artifacts**: it does NOT strip AI markers, re
 
 Those downstream actions belong to the `address-ai-comments` and `address-pr-comments` skills.
 
-It DOES write to CLAUDE.md and skill files (SKILL.md, references/, scripts/, assets/), at the repo-tracked path those symlinks resolve to (see Scope) - with user approval per step 7.
+It DOES write to AGENTS.md and skill files (SKILL.md, references/, scripts/, assets/), at the repo-tracked path those symlinks resolve to (see Scope) - with user approval per step 7.
 
 ## Usage
 
@@ -40,7 +40,7 @@ Its "Batch run recovery" section points to [`references/batch-run-recovery.md`](
 
 ## Scope
 
-- **CLAUDE.md** (`~/.claude/CLAUDE.md`) -- high-level principles, workflow rules, TL;DRs
+- **AGENTS.md** (`~/.claude/CLAUDE.md`) -- high-level principles, workflow rules, TL;DRs
 - **Skills** (`~/.claude/skills/*/SKILL.md`) -- detailed examples, domain knowledge, tool docs
 
 Every run shares one write-target rule, resolved by `scripts/resolve-repo-targets.py`: before writing anywhere, it checks that `~/.claude/CLAUDE.md` and `~/.claude/skills/*` are still live symlinks.
@@ -103,7 +103,7 @@ This list is step 2-7's working input. When session-sweep mode's read stage esca
 3. **Generalize to language-agnostic principles** - Reframe each candidate as a universal principle, not language-specific syntax. Focus on the *why*, not the *how*.
 
 4. **Determine target file** - For each candidate:
-   - High-level principle or workflow rule → CLAUDE.md (appropriate section)
+   - High-level principle or workflow rule → AGENTS.md (appropriate section)
    - Detailed code example or pattern → `skills/code-standards/SKILL.md`
    - Test example or strategy → `skills/test-standards/SKILL.md`
    - Review process improvement → `skills/code-review-pipeline/references/review-principles.md`
@@ -113,12 +113,12 @@ This list is step 2-7's working input. When session-sweep mode's read stage esca
 
    If the resolved target repo has no `CLAUDE.md` yet, propose creating one at its root - under the same per-item approval gate as any other edit.
 
-   In every mode and from every repo, consider both target sets (see Scope) for each candidate, and place it by the global CLAUDE.md's Foundations rule:
-   - Cross-cutting and always-needed → the global CLAUDE.md.
+   In every mode and from every repo, consider both target sets (see Scope) for each candidate, and place it by the global AGENTS.md's Foundations rule:
+   - Cross-cutting and always-needed → the global AGENTS.md.
    - Domain knowledge or a how-to that holds across repos → a global skill.
    - A repo-specific gotcha, convention, or how-to → the current repo's own `CLAUDE.md` or `.claude/skills/*`.
 
-   The global CLAUDE.md loads every session, so a client-repo domain fact placed there taxes every future project.
+   The global AGENTS.md loads every session, so a client-repo domain fact placed there taxes every future project.
 
    In a unix-utils sweep, a candidate that only fits the repo-specific bucket has no write target: drop it from what gets written, and list it in step 6 with the repo it came from.
 
@@ -141,7 +141,7 @@ This list is step 2-7's working input. When session-sweep mode's read stage esca
 6. **Present findings** - Show the user:
    - What learnings were identified
    - How they were generalized
-   - Target file for each (CLAUDE.md or which skill), and whether it is in the global or the repo set
+   - Target file for each (AGENTS.md or which skill), and whether it is in the global or the repo set
    - Which are new vs already covered vs already-covered-but-strengthened
    - Proposed additions (if any), plus proposed strengthenings of existing rules (if any) - each showing the current wording next to the proposed one
    - Repo-specific findings dropped from a unix-utils sweep (not written), each labeled with its originating repo
@@ -175,14 +175,14 @@ Why a reminder instead of an automatic run:
 1. [Learning description]
    - Context: [Session moment]
    - Generalized principle: [Language-agnostic version]
-   - Target: [global | repo] [CLAUDE.md > SECTION or skills/skill-name/SKILL.md]
+   - Target: [global | repo] [AGENTS.md > SECTION or skills/skill-name/SKILL.md]
    - Status: [New / Already covered / Needs clarification]
 
 ## Proposed Additions
 
 Number each proposal so the user can approve/reject by number (e.g., "Apply 1 and 3").
 
-### CLAUDE.md > [Section: Counting conventions/Foundations/Communication & Feedback/Task Approach/Tool Use]
+### AGENTS.md > [Section: Counting conventions/Foundations/Communication & Feedback/Task Approach/Tool Use]
 1. **[Guideline title]** - [Description]
 
 ### skills/[skill-name]/SKILL.md
@@ -208,4 +208,4 @@ Number these alongside the additions above so they share the same approve-by-num
 - Focus on the underlying principle, not syntax
 - Describe *what* to do and *why*, not language-specific *how*
 - Keep guidelines concise (1-2 sentences max)
-- Principles go to CLAUDE.md; examples and domain knowledge go to skills
+- Principles go to AGENTS.md; examples and domain knowledge go to skills

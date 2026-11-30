@@ -92,7 +92,7 @@ One file per invocation; never reuse a prior run's path. Repeated runs accumulat
 
 Spawn a single `agent(subAgent=test-reviewer, title=Planned-test presence check)`, in the **background** (the default).
 
-Fresh context is the point: the invoking session often wrote the tests under check, and a same-session read carries the bias CLAUDE.md's fresh-context rule guards against.
+Fresh context is the point: the invoking session often wrote the tests under check, and a same-session read carries the bias AGENTS.md's fresh-context rule guards against.
 
 Lead the prompt with the report-only preamble from [`code-review-pipeline/references/code-reviewer-tail-pair.md`](../code-review-pipeline/references/code-reviewer-tail-pair.md), substituting `$VERDICT_PATH`. That file is the single source of truth for the contract wording.
 

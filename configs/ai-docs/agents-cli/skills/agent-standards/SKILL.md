@@ -82,7 +82,7 @@ slice of subagent spend in usage telemetry and had no native turn cap.
 - [Instruction] Add `allowedModelOverrides:` to an agent file only when a minority of its dispatches genuinely need a tier the pin doesn't give, listing each by family alias.
   - [Why] subagent-model-guard.py reads that list as the pin's only escape hatch - every alias listed becomes spendable later.
 
-  - [Example] `tdd-coder.md` pins `model: sonnet` for ordinary task execution and declares `allowedModelOverrides: opus` for the `[Harness]`-task dispatches CLAUDE.md routes to it.
+  - [Example] `tdd-coder.md` pins `model: sonnet` for ordinary task execution and declares `allowedModelOverrides: opus` for the `[Harness]`-task dispatches AGENTS.md routes to it.
 
 - [Instruction] Add `allowedSubagents:` to an agent file only to carve out specific subagent types it may dispatch via `Agent`, listing each by `subagent_type`, instead of removing `Agent` from `disallowedTools` outright.
   - [Why] Removing Agent lifts the block for every subagent type it could dispatch; allowedSubagents: narrows it to named types.
@@ -130,7 +130,7 @@ Any other exemption is a deliberate edit to that script's `DESC_BUDGET_EXEMPT` l
 - [Instruction] Give a recurring, repeatable unit of work its own dedicated agent type, rather than running it inline in the main session.
   - [Why] Inline work reads as the session's spend and can't be budgeted or compared; a type gets its own report row.
 
-- [Instruction] Name the model on every dispatch to an unpinned agent type - one with no file, or a file omitting `model:` - by CLAUDE.md's "Pick the pin per task" rule.
+- [Instruction] Name the model on every dispatch to an unpinned agent type - one with no file, or a file omitting `model:` - by AGENTS.md's "Pick the pin per task" rule.
   - [Why] subagent-model-guard.py denies an omitted model only there - that call inherits the session's model, often priciest.
 
 - [Instruction] Omit the model on a dispatch to a pinned agent type, letting that file's `model:` bind.

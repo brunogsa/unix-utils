@@ -22,7 +22,7 @@ Only the key counts here; confidence tier, header phrasing, and diff wording all
 - `primary-file` - the lowest file path in the finding *body* (never its header) that falls inside the audited scope.
   - For multi-file findings, take the first in-scope file alphabetically.
   - Fall back to the lexicographically lowest path overall only when no body path is in scope.
-  - Scope-first, not lexicographic-first: a finding citing both a scope file and CLAUDE.md must key on the scope file.
+  - Scope-first, not lexicographic-first: a finding citing both a scope file and AGENTS.md must key on the scope file.
     - Otherwise whichever file a child happened to quote first - not the defect - decides the key, splitting one real finding's votes across two.
 
 - `cited-lines` - the line numbers the finding cites in `primary-file`, emitted by the children per SKILL.md's `[KEY]` spec.

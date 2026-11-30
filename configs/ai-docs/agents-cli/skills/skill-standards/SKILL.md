@@ -78,7 +78,7 @@ See [`references/eval-workflow.md`](references/eval-workflow.md) for the full ru
 - [Instruction] Load `personal-environment` before editing any skill file.
   - [Why] `~/.claude/skills/` symlinks into `~/unix-utils/`; without its rules the commit fails from the wrong dir.
 
-- [Instruction] Read [`references/marker-authoring.md`](references/marker-authoring.md) before editing a file that uses the marker convention - the global CLAUDE.md and every `*-standards` skill, but not an ordinary skill.
+- [Instruction] Read [`references/marker-authoring.md`](references/marker-authoring.md) before editing a file that uses the marker convention - the global AGENTS.md and every `*-standards` skill, but not an ordinary skill.
   - [Why] Those files carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
 
 ## Descriptions
@@ -190,7 +190,7 @@ This specializes the intact-move rule above: examples are what moves, and each s
 - [Instruction] Read [`references/flowchart-authoring.md`](references/flowchart-authoring.md) before writing or regenerating a flowchart.
   - [Why] It carries the node-numbering scheme, collapse rule, classDef legend, and the `mmdc` validation step.
 
-- [Instruction] Never restate a rule the global CLAUDE.md already owns - tasklist seeding for step-shaped skills, the dispatch-line render format.
+- [Instruction] Never restate a rule the global AGENTS.md already owns - tasklist seeding for step-shaped skills, the dispatch-line render format.
   - [Why] A restated rule drifts from its source on the next edit, leaving two versions and no way to tell which one binds.
 
 ## Shared names and modes

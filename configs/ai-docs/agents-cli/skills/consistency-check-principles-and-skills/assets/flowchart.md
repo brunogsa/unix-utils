@@ -24,7 +24,7 @@ flowchart TD
   n14(["14. Hand the report back to the user"]):::done
 
   subgraph child["Ensemble child lifecycle, on its own shard only"]
-    c1["Read the shard's files plus CLAUDE.md in full, load skill-standards"]
+    c1["Read the shard's files plus AGENTS.md in full, load skill-standards"]
     c2["Scan each heuristic and collect draft findings"]
     c3["Adversarial check: one sentence defending the current state.<br/>If it cites the rule's mechanism, downgrade one tier"]
     c4["Apply gates: drop LOW, keep MEDIUM and HIGH with file:line and a 1-line diff"]

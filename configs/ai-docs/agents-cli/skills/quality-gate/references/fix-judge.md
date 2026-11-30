@@ -45,7 +45,7 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
   - Never write it into the merged file, where the finding-body checker counts it against the body's length cap.
 
-- Quote the rule's text and never name its file (`code-standards`, `CLAUDE.md`); the checker rejects a named source.
+- Quote the rule's text and never name its file (`code-standards`, `AGENTS.md`); the checker rejects a named source.
 - No ruling at all counts as Fix.
 - A `[metrics]` finding whose only fix games the metric is a Skip, quoting the metrics-lens rule that says so.
 
@@ -78,7 +78,7 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
 ## Prose-target planned tests
 
-One exception to the planned-test rule: a planned test whose target is prose is never written, because CLAUDE.md forbids tests over non-code artifacts. It still enters the list, and `/address-verdicts` §4 annotates it `SKIPPED`.
+One exception to the planned-test rule: a planned test whose target is prose is never written, because AGENTS.md forbids tests over non-code artifacts. It still enters the list, and `/address-verdicts` §4 annotates it `SKIPPED`.
 
 ## 3. Main's checks after the judge
 

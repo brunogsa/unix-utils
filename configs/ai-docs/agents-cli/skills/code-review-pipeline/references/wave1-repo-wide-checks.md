@@ -14,7 +14,7 @@ Discover commands from the repo: `package.json` scripts, `Makefile`, `justfile`,
 - If a check does not exist, write `not-available: <reason>` to its output file so Wave 2 can tell "ran clean" from "did not run".
 - Never skip silently.
 
-Apply CLAUDE.md `"Save slow command output, verify from the file"`: each command writes to `$work_dir/`, then `echo "exit: $?"`, then `tail -<N>` to keep the parent-session context lean.
+Apply AGENTS.md `"Save slow command output, verify from the file"`: each command writes to `$work_dir/`, then `echo "exit: $?"`, then `tail -<N>` to keep the parent-session context lean.
 
 Run independent commands in parallel.
 

@@ -18,7 +18,7 @@ Five cross-platform repos (macOS/Linux), each with its own `CLAUDE.md`:
 - `~/tmux/` - tmux config with neovim/Claude integrations.
 - `~/oh-my-zsh/` - zsh config, aliases, and CLI commands Bruno runs from the terminal. AI may also call these.
 - `~/neovim/` - neovim config: LSP, Treesitter, hotkeys, plugins, etc.
-- `~/unix-utils/` - system setup, CLI helpers and their configs versioning, Claude Code global config (CLAUDE.md, skills, hooks, settings).
+- `~/unix-utils/` - system setup, CLI helpers and their configs versioning, Claude Code global config (AGENTS.md, skills, hooks, settings).
   - Scripts only used by AI belong as self-contained skills in `~/unix-utils/` instead of `~/oh-my-zsh/`.
 
 ## Configs are symlinked from repos to system locations - always edit the source repo

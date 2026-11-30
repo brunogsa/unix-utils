@@ -1,6 +1,6 @@
 ---
 name: consistency-check-principles-and-skills
-description: "Audit CLAUDE.md + skills for semantic coherence (contradictions, untagged constraints, stale cross-refs). Trigger: 'consistency check'. Heavy: sharded two-wave fanout; BLOCKING findings script-verified, ADVISORY capped top 5. Report-only."
+description: "Audit AGENTS.md + skills for semantic coherence (contradictions, untagged constraints, stale cross-refs). Trigger: 'consistency check'. Heavy: sharded two-wave fanout; BLOCKING findings script-verified, ADVISORY capped top 5. Report-only."
 ---
 
 ## Usage
@@ -13,7 +13,7 @@ description: "Audit CLAUDE.md + skills for semantic coherence (contradictions, u
 
 # Consistency Check: Principles and Skills
 
-Audit CLAUDE.md file and skills for semantic coherence issues.
+Audit AGENTS.md file and skills for semantic coherence issues.
 Report findings; never auto-fix.
 
 ## Modes (main vs shard-orchestrator vs ensemble child)
@@ -120,7 +120,7 @@ Two rules that disagree without a reconciling condition.
 
 Look for:
 - "Always X" vs "never X" with shared scope.
-- A skill says "do Y" while CLAUDE.md says "do not Y" (or vice versa).
+- A skill says "do Y" while AGENTS.md says "do not Y" (or vice versa).
 - Two skills give opposing guidance on the same situation.
 
 Contradictions cause **behavioral drift**.
@@ -142,7 +142,7 @@ Example of a *correctly* arbitrated pair (does NOT flag): "Centralize repeated a
 
 **Sub-check:** `UNLESS X` only counts as arbitration when X is testable - a glossary entry, measurable criterion, or concrete example (CNL-P, arXiv:2508.06942). Flag ambiguous prose like "UNLESS it's reasonable".
 
-### 3. Hidden instructions on CLAUDE.md or *standards skills - ADVISORY
+### 3. Hidden instructions on AGENTS.md or *standards skills - ADVISORY
 
 Skip other files.
 
@@ -203,7 +203,7 @@ Flag only when synonyms appear where the model must distinguish them to act and 
 
 ### 8. Harness opportunities - automation over AI - ADVISORY
 
-A rule asking Claude to judge what a script, hook, or linter could settle by rule - CLAUDE.md's `[Harness]` lens turned on the rule corpus itself.
+A rule asking Claude to judge what a script, hook, or linter could settle by rule - AGENTS.md's `[Harness]` lens turned on the rule corpus itself.
 
 Look for:
 - Steps that count, diff, or check presence/format - a `grep`/`awk`/script settles those for free.
@@ -219,9 +219,9 @@ HIGH confidence names the mechanism and plug-in point: script path, hook event, 
 
 The **ensemble child** executes this, scoped to its shard - main and the shard-orchestrator never run heuristics themselves (see §Two-wave flow).
 
-1. Use the shard's file list forwarded by the shard-orchestrator, plus CLAUDE.md (read-only) - never resolve paths yourself; scoping happened at dispatch (step 1).
+1. Use the shard's file list forwarded by the shard-orchestrator, plus AGENTS.md (read-only) - never resolve paths yourself; scoping happened at dispatch (step 1).
 
-2. Read every file in the shard's list, plus CLAUDE.md, in full - cross-file within the shard is the whole point, no grep shortcuts.
+2. Read every file in the shard's list, plus AGENTS.md, in full - cross-file within the shard is the whole point, no grep shortcuts.
    - Load `skill-standards` too - heuristics #3, #5 judge marker placement against its rules.
 
 3. For each heuristic, scan and collect *draft* findings against the rubric.

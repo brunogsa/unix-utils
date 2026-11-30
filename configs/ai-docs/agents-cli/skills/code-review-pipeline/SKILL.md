@@ -32,7 +32,7 @@ Never Read a `tool-results/*.txt` file the post-compaction reminder names as too
 
 Tell it to read this SKILL.md and orchestrate every wave (0-6) from there, then wait for its completion notification; the caller prints only what the orchestrator reports back.
 
-`/auto-review` runs in the session that produced the diff, so CLAUDE.md's fresh-context-subagent rule requires the isolation.
+`/auto-review` runs in the session that produced the diff, so AGENTS.md's fresh-context-subagent rule requires the isolation.
 
 It also needs the pipeline's reads - diff, rubrics, standards - kept out of its own window, which is where the compaction loop on a large PR started.
 

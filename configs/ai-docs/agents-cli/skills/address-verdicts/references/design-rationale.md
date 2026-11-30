@@ -14,7 +14,7 @@ A correctness fix needs `tdd-coder`'s test-first discipline; the refusal catches
 
 ## Why a prose-covering test-sdd finding is never written
 
-The human approved the plan, but CLAUDE.md forbids a test over prose, and that ban wins.
+The human approved the plan, but AGENTS.md forbids a test over prose, and that ban wins.
 
 ## Why batches are sized and commits stay per finding
 

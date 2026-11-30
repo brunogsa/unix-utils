@@ -201,11 +201,11 @@ On a PR-label run, prefix each subject with its owning label: `PR-2 · 5. <task 
 
 The tasklist carries **status only** - attempt counts, gate outcomes, and fix SHAs live in the JSON state file (§2.3).
 
-CLAUDE.md's `metadata` rule yields here: the verdict script and Stop hook are shell processes blind to it.
+AGENTS.md's `metadata` rule yields here: the verdict script and Stop hook are shell processes blind to it.
 
 ### 2.2. One reminder per batch-end step this run will perform (they survive compaction)
 
-After a batch's task entries, seed a **separate** `[Reminder]` entry per CLAUDE.md's category for each batch-end step this run will perform.
+After a batch's task entries, seed a **separate** `[Reminder]` entry per AGENTS.md's category for each batch-end step this run will perform.
 
 Never one shared chain: one `completed` flag per task would hide step-level skips and failures.
 
@@ -239,7 +239,7 @@ Create the run's durable state **immediately after §2.2's reminders land**, nev
   - `/tmp/implement_<session_id>.json` on a plain `<task-ids>` run.
   - `/tmp/implement_<session_id>_pr<n>.json` per PR on a PR-label run (`_pr1`, `_pr2`, …) - one per label, **all created now**, never lazily.
 
-- **`<scratchpad>/notes.md`**, per CLAUDE.md's Note-taking discipline. Holds what the JSON cannot: blocked-task notes (§5.5).
+- **`<scratchpad>/notes.md`**, per AGENTS.md's Note-taking discipline. Holds what the JSON cannot: blocked-task notes (§5.5).
 
 Each state file's shape and field meanings live in [`references/state-file.md`](references/state-file.md), loaded here.
 
@@ -313,7 +313,7 @@ When a helper or drift surfaces mid-task, the subagent inserts new RED-GREEN lin
 
 ### 4.0. Pick the lane, per task
 
-Run `~/.claude/skills/spec-driven-development/scripts/extract-planned-tests-for-task.sh <plan-path> <task-N>` before dispatch: non-empty stdout → `tdd-coder`, §4.1; empty stdout → `direct-coder`, [`references/direct-coder-dispatch.md`](references/direct-coder-dispatch.md) - CLAUDE.md's Subagents section owns why.
+Run `~/.claude/skills/spec-driven-development/scripts/extract-planned-tests-for-task.sh <plan-path> <task-N>` before dispatch: non-empty stdout → `tdd-coder`, §4.1; empty stdout → `direct-coder`, [`references/direct-coder-dispatch.md`](references/direct-coder-dispatch.md) - AGENTS.md's Subagents section owns why.
 
 Exit 1 (malformed task section) is a plan defect, not a lane choice - stop, per §1.3's non-zero-exit rule.
 

@@ -78,7 +78,7 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
      - When the store already deleted the superseded record, present the learning as new and note the superseded record as deleted.
 
 3. Cluster the listed learnings by finding class, across PRs, and propose one rule per cluster.
-   - The rule is such as a CLAUDE.md convention or a lint rule, approved by the developer as one cluster.
+   - The rule is such as an AGENTS.md convention or a lint rule, approved by the developer as one cluster.
    - Count a class's recurrence from the queued learnings plus the learnings earlier runs closed as one-offs in that class.
      - A one-off whose record the store already deleted adds nothing, since its history went with it.
      - To read the one-offs earlier runs closed, call `learning_sources.list_learnings(folder)` in `scripts/learning_sources.py`.

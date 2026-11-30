@@ -32,7 +32,7 @@ Resolve it before step 1:
 
 ## Process
 
-Seed the tasklist per CLAUDE.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
+Seed the tasklist per AGENTS.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
 
 ### 1. Run the interview
 
@@ -49,7 +49,7 @@ Read [`../brainstorm-why/references/interview-engine.md`](../brainstorm-why/refe
 - Notes: `<scratchpad>/notes.md` throughout, in the scratchpad directory named in this session's system prompt.
 - Brief: `<scratchpad>/brainstorm-how-brief.md`, composed once when the engine's close criterion is met.
 
-Ask only how questions: architecture, approach and alternatives, risks and their mitigations, and failure modes. Ground every question in the user's own conventions, read from their `CLAUDE.md`, skills and code, and never import outside ones.
+Ask only how questions: architecture, approach and alternatives, risks and their mitigations, and failure modes. Ground every question in the user's own conventions, read from their `AGENTS.md`, skills and code, and never import outside ones.
 
 Why the brief matters: `to-plan` hands it to `plan-writer`, so it is a real downstream input and never a byproduct.
 

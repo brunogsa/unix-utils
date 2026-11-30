@@ -8,7 +8,7 @@ user-invocable: false
 
 How to lay out a Slack message Claude writes.
 
-The language rule for these messages (PT-BR for the user's team) lives in the global CLAUDE.md, not here.
+The language rule for these messages (PT-BR for the user's team) lives in the global AGENTS.md, not here.
 
 ## Layout
 

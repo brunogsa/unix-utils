@@ -17,7 +17,7 @@ Read it before drafting or reviewing a PR body; `pr-writer` and `pr-finalizer` l
 
 ## Process
 
-**Seed the tasklist before step 1 runs** -- steps 1-4 only, per CLAUDE.md's `[Reminder]` category.
+**Seed the tasklist before step 1 runs** -- steps 1-4 only, per AGENTS.md's `[Reminder]` category.
 
 - Step 5 gets no entry -- both its entry points are conditional, so a pending reminder would usually never complete.
 

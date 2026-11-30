@@ -1,6 +1,6 @@
-# Marker-authoring rules - global CLAUDE.md and `*-standards` skills
+# Marker-authoring rules - global AGENTS.md and `*-standards` skills
 
-These rules govern every file that uses the `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` marker system: the global CLAUDE.md (`~/unix-utils/configs/ai-docs/agents-cli/AGENTS.md`, which defines the four markers) and the `*-standards` skills.
+These rules govern every file that uses the `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` marker system: the global AGENTS.md (`~/unix-utils/configs/ai-docs/agents-cli/AGENTS.md`, which defines the four markers) and the `*-standards` skills.
 This file itself obeys them.
 
 Each marker sits at the margin; its [Why]/[Example] indent beneath; code fences sit at the margin (can't indent cleanly); instructions never nest under instructions.
@@ -69,7 +69,7 @@ Each marker sits at the margin; its [Why]/[Example] indent beneath; code fences 
 
 ## Headings and the groups they cover
 
-- [Instruction] In the global CLAUDE.md and the `*-standards` skills, a heading names its topic, never a rule - the instructions below are the rules, so the heading must not restate one.
+- [Instruction] In the global AGENTS.md and the `*-standards` skills, a heading names its topic, never a rule - the instructions below are the rules, so the heading must not restate one.
   - [Why] A heading that echoes its instruction is dead duplication - it drifts on every edit and burns the reader's scan on a line that adds nothing.
 
 - [Instruction] Never give a heading exactly one instruction - cluster related lone rules under a shared topic, or nest them under a parent heading's sub-headings.

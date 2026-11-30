@@ -17,7 +17,7 @@ Main hands you `<RUN_DIR>`, `<BASE_REF>`, the spec and plan paths (either may be
 
 ## The binding rule
 
-The user's rule on scouts, which the global `CLAUDE.md` points here for.
+The user's rule on scouts, which the global `AGENTS.md` points here for.
 
 - **In-goal** (serves this branch's goal): a `[scout]` finding in the merged report, its task removed.
   - The LLM judge may rule on it and apply it, even on auto-solve.

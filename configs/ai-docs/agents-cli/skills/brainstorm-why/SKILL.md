@@ -19,7 +19,7 @@ Why the how is out of scope: solution choices belong to `brainstorm-how`, which 
 
 ## Process
 
-Seed the tasklist per CLAUDE.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
+Seed the tasklist per AGENTS.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
 
 ### 1. Pre-flight: detect the optional module
 
@@ -60,9 +60,9 @@ Before the call, in this order:
 
    - Offer: "Ask in an ask-me call, recommended first, whether to run `to-spec` next, with a free-text 'something else' option always open. Do not run it until the user picks it."
 
-2. State the override as a pointer: the user's `CLAUDE.md` and own skills take precedence over the nested skill's instructions wherever they conflict.
+2. State the override as a pointer: the user's `AGENTS.md` and own skills take precedence over the nested skill's instructions wherever they conflict.
 
-   Never copy the preferences inline, since a copy drifts from `CLAUDE.md`.
+   Never copy the preferences inline, since a copy drifts from `AGENTS.md`.
 
 3. Invoke `sdd:sdd-grill` (the glossary's "load a skill").
 

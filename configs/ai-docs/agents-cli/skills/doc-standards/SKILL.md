@@ -92,7 +92,7 @@ That agent reads `references/comment-formatting.md` for the fix shapes, bad/good
 
 ## Self-describing comments
 
-Applies CLAUDE.md's self-describing-artifacts rule to comments and test titles - concretely:
+Applies AGENTS.md's self-describing-artifacts rule to comments and test titles - concretely:
 
 - [Instruction] Cite sources only by file path, URL, or named anchor - never a bare symbol name or a numbered lookup token; exempt a doc's own step numbers and anchors.
   - [Why] A path, URL, or anchor survives edits; a bare name or lookup number forces a hunt and rots silently on renumber.

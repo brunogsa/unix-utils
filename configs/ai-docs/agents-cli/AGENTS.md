@@ -15,9 +15,9 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 ## Foundations
 
 - [Instruction] Place every rule by its scope - the narrowest surface that still reaches every reader who needs it.
-  - [Why] The always-on CLAUDE.md, a lazy-loaded skill, and a repo file cost wildly different context for the same words.
+  - [Why] The always-on AGENTS.md, a lazy-loaded skill, and a repo file cost wildly different context for the same words.
 
-  - [Example] Always needed → the global CLAUDE.md; lazy-loadable how-tos → a skill; repo gotchas, conventions, architecture → that repo's CLAUDE.md / agents.md.
+  - [Example] Always needed → the global AGENTS.md; lazy-loadable how-tos → a skill; repo gotchas, conventions, architecture → that repo's CLAUDE.md / agents.md.
 
 - [Instruction] **Teach the *why*, not just the *what*** -- pair every directive with **decision-shaping** reasoning in rules, skills and commit messages; a code comment's why must be a doc-standards keep-list kind.
   - [Why] Anthropic research: reasoning in alignment training cut misalignment ~5× (15% → 3%) vs. demonstrations alone.
@@ -514,7 +514,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] Execute every `[Harness]` task that changes code through the `tdd-coder` agent dispatched with `model=opus`, the override its file declares above the sonnet default.
   - [Why] A rule must fire on cases nobody has written yet: opus judgment, plus a RED proof that blocks a wrong-but-green check.
 
-- [Instruction] Execute a `[Harness]` task that changes only prose (a skill, agent, reference or CLAUDE.md `.md`) through the `direct-coder` agent dispatched with `model=opus`, passing that file's checker command.
+- [Instruction] Execute a `[Harness]` task that changes only prose (a skill, agent, reference or AGENTS.md `.md`) through the `direct-coder` agent dispatched with `model=opus`, passing that file's checker command.
   - [Why] A prose rule must also fire on unwritten cases, so it keeps opus judgment, but it has no RED to write and TDD on prose is barred.
 
 - [Instruction] On this machine's Bash tool (zsh, not bash), never rely on an unquoted `$VAR` to split a space-separated path list - use an array or literal paths instead.

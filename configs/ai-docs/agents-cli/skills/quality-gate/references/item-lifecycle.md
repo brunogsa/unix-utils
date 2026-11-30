@@ -38,7 +38,7 @@ Before converting an item, take its lock: `scripts/lock-task.py take --store ski
 ## Convert
 
 An item's second mark (`[Important]`, `[Recommended]`, `[Nit]`) becomes the finding's severity.
-- A missing or malformed second mark gets its severity now, by the global CLAUDE.md mark definitions, before any drop rule, and the finding body notes "second mark missing".
+- A missing or malformed second mark gets its severity now, by the global AGENTS.md mark definitions, before any drop rule, and the finding body notes "second mark missing".
 
 Then route by kind and by where the defect lives:
 

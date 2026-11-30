@@ -21,7 +21,7 @@ The three KPIs (defined in `./usage-history/README.md`): **session time up** (lo
 
 ### Step 0 - Seed the tasklist before running anything
 
-- **Seed steps 1 through 7 before the first script runs**, per CLAUDE.md's `[Reminder]` category.
+- **Seed steps 1 through 7 before the first script runs**, per AGENTS.md's `[Reminder]` category.
 
   - A backfill runs minutes and the interview several turns, so a compaction reliably lands mid-run here.
 

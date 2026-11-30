@@ -83,13 +83,13 @@ Each entry is a Markdown header line, an optional Status line, an optional Depen
 
 4. `tasklist_add` the task, passing the extracted `description`.
 
-   - Its initial subject reuses the entry's own local id as the session-local numbering CLAUDE.md's tasklist convention expects: ` <local-id>. [<category>] <title>`.
+   - Its initial subject reuses the entry's own local id as the session-local numbering AGENTS.md's tasklist convention expects: ` <local-id>. [<category>] <title>`.
 
    - The `[<category>] <title>` portion is already the header line's remainder after its leading `### <local-id>. `.
 
 5. Once `tasklist_add` returns its new id, `tasklist_update` the subject to fold it in, producing the final shape ` <local-id>. [#<returned-id>][<category>] <title>`.
 
-   - This is the standard CLAUDE.md convention, with the entry's local id standing in for the ` <id>. ` slot the convention already asks for.
+   - This is the standard AGENTS.md convention, with the entry's local id standing in for the ` <id>. ` slot the convention already asks for.
 
    - `tasklist_update` returns a result object rather than throwing on failure (`success: false`, with an `error` string). Inspect every call's `success` field.
 

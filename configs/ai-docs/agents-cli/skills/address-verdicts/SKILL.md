@@ -113,7 +113,7 @@ Dispatch one subagent per seeded entry, **serially, in seeded order** - never in
 
 A finding whose target is a document, spec, plan, prompt-markdown, `SKILL.md`, agent file, comment, rename, file move, config value, or frontmatter value goes to `direct-coder`, whichever lens reported it.
 
-A `test-sdd` finding whose planned test covers prose is **not written at all**. Annotate it `SKIPPED (tests prose, which CLAUDE.md forbids)`.
+A `test-sdd` finding whose planned test covers prose is **not written at all**. Annotate it `SKIPPED (tests prose, which AGENTS.md forbids)`.
 
 A lens with only non-code findings dispatches its own agent zero times; §3 still seeds it and §5 annotates.
 

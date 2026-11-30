@@ -1,6 +1,6 @@
 ---
 name: performance-check-auditor
-description: Read-only judgment pass over the CLAUDE.md/skill files check.sh flagged - returns a ranked, verbatim-quoted menu of trim candidates with verified counts. Never edits; main applies. Input: the check.sh report and repo path.
+description: Read-only judgment pass over the AGENTS.md/skill files check.sh flagged - returns a ranked, verbatim-quoted menu of trim candidates with verified counts. Never edits; main applies. Input: the check.sh report and repo path.
 model: opus
 effort: medium
 maxTurns: 64

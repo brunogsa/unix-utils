@@ -11,4 +11,4 @@ SKILL.md step 4 loads this file when a candidate is about a spec or plan, or abo
 - A design principle about the system being specified → `code-standards`, or `test-standards` for test strategy
   - Examples: a closed enum over an open string, a missing identity field is an error, a data format detected at the boundary.
 
-  - Use the global `CLAUDE.md` when the principle is cross-cutting.
+  - Use the global `AGENTS.md` when the principle is cross-cutting.
