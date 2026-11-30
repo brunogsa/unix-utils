@@ -110,15 +110,17 @@ This **replaces the symlink with a regular file** and detaches it from the repo 
 
 Always edit `configs/ai-docs/agents-cli/settings.json` and `configs/git/.gitconfig` directly. If a symlink has been broken, re-run `install.sh` to restore it.
 
-**`/model`, `/effort`, and `/advisor` write to `settings.json` - never commit that**: these three keys get changed session by session on purpose, so their diff is expected noise, not drift.
+**`/model` and `/effort` write to `settings.json` - never commit those changes**. These keys change session by session, so their diffs are expected.
 
 Leave it dirty: don't flag it, don't ask whether to commit it, don't commit it. Every other `settings.json` key change still earns its own commit.
 
-The committed values are the declared defaults: `model` `sonnet`, `effortLevel` `medium` (no per-model `modelSettings` overrides), `advisorModel` `opus`. Restore them any time with `git checkout -- configs/ai-docs/agents-cli/settings.json`.
+The declared defaults are `model` `sonnet` and `effortLevel` `medium`.
 
-The writes are documented at code.claude.com/docs/en/model-config.md and .../advisor.md.
+Claude Code disables its native Advisor through `CLAUDE_CODE_DISABLE_ADVISOR_TOOL` in `settings.json` and uses the `custom-advisor` subagent for consultations.
 
-For a session-only model that never touches the file, use the `s` key inside the `/model` picker, or launch with `claude --model <m>` / `claude --advisor <m>`.
+The model and effort writes are documented at code.claude.com/docs/en/model-config.md.
+
+For a session-only model, use the `s` key inside the `/model` picker or launch with `claude --model <m>`.
 
 **Permission-glob caveat**: in `settings.json` `permissions.allow`, an `Edit`/`Write` path glob with a SINGLE leading slash (`Edit(/tmp/**)`) is read as project-root-relative and silently matches nothing.
 
