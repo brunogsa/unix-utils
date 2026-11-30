@@ -322,14 +322,14 @@ def test_should_drop_the_advisor_when_the_agent_file_has_no_model_key(tmp_path):
     [{}, {"rate_limits": None}, {"rate_limits": "unavailable"}, {"rate_limits": []}],
     ids=["no key", "null", "not a list", "no snapshot"],
 )
-def test_should_show_only_the_5h_n_a_slot_when_the_usage_fetch_fails(
+def test_should_hide_the_usage_line_when_no_limits_are_available(
     tmp_path, account
 ):
     state = build_state(account=account)
 
-    second_line = render_text(tmp_path, state).split("\n")[1]
+    text = render_text(tmp_path, state)
 
-    assert second_line == "5h n/a"
+    assert text == LINE_ONE
 
 
 def test_should_drop_the_weekly_segment_when_the_snapshot_has_no_secondary_window(
@@ -373,7 +373,7 @@ def test_should_label_a_lone_seven_day_primary_window_7d_never_5h(tmp_path):
 
     second_line = render_second_line(tmp_path, seven_day_window, None)
 
-    assert second_line == "5h n/a · 7d 17% ▓▓░░░░░░░│ in 2hr 10m"
+    assert second_line == "7d 17% ▓▓░░░░░░░│ in 2hr 10m"
 
 
 def test_should_label_a_one_day_window_1d(tmp_path):
@@ -385,7 +385,7 @@ def test_should_label_a_one_day_window_1d(tmp_path):
 
     second_line = render_second_line(tmp_path, one_day_window, None)
 
-    assert second_line.startswith("5h n/a · 1d 40% ")
+    assert second_line.startswith("1d 40% ")
 
 
 def test_should_show_the_shorter_window_first_when_primary_is_the_longer_one(tmp_path):
@@ -420,7 +420,7 @@ def test_should_never_fill_the_5h_slot_with_a_lone_seven_day_window_that_has_no_
 
     second_line = render_second_line(tmp_path, seven_day_window, None)
 
-    assert second_line == "5h n/a · ⚠ long limit"
+    assert second_line == "⚠ long limit"
 
 
 def test_should_warn_only_on_advisor_when_the_agent_file_is_not_valid_toml(tmp_path):
@@ -688,14 +688,14 @@ def first_line_of(tmp_path, state, **clock_options):
     return render_text(tmp_path, state, **clock_options).split("\n")[0]
 
 
-def test_should_print_a_subscription_payload_with_an_estimated_cost_a_5h_n_a_slot_and_the_weekly_window(
+def test_should_print_estimated_subscription_cost_and_the_weekly_window(
     tmp_path,
 ):
     text = render_text(tmp_path, subscription_state())
 
     assert text == (
         "GPT-6.2 Astra high gpt-6.2-astra · Ctx 155.5k 78% · ~$7.44 · ⏱ 3h\n"
-        "5h n/a · 7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
+        "7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
     )
 
 
@@ -885,12 +885,12 @@ def test_should_keep_priced_subagent_calls_on_both_sides_of_a_malformed_call(
         (["task_started", "turn_aborted"], "◐ 1 agent"),
     ],
 )
-def test_should_show_the_running_subagent_count_on_its_own_line_as_the_claude_hud_lists_running_agents(
+def test_should_show_the_running_subagent_count_beside_the_limits(
     tmp_path, last_event_types, agents_line,
 ):
     text = render_with_children(tmp_path, STATE, last_event_types)
 
-    assert text == f"{LINE_ONE}\n{LINE_TWO}\n{agents_line}"
+    assert text == f"{LINE_ONE}\n{LINE_TWO} · {agents_line}"
 
 
 def test_should_hide_the_agents_line_when_no_subagent_is_running_as_the_claude_hud_does(
@@ -939,7 +939,7 @@ def test_should_list_running_direct_subagent_types_in_creation_order(tmp_path):
 
     text = flatten_text(server.build_widget_tree(STATE))
 
-    assert text.splitlines()[2] == "◐ 4 agents · tdd-coder · code-reviewer · tdd-coder"
+    assert text.splitlines()[1] == f"{LINE_TWO} · ◐ 4 agents · tdd-coder · code-reviewer · tdd-coder"
 
 
 def test_should_omit_types_that_cannot_fit_on_the_running_agents_line(tmp_path):
@@ -955,15 +955,20 @@ def test_should_omit_types_that_cannot_fit_on_the_running_agents_line(tmp_path):
 
     text = flatten_text(server.build_widget_tree(STATE))
 
-    assert text.splitlines()[2] == "◐ 3 agents · tdd-coder · code-reviewer · ..."
+    assert text.splitlines()[1] == f"{LINE_TWO} · ◐ 3 agents · tdd-coder · code-reviewer · ..."
 
 
-def tasklist_hud(tmp_path, markdown, *, thread_id=THREAD_ID):
+def tasklist_hud(tmp_path, markdown, *, thread_id=THREAD_ID, state=None, has_running_agent=False):
     server = load_server_with_fixed_clock(tmp_path)
     scratch_root = tmp_path / "codex"
     cwd_slug = "-Users-brunoagostini-unix-utils"
     cwd = "/Users/brunoagostini/unix-utils"
-    state = build_state()
+    if state is None:
+        state = build_state()
+    if has_running_agent:
+        write_child_rollout(
+            server.CODEX_SESSIONS_ROOT, "019b3c52-7e1a-7d44-8f0b-000000000001", "task_started",
+        )
     state["thread"]["workspace"] = {"cwd": cwd}
     tasklist = scratch_root / cwd_slug / thread_id / "scratchpad" / "tasklist.md"
     tasklist.parent.mkdir(parents=True)
@@ -972,7 +977,7 @@ def tasklist_hud(tmp_path, markdown, *, thread_id=THREAD_ID):
     return flatten_text(server.build_widget_tree(state))
 
 
-def test_should_show_the_three_oldest_open_headings_with_in_progress_first(tmp_path):
+def test_should_show_metrics_limits_agents_totals_and_the_oldest_in_progress_task(tmp_path):
     markdown = (
         "### 1. [Task] Pending first\n\n"
         "### 2. [Task] In progress first\n\n**Status**: in_progress\n\n"
@@ -988,26 +993,25 @@ def test_should_show_the_three_oldest_open_headings_with_in_progress_first(tmp_p
         "### 12. [Task] Empty status\n\n**Status**:\n"
     )
 
-    text = tasklist_hud(tmp_path, markdown)
+    text = tasklist_hud(tmp_path, markdown, has_running_agent=True)
 
-    assert text.splitlines()[2:] == [
+    assert text.splitlines() == [
+        LINE_ONE,
+        f"{LINE_TWO} · ◐ 1 agent",
+        "8 tasks (6 open, 2 done)",
         "◼ 2. [Task] In progress first",
-        "◼ 4. [Task] In progress second",
-        "◻ 1. [Task] Pending first",
-        "+5 tasks (3 open, 2 done)",
     ]
 
 
 @pytest.mark.parametrize(
     ("pending_count", "completed_count", "summary"),
     [
-        pytest.param(15, 49, "+61 tasks (12 open, 49 done)", id="open and done overflow"),
-        pytest.param(3, 2, "+2 tasks (0 open, 2 done)", id="done-only overflow"),
-        pytest.param(3, 1, "+1 task (0 open, 1 done)", id="exactly four eligible tasks"),
-        pytest.param(3, 0, None, id="exactly three eligible tasks"),
+        pytest.param(10, 11, "21 tasks (10 open, 11 done)", id="open and done tasks"),
+        pytest.param(3, 0, "3 tasks (3 open, 0 done)", id="only open tasks"),
+        pytest.param(1, 0, "1 task (1 open, 0 done)", id="one open task"),
     ],
 )
-def test_should_summarize_undisplayed_eligible_tasks(tmp_path, pending_count, completed_count, summary):
+def test_should_summarize_all_eligible_tasks(tmp_path, pending_count, completed_count, summary):
     pending = (f"### {number}. [Task] Pending\n\n" for number in range(1, pending_count + 1))
     done = (
         f"### {number}. [Task] Completed\n\n**Status**: completed\n\n"
@@ -1016,10 +1020,15 @@ def test_should_summarize_undisplayed_eligible_tasks(tmp_path, pending_count, co
 
     text = tasklist_hud(tmp_path, "".join((*pending, *done)))
 
-    expected_rows = [f"◻ {number}. [Task] Pending" for number in range(1, 4)]
-    if summary:
-        expected_rows.append(summary)
-    assert text.splitlines()[2:] == expected_rows
+    assert text.splitlines()[2:] == [summary, "◻ 1. [Task] Pending"]
+
+
+def test_should_preserve_task_rows_when_limits_and_agents_are_absent(tmp_path):
+    state = build_state(account={})
+
+    text = tasklist_hud(tmp_path, "### 1. [Task] Pending\n", state=state)
+
+    assert text.splitlines() == [LINE_ONE, "", "1 task (1 open, 0 done)", "◻ 1. [Task] Pending"]
 
 
 @pytest.mark.parametrize(
@@ -1039,7 +1048,7 @@ def test_should_hide_the_tasklist_when_this_thread_has_no_eligible_tasks(tmp_pat
     assert text == f"{LINE_ONE}\n{LINE_TWO}"
 
 
-def test_should_show_completed_tasks_after_pending_and_only_count_hidden_tasks(tmp_path):
+def test_should_prefer_pending_to_completed_regardless_of_creation_order(tmp_path):
     markdown = (
         "### 1. [Task] First completed\n\n**Status**: done\n\n"
         "### 2. [Task] Pending\n\n"
@@ -1051,11 +1060,20 @@ def test_should_show_completed_tasks_after_pending_and_only_count_hidden_tasks(t
     text = tasklist_hud(tmp_path, markdown)
 
     assert text.splitlines()[2:] == [
+        "5 tasks (1 open, 4 done)",
         "◻ 2. [Task] Pending",
-        completed_task_row("1. [Task] First completed"),
-        completed_task_row("3. [Task] Second completed"),
-        "+2 tasks (0 open, 2 done)",
     ]
+
+
+def test_should_show_the_oldest_completed_task_when_there_are_no_open_tasks(tmp_path):
+    markdown = (
+        "### 1. [Task] First completed\n\n**Status**: done\n\n"
+        "### 2. [Task] Second completed\n\n**Status**: completed\n"
+    )
+
+    text = tasklist_hud(tmp_path, markdown)
+
+    assert text.splitlines()[2:] == ["2 tasks (0 open, 2 done)", completed_task_row("1. [Task] First completed")]
 
 
 def completed_task_row(heading):
@@ -1070,7 +1088,7 @@ def test_should_truncate_a_long_task_heading_to_one_short_row(tmp_path, status):
     text = tasklist_hud(tmp_path, f"### 1. [Task] {title}\n\n**Status**: {status}\n")
 
     expected_row = completed_task_row(expected_heading) if status == "completed" else f"◻ {expected_heading}"
-    assert text.splitlines()[2:] == [expected_row]
+    assert text.splitlines()[3:] == [expected_row]
 
 
 def state_without_thread_id():
@@ -1091,7 +1109,7 @@ def test_should_show_agents_n_a_when_the_session_rollout_cannot_be_found(
 ):
     text = render_text(tmp_path, state, session_start=session_start)
 
-    assert text.split("\n")[2] == "◐ agents n/a"
+    assert text.split("\n")[1] == f"{LINE_TWO} · ◐ agents n/a"
 
 
 def test_should_prefix_an_estimated_cost_with_a_tilde_and_color_it_green(tmp_path):
@@ -1139,4 +1157,4 @@ def test_should_fill_the_5h_slot_only_with_a_window_of_exactly_300_minutes(tmp_p
 
     second_line = render_second_line(tmp_path, five_hours_and_a_minute, None)
 
-    assert second_line.startswith("5h n/a · 301m 20% ")
+    assert second_line.startswith("301m 20% ")

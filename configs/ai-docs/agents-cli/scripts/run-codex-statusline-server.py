@@ -69,9 +69,6 @@ CODEX_SYSTEM_CONFIG_PATH = Path("/etc/codex/config.toml")
 #
 # Duration is kept although the state has no start-time field:
 # it is read from the session's rollout file instead.
-#
-# Running subagents get their own line, as the HUD's agents line
-# (claude-hud src/render/agents-line.ts), which hides at 0.
 WIDGET_LAYOUT = [
     [
         ("model", "effort", "advisor"),
@@ -79,8 +76,7 @@ WIDGET_LAYOUT = [
         ("cost", "subagent cost"),
         ("duration",),
     ],
-    [("short limit",), ("long limit",)],
-    [("agents",)],
+    [("short limit",), ("long limit",), ("agents",)],
     [("tasklist",)],
 ]
 WIDGET_LABELS = [
@@ -104,7 +100,6 @@ DURATION_ICON = "⏱"
 AGENTS_ICON = "◐"
 HUD_LINE_MAX_CHARACTERS = 80
 AGENTS_ELLIPSIS = "..."
-TASKLIST_MAX_HEADINGS = 3
 TASKLIST_ENTRY = re.compile(
     r"^### (?P<heading>[0-9]+\. \[[^\r\n]+)"
     r"(?:\n(?:[ \t]*\n)*\*\*Status\*\*:[ \t]*(?P<status>[^\r\n]*))?",
@@ -113,7 +108,6 @@ TASKLIST_ENTRY = re.compile(
 CODEX_SCRATCH_ROOT = Path("/tmp/agent-cli/codex")
 ESTIMATE_MARK = "~"
 FIVE_HOUR_WINDOW_MINUTES = 300
-FIVE_HOUR_LABEL = "5h"
 
 # Codex writes one rollout file per thread, named
 # sessions/YYYY/MM/DD/rollout-<timestamp>-<thread id>.jsonl, and
@@ -373,18 +367,18 @@ def tasklist_preview_rows(markdown):
             done.append(heading)
 
     open_rows = in_progress + pending
-    preview = [truncate_tasklist_row(row) for row in open_rows[:TASKLIST_MAX_HEADINGS]]
-    hidden_open_count = len(open_rows) - len(preview)
-    visible_done = done[:TASKLIST_MAX_HEADINGS - len(preview)]
-    for heading in visible_done:
-        mark, title = truncate_tasklist_row(f"✔ {heading}").split(" ", 1)
-        preview.append(f"{mark} " + "".join(f"{char}\u0336" for char in title))
-    hidden_done_count = len(done) - len(visible_done)
-    hidden_count = hidden_open_count + hidden_done_count
-    if hidden_count:
-        noun = "task" if hidden_count == 1 else "tasks"
-        preview.append(f"+{hidden_count} {noun} ({hidden_open_count} open, {hidden_done_count} done)")
-    return preview
+    open_count = len(open_rows)
+    done_count = len(done)
+    task_count = open_count + done_count
+    if not task_count:
+        return []
+
+    noun = "task" if task_count == 1 else "tasks"
+    summary = f"{task_count} {noun} ({open_count} open, {done_count} done)"
+    if open_rows:
+        return [summary, truncate_tasklist_row(open_rows[0])]
+    mark, title = truncate_tasklist_row(f"✔ {done[0]}").split(" ", 1)
+    return [summary, f"{mark} " + "".join(f"{char}\u0336" for char in title)]
 
 
 def truncate_tasklist_row(row):
@@ -499,15 +493,11 @@ def select_slot_window(windows, position):
 
 
 def read_usage_window(state, position):
-    """Slot 0 is the 5h slot, so it reads `5h n/a` without a
-    300-minute window; slot 1 shows nothing without a window."""
     snapshot = find_rate_limit_snapshot(state)
     windows = order_windows_shortest_first(snapshot) if snapshot else []
     window = select_slot_window(windows, position)
     if window is not None:
         return [plain_span(format_usage_window(window))]
-    if position == 0:
-        return [plain_span(f"{FIVE_HOUR_LABEL} {NOT_AVAILABLE}")]
     return None
 
 
@@ -628,7 +618,10 @@ def build_widget_tree(state, deadline_seconds=WIDGET_DEADLINE_SECONDS):
         label: results[label] if label in results else warning_spans(label)
         for label in WIDGET_LABELS
     }
-    lines = [layout_line(line, spans_by_label) for line in WIDGET_LAYOUT]
+    metrics, usage_and_agents, tasklist = [layout_line(line, spans_by_label) for line in WIDGET_LAYOUT]
+    if tasklist and not usage_and_agents:
+        usage_and_agents = [plain_span("")]
+    lines = (metrics, usage_and_agents, tasklist)
     children = [
         span_node(span)
         for span in join_spans([line for line in lines if line], LINE_SEPARATOR)
