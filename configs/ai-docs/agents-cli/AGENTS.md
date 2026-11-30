@@ -19,7 +19,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
   - [Example] Always needed → the global CLAUDE.md; lazy-loadable how-tos → a skill; repo gotchas, conventions, architecture → that repo's CLAUDE.md / agents.md.
 
-- [Instruction] **Teach the *why*, not just the *what*** -- pair every directive with **decision-shaping** reasoning when authoring rules, skills, comments, or commit messages.
+- [Instruction] **Teach the *why*, not just the *what*** -- pair every directive with **decision-shaping** reasoning in rules, skills and commit messages; a code comment's why must be a doc-standards keep-list kind.
   - [Why] Anthropic research: reasoning in alignment training cut misalignment ~5× (15% → 3%) vs. demonstrations alone.
 
 ## Communication & Feedback
@@ -233,10 +233,10 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
   - [Why] Orphan code/configs/mocks accumulate as "is this still used?" debt - readers spend cycles auditing dead weight.
   - [Example] Bad: a read of a field the new data model drops, left to degrade to a placeholder plus a `warn`. Good: delete every such read, found by grep.
 
-- [Instruction] Put ephemeral scratch - throwaway scripts, debug dumps - in your system prompt's scratchpad directory, never the repo or CWD, UNLESS user-reviewed, then left untracked in CWD.
-  - [Why] Unreviewed scratch in the repo gets committed by accident or rots as orphan debt.
+- [Instruction] Put ephemeral scratch - throwaway scripts, debug dumps - in the scratchpad directory, never the repo or CWD, UNLESS user-reviewed or worktree-lifetime data, then left untracked in CWD.
+  - [Why] Unreviewed scratch in the repo gets committed by accident or rots as orphan debt; worktrees outlive reboots, so /tmp keeps only what they succeed without.
 
-  - [Example] User-reviewed → CWD: a `to-spec` spec or `to-plan` plan, an `evidence_<slug>.md` manual verification. Never-reviewed → scratchpad: debug dumps, one-off scripts, diff snapshots.
+  - [Example] User-reviewed → CWD: a `to-spec` spec or `to-plan` plan, a `delivery-report_<slug>.md`. Worktree-lifetime → CWD, cleaned explicitly after merge: the `evidences/` folder. Never-reviewed → scratchpad: debug dumps, one-off scripts, diff snapshots.
 
 ### Verify before done
 
@@ -255,12 +255,13 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
   - [Why] Tools-first decides how a concern gets checked, never whether - the user's list of concerns sets the scope.
   - [Example] Bad: dropping naming for lacking a tool, or layer checks for lacking declared layers. Good: an LLM lens for naming; a subagent inferring layers for the dependency checker.
 
-- [Instruction] Persist a manual verification to `evidence_<slug>.md` in CWD only when the check is multi-step, environment-dependent, or irreversible.
-  - [Why] Anything else is cheaper to re-run than read back, and `create-pr` reads only `evidence_*.md` into Evidences.
+- [Instruction] Write a `delivery-report_<slug>.md` in CWD for every delivery, with each claim's evidence linked.
+  - [Why] The proof then lives in one file, and `create-pr` reads it into Evidences.
 
-- [Instruction] **CRITICAL: Leave an automated test behind every manual check against prod or stage whose captured real data can feed one.**
-  - [Why] A manual check proves the code once; a test fed the same real data guards that behavior on every later change.
-  - [Example] Bad: 9 CNPJs checked by hand against prod Protheus, nothing kept. Good: the Protheus responses the debug logs recorded, replayed through nock, with LocalStack for the rest.
+- [Instruction] **CRITICAL: Verify proof more than code** -- load `evidence-standards` and the `code-review-guide` read-list cap, building on the two rules above.
+  - [Why] Otherwise the human stays the bottleneck, re-checking what the proof should have shown.
+
+  - [Example] If `evidence-standards` cannot load, write `NOT PROVEN: evidence check - skill not loaded`.
 
 ## Tool Use
 
@@ -321,7 +322,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
 ### Skills & standards loading
 
-- [Instruction] Load every `*-standards` skill whose trigger fires (`agent/code/doc/test/commit/debug/skill-standards`) - one change can fire several; when in doubt, load it.
+- [Instruction] Load every `*-standards` skill whose trigger fires (`agent/code/doc/test/commit/debug/evidence/skill-standards`) - one change can fire several; when in doubt, load it.
   - [Why] They encode hard-won wisdom but lazy-load, so each standard you skip is wisdom the user must repeat by hand.
 
 - [Instruction] After a compaction, count a skill as still loaded only when the post-compaction reminder shows its full text; one shown truncated, or not shown at all, counts as unloaded.
