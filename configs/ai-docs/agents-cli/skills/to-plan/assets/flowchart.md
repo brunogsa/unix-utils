@@ -31,7 +31,14 @@ def to_plan():
     #     Persist as booleans to <scratchpad>/sdd_<session_id>.json, never into the plan
     ask_toggles()
 
-    # 4 · Step 3 · Derive the kebab-case slug yourself,
+    # 3b · Step 3 · Load evidence-standards. Reuse the final-user verification,
+    #      proof list and prod-check intent from the spec or brainstorm-how brief;
+    #      ask only for what neither records, once. Propose proof items
+    #      citing catalog rows, user confirms; pass the result to plan-writer
+    #      for the plan's Verification, with Prod check after deploy: yes|no on every tier
+    settle_proof_list()
+
+    # 4 · Step 4 · Derive the kebab-case slug yourself,
     #     dispatch plan-writer in the background and wait.
     #     Machine-facing section bodies go in a collapsed details block
     dispatch_plan_writer()
@@ -45,7 +52,7 @@ def to_plan():
         fix_through_plan_editor()  # 6a · fix each miss
 
     if open_questions_non_empty():  # 7 · entries to settle?
-        # 7a · Step 4 · Interview the user on every entry, before any review:
+        # 7a · Step 5 · Interview the user on every entry, before any review:
         #      ask-me call, recommended answer first, self-contained,
         #      clustered, max 4 per call, more calls when needed
         interview_user()
@@ -54,7 +61,7 @@ def to_plan():
         #      the user explicitly says to keep it open - never on own judgment
         apply_answers_through_plan_editor()
 
-    # 8 · Step 5 · Read self-review-checks.md, then run
+    # 8 · Step 6 · Read self-review-checks.md, then run
     #     check-deterministic-gates.sh, passing the spec when one exists
     exit_code = run_deterministic_gates()
 
@@ -92,7 +99,7 @@ def to_plan():
     #      and saying no review read the last batch's edits
     report(findings, post_apply_findings)
 
-    # 15 · Step 6 · Give the plan path and offer sdd-to-linear,
+    # 15 · Step 7 · Give the plan path and offer sdd-to-linear,
     #      free-text something-else always open. Do not run it
     offer_sdd_to_linear()
 ```
@@ -104,15 +111,16 @@ flowchart TD
   n1(["1. /to-plan, no arguments<br/>typed by the user, or model-invoked after brainstorm-how"]):::start
   n2["2. Step 1 · Ground plan-writer in live context and notes.md,<br/>plus spec_slug.md and the two briefs where they exist.<br/>A spec is a bonus, never a precondition.<br/>An ungroundable section goes to Open Questions, never invented"]
   n3["3. Step 2 · ONE ask-me call, three toggles:<br/>traces_to_ac, right_sized, qualitative_pass.<br/>Persist as booleans to scratchpad/sdd_session.json, never into the plan"]:::gate
-  n4["4. Step 3 · Derive the kebab-case slug yourself,<br/>dispatch plan-writer in the background and wait.<br/>Machine-facing section bodies go in a collapsed details block"]:::dispatch
+  n3b["3b. Step 3 · Load evidence-standards. Reuse the final-user verification,<br/>proof list and prod-check intent from the spec or brainstorm-how brief;<br/>ask only for what neither records, once. Propose proof items citing catalog rows,<br/>user confirms. Plan Verification gets Prod check after deploy: yes|no on every tier"]:::gate
+  n4["4. Step 4 · Derive the kebab-case slug yourself,<br/>dispatch plan-writer in the background and wait.<br/>Machine-facing section bodies go in a collapsed details block"]:::dispatch
   n5{"5. Dispatch errored, or plan_slug.md<br/>missing on disk?"}
   n5a(["5a. STOP - report the failure with the agent's error.<br/>Offer nothing: no sdd-to-linear, no retry"])
   n6{"6. Every machine-facing section body inside<br/>a collapsed details block?"}
   n6a["6a. Fix each miss through plan-editor"]:::dispatch
   n7{"7. Plan's Open Questions section has entries?"}
-  n7a["7a. Step 4 · Interview the user on every entry before any review:<br/>ask-me call, recommended answer first, self-contained,<br/>clustered, max 4 per call, more calls when needed"]:::gate
+  n7a["7a. Step 5 · Interview the user on every entry before any review:<br/>ask-me call, recommended answer first, self-contained,<br/>clustered, max 4 per call, more calls when needed"]:::gate
   n7b["7b. Apply each answer through plan-editor: remove the answered entry,<br/>write the decision into the plan. Keep an entry only when the user<br/>explicitly says to keep it open, never on own judgment"]:::dispatch
-  n8["8. Step 5 · Read self-review-checks.md, then run<br/>check-deterministic-gates.sh, passing the spec when one exists"]
+  n8["8. Step 6 · Read self-review-checks.md, then run<br/>check-deterministic-gates.sh, passing the spec when one exists"]
   n9{"9. Runner exit code?"}
   n9a["9a. Exit 1 - a finding: fix each miss through plan-editor"]:::dispatch
   n9b(["9b. Exit 2 - a gate could not run. Report it to the user,<br/>never route it to plan-editor, never count the plan as gated"])
@@ -121,9 +129,9 @@ flowchart TD
   n12["12. diff -u the scratchpad copy against the plan, dispatch<br/>plan-reviewer, effort high, in the background, over that diff only"]:::dispatch
   n13["13. Decide each post-apply finding yourself, dispatch one last<br/>plan-editor batch with the accepted ones, re-run the gates.<br/>No review follows this batch, so there is no loop"]:::dispatch
   n14["14. Report every finding in one block, applied or skipped<br/>with the reason, naming any check skipped by toggle,<br/>and saying no review read the last batch's edits"]
-  n15(["15. Step 6 · Give the plan path and offer sdd-to-linear,<br/>free-text something-else always open. Do not run it"]):::done
+  n15(["15. Step 7 · Give the plan path and offer sdd-to-linear,<br/>free-text something-else always open. Do not run it"]):::done
 
-  n1 --> n2 --> n3 --> n4 --> n5
+  n1 --> n2 --> n3 --> n3b --> n4 --> n5
   n5 -->|"yes"| n5a
   n5 -->|"no"| n6
   n6 -->|"no"| n6a --> n7

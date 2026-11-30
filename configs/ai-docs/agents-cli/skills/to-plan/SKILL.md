@@ -17,6 +17,10 @@ The document conventions - naming, template, self-review gates - live in the `sp
 
 Read it by path (`~/.claude/skills/spec-driven-development/SKILL.md`); it is a library with no procedure to run, so a skill load (the glossary's "load a skill") adds nothing over reading the file.
 
+## Skills to load
+
+- `evidence-standards`, for the proof catalog and its cross-cutting rules, at step 3.
+
 ## Usage
 
 `/to-plan` - no arguments. It is model-invoked too, so a session that just finished `brainstorm-how` can reach it without the user typing the command.
@@ -57,7 +61,19 @@ A no on `qualitative_pass` drops the qualitative checklist and nothing else; the
 
 Why ask here: the toggles gate the document, not the interview, so the interview skills never need to know about self-review mode.
 
-### 3. Dispatch `plan-writer`
+### 3. Settle the agreed proof list
+
+Load `evidence-standards`; its `references/catalog.md` holds the rows to cite.
+
+Reuse the final-user verification, the proof list and the prod-check intent from the spec's `## How success is verified (final user's view)` or from `<scratchpad>/brainstorm-how-brief.md`, and ask only for what neither records, once.
+
+With no recorded proof list, propose items yourself, each citing the closest catalog row by its delivery-type name, and ask the user to confirm them in one ask-me call, recommended answer first. Ask the final-user verification and `Prod check after deploy: yes|no` in that same call, on every tier.
+
+Pass the confirmed result to `plan-writer` in step 4, to record in the plan's `## Verification`.
+
+Why once: a question already answered upstream makes the user repeat a decision they already gave.
+
+### 4. Dispatch `plan-writer`
 
 Derive a short kebab-case `<slug>` from the spec when one exists, else from the original request in the briefs or session context, without asking the user.
 

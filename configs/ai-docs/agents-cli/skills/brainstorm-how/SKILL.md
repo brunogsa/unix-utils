@@ -17,6 +17,10 @@ Why a spec is optional: a small change can have its why/what settled by an inves
 
 A spec is useful when it exists, but never a precondition.
 
+## Skills to load
+
+- `evidence-standards`, for the proof catalog and its cross-cutting rules, at step 2.
+
 ## Usage
 
 `/brainstorm-how` - no arguments. A run starts from a settled problem, never from a raw request.
@@ -53,7 +57,27 @@ Ask only how questions: architecture, approach and alternatives, risks and their
 
 Why the brief matters: `to-plan` hands it to `plan-writer`, so it is a real downstream input and never a byproduct.
 
-### 2. Offer `to-plan`
+### 2. Settle the agreed proof list
+
+Load `evidence-standards` first; its `references/catalog.md` holds the rows to cite.
+
+Take each of these from the spec's `## How success is verified (final user's view)` when it records it, and ask only for the ones it lacks, once:
+
+- **The final-user verification:** what the end user observes that proves the delivery succeeded.
+
+- **The proof list:** with none in the spec, propose items citing the closest catalog rows by name, and ask the user to confirm them.
+
+- **The prod-check intent:** `Prod check after deploy: yes|no`, asked on every tier.
+
+Ask these in one ask-me call, recommended answer first.
+
+Add the confirmed list and the prod-check intent to `<scratchpad>/brainstorm-how-brief.md`, so `to-plan` carries them into the plan's `## Verification`.
+
+Why once: a question the spec already answers, or one asked again by `to-plan`, makes the user repeat a decision they already gave.
+
+Why the brief: this skill writes no plan, so the brief is the hand-off that `plan-writer` reads.
+
+### 3. Offer `to-plan`
 
 Ask in an ask-me call, recommended answer first: write the plan with `to-plan`, or something else. Keep a free-text "something else" option always open.
 

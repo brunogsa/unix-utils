@@ -20,13 +20,14 @@ flowchart TD
   n3["3. Seed one tasklist Reminder per step.<br/>Scaffolding only, never a go-ahead to run a step early"]
   n4["4. Step 1 · Run brainstorm-why/references/interview-engine.md.<br/>No module, no get-enabled-modules.py, no nested Skill call,<br/>never offer sdd-grill-tech.<br/>Seed: the spec when one exists, else the settled-problem sources, plus codebase read.<br/>Only how questions, grounded in the user's own conventions"]:::gate
   n5["5. Close criterion met: compose<br/>brainstorm-how-brief.md once, a real input to to-plan"]
-  n6(["6. Step 2 · ask-me call, recommended first:<br/>to-plan or something else, free text always open.<br/>Do not run to-plan until the user picks it. No /clear"]):::done
+  n6["6. Step 2 · Load evidence-standards. Reuse the spec's final-user verification,<br/>proof list and prod-check intent; ask only for what it lacks, once.<br/>Propose proof items citing catalog rows, user confirms in one ask-me call.<br/>Record the list and Prod check after deploy: yes|no in the brief, on every tier"]:::gate
+  n7(["7. Step 3 · ask-me call, recommended first:<br/>to-plan or something else, free text always open.<br/>Do not run to-plan until the user picks it. No /clear"]):::done
 
   n1 --> n2
   n2 -->|"none"| n2a --> n3
   n2 -->|"one"| n2b --> n3
   n2 -->|"several"| n2c --> n3
-  n3 --> n4 --> n5 --> n6
+  n3 --> n4 --> n5 --> n6 --> n7
 
   classDef start fill:#d4edda,stroke:#28a745
   classDef gate fill:#fff3cd,stroke:#d39e00
