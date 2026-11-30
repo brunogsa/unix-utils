@@ -1,5 +1,7 @@
 import re
 import subprocess
+from graphlib import CycleError, TopologicalSorter
+from math import inf
 from pathlib import Path
 
 TASKLIST_ENTRY = re.compile(
@@ -21,6 +23,37 @@ PANE_LOOKUP_TIMEOUT = 0.05
 
 
 def ordered_tasks(markdown):
+    tasks = task_entries(markdown)
+    completed_ids = completed_task_ids(tasks)
+    prerequisites_by_id = {
+        task_id(entry): unmet_prerequisites(entry, completed_ids)
+        for priority, entry in tasks
+        if priority != 2
+    }
+    layers = execution_layers(prerequisites_by_id)
+    return sorted(
+        tasks,
+        key=lambda task: (task[0] == 2, layers.get(task_id(task[1]), inf), task[0]),
+    )
+
+
+def execution_layers(prerequisites_by_id):
+    sorter = TopologicalSorter(prerequisites_by_id)
+    try:
+        sorter.prepare()
+    except CycleError:
+        # Independent tasks can still run.
+        pass
+
+    layers = {}
+    for depth, ready_ids in enumerate(iter(sorter.get_ready, ())):
+        available_ids = [task_id for task_id in ready_ids if task_id in prerequisites_by_id]
+        layers.update(dict.fromkeys(available_ids, depth))
+        sorter.done(*available_ids)
+    return layers
+
+
+def task_entries(markdown):
     tasks = []
     for entry in TASKLIST_ENTRY.finditer(markdown):
         raw_status = entry["status"]
@@ -28,7 +61,7 @@ def ordered_tasks(markdown):
         priority = STATUS_PRIORITY.get(status)
         if priority is not None:
             tasks.append((priority, entry))
-    return sorted(tasks, key=lambda task: task[0])
+    return tasks
 
 
 def first_task_line(markdown):
@@ -52,10 +85,15 @@ def unmet_prerequisites(entry, completed_ids):
     return prerequisite_ids - completed_ids
 
 
-def task_heading_mark(priority, entry, tasks):
-    if priority != 2 and unmet_prerequisites(entry, completed_task_ids(tasks)):
+def task_heading_mark(priority, entry, completed_ids):
+    if priority != 2 and unmet_prerequisites(entry, completed_ids):
         return BLOCKED_MARK
     return TASK_MARKS[priority]
+
+
+def upcoming_task_id(entry, completed_ids):
+    mark = BLOCKED_MARK if unmet_prerequisites(entry, completed_ids) else ""
+    return f"{mark}{task_id(entry)}"
 
 
 def tasklist_preview_rows(markdown):
@@ -65,16 +103,17 @@ def tasklist_preview_rows(markdown):
     task_count = len(tasks)
     done_count = sum(priority == 2 for priority, _ in tasks)
     open_count = task_count - done_count
+    completed_ids = completed_task_ids(tasks)
     noun = "task" if task_count == 1 else "tasks"
     summary = f"{task_count} {noun} ({open_count} open, {done_count} done)"
     if open_count:
         shown_tasks = tasks[:min(open_count, MAX_OPEN_TASK_IDS)]
-        open_ids = [task_id(entry) for _, entry in shown_tasks]
+        open_ids = [upcoming_task_id(entry, completed_ids) for _, entry in shown_tasks]
         summary += " · " + ", ".join(open_ids)
     if open_count > MAX_OPEN_TASK_IDS:
         summary += " …"
     priority, entry = tasks[0]
-    mark = task_heading_mark(priority, entry, tasks)
+    mark = task_heading_mark(priority, entry, completed_ids)
     return [summary, format_task_heading(heading=entry["heading"], mark=mark)]
 
 

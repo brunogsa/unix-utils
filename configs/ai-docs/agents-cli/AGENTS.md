@@ -370,7 +370,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
   - [Why] The HUD reads this session's file, so it reflects the same task state the agent sees.
 
 - [Instruction] Keep Codex task headings in creation order.
-  - [Why] The HUD uses file order to show the oldest open tasks first.
+  - [Why] The HUD uses heading order to break ties between tasks at the same execution priority.
 
   - [Example] Append each new heading with the next ID and edit existing entries in place.
 
