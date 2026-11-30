@@ -11,7 +11,7 @@ Principles and paired examples for any documentation work; not every principle n
 
 ## What a comment may say
 
-### WHY at most - never history, never mechanics
+### Only the keep-list kinds - never history, never mechanics
 
 - [Instruction] **CRITICAL: Write or keep a comment in a file this session edits only when it is one of the eight keep-list kinds** - every other comment is deleted.
   - [Why] A comment isn't bound to the code, so it drifts and misleads, and agents copy a workaround's justification into new code.
