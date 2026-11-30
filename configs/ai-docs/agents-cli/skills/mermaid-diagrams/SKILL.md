@@ -180,7 +180,7 @@ A static architecture diagram is read like a map: the reader needs to know **whe
 
 Load [`references/flow-ordering.md`](references/flow-ordering.md) whenever a reader could otherwise follow the wrong edge first - it covers the `classDef start` entry-point highlight and the numbering scheme for multi-step flows.
 
-It also carries the don't-over-color rule and routes on to the lifecycle markers for to-be / migration diagrams.
+It also carries the don't-over-color rule and routes on to the one added / removed / changed legend for to-be, migration and flowchart-diff diagrams.
 
 ## C4L1 Context Diagram
 
