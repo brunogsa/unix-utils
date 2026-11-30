@@ -112,6 +112,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
+from typing import NamedTuple
 
 HOOKS_DIR = Path(__file__).resolve().parent
 
@@ -141,6 +142,12 @@ CAPTURE_GUIDANCE = (
     f"write each entry by running the test command through `{CAPTURE_CALL} --label <run-label> --kind RED "
     "-- '<command>'`, then `--kind GREEN`, as a Bash call of its own with nothing chained, piped or "
     "redirected after it, and leave the entry it appends unedited"
+)
+CODEX_CAPTURE_GUIDANCE = (
+    ' In Codex, use `text(await tools.exec_command({cmd:"...",yield_time_ms:1000}));` for the capture. '
+    'If it returns a process session ID, repeat `text(await tools.write_stdin({session_id:<id>,chars:"",'
+    'yield_time_ms:1000}));` by itself until the capture exits and the stamp has printed. '
+    'If Codex yields an outer cell ID, restart the evidence run with short polls.'
 )
 SHELL_OPERATOR = re.compile(r"^[();<>|&]+$")
 PLAIN_WORD = r"(?:[A-Za-z0-9_./=:,@%+~-]|'[^'\n]*')+"
@@ -1752,17 +1759,22 @@ def get_final_stamp(output: str) -> tuple[str, str] | None:
     return (match.group(1), match.group(2)) if match else None
 
 
-def get_capture_stamps(records: list[dict]) -> list[tuple[str, str]]:
-    # Each (kind, digest) a lone capture call printed, in
-    # transcript order.
-    capture_ids = set()
-    stamps = []
-    for record_type, block in iter_content_blocks(records):
+class CaptureWindow(NamedTuple):
+    launched: int
+    finished: int
+
+
+def get_capture_windows(records: list[dict]) -> dict[tuple[str, str], CaptureWindow]:
+    launches = {}
+    windows = {}
+    for position, (record_type, block) in enumerate(iter_content_blocks(records)):
         if is_capture_call_block(record_type, block):
-            capture_ids.add(block.get("id"))
-        elif record_type == "user" and block.get("tool_use_id") in capture_ids:
-            stamps.append(get_final_stamp(get_result_text(block)))
-    return [stamp for stamp in stamps if stamp is not None]
+            launches[block.get("id")] = position
+        elif record_type == "user" and (launched := launches.pop(block.get("tool_use_id"), None)) is not None:
+            stamp = get_final_stamp(get_result_text(block))
+            if stamp is not None:
+                windows.setdefault(stamp, CaptureWindow(launched, position))
+    return windows
 
 
 def get_closed_attempt(entries: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
@@ -1773,24 +1785,25 @@ def get_closed_attempt(entries: list[tuple[str, str, str]]) -> list[tuple[str, s
     return [*get_latest_attempt(entries), green]
 
 
-def get_stamp_problem(evidence_path: Path, records: list[dict]) -> str | None:
+def get_stamp_problem(evidence_path: Path, records: list[dict], *, vendor: str) -> str | None:
     # A typed entry can carry any time and exit code, so only an
     # entry the capture script printed a stamp for counts.
     entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
-    stamps = get_capture_stamps(records)
-    positions = []
+    windows_by_stamp = get_capture_windows(records)
+    windows = []
     for kind, header, body in get_closed_attempt(entries):
         stamp = (kind, stamp_lib.get_entry_digest(header + body))
-        if stamp not in stamps:
+        if stamp not in windows_by_stamp:
+            guidance = CAPTURE_GUIDANCE + (CODEX_CAPTURE_GUIDANCE if vendor == vendor_adapter.VENDOR_CODEX else "")
             return (
                 f"{evidence_path}'s {kind} entry `{header}` matches no evidence-stamp line a lone `{CAPTURE_CALL}` "
-                f"call printed in this run, so no run of that script wrote it as it reads now; {CAPTURE_GUIDANCE}"
+                f"call printed in this run, so no run of that script wrote it as it reads now; {guidance}"
             )
-        positions.append(stamps.index(stamp))
-    if positions[-1] < max(positions[:-1]):
+        windows.append(windows_by_stamp[stamp])
+    if windows[-1].launched <= max(window.finished for window in windows[:-1]):
         return (
-            f"{evidence_path}'s GREEN entry was stamped before its RED or NEVER-RED entry in this run's "
-            f"transcript, so it proves no pass after the failure; {CAPTURE_GUIDANCE}"
+            f"{evidence_path}'s GREEN capture started before its RED or NEVER-RED capture finished; "
+            "let the RED or NEVER-RED capture finish before launching its GREEN capture"
         )
     return None
 
@@ -2052,7 +2065,7 @@ def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
     return (
         get_evidence_problem(evidence_path, command, cwd)
         or get_staleness_problem(evidence_path, records)
-        or get_stamp_problem(evidence_path, records)
+        or get_stamp_problem(evidence_path, records, vendor=vendor_adapter.vendor_of(payload))
     )
 
 

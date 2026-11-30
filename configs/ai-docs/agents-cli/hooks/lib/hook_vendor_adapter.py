@@ -197,30 +197,43 @@ CODEX_SHELL_CALL = re.compile(
     r"text\(await tools\.exec_command\(\{cmd:" + JSON_STRING + r"(?:,\s*yield_time_ms:\d+)?\}\)\);?\s*"
 )
 CODEX_PATCH_CALL = re.compile(r"text\(await tools\.apply_patch\(" + JSON_STRING + r"\)\);?\s*")
+CODEX_POLL_MAX_WAIT_MS = 10000
+CODEX_EMPTY_POLL = re.compile(
+    r'text\(await tools\.write_stdin\(\{session_id:([1-9][0-9]{0,14}),\s*chars:""'
+    r'(?:,\s*yield_time_ms:([0-9]{1,5}))?\}\)\);?\s*'
+)
+CODEX_EXEC_PREAMBLE = re.compile(r"Script completed\nWall time \d+(?:\.\d+)? seconds\nOutput:\n")
 
 
 def codex_records_as_claude(records):
     """Turn Codex rollout records into Claude Code transcript
     records, so one transcript reader serves both tools.
 
-    Each record keeps its timestamp, and only exact exec shell
-    and patch calls, with their outputs, carry content.
+    Each record keeps its timestamp. A process that yields has
+    its output attributed to the launch at the final empty poll.
     """
-    return [_codex_record_as_claude(record) for record in records if isinstance(record, dict)]
+    shell_results = CodexShellResults()
+    return [_codex_record_as_claude(record, shell_results) for record in records if isinstance(record, dict)]
 
 
-def _codex_record_as_claude(record):
+def _codex_record_as_claude(record, shell_results):
     item = record.get("payload")
     stamped = {"timestamp": record.get("timestamp")}
+    if record.get("type") == "session_meta":
+        shell_results.clear()
     is_exec_item = isinstance(item, dict) and record.get("type") == "response_item"
     if not is_exec_item:
         return stamped
     if item.get("type") == "custom_tool_call" and item.get("name") == EXEC_TOOL:
         blocks = _codex_exec_blocks(item.get("call_id"), item.get("input"))
+        shell_results.add_call(item, blocks)
         return {**stamped, "type": "assistant", "message": {"content": blocks}}
     if item.get("type") == "custom_tool_call_output":
-        result = {"type": "tool_result", "tool_use_id": item.get("call_id"), "content": _codex_exec_output(item)}
-        return {**stamped, "type": "user", "message": {"content": [result]}}
+        completed = shell_results.take_result(item)
+        if completed is not None:
+            call_id, output = completed
+            result = {"type": "tool_result", "tool_use_id": call_id, "content": output}
+            return {**stamped, "type": "user", "message": {"content": [result]}}
     return stamped
 
 
@@ -241,14 +254,97 @@ def _codex_exec_blocks(call_id, script):
     return []
 
 
-def _codex_exec_output(item):
-    """The shell's printed text, from the exec JSON chunk that
-    follows the "Script completed" preamble."""
-    texts = [part.get("text") for part in item.get("output") or [] if isinstance(part, dict)]
-    chunks = [_json_object_or_none(text) for text in texts if isinstance(text, str)]
-    outputs = [chunk.get("output") for chunk in chunks if chunk is not None]
-    printed = [output for output in outputs if isinstance(output, str)]
-    return printed[-1] if printed else ""
+class CodexShellResults:
+    def __init__(self):
+        self.clear()
+
+    def clear(self):
+        self.launches = set()
+        self.polls = {}
+        self.by_session = {}
+
+    def add_call(self, item, blocks):
+        call_id = item.get("call_id")
+        script = item.get("input")
+        if not isinstance(call_id, str) or not isinstance(script, str):
+            self.clear()
+        elif blocks and blocks[0]["name"] == "Bash":
+            self.launches.add(call_id)
+        elif session_id := _codex_poll_session_id(script):
+            if session_id in self.by_session:
+                self.polls[call_id] = session_id, self.by_session[session_id]
+        elif not blocks:
+            # An unknown script could use the same process.
+            self.clear()
+
+    def take_result(self, item):
+        call_id = item.get("call_id")
+        if not isinstance(call_id, str):
+            return None
+        if call_id in self.launches:
+            self.launches.remove(call_id)
+            return self._take_chunk(item, origin=call_id)
+        if poll := self.polls.pop(call_id, None):
+            session_id, pending = poll
+            if self.by_session.get(session_id) is not pending:
+                return None
+            del self.by_session[session_id]
+            origin, stdout = pending
+            return self._take_chunk(item, origin=origin, session_id=session_id, stdout=stdout)
+        return None
+
+    def _take_chunk(self, item, *, origin, session_id=None, stdout=""):
+        chunk = _codex_shell_chunk(item)
+        if chunk is None:
+            return None
+        stdout += chunk["output"]
+        if "session_id" not in chunk:
+            return origin, stdout
+        resumed_session_id = chunk["session_id"]
+        if session_id is not None and resumed_session_id != session_id:
+            return None
+        if resumed_session_id in self.by_session:
+            del self.by_session[resumed_session_id]
+        else:
+            self.by_session[resumed_session_id] = origin, stdout
+        return None
+
+
+def _codex_poll_session_id(script):
+    poll = CODEX_EMPTY_POLL.fullmatch(script)
+    if poll is None:
+        return None
+    session_id, wait_ms = poll.groups()
+    if wait_ms is not None and int(wait_ms) > CODEX_POLL_MAX_WAIT_MS:
+        return None
+    return int(session_id)
+
+
+def _codex_shell_chunk(item):
+    parts = item.get("output")
+    if not isinstance(parts, list) or len(parts) != 2:
+        return None
+    if not all(_is_codex_text_part(part) for part in parts):
+        return None
+    preamble, result = parts
+    if not CODEX_EXEC_PREAMBLE.fullmatch(preamble["text"]):
+        return None
+    chunk = _json_object_or_none(result["text"])
+    if chunk is not None and _is_codex_shell_chunk(chunk):
+        return chunk
+    return None
+
+
+def _is_codex_text_part(part):
+    return isinstance(part, dict) and part.get("type") == "input_text" and isinstance(part.get("text"), str)
+
+
+def _is_codex_shell_chunk(chunk):
+    if not isinstance(chunk.get("output"), str) or not isinstance(chunk.get("chunk_id"), str):
+        return False
+    if "session_id" in chunk:
+        return type(chunk["session_id"]) is int and chunk["session_id"] > 0 and "exit_code" not in chunk
+    return type(chunk.get("exit_code")) is int
 
 
 def _json_object_or_none(text):

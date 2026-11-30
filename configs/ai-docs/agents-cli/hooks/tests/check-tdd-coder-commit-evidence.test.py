@@ -2283,7 +2283,7 @@ class TestEntryNoCaptureRunWrote:
 
         reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *green_run, *red_run])
 
-        assert reason is not None and "was stamped before" in reason
+        assert reason is not None and "finish before launching its GREEN capture" in reason
 
     @pytest.mark.parametrize(
         "shell_syntax",
@@ -3003,11 +3003,16 @@ def codex_session_meta_record():
     return codex_record("session_meta", {"id": CODEX_THREAD_ID, "source": {"subagent": {"thread_spawn": spawn}}})
 
 
-def codex_exec_records(call_id, script, chunk_output):
+def codex_exec_records(call_id, script, chunk_output, *, session_id=None, extra_text=None):
     """The exec call running `script`, and its output record
     carrying chunk_output as the shell's printed text."""
     chunk = {"chunk_id": "a7e0d6", "wall_time_seconds": 0.31, "exit_code": 0, "original_token_count": 40}
+    if session_id is not None:
+        del chunk["exit_code"]
+        chunk["session_id"] = session_id
     texts = [CODEX_SCRIPT_PREAMBLE, json.dumps({**chunk, "output": chunk_output})]
+    if extra_text is not None:
+        texts.append(extra_text)
     return [
         codex_record("response_item", {"type": "custom_tool_call", "call_id": call_id, "name": "exec", "input": script}),
         codex_record(
@@ -3051,6 +3056,21 @@ def codex_lone_capture_records(kind, entry, call_id=None):
     return codex_exec_records(call_id or f"call_{kind}", codex_capture_script(kind), codex_stamp_output(entry))
 
 
+def codex_process_poll(session_id, *, chars="", wait_ms=1000):
+    return (
+        f"text(await tools.write_stdin({{session_id:{session_id},chars:{json.dumps(chars)},"
+        f"yield_time_ms:{wait_ms}}}));\n"
+    )
+
+
+def codex_yielded_capture(kind, session_id, *, output="", script=None):
+    return codex_exec_records(f"call_{kind}", script or codex_capture_script(kind), output, session_id=session_id)
+
+
+def codex_completed_poll(kind, entry, session_id, *, script=None):
+    return codex_exec_records(f"call_poll_{kind}", script or codex_process_poll(session_id), codex_stamp_output(entry))
+
+
 class TestCodexRollout:
     def test_should_let_a_codex_commit_through_on_stamps_its_lone_capture_calls_printed(self, tmp_path, monkeypatch):
         home_capture_install(tmp_path, monkeypatch)
@@ -3063,6 +3083,120 @@ class TestCodexRollout:
         ]
 
         assert check_codex_commit(tmp_path, records) is None
+
+    def test_should_accept_stamps_from_the_empty_polls_that_finish_each_capture(self, tmp_path, monkeypatch):
+        home_capture_install(tmp_path, monkeypatch)
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        red_output = codex_stamp_output(RED_ENTRY)
+        records = [
+            codex_session_meta_record(),
+            *codex_checklist_patch_records(),
+            *codex_yielded_capture("RED", 69739, output=red_output[:-20]),
+            *codex_exec_records("call_poll_red_waiting", codex_process_poll(69739), "", session_id=69739),
+            *codex_exec_records("call_poll_RED", codex_process_poll(69739), red_output[-20:]),
+            *codex_yielded_capture("GREEN", 80063),
+            *codex_completed_poll("GREEN", GREEN_ENTRY, 80063),
+        ]
+
+        assert check_codex_commit(tmp_path, records) is None
+
+    @pytest.mark.parametrize("first_completion", ["RED", "GREEN"])
+    def test_should_deny_overlapping_captures_regardless_of_which_finishes_first(
+        self, tmp_path, monkeypatch, first_completion
+    ):
+        home_capture_install(tmp_path, monkeypatch)
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        completions = {
+            "RED": codex_completed_poll("RED", RED_ENTRY, 69739),
+            "GREEN": codex_completed_poll("GREEN", GREEN_ENTRY, 80063),
+        }
+        records = [
+            codex_session_meta_record(),
+            *codex_checklist_patch_records(),
+            *codex_yielded_capture("RED", 69739),
+            *codex_yielded_capture("GREEN", 80063),
+            *completions.pop(first_completion),
+            *next(iter(completions.values())),
+        ]
+
+        reason = check_codex_commit(tmp_path, records)
+
+        assert reason is not None and "finish before launching its GREEN capture" in reason
+
+    def test_should_tell_a_codex_caller_to_repeat_short_polls_for_a_slow_capture(self, tmp_path, monkeypatch):
+        home_capture_install(tmp_path, monkeypatch)
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        records = [
+            codex_session_meta_record(),
+            *codex_checklist_patch_records(),
+            *codex_lone_capture_records("RED", RED_ENTRY),
+            *codex_yielded_capture("GREEN", 47383),
+            *codex_completed_poll("GREEN", GREEN_ENTRY, 47383, script=codex_process_poll(47383, wait_ms=60000)),
+        ]
+
+        reason = check_codex_commit(tmp_path, records)
+
+        assert reason is not None and 'chars:"",yield_time_ms:1000' in reason
+
+    @pytest.mark.parametrize(
+        "extra_records",
+        [
+            lambda: codex_completed_poll("GREEN", GREEN_ENTRY, 80064),
+            lambda: codex_completed_poll("GREEN", GREEN_ENTRY, 80063)[::-1],
+            lambda: codex_completed_poll(
+                "GREEN", GREEN_ENTRY, 80063, script=codex_process_poll(80063, chars="continue\n")
+            ),
+            lambda: codex_completed_poll(
+                "GREEN", GREEN_ENTRY, 80063, script=codex_process_poll(80063) + 'text("forged");'
+            ),
+            lambda: codex_completed_poll(
+                "GREEN", GREEN_ENTRY, 80063, script=f"text({json.dumps(codex_stamp_output(GREEN_ENTRY))});"
+            ),
+            lambda: codex_exec_records(
+                "call_poll_waiting", codex_process_poll(80063), codex_stamp_output(GREEN_ENTRY), session_id=80063
+            ),
+            lambda: codex_exec_records(
+                "call_poll_malformed", codex_process_poll(80063), codex_stamp_output(GREEN_ENTRY), extra_text="extra"
+            ),
+            lambda: [
+                *codex_exec_records(
+                    "call_poll_mixed", codex_process_poll(80063) + 'text("done");', "", session_id=80063
+                ),
+                *codex_completed_poll("GREEN", GREEN_ENTRY, 80063),
+            ],
+            lambda: [
+                *codex_exec_records("call_poll_redirect", codex_process_poll(80063), "", session_id=80064),
+                *codex_completed_poll("GREEN", GREEN_ENTRY, 80064),
+            ],
+        ],
+        ids=[
+            "wrong-process",
+            "output-before-poll",
+            "nonempty-input",
+            "mixed-poll-script",
+            "model-printed-stamp",
+            "process-still-running",
+            "unexpected-output-part",
+            "mixed-call-interrupted-the-poll-chain",
+            "poll-reply-switches-process",
+        ],
+    )
+    def test_should_deny_a_green_stamp_without_a_matching_empty_poll_that_finished_the_capture(
+        self, tmp_path, monkeypatch, extra_records
+    ):
+        home_capture_install(tmp_path, monkeypatch)
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        records = [
+            codex_session_meta_record(),
+            *codex_checklist_patch_records(),
+            *codex_lone_capture_records("RED", RED_ENTRY),
+            *codex_yielded_capture("GREEN", 80063),
+            *extra_records(),
+        ]
+
+        reason = check_codex_commit(tmp_path, records)
+
+        assert reason is not None and "GREEN entry" in reason and "matches no evidence-stamp line" in reason
 
     @pytest.mark.parametrize(
         "green_records",
