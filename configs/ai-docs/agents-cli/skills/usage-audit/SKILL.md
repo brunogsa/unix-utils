@@ -5,9 +5,7 @@ description: Audit Claude Code and Codex CLI cost and usage from local transcrip
 
 # Usage Audit
 
-The script counts and prices usage.
-
-The three KPIs (defined in `./usage-history/README.md`): **session time up** (longer autonomous stretches per human touch), **money down** (`kpis.cost_per_day`), **user messages/corrections down** (`user_messages`, `interruptions`).
+Track autonomous time per human touch, daily spend, and user messages and interruptions. See `usage-history/README.md` for definitions.
 
 ## The run order - Steps 0-7, every invocation, in order
 
@@ -15,13 +13,9 @@ The three KPIs (defined in `./usage-history/README.md`): **session time up** (lo
 
 ### Step 0 - Seed the tasklist before running anything
 
-- **Seed steps 1 through 7 before the first script runs**, per AGENTS.md's `[Reminder]` category.
+- **Seed steps 1 through 7 as separate `[Reminder]` entries before the first script runs.**
 
-  - A backfill runs minutes and the interview several turns, so a compaction reliably lands mid-run here.
-
-- **Never collapse the seven into one "run the audit" entry.**
-
-  - An umbrella entry cannot show which step was skipped - the exact failure seeding exists to catch.
+  - A backfill and interview can span a compaction, so keep each step visible.
 
 ### Step 1 - Find the last committed snapshot day
 
