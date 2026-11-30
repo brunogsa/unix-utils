@@ -127,7 +127,7 @@ Every proof item reaches one step of this 7-step scale, lowest first.
 
   - [Example] Tokens, `Authorization:` and cookie headers, secrets and PII are masked before they are written to `evidences/` or pasted into a PR.
 
-  - [Example] Cleanup of the worktrees and processes a run created never removes proof; afterwards the delivery report re-checks that every evidence link resolves, and a dead link counts as `NOT PROVEN`.
+  - [Example] Cleanup leaves proof intact. When a delivery report is due, re-check that its evidence links resolve. A dead link counts as `NOT PROVEN`.
 
 - [Instruction] Name each entry `evidences/<slug>/<commit7>-<what>-<session8>.<ext>`, writing the commit part as `<commit7>-dirty` when tracked files had uncommitted changes.
   - [Why] The name alone tells a checker which commit the proof ran against, or that it ran on code no commit holds.

@@ -255,8 +255,8 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
   - [Why] Tools-first decides how a concern gets checked, never whether - the user's list of concerns sets the scope.
   - [Example] Bad: dropping naming for lacking a tool, or layer checks for lacking declared layers. Good: an LLM lens for naming; a subagent inferring layers for the dependency checker.
 
-- [Instruction] Write a `delivery-report_<slug>.md` in CWD for every delivery, with each claim's evidence linked.
-  - [Why] The proof then lives in one file, and `create-pr` reads it into Evidences.
+- [Instruction] Write `delivery-report_<slug>.md` in CWD only when an `implement` run has finished or the user explicitly asks for a delivery report.
+  - [Why] Completed batches benefit from one place for evidence. Routine changes can report verification in chat.
 
 - [Instruction] **CRITICAL: Verify proof more than code** -- load `evidence-standards` and the `code-review-guide` read-list cap, building on the two rules above.
   - [Why] Otherwise the human stays the bottleneck, re-checking what the proof should have shown.
