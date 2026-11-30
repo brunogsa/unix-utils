@@ -81,10 +81,10 @@ def read_thread_spawn(first_record):
     return thread_spawn if isinstance(thread_spawn, dict) else {}
 
 
-def read_agent_nickname(payload, *, thread_spawn):
-    for nickname in (payload.get("agent_nickname"), thread_spawn.get("agent_nickname")):
-        if isinstance(nickname, str) and nickname.strip():
-            return " ".join(nickname.split())
+def read_agent_role(payload, *, thread_spawn):
+    for role in (payload.get("agent_role"), thread_spawn.get("agent_role")):
+        if isinstance(role, str) and role.strip():
+            return " ".join(role.split())
     return None
 
 
@@ -140,8 +140,8 @@ def read_running_child(rollout_path, *, parent_thread_id):
     created = parse_timestamp_epoch(payload.get("timestamp"))
     if created is None:
         created = parse_timestamp_epoch(first_record.get("timestamp"))
-    nickname = read_agent_nickname(payload, thread_spawn=thread_spawn)
-    return created, nickname
+    role = read_agent_role(payload, thread_spawn=thread_spawn)
+    return created, role
 
 
 def read_folder_day(rollout_path):
@@ -198,12 +198,11 @@ def candidate_rollouts_for_thread(*, sessions_root, parent_thread_id, now_epoch)
     return list_candidate_rollouts(parent_rollout, start_epoch, now_epoch)
 
 
-def running_child_nicknames(*, sessions_root, parent_thread_id, now_epoch):
-    """Give each running direct child a slot, oldest first.
+def running_child_roles(*, sessions_root, parent_thread_id, now_epoch):
+    """List running direct child roles, oldest first.
 
-    A slot is None when Codex recorded no nickname. The list
-    is None when the parent rollout or its start time is
-    unavailable.
+    An entry is None if Codex recorded no role. The list is
+    None if the parent rollout or its start time is missing.
     """
     candidates = candidate_rollouts_for_thread(
         sessions_root=sessions_root, parent_thread_id=parent_thread_id, now_epoch=now_epoch,
@@ -214,10 +213,10 @@ def running_child_nicknames(*, sessions_root, parent_thread_id, now_epoch):
     for path in candidates:
         child = read_running_child(path, parent_thread_id=parent_thread_id)
         if child is not None:
-            created, nickname = child
+            created, role = child
             sort_epoch = created if created is not None else float("inf")
-            running.append((sort_epoch, path, nickname))
-    return [nickname for _, _, nickname in sorted(running)]
+            running.append((sort_epoch, path, role))
+    return [role for _, _, role in sorted(running)]
 
 
 def descendant_rollouts(candidates, *, parent_thread_id):

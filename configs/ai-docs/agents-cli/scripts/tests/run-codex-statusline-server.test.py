@@ -901,49 +901,61 @@ def test_should_hide_the_agents_line_when_no_subagent_is_running_as_the_claude_h
     assert text == f"{LINE_ONE}\n{LINE_TWO}"
 
 
-def test_should_list_running_direct_subagents_in_creation_order(tmp_path):
+def test_should_list_running_direct_subagent_types_in_creation_order(tmp_path):
     server = load_server_with_fixed_clock(tmp_path)
     sessions_root = tmp_path / "sessions"
-    child_ids = [f"019b3c52-7e1a-7d44-8f0b-{number:012d}" for number in range(5)]
-    curie = write_child_rollout(
+    child_ids = [f"019b3c52-7e1a-7d44-8f0b-{number:012d}" for number in range(6)]
+    reviewer = write_child_rollout(
         sessions_root, child_ids[0], "task_started",
-        first_record_epoch=NOW - 30, spawn_fields={"agent_nickname": "Curie"},
+        first_record_epoch=NOW - 30,
+        spawn_fields={"agent_role": "code-reviewer", "agent_nickname": "Curie"},
     )
-    euler = write_child_rollout(
+    coder = write_child_rollout(
         sessions_root, child_ids[1], "task_started", first_record_epoch=NOW - 10,
-        metadata_fields={"agent_nickname": "Euler", "timestamp": iso_utc(NOW - 60)},
+        metadata_fields={
+            "agent_role": "tdd-coder", "agent_nickname": "Euler",
+            "timestamp": iso_utc(NOW - 60),
+        },
+        spawn_fields={"agent_role": "direct-coder"},
     )
-    os.utime(curie, (NOW - 10, NOW - 10))
-    os.utime(euler, (NOW, NOW))
+    os.utime(reviewer, (NOW - 10, NOW - 10))
+    os.utime(coder, (NOW, NOW))
     write_child_rollout(
         sessions_root, child_ids[2], "task_complete",
-        metadata_fields={"agent_nickname": "Noether"},
+        metadata_fields={"agent_role": "spec-writer"},
     )
     write_child_rollout(
         sessions_root, child_ids[3], "task_started", parent_id=child_ids[0],
-        metadata_fields={"agent_nickname": "Hopper"},
+        metadata_fields={"agent_role": "plan-writer"},
     )
-    write_child_rollout(sessions_root, child_ids[4], "task_started")
+    write_child_rollout(
+        sessions_root, child_ids[4], "task_started",
+        metadata_fields={"agent_nickname": "Noether"},
+    )
+    write_child_rollout(
+        sessions_root, child_ids[5], "task_started",
+        metadata_fields={"agent_role": "tdd-coder"},
+    )
 
     text = flatten_text(server.build_widget_tree(STATE))
 
-    assert text.splitlines()[2] == "◐ 3 agents · Euler · Curie"
+    assert text.splitlines()[2] == "◐ 4 agents · tdd-coder · code-reviewer · tdd-coder"
 
 
-def test_should_omit_names_that_cannot_fit_on_the_running_agents_line(tmp_path):
+def test_should_omit_types_that_cannot_fit_on_the_running_agents_line(tmp_path):
     server = load_server_with_fixed_clock(tmp_path)
     sessions_root = tmp_path / "sessions"
-    names = ("Euler", "Curie", "Ada-" + "x" * 53)
-    for number, nickname in enumerate(names):
+    roles = ("tdd-coder", "code-reviewer", "custom-" + "x" * 53)
+    for number, role in enumerate(roles):
         child_id = f"019b3c52-7e1a-7d44-8f0b-{number:012d}"
         write_child_rollout(
             sessions_root, child_id, "task_started", first_record_epoch=NOW + number,
-            metadata_fields={"agent_nickname": nickname},
+            metadata_fields={"agent_role": role},
         )
 
     text = flatten_text(server.build_widget_tree(STATE))
 
-    assert text.splitlines()[2] == "◐ 3 agents · Euler · Curie · ..."
+    assert text.splitlines()[2] == "◐ 3 agents · tdd-coder · code-reviewer · ..."
 
 
 def state_without_thread_id():

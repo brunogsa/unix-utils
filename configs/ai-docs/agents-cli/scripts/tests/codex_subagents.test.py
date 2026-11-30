@@ -85,7 +85,7 @@ def sessions_root(tmp_path):
 
 
 def count(subagents, sessions_root, now_epoch=NOW):
-    running = subagents.running_child_nicknames(
+    running = subagents.running_child_roles(
         sessions_root=sessions_root,
         parent_thread_id=PARENT_THREAD_ID,
         now_epoch=now_epoch,

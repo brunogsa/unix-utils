@@ -295,7 +295,7 @@ def read_running_agents(state):
     thread_id = state.get("thread", {}).get("id")
     running = None
     if isinstance(thread_id, str):
-        running = codex_subagents.running_child_nicknames(
+        running = codex_subagents.running_child_roles(
             sessions_root=CODEX_SESSIONS_ROOT,
             parent_thread_id=thread_id,
             now_epoch=current_time(),
@@ -307,19 +307,19 @@ def read_running_agents(state):
     return [plain_span(format_running_agents(running))]
 
 
-def format_running_agents(running_nicknames):
-    count = len(running_nicknames)
+def format_running_agents(running_roles):
+    count = len(running_roles)
     noun = "agent" if count == 1 else "agents"
     count_text = f"{AGENTS_ICON} {count} {noun}"
-    names = [name for name in running_nicknames if name is not None]
-    full_line = GROUP_SEPARATOR.join([count_text, *names])
+    roles = [role for role in running_roles if role is not None]
+    full_line = GROUP_SEPARATOR.join([count_text, *roles])
     if len(full_line) <= AGENTS_LINE_MAX_CHARACTERS:
         return full_line
 
     line = count_text
     suffix = f"{GROUP_SEPARATOR}{AGENTS_ELLIPSIS}"
-    for name in names:
-        next_line = f"{line}{GROUP_SEPARATOR}{name}"
+    for role in roles:
+        next_line = f"{line}{GROUP_SEPARATOR}{role}"
         if len(next_line) + len(suffix) > AGENTS_LINE_MAX_CHARACTERS:
             break
         line = next_line
