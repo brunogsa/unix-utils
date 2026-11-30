@@ -234,7 +234,9 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
   - [Example] Bad: a read of a field the new data model drops, left to degrade to a placeholder plus a `warn`. Good: delete every such read, found by grep.
 
 - [Instruction] Put ephemeral scratch - throwaway scripts, debug dumps - in the scratchpad directory, never the repo or CWD, UNLESS user-reviewed or worktree-lifetime data, then left untracked in CWD.
-  - [Why] Unreviewed scratch in the repo gets committed by accident or rots as orphan debt; worktrees outlive reboots, so /tmp keeps only what they succeed without.
+  - [Why] Unreviewed scratch in the repo gets committed by accident or rots as orphan debt.
+
+  - [Example] Worktree-lifetime data stays out of /tmp because a worktree outlives a reboot and /tmp does not.
 
   - [Example] User-reviewed → CWD: a `to-spec` spec or `to-plan` plan, a `delivery-report_<slug>.md`. Worktree-lifetime → CWD, cleaned explicitly after merge: the `evidences/` folder. Never-reviewed → scratchpad: debug dumps, one-off scripts, diff snapshots.
 
