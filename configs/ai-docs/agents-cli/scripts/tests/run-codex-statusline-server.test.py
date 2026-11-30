@@ -958,6 +958,71 @@ def test_should_omit_types_that_cannot_fit_on_the_running_agents_line(tmp_path):
     assert text.splitlines()[2] == "◐ 3 agents · tdd-coder · code-reviewer · ..."
 
 
+def tasklist_hud(tmp_path, markdown, *, thread_id=THREAD_ID):
+    server = load_server_with_fixed_clock(tmp_path)
+    scratch_root = tmp_path / "codex"
+    cwd_slug = "-Users-brunoagostini-unix-utils"
+    cwd = "/Users/brunoagostini/unix-utils"
+    state = build_state()
+    state["thread"]["workspace"] = {"cwd": cwd}
+    tasklist = scratch_root / cwd_slug / thread_id / "scratchpad" / "tasklist.md"
+    tasklist.parent.mkdir(parents=True)
+    tasklist.write_text(markdown, encoding="utf-8")
+    setattr(server, "CODEX_SCRATCH_ROOT", scratch_root)
+    return flatten_text(server.build_widget_tree(state))
+
+
+def test_should_show_oldest_in_progress_then_pending_with_an_open_overflow_count(tmp_path):
+    markdown = (
+        "### 1. [Task] Pending first\n\n"
+        "### 2. [Task] In progress first\n\n**Status**: in_progress\n\n"
+        "### 3. [Task] Completed\n\n**Status**: completed\n\n"
+        "### 4. [Task] In progress second\n\n**Status**: in_progress\n\n"
+        "### 5. [Task] Pending second\n\n**Status**: pending\n\n"
+        "### 6. [Task] Dropped\n\n**Status**: dropped\n\n"
+        "### 7. [Task] Pending third\n\n**Status**: TODO\n\n"
+        "### 8. [Task] Pending fourth\n\n"
+        "### 9. [Task] Canceled\n\n**Status**: canceled\n\n"
+        "### 10. [Task] Done\n\n**Status**: done\n"
+    )
+
+    text = tasklist_hud(tmp_path, markdown)
+
+    assert text.splitlines()[2:] == [
+        "◼ 2. [Task] In progress first",
+        "◼ 4. [Task] In progress second",
+        "◻ 1. [Task] Pending first",
+        "◻ 5. [Task] Pending second",
+        "◻ 7. [Task] Pending third",
+        "… +1 open task",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("thread_id", "markdown"),
+    [
+        pytest.param(THREAD_ID, "### 1. [Task] Closed\n\n**Status**: done\n", id="no open tasks"),
+        pytest.param(
+            "019b3c52-7e1a-7d44-8f0b-000000000002",
+            "### 1. [Task] Other session's pending work\n",
+            id="own tasklist missing",
+        ),
+    ],
+)
+def test_should_hide_the_tasklist_when_this_thread_has_no_open_tasks(tmp_path, thread_id, markdown):
+    text = tasklist_hud(tmp_path, markdown, thread_id=thread_id)
+
+    assert text == f"{LINE_ONE}\n{LINE_TWO}"
+
+
+def test_should_truncate_a_long_task_heading_to_one_short_row(tmp_path):
+    title = "Harden tasklist rendering " + "x" * 120
+
+    text = tasklist_hud(tmp_path, f"### 1. [Task] {title}\n")
+
+    assert text.splitlines()[2:] == ["◻ 1. [Task] Harden tasklist rendering " + "x" * 41 + "…"]
+
+
 def state_without_thread_id():
     state = build_state()
     del state["thread"]["id"]

@@ -10,6 +10,7 @@
 # stdout: one JSON-RPC reply per request that carries an id.
 # exit: 0 when stdin closes, 2 on a usage error.
 import json
+import re
 import sys
 import threading
 import time
@@ -80,6 +81,7 @@ WIDGET_LAYOUT = [
     ],
     [("short limit",), ("long limit",)],
     [("agents",)],
+    [("tasklist",)],
 ]
 WIDGET_LABELS = [
     label
@@ -100,8 +102,15 @@ MINUTES_PER_HOUR = 60
 SECONDS_PER_HOUR = SECONDS_PER_MINUTE * MINUTES_PER_HOUR
 DURATION_ICON = "⏱"
 AGENTS_ICON = "◐"
-AGENTS_LINE_MAX_CHARACTERS = 80
+HUD_LINE_MAX_CHARACTERS = 80
 AGENTS_ELLIPSIS = "..."
+TASKLIST_MAX_ROWS = 5
+TASKLIST_ENTRY = re.compile(
+    r"^### (?P<heading>[0-9]+\. \[[^\r\n]+)"
+    r"(?:\n(?:[ \t]*\n)*\*\*Status\*\*:[ \t]*(?P<status>[^\r\n]*))?",
+    re.MULTILINE,
+)
+CODEX_SCRATCH_ROOT = Path("/tmp/agent-cli/codex")
 ESTIMATE_MARK = "~"
 FIVE_HOUR_WINDOW_MINUTES = 300
 FIVE_HOUR_LABEL = "5h"
@@ -313,17 +322,66 @@ def format_running_agents(running_roles):
     count_text = f"{AGENTS_ICON} {count} {noun}"
     roles = [role for role in running_roles if role is not None]
     full_line = GROUP_SEPARATOR.join([count_text, *roles])
-    if len(full_line) <= AGENTS_LINE_MAX_CHARACTERS:
+    if len(full_line) <= HUD_LINE_MAX_CHARACTERS:
         return full_line
 
     line = count_text
     suffix = f"{GROUP_SEPARATOR}{AGENTS_ELLIPSIS}"
     for role in roles:
         next_line = f"{line}{GROUP_SEPARATOR}{role}"
-        if len(next_line) + len(suffix) > AGENTS_LINE_MAX_CHARACTERS:
+        if len(next_line) + len(suffix) > HUD_LINE_MAX_CHARACTERS:
             break
         line = next_line
     return f"{line}{suffix}"
+
+
+def read_tasklist(state):
+    thread = state.get("thread", {})
+    thread_id = thread.get("id", "")
+    cwd = (thread.get("workspace") or {}).get("cwd", "")
+    if not isinstance(thread_id, str) or not codex_subagents.THREAD_ID_PATTERN.fullmatch(thread_id):
+        return None
+    if not isinstance(cwd, str) or not cwd.startswith("/"):
+        return None
+
+    cwd_slug = cwd.replace("/", "-")
+    tasklist = CODEX_SCRATCH_ROOT / cwd_slug / thread_id / "scratchpad" / "tasklist.md"
+    try:
+        markdown = tasklist.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return warning_spans("tasklist")
+
+    open_rows = open_tasklist_rows(markdown)
+    return [plain_span(LINE_SEPARATOR.join(open_rows))] if open_rows else None
+
+
+def open_tasklist_rows(markdown):
+    in_progress = []
+    pending = []
+    for entry in TASKLIST_ENTRY.finditer(markdown):
+        heading = entry["heading"].rstrip()
+        status = entry["status"]
+        if status is None or status.strip().casefold() in {"pending", "todo"}:
+            pending.append(f"◻ {heading}")
+        elif status.strip().casefold() == "in_progress":
+            in_progress.append(f"◼ {heading}")
+
+    open_rows = in_progress + pending
+    preview = [truncate_tasklist_row(row) for row in open_rows[:TASKLIST_MAX_ROWS]]
+    overflow = len(open_rows) - len(preview)
+    if overflow:
+        noun = "task" if overflow == 1 else "tasks"
+        preview.append(f"… +{overflow} open {noun}")
+    return preview
+
+
+def truncate_tasklist_row(row):
+    printable = "".join(char for char in row if char.isprintable())
+    if len(printable) > HUD_LINE_MAX_CHARACTERS:
+        return printable[:HUD_LINE_MAX_CHARACTERS - 1] + "…"
+    return printable
 
 
 def find_rate_limit_snapshot(state):
@@ -463,6 +521,7 @@ WIDGET_READERS = {
     "subagent cost": read_subagent_cost,
     "duration": read_session_duration,
     "agents": read_running_agents,
+    "tasklist": read_tasklist,
     "short limit": read_shorter_window_usage,
     "long limit": read_longer_window_usage,
 }

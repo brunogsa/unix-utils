@@ -345,10 +345,10 @@ def test_should_answer_four_numbered_questions_with_two_picks():
             assert answer in tail, f"{answer} lost:\n{tail[-1000:]}"
 
 
-# Native tasklist probe.
+# Scratchpad tasklist HUD probe.
 
 
-def test_should_show_a_requested_task_in_the_native_checklist():
+def test_should_show_a_requested_task_in_the_tasklist_hud():
     require_codex()
     require_tmux()
     require_user_install()
@@ -360,11 +360,11 @@ def test_should_show_a_requested_task_in_the_native_checklist():
         content = wait_for_pane_text(pane, answer, EXEC_TIMEOUT_SECONDS)
         assert content is not None, (
             f"no {answer} in the pane:\n{read_pane(pane)[-2000:]}")
-        assert "Updated Plan" in content, content[-2000:]
-        assert any(
-            line.lstrip().startswith(("└ □", "□")) and subject in line
-            for line in content.splitlines()
-        ), content[-2000:]
+        footer = wait_for_pane_text(pane, "◻", TUI_ANSWER_TIMEOUT_SECONDS)
+        assert footer is not None, read_pane(pane)[-2000:]
+        assert any(line.lstrip().startswith("◻") and subject in line
+                   for line in footer.splitlines()), footer[-2000:]
+        assert "Updated Plan" not in footer, footer[-2000:]
 
 
 # Lateral-session hand-off probe.

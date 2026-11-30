@@ -282,7 +282,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] Pass `HEAD` as the base of every Codex worktree.
   - [Why] Claude's `worktree.baseRef = "head"` branches from the current commit, so Codex must branch from the same point or the two tools start work from different code.
 
-- [Instruction] When the user names a glossary term, call that tool's row entry for your tool.
+- [Instruction] When the user names a glossary term, use the entry for your tool.
 
 - [Instruction] State the named fallback when the Codex column gives one.
   - [Why] Codex has no tool by the Claude name, so an unmapped term gets a wrong call or a silent skip.
@@ -291,7 +291,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
     | Term | Claude Code | Codex |
     |---|---|---|
-    | tasklist | the Task tools | `update_plan` |
+    | tasklist | the Task tools | session scratchpad `tasklist.md` |
     | ask me / interview me | AskUserQuestion | numbered options in chat, several picks where the skill allows, question line last after the options; leave `request_user_input` unused so every question can tint the tmux window |
     | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
     | subagent | `Agent` | `spawn_agent` |
@@ -358,11 +358,16 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] **Leverage the tasklist proactively** whenever there are 2+ things to do.
   - [Why] Tracking open items keeps them visible while work proceeds.
 
-- [Instruction] Use `update_plan` as the sole live tasklist in Codex.
-  - [Why] A parallel file can drift from the checklist the user sees.
+- [Instruction] Use `<session scratchpad>/tasklist.md` as the sole live tasklist in Codex.
+  - [Why] The HUD reads this session's file, so it reflects the same task state the agent sees.
 
-- [Instruction] Include all existing entries when updating the Codex tasklist.
-  - [Why] `update_plan` replaces the list, so omitted entries disappear from view.
+- [Instruction] Keep Codex task headings in creation order.
+  - [Why] The HUD uses file order to show the oldest open tasks first.
+
+  - [Example] Append each new heading with the next ID and edit existing entries in place.
+
+- [Instruction] On request, use `open-in-tmux` to show Codex's full tasklist file in a side pane.
+  - [Why] The HUD preview leaves details and past work in the file.
 
 - [Instruction] Create a TaskList entry as a Task only when it produces one or more small, isolated commits of its own; anything smaller is a Sub-Step under its parent.
   - [Why] Without a commit boundary an AI fragments the plan into steps no reviewer can take one at a time.
@@ -379,10 +384,15 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] Store machine-checkable task state in Claude Code's task `metadata` field.
   - [Why] Metadata survives compaction and reads back as structured fields, so a resumed skill needn't re-parse prose.
 
-- [Instruction] Include the task ID, category, applicable priority, and metadata in Codex plan step text.
-  - [Why] Codex has no per-step metadata field, and inline details keep each item identifiable.
+- [Instruction] Write each Codex task heading with its ID, category, applicable priority, and title.
+  - [Why] The HUD shows only the heading, so those labels make it usable on its own.
 
-  - [Example] `#12 [Harness][Important] Enable advisor calls (commit=10ce6e4d5)` with status `completed`.
+  - [Example] `### 12. [#12][Harness][Important] Enable advisor calls`, with commit IDs and other metadata below.
+
+- [Instruction] Record each Codex task's status directly below its heading.
+  - [Why] The HUD uses that status to choose which tasks to show.
+
+  - [Example] `**Status**: in_progress` after a blank line. Status values are `pending`, `in_progress`, `completed`, `dropped`, and `canceled`. Omitted status means `pending`.
 
 - [Instruction] Keep narrative findings, evidence, and decision rationale in the session scratchpad.
   - [Why] Narrative in the TaskList taxes every turn; the scratchpad reads on demand (https://code.claude.com/docs/en/memory).
@@ -412,6 +422,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
 - [Instruction] When no scratchpad is named, make `/tmp/agent-cli/codex/<cwd-slug>/<sessionId>/scratchpad`.
   - [Example] Codex names none, so this applies; Claude Code names one, so this does nothing.
+  - [Example] Replace each slash in the absolute Codex workspace path with a hyphen for `<cwd-slug>`.
   - [Why] Codex has no scratchpad concept, and without a named folder its scratch lands in the repo or CWD.
 
 - [Instruction] Persist to `notes.md` only state expensive to reconstruct - counts, verdicts, decisions, rejected approaches - pointing at large payloads and references (path, line range, link) instead of copying them in.

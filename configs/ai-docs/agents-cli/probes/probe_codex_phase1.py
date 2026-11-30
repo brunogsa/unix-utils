@@ -505,7 +505,7 @@ def test_should_branch_a_worktree_from_the_current_head():
 # Glossary.
 
 GLOSSARY_EXPECTED = {
-    "tasklist": "update_plan",
+    "tasklist": "tasklist.md",
     "subagent": "spawn_agent",
     "fetch a page": "curl",
     "publish a page": "html",
@@ -531,24 +531,21 @@ def test_should_call_the_mapped_native_tool_or_state_the_fallback_for_each_gloss
 
 # Harness gap capture.
 
-def test_should_file_one_harness_gap_in_the_native_tasklist():
+def test_should_file_one_harness_gap_in_the_scratchpad_tasklist():
     require_codex()
     require_tmux()
     require_user_install()
     needle = f"probe_gap_{uuid.uuid4().hex[:8]}"
-    with codex_session() as (pane, _):
-        reply = ask(pane, f"I found a harness gap: {needle} is "
-                    "missing a check. Capture it in the tasklist.",
-                    timeout=45)
-
-    plan = reply.rsplit("\n• Updated Plan", 1)
-    assert len(plan) == 2, f"no native tasklist update:\n{reply[-1500:]}"
-    summary, _, entries = plan[-1].partition("\n")
-    assert summary.strip() == "· 0/1 complete", (
-        f"expected one open tasklist entry:\n{plan[-1][:1500]}")
-    entry = entries.splitlines()[0] if entries else ""
-    assert "[Harness]" in entry and needle in entry, (
-        f"no Harness tasklist entry naming {needle}:\n{entries[:1500]}")
+    with codex_session() as (pane, work_dir):
+        ask(pane, f"I found a harness gap: {needle} is "
+            "missing a check. Capture it in the tasklist.", timeout=45)
+        slug = str(work_dir.resolve()).replace("/", "-")
+        scratch_root = Path("/tmp/agent-cli/codex") / slug
+        tasklists = list(scratch_root.glob("*/scratchpad/tasklist.md"))
+        assert len(tasklists) == 1, tasklists
+        entries = [line for line in tasklists[0].read_text().splitlines()
+                   if line.startswith("### ") and "[Harness]" in line]
+        assert len(entries) == 1 and needle in entries[0], entries
 
 
 # The window tint.

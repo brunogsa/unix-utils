@@ -12,7 +12,7 @@ project_doc_max_bytes = 65536
 max_bytes = 10485760
 
 [tools.update_plan]
-enabled = true
+enabled = false
 
 [tui]
 collapse_turn_details = true
