@@ -12,9 +12,10 @@ TASKLIST_ENTRY = re.compile(
     re.MULTILINE,
 )
 STATUS_PRIORITY = {"in_progress": 0, "pending": 1, "todo": 1, "completed": 2, "done": 2}
+IN_PROGRESS_MARK = "◼"
 COMPLETED_MARK = "✔"
 BLOCKED_MARK = "🔒"
-TASK_MARKS = ("◼", "◻", COMPLETED_MARK)
+TASK_MARKS = (IN_PROGRESS_MARK, "◻", COMPLETED_MARK)
 HEADING_WIDTH = 80
 MAX_OPEN_TASK_IDS = 4
 PANE_TASKLIST_OPTION = "@codex_tasklist"
@@ -91,9 +92,13 @@ def task_heading_mark(priority, entry, completed_ids):
     return TASK_MARKS[priority]
 
 
-def upcoming_task_id(entry, completed_ids):
-    mark = BLOCKED_MARK if unmet_prerequisites(entry, completed_ids) else ""
-    return f"{mark}{task_id(entry)}"
+def upcoming_task_id(*, priority, entry, completed_ids):
+    mark = task_heading_mark(priority, entry, completed_ids)
+    if mark == BLOCKED_MARK:
+        return f"{mark}{task_id(entry)}"
+    if mark == IN_PROGRESS_MARK:
+        return f"{mark} {task_id(entry)}"
+    return task_id(entry)
 
 
 def tasklist_preview_rows(markdown):
@@ -108,7 +113,10 @@ def tasklist_preview_rows(markdown):
     summary = f"{task_count} {noun} ({open_count} open, {done_count} done)"
     if open_count:
         shown_tasks = tasks[:min(open_count, MAX_OPEN_TASK_IDS)]
-        open_ids = [upcoming_task_id(entry, completed_ids) for _, entry in shown_tasks]
+        open_ids = [
+            upcoming_task_id(priority=priority, entry=entry, completed_ids=completed_ids)
+            for priority, entry in shown_tasks
+        ]
         summary += " · " + ", ".join(open_ids)
     if open_count > MAX_OPEN_TASK_IDS:
         summary += " …"

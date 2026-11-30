@@ -63,7 +63,7 @@ def test_tasklist_lists_unblocked_work_then_dependency_layers(tasklist):
     )
 
     assert tasklist.tasklist_preview_rows(markdown) == [
-        "4 tasks (4 open, 0 done) · 13, 14, 🔒12, 🔒11",
+        "4 tasks (4 open, 0 done) · ◼ 13, 14, 🔒12, 🔒11",
         "◼ 3. [#13][Task] Monitor previous deploy",
     ]
     assert tasklist.first_task_line(markdown) == 7

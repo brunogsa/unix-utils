@@ -1140,7 +1140,7 @@ def test_should_show_metrics_limits_agents_totals_and_the_oldest_in_progress_tas
     assert text.splitlines() == [
         LINE_ONE,
         f"{LINE_TWO} · ◐ 1 agent",
-        "8 tasks (6 open, 2 done) · 12, 17, 3, 5 …",
+        "8 tasks (6 open, 2 done) · ◼ 12, ◼ 17, 3, 5 …",
         "◼ 2. [#12][Task] In progress first",
     ]
 
