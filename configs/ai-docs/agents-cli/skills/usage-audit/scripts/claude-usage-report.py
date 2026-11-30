@@ -93,7 +93,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 # realpath resolves the ~/.claude symlink, and a caller that
@@ -112,6 +114,7 @@ from usage_report_core import (
 from usage_report_scan import (
     attribute_subagent, collect_agent_spawns, match_spawn)
 from usage_report_codex import CodexLayoutError, read_codex_usage
+from usage_report_codex_daily import codex_days
 from usage_report_aggregate import (
     aggregate, build_payload, derived_metrics)
 
@@ -130,7 +133,9 @@ TRANSCRIPTS_ROOT = os.path.expanduser("~/.claude/projects")
 
 # Codex writes one rollout .jsonl per session under
 # YYYY/MM/DD/ folders here.
-CODEX_SESSIONS_ROOT = os.path.expanduser("~/.codex/sessions")
+CODEX_SESSIONS_ROOT = os.path.join(
+    os.path.abspath(os.path.expanduser(os.environ.get("CODEX_HOME") or "~/.codex")),
+    "sessions")
 
 # The skills and agents folders whose frontmatter declares the
 # review caps.
@@ -401,9 +406,16 @@ def write_snapshot(payload, day):
     """
     os.makedirs(SNAPSHOTS_DIR, exist_ok=True)
     path = os.path.join(SNAPSHOTS_DIR, f"{day}.json")
-    with open(path, "w") as fh:
-        json.dump(payload, fh, indent=2)
-        fh.write("\n")
+    with tempfile.NamedTemporaryFile(mode="w", dir=SNAPSHOTS_DIR, delete=False) as fh:
+        temporary_path = fh.name
+        try:
+            json.dump(payload, fh, indent=2)
+            fh.write("\n")
+            fh.close()
+            os.replace(temporary_path, path)
+        finally:
+            if os.path.exists(temporary_path):
+                os.unlink(temporary_path)
     return path
 
 
@@ -598,7 +610,7 @@ def reconcile_tokens(result, day):
     }
 
 
-def snapshot_day(day, top_n):
+def snapshot_day(day, top_n, *, codex=None, claude_files=None):
     """Aggregate one closed local day and commit it.
 
     Returns (path, total cost, ccusage reconciliation status).
@@ -610,7 +622,8 @@ def snapshot_day(day, top_n):
     stopped being true partway through.
     """
     since_epoch, until_epoch = day_bounds(day)
-    main_files, subagent_files = find_transcripts(since_epoch)
+    main_files, subagent_files = (find_transcripts(since_epoch)
+                                  if claude_files is None else claude_files)
     result = aggregate(main_files, subagent_files, since_epoch, until_epoch)
     coverage = day_coverage(day, oldest_retained_day())
 
@@ -640,8 +653,78 @@ def snapshot_day(day, top_n):
     kept = keep_richer_snapshot(payload, day, coverage)
     if kept is not None:
         with open(kept) as fh:
-            return kept, json.load(fh)["total"], "preserved"
-    return write_snapshot(payload, day), payload["total"], reconciliation["status"]
+            payload = json.load(fh)
+    if codex is not None:
+        payload = with_codex_snapshot(payload, day, codex)
+    if kept is not None and codex is None:
+        return kept, payload["total"], "preserved"
+    status = "preserved" if kept is not None else reconciliation["status"]
+    return write_snapshot(payload, day), payload["total"], status
+
+
+def with_codex_snapshot(payload, day, codex):
+    path = os.path.join(SNAPSHOTS_DIR, f"{day}.json")
+    try:
+        with open(path) as fh:
+            previous = json.load(fh).get("codex")
+    except (OSError, ValueError):
+        previous = None
+    if previous:
+        old_tokens = previous["tokens"].get("total_tokens", 0)
+        new_tokens = codex["tokens"].get("total_tokens", 0)
+        lost_usage = new_tokens < old_tokens
+        lost_skill_export = (previous["skill_coverage"] == "complete"
+                             and codex["skill_coverage"] != "complete")
+        lost_messages = (previous["message_coverage"] == "complete"
+                         and codex["message_coverage"] != "complete")
+        if lost_usage or (previous["coverage"] == "complete"
+                          and codex["coverage"] != "complete"):
+            return dict(payload, codex=previous)
+        if lost_skill_export:
+            fields = ("skill_coverage", "by_skill", "by_skill_marginal")
+            codex = dict(codex, **{key: previous[key] for key in fields})
+            old_sessions = {row["id"]: row["skills"] for row in previous["top_sessions"]}
+            codex["top_sessions"] = [
+                dict(row, skills=old_sessions.get(row["id"], row["skills"]))
+                for row in codex["top_sessions"]]
+        if lost_messages:
+            return dict(payload, codex=previous)
+    return dict(payload, codex=codex)
+
+
+def read_codex_days(days, args):
+    bounds = {day: day_bounds(day) for day in days}
+    snapshots, warnings = codex_days(
+        sessions_root=CODEX_SESSIONS_ROOT, bounds=bounds, top_n=args.top,
+        skills_path=getattr(args, "codex_skills", None))
+    for warning in warnings:
+        print(warning, file=sys.stderr)
+    return snapshots
+
+
+def claude_files_by_day(days):
+    """Index transcript dates once per backfill."""
+    since_epoch, _ = day_bounds(days[0])
+    _, until_epoch = day_bounds(days[-1])
+    main_files, subagent_files = find_transcripts(since_epoch)
+    indexed_main = defaultdict(set)
+    indexed_children = defaultdict(list)
+    requested = set(days)
+    for path in main_files + subagent_files:
+        present = set()
+        for record in iter_records(path):
+            epoch = parse_ts(record.get("timestamp"))
+            if epoch is not None and since_epoch <= epoch < until_epoch:
+                present.add(local_day(epoch))
+        for day in present & requested:
+            if "/subagents/" in path:
+                indexed_children[day].append(path)
+                parent_dir = path.split("/subagents/", 1)[0]
+                indexed_main[day].add(parent_dir + ".jsonl")
+            else:
+                indexed_main[day].add(path)
+    return {day: ([path for path in main_files if path in indexed_main[day]],
+                  indexed_children[day]) for day in days}
 
 
 def run_backfill(args, last_closed_day):
@@ -689,11 +772,16 @@ def run_backfill(args, last_closed_day):
     #
     # A failure here is non-fatal - each day then records
     # "unavailable" and the snapshot is still written.
-    prime_ccusage(first_day, last_day)
+    if os.path.isdir(TRANSCRIPTS_ROOT):
+        prime_ccusage(first_day, last_day)
+    codex = read_codex_days(missing, args)
+    claude_files = claude_files_by_day(missing) if len(missing) > 1 else {}
     drifted, preserved = [], []
     for day in missing:
-        path, total, status = snapshot_day(day, args.top)
-        print(f"  {day}  ${total:>9,.2f}  ccusage:{status:<12} {os.path.basename(path)}")
+        path, total, status = snapshot_day(day, args.top, codex=codex[day],
+                                           claude_files=claude_files.get(day))
+        print(f"  {day}  Claude ${total:>9,.2f}  ccusage:{status:<12} "
+              f"Codex {codex[day]['coverage']}  {os.path.basename(path)}")
         if status == "drift":
             drifted.append(day)
         elif status == "preserved":
@@ -763,6 +851,8 @@ def main():
                         help="ad-hoc rolling-window report, in days (default: 7); never snapshots")
     parser.add_argument("--top", type=int, default=8, help="how many top sessions to show (default: 8)")
     parser.add_argument("--json", action="store_true", help="emit machine-readable aggregates")
+    parser.add_argument("--codex-skills", default=os.environ.get("USAGE_AUDIT_CODEX_SKILLS"),
+                        help="local coverage manifest for exported Codex skill events")
     parser.add_argument("--session", metavar="SID",
                         help="aggregate one session id (its main transcript plus its "
                              "subagent runs), found under any ~/.claude/projects/*/ "
@@ -778,7 +868,10 @@ def main():
     if args.review_measures:
         sys.exit(run_review_measures(args.change_date, load_capture_module()))
 
-    if not os.path.isdir(TRANSCRIPTS_ROOT):
+    codex_home = os.path.dirname(CODEX_SESSIONS_ROOT)
+    has_codex = (os.path.isdir(CODEX_SESSIONS_ROOT)
+                 or os.path.isdir(os.path.join(codex_home, "archived_sessions")))
+    if not os.path.isdir(TRANSCRIPTS_ROOT) and (args.session or not has_codex):
         print(f"transcripts dir not found: {TRANSCRIPTS_ROOT}", file=sys.stderr)
         sys.exit(1)
 
@@ -797,7 +890,8 @@ def main():
             print(f"refusing to snapshot {args.day}: the day has not closed "
                   f"(last closed day is {last_closed_day}).", file=sys.stderr)
             sys.exit(1)
-        path, total, status = snapshot_day(args.day, args.top)
+        codex = read_codex_days([args.day], args)[args.day]
+        path, total, status = snapshot_day(args.day, args.top, codex=codex)
         print(f"{args.day}  ${total:,.2f}  ccusage:{status}  ->  {path}")
         return
 

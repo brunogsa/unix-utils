@@ -1,6 +1,34 @@
 # Usage History
 
-Committed, durable record of Claude Code usage - the memory the `usage-audit` skill reads and writes on every run.
+Committed record of Claude Code and Codex CLI usage. Each tool has its own coverage and validation.
+
+The viewer's `all` option adds comparable readings from both CLIs and counts shipped work once.
+Combined session hours add each tool's recorded time, including any overlap.
+The detail pane shows each tool's coverage when a combined reading is unavailable.
+
+## Codex CLI readings
+
+- The `codex` block reads active and archived rollouts under `CODEX_HOME` (default `~/.codex`).
+
+- Its token check compares response usage against cumulative counters. Claude Code keeps its separate ccusage check.
+
+- Session hours use the logged wall-clock span. Legacy user events or Codex's local user-message projection supply human counts. A missing projection limits those counts.
+
+- Costs use [OpenAI standard API rates](https://developers.openai.com/api/docs/pricing) and supported recorded service tiers. Unpriced tokens make a day's spend incomplete.
+
+- For skill attribution, set `USAGE_AUDIT_CODEX_SKILLS` to a local manifest path, or pass the path with `--codex-skills`. The manifest names an inclusive start, exclusive end, and OTLP JSON log exports.
+
+  ```json
+  {
+    "from": "2026-11-28T00:00:00-03:00",
+    "until": "2026-11-30T00:00:00-03:00",
+    "files": ["skill-events.json"]
+  }
+  ```
+
+  Count invocation events by thread and turn. Attribute a turn's priced usage to its recorded skills in equal shares when several were loaded. Keep the manifest and exports outside the repository.
+
+- Experiment entries can name `Claude Code`, `Codex CLI`, or both. Entries without a tool name apply to Claude Code. Compare each tool on its own valid days.
 
 ## What lives here
 

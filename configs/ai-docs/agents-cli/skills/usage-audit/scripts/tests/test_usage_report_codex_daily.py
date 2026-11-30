@@ -1,0 +1,162 @@
+import json
+import runpy
+import sqlite3
+import sys
+from datetime import datetime
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+from usage_report_codex_daily import codex_days
+
+DAY = "2026-11-29"
+NEXT = "2026-11-30"
+
+
+def record(time, kind, **payload):
+    return {"timestamp": time, "type": kind, "payload": payload}
+
+
+def response(time, response_id, *, total, cumulative):
+    return record(time, "token_usage_record", response_id=response_id, turn_id="turn",
+                  usage=token_values(total), thread_token_usage=token_values(cumulative))
+
+
+def token_values(total):
+    return {"input_tokens": total * 9, "output_tokens": total,
+            "cached_input_tokens": total * 2, "reasoning_output_tokens": total,
+            "total_tokens": total * 10}
+
+
+def write_rollout(root, name, rows):
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / f"rollout-{name}.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+
+def read_days(sessions, skills=None):
+    bounds = {}
+    for day, following in ((DAY, NEXT), (NEXT, "2026-12-01")):
+        bounds[day] = (datetime.fromisoformat(day).timestamp(),
+                       datetime.fromisoformat(following).timestamp())
+    rows, errors = codex_days(sessions_root=sessions, bounds=bounds, top_n=3,
+                              skills_path=skills)
+    assert not errors
+    return rows
+
+
+def test_counts_each_response_once_across_midnight_and_excludes_inherited_agent_usage(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T23:58:00"
+    before_midnight = DAY + "T23:59:00"
+    after_midnight = NEXT + "T00:01:00"
+    duplicate = response(before_midnight, "first", total=13, cumulative=13)
+    write_rollout(sessions, "main", [
+        record("2026-11-28T22:00:00", "session_meta", id="main"),
+        record(start, "event_msg", type="task_started", turn_id="turn"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        record(start, "event_msg", type="user_message"),
+        duplicate, duplicate,
+        record(before_midnight, "event_msg", type="token_count",
+               info={"last_token_usage": token_values(13)}),
+        response(after_midnight, "second", total=29, cumulative=42),
+        record(after_midnight, "event_msg", type="turn_aborted", turn_id="turn",
+               reason="interrupted"),
+    ])
+    write_rollout(tmp_path / "archived_sessions", "agent", [
+        record(before_midnight, "session_meta", id="agent",
+               source={"subagent": {"thread_spawn": {"parent_thread_id": "main",
+                                                      "agent_role": "reviewer"}}},
+               subagent_history_start_ordinal=3),
+        duplicate,
+        record(before_midnight, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        response(after_midnight, "child", total=17, cumulative=17),
+    ])
+    rows = read_days(sessions)
+    assert rows[DAY]["tokens"]["total_tokens"] == 130
+    after = rows[NEXT]
+    assert after["tokens"]["total_tokens"] == 460
+    assert after["validation"]["status"] == "ok"
+    assert after["session_count"] == 1
+    assert after["by_subagent_type"]["reviewer"]["runs"] == 1
+    assert after["subagent_cost"] > 0
+    assert after["kpis"]["interruptions"] == 1
+    assert after["kpis"]["session_hours"] == 1 / 60
+
+
+def test_marks_unknown_models_unpriced_and_recovers_human_counts_from_local_projection(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    write_rollout(sessions, "modern", [
+        record("2026-11-28T22:00:00", "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="unlisted-model"),
+        response(start, "first", total=17, cumulative=17),
+        response(start, "second", total=31, cumulative=50),
+    ])
+    with sqlite3.connect(tmp_path / "thread_history_1.sqlite") as db:
+        db.execute("CREATE TABLE thread_items (thread_id, created_at_ms, item_type)")
+        db.execute("INSERT INTO thread_items VALUES (?, ?, 'userMessage')",
+                   ("main", int(datetime.fromisoformat(start).timestamp() * 1000)))
+    row = read_days(sessions)[DAY]
+    assert row["unpriced_tokens"] == {"unlisted-model": 480}
+    assert row["pricing_complete"] is False
+    assert row["validation"]["status"] == "drift"
+    assert row["message_coverage"] == "complete"
+    assert row["kpis"]["user_messages"] == 1
+    assert row["skill_coverage"] == "unavailable"
+
+
+def test_attributes_a_local_skill_export_to_matching_turns_only(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    write_rollout(sessions, "main", [
+        record("2026-11-28T22:00:00", "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        record(start, "event_msg", type="user_message"),
+        response(start, "first", total=19, cumulative=19),
+        response(start, "second", total=23, cumulative=42),
+    ])
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"from": DAY + "T00:00:00",
+                                    "until": NEXT + "T12:00:00", "files": ["logs.json"]}))
+    attrs = {"conversation.id": "main", "turn.id": "turn", "skill.name": "usage-audit",
+             "skill.invocation_type": "explicit"}
+    epoch = datetime.fromisoformat(start).timestamp()
+    event = {"eventName": "codex.skill_invocation", "timeUnixNano": str(int(epoch * 1e9)),
+             "attributes": [{"key": k, "value": {"stringValue": v}} for k, v in attrs.items()]}
+    (tmp_path / "logs.json").write_text(json.dumps({
+        "resourceLogs": [{"scopeLogs": [{"logRecords": [event, event]}]}]}))
+    rows = read_days(sessions, manifest)
+    row = rows[DAY]
+    assert row["skill_coverage"] == "complete"
+    assert rows[NEXT]["skill_coverage"] == "partial"
+    assert row["by_skill"]["usage-audit"]["invocations"] == 1
+    assert row["by_skill_marginal"]["usage-audit"]["dedicated_cost"] == row["total"]
+
+
+def test_closed_day_command_records_codex_only_and_preserves_it_after_pruning(tmp_path, monkeypatch):
+    day = "2026-11-27"
+    start = day + "T13:00:00"
+    sessions = tmp_path / "sessions"
+    write_rollout(sessions, "codex-only", [
+        record("2026-11-26T22:00:00", "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        record(start, "event_msg", type="user_message"),
+        response(start, "first", total=19, cumulative=19),
+        response(start, "second", total=23, cumulative=42),
+    ])
+    entry = runpy.run_path(str(SCRIPTS / "claude-usage-report.py"))["main"]
+    globals_ = entry.__globals__
+    output = tmp_path / "snapshots"
+    monkeypatch.setitem(globals_, "TRANSCRIPTS_ROOT", str(tmp_path / "no-claude"))
+    monkeypatch.setitem(globals_, "CODEX_SESSIONS_ROOT", str(sessions))
+    monkeypatch.setitem(globals_, "SNAPSHOTS_DIR", str(output))
+    monkeypatch.setattr(sys, "argv", ["claude-usage-report.py", "--day", day])
+    entry()
+    snapshot = output / f"{day}.json"
+    original = json.loads(snapshot.read_text())
+    assert original["coverage"] == "unretained"
+    assert original["codex"]["tokens"]["total_tokens"] == 420
+    (sessions / "rollout-codex-only.jsonl").unlink()
+    entry()
+    assert json.loads(snapshot.read_text())["codex"] == original["codex"]

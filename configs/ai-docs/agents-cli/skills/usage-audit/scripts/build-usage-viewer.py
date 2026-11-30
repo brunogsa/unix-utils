@@ -39,6 +39,7 @@ import os
 import sys
 import webbrowser
 from datetime import datetime
+from pathlib import Path
 
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 SCRIPTS_DIR = os.path.join(SKILL_DIR, "scripts")
@@ -47,6 +48,9 @@ TEMPLATE = os.path.join(SKILL_DIR, "assets", "viewer-template.html")
 DEFAULT_OUT = os.path.join(SKILL_DIR, "usage-history", "viewer.html")
 
 DATA_TOKEN = "__USAGE_DATA__"
+HARNESS = Path(SKILL_DIR).parents[1]
+sys.path.insert(0, str(HARNESS / "scripts"))
+from skill_caps import collect_caps
 
 # Per-day fields the page actually reads.
 # Anything else is dead weight in a file that already inlines
@@ -56,6 +60,7 @@ DAY_FIELDS = (
     "session_count", "cache_hit_rate", "thinking_block_share", "tokens",
     "by_family", "by_repo_class", "by_subagent_type", "by_skill",
     "by_skill_marginal", "top_sessions", "reconciliation",
+    "ab_tests", "ab_tests_contaminated_sessions",
 )
 
 # Per-skill counters the page reads, at the row and
@@ -129,7 +134,7 @@ def trim_sessions(sessions):
         # only the session id distinguishes one row from the
         # next, and only when title is blank.
         path = session.get("path", "")
-        row["id"] = os.path.basename(path).split(".")[0][:8]
+        row["id"] = session.get("id") or os.path.basename(path).split(".")[0][:8]
         out.append(row)
     return out
 
@@ -160,7 +165,7 @@ def load_ledger(since_day, until_day):
     by_day = {}
     for commit in commits:
         by_day.setdefault(commit["day"], []).append(
-            {k: commit[k] for k in ("sha", "subject", "surfaces")})
+            {k: commit[k] for k in ("sha", "subject", "surfaces", "tools") if k in commit})
     return by_day
 
 
@@ -243,8 +248,31 @@ def load_days():
         if isinstance(block, dict):
             entry["reconciliation"] = {
                 k: block[k] for k in RECONCILIATION_FIELDS if k in block}
+        codex = payload.get("codex")
+        if isinstance(codex, dict):
+            entry["codex"] = dict(codex, top_sessions=trim_sessions(codex["top_sessions"]),
+                                  by_skill=trim_skills(codex["by_skill"]),
+                                  by_skill_marginal=trim_marginal_skills(codex["by_skill_marginal"]))
         days[day] = entry
     return days
+
+
+def viewer_skill_caps(days):
+    names = set()
+    for day in days.values():
+        names.update(day["by_skill"])
+        names.update(day.get("codex", {}).get("by_skill", {}))
+    if not names:
+        return {}
+    caps = collect_caps([HARNESS / "skills", HARNESS / "agents"])
+    limits = {}
+    for name in sorted(names & caps.keys()):
+        entry = caps[name]
+        for error in entry["errors"]:
+            print(error, file=sys.stderr)
+        if not entry["errors"] and "cap-usd" in entry["caps"]:
+            limits[name] = entry["caps"]["cap-usd"]
+    return limits
 
 
 def main():
@@ -282,6 +310,7 @@ def main():
     # the row itself says which ones.
     payload = {
         "days": days,
+        "skill_caps": viewer_skill_caps(days),
         "pull_requests": delivered.get("pull_requests", []),
         "ledger": load_ledger(ordered[0], ordered[-1]),
         "meta": {

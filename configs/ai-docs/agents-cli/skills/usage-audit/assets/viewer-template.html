@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Claude Code usage history</title>
+<title>CLI usage history</title>
 
 <!--
   Template for usage-history/viewer.html.
@@ -106,7 +106,15 @@
 </head>
 <body>
 
-<h1>Claude Code usage history</h1>
+<h1>CLI usage history</h1>
+<div class="controls">
+  <label for="tool">Tool</label>
+  <select id="tool">
+    <option value="all">all</option>
+    <option value="claude">Claude Code</option>
+    <option value="codex">Codex CLI</option>
+  </select>
+</div>
 <div class="sub" id="range"></div>
 
 <h2>Am I getting more done for less?</h2>
@@ -185,6 +193,71 @@
 
 <script>
 const DATA = __USAGE_DATA__;
+const isCodex = window.location.hash === '#codex'
+  || (!window.location.hash && Object.values(DATA.days).some(d => d.codex?.session_count)
+      && !Object.values(DATA.days).some(d => d.session_count));
+const isCombined = window.location.hash === '#all';
+const selectedTool = isCombined ? 'all' : isCodex ? 'codex' : 'claude';
+if (isCodex || isCombined) {
+  const unavailable = {
+    coverage: 'unavailable', message_coverage: 'unavailable', skill_coverage: 'unavailable',
+    pricing_complete: false, total: 0, main_cost: 0, subagent_cost: 0, compactions: 0,
+    session_count: 0, kpis: {}, tokens: {}, by_family: {}, by_subagent_type: {},
+    by_skill: {}, by_skill_marginal: {}, top_sessions: [],
+  };
+  for (const [day, row] of Object.entries(DATA.days)) {
+    const usage = row.codex || unavailable;
+    DATA.days[day] = {
+      ...(isCombined ? combineUsage(row, usage) : usage),
+      merged_prs: row.merged_prs, shipped_commits: row.shipped_commits,
+    };
+  }
+}
+if (!isCombined) {
+  for (const [day, commits] of Object.entries(DATA.ledger)) {
+    DATA.ledger[day] = commits.filter(commit => !commit.tools || commit.tools.includes(selectedTool));
+  }
+}
+
+function addCounters(left = {}, right = {}) {
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  return Object.fromEntries([...keys].map(key => [key, (left[key] || 0) + (right[key] || 0)]));
+}
+
+function prefixedRows(rows, name) {
+  return Object.fromEntries(Object.entries(rows || {}).map(([key, row]) => [`${name} · ${key}`, row]));
+}
+
+function combineUsage(claude, codex) {
+  const totals = addCounters(
+    {total: claude.total, main_cost: claude.main_cost, subagent_cost: claude.subagent_cost,
+     compactions: claude.compactions, session_count: claude.session_count},
+    {total: codex.total, main_cost: codex.main_cost, subagent_cost: codex.subagent_cost,
+     compactions: codex.compactions, session_count: codex.session_count});
+  const kpis = addCounters(claude.kpis, codex.kpis);
+  kpis.cost_per_user_message = per(totals.total, kpis.user_messages);
+  const claudeCheck = claude.reconciliation?.status || 'unavailable';
+  const codexCheck = codex.validation?.status || 'unavailable';
+  const coverage = claude.coverage === 'complete' && codex.coverage === 'complete'
+    ? 'complete' : 'partial';
+  const repoClasses = ['work', 'tooling'].map(key =>
+    [key, addCounters(claude.by_repo_class?.[key], codex.by_repo_class?.[key])]);
+  const sessions = [
+    ...claude.top_sessions.map(row => ({...row, title: `Claude · ${row.title || row.id}`})),
+    ...codex.top_sessions.map(row => ({...row, title: `Codex · ${row.title || row.id}`})),
+  ];
+  sessions.sort((a, b) => b.cost - a.cost);
+  return {
+    ...totals, kpis, coverage, sources: {claude, codex}, claudeCheck, codexCheck,
+    pricing_complete: codex.pricing_complete, message_coverage: codex.message_coverage,
+    tokens: addCounters({output: claude.tokens?.output}, {output: codex.tokens?.output}),
+    by_family: addCounters(claude.by_family, codex.by_family),
+    by_subagent_type: {...prefixedRows(claude.by_subagent_type, 'Claude'),
+                       ...prefixedRows(codex.by_subagent_type, 'Codex')},
+    by_repo_class: Object.fromEntries(repoClasses),
+    by_skill: {}, by_skill_marginal: {}, top_sessions: sessions.slice(0, 8),
+  };
+}
 
 // Metric accessors. `stack` splits a bar into main/sub; everything else is one bar.
 //
@@ -224,13 +297,24 @@ const METRICS = [
   {id:'sessions',  label:'Sessions',              get:d=>d.session_count,                       fmt:num},
   {id:'output',    label:'Output tokens',         get:d=>d.tokens.output,                       fmt:tok},
   {id:'cachew',    label:'Cache-write tokens',    get:d=>d.tokens.cache_write_5m+d.tokens.cache_write_1h, fmt:tok},
+  {id:'codexcache',label:'Cache-write tokens',    get:d=>d.tokens.cache_write_input_tokens,    fmt:tok, tool:'codex'},
+  {id:'codextok',  label:'Total tokens',          get:d=>d.tokens.total_tokens,               fmt:tok, tool:'codex'},
   {id:'ttl1h',     label:'1h cache-write share',  get:ttl1h,                                    fmt:pct},
   {id:'hit',       label:'Cache hit rate',        get:d=>d.cache_hit_rate,                      fmt:pct},
   {id:'think',     label:'Thinking block share',  get:d=>d.thinking_block_share,                fmt:pct},
+  {id:'reasoning', label:'Reasoning-token share', get:d=>d.reasoning_token_share,               fmt:pct, tool:'codex'},
   {id:'subshare',  label:'Subagent share of cost',get:d=>d.total?d.subagent_cost/d.total:0,     fmt:pct},
   {id:'worksub',   label:'Subagent share, work repos', get:d=>halfShare(d,'work'),    fmt:pct, needs:d=>workCost(d)},
   {id:'toolsub',   label:'Subagent share, tooling repos', get:d=>halfShare(d,'tooling'), fmt:pct, needs:d=>toolingCost(d)},
-];
+].filter(metric => {
+  if (metric.tool) return isCodex;
+  if (!isCodex && !isCombined) return true;
+  const excludes = isCombined ? ['think', 'ttl1h', 'cachew', 'hit'] : ['think', 'ttl1h', 'cachew'];
+  return !excludes.includes(metric.id);
+});
+
+const COST_METRICS = new Set(['cost', 'cpm', 'cpship', 'cppr', 'cpsess', 'cphour', 'subshare', 'worksub', 'toolsub']);
+const MESSAGE_METRICS = new Set(['msgs', 'cpm', 'autonomy', 'outmsg']);
 
 // Every normalized row divides by a count that
 // is 0 on an idle day, and a NaN there would
@@ -340,6 +424,10 @@ function citableDays(days) {
   return days.filter(day => isCitable(DATA.days[day]));
 }
 
+function citableSkillDays(days) {
+  return citableDays(days).filter(day => !isCodex || DATA.days[day].skill_coverage === 'complete');
+}
+
 function sumDays(days, pick) {
   return days.reduce((total, day) => total + (pick(DATA.days[day]) || 0), 0);
 }
@@ -358,8 +446,8 @@ function weekRate(days, pick) {
 // retention floor and reads near zero, so a
 // before/after split across it would measure when
 // the transcripts were deleted.
-const GOAL_DAYS = ALL_DAYS.slice(
-  ALL_DAYS.findIndex(day => isCitable(DATA.days[day])));
+const firstCitableDay = ALL_DAYS.findIndex(day => isCitable(DATA.days[day]));
+const GOAL_DAYS = firstCitableDay < 0 ? [] : ALL_DAYS.slice(firstCitableDay);
 
 // Both halves of a ratio have to come from the
 // same days, or a PR merged on an unreadable day
@@ -436,8 +524,8 @@ const GOALS = [
     id: 'total', label: 'Spend per 7 days, tooling included', short: '$/week',
     fmt: usd, better: 'down',
     note: 'Everything spent at list price, scaled to a full week. This is the figure that has to fit the plan cap comfortably.',
-    value: days => weekRate(days, d => d.total),
-    denom: days => days.length,
+    value: days => weekRate(isCodex || isCombined ? citableDays(days) : days, d => d.total),
+    denom: days => (isCodex || isCombined ? citableDays(days) : days).length,
 
     // The pale half is the REMAINDER, not the
     // tooling figure, so the two segments always
@@ -447,6 +535,7 @@ const GOALS = [
     // split; taking tooling directly would draw
     // their spend as no segment at all.
     stack: days => {
+      if (isCodex || isCombined) days = citableDays(days);
       const work = weekRate(days, workCost);
       return [work, weekRate(days, d => d.total) - work];
     },
@@ -473,7 +562,7 @@ const GOALS = [
       days, d => d.kpis.session_hours * 60, d => d.kpis.user_messages),
     denom: days => citableSum(days, d => d.kpis.user_messages),
   },
-];
+].filter(goal => (!isCodex && !isCombined) || goal.id !== 'hourspr');
 
 // A span that divided by nothing has no reading at
 // all, and a formatted 0 would be indistinguishable
@@ -781,7 +870,7 @@ const REPO_HALVES = [
 // selector defaults to the skill worth watching.
 const SKILL_NAMES = (() => {
   const spend = new Map();
-  citableDays(GOAL_DAYS).forEach(day => {
+  citableSkillDays(GOAL_DAYS).forEach(day => {
     const rows = DATA.days[day].by_skill_marginal || {};
     Object.entries(rows).forEach(([name, row]) => {
       spend.set(name, (spend.get(name) || 0)
@@ -797,6 +886,10 @@ state.skill = SKILL_NAMES[0] || '';
 // halves, so a skill that never fired in one of them
 // reads as a measured zero rather than as a gap.
 function skillRow(days, name) {
+  const combined = REPO_HALVES.map(half => skillTotals(days, name, half.id));
+  const loads = combined.reduce((sum, half) => sum + half.invocations, 0);
+  const cost = combined.reduce((sum, half) => sum + half.cost, 0);
+  const cap = DATA.skill_caps?.[name];
   const cells = REPO_HALVES.flatMap(half => {
     const totals = skillTotals(days, name, half.id);
     if (!totals.sessions) return [num(0), '-', '-'];
@@ -804,19 +897,29 @@ function skillRow(days, name) {
             usd(per(totals.cost, totals.sessions)),
             n2(per(totals.invocations, totals.sessions))];
   });
-  return [escape_(name)].concat(cells);
+  const costPerLoad = per(cost, loads);
+  const capReading = cap && loads
+    ? `<span class="${costPerLoad > cap ? 'up' : ''}">${usd(costPerLoad)} / ${usd(cap)}</span>`
+    : '-';
+  return [escape_(name)].concat(cells, capReading);
 }
 
 function skillTable() {
-  const days = citableDays(GOAL_DAYS);
+  const days = citableSkillDays(GOAL_DAYS);
+  if (!days.length) return '';
   const head = ['Skill',
     'Work sessions', 'Work $/session', 'Work loads/session',
-    'Tooling sessions', 'Tooling $/session', 'Tooling loads/session'];
+    'Tooling sessions', 'Tooling $/session', 'Tooling loads/session', 'Cost/load vs cap'];
   return tableOf(head, SKILL_NAMES.map(name => skillRow(days, name)));
 }
 
 function skillHint() {
-  const days = citableDays(GOAL_DAYS);
+  const days = citableSkillDays(GOAL_DAYS);
+  if (isCombined) return 'Skill attribution is available in each tool view.';
+  if (isCodex) {
+    if (!days.length) return 'No verified days with a complete Codex skill export.';
+    return `${SKILL_NAMES.length} skills across ${days.length} citable days. Costs follow the matching turns.`;
+  }
   return `${SKILL_NAMES.length} skills across ${days.length} citable days ` +
     `from ${days[0]}, every one of them listed. Sessions and loads are ` +
     `exact counts. The dollars are a split: a session that invoked one ` +
@@ -833,7 +936,7 @@ function skillHint() {
 // getting cheaper.
 function skillPoints() {
   const metric = skillMetricDef();
-  return citableDays(GOAL_DAYS)
+  return citableSkillDays(GOAL_DAYS)
     .map((day, index) => ({
       day, index, totals: skillTotals([day], state.skill, state.skillHalf)}))
     .filter(point => point.totals.sessions > 0)
@@ -848,7 +951,7 @@ function skillPoints() {
 // distance a fortnight takes.
 function drawSkillChart() {
   const metric = skillMetricDef();
-  const window_ = citableDays(GOAL_DAYS);
+  const window_ = citableSkillDays(GOAL_DAYS);
   const points = state.skill ? skillPoints() : [];
   const plotW = SW - S_L - S_R, plotH = SH - S_T - S_B;
   const yMax = Math.max(...points.map(p => p.value), 0) || 1;
@@ -922,9 +1025,19 @@ const W = 1000, H = 300, PAD_L = 54, PAD_R = 8, PAD_T = 12, PAD_B = 34;
 // exactly where the record stops rather than
 // where the spending did.
 function isCitable(d) {
-  return d.coverage === 'complete'
-      && recWarn(d) === ''
-      && d.session_count > 0;
+  return hasVerifiedUsage(d) && d.session_count > 0
+    && ((!isCodex && !isCombined) || (d.pricing_complete && d.message_coverage === 'complete'));
+}
+
+function hasVerifiedUsage(d) {
+  return d.coverage === 'complete' && recWarn(d) === '';
+}
+
+function canCompareMetric(metric, d) {
+  if (!hasVerifiedUsage(d) || !hasDenominator(metric, d)) return false;
+  if (!isCodex && !isCombined) return true;
+  if (COST_METRICS.has(metric.id) && !d.pricing_complete) return false;
+  return !MESSAGE_METRICS.has(metric.id) || d.message_coverage === 'complete';
 }
 
 // A cost-per-delivery row divides by something a
@@ -987,13 +1100,16 @@ function chartPoints(m) {
     ? weekGroups()
     : ALL_DAYS.map(day => [day, [day]]);
   return groups.map(([key, days]) => {
-    const citableDays = days.filter(day => isCitable(DATA.days[day])
-                                        && hasDenominator(m, DATA.days[day]));
+    const citableDays = days.filter(day => {
+      const row = DATA.days[day];
+      return row.session_count > 0 && canCompareMetric(m, row);
+    });
 
     // A weekly bar medians only its citable days,
     // so a pruned day shrinks the sample rather
     // than voting $0.00 into the level.
-    const sample = state.weekly ? citableDays : days;
+    const sample = state.weekly ? citableDays : days.filter(day =>
+      (!isCodex && !isCombined) || canCompareMetric(m, DATA.days[day]));
     const values = sample.map(day => m.get(DATA.days[day]) || 0);
     return {
       key,
@@ -1054,7 +1170,7 @@ function drawChart() {
     // carries a tooltip without the click target.
     const ref = day ? ` data-day="${day}"` : '';
     const tip = state.weekly ? tooltipForWeek(p, m) : tooltipFor(day);
-    if (m.stack && d && d.total) {
+    if (m.stack && d && p.value) {
       const hMain = (d.main_cost / max) * plotH, hSub = (d.subagent_cost / max) * plotH;
       parts.push(`<rect class="bar${sel}"${ref} data-tip="${tip}" x="${x}" y="${y(p.value)}" width="${w}" height="${hSub}" fill="var(--sub)"/>`);
       parts.push(`<rect class="bar${sel}"${ref} data-tip="${tip}" x="${x}" y="${y(p.value)+hSub}" width="${w}" height="${hMain}" fill="var(--main)"/>`);
@@ -1098,6 +1214,14 @@ function drawChart() {
 // with no marking reads as verified, which is exactly how a miscount spreads
 // into every later comparison - so a missing block warns rather than passes.
 function recWarn(d) {
+  if (isCombined) {
+    if (d.claudeCheck === 'ok' && d.codexCheck === 'ok') return '';
+    return `token checks: Claude Code ${d.claudeCheck}, Codex CLI ${d.codexCheck}`;
+  }
+  if (isCodex) {
+    const status = d.validation?.status;
+    return status === 'ok' ? '' : `unverified: Codex token check ${status || 'unavailable'}`;
+  }
   const rec = d.reconciliation;
   if (!rec) return 'unverified: predates the ccusage check';
   if (rec.status === 'ok') return '';
@@ -1108,8 +1232,11 @@ function recWarn(d) {
 function tooltipFor(day) {
   const d = DATA.days[day], m = metricDef();
   const commits = DATA.ledger[day] || [];
-  let t = `${day}  ·  ${m.label}: ${m.fmt(m.get(d))}`;
-  t += `\n${usd(d.total)}  ·  ${d.kpis.user_messages} msgs  ·  ${d.compactions} compactions`;
+  const reading = (!isCodex && !isCombined) || canCompareMetric(m, d) ? m.fmt(m.get(d)) : 'unavailable';
+  let t = `${day}  ·  ${m.label}: ${reading}`;
+  if (!isCombined || isCitable(d)) {
+    t += `\n${usd(d.total)}  ·  ${d.kpis.user_messages} msgs  ·  ${d.compactions} compactions`;
+  }
   if (commits.length) t += `\n${commits.length} config commit(s) - click to see them`;
 
   // Named "shipped" against the "config commit(s)"
@@ -1175,8 +1302,7 @@ function scatterDays() {
   const axes = [state.xm, state.ym].map(id => METRICS.find(m => m.id === id));
   return visibleDays().filter(day => {
     const d = DATA.days[day];
-    if (d.coverage !== 'complete') return false;
-    if (axes.some(m => m.needs && !m.needs(d))) return false;
+    if (axes.some(m => !canCompareMetric(m, d))) return false;
     return state.zeros || d.session_count > 0;
   });
 }
@@ -1286,29 +1412,68 @@ function topSkills(skills) {
     .map(([k, n]) => n > 1 ? `${k}×${n}` : k).join(', ');
 }
 
+function experimentDetail(d) {
+  const rows = [];
+  for (const [name, arms] of Object.entries(d.ab_tests || {})) {
+    for (const [arm, reading] of Object.entries(arms)) {
+      rows.push([escape_(name), escape_(arm), num(reading.trials), num(reading.sessions),
+                 num(reading.overrides), usd(reading.cost)]);
+    }
+  }
+  const contaminated = Object.entries(d.ab_tests_contaminated_sessions || {});
+  const table = rows.length ? tableOf(['Experiment', 'Arm', 'Trials', 'Sessions', 'Overrides', 'Cost'], rows) : '';
+  const exclusions = contaminated.map(([name, count]) =>
+    `<p>${escape_(name)}: ${num(count)} sessions with multiple arms excluded.</p>`).join('');
+  return table || exclusions ? `<h2>A/B experiments</h2>${table}${exclusions}` : '';
+}
+
+function combinedSources(d) {
+  const sourceLabel = (usage, status) => {
+    const measurement = usage.coverage === 'complete' && status === 'ok' && usage.pricing_complete !== false
+      ? usd(usage.total) : 'spend unavailable';
+    return `${usage.coverage} · token check ${status} · ${measurement}`;
+  };
+  return kv('Claude Code', sourceLabel(d.sources.claude, d.claudeCheck))
+       + kv('Codex CLI', sourceLabel(d.sources.codex, d.codexCheck));
+}
+
 function dayDetail(day) {
   const d = DATA.days[day];
+  if (isCombined && !isCitable(d)) {
+    return `<h2>${day}</h2><div class="strip">${combinedSources(d)}</div>
+      <p>Combined totals require usable data from both tools.</p>${commitsBlock(day)}`;
+  }
   const fam = Object.entries(d.by_family).sort((a,b)=>b[1]-a[1])
-    .map(([k,v]) => [k, usd(v), pct(d.total ? v/d.total : 0)]);
+    .map(([k,v]) => [escape_(k), usd(v), pct(d.total ? v/d.total : 0)]);
   const sub = Object.entries(d.by_subagent_type).sort((a,b)=>b[1].cost-a[1].cost)
-    .map(([k,v]) => [k, usd(v.cost), num(v.runs), usd(v.runs ? v.cost/v.runs : 0)]);
+    .map(([k,v]) => [escape_(k), usd(v.cost), num(v.runs), usd(v.runs ? v.cost/v.runs : 0)]);
   const skill = Object.entries(d.by_skill_marginal).sort((a,b)=>b[1].dedicated_cost-a[1].dedicated_cost)
-    .map(([k,v]) => [k, num(v.dedicated_sessions), usd(v.dedicated_cost), num(v.mixed_sessions), usd(v.mixed_cost_estimate)]);
+    .map(([k,v]) => [escape_(k), num(v.dedicated_sessions), usd(v.dedicated_cost), num(v.mixed_sessions), usd(v.mixed_cost_estimate)]);
   const sess = d.top_sessions
     .map(s => [escape_(s.title || s.id || '-'), usd(s.cost), n1(s.duration_hours),
                num(s.compactions), num(s.user_messages), num(s.interruptions),
                escape_(topSkills(s.skills)) || '-']);
 
   const warn = recWarn(d);
+  const codexDetails = isCodex ? `
+    ${kv('Human message coverage', d.message_coverage)}
+    ${kv('Skill export coverage', d.skill_coverage)}
+    ${kv('Unpriced tokens', num(Object.values(d.unpriced_tokens || {}).reduce((a, b) => a + b, 0)))}
+    ${kv('Reasoning-token share', pct(d.reasoning_token_share))}
+    ${kv('Responses by effort', Object.entries(d.responses_by_effort || {}).map(([k, v]) => `${escape_(k)} ${num(v)}`).join(', ') || '-')}
+    ${kv('Subagent compactions', num(d.subagent_compactions))}` : '';
 
   return `
   <h2>${day} ${d.coverage !== 'complete' ? `<span class="up">· coverage: ${d.coverage}</span>` : ''}${warn ? `<span class="up">· ${warn}</span>` : ''}</h2>
   <div class="strip">
-    ${kv('Total', usd(d.total))}${kv('Main', usd(d.main_cost))}${kv('Subagents', usd(d.subagent_cost))}
+    ${isCombined ? combinedSources(d) : ''}
+    ${kv(isCodex && !d.pricing_complete ? 'Priced subtotal' : 'Total', usd(d.total))}
+    ${kv('Main', usd(d.main_cost))}${kv('Subagents', usd(d.subagent_cost))}
     ${kv('User msgs', num(d.kpis.user_messages))}${kv('$/msg', usd(d.kpis.cost_per_user_message))}
     ${kv('Interruptions', num(d.kpis.interruptions))}${kv('Compactions', num(d.compactions))}
-    ${kv('Session hours', n1(d.kpis.session_hours))}${kv('Cache hit', pct(d.cache_hit_rate))}
-    ${kv('1h cache-write', pct(ttl1h(d)))}${kv('Thinking blocks', pct(d.thinking_block_share))}
+    ${kv('Session hours', n1(d.kpis.session_hours))}
+    ${isCombined ? '' : kv('Cache hit', pct(d.cache_hit_rate))}
+    ${isCombined ? '' : isCodex ? codexDetails : kv('1h cache-write', pct(ttl1h(d))) + kv('Thinking blocks', pct(d.thinking_block_share))}
   </div>
   <div class="cols">
     <div><h2>By model family</h2>${tableOf(['Family','Cost','Share'], fam)}</div>
@@ -1316,12 +1481,17 @@ function dayDetail(day) {
     <div><h2>Config commits</h2>${commitsBlock(day)}</div>
     <div><h2>By skill (marginal)</h2>${tableOf(['Skill','Dedic.','Dedic. $','Mixed','Mixed $'], skill)}</div>
   </div>
-  <h2>Top sessions</h2>${tableOf(['Session','Cost','Hours','Compact.','Msgs','Interrupt.','Skills'], sess)}`;
+  <h2>Top sessions</h2>${tableOf(['Session','Cost','Hours','Compact.','Msgs','Interrupt.','Skills'], sess)}
+  ${experimentDetail(d)}`;
 }
 
 function compare(a, b) {
   const [x, y] = [DATA.days[a], DATA.days[b]];
   const rows = METRICS.map(m => {
+    if (!canCompareMetric(m, x) || !canCompareMetric(m, y)) {
+      return [m.label, canCompareMetric(m, x) ? m.fmt(m.get(x)) : '-',
+              canCompareMetric(m, y) ? m.fmt(m.get(y)) : '-', '-', '-'];
+    }
     const va = m.get(x), vb = m.get(y);
     const delta = vb - va;
     const rel = va ? (delta / va) * 100 : 0;
@@ -1349,8 +1519,8 @@ function compare(a, b) {
 
 function render() {
   const days = visibleDays();
-  const sum = k => days.reduce((t, d) => t + k(DATA.days[d]), 0);
-  const total = sum(d => d.total), msgs = sum(d => d.kpis.user_messages);
+  const measured = isCodex || isCombined ? citableDays(days) : days;
+  const total = sumDays(measured, d => d.total), msgs = sumDays(measured, d => d.kpis.user_messages);
 
   $('range').textContent =
     `${ALL_DAYS[0]} → ${ALL_DAYS[ALL_DAYS.length-1]} · ${ALL_DAYS.length} closed days · ` +
@@ -1364,7 +1534,7 @@ function render() {
   // than the chart below it and a reader would
   // otherwise read these cards as the whole record.
   const [older, recent] = halves();
-  $('halves').textContent =
+  $('halves').textContent = !GOAL_DAYS.length ? 'No days meet all comparison checks.' :
     `${GOAL_DAYS[0]} onward - ${citableDays(GOAL_DAYS).length} of ` +
     `${GOAL_DAYS.length} days readable; earlier ones lost their transcripts. ` +
     `Each card pools that whole span, then compares ` +
@@ -1390,11 +1560,11 @@ function render() {
     kv('Days shown', num(days.length)) +
     kv('Citable days', num(days.filter(d => isCitable(DATA.days[d])).length)) +
     kv('Total', usd(total)) +
-    kv('Mean / day', usd(days.length ? total / days.length : 0)) +
-    kv('Peak day', usd(Math.max(...days.map(d => DATA.days[d].total), 0))) +
+    kv('Mean / day', measured.length ? usd(total / measured.length) : '-') +
+    kv('Peak day', measured.length ? usd(Math.max(...measured.map(d => DATA.days[d].total), 0)) : '-') +
     kv('User msgs', num(msgs)) +
     kv('$ / msg', usd(msgs ? total / msgs : 0)) +
-    kv('Compactions', num(sum(d => d.compactions))) +
+    kv('Compactions', num(sumDays(measured, d => d.compactions))) +
     kv('Config commits', num(days.reduce((t, d) => t + (DATA.ledger[d]||[]).length, 0)));
 
   $('hint').textContent = state.weekly
@@ -1419,6 +1589,10 @@ function render() {
 }
 
 /* ---------- wiring ---------- */
+
+$('tool').value = selectedTool;
+$('tool').addEventListener('change', e => { window.location.hash = e.target.value; });
+window.addEventListener('hashchange', () => window.location.reload());
 
 $('goal').innerHTML = GOALS.map(g => `<option value="${g.id}">${g.label}</option>`).join('');
 $('goal').value = state.goal;

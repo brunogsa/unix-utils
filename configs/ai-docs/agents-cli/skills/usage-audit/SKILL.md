@@ -1,6 +1,6 @@
 ---
 name: usage-audit
-description: Audit Claude Code cost/health KPIs from local transcripts and run the improvement loop - snapshot, compare history, settle experiments, raise hypotheses. Use when the user asks why usage/cost is high, hits a usage limit, or wants a usage audit.
+description: Audit Claude Code and Codex CLI cost and usage from local transcripts. Snapshot usage, compare history, settle experiments, and raise hypotheses. Use when the user asks why usage is high, hits a usage limit, or wants a usage audit.
 ---
 
 # Usage Audit
@@ -72,6 +72,8 @@ $S/config-change-ledger.py --since <SINCE> --until <UNTIL>
 - **Draft one candidate intent per commit or commit cluster**: the tweak, the surface it touched, and the KPI it could plausibly move.
 
   - A snapshot says what usage did; only commits say what caused it, and an edit landing on day D shows in the KPIs from D+1 onward.
+
+- Record each experiment's affected CLI from the ledger and the user's confirmed intent. Untagged historical experiments apply to Claude Code.
 
 - **Record by hand the day and value of any lever `settings.json` does not commit** - `model`, `advisorModel`, `effortLevel`.
 
@@ -188,6 +190,10 @@ Steps 2, 5, and 6 quote figures; these rules bind every one.
 
   - It cross-checks the day's four token buckets against ccusage, an independent reader of the same transcripts, and `drift` means the counting disagrees.
 
+- For Codex, use the `codex` block and its own coverage and validation gates.
+
+  - Spend, human touches, and skill cost each require complete coverage from their own source.
+
 - **Ignore `ccusage_cost_untrusted`** - never quote it, never reconcile dollars against it.
 
   - ccusage's bundled LiteLLM snapshot missed 4 of 5 models in use on 2026-07-27, so `--offline` priced a ~$130 day at $0.92.
@@ -199,6 +205,8 @@ Steps 2, 5, and 6 quote figures; these rules bind every one.
 - **Check the four known levers, in impact order**: main-model tier (`settings.json → model`), marathon sessions (top-session list, compaction count), thinking share, unpinned subagent spawns (types priced at opus/fable).
 
   - These four explained ~95% of the 2026-07 overage; new causes are possible, but start where the money was.
+
+  - For Codex, use recorded model and effort, reasoning-token share, and reported agent roles. The Claude skill and model settings have no bearing on Codex usage.
 
 - **Treat dollars as LIST-price estimates**; shares and rankings are the reliable signal.
 

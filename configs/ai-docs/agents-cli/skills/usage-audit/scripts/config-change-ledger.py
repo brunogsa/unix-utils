@@ -93,6 +93,15 @@ def classify(path):
     return parts[0]
 
 
+def affected_tools(path):
+    relative = path.removeprefix(CONFIG_PATH + "/")
+    if relative.startswith(("codex/", "hooks/codex-", "scripts/codex_")):
+        return {"codex"}
+    if relative == "settings.json" or relative.startswith("hooks/claude-"):
+        return {"claude"}
+    return {"claude", "codex"}
+
+
 def read_commits(root, since_day, until_day):
     """Commits touching the config tree in [since_day,
     until_day], newest first.
@@ -123,11 +132,13 @@ def read_commits(root, since_day, until_day):
             continue
         day, sha, subject = fields
         files = [line for line in files_blob.splitlines() if line.strip()]
+        tools = set().union(*(affected_tools(path) for path in files))
         commits.append({
             "day": day,
             "sha": sha,
             "subject": subject,
             "surfaces": sorted({classify(f) for f in files}),
+            "tools": sorted(tools),
         })
     return commits
 
@@ -152,13 +163,13 @@ def render_text(by_day, since_day, until_day):
         print(f"== {day} · {len(commits)} commit(s) · {len(surfaces)} surface(s) ==")
         for commit in commits:
             print(f"  {commit['sha']}  {commit['subject']}")
-            print(f"            {', '.join(commit['surfaces'])}")
+            print(f"            {', '.join(commit['tools'])} | {', '.join(commit['surfaces'])}")
         print()
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Day-grouped log of Claude Code config changes, to read "
+        description="Day-grouped log of agent CLI config changes, to read "
                     "alongside usage snapshots as the candidate-cause list.")
     parser.add_argument("--since", help="earliest day (default: oldest usage snapshot)")
     parser.add_argument("--until", help="latest day (default: yesterday)")
