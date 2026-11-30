@@ -22,8 +22,7 @@ dead code, and over-eager abstractions.
 ## How to work
 
 For each added or changed section of the diff, ask:
-- Is a lint rule or type check being suppressed? Is there a real reason, or
-  is this papering over an issue the author couldn't resolve?
+- Is a correctness or safety lint rule or type check being suppressed?
 - Are tests being skipped, disabled, or removed? What's the replacement?
 - Is a new helper introduced that's near-identical to an existing one?
 - Is there dead code (unreferenced variables, unreachable branches, any `TODO
@@ -40,7 +39,7 @@ Suppressions:
 - `// eslint-disable-next-line <rule>` / `// @ts-expect-error` / similar,
   on a correctness or safety rule - a finding whatever comment sits beside it;
   a style-only suppression is fine (kinds in `skills/doc-standards/SKILL.md`).
-- `// biome-ignore` / `# noqa` / `# pylint: disable` added without cause.
+- `// biome-ignore` / `# noqa` / `# pylint: disable` on a correctness or safety rule.
 - `@SuppressWarnings`, `#pragma warning disable`, or analogous suppressions
   introduced alongside logic the linter would otherwise catch.
 

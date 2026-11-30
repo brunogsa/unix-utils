@@ -110,7 +110,7 @@ Supplementary checklists for code review. Companion to `review-principles.md`.
 
 Patterns common in AI-authored or AI-assisted diffs that silently erode codebase quality. Flag so a human decides.
 
-- Lint / type-check suppressions added without justification (`// eslint-disable-*`, `// @ts-expect-error`, `# noqa`, `@SuppressWarnings`, etc.)
+- Lint / type-check suppression of a correctness or safety rule (`// eslint-disable-*`, `// @ts-expect-error`, `# noqa`, `@SuppressWarnings`, etc.), whatever comment sits beside it
 - Tests disabled (`.skip`, `.only`, `xit`, `xdescribe`) or commented out without a replacement
 - Tests wholesale deleted with no replacement added
 - Snapshot updates without a rationale in the diff or commit message
