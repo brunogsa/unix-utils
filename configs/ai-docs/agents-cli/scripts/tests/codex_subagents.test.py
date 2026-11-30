@@ -135,6 +135,48 @@ def test_should_not_count_running_threads_spawned_by_another_session_or_top_leve
     assert count(subagents, sessions_root) == 1
 
 
+def test_should_open_an_unchanged_unrelated_rollout_once_for_activity_and_cost(
+    subagents, sessions_root, monkeypatch,
+):
+    unrelated_rollout = write_rollout(
+        sessions_root, child_thread_id(1),
+        [session_meta(child_thread_id(1), OTHER_PARENT_THREAD_ID)],
+    )
+    original_open = Path.open
+    metadata_reads = []
+
+    def watch_open(path, *args, **kwargs):
+        if path == unrelated_rollout:
+            metadata_reads.append(path)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", watch_open)
+
+    assert count(subagents, sessions_root) == 0
+    assert list(subagents.descendant_token_counts(
+        sessions_root=sessions_root, parent_thread_id=PARENT_THREAD_ID, now_epoch=NOW,
+    )) == []
+    assert len(metadata_reads) == 1
+
+
+def test_should_count_a_rollout_as_its_metadata_becomes_readable_and_changes(
+    subagents, sessions_root,
+):
+    thread_id = child_thread_id(1)
+    metadata = json.dumps(session_meta(thread_id, PARENT_THREAD_ID))
+    rollout = write_rollout(sessions_root, thread_id, [], raw_tail=metadata[:-2])
+    assert count(subagents, sessions_root) == 0
+
+    with rollout.open("a") as stream:
+        stream.write(metadata[-2:] + "\n")
+    assert count(subagents, sessions_root) == 1
+
+    replacement = rollout.with_suffix(".tmp")
+    replacement.write_text(json.dumps(session_meta(thread_id, OTHER_PARENT_THREAD_ID)) + "\n")
+    replacement.replace(rollout)
+    assert count(subagents, sessions_root) == 0
+
+
 def test_should_skip_a_child_rollout_last_written_before_the_parent_session_began(
     subagents, sessions_root,
 ):

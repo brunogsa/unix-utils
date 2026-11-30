@@ -48,22 +48,38 @@ def find_thread_rollout(sessions_root, thread_id):
     return rollout_paths[0] if rollout_paths else None
 
 
-def read_first_record(rollout_path):
-    """The rollout's first JSON record, or None without one."""
+@dataclass(frozen=True)
+class RolloutMetadata:
+    start_epoch: float | None
+    created_epoch: float | None
+    thread_id: str | None
+    parent_thread_id: str | None
+    agent_role: str | None
+    history_start_ordinal: int | float | None
+
+
+def read_rollout_metadata(rollout_path):
+    file = rollout_path.stat()
+    revision = (file.st_dev, file.st_ino, file.st_size, file.st_mtime_ns, file.st_ctime_ns)
+    return cached_rollout_metadata(rollout_path, revision)
+
+
+@lru_cache(maxsize=1024)
+def cached_rollout_metadata(rollout_path, revision):
     with rollout_path.open("rb") as rollout:
         line = rollout.readline(FIRST_LINE_MAX_BYTES)
     try:
         record = json.loads(line)
     except ValueError:
         return None
-    return record if isinstance(record, dict) else None
+    return parse_rollout_metadata(record) if isinstance(record, dict) else None
 
 
 def read_start_epoch(rollout_path):
     """Epoch of the rollout's first line, or None without a
     usable timestamp."""
-    record = read_first_record(rollout_path)
-    return parse_timestamp_epoch(record.get("timestamp")) if record is not None else None
+    metadata = read_rollout_metadata(rollout_path)
+    return metadata.start_epoch if metadata is not None else None
 
 
 def parse_timestamp_epoch(timestamp):
@@ -73,9 +89,8 @@ def parse_timestamp_epoch(timestamp):
         return None
 
 
-def read_thread_spawn(first_record):
-    payload = first_record.get("payload")
-    source = payload.get("source") if isinstance(payload, dict) else None
+def read_thread_spawn(payload):
+    source = payload.get("source")
     subagent = source.get("subagent") if isinstance(source, dict) else None
     thread_spawn = subagent.get("thread_spawn") if isinstance(subagent, dict) else None
     return thread_spawn if isinstance(thread_spawn, dict) else {}
@@ -86,6 +101,26 @@ def read_agent_role(payload, *, thread_spawn):
         if isinstance(role, str) and role.strip():
             return " ".join(role.split())
     return None
+
+
+def parse_rollout_metadata(record):
+    started = parse_timestamp_epoch(record.get("timestamp"))
+    payload = record.get("payload")
+    if not isinstance(payload, dict):
+        payload = {}
+    thread_spawn = read_thread_spawn(payload)
+    created = parse_timestamp_epoch(payload.get("timestamp"))
+    thread_id = payload.get("id")
+    parent_id = thread_spawn.get("parent_thread_id")
+    ordinal = payload.get("subagent_history_start_ordinal", 1)
+    return RolloutMetadata(
+        start_epoch=started,
+        created_epoch=created if created is not None else started,
+        thread_id=thread_id if isinstance(thread_id, str) else None,
+        parent_thread_id=parent_id if isinstance(parent_id, str) else None,
+        agent_role=read_agent_role(payload, thread_spawn=thread_spawn),
+        history_start_ordinal=ordinal if isinstance(ordinal, (int, float)) else None,
+    )
 
 
 def read_turn_event(line):
@@ -126,22 +161,14 @@ def is_turn_running(rollout_path):
 
 def read_running_child(rollout_path, *, parent_thread_id):
     try:
-        first_record = read_first_record(rollout_path)
-        if first_record is None:
-            return None
-        thread_spawn = read_thread_spawn(first_record)
-        if thread_spawn.get("parent_thread_id") != parent_thread_id:
+        metadata = read_rollout_metadata(rollout_path)
+        if metadata is None or metadata.parent_thread_id != parent_thread_id:
             return None
         if not is_turn_running(rollout_path):
             return None
     except FileNotFoundError:
         return None
-    payload = first_record["payload"]
-    created = parse_timestamp_epoch(payload.get("timestamp"))
-    if created is None:
-        created = parse_timestamp_epoch(first_record.get("timestamp"))
-    role = read_agent_role(payload, thread_spawn=thread_spawn)
-    return created, role
+    return metadata.created_epoch, metadata.agent_role
 
 
 def read_folder_day(rollout_path):
@@ -223,21 +250,18 @@ def descendant_rollouts(candidates, *, parent_thread_id):
     children = defaultdict(list)
     for path in candidates:
         try:
-            metadata = read_first_record(path)
-            if metadata is None:
-                continue
-            parent_id = read_thread_spawn(metadata).get("parent_thread_id")
-            if isinstance(parent_id, str):
-                children[parent_id].append((path, metadata["payload"]))
-        except (OSError, AttributeError, KeyError):
+            metadata = read_rollout_metadata(path)
+        except OSError:
             continue
+        if metadata is not None and metadata.parent_thread_id is not None:
+            children[metadata.parent_thread_id].append((path, metadata))
 
     remaining = [parent_thread_id]
     seen = {parent_thread_id}
     while remaining:
         for path, metadata in children[remaining.pop()]:
-            thread_id = metadata.get("id")
-            if isinstance(thread_id, str) and thread_id not in seen:
+            thread_id = metadata.thread_id
+            if thread_id is not None and thread_id not in seen:
                 seen.add(thread_id)
                 remaining.append(thread_id)
                 yield path, metadata
@@ -326,8 +350,7 @@ def descendant_token_counts(*, sessions_root, parent_thread_id, now_epoch):
         try:
             # Codex writes copied history before this zero-based
             # rollout ordinal.
-            start_ordinal = metadata.get("subagent_history_start_ordinal", 1)
-            counts = read_rollout_usage(path, start_ordinal=start_ordinal)
+            counts = read_rollout_usage(path, start_ordinal=metadata.history_start_ordinal)
         except (OSError, KeyError, TypeError, ValueError):
             counts = [None]
         finally:
