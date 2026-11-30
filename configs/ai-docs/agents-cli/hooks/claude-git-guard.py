@@ -80,7 +80,7 @@ ENV_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 # Commands that only print or search their words, so a git word
 # after one is text and never runs.
 TEXT_COMMANDS = {"echo", "printf", "grep", "egrep", "fgrep", "rg"}
-TEXT_CARRIERS = {"|", "|&", "<(", ">("}
+TEXT_CARRIER = re.compile(r"\||<\(|>\(")
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE_ADD_PATHS = {".", "./", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
@@ -566,7 +566,7 @@ def check_broad_add(segments, operators, cwd):
     --pathspec-from-file, and a `$(` or backtick substitution.
     A long option is refused under any abbreviation that
     git accepts."""
-    text_may_run = any(operator in TEXT_CARRIERS for operator in operators)
+    text_may_run = any(TEXT_CARRIER.search(operator) for operator in operators)
     for segment in segments:
         if is_text_command(segment):
             refuse_runnable_add_text(segment, text_may_run)
