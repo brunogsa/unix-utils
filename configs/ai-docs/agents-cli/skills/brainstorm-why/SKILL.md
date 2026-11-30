@@ -17,6 +17,10 @@ Why the how is out of scope: solution choices belong to `brainstorm-how`, which 
 
 `/brainstorm-why` - no arguments. A run always starts from an idea, never from a document.
 
+## Skills to load
+
+- `evidence-standards`: load it before asking the success question, so the answer names proof the end user can observe.
+
 ## Process
 
 Seed the tasklist per AGENTS.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
@@ -41,6 +45,18 @@ Read [`references/interview-engine.md`](references/interview-engine.md) and run 
 - Brief: `<scratchpad>/brainstorm-why-brief.md`, composed once when the engine's close criterion is met.
 
 Ask only why/what questions: problem, goal and success metrics, who benefits, constraints, acceptance scenarios, and their failure modes.
+
+When the user or your own draft raises a HOW question (a solution, design, layout or tool choice), name it a HOW in one line, park it under `## Open questions` in `notes.md` so the brief carries it, and ask the open WHY.
+
+Why park it: `to-spec` routes a parked HOW into the spec's `### Deferred to brainstorm-how`, so `brainstorm-how` settles it after the problem is settled.
+
+When the user answers a HOW now, record only the HOW as parked and ask the WHY again. When a draft mixes WHY and HOW, split off the HOW.
+
+When success is settled, ask what the end user observes that proves it, and record the answer in the brief.
+
+A "tests pass" answer is valid only for a refactor. For any other delivery, re-ask once for what the end user observes, then park the question per the engine's close rule.
+
+Why: the spec's "How success is verified (final user's view)" section needs that answer, and a test-suite answer proves the code, not the user's outcome.
 
 When the request looks decomposable, follow [`references/decompose-scope.md`](references/decompose-scope.md).
 

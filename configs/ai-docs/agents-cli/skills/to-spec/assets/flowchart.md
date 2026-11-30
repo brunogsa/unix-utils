@@ -29,6 +29,11 @@ def to_spec():
         #      Never rebuild the brief from the conversation
         return
 
+    if not brief_has_success_observation():  # 3b · brief lacks what the end user observes?
+        # 3c · ONE ask-me call: what does the end user observe that proves success?
+        #      Tests pass is valid only for a refactor; else re-ask once, then park it
+        ask_success_observation()
+
     # 4 · Step 2 · ONE ask-me call: qualitative_pass?
     #     Persist as a boolean to <scratchpad>/sdd_<session_id>.json,
     #     never into the spec. An absent sdd-grill section is not a gap
@@ -104,6 +109,8 @@ flowchart TD
   n2["2. Step 1 · Ground from live context, notes.md<br/>and brainstorm-why-brief.md, nothing else"]
   n3{"3. Brief present in the scratchpad?"}
   n3a(["3a. STOP - tell the user brainstorm-why has not run,<br/>offer it. Never rebuild the brief from the conversation"])
+  n3b{"3b. Brief lacks what the end user observes<br/>to prove success?"}:::added
+  n3c["3c. ONE ask-me call: what does the end user observe?<br/>Tests pass is valid only for a refactor;<br/>otherwise re-ask once, then pass it as an open question"]:::added
   n4["4. Step 2 · ONE ask-me call: qualitative_pass?<br/>Persist as a boolean to scratchpad/sdd_session.json,<br/>never into the spec. An absent sdd-grill section is not a gap"]:::gate
   n5["5. Step 3 · Derive the kebab-case slug yourself,<br/>dispatch spec-writer in the background and wait"]:::dispatch
   n6{"6. Dispatch errored, or spec_slug.md<br/>missing on disk?"}
@@ -124,7 +131,10 @@ flowchart TD
 
   n1 --> n2 --> n3
   n3 -->|"no"| n3a
-  n3 -->|"yes"| n4 --> n5 --> n6
+  n3 -->|"yes"| n3b
+  n3b -->|"yes"| n3c --> n4
+  n3b -->|"no"| n4
+  n4 --> n5 --> n6
   n6 -->|"yes"| n6a
   n6 -->|"no"| n7
   n7 -->|"yes"| n7a --> n7b --> n8
@@ -135,6 +145,11 @@ flowchart TD
   n9 -->|"2"| n9b
   n10 --> n11 --> n12 --> n13 --> n14 --> n15
 
+  subgraph Legend["Legend"]
+    lg1["added step"]:::added
+  end
+
+  classDef added fill:#d5e8d4,stroke:#82b366
   classDef start fill:#d4edda,stroke:#28a745
   classDef gate fill:#fff3cd,stroke:#d39e00
   classDef dispatch fill:#d6e9f8,stroke:#2f7fc1

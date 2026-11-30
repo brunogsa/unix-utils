@@ -18,8 +18,10 @@ flowchart TD
   n3{"3. arco=true?"}
   n3a["3a. No module selected.<br/>Never show the opt-in question"]
   n3b{"3b. Ask-me call, recommended first:<br/>finish with the sdd-grill module?"}
-  n4["4. Step 2 · Run references/interview-engine.md.<br/>Seed: raw request plus codebase read.<br/>Notes: scratchpad notes.md throughout.<br/>Only why and what questions, never the how"]:::gate
+  n4["4. Step 2 · Run references/interview-engine.md.<br/>Seed: raw request plus codebase read.<br/>Notes: scratchpad notes.md throughout.<br/>Only why and what questions, never the how"]:::changed
   n4a["4a. Request looks decomposable:<br/>follow references/decompose-scope.md"]
+  n4b["4b. HOW question raised by user or draft:<br/>name it a HOW in one line, park it in notes.md Open questions,<br/>ask the open WHY"]:::added
+  n4c["4c. Success settled: ask what the end user observes.<br/>Tests pass is valid only for a refactor;<br/>otherwise re-ask once, then park the question"]:::added
   n5["5. Close criterion met: compose<br/>brainstorm-why-brief.md once"]
   n6{"6. Step 3 · Module selected?"}
   n7["7. Seed two Reminders with the resolved scratchpad path inline:<br/>Persist the grill findings into notes.md and the brief,<br/>Offer to-spec. State the AGENTS.md-wins override as a pointer"]
@@ -32,14 +34,21 @@ flowchart TD
   n3 -->|"yes"| n3b
   n3b -->|"declined"| n3a
   n3b -->|"accepted"| n4
-  n4 --> n4a --> n5
-  n4 --> n5
+  n4 --> n4a --> n4b
+  n4 --> n4b --> n4c --> n5
   n5 --> n6
   n6 -->|"no"| n9
   n6 -->|"yes"| n7 --> n8
   n8 -->|"works"| n9
   n8 -->|"fails"| n8a --> n9
 
+  subgraph Legend["Legend"]
+    lg1["added step"]:::added
+    lg2["changed step"]:::changed
+  end
+
+  classDef added fill:#d5e8d4,stroke:#82b366
+  classDef changed fill:#fff2cc,stroke:#d6b656
   classDef start fill:#d4edda,stroke:#28a745
   classDef gate fill:#fff3cd,stroke:#d39e00
   classDef done fill:#d4edda,stroke:#28a745

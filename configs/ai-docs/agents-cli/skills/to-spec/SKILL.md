@@ -21,6 +21,10 @@ Read it by path (`~/.claude/skills/spec-driven-development/SKILL.md`); it is a l
 
 `/to-spec` - no arguments. It is model-invoked too, so a session that just finished `brainstorm-why` can reach it without the user typing the command.
 
+## Skills to load
+
+- `evidence-standards`: load it before asking the success question, so the answer names proof the end user can observe.
+
 ## Process
 
 ### 1. Ground from what already exists
@@ -38,6 +42,14 @@ Why these three only: they are where `brainstorm-why` persisted its findings, in
 **An absent or empty `sdd-grill` section is not a gap.** Dispatch anyway, never ask the user to supply it.
 
 Why: `sdd-grill` is opt-in at `brainstorm-why`, so a scratchpad without its output is a normal run.
+
+**A brief that lacks what the end user observes to prove success** gets one ask-me call before the dispatch, recommended answer first. Skip the call when the brief already carries it.
+
+A "tests pass" answer is valid only for a refactor. For any other delivery, re-ask once, then pass the question to `spec-writer` as an open question.
+
+Pass the answer to `spec-writer` as the content of the spec's "How success is verified (final user's view)" section.
+
+Parked HOW items in the brief need no step here: `spec-writer` routes each to `### Deferred to brainstorm-how` as a `**HOW:**` entry.
 
 ### 2. Settle the rigor toggle
 
