@@ -165,5 +165,3 @@ Turning a manual check into an automated test follows the manual-verification ch
   - [Example] (e) A numeric proof - latency, counts, coverage - carries its run count, its spread and the limiter, and answers "why not double?".
 
   - [Example] (f) A local run kills only the processes it started, never by process name.
-
-The catalog is a guide, not a row to match: each row gives examples of proof the user accepts and examples that do not count.
