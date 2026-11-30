@@ -20,16 +20,13 @@ Every proof item reaches one step of this 7-step scale, lowest first.
 | 3 | You walked the failure step by step. |
 | 4 | Whitebox test: a unit or integration test calling the real code. |
 | 5 | Blackbox test: the entrypoint or service run end to end, with externals mocked or emulated, preferably replaying captured prod or prod-like data. |
-| 6 | Real non-prod run: a real external system answers. |
+| 6 | Real non-prod run: a real external system answers. A pre-prod/UAT/stage deploy counts before merge only where the repo allows it; a QA sandbox counts only when it is a real environment, not an emulator. |
 | 7 | Verified in prod after deploy. |
 
 - [Example] Step 5 emulators: LocalStack, a local DynamoDB and a Docker Postgres.
-  - Each answers what its authors implemented, not what the real system does, and LocalStack covers only part of AWS.
+  - [Why] Each answers what its authors implemented, not what the real system does, and LocalStack covers only part of AWS.
 
 - [Example] Step 6: the local service pointed at a sandbox, stage or read-only prod; a pre-prod/UAT/stage deploy; `terraform plan` against the real account, for Infra only.
-  - A pre-prod/UAT/stage deploy counts before merge only where the repo allows it.
-
-  - A QA sandbox counts only when it is a real environment, not an emulator.
 
 ## Proof before merge
 
