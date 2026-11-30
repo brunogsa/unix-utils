@@ -233,6 +233,7 @@ def load_server_with_fixed_clock(
     if advisor_toml is not None:
         advisor_path.write_text(advisor_toml)
     setattr(server, "ADVISOR_AGENT_PATH", advisor_path)
+    setattr(server, "CODEX_SYSTEM_CONFIG_PATH", tmp_path / "config.toml")
     return server
 
 
@@ -249,6 +250,28 @@ def test_should_render_the_two_claude_hud_lines_from_a_real_codex_state(tmp_path
     text = render_text(tmp_path, STATE)
 
     assert text == f"{LINE_ONE}\n{LINE_TWO}"
+
+
+def test_should_show_the_percentage_of_the_shared_compaction_limit(tmp_path):
+    (tmp_path / "config.toml").write_text("model_auto_compact_token_limit = 200000\n")
+    state = build_state(thread={"usage": {"context": {
+        "context_window_size": 475000,
+        "used_tokens": 51308,
+        "used_percentage": 8,
+    }}})
+
+    text = render_text(tmp_path, state)
+
+    assert "Ctx 51.3k · Compact 26%" in text
+
+
+@pytest.mark.parametrize("config", ["invalid toml", "model_auto_compact_token_limit = 0"])
+def test_should_show_context_usage_when_the_shared_compaction_limit_is_unusable(
+    tmp_path, config
+):
+    (tmp_path / "config.toml").write_text(config)
+
+    assert render_text(tmp_path, STATE) == f"{LINE_ONE}\n{LINE_TWO}"
 
 
 def test_should_color_the_model_cyan_and_the_session_cost_green(tmp_path):

@@ -57,6 +57,7 @@ WIDGET_DEADLINE_SECONDS = 0.7
 
 # Sits beside scripts/ in configs/ai-docs/agents-cli.
 ADVISOR_AGENT_PATH = SCRIPTS_DIR.parent / "codex/agents/custom-advisor.toml"
+CODEX_SYSTEM_CONFIG_PATH = Path("/etc/codex/config.toml")
 
 # Claude's HUD layout: widgets in a group share a space, groups
 # share " · ", and each inner list is one footer line.
@@ -87,6 +88,7 @@ WIDGET_LABELS = [
     for label in group
 ]
 GROUP_SEPARATOR = " · "
+COMPACT_LABEL = "Compact"
 WIDGET_SEPARATOR = " "
 LINE_SEPARATOR = "\n"
 
@@ -181,9 +183,25 @@ def read_context(state):
     parts = ["Ctx"]
     if used_tokens is not None:
         parts.append(format_token_count(used_tokens))
+        compact_limit = read_system_compaction_limit()
+        if compact_limit is not None:
+            compact_percentage = round(100 * used_tokens / compact_limit)
+            context_text = " ".join(parts)
+            return [plain_span(
+                f"{context_text}{GROUP_SEPARATOR}{COMPACT_LABEL} {compact_percentage}%"
+            )]
     if used_percentage is not None:
         parts.append(f"{round(used_percentage)}%")
     return [plain_span(" ".join(parts))] if len(parts) > 1 else None
+
+
+def read_system_compaction_limit():
+    try:
+        with CODEX_SYSTEM_CONFIG_PATH.open("rb") as config_file:
+            limit = tomllib.load(config_file).get("model_auto_compact_token_limit")
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+    return limit if type(limit) is int and limit > 0 else None
 
 
 def estimate_cost_usd(model_id, token_counts):

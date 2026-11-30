@@ -788,6 +788,16 @@ def test_should_read_the_parent_cost_and_other_footer_items_with_or_without_chil
         "five_hour": "n/a", "weekly_percent": 16}
 
 
+def test_should_read_compaction_progress_separately_from_context_usage():
+    line_1 = HUD_LINE_1.replace("Ctx 36.2k 10%", "Ctx 51.3k · Compact 26%")
+
+    footer = codex_probe_helpers.parse_hud_footer(hud_pane(line_1=line_1))
+
+    assert footer is not None
+    assert ("ctx_percent" in footer, footer["ctx_tokens"], footer["compact_percent"]) == (
+        False, "51.3k", 26)
+
+
 @pytest.mark.parametrize("cost, duration", [
     ("$1.20", "3h"),
     ("$n/a", "n/a"),
