@@ -2,7 +2,7 @@
 name: evidence-standards
 description: "USE PROACTIVELY when choosing, collecting, or reporting proof that a delivery works: spec and plan proof lists, verification runs, delivery reports, PR Evidences, NOT PROVEN or PENDING AFTER DEPLOY lines."
 user-invocable: false
-instructions-budget: 14
+instructions-budget: 13
 ---
 
 # Evidence Standards
@@ -63,10 +63,7 @@ Every proof item reaches one step of this 7-step scale, lowest first.
 
   - [Example] TDD done outside `tdd-coder` keeps `(commit1, red test title + failure reason)` plus `(commit2, green test title)`.
 
-- [Instruction] Turn every manual check run to verify a work into an automated test when automating it takes reasonable effort, as `test-standards` states.
-  - [Why] `test-standards` owns this rule, extending its "verify this change by hand" rule.
-
-  - [Example] A manual cURL becomes an e2e test, with external systems mocked and the service's infra run locally.
+Turning a manual check into an automated test follows the manual-verification checklist rule in `test-standards`.
 
 ## Tier, choice and the unavailable chain
 
