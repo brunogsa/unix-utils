@@ -302,6 +302,17 @@ curl -fsSL https://claude.ai/install.sh | bash
 # npm works on macOS and Linux alike
 npm install -g @openai/codex
 
+if command -v codex >/dev/null 2>&1; then
+    if ! codex mcp get linear >/dev/null 2>&1; then
+        codex mcp add linear --url https://mcp.linear.app/mcp ||
+            echo "[MANUAL] Complete Linear authorization with: codex mcp login linear" >&2
+    fi
+
+    # The Slack plugin uses the managed app connection.
+    codex plugin add slack@openai-curated-remote ||
+        echo "[MANUAL] Install the Slack plugin with: codex plugin add slack@openai-curated-remote" >&2
+fi
+
 # Undo the OpenCode and Gemini CLI setup an earlier install.sh
 # left behind.
 python3 ~/unix-utils/configs/ai-docs/claude/scripts/run-legacy-cli-cleanup.py
