@@ -135,7 +135,7 @@ def implement(arg):
                           "refused": stack_choice.forced_reason})  # through it) + which gate,
                                                                      # if any, forced it off
     notes = create(f"{scratchpad_dir}/notes.md")  # harness scratchpad dir, never /tmp
-    # NO resume path - a leftover state file is stale: delete it and start over.
+    # Interrupted task execution restarts with a fresh state file.
     # 17a · EXCEPT phase "watching": report the watch "interrupted" (unreviewed fix
     #       SHAs listed), write phase "presented", push and resume nothing.
 
@@ -271,6 +271,7 @@ def run_unit(unit):
 
     if answers.draft_pr:                                    # 37
         load("references/batch-end-pr.md")                  # 37a
+        rate_tier_and_record_after_deploy_rows(plan)        # 37c
         # Every PR here opens as a DRAFT describing the pre-gate diff; 44
         # refreshes that body once the gates have landed whatever they land.
         if state.stack.wanted:                               # 37b
@@ -550,6 +551,19 @@ def halt():
     raise Halted    # run NOTHING further; wait for the human
 ```
 
+The after-deploy entry is independent of the task run:
+
+```python
+def resume_after_deploy(delivery):                          # R1 · merge or deploy handoff
+    pending = read_pending_verification(delivery.plan)      # R2
+    ci_and_deploy = read_merge_runs_and_deploy(delivery)     # R3
+    if ci_and_deploy.succeeded:
+        record_proof(run_ready_ai_checks(pending))          # R4
+    else:
+        report_run_outcomes_and_keep_checks_open()          # R5
+    report_results_and_wait_for_user_decision()             # R6
+```
+
 ## Flowchart
 
 ```mermaid
@@ -593,7 +607,7 @@ flowchart TD
     n16a --> n16b --> n16c --> n16d
   end
 
-  n17["17. Step 2.3 · Write durable state NOW,<br/>kept current as the run goes:<br/>one /tmp/implement_&lt;session_id&gt;[_prN].json<br/>per unit (phase=tasks, start_sha=HEAD,<br/>stack: {wanted, order, refused} from 4-9)<br/>+ &lt;scratchpad&gt;/notes.md in the harness<br/>scratchpad directory (never /tmp).<br/>NO resume path - a leftover file is stale"]:::state
+  n17["17. Step 2.3 · Write durable state NOW,<br/>kept current as the run goes:<br/>one /tmp/implement_&lt;session_id&gt;[_prN].json<br/>per unit (phase=tasks, start_sha=HEAD,<br/>stack: {wanted, order, refused} from 4-9)<br/>+ &lt;scratchpad&gt;/notes.md in the harness<br/>scratchpad directory (never /tmp).<br/>Interrupted task execution starts fresh"]:::state
 
   subgraph perunit ["Per unit: the whole batch (task-ids run), or each PR in turn (PR-label list)"]
     n18{"18. PR-label run: checkout needed?<br/>(need-git-checkout.sh)"}:::hook
@@ -645,6 +659,7 @@ flowchart TD
     n36a["36a. Record EACH layer's branch on its own task<br/>heading, beside its [Done] marker (a plain<br/>&lt;task-ids&gt; run has no PR Breakdown entry - 34 never<br/>ran for it - so it records only this per-layer half)"]:::state
     n37{"37. Draft PR requested?"}
     n37a["37a. Load references/batch-end-pr.md"]:::skill
+    n37c["37c. Rate risk and record after-deploy rows<br/>High or Medium with yes adds prod proof<br/>Keep existing after-deploy rows on all tiers"]
     n37b{"37b. Unit stacked (state.stack.wanted)?"}
     n37b1["37b1. Open one PR per layer, bottom-up: one<br/>pr-creator dispatch each (serial), so every parent<br/>PR exists before its child targets it. --base is the<br/>PREVIOUS layer's branch; layer 1's --base is whatever<br/>batch-end-pr.md resolves for the unit. Each body is<br/>scoped to that task's own plan slice, cross-linking<br/>the chain (Stack: #A ← #B ← current)"]:::dispatch
     n37b2{"37b2. Every layer's PR opened?"}
@@ -686,6 +701,18 @@ flowchart TD
   n48(["48. Step 5.5 · HALT and wait for the human:<br/>phase=halted on all units; write what each blocker<br/>needs into &lt;scratchpad&gt;/notes.md; leave remaining<br/>[Reminder]s pending. Cleanup stops entirely here -<br/>an unmerged branch holds work only a human can<br/>resolve, so every worktree stays and the halt names<br/>each one; run NOTHING further"]):::gate
   n49(["49. Invocation ends"])
   n49a["49a. Stop hook: releases only on<br/>phase presented or halted"]:::hook
+
+  subgraph resume["After-deploy resume"]
+    r1(["R1. User reports merged or deployed<br/>or watch-pr hands off a successful deploy"]):::start
+    r2["R2. Read pending Verification rows"]
+    r3{"R3. Merge CI and expected deploy green?"}
+    r4["R4. Run ready AI checks and record proof"]
+    r5["R5. Report CI or deploy status, keep checks open"]
+    r6(["R6. Report outcomes and wait for user decision"])
+    r1 --> r2 --> r3
+    r3 -->|"yes"| r4 --> r6
+    r3 -->|"no"| r5 --> r6
+  end
 
   n1 --> n1a --> n2 --> n3
   n3 -->|"no"| n3a
@@ -757,7 +784,7 @@ flowchart TD
   n34 -->|"no / task-ids run"| n36
   n36 -->|"yes"| n36a --> n37
   n36 -->|"no"| n37
-  n37 -->|"yes"| n37a --> n37b
+  n37 -->|"yes"| n37a --> n37c --> n37b
   n37b -->|"yes"| n37b1 --> n37b2
   n37b2 -->|"no"| n47
   n37b2 -->|"yes"| n37b2a --> n38

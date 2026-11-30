@@ -11,5 +11,25 @@ Rate the branch's risk tier once with the `review-risk` skill, over the whole br
 
 - Pass `--risk-tier-file <that path>` in the `pr-creator` dispatch prompt and to `code-review-guide`.
 
+- Before dispatch, add a prod check for High or for Medium with `Prod check after deploy: yes`.
+
+  - Enter the concrete prod read-back in the plan's `## Verification` as step 7, after deploy, AI, once deploy succeeds.
+
+  - Reuse equivalent rows and keep the agreed pre-merge proof.
+
+  - For those same tiers, pair each agreed item still `NOT PROVEN` at PR time with a concrete after-deploy verification.
+
+  - Reuse an existing pending row when it covers the same check.
+
+  - Low and Medium without yes keep any existing after-deploy rows, including a stage-only step 6 or a human-run action.
+
+- Carry each after-deploy row into the delivery report and PR as `PENDING AFTER DEPLOY`.
+
+  - Name the item, step when applicable, owner and timing. Also list human-owned rows in the report's Attention section.
+
 - §8.2's `/quality-gate` invocation and §8.4's refresh pass the same file by the same flag.
   - Why: a refresh after fix commits runs `check` with the new SHA, so the rating is redone only when the stored one no longer matches.
+
+  - Reconcile the rows with the final tier and proof before §8.4 writes the report and refreshes the PR.
+
+  - Remove a generated row if its tier or proof gap no longer warrants it. Preserve agreed rows.

@@ -10,17 +10,13 @@ words-budget: 4096
 /implement <task-ids> | <PR-label(s)> [--auto] [--watch | --no-watch] [--watch-auto-solve | --no-watch-auto-solve]
 ```
 
-The watch flags pre-answer §1.2's two watch defaults; [`references/watch-after-push.md`](references/watch-after-push.md) owns them.
+On a delivery's “merged” or “deployed” message or watch-pr deploy handoff, use [after-deploy resume](references/after-deploy-resume.md).
 
-`--auto` asks no question at all, even one that would arise mid-run.
+The watch flags pre-answer §1.2's defaults ([watch-after-push](references/watch-after-push.md)).
 
-A question with a documented default (§1.2) takes it, or takes the value the invocation pre-answered.
+In task execution, `--auto` takes supplied answers or defaults. Otherwise it stops, naming the missing decision.
 
-A question with neither stops the run with an error naming that question: the plan pick, the plan path, or `git branch -d` refusing to delete a half-built branch.
-
-`<task-ids>` is one numeric task prefix or a comma-list (1 space after commas) - `5`, or `1, 2, 3` - from the plan in CWD.
-
-Each ID must match one plan heading's numeric prefix; colliding ids make the plan malformed, rejected by §1.3's checker.
+`<task-ids>` names unique plan task headings by numeric prefix, separated by comma-space for multiple IDs.
 
 `<PR-label(s)>` is `PR-N` or a comma-list, same convention - `PR-1`, or `PR-1, PR-2` - from the plan's PR Breakdown, resolving to its own task-id list.
 
@@ -247,7 +243,7 @@ Each state file's shape and field meanings live in [`references/state-file.md`](
 
 **Update both artifacts as they go** - every flip, attempt, verdict, report path, and block; a compaction or kill keeps only what's on disk.
 
-**There's no resume path.** A leftover state file is stale: delete it and start over - re-deriving half-finished state costs more than re-running it.
+Interrupted task execution restarts with a fresh state file.
 
 One leftover is reported first, not deleted silently: phase `watching` means the session closed during the nested watch.
 
