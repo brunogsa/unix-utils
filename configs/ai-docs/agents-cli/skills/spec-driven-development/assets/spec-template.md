@@ -1,10 +1,22 @@
 # Spec:
 
 ---
-## Background / Context
+## Executive Summary
+
+Follow `design-docs` for what this section holds and how long it runs.
+
+---
+## Background and Context
 
 ---
 ## Goals and Success Metrics / KPIs
+
+---
+## How success is verified (final user's view)
+
+What the final user opens or runs to see the goals met, and the agreed proof list; `evidence-standards` holds the proof catalog.
+
+Prod check after deploy: yes|no
 
 ---
 ## Glossary

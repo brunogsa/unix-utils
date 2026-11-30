@@ -5,6 +5,11 @@ Spec:
 Linear:
 
 ---
+## Executive Summary
+
+Follow `design-docs` for what this section holds and how long it runs.
+
+---
 ## Glossary
 
 Define, one bullet each, every term a diagram or later section names that a newcomer may not know: what it is, why it exists, and where it lives. Write "None." when this plan adds no new term.
@@ -26,6 +31,19 @@ Define, one bullet each, every term a diagram or later section names that a newc
 
 ---
 ## Test Design
+
+---
+## Verification
+
+The agreed proof list, one row per item; `evidence-standards` holds the proof catalog and scale.
+
+| Item | Proof-scale step | Before or after deploy | Who | When |
+|---|---|---|---|---|
+|  |  |  |  |  |
+
+Confirmed by user:
+
+Prod check after deploy: yes|no
 
 ---
 ## Task Breakdown
