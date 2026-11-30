@@ -272,6 +272,9 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] Capture each harness gap, user-reported or self-found, as one `[Harness]` entry in the tasklist.
   - [Why] One entry per gap makes it possible to verify and close each fix independently.
 
+- [Instruction] Before any `custom-advisor` dispatch, require `on` from `python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/advisor_policy.py`.
+  - [Why] The shared switch pauses consultations for main sessions and workers before they attempt a dispatch.
+
 - [Instruction] Consult `custom-advisor` only on user request, for a blocker that survives investigation, or for a decision with costly consequences if wrong.
   - [Why] Routine decisions and completion checks rarely need another model.
 

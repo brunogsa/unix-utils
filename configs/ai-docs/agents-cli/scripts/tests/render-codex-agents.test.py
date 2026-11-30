@@ -127,7 +127,7 @@ def test_renders_every_real_harness_agent(tmp_path):
         assert rendered["developer_instructions"].strip()
 
 
-def test_generated_codex_workers_are_told_how_to_consult_the_advisor_without_parent_history(tmp_path):
+def test_generated_codex_workers_check_the_advisor_switch_before_consulting(tmp_path):
     out = tmp_path / "out"
     result = run_script("--out-dir", str(out))
 
@@ -138,6 +138,8 @@ def test_generated_codex_workers_are_told_how_to_consult_the_advisor_without_par
             assert "Never spawn an agent." in instructions
             assert ADVISOR_DISPATCH not in instructions
         else:
+            assert 'Consult only if it prints "on".' in instructions, path.name
+            assert 'scripts/advisor_policy.py' in instructions, path.name
             assert FRESH_ADVISOR_DISPATCH in instructions, path.name
 
 
