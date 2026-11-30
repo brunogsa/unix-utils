@@ -15,6 +15,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -81,9 +82,7 @@ def build_state(**overrides):
 
 
 STATE = build_state()
-ADVISOR_TOML = 'name = "custom-advisor"\nmodel = "gpt-6.2-astra"\n'
-
-LINE_ONE = "GPT-6.2 Astra high gpt-6.2-astra · Ctx 155.5k 78% · $1.37 · ⏱ 3h"
+LINE_ONE = "GPT-6.2 Astra high on · Ctx 155.5k 78% · $1.37 · ⏱ 3h"
 LINE_TWO = "5h 17% ▓▓░░░│░░░░ in 2hr 10m · 7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
 
 
@@ -220,10 +219,9 @@ def iso_utc(epoch):
 
 def load_server_with_fixed_clock(
     tmp_path,
-    advisor_toml: str | None = ADVISOR_TOML,
     session_start: int | str | None = NOW - THREE_HOURS_AND_A_MINUTE,
 ):
-    """The server with its clock at NOW and a temp advisor.
+    """The server with its clock at NOW.
 
     Its sessions root is a temp dir holding the session's
     rollout, or no rollout when session_start is None."""
@@ -236,21 +234,17 @@ def load_server_with_fixed_clock(
         start_iso = session_start if is_raw_stamp else iso_utc(session_start)
         write_rollout(sessions_root, THREAD_ID, start_iso)
     setattr(server, "CODEX_SESSIONS_ROOT", sessions_root)
-    advisor_path = tmp_path / "custom-advisor.toml"
-    if advisor_toml is not None:
-        advisor_path.write_text(advisor_toml)
-    setattr(server, "ADVISOR_AGENT_PATH", advisor_path)
     setattr(server, "CODEX_SYSTEM_CONFIG_PATH", tmp_path / "config.toml")
     return server
 
 
-def render(tmp_path, state, advisor_toml: str | None = ADVISOR_TOML, **clock_options):
-    server = load_server_with_fixed_clock(tmp_path, advisor_toml, **clock_options)
+def render(tmp_path, state, **clock_options):
+    server = load_server_with_fixed_clock(tmp_path, **clock_options)
     return server.build_widget_tree(state)
 
 
-def render_text(tmp_path, state, advisor_toml: str | None = ADVISOR_TOML, **clock_options):
-    return flatten_text(render(tmp_path, state, advisor_toml, **clock_options))
+def render_text(tmp_path, state, **clock_options):
+    return flatten_text(render(tmp_path, state, **clock_options))
 
 
 def test_should_render_the_two_claude_hud_lines_from_a_real_codex_state(tmp_path):
@@ -325,23 +319,29 @@ def test_should_drop_the_context_and_cost_segments_instead_of_printing_n_a_when_
 
     first_line = render_text(tmp_path, state).split("\n")[0]
 
-    assert first_line == "GPT-6.2 Astra high gpt-6.2-astra · ⏱ n/a"
+    assert first_line == "GPT-6.2 Astra high on · ⏱ n/a"
 
 
-def test_should_drop_the_advisor_instead_of_printing_n_a_when_the_agent_file_is_absent(
-    tmp_path,
-):
-    first_line = render_text(tmp_path, STATE, advisor_toml=None).split("\n")[0]
+@pytest.mark.parametrize(
+    ("policy_enabled", "status"),
+    [(True, "on"), (False, "off"), (None, "off")],
+    ids=["enabled", "disabled", "missing"],
+)
+def test_should_render_the_advisor_status_without_an_agent_file(tmp_path, policy_enabled, status):
+    script = tmp_path / SCRIPT.name
+    shutil.copy(SCRIPT, script)
+    for name in ("codex_subagents.py", "codex_scratchpad.py", "codex_tasklist.py"):
+        (tmp_path / name).symlink_to(SCRIPT.with_name(name))
+    policy = SCRIPT.with_name("advisor_policy.py")
+    if policy_enabled is not None:
+        source = policy.read_text(encoding="utf-8")
+        if not policy_enabled:
+            source = source.replace("ADVISOR_ENABLED = True", "ADVISOR_ENABLED = False")
+        (tmp_path / policy.name).write_text(source, encoding="utf-8")
 
-    assert first_line == "GPT-6.2 Astra high · Ctx 155.5k 78% · $1.37 · ⏱ 3h"
+    text = flatten_text(read_statusline_tree(STATE, script))
 
-
-def test_should_drop_the_advisor_when_the_agent_file_has_no_model_key(tmp_path):
-    first_line = render_text(
-        tmp_path, STATE, advisor_toml='name = "custom-advisor"\n'
-    ).split("\n")[0]
-
-    assert first_line == "GPT-6.2 Astra high · Ctx 155.5k 78% · $1.37 · ⏱ 3h"
+    assert text.splitlines()[0].startswith(f"GPT-6.2 Astra high {status} · Ctx")
 
 
 @pytest.mark.parametrize(
@@ -450,25 +450,18 @@ def test_should_never_fill_the_5h_slot_with_a_lone_seven_day_window_that_has_no_
     assert second_line == "⚠ long limit"
 
 
-def test_should_warn_only_on_advisor_when_the_agent_file_is_not_valid_toml(tmp_path):
-    text = render_text(
-        tmp_path, STATE, advisor_toml='model = "gpt-6.2-astra\nname = [unclosed'
-    )
-
-    assert text == (
-        f"GPT-6.2 Astra high ⚠ advisor · Ctx 155.5k 78% · $1.37 · ⏱ 3h\n{LINE_TWO}"
-    )
-
-
 def test_should_warn_in_place_of_a_widget_whose_reply_passes_the_text_cap_while_the_others_render(
     tmp_path,
 ):
-    oversized_model = "g" * (MAX_TEXT_BYTES + 1)
+    state = build_state(thread={
+        **STATE["thread"],
+        "model": {**STATE["thread"]["model"], "reasoning_level": "g" * (MAX_TEXT_BYTES + 1)},
+    })
 
-    text = render_text(tmp_path, STATE, advisor_toml=f'model = "{oversized_model}"\n')
+    text = render_text(tmp_path, state)
 
     assert text == (
-        f"GPT-6.2 Astra high ⚠ advisor · Ctx 155.5k 78% · $1.37 · ⏱ 3h\n{LINE_TWO}"
+        f"GPT-6.2 Astra ⚠ effort on · Ctx 155.5k 78% · $1.37 · ⏱ 3h\n{LINE_TWO}"
     )
 
 
@@ -721,7 +714,7 @@ def test_should_print_estimated_subscription_cost_and_the_weekly_window(
     text = render_text(tmp_path, subscription_state())
 
     assert text == (
-        "GPT-6.2 Astra high gpt-6.2-astra · Ctx 155.5k 78% · ~$7.44 · ⏱ 3h\n"
+        "GPT-6.2 Astra high on · Ctx 155.5k 78% · ~$7.44 · ⏱ 3h\n"
         "7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
     )
 

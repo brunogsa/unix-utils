@@ -577,11 +577,10 @@ it_should_render_tier_model_effort_context_window_advisor_context_percent_cost_d
   local sandbox bin_dir now resets_5h resets_7d payload output
   sandbox="$(fresh_sandbox)"
   bin_dir="$sandbox/bin"
-  mkdir -p "$bin_dir" "$sandbox/.claude/scripts" "$sandbox/.config/ccstatusline"
-  ln -s "$SCRIPT_UNDER_TEST" "$sandbox/.claude/scripts/statusline-tier.sh"
+  mkdir -p "$bin_dir" "$sandbox/.claude" "$sandbox/.config/ccstatusline"
+  ln -s "$script_dir/.." "$sandbox/.claude/scripts"
   cp "$CCSTATUSLINE_CONFIG_SRC" "$sandbox/.config/ccstatusline/settings.json"
   printf '{"subscriptionType":"max"}' >"$sandbox/.claude/.credentials.json"
-  printf '{"advisorModel":"opus"}' >"$sandbox/.claude/settings.json"
   write_fake_ccburn "$bin_dir"
   write_fake_ccstatusline "$bin_dir"
 
@@ -633,22 +632,19 @@ JSON
   # the cursor-position assertion in StatusLineRealRender.
   assert_eq \
     "StatusLineRender > happy > should render tier, model, effort, context window, advisor, context percent, cost, duration and both windows" \
-    "Max opus · ⏱ 2h true" "$tier $advisor $duration $builtins_present"
+    "Max on · ⏱ 2h true" "$tier $advisor $duration $builtins_present"
   rm -rf "$sandbox"
 }
 
-it_should_render_the_literal_none_for_the_advisor_field_when_no_advisormodel_is_configured() {
+it_should_render_the_advisor_as_on_without_a_native_advisor_setting() {
   local sandbox bin_dir payload output advisor
   sandbox="$(fresh_sandbox)"
   bin_dir="$sandbox/bin"
-  mkdir -p "$bin_dir" "$sandbox/.claude/scripts" "$sandbox/.config/ccstatusline"
-  ln -s "$SCRIPT_UNDER_TEST" "$sandbox/.claude/scripts/statusline-tier.sh"
+  mkdir -p "$bin_dir" "$sandbox/.claude" "$sandbox/.config/ccstatusline"
+  ln -s "$script_dir/.." "$sandbox/.claude/scripts"
   cp "$CCSTATUSLINE_CONFIG_SRC" "$sandbox/.config/ccstatusline/settings.json"
   printf '{"subscriptionType":"max"}' >"$sandbox/.claude/.credentials.json"
 
-  # Deliberately no $sandbox/.claude/settings.json at all:
-  # read_advisor_field falls back to "none" when the file is
-  # missing.
   write_fake_ccburn "$bin_dir"
   write_fake_ccstatusline "$bin_dir"
 
@@ -660,8 +656,8 @@ it_should_render_the_literal_none_for_the_advisor_field_when_no_advisormodel_is_
   advisor=$(marker_value "$output" "advisor")
 
   assert_eq \
-    "StatusLineRender > happy > should render the literal none for the advisor field when no advisorModel is configured" \
-    "none" "$advisor"
+    "StatusLineRender > should render on without a native advisor setting" \
+    "on" "$advisor"
   rm -rf "$sandbox"
 }
 
@@ -669,8 +665,8 @@ it_should_render_the_remaining_segments_when_the_cost_segment_has_no_data_yet() 
   local sandbox bin_dir payload output tier cost_present
   sandbox="$(fresh_sandbox)"
   bin_dir="$sandbox/bin"
-  mkdir -p "$bin_dir" "$sandbox/.claude/scripts" "$sandbox/.config/ccstatusline"
-  ln -s "$SCRIPT_UNDER_TEST" "$sandbox/.claude/scripts/statusline-tier.sh"
+  mkdir -p "$bin_dir" "$sandbox/.claude" "$sandbox/.config/ccstatusline"
+  ln -s "$script_dir/.." "$sandbox/.claude/scripts"
   cp "$CCSTATUSLINE_CONFIG_SRC" "$sandbox/.config/ccstatusline/settings.json"
   printf '{"subscriptionType":"max"}' >"$sandbox/.claude/.credentials.json"
   write_fake_ccburn "$bin_dir"
@@ -732,8 +728,8 @@ it_should_omit_the_tier_segment_rather_than_surface_an_exit_n_token_when_tier_da
   local sandbox bin_dir payload output tier_marker model_marker
   sandbox="$(fresh_sandbox)"
   bin_dir="$sandbox/bin"
-  mkdir -p "$bin_dir" "$sandbox/.claude/scripts" "$sandbox/.config/ccstatusline"
-  ln -s "$SCRIPT_UNDER_TEST" "$sandbox/.claude/scripts/statusline-tier.sh"
+  mkdir -p "$bin_dir" "$sandbox/.claude" "$sandbox/.config/ccstatusline"
+  ln -s "$script_dir/.." "$sandbox/.claude/scripts"
   cp "$CCSTATUSLINE_CONFIG_SRC" "$sandbox/.config/ccstatusline/settings.json"
 
   # No credentials file: forces the Keychain branch.
@@ -784,7 +780,7 @@ it_should_omit_the_tier_segment_rather_than_surface_an_exit_n_token_when_tier_da
 }
 
 it_should_render_tier_model_effort_context_window_advisor_context_percent_cost_duration_and_both_windows
-it_should_render_the_literal_none_for_the_advisor_field_when_no_advisormodel_is_configured
+it_should_render_the_advisor_as_on_without_a_native_advisor_setting
 it_should_render_the_remaining_segments_when_the_cost_segment_has_no_data_yet
 it_should_render_nothing_and_exit_zero_when_ccstatusline_or_ccburn_is_not_installed
 it_should_omit_the_tier_segment_rather_than_surface_an_exit_n_token_when_tier_data_is_unavailable
@@ -851,11 +847,10 @@ it_should_render_each_builtin_widget_raw_with_no_duplicate_label_and_no_stray_pa
   local sandbox bin_dir now resets_5h resets_7d payload raw_output output line2
   sandbox="$(fresh_sandbox)"
   bin_dir="$sandbox/bin"
-  mkdir -p "$bin_dir" "$sandbox/.claude/scripts" "$sandbox/.config/ccstatusline"
-  ln -s "$SCRIPT_UNDER_TEST" "$sandbox/.claude/scripts/statusline-tier.sh"
+  mkdir -p "$bin_dir" "$sandbox/.claude" "$sandbox/.config/ccstatusline"
+  ln -s "$script_dir/.." "$sandbox/.claude/scripts"
   cp "$CCSTATUSLINE_CONFIG_SRC" "$sandbox/.config/ccstatusline/settings.json"
   printf '{"subscriptionType":"max"}' >"$sandbox/.claude/.credentials.json"
-  printf '{"advisorModel":"opus"}' >"$sandbox/.claude/settings.json"
   write_fake_ccburn "$bin_dir"
   write_fake_security "$bin_dir" "20260730082118Z" \
     '{"claudeAiOauth":{"subscriptionType":"max"}}'
@@ -1157,11 +1152,10 @@ it_should_omit_the_pacing_row_for_an_enterprise_account() {
   local sandbox bin_dir payload raw_output output
   sandbox="$(fresh_sandbox)"
   bin_dir="$sandbox/bin"
-  mkdir -p "$bin_dir" "$sandbox/.claude/scripts" "$sandbox/.config/ccstatusline"
-  ln -s "$SCRIPT_UNDER_TEST" "$sandbox/.claude/scripts/statusline-tier.sh"
+  mkdir -p "$bin_dir" "$sandbox/.claude" "$sandbox/.config/ccstatusline"
+  ln -s "$script_dir/.." "$sandbox/.claude/scripts"
   cp "$CCSTATUSLINE_CONFIG_SRC" "$sandbox/.config/ccstatusline/settings.json"
   printf '{"subscriptionType":"enterprise"}' >"$sandbox/.claude/.credentials.json"
-  printf '{"advisorModel":"opus"}' >"$sandbox/.claude/settings.json"
   write_fake_ccburn "$bin_dir"
   write_fake_security "$bin_dir" "20260730082118Z" \
     '{"claudeAiOauth":{"subscriptionType":"enterprise"}}'
@@ -1264,11 +1258,10 @@ it_should_show_5h_not_applicable_through_the_statusline_command_for_an_account_w
   local sandbox bin_dir resets_7d payload line2
   sandbox="$(fresh_sandbox)"
   bin_dir="$sandbox/bin"
-  mkdir -p "$bin_dir" "$sandbox/.claude/scripts" "$sandbox/.config/ccstatusline"
-  ln -s "$SCRIPT_UNDER_TEST" "$sandbox/.claude/scripts/statusline-tier.sh"
+  mkdir -p "$bin_dir" "$sandbox/.claude" "$sandbox/.config/ccstatusline"
+  ln -s "$script_dir/.." "$sandbox/.claude/scripts"
   cp "$CCSTATUSLINE_CONFIG_SRC" "$sandbox/.config/ccstatusline/settings.json"
   printf '{"subscriptionType":"max"}' >"$sandbox/.claude/.credentials.json"
-  printf '{"advisorModel":"opus"}' >"$sandbox/.claude/settings.json"
   write_fake_ccburn "$bin_dir"
   write_fake_security "$bin_dir" "20260730082118Z" \
     '{"claudeAiOauth":{"subscriptionType":"max"}}'
@@ -3444,139 +3437,46 @@ it_should_render_no_duration_when_neither_the_transcript_nor_the_payload_has_one
 # describe("StatusLineAdvisorSegment")
 # ============================================================
 
-# The advisor field reports the advisor that actually ran on
-# this session's newest turn, read out of the session
-# transcript rather than the advisorModel setting.
-#
-# Each test drives a whole fake project directory plus an
-# explicit settings-file override, so the maintainer's live
-# transcripts and real settings.json are never read.
+it_should_show_the_advisor_is_on_by_default() {
+  local actual
+  actual="$(bash "$SCRIPT_UNDER_TEST" advisor </dev/null)"
 
-# read_advisor_for - the advisor field as ccstatusline would
-# render it, for one transcript and one settings file.
-read_advisor_for() {
-  local transcript_path="$1" settings_file="$2"
-  jq -nc --arg t "$transcript_path" '{transcript_path: $t}' \
-    | STATUSLINE_SETTINGS_FILE="$settings_file" bash "$SCRIPT_UNDER_TEST" advisor
+  assert_eq "StatusLineAdvisorSegment > should show on by default" "on" "$actual"
 }
 
-it_should_report_the_advisor_that_ran_on_the_most_recent_turn() {
+it_should_show_the_advisor_is_off_despite_native_advisor_metadata() {
   local sandbox transcript actual
   sandbox="$(fresh_sandbox)"
+  cp "$SCRIPT_UNDER_TEST" "$sandbox/statusline-tier.sh"
+  sed 's/^ADVISOR_ENABLED = True$/ADVISOR_ENABLED = False/' \
+    "$script_dir/../advisor_policy.py" >"$sandbox/advisor_policy.py"
   transcript="$(write_session_fixture "$sandbox")"
-
   printf '%s\n' \
-    '{"type":"user","isSidechain":false,"message":{"role":"user"}}' \
-    '{"type":"assistant","isSidechain":false,"advisorModel":"claude-opus-5","message":{"id":"msg_014Qk"}}' \
-    '{"type":"assistant","isSidechain":false,"advisorModel":"claude-opus-5","message":{"id":"msg_015Rm"}}' \
+    '{"type":"assistant","advisorModel":"claude-opus-5","message":{"id":"msg_014Qk"}}' \
     >"$transcript"
-
-  # Deliberately a settings file carrying a different value:
-  # a stale settings read would surface "sonnet" here.
-  printf '{"advisorModel":"sonnet"}' >"$sandbox/settings.json"
-
-  actual="$(read_advisor_for "$transcript" "$sandbox/settings.json")"
-
-  assert_eq \
-    "StatusLineAdvisorSegment > happy > should report the advisor that ran on the session's most recent turn" \
-    "opus" "$actual"
-  rm -rf "$sandbox"
-}
-
-it_should_report_no_advisor_after_the_advisor_is_turned_off_mid_session() {
-  local sandbox transcript actual
-  sandbox="$(fresh_sandbox)"
-  transcript="$(write_session_fixture "$sandbox")"
-
-  # The turns before the operator ran /advisor off still carry
-  # their advisor, and only the newest turn reports the state
-  # the field is meant to show.
-  printf '%s\n' \
-    '{"type":"assistant","isSidechain":false,"advisorModel":"claude-opus-5","message":{"id":"msg_016Sn"}}' \
-    '{"type":"assistant","isSidechain":false,"message":{"id":"msg_017To"}}' \
-    >"$transcript"
-
   printf '{"advisorModel":"opus"}' >"$sandbox/settings.json"
 
-  actual="$(read_advisor_for "$transcript" "$sandbox/settings.json")"
+  actual="$(jq -nc --arg t "$transcript" '{transcript_path: $t}' \
+    | STATUSLINE_SETTINGS_FILE="$sandbox/settings.json" bash "$sandbox/statusline-tier.sh" advisor)"
 
-  assert_eq \
-    "StatusLineAdvisorSegment > corner > should report no advisor once the operator turns the advisor off mid-session" \
-    "none" "$actual"
+  assert_eq "StatusLineAdvisorSegment > should show off despite native advisor metadata" "off" "$actual"
   rm -rf "$sandbox"
 }
 
-it_should_report_the_main_sessions_advisor_rather_than_a_subagents() {
-  local sandbox transcript actual
+it_should_show_the_advisor_is_off_when_the_policy_is_missing() {
+  local sandbox actual
   sandbox="$(fresh_sandbox)"
-  transcript="$(write_session_fixture "$sandbox")"
+  cp "$SCRIPT_UNDER_TEST" "$sandbox/statusline-tier.sh"
 
-  # A sub-agent's turns land in this same transcript and can
-  # be the newest entries in it, while running an advisor of
-  # their own that says nothing about the main session.
-  printf '%s\n' \
-    '{"type":"assistant","isSidechain":false,"advisorModel":"claude-opus-5","message":{"id":"msg_018Up"}}' \
-    '{"type":"assistant","isSidechain":true,"advisorModel":"claude-sonnet-5","message":{"id":"msg_019Vq"}}' \
-    >"$transcript"
+  actual="$(bash "$sandbox/statusline-tier.sh" advisor </dev/null)"
 
-  actual="$(read_advisor_for "$transcript" "$sandbox/absent-settings.json")"
-
-  assert_eq \
-    "StatusLineAdvisorSegment > corner > should report the main session's own advisor rather than a sub-agent's" \
-    "opus" "$actual"
+  assert_eq "StatusLineAdvisorSegment > should show off without the shared policy" "off" "$actual"
   rm -rf "$sandbox"
 }
 
-it_should_fall_back_to_the_configured_advisor_before_the_first_reply_lands() {
-  local sandbox transcript actual
-  sandbox="$(fresh_sandbox)"
-  transcript="$(write_session_fixture "$sandbox")"
-
-  # A session's whole first turn has no reply in its
-  # transcript yet, so the configured value is the only answer
-  # available.
-  printf '%s\n' \
-    '{"type":"user","isSidechain":false,"message":{"role":"user"}}' \
-    >"$transcript"
-
-  printf '{"advisorModel":"opus"}' >"$sandbox/settings.json"
-
-  actual="$(read_advisor_for "$transcript" "$sandbox/settings.json")"
-
-  assert_eq \
-    "StatusLineAdvisorSegment > corner > should fall back to the configured advisor before the session's first reply lands" \
-    "opus" "$actual"
-  rm -rf "$sandbox"
-}
-
-it_should_keep_reading_the_advisor_when_the_live_transcripts_last_line_is_half_written() {
-  local sandbox transcript actual
-  sandbox="$(fresh_sandbox)"
-  transcript="$(write_session_fixture "$sandbox")"
-
-  # The status line re-renders while Claude Code is appending,
-  # so the tail can be a fragment.
-  #
-  # Aborting on it would drop the field to the settings value
-  # for exactly as long as the write is in flight.
-  printf '%s\n' \
-    '{"type":"assistant","isSidechain":false,"advisorModel":"claude-opus-5","message":{"id":"msg_020Wr"}}' \
-    >"$transcript"
-  printf '{"type":"assistant","isSidechain":false,"advis' >>"$transcript"
-
-  actual="$(read_advisor_for "$transcript" "$sandbox/absent-settings.json")"
-
-  assert_eq \
-    "StatusLineAdvisorSegment > corner > should keep reading the advisor when the live transcript's last line is half-written" \
-    "opus" "$actual"
-  rm -rf "$sandbox"
-}
-
-it_should_report_the_advisor_that_ran_on_the_most_recent_turn
-it_should_report_no_advisor_after_the_advisor_is_turned_off_mid_session
-it_should_report_the_main_sessions_advisor_rather_than_a_subagents
-it_should_fall_back_to_the_configured_advisor_before_the_first_reply_lands
-it_should_keep_reading_the_advisor_when_the_live_transcripts_last_line_is_half_written
+it_should_show_the_advisor_is_on_by_default
+it_should_show_the_advisor_is_off_despite_native_advisor_metadata
+it_should_show_the_advisor_is_off_when_the_policy_is_missing
 
 # ============================================================
 # describe("StatusLinePacingRowFilter")

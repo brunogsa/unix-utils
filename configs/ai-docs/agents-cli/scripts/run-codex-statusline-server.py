@@ -32,6 +32,11 @@ from codex_tasklist import (
     tasklist_preview_rows,
 )
 
+try:
+    from advisor_policy import advisor_status
+except (ImportError, OSError, SyntaxError):
+    advisor_status = None
+
 USAGE = "usage: run-codex-statusline-server.py [--help]  (JSON-RPC over stdio)"
 STATE_META_KEY = "com.openai/codex-statusline-state"
 NOT_AVAILABLE = "n/a"
@@ -66,8 +71,6 @@ MAX_TEXT_BYTES = 16 * 1024
 # its own warning.
 WIDGET_DEADLINE_SECONDS = 0.7
 
-# Sits beside scripts/ in configs/ai-docs/agents-cli.
-ADVISOR_AGENT_PATH = SCRIPTS_DIR.parent / "codex/agents/custom-advisor.toml"
 CODEX_SYSTEM_CONFIG_PATH = Path("/etc/codex/config.toml")
 
 # Claude's HUD layout: widgets in a group share a space, groups
@@ -250,12 +253,7 @@ def read_effort(state):
 
 
 def read_advisor(state):
-    """The agent file's `model`, or nothing without one."""
-    if not ADVISOR_AGENT_PATH.is_file():
-        return None
-    with ADVISOR_AGENT_PATH.open("rb") as agent_file:
-        model = tomllib.load(agent_file).get("model")
-    return [plain_span(model)] if isinstance(model, str) and model else None
+    return [plain_span(advisor_status() if advisor_status is not None else "off")]
 
 
 def format_token_count(tokens):

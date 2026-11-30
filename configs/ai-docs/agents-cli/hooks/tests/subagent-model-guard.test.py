@@ -1,4 +1,4 @@
-"""Blackbox CLI tests for subagent-model-guard.py pins.
+"""Blackbox CLI tests for model pins and advisor dispatch.
 
 Each test pipes a PreToolUse JSON payload into the guard and
 reads its decision: empty stdout is the guard's allow signal,
@@ -55,8 +55,10 @@ def _write_agent(home, file_stem, frontmatter):
     (agents_dir / f"{file_stem}.md").write_text(frontmatter, encoding="utf-8")
 
 
-def _run_guard(tool_input, home, script=SCRIPT):
+def _run_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None):
     payload = {"tool_name": "Agent", "tool_input": tool_input}
+    if caller_agent_type is not None:
+        payload["agent_type"] = caller_agent_type
     return subprocess.run(
         [sys.executable, str(script)],
         input=json.dumps(payload),
@@ -507,6 +509,7 @@ Fixture denying both tiers that share one OpenAI model.
 
 VENDOR_ADAPTER_NAME = "hook_vendor_adapter.py"
 CODEX_AGENT_RENDERER_NAME = "render-codex-agents.py"
+ADVISOR_POLICY_NAME = "advisor_policy.py"
 
 
 def _install_guard_copy(root, *, with_adapter, with_renderer):
@@ -525,6 +528,64 @@ def _install_guard_copy(root, *, with_adapter, with_renderer):
 
 def _deny_reason(result):
     return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+def _run_advisor_dispatch(home, script, tool_name, caller_agent_type):
+    if tool_name == "Agent":
+        _write_agent(home, "custom-advisor", "---\nname: custom-advisor\nmodel: opus\n---\n")
+        return _run_guard(
+            {"subagent_type": "custom-advisor"}, home, script,
+            caller_agent_type=caller_agent_type,
+        )
+    _write_codex_only_agent(home, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
+    return _run_codex_guard(
+        {"agent_type": "custom-advisor", "fork_turns": "none"}, home, script,
+        caller_agent_type=caller_agent_type, tool_name=tool_name,
+    )
+
+
+class TestAdvisorAvailability:
+    @pytest.mark.parametrize("tool_name", ["Agent", "spawn_agent", "collaborationspawn_agent"])
+    @pytest.mark.parametrize("caller_agent_type", [None, "worker"], ids=["main", "worker"])
+    @pytest.mark.parametrize("enabled", [True, False], ids=["on", "off"])
+    def test_should_apply_the_same_advisor_policy_to_main_sessions_and_workers(
+        self, tmp_path, tool_name, caller_agent_type, enabled,
+    ):
+        script = SCRIPT
+        if not enabled:
+            script = _install_guard_copy(tmp_path / "install", with_adapter=True, with_renderer=True)
+            policy = SCRIPT.parent.parent / "scripts" / ADVISOR_POLICY_NAME
+            (script.parent.parent / "scripts" / ADVISOR_POLICY_NAME).write_text(
+                policy.read_text(encoding="utf-8").replace(
+                    "ADVISOR_ENABLED = True", "ADVISOR_ENABLED = False",
+                ),
+                encoding="utf-8",
+            )
+
+        result = _run_advisor_dispatch(tmp_path, script, tool_name, caller_agent_type)
+
+        assert result.returncode == 0, result.stderr
+        if enabled:
+            assert _decision(result) == "allow"
+        else:
+            assert _decision(result) == "deny"
+            assert "custom-advisor is off" in _deny_reason(result)
+
+    @pytest.mark.parametrize("tool_name", ["Agent", "spawn_agent", "collaborationspawn_agent"])
+    def test_should_deny_only_advisor_dispatches_when_the_policy_is_missing(self, tmp_path, tool_name):
+        script = _install_guard_copy(tmp_path / "install", with_adapter=True, with_renderer=True)
+        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+
+        advisor = _run_advisor_dispatch(tmp_path, script, tool_name, "worker")
+        if tool_name == "Agent":
+            other = _run_guard({"subagent_type": "tdd-coder"}, tmp_path, script)
+        else:
+            other = _run_codex_guard({"agent_type": "tdd-coder"}, tmp_path, script, tool_name=tool_name)
+
+        assert advisor.returncode == other.returncode == 0, (advisor.stderr, other.stderr)
+        assert _decision(advisor) == "deny"
+        assert ADVISOR_POLICY_NAME in _deny_reason(advisor)
+        assert _decision(other) == "allow"
 
 
 class TestUnloadableDependency:

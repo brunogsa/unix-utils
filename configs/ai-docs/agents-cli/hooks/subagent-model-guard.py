@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """subagent-model-guard - PreToolUse hard-deny gate for Agent
-tool model pins and Codex advisor dispatch.
+tool model pins and custom-advisor dispatch.
 
 Usage (Claude Code PreToolUse hook, matcher "Agent"; Codex
 PreToolUse hook, matchers "spawn_agent" and
@@ -12,6 +12,9 @@ PreToolUse hook, matchers "spawn_agent" and
   exit code).
 
 Policy:
+  Both tools deny custom-advisor dispatch when the shared HUD
+  policy is off or cannot load, including calls from workers.
+
   Every agent-frontmatter file under ~/.claude/agents/*.md is
   the single source of truth for pins -- this hook carries no
   allowlist of its own, so it can never drift out of sync with
@@ -100,8 +103,7 @@ Policy:
     tells the model to omit agent_type unless asked, so
     requiring a model there would deny Codex's normal spawn.
 
-  Fail-closed when a file the guard loads cannot load (the
-  vendor adapter, or on Codex the renderer's MODEL_MAP): the
+  Fail-closed when a dispatch dependency cannot load: the
   dispatch is denied with a reason naming that file and the
   install.sh link step that restores it. A broken
   ~/.claude/hooks or ~/.claude/scripts symlink would
@@ -179,6 +181,7 @@ CODEX_AGENTS_DIR = Path.home() / ".codex" / "agents"
 HOOKS_DIR = Path(__file__).resolve().parent
 VENDOR_ADAPTER_PATH = HOOKS_DIR / "lib" / "hook_vendor_adapter.py"
 CODEX_AGENT_RENDERER_PATH = HOOKS_DIR.parent / "scripts" / "render-codex-agents.py"
+ADVISOR_POLICY_PATH = HOOKS_DIR.parent / "scripts" / "advisor_policy.py"
 CLAUDE_AGENT_TOOL = "Agent"
 CODEX_SPAWN_TOOL = "spawn_agent"
 CODEX_COLLABORATION_SPAWN_TOOL = "collaborationspawn_agent"
@@ -318,7 +321,7 @@ def load_module(name, path):
         spec.loader.exec_module(module)
     except Exception as error:
         raise DependencyLoadError(
-            f"subagent-model-guard cannot check this dispatch's model pin: "
+            f"subagent-model-guard cannot check the dispatch policy: "
             f"loading {path} failed ({type(error).__name__}: {error}). "
             f"{LINK_FIX_HINT}"
         ) from error
@@ -484,9 +487,19 @@ DISPATCH_READERS = {
 }
 
 
-def find_codex_advisor_denial(payload, tool_input):
-    if (tool_input.get("agent_type") or "").strip() != CUSTOM_ADVISOR:
+def find_advisor_denial(payload, tool_input, is_codex_spawn):
+    target_key = "agent_type" if is_codex_spawn else "subagent_type"
+    if (tool_input.get(target_key) or "").strip() != CUSTOM_ADVISOR:
         return None
+    policy = load_module("advisor_policy", ADVISOR_POLICY_PATH)
+    if getattr(policy, "ADVISOR_ENABLED", False) is not True:
+        return "custom-advisor is off."
+    if is_codex_spawn:
+        return find_codex_advisor_denial(payload, tool_input)
+    return None
+
+
+def find_codex_advisor_denial(payload, tool_input):
     if payload.get("agent_type") == CUSTOM_ADVISOR:
         return "custom-advisor cannot spawn another custom-advisor."
 
@@ -551,11 +564,10 @@ def main():
     call = adapter.hook_call_of(payload)
     try:
         tool_input = payload.get("tool_input") or {}
-        reason = find_codex_advisor_denial(payload, tool_input) if is_codex_spawn else None
+        reason = find_advisor_denial(payload, tool_input, is_codex_spawn)
         if reason is None and read_dispatch is not None:
             reason = find_dispatch_denial(read_dispatch, tool_input)
     except DependencyLoadError as error:
-        # fail closed: the renderer's MODEL_MAP is missing
         reason = str(error)
     except Exception:
         # fail open: unreadable agents dir or agent file
