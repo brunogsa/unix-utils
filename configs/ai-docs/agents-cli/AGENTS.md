@@ -516,8 +516,12 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] Treat a subagent running past 32 minutes as a soft-limit breach - decide whether to split its scope or treat it as stuck, rather than letting it run on unexamined.
   - [Why] Half of all subagents finish within 3.3 minutes, so a run past 32 means a scope too big or a stall.
 
-- [Instruction] Render every Agent `description` here as `<title> - <model> <effort>` from the values a skill declares - no parens, no `<agent-type>`, which the UI already prepends.
-  - [Why] That dispatch line is all the user sees live, so naming tier and effort lets them audit spawns in real time.
+- [Instruction] Identify each dispatch using its brief goal, task number if assigned, and effective model and effort in the vendor format below.
+  - [Why] The user can audit what each agent is doing and the tier it uses as it starts.
+
+  - [Example] Claude Code `Agent` description uses `<goal> - <model> <effort>`. The UI adds the agent type and parentheses.
+
+  - [Example] In Codex, post `⏺ <agent-type>(<goal> - <model> <effort>)` in commentary before `spawn_agent`, as in `⏺ direct-coder(Task 3 show dispatch details - gpt-6.2-sol low)`.
 
 - [Instruction] **CRITICAL: Spawn a fresh-context subagent when writing-session bias would distort the check** -- verification, semantic match, or quality judgment over your own output.
   - [Why] In-session reading carries "I already convinced myself" residue; a subagent sees only the artifact + the question.
