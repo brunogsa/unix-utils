@@ -57,8 +57,8 @@ Conventions:
 
 One `classDef start` + default styling is usually enough. Data stores get cylinder shape `[(…)]`; external nodes get `"…<br/>external"` in the label. Every extra color is one more thing the reader decodes.
 
-## Lifecycle convention for to-be / migration diagrams
+## Diff legend for to-be / migration / flowchart-diff diagrams
 
-When showing a **target ("to-be") or migration state**, encode lifecycle status so the reader tells *what's real now* from *what's planned* - the one case extra color earns its keep.
+When showing a **target ("to-be"), migration or changed state**, mark each step added, changed or removed so the reader tells *what's real now* from *what's different* - the one case extra color earns its keep.
 
-Load [`diagram-lifecycle.md`](diagram-lifecycle.md) - covers the node/edge marker convention (green/yellow/dashed), the future-edge-stays-solid subtlety, the state-it-in-diagram rule, and the `classDef` recipe.
+Load [`diagram-lifecycle.md`](diagram-lifecycle.md) - covers the one added / changed / removed legend, the state-it-in-diagram rule, and the `classDef` recipe.
