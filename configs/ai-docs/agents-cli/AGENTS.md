@@ -282,7 +282,8 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] Pass `HEAD` as the base of every Codex worktree.
   - [Why] Claude's `worktree.baseRef = "head"` branches from the current commit, so Codex must branch from the same point or the two tools start work from different code.
 
-- [Instruction] When the user names a glossary term, call that tool's row entry for your tool.
+- [Instruction] When the user names a glossary term, use its mapped tool, except for read-only Codex tasklist requests.
+  - [Why] The mapped tool performs the requested action, but `update_plan` would redraw the checklist for a read-only request.
 
 - [Instruction] State the named fallback when the Codex column gives one.
   - [Why] Codex has no tool by the Claude name, so an unmapped term gets a wrong call or a silent skip.
@@ -360,6 +361,12 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
 - [Instruction] Use `update_plan` as the sole live tasklist in Codex.
   - [Why] A parallel file can drift from the checklist the user sees.
+
+- [Instruction] Answer read-only Codex tasklist requests in chat without calling `update_plan`.
+  - [Why] Re-emitting the plan renders every entry and can flood the transcript.
+
+- [Instruction] For a Codex tasklist view, show pending and in-progress titles with one completed count by default.
+  - [Why] Open work stays visible as completed tasks accumulate.
 
 - [Instruction] Include all existing entries when updating the Codex tasklist.
   - [Why] `update_plan` replaces the list, so omitted entries disappear from view.
