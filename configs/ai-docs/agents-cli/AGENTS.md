@@ -398,9 +398,14 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
   - [Example] `### 12. [#12][Harness][Important] Enable advisor calls`, with commit IDs and other metadata below.
 
 - [Instruction] Record each Codex task's status directly below its heading.
-  - [Why] The HUD uses that status to choose which tasks to show.
+  - [Why] The HUD uses the status line as the source of truth.
 
   - [Example] `**Status**: in_progress` after a blank line. Status values are `pending`, `in_progress`, `completed`, `dropped`, and `canceled`. Omitted status means `pending`.
+
+- [Instruction] Keep each Codex task heading's prefix in sync with its status line: `✓` for `completed`, `◼` for `in_progress`, and no prefix otherwise.
+  - [Why] The heading marks make progress visible when scanning a collapsed tasklist.
+
+  - [Example] `### ✓ 24. [#24][Task] Append upcoming open task IDs to the clickable HUD summary`.
 
 - [Instruction] Keep narrative findings, evidence, and decision rationale in the session scratchpad.
   - [Why] Narrative in the TaskList taxes every turn; the scratchpad reads on demand (https://code.claude.com/docs/en/memory).

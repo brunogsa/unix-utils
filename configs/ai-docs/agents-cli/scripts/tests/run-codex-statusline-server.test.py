@@ -1055,8 +1055,8 @@ def test_should_register_the_displayed_thread_only_in_its_tmux_pane(
 def test_should_show_metrics_limits_agents_totals_and_the_oldest_in_progress_task(tmp_path):
     markdown = (
         "### 1. [#3][Task] Pending first\n\n"
-        "### 2. [#12][Task] In progress first\n\n**Status**: in_progress\n\n"
-        "### 3. [Task] Completed\n\n**Status**: completed\n\n"
+        "### ◼ 2. [#12][Task] In progress first\n\n**Status**: in_progress\n\n"
+        "### ✓ 3. [Task] Completed\n\n**Status**: completed\n\n"
         "### 4. [#17][Task] In progress second\n\n**Status**: in_progress\n\n"
         "### 5. [Task] Pending second\n\n**Status**: pending\n\n"
         "### 6. [Task] Dropped\n\n**Status**: dropped\n\n"
@@ -1143,13 +1143,46 @@ def test_should_prefer_pending_to_completed_regardless_of_creation_order(tmp_pat
 
 def test_should_show_the_oldest_completed_task_when_there_are_no_open_tasks(tmp_path):
     markdown = (
-        "### 1. [Task] First completed\n\n**Status**: done\n\n"
+        "### ✓ 1. [Task] First completed\n\n**Status**: done\n\n"
         "### 2. [Task] Second completed\n\n**Status**: completed\n"
     )
 
     text = tasklist_hud(tmp_path, markdown)
 
     assert text.splitlines()[2:] == ["2 tasks (0 open, 2 done)", completed_task_row("1. [Task] First completed")]
+
+
+@pytest.mark.parametrize(
+    ("file_marker", "status_line"),
+    [
+        pytest.param("✓", "", id="completed marker with no status"),
+        pytest.param("◼", "\n**Status**: pending\n", id="in-progress marker with pending status"),
+    ],
+)
+def test_should_show_pending_when_a_heading_marker_disagrees_with_status(tmp_path, file_marker, status_line):
+    markdown = f"### {file_marker} 1. [#17][Task] Review the changes\n{status_line}"
+
+    text = tasklist_hud(tmp_path, markdown)
+
+    assert text.splitlines()[2:] == [
+        "1 task (1 open, 0 done) · 17",
+        "◻ 1. [#17][Task] Review the changes",
+    ]
+
+
+def test_should_jump_to_the_in_progress_heading_when_it_has_a_marker(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    tasklist = importlib.import_module("codex_tasklist")
+    markdown = (
+        "# Tasklist\n\n"
+        "### ✓ 1. [Task] Completed\n**Status**: completed\n\n"
+        "### 2. [Task] Pending\n\n"
+        "### ◼ 3. [#17][Task] In progress\n**Status**: in_progress\n"
+    )
+
+    target_line = tasklist.first_task_line(markdown)
+
+    assert target_line == 8
 
 
 def completed_task_row(heading):

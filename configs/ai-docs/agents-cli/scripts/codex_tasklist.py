@@ -3,7 +3,8 @@ import subprocess
 from pathlib import Path
 
 TASKLIST_ENTRY = re.compile(
-    r"^### (?P<heading>(?P<number>[0-9]+)\. \[(?:#(?P<task_id>[0-9]+)(?=\]))?[^\r\n]+)"
+    r"^### (?:[✓◼] )?"
+    r"(?P<heading>(?P<number>[0-9]+)\. \[(?:#(?P<task_id>[0-9]+)(?=\]))?[^\r\n]+)"
     r"(?:\n(?:[ \t]*\n)*\*\*Status\*\*:[ \t]*(?P<status>[^\r\n]*))?",
     re.MULTILINE,
 )
