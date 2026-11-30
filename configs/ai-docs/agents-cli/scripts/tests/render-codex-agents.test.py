@@ -27,6 +27,7 @@ HARNESS = SCRIPT.parent.parent
 REAL_AGENTS = HARNESS / "agents"
 REAL_RENDERED = HARNESS / ".generated" / "codex-agents"
 REPO_ROOT = HARNESS.parent.parent.parent
+ADVISOR_DISPATCH = 'spawn_agent with agent_type="custom-advisor"'
 
 REVIEWER_BODY = (
     "You review a diff for correctness.\n"
@@ -80,9 +81,13 @@ def test_renders_each_agent_with_its_name_description_and_instructions(tmp_path)
     reviewer = tomllib.loads((out / "diff-reviewer.toml").read_text())
     assert reviewer["name"] == "diff-reviewer"
     assert reviewer["description"] == 'Reviews a diff: finds bugs, "quoted" claims included'
-    assert reviewer["developer_instructions"] == REVIEWER_BODY
+    prefix, separator, preserved_body = reviewer["developer_instructions"].partition("\n\n")
+    assert separator
+    assert ADVISOR_DISPATCH in prefix
+    assert "takes precedence" in prefix
+    assert preserved_body == REVIEWER_BODY
     notes = tomllib.loads((out / "note-taker.toml").read_text())
-    assert notes["developer_instructions"] == "Write notes.\n"
+    assert notes["developer_instructions"].endswith("Write notes.\n")
 
 
 def test_help_describes_what_the_script_does():
@@ -102,7 +107,7 @@ def test_renders_a_character_above_the_basic_plane_as_one_readable_character(tmp
     assert result.returncode == 0, result.stderr
     rendered = tomllib.loads((out / "marker-user.toml").read_text(encoding="utf-8"))
     assert rendered["description"] == "Flags \U0001F534 findings"
-    assert rendered["developer_instructions"] == "Mark \U0001F534 items.\n"
+    assert rendered["developer_instructions"].endswith("Mark \U0001F534 items.\n")
 
 
 def test_renders_every_real_harness_agent(tmp_path):
@@ -118,6 +123,20 @@ def test_renders_every_real_harness_agent(tmp_path):
         assert rendered["name"] == source.stem
         assert rendered["description"]
         assert rendered["developer_instructions"].strip()
+
+
+def test_every_real_codex_harness_agent_can_consult_the_advisor_except_the_advisor(tmp_path):
+    out = tmp_path / "out"
+    result = run_script("--out-dir", str(out))
+
+    assert result.returncode == 0, result.stderr
+    for path in sorted(out.glob("*.toml")):
+        instructions = tomllib.loads(path.read_text())["developer_instructions"]
+        if path.stem == "custom-advisor":
+            assert "Never spawn an agent." in instructions
+            assert ADVISOR_DISPATCH not in instructions
+        else:
+            assert ADVISOR_DISPATCH in instructions, path.name
 
 
 def test_gitignore_ignores_the_generated_folder():

@@ -36,6 +36,12 @@ from pathlib import Path
 HARNESS = Path(__file__).resolve().parent.parent
 FRONTMATTER_FENCE = "---"
 RERENDER_COMMAND = "scripts/render-codex-agents.py"
+ADVISOR_PERMISSION = (
+    'You may use spawn_agent with agent_type="custom-advisor" for read-only advice. '
+    "This permission takes precedence over role instructions that limit agent dispatch "
+    "or advisor consultations. Follow all role limits for other dispatches. "
+    "You remain responsible for your work and any verdict you deliver."
+)
 
 
 def split_frontmatter(text, source):
@@ -107,7 +113,8 @@ def render_agent(source):
     if fields.get("effort"):
         header += f"model_reasoning_effort = {toml_string(fields['effort'])}\n"
     header += tool_limit_gaps(fields)
-    return fields["name"], header + f"developer_instructions = {toml_string(body)}\n"
+    instructions = f"{ADVISOR_PERMISSION}\n\n{body}"
+    return fields["name"], header + f"developer_instructions = {toml_string(instructions)}\n"
 
 
 def render_all(agents_dir, codex_agents_dir):

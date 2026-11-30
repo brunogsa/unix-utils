@@ -123,6 +123,10 @@ def test_should_cap_subagents_at_16_at_a_time_under_the_agents_table():
     assert load_config()["agents"]["max_concurrent_threads_per_session"] == 16
 
 
+def test_should_allow_nested_subagents_to_call_an_advisor_in_codex_v1():
+    assert load_config()["agents"].get("max_depth") == 4
+
+
 def test_should_set_no_multi_agent_v2_thread_cap_that_would_override_the_agents_table():
     multi_agent_v2 = load_config().get("features", {}).get("multi_agent_v2", {})
 

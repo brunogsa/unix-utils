@@ -12,6 +12,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 HOOKS_JSON = Path(__file__).resolve().parents[2] / "codex" / "hooks.json"
 GIT_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-git-guard.py || exit 2"
 DASH_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/dash-guard.py || exit 2"
@@ -67,10 +69,9 @@ def test_runs_the_type_cast_guard_on_a_codex_apply_patch_edit():
     assert TYPE_CAST_GUARD_COMMAND in commands_for_matcher("PreToolUse", "apply_patch")
 
 
-def test_runs_the_subagent_model_guard_on_every_codex_subagent_spawn():
-    # The hook payload names the tool spawn_agent; Agent is only
-    # a matcher alias (codex-rs/core/src/tools/hook_names.rs).
-    assert SUBAGENT_MODEL_GUARD_COMMAND in commands_for_matcher("PreToolUse", "spawn_agent")
+@pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
+def test_runs_the_subagent_model_guard_on_every_codex_subagent_spawn(tool_name):
+    assert SUBAGENT_MODEL_GUARD_COMMAND in commands_for_matcher("PreToolUse", tool_name)
 
 
 def test_blocks_the_call_when_a_codex_apply_patch_guard_crashes():

@@ -146,8 +146,8 @@ Any other exemption is a deliberate edit to that script's `DESC_BUDGET_EXEMPT` l
 - [Instruction] State in each agent's file whether that agent may spawn a worker of its own.
   - [Why] CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH caps the chain at 4 - a spawning agent consumes one of the levels others share.
 
-- [Instruction] Never let a subagent spawn a second opinion on its own work - route that to a review step the orchestrator already runs.
-  - [Why] A mid-flight self-review judges one slice; the deferred whole-artifact review sees the same question against it.
+- [Instruction] Reserve subagent second opinions for the orchestrator, except that Codex workers may consult `custom-advisor`.
+  - [Why] Read-only advice helps a worker mid-task while the orchestrator still owns whole-artifact review.
 
 - [Instruction] Confine every subagent's writes to the slice it was dispatched for - never session-global state like the tmux window title, and never files outside its assigned scope.
   - [Why] Concurrent subagents share one working tree and session, so a write beyond the assigned slice races unaware siblings.

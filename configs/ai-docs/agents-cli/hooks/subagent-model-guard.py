@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """subagent-model-guard - PreToolUse hard-deny gate for Agent
-tool model pins
+tool model pins and recursive Codex advisor spawns.
 
 Usage (Claude Code PreToolUse hook, matcher "Agent"; Codex
-PreToolUse hook, matcher "spawn_agent"):
+PreToolUse hook, matchers "spawn_agent" and
+"collaborationspawn_agent"):
   Reads the tool-call JSON from stdin, decides allow/deny for
   the dispatched subagent, and prints a deny decision to
   stdout when it fires. Exits 0 in every case (both tools
@@ -73,9 +74,10 @@ Policy:
     loosened threshold, so every other unpinned type still has
     to name its tier.
 
-  ON CODEX (PreToolUse, matcher "spawn_agent"): the same rules
-  hold, read from Codex's spawn_agent payload and answered
-  through hooks/lib/hook_vendor_adapter.py.
+  ON CODEX: the model pin rules apply to the "spawn_agent"
+  matcher. Both Codex spawn tool names deny custom-advisor
+  spawning itself. Codex flattens the collaboration namespace
+  into the V2 tool name.
   - `agent_type` stands in for `subagent_type`, and `model`
     is an OpenAI model id.
   - An id counts as a Claude family when the agent renderer's
@@ -176,6 +178,8 @@ VENDOR_ADAPTER_PATH = HOOKS_DIR / "lib" / "hook_vendor_adapter.py"
 CODEX_AGENT_RENDERER_PATH = HOOKS_DIR.parent / "scripts" / "render-codex-agents.py"
 CLAUDE_AGENT_TOOL = "Agent"
 CODEX_SPAWN_TOOL = "spawn_agent"
+CODEX_COLLABORATION_SPAWN_TOOL = "collaborationspawn_agent"
+CUSTOM_ADVISOR = "custom-advisor"
 FORK_SUBAGENT_TYPE = "fork"
 MODEL_ALIASES = ("sonnet", "opus", "haiku", "fable")
 DEFAULT_SUBAGENT_TYPE = "general-purpose"
@@ -480,6 +484,14 @@ DISPATCH_READERS = {
 }
 
 
+def find_recursive_advisor_denial(payload, tool_input):
+    if payload.get("agent_type") != CUSTOM_ADVISOR:
+        return None
+    if (tool_input.get("agent_type") or "").strip() == CUSTOM_ADVISOR:
+        return "custom-advisor cannot spawn another custom-advisor."
+    return None
+
+
 def find_dispatch_denial(read_dispatch, tool_input):
     dispatch = read_dispatch(tool_input)
     if dispatch is None:
@@ -503,10 +515,12 @@ def deny_without_adapter(reason):
 def main():
     try:
         payload = json.load(sys.stdin)
-        read_dispatch = DISPATCH_READERS.get(payload.get("tool_name"))
+        tool_name = payload.get("tool_name")
+        read_dispatch = DISPATCH_READERS.get(tool_name)
     except Exception:
         return  # fail open: malformed stdin
-    if read_dispatch is None:
+    is_codex_spawn = tool_name in (CODEX_SPAWN_TOOL, CODEX_COLLABORATION_SPAWN_TOOL)
+    if read_dispatch is None and not is_codex_spawn:
         return  # not our matcher's concern; allow silently
     try:
         adapter = load_module("hook_vendor_adapter", VENDOR_ADAPTER_PATH)
@@ -515,7 +529,10 @@ def main():
         return
     call = adapter.hook_call_of(payload)
     try:
-        reason = find_dispatch_denial(read_dispatch, payload.get("tool_input") or {})
+        tool_input = payload.get("tool_input") or {}
+        reason = find_recursive_advisor_denial(payload, tool_input) if is_codex_spawn else None
+        if reason is None and read_dispatch is not None:
+            reason = find_dispatch_denial(read_dispatch, tool_input)
     except DependencyLoadError as error:
         # fail closed: the renderer's MODEL_MAP is missing
         reason = str(error)

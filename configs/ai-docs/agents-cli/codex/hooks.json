@@ -37,7 +37,7 @@
         ]
       },
       {
-        "matcher": "spawn_agent",
+        "matcher": "^(collaboration)?spawn_agent$",
         "hooks": [
           {
             "type": "command",

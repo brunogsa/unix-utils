@@ -19,6 +19,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parent.parent / "subagent-model-guard.py"
 
 EXPLORE_AGENT = """---
@@ -336,14 +338,16 @@ def _write_codex_only_agent(home, file_stem, toml_text):
     (agents_dir / f"{file_stem}.toml").write_text(toml_text, encoding="utf-8")
 
 
-def _run_codex_guard(tool_input, home, script=SCRIPT):
+def _run_codex_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None, tool_name="spawn_agent"):
     # turn_id is the field that marks a payload as Codex's.
     payload = {
         "hook_event_name": "PreToolUse",
         "turn_id": CODEX_TURN_ID,
-        "tool_name": "spawn_agent",
+        "tool_name": tool_name,
         "tool_input": tool_input,
     }
+    if caller_agent_type is not None:
+        payload["agent_type"] = caller_agent_type
     return subprocess.run(
         [sys.executable, str(script)],
         input=json.dumps(payload),
@@ -354,6 +358,14 @@ def _run_codex_guard(tool_input, home, script=SCRIPT):
 
 
 class TestCodexHappyPath:
+    def test_should_allow_a_codex_worker_to_spawn_the_advisor_with_the_namespaced_tool(self, tmp_path):
+        result = _run_codex_guard(
+            {"agent_type": "custom-advisor"}, tmp_path,
+            caller_agent_type="worker", tool_name="collaborationspawn_agent",
+        )
+
+        assert _decision(result) == "allow"
+
     def test_should_allow_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_openai_model_its_sonnet_tier_maps_to(self, tmp_path):
         _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
 
@@ -398,6 +410,17 @@ class TestCodexHappyPath:
 
 
 class TestCodexFailureScenarios:
+    @pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
+    def test_should_deny_a_codex_custom_advisor_spawning_another_custom_advisor(self, tmp_path, tool_name):
+        _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
+
+        result = _run_codex_guard(
+            {"agent_type": "custom-advisor"}, tmp_path,
+            caller_agent_type="custom-advisor", tool_name=tool_name,
+        )
+
+        assert _decision(result) == "deny"
+
     def test_should_deny_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_opus_openai_model_when_no_override_is_declared(self, tmp_path):
         _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
 
