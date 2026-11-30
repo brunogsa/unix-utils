@@ -4,7 +4,7 @@ Shared dispatch for a two-lens, report-only review over a commit range: one `cod
 
 Consumed directly by path - `code-review-pipeline/references/code-reviewer-tail-pair.md` - by `address-pr-comments` (optional post-apply tails), `address-ai-comments` (optional post-sweep tails), and `test-sdd` (its report-only preamble only).
 
-It is not part of the 7-wave pipeline those callers' sibling skills (`/auto-review`, `/pr-review`) run - it's a separate, smaller mechanic that happens to share `code-review-pipeline`'s reviewer-tooling home.
+It is not part of the 7-wave pipeline that `/auto-review` and `/pr-review` run; it is a separate, smaller mechanic.
 
 ## Inputs the caller supplies
 
@@ -16,7 +16,7 @@ It is not part of the 7-wave pipeline those callers' sibling skills (`/auto-revi
 
 Spawn both as `agent(subAgent=code-reviewer, title=Simplification-lens review)` and `agent(subAgent=code-reviewer, title=Correctness-lens review)`, in the background, **in the same turn**.
 
-They're independent report-only passes with no ordering dependency between them.
+They are independent report-only passes.
 
 - **Simplification lens**: duplication, dead code, over-abstraction, unclear naming, missed extractions, needless indirection, idioms inconsistent with surrounding code. Writes `./verdict_refactor_<branch>_<YYYY-MM-DD_HH:MM>.md`.
 
@@ -36,10 +36,10 @@ Each lens prompt also tells the lens to:
 
   - Report any violations still remaining in the final message rather than looping.
 
-- Back every finding that claims a wrong runtime result, state, output, latency or crash with a run: the command, its printed output and the intended output.
-  - Drop the finding when the printed output equals the intended output.
+- Back every wrong-runtime-behavior finding with a run: command, printed output, intended output.
+  - Drop it when the two outputs match.
 
-  - Keep a finding whose run cannot execute, labeled `unproven (step N)` with the error quoted.
+  - Keep it, labeled `unproven (step N)` with the error quoted, when the run cannot execute.
 
 Without a named layout the lens falls back to its own Verdict/Reasoning/Evidence format, which neither `address-verdicts` nor the `pr-review` layout parses.
 
@@ -87,7 +87,7 @@ Tell each lens about the `/tmp` half - a lens that believes only `verdict_*` is 
 
 ## Overwrite policy
 
-Each run's filenames carry their own timestamp, so repeated runs in the same CWD accumulate as separate files rather than colliding.
+Each run's filenames carry their own timestamp, so repeated runs in the same CWD accumulate rather than collide.
 
 Leave reports untracked but not gitignored - same convention as the spec and the plan - so they show in `git status` and never get auto-committed.
 
@@ -119,4 +119,4 @@ Never do this as an unprompted default, and never as a repeating loop:
 
 **Callers may override this generic routing.** The `address-verdicts` skill routes by lens instead - refactor-lens findings to the `refactor` agent, auto-review-lens findings to `tdd-coder`.
 
-Lens routing beats one generic applier because the `refactor` agent refuses behavior changes by design, so a correctness finding has to reach `tdd-coder` to get a test written for it at all.
+Lens routing beats one generic applier: the `refactor` agent refuses behavior changes, so a correctness finding must reach `tdd-coder` to get a test.
