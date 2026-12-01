@@ -66,7 +66,7 @@ def rollout_root(rollout, rollouts):
     return rollout
 
 
-def add_rollout(days, bounds, rollout, rollouts, events_by_thread):
+def add_rollout_usage(days, rollout, rollouts, events_by_thread):
     events = events_by_thread.get(rollout.thread, ())
     root = rollout_root(rollout, rollouts)
     skills_by_turn = defaultdict(list)
@@ -83,6 +83,11 @@ def add_rollout(days, bounds, rollout, rollouts, events_by_thread):
             if not skills and events_by_thread and rollout.parent in rollouts:
                 skills = parent_turn_skills(rollout, rollouts[rollout.parent], events_by_thread)
             day.add_usage(usage, rollout, root, skills)
+
+
+def add_rollout(days, bounds, rollout, rollouts, events_by_thread):
+    add_rollout_usage(days, rollout, rollouts, events_by_thread)
+    root = rollout_root(rollout, rollouts)
     for field in ("messages", "interruptions", "compactions"):
         for epoch in getattr(rollout, field):
             day = days.get(local_day(epoch))

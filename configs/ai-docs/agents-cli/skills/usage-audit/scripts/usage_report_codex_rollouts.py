@@ -47,6 +47,8 @@ class Rollout:
     explicit_skills: dict = field(default_factory=dict)
     skill_reads: dict = field(default_factory=dict)
     has_message_source: bool = False
+    last_completed_summary: str | None = None
+    has_incomplete_tail: bool = False
 
 
 def token_fields(path, data):
@@ -67,6 +69,10 @@ def record_turn_activity(rollout, *, epoch, payload):
         start = rollout.starts.pop(turn, None)
         if start is not None:
             rollout.intervals.append((start, epoch, turn))
+    if kind in ("task_complete", "turn_complete"):
+        summary = payload.get("last_agent_message")
+        if isinstance(summary, str) and summary.strip():
+            rollout.last_completed_summary = summary
     if kind == "user_message":
         rollout.messages.append(epoch)
         rollout.has_message_source = True
@@ -74,7 +80,7 @@ def record_turn_activity(rollout, *, epoch, payload):
         rollout.interruptions.append(epoch)
 
 
-def read_rollout(path):
+def read_rollout(path, *, allow_incomplete_tail=False):
     rollout = None
     contexts = {}
     current_turn = None
@@ -86,6 +92,9 @@ def read_rollout(path):
     with open(path) as stream:
         for index, line in enumerate(stream, 1):
             if not line.endswith("\n"):
+                if allow_incomplete_tail and rollout is not None:
+                    rollout.has_incomplete_tail = True
+                    break
                 raise CodexLayoutError(path, "last rollout record is incomplete")
             epoch, record = parse_rollout_line(path, line)
             payload, kind = record["payload"], record["type"]

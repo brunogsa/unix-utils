@@ -177,6 +177,7 @@ def _render_agent_hours_vs_wall_clock(agent_hours_seconds, wall_clock_occupied_s
 # contract (5 as of Scout #33's `unattributed` bucket).
 _TIME_BUCKET_LABELS = {
     "main_api": "Main API",
+    "main_turn": "Main turn",
     "tool_exec": "Tool exec",
     "agent_occupied": "Agent occupied",
     "unattributed": "Unattributed",
@@ -184,6 +185,7 @@ _TIME_BUCKET_LABELS = {
 }
 _TIME_BUCKET_COLORS = {
     "main_api": "#4c78a8",
+    "main_turn": "#4c78a8",
     "tool_exec": "#f58518",
     "agent_occupied": "#54a24b",
     "unattributed": "#8c8c8c",
@@ -291,7 +293,8 @@ def _render_highlights(cost, timeline):
 
     total = cost.get("total")
     if total is not None:
-        tiles.append(_kpi_tile("Total cost", f"${total:.2f}"))
+        label = "Estimated cost" if cost.get("vendor") == "codex" else "Total cost"
+        tiles.append(_kpi_tile(label, f"${total:.2f}"))
 
     wall_clock_seconds = timeline.get("time_partition", {}).get("wall_clock_seconds")
     if wall_clock_seconds is not None:
@@ -318,7 +321,7 @@ def _render_highlights(cost, timeline):
     buckets = timeline.get("time_partition", {}).get("buckets", {})
     active_seconds = sum(
         buckets.get(bucket_name, {}).get("seconds", 0)
-        for bucket_name in ("main_api", "tool_exec", "agent_occupied")
+        for bucket_name in ("main_api", "main_turn", "tool_exec", "agent_occupied")
     )
     if total is not None and active_seconds:
         active_hours = active_seconds / 3600
@@ -326,7 +329,8 @@ def _render_highlights(cost, timeline):
 
     main_cost = cost.get("main_cost")
     subagent_cost = cost.get("subagent_cost")
-    if main_cost is not None and subagent_cost is not None:
+    if main_cost is not None and subagent_cost is not None and (
+            main_cost + subagent_cost or cost.get("vendor") != "codex"):
         combined = main_cost + subagent_cost
         main_pct = (main_cost / combined * 100) if combined else 0
         tiles.append(_kpi_tile("Main vs subagent", f"{main_pct:.0f}% / {100 - main_pct:.0f}%"))
@@ -422,6 +426,11 @@ _TOKEN_BREAKDOWN_LABELS = {
     "cache_read": "Cache read",
     "cache_write_5m": "Cache write (5m TTL)",
     "cache_write_1h": "Cache write (1h TTL)",
+    "input_tokens": "Input (includes cached tokens)",
+    "cached_input_tokens": "Cached input",
+    "cache_write_input_tokens": "Cache writes",
+    "output_tokens": "Output (includes reasoning tokens)",
+    "reasoning_output_tokens": "Reasoning output",
 }
 
 
@@ -446,10 +455,12 @@ def _render_token_breakdown(cost):
                          _humanize_token_count(count))
         for name, count in present.items()
     ]
-    note = (
-        '<p class="note">Note: cache write is input&#215;1.25 (5m TTL) / '
-        "input&#215;2 (1h TTL), priced per exact model, not per family.</p>\n"
-    )
+    note = ""
+    if cost.get("vendor") != "codex":
+        note = (
+            '<p class="note">Note: cache write is input&#215;1.25 (5m TTL) / '
+            "input&#215;2 (1h TTL), priced per exact model, not per family.</p>\n"
+        )
     return f'<div class="bar-list">\n{"".join(rows)}</div>\n{note}'
 
 
@@ -573,8 +584,9 @@ def render_audit_html(cost, timeline, narrative, template=None):
     if template is None:
         template = _read_template()
     sid = timeline.get("sid") or cost.get("sid") or "unknown"
+    title = "Codex CLI session audit" if cost.get("vendor") == "codex" else "Session audit"
     body = (
-        f"<h1>Session audit - {_escape(sid)}</h1>\n"
+        f"<h1>{title} - {_escape(sid)}</h1>\n"
         f"{_render_highlights(cost, timeline)}"
         f"{_render_narrative(cost, timeline, narrative)}"
     )
