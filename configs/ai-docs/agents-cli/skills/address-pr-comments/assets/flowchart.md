@@ -1,563 +1,311 @@
 ---
-# performance-check budget overrides, not part of the diagram itself.
-# This file renders one flow twice - once as pseudo-code, once as a diagram - so
-# its size is fixed by the skill's step count, and trimming to the bundled defaults
-# would drop steps from the flow audit or drop a whole rendering.
-# Parked in assets/ and never loaded by the model, so its words cost no context.
 words-budget: 8192
 lines-budget: 1024
 ---
 
-# address-pr-comments - flow overview
+# How address-pr-comments handles PR review threads
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the numbered steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+Your latest hand-typed reply can stop a thread from reaching the automatic judge.
+If someone replies after you and the thread passes the other filters, your reply
+travels with the rest of the conversation. The
+[skill instructions](../SKILL.md) govern the workflow.
 
-Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comments in the pseudo-code are the diagram's node ids, so an id with no matching comment is drift.
+## Glossary
 
-The run writes every unresolved thread into a verdict file and pauses. The developer's "marks are in" message approves every commit, the push and every reply, with no further prompt.
+- **Review thread** is an inline GitHub conversation attached to a diff.
+  The fetch also collects top-level PR comments and review summary bodies.
 
-Step 5 only answers `AI?` findings and challenges `AI!` ones, and asks for no approval. After the marks are in, every fork is decided by a rule in the steps, so the run can finish while the user is away.
+- **`ME`** is the signed-in GitHub login. A hand-typed reply and an AI reply posted
+  from that account share the same login. The skill recognizes its own plain or
+  automatic signature and its reply trace. The verdict writer recognizes a
+  separate `pr-review` footer when naming who raised a finding.
+  [Eligibility rules](../references/self-ai-gate.md) ·
+  [Verdict writer](../references/fetch-cluster-propose.md#3h-write-the-verdict-file)
 
-With `--auto` the user is asked nothing at all: a judge rules the unresolved threads and the resolved ones holding no reply of this skill's, and the flag itself is the approval that the "marks are in" message gives otherwise. The run never resolves a thread, with or without the flag.
+- **Thread owner** is the login that opened the thread. The `by` filter matches the
+  owner and retains the whole conversation for a matching thread.
+  [Ownership rules](../references/by-filter-ownership.md)
 
-## Pseudo-code
+- **Verdict finding** is the local entry recording the concern, its source, and
+  the latest comment it captured. In an eligible thread opened by someone else,
+  the verdict writer quotes the developer’s replies in thread order.
 
-Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
+- **Developer mark** is a designation in the local verdict file. `AI!` requests a
+  change, `AI` adds a note to weigh, and `AI?` requests an answer. The manual
+  marks pass reads marks from that file.
+  [Mark grammar](../../address-verdicts/references/mark-grammar.md)
+
+- **Judge ruling** is an automatic decision on an eligible inline thread. `AI!`
+  proposes an edit, `none` drafts a reply with evidence, and `AI?` drafts a
+  question for the PR author. The judge gets the thread’s comment authors,
+  timestamps, and bodies. Its brief gives no separate weight to hand-typed
+  replies. [Judge inputs](../references/candidate-and-judge-contracts.md#judge-brief)
+
+- **Cluster** groups findings about the same change. An apply cluster records the
+  general rule and the matching sites on lines the PR adds or changes.
+
+- **Reply trace** is a line recording the outcome kind and the URL of the comment
+  answered. A **pending reply** is an outcome awaiting a matching trace and still
+  eligible for delivery. A later run verifies it before posting.
+  [Reply traces and pending replies](../references/reply-posting-and-pending.md)
+
+## Pseudocode
 
 ```python
-# 1 · Entry: /address-pr-comments PR# [filters] [--auto] [--in-watch]
-def address_pr_comments(pr, filters, auto_solve):
-    state = create(f"{scratchpad_dir}/address-pr-comments_{session_id}_{ts}.json")   # 2
-
-    if auto_solve:                                         # 2a
-        # 2a1 · load references/auto-judge-entry.md; ask nothing. The defaults
-        #       abort off the PR branch, on a dirty tree or when HEAD is not the
-        #       PR's head commit (headRefOid), and turn off the
-        #       baseline, the repo-green gate and the tails.
-        answers = auto_solve_defaults()                    # 2a1
+def address_pr_comments(pr, filters, auto, in_watch):
+    reject_retired_flags()
+    state = create_run_state(pr)
+    if auto:
+        options = automatic_defaults_requiring_clean_pr_head()
+    elif in_watch:
+        options = preflight_defaults_without_questions()
     else:
-        # 3 · Step 0 - read-only probing: is the tree dirty, which runners exist,
-        #     is this checkout on the PR's branch, and does another worktree hold it?
-        dirty = git("status", "--porcelain")
-        runners = probe_lint_and_test_markers()
-        pr_branch, cur_branch = gh_pr_head_ref(pr), git("branch", "--show-current")
-        held_elsewhere = other_worktree_holds(pr_branch)   # from git worktree list
+        options = ask_applicable_preflight_questions(pr)
+    if in_watch:
+        options.watch_ci = False
+    state.save(options)
+    validate_checkout_and_optional_green_baseline(pr, options)
 
-        # 4 · Step 0 - ask-me call, asking only the conditions that hold;
-        #     4 per call, so a 5th or 6th question goes in an immediate second call.
-        answers = ask_in_batches_of_4(
-            "Switch this checkout to the PR branch?"
-                if cur_branch != pr_branch and not held_elsewhere else None,
-            "Dirty tree - commit now?" if dirty else None,
-            "Green baseline check?",              # default no - step 1c
-            "Which runner?" if ambiguous(runners) else None,
-            "Repo-green gate after changes?",     # default no - step 7 baseline + gate
-            "Tails after this batch?",            # default no - step 9b
-        )
-    state.write(answers)   # 5 · persisted, so the answers survive compaction
-
-    # ---- Step 1 · 1a-1d run sequentially, fail-fast on the first failure;
-    #      the one recovery is the branch switch the user approved in step 0 ----
-    # 6 · Step 1a - the persisted step-0 answers decide.
-    if state.answers.branch == "stop_here":                # 6
-        return abort("not on the PR branch - user chose to stop")    # 6a · before committing anything
-    if state.answers.tree_is_dirty:
-        if state.answers.dirty == "commit_now":            # 6b
-            load_skill("commit-standards")                 # 6b1
-            commit_dirty_files()                           # 6b2 · on the current branch, before any switch
-        elif state.answers.dirty == "stop_here":           # 6c
-            return abort("dirty tree - user chose to stop")              # 6c1
-        # proceed_without_committing falls through
-
-    if cur_branch != pr_branch:                            # 7 · Step 1b
-        if state.answers.branch != "switch":               # 7a · another worktree holds it, or unanswered
-            return abort("not on the PR branch - run gh pr checkout, "
-                         "or work in the worktree holding it")           # 7a1
-        gh("pr", "checkout", pr)                           # 7a2
-        if checkout_failed() or git("branch", "--show-current") != pr_branch:  # 7a3
-            # 7a3a · never stash or force: the stash stack is shared across worktrees.
-            return abort("checkout failed - surface git's error")        # 7a3a
-        run_repo_post_checkout_steps()                     # 7a4 · e.g. rebuild a library, regenerate a client
-
-    if state.answers.baseline_check:                       # 8 · Step 1c
-        lint_result, test_result = run_lint(), run_test()  # 8a
-        if not both_green(lint_result, test_result):       # 8b
-            load_skill("debug-standards")                  # 8b1
-            return abort("fix the pre-existing breakage first")          # 8b2
-
-    tails_on = state.answers.tails                         # 9 · Step 1d (not a pass/fail check)
-
-    owner_repo, me = resolve_repo_and_login()              # 10 · Step 2
-
-    if auto_solve:                                         # 10a · Step 3 under the flag
-        run = mktemp_dir("/tmp/address-pr-comments.XXXXXX")  # 10a1 · persisted
-        # 10a2 · fetch pass, foreground: 3a-3e, then writes items.json,
-        #        pr.diff and candidates.json (inline threads, unresolved or
-        #        resolved with no signed reply of this skill's, whose latest
-        #        comment is not ME's and that hold no ME marker).
-        dispatch("general-purpose · sonnet · high", pass_="fetch", run=run)
-        # 10a2a · recompute the candidates from gql.json with --me and the
-        #         by/in filters; name each thread missing or extra.
-        while check_auto_solve_fetch_candidates(run, me, filters) != 0:
-            if already_redispatched:                       # 10a2b
-                return stop(checker_output)                # 10a2c · nothing committed or posted
-            dispatch("general-purpose · sonnet · high", pass_="fetch",
-                     extra=checker_output)                 # 10a2d · once
-        if candidates(run):                                # 10a3
-            # 10a4 · the judge: pinned opus · high, so no model= in the call.
-            #        Writes judge-rulings.json: AI! / AI? / none + PT-BR reason
-            #        + evidence. Its markers are never posted to GitHub.
-            dispatch("code-reviewer", pinned=True, background=False, run=run)
-            while check_auto_solve_judge_coverage(run) != 0:   # 10a5
-                if already_redispatched:                   # 10a5a
-                    return stop(checker_output)            # 10a5a1 · nothing committed or posted
-                dispatch("code-reviewer", extra=checker_output)  # 10a5b · once
-        # 10a6 · cluster pass, foreground: each AI! ruling counts as a
-        #        ME marker tagged (judge); none and AI? threads stay out.
-        clusters = dispatch("general-purpose · sonnet · high", pass_="cluster", run=run)
+    me = current_github_login()
+    if auto:
+        fetched, eligible, candidates, diff = fetch_checked_judge_inputs(pr, filters, me)
+        pending_replies = find_pending_replies(pr, fetched)
+        rulings = empty_rulings()
+        if candidates:
+            rulings = judge_and_check_coverage_or_retry_once(candidates, diff)
+        clusters = cluster_edits_and_marked_findings(eligible, rulings.edits)
+        direct_replies = rulings.evidence_replies + rulings.author_questions
     else:
-        # 11 · Step 3 first pass - ONE subagent, general-purpose · sonnet · high,
-        #      background. Runs 3a-3e and 3h: fetch, filter, and write every
-        #      unresolved thread (or resolved with no signed reply of this
-        #      skill's) into the verdict file, reusing the PR's earlier file
-        #      and its marks. Returns only the file path and finding counts.
-        verdict_file = dispatch("general-purpose · sonnet · high", background=True)
+        fetched = fetch_every_page_or_abort(pr)
+        eligible = filter_items(fetched, filters, me)
+        pending_replies = find_pending_replies(pr, fetched)
+        if eligible.is_empty() and not pending_replies:
+            return report_no_work()
+        if not eligible.is_empty():
+            verdict = write_or_reuse_verdict_with_reply_context(eligible)
+            wait_for_developer_marks(verdict)
+            fetched = fetch_every_page_or_abort(pr)
+            eligible = filter_items(fetched, filters, me)
+            pending_replies = find_pending_replies(pr, fetched)
+            clusters = cluster_findings_from_verdict_marks(eligible, verdict)
+        else:
+            clusters = []
+        direct_replies = []
 
-        # 11a · Pause for marks: one chat message naming the file and its
-        #       finding count, then stop. The developer marks findings in the
-        #       file and says the marks are in; that message approves every
-        #       commit, push and reply. Nothing is clustered or committed yet.
-        wait_for_marks_are_in(verdict_file)                # 11a
+    if not (clusters or direct_replies or pending_replies):
+        return report_no_work()
 
-        # 11b · Marks pass - the same agent, background, 3a-3g skipping 3h,
-        #       reading marks from the verdict file only. Per AI! it
-        #       generalizes the finding into a PR-wide Rule and sweeps every
-        #       added line for Sites. It returns no answer and no concern. Items
-        #       dropped as already answered are listed (url + note preview),
-        #       and step 5 lets the user pull one back. Returns only the
-        #       proposal block.
-        clusters = dispatch("general-purpose · sonnet · high", background=True)   # 11b
+    create_cluster_tasks_and_marked_finding_substeps(clusters)
+    if not auto:
+        settle_marked_questions_and_challenges(clusters)
 
-    if not clusters:                                       # 12
-        if reply_only_targets_remain():                    # 12a
-            verify_reply_only_targets()                    # 12a1 · step 7
-            return post_verified_replies_and_report()      # 12a1 · steps 9-10
-        return stop("no candidate comments")               # 12a2
+    plan = build_plan(clusters, direct_replies, pending_replies)
+    state.save(plan)
+    if plan.apply_clusters:
+        capture_optional_repo_green_baseline(options)
+        for cluster in plan.apply_clusters:
+            check_edit_and_commit_matching_sites(cluster, state)
 
-    # 13 · Step 4 - tasklist BEFORE any chat or edit, so it survives compaction.
-    #      One parent [Task] per cluster, one [Sub-Step] per marker with
-    #      metadata.mark = AI! | AI | AI?. Parent metadata holds
-    #      comment_ids, thread_ids, urls. An answer-only cluster still gets a [Task].
-    for c in clusters:
-        parent = tasklist_add(f"[Task] {c.title}", metadata=c.ids_and_urls)
-        for marker in c.markers:
-            tasklist_add(f"[Sub-Step] {marker}", metadata={"mark": marker.mark})
+    targets = collect_every_due_reply(plan)
+    first_review = verify_at_committed_head(targets, retry_missing_once=True)
+    repair_unsolved_targets_once(first_review)
+    gate = run_repo_green_gate_if_enabled_and_commits_exist(options)
+    if gate.halted:
+        return report_gate_halt()
 
-    if auto_solve:                                         # 13a
-        # 13a1 · no debate: each user AI? replies with the
-        #        answer main wrote into the verdict file, each judge AI? posts its question to ME, each AI! is applied as proposed, and the
-        #        proposal's cluster order + reply texts are persisted as the plan.
-        state.write(plan_from_proposal(clusters))          # 13a1
-    else:
-        debate_then_plan(clusters)                         # 14-17 below
+    verified_sha = pin_verified_head(gate, state, fetched.pr_head)
+    verified, held = recheck_affected_targets_once(targets, verified_sha)
+    persist_verified_outcomes_and_held_targets(verified, held, verified_sha)
 
-    # 14 · Step 5 - ONE chat message: answer EVERY marked AI? from the
-    #      finding and the code, then challenge each AI! that looks wrong,
-    #      over-reaching, or already handled. Each tied to path:line.
-    #      It lists every apply cluster's Rule + Sites, contested or not, and
-    #      asks for no approval: the "marks are in" message already gave it.
-    send_qa_message(clusters)
+    if current_head() != verified_sha:
+        return report_publication_held()
+    if state.created_commits and not push_once(verified_sha):
+        return report_pending_replies_after_push_failure()
 
-    # 14a · wait for a reply only when the message answered an AI? finding
-    #       or challenged an AI! one; with nothing to say, go to step 6.
-    while raised_challenge_or_answered_ai_question(clusters):   # 14a, debate in chat
-        reply = read_user()
-        if is_bare_ok(reply) and len(open_items()) > 1:    # 15a
-            ask_which_items_it_closes()                    # 15a1
-        elif reply.names_a_conclusion:                     # 15b
-            # "change X" / "tell the reviewer Y" / "drop it" - no GitHub round-trip
-            record_planned_command_or_reply(reply)         # 15b1 · persisted to the run-state file
-            tasklist_add("[Sub-Step] <conclusion>", parent=c.task)  # 15b1 · its own sub-step
-        if reply.says_question_is_clear:                   # 15c
-            mark_sub_step_done(reply.question)             # 15c1
-        # 15 · handle the reply first, then leave only when it changed no
-        #      decision and nothing is open; no extra approval round exists
-        if not (open_questions() or open_challenges() or reply.names_a_conclusion):
-            break
+    for reply in verified:
+        if new_comment_missing_from_verification(reply):
+            hold_reply_for_later(reply)
+        else:
+            post_and_record_reply_result(reply)
 
-    # The "marks are in" message (or --auto) approved every commit, the
-    # push and every reply: bypassPermissions means none of them fires a
-    # permission prompt.
+    run_requested_review_tails(options, state)
+    merge_into_direct_child_if_requested(pr, state, restrict_to_watched_set=in_watch)
+    if options.watch_ci and state.pushed_anything:
+        watch_pr_with_same_auto_mode(pr, auto)
+    print_summary_and_done_marker(state)
 
-    # 16 · Step 6 - project stored decisions and routine replies.
-    plan = build_plan_from(state)
-    draft_missing_reply_text_in_one_pass(plan)             # 17 · when needed
-    state.write(plan)                                      # 17 · read by steps 7, 9 and 10
 
-    # ---- Step 7 · from here on, no questions to the user ----
-    if tails_on:                                           # 18 · Step 7 opening captures
-        batch_base_sha = git("rev-parse", "HEAD")          # 18a
-    if state.answers.repo_green_gate and apply_clusters_remaining():  # 18b
-        # 18b1 · mode=baseline: fixes nothing, records evidence to diff against later.
-        wait_for(dispatch("repo-green-runner", mode="baseline", background=True))  # 18b1
+def fetch_checked_judge_inputs(pr, filters, me):
+    for _ in range(2):
+        fetched = fetch_every_page_or_abort(pr)
+        eligible = filter_items(fetched, filters, me)
+        candidates = [
+            thread for thread in eligible.inline_threads
+            if thread.latest_comment.author != me
+        ]
+        if candidate_id_check_passes(fetched, candidates, filters, me):
+            return fetched, eligible, candidates, read_pr_diff(pr)
+    abort_before_judging_with_candidate_check_error()
 
-    while apply_clusters_remaining():                      # 19 · in the plan's order
-        c = next_apply_cluster()
-        load_skill("code-standards", "test-standards", "doc-standards")  # 19a
-        apply_all_matching_sites(c)                        # 19b · share RED/GREEN with eligible clusters
-        git("add", only_files_in_scope_of(c))              # 19c
-        load_skill("commit-standards")                     # 19d
-        # 19e · subject `type(scope): cluster title`; body: blank line, then
-        #       `Addresses:` (comment URLs) and `Sites:` (edited sites).
-        sha = git("commit")                                # 19e
-        # 19f · both surfaces updated: the [Task]'s metadata and the run-state file.
-        tasklist_update(c.task, metadata={"action": c.action, "commit_sha": sha,
-                                     "status": "done"})
-        state.write(c)
-        mark_done(c.command_sub_steps)                     # 19f · after capturing the SHA
 
-        if touched_files_outside(c.scope):                 # 19g
-            # 19g1 · no one to ask, so the split is always made and
-            #        reported in Step 10; a separate commit stays revertable.
-            drift_sha = git("commit", files=outside_scope)  # 19g1 · [Drift] commit
+def filter_items(fetched, filters, me):
+    kept = []
+    for item in fetched.items:
+        if item.is_review_guide:
+            continue
+        if item.is_inline:
+            if item.is_resolved and has_skill_signature_or_trace(item):
+                continue
+            if inline_thread_is_answered(item, me):
+                record_already_answered(item)
+                continue
+        elif has_later_prefixed_reply_from_login(item, me):
+            record_already_answered(item)
+            continue
+        if matches_owner_and_path(item, filters):
+            kept.append(item)
+    return group_by_source_kind(kept)
 
-    # 21 · Fresh verification in related batches of up to five clusters.
-    #      High-risk and disputed clusters get their own reviewer.
-    verdicts = verify_targets_and_retry_missing_once()      # 21
-    if any(v.not_solved for v in verdicts):                 # 22
-        repair_verified_gaps_once(verdicts)                 # 22a
 
-    if state.answers.repo_green_gate and run_created_commits():  # 20
-        dispatch("repo-green-runner", mode="gate", background=True)  # 20a
-        verdict = read_gate_verdict()                      # 20b
-        if verdict == "HALT" or gate_checked_a_different_head():  # 20b
-            # 20b1 · never push broken commits; never hand-fix what the
-            #        runner already handed back.
-            return abort("repo-green gate HALT - surface surviving red")  # 20b1
-
-    verified_head = pin_gate_sha_or_run_head()              # 22b
-    recheck_affected_targets_once(verified_head)            # 22b · hold unresolved targets
-    if run_created_commits():                              # 23
-        if head() != verified_head or not push_sha_to_branch(verified_head, cur_branch):  # 24
-            return hold_pending_replies_and_report()        # 24a
-
-    # ---- Step 9 · one reply per reply target, skipping "no reply" clusters ----
-    # Verify each distinct answer, then post to its thread, top-level
-    # comment or review summary.
-    while verified_targets_ready_to_reply():               # 25
-        # 25a · per reply-patterns.md templates (apply / answer / drop; main
-        #       loads it itself before the first reply, and reloads it if a
-        #       compaction dropped it). Signature none only on text
-        #       the user dictated verbatim. Loop, never batch.
-        #       inline -> GraphQL addPullRequestReviewThreadReply(thread_id)
-        #       top-level / review-summary -> REST issue comment
-        #       cluster also holds an AI? -> append the answer summary after the commit URL
-        #       a cluster with several commits -> one commit URL per commit
-        #       judge-marked cluster -> the auto-solve judge signature instead
-        result = post_reply(next_target())                 # 25a
-        if result.gh_api_failed:                           # 25b
-            retry = retry_gh_api_once()                    # 25b1
-            if not retry.succeeded:                        # 25b2
-                skip_and_list_in_final_report()            # 25b3 · target URL + unposted text
-                continue                                   # 25b3 · cluster's [Task] stays open; loop never stops
-        if cluster_done_or_no_reply(target):               # 25c
-            mark_done(cluster.task, cluster.open_sub_steps)  # 25c · last reply posted, or plan said "no reply"
-
-    if auto_solve and none_rulings(run):                   # 25d
-        # 25d1 · one signed PT-BR reply per none thread: the ruling's reason,
-        #        then its evidence; same retry-once-then-list rule as 25b.
-        post_none_replies(run)                             # 25d1
-
-    if tails_on:                                           # 26 · Step 9b
-        # 26a · tail pair per opt-in-gates.md: 2x code-reviewer, parallel,
-        #       background, BASE_REF = batch_base_sha, no spec/plan.
-        #       Report-only: the check-reviewer-writes.sh hook enforces it.
-        dispatch_parallel("code-reviewer", base_ref=batch_base_sha)  # 26a
-
-    if not developer_asked_merge_forward:                  # 26g · Step 9c, opt-in only
-        stack = skipped("not asked")                       # 26g · never asked, --auto never turns it on
-    else:
-        stack = check_stack_merged_forward(pr, json=True)  # 26b
-    if stack.exit == 1:                                    # 26b
-        first = stack.merge_order[0]                       # 26d · direct child only
-        if first.parent == pr.head_branch:                 # 26d
-            seed_task(first)                               # 26c · one task, this pair only
-            # 26e · per stack-merge-forward.md: fetch, child's clean
-            #       worktree or a temp one, merge --no-edit, validate,
-            #       push (never --force), mark the pair's task done.
-            merge_validate_push(first)                     # 26e · conflict / red / dirty / rejected: STOPPED
-        defer_rest(stack.merge_order, pr.head_branch)      # 26f · every other pair:
-                                                           #       "deferred - merged on <child>'s own turn"
-
-    # 26h · Step 9d - after the last push (9c's merge-forward push, else step 8's).
-    #       Toggle "Watch CI after pushing?" defaults yes; --auto with no
-    #       flag answering it keeps yes and asks nothing; --in-watch makes it no.
-    #       Nothing pushed: no watch. The watch gets this run's auto-solve mode.
-    if watch_toggle and not in_watch and pushed_anything:  # 26h
-        start_watch_pr(pr, auto_solve=auto)                # 26i
-
-    # 27 · Step 10 - applied / sites skipped / answered / dropped / no reply
-    #      (per plan) / drift commits / fix verification counts / reply failures (target URL + unposted
-    #      text) / open threads link,
-    #      plus the repo-green verdict (when it ran) and tails report paths,
-    #      and the stack merge-forward outcome per pair.
-    #      Under --auto: judge-marked clusters tagged (judge), plus the
-    #      judge's ruling counts and the none replies posted. No thread is resolved.
-    return print(final_summary())
+def inline_thread_is_answered(thread, me):
+    if thread.owner != me:
+        return thread.latest_comment.author == me
+    return (
+        me_replied_to_someone_elses_reply(thread, me)
+        or latest_comment_is_traced_skill_reply(thread)
+    )
 ```
 
-## Flowchart
+The automatic fetch contract excludes threads whose latest comment is from `ME`.
+The candidate checker also excludes threads containing a marker from `ME`.
+This difference can trigger the fetch retry before the judge runs.
+[Fetch contract](../references/candidate-and-judge-contracts.md#fetch-pass-step-3-subagent) ·
+[Candidate checker](../../../scripts/check-auto-solve-fetch-candidates.py)
+
+## Flowcharts
+
+### 1. Preflight and fetch every comment page
 
 ```mermaid
 flowchart TD
-  n1(["1. /address-pr-comments PR# [filters] [--auto] [--in-watch]"]):::start
-  n2["2. Create run-state file<br/>scratchpad/address-pr-comments_&lt;session_id&gt;_&lt;ts&gt;.json"]:::state
-  n2a{"2a. --auto passed?"}
-  n2a1["2a1. Load references/auto-judge-entry.md; ask nothing<br/>defaults: abort off the PR branch, on a dirty tree,<br/>or when HEAD is not the PR head commit;<br/>no baseline, no repo-green gate, no tails"]:::skill
-  n3["3. Step 0: git status --porcelain;<br/>probe lint/test runner markers;<br/>compare PR head branch to current branch;<br/>git worktree list (all read-only)"]
-  n4["4. Step 0: ask-me call, 4 per call<br/>(only conditions that hold; a 5th/6th goes in a second call)<br/><br/>- Switch this checkout to the PR branch?<br/>(if not on it and no other worktree holds it)<br/>- Dirty tree -&gt; commit now? (if dirty)<br/>- Green baseline check? (default no)<br/>- Runner pick (if ambiguous/none)<br/>- Repo-green gate after changes? (default no)<br/>- Tails after this batch? (default no)"]:::gate
-  n5["5. Persist step-0 answers to<br/>run-state file - survives compaction"]:::state
-  n6{"6. Step 1a &middot; Branch answer stop_here,<br/>or working tree dirty?<br/>(1a-1d run sequentially, fail-fast on first failure;<br/>persisted step-0 answers decide)"}
-  n6a["6a. Abort before committing anything:<br/>user chose not to switch branch"]
-  n6b["6b. Dirty-tree answer commit_now"]
-  n6b1["6b1. Load commit-standards<br/>(skill load)"]:::skill
-  n6b2["6b2. Commit the dirty files<br/>on the current branch, before any switch"]
-  n6c["6c. Dirty-tree answer stop_here"]
-  n6c1["6c1. Abort: user chose to stop"]
-  n7{"7. Step 1b &middot; On PR's branch?"}
-  n7a{"7a. Branch answer switch?"}
-  n7a1["7a1. Abort: not on PR branch<br/>run gh pr checkout, or work in<br/>the worktree that already holds it"]
-  n7a2["7a2. gh pr checkout &lt;n&gt;<br/>then re-read the current branch"]
-  n7a3{"7a3. Checkout succeeded<br/>and branch matches?"}
-  n7a3a["7a3a. Abort with git's error<br/>never stash or force"]
-  n7a4["7a4. Run the post-checkout steps the repo's CLAUDE.md names<br/>(rebuild a library, regenerate a client)"]
-  n8{"8. Step 1c &middot; Baseline check<br/>opted in (step 0)?"}
-  n8a["8a. Step 1c &middot; Run lint then test"]
-  n8b{"8b. Step 1c &middot; Lint and test green?"}
-  n8b1["8b1. Load debug-standards<br/>(skill load)"]:::skill
-  n8b2["8b2. Abort: fix pre-existing<br/>breakage first"]
-  n9["9. Step 1d: read persisted tails answer<br/>(not a pass/fail check; default no)"]:::state
-  n10["10. Step 2: Resolve owner/repo<br/>and own gh login"]
-  n10a{"10a. Step 3 &middot; --auto passed?"}
-  n10a1["10a1. mktemp -d /tmp/address-pr-comments.XXXXXX<br/>persist the run dir"]:::state
-  n10a2["10a2. Fetch pass: step-3 subagent, foreground<br/>3a-3e, then writes items.json, pr.diff, candidates.json<br/>(inline threads unresolved, or resolved with no signed skill reply,<br/>not last answered by ME, holding no ME marker)"]:::dispatch
-  n10a2a{"10a2a. check-auto-solve-fetch-candidates.py<br/>exit 0?"}
-  n10a2b{"10a2b. Fetch pass already<br/>re-dispatched once?"}
-  n10a2c["10a2c. Stop with the checker output<br/>nothing committed or posted"]
-  n10a2d["10a2d. Re-dispatch the fetch pass once<br/>with the checker output"]:::dispatch
-  n10a3{"10a3. candidates.json<br/>non-empty?"}
-  n10a4["10a4. Judge: agent-pinned code-reviewer<br/>opus &middot; high, foreground, fresh context<br/>writes judge-rulings.json: AI! / AI? / none<br/>none = PT-BR reason + evidence; markers never posted"]:::dispatch
-  n10a5{"10a5. check-auto-solve-judge-coverage.py<br/>exit 0?"}
-  n10a5a{"10a5a. Judge already<br/>re-dispatched once?"}
-  n10a5a1["10a5a1. Stop with the checker output<br/>nothing committed or posted"]
-  n10a5b["10a5b. Re-dispatch the judge once<br/>with the checker output"]:::dispatch
-  n10a6["10a6. Cluster pass: step-3 subagent, foreground<br/>each AI! ruling counts as a ME marker, tagged (judge);<br/>none and AI? threads stay out; returns the proposal block"]:::dispatch
-  n11["11. Step 3 first pass: dispatch subagent<br/>general-purpose &middot; sonnet &middot; high<br/>background<br/><br/>3a-3e and 3h: fetch, filter, write every unresolved thread<br/>(or resolved with no signed skill reply) into the verdict file,<br/>reusing the PR's earlier file and its marks<br/>Returns only the file path and finding counts"]:::dispatch
-  n11a["11a. Pause for marks: one chat message naming the verdict file<br/>and its finding count, then stop<br/>developer marks findings and says the marks are in<br/>that message approves every commit, push and reply"]:::gate
-  n11b["11b. Marks pass: same agent, background<br/>3a-3g skipping 3h, marks read from the verdict file only<br/><br/>AI! cluster: generalizes the finding into a PR-wide Rule,<br/>sweeps every added line, returns Sites (before -&gt; after previews)<br/>Returns no answer and no concern<br/>Lists items dropped as already answered (url + note preview)<br/>Returns only the proposal block"]:::dispatch
-  n12{"12. Subagent found zero<br/>candidate comments?"}
-  n12a{"12a. Any reply-only targets?"}
-  n12a1["12a1. Verify the reply-only targets in step 7,<br/>then post verified replies and report"]
-  n12a2["12a2. Stop - no candidate comments"]
-  n13["13. Step 4: Create the tasklist (before any chat or edit)<br/>one parent [Task] per cluster<br/>one [Sub-Step] per marker, metadata.mark = AI! | AI | AI?<br/>parent metadata: comment_ids, thread_ids, urls<br/>(an answer-only cluster still gets a [Task])"]:::state
-  n13a{"13a. --auto passed?"}
-  n13a1["13a1. No debate, no Plan subagent:<br/>each user AI? replies with the answer main wrote into the verdict file,<br/>each judge AI? posts its question to ME,<br/>each AI! is applied as proposed;<br/>persist cluster order + reply texts as the plan"]:::state
-  n14["14. Step 5: ONE chat message<br/>answer EVERY marked AI? from the finding and the code first,<br/>then challenge each AI! that looks wrong, over-reaching,<br/>or already handled<br/>each tied to path:line;<br/>lists every apply cluster's Rule + Sites;<br/>asks for no approval (the marks-are-in message gave it)"]:::gate
-  n14a{"14a. Answered an AI? finding<br/>or raised a challenge?"}
-  n15{"15. Reply handled: any question or<br/>challenge open, or did it change a decision?"}
-  n15a{"15a. User replies: bare ok while<br/>several items are open?"}
-  n15a1["15a1. Ask which open items it closes<br/>(never guess)"]:::gate
-  n15b{"15b. User names a conclusion?<br/>(change X / tell reviewer Y / drop it)"}
-  n15b1["15b1. Record as a planned command or reply,<br/>persisted to the run-state file<br/>(no GitHub round-trip)<br/>+ its own [Sub-Step] under the cluster's [Task]"]:::state
-  n15c{"15c. User says a question<br/>is clear?"}
-  n15c1["15c1. Mark that question's sub-step done"]:::state
-  n16["16. Step 6: Project the plan from run state<br/>Copy settled actions, Rule, Sites and reply inputs"]:::state
-  n17["17. Draft missing reply text in one pass if needed<br/>Persist the plan for steps 7, 9 and 10"]:::state
-  n18{"18. Step 7 &middot; Tails toggle on?"}
-  n18a["18a. Capture BATCH_BASE_SHA = git rev-parse HEAD<br/>before the first commit"]:::state
-  n18b{"18b. Apply clusters and<br/>opt-in gate enabled?"}
-  n18b1["18b1. Dispatch repo-green-runner<br/>mode=baseline (background)<br/><br/>Fixes nothing; records log path,<br/>failure signatures, suite inventory<br/>for the gate below to diff against"]:::dispatch
-  n19{"19. Step 7 &middot; More apply clusters<br/>to commit? (plan's order)"}
-  n19a["19a. Load code-standards / test-standards /<br/>doc-standards as applicable<br/>(skill load)"]:::skill
-  n19b["19b. Edit every matching site<br/>Share RED/GREEN for eligible clusters in an isolated worktree<br/>Transfer accepted changes in plan order"]
-  n19c["19c. Stage only files relevant to the cluster"]
-  n19d["19d. Load commit-standards<br/>(skill load)"]:::skill
-  n19e["19e. Commit: type(scope): cluster title<br/>body: blank line, then Addresses: (comment URLs)<br/>+ Sites: (edited sites)"]
-  n19f["19f. Update cluster's [Task] metadata<br/>+ run-state file<br/>(action, commit_sha, status)<br/>then mark the cluster's command sub-steps done"]:::state
-  n19g{"19g. Edits touched files<br/>outside cluster scope?"}
-  n19g1["19g1. Always split them into a separate [Drift] commit<br/>(user is away, so no question)<br/>listed in the final report"]
-  n20{"20. New commits and<br/>opt-in gate enabled?"}
-  n20a["20a. Dispatch repo-green-runner<br/>mode=gate (background)<br/><br/>Fixes only batch-caused red<br/>(own 3-cycle/signature budget);<br/>never touches pre-existing red"]:::dispatch
-  n20b{"20b. Gate verdict?<br/>GREEN / GREEN-WITH-EXCEPTIONS / HALT"}
-  n20b1["20b1. Abort: stop before push<br/>surface surviving red set<br/>never hand-fix, never auto-retry"]
-  n21["21. Verify every reply target<br/>Batch up to five related clusters<br/>Use singleton reviews for disputed or high-risk clusters<br/>Retry missing or invalid results once"]:::dispatch
-  n22{"22. Any thread<br/>not solved?"}
-  n22a["22a. Repair each verified gap once<br/>Record the follow-up SHA or the revised reply"]:::state
-  n22b["22b. Pin the checked SHA and recheck affected targets once<br/>Hold unresolved targets"]:::state
-  n23{"23. Step 8 &middot; This run created commits?"}
-  n24{"24. HEAD still verified and exact-SHA<br/>push to the PR branch succeeds?"}
-  n24a["24a. Hold replies and report the push outcome"]
-  n25{"25. Step 9 &middot; More verified reply targets<br/>whose inputs are current?"}
-  n25a["25a. Post reply per reply-patterns.md templates<br/>(main loads it itself before the first reply)<br/>apply / answer / drop<br/>signature none only on user-dictated text<br/>inline &rarr; GraphQL addPullRequestReviewThreadReply<br/>top-level/review-summary &rarr; REST issue comment<br/>cluster also holds an AI? &rarr; append the answer summary after the commit URL<br/>judge-marked cluster &rarr; auto-solve judge signature"]:::gate
-  n25b{"25b. gh api<br/>call failed?"}
-  n25b1["25b1. Retry gh api once"]
-  n25b2{"25b2. Retry<br/>succeeded?"}
-  n25b3["25b3. Skip reply; cluster's [Task] stays open<br/>list target URL + unposted text in final report"]
-  n25c["25c. Cluster's last reply posted, or plan said no reply:<br/>mark its parent [Task] and any open sub-steps done"]:::state
-  n25d{"25d. --auto with<br/>a none ruling?"}
-  n25d1["25d1. Post one signed PT-BR reply per none thread<br/>reason + Evidência: path:line / URL / SHA<br/>retry once, then list the failure in the final report"]:::gate
-  n26{"26. Step 9b &middot; Tails toggle on<br/>(step 1d)?"}
-  n26a["26a. Dispatch code-reviewer tail pair per opt-in-gates.md<br/>2x code-reviewer, parallel, background<br/>BASE_REF = BATCH_BASE_SHA, no spec/plan<br/>report-only (check-reviewer-writes.sh hook enforces it)"]:::dispatch
-  n26g{"26g. Step 9c &middot; developer asked<br/>for a merge forward?<br/>(never asked; --auto alone never)"}:::gate
-  n26b{"26b. check-stack-merged-forward.py<br/>--json exit code?"}
-  n26d{"26d. First merge_order pair's parent<br/>is this PR's branch?<br/>(direct child only)"}
-  n26c["26c. One task for that pair only"]:::state
-  n26f["26f. Report every other pair<br/>deferred - merged on &lt;child&gt;'s own turn"]:::state
-  n26e{"26e. Merged, validated and pushed?<br/>per stack-merge-forward.md<br/>child's clean worktree or a temp one<br/>merge --no-edit, never --force / rebase"}:::gate
-  n26h{"26h. Step 9d &middot; watch toggle yes,<br/>no --in-watch, and a push happened?<br/>(--auto keeps the default yes)"}:::gate
-  n26i["26i. Start watch-pr on this PR<br/>auto-solve on with --auto, off without it"]:::dispatch
-  n27["27. Step 10: Print final summary<br/>applied / sites skipped / answered / dropped /<br/>no reply (per plan) / drift commits /<br/>fix verification counts (solved / fixed after review / fix failed) /<br/>reply failures (target URL + unposted text) / open-threads link<br/>+ repo-green verdict (if it ran)<br/>+ tails report paths and top findings (if they ran)<br/>+ stack merged forward: pushed SHA / STOPPED / deferred per pair<br/>+ watch: started (auto-solve on / off) or not started, with the reason<br/>--auto: (judge) tags, ruling counts, none replies posted;<br/>no thread is ever resolved"]
+  start(["Run address-pr-comments"]):::start
+  mode{"Automatic or inside a watch?"}
+  defaults["Use mode defaults"]
+  interview["Ask applicable preflight questions"]
+  checks{"Checkout and requested baseline pass?"}
+  fetch["Fetch every page of threads, comments, and reviews"]
+  complete{"Fetch complete?"}
+  stop(["Stop and report the failed check or PR fetch"])
+  eligibility(["Continue to thread eligibility"])
 
-  n1 --> n2
-  n2 --> n2a
-  n2a -->|"yes"| n2a1
-  n2a1 --> n5
-  n2a -->|"no"| n3
-  n3 --> n4
-  n4 --> n5
-  n5 --> n6
-  n6 -->|"branch stop_here"| n6a
-  n6 -->|"clean / proceed_without_committing"| n7
-  n6 -->|"dirty"| n6b
-  n6b --> n6b1
-  n6b1 --> n6b2
-  n6b2 --> n7
-  n6 -->|"dirty"| n6c
-  n6c --> n6c1
-  n7 -->|"yes"| n8
-  n7 -->|"no"| n7a
-  n7a -->|"no - another worktree holds it, or unanswered"| n7a1
-  n7a -->|"yes"| n7a2
-  n7a2 --> n7a3
-  n7a3 -->|"no"| n7a3a
-  n7a3 -->|"yes"| n7a4
-  n7a4 --> n8
-  n8 -->|"no / unanswered"| n9
-  n8 -->|"yes"| n8a
-  n8a --> n8b
-  n8b -->|"red"| n8b1
-  n8b1 --> n8b2
-  n8b -->|"green"| n9
-  n9 --> n10
-  n10 --> n10a
-  n10a -->|"yes"| n10a1
-  n10a1 --> n10a2
-  n10a2 --> n10a2a
-  n10a2a -->|"yes"| n10a3
-  n10a2a -->|"no"| n10a2b
-  n10a2b -->|"yes"| n10a2c
-  n10a2b -->|"no"| n10a2d
-  n10a2d --> n10a2a
-  n10a3 -->|"no - empty"| n10a6
-  n10a3 -->|"yes"| n10a4
-  n10a4 --> n10a5
-  n10a5 -->|"yes"| n10a6
-  n10a5 -->|"no"| n10a5a
-  n10a5a -->|"yes"| n10a5a1
-  n10a5a -->|"no"| n10a5b
-  n10a5b --> n10a5
-  n10a6 --> n12
-  n10a -->|"no"| n11
-  n11 --> n11a
-  n11a -->|"marks are in"| n11b
-  n11b --> n12
-  n12 -->|"yes"| n12a
-  n12a -->|"yes"| n12a1
-  n12a -->|"no"| n12a2
-  n12 -->|"no"| n13
-  n13 --> n13a
-  n13a -->|"yes"| n13a1
-  n13a1 --> n18
-  n13a -->|"no"| n14
-  n14 --> n14a
-  n14a -->|"yes - wait for the reply"| n15a
-  n14a -->|"no - nothing to say"| n16
-  n15 -->|"yes - wait for the next reply"| n15a
-  n15a -->|"yes"| n15a1
-  n15a1 --> n15
-  n15a -->|"no"| n15b
-  n15b -->|"yes"| n15b1
-  n15b1 --> n15c
-  n15b -->|"no"| n15c
-  n15c -->|"yes"| n15c1
-  n15c1 --> n15
-  n15c -->|"no"| n15
-  n15 -->|"no - nothing open, no decision changed"| n16
-  n16 --> n17
-  n17 --> n18
-  n18 -->|"yes"| n18a
-  n18a --> n18b
-  n18 -->|"no"| n18b
-  n18b -->|"yes"| n18b1
-  n18b1 --> n19
-  n18b -->|"no"| n19
-  n19 -->|"yes"| n19a
-  n19a --> n19b
-  n19b --> n19c
-  n19c --> n19d
-  n19d --> n19e
-  n19e --> n19f
-  n19f --> n19g
-  n19g -->|"yes"| n19g1
-  n19g1 --> n19
-  n19g -->|"no"| n19
-  n19 -->|"no - all committed"| n21
-  n20 -->|"yes"| n20a
-  n20a --> n20b
-  n20b -->|"GREEN / GREEN-WITH-EXCEPTIONS at current HEAD"| n22b
-  n20b -->|"HALT"| n20b1
-  n20 -->|"no"| n22b
-  n21 --> n22
-  n22 -->|"yes"| n22a
-  n22a --> n20
-  n22 -->|"no"| n20
-  n22b --> n23
-  n23 -->|"yes"| n24
-  n23 -->|"no"| n25
-  n24 -->|"no"| n24a
-  n24 -->|"yes"| n25
-  n25 -->|"yes"| n25a
-  n25a --> n25b
-  n25b -->|"no"| n25c
-  n25b -->|"yes"| n25b1
-  n25b1 --> n25b2
-  n25b2 -->|"yes"| n25c
-  n25b2 -->|"no"| n25b3
-  n25b3 --> n25
-  n25c --> n25
-  n25 -->|"no - all replied"| n25d
-  n25d -->|"yes"| n25d1
-  n25d1 --> n26
-  n25d -->|"no"| n26
-  n26 -->|"yes"| n26a
-  n26a --> n26g
-  n26 -->|"no"| n26g
-  n26g -->|"yes"| n26b
-  n26g -->|"no - not asked"| n26h
-  n26b -->|"exit 1"| n26d
-  n26b -->|"exit 0 / 2"| n26h
-  n26d -->|"yes"| n26c
-  n26c --> n26e
-  n26d -->|"no"| n26f
-  n26e -->|"yes / no (STOPPED)"| n26f
-  n26f --> n26h
-  n26h -->|"yes"| n26i
-  n26h -->|"no"| n27
-  n26i --> n27
+  start --> mode
+  mode -->|"Yes"| defaults --> checks
+  mode -->|"No"| interview --> checks
+  checks -->|"Yes"| fetch --> complete
+  checks -->|"No"| stop
+  complete -->|"Yes"| eligibility
+  complete -->|"No"| stop
 
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
-  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
+```
+
+### 2. Filter threads and retain reply context
+
+```mermaid
+flowchart TD
+  start(["Fetched comments in chronological order"]):::start
+  gate{"Passes guide and resolved-thread checks?"}
+  answered{"Already answered under the login rule?"}
+  filters{"Matches owner and path filters?"}
+  context["Keep all comments on an eligible thread"]
+  dropped["Report as already answered"]
+  omitted["Omit item"]
+  decision(["Continue to manual marks or automatic rulings"])
+
+  start --> gate
+  gate -->|"Yes"| answered
+  gate -->|"No"| omitted
+  answered -->|"Yes, including a latest reply from ME on a reviewer-owned thread"| dropped
+  answered -->|"No"| filters
+  filters -->|"Yes"| context --> decision
+  filters -->|"No"| omitted
+
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
+```
+
+### 3. Turn developer marks or judge rulings into planned work
+
+```mermaid
+flowchart TD
+  start(["Eligible items and any pending replies"]):::start
+  mode{"Automatic mode?"}
+  verdict["Write or reuse verdict with developer reply context"]
+  marks["Wait for marks, then refetch and cluster"]
+  candidates["Build and check inline candidates with comment history"]
+  judge["Judge nonempty candidates and check ruling coverage"]
+  rulings["Cluster edits and keep evidence replies and author questions"]
+  work{"Any clusters or reply work?"}
+  stop(["Report no work"])
+  plan["Record tasks, settle manual questions, and save plan"]
+  apply(["Continue to apply and verify"])
+
+  start --> mode
+  mode -->|"No, with eligible items"| verdict --> marks --> work
+  mode -->|"No eligible items"| work
+  mode -->|"Yes"| candidates --> judge --> rulings --> work
+  work -->|"No"| stop
+  work -->|"Yes"| plan --> apply
+
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
+```
+
+### 4. Verify fixes and replies before pinning the publish commit
+
+```mermaid
+flowchart TD
+  start(["Saved plan and due replies"]):::start
+  apply{"Any apply clusters?"}
+  commits["Capture optional baseline, edit matching sites, and commit by cluster"]
+  verify["Verify all due replies at committed HEAD, including pending replies"]
+  repair["Repair unsolved targets once"]
+  gate{"Optional repo-green gate halts?"}
+  stop(["Report halt before publication"])
+  pin["Pin final SHA and recheck affected targets once"]
+  proof["Persist verified outcomes and hold replies without current proof"]
+  publish(["Continue to push and reply"])
+
+  start --> apply
+  apply -->|"Yes"| commits --> verify
+  apply -->|"No, reply-only run"| verify
+  verify --> repair --> gate
+  gate -->|"Yes"| stop
+  gate -->|"No or skipped"| pin --> proof --> publish
+
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
+```
+
+### 5. Publish verified work, then report remaining replies
+
+```mermaid
+flowchart TD
+  start(["Pinned SHA and verified replies"]):::start
+  head{"HEAD still matches?"}
+  commits{"Run created commits?"}
+  push{"Batch push succeeds?"}
+  held(["Report publication held and pending replies"])
+  replies["Re-read threads, post current verified replies, and record failures"]
+  followup["Run requested tails and direct-child merge"]
+  watch["Start opted-in CI watch after a push, except inside a watch"]
+  report(["Print final summary and done marker"])
+
+  start --> head
+  head -->|"No"| held
+  head -->|"Yes"| commits
+  commits -->|"Yes"| push
+  commits -->|"No, reply-only run"| replies
+  push -->|"Yes"| replies
+  push -->|"No"| held
+  replies --> followup --> watch --> report
+
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
