@@ -131,10 +131,6 @@ Print the file path, per-severity counts, skipped files, and the Wave 6 summary.
 
 Multiple runs accumulate as separate files - the branch segment keeps runs from different branches distinguishable, and the timestamp preserves order when the user runs several reviews on the same branch in one CWD.
 
-List one scout per file in that summary's `Doc-standards flags` block in your report, naming the file, what is off standard and a fix-or-skip prior. The caller (main) files each as a `[Scout]` tasklist entry, since a `reviewer` leg has no task tools.
-
-The pipeline always runs isolated here, so its own tasklist write never reaches the user - this session is the first that can raise those flags, and repairing a flagged line stays the user's call.
-
 ### Severity in the verdict headings
 
 Each finding heading stamps an ordinal severity right after the number, with its farol before it (`🔴` Important, `🟡` Recommended, `🟢` Nit): `### N. 🔴 [Important] path:lines` (`Important`, `Recommended` or `Nit`, chosen by the finding's kind: code behavior wrong or unguarded, doc/comment/PR text outdated or a test missing or flaky, or behavior unchanged and nothing outdated).

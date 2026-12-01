@@ -108,7 +108,7 @@ The tag follows the finding's kind, never a felt severity, so two reviewers tag 
 
 There are exactly three severities. A finding never carries a question severity: a candidate the confirmation rates inside the old 60-80% band is a Dropped line in the verdict file, not a finding.
 
-A defect the change did not introduce gets the `[Pre-Existing]` marker, and the security review never drops a class the native `/security-review` excludes. Read `pre-existing-and-security-findings.md` before raising either, or before suggesting a doc deletion.
+A defect the change did not introduce gets `[Pre-Existing]`. Security review covers classes native `/security-review` excludes. Read `pre-existing-and-security-findings.md` for both, and for standalone doc deletions.
 
 Why: a NIT with IMPORTANT tone is hostile. An IMPORTANT with NIT tone is ignored. Matching severity to tone keeps the signal honest.
 
@@ -153,7 +153,8 @@ landing **inside the diff**.
 
 Those become findings at IMPORTANT/RECOMMENDED severity, per `references/common-preamble.md`'s "Context you have" section.
 
-**DO** provide feedback on: typos (user-facing), misleading names, convention-breaking formatting.
+**DO** flag user-facing typos, misleading names, and checker-backed
+formatting defects in comments kept by [docs-comments-logging](specialists/docs-comments-logging.md).
 
 Why: a linter catches formatting - surface it there, not in a comment. Reviewer attention is the scarce resource; spend it on what tools can't catch.
 

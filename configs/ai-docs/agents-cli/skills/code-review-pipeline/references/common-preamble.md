@@ -87,7 +87,8 @@ makes the reviewer discount the next real one.
 - Pre-existing issues in unchanged code → raise only per `review-principles.md`,
   section "Pre-Existing findings" (reach, severity and tag rules live there);
   a Nit or an out-of-reach one is not raised.
-- Linter-catchable style/formatting - trust the linter exists.
+- Linter-catchable style/formatting, except checker-backed source-comment
+  findings scoped by the `docs-comments-logging` rubric.
 - Issues explicitly silenced by lint-ignore / eslint-disable / ts-expect-error -
   the author made an informed choice.
 - Speculative findings ("could fail under X" without strong evidence).

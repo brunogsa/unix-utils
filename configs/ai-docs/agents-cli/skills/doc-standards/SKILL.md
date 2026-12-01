@@ -79,8 +79,8 @@ const q = useQuery({}, { enabled: view === 'landing' });
 
 ### Comment line formatting
 
-- [Instruction] Delegate every comment-format run - checking and fixing alike - to `agent(subAgent=comment-format-fixer, title=Fix <file> comments)`, never inline in the main session.
-  - [Why] It runs check-comment-format.js --fix and rewords only the residue; inline floods main with one row per violation.
+- [Instruction] Check source-comment formatting during batch-end review only for changed comments that pass the keep-list.
+  - [Why] Formatting a comment that should be deleted pays twice for the same finding.
 
 - [Instruction] Give `comment-format-fixer`, `markdown-standards-fixer`, and the density scripts only files this session's own `Edit`/`Write` calls created or modified - never a file it merely opened or read.
   - [Why] `--changed-only` scopes lines, but a never-written file turns its violations into noise blamed on this session.
@@ -88,7 +88,9 @@ const q = useQuery({}, { enabled: view === 'landing' });
 - [Instruction] Never use `─` (U+2500), `━`, `═`, `│`, or any other Unicode box-drawing character in code comments - use plain ASCII (`=`, `-`, `|`).
   - [Why] Humans don't type these by hand, so they read as AI-written and break in terminals, diffs, and grep.
 
-That agent reads `references/comment-formatting.md` for the fix shapes, bad/good pairs, language detection, and Python docstring caveat - the main session never needs them.
+The [docs-comments-logging lens](../code-review-pipeline/references/specialists/docs-comments-logging.md)
+owns the batch-end check. [Comment formatting](references/comment-formatting.md)
+has the fix shapes, language coverage, and Python docstring caveat.
 
 ## Self-describing comments
 

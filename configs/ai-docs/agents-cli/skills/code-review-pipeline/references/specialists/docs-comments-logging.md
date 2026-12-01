@@ -21,11 +21,43 @@ noisy?
 
 ## How to work
 
-For every comment/docstring in the diff, ask:
-- Does it still match what the code does right now?
-- Is it one of the keep-list kinds in `doc-standards`, or
-  does it just restate WHAT the code already says?
-- Would a better name or a test make it unnecessary?
+Judge every added or edited source comment or docstring before checking format.
+Use the diff to identify changed comment text and read full spans as needed.
+Unchanged trailing text on an edited code line is outside this pass.
+Keep a comment only when you can name its `doc-standards` keep-list kind and
+point to the constraint or contract it carries. Check the text against the code.
+Use one finding to delete a rejected comment, with any needed rename, type,
+extract, test, or check in the same suggestion. A rejected comment has no
+formatting finding. Leave untouched comments outside this pass.
+
+## Format the comments that survive
+
+Skip the checker when no changed comment survives. For each file with a kept
+changed comment, run once in the reviewed tree (`{repo_root}`), in report mode:
+
+    node ~/.claude/skills/doc-standards/scripts/check-comment-format.js --skip-unknown "./<path>"
+
+Use the actual path relative to the checkout. Exit 0 means no rows for a
+supported file or an unsupported language skipped. Exit 1 means findings.
+Report a checker error as unavailable for the affected comment, using the
+error as evidence. Do not infer a formatting violation from an error.
+
+Compare each row's line or inclusive range with the source. Report it only
+when the defect and its fix belong to a kept changed comment. For a range or
+gap that involves a rejected or untouched neighboring comment, omit the row
+unless the fix is confined to the kept comment. Use `commentable-lines.txt`
+to anchor the finding to a changed line within that comment. The checker
+runs on the full file since its `--changed-only` uses a different git baseline.
+
+Group a comment's checker rows in one Recommended finding. Give the rule,
+checker rows, keep-list reason in plain language, and a targeted fix from
+the `doc-standards` formatting reference. Apply selected fixes through the
+normal batch fix workflow. Scope each suggestion to its comment and any
+immediately adjacent spacing it requires. Describe the edit in prose if
+its replacement range includes any non-commentable line. Never run the
+file-wide fixer.
+
+## Logging review
 
 For every log statement in the diff, ask:
 - Can an on-call engineer act on this when it fires in production?
@@ -34,10 +66,6 @@ For every log statement in the diff, ask:
 - Is the level right for the frequency (info for per-request is noisy; debug
   for production-kept logs is missing)?
 
-Per `doc-standards`: a comment is kept only if it is one of
-the closed keep-list's kinds; every other comment is a finding. Tests and
-logs are more honest because they move with the code.
-
 ## Signals you should flag
 
 Comments & docs:
@@ -45,12 +73,8 @@ Comments & docs:
   misleads readers).
 - Outdated comment referencing a renamed or removed function/variable.
 - Any TODO / FIXME / HACK comment (Comment & Documentation Checklist).
-- Comment outside the keep-list kinds in `doc-standards`,
-  including prose on WHAT the code does or a comment explaining a surprise in
-  our own code - fix via rename, extract or type, not a comment. Flag the
-  restructure, not the comment's wording.
-- Lint suppression of a correctness or safety rule - a finding whatever
-  comment sits beside it; a style-only suppression is fine.
+- Comment that restates the code or explains a surprise a name, type, or test
+  can resolve.
 - Misleading docstring (parameter description doesn't match actual usage,
   return description is wrong).
 - Side effects or critical assumptions that only a comment would hold - ask
@@ -82,7 +106,8 @@ Use supplied proof in local review. When proof is unavailable, keep the finding 
 `unproven_step` in its separate field. A claim about comment or doc text uses the text as evidence.
 
 ## Signals outside your scope
-- Comment style / formatting (linter covers it).
+- Suppression of a correctness or safety check → ai-slop. Leave its removal
+  to that suppression finding.
 - README or external doc drift → out of scope unless the diff touches the doc.
 - Silent catches without logging → corner-cases-and-side-effects.
 - Test title quality → testing-and-type-design.

@@ -227,16 +227,15 @@ The caller receives the review URL or verdict path, severity counts, and skipped
 ~~~mermaid
 flowchart TD
   n27(["27. Wave 6 · Take review output and drop logs"]):::start
-  n28["28. Collect documentation flags from the summary check"]:::hook
-  n29["29. Report review counts, skipped files, focus match, and available local check receipts"]
-  n30{"30. Does the pipeline own this run?"}
-  n30a["30a. Print the done marker last"]
-  n31["31. Return the summary to the caller to print"]
-  n32{"32. User reads the verdict or edits and submits the GitHub draft"}:::gate
+  n28["28. Report review counts, skipped files, focus match, and available local check receipts"]
+  n29{"29. Does the pipeline own this run?"}
+  n29a["29a. Print the done marker last"]
+  n30["30. Return the summary to the caller to print"]
+  n31{"31. User reads the verdict or edits and submits the GitHub draft"}:::gate
 
-  n27 --> n28 --> n29 --> n30
-  n30 -->|"Yes"| n30a --> n32
-  n30 -->|"No"| n31 --> n32
+  n27 --> n28 --> n29
+  n29 -->|"Yes"| n29a --> n31
+  n29 -->|"No"| n30 --> n31
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -336,11 +335,10 @@ def emit(mode, findings):                                             # 19 · Wa
 
 
 def summarize(args, result):                                          # 27 · Wave 6
-    flags = collect_doc_standards_flags()                            # 28 ·
-    report = build_summary_from_logs_and_receipts(result, flags)      # 29 ·
-    if args.pipeline_owns_run:                                       # 30 ·
-        print_summary_and_done_marker(report)                       # 30a ·
+    report = build_summary_from_logs_and_receipts(result)            # 28 ·
+    if args.pipeline_owns_run:                                       # 29 ·
+        print_summary_and_done_marker(report)                       # 29a ·
     else:
-        return report                                                # 31 ·
-    # 32 · The reviewer owns any edit or submission on GitHub.
+        return report                                                # 30 ·
+    # 31 · The reviewer owns any edit or submission on GitHub.
 ~~~

@@ -198,9 +198,6 @@ Print a terminal summary using `references/wave6-summary-template.md`. Both mode
 - In local mode, report the available red and green receipts, unavailable checks,
   and the path to `$work_dir/check-evidence.md`.
 
-- Before printing, run the command in that template's `Doc-standards flags` section and fill the summary's `Doc-standards flags` block from the file it writes.
-  - Why: a lens cannot return flags, and a block filled by judgment appeared in one run of three.
-
 When the pipeline owns the run (a direct run, not the leg of `pr-review` or `auto-review`), print this as the last line of the main-session output, alone on its own line, with nothing after it:
 
 `<!-- claude-done: code-review-pipeline[ scope=<base>..<head>] -->`

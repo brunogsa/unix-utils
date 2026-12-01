@@ -92,10 +92,9 @@ flowchart TD
   n8a --> n9
   n9 --> n10["10. Wait for the reviewer's completion notification"]
   n10 --> n11["11. Print verdict path, severity counts, skipped files, and pipeline summary"]
-  n11 --> n12["12. Add a Scout task per documentation-standards file flag"]:::state
-  n12 --> n13{"13. Does auto-review own the run?"}
-  n13 -->|"No"| n13a(["13a. Return the verdict to the caller"])
-  n13 -->|"Yes"| n14(["14. Print the done marker with the reviewed scope if known"])
+  n11 --> n12{"12. Does auto-review own the run?"}
+  n12 -->|"No"| n12a(["12a. Return the verdict to the caller"])
+  n12 -->|"Yes"| n13(["13. Print the done marker with the reviewed scope if known"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -150,9 +149,7 @@ def run_local_review(base, context, args, caller):
     )
     report = wait_for_completion_notification(reviewer)          # 10 ·
     report_verdict_path_counts_skips_and_summary(report)         # 11 ·
-    # 12 · Each Scout names the file, issue, and a fix-or-skip prior.
-    add_scout_per_flagged_file(report.doc_standards_flags)
-    if not caller.auto_review_owns_run:                         # 13 ·
-        return report.verdict_path                               # 13a ·
-    print_done_marker(report.reviewed_scope_if_known)             # 14 ·
+    if not caller.auto_review_owns_run:                         # 12 ·
+        return report.verdict_path                               # 12a ·
+    print_done_marker(report.reviewed_scope_if_known)             # 13 ·
 ```
