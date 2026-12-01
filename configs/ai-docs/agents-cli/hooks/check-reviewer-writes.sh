@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # PreToolUse guard shared by every reviewer agent that
-# references it from frontmatter: code-reviewer,
+# references it from frontmatter: reviewer,
 # spec-reviewer, plan-reviewer, test-reviewer,
 # performance-check-auditor.
 #
@@ -26,7 +26,7 @@
 #      Safe only because subagent-notes-guard.py denies
 #      writes to the main session's notes.md.
 #
-# When code-reviewer runs auto-review's local mode (its own
+# When reviewer runs auto-review's local mode (its own
 # pin), Wave 2's findings JSON lands in that same mktemp dir
 # under the third affordance.
 #

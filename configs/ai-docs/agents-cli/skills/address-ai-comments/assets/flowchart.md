@@ -128,7 +128,7 @@ The [shared tail flow](../../code-review-pipeline/references/code-reviewer-tail-
 flowchart TD
   n21(["21. Resolved clusters and recorded holds or failures"]):::start
   n21 --> n22{"22. Were optional review tails enabled?"}
-  n22 -->|"Yes"| n22a[["22a. Step 5 · Dispatch two code-reviewer tails · agent-pinned · background · ∥"]]:::dispatch
+  n22 -->|"Yes"| n22a[["22a. Step 5 · Dispatch two reviewer tails · agent-pinned · background · ∥"]]:::dispatch
   n22a --> n22b{"22b. Did a tail violate the review mutation contract?"}
   n22b -->|"Yes"| n22b1(["22b1. Abort and report the contract violation"])
   n22b -->|"No"| n22c["22c. Collect usable findings and note any missing tail"]

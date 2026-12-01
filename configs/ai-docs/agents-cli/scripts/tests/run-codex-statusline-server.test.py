@@ -1037,7 +1037,7 @@ def test_should_list_running_direct_subagent_types_in_creation_order(tmp_path):
     reviewer = write_child_rollout(
         sessions_root, child_ids[0], "task_started",
         first_record_epoch=NOW - 30,
-        spawn_fields={"agent_role": "code-reviewer", "agent_nickname": "Curie"},
+        spawn_fields={"agent_role": "reviewer", "agent_nickname": "Curie"},
     )
     coder = write_child_rollout(
         sessions_root, child_ids[1], "task_started", first_record_epoch=NOW - 10,
@@ -1068,13 +1068,13 @@ def test_should_list_running_direct_subagent_types_in_creation_order(tmp_path):
 
     text = flatten_text(server.build_widget_tree(STATE))
 
-    assert text.splitlines()[1] == f"{LINE_TWO} · ◐ 4 agents · tdd-coder · code-reviewer · tdd-coder"
+    assert text.splitlines()[1] == f"{LINE_TWO} · ◐ 4 agents · tdd-coder · reviewer · tdd-coder"
 
 
 def test_should_omit_types_that_cannot_fit_on_the_running_agents_line(tmp_path):
     server = load_server_with_fixed_clock(tmp_path)
     sessions_root = tmp_path / "sessions"
-    roles = ("tdd-coder", "code-reviewer", "custom-" + "x" * 53)
+    roles = ("tdd-coder", "reviewer", "custom-" + "x" * 53)
     for number, role in enumerate(roles):
         child_id = f"019b3c52-7e1a-7d44-8f0b-{number:012d}"
         write_child_rollout(
@@ -1084,7 +1084,7 @@ def test_should_omit_types_that_cannot_fit_on_the_running_agents_line(tmp_path):
 
     text = flatten_text(server.build_widget_tree(STATE))
 
-    assert text.splitlines()[1] == f"{LINE_TWO} · ◐ 3 agents · tdd-coder · code-reviewer · ..."
+    assert text.splitlines()[1] == f"{LINE_TWO} · ◐ 3 agents · tdd-coder · reviewer · ..."
 
 
 def write_scratchpad_tasklist(session_dir, markdown):

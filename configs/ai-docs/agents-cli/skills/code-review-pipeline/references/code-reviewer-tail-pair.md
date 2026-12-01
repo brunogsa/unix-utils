@@ -1,6 +1,6 @@
 # Code-Reviewer Tail Pair
 
-Shared dispatch for a two-lens, report-only review over a commit range: one `code-reviewer` subagent with a simplification lens, one with a correctness lens.
+Shared dispatch for a two-lens, report-only review over a commit range: one `reviewer` subagent with a simplification lens, one with a correctness lens.
 
 Consumed directly by path - `code-review-pipeline/references/code-reviewer-tail-pair.md` - by `address-pr-comments` (optional post-apply tails), `address-ai-comments` (optional post-sweep tails), and `test-sdd` (its report-only preamble only).
 
@@ -14,7 +14,7 @@ It is not part of the 7-wave pipeline that `/auto-review` and `/pr-review` run; 
 
 ## The two tails
 
-Spawn both as `agent(subAgent=code-reviewer, title=Simplification-lens review)` and `agent(subAgent=code-reviewer, title=Correctness-lens review)`, in the background, **in the same turn**.
+Spawn both as `agent(subAgent=reviewer, title=Simplification-lens review)` and `agent(subAgent=reviewer, title=Correctness-lens review)`, in the background, **in the same turn**.
 
 They are independent report-only passes.
 
@@ -115,7 +115,7 @@ Never do this as an unprompted default, and never as a repeating loop:
 - Annotate the finding in its verdict file as `APPLIED` (with the fix commit SHA) or `SKIPPED` (with why).
   - A finding the developer accepted here reads `APPLIED (<sha>)`.
 
-  - The tail also writes its record, raised by the code-reviewer tail and decided by the developer, per [the shared outcome record](../../address-verdicts/references/outcome-record.md).
+  - The tail also writes its record, raised by the reviewer tail and decided by the developer, per [the shared outcome record](../../address-verdicts/references/outcome-record.md).
 
 **Callers may override this generic routing.** The `address-verdicts` skill routes by lens instead - refactor-lens findings to the `refactor` agent, auto-review-lens findings to `tdd-coder`.
 

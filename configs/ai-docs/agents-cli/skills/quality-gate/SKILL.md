@@ -86,28 +86,28 @@ Before starting each leg, retry or checker run, wait for a GO from `~/unix-utils
 
 Spawn each leg as its own agent, all in the **same turn**, all in the background.
 
-- `agent(subAgent=code-reviewer, title=Refactor-lens review)` - invokes and executes the `refactor` skill with `<BASE_REF>` as its `--base-ref`.
+- `agent(subAgent=reviewer, title=Refactor-lens review)` - invokes and executes the `refactor` skill with `<BASE_REF>` as its `--base-ref`.
   - Spawn it N times per "Run count by tier", each run its own agent, after the rating.
 
-- `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the intent sources' text, and `<SESSION_ID>` pushed in.
+- `agent(subAgent=reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the intent sources' text, and `<SESSION_ID>` pushed in.
   - Spawn all N together with `Check run dir: <RUN_DIR>` and the shared inventory.
 
 - **Scope the test-sdd leg** (plan resolved, no `--tasks`) before dispatching it: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Scope the test-sdd leg".
 
 - `agent(subAgent=test-reviewer, title=Planned-test presence check)` - invokes and executes the `test-sdd` skill, with the plan path, `<BASE_REF>`, its `--tasks` ids, and `--out-dir <RUN_DIR>` pushed in; dispatch only when a plan resolved.
 
-- `agent(subAgent=code-reviewer, title=Scout-lens review)` - follows [`references/scout-leg.md`](references/scout-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the spec and plan paths, and the export path pushed in.
+- `agent(subAgent=reviewer, title=Scout-lens review)` - follows [`references/scout-leg.md`](references/scout-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the spec and plan paths, and the export path pushed in.
   - Dispatch it only when the export printed a count above 0.
 
 - Run the `metrics-review` skill ([`../metrics-review/SKILL.md`](../metrics-review/SKILL.md)) in this session, in parallel with the other legs, with `<RUN_DIR>`, `<BASE_REF>`, HEAD and `<SESSION_ID>` pushed in; dispatch whether or not a plan resolved.
-  - Main runs it, since the inspector dispatch and tooling asks are main's; it dispatches the `code-reviewer` that follows [`metrics-lens.md`](../metrics-review/references/metrics-lens.md) in the background.
+  - Main runs it, since the inspector dispatch and tooling asks are main's; it dispatches the `reviewer` that follows [`metrics-lens.md`](../metrics-review/references/metrics-lens.md) in the background.
 
   - Never pass the `refactor` and `auto-review` legs a `--metrics` flag: this leg already measures, so a second measurement would duplicate it.
 
 - Three more legs spawn in the same turn: change-coupling (a script run in this session), AGENTS.md compliance and verification-evidence.
   - Their commands, exit codes, evidence file and `[Pre-Existing]` rule: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Change-coupling, compliance and evidence legs".
 
-**Each leg performs its skill's reviewer role itself and never spawns a nested reviewer.** Carve-out: the auto-review leg's `code-review-pipeline` run may spawn its own lens agents (`agents/code-reviewer.md`).
+**Each leg performs its skill's reviewer role itself and never spawns a nested reviewer.** Carve-out: the auto-review leg's `code-review-pipeline` run may spawn its own lens agents (`agents/reviewer.md`).
 
 Push the developer's concern text into every leg as its focus, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Concern text".
 

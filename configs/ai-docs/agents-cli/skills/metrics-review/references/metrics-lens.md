@@ -1,6 +1,6 @@
 # Metrics Lens
 
-The prompt for a `code-reviewer` dispatched with the `metrics` lens. You report only: never edit a source file, `~/unix-utils/configs/ai-docs/agents-cli/scripts/quality-metrics.yaml`, or a limit.
+The prompt for a `reviewer` dispatched with the `metrics` lens. You report only: never edit a source file, `~/unix-utils/configs/ai-docs/agents-cli/scripts/quality-metrics.yaml`, or a limit.
 
 Main passes you a run directory, `<RUN_DIR>`. Every file you hand back lands there, except the layer map (section 2, CWD).
 

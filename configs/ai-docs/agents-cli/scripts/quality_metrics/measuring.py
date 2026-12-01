@@ -73,7 +73,7 @@ METRIC_MODULES = {
     "mutation": MUTATION_MODULE,
 }
 
-# No script module on purpose: the code-reviewer metrics
+# No script module on purpose: the reviewer metrics
 # lens judges entangled_tests.
 SKIPPED_ON_PURPOSE = {"entangled_tests"}
 

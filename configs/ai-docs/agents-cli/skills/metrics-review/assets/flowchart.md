@@ -46,15 +46,15 @@ flowchart TD
 
 ~~~mermaid
 flowchart TD
-  n5["5. Step 2 · Dispatch code-reviewer · agent-pinned · background · serial"]:::dispatch
+  n5["5. Step 2 · Dispatch reviewer · agent-pinned · background · serial"]:::dispatch
   n5 -.->|"Write guard"| n5a["5a. Hook checks reviewer writes"]:::hook
   n5 --> n6{"6. Step 3 · Did the reviewer return a tooling ask?"}
   n6 -->|"Yes"| n6a["6a. Fix the tool, propose a language entry, or honor an explicit deferral"]
-  n6a --> n6b["6b. Resume or dispatch code-reviewer again · agent-pinned · background · serial"]:::dispatch
+  n6a --> n6b["6b. Resume or dispatch reviewer again · agent-pinned · background · serial"]:::dispatch
   n6b --> n6
   n6 -->|"No"| n7{"7. Step 3 · Did the reviewer return a setup ask?"}
   n7 -->|"Yes"| n7a["7a. Run safe start and wait steps after checking headroom"]
-  n7a --> n7b["7b. Dispatch code-reviewer with observations · agent-pinned · background · serial"]:::dispatch
+  n7a --> n7b["7b. Dispatch reviewer with observations · agent-pinned · background · serial"]:::dispatch
   n7b --> n7c["7c. Tear down the resources started by the main session"]:::state
   n7c --> n7d{"7d. Coverage source still failing?"}
   n7d -->|"Yes"| n7d1["7d1. Score coverage as 0% and name the failed service or step"] --> n8
@@ -74,12 +74,12 @@ flowchart TD
 ~~~mermaid
 flowchart TD
   n9{"9. Step 4 · Required verdict and judge outputs usable?"}
-  n9 -->|"No"| n9a["9a. Dispatch code-reviewer once more · agent-pinned · background · serial"]:::dispatch
+  n9 -->|"No"| n9a["9a. Dispatch reviewer once more · agent-pinned · background · serial"]:::dispatch
   n9a --> n9b{"9b. Outputs still unusable?"}
   n9b -->|"Yes"| n9b1(["9b1. Report the failed metrics leg and reason"])
   n9b -->|"No"| n10
   n9 -->|"Yes"| n10{"10. Step 4 · Main verifies judge coverage successfully?"}:::hook
-  n10 -->|"No"| n10a["10a. Dispatch code-reviewer with checker output · agent-pinned · background · serial"]:::dispatch
+  n10 -->|"No"| n10a["10a. Dispatch reviewer with checker output · agent-pinned · background · serial"]:::dispatch
   n10a --> n10b{"10b. Judge coverage still fails?"}:::hook
   n10b -->|"Yes"| n9b1
   n10b -->|"No"| n11

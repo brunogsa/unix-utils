@@ -32,7 +32,7 @@ from quality_metrics.functions import FunctionToolError
 from quality_metrics.tool_map import LazyToolMap
 
 
-# entangled_tests has no script module: the code-reviewer lens
+# entangled_tests has no script module: the reviewer lens
 # judges it, so the script never renders a section for it.
 NO_SCRIPT_MODULE = {"entangled_tests"}
 DECLARATION = Path(__file__).resolve().parent.parent / "quality-metrics.yaml"

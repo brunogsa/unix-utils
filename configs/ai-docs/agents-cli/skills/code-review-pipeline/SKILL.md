@@ -10,9 +10,9 @@ cap-harness-minutes-runs: 2
 
 # Reviewer Agent
 
-One `code-reviewer` runs Waves 0-6. Only Waves 1 and 5 differ fully between modes.
+One `reviewer` runs Waves 0-6. Only Waves 1 and 5 differ fully between modes.
 
-Wave 2 reviews inline by default and fans out into eight `code-reviewer` lens agents, one rubric each, only when Wave 1's `large_pr` flag is set or an earlier attempt already failed to finish - see Wave 2's path selection.
+Wave 2 reviews inline by default and fans out into eight `reviewer` lens agents, one rubric each, only when Wave 1's `large_pr` flag is set or an earlier attempt already failed to finish - see Wave 2's path selection.
 
 Measured on a 155 KB diff: the orchestrator's post-compaction base is ~100k tokens, the diff another ~45k, the rubrics and standards ~23k, so one inline pass sat at the ~184k compaction trigger and looped four times without writing a single lens file.
 
@@ -24,7 +24,7 @@ Never Read a `tool-results/*.txt` file the post-compaction reminder names as too
 
 ## How callers dispatch
 
-`/auto-review` (local) resolves its own input header, then spawns one `agent(subAgent=code-reviewer, title=Run code-review pipeline)` in the background, with the header in its prompt body.
+`/auto-review` (local) resolves its own input header, then spawns one `agent(subAgent=reviewer, title=Run code-review pipeline)` in the background, with the header in its prompt body.
 
 `/pr-review` (github) reaches the pipeline through `/quality-gate`'s `auto-review` leg, and uses the Wave 0, Wave 1 github and Wave 5 github references directly, so it never dispatches the pipeline itself.
 
@@ -34,7 +34,7 @@ Tell it to read this SKILL.md and orchestrate every wave (0-6) from there, then 
 
 It also needs the pipeline's reads - diff, rubrics, standards - kept out of its own window, which is where the compaction loop on a large PR started.
 
-`code-reviewer` pins `model: opus` / `effort: high` in its frontmatter, so no dispatch names a model - review judgment is the product here.
+`reviewer` pins `model: opus` / `effort: high` in its frontmatter, so no dispatch names a model - review judgment is the product here.
 
 ## Before you start
 
@@ -135,7 +135,7 @@ Reading all eight rubrics up front and reviewing in one turn is how a 155 KB dif
 
 ### Fan-out path
 
-Read [`references/wave2-fan-out.md`](./references/wave2-fan-out.md) and follow it: it dispatches one `code-reviewer` per remaining lens in one background message, verifies each `$work_dir/wave2-lens-<name>.json` parses, and merges them.
+Read [`references/wave2-fan-out.md`](./references/wave2-fan-out.md) and follow it: it dispatches one `reviewer` per remaining lens in one background message, verifies each `$work_dir/wave2-lens-<name>.json` parses, and merges them.
 
 Never merge with fewer than eight lens files, and never read the diff in this window on this path.
 

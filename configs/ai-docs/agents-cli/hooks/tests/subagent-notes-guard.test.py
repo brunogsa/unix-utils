@@ -38,7 +38,7 @@ MAIN_SESSION_NOTES = (
     "81abc238-9589-4508-b367-c031afb21e3d/scratchpad/notes.md"
 )
 SUBAGENT_ID = "a3f9c2e17b04d5e6"
-SUBAGENT_TYPE = "code-reviewer"
+SUBAGENT_TYPE = "reviewer"
 
 
 def run_hook(payload=None, raw=None):
@@ -102,7 +102,7 @@ class SubagentWriteToMainSessionNotesTest(SubagentNotesGuardTestCase):
         reason = self.assert_denied(
             write_call(MAIN_SESSION_NOTES, SUBAGENT_ID, SUBAGENT_TYPE)
         )
-        self.assertIn("code-reviewer-notes.md", reason)
+        self.assertIn("reviewer-notes.md", reason)
         self.assertIn("own work dir", reason)
 
     def test_should_deny_a_subagent_reaching_the_notes_file_through_a_parent_dir_segment(self):
@@ -117,7 +117,7 @@ class SubagentEditToMainSessionNotesTest(SubagentNotesGuardTestCase):
         reason = self.assert_denied(
             edit_call(MAIN_SESSION_NOTES, SUBAGENT_ID, SUBAGENT_TYPE)
         )
-        self.assertIn("code-reviewer-notes.md", reason)
+        self.assertIn("reviewer-notes.md", reason)
 
 
 class WritesLeftToNormalPermissionFlowTest(SubagentNotesGuardTestCase):
@@ -141,7 +141,7 @@ class WritesLeftToNormalPermissionFlowTest(SubagentNotesGuardTestCase):
         )
 
     def test_should_leave_a_subagent_writing_its_own_typed_notes_file_in_the_scratchpad_alone(self):
-        own_notes = MAIN_SESSION_NOTES.replace("notes.md", "code-reviewer-notes.md")
+        own_notes = MAIN_SESSION_NOTES.replace("notes.md", "reviewer-notes.md")
         self.assert_left_to_normal_flow(
             write_call(own_notes, SUBAGENT_ID, SUBAGENT_TYPE)
         )
@@ -305,7 +305,7 @@ class CodexApplyPatchTest(SubagentNotesGuardTestCase):
 
     def test_should_leave_a_subagent_patch_of_another_file_alone(self):
         self.assert_left_to_normal_flow(codex_patch_call(
-            "*** Update File: /tmp/work/code-reviewer-notes.md\n@@\n-old\n+new", SUBAGENT_ID
+            "*** Update File: /tmp/work/reviewer-notes.md\n@@\n-old\n+new", SUBAGENT_ID
         ))
 
     def test_should_leave_the_main_session_patching_its_own_notes_alone(self):

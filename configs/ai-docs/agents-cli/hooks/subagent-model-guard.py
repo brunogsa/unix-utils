@@ -122,12 +122,12 @@ Policy:
 Examples:
   # allowed (omitted model, pinned)
   echo '{"tool_name":"Agent","tool_input":'\
-  '{"subagent_type":"code-reviewer"}}' \
+  '{"subagent_type":"reviewer"}}' \
     | subagent-model-guard.py
 
   # denied (wrong model for the pin)
   echo '{"tool_name":"Agent","tool_input":'\
-  '{"subagent_type":"code-reviewer","model":"haiku"}}' \
+  '{"subagent_type":"reviewer","model":"haiku"}}' \
     | subagent-model-guard.py
 
   # allowed (declared override tier)

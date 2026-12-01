@@ -29,12 +29,12 @@ Review a prepared diff through eight lenses, validate the findings, and write a 
 
 ### Resolve the input and prepare review context
 
-The caller waits for the code-reviewer orchestrator. GitHub and local modes build separate context for the same lens review.
+The caller waits for the reviewer orchestrator. GitHub and local modes build separate context for the same lens review.
 
 ~~~mermaid
 flowchart TD
   n1(["1. /auto-review supplies the local input header"]):::start
-  n2[["2. Dispatch code-reviewer orchestrator (agent-pinned · serial · background)"]]:::dispatch
+  n2[["2. Dispatch reviewer orchestrator (agent-pinned · serial · background)"]]:::dispatch
   n3["3. Parse target, mode, language, focus, and supplied receipts"]
   n4["4. Read review principles and checklists"]:::skill
   n5{"5. Wave 0 · GitHub guards find a closed or merged pull request or prior review?"}:::gate
@@ -75,7 +75,7 @@ flowchart TD
   n11{"11. Large diff or repeat attempt with unfinished lenses?"}
   n11a["11a. Load the common preamble, code standards, and applicable instruction files"]:::skill
   n11b["11b. Review one lens at a time and save each findings array before proceeding"]:::state
-  n11c[["11c. Dispatch code-reviewer per missing lens (agent-pinned · ∥ · background)"]]:::dispatch
+  n11c[["11c. Dispatch reviewer per missing lens (agent-pinned · ∥ · background)"]]:::dispatch
   n11d["11d. Wait and verify each expected JSON array"]
   n11e{"11e. Missing or malformed lens output?"}
   n11e1[["11e1. Wait for live agents, then retry missing lenses once (agent-pinned · ∥ · background)"]]:::dispatch

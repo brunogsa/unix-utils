@@ -15,7 +15,7 @@
 #
 # Each metric's entry lands with the module that measures it.
 #
-# entangled_tests has no script module: the code-reviewer
+# entangled_tests has no script module: the reviewer
 # metrics lens judges it, so the script skips it on purpose.
 
 # Paths not measured. An entry with a slash is a path prefix

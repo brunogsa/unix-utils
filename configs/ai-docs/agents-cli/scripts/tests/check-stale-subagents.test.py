@@ -120,7 +120,7 @@ class StaleSubagentsTest(unittest.TestCase):
         fixture = AgentFixture(**shape)
         started = minutes_ago(fixture.started_min_ago)
         last_write = minutes_ago(fixture.last_write_min_ago)
-        meta = {"agentType": "code-reviewer", "description": fixture.description,
+        meta = {"agentType": "reviewer", "description": fixture.description,
                 "spawnDepth": 2 if fixture.parent_agent_id else 1, "requestShape": "background"}
         if fixture.parent_agent_id:
             meta["parentAgentId"] = fixture.parent_agent_id
@@ -214,7 +214,7 @@ class StuckDetectionTest(StaleSubagentsTest):
         self.assertEqual(0, result.returncode, result.stderr)
         [line] = result.stdout.splitlines()
         self.assertIn("a075cb0485a3b0a16", line)
-        self.assertIn("code-reviewer", line)
+        self.assertIn("reviewer", line)
         self.assertIn("Review lens correctness - opus high", line)
         self.assertIn("16 min", line)
         self.assertIn(STUCK_ACTION, line)

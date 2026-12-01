@@ -59,7 +59,7 @@ The reviewer reads the prepared files, writes the verdict, and checks its findin
 ~~~mermaid
 flowchart TD
   n8(["8. Start review with the prepared context and verdict path"]):::start
-  n9[["9. Step 2 · Dispatch code-reviewer (agent-pinned · serial · background)"]]:::dispatch
+  n9[["9. Step 2 · Dispatch reviewer (agent-pinned · serial · background)"]]:::dispatch
   n9a["9a. Guard reviewer writes with check-reviewer-writes.sh"]:::hook
   n9b["9b. Check finding bodies and retry flagged prose up to twice"]:::hook
   n10{"10. Verdict exists and is nonempty?"}

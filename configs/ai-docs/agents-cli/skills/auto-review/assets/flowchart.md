@@ -68,7 +68,7 @@ flowchart TD
   n7(["7. Resolved review base and document selections"]):::start
   n7 --> n8{"8. Does this standalone run request --metrics?"}
   n8 -->|"Yes"| n8a["8a. Prepare the local diff context and measure design metrics"]:::hook
-  n8 -->|"No"| n9[["9. Dispatch code-reviewer with local inputs · agent-pinned · background · serial"]]:::dispatch
+  n8 -->|"No"| n9[["9. Dispatch reviewer with local inputs · agent-pinned · background · serial"]]:::dispatch
   n8a --> n9
   n9 --> n10["10. Wait for the reviewer's completion notification"]
   n10 --> n11["11. Print verdict path, severity counts, skipped files, and pipeline summary"]

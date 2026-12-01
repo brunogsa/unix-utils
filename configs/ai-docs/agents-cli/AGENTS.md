@@ -72,7 +72,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
   - [Example] Bad: "fixed" after only reading the diff. Good: "the code reads as fixed; not run yet".
 
-  - [Example] Bad: excluding `metrics-review` from a review-skill scope as "only reads tool output", judged from its name. Good: the `SKILL.md` line saying a fresh-context `code-reviewer` judges its metrics.
+  - [Example] Bad: excluding `metrics-review` from a review-skill scope as "only reads tool output", judged from its name. Good: the `SKILL.md` line saying a fresh-context `reviewer` judges its metrics.
 
 - [Instruction] Count as evidence only an artifact another human can open and check without you.
   - [Why] A summary of a log asks the reader to trust you, while the raw artifact lets them rebuild the conclusion themselves.

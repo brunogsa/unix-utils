@@ -28,7 +28,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
 
   A paraphrase like "follow create-pr conventions" drops every specific below.
 
-- Never dispatch a reviewer agent (`code-reviewer`, `spec-reviewer`, `plan-reviewer`, or `test-reviewer`) for this: their shared write-guard hook allows only `verdict_*.md` and `/tmp` writes, denying the `pr_*.final.md` write in CWD.
+- Never dispatch a reviewer agent (`reviewer`, `spec-reviewer`, `plan-reviewer`, or `test-reviewer`) for this: their shared write-guard hook allows only `verdict_*.md` and `/tmp` writes, denying the `pr_*.final.md` write in CWD.
 
 ## Dispatch prompt requirements
 

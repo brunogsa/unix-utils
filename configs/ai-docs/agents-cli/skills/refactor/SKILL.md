@@ -1,6 +1,6 @@
 ---
 name: refactor
-description: "USE for an end-of-branch refactoring sweep over unpushed/uncommitted changes - dispatches the code-reviewer agent to write a report the user applies later. Triggers: 'refactor this', 'clean up', /refactor, or another skill's dispatch."
+description: "USE for an end-of-branch refactoring sweep over unpushed/uncommitted changes - dispatches the reviewer agent to write a report the user applies later. Triggers: 'refactor this', 'clean up', /refactor, or another skill's dispatch."
 ---
 
 # Simplify Unpushed & Uncommitted Code
@@ -11,7 +11,7 @@ Detect refactoring opportunities in unpushed/uncommitted code and write them to 
 
 `refactor` names two things with opposite write contracts - this skill, and the `refactor` **agent** (`~/.claude/agents/refactor.md`), which applies one already-accepted finding under a test gate.
 
-A caller wanting this skill's report dispatches `subAgent=code-reviewer`, never `subAgent=refactor` - the latter silently turns a report-only leg into an editing one.
+A caller wanting this skill's report dispatches `subAgent=reviewer`, never `subAgent=refactor` - the latter silently turns a report-only leg into an editing one.
 
 ## When to invoke
 
@@ -70,7 +70,7 @@ base=${BASE_REF:-$(git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}"
 
 - Exit 0 and exit 1 both leave valid JSON (1 is a violation or an open ask); on exit 2 or any other failure, write `not-available: <reason>` to the file.
 
-### 2. Dispatch code-reviewer to detect opportunities
+### 2. Dispatch reviewer to detect opportunities
 
 **Before dispatch, mint the report path.** Run `git branch --show-current` as its own call and replace each `/` in the branch name with `-` yourself. Then run `date "+verdict_refactor_<branch-slug>_%Y-%m-%d_%H:%M.md"` once, with that slug written literally, and treat the output as `$VERDICT_PATH` in CWD (NOT `/tmp/` - the user reviews it alongside the diff in their editor).
 
@@ -83,7 +83,7 @@ base=${BASE_REF:-$(git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}"
 
 - Use that exact filename in every reference below. One file per `/refactor` invocation; never reuse a prior run's path.
 
-**Dispatch** `agent(subAgent=code-reviewer, title=Refactor-lens review)` - report-only by construction. In the prompt:
+**Dispatch** `agent(subAgent=reviewer, title=Refactor-lens review)` - report-only by construction. In the prompt:
 
 - Run in the **background** (the default) -- the UI still surfaces progress, and the harness delivers the findings report on completion.
 
@@ -97,7 +97,7 @@ base=${BASE_REF:-$(git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}"
 - Include the analysis constraints below verbatim.
 - Instruct it to **write the complete report to `$VERDICT_PATH`** (overwrite if exists) and make no other edits - the guard enforces this; stating it stops a wasted blocked-write attempt.
 
-#### Analysis constraints (passed to code-reviewer)
+#### Analysis constraints (passed to reviewer)
 
 - Load and apply principles from `~/.claude/CLAUDE.md` and the `code-standards`, `test-standards`, `doc-standards` skills.
 

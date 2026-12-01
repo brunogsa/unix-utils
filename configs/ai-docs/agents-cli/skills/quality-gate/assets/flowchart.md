@@ -181,7 +181,7 @@ flowchart TD
   n18b -->|"No"| n18c{"18c. Confirmation succeeds after retries and diagnosis?"}
   n18c -->|"Yes"| n19
   n18c -->|"No"| n18d["18d. Stop with confirmation failure and no merged verdict"]
-  n19 --> n19a["19a. Merge findings · code-reviewer · agent-pinned · serial foreground"]:::dispatch
+  n19 --> n19a["19a. Merge findings · reviewer · agent-pinned · serial foreground"]:::dispatch
   n19a --> n20["20. Step 4.1 · Assemble and write merged verdict"]:::state
   n20 --> n21{"21. Verdict verification passed?"}
   n21 -->|"Yes"| n21a["21a. Settle confirmations and tasklist items"]

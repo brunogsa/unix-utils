@@ -1,6 +1,6 @@
 # Merge Review Verdicts
 
-Rules for the `code-reviewer` agent that `/quality-gate` §4.1 dispatches to fold the legs' findings into one file. Main hands over the source paths that exist, the number `k`, and the one path to write, `<RUN_DIR>/merged-findings.md`.
+Rules for the `reviewer` agent that `/quality-gate` §4.1 dispatches to fold the legs' findings into one file. Main hands over the source paths that exist, the number `k`, and the one path to write, `<RUN_DIR>/merged-findings.md`.
 
 The sources are up to six files: the `refactor` verdict, the `auto-review` verdict, the `test-sdd` verdict, the `scout` file (`scout-leg_<ts>.md`), the metrics judge file (`metrics-judge_<ts>.md`), and a `detector-edits.md` main wrote. The rendered metrics verdict is not a source: main puts its tooling problems ahead of your file, holding entries `1` to `k`.
 

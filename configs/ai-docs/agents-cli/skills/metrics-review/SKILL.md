@@ -5,7 +5,7 @@ description: "USE to measure and judge a branch's code metrics (size, complexity
 
 # Metrics Review
 
-Measure the branch against its base with `measure-quality-metrics.py`, have a fresh-context `code-reviewer` judge the result, and render a verdict. It is the `metrics` leg of `/quality-gate`, runnable alone.
+Measure the branch against its base with `measure-quality-metrics.py`, have a fresh-context `reviewer` judge the result, and render a verdict. It is the `metrics` leg of `/quality-gate`, runnable alone.
 
 Report only: it edits no source file, limit or opt-out.
 
@@ -30,7 +30,7 @@ Main performs this skill, because the lens agent never spawns a nested reviewer 
 
 1. Dispatch the inspector when the per-session tool map has no entry (`metrics-leg.md` §1).
 
-2. Dispatch `agent(subAgent=code-reviewer, title=Metrics-lens review)` following [`references/metrics-lens.md`](references/metrics-lens.md), with `<RUN_DIR>`, `<BASE_REF>`, HEAD and `<SESSION_ID>` pushed in.
+2. Dispatch `agent(subAgent=reviewer, title=Metrics-lens review)` following [`references/metrics-lens.md`](references/metrics-lens.md), with `<RUN_DIR>`, `<BASE_REF>`, HEAD and `<SESSION_ID>` pushed in.
    - Tell it `/tmp` is writable, since the `check-reviewer-writes.sh` hook allows only `verdict_*` in CWD and its compaction-resume needs the `/tmp` persistence.
 
 3. Fix the tool behind each tooling ask the lens returns, without asking the human, per `metrics-leg.md` §2, then continue or re-dispatch it.

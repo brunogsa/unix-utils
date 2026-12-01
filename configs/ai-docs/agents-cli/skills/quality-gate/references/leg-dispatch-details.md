@@ -48,10 +48,10 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/ai-doc
 
   - Exit 2, or any exit other than 0 and 3, is a failed leg: report `change-coupling leg: FAIL (<stderr>)`, never as a clean pass.
 
-- `agent(subAgent=code-reviewer, title=AGENTS.md compliance check)` - follows [`agents-md-compliance-leg.md`](../../code-review-pipeline/references/agents-md-compliance-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, and `<REVIEWED>` pushed in.
+- `agent(subAgent=reviewer, title=AGENTS.md compliance check)` - follows [`agents-md-compliance-leg.md`](../../code-review-pipeline/references/agents-md-compliance-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, and `<REVIEWED>` pushed in.
   - Its findings are judged and applied like the other legs' findings.
 
-- `agent(subAgent=code-reviewer, title=Verification-evidence check)` - follows [`verification-evidence-leg.md`](../../code-review-pipeline/references/verification-evidence-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the branch name and the risk tier pushed in.
+- `agent(subAgent=reviewer, title=Verification-evidence check)` - follows [`verification-evidence-leg.md`](../../code-review-pipeline/references/verification-evidence-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the branch name and the risk tier pushed in.
   - Spawn it N times per "Run count by tier", each run its own agent, after the rating.
 
   - Give all runs the shared inventory and receipt locations. Route baseline
@@ -61,7 +61,7 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/ai-doc
 
   - Its findings are report-only, since a missing run or a red checker is not a code fix.
 
-  - The leg writes its evidence section to `<RUN_DIR>/evidence-section_<ts>.md`, because the `code-reviewer` agent cannot write the CWD.
+  - The leg writes its evidence section to `<RUN_DIR>/evidence-section_<ts>.md`, because the `reviewer` agent cannot write the CWD.
     - Main waits for all N runs to return, then writes their sections into the CWD `evidence_<branch-slug>.md`, where `<branch-slug>` is the branch name with each `/` turned into `-`.
 
     - Main writes the runs' sections once, as one write, never one write per run.

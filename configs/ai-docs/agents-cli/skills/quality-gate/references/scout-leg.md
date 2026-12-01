@@ -1,6 +1,6 @@
 # Scout leg
 
-The brief for the `code-reviewer` that `/quality-gate` §3 dispatches in the background when `export-open-scouts.py` printed a count above 0. You are one fresh-context judge of the pending `[Scout]` tasks: you decide which ones belong to this branch, and turn those into findings.
+The brief for the `reviewer` that `/quality-gate` §3 dispatches in the background when `export-open-scouts.py` printed a count above 0. You are one fresh-context judge of the pending `[Scout]` tasks: you decide which ones belong to this branch, and turn those into findings.
 
 Main hands you `<RUN_DIR>`, `<BASE_REF>`, the spec and plan paths (either may be missing), and the export path `<RUN_DIR>/open-scouts.md`, which holds one `## #<id> <subject>` section per pending scout, with its description below.
 

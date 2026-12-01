@@ -9,11 +9,11 @@ cap-harness-minutes-runs: 3
 
 # Auto Review
 
-Orchestrate a local code review by running the `code-review-pipeline` pipeline end-to-end inside one background `code-reviewer` orchestrator. Wave 2 reviews inline in that agent by default and fans its eight rubrics out, one agent each, only past the pipeline's diff-size gate.
+Orchestrate a local code review by running the `code-review-pipeline` pipeline end-to-end inside one background `reviewer` orchestrator. Wave 2 reviews inline in that agent by default and fans its eight rubrics out, one agent each, only past the pipeline's diff-size gate.
 
 The invoking session usually authored the code under review, and a same-session author reviewing its own output carries "already convinced myself" bias - the orchestrator gives the review fresh context instead. Keeping the pipeline's read load out of main context is a secondary benefit.
 
-See "How callers dispatch" in `~/.claude/skills/code-review-pipeline/SKILL.md` for the dispatch mechanics (prompt body, reading that SKILL.md, orchestrating from there). The `code-reviewer` agent pins `model: opus` / `effort: high` and carries the write-guard hook, so the dispatch names no model - review judgment is the product here.
+See "How callers dispatch" in `~/.claude/skills/code-review-pipeline/SKILL.md` for the dispatch mechanics (prompt body, reading that SKILL.md, orchestrating from there). The `reviewer` agent pins `model: opus` / `effort: high` and carries the write-guard hook, so the dispatch names no model - review judgment is the product here.
 
 ## Usage
 
@@ -121,7 +121,7 @@ The code-review-pipeline expects these inputs:
   - If `<none>`, no spec/plan is available - proceed with commit messages + diff only.
   - Otherwise, the listed absolute paths must be read verbatim and their concatenated content used as `{pr_context}` for every specialist (replacing the default lookup of the spec and the plan).
 
-With the inputs above resolved, spawn `agent(subAgent=code-reviewer, title=Run code-review pipeline)` in the background. Put the resolved inputs in its prompt body, tell it to read `~/.claude/skills/code-review-pipeline/SKILL.md` and orchestrate every wave (0 → 6) from there - per that file's "How callers dispatch" - and wait for its completion notification.
+With the inputs above resolved, spawn `agent(subAgent=reviewer, title=Run code-review pipeline)` in the background. Put the resolved inputs in its prompt body, tell it to read `~/.claude/skills/code-review-pipeline/SKILL.md` and orchestrate every wave (0 → 6) from there - per that file's "How callers dispatch" - and wait for its completion notification.
 
 After the pipeline finishes, the review is at `./verdict_auto-review_<branch>_<timestamp>.md` (Wave 6 summary contains the exact resolved path).
 
@@ -131,7 +131,7 @@ Print the file path, per-severity counts, skipped files, and the Wave 6 summary.
 
 Multiple runs accumulate as separate files - the branch segment keeps runs from different branches distinguishable, and the timestamp preserves order when the user runs several reviews on the same branch in one CWD.
 
-List one scout per file in that summary's `Doc-standards flags` block in your report, naming the file, what is off standard and a fix-or-skip prior. The caller (main) files each as a `[Scout]` tasklist entry, since a `code-reviewer` leg has no task tools.
+List one scout per file in that summary's `Doc-standards flags` block in your report, naming the file, what is off standard and a fix-or-skip prior. The caller (main) files each as a `[Scout]` tasklist entry, since a `reviewer` leg has no task tools.
 
 The pipeline always runs isolated here, so its own tasklist write never reaches the user - this session is the first that can raise those flags, and repairing a flagged line stays the user's call.
 

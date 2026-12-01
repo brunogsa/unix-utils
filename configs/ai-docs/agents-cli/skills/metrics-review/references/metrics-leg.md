@@ -5,7 +5,7 @@ What main does around the metrics lens that the `metrics-review` skill dispatche
 ## 1. Inspector
 
 Main dispatches the read-only inspector before the leg, never the leg itself.
-- [Why] The leg is a `code-reviewer` that never spawns a nested reviewer, so the dispatch has to come from main.
+- [Why] The leg is a `reviewer` that never spawns a nested reviewer, so the dispatch has to come from main.
 
 `metrics-lens.md` names no inspector trigger, so the one trigger is the per-session tool map: dispatch only when `/tmp/quality-metrics_<session id>.json` has no entry for this repo and base ref (`quality_metrics/tool_map.py` builds it).
 
