@@ -69,10 +69,10 @@ class TestHappyPath:
         assert set(per_unit) == {"size"}
         assert set(batch_end) == {"crap", "size", "code_duplication"}
 
-    def test_should_load_the_shipped_declaration_with_all_seven_languages(self):
+    def test_should_load_the_shipped_declaration_with_all_supported_languages(self):
         loaded = declaration.load_declaration(SHIPPED_DECLARATION)
 
-        assert set(loaded.languages) == {"js", "ts", "html", "css", "python", "bash", "go"}
+        assert set(loaded.languages) == {"js", "ts", "html", "css", "hcl", "python", "bash", "go"}
         assert loaded.per_unit == (
             "size", "nesting", "parameters", "cognitive_complexity",
             "dependency_direction",

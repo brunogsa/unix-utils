@@ -77,6 +77,15 @@ languages:
     extensions: [.css, .scss]
     token_only_duplication: true
     metrics: [size, code_duplication]
+
+  # jscpd supports exact HCL clones. Lizard uses its C-like
+  # fallback for HCL, so file size is not measured. Terraform
+  # declarations have no user-defined function or test bodies.
+  hcl:
+    extensions: [.tf, .tfvars]
+    token_only_duplication: true
+    metrics: [code_duplication]
+
   python:
     extensions: [.py]
     nesting_reader: ns

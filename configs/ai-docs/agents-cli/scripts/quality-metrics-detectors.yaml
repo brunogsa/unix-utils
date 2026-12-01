@@ -34,7 +34,7 @@ tools:
       - .coveragerc
   - tool: jscpd
     metric: code_duplication
-    languages: [js, ts, python, go, bash, html, css]
+    languages: [js, ts, python, go, bash, html, css, hcl]
     configs:
       - .jscpd.json
   - tool: dependency-cruiser

@@ -63,7 +63,7 @@ def test_should_declare_the_languages_each_detector_rule_measures():
     assert languages_by_tool_and_metric[("pytest-cov", "coverage")] == ["python"]
     assert languages_by_tool_and_metric[("import-linter", "dependency_direction")] == ["python"]
     assert languages_by_tool_and_metric[("jscpd", "code_duplication")] == [
-        "js", "ts", "python", "go", "bash", "html", "css"
+        "js", "ts", "python", "go", "bash", "html", "css", "hcl"
     ]
     assert all(languages for languages in languages_by_tool_and_metric.values())
 

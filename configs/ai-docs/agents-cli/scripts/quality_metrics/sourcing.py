@@ -154,7 +154,7 @@ LIZARD, SHELLMETRICS, LINE_COUNT = "lizard", "shellmetrics", "line count"
 COVERAGE_PY, C8, GCOV2LCOV = "coverage.py", "c8", "gcov2lcov"
 JSCPD = "jscpd"
 LIZARD_LANGUAGES = ("js", "ts", "python", "go")
-ALL_LANGUAGES = (*LIZARD_LANGUAGES, "bash", "html", "css")
+TEST_DUPLICATION_LANGUAGES = (*LIZARD_LANGUAGES, "bash", "html", "css")
 
 # The global tool each metric module runs per language, when the
 # repo has none. A pair missing here has no global tool.
@@ -169,8 +169,8 @@ GLOBAL_TOOLS = {
     "parameters": dict.fromkeys(LIZARD_LANGUAGES, LIZARD),
     "cognitive_complexity": dict.fromkeys(LIZARD_LANGUAGES, LIZARD),
     "coverage": {"python": COVERAGE_PY, "js": C8, "ts": C8, "go": GCOV2LCOV},
-    "code_duplication": dict.fromkeys(ALL_LANGUAGES, JSCPD),
-    "test_duplication": dict.fromkeys(ALL_LANGUAGES, JSCPD),
+    "code_duplication": dict.fromkeys((*TEST_DUPLICATION_LANGUAGES, "hcl"), JSCPD),
+    "test_duplication": dict.fromkeys(TEST_DUPLICATION_LANGUAGES, JSCPD),
     "dependency_direction": {
         "js": DEPENDENCY_CRUISER, "ts": DEPENDENCY_CRUISER,
         "python": IMPORT_LINTER, "go": GO_ARCH_LINT,
