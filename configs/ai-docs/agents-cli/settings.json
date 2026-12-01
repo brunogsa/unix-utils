@@ -153,10 +153,6 @@
     "defaultMode": "bypassPermissions"
   },
   "model": "sonnet",
-  "skillOverrides": {
-    "english-coach": "off",
-    "gh-answer-claude-mentions": "off"
-  },
   "hooks": {
     "PreToolUse": [
       {

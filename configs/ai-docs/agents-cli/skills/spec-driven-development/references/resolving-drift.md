@@ -11,6 +11,6 @@ Load this only when the plan and the spec disagree - surface each conflict befor
 
 3. **Apply only the agreed change** - targeted edit to whichever doc the user chose; don't refactor surrounding content.
 
-Why: the spec drives PR description and auto-review - a stale spec ships wrong context downstream.
+Why: the spec drives PR description and quality-gate - a stale spec ships wrong context downstream.
 
 But the plan can also be wrong; surfacing the choice preserves intent rather than assuming the spec was outdated.

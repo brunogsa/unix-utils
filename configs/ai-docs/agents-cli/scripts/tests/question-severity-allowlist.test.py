@@ -36,7 +36,7 @@ OPEN_QUESTION_MARKER_FILES = {
 OTHER_PROSE_FILES = {
     "skills/improve-from-user/scripts/extract-session-feedback.py",
     "skills/improve-from-user/scripts/tests/extract-session-feedback.test.py",
-    "skills/code-review-pipeline/scripts/tests/check-finding-bodies-layout.test.py",
+    "skills/review-common/scripts/tests/check-finding-bodies-layout.test.py",
 }
 
 # The AskUserQuestion tool name, not a severity.
@@ -118,11 +118,11 @@ class TestSeverityEnumHoldsNoQuestion:
 
     def test_should_flag_a_file_on_no_allowlist_even_before_the_removal_date(self):
         flagged = list_disallowed_hits(
-            ["skills/code-review-pipeline/references/validator.md"],
+            ["skills/review-common/references/validator.md"],
             date(2026, 11, 25),
         )
 
-        assert flagged == ["skills/code-review-pipeline/references/validator.md"]
+        assert flagged == ["skills/review-common/references/validator.md"]
 
     def test_should_pin_the_dated_allowlist_to_the_removal_date_written_inside_get_fix_apply_list(
         self,

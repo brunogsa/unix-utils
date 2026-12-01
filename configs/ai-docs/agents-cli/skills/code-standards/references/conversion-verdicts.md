@@ -101,9 +101,8 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/scripts/tmux-window-title.sh` | convert | py | awk+sed -E; 526 lines (>128) | - |
 | `configs/ai-docs/agents-cli/skills/agent-standards/scripts/check-agent-contract.sh` | convert | py | awk; 252 lines (>128) | - |
 | `configs/ai-docs/agents-cli/skills/agent-standards/scripts/tests/test-check-agent-contract.sh` | convert | py | here-doc; 778 lines (>128) | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/skills/code-review-pipeline/scripts/extract-commentable-lines.sh` | convert | py | awk | - |
-| `configs/ai-docs/agents-cli/skills/code-review-pipeline/scripts/extract-skipped-files.sh` | convert | py | awk | - |
-| `configs/ai-docs/agents-cli/skills/code-review-pipeline/scripts/filter-off-diff-findings.sh` | convert | py | jq | - |
+| `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-commentable-lines.sh` | convert | py | awk | - |
+| `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-skipped-files.sh` | convert | py | awk | - |
 | `configs/ai-docs/agents-cli/skills/consistency-check-principles-and-skills/scripts/check-refs.sh` | convert | py | sed -E; 288 lines (>128) | - |
 | `configs/ai-docs/agents-cli/skills/consistency-check-principles-and-skills/scripts/gen-shard-manifest.sh` | convert | py | awk+here-doc; 323 lines (>128) | - |
 | `configs/ai-docs/agents-cli/skills/consistency-check-principles-and-skills/scripts/tests/test-check-refs.sh` | convert | py | 275 lines (>128) | Delete alongside subject's conversion |
@@ -119,7 +118,6 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/skills/doc-standards/scripts/tests/test-check-comment-format.sh` | convert | py | awk+here-doc; 296 lines (>128) | Delete - subject already converted to `check-comment-format.js` |
 | `configs/ai-docs/agents-cli/skills/doc-standards/scripts/tests/test-check-rule-citations.sh` | convert | py | here-doc; 338 lines (>128) | Delete - subject already converted to `check-rule-citations.py` |
 | `configs/ai-docs/agents-cli/skills/doc-standards/scripts/tests/test-fix-density.sh` | convert | py | here-doc; 589 lines (>128) | Delete - subject already converted to `fix-density.py` |
-| `configs/ai-docs/agents-cli/skills/english-coach/scripts/extract-user-messages.sh` | convert | py | jq | - |
 | `configs/ai-docs/agents-cli/skills/implement/scripts/check-pr-dependencies-ready.sh` | convert | py | awk; 218 lines (>128) | - |
 | `configs/ai-docs/agents-cli/skills/implement/scripts/get-pr-tasks.sh` | convert | py | awk | - |
 | `configs/ai-docs/agents-cli/skills/implement/scripts/implement-loop-state.sh` | convert | py | awk+jq+here-doc; 455 lines (>128) | Converted to `.py` in f8aff54d - conversion already done |

@@ -15,7 +15,7 @@ Use the exact source paths main supplies per [Merge the legs' files](merge-and-v
 
 ## Layout
 
-Write the file in the layout of [`local-review-template.md`](../../code-review-pipeline/references/local-review-template.md): same four-part body, same budget. Skip the template's header: main puts the metrics tooling problems first.
+Write the file in the layout of [`local-review-template.md`](../../review-common/references/local-review-template.md): same four-part body, same budget. Skip the template's header: main puts the metrics tooling problems first.
 
 - One numbered list, `### k+1.`, `### k+2.`, ... in that order, ordered by severity as that template orders it. With `k` = 0 it starts at `### 1.`.
 
@@ -43,9 +43,7 @@ Write the file in the layout of [`local-review-template.md`](../../code-review-p
 
 - Findings from `intent-context.md` keep their title, body, severity, `[auto-review]` and `[Intent]` tags. Count them separately from code findings.
 
-- An `agents-md-compliance` or `verification-evidence` finding takes `[auto-review]` when its fix changes behavior and `[refactor]` when the fix is structure-only, the same test as Duplicates below.
-  - Its leg name stays as an extra tag after the lens tag: `### N. 🟡 [Recommended][auto-review][agents-md-compliance] <title>`.
-  - Reason: neither leg name is one of the five lens tags, so without this rule the merge agent guesses a tag, or the heading-tag check fails.
+- Use `[auto-review]` for a behavior fix and `[refactor]` for a structure-only fix. Preserve the source tag after that route. Add `[agents-md-review]` to instruction review findings. Use `[auto-review][proof-review]` for report-only proof findings.
 
 - Keep every other tag the source heading had, with the lens tag right after the severity and before any of them: `### N. 🟢 [Nit][refactor][LINTER GAP] <title>`.
 
@@ -53,11 +51,11 @@ Write the file in the layout of [`local-review-template.md`](../../code-review-p
 
 ## Duplicates
 
-A duplicate is the same defect at overlapping lines of the same file, across the `refactor` and `auto-review` lenses or within one. Collapse each into one finding:
+A duplicate is the same defect at overlapping lines of the same file, across or within skills. Collapse each into one finding:
 
 - Keep the higher severity (`Important` > `Recommended` > `Nit`).
 
-- Keep one body in the four-part layout - pick the clearer one, never concatenate two.
+- Use [shared ownership](../../review-common/references/leg-contract.md#shared-validation) to select the owner's tag and keep one four-part body. Preserve distinct evidence for the same defect.
 
 - Tag it `auto-review` when the fix changes behavior, meaning some input behaves differently before and after, so it needs a RED test from `tdd-coder`.
 
@@ -65,9 +63,9 @@ A duplicate is the same defect at overlapping lines of the same file, across the
 
 A `scout` finding that duplicates a finding from any other leg, metrics included, collapses into that finding, and two `scout` findings that duplicate each other collapse into one. The absorbing finding keeps every `**Scout task**: #<id>` line of what it absorbed, so main can still find each id.
 
-Apart from that scout rule, a `test-sdd`, metrics judge or detector-edit finding never collapses into another, even at the same lines. Keep the intent-context finding separate from code findings.
+Keep planned-test presence, measured policy violations, completed detector edits, intent and proof findings distinct from code defects. If a metric only supports a code defect, cite it as evidence once.
 
-Everything that is not a duplicate is copied verbatim, with its source lens as its tag, or for an `agents-md-compliance` or `verification-evidence` finding the lens tag the rule above assigns.
+Copy other findings verbatim, preserving the routing tag and the source tag. Proof findings remain report-only.
 
 The checker below skips `[test-sdd]` findings, because they follow test-sdd's own schema instead of the review-comment layout.
 
@@ -76,7 +74,7 @@ The checker below skips `[test-sdd]` findings, because they follow test-sdd's ow
 After writing, run:
 
 ```bash
-python3 ~/.claude/skills/code-review-pipeline/scripts/check-finding-bodies.py <RUN_DIR>/merged-findings.md
+python3 ~/.claude/skills/review-common/scripts/check-finding-bodies.py <RUN_DIR>/merged-findings.md
 ```
 
 - On exit 1, rewrite only the flagged findings, at most twice, then report any leftovers.

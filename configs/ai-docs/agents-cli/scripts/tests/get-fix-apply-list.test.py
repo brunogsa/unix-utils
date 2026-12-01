@@ -435,6 +435,20 @@ class TestFindingsKeptOutOfTheFixStep:
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == ["1"]
 
+    def test_should_apply_behavior_findings_and_leave_proof_findings_for_review(self, tmp_path):
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n"
+            "### 1. 🔴 [Important][auto-review][correctness] Wrong invoice total\n\n"
+            "### 2. 🔴 [Important][auto-review][proof-review] Check receipt is missing\n\n"
+            "### 3. 🔴 [Important][auto-review][verification-evidence] Test log is missing\n",
+        )
+
+        completed = _run(verdict, "--candidates")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == ["1"]
+
     def test_should_leave_a_harness_finding_out_of_the_sites_list_too(self, tmp_path):
         sites_path = tmp_path / "sites-1.txt"
         sites_path.write_text("src/a.py:1\n", encoding="utf-8")

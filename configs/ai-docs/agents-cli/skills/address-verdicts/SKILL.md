@@ -31,7 +31,7 @@ With `--auto`, follow `references/auto-selection.md` for rulings and explicit li
 
 ## What this is
 
-This is the only apply step for any `verdict_*.md` (`/refactor`, `/auto-review`, `/test-sdd`, `/quality-gate` and its metrics and scout legs), so the routing, commit, and annotation rules have one home.
+This is the shared apply step for any `verdict_*.md`. Skills such as `/refactor-check`, `/sdd-test-review`, and `/quality-gate` use the same routing, commit, and annotation rules.
 
 `/quality-gate` marks its verified verdict and calls this skill with `--marked-in` and `--auto`. It can also pin an explicit list for required planned tests.
 

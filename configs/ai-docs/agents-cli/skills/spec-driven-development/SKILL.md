@@ -11,7 +11,7 @@ This library defines document naming, discovery, structure and pre-review gates.
 
 The procedure producing them - interview, spec, plan, self-review, handoff - lives in `brainstorm-why`, `to-spec`, `brainstorm-how`, and `to-plan`.
 
-Why the split: `/implement`, `/auto-review`, `/create-pr` consume these docs without authoring one, so the authoring flow is dead weight in their context.
+Why the split: `/implement`, `/quality-gate`, `/create-pr` consume these docs without authoring one, so the authoring flow is dead weight in their context.
 
 **Callers reach this file by path, not by a skill load (the glossary's "load a skill")** - `Read ~/.claude/skills/spec-driven-development/SKILL.md`.
 ## Documents
@@ -41,7 +41,7 @@ Why: a directory may hold several in-flight features, so a descriptive slug keep
 
 ### Discovery (how consumers find these files)
 
-Downstream skills (`/implement`, `/auto-review`, `/create-pr`, `/quality-gate`) discover the files by glob in CWD, top-level only:
+Downstream skills (`/implement`, `/create-pr`, `/quality-gate`) discover the files by glob in CWD, top-level only:
 
 ```bash
 ls -1 spec_*.md plan_*.md 2>/dev/null
@@ -54,7 +54,7 @@ Resolve with this shared baseline:
 
 Everything else diverges per consumer; each consumer's own `SKILL.md` is canonical for anything the bullets below leave out.
 
-- **When and how that pick is asked.** `/auto-review` and `/quality-gate` prompt inline; `/create-pr` folds it into its one up-front interview.
+- **When and how that pick is asked.** `/quality-gate` prompts inline; `/create-pr` folds it into its one up-front interview.
   - `/implement` asks it as one of the only pre-flight questions it has no default for.
 
 - **Unattended quality gate** - with `--auto`, ambiguous discovery stops and lists the candidates and the flags to select them. See [Spec and plan selection](../quality-gate/references/resolve-spec-plan-base.md#spec-and-plan).

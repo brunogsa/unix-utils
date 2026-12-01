@@ -95,9 +95,9 @@ def _init_repo(tmp_path, base_files=None):
     return repo, _git(repo, "rev-parse", "HEAD")
 
 
-def _run(repo, plan, base):
+def _run(repo, plan, base, *args):
     return subprocess.run(
-        [sys.executable, str(SCRIPT), str(plan), "--base", base],
+        [sys.executable, str(SCRIPT), str(plan), "--base", base, *args],
         capture_output=True,
         text=True,
         cwd=repo,
@@ -117,6 +117,27 @@ def _listed(repo, plan, base):
 
 
 class TestUnplannedTests:
+    def test_should_use_prepared_diff_and_a_pinned_reviewed_commit(self, tmp_path):
+        path = "tests/parse.test.ts"
+        before = 'it("keeps the header");\n// fixture\n'
+        repo, base = _init_repo(tmp_path, {path: before})
+        _write(repo, path, before + 'it("rejects empty rows");\n')
+        _commit(repo, "test: reject empty rows", GATE_TRAILER)
+        reviewed = _git(repo, "rev-parse", "HEAD")
+        patch = tmp_path / "reviewed.patch"
+        patch.write_text(_git(repo, "diff", base, reviewed) + "\n")
+        _write(repo, path, before + 'it("handles a different change");\n')
+        _commit(repo, "test: change checkout after preparation")
+
+        completed = _run(
+            repo, _plan(tmp_path), base, "--reviewed", reviewed, "--diff", str(patch)
+        )
+
+        assert completed.returncode == 0, completed.stderr
+        assert json.loads(completed.stdout) == [
+            {"path": path, "line": 3, "title": "rejects empty rows", "gate": "changed-line coverage"}
+        ]
+
     def test_should_list_added_tests_matching_no_planned_title_by_path_line_and_title(
         self, tmp_path
     ):

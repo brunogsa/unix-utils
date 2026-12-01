@@ -230,6 +230,17 @@ class TestCoverageSources:
 
 TOOLING_HEADING = "## Tooling / Process issues"
 
+
+def test_source_only_omissions_should_reach_the_metrics_review_and_merged_verdict():
+    omissions = ["coverage", "type_errors"]
+    run = empty_report(omitted_measurements=omissions)
+    for render in (report.build_verdict, report.build_tooling_verdict):
+        verdict = render(run)
+        assert "Outside source-only measurement scope" in verdict
+        assert all(f"- {metric}" in verdict for metric in omissions)
+        assert "Outside source-only measurement scope" not in render(empty_report())
+
+
 CRASHED_SOURCE = {
     "metric": "coverage", "language": "js",
     "source": {"kind": "global", "tool": "c8"},

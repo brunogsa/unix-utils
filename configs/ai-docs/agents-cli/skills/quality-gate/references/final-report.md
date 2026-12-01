@@ -5,7 +5,7 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 ## Timing, files and measured results
 
 - Every verdict file path this run produced: the merged file, the rendered metrics verdict and judge file (now in `<RUN_DIR>`), the source paths §4.1 moved, and the fallback when it happened.
-  - Also any leg that failed to produce a file, and the `test-sdd` leg when §2 resolved no plan.
+  - Also any leg that failed to produce a file, and the `sdd-test-review` leg when §2 resolved no plan.
 
 - **A failed metrics leg reads `metrics: FAIL - leg failed (<reason>)`, never as clean.**
 
@@ -31,8 +31,9 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 - Report apply time, TDD batches, units and observed RED and GREEN rounds from
   the apply ledger. Report a missing measurement as unavailable.
 
-- The judge's dismissed-record count with the judge file path, since the merged file omits dismissals: ``awk '/^## /{p=/^## Dismissed records/} p && /^- `/' <judge file> | wc -l``.
-  - With no judge file it reads `dismissed: not counted (no judge file)`, never 0.
+- Count the judge's dismissed records and link its file. If absent, print `dismissed: not counted (no judge file)`.
+
+- Report local source metrics and omissions. Colleague PRs report static performance and coupling, with numeric measurement unavailable.
 
 ## Findings
 
@@ -42,8 +43,9 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 - Count applied, skipped, invalid and unresolved findings per severity. Link the triage judge's reasons for exceeding a soft target.
 
-- **On a report-only run, every `refactor`, `auto-review`, `metrics` and `scout` finding, under a heading naming them as never judged.**
-  - Close it with both ways to work them: tag headings `[AI!]` and run `/address-verdicts`, or re-run as `/quality-gate --auto`.
+- On report-only runs, list findings outside the planned-test route under `Not judged`.
+
+  To act on them, mark `[AI!]` and run `/address-verdicts`, or re-run `/quality-gate --auto`.
 
 - Report `judge: not run (no eligible findings)` after a successful empty
   preflight. Report `judge: FAIL (<reason>)` or
@@ -51,7 +53,7 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 - Report the apply ledger's `Fix verification` status and original or corrective SHAs with their evidence. If nothing landed, report `fix verification: not applicable`.
 
-- The `test-sdd` `Unplanned tests added by the branch` finding, its tests listed, never dispatched, for the human to mark `[Done]`.
+- The `sdd-test-review` `Unplanned tests added by the branch` finding, its tests listed, never dispatched, for the human to mark `[Done]`.
 
 - Findings `/address-verdicts` skipped, with the reason, and findings whose apply failed, with what it needs to retry.
 
@@ -82,11 +84,11 @@ Report the outcome that happened, and every bucket of ids that had members. Read
 
 - A run outcome, one of:
   - `scout leg: not run (no pending scout)`.
-  - `scout leg: not run (no task directory for session <SESSION_ID>)`.
+  - `scout leg: not run (no tasklist for session <SESSION_ID>)`.
   - `scout leg: FAIL (export exited <rc>: <stderr>)`, a failing outcome, never a clean one.
   - `scout leg: merge fell back, no scout task deleted`.
-  - `test-sdd: every plan task (no PR entry names <branch>)`.
-  - `test-sdd leg: FAIL (task scoping exited <rc>: <stderr>)`, a failing outcome, never a clean one.
+  - `sdd-test-review: every plan task (no PR entry names <branch>)`.
+  - `sdd-test-review leg: FAIL (task scoping exited <rc>: <stderr>)`, a failing outcome, never a clean one.
 
 - After a merge that passed, each of these that is not empty:
   - The in-goal ids deleted, with the merged verdict path where their findings live.

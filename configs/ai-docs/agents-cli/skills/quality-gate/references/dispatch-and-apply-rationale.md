@@ -4,7 +4,7 @@ The reasoning behind the routing and assembly rules in `SKILL.md`. The rules the
 
 ## Why each leg never spawns a nested reviewer
 
-Each leg already is the fresh-context reviewer that the `refactor`, `auto-review`, and `test-sdd` skills would otherwise dispatch.
+Each review leg runs its skill in its assigned fresh worker. A separate dispatch layer would repeat the work.
 
 Nesting a reviewer inside it would spend one of the harness's four spawn-depth levels (main, leg, pipeline, lens) on a second opinion nobody asked for.
 
@@ -34,7 +34,7 @@ The unplanned-tests finding is one exception: it names tests the branch already 
 
 `get-test-sdd-dispatch-list.py` keys on the finding's exact title, so the test-sdd report schema and that script must change together.
 
-The script reads a heading with none of its `LENS_TAGS` tags as test-sdd, so a new lens goes in `LENS_TAGS` and in the `auto-review|refactor|test-sdd|metrics|scout` regex of the quality-gate `SKILL.md` merge check together.
+The script reads a heading with none of its `LENS_TAGS` tags as test-sdd, so a new lens goes in `LENS_TAGS` and in the merge check in `merge-and-verify-verdict.md` together.
 
 ## Why a fresh judge, not self-triage
 
@@ -44,7 +44,7 @@ Main assembled the merged file and would judge it with that bias. A fresh opus r
 
 An apply step after the review would need its own review, so the run would loop. Reporting only bounds the run at one review.
 
-## Why report-only applies `test-sdd` only
+## Why report-only applies missing planned tests
 
 A missing planned test is already approved by the plan, so it needs no judge. Every other finding needs the judge, and report-only runs none.
 
@@ -64,7 +64,7 @@ The merge agent writes only `<RUN_DIR>/merged-findings.md`. Main then runs `cat 
 
 That keeps the tooling file byte-identical to what the script wrote, which a model rewriting it could not promise. The atomic write also means a killed run leaves no partial merged verdict in CWD.
 
-The `test-sdd` leg's verdict lands in `<RUN_DIR>` for the same reason: a quality-gate run leaves no `verdict_test-sdd_*` file in CWD, only the one merged verdict.
+The `sdd-test-review` leg's verdict lands in `<RUN_DIR>` for the same reason: a quality-gate run leaves no `verdict_test-sdd_*` file in CWD, only the one merged verdict.
 
 ## Why the merge count is checked as an equality
 

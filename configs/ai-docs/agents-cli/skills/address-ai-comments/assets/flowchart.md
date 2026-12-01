@@ -31,7 +31,7 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **Retired flags** - `--auto-solve` and `--no-ask` stop the run before any edits. Use `--auto` for unattended sweeps.
 
-- **Review tails** are optional read-only simplification and correctness reviews. They compare against `BATCH_BASE_SHA`, the starting commit.
+- **Review tails** are optional read-only structure, correctness, and test-quality reviews. They compare against `BATCH_BASE_SHA`, the starting commit.
 
 - **Run state** records setup and progress in the session scratchpad so the sweep can resume.
 
@@ -148,13 +148,13 @@ If a requested action proves invalid during resolution, write `INVALID (<why>)` 
 
 ### Run optional review tails and report once
 
-The [shared tail flow](../../code-review-pipeline/references/code-reviewer-tail-pair.md) owns the review write guard, report triage, and opt-in apply offer. A tail that errors leaves the other report usable. A mutation that violates the review contract aborts the run.
+The [shared tail flow](../../review-common/references/code-reviewer-tail-pair.md) owns the review write guard, report triage, and opt-in apply offer. A tail that errors leaves the other report usable. A mutation that violates the review contract aborts the run.
 
 ```mermaid
 flowchart TD
   n21(["21. Resolved clusters and recorded holds or failures"]):::start
   n21 --> n22{"22. Were optional review tails enabled?"}
-  n22 -->|"Yes"| n22a[["22a. Step 5 · Dispatch two reviewer tails · agent-pinned · background · ∥"]]:::dispatch
+  n22 -->|"Yes"| n22a[["22a. Step 5 · Call /review-common · review tails · ∥"]]:::skill
   n22a --> n22b{"22b. Did a tail violate the review mutation contract?"}
   n22b -->|"Yes"| n22b1(["22b1. Abort and report the contract violation"])
   n22b -->|"No"| n22c["22c. Collect usable findings and note any missing tail"]
@@ -239,7 +239,7 @@ def resolve_clusters(findings):
 def finish_sweep(state, results):
     if state.review_tails:                                       # 22 ·
         # 22a · Step 5 · Review working tree against the persisted batch base.
-        tails = dispatch_simplification_and_correctness_tails(state.batch_base_sha)
+        tails = call_review_common_tails(state.batch_base_sha)
         if tails.has_mutation_contract_violation():               # 22b ·
             return abort_and_report_violation(tails)             # 22b1 ·
         results.collect_usable_tails_and_offer_opt_in_apply(tails)  # 22c ·

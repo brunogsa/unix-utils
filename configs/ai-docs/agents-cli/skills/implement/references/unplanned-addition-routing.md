@@ -22,7 +22,7 @@ For a working unplanned test, pipe this JSON object on stdin to `~/unix-utils/co
 
 `{"kind":"unplanned_test","finding_id":"unplanned-test:<path>::<title>","catch_position":"unplanned-test","test_path":"<path>","test_title":"<title>","target_phases":["to-spec","to-plan"],"written_by":"implement","captured_at":"<ISO time>","session_id":"<id>"}`
 
-`<path>` carries no `:line`, so a test that moves within its file keeps one `finding_id`, and `test-sdd` writing the same path and title yields the same one, so the later batch learning run counts it once.
+`<path>` carries no `:line`, so a test that moves within its file keeps one `finding_id`, and `sdd-test-review` writing the same path and title yields the same one, so the later batch learning run counts it once.
 
 The record has no severity and no developer note, because the batch learning run reads each unplanned test from the store record alone and queues one learning aimed at the to-spec and to-plan phases.
 

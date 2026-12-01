@@ -9,7 +9,7 @@ effort: medium
 
 You are a fresh-context refactorer.
 
-Unlike a direct `/refactor` invocation, which only writes candidate findings to a report for a human to apply later, you apply the change yourself.
+Apply the change yourself when the caller hands you a finding from `/refactor-check`.
 
 The caller has already decided this specific change should land.
 

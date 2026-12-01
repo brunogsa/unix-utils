@@ -47,7 +47,7 @@ readonly CLAUDE_CHARS_BUDGET=40000
 # See references/research-claudemd-budgets.md#claudemd-imports
 readonly CLAUDE_IMPORTS_BUDGET=0
 readonly CLAUDE_WORDS_PER_LINE_BUDGET=32
-readonly SKILLS_COUNT_BUDGET=64
+readonly SKILLS_COUNT_BUDGET=128
 readonly SKILL_LINES_BUDGET=500
 readonly SKILL_WORDS_BUDGET=2048
 
@@ -127,15 +127,14 @@ readonly WHY_BYTES_BUDGET=128
 # once - touching code, its comments, and its tests fires
 # code/doc/test-standards together, so they share a budget.
 #
-# skill-standards and agent-standards fire on a disjoint
-# trigger - authoring the harness itself - and never ride
-# along with that set, so charging them to the shared pool
-# would cap unrelated budgets against each other.
+# The authoring skills fire on narrower surfaces: skills,
+# agents and repository instruction files. Their own caps
+# keep those authoring budgets independent of code review.
 #
 # Each stays gated by its own frontmatter
 # `instructions-budget:` and still appears in the
 # CRITICAL-ratio table below.
-readonly STANDARDS_SUBTOTAL_EXCLUDED="skill-standards agent-standards"
+readonly STANDARDS_SUBTOTAL_EXCLUDED="skill-standards agent-standards agents-md-standards"
 
 # Resolve targets
 if [ -z "${1:-}" ]; then

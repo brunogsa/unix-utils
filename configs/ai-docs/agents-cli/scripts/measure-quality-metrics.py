@@ -14,6 +14,9 @@
 # measure coverage with the repo's own tool when its tool map
 # lists one.
 #
+# Use --source-only when proof review owns test, lint, and
+# build execution. The JSON reports excluded measurements.
+#
 # stdin: none (run inside the repo, or pass --files).
 #
 # stdout: JSON holding measurements, violations (the
@@ -28,7 +31,7 @@ import json
 import os
 import sys
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 from quality_metrics import declaration as declaring
@@ -42,6 +45,8 @@ from quality_metrics.failures import holds_commit
 from quality_metrics.functions import is_over_limit
 from quality_metrics.leaked_processes import reclaim_leaked_processes
 from quality_metrics.measuring import (
+    METRIC_MODULES,
+    SOURCE_ONLY_MODULES,
     MeasureSetup,
     measure_files,
     range_ends,
@@ -80,7 +85,11 @@ def main(arguments):
     try:
         _anchor_at_repo_root(options)
         head_ref = range_ends(options.diff)[1] if options.diff else None
-        with _inside_clean_checkout_of(head_ref) as user_checkout:
+        checkout = (
+            nullcontext(Path.cwd()) if options.source_only
+            else _inside_clean_checkout_of(head_ref)
+        )
+        with checkout as user_checkout:
             return _measure(options, head_ref, user_checkout)
     except (declaring.DeclarationError, ToolError, GitError) as error:
         print(f"measure-quality-metrics: {error}", file=sys.stderr)
@@ -112,18 +121,16 @@ def _measure(options, head_ref, user_checkout):
     declaration = _load_committed_declaration(options, judged_against)
     mode = declaring.PER_UNIT_MODE if options.per_unit else declaring.BATCH_END_MODE
     touched_by_file = _targets_from(options)
-    require_clean_working_tree(declaration, mode, touched_by_file, head_ref)
-    changed_files = _changed_files_by_language(declaration, touched_by_file)
-    coverage_run = _coverage_run_for(options, judged_against, head_ref, changed_files, user_checkout)
-    layer_map = (
-        dependencies.load_layer_map(options.layers) if options.layers else None
-    )
-    dependency_run = dependencies.DependencyRun(
-        Path.cwd(), dependencies.RefRange(judged_against, head_ref),
-        declaration.excluded_paths, layer_map,
-    )
-    static_run = _static_run_for(options, judged_against, head_ref, changed_files)
-    setup = MeasureSetup(declaration, mode, coverage_run, dependency_run, static_run)
+    changed_files = {}
+    if options.source_only:
+        coverage_run = CoverageRun(Path.cwd())
+        setup = MeasureSetup(declaration, mode, coverage_run, None, source_only=True)
+    else:
+        require_clean_working_tree(declaration, mode, touched_by_file, head_ref)
+        changed_files = _changed_files_by_language(declaration, touched_by_file)
+        setup = _full_measurement_setup(
+            options, declaration, mode, judged_against, head_ref, changed_files, user_checkout
+        )
     try:
         measurements, unclaimed = measure_files(setup, touched_by_file, head_ref)
         mutated = (
@@ -131,20 +138,39 @@ def _measure(options, head_ref, user_checkout):
             if options.mutation else None
         )
     finally:
-        if static_run:
-            static_run.close()
+        if setup.static_run:
+            setup.static_run.close()
     measurements = with_churn(measurements)
     if mutated:
         measurements += mutated.pop("surviving_mutants")
     found = {
         **(mutated or {}),
-        "not_applicable": dependency_run.not_applicable_files,
+        "not_applicable": setup.dependency_run.not_applicable_files if setup.dependency_run else [],
         "gate_input_violations": _gate_input_violations(options, judged_against, head_ref),
-        "resolved": resolved_since(declaration, mode, options.diff, coverage_run.policy),
+        "resolved": resolved_since(
+            declaration, mode, options.diff, setup.coverage_run.policy,
+            source_only=options.source_only,
+        ),
         "unclaimed_files": unclaimed,
     }
+    if options.source_only:
+        found["omitted_measurements"] = sorted(
+            metric for metric, module in METRIC_MODULES.items()
+            if module not in SOURCE_ONLY_MODULES
+        )
     delta = branch_debt_delta(judged_against, head_ref or "HEAD", declaration)
-    return _print_report(measurements, found, coverage_run, delta)
+    return _print_report(measurements, found, setup.coverage_run, delta)
+
+
+def _full_measurement_setup(options, declaration, mode, base_ref, head_ref, changed_files, checkout):
+    coverage_run = _coverage_run_for(options, base_ref, head_ref, changed_files, checkout)
+    layer_map = dependencies.load_layer_map(options.layers) if options.layers else None
+    dependency_run = dependencies.DependencyRun(
+        Path.cwd(), dependencies.RefRange(base_ref, head_ref),
+        declaration.excluded_paths, layer_map,
+    )
+    static_run = _static_run_for(options, base_ref, head_ref, changed_files)
+    return MeasureSetup(declaration, mode, coverage_run, dependency_run, static_run)
 
 
 def _anchor_at_repo_root(options):
@@ -238,6 +264,8 @@ def _parse_arguments(arguments):
     parser.add_argument("--mutation", action="store_true",
                         help="with --diff, also mutate the changed lines and "
                              "report the survivors (up to 5 minutes)")
+    parser.add_argument("--source-only", action="store_true",
+                        help="measure size and function structure without running repo tools")
     parser.add_argument("--layers", metavar="FILE",
                         help="layer map the layer imports are checked against "
                              "(default: none, so only cycles are checked)")
@@ -249,6 +277,8 @@ def _parse_arguments(arguments):
         parser.error("--diff cannot be combined with --files or --per-unit")
     if options.mutation and not options.diff:
         parser.error("--mutation requires --diff")
+    if options.source_only and (options.mutation or options.layers or options.session_id):
+        parser.error("--source-only cannot be combined with --mutation, --layers, or --session-id")
     if options.diff and "..." not in options.diff:
         parser.error("--diff takes a range written BASE...HEAD")
     return options

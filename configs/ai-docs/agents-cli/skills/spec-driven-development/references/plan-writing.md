@@ -103,7 +103,7 @@ subgraph trust_db["trust: service account"]
 
 Tick every box this change touches. Each ticked box carries its mitigation on the same line, appended after the box's text. An unmitigated threat becomes an Open Question, never a bullet - it blocks approval instead of shipping as an unvoted risk.
 
-The five boxes map to `code-review-pipeline/references/review-checklists.md`'s Security Checklist vocabulary: untrusted input → injection, XSS/output-encoding gaps, unsafe deserialization. Permissions → authn/authz. Personal data → the data-handling side of secret/credential exposure. A secret/credential → secret and credential exposure. Code/shell/SQL built from input → SSRF/RCE, unsafe eval or dynamic execution.
+The five boxes map to `review-common/references/review-checklists.md`'s Security Checklist vocabulary: untrusted input → injection, XSS/output-encoding gaps, unsafe deserialization. Permissions → authn/authz. Personal data → the data-handling side of secret/credential exposure. A secret/credential → secret and credential exposure. Code/shell/SQL built from input → SSRF/RCE, unsafe eval or dynamic execution.
 
 Reuse this vocabulary rather than inventing a second one - a second taxonomy would drift from the one review applies.
 
@@ -111,7 +111,7 @@ The old `asset ← threat ⇒ mitigation → AC-N` line format is dropped - the 
 
 ## Reliability checklist
 
-When the change touches a retry, migration, queue, timeout, idempotency or persisted-schema area, read `code-review-pipeline/references/reliability-checklist.md` and apply each item whose trigger matches. Cite the matched items in the plan, because the review reads the same file.
+When the change touches a retry, migration, queue, timeout, idempotency or persisted-schema area, read `review-common/references/reliability-checklist.md` and apply each item whose trigger matches. Cite the matched items in the plan, because the review reads the same file.
 
 ## Boundaries
 

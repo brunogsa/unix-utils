@@ -1,6 +1,6 @@
 ---
 name: test-reviewer
-description: Fresh-context, unbiased judge of whether planned tests exist and cover a plan's tasks. Dispatch for test-presence checks (test-sdd, quality-gate). Input: the plan/tasks and the test suite to check against.
+description: Fresh-context judge of whether planned tests exist and cover a plan's tasks. Dispatch for test-presence checks from sdd-test-review or quality-gate with the plan, task scope, and test suite.
 model: sonnet
 effort: medium
 maxTurns: 64

@@ -1,70 +1,42 @@
 ---
 name: metrics-review
-description: "USE to measure and judge a branch's code metrics (size, complexity, coverage, duplication, dependency direction, mutants) and render a verdict. Triggers: /metrics-review, 'review the metrics', 'measure this branch'. Also /quality-gate's metrics leg."
+description: "Review a branch's code metrics, static performance and change coupling. Use /metrics-review, 'review the metrics', or as the metrics leg of /quality-gate."
 ---
 
 # Metrics Review
 
-Measure the branch against its base with `measure-quality-metrics.py`, have a fresh-context `reviewer` judge the result, and render a verdict. It is the `metrics` leg of `/quality-gate`, runnable alone.
-
-Report only: it edits no source file, limit or opt-out.
+Measure the branch against its base, inspect changed paths for performance regressions, and report historical change coupling. The skill writes reports only. Selected fixes go through [address-verdicts](../address-verdicts/SKILL.md).
 
 ## Usage
 
-```
-/metrics-review [--base-ref <ref>]
-```
+`/metrics-review [--base-ref <ref>]`
 
-- `--base-ref <ref>` - review from this ref instead of `origin/HEAD` (branch, tag, or SHA).
+A standalone run creates a scratch run directory and resolves the base with `resolve-base-ref.sh` when omitted. If detection fails, report the failure with its stderr. Outside Git, measure session-edited files and mark Git-only checks unavailable.
 
-A caller such as `/quality-gate` pushes in `<RUN_DIR>`, `<BASE_REF>`, HEAD and `<SESSION_ID>`, so none of them is resolved a second time. Run alone, mint or resolve each:
+A caller supplies the absolute run directory, repository, base, reviewed SHA, prepared diff and execution policy. Use the supplied snapshot. Standalone full measurement uses the session ID for its tool map.
 
-- `<RUN_DIR>`: `mktemp -d <scratchpad>/metrics-review.XXXXXX`, passed to the lens as an absolute path.
-- `<BASE_REF>`: the argument, else `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh`; when detection fails, ask which branch to diff against.
-- `<SESSION_ID>`: the path segment just above `scratchpad` in your scratchpad path.
-  - [Why] Only the main session's id keys the per-session tool map, and the lens's subagent has another.
+## 1. Prepare inputs in the coordinator
 
-## 1. Run it in the main session
+Quality-gate calls this step before dispatching review workers. Standalone use does the same preparation before dispatching its judge. Follow [measurement preparation](references/metrics-leg.md).
 
-Main performs this skill, because the lens agent never spawns a nested reviewer and never asks the human. Read [`references/metrics-leg.md`](references/metrics-leg.md) first: it covers the inspector dispatch, tooling asks, the no-git case and a failed run.
+- For a local quality gate, measure size and function structure with `--source-only`. [Proof review](../proof-review/SKILL.md) owns repository check execution. Carry omitted measurements into the report.
+- Standalone trusted runs use full measurement. PR reviews use the pinned diff and read-only Git history and record numerical measurements as unavailable.
+- Run [change coupling](references/metrics-leg.md#change-coupling) once for the pinned range. Save its exit status and output with the prepared inputs.
 
-1. Dispatch the inspector when the per-session tool map has no entry (`metrics-leg.md` §1).
+## 2. Judge the prepared inputs
 
-2. Dispatch `agent(subAgent=reviewer, title=Metrics-lens review)` following [`references/metrics-lens.md`](references/metrics-lens.md), with `<RUN_DIR>`, `<BASE_REF>`, HEAD and `<SESSION_ID>` pushed in.
-   - Tell it `/tmp` is writable, since the `check-reviewer-writes.sh` hook allows only `verdict_*` in CWD and its compaction-resume needs the `/tmp` persistence.
+For a standalone run dispatch a fresh `reviewer`. Quality-gate dispatches this role in its shared fan-out.
 
-3. Fix the tool behind each tooling ask the lens returns, without asking the human, per `metrics-leg.md` §2, then continue or re-dispatch it.
+Give the worker [the metrics lens](references/metrics-lens.md), the prepared report or availability reason, the diff, and the coupling result. The worker repeats no measurement, tool inspection, or history scan.
 
-   - A `setup ask` means a skipped `pre<script>` hook left a coverage source red. Handle it per `metrics-leg.md` §2a.
+## 3. Verify and return
 
-   - On a `setup ask`, run only the hook's safe steps, re-dispatch the lens with a repo-harness observation, then tear down what you started.
+Check that the verdict and judge files exist and are usable. Where measurements ran, main runs `check-metrics-judge-coverage.py` against the numeric report and judge file. If the judge output is unusable, retry the judgment once against the same inputs. Surface a second failure as `metrics: FAIL - leg failed (<reason>)`. See [output checks](references/metrics-leg.md#4-a-failed-leg).
 
-4. Confirm the outputs exist and are non-empty: `<RUN_DIR>/verdict_metrics_*.md` and `<RUN_DIR>/metrics-judge_*.md`, or `verdict_quality-gate_no-git_*.md` with no git.
-   - Missing after one re-dispatch is `metrics: FAIL - leg failed (<reason>)`, never clean (`metrics-leg.md` §4).
+Report the verdict paths, findings by severity, tooling and setup outcomes, measurement availability, and coupling status. Coupling signals are advisory and stay outside the apply list.
 
-   - Run `check-metrics-judge-coverage.py` yourself, with the arguments in `metrics-lens.md` §6; a non-zero exit after one re-dispatch fails the leg the same way.
-     - [Why] The lens runs it too, but only main's own run is one the lens cannot skip or misread.
-
-## 2. Report
-
-Print both verdict paths, the open-violation and finding counts per severity (`Important`, `Recommended`, `Nit`), each deferred tooling ask with its reading (`pessimistic, tooling deferred` or `not measured: no language entry`, both failing scores), and any detector edit main committed.
-
-After a `setup ask`, also print the setup steps run, skipped and torn down, and the `[Harness]` finding's heading.
-
-Applying is not this skill's job. `/address-verdicts` applies the findings, and `/quality-gate` merges them with its other legs.
-
-## Done marker
-
-After every other step, print this as the last line of your main-session output, alone on its own line:
-
-`<!-- claude-done: metrics-review[ scope=<base>..<head>] -->`
-
-- Add `scope=<base>..<head>` when the reviewed commit range is known.
-
-- The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
-
-- Print it only when this skill owns the run; a leg of another skill ends nothing.
+Standalone runs finish with `<!-- claude-done: metrics-review[ scope=<base>..<head>] -->`, adding the scope when known. A quality-gate leg returns its files to the caller.
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+The [flowchart](assets/flowchart.md) is for human review. The numbered workflow is authoritative.

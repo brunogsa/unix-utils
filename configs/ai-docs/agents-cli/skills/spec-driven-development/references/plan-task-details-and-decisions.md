@@ -26,7 +26,7 @@ A task whose deliverable is prose or markdown (a prompt file, a markdown templat
 
 A plan-only run (no spec) carries each task's acceptance criteria inline in Task Details, since there's no spec AC to point back to.
 
-`Commits (sketch, minimum)` is a floor - drift fixes, scout findings, refactor sub-steps, `/auto-review` follow-ups become extra commits, each tagged `[Drift]`/`[Scout]`/`[Refactor]`.
+`Commits (sketch, minimum)` is a floor - drift fixes, scout findings, refactor sub-steps, review follow-ups become extra commits, each tagged `[Drift]`/`[Scout]`/`[Refactor]`.
 
 ## Decision logs
 

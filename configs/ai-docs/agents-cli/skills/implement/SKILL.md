@@ -123,7 +123,7 @@ Mid-run `.env` needs are self-served (copied from the original checkout), never 
 
 - **Quality-gate batch-end tail**: yes, with auto-fix yes - decides whether §8.2 runs `/quality-gate`, and with which flag.
   - Auto-fix yes passes `--auto`: a fresh judge rules each finding Fix or Skip, every Fix applies, then one fix review reports on the commits.
-  - Auto-fix no passes `--report-only`: only `test-sdd` findings apply and the rest wait for you.
+  - Auto-fix no passes `--report-only`: only missing planned-test findings apply and the rest wait for you.
 
 - **Repo-green gate at batch end**: for each PR, default to yes only when the [local full-suite policy](../../AGENTS.md#slow-commands) allows a local run, independent of the quality-gate choice.
   - When ineligible, run focused tests locally and use PR CI for the full suite when available.
@@ -448,7 +448,7 @@ tdd-coder lane: RED + GREEN share one commit; a refactor lands as its own, per `
 
 Scouts are never committed by the subagent - they route to the orchestrator per §4.3.
 
-Never auto-invoke `/refactor`, `/auto-review`, `/test-sdd`, or `/quality-gate` **mid-task** - those belong to the user, or to §8.2's batch-end quality-gate tail.
+Never auto-invoke `/refactor-check`, `/sdd-test-review`, or `/quality-gate` **mid-task** - those belong to the user, or to §8.2's batch-end quality-gate tail.
 
 ## 8. Batch end - push, PR, quality gate, repo-green gate & package
 
@@ -476,7 +476,7 @@ Run the batch-end flow over `<BATCH_BASE_SHA>..HEAD`, then present the batch for
 
 §8.1 runs first because it opens a **draft** PR whose description §8.4 later refreshes against the final diff - [`references/batch-end-review.md`](references/batch-end-review.md) covers why.
 
-`/quality-gate`'s `test-sdd` leg carries this run's **only** planned-test check, read against the batch's final state, and writes any tests it finds missing.
+`/quality-gate`'s `sdd-test-review` leg carries this run's **only** planned-test check, read against the batch's final state, and writes any tests it finds missing.
 
 Every dispatch contract, package content, the Finalize step order, and the §5.5 halts on a red repo, a failed push, or a failed PR dispatch live in [`references/batch-end-review.md`](references/batch-end-review.md).
 

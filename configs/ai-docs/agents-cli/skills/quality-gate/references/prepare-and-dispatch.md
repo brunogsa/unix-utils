@@ -1,0 +1,55 @@
+# Prepare and dispatch review legs
+
+## Prepare once
+
+The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared CI evidence: <ci-evidence.json>` as caller context. Require the snapshot. If CI is unavailable, take the adapter's reason and keep the remote-only path.
+
+1. Pin the repository root, merge base, reviewed SHA, and comparison start. Run [review-common](../../review-common/SKILL.md) to write the context.
+
+   For incremental review, start at the last valid reviewed stamp and pass the pinned base tip as `--exclude-through`.
+
+   For full PR review, match the adapter's snapshot URL, clone, merge base, base tip and head. Then reuse its patch with `--diff-file`.
+
+   If the comparison is empty, carry forward any new intent finding.
+
+2. Resolve the risk tier once. Agree on the proof and metrics inputs before scheduling work. Apply the [headroom rules](leg-dispatch-details.md#machine-headroom-before-each-leg).
+
+3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md). For PRs use the adapter's pinned CI bundle.
+
+   Complete [metrics preparation](../../metrics-review/SKILL.md) once, including coupling. Local gates use source-only measurement and share proof logs. Colleague PRs use static inputs and report numeric measurement as unavailable.
+
+4. With a plan, [scope the planned tests](leg-dispatch-details.md#scope-the-sdd-test-review-leg) and prepare the [unplanned-tests input](../../sdd-test-review/SKILL.md) from the pinned changes.
+
+   Tell testing-review which tasks the planned-test pass owns, or that it is absent.
+
+5. Use [scout-review](../../scout-review/SKILL.md) to snapshot pending Scouts once before dispatch. Pass the active vendor and session ID. Use its export outcomes to decide whether the worker starts.
+
+Prepare the comment-format result once using the [leg contract](../../review-common/references/leg-contract.md). Give every worker its applicable prepared inputs, including any concern text. For PRs, also give correctness-review the [plan and PR rules](intent-sources.md#4-plan-and-pr-rules-for-correctness-review). Record exact paths and run numbers before dispatch. A worker that needs evidence missing from preparation records the gap and checks the supplied artifacts for what they establish.
+
+## Dispatch the reviews
+
+When the comparison has code to review, start the applicable workers in parallel after a headroom GO. Use a fresh worker per judgment. No worker starts another reviewer.
+
+| Skill | Runs | Condition |
+|---|---:|---|
+| [correctness-review](../../correctness-review/SKILL.md) | N | Code review |
+| [testing-review](../../testing-review/SKILL.md) | N | Code review |
+| [security-review](../../security-review/SKILL.md) | N | Code review |
+| [docs-and-logging-review](../../docs-and-logging-review/SKILL.md) | N | Code review |
+| [refactor-check](../../refactor-check/SKILL.md) | N | Code review |
+| [proof-review](../../proof-review/SKILL.md) | N | Code review |
+| [metrics-review](../../metrics-review/SKILL.md) | 1 | Code review |
+| [agents-md-review](../../agents-md-review/SKILL.md) | 1 | Code review |
+| [sdd-test-review](../../sdd-test-review/SKILL.md) | 1 | Plan resolved and task scoping succeeded |
+| [scout-review](../../scout-review/SKILL.md) | 1 | Export contains pending Scouts |
+
+Give each worker one exact verdict path inside its run directory. The proof worker writes a proof verdict and evidence section with its unique run ID. The Scout worker uses the established Scout verdict and classification paths. Assign planned tests to `test-reviewer`; assign the other judgments to the read-only `reviewer`.
+
+## Collect the artifacts
+
+- Receive metrics and judgment paths together with coupling status. Advisory coupling entries do not enter apply routing.
+- Collect the Scout verdict and classification. Update its tasks only after the merged verdict passes verification.
+- Collect each proof verdict and evidence section. Write the proof once to the local `evidence_<branch-slug>.md`, naming the commit and preserving other sections.
+
+  For a colleague's PR keep proof in the verdict.
+- A `[Pre-Existing]` finding stays outside the apply list regardless of its source. A proof finding remains report-only.

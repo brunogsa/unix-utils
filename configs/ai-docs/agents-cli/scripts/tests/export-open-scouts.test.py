@@ -38,11 +38,13 @@ def _scout_subject(task_id, title):
     return f" {task_id}. [#{task_id}][Scout] {title}"
 
 
-def _run(tasks_root, out_path):
+def _run(tasks_root, out_path, *, vendor=None):
+    vendor_args = ["--vendor", vendor] if vendor else []
     return subprocess.run(
         [
             sys.executable,
             str(SCRIPT),
+            *vendor_args,
             "--tasks-root",
             str(tasks_root),
             SESSION_ID,
@@ -209,4 +211,72 @@ class TestUnreadableTask:
         assert completed.returncode == 1
         assert str(broken) in completed.stderr
         assert completed.stdout == ""
+        assert not out_path.exists()
+
+
+def _write_codex_tasklist(tasks_root, markdown):
+    scratchpad = tasks_root / SESSION_ID / "scratchpad"
+    scratchpad.mkdir(parents=True)
+    path = scratchpad / "tasklist.md"
+    path.write_text(markdown, encoding="utf-8")
+    return path
+
+
+class TestCodexTasklist:
+    def test_should_export_pending_scouts_and_leave_the_tasklist_untouched(self, tmp_path):
+        source = (
+            "# Tasklist\n\n"
+            "### 10. [#10][Scout][Nit] Fix retry wording\n\n"
+            "**Status**: pending\n\n"
+            "Use the error message from the retry.\n\n"
+            "### ◼ 4. [#4][Scout][Important] Work already underway\n\n"
+            "**Status**: in_progress\n\n"
+            "This belongs to another worker.\n\n"
+            "### ✓ 5. [#5][Scout][Recommended] Fix already complete\n\n"
+            "**Status**: completed\n\n"
+            "### 2. [#2][Scout][Important] Fix test setup\n\n"
+            "Confirm the missing fixture first.\n\n"
+            "### 6. [#6][Task] Investigate [Scout] formatting\n"
+        )
+        tasks_root = tmp_path / "codex"
+        tasklist = _write_codex_tasklist(tasks_root, source)
+        out_path = tmp_path / "open-scouts.md"
+
+        completed = _run(tasks_root, out_path, vendor="codex")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == "2\n"
+        assert out_path.read_text(encoding="utf-8") == (
+            "## #2 [Scout][Important] Fix test setup\n\n"
+            "Confirm the missing fixture first.\n\n"
+            "## #10 [Scout][Nit] Fix retry wording\n\n"
+            "Use the error message from the retry.\n"
+        )
+        assert tasklist.read_text(encoding="utf-8") == source
+
+    @pytest.mark.parametrize("vendor", ["codex", "claude"])
+    def test_should_distinguish_an_absent_tasklist_when_vendor_is_explicit(
+        self, tmp_path, vendor
+    ):
+        out_path = tmp_path / "open-scouts.md"
+
+        completed = _run(tmp_path / "absent", out_path, vendor=vendor)
+
+        assert completed.returncode == 3
+        assert SESSION_ID in completed.stderr
+        assert not out_path.exists()
+
+    def test_should_reject_duplicate_ids_without_writing_a_snapshot(self, tmp_path):
+        tasks_root = tmp_path / "codex"
+        tasklist = _write_codex_tasklist(
+            tasks_root,
+            "### 1. [#1][Scout][Nit] First scout\n\n"
+            "### 2. [#1][Task] Same ID\n",
+        )
+        out_path = tmp_path / "open-scouts.md"
+
+        completed = _run(tasks_root, out_path, vendor="codex")
+
+        assert completed.returncode == 1
+        assert str(tasklist) in completed.stderr
         assert not out_path.exists()

@@ -6,7 +6,7 @@ Read this only when a §4.1 verification check fails and the merged file cannot 
 
 Move the merged file into `<RUN_DIR>`. Restore the leg sources and rendered metrics verdict to CWD, excluding the scout files and `intent-context.md`.
 
-When N is above 1, that means every one of the N `auto-review` run files, never just one.
+When N is above 1, that means every run file for each repeated review leg, never just one.
 - Why: a restore that skips a run file loses that run's findings from the fallback verdict.
 
 Leave `scout-leg_<ts>.md` in `<RUN_DIR>` and change no scout task: they stay pending for the next gate run.

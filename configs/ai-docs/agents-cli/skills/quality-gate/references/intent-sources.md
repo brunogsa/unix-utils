@@ -1,6 +1,6 @@
 # Intent sources and plan rules
 
-Read this from §3, right after `re-review.md` picks full or diff-only, before any leg starts. It reads what the PR was meant to do, then sets which plan-rule findings the `auto-review` leg raises.
+Read this from §3 before selecting the re-review scope. The intent fingerprint can change which comparison the gate reviews.
 
 ## 1. Read every intent source the PR has
 
@@ -13,7 +13,7 @@ The sources are the spec, the plan entry covering this PR, the PR title, the des
 
 - With `--intent-dir <dir>`, read the saved `.md` sources, `failed-sources.json`, and `broken-refs.md` from that directory. The latter two record gaps. Reuse the completed fetch so every leg sees the same inputs.
 
-- Without it, use the shared [intent fetch](../../code-review-pipeline/references/intent-fetch.md) under `<RUN_DIR>`. Build its manifest from the available PR text, parent PR text and cited tickets.
+- Without it, use the shared [intent fetch](../../review-common/references/intent-fetch.md) under `<RUN_DIR>`. Build its manifest from the available PR text, parent PR text and cited tickets.
 
 - Retry optional PR text and reference-discovery reads once. Save each exhausted read's role, reference, and diagnostic.
 
@@ -41,11 +41,11 @@ Why the finding matters: a diff and the remaining sources can support review, wh
 
 ## 3. Give the legs the intent
 
-Pass the `auto-review` leg the text of each source it read, so spec and ticket conformance judge the real intent.
+Give the review legs the prepared intent and selected document paths. Reuse these inputs when a worker retries.
 
-## 4. Plan rules the `auto-review` leg applies
+## 4. Plan and PR rules for correctness-review
 
-Tell the leg these rules. Each finding is tagged `[auto-review]` like the rest of its output.
+Give [correctness-review](../../correctness-review/SKILL.md) these rules when reviewing a PR and use its usual routing and source tags.
 
 - **Plan drift**: a PR that adds work its plan entry's deliverable does not name, or whose description lacks the revert steps the entry states, gets one finding for each.
 

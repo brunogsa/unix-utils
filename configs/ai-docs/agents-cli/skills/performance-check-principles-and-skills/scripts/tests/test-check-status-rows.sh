@@ -80,6 +80,15 @@ exit_code() {
 
 SKILL_ROW="Skills failing line/word checks (excl. synced/)"
 
+it_should_report_the_128_skill_cap() {
+    echo "it_should_report_the_128_skill_cap"
+    local d; d=$(new_fixture)
+    write_skill_with_words "$d" "small-skill" 100
+    assert_eq "row reads 1 of 128 OK" \
+        "| Skill count (excl. synced/) | 1 | 128 | OK |" "$(table_row "$d" "Skill count")"
+    rm -rf "$d"
+}
+
 it_should_count_a_skill_over_the_word_budget_in_the_status_table() {
     echo "it_should_count_a_skill_over_the_word_budget_in_the_status_table"
     local d; d=$(new_fixture)
@@ -292,6 +301,7 @@ it_should_count_a_multibyte_skill_description_in_characters_not_bytes() {
     rm -rf "$d"
 }
 
+it_should_report_the_128_skill_cap
 it_should_count_a_skill_over_the_word_budget_in_the_status_table
 it_should_count_a_multibyte_skill_description_in_characters_not_bytes
 it_should_report_zero_failing_skills_when_every_skill_is_within_budget

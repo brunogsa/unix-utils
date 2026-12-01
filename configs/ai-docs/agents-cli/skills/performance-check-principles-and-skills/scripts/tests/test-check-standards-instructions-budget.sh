@@ -175,13 +175,26 @@ it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_decla
     rm -rf "$d"
 }
 
-it_should_leave_the_skill_writing_and_agent_writing_standards_out_of_the_declared_budget_total() {
-    echo "it_should_leave_the_skill_writing_and_agent_writing_standards_out_of_the_declared_budget_total"
+it_should_exclude_authoring_standards_from_both_totals_and_check_their_own_budgets() {
+    echo "it_should_exclude_authoring_standards_from_both_totals_and_check_their_own_budgets"
     local d; d=$(new_fixture)
     write_standards "$d" "foo-standards" "instructions-budget: 200"
     write_standards "$d" "skill-standards" "instructions-budget: 90"
     write_standards "$d" "agent-standards" "instructions-budget: 90"
-    assert_eq "total row" "200 OK" "$(run_total_row "$d")"
+    write_standards "$d" "agents-md-standards" "instructions-budget: 1"
+    cat >> "$d/skills/agents-md-standards/SKILL.md" <<'EOF'
+
+- [Instruction] Document exact commands for important workflows.
+  - [Why] A plausible substitute can skip the required check.
+EOF
+    local report
+    report=$(HOME="$FAKE_HOME" bash "$CHECK" "$d")
+    assert_eq "declared subtotal" "| *-standards declared instructions-budget total (excl. skill-standards agent-standards agents-md-standards) | 200 | 200 | OK |" \
+        "$(printf '%s\n' "$report" | grep -F '| *-standards declared instructions-budget total (')"
+    assert_eq "measured subtotal" "| *-standards [Instruction] total (excl. skill-standards agent-standards agents-md-standards) | 1 | 200 | OK |" \
+        "$(printf '%s\n' "$report" | grep -F '| *-standards [Instruction] total (')"
+    assert_eq "individual overage" "- agents-md-standards: 2 [Instruction] (>1 budget)" \
+        "$(printf '%s\n' "$report" | grep -F -- '- agents-md-standards: 2 [Instruction] (>1 budget)')"
     rm -rf "$d"
 }
 
@@ -252,7 +265,7 @@ it_should_flag_a_standards_skill_that_declares_no_instructions_budget
 it_should_stay_silent_when_a_standards_skill_declares_its_instructions_budget
 it_should_ignore_an_ordinary_skill_that_declares_no_instructions_budget
 it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_200
-it_should_leave_the_skill_writing_and_agent_writing_standards_out_of_the_declared_budget_total
+it_should_exclude_authoring_standards_from_both_totals_and_check_their_own_budgets
 it_should_keep_the_declared_budget_total_ok_when_a_subtotal_excluded_standards_skill_declares_no_budget
 it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201
 it_should_report_the_declared_budget_total_as_over_when_a_standards_skill_declares_no_budget

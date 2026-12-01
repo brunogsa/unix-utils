@@ -1,7 +1,7 @@
 """Finding counts and drop stages read from a review run's
 verdict file, and their sums per PR and review skill.
 
-The verdict file is written by the code-review-pipeline's
+The verdict file uses the shared
 get-confirmed-findings.py, which also owns the format of its
 Dropped section. This module reads that section through the
 writer's own pattern and hash, so the two cannot drift.
@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 PIPELINE_SCRIPTS = (Path(__file__).resolve().parents[2]
-                    / "code-review-pipeline" / "scripts")
+                    / "review-common" / "scripts")
 sys.path.insert(0, str(PIPELINE_SCRIPTS))
 
 from finding_bodies import checks

@@ -1,175 +1,122 @@
-# Metrics review flow overview
+# Metrics review flow
 
-Measure code metrics against a base, have a reviewer judge the records, and verify the verdict. The [owning skill](../SKILL.md) defines the workflow.
+The [owning skill](../SKILL.md) defines the workflow. Numbered comments match diagram nodes. The coordinator prepares results before the reviewer reads them.
 
 ## Glossary
 
-- **Agent-pinned, background, serial**. Configured model, asynchronous dispatch, one run at a time.
+- **Change coupling** flags a file that often changes with a changed file. The signal is advisory.
 
-- **`--base-ref`** selects the Git branch, tag, or commit used as the comparison base. A standalone no-Git run measures edited files without a base.
+- **Judge coverage** checks that the reviewer ruled on each numeric record exactly once.
 
-- **Done marker** marks completion in a standalone run. A quality-gate leg leaves completion to its caller.
+- **Prepared inputs** include the pinned diff, measurement report or reason it is unavailable, and the coupling result.
 
-- **Judge coverage** verifies that the reviewer ruled on every measured record exactly once.
+- **Setup ask** records a coverage run blocked by a skipped setup hook.
 
-- **Run directory** holds the verdict and judge files. The main session ID keys the tool map so the reviewer can use the same inspection results.
+- **Source-only measurements** cover size and function structure. Proof review owns repository checks during a quality gate.
 
-- **Setup ask** reports a skipped test setup hook. The main session runs safe setup steps before the reviewer measures again.
+- **Static performance** examines what the code does on busy paths from the diff and source.
 
-- **Tool map**. An Explore agent records available measurement tools. Detectors select tools.
-
-- **Tooling ask** reports a missing or failed metric tool or an undeclared language. A declared deferral scores as a failure.
-
-- **Verdict and judge files**. The verdict explains results. The judge file lists individual decisions.
+- **Tool map** records the measurement tools available for the repository and base.
 
 ## Flowchart
 
-### Overall flow
+### Prepare before dispatch
+
+[Proof review](../../proof-review/assets/flowchart.md) owns repository check execution during a quality gate.
 
 ~~~mermaid
 flowchart TD
-  inputs["Resolve inputs and inspect measurement tools"]:::start --> measure["Measure and resolve tooling or setup failures"]
-  measure -->|"Retry after tooling or setup fix"| measure
-  measure --> report["Verify outputs and report the verdict"]
-  report -->|"Standalone"| completed(["Mark run complete"])
-  report -->|"Quality-gate leg"| returnResult(["Return result to caller"])
-
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-~~~
-
-### Resolve inputs and inspect measurement tools
-
-~~~mermaid
-flowchart TD
-  n1(["1. Invoke metrics-review or run the quality-gate metrics leg"]):::start
-  n1 --> n2{"2. Did the caller provide inputs?"}
-  n2 -->|"Yes"| n2a["2a. Use the supplied run directory, base, HEAD and session ID"] --> n3
-  n2 -->|"No"| n2b["2b. Create a run directory and read the main session ID"]:::state
-  n2b --> n2c{"2c. Git worktree available?"}
-  n2c -->|"Yes"| n2c1["2c1. Resolve the base ref, asking if detection fails"]:::gate --> n3
-  n2c -->|"No"| n2c2["2c2. Measure session-edited files and record unavailable Git checks"] --> n3
-  n3{"3. Step 1 · Tool map lacks an entry for the repository and base?"}
-  n3 -->|"Yes"| n3a["3a. Dispatch Explore inspector · agent-pinned · foreground · serial"]:::dispatch
-  n3a --> n3b["3b. Verify cited lines and commit any justified detector fixes"]:::state --> n4
-  n3 -->|"No"| n4(["4. Proceed to metrics measurement"])
-
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
-  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
-~~~
-
-### Measure and resolve tooling or setup failures
-
-~~~mermaid
-flowchart TD
-  n5["5. Step 2 · Dispatch reviewer · agent-pinned · background · serial"]:::dispatch
-  n5 -.->|"Write guard"| n5a["5a. Hook checks reviewer writes"]:::hook
-  n5 --> n6{"6. Step 3 · Did the reviewer return a tooling ask?"}
-  n6 -->|"Yes"| n6a["6a. Fix the tool, propose a language entry, or honor an explicit deferral"]
-  n6a --> n6b["6b. Resume or dispatch reviewer again · agent-pinned · background · serial"]:::dispatch
-  n6b --> n6
-  n6 -->|"No"| n7{"7. Step 3 · Did the reviewer return a setup ask?"}
-  n7 -->|"Yes"| n7a["7a. Run safe start and wait steps after checking headroom"]
-  n7a --> n7b["7b. Dispatch reviewer with observations · agent-pinned · background · serial"]:::dispatch
-  n7b --> n7c["7c. Tear down the resources started by the main session"]:::state
-  n7c --> n7d{"7d. Coverage source still failing?"}
-  n7d -->|"Yes"| n7d1["7d1. Score coverage as 0% and name the failed service or step"] --> n8
-  n7d -->|"No"| n8
-  n7 -->|"No"| n8(["8. Proceed to output checks"])
+  n1(["1. Start metrics review with a local or supplied scope"]):::start
+  n1 --> n2{"2. Trusted local scope?"}:::gate
+  n2 -->|"No"| n2a["2a. Record numerical measurements unavailable"]:::state
+  n2 -->|"Yes"| n2b{"2b. Local quality gate?"}:::gate
+  n2b -->|"Yes"| n2c["2c. Measure source once and record omitted measurements"]
+  n2b -->|"No"| n3{"3. Tool map available?"}:::gate
+  n3 -->|"No"| n3a["3a. Dispatch Explore inspector · agent-pinned · foreground · serial"]:::dispatch
+  n3a --> n3b["3b. Verify the report and apply justified detector fixes"]
+  n3 -->|"Yes"| n4
+  n3b --> n4["4. Resolve layer map from base when available"]
+  n4 --> n5["5. Measure under the shared command lock"]
+  n5 --> n6{"6. Tool or setup failure can be repaired?"}:::gate
+  n6 -->|"Yes"| n6a["6a. Repair tools or setup, then refresh under changed conditions"]
+  n6a --> n5
+  n6 -->|"No"| n7{"7. Is the scope in Git?"}:::gate
+  n2a --> n7
+  n2c --> n7
+  n7 -->|"Yes"| n7a["7a. Run read-only change coupling once"]:::hook
+  n7 -->|"No"| n7b["7b. Record coupling unavailable outside Git"]:::state
+  n7a --> n8["8. Save and hand off prepared inputs"]:::state
+  n7b --> n8
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-### Verify outputs and report the verdict
+### Judge and report
 
 ~~~mermaid
 flowchart TD
-  n9{"9. Step 4 · Required verdict and judge outputs usable?"}
-  n9 -->|"No"| n9a["9a. Dispatch reviewer once more · agent-pinned · background · serial"]:::dispatch
-  n9a --> n9b{"9b. Outputs still unusable?"}
-  n9b -->|"Yes"| n9b1(["9b1. Report the failed metrics leg and reason"])
-  n9b -->|"No"| n10
-  n9 -->|"Yes"| n10{"10. Step 4 · Main verifies judge coverage successfully?"}:::hook
-  n10 -->|"No"| n10a["10a. Dispatch reviewer with checker output · agent-pinned · background · serial"]:::dispatch
-  n10a --> n10b{"10b. Judge coverage still fails?"}:::hook
-  n10b -->|"Yes"| n9b1
-  n10b -->|"No"| n11
-  n10 -->|"Yes"| n11["11. Report verdict paths, counts, detector fixes, deferrals, and setup results"]
-  n11 --> n12{"12. Standalone metrics review?"}
-  n9b1 --> n12
-  n12 -->|"Yes"| n13(["13. Print the metrics-review done marker"])
-  n12 -->|"No"| n12a(["12a. Return result to the calling skill"])
+  n9["9. Dispatch reviewer with prepared inputs · agent-pinned · background · serial"]:::dispatch
+  n9 --> n10["10. Review static performance and rule on measured records"]
+  n10 --> n11{"11. Verdict and required judge coverage pass?"}:::gate
+  n11 -->|"No"| n11a["11a. Retry reviewer once with the same prepared inputs"]:::dispatch
+  n11a --> n11b{"11b. Retry output passes?"}:::gate
+  n11b -->|"No"| n11b1["11b1. Report the metrics failure and retain measurement status"]
+  n11 -->|"Yes"| n12
+  n11b -->|"Yes"| n12["12. Report verdict paths, availability, findings, and advisory coupling"]
+  n11b1 --> n13
+  n12 --> n13{"13. Standalone run?"}:::gate
+  n13 -->|"Yes"| n13a(["13a. Print the standalone done marker"])
+  n13 -->|"No"| n14(["14. Return findings and status to the caller"])
 
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
 ## Pseudo-code
 
-Function names represent orchestrator actions. Numbered comments match nodes in the flowchart.
+Function names represent orchestrator actions.
 
 ~~~python
-def metrics_review(base_ref_arg=None, pushed=None):              # 1 ·
-    if pushed:                                                  # 2 ·
-        inputs = use_pushed_inputs(pushed)                       # 2a ·
+def prepare_metrics(supplied_scope=None):
+    scope = resolve_or_accept_scope(supplied_scope)                # 1 ·
+    if not scope.trusted_local:                                    # 2 ·
+        measurements = record_pr_measurements_unavailable()       # 2a ·
+    elif scope.local_quality_gate:                                # 2b ·
+        measurements = measure_source_once_and_record_omissions() # 2c ·
     else:
-        inputs = create_run_and_read_session_id()                # 2b ·
-        if in_git_worktree():                                   # 2c ·
-            inputs.base_ref = resolve_base_or_ask(base_ref_arg)  # 2c1 ·
-        else:
-            inputs = use_edited_files_without_git(inputs)       # 2c2 ·
-    if tool_map_lacks_entry(inputs):                             # 3 · Step 1
-        report = dispatch_inspector(inputs)                     # 3a ·
-        # 3b · Record verified detector changes and include the inspector report in the prompt.
-        inputs.inspection = verify_report_and_commit_detector_fixes(report)
+        if not tool_map_available(scope):                          # 3 ·
+            report = dispatch_explore_inspector(scope)             # 3a ·
+            verify_inspection_and_fix_detectors(report)            # 3b ·
+        layers = resolve_layers_at_base(scope)                     # 4 ·
+        measurements = measure_under_lock(scope, layers)          # 5 ·
+        while can_repair_tool_or_setup(measurements):              # 6 ·
+            repair_tool_or_setup_and_record_new_conditions()      # 6a ·
+            measurements = measure_under_lock(scope, layers)      # 5 ·
+        tear_down_started_setup_and_save_failures(measurements)
 
-    lens = measure_and_handle_asks(inputs)                       # 4 ·
-    result = verify_outputs(lens, inputs)                        # 8 ·
-    if result.usable:
-        report_verdict_and_setup_results(result)                 # 11 ·
-    if pushed:                                                   # 12 ·
-        return result                                            # 12a ·
-    emit_done_marker(result.known_commit_range)                  # 13 ·
+    if scope.in_git:                                               # 7 ·
+        coupling = scan_coupling_once(scope)                       # 7a ·
+    else:
+        coupling = record_coupling_unavailable()                   # 7b ·
+    return save_prepared_inputs(scope, measurements, coupling)      # 8 ·
 
 
-def measure_and_handle_asks(inputs):
-    # 5 · Step 2 · Tell the reviewer that /tmp is writable for compaction recovery.
-    lens = dispatch_code_reviewer(inputs)
-    # 5a · check-reviewer-writes enforces write scope during measurement.
-    while lens.tooling_ask:                                      # 6 · Step 3
-        # 6a · Explicitly deferred asks score as failures. An undeclared language earns a proposal.
-        action = resolve_tooling_ask(lens.tooling_ask)
-        lens = resume_or_redispatch(lens, action)                # 6b ·
-    if lens.setup_ask:                                           # 7 · Step 3
-        started = run_safe_start_and_wait_steps(lens.setup_ask)  # 7a ·
-        lens = redispatch_with_setup_observations(lens, started) # 7b ·
-        teardown_started_resources(started)                      # 7c ·
-        if lens.coverage_still_fails:                            # 7d ·
-            record_zero_coverage_and_reason(lens)                # 7d1 ·
-    return lens
+def judge_metrics(inputs, standalone):
+    judgment = dispatch_reviewer(inputs)                          # 9 ·
+    reports = read_static_findings_and_measured_rulings(judgment)  # 10 ·
+    if not outputs_and_required_coverage_pass(reports):            # 11 ·
+        reports = retry_reviewer_once(inputs)                      # 11a ·
+        if not outputs_and_required_coverage_pass(reports):        # 11b ·
+            reports = report_judgment_failure(inputs)              # 11b1 ·
+    if reports.usable:
+        report_results_with_advisory_coupling(reports, inputs)     # 12 ·
 
-
-def verify_outputs(lens, inputs):
-    # 9 · Step 4 · Check the single no-Git verdict where applicable.
-    if not outputs_usable(inputs):
-        lens = redispatch_once(lens)                             # 9a ·
-        if not outputs_usable(inputs):                          # 9b ·
-            return report_failed_leg("unusable outputs")         # 9b1 ·
-    if not main_checks_judge_coverage(inputs):                   # 10 · Step 4
-        lens = redispatch_with_checker_output(lens)              # 10a ·
-        if not main_checks_judge_coverage(inputs):               # 10b ·
-            return report_failed_leg("judge coverage failed")   # 9b1 ·
-    return usable_result(lens, inputs)
+    if standalone:                                                 # 13 ·
+        emit_done_marker(inputs.scope)                            # 13a ·
+    else:
+        return reports                                             # 14 ·
 ~~~

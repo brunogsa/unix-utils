@@ -353,13 +353,17 @@ flowchart TD
 
 ### 10. Close with validation and a report
 
+[Proof-review flowchart](../../proof-review/assets/flowchart.md) shows how matching receipts are reused and new committed snapshots are checked.
+
 Marked runs use their per-branch checks and CI watch. A qualifying quality-gate invocation receives the ledger of finding outcomes, the test command, and a manifest of checks still due on the final commit.
 
 ```mermaid
 flowchart TD
   n59(["59. Applied findings and validation receipts"]):::start
-  n59 --> n60["60. Step 6 · Validate the final range, hand off validation, or use stack branch checks"]
-  n60 --> n61["61. Record developer skips where outcome rules allow them"]:::state
+  n59 --> n60{"60. Step 6 · Does this run own final validation?"}
+  n60 -->|"Yes"| n60a[["60a. Call /proof-review with the final range"]]:::skill
+  n60 -->|"No"| n60b["60b. Hand off receipts to the caller or stack workflow"]
+  n60a & n60b --> n61["61. Record developer skips where outcome rules allow them"]:::state
   n61 --> n62["62. Report findings, fix verification, warnings, validation counts, and timing"]
   n62 --> n63{"63. Invoked by another skill?"}
   n63 -->|"Yes"| n63a(["63a. Return ledger and validation evidence to caller"])
@@ -618,7 +622,10 @@ def close_run(arguments, results):
     #      final range. Report red without fixing it and a missing command as
     #      failure to run. Marked branches own their checks. Send the command
     #      and deferred integration manifest to a qualified quality-gate caller.
-    validation = validate_final_range_or_handoff(arguments, findings_and_receipts)
+    if owns_final_validation(arguments):                              # 60 ·
+        validation = call_proof_review(findings_and_receipts)          # 60a ·
+    else:
+        validation = hand_off_receipts(arguments, findings_and_receipts) # 60b ·
     record_eligible_unselected_findings_as_developer_skips(results)      # 61 ·
     report = compose_ledger_with_counts_timing_and_warnings(results, validation)  # 62 ·
     if arguments.invoked_by_skill:                                      # 63 ·

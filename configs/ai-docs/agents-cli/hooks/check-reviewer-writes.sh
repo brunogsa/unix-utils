@@ -19,19 +19,11 @@
 #   2. persisting an inferred layer map to a
 #      layers_inferred_*.yaml file, and
 #
-#   3. scratch under /tmp - the review pipeline (auto-review)
-#      persists wave artifacts to a mktemp dir there; /tmp is
-#      never repo source.
+#   3. scratch under /tmp - the review coordinator provides
+#      a directory there for leg verdicts and merge artifacts.
 #
 #      Safe only because subagent-notes-guard.py denies
 #      writes to the main session's notes.md.
-#
-# When reviewer runs auto-review's local mode (its own
-# pin), Wave 2's findings JSON lands in that same mktemp dir
-# under the third affordance.
-#
-# An opus context running the whole pipeline still cannot reach
-# repo source even under a bypassPermissions parent.
 #
 # Both `.md` and `.html` count as a verdict
 # file: the html-artifacts router picks the extension per
@@ -112,8 +104,7 @@ is_in_repo_root_top_level() {
 # Prints the allow reason for a write target, or nothing when
 # the target is not one this reviewer may write.
 #
-# Scratch under /tmp (the pipeline's wave-artifact dir, e.g.
-# /tmp/auto-review.XXXXXX) is allowed, but a path containing
+# Scratch under /tmp is allowed, but a path containing
 # `..` is rejected first, so /tmp/../<repo>/file can't escape
 # /tmp back into repo source.
 allowed_write_reason() {
@@ -144,17 +135,16 @@ allowed_write_reason() {
 #
 # A target that starts with a shell variable cannot be
 # resolved statically. It passes only when the variable is one
-# of the review pipelines' mktemp scratch dirs; any other
+# of the review workflows' scratch dirs; any other
 # variable may hold $HOME or the repo, so it is denied.
 #
 # Known gap: the allowlist trusts the name, so a command that
 # reassigns `work_dir=$PWD` first still passes.
 CMD=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
 
-# Variables the reviewer pipelines mint with mktemp under /tmp:
-#   work_dir - code-review-pipeline/references/
-#     wave1-context-prep.md and refactor/SKILL.md
-#   RUN_DIR - quality-gate/SKILL.md
+# Review scratch directory variables under /tmp used by
+# review-common and refactor-check (work_dir) and quality-gate
+# (RUN_DIR).
 SCRATCH_DIR_VARS='work_dir|RUN_DIR'
 
 # `$NAME/` or `${NAME}/`, then a rest with no further

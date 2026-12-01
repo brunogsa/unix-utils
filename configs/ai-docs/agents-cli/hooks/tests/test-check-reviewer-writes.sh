@@ -63,6 +63,18 @@ assert_eq "still allows a verdict markdown file" \
 assert_eq "still allows scratch under /tmp" \
   "0 allow" "$(run_hook "/tmp/auto-review.abc123/wave2.json")"
 
+assert_eq "allows an assigned review leg verdict under session scratch" \
+  "0 allow" "$(run_hook "/tmp/agent-cli/codex/run/scratchpad/quality-gate/verdict_correctness-review.md")"
+
+assert_eq "allows the assigned merged findings file under session scratch" \
+  "0 allow" "$(run_hook "/private/tmp/agent-cli/codex/run/scratchpad/quality-gate/merged-findings.md")"
+
+assert_eq "blocks a merge artifact at the repo root" \
+  "2 no-allow" "$(run_hook "/work/repo/merged-findings.md")"
+
+assert_eq "blocks a prepared context artifact at the repo root" \
+  "2 no-allow" "$(run_hook "/work/repo/context.json")"
+
 assert_eq "blocks an unrelated yaml name in the working directory" \
   "2 no-allow" "$(run_hook "/work/repo/config.yaml")"
 
@@ -443,7 +455,7 @@ assert_eq "blocks a literal append redirect into README.md" \
   "2" "$(run_bash 'echo x >> README.md')"
 
 # A variable the hook cannot prove is a /tmp scratch dir may
-# point anywhere, so only the pipelines' mktemp dirs pass.
+# point anywhere, so only known scratch directory names pass.
 assert_eq "blocks a redirect into the home directory variable" \
   "2" "$(run_bash 'echo x > $HOME/x')"
 
@@ -468,7 +480,7 @@ assert_eq "blocks a command substitution inside a scratch dir target" \
 assert_eq "blocks a redirect into a home-relative tilde path" \
   "2" "$(run_bash 'echo x > ~/x')"
 
-assert_eq "allows tee into the quoted auto-review scratch dir" \
+assert_eq "allows tee into the quoted review scratch dir" \
   "0" "$(run_bash 'git diff | tee "$work_dir/d.txt"')"
 
 assert_eq "allows an append redirect into the braced quality-gate run dir" \
@@ -635,39 +647,6 @@ assert_eq "blocks a write in a command holding a blank other than space, tab or 
 
 assert_eq "blocks a write in a command holding a heredoc" \
   "2" "$(run_bash $'cat <<EOF > /tmp/x.txt\nhello\nEOF')"
-
-# Every redirect or tee line in the review pipeline's own
-# references must pass the hook, or the pipeline breaks on its
-# first scratch write. Lines are derived by grep at test time:
-# fenced code lines plus inline code spans.
-pipeline_dir="$script_dir/../skills/code-review-pipeline"
-pipeline_files=(
-  "$pipeline_dir/SKILL.md"
-  "$pipeline_dir/references/wave1-context-prep.md"
-  "$pipeline_dir/references/wave2-fan-out.md"
-  "$pipeline_dir/references/wave5-emit-github.md"
-  "$pipeline_dir/references/wave1-repo-wide-checks.md"
-)
-redirect_line_regex='(^|[[:space:]0-9])>>?[[:space:]]*["$]|(^|[|;&[:space:]])tee[[:space:]]'
-pipeline_lines=$(for f in "${pipeline_files[@]}"; do
-  awk '/^[[:space:]]*```/{inside=!inside; next} inside' "$f"
-  grep -o '`[^`]*`' "$f" | tr -d '`'
-done | grep -E "$redirect_line_regex" | sed -E 's/<[a-z_ -]+>//g')
-
-line_count=0
-denied_lines=""
-while IFS= read -r line; do
-  [ -z "$line" ] && continue
-  line_count=$((line_count + 1))
-  [ "$(run_bash "$line")" = "0" ] || denied_lines="$denied_lines
-$line"
-done <<< "$pipeline_lines"
-
-assert_eq "denies none of the review pipeline's own redirect and tee lines" \
-  "" "$denied_lines"
-
-assert_eq "finds at least 10 redirect or tee lines in the pipeline references" \
-  "yes" "$([ "$line_count" -ge 10 ] && echo yes || echo "no ($line_count)")"
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]

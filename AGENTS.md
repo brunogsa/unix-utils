@@ -40,7 +40,7 @@ Prefer OS-independent paths. If a tool requires literal home paths, cover both `
 
 - Read and edit shared skill files in the versioned skills directory so installed symlinks cannot hide a stale copy.
 
-- When editing or reviewing repository instruction files, use the [agents-md skill](configs/ai-docs/agents-cli/skills/agents-md/SKILL.md).
+- When editing repository instruction files, use [agents-md-standards](configs/ai-docs/agents-cli/skills/agents-md-standards/SKILL.md). For reviews, use [agents-md-review](configs/ai-docs/agents-cli/skills/agents-md-review/SKILL.md).
 
 ## Testing
 

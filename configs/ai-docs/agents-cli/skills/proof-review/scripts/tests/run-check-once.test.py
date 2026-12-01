@@ -1,0 +1,199 @@
+"""Exercise proof review's shared check runner through its command line."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+RUNNER = Path(__file__).resolve().parents[1] / "run-check-once.py"
+CHECK = [
+    sys.executable,
+    "-c",
+    "from pathlib import Path; import sys; "
+    "with_marker = Path('invocations').open('a'); "
+    "with_marker.write('ran\\n'); with_marker.close(); "
+    "print('full stdout', flush=True); "
+    "print('full stderr', file=sys.stderr); "
+    "sys.exit(int(sys.argv[1]))",
+]
+
+
+def git(repo, *args):
+    return subprocess.check_output(
+        ["git", "-C", str(repo), *args], text=True, stderr=subprocess.PIPE
+    ).strip()
+
+
+@pytest.fixture
+def checkout(tmp_path):
+    repo = tmp_path / "checkout"
+    repo.mkdir()
+    git(repo, "init", "-q")
+    git(repo, "-c", "user.name=Tester", "-c", "user.email=test@example.com",
+        "commit", "--allow-empty", "--no-gpg-sign", "-m", "first")
+    return repo
+
+
+def request(checkout, *, command=None, revision=None, scope="unit", environment="local"):
+    return [
+        sys.executable, str(RUNNER),
+        "--run-dir", str(checkout.parent / "gate"),
+        "--cwd", str(checkout),
+        "--commit", revision or git(checkout, "rev-parse", "HEAD"),
+        "--scope", scope,
+        "--environment", environment,
+        "--", *(command if command is not None else [*CHECK, "0"]),
+    ]
+
+
+def run(args, *, env=None):
+    return subprocess.run(args, capture_output=True, text=True, check=False, env=env)
+
+
+def read_receipt(result):
+    reply = json.loads(result.stdout)
+    path = Path(reply["receipt"])
+    return reply, json.loads(path.read_text())
+
+
+def test_should_run_concurrent_requests_once_and_preserve_full_failure_output(checkout):
+    args = request(checkout, command=[*CHECK, "7"])
+    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as first:
+        second = run(args)
+        stdout, stderr = first.communicate(timeout=10)
+        first_result = subprocess.CompletedProcess(args, first.returncode, stdout, stderr)
+
+    assert first_result.returncode == second.returncode == 7
+    first_reply, receipt = read_receipt(first_result)
+    second_reply, _ = read_receipt(second)
+    assert first_reply["receipt"] == second_reply["receipt"]
+    assert first_reply["reused"] != second_reply["reused"]
+    assert receipt["exit_code"] == 7
+    assert Path(receipt["log"]).read_text() == "full stdout\nfull stderr\n"
+    assert (checkout / "invocations").read_text() == "ran\n"
+
+
+def test_should_reuse_a_success_for_the_same_inputs_and_rerun_changed_inputs(checkout):
+    args = request(checkout)
+    secret = "environment-value-should-not-appear-in-receipt"
+    changed_env = dict(os.environ, CHECK_FIXTURE=secret)
+    requests = [
+        (args, None),
+        (args, None),
+        (request(checkout, command=[*CHECK, "00"]), None),
+        (request(checkout, scope="integration"), None),
+        (request(checkout, environment="service fixture v2"), None),
+        (args, changed_env),
+    ]
+    outcomes = [run(argv, env=env) for argv, env in requests]
+    assert [item.returncode for item in outcomes] == [0] * len(outcomes)
+    assert [read_receipt(item)[0]["reused"] for item in outcomes] == [
+        False, True, False, False, False, False
+    ]
+    assert (checkout / "invocations").read_text().splitlines() == ["ran"] * 5
+    assert secret not in Path(read_receipt(outcomes[-1])[0]["receipt"]).read_text()
+
+
+def test_should_require_fresh_proof_after_the_reviewed_commit_changes(checkout):
+    previous = request(checkout)
+    assert run(previous).returncode == 0
+    git(checkout, "-c", "user.name=Tester", "-c", "user.email=test@example.com",
+        "commit", "--allow-empty", "--no-gpg-sign", "-m", "next")
+
+    stale = run(previous)
+    fresh = run(request(checkout))
+
+    assert stale.returncode == 125
+    assert "HEAD" in stale.stderr
+    assert fresh.returncode == 0
+    assert read_receipt(fresh)[0]["reused"] is False
+    assert (checkout / "invocations").read_text() == "ran\nran\n"
+
+
+def test_should_reproduce_a_red_check_once_at_its_merge_base(checkout):
+    base_commit = git(checkout, "rev-parse", "HEAD")
+    baseline = checkout.parent / "baseline"
+    git(checkout, "worktree", "add", "--detach", str(baseline), base_commit)
+    git(checkout, "-c", "user.name=Tester", "-c", "user.email=test@example.com",
+        "commit", "--allow-empty", "--no-gpg-sign", "-m", "reviewed")
+    args = request(checkout, command=[*CHECK, "7"])
+    command_index = args.index("--")
+    args[command_index:command_index] = [
+        "--base-cwd", str(baseline), "--base-commit", base_commit,
+    ]
+
+    first = run(args)
+    second = run(args)
+
+    assert first.returncode == second.returncode == 7
+    first_reply, reviewed_receipt = read_receipt(first)
+    second_reply, _ = read_receipt(second)
+    baseline_reply = first_reply["baseline"]
+    baseline_receipt = json.loads(Path(baseline_reply["receipt"]).read_text())
+    assert baseline_receipt["identity"]["commit"] == base_commit
+    assert baseline_receipt["identity"]["cwd"] == str(baseline.resolve())
+    assert baseline_receipt["exit_code"] == reviewed_receipt["exit_code"] == 7
+    assert baseline_reply["reused"] is False
+    assert second_reply["baseline"] == {**baseline_reply, "reused": True}
+    assert (checkout / "invocations").read_text() == "ran\n"
+    assert (baseline / "invocations").read_text() == "ran\n"
+
+
+def test_should_skip_baseline_reproduction_for_a_green_local_check(checkout):
+    args = request(checkout)
+    command_index = args.index("--")
+    args[command_index:command_index] = [
+        "--base-cwd", str(checkout.parent / "unused"),
+        "--base-commit", "unused",
+    ]
+
+    result = run(args)
+
+    assert result.returncode == 0
+    reply, _ = read_receipt(result)
+    assert "baseline" not in reply
+
+
+def test_should_refuse_to_credit_a_receipt_whose_log_is_missing(checkout):
+    args = request(checkout)
+    result = run(args)
+    assert result.returncode == 0
+    _, receipt = read_receipt(result)
+    Path(receipt["log"]).unlink()
+
+    retry = run(args)
+
+    assert retry.returncode == 125
+    assert "log" in retry.stderr
+    assert (checkout / "invocations").read_text() == "ran\n"
+
+
+def test_should_report_a_corrupt_receipt_without_rerunning_the_check(checkout):
+    args = request(checkout)
+    result = run(args)
+    assert result.returncode == 0
+    reply, _ = read_receipt(result)
+    Path(reply["receipt"]).write_text("[]")
+
+    retry = run(args)
+
+    assert retry.returncode == 125
+    assert "receipt" in retry.stderr
+    assert (checkout / "invocations").read_text() == "ran\n"
+
+
+def test_should_record_unavailable_checks_and_reuse_the_unavailable_result(checkout):
+    args = request(checkout, command=[str(checkout / "unavailable-command")])
+    result = run(args)
+    retry = run(args)
+
+    assert result.returncode == retry.returncode == 125
+    reply, receipt = read_receipt(result)
+    retry_reply, _ = read_receipt(retry)
+    assert reply["reused"] is False
+    assert retry_reply["reused"] is True
+    assert receipt["exit_code"] is None
+    assert "unavailable-command" in Path(receipt["log"]).read_text()

@@ -727,18 +727,17 @@ def test_should_return_no_claude_reply_when_no_transcript_belongs_to_the_work_di
         tmp_path / "probe-phase1-claude-ta4l_3v8i", projects) == []
 
 
-# Claude Code skill overrides. Shape copied from
-# configs/ai-docs/agents-cli/settings.json.
+# Claude Code skill overrides.
 
 def test_should_name_only_the_skills_claude_code_settings_turn_off():
     settings_text = json.dumps({
         "model": "sonnet",
-        "skillOverrides": {"english-coach": "off",
-                           "gh-answer-claude-mentions": "off",
+        "skillOverrides": {"first-disabled-skill": "off",
+                           "second-disabled-skill": "off",
                            "brag": "user-invocable-only"}})
 
     assert codex_probe_helpers.turned_off_skill_names(settings_text) == {
-        "english-coach", "gh-answer-claude-mentions"}
+        "first-disabled-skill", "second-disabled-skill"}
 
 
 def test_should_name_no_skill_off_when_the_settings_hold_no_skill_overrides():

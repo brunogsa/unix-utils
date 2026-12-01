@@ -7,11 +7,11 @@ that directory to refactor workers and leave final validation with quality-gate.
 
 ## Run a check
 
-Resolve `quality_gate_dir` to the installed `quality-gate` skill directory.
+Resolve `proof_review_dir` to the installed [proof-review](../../proof-review/SKILL.md) skill directory.
 For a clean tracked checkout, pass the existing check and current full HEAD SHA:
 
 ```sh
-python3 "$quality_gate_dir/scripts/run-check-once.py" \
+python3 "$proof_review_dir/scripts/run-check-once.py" \
   --run-dir "$run_dir" --cwd "$checkout" --commit "$head" \
   --scope "$scope" --environment "$environment" -- <exact argv>
 ```

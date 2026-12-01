@@ -197,6 +197,20 @@ flowchart TD
   classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
 
+### 6. Run optional reviews after publication
+
+[Shared review flowchart](../../review-common/assets/flowchart.md)
+
+```mermaid
+flowchart TD
+  n1(["1. Replies processed"]) --> n2{"2. Review tails enabled?"}
+  n2 -->|"Yes"| n3[["3. Call /review-common · review tails"]]:::skill
+  n2 -->|"No"| n4(["4. Continue to optional follow-up and report"])
+  n3 --> n4
+
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+```
+
 ## Pseudo-code
 
 Function names describe workflow actions.
@@ -259,6 +273,9 @@ def address_pr_comments(pr, filters, auto, in_watch, skip_batch_judge):
         else:
             record_pending_reply(reply)
 
+    # 6.1 to 6.4 · Run the enabled report-only tails over the batch range.
+    if options.review_tails:
+        call_review_common_tails(options.start_commit, final)
     run_enabled_follow_up(options, final)
     return report_outcomes(verdict, draft)
 ```

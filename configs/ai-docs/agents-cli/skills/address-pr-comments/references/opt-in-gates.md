@@ -72,11 +72,11 @@ If the baseline dispatch halted or timed out, the gate has nothing to diff again
 If the single batch judgment leads to a code correction, rerun the same
 checks at final HEAD without a second review or general repair pass.
 
-## Refactor + auto-review tails - step 9b
+## Review tails - step 9b
 
 Runs only on a yes to step 1d's persisted toggle. When it is off, skip straight to step 9c.
 
-Otherwise dispatch the [shared reviewer tail pair](../../code-review-pipeline/references/code-reviewer-tail-pair.md).
+Otherwise dispatch the [shared review tails](../../review-common/references/code-reviewer-tail-pair.md).
 
 Pass `<BASE_REF>` = `<BATCH_BASE_SHA>` and no `<SPEC_PLAN_PATHS>`, since this flow has no spec/plan.
 

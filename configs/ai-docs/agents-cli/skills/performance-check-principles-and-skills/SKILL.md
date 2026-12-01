@@ -29,7 +29,7 @@ All limits sourced where possible. [`references/research.md`](references/researc
 | CLAUDE.md characters | 40,000 | [Floor of Claude Code's "Large CLAUDE.md" startup warning](references/research-claudemd-budgets.md#claudemd-chars) |
 | CLAUDE.md `@path` imports | 0 | [Each import loads at launch but escapes every CLAUDE.md budget above](references/research-claudemd-budgets.md#claudemd-imports) |
 | CLAUDE.md words per line | 32 | User preference - enforces "Prefer scannable shape" |
-| Skill total count | 64 | [Next power of 2 above half of Anthropic's 100+ routing scale; preload negligible (~1.5% of context)](references/research-skill-budgets.md#skill-count) |
+| Skill total count | 128 | [Maintainer-selected ceiling for first-party skills](references/research-skill-budgets.md#skill-count) |
 | Skill non-blank lines | 500 | [Anthropic official best practice](references/research-skill-budgets.md#skill-size) |
 | Skill words per SKILL.md | 2048 | User preference - co-binds with 500 lines at ~4 words/line |
 | Skill description chars | 250 | [Claude Code 2.1.86 `/skills` listing cap](references/research-skill-budgets.md#skill-description-length) |
@@ -53,6 +53,8 @@ Density covers CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md` and
 ### Instruction-density measurement (markers)
 
 The cross-file [Instruction] sum and CRITICAL ratio depend on the marker convention defined in `~/.claude/CLAUDE.md` → "Counting conventions". The script counts [Instruction] markers via `grep`/`awk` in milliseconds - no LLM judgment.
+
+`skill-standards`, `agent-standards`, and `agents-md-standards` each keep an individual budget. Their measured and declared counts are excluded from the shared 200-instruction totals.
 
 A CLAUDE.md or *-standards skill with zero [Instruction] markers fails the check.
 
@@ -196,8 +198,9 @@ Without `--auto`, main prints the menu first; the pick question comes after it, 
 
 Apply in order, top to bottom. Each step is cheaper / less destructive than the next. On an instruction-count overage, steps 1-4 are the four instruction-count moves above.
 
-1. **Drop redundant content** - duplicate statements, decorative examples, restatements already covered elsewhere (other skills, common-preamble, commit log, spec decisions).
-2. **Tighten dense wording** - compact verbose prose; shorten multi-clause bullets; merge per-category sub-bullets into one line when category detail isn't decision-shaping.
+1. **Drop redundant content** - repeated rules, decorative examples, or details already recorded elsewhere.
+
+2. **Tighten wording** - keep details that change a decision.
 
 3. **Extract to `references/`** - **only genuinely lazy-loadable content**, else the savings are fake (see "References must earn their lazy load" below).
 
@@ -208,7 +211,7 @@ Apply in order, top to bottom. Each step is cheaper / less destructive than the 
 
 Extraction to `references/<name>.md` saves only content **conditionally loaded** - on a trigger that misses some invocations.
 
-Earns it: a mid-flight helper-insertion procedure, `code-review-pipeline`'s per-wave specialist rubrics, a debug deep-dive tree.
+Earns it: a mid-flight helper-insertion procedure, the specialist review rubrics in `quality-gate`'s review skills, a debug deep-dive tree.
 
 Doesn't earn it (keep inline or split the skill): gate procedures, "how to use this skill" content, a verification matrix every output needs.
 

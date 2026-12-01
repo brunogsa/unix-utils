@@ -1,124 +1,54 @@
 # Metrics Lens
 
-The prompt for a `reviewer` dispatched with the `metrics` lens. You report only: never edit a source file, `~/unix-utils/configs/ai-docs/agents-cli/scripts/quality-metrics.yaml`, or a limit.
+Read the prepared report or its precise unavailability reason, the pinned diff, and the change-coupling output. Use the layer map and proof logs when supplied. Write only to the run directory. The coordinator handles tool setup and measurement.
 
-Main passes you a run directory, `<RUN_DIR>`. Every file you hand back lands there, except the layer map (section 2, CWD).
+## 1. Read the measurement status
 
-## 1. Run the script
+For a numeric report, use the prepared JSON. Carry its omitted measurements into the availability summary. If unavailable, write `<RUN_DIR>/verdict_metrics_<timestamp>.md` with the reviewed scope, reason, and change-coupling status. Write the judge file below in both cases. Unmeasured values never count as passes.
 
-Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py` once, from the repo root, redirecting its JSON to the run directory:
-- [Why] A repo-relative path resolves only inside the config repo.
+## 2. Judge static performance
 
-```bash
-~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py \
-  --diff <BASE>...<HEAD> --layers <layer-map-file> \
-  --session-id <SESSION_ID> > <RUN_DIR>/metrics-report.json
-```
+Follow [the static performance rubric](static-performance.md) against the prepared diff. Fold a performance issue into the corresponding measured finding when they have the same root cause. Otherwise write one `[metrics]` finding with no record key. Keep coupling advisory in the rendered report, out of the judge findings.
 
-- `--session-id <SESSION_ID>` is the id main pushed into your prompt; omit it only when none was.
-  - [Why] Only main's id keys the per-session tool map; without it every metric uses global tools.
+## 3. Render numeric results
 
-- `--diff BASE...HEAD` measures the range's changed code and lists removed over-limit functions as resolved.
+Apply [split-exception rules](split-exceptions.md) to any claimed exception before rendering. From the reviewed worktree's top level, run the shipped renderer using the prepared report:
 
-- In standalone `$metrics-review`, add `--mutation` to test the changed lines.
-  In `$quality-gate`'s metrics leg, omit `--mutation` and skip separate mutation follow-ups
-  while mutation testing is temporarily disabled at the user's request.
-  Report mutation testing as disabled in the quality gate results.
-
-- `--files FILE...` measures whole files; use it only when handed no range.
-
-- `--layers FILE` is the layer map the dependency check reads. Without it only import cycles are checked, so always pass one.
-
-- Exit 0 is clean.
-  - Exit 1 is a violation, gate-input violation, or open ask: valid JSON, render it (section 3).
-  - Exit 2 means the run did not measure: report the stderr failure, never a pass (`metrics-leg.md` §4).
-
-Return each `asks` entry verbatim as an `ask` record; main fixes the tool without asking (`metrics-leg.md` §2).
-
-When coverage reports failed tests or unloaded suites with an error, follow `red-coverage-build.md` before scoring it.
-
-## 2. Resolve layers
-
-Look for a declared layers config or architecture document. Convert it to `layers: [{name, paths}]`, outermost first, with `source: declared`. Pass it to `--layers`.
-
-If none exists, follow `layer-map.md` to infer the map.
-## 3. Exception claims
-
-For each claimed split exception, apply `split-exceptions.md` before the render.
-
-5. Render the verdict, passing `--exceptions` only when you wrote that file:
-
-```bash
-cd <REPO_ROOT> && ~/unix-utils/configs/ai-docs/agents-cli/scripts/render-metrics-verdict.py --report <RUN_DIR>/metrics-report.json \
+```sh
+~/unix-utils/configs/ai-docs/agents-cli/scripts/render-metrics-verdict.py \
+  --report <RUN_DIR>/metrics-report.json \
   [--exceptions <RUN_DIR>/metrics-exceptions.json] --out-dir <RUN_DIR>
 ```
 
-   - Run it from `<REPO_ROOT>`, the reviewed worktree's top level (`git rev-parse --show-toplevel`), never from `<RUN_DIR>`.
-     - [Why] The renderer uses the working directory for git and naming. Outside a repo it silently reports a skipped check.
+Run the renderer only when numeric measurements exist. Exit 2 fails the render. Add the coupling status to the final report through the coordinator, leaving numeric output untouched.
 
-   - Exit 2 means bad input, nothing written: report a failed run.
-   - Never hand-write that verdict.
+## 4. Rule measured records
 
-## 4. Judgments whatever the exception count
+- Check claimed function splits for hollow or once-called helpers that only lower the measured score.
 
-Run these on every function the branch touches and every test it adds.
+- Check coverage and CRAP records against each uncovered path and its triggering scenario. Preserve the record key when merging with a testing finding about the same missing behavior.
 
-- **Hollow split**: a function split into helpers that exist only to lower a metric.
-  - Signs: 1-line helpers, a once-called helper whose name restates its body.
+- Inspect each location of an over-limit clone. Apply code-standards' helper extraction rule and cite the record when extraction improves readability and cognitive load.
 
-- **Vacuous test**: a test that asserts nothing about the code under test's output or effect.
+- Follow [metrics candidates](metrics-candidates.md) for dead-code and mutation records. A metric record about dead code supports the corresponding refactor finding when they identify the same defect.
 
-- **Entangled test**: a test holding 2 or more act-then-assert pairs on one test case. Count it by these rules:
-  - A pair is one call to the code under test followed by an assertion on it.
-  - A guard assertion that follows no call forms no pair.
-  - A parametrized test, or a `for` loop over a table, counts each case or row as its own test.
+- Dismiss a measured record with the evidence that made the proposed action unnecessary. Propose any change to a declared limit or opt-out for the human to decide.
 
-- **Uncovered lines**: read the `Uncovered lines:` line of each coverage or CRAP record.
-  - Write one `[metrics]` finding per record key, naming each uncovered range, the input or branch that reaches it, and the test that would cover it.
+## 5. Return advisory observations
 
-  - A defensive branch not worth a test gets its justification in the finding instead.
-
-- **Duplication candidate**: a clone over its limit, listed under the rendered verdict's `## Duplication candidates (<n>)`.
-  - Read the clone's code at every location before ruling on it.
-  - Apply `code-standards`' rule "Extract a helper for 2-4 callsites only when extraction raises BOTH the readability and cognitive-load bars".
-  - Extract: write one `[metrics]` finding naming the clone's locations and the helper's intended name.
-  - Skip: one dismissal (§6) quoting the shortest rule and the considered fix.
-
-- **Dead code candidate, surviving mutant**: rule each entry per [`metrics-candidates.md`](metrics-candidates.md), read only when one is listed.
-
-## 5. Opt-outs are proposals
-
-Propose an opt-out for a metric that fits a language badly, with the evidence.
-- [Why] Only the human changes a limit or opt-out; the base-ref declaration is what counts.
+Return the coupling output and exit status unchanged. The coordinator reports them even when numerical measurement or judgment failed.
 
 ## 6. Judge file
 
-Write `<RUN_DIR>/metrics-judge_<timestamp>.md`. Rule each rendered `**Record**:` key exactly once: one finding or one dismissal.
-- [Why] Only findings reach the fix step, so an unruled record goes unfixed.
+Write `<RUN_DIR>/metrics-judge_<timestamp>.md` with a `## Findings` section. A result without findings says `No metrics findings.` beneath that heading.
 
-A finding: the heading the merge routes on, then a line citing each key it rules:
+Every applicable numeric record gets one finding or one dismissal. Use the [shared findings format](../../review-common/references/local-review-template.md) and cite the record keys after the finding heading:
 
-```
+```markdown
 ### N. <farol> [<Severity>][metrics] <title>
 **Record**: `<key>`, `<key>`
 ```
 
-The farol and severity are one of 🔴 `[Important]`, 🟡 `[Recommended]` or 🟢 `[Nit]`.
+Write each dismissal under `## Dismissed records` as ``- `<key>`: <reason>``. Any prepared repo-harness observation may become a `[metrics][Harness]` finding. Static findings and observations need no key unless a key present in the prepared report supports them.
 
-Its body holds the four parts `~/.claude/skills/code-review-pipeline/scripts/check-finding-bodies.py` requires, each label alone on its line: the `**[TAG]**` line matching the heading ordinal; the file, function and evidence; `**Suggestion**`; `**Trade-off of not doing it**`.
-
-A dismissal is one line under `## Dismissed records`: ``- `<key>`: <reason>``.
-
-When main passes in a repo-harness observation after a `setup ask`, write it as one more finding, headed `### N. 🟡 [Recommended][metrics][Harness] <title>`.
-- Its body holds the same four parts, quotes the destructive or missing setup step with its `path:line`, and names the repo-side fix.
-- It cites no `**Record**:` key, or only keys present in this run's report.
-  - [Why] The checker below fails on a key not in the report, and the re-run's report replaces the first run's red-build record.
-
-Fix every line this prints until it exits 0:
-
-```bash
-~/unix-utils/configs/ai-docs/agents-cli/scripts/check-metrics-judge-coverage.py --report <RUN_DIR>/metrics-report.json \
-  [--exceptions <RUN_DIR>/metrics-exceptions.json] --judge <judge file>
-```
-
-Return both paths: the rendered metrics verdict and the judge findings.
+Return both verdict paths. Main runs the record-coverage checker once against each candidate judge file. If the check fails, correct the judgment using the same numeric report.

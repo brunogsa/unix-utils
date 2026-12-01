@@ -14,6 +14,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
+    commit_all,
+    head_of,
     install_stub_tool,
     make_repo,
     run_measure,
@@ -96,3 +98,38 @@ def test_should_not_hold_the_commit_when_every_touched_function_is_within_its_li
     assert result.returncode == 0
     assert report["violations"] == []
     assert report["holds_commit"] is False
+
+
+def test_source_only_should_measure_the_pinned_source_without_running_checkout_tools(
+    tmp_path, monkeypatch
+):
+    invocation_log = tmp_path / "invocations"
+    monkeypatch.setenv("INVOCATION_LOG", str(invocation_log))
+    record_invocation = '#!/bin/sh\necho "$0" >> "$INVOCATION_LOG"\nexit 99\n'
+    for tool in ("uv", "pytest", "pyright", "jscpd", "pydeps"):
+        install_stub_tool(tmp_path, monkeypatch, tool, record_invocation)
+    declaration_path = tmp_path / "declaration.yaml"
+    declaration_path.write_text(DECLARATION_TEXT.replace(
+        "metrics: [parameters]",
+        "metrics: [parameters, coverage, crap, type_errors, dependency_direction, code_duplication]",
+    ))
+    source_path = "src/cart.py"
+    repo = make_repo(tmp_path, {source_path: ONE_PARAMETER_PYTHON})
+    base = head_of(repo)
+    (repo / source_path).write_text(SIX_PARAMETER_PYTHON)
+    commit_all(repo, "add discount parameters")
+    (repo / source_path).write_text(ONE_PARAMETER_PYTHON)
+
+    result = run_measure(
+        repo, declaration_path, "--diff", f"{base}...HEAD", "--source-only", env=stubbed_env(),
+    )
+
+    report = json.loads(result.stdout)
+    assert result.returncode == 1
+    assert [(item["metric"], item["value"]) for item in report["violations"]] == [("parameters", 6)]
+    assert {item["metric"] for item in report["measurements"]} == {"parameters"}
+    assert {"coverage", "crap", "type_errors", "dependency_direction", "code_duplication"} <= set(
+        report["omitted_measurements"]
+    )
+    assert report["sources"] == []
+    assert not invocation_log.exists()

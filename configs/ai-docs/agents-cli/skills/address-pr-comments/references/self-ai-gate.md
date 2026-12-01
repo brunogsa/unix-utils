@@ -20,7 +20,7 @@ makes the thread eligible again.
 
 Attribute unsigned replies from the authenticated account to the developer.
 When that account's comment has a recognized AI footer, such as the
-[`/pr-review` footer](../../code-review-pipeline/references/wave5-emit-github.md),
+[`/pr-review` footer](../../pr-review/references/publish-pending-review.md),
 record that provenance. Keep every comment in the history used for the
 verdict, clustering and both judges.
 

@@ -1,36 +1,69 @@
 # Metrics Leg
 
-What main does around the metrics lens that the `metrics-review` skill dispatches, standalone or from `/quality-gate` §3. The leg's own prompt is [`metrics-lens.md`](metrics-lens.md); this file covers only the steps a subagent cannot take.
+The coordinator prepares these inputs before dispatch. The review worker follows [the metrics lens](metrics-lens.md) and reads the same inputs on a retry.
 
-## 1. Inspector
+## 1. Choose measurement scope
 
-Main dispatches the read-only inspector before the leg, never the leg itself.
-- [Why] The leg is a `reviewer` that never spawns a nested reviewer, so the dispatch has to come from main.
+For a PR review, pass `not measured: PR checkout execution disabled` with the diff and coupling result. Skip the inspector, layer inference, setup hooks and numeric measurement.
 
-`metrics-lens.md` names no inspector trigger, so the one trigger is the per-session tool map: dispatch only when `/tmp/quality-metrics_<session id>.json` has no entry for this repo and base ref (`quality_metrics/tool_map.py` builds it).
+For a local quality gate, run `measure-quality-metrics.py --diff <BASE>...<REVIEWED> --source-only` once with the shared heavy-command lock. Save JSON to `<RUN_DIR>/metrics-report.json`. This measures size and function structure. Report the script's `omitted_measurements` separately from its findings. [Proof review](../../proof-review/SKILL.md) owns repository checks. Skip the inspector, layer inference and test setup.
 
-- Dispatch `agent(subAgent=Explore, title=Metrics tool inspector)` with [`metrics-tool-inspector.md`](metrics-tool-inspector.md) and `<BASE_REF>` pushed in.
+## 1a. Inspect standalone tools
+
+Main dispatches the read-only Explore inspector only when `/tmp/quality-metrics_<session id>.json` has no entry for this repository and base. Supply [the inspector prompt](metrics-tool-inspector.md) and the base ref.
 
 - Double-check its report before acting: open each cited `<path>:<line>` at the base ref and confirm the quoted text is there.
 
-- A tool it reports that no detector matches becomes a detector edit in `quality-metrics-detectors.yaml`, which main commits in the global config repo.
-  - Main never edits `quality-metrics.yaml`: opt-outs and limits stay proposals the human rules on.
+- Main commits verified detector edits to `quality-metrics-detectors.yaml`. Opt-outs and limits in `quality-metrics.yaml` stay proposals for the human.
 
 - Write each committed detector edit to `<RUN_DIR>/detector-edits.md` as a four-part finding the merge agent takes as a source: `### N. [Done]🟡 [Recommended][metrics] <title>`, naming the commit SHA.
 
 - Give the leg the checked report in its prompt, so its judge findings can cite it.
 
-## 1a. Measure the real checkout
+## 1b. Measure the standalone checkout
 
-Run `measure-quality-metrics.py` against the real checkout, never against a fresh `git clone` of the repo.
-- [Why] Clones omit gitignored dependencies. The script links them into its temp tree, preserving six metric groups.
+For a trusted local run, resolve layers from the declared architecture or infer them from the base with [layer-map.md](layer-map.md). Keep the map in the run directory. Pass it to `--layers` when it carries at least two layers.
+
+Run the shipped measurement script against the real checkout. It can preserve gitignored installed dependencies when it creates its own clean tree. Use the exact pinned range.
+
+```sh
+~/unix-utils/configs/ai-docs/agents-cli/scripts/measure-quality-metrics.py \
+  --diff <BASE>...<REVIEWED> --layers <LAYER_MAP> \
+  --session-id <SESSION_ID> > <RUN_DIR>/metrics-report.json
+```
+
+Omit unavailable optional arguments. In trusted Git runs add `--mutation`. Outside Git use `--files FILE...` and omit `--diff`.
+
+Take the shared heavy-command lock while measuring. Exit 0 or 1 yields JSON for the judge. Exit 2 means unmeasured. Retain stderr and the failure status in either numeric mode.
+
+Read the report's `asks` before any judgment. When its coverage source is red, follow [coverage build diagnosis](red-coverage-build.md). Resolve tool and setup failures during preparation. A new invocation is justified when its tool or fixture state changes. Keep the original failed result visible beside the replacement.
+
+## Change coupling
+
+Run this once for the same base and reviewed SHA, including PR mode. The shipped script reads Git history and source attributes. It does not invoke project tools.
+
+```sh
+python3 <METRICS_REVIEW>/scripts/find-change-coupling.py \
+  --repo <REPO_ROOT> --base <BASE> --head <REVIEWED>
+```
+
+Save stdout, stderr and the exit status as preparation artifacts. Each finding names a missing file and its co-change counts. Report these as advisory observations only.
+
+- Exit 0 reports findings or `no findings`.
+
+- Exit 3 reports `change coupling: no usable Git history`.
+
+- Any other failure reports `change coupling: FAIL (<stderr>)`.
+
+- Without Git, report `change coupling: unavailable outside Git` without invoking the script.
+
+Return the numeric-report path or unavailability reason, layer-map path if produced, and the coupling output and status. Every judge consumes this same bundle.
 
 ## 2. Tooling asks
 
-A subagent never asks the human. The leg returns each tooling problem as an `ask` record (`tooling_ask` in `quality_metrics/failures.py`): the `tool`, its `metric`, the `reason`, and `choices` of `fix now` and `defer`. A missing or crashed global tool and a changed code file whose language has no declaration entry both arrive this way.
+Read each tooling `ask` record for its `tool`, `metric` and `reason`. Missing or crashed tools and files with no language declaration all produce asks.
 
-Every mode works the same way, whether or not a human is present (a `--report-only` or `--auto` flag, or a non-cli `CLAUDE_CODE_ENTRYPOINT`): main never asks fix-or-defer. It finds the cause, fixes the tool (or dispatches the fix), then re-runs or re-dispatches the leg.
-- The leg resumes only after the fixed tool runs, and the metric then reports its measured value.
+Main resolves standalone tooling asks during preparation. It finds the cause, fixes the tool, and refreshes affected measurements before dispatching the judge.
 
 - A fix that fails is investigated again, never turned into a question.
 
@@ -43,13 +76,13 @@ Every mode works the same way, whether or not a human is present (a `--report-on
   - a file with no language entry reads `not measured: no language entry`,
   - both score as failing in the report, never neutral and never passing.
 
-- Before the leg re-runs, main records a deferral with `detect-repo-metric-tools.py --repo <repo> --base <base> --session-id <id> --defer <tool>`.
+- Before measurement resumes, main records a deferral with `detect-repo-metric-tools.py --repo <repo> --base <base> --session-id <id> --defer <tool>`.
 
   - Copy `tool` verbatim from the ask, because the map matches it by exact string. Usage is in the script's header.
 
 ## 2a. Skipped test setup
 
-A skipped `pre<script>` hook can leave a coverage source red, and the leg returns it as a `setup ask`. Main handles it per [`skipped-test-setup.md`](skipped-test-setup.md); read it when the leg returns one.
+A skipped `pre<script>` hook can leave a coverage source red. Main records the setup ask during preparation and follows [skipped-test-setup.md](skipped-test-setup.md) when the checkout is trusted.
 
 ## 3. No git
 
@@ -59,10 +92,9 @@ The rendered metrics verdict states which checks it skipped, including removed c
 
 ## 4. A failed leg
 
-Each of these, still there after one re-dispatch, is not a clean run:
-- an exit 2 from the script or the verdict render;
-- no rendered file;
-- a non-zero exit from the judge coverage check (`metrics-review/SKILL.md` §1 step 4), since an unruled record never reaches the fix step.
+An exit 2 from numeric measurement fails that measurement. Retain the failure while judging static performance and reporting coupling. Missing verdict files, an exit 2 from the renderer, or a failed judge coverage check require one retry of judgment against the same inputs. Persistent judge failure fails the leg.
+
+For PR mode, check that both the static verdict and judge files exist and that the verdict records numerical unavailability. The record-coverage checker applies only when an actual numeric report exists.
 
 Merge the other legs with k = 0 and report `metrics: FAIL - leg failed (<reason>)` in §7.
 

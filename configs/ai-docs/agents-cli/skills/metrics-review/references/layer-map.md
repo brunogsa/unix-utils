@@ -5,7 +5,7 @@
 
 3. List the layers from outermost to innermost, as path globs. A layer may import itself and any layer after it, never one before it.
 
-4. Write the map in CWD, never under `/tmp`, as `layers_inferred_<timestamp>.yaml`, with a plain Write:
+4. Write `layers_inferred.yaml` in the shared run directory:
 
 ```yaml
 source: inferred, not declared

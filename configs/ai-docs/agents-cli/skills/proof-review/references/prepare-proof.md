@@ -1,0 +1,35 @@
+# Prepare shared proof
+
+The coordinator completes this phase before starting review workers. Use the pinned repository, reviewed SHA, merge-base SHA, risk tier, and review mode from the caller.
+
+## Build the inventory
+
+Discover the repo's declared checks and proof for this change from its docs, task definitions, CI configuration, and declared test runner. Include the proof required for the [risk tier](review-proof.md#tier-required-proof). For each check record its purpose, working directory, exact command arguments, scope, and nonsecret fixture or service identity.
+
+Use one inventory row for multiple consumers of the same execution. For example, attach test results and coverage from one command to both consumers. Consult metrics requirements before scheduling a check. A checker run with base configuration has different inputs from a checker run with reviewed configuration.
+
+Record absent checks and unavailable inputs with their reasons. Finish `<RUN_DIR>/validation-inventory.md` with the result and full receipt and log paths for each entry, or the reason proof is unavailable. Hand that inventory to every worker, including retries and repeated reviews.
+
+## Local checkout
+
+Use a clean checkout of the pinned SHA. State that its receipts cover the committed tree when the review includes uncommitted edits. Execute the inventory under the gate's [headroom and heavy-command rules](../../quality-gate/references/leg-dispatch-details.md#machine-headroom-before-each-leg). Keep mutation testing disabled in quality-gate. Record headroom refusals and other execution problems as unavailable proof.
+
+```sh
+python3 <proof-review-dir>/scripts/run-check-once.py \
+  --run-dir <RUN_DIR> --cwd <checkout-cwd> --commit <REVIEWED> \
+  --scope <scope> --environment <environment> -- <exact argv>
+```
+
+The runner stores one receipt and full log per repository, checkout working directory, commit, command, scope, and environment. Pass identical inputs for identical checks. A red result still has a receipt. Read the receipt's exit code and problem field to distinguish a red check from an unavailable result.
+
+For a red checker, reproduce its failure at the pinned merge base in one clean worktree of the same repository. Match its scope, command, and fixture. Record why baseline proof is unavailable when the baseline fixture cannot match or the revisions are the same.
+
+Supply `--base-cwd <base-cwd> --base-commit <BASE_SHA>` before the `--` separator to have the runner prepare a baseline receipt when the reviewed check is red. The reply lists the baseline separately. The exit status still represents the reviewed check.
+
+When pinned CI shows a red checker that passed locally, use the CI log for its failure signature and run the equivalent base command once if feasible. Record any mismatch or unavailable base proof rather than guessing whether a failure predated the change.
+
+## GitHub PR
+
+Read the caller's pinned `ci-evidence.json`. Match its `repository` and `reviewed_commit` to the snapshot, then read check runs, statuses, and any available logs. For a base comparison, read the separate CI artifact for the pinned merge-base SHA and match the original check's identity and failure signatures.
+
+Execute zero commands from the reviewed checkout, including test discovery, builds, fixture setup, and baseline reproduction. Inspect tracked declarations as text and record missing or stale CI evidence and unavailable real runs in the inventory.

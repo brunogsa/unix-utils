@@ -36,8 +36,7 @@ recorded completion summary. The Codex report runs without analysis subagents.
 
 1. Use the explicit ID when given. Otherwise take the segment immediately before
    `scratchpad` in the harness scratchpad path.
-2. When the scratchpad ID is unavailable, use the `english-coach` fallback.
-   Walk up to the nearest directory with a corresponding
+2. When the scratchpad ID is unavailable, walk up to the nearest directory with a corresponding
    `~/.claude/projects/<encoded-cwd>/` and take the newest `.jsonl` stem. Tell the
    user which ID was picked since concurrent sessions can make this ambiguous.
 3. Dispatch `session-auditor` with the ID as its entire prompt and let its

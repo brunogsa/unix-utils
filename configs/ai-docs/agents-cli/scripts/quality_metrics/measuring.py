@@ -72,6 +72,7 @@ METRIC_MODULES = {
     "dead_code": DEAD_CODE_MODULE,
     "mutation": MUTATION_MODULE,
 }
+SOURCE_ONLY_MODULES = {"size", "functions"}
 
 # No script module on purpose: the reviewer metrics
 # lens judges entangled_tests.
@@ -87,6 +88,7 @@ class MeasureSetup:
     coverage_run: object
     dependency_run: object
     static_run: object = None
+    source_only: bool = False
 
 
 def range_ends(diff_range):
@@ -200,6 +202,8 @@ def measure_target(setup, target):
         setup.declaration, target.language, setup.mode, target.repo_path
     )
     for module_name, module_metrics in _group_by_module(metrics).items():
+        if setup.source_only and module_name not in SOURCE_ONLY_MODULES:
+            continue
         try:
             measurements += _measure_module(setup, target, module_name, module_metrics)
         except FunctionToolError as error:
@@ -277,7 +281,7 @@ def _measure_with_module_file(setup, target, module_name, module_metrics):
     return module.measure(target, module_metrics)
 
 
-def resolved_since(declaration, mode, diff_range, policy=None):
+def resolved_since(declaration, mode, diff_range, policy=None, *, source_only=False):
     if not diff_range:
         return []
     base_ref, head_ref = range_ends(diff_range)
@@ -288,17 +292,17 @@ def resolved_since(declaration, mode, diff_range, policy=None):
     return resolved_measurements(
         changes_between(base_ref, head_ref),
         merge_base(base_ref, head_ref),
-        partial(_measure_at_base, declaration, mode, policy),
+        partial(_measure_at_base, declaration, mode, policy, source_only=source_only),
         partial(_function_names_in, declaration, head_ref, policy),
     )
 
 
-def _measure_at_base(declaration, mode, policy, copy_path, original_path):
+def _measure_at_base(declaration, mode, policy, copy_path, original_path, *, source_only=False):
     language = _language_or_none(declaration, original_path)
     if language is None:
         return []
     return measure_target(
-        MeasureSetup(declaration, mode, None, None),
+        MeasureSetup(declaration, mode, None, None, source_only=source_only),
         Target(
             copy_path, language, WHOLE_FILE, repo_path=original_path,
             nesting_reader=declaring.nesting_reader_for(declaration, language),

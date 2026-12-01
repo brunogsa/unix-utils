@@ -1,6 +1,6 @@
 ---
 name: quality-gate
-description: "Run the quality sweep over a branch - refactor, auto-review, planned tests, scouts, metrics - in parallel, writing missing tests, optionally auto-solving the rest. Triggers: /quality-gate, 'run the quality gate', 'full review pass', batch-end."
+description: "Review a branch in parallel using shared proof and independent review skills, writing missing planned tests and optionally applying other fixes. Triggers: /quality-gate, 'run the quality gate', 'full review pass', batch-end."
 cap-developer-minutes: 124
 cap-developer-minutes-runs: 7
 cap-harness-minutes: 2488
@@ -25,7 +25,7 @@ The §3 span targets 30 minutes. Finish every leg regardless. Judge, apply and t
 
 - `--spec` and `--plan` are optional. Pass `none` to skip discovery for that kind. Positional `spec_` and `plan_` paths work in either order.
 
-- `--tasks <ids>` - comma-list of plan task ids (`1,2,5`) for the `test-sdd` leg.
+- `--tasks <ids>` - comma-list of plan task ids (`1,2,5`) for the `sdd-test-review` leg.
   - Omitted, §3 derives the ids from the plan's PR entry for the current branch.
 
 - `--base-ref <ref>` overrides automatic Git base detection with a branch, tag, or commit SHA.
@@ -44,7 +44,7 @@ See [invocation examples](references/more-examples.md) for flag combinations.
 
 ## Run count by tier
 
-Before §3, read the [risk tier and run count rules](references/run-count-and-flags.md#risk-tier). Reuse a validated tier file or re-rate with `review-risk`. N defaults to 1 at every tier and changes only when the developer passes `--runs`.
+Read the [risk tier and run count rules](references/run-count-and-flags.md#risk-tier). N defaults to 1 and changes only when the developer passes `--runs`. Shared preparation resolves or accepts the risk tier once in §3.
 
 ## 1. Validate arguments and resolve the review base
 
@@ -56,76 +56,29 @@ Verify that the base resolves to a commit with a common ancestor with HEAD. Stop
 
 Use at most one spec and one plan. For each kind without an explicit selection, look only at top-level `spec_*.md` or `plan_*.md` files in the current directory. Use a sole match. Zero matches leave that kind absent.
 
-Use the fix policy selected by the flags. If neither flag was passed, ask how to handle the `refactor`, `auto-review`, `metrics` and `scout` findings.
+Use the fix policy selected by the flags. If neither flag was passed, ask how to handle the review findings.
 
 - **Auto-solve** (recommended default) - a fresh judge triages eligible findings, main marks the verdict, and `/address-verdicts` handles those marks.
 
-- **Report only** - only `test-sdd` findings apply; the human decides the rest, by hand or by tagging headings `[AI!]` for `/address-verdicts`.
+- **Report only** - only missing planned tests apply; the human decides the rest, by hand or by tagging headings `[AI!]` for `/address-verdicts`.
 
 If either kind has multiple matches, ask which one to use. Bundle both document choices and the fix-policy question into one prompt when they are open together. With `--auto`, stop on ambiguity and list the choices and flags. Follow [Spec and plan](references/resolve-spec-plan-base.md#spec-and-plan) for selection errors.
 
-Print the selected paths and name any absent kind. A missing plan skips `test-sdd`.
+Print the selected paths and name any absent kind. A missing plan skips `sdd-test-review`.
 
-## 3. Dispatch the legs in parallel
+## 3. Prepare shared inputs, then dispatch the legs
 
-First mint the run directory: `RUN_DIR=$(mktemp -d <scratchpad>/quality-gate.XXXXXX)`. §4.1 reuses it.
+Mint `<RUN_DIR>` in the session scratchpad. Record the full reviewed commit per [reviewed commit and stamp](references/reviewed-commit-and-stamp.md). Its parent session ID is the directory name above `scratchpad`.
 
-`<SESSION_ID>` is the path segment just above `scratchpad` in the main session's scratchpad path.
+Collect [intent](references/intent-sources.md) once. Retry each failed fetch once and carry any Important context finding into the verdict. Resolve the [re-review scope](references/re-review.md) before preparing the code legs. With no code legs, continue to §4.1 with any new intent finding.
 
-Record the reviewed commit now, before any leg or fix can move HEAD: `REVIEWED=$(git rev-parse HEAD)`, the full SHA, per [`references/reviewed-commit-and-stamp.md`](references/reviewed-commit-and-stamp.md) "Record the reviewed commit".
+Finish [shared preparation](references/prepare-and-dispatch.md#prepare-once) before dispatching any reviewer. It pins the comparison, prepares the proof, snapshots Scouts and scopes planned tests. A PR adapter supplies pinned CI evidence and the pre-review guide.
 
-Follow [`references/intent-sources.md`](references/intent-sources.md) to collect intent and the plan rules for `auto-review`. Each failed fetch gets one retry. Keep the sources that loaded and record unavailable or missing intent as one Important finding.
-
-Follow [`references/re-review.md`](references/re-review.md) to find the previous stamp and choose a full review, a diff-only re-review, or no code legs. Carry a new Important intent finding forward even when there is no code diff to review.
-
-Start [shared validation](references/shared-validation.md) alongside the review legs.
-
-Snapshot pending TaskList scouts with `~/unix-utils/configs/ai-docs/agents-cli/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`. The Scout leg classifies those entries and converts the actionable ones tied to this change into findings. Follow [Export outcomes](references/scout-leg.md#export-outcomes).
-
-Before starting each leg, retry or checker run, wait for a GO from `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-machine-headroom.py --wait` per [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Machine headroom"; read that file now for it and the three legs after the metrics leg.
-
-Spawn each leg as its own agent, all in the **same turn**, all in the background.
-
-- `agent(subAgent=reviewer, title=Refactor-lens review)` - invokes and executes the `refactor` skill with `<BASE_REF>` as its `--base-ref`.
-  - Spawn it N times per "Run count by tier", each run its own agent, after the rating.
-
-- `agent(subAgent=reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the intent sources' text, and `<SESSION_ID>` pushed in.
-  - Spawn all N together with `Check run dir: <RUN_DIR>` and the shared inventory.
-
-- **Scope the test-sdd leg** (plan resolved, no `--tasks`) before dispatching it: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Scope the test-sdd leg".
-
-- `agent(subAgent=test-reviewer, title=Planned-test presence check)` - invokes and executes the `test-sdd` skill, with the plan path, `<BASE_REF>`, its `--tasks` ids, and `--out-dir <RUN_DIR>` pushed in; dispatch only when a plan resolved.
-
-- `agent(subAgent=reviewer, title=Scout-lens review)` - follows [`references/scout-leg.md`](references/scout-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the spec and plan paths, and the export path pushed in.
-  - Dispatch it only when the export printed a count above 0.
-
-- Run the `metrics-review` skill ([`../metrics-review/SKILL.md`](../metrics-review/SKILL.md)) in this session, in parallel with the other legs, with `<RUN_DIR>`, `<BASE_REF>`, HEAD and `<SESSION_ID>` pushed in; dispatch whether or not a plan resolved.
-  - Main runs it, since the inspector dispatch and tooling asks are main's; it dispatches the `reviewer` that follows [`metrics-lens.md`](../metrics-review/references/metrics-lens.md) in the background.
-
-  - Never pass the `refactor` and `auto-review` legs a `--metrics` flag: this leg already measures, so a second measurement would duplicate it.
-
-- Three more legs spawn in the same turn: change-coupling (a script run in this session), AGENTS.md compliance and verification-evidence.
-  - Their commands, exit codes, evidence file and `[Pre-Existing]` rule: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Change-coupling, compliance and evidence legs".
-
-**Each leg performs its skill's reviewer role itself and never spawns a nested reviewer.** Carve-out: the auto-review leg's `code-review-pipeline` run may spawn its own lens agents (`agents/reviewer.md`).
-
-Push the developer's concern text into every leg as its focus, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Concern text".
-
-Tell each leg this, since its skill describes dispatching a reviewer. See [Dispatch and apply rationale](references/dispatch-and-apply-rationale.md).
-
-What to tell each leg about writes, the report-only hook and the `/tmp` half: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "What to tell each leg about writes".
-
-Run only commands whose flags exist on both BSD (macOS) and GNU (Linux); see [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Shell portability".
+Dispatch the [applicable skills](references/prepare-and-dispatch.md#dispatch-the-reviews) as independent, report-only workers with unique output paths. Apply the headroom gate first. Each worker performs the assigned skill in its own context. Retries and repeated judgments use the same prepared inputs.
 
 ## 4. Collect the reports
 
-When each leg returns, confirm that its files exist and are non-empty.
-
-- In CWD, check the `refactor` and `auto-review` verdicts.
-
-- In `<RUN_DIR>`, check the `test-sdd` verdict, `agents-md-compliance_<ts>.md` and `verification-evidence_<ts>.md` for the legs that ran.
-
-- In `<RUN_DIR>`, check both scout files (`scout-leg_<ts>.md` and `scout-classification.md`) and both metrics files (`verdict_metrics_*.md` and `metrics-judge_*.md`) for the legs that ran.
+Verify each declared output path exists and contains its expected verdict or explicit no-findings result. Collect the extra Scout, metrics, and proof artifacts listed in [preparation and dispatch](references/prepare-and-dispatch.md#collect-the-artifacts).
 
 - **A leg's file is missing or empty** → re-dispatch once; still missing → flag it in the summary and let the other legs stand.
 
@@ -148,7 +101,7 @@ Report-only, merge fallback and the colleague-PR caller skip triage.
 
 ## 5. Select required planned tests
 
-Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` against the merged file, or the original `test-sdd` file on merge fallback. Follow [Required planned tests](references/fix-judge.md#required-planned-tests) for automatic marks and explicit fallback selection. A colleague-PR caller applies nothing, including planned tests.
+Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` against the merged file, or the original `sdd-test-review` verdict on merge fallback. Follow [Required planned tests](references/fix-judge.md#required-planned-tests) for automatic marks and explicit fallback selection. A colleague-PR caller applies nothing, including planned tests.
 
 ## 6. Apply through `/address-verdicts`
 

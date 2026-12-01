@@ -1,0 +1,68 @@
+# Correctness review flowchart
+
+The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code comments match the diagram nodes.
+
+## Glossary
+
+- **Intent** is the expected behavior established by the supplied sources.
+
+- **Invariant** is a condition that must hold for every reachable state.
+
+- **Prepared context** is the pinned diff, intent, and shared evidence supplied by the coordinator.
+
+- **Verdict** is the Markdown report at the assigned output path.
+
+## Flowchart
+
+[Review-common flowchart](../../review-common/assets/flowchart.md)
+
+```mermaid
+flowchart TD
+  n1(["1. Request correctness review"]):::start
+  n2{"2. Step 1 · Caller assigned a review leg?"}
+  n2a["2a. Run /review-common to prepare one review"]:::skill
+  n2b["2b. Dispatch reviewer · agent-pinned · background · serial"]:::dispatch
+  n2c["2c. Run /review-common to validate the returned verdict"]:::skill
+  n2d(["2d. Report the verified path or failure"])
+  n3{"3. Inputs match the review scope and assigned output?"}
+  n3a(["3a. Report invalid or missing inputs"])
+  n4["4. Step 2 · Load /code-standards"]:::skill
+  n5["5. Trace intent, edge cases, failure paths, and invariants"]
+  n6["6. Step 3 · Write the verdict and report the path"]:::state
+
+  n1 --> n2
+  n2 -->|"Standalone"| n2a
+  n2a --> n2b
+  n2b --> n2c
+  n2c --> n2d
+  n2 -->|"Assigned"| n3
+  n3 -->|"No"| n3a
+  n3 -->|"Yes"| n4
+  n4 --> n5
+  n5 --> n6
+
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+```
+
+## Pseudo-code
+
+Function names describe orchestrator actions.
+
+```python
+def review(request):  # 1 · Request a review.
+    if not request.is_assigned_leg():  # 2 · Step 1
+        inputs = run_review_common_for_one_review(request)  # 2a ·
+        result = dispatch_reviewer(inputs)  # 2b ·
+        verdict = run_review_common_validation(result)  # 2c ·
+        return report_path_or_failure(verdict)  # 2d ·
+
+    if not inputs_match_scope_and_output(request):  # 3 ·
+        return report_invalid_inputs()  # 3a ·
+
+    load_skill("code-standards")  # 4 · Step 2
+    findings = trace_behavior_against_intent_and_invariants(request)  # 5 ·
+    return write_and_report_verdict(findings, request.verdict_path)  # 6 · Step 3
+```

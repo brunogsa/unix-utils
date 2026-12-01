@@ -198,16 +198,13 @@ REPO_ROOT = Path(__file__).resolve().parents[5]
 # The scripts whose --help once printed a fixed line range of
 # their own file, each range ending before the header did.
 FORMER_FIXED_RANGE_PRINTERS = [
-    "code-review-pipeline/scripts/extract-commentable-lines.sh",
-    "code-review-pipeline/scripts/extract-skipped-files.sh",
-    "code-review-pipeline/scripts/filter-off-diff-findings.sh",
-    "code-review-pipeline/scripts/prep-local-context.sh",
+    "review-common/scripts/extract-commentable-lines.sh",
+    "review-common/scripts/extract-skipped-files.sh",
     "consistency-check-principles-and-skills/scripts/check-refs.sh",
     "consistency-check-principles-and-skills/scripts/"
     "gen-shard-manifest.sh",
     "consistency-check-principles-and-skills/scripts/verify-quote.sh",
-    "english-coach/scripts/extract-user-messages.sh",
-    "refactor/scripts/prep-refactor-context.sh",
+    "refactor-check/scripts/prep-refactor-context.sh",
 ]
 
 SKILLS_DIR = REPO_ROOT / "configs" / "ai-docs" / "agents-cli" / "skills"

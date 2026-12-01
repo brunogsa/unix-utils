@@ -23,7 +23,7 @@ run_split = support.run_split
 
 FINDING_CHECKER = (
     Path(__file__).resolve().parents[3]
-    / "code-review-pipeline/scripts/check-finding-bodies.py"
+    / "review-common/scripts/check-finding-bodies.py"
 )
 
 

@@ -6,6 +6,8 @@ Read this in §4.1 after a leg's verdict file is complete and before the merge: 
 
 Run one background confirmation per leg verdict file, once per attempt, by an agent other than the one that raised the findings.
 
+Use [review-common's validator](../../review-common/references/validator.md) against the prepared diff and evidence. This is the independent confirmation pass for quality-gate.
+
 - It gives every finding of that file a verdict with evidence and a confidence in 0.0 to 1.0.
 
 - Confirm every leg's file whatever the diff size - a diff of 90 added lines gets no skip.

@@ -14,7 +14,7 @@ The leg returns this as a `setup ask` record: the workspace, the `pre<script>` h
 
 4. Skip every step that deletes state - `prune`, `down`, `--volumes`, `rm`, `clean` - and any command that reaches resources outside the workspace's own compose project. Record each skipped step.
 
-5. Re-dispatch the lens, so the script itself re-measures with the services up.
+5. Refresh the affected measurement with the services up. Record the changed fixture state.
    - Never run the test runner by hand, and never substitute a figure the script did not produce.
    - [Why] The gate measures main's own branch, so only the script's own figure is one main cannot shape.
 
@@ -22,7 +22,7 @@ The leg returns this as a `setup ask` record: the workspace, the `pre<script>` h
 
 7. If the source still reads as a red build, the coverage scores 0% as a red build, with the reason naming the service or step - never `not measured`.
 
-8. Pass a repo-harness observation into the re-dispatched lens prompt, so the lens writes it into the judge file as a `[Harness]` finding (`metrics-lens.md` §6).
+8. Pass the repo-harness observation to the reviewer, which writes it as a `[Harness]` finding ([judge file](metrics-lens.md#6-judge-file)).
    - It quotes the destructive or missing setup step with its `path:line`, and names the repo-side fix.
    - Pass it whenever the skipped hook had to be worked around, even when the re-run measures fine.
    - [Why] Main's workaround fixes one run; only the repo-side fix makes the next run measure without it.

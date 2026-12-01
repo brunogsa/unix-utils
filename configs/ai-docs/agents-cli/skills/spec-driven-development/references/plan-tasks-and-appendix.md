@@ -58,7 +58,7 @@ Populate from it: order becomes the numbering (execution order), links become ea
 
 Lead with a task-dependency DAG (mermaid, `mmdc`-validated) when a task names a real dependency; else `N/A - no task dependencies`.
 
-Each task produces at least one base commit (tests, code, IaC/docs together; RED/GREEN lives inside it). At execution, a refactor/scout/drift/`/auto-review` follow-up becomes its own extra commit; a substantial addition becomes a new peer task. Refactors stay isolated tasks.
+Each task produces at least one base commit (tests, code, IaC/docs together; RED/GREEN lives inside it). At execution, a refactor/scout/drift/review follow-up becomes its own extra commit; a substantial addition becomes a new peer task. Refactors stay isolated tasks.
 
 **Clarify task**: a question only an external party (another team, a vendor) can answer becomes `### N. [Clarify] <question to settle>`. It is the one exception to "Each task produces at least one base commit".
 

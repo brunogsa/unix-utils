@@ -6,12 +6,14 @@ In §3, record `<REVIEWED>` and [collect intent](intent-sources.md) first.
 
 The stamp is a `Reviewed commit: <sha>` line.
 
-- **Your own branch with an open PR.** Read `## Unreviewed commits` in the PR description first.
+- **Your own branch with an open PR.** Run `python3 scripts/pr-review-stamp.py read <body-file>` on the PR description. It reads the hidden completion marker, with the legacy section as fallback.
   Fall back to the newest complete verdict for the branch in CWD if there is no stamp or open PR.
 
-- **A colleague's PR.** [PR review](../../pr-review/SKILL.md) copies the newest complete verdict
-  from `/tmp/pr-review-<number>.prev-*/repo/` into its fresh clone. Quality-gate reads its stamp there.
-  PR review leaves the description untouched and uses posted findings to suppress duplicate comments.
+- **A colleague's PR.** [PR review's checkpoint discovery](../../pr-review/references/github-guards.md)
+  restores a complete verdict from a prior run for the same repository and PR. It can also supply an
+  attributable signed review stamp when the remote review includes a completion marker. Follow the
+  missing-verdict rule below if a remote stamp has no matching complete verdict. Posted findings
+  suppress duplicate comments.
 
 A complete verdict has the stamp and `## Unreviewed commits`. Write that section last with `write-atomically.py` to exclude interrupted runs.
 
@@ -57,20 +59,13 @@ When `<REVIEWED>` matches the stamp and intent is unchanged, skip code legs and 
 
 ## 3. The new diff
 
-The new diff is what `git log -p --cc --reverse <stamp>..<REVIEWED> --not <BASE_REF>` prints, written to `<RUN_DIR>/rereview.diff`.
+Give [shared context preparation](../../review-common/SKILL.md) the reviewed stamp as the comparison start and the pinned base tip as `--exclude-through`. The resulting `diff.patch` excludes commits imported from the base branch and retains conflict-resolution edits.
 
-- Why: `--not <BASE_REF>` drops the commits a base-branch merge brought in.
-  - `--cc` shows a merge commit as its conflict-resolution edits alone.
-
-- A `rereview.diff` with no `diff --` line means only base merges landed since the stamp.
-  - Run no code leg. Write that the new diff is empty and carry any new Important context finding to the verdict.
-
-  - Let §6.2 write the stamp with `<REVIEWED>` as its commit.
-  - Why: nothing new was reviewable, but the stamp must still move or every later run would re-list those merges.
+When the prepared context records `has_changes: false`, skip code legs. Carry any new intent finding to the verdict and let §6.2 advance the stamp.
 
 ## 4. What the legs report
 
-Give every leg `<RUN_DIR>/rereview.diff` as the code to review, with `<BASE_REF>` for context.
+Give every leg `<RUN_DIR>/context/diff.patch` as the code to review, with `<BASE_REF>` for context.
 
 - Report findings on lines inside the new diff at any severity.
 

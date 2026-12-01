@@ -9,7 +9,7 @@ Read this in §4.1 after a leg produced a file or intent preparation produced a 
 Record the source paths and the merged path in CWD. Run `git branch --show-current` as its own call and replace each `/` in the name with `-`.
 Run `date "+verdict_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` with that slug written literally.
 
-Sources are the `refactor`, `auto-review`, `test-sdd` and `scout` files, `<RUN_DIR>/agents-md-compliance_<ts>.md`, `<RUN_DIR>/verification-evidence_<ts>.md`, the judge file, and `<RUN_DIR>/detector-edits.md` when main wrote one.
+Use the exact source paths declared at dispatch, including specialist, proof, Scout, and metrics judge outputs. Include `<RUN_DIR>/detector-edits.md` when main wrote one.
 
 Include `<RUN_DIR>/intent-context.md` when intent preparation wrote it. Count each finding in it once and preserve its severity, `[auto-review]` and `[Intent]` tags. The file can be the only source on a no-code-leg re-review. Its evidence is the prepared source record, so code-site confirmation leaves it alone.
 
@@ -40,11 +40,11 @@ Verify without reading the merged file into main:
 
 - Every heading carries exactly one of `auto-review|refactor|test-sdd|metrics|scout`, so this prints 0: ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^### [0-9]+\. /{if(gsub(/\[(auto-review|refactor|test-sdd|metrics|scout)\]/,"&")!=1)b++} END{print b+0}' <merged path>``.
 
-**Pass** → move (never delete) the `refactor` and `auto-review` files into `<RUN_DIR>`, so `/address-verdicts` can't apply one finding from both the merged file and its source. Record the moved paths for §7.
+**Pass** → keep worker verdicts in their run directories. Hand `/address-verdicts` the merged file with its exact path.
 
 Then drop the unconfirmed findings. Write each leg's findings to `<RUN_DIR>/legs.json` as `{"legs": [[finding, ...], ...], "skipped": [...], "off_diff": [...]}`.
 
-Run `~/.claude/skills/code-review-pipeline/scripts/get-confirmed-findings.py <RUN_DIR>/legs.json --verdict <merged path>` once.
+Run `~/.claude/skills/review-common/scripts/get-confirmed-findings.py <RUN_DIR>/legs.json --verdict <merged path>` once.
 
 - Each finding carries `title`, `severity`, `confidence` and `sites` (`path`, `line`, `content`).
 
@@ -68,6 +68,6 @@ Then append two sections after `## Dropped`, in this order, each as its own `##`
   - Example categories: live-service behavior a payment call needs, or a leg that failed.
   - Write the single line `none` when every check ran.
 
-Then settle the scout tasks as [`scout-leg.md`](scout-leg.md) "Settle the tasks" says: delete each in-goal one the merged file carries, complete each already fixed, keep the rest, and write `<RUN_DIR>/scout-outcomes.md`.
+Then settle the scout tasks as [Scout settlement](../../scout-review/references/settle-merged-scouts.md) says: delete each in-goal one the merged file carries, complete each already fixed, keep the rest, and write `<RUN_DIR>/scout-outcomes.md`.
 
 **Fail** → follow [`merge-check-failure.md`](merge-check-failure.md), which restores the sources and leaves the scout tasks pending.

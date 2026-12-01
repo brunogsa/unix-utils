@@ -33,7 +33,7 @@ Numbered comments in the pseudo-code match the diagram node IDs.
 
 - **`--report-only`** - Writes missing planned tests and reports other findings for the user to review. Ambiguous document choices can still prompt unless `--auto` is set.
 
-- **Review leg** - One review check, such as refactor, metrics, or the planned-test check (`test-sdd`).
+- **Review leg** - One review check, such as refactor-check, metrics-review, or sdd-test-review.
 
 - **Review stamp** - The `Reviewed commit: <sha>` line. A later run can review only changes after that commit while it remains in the current history.
 
@@ -72,7 +72,7 @@ flowchart TD
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ~~~
 
-[Resolve inputs](#resolve-inputs) → [Prepare the run](#prepare-the-run) → [Dispatch review legs](#dispatch-review-legs) → [Collect results](#collect-results) → [Merge verdicts](#merge-verdicts) → [Select fixes](#select-fixes) → [Apply and report](#apply-and-report)
+[Resolve inputs](#resolve-inputs) → [Prepare the run](#prepare-the-run) → [Prepare shared inputs](#prepare-shared-inputs) → [Dispatch review legs](#dispatch-review-legs) → [Collect results](#collect-results) → [Merge verdicts](#merge-verdicts) → [Select fixes](#select-fixes) → [Apply and report](#apply-and-report)
 
 ### Resolve inputs
 
@@ -102,9 +102,9 @@ flowchart TD
 
 ### Prepare the run
 
-[Prepare the run](../SKILL.md#3-dispatch-the-legs-in-parallel) before starting a leg. [Review scope](../references/re-review.md) depends on the previous stamp, pending writes, and whether the intent changed.
+[Prepare the run](../SKILL.md#3-prepare-shared-inputs-then-dispatch-the-legs) before starting a leg. [Review scope](../references/re-review.md) depends on the previous stamp, pending writes, and whether the intent changed.
 
-On your own open PR, look first in the description's `## Unreviewed commits`, then in the newest complete local verdict. For a colleague's PR, [PR review](../../pr-review/SKILL.md) copies the previous local verdict into the fresh clone and reads its stamp there.
+On your own open PR, read the completion stamp from the description and fall back to the newest complete local verdict. For a colleague's PR, [PR review](../../pr-review/assets/flowchart.md) restores the last complete verdict for that repository and PR.
 
 At the same head, unchanged intent and no pending writes let the gate skip the legs. With new commits, review the diff after the stamp, excluding changes brought in by base-branch merges. A missing prior verdict or a stamp outside the current history requires a full review. [Checkpoint rules](../references/re-review.md)
 
@@ -122,10 +122,12 @@ flowchart TD
   n10b --> n9{"9. Choose review scope"}
   n10a -->|"No"| n9
   n9 -->|"Already reviewed"| n9a["9a. Print reviewed commit and exit"]
-  n9 -->|"Only base merges"| n9b["9b. Record empty diff and close the run"]
   n9 -->|"Skip code legs, new context finding"| n9c["9c. Send context finding to verdict"]
-  n9 -->|"Full or new diff"| n11["11. Start shared validation and copy open TaskList scouts"]
-  n11 --> n12["12. Pass prepared inputs to review dispatch"]
+  n9 -->|"Compare commits"| n11[["11. /review-common · prepare pinned context"]]:::skill
+  n11 --> n11a{"11a. Any code changes in the comparison?"}
+  n11a -->|"Yes"| n12["12. Prepare shared inputs before dispatch"]
+  n11a -->|"No · new context finding"| n9c
+  n11a -->|"No · no new context finding"| n9b["9b. Record empty diff and close the run"]
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -133,55 +135,60 @@ flowchart TD
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+### Prepare shared inputs
+
+[Shared preparation](../references/prepare-and-dispatch.md#prepare-once) runs once per scope. Recorded CI replaces checkout execution for a GitHub review. The coordinator completes shared checks before handing their outputs to reviewers.
+
+~~~mermaid
+flowchart TD
+  n12(["12. Pinned context ready"]):::start --> n12a[["12a. /review-risk · if no valid tier"]]:::skill
+  n12a --> n12b[["12b. /proof-review · prepare checks and baselines"]]:::skill
+  n12b --> n12c[["12c. /metrics-review · prepare measures and coupling"]]:::skill
+  n12c --> n12d[["12d. /sdd-test-review · scope if a plan exists"]]:::skill
+  n12d --> n12e[["12e. /scout-review · snapshot pending Scouts"]]:::skill
+  n12e --> n12g["12g. Prepare the comment-format result"]
+  n12g --> n12f["12f. Pass shared inputs to dispatch"]
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
 ~~~
 
 ### Dispatch review legs
 
-[Risk tier and run count](../references/run-count-and-flags.md#risk-tier) control proof depth and repeated dispatches. An unavailable rating defaults to High and is reported.
+[Preparation and dispatch](../references/prepare-and-dispatch.md) lists the inputs and when each skill runs. The preparation calls finish before the parallel judgments. One headroom GO covers legs started together.
 
-[Scope planned tests](../references/leg-dispatch-details.md#scope-the-test-sdd-leg) using `--tasks` or the current branch's plan entry. If branch lookup finds no task IDs and exits 0, check every plan task.
+[Review preparation](../../review-common/assets/flowchart.md) and [proof](../../proof-review/assets/flowchart.md) define the shared inputs.
 
-Apply the [headroom decision](../references/leg-dispatch-details.md#machine-headroom-before-each-leg) before each dispatch, retry, and checker run. A GO covers legs started in the same turn. After three waits without GO, record the held run as failed.
+[Correctness](../../correctness-review/assets/flowchart.md), [testing](../../testing-review/assets/flowchart.md), [security](../../security-review/assets/flowchart.md), and [docs and logging](../../docs-and-logging-review/assets/flowchart.md) each own a separate rubric.
 
-Called skills · [review-risk](../../review-risk/SKILL.md), [refactor](../../refactor/assets/flowchart.md), [auto-review](../../auto-review/assets/flowchart.md), [test-sdd](../../test-sdd/assets/flowchart.md), [metrics-review](../../metrics-review/assets/flowchart.md).
+[Refactor](../../refactor-check/assets/flowchart.md), [metrics](../../metrics-review/assets/flowchart.md), [instructions](../../agents-md-review/assets/flowchart.md), [planned tests](../../sdd-test-review/assets/flowchart.md), and [Scouts](../../scout-review/assets/flowchart.md) use the same preparation.
 
 ~~~mermaid
 flowchart TD
-  n13(["13. Ready to dispatch review legs"]):::start --> n13m{"13m. Machine headroom gives GO?"}
-  n13m -->|"Waits exhausted"| n13n["13n. Record held run as failed"]
-  n13m -->|"GO"| n13a["13a. Validate saved tier or call /review-risk"]:::skill
-  n13a --> n13b["13b. /refactor · reviewer · agent-pinned · ∥ background"]:::skill
-  n13a --> n13c["13c. /auto-review · reviewer · agent-pinned · ∥ background"]:::skill
-  n13a --> n13d["13d. Verification evidence · reviewer · agent-pinned · ∥ background"]:::dispatch
-  n13m -->|"GO, plan selected"| n13e{"13e. Task scoping succeeded?"}
-  n13e -->|"Yes"| n13f["13f. /test-sdd · test-reviewer · agent-pinned · ∥ background"]:::skill
-  n13e -->|"Script failed"| n13g["13g. Record test-presence leg failure"]
-  n13m -->|"GO, open scouts copied"| n13h["13h. Scout review · reviewer · agent-pinned · ∥ background"]:::dispatch
-  n13m -->|"GO"| n13i["13i. /metrics-review in this session"]:::skill
-  n13m -->|"GO"| n13j["13j. Run change-coupling script in this session"]:::hook
-  n13m -->|"GO"| n13k["13k. AGENTS.md compliance · reviewer · agent-pinned · ∥ background"]:::dispatch
-  n13b --> n13l["13l. Collect results"]
-  n13c --> n13l
-  n13d --> n13l
-  n13f --> n13l
-  n13g --> n13l
-  n13h --> n13l
-  n13i --> n13l
-  n13j --> n13l
-  n13k --> n13l
-  n13n --> n13l
+  n13(["13. Shared inputs ready"]):::start --> n13m{"13m. Machine headroom gives GO?"}
+  n13m -->|"Waits exhausted"| n13n["13n. Record held runs as failed"]
+  n13m -->|"GO · parallel"| n13b[["13b. /refactor-check"]]:::skill
+  n13m -->|"GO · parallel"| n13c[["13c. /correctness-review"]]:::skill
+  n13m -->|"GO · parallel"| n13d[["13d. /proof-review · judge"]]:::skill
+  n13m -->|"GO · parallel"| n13e[["13e. /testing-review"]]:::skill
+  n13m -->|"GO · planned tasks"| n13f[["13f. /sdd-test-review"]]:::skill
+  n13m -->|"GO · parallel"| n13g[["13g. /security-review"]]:::skill
+  n13m -->|"GO · pending Scouts"| n13h[["13h. /scout-review · judge"]]:::skill
+  n13m -->|"GO · parallel"| n13i[["13i. /metrics-review · judge"]]:::skill
+  n13m -->|"GO · parallel"| n13j[["13j. /docs-and-logging-review"]]:::skill
+  n13m -->|"GO · parallel"| n13k[["13k. /agents-md-review"]]:::skill
+  n13b & n13c & n13d & n13e & n13f & n13g --> n13l["13l. Collect results"]
+  n13h & n13i & n13j & n13k & n13n --> n13l
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
-  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
 ### Collect results
 
-[Collect verdict files](../SKILL.md#4-collect-the-reports) and apply the [retry rules](../references/failed-runs-and-multi-run-merge.md) to each run. Main handles metrics tooling requests before the affected work resumes.
+[Collect verdict files](../SKILL.md#4-collect-the-reports) and apply the [retry rules](../references/failed-runs-and-multi-run-merge.md) to each run. Reuse the same prepared inputs on retry.
 
 ~~~mermaid
 flowchart TD
@@ -282,7 +289,7 @@ flowchart TD
   n30(["30. Selection ready"]):::start --> n31{"31. Any findings to apply?"}
   n31 -->|"Yes"| n31a["31a. /address-verdicts with the selected findings"]:::skill
   n31 -->|"No"| n32["32. Step 6.2 · Record unreviewed commits in verdict"]:::state
-  n31a -->|"Fix outcomes and verification status"| n31b["31b. Verify deferred integration at final commit"]
+  n31a -->|"Fix outcomes and verification status"| n31b[["31b. /proof-review · validate the final commit"]]:::skill
   n31b --> n31c{"31c. Fix verification and required final proof clear?"}
   n31c -->|"No"| n31d["31d. Hold publication and report the proof failure"]
   n31c -->|"Yes"| n32
@@ -344,22 +351,23 @@ def quality_gate(args):
     checkpoint = load_stamp_and_prior_findings(args)
     review = choose_full_review_or_stamped_diff(checkpoint, reviewed_commit, base_ref, intent)
 
-    if review.skips_code_legs and context_finding and context_finding.is_new:
+    context = None
+    if not review.already_reviewed:
+        context = call_review_common_prepare(run_dir, base_ref, review, intent)  # 11 ·
+    no_code_review = review.already_reviewed or not context.has_changes # 11a ·
+    if no_code_review and context_finding and context_finding.is_new:
         verdicts = context_finding_source(context_finding)            # 9c ·
     elif review.already_reviewed:
         return print_already_reviewed(reviewed_commit)                # 9a ·
-    elif review.only_base_merges:
+    elif not context.has_changes:
         write_intent_only_empty_diff_verdict(run_dir, reviewed_commit) # 9b ·
         publish_when_authorized(args, reviewed_commit, final_head=reviewed_commit)
         print_timing_and_findings_report(run_dir)
         return print_done_marker()
     else:
-        # 11 ·
-        validation = start_shared_validation(run_dir, reviewed_commit)
-        scouts = copy_open_tasklist_scouts(run_dir)
         # 12 ·
-        review_inputs = prepare_dispatch_inputs(run_dir, base_ref, review, intent, validation)
-        runs = dispatch_review_legs(review_inputs, args, plan, scouts)
+        review_inputs = prepare_shared_inputs(context, args, plan)
+        runs = dispatch_review_legs(review_inputs)
         verdicts = collect_verdicts(runs, run_dir, context_finding)    # 13l ·
 
     merged = merge_verdicts_or_keep_sources(verdicts, run_dir, review.scope)
@@ -390,7 +398,7 @@ def quality_gate(args):
             selection, auto=True, test_command=test_command, run_dir=run_dir,
         )
         # 31b ·
-        proof = verify_final_commit(run_dir, apply_ledger, test_command)
+        proof = call_proof_review_for_final_commit(run_dir, apply_ledger, test_command)
         final_head = proof.commit
         publication_blocked = not proof.passed or apply_ledger.holds_publication
         # 31c ·
@@ -423,29 +431,35 @@ def publish_when_authorized(args, reviewed_commit, final_head):
     refresh_and_read_back_description(pr, reviewed_commit, final_head) # 32f ·
 
 
+# 12 ·
+def prepare_shared_inputs(context, args, plan):
+    tier = accept_tier_or_call_review_risk(context)                  # 12a ·
+    proof = call_proof_review_prepare(context, tier, args.ci)         # 12b ·
+    metrics = call_metrics_review_prepare(context, proof)           # 12c ·
+    tasks = call_sdd_test_review_prepare(context, plan) if plan else None # 12d ·
+    scouts = call_scout_review_snapshot(context)                     # 12e ·
+    comment_format = prepare_comment_format_result(context, args)    # 12g ·
+    return shared_inputs(context, proof, metrics, tasks, scouts, comment_format) # 12f ·
+
+
 # 13 ·
-def dispatch_review_legs(review_inputs, args, plan, scouts):
-    with parallel_dispatch(review_inputs) as runs:
-        # 13m ·
-        if not machine_headroom_gives_go():
+def dispatch_review_legs(inputs):
+    with parallel_dispatch(inputs) as runs:
+        if not machine_headroom_gives_go():                         # 13m ·
             runs.record_held_dispatch_as_failed()                    # 13n ·
             return runs
-        rating = runs.start_risk_rating(args)                         # 13a ·
-        if plan:
-            scope = choose_test_scope(plan, args.tasks)               # 13e ·
-            if scope.succeeded:
-                runs.dispatch_test_presence(plan, scope.task_ids)    # 13f ·
-            else:
-                runs.record_test_scope_failure(scope)                # 13g ·
-        if scouts.count:
-            runs.dispatch_scout_review(scouts)                        # 13h ·
-        runs.start_metrics_review()                                  # 13i ·
-        runs.start_change_coupling()                                 # 13j ·
-        runs.dispatch_repository_instruction_check()                 # 13k ·
-        tier, run_count = rating.result()
-        runs.dispatch_refactor(tier, run_count)                       # 13b ·
-        runs.dispatch_auto_review(tier, run_count)                    # 13c ·
-        runs.dispatch_verification_evidence(tier, run_count)          # 13d ·
+        runs.dispatch("refactor-check")                             # 13b ·
+        runs.dispatch("correctness-review")                         # 13c ·
+        runs.dispatch("proof-review")                               # 13d ·
+        runs.dispatch("testing-review")                             # 13e ·
+        if inputs.tasks and inputs.tasks.succeeded:
+            runs.dispatch("sdd-test-review")                         # 13f ·
+        runs.dispatch("security-review")                            # 13g ·
+        if inputs.scouts and inputs.scouts.count:
+            runs.dispatch("scout-review")                           # 13h ·
+        runs.dispatch("metrics-review")                             # 13i ·
+        runs.dispatch("docs-and-logging-review")                    # 13j ·
+        runs.dispatch("agents-md-review")                           # 13k ·
     return runs
 
 
@@ -454,7 +468,7 @@ def collect_verdicts(runs, run_dir, context_finding):
     verdicts = context_finding_source(context_finding)
     for leg in runs.legs:
         finished_runs = []
-        for run in finish_runs_and_resolve_tooling_requests(leg):
+        for run in finish_runs(leg):
             # 15 · Step 4
             if not run.has_usable_verdict and machine_headroom_gives_go(): # 15h ·
                 # 15b ·

@@ -4,6 +4,7 @@
 #
 # Usage:
 #   get-unplanned-tests.py <plan-path> --base <ref>
+#     [--reviewed <revision> [--diff <prepared-patch>]]
 #
 # stdin: none; run inside the repository under test.
 # stdout: JSON array, one {path, line, title, gate} object per
@@ -108,26 +109,18 @@ def declared_title(path, source_line):
     return match.group("title") if match else None
 
 
-def list_added_tests(base):
-    """Return (path, line at HEAD, title) for every test
-    declaration on a `+` line of the diff from the fork point to
-    HEAD, except a declaration the same file also removed (an
-    edited signature)."""
-    diff = run_git(
-        "diff",
-        "--no-color",
-        "-M",
-        "--src-prefix=a/",
-        "--dst-prefix=b/",
-        "-U0",
-        f"{base}...HEAD",
-    )
+def list_added_tests(diff):
+    """Skip declarations that the patch also removed in the same file."""
     added = []
     removed = set()
     path = None
-    new_line = 0
+    new_line = None
     for diff_line in diff.splitlines():
-        if diff_line.startswith("+++ "):
+        if diff_line.startswith("diff --git "):
+            path = None
+            new_line = None
+            continue
+        if new_line is None and diff_line.startswith("+++ "):
             # git appends a TAB after a path that holds a space.
             path = (
                 None
@@ -139,19 +132,19 @@ def list_added_tests(base):
         if hunk:
             new_line = int(hunk.group(1))
             continue
-        if path is None or diff_line.startswith("--- "):
+        if path is None or new_line is None:
             continue
         if diff_line.startswith("-"):
             title = declared_title(path, diff_line[1:])
             if title is not None:
                 removed.add((path, title))
             continue
-        if not diff_line.startswith("+"):
-            continue
-        title = declared_title(path, diff_line[1:])
-        if title is not None:
-            added.append((path, new_line, title))
-        new_line += 1
+        if diff_line.startswith("+"):
+            title = declared_title(path, diff_line[1:])
+            if title is not None:
+                added.append((path, new_line, title))
+        if diff_line.startswith(("+", " ")):
+            new_line += 1
     return [
         (added_path, line, title)
         for added_path, line, title in added
@@ -159,7 +152,7 @@ def list_added_tests(base):
     ]
 
 
-def read_gate(path, title, base):
+def read_gate(path, title, base, reviewed):
     """Return the Gate trailer of the first branch commit that
     introduced this title in this file, or GATE_UNKNOWN when
     that commit carries none. A later edit of the line never
@@ -169,7 +162,7 @@ def read_gate(path, title, base):
         "--reverse",
         "--format=%H",
         f"-S{title}",
-        f"{base}..HEAD",
+        f"{base}..{reviewed}",
         "--",
         path,
     ).split()
@@ -193,17 +186,34 @@ def main():
     parser.add_argument(
         "--base", required=True, help="ref the branch diverged from"
     )
+    parser.add_argument("--reviewed", help="reviewed revision (default: HEAD)")
+    parser.add_argument(
+        "--diff", type=Path, help="prepared patch for --base through --reviewed"
+    )
     args = parser.parse_args()
+    if args.diff is not None and args.reviewed is None:
+        parser.error("--diff requires --reviewed")
 
     planned_titles = read_planned_titles(args.plan)
+    reviewed = args.reviewed or "HEAD"
+    if args.diff is None:
+        diff = run_git(
+            "diff", "--no-color", "--no-ext-diff", "--no-textconv", "-M",
+            "--src-prefix=a/", "--dst-prefix=b/", "-U0", f"{args.base}...{reviewed}",
+        )
+    else:
+        try:
+            diff = args.diff.read_text(encoding="utf-8", errors="replace")
+        except OSError as error:
+            fail(f"cannot read prepared diff: {error}")
     unplanned = [
         {
             "path": path,
             "line": line,
             "title": title,
-            "gate": read_gate(path, title, args.base),
+            "gate": read_gate(path, title, args.base, reviewed),
         }
-        for path, line, title in list_added_tests(args.base)
+        for path, line, title in list_added_tests(diff)
         if normalize_title(title) not in planned_titles
     ]
     print(json.dumps(unplanned, indent=2))

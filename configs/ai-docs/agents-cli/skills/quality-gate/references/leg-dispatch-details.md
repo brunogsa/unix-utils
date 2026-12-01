@@ -1,6 +1,6 @@
 # Leg dispatch details
 
-Read this in §3, before spawning the legs: the machine-headroom wait, the change-coupling, AGENTS.md compliance and verification-evidence legs, and the shell-portability rule.
+Read this before preparation and dispatch for headroom, task scoping, and portability.
 
 ## Machine headroom before each leg
 
@@ -37,51 +37,16 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/ai-doc
 - Put in every leg's dispatch: after 30 minutes waiting on the lock, report a stall in your return, never steal the lock.
   - Why: main can check the owner's PID and decide, while a stolen lock restarts the overlap the lock exists to prevent.
 
-## Change-coupling, compliance and evidence legs
+## Scope the sdd-test-review leg
 
-- Run `../code-review-pipeline/scripts/find-change-coupling.py --repo . --base <BASE_REF>` in this session, in parallel with the other legs; it is the change-coupling leg and needs no agent.
-  - Each `change-coupling:` line names a file that usually changes with a changed file but is missing here.
-
-  - Its findings are report-only, since a coupling signal is not a code fix.
-
-  - Exit 3 means the repo has no usable git history. Report it as `change-coupling leg: no usable git history`, never as a clean pass.
-
-  - Exit 2, or any exit other than 0 and 3, is a failed leg: report `change-coupling leg: FAIL (<stderr>)`, never as a clean pass.
-
-- `agent(subAgent=reviewer, title=AGENTS.md compliance check)` - follows [`agents-md-compliance-leg.md`](../../code-review-pipeline/references/agents-md-compliance-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, and `<REVIEWED>` pushed in.
-  - Its findings are judged and applied like the other legs' findings.
-
-- `agent(subAgent=reviewer, title=Verification-evidence check)` - follows [`verification-evidence-leg.md`](../../code-review-pipeline/references/verification-evidence-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the branch name and the risk tier pushed in.
-  - Spawn it N times per "Run count by tier", each run its own agent, after the rating.
-
-  - Give all runs the shared inventory and receipt locations. Route baseline
-    reproductions and new checker requests through the main executor.
-
-  - Each run writes its own `verification-evidence_<ts>.md` and `evidence-section_<ts>.md`.
-
-  - Its findings are report-only, since a missing run or a red checker is not a code fix.
-
-  - The leg writes its evidence section to `<RUN_DIR>/evidence-section_<ts>.md`, because the `reviewer` agent cannot write the CWD.
-    - Main waits for all N runs to return, then writes their sections into the CWD `evidence_<branch-slug>.md`, where `<branch-slug>` is the branch name with each `/` turned into `-`.
-
-    - Main writes the runs' sections once, as one write, never one write per run.
-
-    - Main writes only the leg's own sections, naming the commit the leg ran at, replacing them on each review and keeping every other section, such as manual scenarios.
-
-    - A run with `--report-only` that a `/pr-review` caller started writes no evidence file: the evidence stays in the verdict.
-
-- A `[Pre-Existing]` finding from any leg never enters the apply list, whatever the run's auto-solve setting.
-
-## Scope the test-sdd leg
-
-**Scope the test-sdd leg** (plan resolved, no `--tasks`): main runs `git branch --show-current` as its own call, then `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-plan-tasks-for-branch.py <plan> <branch>` with the branch name written literally.
+**Scope the sdd-test-review leg** (plan resolved, no `--tasks`): main runs `git branch --show-current` as its own call, then `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-plan-tasks-for-branch.py <plan> <branch>` with the branch name written literally.
 - **Non-empty output** → pass it as the leg's `--tasks`.
-- **Empty output, exit 0** → no `--tasks`; §7 reads `test-sdd: every plan task (no PR entry names <branch>)`.
-- **Non-zero exit** → dispatch no test-sdd leg; §7 reads `test-sdd leg: FAIL (task scoping exited <rc>: <its stderr>)`, a failing outcome, never a clean one.
+- **Empty output, exit 0** → no `--tasks`; §7 reads `sdd-test-review: every plan task (no PR entry names <branch>)`.
+- **Non-zero exit** → dispatch no sdd-test-review leg; §7 reads `sdd-test-review leg: FAIL (task scoping exited <rc>: <its stderr>)`, a failing outcome, never a clean one.
 
 ## What to tell each leg about writes
 
-The `check-reviewer-writes.sh` hook backs report-only; its terms are in [`code-reviewer-tail-pair.md`](../../code-review-pipeline/references/code-reviewer-tail-pair.md).
+The `check-reviewer-writes.sh` hook backs report-only; its terms are in [`code-reviewer-tail-pair.md`](../../review-common/references/code-reviewer-tail-pair.md).
 
 Tell each leg the `/tmp` half too: a leg that believes only `verdict_*` is writable skips the `$work_dir` persistence its compaction-resume needs.
 

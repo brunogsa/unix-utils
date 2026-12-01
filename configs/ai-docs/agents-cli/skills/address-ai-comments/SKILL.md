@@ -44,7 +44,7 @@ See "When a subagent might still help" below for the one case worth revisiting.
 
 1. **Pre-flight batch (one message).** Ask together - never sequentially - the target(s) and the tails toggle below; each is independent, so batch them.
    - Target(s): one or more files, or a folder (recursive), that the user names. If no target is given, ask which files/folders to sweep.
-   - Toggle: "Run refactor + auto-review tails after this batch? (default no)". Hold the answer for the optional tails step below; default no if unanswered.
+   - Toggle: "Run review tails after this batch? (default no)". Hold the answer for the optional tails step below; default no if unanswered.
    - Under `--auto` ask neither question: a question with a default takes it, one with no default stops the run, per [`references/judge-and-auto.md`](references/judge-and-auto.md).
    - The moment both answers arrive, create the run-state file `<scratchpad>/address-ai-comments_<session_id>_<ts>.json` (in the session scratchpad) and persist them there.
      - `<ts>` = run-start timestamp `date +%Y%m%d-%H%M%S`, because the skill can run several times per session.
@@ -105,7 +105,7 @@ See "When a subagent might still help" below for the one case worth revisiting.
      - Write it before stripping anything: the strip removes the marker, never the `INVALID` record.
      - A marker already preceded by an `INVALID (` line (directly above it) is never selected again, and gets no second `INVALID`.
 
-5. **Optional refactor + auto-review tails (only when step 1's toggle is on).** Dispatch the shared reviewer tail pair - [`code-review-pipeline/references/code-reviewer-tail-pair.md`](../code-review-pipeline/references/code-reviewer-tail-pair.md).
+5. **Optional review tails (only when step 1's toggle is on).** Dispatch the shared review tails - [`review-common/references/code-reviewer-tail-pair.md`](../review-common/references/code-reviewer-tail-pair.md).
    - Set `<BASE_REF>` = `BATCH_BASE_SHA`, diffing against the working tree since this batch may be uncommitted.
    - No `<SPEC_PLAN_PATHS>` - this flow has no spec/plan.
    - No new lint/test gate is needed - the tails are report-only; that means this skill adds no lint/test gate of its own.

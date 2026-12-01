@@ -111,6 +111,7 @@ def build_verdict(report, exceptions=(), in_git=True):
         *_new_candidate_sections(report, keys),
         _not_applicable_section(report.get("not_applicable", [])),
         _not_measured_section(report["measurements"]),
+        *_omitted_measurements_sections(report),
         _sources_section(report.get("sources", [])),
         *_leaked_processes_sections(report.get("leaked_processes")),
         _debt_section(report),
@@ -138,6 +139,7 @@ def build_tooling_verdict(report, exceptions=(), in_git=True):
         _asks_section(report.get("asks", []), numbers),
         _exceptions_section(accepted, numbers),
         _not_measured_section(report["measurements"]),
+        *_omitted_measurements_sections(report),
         _counted_section(
             "Mutants not run", report.get("mutants_not_run", []), _describe_not_run
         ),
@@ -151,6 +153,13 @@ def build_tooling_verdict(report, exceptions=(), in_git=True):
     if not subsections:
         return ""
     return "\n\n".join([TOOLING_HEADING, *subsections]) + "\n"
+
+
+def _omitted_measurements_sections(report):
+    omitted = report.get("omitted_measurements", [])
+    if not omitted:
+        return []
+    return [_section("Outside source-only measurement scope", [_bullet(item) for item in omitted])]
 
 
 def write_tooling_verdict(directory, timestamp, text):

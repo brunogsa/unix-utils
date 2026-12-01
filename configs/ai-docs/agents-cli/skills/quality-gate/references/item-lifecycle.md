@@ -12,7 +12,7 @@ The drain scope is the items of the three kinds that are either of these:
 
 - carrying any review run's id in their TaskList metadata, filed before this drain starts, and recorded for this run's repo and branch;
 
-- older items with no run id that the in-goal check in [`scout-leg.md`](scout-leg.md) "Classify" ties to this diff, widened from Scouts to all three kinds ("When in doubt, off-goal" stays).
+- older in-goal items with no run ID, using [the Scout classification rules](../../scout-review/references/classify-and-render.md) for all three kinds.
 
 Excluded: a Harness item whose metadata records its kind as `confirmation-path`.
 

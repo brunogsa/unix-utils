@@ -1,5 +1,5 @@
 
-### 9b. Optional refactor + auto-review tails (main, when step 1d's toggle is on)
+### 9b. Optional review tails (main, when step 1d's toggle is on)
 
 When the toggle is off, skip to step 9c. Otherwise load [`references/opt-in-gates.md`](opt-in-gates.md).
 

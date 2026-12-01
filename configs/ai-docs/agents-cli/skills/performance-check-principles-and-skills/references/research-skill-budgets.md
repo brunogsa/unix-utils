@@ -1,6 +1,6 @@
 # Research - skill count, size, and metadata budgets
 
-Citations behind the five per-skill numbers: 500 non-blank lines, 2048 words, 64 total skills, 250 description chars, and 64 name chars.
+Citations behind the skill budgets: 500 non-blank lines, 2048 words, 128 total skills, 250 description chars, and 64 name chars.
 
 [`research.md`](research.md) indexes all three research files and carries the summary table.
 
@@ -27,7 +27,7 @@ https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md - p
 
 ## Skill count
 
-**Budget: 64 skills**
+**Budget: 128 first-party skills**
 
 *Skill authoring best practices* - https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
 
@@ -39,11 +39,11 @@ So the platform is built to route across 100+; raw count is not the constraint A
 
 Metadata preload cost is also negligible: ~30-50 tokens per skill (name + ≤250-char description).
 
-So 64 skills ≈ 1.9-3.2k tokens, ~1.5% of a 200k window - the old "keep preload small" rationale does not bind at this scale.
+At that estimate, 128 skills use about 3,840 to 6,400 tokens, or 1.9% to 3.2% of a 200k context window.
 
 The real (soft) guardrail is routing sharpness: more near-overlapping descriptions make the router's pick harder.
 
-64 is the next power of 2 above half of Anthropic's documented 100+ scale (50), still well under that scale, while giving headroom so the cap forces consolidation only when skills genuinely proliferate.
+The maintainer raised the ceiling to 128 to allow distinct review skills. Anthropic's routing scale is context for the choice. The local budget remains a project preference.
 
 ---
 
@@ -100,7 +100,7 @@ Two concrete patterns for the description:
 Per Anthropic's API docs the metadata layer (name + description) is "always in context":
 
 - Approximately 100 tokens / ~100 words per skill at session start.
-- With 64 skills loaded, that's ~6,400 tokens before any conversation begins.
+- At 128 skills, that estimate would be about 12,800 tokens before any conversation begins.
 
 ### Why 250, not 1024
 

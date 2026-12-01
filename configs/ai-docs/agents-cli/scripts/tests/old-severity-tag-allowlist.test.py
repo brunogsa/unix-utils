@@ -87,9 +87,9 @@ MAX_SEARCHED_LINE_LENGTH = 2000
 # Each of these is a spec-listed exception, not a default.
 PERMANENT_ALLOWED_FILES = {
     "scripts/tests/get-fix-apply-list.test.py",
-    "skills/code-review-pipeline/scripts/tests/check-finding-bodies-layout.test.py",
-    "skills/code-review-pipeline/scripts/finding_bodies/checks.py",
-    "skills/code-review-pipeline/scripts/tests/check-finding-bodies-citations-and-cli.test.py",
+    "skills/review-common/scripts/tests/check-finding-bodies-layout.test.py",
+    "skills/review-common/scripts/finding_bodies/checks.py",
+    "skills/review-common/scripts/tests/check-finding-bodies-citations-and-cli.test.py",
 }
 
 # Allowed only through the removal day of the dated legacy

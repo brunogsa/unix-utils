@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# get-test-sdd-dispatch-list.py - list test-sdd findings for
+# get-test-sdd-dispatch-list.py - list planned-test findings for
 #   tdd-coder.
 #
 # Usage:
@@ -12,9 +12,8 @@
 # stdin: none.
 #
 # stdout: heading line of each finding to dispatch, verbatim,
-#   one per line in file order; APPLIED, SKIPPED, INVALID,
-#   [Pre-Existing], [Harness] and [Intent] findings are left
-#   out; empty when none qualify.
+#   one per line in file order; closed and report-only findings
+#   are left out; empty when none qualify.
 #
 # stderr: one line per heading with no farol once its legacy
 #   read has ended; that heading is not listed.
@@ -32,10 +31,8 @@ UNPLANNED_TESTS_FINDING_TITLE = "Unplanned tests added by the branch"
 
 TEST_SDD_TAG = "test-sdd"
 
-# A heading with none of these tags reads as test-sdd, so a new
-# lens goes here as well as in the merge-check regex of
-# skills/quality-gate/SKILL.md, which must list these same 5
-# tags.
+# Legacy standalone verdicts omit the route tag. The quality-gate
+# merge gives findings a route before any specialist tags.
 LENS_TAGS = {"auto-review", "refactor", "metrics", "scout", TEST_SDD_TAG}
 
 SEVERITY_TAGS = ("Important", "Recommended", "Nit")
@@ -152,7 +149,7 @@ def list_dispatchable_headings(verdict_text, today):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Print the test-sdd finding headings that go to "
+        description="Print the planned-test finding headings that go to "
         "tdd-coder, leaving out the unplanned-tests finding."
     )
     parser.add_argument(
