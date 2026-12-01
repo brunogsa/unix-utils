@@ -1,6 +1,6 @@
 # Item lifecycle
 
-Read this in §4.1, right after the legs' merge passes: it turns each `[Scout]`, `[Side]` and `[Harness]` TaskList item of the drain scope into a finding, a `SKIPPED (<reason>)` line or an offload, and removes the item only once its outcome is in the verdict file.
+After the merge in §4.1, convert scoped Scout, Side and Harness items. Remove each item once its outcome is in the verdict.
 
 ## Start of the run
 
@@ -16,9 +16,7 @@ The drain scope is the items of the three kinds that are either of these:
 
 Excluded: a Harness item whose metadata records its kind as `confirmation-path`.
 
-Everything outside the scope stays untouched, and no conversion rule applies to it, the `SKIPPED (pre-existing Nit)` rule included.
-
-An item raised by a review run of another repo or branch is untouched and never mentioned in the verdict file, a GitHub review or `tasklist.md`; report them as one line, `left: <n> items from other reviews`.
+Leave out-of-scope items untouched. Report other repos' or branches' items only as `left: <n> items from other reviews`.
 
 List other items filed after the drain starts by ID in the verdict file. The next gate picks them up through their run ID. Keep Scouts discovered during triage, application, fix review or correction on the TaskList and leave them out of this verdict.
 

@@ -1,10 +1,10 @@
 # Re-review: review only what changed since the stamp
 
-Read this from §3 after recording `<REVIEWED>` and [collecting intent](intent-sources.md). A re-review uses the same command as a first review, `/quality-gate` on the branch or `/pr-review <pr-url>`.
+In §3, record `<REVIEWED>` and [collect intent](intent-sources.md) first.
 
 ## 1. Find the stamp and classify it
 
-The stamp is a `Reviewed commit: <sha>` line. Its source depends on who owns the PR.
+The stamp is a `Reviewed commit: <sha>` line.
 
 - **Your own branch with an open PR.** Read `## Unreviewed commits` in the PR description first.
   Fall back to the newest complete verdict for the branch in CWD if there is no stamp or open PR.
@@ -13,14 +13,13 @@ The stamp is a `Reviewed commit: <sha>` line. Its source depends on who owns the
   from `/tmp/pr-review-<number>.prev-*/repo/` into its fresh clone. Quality-gate reads its stamp there.
   PR review leaves the description untouched and uses posted findings to suppress duplicate comments.
 
-A complete verdict has both the stamp and a `## Unreviewed commits` section. Quality-gate writes the section last through `write-atomically.py`, so a verdict from an interrupted run cannot advance the checkpoint.
+A complete verdict has the stamp and `## Unreviewed commits`. Write that section last with `write-atomically.py` to exclude interrupted runs.
 
-If the newest complete verdict says `Review scope: intent only`, use it for the range and intent
-fingerprint. Also read the latest earlier complete verdict without that scope line for code findings
-and posting receipts. PR review restores both files when they exist. This preserves code history even
-when an intent-only verdict advances the stamp past base-branch merges.
+Use a complete `Review scope: intent only` verdict for the range and intent fingerprint.
+Read the latest earlier complete code verdict for code findings and receipts.
+PR review restores both files when available.
 
-With no stamp anywhere this is a first review: run §3 to §6.2 as written, and say nothing about a stamp.
+Without a stamp, run the full review in §3 through §6.2.
 
 With a stamp, classify it:
 
@@ -31,19 +30,14 @@ With a stamp, classify it:
 | Left the history | the commit exists, `git merge-base --is-ancestor` fails, as after a rebase or a history rewrite | full first review; `## Unreviewed commits` says `<stamp>` left the history and lists the whole branch, `git log --format='%h %s' <BASE_REF>..<REVIEWED>`, as unreviewed |
 | Verdict missing | the previous verdict file is gone and the stamp came from elsewhere | full first review; the verdict names the verdict file as missing |
 
-- Why: a stamp outside the branch's ancestry has no range to diff, so trusting it would review the wrong thing.
-
-- A hand push after the stamp is usable; a history rewrite shows up as one of the two non-usable rows.
-
-- Every full first review from this table still skips each finding already posted as a PR comment, and the verdict says which input was missing.
-  - Why: the posted comments stay on the PR whatever happened to the commit or the verdict file, so raising them again duplicates them.
+- For a full review from this table, report the missing input and suppress findings already posted.
+  Posted comments survive history rewrites.
 
 ## 2. Nothing to review
 
-When `<REVIEWED>` equals the stamp, there is no pending write, and the available intent is unchanged, run no code leg and post no second guide. Print `head <short SHA> already reviewed` only if there is no new Important context finding. A pending write is a description refresh or a finding post the previous verdict lists as pending.
+When `<REVIEWED>` matches the stamp and intent is unchanged, skip code legs and a second guide if no writes are pending. Print `head <short SHA> already reviewed` only if no Important context finding is new. Pending writes include description refreshes and finding posts.
 
-- Check both prior verdicts for pending writes if the latest verdict covered intent only. Reconcile
-  them with posted receipts before retrying a write.
+- For an intent-only checkpoint, reconcile pending writes from both verdicts with posted receipts.
 
 - Compare the available PR title and description's `## Context` section with the `Intent:` digest in the saved stamp. Use `shasum -a 256` on the same inputs as the stamped run.
   - A confirmed difference means the run's goal changed, so run a full review at `<REVIEWED>`, the same commit.
@@ -58,9 +52,8 @@ When `<REVIEWED>` equals the stamp, there is no pending write, and the available
     `[missing_need, [[role, ref], ...]]`. Use a Boolean for `missing_need`. Sort and deduplicate the
     role and source ID pairs. Leave out error text so changing timeout messages do not create findings.
 
-  - A missing or different prior fingerprint makes the finding new. When it matches, keep the finding
-    in the prior verdict and follow the pending-write rules. A fingerprint change calls for context
-    reporting. A confirmed intent content change still calls for a full code review.
+  - A missing or changed fingerprint means a new context finding. A match reuses the prior finding
+    and its pending writes. A confirmed change in intent still calls for a full code review.
 
 ## 3. The new diff
 
@@ -68,8 +61,6 @@ The new diff is what `git log -p --cc --reverse <stamp>..<REVIEWED> --not <BASE_
 
 - Why: `--not <BASE_REF>` drops the commits a base-branch merge brought in.
   - `--cc` shows a merge commit as its conflict-resolution edits alone.
-
-  - So the diff holds the fix commits' changes and the conflict edits, never the base branch's own changes.
 
 - A `rereview.diff` with no `diff --` line means only base merges landed since the stamp.
   - Run no code leg. Write that the new diff is empty and carry any new Important context finding to the verdict.
@@ -98,5 +89,4 @@ Give every leg `<RUN_DIR>/rereview.diff` as the code to review, with `<BASE_REF>
 
   - A finding the previous verdict records as posted counts as reported even when its comment was deleted.
 
-- Run a fourth, or fortieth, re-review like the first: no round cap stops it or asks the developer to step back.
-  - Why: each re-review is bounded by its own new diff, so a count of rounds measures nothing.
+- Apply the same rules on every re-review. Each new diff bounds the round.

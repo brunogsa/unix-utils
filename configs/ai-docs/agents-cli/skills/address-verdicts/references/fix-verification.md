@@ -17,7 +17,9 @@ Capture the branch and HEAD. Dispatch one fresh, read-only `reviewer` with the e
 
 ## Correct once and record the outcome
 
-- Save the accepted ruling in the pending evidence. Before sending an insufficient fix through §4, record that its correction pass has started. Give workers the finding, initial SHA, HEAD, judge evidence and requested correction.
+- Save the accepted ruling in the pending evidence. Before routing an
+  insufficient fix through §4, record that its correction pass has started.
+  Give workers the finding, initial SHA, HEAD, judge evidence and requested correction.
 
 - When a correction returns, add its SHA and proof to the pending evidence. Verify the corrective commit and proof per finding, then finish the pass.
 

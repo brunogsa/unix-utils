@@ -1,6 +1,6 @@
 # Final report contents
 
-What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh after any compaction. Compose it from the ledger `/address-verdicts` returned, not from a second reading of the verdict files.
+At §7, build the report from the ledger returned by `/address-verdicts`.
 
 ## Timing, files and measured results
 
