@@ -54,6 +54,9 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/ai-doc
 - `agent(subAgent=code-reviewer, title=Verification-evidence check)` - follows [`verification-evidence-leg.md`](../../code-review-pipeline/references/verification-evidence-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the branch name and the risk tier pushed in.
   - Spawn it N times per "Run count by tier", each run its own agent, after the rating.
 
+  - Give all runs the shared inventory and receipt locations. Route baseline
+    reproductions and new checker requests through the main executor.
+
   - Each run writes its own `verification-evidence_<ts>.md` and `evidence-section_<ts>.md`.
 
   - Its findings are report-only, since a missing run or a red checker is not a code fix.

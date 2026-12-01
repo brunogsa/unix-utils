@@ -75,6 +75,8 @@ Then follow [`references/re-review.md`](references/re-review.md) to find the pre
 Then follow [`references/intent-sources.md`](references/intent-sources.md) to read every intent source the PR has and learn the plan rules the `auto-review` leg applies; a named ticket whose fetch fails stops the run before any leg starts.
 - Why: a verdict written without the ticket judges the PR against an intent never read.
 
+With git, start [shared validation](references/shared-validation.md) alongside the review legs.
+
 Then export the pending scouts: `~/unix-utils/configs/ai-docs/agents-cli/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`, which prints their count.
 
 With no git, skip the export. Settle each outcome per [`scout-leg.md`](references/scout-leg.md) "Export outcomes".
@@ -87,10 +89,7 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
   - Spawn it N times per "Run count by tier", each run its own agent, after the rating.
 
 - `agent(subAgent=code-reviewer, title=Auto-review pipeline)` - invokes the `auto-review` skill with `<BASE_REF>`, the resolved spec/plan paths, the intent sources' text, and `<SESSION_ID>` pushed in.
-  - Spawn it N times per "Run count by tier", each run its own agent.
-  - Only the first run gathers Wave 1's repo-wide checks; later runs reuse its output files.
-  - Start runs 2..N once run 1's Wave 1 work dir holds `diff`, `changed-files.txt`, `commentable-lines.txt`, `static-lint.txt`, `static-typecheck.txt` and `tests-unit.txt`; never wait for run 1 to finish.
-    - [Why] On 2026-11-26, waiting out run 1's 54 minutes, 25 past its Wave 1, cost a High-tier gate 25 minutes.
+  - Spawn all N together with `Check run dir: <RUN_DIR>` and the shared inventory.
 
 - **Scope the test-sdd leg** (plan resolved, no `--tasks`) before dispatching it: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Scope the test-sdd leg".
 
@@ -136,8 +135,9 @@ On Pass, [`references/item-lifecycle.md`](references/item-lifecycle.md) then dra
 ### 4.2. Judge each finding Fix or Skip - auto-solve only
 
 Runs on auto-solve when §4.1 passed. Report-only and §4.1's fallback skip it.
+Run the preflight in [`references/fix-judge.md`](references/fix-judge.md) before dispatch. A successful empty result skips the judge and continues to §5.1. A failed preflight fails the judge and withholds its apply list.
 
-Main copies the merged file to `<RUN_DIR>/pre-judge.md`, then dispatches ONE `agent(subAgent=code-reviewer, title=Fix-or-Skip judge)` in the foreground with [`references/fix-judge.md`](references/fix-judge.md) §1, and runs that file's §3 checks.
+With eligible findings, main copies the merged file to `<RUN_DIR>/pre-judge.md`, dispatches ONE fresh `agent(subAgent=code-reviewer, title=Fix-or-Skip judge)` with the reviewed risk tier and that file's instructions, and runs its §3 checks.
 
 The judge rules `[scout]` findings like the other lenses', so an in-goal scout is judged and, under auto-solve, applied.
 
@@ -155,7 +155,7 @@ A prose-target planned test still enters the list but is never written: [`refere
 
 ### 5.2. Fix-ruled findings go in on an auto-solve run
 
-Auto-solve adds the numbers `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py <merged>` prints, per [`references/fix-judge.md`](references/fix-judge.md) §2. The tooling entries above `## Findings` never enter; only the judge's `[metrics]` findings do.
+After a successful judge, auto-solve adds every Fix printed by `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py <merged>` per [`references/fix-judge.md`](references/fix-judge.md) §2. A selector error withholds those findings and fails the judge.
 
 Report-only adds nothing else.
 
@@ -177,7 +177,7 @@ Print the composed list, one line per finding, before applying.
 
 - **`--auto` is mandatory here**, report-only or auto-solve alike: the AI judge rules an ambiguous finding instead of it becoming `SKIPPED`.
 
-- **Pass `--test-cmd`**, so it has nothing to infer.
+- **Pass `--test-cmd` and the gate run directory**. Main owns [final validation](references/shared-validation.md#final-commit).
 
 - **A scout found while applying goes to the tasklist**, and the next gate run exports it; the scout leg never re-runs in this run.
 
@@ -188,6 +188,8 @@ Print the composed list, one line per finding, before applying.
 Once re-enabled, follow [`references/fix-review.md`](references/fix-review.md) for when to skip, the dispatch, and the checks.
 
 ### 6.2. List the fix commits as unreviewed and refresh the description
+
+Require [final integration proof](references/shared-validation.md#final-commit) before publishing.
 
 Runs after §6, or after §4.2 when §6 had nothing to apply, and only with a recorded `<REVIEWED>`. The developer's own `--auto` is the confirmation for pushing the fix commits and writing the description, so neither prompts. Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md).
 

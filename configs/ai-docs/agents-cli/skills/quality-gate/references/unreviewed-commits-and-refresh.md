@@ -1,10 +1,10 @@
 # Unreviewed commits and the description refresh
 
-Read this in §6.2, after §6 applied the fixes or §4.2 left nothing to apply, and only with a recorded `<REVIEWED>`.
+Read this in §6.2 with `<REVIEWED>` and `<FINAL_HEAD>`. Use the SHA from final validation as `<FINAL_HEAD>`. When nothing applied, use `<REVIEWED>`.
 
 ## List the unreviewed commits
 
-The unreviewed commits are the ones `git log --format='%h %s' <REVIEWED>..HEAD` prints, which are this run's own fix commits; with none, the list reads `none`.
+List `git log --format='%h %s' <REVIEWED>..<FINAL_HEAD>`. With no commits the list reads `none`.
 - Why: the legs reviewed `<REVIEWED>`, so a commit landed after it has no review yet.
 
 Append `## Unreviewed commits` with that list to the verdict, rewriting it through `~/unix-utils/configs/ai-docs/agents-cli/scripts/write-atomically.py`.
@@ -50,6 +50,17 @@ Refresh the PR description only when all three hold: the developer started this 
   - §7 opens with the merged-or-closed warning in `final-report.md` and offers a follow-up PR from the base branch, never creating it.
 
   - This outcome is distinct from "no PR exists": that PR shipped, or was dropped, without the fixes.
+
+- Verify the local HEAD still equals `<FINAL_HEAD>` after confirmation. If it
+  moved, hold publication and report why.
+
+- Push the pinned commit to the PR head branch with a normal fast-forward push,
+  `git push <remote> <FINAL_HEAD>:refs/heads/<PR head branch>`.
+  This pins the push even if another process changes the local branch.
+
+- Before writing the description, check that the PR still has `<FINAL_HEAD>`
+  as its head. If it moved, report the observed SHA and hold the refresh.
+  Build the description from the same pinned commit range.
 
 - A skill caller's run, an absent PR, a declined confirmation or a failed push writes no description, and the verdict lists the pending refresh.
 

@@ -112,6 +112,8 @@ def quality_gate(arg):
     #       with review-risk and store it with write; a failed re-rating counts as High.
     #       N, the run count of the legs that repeat - 12a, 12b, 12k - is 1 at every tier unless the developer passes --runs (cost cap); the tier sets leg 12k's evidence depth.
     tier = tier_from_file(risk_tier_file, reviewed_sha, concern) or rate_and_store(branch_diff, default="High")
+    # 12b/12k read receipts from the same validation inventory.
+    validation = start_shared_validation(run_dir, reviewed) if reviewed else None
     # Independent report-only passes, no ordering between them. Each leg IS
     # the fresh-context reviewer, so none of them spawns a nested one.
     legs = dispatch_parallel(background=True, legs=[
@@ -188,26 +190,31 @@ def quality_gate(arg):
             move(merged_path, run_dir)                       # 14g · fallback: every source file goes back to CWD
             # 14g · as this run's output, no scout task is deleted, and the report says so.
     # ---- Step 4.2 - the Fix-or-Skip judge, auto-solve only ----
+    candidates = None
     if mode == "auto-solve":                                 # 15 · auto-solve?
         if not merged:                                       # 15a · did the merge pass?
             judge_report = "judge: not run (merge fell back)"     # 15b · apply test-sdd only
         else:
-            # 15c · main copies the merged file to run_dir/pre-judge.md, then
-            #       dispatches ONE code-reviewer (foreground) with fix-judge.md §1:
-            #       it rules every finding Fix or Skip.
-            copy(merged, f"{run_dir}/pre-judge.md")
-            dispatch_foreground("code-reviewer", merged, "fix-judge.md#1")
-            if not judge_checks_pass(merged):                # 15d · no line deleted, apply-list check, body checker
-                # 15e · restore: cat pre-judge.md | write-atomically.py merged,
-                #       then re-dispatch the judge ONCE with the failure output.
-                restore(merged, f"{run_dir}/pre-judge.md")
-                dispatch_foreground("code-reviewer", merged, "fix-judge.md#1")
-                if not judge_checks_pass(merged):            # 15f · still failing?
-                    restore(merged, f"{run_dir}/pre-judge.md")    # 15g · apply test-sdd only; no
-                    judge_report = "judge: FAIL (<reason>)"       #       fallback apply of the other lenses
-            if judge_checks_passed_on_either_try:            # 15h · file each **Scout task** line in the
-                for line in scout_task_lines(judge_reply):   #       judge's reply as one [Scout] tasklist entry
-                    task_create(f"[Scout] {line}")
+            candidates = verified_candidates(merged)         # 15c · candidates selector
+            if candidates.failed:
+                judge_report = "judge: FAIL (candidate selection)"
+            elif not candidates.ids:
+                judge_report = "judge: not run (no eligible findings)"
+    if candidates and candidates.ok and candidates.ids:
+        # 15c · pass the tier and candidate IDs to the fresh judge.
+        # The soft targets guide its reasoning; each Fix applies.
+        copy(merged, f"{run_dir}/pre-judge.md")
+        dispatch_foreground("code-reviewer", merged, candidates.ids, tier, "fix-judge.md#1")
+        if not judge_checks_pass(merged, candidates):        # 15d · candidate rulings, original lines, body
+            # 15e · restore pre-judge.md and re-dispatch once with the failure output.
+            restore(merged, f"{run_dir}/pre-judge.md")
+            dispatch_foreground("code-reviewer", merged, candidates.ids, tier, "fix-judge.md#1")
+            if not judge_checks_pass(merged, candidates):    # 15f · still failing?
+                restore(merged, f"{run_dir}/pre-judge.md")    # 15g · apply test-sdd only
+                judge_report = "judge: FAIL (<reason>)"
+        if judge_checks_passed_on_either_try:                # 15h · file each **Scout task** line
+            for line in scout_task_lines(judge_reply):
+                task_create(f"[Scout] {line}")
     # ---- 16 · Step 5 - assemble the whole apply list. ----
     apply_list = []
     if plans and merged_or_test_sdd_file_has_test_sdd_findings:
@@ -217,7 +224,7 @@ def quality_gate(arg):
         #       unplanned-tests finding is reported for the human.
         apply_list += get_test_sdd_dispatch_list(merged or test_sdd_leg.verdict_path)
 
-    if mode == "auto-solve":                                 # 16b · Step 5.2 - mode?
+    if mode == "auto-solve" and judge_checks_passed_on_either_try:  # 16b · Step 5.2
         # 16d · the numbers get-fix-apply-list.py prints for the judge's Fix
         #       rulings (refactor, auto-review, metrics and scout findings);
         #       no tooling entry enters, only [metrics] judge findings.
@@ -237,7 +244,7 @@ def quality_gate(arg):
     test_cmd = resolve_test_command()                        # 18a · nothing left for the callee to guess
     ledger = skill("address-verdicts",                       # 18b · invoked in this session
                    findings=apply_list, auto=True,            # 18c · explicit ids + file paths, never a severity floor; 18d · --auto
-                   test_cmd=test_cmd)                          # 18e · nothing left to infer
+                   test_cmd=test_cmd, quality_gate_run_dir=run_dir)  # 18e
     # 18f · a scout found while applying goes to the tasklist; the scout leg never re-runs.
     # 18g · it owns the tasklist seeding, lens routing, verify, commit and the [Done] / APPLIED / SKIPPED annotation.
     # 19 · Step 6.1 - the fix review over every applied commit is DISABLED
@@ -248,7 +255,8 @@ def quality_gate(arg):
     #       developer ran /quality-gate, an open PR exists and they confirm
     #       (their own --auto confirms: push the fix commits, then write);
     #       skip it when the description holds a later stamp.
-    list_unreviewed_and_refresh(reviewed)
+    if settle_final_validation(run_dir, ledger, test_cmd):
+        list_unreviewed_and_refresh(reviewed)
     # 20 · Step 7 - close with a report that OPENS with the clock script's
     #      timing report (phase, start, end, minutes; last row = total vs
     #      the 30-minute §3 legs target, slowest phase named), pasted verbatim.
@@ -296,13 +304,13 @@ flowchart TD
   subgraph legs["12. Step 3 · Dispatch every leg in the SAME turn - independent report-only passes. Each leg IS the fresh-context reviewer, so none spawns a nested one."]
     direction TB
     n12a["12a. code-reviewer · reads refactor/SKILL.md (no --metrics)<br/>N runs after 11c (agent-pinned, background, ∥)<br/>→ verdict_refactor_&lt;ts&gt;.md"]:::dispatch
-    n12b["12b. code-reviewer · reads auto-review/SKILL.md (no --metrics)<br/>(agent-pinned, background, ∥)<br/>→ verdict_auto-review_&lt;ts&gt;.md"]:::dispatch
+    n12b["12b. code-reviewer · follows auto-review/SKILL.md (no --metrics)<br/>All runs read shared validation receipts<br/>→ verdict_auto-review_&lt;ts&gt;.md"]:::dispatch
     n12c["12c. test-reviewer · reads test-sdd/SKILL.md, scoped by --tasks<br/>(omitted: main derives it; non-zero exit = no leg, FAIL), --out-dir RUN_DIR<br/>(agent-pinned, background, ∥) → RUN_DIR/verdict_test-sdd_&lt;ts&gt;.md<br/>ONLY when a plan resolved"]:::dispatch
     n12d["12d. code-reviewer · follows references/scout-leg.md<br/>(agent-pinned, background, ∥): classifies each pending scout in-goal or off-goal,<br/>report-only → RUN_DIR/scout-leg_&lt;ts&gt;.md + scout-classification.md<br/>ONLY when the export count is above 0"]:::dispatch
     n12e["12e. Main runs the metrics-review skill (no-git or not, plan or no plan),<br/>which dispatches the read-only metrics-tool-inspector (Explore) only when the<br/>tool map has no entry for this repo, then a code-reviewer following<br/>metrics-lens.md with RUN_DIR, BASE_REF, HEAD (background, ∥)<br/>→ RUN_DIR/verdict_metrics_&lt;ts&gt;.md + metrics-judge_&lt;ts&gt;.md.<br/>Main runs check-metrics-judge-coverage.py; non-zero after one re-dispatch fails the leg"]:::dispatch
     n12i["12i. Main runs find-change-coupling.py (change-coupling leg, no agent, ∥)<br/>→ stdout; report-only"]:::dispatch
     n12j["12j. code-reviewer · follows agents-md-compliance-leg.md<br/>(agent-pinned, background, ∥) → RUN_DIR/agents-md-compliance_&lt;ts&gt;.md;<br/>applied like the other legs, except Pre-Existing findings"]:::dispatch
-    n12k["12k. code-reviewer · follows verification-evidence-leg.md, N runs after the 11c rating<br/>(agent-pinned, background, ∥) → RUN_DIR/verification-evidence_&lt;ts&gt;.md<br/>+ evidence-section_&lt;ts&gt;.md; report-only.<br/>Judges every agreed proof item on every tier, Low included;<br/>a NOT PROVEN line is an Important finding that fails its item, never blocks the delivery"]:::changed
+    n12k["12k. code-reviewer · follows verification-evidence-leg.md<br/>Reads shared receipts and checks tier-required proof<br/>→ RUN_DIR/verification-evidence_&lt;ts&gt;.md + evidence-section_&lt;ts&gt;.md"]:::changed
   end
   n12f["12f. Hook: check-reviewer-writes.<br/>Each leg is told /tmp is writable"]:::hook
   n12g{"12g. Does a leg report a tooling ask?<br/>MAIN fixes the tool, never the subagent"}
@@ -333,14 +341,15 @@ flowchart TD
     n15{"15. Mode is auto-solve?"}
     n15a{"15a. Did the merge pass (no fallback)?"}
     n15b["15b. judge: not run (merge fell back) -<br/>apply test-sdd only"]:::gate
-    n15c["15c. Main copies the merged file to RUN_DIR/pre-judge.md, then dispatches<br/>ONE code-reviewer (fresh context, foreground) with fix-judge.md §1.<br/>It rules every refactor, auto-review, metrics and scout finding Fix or Skip"]:::dispatch
-    n15d{"15d. Main's checks pass: no line deleted or changed,<br/>get-fix-apply-list.py --check exits 0, body checker exits 0?"}
+    n15c["15c. Preflight eligible findings. Empty skips the judge.<br/>A selector failure withholds judge findings.<br/>Otherwise back up the verdict and dispatch one fresh judge with the risk tier."]:::dispatch
+    n15d{"15d. All saved candidates have one valid ruling,<br/>the original lines are intact and the body checker passes?"}
     n15e["15e. Restore pre-judge.md over the merged file,<br/>then re-dispatch the judge ONCE with the failure output"]:::dispatch
     n15f{"15f. Checks pass now?"}
     n15g["15g. Restore pre-judge.md again, apply test-sdd only,<br/>report judge: FAIL (reason); no fallback apply of the other lenses"]:::gate
     n15 -->|"yes"| n15a
     n15a -->|"no"| n15b
-    n15a -->|"yes"| n15c --> n15d
+    n15a -->|"yes"| n15c
+    n15c -->|"judge ran"| n15d
     n15d -->|"no"| n15e --> n15f
     n15f -->|"no"| n15g
     n15h["15h. File each Scout task line in the judge's reply<br/>as one [Scout] tasklist entry"]:::state
@@ -351,13 +360,14 @@ flowchart TD
   subgraph applylist["16. Step 5 · Assemble the apply list - two groups enter on different terms."]
     direction TB
     n16a["16a. Step 5.1 · Every finding get-test-sdd-dispatch-list.py<br/>prints enters the apply list UNCONDITIONALLY, report-only exactly as auto-solve.<br/>A planned test over prose still enters; address-verdicts marks it SKIPPED.<br/>The unplanned-tests finding is reported for the human, never applied"]
-    n16b{"16b. Step 5.2 · Mode == auto-solve?"}
+    n16b{"16b. Step 5.2 · Auto-solve with a successful judge?"}
     n16c["16c. Report-only - nothing else contributes,<br/>including trivially-safe findings"]
     n16d["16d. Auto-solve - add the numbers get-fix-apply-list.py prints for the judge's<br/>Fix rulings; no tooling entry enters, only [metrics] judge findings"]
     n16e["16e. Print the composed list, one finding per line,<br/>before applying anything"]
     n16a --> n16b
-    n16b -->|"report-only"| n16c --> n16e
-    n16b -->|"auto-solve"| n16d --> n16e
+    n15c -->|"empty or failed preflight"| n16a
+    n16b -->|"no"| n16c --> n16e
+    n16b -->|"yes"| n16d --> n16e
   end
 
   n17{"17. Step 6 · Apply list empty?"}
@@ -368,14 +378,14 @@ flowchart TD
     n18b["18b. Invoke /address-verdicts IN THIS SESSION, never wrapped in a subagent:<br/>permission prompts render only in the main session"]:::skill
     n18c["18c. Pass the apply list as EXPLICIT ids with their verdict file paths,<br/>never a severity floor"]
     n18d["18d. Pass --auto: nobody is standing by, on either mode,<br/>so the AI judge rules an ambiguous finding"]:::gate
-    n18e["18e. Pass --test-cmd, so its own inference has nothing left to guess"]
+    n18e["18e. Pass --test-cmd and gate run directory.<br/>Gate owns final validation and deferred integration."]
     n18f["18f. A scout found while applying goes to the tasklist;<br/>the scout leg never re-runs in this run, so the run never loops"]:::state
     n18g["18g. It owns the tasklist seeding, lens routing, verify, commit<br/>and the [Done] / APPLIED / SKIPPED annotation"]:::state
     n18a --> n18b --> n18c --> n18d --> n18e --> n18f --> n18g
   end
 
   n19["19. Step 6.1 · Fix review over every applied commit:<br/>DISABLED since 2026-11-17. Skip it; the report says<br/>fix review: disabled"]:::gate
-  n19a["19a. Step 6.2 · With a recorded REVIEWED: append ## Unreviewed commits to the verdict.<br/>Refresh the PR description only when the developer ran /quality-gate<br/>themselves, an open PR exists and they confirm;<br/>their own --auto confirms: push the fix commits, then write;<br/>leave it alone when it holds a later stamp;<br/>re-read the PR state before the push: merged or closed pushes nothing<br/>and opens §7 with a warning; any unpushed fix commit is a §7 warning"]:::state
+  n19a["19a. Step 6.2 · After apply, verify deferred integration on final HEAD.<br/>Failed, missing or stale proof holds publication.<br/>With REVIEWED and verified proof, list unreviewed commits and refresh<br/>an open PR under the existing authorization rules."]:::state
   n20(["20. Step 7 · Close with a report that opens with the clock script's report<br/>(phase, start, end, minutes; slowest phase named). Then read<br/>references/final-report.md and report each item it lists: verdict paths,<br/>metrics results, findings by outcome, judge and fix-review status,<br/>what /address-verdicts skipped or failed, and the scout leg"])
   n1 --> n1a
   n1a -->|"yes"| n1b

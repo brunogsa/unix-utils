@@ -211,7 +211,8 @@ PHASE GREEN:
     run independently proves the unit, no later validation or work depends
     on the suite's result, and the gate guarantees it can verify that exact
     suite on final HEAD. Return its repo-relative path, exact argument array
-    from the repo root, and affected finding IDs. Run every other suite here.
+    from the repo root, nonsecret environment key and affected finding IDs.
+    Run every other suite here.
 
   - A listed file that fails sends its unit back to the repair loop below.
 
@@ -419,8 +420,8 @@ Report back - structured text, never a silent "done":
   the evidence for an invalid ruling or the reason it remains open.
   Findings sharing a unit cite the same SHA and their covering proof.
 - **Deferred integration**: on a quality-gate handoff, list each deferred
-  suite's repo-relative path, exact argv, and affected finding IDs. Return
-  an explicit empty list when there are none.
+  suite's repo-relative path, exact argv, environment key and affected
+  finding IDs. Return an explicit empty list when there are none.
 - **Verification runs**: for verdict work, count observed RED, GREEN, and
   repair checks separately.
 - **Deviations**: sub-steps inserted mid-flight, soft forks resolved (with the choice made), Drift fixes folded in, and any wrong-test correction (unit + what changed).

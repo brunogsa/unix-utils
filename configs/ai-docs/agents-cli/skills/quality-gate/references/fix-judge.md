@@ -12,7 +12,7 @@ Inputs are the merged verdict path, `<BASE_REF>`, the recorded risk tier, and th
 
 - Read the code each entry cites, at HEAD.
 
-- Rule the candidate numbers main supplied using the selection guide below.
+- Rule the supplied candidate numbers using [risk-tier targets](fix-selection.md).
   - The selector already accounts for findings the merge dropped or excluded.
 
 - Rule a `[scout]` finding, or any finding carrying a `**Scout task**:` line, like a `refactor`, `auto-review` or `metrics` one: the same Fix or Skip lines, judged against the code at HEAD.
@@ -65,30 +65,6 @@ Inputs are the merged verdict path, `<BASE_REF>`, the recorded risk tier, and th
   - Its record is decided by the AI judge and carries `written_by: quality-gate`, per [the shared outcome record](../../address-verdicts/references/outcome-record.md).
 
 - Only append: never edit, reorder or delete an existing line. One line per ruling.
-
-### Selection guide
-
-Fix valid Important findings by default. Apply the ordinary evidence and standards checks to every candidate. Resolve required gate repairs and missing planned tests through their existing rules, outside these targets.
-
-| Risk tier | Recommended fixes to aim for | Standalone Nit fixes to aim for |
-|---|---:|---:|
-| Low | 1 | 0 |
-| Medium | 3 | 0 |
-| High | 5 | 0 |
-
-- Count findings resolved by the same patch as one fix, at their highest severity.
-
-- Rule each finding the patch resolves so each receives an outcome.
-
-- Rank the remaining patches by the concrete consequence of leaving the issue open, how sure you are, and the cost and risk of the smallest viable fix.
-
-- Exceed a target when the concrete benefit warrants another patch. Record the reason in the Fix ruling for each affected finding. Every Fix applies.
-
-- Use Skip for an optional finding you defer. Quote the applicable selection rule, name the fix you considered, and give the concrete reason to leave it open.
-
-  - Example: `**Standards check**: Skip - "Rank the remaining patches by the concrete consequence of leaving the issue open"; considered fix: rename the retry helper, which would improve readability in one caller`
-
-The merge's report-level nit cap still runs before the judge.
 
 ## 2. The apply list
 

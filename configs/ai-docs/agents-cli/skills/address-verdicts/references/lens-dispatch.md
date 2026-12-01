@@ -59,16 +59,16 @@ keeps its own validation.
 - Require the worker to run a named integration suite before the commit when
   it is the unit's sole proof, a later unit needs its result, or the gate
   cannot run it on final HEAD. The worker returns other eligible suites
-  with their repo-relative path, exact argv, and affected finding IDs.
+  with their repo-relative path, exact argv, environment key and finding IDs.
   - [Why] Focused RED and GREEN must justify each patch. Final verification
     can cover additional integration regressions once after the last fix.
 
 - Write `<RUN_DIR>/deferred-integration.json` as one JSON array, with `[]`
   for an explicitly empty manifest. Each row has `suite` (repo-relative
-  path), `argv` (the exact argument array for the repo's declared runner,
-  from the repo root in the agreed environment), and `finding_ids` (full
-  verdict paths suffixed with `#N`). Preserve distinct commands for a
-  suite where the coverage conditions differ.
+  path), `argv` (exact arguments from the repo root), `environment` (the
+  agreed nonsecret key for the fixture and service setup), and `finding_ids`
+  (full verdict paths suffixed with `#N`). Preserve distinct commands and
+  environments when the proof requires them.
 
 - Treat an unaccounted worker or an unreadable suite handoff as a missing
   manifest. Record the failure for the caller. The gate blocks publication

@@ -18,6 +18,17 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
 
 - Metrics apply outcomes: each `[metrics]` judge finding fixed with its SHA, and each record still open, including rejected exceptions.
 
+- Name the validation inventory and receipt directory. Count executed and
+  reused checks by commit, and link every red or unavailable result.
+
+- Report `mutation testing: disabled`.
+
+- Name each deferred integration suite with its final commit, outcome and
+  receipt. Report blocked publication with the missing or failing proof.
+
+- Report apply time, TDD batches, units and observed RED and GREEN rounds from
+  the apply ledger. Report a missing measurement as unavailable.
+
 - The judge's dismissed-record count with the judge file path, since the merged file omits dismissals: ``awk '/^## /{p=/^## Dismissed records/} p && /^- `/' <judge file> | wc -l``.
   - With no judge file it reads `dismissed: not counted (no judge file)`, never 0.
 
@@ -27,12 +38,17 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
 
 - Applied findings, with commit SHA.
 
+- Count Fix, Skip, INVALID and unresolved findings per severity. Link each
+  recorded reason the judge gave for exceeding a soft target.
+
 - Findings the judge ruled Skip, with their `**Standards check**` line - they stay open in the merged file.
 
 - **On a report-only run, every `refactor`, `auto-review`, `metrics` and `scout` finding, under a heading naming them as never judged.**
   - Close it with both ways to work them: tag headings `[AI!]` and run `/address-verdicts`, or re-run as `/quality-gate --auto`.
 
-- `judge: FAIL (<reason>)` or `judge: not run (merge fell back)` when that happened; on a failure, say to fix the judge and re-run `/quality-gate`.
+- Report `judge: not run (no eligible findings)` after a successful empty
+  preflight. Report `judge: FAIL (<reason>)` or
+  `judge: not run (merge fell back)` when that happened.
 
 - `fix review: disabled` while §6.1's notice stands; once deleted, the fix-review findings, "reported, never applied", or "fix review: clean", and on a failed check `fix review: FAIL (<reason>)`.
 
