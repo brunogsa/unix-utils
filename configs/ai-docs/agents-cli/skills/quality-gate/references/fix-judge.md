@@ -6,12 +6,14 @@ The briefs and checks `SKILL.md` §4.2, §5.2 and §6.1 follow. Main pushes §1 
 
 You are the Fix-or-Skip judge. You rule every in-scope finding of one merged verdict, and you change nothing else.
 
-Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hooks/check-reviewer-writes.sh` lets a reviewer write) and `<BASE_REF>`.
+Inputs are the merged verdict path, `<BASE_REF>`, the recorded risk tier, and the candidate numbers main selected with §2. The verdict is a top-level `verdict_*.md` in CWD that `hooks/check-reviewer-writes.sh` lets a reviewer write.
 
 - Load `code-standards` and `test-standards` (the glossary's "load a skill") first. The global principles are already in your context.
+
 - Read the code each entry cites, at HEAD.
-- Rule only the entries `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py <merged>` lists, never a scope you derive yourself.
-  - Exit 1 with `sites file missing: <path>` on stderr means the printed numbers still apply, and that finding counts as not fixed.
+
+- Rule the candidate numbers main supplied using the selection guide below.
+  - The selector already accounts for findings the merge dropped or excluded.
 
 - Rule a `[scout]` finding, or any finding carrying a `**Scout task**:` line, like a `refactor`, `auto-review` or `metrics` one: the same Fix or Skip lines, judged against the code at HEAD.
 
@@ -31,7 +33,7 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
   SKIPPED (judge ruled Skip)
   ```
 
-  The `SKIPPED` line follows only a Skip.
+  The `SKIPPED` line follows only a Skip. For a Fix beyond a target, use `**Standards check**: Fix - <concrete reason>` on one line.
 
 - Put a blank line before `**Standards check**`, and another between it and `SKIPPED (judge ruled Skip)`.
 
@@ -46,7 +48,6 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
   - Never write it into the merged file, where the finding-body checker counts it against the body's length cap.
 
 - Quote the rule's text and never name its file (`code-standards`, `AGENTS.md`); the checker rejects a named source.
-- No ruling at all counts as Fix.
 - A `[metrics]` finding whose only fix games the metric is a Skip, quoting the metrics-lens rule that says so.
 
   - Gaming means a hollow split, a vacuous test or an entangled test.
@@ -55,7 +56,7 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
   - Append `INVALID (<why>)` with that evidence directly below it, and apply nothing.
 
-  - INVALID replaces the Fix or Skip ruling, so it takes no `**Standards check**` line and "No ruling at all counts as Fix" does not cover it.
+  - INVALID replaces the Fix or Skip ruling, so it takes no `**Standards check**` line.
 
   - Both `get-fix-apply-list.py` and `/address-verdicts` skip an `INVALID (` line, so it is never applied.
 
@@ -65,10 +66,43 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
 - Only append: never edit, reorder or delete an existing line. One line per ruling.
 
+### Selection guide
+
+Fix valid Important findings by default. Apply the ordinary evidence and standards checks to every candidate. Resolve required gate repairs and missing planned tests through their existing rules, outside these targets.
+
+| Risk tier | Recommended fixes to aim for | Standalone Nit fixes to aim for |
+|---|---:|---:|
+| Low | 1 | 0 |
+| Medium | 3 | 0 |
+| High | 5 | 0 |
+
+- Count findings resolved by the same patch as one fix, at their highest severity.
+
+- Rule each finding the patch resolves so each receives an outcome.
+
+- Rank the remaining patches by the concrete consequence of leaving the issue open, how sure you are, and the cost and risk of the smallest viable fix.
+
+- Exceed a target when the concrete benefit warrants another patch. Record the reason in the Fix ruling for each affected finding. Every Fix applies.
+
+- Use Skip for an optional finding you defer. Quote the applicable selection rule, name the fix you considered, and give the concrete reason to leave it open.
+
+  - Example: `**Standards check**: Skip - "Rank the remaining patches by the concrete consequence of leaving the issue open"; considered fix: rename the retry helper, which would improve readability in one caller`
+
+The merge's report-level nit cap still runs before the judge.
+
 ## 2. The apply list
 
+On auto-solve after a verified merge, run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py --candidates <merged>` and save stdout to `<RUN_DIR>/judge-candidates.txt`.
+
+- Exit 0 with candidates supplies the numbers for §1.
+
+- Exit 0 with empty stdout skips the judge and reports `judge: not run (no eligible findings)`.
+
+- On a nonzero exit discard stdout, report `judge: FAIL (candidate selection: <reason>)`, and use the report-only list below. A partial list could hide an eligible finding.
+
 - Report-only: the numbers `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <merged>` prints, nothing else.
-- Auto-solve: that list plus the numbers `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py <merged>` prints.
+
+- After a successful judge pass, auto-solve adds the numbers `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py <merged>` prints. The apply list includes every Fix, including those above a target.
 
 - No section of the rendered metrics verdict enters. Metrics reach the list only through `[metrics]` metrics-judge findings under `## Findings`, a duplication candidate only through one that says to extract it.
 
@@ -78,15 +112,17 @@ Inputs: the merged verdict's path (a top-level `verdict_*.md` in CWD, which `hoo
 
 ## Prose-target planned tests
 
-The [dispatch rules](../../session-work/references/dispatch.md) bar writing a planned test that targets prose.
-It still enters the list, and `/address-verdicts` §4 annotates it `SKIPPED`.
+The [dispatch rules](../../session-work/references/dispatch.md) bar writing a planned test that targets prose. It still enters the list, and `/address-verdicts` §4 annotates it `SKIPPED`.
 
 ## 3. Main's checks after the judge
 
 None of these reads the merged file into main.
 
 1. `diff <RUN_DIR>/pre-judge.md <merged> | grep -c '^<'` prints 0: no line was deleted or changed, headings included.
-2. `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py --check <merged>` exits 0.
+2. `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py --check --candidates-file <RUN_DIR>/judge-candidates.txt <merged>` exits 0.
+
+   Each selected number must appear once and have one explicit valid ruling.
+
 3. The finding-body checker exits 0 on the `## Findings` slice, catching a stray line the judge appended:
 
    ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^## Findings/{p=1} p' <merged> | ~/.claude/skills/code-review-pipeline/scripts/check-finding-bodies.py /dev/stdin``

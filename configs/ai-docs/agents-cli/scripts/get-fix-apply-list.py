@@ -3,9 +3,10 @@
 #   applies, or validate the judge's rulings on them.
 #
 # Usage:
-#   get-fix-apply-list.py <verdict-path>
-#   get-fix-apply-list.py --check <verdict-path>
-#   get-fix-apply-list.py --sites <verdict-path>
+#   get-fix-apply-list.py [mode] <verdict-path>
+#
+# Modes: --candidates, --check, or --sites. The --check mode
+# accepts --candidates-file <path>.
 #
 # verdict-path: a merged verdict_quality-gate_*.md.
 #
@@ -15,8 +16,13 @@
 #   did not skip or rule INVALID, one per line in file order,
 #   empty when none.
 #
+#   --candidates - the same numbers for judge dispatch.
+#   Requires a Findings section and emits no partial list.
+#
 #   --check - one "<N>: <reason>" line per entry whose ruling
 #   is malformed, nothing when every ruling is valid.
+#   With --candidates-file, each saved number from --candidates
+#   must occur once and carry one explicit ruling.
 #
 #   --sites - one "<N><TAB><site>" line per line of the
 #   **Sites file** of each entry the default mode lists.
@@ -25,12 +31,14 @@
 #   is left out of the default and --sites output, and
 #   "sites file missing: <path>" goes to stderr.
 #
-# exit: 0 success, 1 unreadable verdict file, a missing sites
-#   file or, with --check, at least one bad ruling
+# exit: 0 success, 1 unreadable verdict file, missing sites
+#   file, Findings missing with --candidates, or bad ruling
+#   with --check
 import argparse
 import importlib.util
 import re
 import sys
+from collections import Counter
 from datetime import date
 from pathlib import Path
 
@@ -64,9 +72,10 @@ LEGACY_QUESTION_LAST_DAY = date(2026, 12, 25)
 SITES_FILE_LINE = re.compile(r"^\*\*Sites file\*\*: (?P<path>\S.*)$")
 SKIPPED_ANNOTATION = re.compile(r"^SKIPPED \(")
 INVALID_ANNOTATION = re.compile(r"^INVALID \(")
+INVALID_RULING = re.compile(r"INVALID \((?P<reason>.*)\)")
 SKIPPED_RULING_LINE = "SKIPPED (judge ruled Skip)"
 RULING_PREFIX = "**Standards check**"
-FIX_RULING = "**Standards check**: Fix"
+FIX_RULING = re.compile(r"\*\*Standards check\*\*: Fix(?: - \S.*)?")
 SKIP_RULING = re.compile(
     r'^\*\*Standards check\*\*: Skip - "(?P<rule>.+)"; '
     r"considered fix: (?P<fix>\S.*)$"
@@ -214,7 +223,7 @@ def print_sites(entry):
             print(f"{entry['number']}\t{site}")
 
 
-def list_ruling_problems(entry, checks):
+def list_ruling_problems(entry, checks, require_ruling=False):
     ruling_indexes = [
         index
         for index, line in enumerate(entry["lines"])
@@ -225,17 +234,34 @@ def list_ruling_problems(entry, checks):
         problems.append("more than one **Standards check** line")
     for index in ruling_indexes:
         problems.extend(_list_single_ruling_problems(entry, index, checks))
+    if require_ruling:
+        problems.extend(list_required_ruling_problems(entry["lines"], ruling_indexes))
     return problems
+
+
+def list_required_ruling_problems(lines, ruling_indexes):
+    invalid_lines = [line for line in lines if INVALID_ANNOTATION.match(line)]
+    if len(ruling_indexes) + len(invalid_lines) != 1:
+        return ["expected exactly one explicit Fix, Skip, or INVALID ruling"]
+    if invalid_lines:
+        invalid = INVALID_RULING.fullmatch(invalid_lines[0])
+        if invalid is None or not invalid["reason"].strip():
+            return ["INVALID ruling needs a reason in parentheses"]
+    skip_count = sum(bool(SKIPPED_ANNOTATION.match(line)) for line in lines)
+    has_skip_ruling = bool(ruling_indexes and SKIP_RULING.fullmatch(lines[ruling_indexes[0]]))
+    if skip_count != int(has_skip_ruling):
+        return ["expected one SKIPPED annotation only for a Skip ruling"]
+    return []
 
 
 def _list_single_ruling_problems(entry, index, checks):
     line = entry["lines"][index]
-    if line == FIX_RULING:
+    if FIX_RULING.fullmatch(line):
         return []
     skip = SKIP_RULING.match(line)
     if skip is None or not skip["rule"].strip():
         return [
-            'ruling is neither "Fix" nor Skip - "<rule>"; considered fix: <fix>'
+            'expected Fix, Fix - <reason>, or Skip - "<rule>"; considered fix: <fix>'
         ]
     problems = []
     later_lines = entry["lines"][index + 1 :]
@@ -246,36 +272,79 @@ def _list_single_ruling_problems(entry, index, checks):
     return problems
 
 
+def read_candidate_numbers(path):
+    numbers = read_verdict(path).splitlines()
+    unique_numbers = set(numbers)
+    if not numbers or len(numbers) != len(unique_numbers) or any(
+        not re.fullmatch(r"[0-9]+", number) for number in numbers
+    ):
+        print(f"{path}: expected a non-empty list of unique candidate numbers", file=sys.stderr)
+        sys.exit(1)
+    return unique_numbers
+
+
+def check_rulings(entries, required_numbers):
+    checks = load_finding_body_checks()
+    entry_counts = Counter(entry["number"] for entry in entries)
+    has_bad_ruling = False
+    for number in sorted(required_numbers):
+        if entry_counts[number] != 1:
+            has_bad_ruling = True
+            print(f"{number}: candidate must occur exactly once under ## Findings")
+    for entry in entries:
+        number = entry["number"]
+        problems = list_ruling_problems(entry, checks, require_ruling=number in required_numbers)
+        if problems:
+            has_bad_ruling = True
+            print(f"{number}: {'; '.join(problems)}")
+    return 1 if has_bad_ruling else 0
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Print the numbers of the verdict entries the fix "
         "step applies, or validate the judge's rulings with --check."
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--candidates",
+        action="store_true",
+        help="select judge candidates from a merged verdict with a Findings section",
+    )
+    mode.add_argument(
         "--check",
         action="store_true",
         help="print one '<N>: <reason>' line per entry with a bad "
         "ruling and exit 1 when any is bad",
     )
-    parser.add_argument(
+    mode.add_argument(
         "--sites",
         action="store_true",
         help="print one '<N><TAB><site>' line per site the "
         "applied entries' **Sites file** lists",
     )
+    parser.add_argument(
+        "--candidates-file",
+        help="with --check, require a ruling for every number from saved --candidates output",
+    )
     parser.add_argument("verdict", help="path to a merged verdict_quality-gate_*.md")
     arguments = parser.parse_args()
+    if arguments.candidates_file and not arguments.check:
+        parser.error("--candidates-file requires --check")
     verdict_text = read_verdict(arguments.verdict)
+    if arguments.candidates and not any(
+        FINDINGS_SECTION.match(line) for line in iter_lines_outside_fences(verdict_text)
+    ):
+        print(f"{arguments.verdict}: missing ## Findings section", file=sys.stderr)
+        sys.exit(1)
     entries = list_in_scope_entries(verdict_text)
     if arguments.check:
-        checks = load_finding_body_checks()
-        has_bad_ruling = False
-        for entry in entries:
-            problems = list_ruling_problems(entry, checks)
-            if problems:
-                has_bad_ruling = True
-                print(f"{entry['number']}: {'; '.join(problems)}")
-        sys.exit(1 if has_bad_ruling else 0)
+        required_numbers = (
+            read_candidate_numbers(arguments.candidates_file)
+            if arguments.candidates_file
+            else set()
+        )
+        sys.exit(check_rulings(entries, required_numbers))
     dropped_titles = list_dropped_titles(verdict_text)
     applied_entries = [
         entry
@@ -285,6 +354,8 @@ def main():
     fixable_entries, has_missing_sites_file = drop_entries_with_missing_sites_file(
         applied_entries
     )
+    if arguments.candidates and has_missing_sites_file:
+        sys.exit(1)
     for entry in fixable_entries:
         if arguments.sites:
             print_sites(entry)

@@ -222,6 +222,48 @@ class TestEntriesTheFixStepApplies:
         assert "missing.md" in completed.stderr
 
 
+class TestJudgeCandidates:
+    @pytest.mark.parametrize("body", ["# Unassembled verdict\n", "```md\n## Findings\n```\n"])
+    def test_should_reject_a_verdict_without_a_real_findings_section(self, tmp_path, body):
+        completed = _run(_write(tmp_path, body), "--candidates")
+
+        assert completed.returncode == 1
+        assert "missing ## Findings" in completed.stderr
+        assert completed.stdout == ""
+
+    def test_should_succeed_with_no_judge_candidates_when_only_a_planned_test_is_missing(self, tmp_path):
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n### 1. 🟢 [Nit][test-sdd] Missing planned test\n",
+        )
+
+        completed = _run(verdict, "--candidates")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == ""
+
+    def test_should_list_work_for_the_judge_using_the_existing_apply_filter(self, tmp_path):
+        completed = _run(_write(tmp_path, MERGED_VERDICT_BODY), "--candidates")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == ["2", "4", "5"]
+
+    def test_should_fail_candidate_selection_when_a_required_sites_file_is_missing(self, tmp_path):
+        missing_sites = tmp_path / "missing-sites.txt"
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n### 1. 🔴 [Important][auto-review] Wrong tax base\n\n"
+            f"**Sites file**: {missing_sites}\n\n"
+            "### 2. 🔴 [Important][auto-review] Wrong discount total\n",
+        )
+
+        completed = _run(verdict, "--candidates")
+
+        assert completed.returncode == 1
+        assert f"sites file missing: {missing_sites}" in completed.stderr
+        assert completed.stdout == ""
+
+
 PRE_EXISTING_HEADINGS = [
     "🟢 [Nit][refactor][Pre-Existing] Rename the parser helper",
     "🟢 [Nit][refactor][LINTER GAP][Pre-Existing] Unused import in billing/load.py",
@@ -442,6 +484,35 @@ def _finding(ruling, section="## Findings", heading="### 4. 🔴 [Important][ref
 
 
 class TestJudgeRulingCheck:
+    def test_should_validate_and_list_every_fix_ruled_with_a_reason_to_exceed_the_guide(
+        self, tmp_path
+    ):
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n"
+            "### 1. 🟡 [Recommended][refactor] Extract the retry wrapper\n\n"
+            f"{FIX_RULING}\n"
+            "### 2. 🟡 [Recommended][auto-review] Retry the first invoice request\n\n"
+            "**Standards check**: Fix - Otherwise a transient error drops an invoice.\n\n"
+            "### 3. 🟢 [Nit][refactor] Fix the on-call command in the log\n\n"
+            "**Standards check**: Fix - The command currently targets the production queue.\n",
+        )
+
+        checked = _run(verdict, "--check")
+        listed = _run(verdict)
+
+        assert checked.returncode == 0, checked.stdout
+        assert listed.returncode == 0, listed.stderr
+        assert listed.stdout.splitlines() == ["1", "2", "3"]
+
+    def test_should_reject_a_fix_ruling_with_an_empty_exception_reason(self, tmp_path):
+        verdict = _write(tmp_path, _finding("**Standards check**: Fix - \n"))
+
+        completed = _run(verdict, "--check")
+
+        assert completed.returncode == 1
+        assert completed.stdout.startswith("4: ")
+
     def test_should_flag_an_entry_holding_two_standards_check_lines(self, tmp_path):
         verdict = _write(tmp_path, _finding(FIX_RULING + FIX_RULING))
 
@@ -463,7 +534,7 @@ class TestJudgeRulingCheck:
 
         assert completed.returncode == 1
         assert completed.stdout.startswith("4: ")
-        assert "neither" in completed.stdout
+        assert "considered fix" in completed.stdout
 
     def test_should_flag_a_skip_whose_considered_fix_is_empty(self, tmp_path):
         verdict = _write(
@@ -527,6 +598,66 @@ class TestJudgeRulingCheck:
 
         assert completed.returncode == 0, completed.stdout
         assert completed.stdout == ""
+
+
+def _check_candidates(tmp_path, verdict, candidates="4\n"):
+    candidate_file = tmp_path / "judge-candidates.txt"
+    candidate_file.write_text(candidates, encoding="utf-8")
+    return _run(verdict, "--check", "--candidates-file", str(candidate_file))
+
+
+class TestRequiredJudgeRulings:
+    @pytest.mark.parametrize(
+        "ruling",
+        [
+            FIX_RULING,
+            "**Standards check**: Fix - Drops an invoice without a retry.\n",
+            SKIP_RULING,
+            "INVALID (the retry already exists at billing/retry.py:22)\n",
+        ],
+    )
+    def test_should_accept_each_explicit_ruling_for_a_saved_candidate(self, tmp_path, ruling):
+        completed = _check_candidates(tmp_path, _write(tmp_path, _finding(ruling)))
+
+        assert completed.returncode == 0, completed.stderr or completed.stdout
+
+    @pytest.mark.parametrize(
+        ("ruling", "reason"),
+        [
+            ("", "exactly one"),
+            ("INVALID ()\n", "INVALID"),
+            ("INVALID (reason\n", "INVALID"),
+            (FIX_RULING + "INVALID (reason)\n", "exactly one"),
+            (FIX_RULING + "SKIPPED (judge ruled Skip)\n", "SKIPPED"),
+        ],
+    )
+    def test_should_reject_missing_or_conflicting_rulings(self, tmp_path, ruling, reason):
+        completed = _check_candidates(tmp_path, _write(tmp_path, _finding(ruling)))
+
+        assert completed.returncode == 1
+        assert completed.stdout.startswith("4: ")
+        assert reason in completed.stdout
+
+    @pytest.mark.parametrize("ids", ["", "4\n4\n", "4\nunknown\n"])
+    def test_should_reject_a_malformed_candidate_file(self, tmp_path, ids):
+        verdict = _write(tmp_path, _finding(FIX_RULING))
+
+        completed = _check_candidates(tmp_path, verdict, ids)
+
+        assert completed.returncode == 1
+        assert "judge-candidates.txt" in completed.stderr
+
+    @pytest.mark.parametrize(
+        "entry", ["", f"### 4. 🔴 [Important][refactor] Split\n\n{FIX_RULING}\n"]
+    )
+    def test_should_require_the_candidate_to_appear_once_in_the_final_verdict(self, tmp_path, entry):
+        verdict = _write(tmp_path, f"## Findings\n\n{entry}{entry}")
+
+        completed = _check_candidates(tmp_path, verdict)
+
+        assert completed.returncode == 1
+        assert completed.stdout.startswith("4: ")
+        assert "exactly once" in completed.stdout
 
 
 def _bug_class_verdict(sites_path):
