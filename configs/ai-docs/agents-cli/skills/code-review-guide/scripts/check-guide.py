@@ -17,6 +17,7 @@
 #   unreadable, or the mermaid check script missing),
 #   4 mmdc missing (never a pass).
 import re
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -54,6 +55,9 @@ SHA_IN_URL = re.compile(
 FENCE = re.compile(r"^\s*```(\w*)")
 MERMAID_LANGUAGE = "mermaid"
 TEMPLATE_COMMENT_OPENER = "<!--"
+WITHOUT_GUIDE_MARKER = runpy.run_path(
+    str(Path(__file__).with_name("check-evidence-section.py"))
+)["without_guide_marker"]
 
 
 def lines_with_fence_language(lines):
@@ -161,12 +165,13 @@ def main(argv):
         print(f"error: {MERMAID_CHECK} not found", file=sys.stderr)
         return 2
 
-    lines = text.splitlines()
+    visible_text = WITHOUT_GUIDE_MARKER(text)
+    lines = visible_text.splitlines()
     violations = (
         find_line_violations(lines)
         + find_template_comment_violations(lines)
         + find_summary_violations(lines)
-        + find_size_violation(text)
+        + find_size_violation(visible_text)
     )
     mermaid_exit, mermaid_stderr = run_mermaid_check(guide_path)
     if mermaid_exit == MERMAID_MISSING_EXIT:

@@ -128,7 +128,8 @@ def test_publication_reads_back_and_reuses_the_existing_snapshot(github):
     assert github.posts == 1
     assert first == retry
     assert retry["url"] == "comment-url"
-    assert "review-guide-inputs" not in retry["body"]
+    assert retry["body"] == github.saved["body"]
+    CHECK(retry["body"], "Medium")
 
 
 def test_publication_failure_does_not_return_a_verified_guide(github):

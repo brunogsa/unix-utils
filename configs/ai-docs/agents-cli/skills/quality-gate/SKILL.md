@@ -32,7 +32,7 @@ The §3 span targets 30 minutes. Finish every leg regardless. Judge, apply and t
 
 - Validate `--intent-dir`, `--review-guide`, `--runs`, `--risk-tier-file` and unknown flags against [Extra flags](references/run-count-and-flags.md#extra-flags).
 
-- Pass a verified `--review-guide` to every worker as context. Workers verify its claims against source and proof.
+- When `--review-guide` is supplied, pass the verified guide to every worker as context. Workers verify its claims against source and proof.
 
 - `--auto` takes setup defaults and errors if a choice has none. It selects auto-solve unless combined with `--report-only`.
 

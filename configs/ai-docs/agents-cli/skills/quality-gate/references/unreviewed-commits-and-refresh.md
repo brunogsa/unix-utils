@@ -34,9 +34,6 @@ Refresh the PR description only when all three hold: the developer started this 
   Update the evidence and completion marker. During migration remove the
   superseded guide block from the body and preserve its other context.
 
-- Write after saving the verdict. Use the REST command and readback from
-  `gh-cli-usage`. A failed write must leave the earlier completion marker.
-
 - Verify the refreshed body with the shared evidence checker at its displayed tier.
 
 - The evidence rewrite replaces pasted checker output with a finished badge for the same execution SHA, per `create-pr/references/risk-and-evidence-rendering.md`.
@@ -67,6 +64,8 @@ Refresh the PR description only when all three hold: the developer started this 
 - Before writing the description, check that the PR still has `<FINAL_HEAD>`
   as its head. If it moved, report the observed SHA and hold the refresh.
   Build the description from the same pinned commit range.
+
+- Write the verified body after saving the verdict and checking the published head. Use the REST command and readback from `gh-cli-usage`.
 
 - A skill caller's run, an absent PR, a declined confirmation or a failed push writes no description, and the verdict lists the pending refresh.
 

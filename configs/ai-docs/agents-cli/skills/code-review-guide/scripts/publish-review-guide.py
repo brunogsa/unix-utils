@@ -59,7 +59,7 @@ def publish(args, body):
     if sent_body is not None and saved["body"] != sent_body:
         raise ValueError("saved guide differs from the verified body")
     require_open_snapshot(pr_api, args.head, args.base)
-    return {"url": saved["html_url"], "body": saved["body"].removesuffix(marker).rstrip() + "\n"}
+    return {"url": saved["html_url"], "body": saved["body"]}
 
 
 def main():

@@ -22,11 +22,15 @@ TEST_GROUPS = ("#### Preexistentes", "#### Novos ou alterados")
 EMPTY = "- Nenhum."
 
 
+def without_guide_marker(text):
+    return re.sub(r"\n\n<!-- review-guide-inputs: [0-9a-f]{64} -->\Z", "", text)
+
+
 def evidence_lines(text):
     lines = []
     started = False
     fence = (False, "", 0)
-    for line in text.splitlines():
+    for line in without_guide_marker(text).splitlines():
         was_in_fence = fence[0]
         fence = TOGGLE_FENCE(line.lstrip(), *fence)
         if was_in_fence or fence[0] or not line.strip():
