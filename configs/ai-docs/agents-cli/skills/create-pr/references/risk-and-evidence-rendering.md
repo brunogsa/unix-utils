@@ -36,7 +36,8 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
 ## Refresh: a finished CI badge replaces that checker's pasted output
 
-- **Replace pasted checker output with a finished CI badge for the same checker and execution SHA.** Link and stamp the badge. Keep historical output for a different SHA, or where the badge ends without a verdict.
+- **Replace pasted checker output with a finished CI badge for the same checker and execution SHA.** Link and stamp the badge.
+  Keep historical output for a different SHA or when the badge ends without a verdict.
   - The output was pasted while the badge was pending; keeping it spends page lines on a run the checks tab now shows.
 
 - **Keep the pasted output when the badge ended `skipped`, `cancelled`, `timed_out` or `neutral`** -- none of those proves the checker ran to a verdict.
