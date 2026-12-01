@@ -140,7 +140,7 @@ ALWAYS use this exact template:
 
 ### Sizing and budget overrides
 
-- [Instruction] Break any bundled file past ~512 words into `## ` sections; `assets/flowchart.md` is the sole exemption, being one indivisible diagram.
+- [Instruction] Break bundled files past ~512 words into `## ` sections, except `assets/flowchart.md`.
   - [Why] Without a landmark the reader scans the whole file to find one section, and a bigger budget can't fix that.
 
 - [Instruction] Set an honest `words-budget:`/`lines-budget:` override on a bundled file whose size is fixed by an artifact it reproduces - a schema, a filled-in template, a realistic worked example.
@@ -181,11 +181,11 @@ This specializes the intact-move rule above: examples are what moves, and each s
 
 ## Procedural skills
 
-- [Instruction] Ship an `assets/flowchart.md` with every step-shaped skill: one mermaid flowchart of its own control flow.
+- [Instruction] Ship an `assets/flowchart.md` with every step-shaped skill.
   - [Why] Mermaid is a drift-prone second encoding of the steps that would tax every trigger in-body; assets keeps it free.
 
-- [Instruction] Render that control flow twice in the same file - a `## Pseudo-code` section above the `## Flowchart` diagram - tagging each pseudo-code step with its diagram node id.
-  - [Why] Each rendering is legible where the other is weakest, and shared ids turn drift into something `grep` finds.
+- [Instruction] Order procedural flowchart sections `## Glossary`, `## Flowchart`, then `## Pseudo-code`.
+  - [Why] Readers need definitions before following decision branches or checking the same steps in pseudo-code.
 
 - [Instruction] Read [`references/flowchart-authoring.md`](references/flowchart-authoring.md) before writing or regenerating a flowchart.
   - [Why] It carries the node-numbering scheme, collapse rule, classDef legend, and the `mmdc` validation step.

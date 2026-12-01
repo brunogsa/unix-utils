@@ -13,9 +13,16 @@ Read this before writing or regenerating one.
 
 The file carries an H1 title and a human-facing non-authoritative preamble (SKILL.md's numbered steps win on conflict).
 
-Then the control flow, rendered twice: a `## Pseudo-code` section, followed by a `## Flowchart` section holding one mermaid diagram.
+Follow the preamble with these sections.
 
-Both renderings are mandatory and cover the same steps. Write the diagram first - the pseudo-code cross-references its node ids.
+1. `## Glossary`. Give each unfamiliar term one bullet. Explain what it is, why it matters in the flow, and where to find it if relevant.
+   Expand acronyms and define any flag, mode, or status that changes a decision. Write `None.` when every term is familiar.
+
+2. `## Flowchart`. Show the skill's control flow in Mermaid. Split at phase boundaries when the diagram would exceed the complexity checks.
+
+3. `## Pseudo-code`. Render the same steps in pseudo-code. Each step references its diagram node id.
+
+Write the diagram first so the pseudo-code can reference its node ids.
 
 ## The diagram stands alone
 
