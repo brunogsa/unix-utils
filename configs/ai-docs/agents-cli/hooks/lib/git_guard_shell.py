@@ -5,7 +5,7 @@ import subprocess
 
 
 EXECUTABLES = {"git", "git-hunk"}
-LEADING_GIT = re.compile(r"""\A\s*(?:(?:[^\s'"|;&<>]+/)?(?:git|git-hunk))(?=$|[\s|;&<>()])""")
+LEADING_GIT = re.compile(r"""\A\s*(?:[^\s'"|;&<>()]+/)?(?:git|git-hunk)(?![ \t]*\()(?=$|[\s|;&<>])""")
 WRAPPERS = {"command", "env", "exec", "nice", "nohup", "sudo", "time", "xargs"}
 WRAPPERS_WITH_TERMINATOR = {"command", "env", "exec"}
 

@@ -87,6 +87,8 @@ def assert_blocked(result):
         "env -- -- git",
         "env -u git printf ok",
         "./env git printf ok",
+        "git() {",
+        "git () {",
         "echo git push | sh",
         "echo git add . && echo data",
         "cat <<'EOF'\ngit-hunk stage a1b2c3\nEOF",
@@ -104,6 +106,14 @@ def test_leaves_non_git_command_positions_alone(repo, vendor_payload, command):
     result = run_hook(command, repo, vendor_payload)
     assert_allowed(result)
     assert result.stderr == ""
+
+
+@pytest.mark.parametrize("vendor_payload", [{}, {"turn_id": "turn-1"}], ids=["claude", "codex"])
+def test_blocks_an_ordinary_git_invocation_if_shfmt_is_missing(repo, vendor_payload):
+    environment = {**os.environ, "PATH": ""}
+    result = run_hook("git status", repo, vendor_payload, env=environment)
+    assert_blocked(result)
+    assert "shfmt is unavailable" in result.stderr
 
 
 @pytest.mark.parametrize("vendor_payload", [{}, {"turn_id": "turn-1"}], ids=["claude", "codex"])
