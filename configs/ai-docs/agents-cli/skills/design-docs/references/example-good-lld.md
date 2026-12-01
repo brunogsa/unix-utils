@@ -629,9 +629,13 @@ Ordem **decidida** (D-07): escola primeiro (imposto pelo SGE), depois cabeçalho
 
 #### Glossário das chamadas
 
-- **PIC, CRM e Hub**. O PIC fornece os endereços. O CRM fornece os campos fiscais da escola. O Tradutor invoca a lógica compartilhada da Fundação para gravar esses dados pelo `PUT /v1/integrator-hub/schools` (D-03/D-04).
+- **PIC, CRM e Hub**. O PIC fornece os endereços. O CRM fornece os campos fiscais
+  da escola. O Tradutor invoca a lógica compartilhada da Fundação para gravar
+  esses dados pelo `PUT /v1/integrator-hub/schools` (D-03/D-04).
 
-- **`chaveContrato` e `idContratoERP`**. O SGE devolve a chave do cabeçalho, que identifica a gravação de itens e que `publish` devolve como `idContratoERP`. No PIC, a presença de `idContratoERP` escolhe a atualização do cabeçalho.
+- **`chaveContrato` e `idContratoERP`**. O SGE devolve a chave do cabeçalho, que
+  identifica a gravação de itens e que `publish` devolve como `idContratoERP`.
+  No PIC, a presença de `idContratoERP` escolhe a atualização do cabeçalho.
 
 - **`shouldDeleteMessage`**. Em erro terminal, o Orquestrador remove a mensagem. Em erro retryável, a mensagem fica disponível para nova tentativa. A classificação usa o status HTTP.
 

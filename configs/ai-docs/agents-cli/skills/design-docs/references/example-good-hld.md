@@ -758,15 +758,27 @@ A máquina de estados do evento de sync, do `received` aos terminais `discarded`
 
 - **PIC 1.9 e ERP 1.0**. O PIC cadastra o Acordo de Vendas e envia um POST por marca. O ERP 1.0 alvo grava o acordo e devolve o identificador `idContratoERP`.
 
-- **Middleware, Roteador e filas**. O middleware valida o schema e publica na fila de ingestão. O Roteador usa `(brandSlug, tipoContrato)` para encaminhar cada mensagem à fila do ERP alvo. As marcas seguem em paralelo.
+- **Middleware, Roteador e filas**. O middleware valida o schema e publica na
+  fila de ingestão. O Roteador usa `(brandSlug, tipoContrato)` para encaminhar cada
+  mensagem à fila do ERP alvo. As marcas seguem em paralelo.
 
-- **Orquestrador e Tradutor**. O Orquestrador consome a fila do ERP, controla o estado e envia ao PIC o resultado por callback. O Tradutor mapeia o acordo para o formato do ERP e faz a escrita.
+- **Orquestrador e Tradutor**. O Orquestrador consome a fila do ERP, controla o
+  estado e envia ao PIC o resultado por callback. O Tradutor mapeia o acordo para
+  o formato do ERP e faz a escrita.
 
-- **Lease-lock e anti-OLD**. No DynamoDB, o Orquestrador adquire uma trava por escola, marca e acordo, com prazo de expiração. Sob a trava, compara `(versaoId, dataAlteracao)` com o último sucesso (`last_success`) para descartar versões duplicadas ou antigas em silêncio.
+- **Lease-lock e anti-OLD**. No DynamoDB, o Orquestrador adquire uma trava por
+  escola, marca e acordo, com prazo de expiração. Sob a trava, compara
+  `(versaoId, dataAlteracao)` com o último sucesso (`last_success`) para descartar
+  versões duplicadas ou antigas em silêncio.
 
-- **Retry, DLQ e redrive**. Retry é a retentativa automática para falhas transitórias. A DLQ é a fila que recebe mensagens após esgotar retries ou após um bug. Redrive é a reentrega dessas mensagens para reprocessar o evento.
+- **Retry, DLQ e redrive**. Retry é a retentativa automática para falhas
+  transitórias. A DLQ é a fila que recebe mensagens após esgotar retries ou após
+  um bug. Redrive é a reentrega dessas mensagens para reprocessar o evento.
 
-- **Data Quality e sucesso parcial**. Data Quality é um erro de cadastro (4XX) que o operador corrige no PIC. Sucesso parcial ocorre quando uma chamada ao ERP efetiva e outra da mesma série falha. A classe da falha determina o tratamento, e a idempotência permite repetir a série inteira sem duplicar registros.
+- **Data Quality e sucesso parcial**. Data Quality é um erro de cadastro (4XX)
+  que o operador corrige no PIC. Sucesso parcial ocorre quando uma chamada ao ERP
+  efetiva e outra da mesma série falha. A classe da falha determina o tratamento,
+  e a idempotência permite repetir a série inteira sem duplicar registros.
 
 ##### Visão geral das sequências
 
