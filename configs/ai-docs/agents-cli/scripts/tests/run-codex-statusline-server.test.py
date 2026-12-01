@@ -1225,17 +1225,17 @@ def test_should_register_the_displayed_thread_only_in_its_tmux_pane(
         assert all("%17" in command and "@codex_tasklist_owner" in command for command in updates)
 
 
-def test_should_show_metrics_limits_agents_totals_and_the_oldest_in_progress_task(tmp_path):
+def test_should_count_every_task_type_and_status_and_preview_the_oldest_in_progress_task(tmp_path):
     markdown = (
         "### 1. [#3][Task] Pending first\n\n"
-        "### ◼ 2. [#12][Task] In progress first\n\n**Status**: in_progress\n\n"
-        "### ✓ 3. [Task] Completed\n\n**Status**: completed\n\n"
-        "### 4. [#17][Task] In progress second\n\n**Status**: in_progress\n\n"
-        "### 5. [Task] Pending second\n\n**Status**: pending\n\n"
-        "### 6. [Task] Dropped\n\n**Status**: dropped\n\n"
+        "### ◼ 2. [#12][Scout][Important] In progress first\n\n**Status**: in_progress\n\n"
+        "### ✓ 3. [Reminder] Completed\n\n**Status**: completed\n\n"
+        "### 4. [#17][Harness] In progress second\n\n**Status**: in progress\n\n"
+        "### 5. [Reminder] Pending second\n\n**Status**: pending\n\n"
+        "### 6. [Scout] Dropped\n\n**Status**: dropped\n\n"
         "### 7. [Task] Pending third\n\n**Status**: TODO\n\n"
-        "### 8. [Task] Pending fourth\n\n"
-        "### 9. [Task] Canceled\n\n**Status**: canceled\n\n"
+        "### 8. [Follow-up] Pending fourth\n\n"
+        "### 9. [Harness] Canceled\n\n**Status**: canceled\n\n"
         "### 10. [Task] Done\n\n**Status**: done\n"
         "### 11. [Task] Unknown\n\n**Status**: skipped\n"
         "### 12. [Task] Empty status\n\n**Status**:\n"
@@ -1246,8 +1246,8 @@ def test_should_show_metrics_limits_agents_totals_and_the_oldest_in_progress_tas
     assert text.splitlines() == [
         LINE_ONE,
         f"{LINE_TWO} · ◐ 1 agent",
-        "8 tasks (6 open, 2 done) · ◼ 12, ◼ 17, 3, 5 …",
-        "◼ 2. [#12][Task] In progress first",
+        "12 tasks (6 open, 2 done, 4 other) · ◼ 12, ◼ 17, 3, 5 …",
+        "◼ 2. [#12][Scout][Important] In progress first",
     ]
 
 
@@ -1280,10 +1280,16 @@ def test_should_preserve_task_rows_when_limits_and_agents_are_absent(tmp_path):
     assert text.splitlines() == [LINE_ONE, "", "1 task (1 open, 0 done) · 1", "◻ 1. [Task] Pending"]
 
 
+def test_should_show_the_total_without_a_preview_when_all_tasks_are_dropped(tmp_path):
+    text = tasklist_hud(tmp_path, "### 1. [Harness] Dropped\n\n**Status**: dropped\n")
+
+    assert text.splitlines()[2:] == ["1 task (0 open, 0 done, 1 other)"]
+
+
 @pytest.mark.parametrize(
     ("thread_id", "markdown"),
     [
-        pytest.param(THREAD_ID, "### 1. [Task] Dropped\n\n**Status**: dropped\n", id="no eligible tasks"),
+        pytest.param(THREAD_ID, "# Tasklist\n", id="no task headings"),
         pytest.param(
             "019b3c52-7e1a-7d44-8f0b-000000000002",
             "### 1. [Task] Other session's pending work\n",
@@ -1291,7 +1297,7 @@ def test_should_preserve_task_rows_when_limits_and_agents_are_absent(tmp_path):
         ),
     ],
 )
-def test_should_hide_the_tasklist_when_this_thread_has_no_eligible_tasks(tmp_path, thread_id, markdown):
+def test_should_hide_the_tasklist_when_this_thread_has_no_task_entries(tmp_path, thread_id, markdown):
     text = tasklist_hud(tmp_path, markdown, thread_id=thread_id)
 
     assert text == f"{LINE_ONE}\n{LINE_TWO}"

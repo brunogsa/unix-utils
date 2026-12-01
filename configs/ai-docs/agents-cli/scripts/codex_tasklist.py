@@ -11,7 +11,7 @@ TASKLIST_ENTRY = re.compile(
     r"(?:\r?\n(?:[ \t]*\r?\n)*\*\*Blocked by\*\*:[ \t]*(?P<blocked_by>[^\r\n]*))?",
     re.MULTILINE,
 )
-STATUS_PRIORITY = {"in_progress": 0, "pending": 1, "todo": 1, "completed": 2, "done": 2}
+STATUS_PRIORITY = {"in_progress": 0, "in progress": 0, "pending": 1, "todo": 1, "completed": 2, "done": 2}
 IN_PROGRESS_MARK = "◼"
 COMPLETED_MARK = "✔"
 BLOCKED_MARK = "🔒"
@@ -23,8 +23,8 @@ PANE_OWNER_OPTION = "@codex_tasklist_owner"
 PANE_LOOKUP_TIMEOUT = 0.05
 
 
-def ordered_tasks(markdown):
-    tasks = task_entries(markdown)
+def ordered_tasks(entries):
+    tasks = [(priority, entry) for priority, entry in entries if priority is not None]
     completed_ids = completed_task_ids(tasks)
     prerequisites_by_id = {
         task_id(entry): unmet_prerequisites(entry, completed_ids)
@@ -55,18 +55,16 @@ def execution_layers(prerequisites_by_id):
 
 
 def task_entries(markdown):
-    tasks = []
+    entries = []
     for entry in TASKLIST_ENTRY.finditer(markdown):
         raw_status = entry["status"]
         status = raw_status.strip().casefold() if raw_status is not None else "pending"
-        priority = STATUS_PRIORITY.get(status)
-        if priority is not None:
-            tasks.append((priority, entry))
-    return tasks
+        entries.append((STATUS_PRIORITY.get(status), entry))
+    return entries
 
 
 def first_task_line(markdown):
-    tasks = ordered_tasks(markdown)
+    tasks = ordered_tasks(task_entries(markdown))
     return markdown.count("\n", 0, tasks[0][1].start()) + 1 if tasks else None
 
 
@@ -102,15 +100,22 @@ def upcoming_task_id(*, priority, entry, completed_ids):
 
 
 def tasklist_preview_rows(markdown):
-    tasks = ordered_tasks(markdown)
-    if not tasks:
+    entries = task_entries(markdown)
+    if not entries:
         return []
-    task_count = len(tasks)
+    tasks = ordered_tasks(entries)
+    task_count = len(entries)
     done_count = sum(priority == 2 for priority, _ in tasks)
-    open_count = task_count - done_count
-    completed_ids = completed_task_ids(tasks)
+    open_count = len(tasks) - done_count
+    other_count = task_count - len(tasks)
+    counts = f"{open_count} open, {done_count} done"
+    if other_count:
+        counts += f", {other_count} other"
     noun = "task" if task_count == 1 else "tasks"
-    summary = f"{task_count} {noun} ({open_count} open, {done_count} done)"
+    summary = f"{task_count} {noun} ({counts})"
+    if not tasks:
+        return [summary]
+    completed_ids = completed_task_ids(tasks)
     if open_count:
         shown_tasks = tasks[:min(open_count, MAX_OPEN_TASK_IDS)]
         open_ids = [
