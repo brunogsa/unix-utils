@@ -19,7 +19,7 @@ The §3 span targets 30 minutes. Finish every leg regardless. Judge, apply and t
 
 ```
 /quality-gate [--spec <path|none>] [--plan <path|none>] [--tasks <ids>]
-              [--base-ref <ref>] [--intent-dir <dir>] [--runs <n>]
+              [--base-ref <ref>] [--intent-dir <dir>] [--review-guide <path>] [--runs <n>]
               [--risk-tier-file <path>] [--auto] [--report-only]
 ```
 
@@ -30,7 +30,9 @@ The §3 span targets 30 minutes. Finish every leg regardless. Judge, apply and t
 
 - `--base-ref <ref>` overrides automatic Git base detection with a branch, tag, or commit SHA.
 
-- Validate `--intent-dir`, `--runs`, `--risk-tier-file` and unknown flags against [Extra flags](references/run-count-and-flags.md#extra-flags).
+- Validate `--intent-dir`, `--review-guide`, `--runs`, `--risk-tier-file` and unknown flags against [Extra flags](references/run-count-and-flags.md#extra-flags).
+
+- Pass a verified `--review-guide` to every worker as context. Workers verify its claims against source and proof.
 
 - `--auto` takes setup defaults and errors if a choice has none. It selects auto-solve unless combined with `--report-only`.
 

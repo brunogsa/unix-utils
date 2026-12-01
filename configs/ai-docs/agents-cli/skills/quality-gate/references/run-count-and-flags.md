@@ -1,6 +1,6 @@
 # Run count and extra flags
 
-Read this when `--intent-dir`, `--runs` or `--risk-tier-file` is passed, when a flag is not one `SKILL.md`'s Usage list names, and every run before §3 dispatches, to rate the tier and set N.
+Read this when `--intent-dir`, `--review-guide`, `--runs` or `--risk-tier-file` is passed, when a flag is not one `SKILL.md`'s Usage list names, and every run before §3 dispatches, to rate the tier and set N.
 
 ## Skills to load
 
@@ -11,7 +11,12 @@ Read this when `--intent-dir`, `--runs` or `--risk-tier-file` is passed, when a 
 - `--intent-dir <dir>` - reuse the available intent and failed-source records from an earlier fetch, such as `/pr-review`'s `<work dir>/intent`. See [Intent sources](intent-sources.md).
   - Why: a second fetch doubles tracker calls, and its failure could disagree with the first.
 
-- `--runs <n>` - how many times each leg that repeats N times runs (the defect-hunting legs, `refactor` and verification evidence), instead of the default of 1 in "Run count by tier".
+- `--review-guide <path>` - verified local copy of the posted pre-review
+  comment. Require its full `Snapshot do PR` stamp to match `<REVIEWED>`
+  before dispatch. Pass the path to every review worker and lens as
+  context. Use the same caller-pinned risk file.
+
+- `--runs <n>` - how many times each repeating review leg runs. The default is 1.
   - Pass it only when the developer explicitly asks for more than one run; never raise N on your own because of the tier.
   - `<n>` is an integer from 1 to 3, never clamped.
     - Anything else (`-1`, `0`, `4`, `2.5`, `two`) exits non-zero with an error naming the allowed range 1-3.

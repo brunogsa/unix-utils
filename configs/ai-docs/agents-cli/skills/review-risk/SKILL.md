@@ -22,7 +22,7 @@ The scale is adapted from the Low / Medium / High table in https://claude.dev/bl
 - [Instruction] Rate over the whole branch diff against the base, never a re-review's new diff alone.
   - [Why] A small follow-up commit on top of a risky branch leaves the branch risky, so a new-diff rating would under-rate it.
 
-- [Instruction] Judge the diff with a general sense of what is critical, and never read a per-repo sensitive-path list or config.
+- [Instruction] Judge the diff with a general sense of what is critical, without depending on a repository-specific sensitivity list.
   - [Why] A repo with no such list must still get a tier, and a hand-kept list goes stale faster than the classifier's judgment.
 
 - [Instruction] Weigh the diff, the coupling between the changed files and their callers, and the concern text together, and let the change set the tier, not the author.
@@ -71,7 +71,7 @@ the rating. A caller and its consumers share that rating for the run.
 
 ## Failure and missing rating
 
-- [Instruction] Rate the tier from the diff alone when the repo has no sensitive-path config, and do not fail the run.
+- [Instruction] Rate the tier from the diff and available evidence when the repo has no sensitivity list.
   - [Why] The rating never depended on such a config, so its absence is the normal case.
 
 - [Instruction] Treat the PR as High when the rating is missing, failed, or returns nothing for 30 minutes.
@@ -88,4 +88,4 @@ the rating. A caller and its consumers share that rating for the run.
 
 ## Readers
 
-- `quality-gate`, `code-review-guide` and `create-pr` reuse the caller\'s pinned rating or check a new basis before rating.
+- `quality-gate`, `code-review-guide` and `create-pr` reuse the caller's pinned rating or check a new basis before rating.
