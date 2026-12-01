@@ -38,25 +38,32 @@ Unlike 1c's file-scoped discovery, both dispatches below use the repo's **full**
 
 **Baseline - dispatched at the start of step 7, before the first cluster edit.**
 
-Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)` in the background, handing it `mode: baseline` plus the repo-wide lint + test commands.
+Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)` in the background. Pass `mode: baseline` and the repo-wide lint and test commands. Request checker launch counts. Wait for the baseline before editing.
 
 It fixes nothing in this mode - the run only gives the gate below evidence to diff against.
 
 Record its **Log path** (never the log content), **Failure signatures**, and **Suite inventory** into the run-state file's `repo_green.baseline`.
 
-**Gate - dispatched after all `apply` clusters are committed, before step 8's push.**
+**Gate - dispatched after the thread-verification repairs are committed.**
 
-Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)` in the background, handing it `mode: gate`, the same repo-wide lint + test commands, and `repo_green.baseline`'s failures/log_path/inventory.
+Skip the gate when the run created no commits. Capture HEAD before dispatch so main can identify changes that invalidate thread evidence.
+
+Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)` in the background. Pass `mode: gate`, the same repo-wide lint and test commands, and the baseline failures, log path and inventory. Request the last checked SHA and checker launch counts, including focused retries. The runner identifies the checked SHA from the checked tree, including a gate repair whose checked tree it then commits.
 
 `~/.claude/agents/repo-green-runner.md` owns the gate's internals - classifying red, the per-failure fix loop and its own 3-cycle-per-signature budget, and the rule that pre-existing red stays reported, never fixed.
 
 Never hand-fix a failure the runner handed back.
 
+Require the runner's verdict to name the exact checked HEAD. Hold the push and
+replies if the checkout differs, the SHA is missing, or the check used tracked
+edits absent from that SHA. Persist the runner's SHA for the recheck and push.
+Record checker launches and reuses from the runner and from step 1c for step 10.
+
 What step 7 does with the verdict:
 
-- `GREEN` - proceed to step 8's push.
+- `GREEN` - return to thread verification for the affected-target recheck before step 8.
 
-- `GREEN-WITH-EXCEPTIONS` - proceed to step 8's push, carrying the runner's Scout and Unclassifiable lists into step 10's report so nothing it declined to fix, or couldn't classify, disappears.
+- `GREEN-WITH-EXCEPTIONS` - perform the same recheck and carry the Scout and Unclassifiable lists into step 10.
 
 - `HALT` - stop before step 8; surface the runner's surviving red set and let the user resolve it. Never push broken commits, never retry the gate automatically.
 

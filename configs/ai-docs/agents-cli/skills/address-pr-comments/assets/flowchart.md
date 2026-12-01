@@ -139,9 +139,9 @@ def address_pr_comments(pr, filters, auto_solve):
         clusters = dispatch("general-purpose · sonnet · high", background=True)   # 11b
 
     if not clusters:                                       # 12
-        if auto_solve and none_rulings(run):               # 12a
-            post_none_replies(run)                         # 12a1 · same as 25d1, steps 4-8 skipped
-            return print(final_summary())                  # 12a1 · then step 10
+        if reply_only_targets_remain():                    # 12a
+            verify_reply_only_targets()                    # 12a1 · step 7
+            return post_verified_replies_and_report()      # 12a1 · steps 9-10
         return stop("no candidate comments")               # 12a2
 
     # 13 · Step 4 - tasklist BEFORE any chat or edit, so it survives compaction.
@@ -154,7 +154,7 @@ def address_pr_comments(pr, filters, auto_solve):
             tasklist_add(f"[Sub-Step] {marker}", metadata={"mark": marker.mark})
 
     if auto_solve:                                         # 13a
-        # 13a1 · no debate and no Plan subagent: each user AI? replies with the
+        # 13a1 · no debate: each user AI? replies with the
         #        answer main wrote into the verdict file, each judge AI? posts its question to ME, each AI! is applied as proposed, and the
         #        proposal's cluster order + reply texts are persisted as the plan.
         state.write(plan_from_proposal(clusters))          # 13a1
@@ -189,41 +189,22 @@ def address_pr_comments(pr, filters, auto_solve):
     # push and every reply: bypassPermissions means none of them fires a
     # permission prompt.
 
-    # 16 · Step 6 - ONE Plan subagent, sonnet · medium, foreground, read-only.
-    #      Follows references/plan-draft.md: reads the run-state file +
-    #      reply-patterns.md and returns only the
-    #      plan: per cluster intent (apply / answer / drop), for apply the
-    #      Rule + Sites exactly as the file holds them, a one-line reply
-    #      preview per reply. Every AI? cluster: a reply, or "no reply - <reason>".
-    plan = dispatch("Plan · sonnet · medium", background=False, reads=state)
-
-    # 17 · nobody else reviews the plan, so main checks it against the
-    #      run-state file: same clusters, intents equal to the file's actions,
-    #      apply Sites equal to the file's, every AI? cluster covered. Main
-    #      fixes a mismatch from the file, or builds the plan from the file
-    #      itself if the agent errored or returned no plan - never
-    #      re-dispatches, never asks.
-    plan = check_against(state, plan) if plan else build_plan_from(state)   # 17
-    state.write(plan)          # 17 · steps 7, 9, 10 re-read it after a compaction
-    post_chat_line(f"next: commits, push, replies per the plan in {state.path}")  # 17 · never waits
+    # 16 · Step 6 - project stored decisions and routine replies.
+    plan = build_plan_from(state)
+    draft_missing_reply_text_in_one_pass(plan)             # 17 · when needed
+    state.write(plan)                                      # 17 · read by steps 7, 9 and 10
 
     # ---- Step 7 · from here on, no questions to the user ----
     if tails_on:                                           # 18 · Step 7 opening captures
         batch_base_sha = git("rev-parse", "HEAD")          # 18a
-    if state.answers.repo_green_gate:                      # 18b
+    if state.answers.repo_green_gate and apply_clusters_remaining():  # 18b
         # 18b1 · mode=baseline: fixes nothing, records evidence to diff against later.
-        dispatch("repo-green-runner", mode="baseline", background=True)  # 18b1
+        wait_for(dispatch("repo-green-runner", mode="baseline", background=True))  # 18b1
 
     while apply_clusters_remaining():                      # 19 · in the plan's order
         c = next_apply_cluster()
         load_skill("code-standards", "test-standards", "doc-standards")  # 19a
-        for site in c.sites:                               # 19b
-            # 19b · located by CONTENT, not line number - earlier cluster
-            #       commits shift lines. No match -> skip, list in Step 10.
-            if not content_still_matches(site):
-                sites_skipped.append(site)
-                continue
-            edit(site)                      # every site, not only commented lines
+        apply_all_matching_sites(c)                        # 19b · share RED/GREEN with eligible clusters
         git("add", only_files_in_scope_of(c))              # 19c
         load_skill("commit-standards")                     # 19d
         # 19e · subject `type(scope): cluster title`; body: blank line, then
@@ -240,44 +221,30 @@ def address_pr_comments(pr, filters, auto_solve):
             #        reported in Step 10; a separate commit stays revertable.
             drift_sha = git("commit", files=outside_scope)  # 19g1 · [Drift] commit
 
-    # 20 · repo-green GATE, opt-in, after all apply clusters, before the push.
-    #      Fixes only batch-caused red; never touches pre-existing red.
-    if state.answers.repo_green_gate:                      # 20
+    # 21 · Fresh verification in related batches of up to five clusters.
+    #      High-risk and disputed clusters get their own reviewer.
+    verdicts = verify_targets_and_retry_missing_once()      # 21
+    if any(v.not_solved for v in verdicts):                 # 22
+        repair_verified_gaps_once(verdicts)                 # 22a
+
+    if state.answers.repo_green_gate and run_created_commits():  # 20
         dispatch("repo-green-runner", mode="gate", background=True)  # 20a
         verdict = read_gate_verdict()                      # 20b
-        if verdict == "HALT":                              # 20b
+        if verdict == "HALT" or gate_checked_a_different_head():  # 20b
             # 20b1 · never push broken commits; never hand-fix what the
             #        runner already handed back.
             return abort("repo-green gate HALT - surface surviving red")  # 20b1
 
-    # 21 · Step 7 - fix verification, ONCE, every run (with and without
-    #      --auto). One fresh general-purpose opus reviewer per cluster that gets
-    #      a reply, parallel, background; each sees only the thread text + URL,
-    #      Rule + Sites, commit SHA(s) and planned reply - never the run's reasoning.
-    verdicts = dispatch_parallel("general-purpose", model="opus",
-                                 per=clusters_with_a_reply)   # 21 · solved / not solved + gap
-    if any(v.not_solved for v in verdicts):                # 22
-        # 22a · fix each gap once and never re-verify: a failed fix is reported,
-        #       not retried, and its reply says what remains open.
-        for v in verdicts.not_solved:
-            if v.code_gap:
-                sha = dispatch(same_agent_as_step_7, follow_up_commit=True)  # 22a · never amend
-                v.cluster.commit_shas.append(sha)          # 22a · tasklist metadata + run-state file
-            else:
-                state.rewrite_reply(v.cluster)             # 22a · reply gap only
-
-    # 23 · Step 8 - single batch push, no confirmation: step 1b verified the
-    #      branch and the "marks are in" message (or the --auto flag) covered the push.
-    git("push")                                            # 23
-    if push_rejected_remote_moved():                       # 24
-        # 24a · the commits stand; never auto-rebase. The user resolves the
-        #       divergence, then only the push is re-attempted, skipping step 7.
-        return abort("remote moved")                       # 24a
+    verified_head = pin_gate_sha_or_run_head()              # 22b
+    recheck_affected_targets_once(verified_head)            # 22b · hold unresolved targets
+    if run_created_commits():                              # 23
+        if head() != verified_head or not push_sha_to_branch(verified_head, cur_branch):  # 24
+            return hold_pending_replies_and_report()        # 24a
 
     # ---- Step 9 · one reply per reply target, skipping "no reply" clusters ----
-    # A target is one thread_id, one top-level comment, or one review-summary -
-    # never a single comment inside a thread, which would post duplicates.
-    while targets_remaining_in_planned_clusters():         # 25
+    # Verify each distinct answer, then post to its thread, top-level
+    # comment or review summary.
+    while verified_targets_ready_to_reply():               # 25
         # 25a · per reply-patterns.md templates (apply / answer / drop; main
         #       loads it itself before the first reply, and reloads it if a
         #       compaction dropped it). Signature none only on text
@@ -389,8 +356,8 @@ flowchart TD
   n11a["11a. Pause for marks: one chat message naming the verdict file<br/>and its finding count, then stop<br/>developer marks findings and says the marks are in<br/>that message approves every commit, push and reply"]:::gate
   n11b["11b. Marks pass: same agent, background<br/>3a-3g skipping 3h, marks read from the verdict file only<br/><br/>AI! cluster: generalizes the finding into a PR-wide Rule,<br/>sweeps every added line, returns Sites (before -&gt; after previews)<br/>Returns no answer and no concern<br/>Lists items dropped as already answered (url + note preview)<br/>Returns only the proposal block"]:::dispatch
   n12{"12. Subagent found zero<br/>candidate comments?"}
-  n12a{"12a. --auto with<br/>a none ruling?"}
-  n12a1["12a1. Skip steps 4-8: post the none replies (as 25d1),<br/>then print the step-10 summary"]
+  n12a{"12a. Any reply-only targets?"}
+  n12a1["12a1. Verify the reply-only targets in step 7,<br/>then post verified replies and report"]
   n12a2["12a2. Stop - no candidate comments"]
   n13["13. Step 4: Create the tasklist (before any chat or edit)<br/>one parent [Task] per cluster<br/>one [Sub-Step] per marker, metadata.mark = AI! | AI | AI?<br/>parent metadata: comment_ids, thread_ids, urls<br/>(an answer-only cluster still gets a [Task])"]:::state
   n13a{"13a. --auto passed?"}
@@ -404,32 +371,33 @@ flowchart TD
   n15b1["15b1. Record as a planned command or reply,<br/>persisted to the run-state file<br/>(no GitHub round-trip)<br/>+ its own [Sub-Step] under the cluster's [Task]"]:::state
   n15c{"15c. User says a question<br/>is clear?"}
   n15c1["15c1. Mark that question's sub-step done"]:::state
-  n16["16. Step 6: Dispatch Plan subagent<br/>Plan &middot; sonnet &middot; medium &middot; foreground, read-only<br/><br/>Follows references/plan-draft.md: reads the run-state file + reply-patterns.md<br/>returns only the plan: per cluster intent apply / answer / drop;<br/>apply: Rule + Sites exactly as the file holds them;<br/>one-line reply preview, or explicit no reply - reason"]:::dispatch
-  n17["17. Main checks the plan against the run-state file<br/>(same clusters, intents, apply Sites; every AI? covered)<br/>fixes a mismatch from the file, or builds the plan itself if the agent errored or returned none;<br/>persists the plan, posts one chat line<br/>next: commits, push, replies per the plan - never waits"]:::state
+  n16["16. Step 6: Project the plan from run state<br/>Copy settled actions, Rule, Sites and reply inputs"]:::state
+  n17["17. Draft missing reply text in one pass if needed<br/>Persist the plan for steps 7, 9 and 10"]:::state
   n18{"18. Step 7 &middot; Tails toggle on?"}
   n18a["18a. Capture BATCH_BASE_SHA = git rev-parse HEAD<br/>before the first commit"]:::state
-  n18b{"18b. Repo-green gate<br/>toggle on (step 0)?"}
+  n18b{"18b. Apply clusters and<br/>opt-in gate enabled?"}
   n18b1["18b1. Dispatch repo-green-runner<br/>mode=baseline (background)<br/><br/>Fixes nothing; records log path,<br/>failure signatures, suite inventory<br/>for the gate below to diff against"]:::dispatch
   n19{"19. Step 7 &middot; More apply clusters<br/>to commit? (plan's order)"}
   n19a["19a. Load code-standards / test-standards /<br/>doc-standards as applicable<br/>(skill load)"]:::skill
-  n19b["19b. Edit every site of the cluster (not only the commented lines),<br/>each located by content, not line number;<br/>a site whose content no longer matches is skipped<br/>and listed in the final report"]
+  n19b["19b. Edit every matching site<br/>Share RED/GREEN for eligible clusters in an isolated worktree<br/>Transfer accepted changes in plan order"]
   n19c["19c. Stage only files relevant to the cluster"]
   n19d["19d. Load commit-standards<br/>(skill load)"]:::skill
   n19e["19e. Commit: type(scope): cluster title<br/>body: blank line, then Addresses: (comment URLs)<br/>+ Sites: (edited sites)"]
   n19f["19f. Update cluster's [Task] metadata<br/>+ run-state file<br/>(action, commit_sha, status)<br/>then mark the cluster's command sub-steps done"]:::state
   n19g{"19g. Edits touched files<br/>outside cluster scope?"}
   n19g1["19g1. Always split them into a separate [Drift] commit<br/>(user is away, so no question)<br/>listed in the final report"]
-  n20{"20. Repo-green gate<br/>toggle on (step 0)?"}
+  n20{"20. New commits and<br/>opt-in gate enabled?"}
   n20a["20a. Dispatch repo-green-runner<br/>mode=gate (background)<br/><br/>Fixes only batch-caused red<br/>(own 3-cycle/signature budget);<br/>never touches pre-existing red"]:::dispatch
   n20b{"20b. Gate verdict?<br/>GREEN / GREEN-WITH-EXCEPTIONS / HALT"}
   n20b1["20b1. Abort: stop before push<br/>surface surviving red set<br/>never hand-fix, never auto-retry"]
-  n21["21. Step 7 &middot; Fix verification, once: dispatch one general-purpose &middot; opus reviewer<br/>per cluster that gets a reply (parallel, background)<br/>gets only thread text + URL, Rule + Sites, commit SHA(s), planned reply<br/>answers solved / not solved + gap + path:line"]:::dispatch
+  n21["21. Verify every reply target<br/>Batch up to five related clusters<br/>Use singleton reviews for disputed or high-risk clusters<br/>Retry missing or invalid results once"]:::dispatch
   n22{"22. Any thread<br/>not solved?"}
-  n22a["22a. Main fixes each gap once, never re-verifies<br/>code gap: same agent as step 7, follow-up commit (never amend),<br/>SHA added to the cluster's commit list<br/>reply gap: rewrite reply text in run-state file<br/>a failed fix is reported; its reply says what stays open"]:::state
-  n23["23. Step 8: git push origin &lt;branch&gt; - single batch push<br/>no confirmation (the marks-are-in message, or the --auto flag, covered it)"]
-  n24{"24. Push rejected<br/>remote moved?"}
-  n24a["24a. Abort: surface to user<br/>commits stand, never auto-rebase<br/>user resolves; only the push is re-attempted"]
-  n25{"25. Step 9 &middot; More reply targets in<br/>clusters with a planned reply?<br/>(target = one thread_id, top-level, or review-summary)"}
+  n22a["22a. Repair each verified gap once<br/>Record the follow-up SHA or the revised reply"]:::state
+  n22b["22b. Pin the checked SHA and recheck affected targets once<br/>Hold unresolved targets"]:::state
+  n23{"23. Step 8 &middot; This run created commits?"}
+  n24{"24. HEAD still verified and exact-SHA<br/>push to the PR branch succeeds?"}
+  n24a["24a. Hold replies and report the push outcome"]
+  n25{"25. Step 9 &middot; More verified reply targets<br/>whose inputs are current?"}
   n25a["25a. Post reply per reply-patterns.md templates<br/>(main loads it itself before the first reply)<br/>apply / answer / drop<br/>signature none only on user-dictated text<br/>inline &rarr; GraphQL addPullRequestReviewThreadReply<br/>top-level/review-summary &rarr; REST issue comment<br/>cluster also holds an AI? &rarr; append the answer summary after the commit URL<br/>judge-marked cluster &rarr; auto-solve judge signature"]:::gate
   n25b{"25b. gh api<br/>call failed?"}
   n25b1["25b1. Retry gh api once"]
@@ -543,19 +511,21 @@ flowchart TD
   n19g -->|"yes"| n19g1
   n19g1 --> n19
   n19g -->|"no"| n19
-  n19 -->|"no - all committed"| n20
+  n19 -->|"no - all committed"| n21
   n20 -->|"yes"| n20a
   n20a --> n20b
-  n20b -->|"GREEN / GREEN-WITH-EXCEPTIONS"| n21
+  n20b -->|"GREEN / GREEN-WITH-EXCEPTIONS at current HEAD"| n22b
   n20b -->|"HALT"| n20b1
-  n20 -->|"no"| n21
+  n20 -->|"no"| n22b
   n21 --> n22
   n22 -->|"yes"| n22a
-  n22a --> n23
-  n22 -->|"no"| n23
-  n23 --> n24
-  n24 -->|"yes"| n24a
-  n24 -->|"no"| n25
+  n22a --> n20
+  n22 -->|"no"| n20
+  n22b --> n23
+  n23 -->|"yes"| n24
+  n23 -->|"no"| n25
+  n24 -->|"no"| n24a
+  n24 -->|"yes"| n25
   n25 -->|"yes"| n25a
   n25a --> n25b
   n25b -->|"no"| n25c

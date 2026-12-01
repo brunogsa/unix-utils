@@ -1,11 +1,46 @@
 
 ## Step 7: Per-cluster commits (main, applied clusters only)
 
-If step 1d's toggle is on, capture `BATCH_BASE_SHA=$(git rev-parse HEAD)` before the first commit below - step 9b's tails review this range. If step 0's "Repo-green gate after changes?" is on, capture the repo-green baseline now, before the first cluster edit - see [`references/opt-in-gates.md`](opt-in-gates.md).
+If the tails are on, record `BATCH_BASE_SHA` before the first commit. Follow step 7's baseline instruction before applying any cluster.
 
-For each `apply` cluster, **in the plan's order**:
+### Group behavior changes
 
-1. Edit every entry of the cluster's `sites`, not only the commented lines. Locate each by its content, not its line number - earlier cluster commits shift lines.
+Take ready clusters in plan order. Group consecutive behavior clusters only when their
+dependencies are committed, their production and test paths are disjoint, and
+one runner can check all target files with the same options and fixtures.
+Overlap includes files found by the PR-wide sweep. End the group at a dependency,
+overlap, incompatible fixture, or a prose or refactor cluster. Keep plan order.
+
+Dispatch one `tdd-coder` per group, with one unit per cluster, using
+`caller-commits: true` in an isolated worktree at the current HEAD. Pass each cluster's
+rule, sites, regression test and allowed paths. Pass one focused verification command
+covering the group's combined test files. The worker runs shared RED and GREEN and
+returns each unit's tests, actual changed paths, status and evidence.
+It leaves its edits unstaged and uncommitted. A single eligible behavior cluster uses the
+same contract with one unit.
+
+Before accepting the result, compare the worker's base SHA and working-tree diff
+(including any new files) with its report. Accept only green units with complete evidence
+and attributable, disjoint changes. A missing unit, unowned change, or unverifiable diff
+holds the affected units. When attribution is ambiguous, hold the group. Retry held units
+individually in fresh worktrees at the then-current HEAD, or report them pending if that
+still fails. Preserve a successful unit only when its patch and proof stand on their own.
+
+Transfer accepted edits by cluster in plan order. Check the destination has the expected
+HEAD (the group base plus previously accepted cluster commits), clean cluster paths, and
+an empty index before each transfer. Hold any transfer whose diff differs from the
+accepted patch. Run the focused check if earlier commits change any of its inputs.
+If dirty changes touch an owned path or affect verification inputs, hold that
+cluster for the existing dirty-tree handling. Independent clusters can proceed.
+Keep user edits outside the transfer and the index.
+
+### Commit each applied cluster
+
+Main owns the per-cluster commits. For each eligible `apply` cluster, **in plan order**:
+
+1. Check that the edits cover every entry of the cluster's `sites`, including the PR-wide
+   sweep. Locate sites by content because earlier commits shift lines. Use the accepted
+   worker patch for behavior changes. Main handles other edits with their usual checks.
 
    A site whose content no longer matches is skipped and listed in step 10.
 
@@ -22,3 +57,6 @@ For each `apply` cluster, **in the plan's order**:
    Mark the cluster's command sub-steps done.
 
 If a cluster's edits touch files outside its scope (drift), always split them into a separate `[Drift]` commit per the `task-breakdown` skill and list it in step 10's report. The user is away, and a separate commit stays revertable.
+
+Record elapsed apply time, ready behavior groups and units per group, shared RED/GREEN
+rounds, individual retries, and clusters committed or held for step 10.

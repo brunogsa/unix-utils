@@ -29,12 +29,12 @@ These win over the matching steps of `SKILL.md`:
   - Each `AI!` is applied with its Planned change, Rule and Sites as proposed.
   - Each `Dropped as already answered` item stays dropped.
 
-- Step 6: no Plan subagent; persist the proposal's cluster order and reply texts to the run-state file as the plan.
+- Step 6: project the plan from run state, preserving the proposal's cluster order and reply texts.
 
 - Steps 7-10 run as written, fix verification included (it also covers each `none` and `AI?` reply); a rejected push aborts, with no rebase.
   - Steps 9 and 10 also follow "Replies and report".
 
-- Zero clusters but a `none` or `AI?` ruling: skip steps 4-8, then run step 9's `none` and `AI?` replies, step 9c and step 10.
+- With zero apply or answer clusters and reply-only work, verify the reply targets in step 7, then run steps 9 and 10 for the verified replies. Step 8 skips the push.
   - Step 9c runs even with zero clusters, and it reports `not stacked` when the PR has no children.
   - Zero clusters and neither ruling: stop before step 4.
 
@@ -91,7 +91,7 @@ Read `<run>/items.json`, `<run>/candidates.json` and `<run>/judge-rulings.json`.
 
 ## Replies and report (main)
 
-Step 9 posts one reply per `none` thread, with the inline GraphQL call from `reply-posting-and-pending.md`, following `reply-patterns.md`'s rule for answer replies:
+Step 9 posts one reply per verified `none` thread, with the inline GraphQL call from `reply-posting-and-pending.md`, following `reply-patterns.md`'s rule for answer replies:
 
 ```
 <the ruling's text>
@@ -106,7 +106,7 @@ Render each evidence entry as `reply-patterns.md` says: a `path:line` becomes a 
 
 The trace follows `reply-posting-and-pending.md` "Traces": `INVALID` for a `none` ruling with an `Incorreto` case, `SKIPPED` for every other `none`.
 
-Step 9 posts one reply per judge `AI?` thread the same way: `@<ME> <the ruling's text>`, then the signature. `<ME>` is the real login resolved in step 2. The thread stays open, awaiting the user.
+Step 9 posts one reply per verified judge `AI?` thread the same way: `@<ME> <the ruling's text>`, then the signature. `<ME>` is the real login resolved in step 2. The thread stays open, awaiting the user.
 
 That question closes no outcome, so it has no kind to trace and carries no `Trace:` line.
 

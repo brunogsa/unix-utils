@@ -4,9 +4,13 @@ Step 9's reply loop and mechanics - the `gh api` call per reply-target kind, tra
 
 ## Reply loop
 
-Post one reply per reply target of every cluster with a planned reply (apply/answer/drop); skip a cluster the plan marked "no reply". Loop, don't batch.
+Post one reply per target with accepted verification for its current inputs. Skip explicit no-reply decisions and hold targets with unresolved verification or missing proof. A failed push or halted gate holds the entire batch.
 
-A reply target is one `thread_ids` entry, one top-level comment, or one review-summary body - never a comment inside an inline thread, or the same body posts several times.
+Re-read the source before posting. A newer incoming comment holds the reply under "Pending replies". For a reply-only batch, hold replies if the current PR head differs from the reviewed PR head. Keep a cluster open while any of its targets are held.
+
+The posting destination is one thread, top-level comment or review summary. Each
+distinct answer verified for a thread posts to that thread once. Multiple source
+comments with one planned answer share one reply.
 
 A finding the developer left unmarked is no reply target: it gets no reply, its record reads `SKIPPED (user skipped it)` per `../../address-verdicts/references/outcome-severity-and-unselected.md`, and step 10 names it.
 
@@ -47,8 +51,8 @@ Trace: <KIND> - re: <html_url of the comment this reply answers>
 - `<KIND>` is `APPLIED`, `SKIPPED` or `INVALID`, the kind of the finding's outcome line in the verdict file.
   - Why: the next run reads it to tell which outcome a thread already heard.
 
-- The answered comment is the newest one by someone else after the thread's latest traced reply.
-  - With no traced reply it is the thread's first comment, and a top-level comment or review summary is itself.
+- The trace names the source comment recorded for that verified reply.
+  A top-level comment or review summary names itself.
 
   - Why: a teammate may comment after a traced reply, and the trace must name the comment this finding came from.
 
@@ -57,7 +61,7 @@ Trace: <KIND> - re: <html_url of the comment this reply answers>
 
 ## Pending replies
 
-A finding is pending when its verdict-file outcome line has no traced reply on its source thread naming that same kind and answered comment, its reply is not marked undeliverable, and its outcome is not `SKIPPED (user skipped it)`. A later run posts every pending reply, even when it applies nothing.
+A finding is pending when its verdict-file outcome line has no matching trace on its source thread and its reply is neither undeliverable nor `SKIPPED (user skipped it)`. A later run verifies pending replies even when it applies nothing.
 
 - Build the reply from the verdict-file outcome line and its evidence, never from the outcome record or the learning queue.
   - Why: the learning step may have consumed the record, or its day file may be pruned, and the outcome line alone still stands.
@@ -71,10 +75,14 @@ A finding is pending when its verdict-file outcome line has no traced reply on i
 
 - A finding with a later outcome line (the developer reopened it) is pending for that kind, since the earlier trace names a different kind.
 
-- Hold a finding's reply while its source thread holds a comment by someone other than `ME` newer than the finding's `Captured through` time: re-read the thread right before posting.
+- Hold a finding's reply if an incoming comment beyond its `Captured through`
+  time is missing from its fresh verification inputs. Re-read the thread right
+  before posting.
   - A held reply stays pending and is not undeliverable.
 
-  - The next run makes a new finding from that comment (`fetch-cluster-propose.md` 3h), then posts the held reply.
+  - The next run makes a new finding from that comment (`fetch-cluster-propose.md` 3h).
+    Include the new comment when verifying the held reply. Keep the earlier
+    reply's answered-comment ID and trace.
   - Why: a teammate who commented during the pause must not receive a reply that never saw their comment.
 
 ## Failed and undeliverable replies

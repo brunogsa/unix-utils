@@ -76,6 +76,12 @@ No CWD reads are required to begin - a caller with no plan file and no spec at a
   - `base:` - the base SHA + branch this batch diverged from, for reading `git log <base-sha>..HEAD` when prior tasks' *why* matters. Skip when omitted.
   - `worktree:` - a path (and branch) the caller wants this batch run in. See Boundaries for the one narrow `git worktree add` carve-out this unlocks.
 
+  - `caller-commits: true` - run in the caller's clean isolated worktree
+    at the supplied base SHA, with disjoint allowed paths per unit.
+    Report blocked before editing if these inputs disagree with the
+    checkout. Flag an undeclared or shared edit for regrouping, because
+    the caller needs to transfer and commit each patch independently.
+
   - `session-id:` - the main session's id, used by PHASE METRICS.
 
   - `quality-gate-run-dir:` - the caller guarantees verification of
@@ -159,6 +165,8 @@ Before touching code:
 2. Checklist file, at `/tmp/tdd-coder_substeps_<run-label>.md`, keyed by the caller's `<run-label>` or one you derive per Inputs above.
    - On a fresh dispatch, author the checklist inline yourself.
      - One entry per unit, each carrying a RED / CODE / GREEN sub-bullet, plus a COMMIT step per unit and a final verify step.
+     - With `caller-commits: true`, replace each COMMIT step with an
+       evidence handoff step and end with the per-unit diff and proof review.
      - Never delegate this authoring to a haiku subagent - briefing one still requires emitting every unit into its prompt, costing a spawn round-trip this file's Boundaries don't grant.
 
    - On a re-dispatch, when step 1's `[checked-paths]` reports the file present, reconcile it against reality before trusting any checkbox.
@@ -265,6 +273,11 @@ PHASE METRICS, after GREEN and before any commit:
   - Return it as an `ask` record under the report's Ask field: `tool`, `metric`, `reason`, and `choices` of `fix now` and `defer`. The caller fixes the tool without asking.
 
 PHASE COMMIT:
+
+- With `caller-commits: true`, stop before staging or committing.
+  Leave HEAD at the supplied base and edits unstaged. Return the
+  handoff below after RED/GREEN and metrics. The caller checks the
+  actual patch and owns any commit.
 
 - A commit forced by a gate puts its `Gate: <name>` line directly above the `Co-Authored-By` line inside the last `-m`, where the unplanned-tests script reads it back.
   - Put a real line break between the two lines, so git reads both as one trailer block; the git guard blocks `--trailer`.
@@ -414,6 +427,10 @@ Report back - structured text, never a silent "done":
 
 - **Status**: `done` / `blocked`.
 - **Commits**: the SHAs you created, with subjects.
+- **Caller handoff**: when enabled, report the worktree and base SHA, each
+  unit's ID, disposition, actual changed paths (including new files),
+  covering tests, RED/GREEN evidence and required commit trailers.
+  Include any metrics hold and the actual RED, GREEN and repair run counts.
 - **Units**: N/N green, or the per-unit pass/fail breakdown when the batch didn't fully close.
 - **Finding outcomes**: for verdict work, list each original verdict path
   and finding ID with applied SHA, covering test, and evidence path, or

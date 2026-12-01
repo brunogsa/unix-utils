@@ -51,9 +51,9 @@ One live PR on the current repo's GitHub remote, self-comments included (labeled
 
 ## Execution (Hybrid)
 
-Subagents can't post replies, commit, or push (permission UIs live in main). Main runs every step except two: step 3's read-only fetch and clustering (a background subagent returning only the proposal block) and step 6's plan (a Plan subagent main checks).
+Main owns cluster commits, pushes and replies. Delegate fetching, clustering, verification and eligible edits as described below.
 
-If step 3 reports zero candidate comments, stop before step 4.
+If step 3 finds no apply or reply work, stop before step 4.
 
 After the developer's "marks are in" message the run asks nothing (the user may be away); a rule below decides each later fork.
 
@@ -61,7 +61,7 @@ After the developer's "marks are in" message the run asks nothing (the user may 
 
 At skill start, create `<scratchpad>/address-pr-comments_<session_id>_<ts>.json` as this run's working-state file (`<ts>` = `date +%Y%m%d-%H%M%S`).
 
-Persist as produced, never at the end: pre-flight answers, then each cluster's title, action, marks, planned change, Rule and Sites as the debate leaves them (apply), drop reason, reply text, step 6's checked plan, and every commit SHA of the cluster. Step 6's subagent takes every decision from this file alone, so one missing here is missing from the plan.
+Persist pre-flight answers, cluster decisions, Rule and Sites, reply text, the plan and each commit SHA as they are produced. Record verification outcomes by reply target.
 
 When the repo-green gate is on, also persist its baseline and final verdict - never log content - per `references/opt-in-gates.md`.
 
@@ -131,40 +131,26 @@ This step ends only once every marked finding has its sub-step.
 ## Step 5: Q&A + debate
 
 For marked findings, follow `references/questions-and-debate.md` before planning.
-## Step 6: Plan subagent (dispatched by main)
+## Step 6: Project the plan from run state
 
-Dispatch `agent(subAgent=Plan, title=Draft the PR comment address plan, model=sonnet, effort=medium)` in the foreground - sonnet, since it composes reply previews - with this prompt:
-
-```
-Read ~/.claude/skills/address-pr-comments/references/plan-draft.md and
-follow it for the run-state file <absolute run-state path>.
-```
-
-Nobody else reviews the plan, so check it against the run-state file: the same clusters, intents and `apply` Sites, and a reply preview or "no reply - <reason>" on every `AI?` cluster.
-
-Fix a mismatch from that file; if the agent errors or returns no plan, build the plan from it in main - never re-dispatch or ask.
-
-Persist the checked plan to the run-state file, where steps 7, 9 and 10 re-read it after a compaction, then post one chat line - `next: commits, push, replies per the plan in <run-state path>` - and start step 7.
+Follow [plan-draft.md](references/plan-draft.md) to assemble the plan and draft any missing reply text. Persist it for steps 7, 9 and 10.
 
 ## Step 7: Per-cluster commits
 
-With any apply cluster, follow `references/apply-cluster.md` before the first edit.
-### Repo-green gate (opt-in, after all apply clusters are committed, before step 8's push)
+Record the step's start and end times. Count actual checker launches and reuses from their results.
 
-Runs only when step 0's "Repo-green gate after changes?" is on - otherwise go straight to step 8. Load [`references/opt-in-gates.md`](references/opt-in-gates.md). On `HALT`, stop here - never push broken commits, and never hand-fix a failure the gate returned.
+With apply clusters, capture the [opt-in baseline](references/opt-in-gates.md) before the first edit. Apply the clusters per [apply-cluster.md](references/apply-cluster.md).
 
-### Fix verification
-
-Before pushing, verify every cluster that gets a reply per `references/verify-thread-fixes.md`.
+Follow [verify-thread-fixes.md](references/verify-thread-fixes.md) for the order of verification, repairs and the opt-in gate. Record the final verified HEAD for step 8.
 ## Step 8: Batch push (main)
 
-After all `apply` clusters are committed, run a single `git push origin <CUR_BRANCH>` (the branch name written literally) - no confirmation prompt. The "marks are in" message (or `--auto`) covered the push.
+Persist verified outcomes before publishing so a failed push can leave replies pending. Skip the push if this run created no commits. Otherwise require HEAD to equal the recorded verified SHA. Push once with `git push origin '<VERIFIED_HEAD>^{commit}:refs/heads/<CUR_BRANCH>'`, using literal values. The suffix prevents a branch named like the SHA from shadowing the commit. The marks or `--auto` covered the push.
 
-If the push is rejected or fails (remote moved), abort and surface it - the commits and records stand, and step 9 posts no reply. Step 10 names the push outcome, and every reply stays pending (`references/reply-posting-and-pending.md`, "Pending replies"). Never auto-rebase: the user resolves the divergence manually, then only the push is re-attempted, skipping step 7.
+If HEAD changed or the push fails, stop before posting and report the pending replies. After a manual recovery, reuse proof only for the same verified SHA and unchanged reply inputs. Re-verify a changed SHA before retrying the push.
 
 ## Step 9: Post replies (main)
 
-Before the first reply, load [`references/reply-patterns.md`](references/reply-patterns.md) for the templates and [`references/reply-posting-and-pending.md`](references/reply-posting-and-pending.md) for the loop and API calls - step 6's subagent read never reached main - and reload them if a compaction dropped them.
+Before posting, load [reply-patterns.md](references/reply-patterns.md) and [reply-posting-and-pending.md](references/reply-posting-and-pending.md).
 
 Replies post after step 8's last push, with no prompt under `--auto` too, and resolve no thread. Each carries a trace naming the outcome kind and the comment it answers, and a finding the developer left unmarked gets none. Posting failures, held replies and the pending replies a later run posts: `references/reply-posting-and-pending.md`, "Traces" and "Pending replies".
 
@@ -183,11 +169,12 @@ PR <n> address summary
 - Dropped:  <count> clusters → <count> replies
 - No reply (per plan): <count> clusters
 - Unmarked findings, no reply (recorded `SKIPPED (user skipped it)`): <finding list, or none>
-- Push outcome: <pushed, rejected or failed, with the reason - replies stay pending when not pushed>
+- Push outcome: <pushed SHA, skipped because no commits, or held and why>
 - Replies pending: <finding + target URL, or none>
 - Replies undeliverable: <finding + target URL + status, or none>
 - Drift commits: <SHA list, or none>
 - Fix verification: <n> threads checked -> <n> solved, <n> fixed after review (<SHA list>), <n> fix failed (<thread URL list>)
+- Apply work: <verifier dispatches>, <target checks>, <RED/GREEN rounds>, <checker launches and reuses>, <step 7 elapsed>
 - Reply failures: <target URL + unposted reply text, or none>
 - Open threads remaining for you to resolve: <link to PR's "Files changed">
 - Stack merged forward: <step 9c's outcome per pair (pushed SHA, STOPPED, deferred), "all merged", "not stacked", or "not asked">
