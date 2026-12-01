@@ -26,7 +26,30 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 - **PT-BR** - Brazilian Portuguese. Use it for exported issue text, comments, and the project description.
 
+- **Recorded issue URL** identifies a previous export. When a PR or Clarify task has no recorded URL, the skill looks for a title match.
+
+- **Handback** gives the user the issue or project URL when the skill cannot safely change an existing record.
+
 ## Flowchart
+
+### Overall flow
+
+```mermaid
+flowchart TD
+  inputs["Check availability and resolve export inputs"]:::start
+  issues["Resolve labels, find existing issues, and write in plan order"]
+  relations["Verify relations and publish decisions and project context"]
+  stopped(["Close without issue writes"])
+  partial(["Report completed and missing issues"])
+
+  inputs -->|"Approved export with a parsed plan and live taxonomy"| issues
+  inputs -->|"Module unavailable, approval declined, or zero PRs"| stopped
+  issues -->|"Each eligible issue recorded"| issues
+  issues -->|"Eligible entries exhausted"| relations
+  issues -->|"Issue write failed"| partial
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Check availability and resolve export inputs
 

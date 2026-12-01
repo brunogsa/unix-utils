@@ -10,15 +10,34 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 - **Ensemble** - Three independent reads of one shard or pair. A finding needs two votes. Main receives a digest from the shard orchestrator.
 
+- **Manifest and digest** - The manifest lists shards and their files. A digest is one shard or pair's compact result, including its status, findings and scope.
+
+- **Dispatch notation** - Agent-pinned uses the agent's configured model. `∥` means parallel. Wave 1 refills each of its four slots when a digest arrives.
+
 - **`GOVERNS`** - The activities and paths a shard covers. The second wave pairs shards with overlapping scope.
 
-- **`[KEY]`** - The internal citation line used for voting. It is stripped from the report.
+- **`[KEY]`** - The internal citation line used for voting. It is stripped from the report. The citation check confirms a blocking finding names the script and result that verified it.
 
 - **BLOCKING and ADVISORY** - Script-verified contradictions or broken links can trigger a rerun. Advisory findings are ranked and capped at five.
 
 - **OK, REVIEW, ISSUE and INCOMPLETE** - No findings, judgment needed, high-confidence problem, or a failed shard or pair, respectively.
 
 ## Flowchart
+
+### Overall flow
+
+```mermaid
+flowchart TD
+  sample["Sample selected shards and overlapping pairs"]:::start
+  merge["Merge verified findings and report"]
+  done(["Hand back the report"])
+
+  sample -->|"Shard digests, then overlap-pair digests"| merge
+  merge -->|"Blocking fixes applied and fewer than five rounds"| sample
+  merge -->|"Otherwise"| done
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Sample selected shards and overlapping pairs
 

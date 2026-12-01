@@ -20,9 +20,37 @@ Gather branch context, compose a gated description, and publish it to GitHub. Th
 
 - **Ideal and final bodies** are the draft in this skill's format and its repository-template rendering, respectively.
 
+- **Changes gatherer** summarizes the branch diff while inputs are resolved.
+
+- **Writer and finalizer** draft the ideal body and apply the repository template, respectively. The finalizer returns the checked title and body.
+
 - **Reviewed commit** is a Git commit identifier stamped by a review run. Later body refreshes list subsequent commits as unreviewed.
 
+- **Upstream** is the remote branch tracked by the checked-out branch. Pushing uploads commits and starts continuous integration (CI), whose badges show automated check results.
+
+- **Review guide** is a separate pull request comment that explains the change. **Linear** tracks the linked work item when a scope or decision change needs to update it.
+
 ## Flowchart
+
+### Overall flow
+
+~~~mermaid
+flowchart TD
+  inputs["Gather context and resolve publication inputs"]:::start
+  compose["Compose the ideal and repository descriptions"]
+  publish["Push and publish the draft pull request"]
+  refresh["Refresh the published description when triggered"]
+  done(["Return the pull request URL"])
+
+  inputs -->|"Change digest and resolved inputs"| compose
+  compose -->|"Title and nonempty body"| publish
+  compose -->|"Missing body: retry finalization"| compose
+  publish -->|"Draft created or existing pull request found"| done
+  done -->|"Existing pull request or follow-up change"| refresh
+  refresh -->|"Later follow-up change"| refresh
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+~~~
 
 ### Gather context and resolve publication inputs
 

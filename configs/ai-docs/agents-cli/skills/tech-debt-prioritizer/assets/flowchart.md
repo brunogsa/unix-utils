@@ -14,7 +14,25 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 - **Triaged marker** means the platform label, where available. It is added after the priority and rationale.
 
+- **Priority rubric** ranks evidence from Highest through Lowest. The skill maps these levels to the values available on Jira or Linear.
+
+- **Single-issue mode** applies the priority and rationale to the requested issue directly. Batch mode requires approval for each proposed change.
+
 ## Flowchart
+
+### Overall flow
+
+```mermaid
+flowchart TD
+  classify["Choose a platform and classify issues"]:::start
+  apply["Approve and apply changes"]
+  report(["Report final priority and triage status"])
+
+  classify -->|"All requested issues classified"| apply
+  apply -->|"Verify each approved or single-issue write"| report
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Choose a platform and classify issues
 

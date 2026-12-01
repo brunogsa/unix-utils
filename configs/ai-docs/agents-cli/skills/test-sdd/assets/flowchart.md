@@ -4,27 +4,47 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Glossary
 
-- **SDD** means spec-driven development. This check uses a plan's test design as the expected list.
+- **SDD** means spec-driven development. The plan supplies the expected test titles.
 
-- **CWD** means current working directory, where standalone runs discover plans and write the verdict.
+- **CWD** is the current working directory and default search and output location.
 
-- **Plan and task arguments** select a readable plan and a comma-separated list of numeric task IDs. The default covers all tasks.
+- **Task IDs** are numeric. Pass a comma-separated list or check every task by default.
 
-- **`--base-ref`** selects the Git reference used to find added tests. A base equal to HEAD requires a different ref.
+- **`--base-ref`** selects the Git comparison point for detecting added tests. **HEAD** is the checked-out commit.
 
-- **`--out-dir`** sends the verdict to another directory. Quality gate uses its run directory.
+- **`--out-dir`** overrides the verdict directory. Quality gate uses its run directory.
 
-- **Task status markers** such as `[Done]`, `[Blocked]`, `[Deferred]`, and `[Dropped]` appear in the report. An explicit skip decision opts a task out.
+- **Task status markers** such as `[Done]`, `[Blocked]`, `[Deferred]`, and `[Dropped]` appear in the verdict. An explicit skip opts out.
 
-- **N/A** means not applicable. It covers a task with no planned titles and yields no finding.
+- **N/A** means not applicable for tasks without planned titles.
 
-- **Unplanned tests** are branch additions absent from the entire plan. The report lists them as one Nit and records each in the learning store.
+- **Verdict** is the findings file. **Recommended** marks a missing planned test. One **Nit** lists all tests added outside the plan.
+
+- **Learning store** tracks each unplanned test to improve future plans.
 
 ## Flowchart
 
+### Overall flow
+
+```mermaid
+flowchart TD
+  scope["Resolve the plan, tasks, and base"]:::start
+  presence["Check each selected task"]
+  additions["Compare branch additions and present the verdict"]
+  stopped(["Report the scope error"])
+
+  scope -->|"Scope and verdict path ready"| presence
+  scope -->|"No plan, invalid task ID, or base equals HEAD"| stopped
+  presence -->|"Record a result per selected task"| presence
+  presence -->|"Selected tasks exhausted"| additions
+  additions -->|"Verdict missing on first attempt, re-dispatch once"| presence
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
+
 ### Resolve the plan, tasks, and base
 
-The default Git base comes from `resolve-base-ref.sh`. A supplied ref lets a caller such as quality gate compare the same range.
+`resolve-base-ref.sh` selects the default base. Quality gate can supply its comparison range.
 
 ```mermaid
 flowchart TD
@@ -51,8 +71,6 @@ flowchart TD
 ```
 
 ### Check each selected task
-
-Once all selected tasks were checked, look for branch-added tests across the whole plan.
 
 ```mermaid
 flowchart TD
@@ -89,7 +107,7 @@ flowchart TD
 
 ### Compare branch additions and present the verdict
 
-The verdict contains a summary, opt-outs, N/A tasks, Recommended findings for missing tests, and a Nit when unplanned tests exist.
+Include the summary, opt-outs, and N/A tasks in the verdict.
 
 ```mermaid
 flowchart TD
@@ -119,8 +137,6 @@ flowchart TD
 ```
 
 ## Pseudo-code
-
-Function names describe orchestrator actions. The pseudo-code is illustrative and cannot run.
 
 ```python
 # 1 · Planned-test presence request.

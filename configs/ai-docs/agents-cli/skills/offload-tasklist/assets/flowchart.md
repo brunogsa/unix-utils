@@ -14,6 +14,12 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **`tasklist-sweeper`** is the agent that deduplicates and renumbers the backlog after the append.
 
+- **Scratchpad** is the session's local working folder, where the formatted batch is prepared before appending it.
+
+- **Exit 0** means the append command reported success. Only then can offload remove the appended tasks from the live list.
+
+- **Agent-pinned, background, serial** means run one sweeper with its configured model and continue without waiting for it.
+
 ## Flowchart
 
 ```mermaid

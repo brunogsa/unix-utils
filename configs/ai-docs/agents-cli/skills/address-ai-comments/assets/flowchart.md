@@ -29,7 +29,31 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **Retired flags** - `--auto-solve` and `--no-ask` stop the run before any edits. Use `--auto` for unattended sweeps.
 
+- **Verdict and cluster**. A verdict tracks one finding per source mark. A cluster groups related findings.
+
+- **Run state and scratchpad**. Setup and progress are saved in the session's working directory so the sweep can resume.
+
+- **Judge and review write contract**. The judge assesses ambiguous findings. Review workers may write reports and must leave the reviewed files untouched.
+
 ## Flowchart
+
+### From sweep setup to the final report
+
+```mermaid
+flowchart TD
+  setup["Validate flags and persist run setup"]:::start
+  gather["Recover interrupted work and gather verdict findings"]
+  resolve["Answer questions, decide actions, and strip resolved marks"]
+  report["Run optional review tails and report once"]
+  stopped(["Stop before editing"])
+
+  setup -->|"Setup saved"| gather
+  setup -->|"Retired flag or missing automatic target"| stopped
+  gather -->|"Findings and tasklist recorded"| resolve
+  resolve -->|"Outcomes, holds, and failures recorded"| report
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Validate flags and persist run setup
 

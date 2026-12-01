@@ -20,7 +20,29 @@ Log one accomplishment or turn a week of calendar events and source leads into e
 
 - **Source lead** points to work found outside the calendar. Unmatched leads appear under **Off-calendar work** with no hours.
 
+- **Cluster and placeholder**. A cluster groups related events and source leads by theme. A focus-time placeholder overlapping an ordinary event is excluded from totals.
+
+- **Edit approval**. The permission prompt authorizes writing the confirmed entry to `brag.md`.
+
 ## Flowchart
+
+### From a single entry or calendar request to recorded achievements
+
+~~~mermaid
+flowchart TD
+  selectRun["Select single-entry or calendar review"]:::start
+  calendar["Load calendar events and validate them while sources run"]
+  clusters["Review themed clusters and record entries"]
+  saved(["Single entry written"])
+  stopped(["Report missing iCalendar archive"])
+
+  selectRun -->|"Single achievement"| saved
+  selectRun -->|"Calendar dates and source filters resolved"| calendar
+  calendar -->|"Calendar confirmed and source results collected"| clusters
+  calendar -->|"No connector events or local archive"| stopped
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+~~~
 
 ### Select single-entry or calendar review
 

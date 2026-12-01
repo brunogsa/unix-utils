@@ -8,7 +8,7 @@ Restore selected backlog entries and their dependencies to the live tasklist. Th
 
 - **Local ID** selects a backlog entry by its leading number. With no IDs, every entry is selected.
 
-- **Returned ID** identifies the created task. Add it to the subject before restoring links.
+- **Returned ID** identifies the created task. The folded subject adds the new ID to the task title so live titles can be indexed before restoring links.
 
 - **`pending` and `in_progress`** are task statuses. Absent or unrecognized values import as pending.
 
@@ -16,7 +16,25 @@ Restore selected backlog entries and their dependencies to the live tasklist. Th
 
 - **Tasklist sweeper** removes successfully imported entries and deduplicates and renumbers the rest.
 
+- **Background dispatch** queues the sweeper after all selected entries have been attempted. The import can report its results before cleanup finishes.
+
 ## Flowchart
+
+### Overall flow
+
+~~~mermaid
+flowchart TD
+  recreate["Recreate selected entries"]:::start
+  restore["Restore dependencies and queue cleanup"]
+  empty(["Report nothing imported"])
+  result(["Report import and dependency outcomes"])
+
+  recreate -->|"Missing or empty file, or no matching entries"| empty
+  recreate -->|"Attempted selected entries"| restore
+  restore --> result
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+~~~
 
 ### Recreate selected entries
 

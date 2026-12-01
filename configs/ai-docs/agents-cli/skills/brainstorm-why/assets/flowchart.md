@@ -1,24 +1,46 @@
 # Brainstorm Why flow
 
-The [owning skill](../SKILL.md) defines the workflow. Update both views when it changes.
-
-The numbered pseudo-code comments match the diagram node IDs.
+Numbered pseudo-code comments match the detail diagrams for [Brainstorm Why](../SKILL.md).
 
 ## Glossary
 
-- **WHY and WHAT** - The problem, audience, constraints, and success criteria to settle in the interview.
+- **WHY and WHAT**. The problem, audience, constraints, and success criteria.
 
-- **HOW** - A solution or design choice. Park it in scratchpad notes for Brainstorm How.
+- **HOW**. Save solution choices for Brainstorm How.
 
-- **[Reminder]** - A tasklist entry that keeps a workflow step visible after context compaction or a nested skill call.
+- **[Reminder]**. A tasklist entry that survives context compaction and nested skill calls.
 
-- **Arco** - An optional module provider. The `arco=` line from `get-enabled-modules.py` controls whether to offer `sdd:sdd-grill`.
+- **Arco and SDD**. The `arco=` setting enables the optional spec-driven development interview module (`sdd:sdd-grill`).
 
-- **SDD** - Spec-driven development. Its optional `sdd:sdd-grill` module uses tasklist reminders to carry the handoff after invocation.
+- **Brief**. The settled problem and observable proof saved in `brainstorm-why-brief.md`.
 
-- **Brief** - `brainstorm-why-brief.md` in the session scratchpad. It carries the settled problem and observable evidence into `to-spec`.
+- **Scope decomposition**. Split the request into problems that can be understood and validated independently.
+
+- **Scratchpad and shared interview engine**. The scratchpad stores notes. The engine runs question rounds until success criteria are settled.
+
+- **Persist and Offer reminders**. Persist saves module findings and evidence. Offer then proposes `to-spec`.
+
+- **`to-spec`**. The skill that turns the settled problem and success criteria into a specification.
 
 ## Flowchart
+
+### From the idea to a problem brief and spec handoff
+
+```mermaid
+flowchart TD
+  setup["Seed reminders and detect the optional interview module"]:::start
+  interview["Interview on the problem and write the brief"]
+  handoff["Hand off to the optional module or offer to-spec"]
+  persist(["Persist and Offer reminders carry the handoff"])
+  choice(["Wait for the developer's choice"])
+
+  setup -->|"Idea and module choice"| interview
+  interview -->|"Interview closed and brief written"| handoff
+  handoff -->|"Selected interview module succeeds"| persist
+  handoff -->|"to-spec offered directly or after fallback"| choice
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Seed reminders and detect the optional interview module
 
@@ -49,8 +71,6 @@ flowchart TD
 
 ### Interview on the problem and write the brief
 
-The shared interview engine controls the question rounds and close criterion. A HOW answer stays parked even if the user supplies it during this interview.
-
 ```mermaid
 flowchart TD
   n6(["6. Idea and optional module selection"]):::start
@@ -80,7 +100,7 @@ flowchart TD
 
 ### Hand off to the optional module or offer to-spec
 
-The two module reminders carry full instructions and absolute scratchpad paths. The Persist reminder writes findings with evidence to the notes and brief. The Offer reminder runs after Persist. The nested call is the final in-skill action on success, so subsequent work uses those reminders.
+Both module reminders carry full instructions and absolute scratchpad paths.
 
 ```mermaid
 flowchart TD

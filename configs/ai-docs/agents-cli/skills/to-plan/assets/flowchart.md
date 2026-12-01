@@ -22,7 +22,34 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **Deterministic gates** return 0 for pass, 1 for a finding, or 2 when a check cannot run. Judged checks still run when the qualitative toggle is off.
 
+- **Plan writer, editor, and reviewer** are separate agents. The writer produces the plan, the editor applies accepted changes, and the reviewer checks the plan or its changed lines.
+
+- **Machine-facing sections** contain material intended for agents to consume. Their headings remain visible while their bodies are collapsed by default.
+
+- **Traceability** links plan lines to acceptance criteria. **Sizing** checks whether tasks fit the work.
+
 ## Flowchart
+
+### Overall flow
+
+```mermaid
+flowchart TD
+  write["Ground the plan and write it"]:::start
+  questions["Settle written questions"]
+  checks["Run deterministic checks"]
+  review["Review and close"]
+  stopped(["Report why the plan review stopped"])
+
+  write -->|"Plan written"| questions
+  write -->|"Writer failed or plan missing"| stopped
+  questions -->|"Questions settled, deferred, or absent"| checks
+  checks -->|"Fix gate findings and rerun"| checks
+  checks -->|"Gates pass, start or resume review"| review
+  checks -->|"Gate unavailable"| stopped
+  review -->|"After each accepted edit batch"| checks
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Ground the plan and write it
 

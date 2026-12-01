@@ -11,6 +11,10 @@ Review a prepared diff through eight lenses, validate the findings, and write a 
 
 - **PR (pull request)** selects the GitHub review target. In **local** mode a Git base ref selects the comparison range.
 
+- **GitHub guards** stop early when the pull request is closed or merged, or a prior review makes this run redundant.
+
+- **Wave** is a numbered stage of the pipeline. The **reviewer orchestrator** coordinates those stages and returns a summary to its caller.
+
 - **Focus** is the optional concern that steers all eight review lenses. The summary says whether a changed file matched it.
 
 - **Check run dir** carries existing check receipts for local review. **Prepared local context** supplies the caller's diff and metrics.
@@ -19,13 +23,41 @@ Review a prepared diff through eight lenses, validate the findings, and write a 
 
 - **`large_pr`** means a diff larger than 60,000 bytes. It selects parallel review in Wave 2.
 
-- **Lens** is one rubric and its findings array. Attempt two or later fans out if any lens remains unfinished.
+- **Lens** is one review rubric and its list of findings. Inline review runs one lens at a time. Fan-out runs one agent per unfinished lens in parallel.
+
+- **Dispatch notation** - Agent-pinned uses the agent's configured model. Serial runs one at a time and `∥` means parallel. Background leaves the caller free to continue.
+
+- **Verdict** is the local Markdown report. **Findings arrays** are the lists of findings each lens saves as JSON (JavaScript Object Notation).
 
 - **Commentable lines** are diff lines allowed as review anchors. Wave 4 requires every line in a finding's range to be commentable.
 
 - **PENDING** is a GitHub draft review. The reviewer decides whether to submit it.
 
+- **422** is GitHub's validation response on posting. The pipeline drops unresolvable anchors and retries once. **Readback** checks the stored draft against the sent payload.
+
 ## Flowchart
+
+### Overall flow
+
+~~~mermaid
+flowchart TD
+  inputs["Resolve the input and prepare review context"]:::start
+  lenses["Review remaining lenses inline or in parallel"]
+  findings["Validate findings and filter off-diff anchors"]
+  output["Write the local verdict or publish a GitHub draft"]
+  summary["Summarize findings and return control"]
+  stopped(["Report the blocker"])
+
+  inputs -->|"Persisted review context"| lenses
+  inputs -->|"GitHub guard or clone failure"| stopped
+  lenses -->|"All eight lens results"| findings
+  lenses -->|"Retry leaves incomplete findings"| stopped
+  findings -->|"Filtered findings"| output
+  output -->|"Verdict, verified draft, or empty GitHub result"| summary
+  output -->|"Publication or readback fails"| stopped
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+~~~
 
 ### Resolve the input and prepare review context
 

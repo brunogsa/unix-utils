@@ -12,6 +12,12 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 - **File outcomes** - Fixed, not reached, failed, or skipped because the path was deleted.
 
+- **Agent-pinned** - Each fixer uses its configured model.
+
+- **Foreground** - The workflow waits for the fixer results before it reports.
+
+- **Parallel (∥) and serial** - Run both fixers concurrently when both batches have files. A single applicable fixer runs alone.
+
 ## Flowchart
 
 ### Classify changed files and dispatch the applicable fixers

@@ -16,7 +16,26 @@ Measure code metrics against a base, have a reviewer judge the records, and veri
 
 - **Done marker** marks completion in a standalone run. A quality-gate leg leaves completion to its caller.
 
+- **Tool map**. An Explore agent records available measurement tools. Detectors select tools.
+
+- **Verdict and judge files**. The verdict explains results. The judge file lists individual decisions.
+
+- **Agent-pinned, background, serial**. Configured model, asynchronous dispatch, one run at a time.
+
 ## Flowchart
+
+### Overall flow
+
+~~~mermaid
+flowchart TD
+  inputs["Resolve inputs and inspect measurement tools"]:::start --> measure["Measure and resolve tooling or setup failures"]
+  measure -->|"Retry after tooling or setup fix"| measure
+  measure --> report["Verify outputs and report the verdict"]
+  report -->|"Standalone"| completed(["Mark run complete"])
+  report -->|"Quality-gate leg"| returnResult(["Return result to caller"])
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+~~~
 
 ### Resolve inputs and inspect measurement tools
 

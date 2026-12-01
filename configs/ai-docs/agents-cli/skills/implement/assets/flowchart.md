@@ -47,9 +47,84 @@ The [implement skill](../SKILL.md) defines the workflow. The diagrams and pseudo
 
 - **`NOT PROVEN`** - A required check has insufficient current evidence. After-deploy Verification rows stay pending until the expected merge and deploy are verified.
 
+- **Checkout and worktree** - A checkout is the local set of files for a branch. A separate worktree gives parallel tasks their own checkout and staging area.
+
+- **Dispatch lane and wave** - Planned tests select `tdd-coder`. A task without tests selects `direct-coder`. A wave dispatches eligible tasks with disjoint paths together.
+
+- **Refspec and force-push lease** - The refspec names both branches. The lease permits a rewritten push only if the remote commit matches expectations.
+
+- **Plan ID leak** - An internal task or PR label that appears in a commit message where readers lack the plan context.
+
+- **Split forced refactors** - Move refactor-only commits to a separate draft branch, then set that branch as the feature draft's comparison base.
+
+- **Stop hook and Monitor** - The Stop hook keeps the session open during work. Monitor waits for agents and enforces the timeout.
+
+- **Linear issue claim** - Mark a linked issue in Linear as owned by the unit when the optional integration is enabled and the issue is unclaimed.
+
+- **Review package** - The final delivery report, review guide when a draft exists, and branch and PR links. The CI watch reports automated check results.
+
+- **Agent-pinned, background, and ∥** - The agent definition selects its model. A background agent runs while the orchestrator continues, and ∥ means agents run in parallel.
+
 ## Flowchart
 
 The main delivery starts by resolving the plan. A merge or deployment notification starts [after-deploy verification](#resume-after-deployment) directly.
+
+### Overall flow
+
+~~~mermaid
+flowchart TD
+  invocation(["Implementation request or merge/deploy notice"]):::start
+  resolve["Resolve the plan and delivery defaults"]
+  mode["Choose stacked or single-PR delivery"]
+  checkout["Validate dependencies and prepare the checkout"]
+  seed["Seed the tasklist and state"]
+  unit["Start the unit and choose a dispatch lane"]
+  wave["Run a parallel wave"]
+  dispatch["Dispatch and evaluate its report"]
+  advance["Record failures and advance"]
+  push["Push and record the branches"]
+  draft["Open and link draft pull requests"]
+  gates["Run review and full-suite gates"]
+  package["Refresh proof and package the delivery"]
+  halt["Halt or close the invocation"]
+  deploy["Resume after deployment"]
+  finished(["Invocation ends"])
+
+  invocation -->|"Implementation"| resolve
+  invocation -->|"Merge or deployment notice"| deploy
+  resolve -->|"Plan and defaults resolved"| mode
+  resolve -->|"Unresolved plan or interrupted watch"| finished
+  mode -->|"Delivery mode resolved"| checkout
+  mode -->|"Invalid plan or invocation"| finished
+  checkout -->|"Checks pass"| seed
+  checkout -->|"Checks fail"| finished
+  seed --> unit
+  unit -->|"Multiple eligible tasks"| wave
+  unit -->|"One eligible task"| dispatch
+  unit -->|"No eligible task"| advance
+  wave -->|"One task after filtering"| dispatch
+  wave -->|"Wave reports"| advance
+  wave -->|"Merge conflict"| halt
+  dispatch -->|"Accepted or failed report"| advance
+  advance -->|"Retry or next chunk"| dispatch
+  advance -->|"Next eligible task"| unit
+  advance -->|"Wait for sibling"| advance
+  advance -->|"Unit ready for gates"| push
+  advance -->|"Cannot proceed"| halt
+  push -->|"Branch state recorded"| draft
+  push -->|"Push fails"| halt
+  draft -->|"Draft ready or skipped"| gates
+  draft -->|"Draft fails"| halt
+  gates -->|"Checks pass or are disabled"| package
+  gates -->|"Required check cannot clear"| halt
+  package -->|"Next delivery unit"| unit
+  package -->|"Push or draft refresh fails"| halt
+  package -->|"Final delivery, with CI watch if enabled"| finished
+  halt --> finished
+  deploy --> finished
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+~~~
 
 ### Resolve the plan and delivery defaults
 

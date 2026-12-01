@@ -18,7 +18,36 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **`evidences/`** holds review proof. Its presence causes the skill to retain the corresponding worktree and branch.
 
+- **Caller and acceptance check**. The caller is the workflow launching the wave. It checks each report to decide whether to integrate, retry, or halt.
+
+- **Rebase and conflict**. Rebase replays an accepted branch's commits on the current main checkout. If Git cannot apply a change, abort the rebase and preserve its worktree for recovery.
+
+- **∥ background dispatch**. Agents can run simultaneously while the caller continues to receive and check reports.
+
 ## Flowchart
+
+### Overall flow
+
+```mermaid
+flowchart TD
+  filter["Filter eligible tasks"]:::start
+  dispatch["Create and dispatch the wave"]
+  integrate["Rebase and integrate accepted branches"]
+  fallback(["Return remaining tasks for main-checkout dispatch"])
+  halt(["Halt and retain worktrees"])
+  complete(["Return cleanup results to caller"])
+
+  filter -->|"Two or more eligible tasks"| dispatch
+  filter -->|"Fewer than two"| fallback
+  dispatch -->|"Caller retries a report"| dispatch
+  dispatch -->|"All reports accepted"| integrate
+  dispatch -->|"Caller halts the wave"| halt
+  integrate -->|"Next accepted branch"| integrate
+  integrate -->|"Rebase conflict"| halt
+  integrate -->|"All accepted branches integrated"| complete
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Filter eligible tasks
 

@@ -4,25 +4,47 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Glossary
 
-- **CWD** means current working directory, where the skill writes its local report.
+- **CWD** is the current working directory, where reports are written.
 
-- **PT-BR** means Brazilian Portuguese, the report's language.
+- **PT-BR** means Brazilian Portuguese.
 
-- **OpenAPI and AsyncAPI** describe HTTP and event-driven interfaces respectively.
+- **OpenAPI** describes HTTP interfaces. **AsyncAPI** describes event-driven interfaces.
 
-- **Baseline** means the previous report on the same contract, used to identify resolved and recurring findings.
+- **Baseline** is the previous report on the same contract.
 
-- **Bloqueia**, **Gera dúvida**, and **Boa prática** are severity tiers. Bloqueia findings survive word-budget cuts.
+- **Severity tiers**, highest first, are **Bloqueia**, **Gera dúvida**, and **Boa prática**. Keep Bloqueia findings regardless of length.
 
-- **Check incomplete** means the reviewer failed to return a verdict for one or more checklist items.
+- **Check incomplete** means at least one checklist verdict is missing.
+
+- **Report checker exits** are 0 for pass, 1 for excessive length, 2 for invalid structure, and 3 for an invalid path.
+
+- **Checklist reviewer** independently compares the contract and draft against 19 criteria.
 
 ## Flowchart
 
+### Overall flow
+
+```mermaid
+flowchart TD
+  sources["Read and validate sources"]:::start
+  draft["Reconcile the baseline and draft the report"]
+  share["Check the report and share the result"]
+  stopped(["Stop without a report"])
+
+  sources -->|"Authorized retry or replacement"| sources
+  sources -->|"Sources accepted and findings tiered"| draft
+  sources -->|"Engineer aborts"| stopped
+  draft -->|"Baseline is a different contract"| stopped
+  draft -->|"Draft ready for independent checklist check"| share
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
+
 ### Read and validate sources
 
-Read Slack and Drive sources with read-only tools. The engineer decides what leaves the machine.
+Read Slack and Drive without writing. The engineer decides what leaves the machine.
 
-Ask the engineer to confirm the spreadsheet tab count if export cannot establish it. Note manual tab confirmation or unavailable YAML validation in the report.
+Ask the engineer for spreadsheet tab counts when export cannot count them. Report manual counts or unavailable YAML validation.
 
 ```mermaid
 flowchart TD
@@ -49,8 +71,6 @@ flowchart TD
 ```
 
 ### Reconcile the baseline and draft the report
-
-Continue to the independent check when the draft fits the budget or contains only Bloqueia findings.
 
 ```mermaid
 flowchart TD
@@ -118,8 +138,6 @@ flowchart TD
 ```
 
 ## Pseudo-code
-
-Function names describe orchestrator actions. The pseudo-code is illustrative and cannot run.
 
 ```python
 # 1 · Engineer requests a contract review.

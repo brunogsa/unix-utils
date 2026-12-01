@@ -8,7 +8,9 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 - **PIC and ERP** - PIC sends the source contract webhook. The enterprise resource planning (ERP) system receives the mapped agreement.
 
-- **AWS profile** - Amazon Web Services credentials for the selected environment. Confirm the profile before querying CloudWatch.
+- **AWS profile** - Amazon Web Services credentials for the selected environment. A caller identity check confirms the active account. CloudWatch stores the service logs.
+
+- **Middleware and core** - Middleware receives the incoming PIC webhook. Core maps the contract, calls the ERP, and sends the callback to PIC.
 
 - **Contract ID** - Any contract identifier present in logs. The substring filter can match unrelated records.
 
@@ -22,7 +24,25 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 - **`--dry-run`** - Validates Jira conversion to Atlassian Document Format (ADF) without sending the comment.
 
+- **Jira ticket** - The issue where explicitly approved notes are posted. The HTTP status and response body help diagnose a failed post.
+
 ## Flowchart
+
+### Overall flow
+
+```mermaid
+flowchart TD
+  trace["Trace payloads and verify the notes"]:::start
+  post["Convert and post to an approved Jira ticket"]
+  notes(["Return the notes file"])
+  result(["Report the Jira comment or posting error"])
+
+  trace -->|"Verified notes and explicit ticket approval"| post
+  trace -->|"No posting approval"| notes
+  post --> result
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Trace payloads and verify the notes
 

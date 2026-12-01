@@ -22,7 +22,32 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **Acceptance criterion (AC)** describes expected behavior. The reviewer checks whether each AC contains a grounded failure mode.
 
+- **Spec writer, editor, and reviewer** are separate agents. The writer produces the spec, the editor applies accepted changes, and the reviewer checks the spec or its changed lines.
+
+- **Deterministic gates** apply repeatable checks to the spec. The qualitative checklist covers judgments that need a reviewer.
+
 ## Flowchart
+
+### Overall flow
+
+```mermaid
+flowchart TD
+  write["Ground the spec and write it"]:::start
+  questions["Settle written questions"]
+  checks["Run deterministic checks"]
+  review["Review and close"]
+  stopped(["Explain why the spec workflow stopped"])
+
+  write -->|"Spec written"| questions
+  write -->|"Brief missing, writer failed, or spec missing"| stopped
+  questions -->|"Questions settled, deferred, or absent"| checks
+  checks -->|"Fix gate findings and rerun"| checks
+  checks -->|"Gates pass, start or resume review"| review
+  checks -->|"Gate unavailable"| stopped
+  review -->|"After each accepted edit batch"| checks
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Ground the spec and write it
 

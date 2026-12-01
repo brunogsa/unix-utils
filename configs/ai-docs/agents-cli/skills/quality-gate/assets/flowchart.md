@@ -75,6 +75,33 @@ Numbered comments in the pseudo-code match the diagram node IDs.
 
 ## Flowchart
 
+### Overall flow
+
+~~~mermaid
+flowchart TD
+  resolve["Resolve inputs"]:::start
+  prepare["Prepare the run"]
+  dispatch["Dispatch review legs"]
+  collect["Collect results"]
+  merge["Merge verdicts"]
+  select["Select fixes"]
+  apply["Apply and report"]
+  stop(["Report early outcome and stop"])
+
+  resolve -->|"Inputs and fix policy resolved"| prepare
+  resolve -->|"Invalid or unresolved inputs"| stop
+  prepare -->|"Full review or new diff"| dispatch
+  prepare -->|"New context finding only"| merge
+  prepare -->|"Head already reviewed or only base merges"| stop
+  dispatch -->|"Parallel leg results and failed runs"| collect
+  collect -->|"Usable verdicts and recorded failures"| merge
+  merge -->|"Verified verdict, merge fallback, or no source verdict"| select
+  merge -->|"Source confirmation fails after retry"| stop
+  select -->|"Eligible fixes or report-only outcome"| apply
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+~~~
+
 [Resolve inputs](#resolve-inputs) → [Prepare the run](#prepare-the-run) → [Dispatch review legs](#dispatch-review-legs) → [Collect results](#collect-results) → [Merge verdicts](#merge-verdicts) → [Select fixes](#select-fixes) → [Apply and report](#apply-and-report)
 
 ### Resolve inputs

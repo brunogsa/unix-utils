@@ -35,7 +35,55 @@ The [address-verdicts skill](../SKILL.md) governs this workflow. Pseudo-code com
 
 - **Never-stage list**. Tracked changes present on entry. Keep them out of the run's commits and stop if switching tree branches would overwrite them.
 
+- **Pull request tree, trunk, and subtree**. The tree is the set of stacked PRs. The trunk is the branch they ultimately target. A subtree is a branch and its descendants.
+
+- **Fast-forward**. Advance a branch to a descendant commit without a merge commit. A fast-forward-only push rejects a remote branch that would need rewritten history.
+
+- **Scouts**. Findings noticed during review but outside the current fix's scope. Marked scouts can target PR metadata, local text, or a branch.
+
+- **Landed fix and apply proof**. A landed fix has an apply commit. Its proof links that commit to evidence that the requested behavior works.
+
+- **Ledger and deferred suite manifest**. The ledger records outcomes. A deferred suite manifest lists checks the caller still needs to run.
+
 ## Flowchart
+
+### From run-mode selection to final validation
+
+```mermaid
+flowchart TD
+  mode["1. Select a run mode"]:::start
+  selectFindings["2. Select current-branch findings"]
+  prepare["3. Prepare a marked run"]
+  walk["4. Walk the pull request tree"]
+  pushBranch["5. Validate, push, and watch each branch"]
+  scouts["6. Process scouts and restore the checkout"]
+  applyFindings["7. Apply findings in serial batches"]
+  outcomes["8. Record finding outcomes"]
+  verifyFixes["9. Verify landed fixes once"]
+  finish["10. Close with validation and a report"]
+  stopped(["Report why the run stopped"])
+
+  mode -->|"Explicit selection or pinned verdict"| selectFindings
+  mode -->|"Default or marked selection"| prepare
+  mode -->|"Retired flag"| stopped
+  selectFindings -->|"Findings selected"| applyFindings
+  prepare -->|"PR tree ready"| walk
+  prepare -->|"Scouts only"| scouts
+  walk -->|"Branch has marked findings"| applyFindings
+  walk -->|"Branch ready without an apply batch"| pushBranch
+  walk -->|"Branch walk complete"| scouts
+  pushBranch -->|"Advance to the next branch"| walk
+  scouts -->|"Scouts branch has code findings"| applyFindings
+  scouts -->|"Scouts processing complete"| finish
+  applyFindings -->|"Batch completed"| outcomes
+  outcomes -->|"More batches"| applyFindings
+  outcomes -->|"Last batch in this checkout"| verifyFixes
+  verifyFixes -->|"Current-branch run"| finish
+  verifyFixes -->|"PR tree branch"| pushBranch
+  verifyFixes -->|"Scouts branch checks, push, and remaining findings"| scouts
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### 1. Select a run mode
 

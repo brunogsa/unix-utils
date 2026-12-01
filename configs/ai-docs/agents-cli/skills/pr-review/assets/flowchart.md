@@ -29,7 +29,38 @@ Review an isolated pull request snapshot and prepare draft findings for the revi
 
 - **PT-BR** is Brazilian Portuguese, the language used in the GitHub comments.
 
+- **Snapshot and exact head**. The isolated checkout captures the pull request's precise head commit, base, and lines eligible for GitHub comments.
+
+- **Quality gate and review guide**. The gate checks proof and reports findings. The guide posts a separate comment explaining how to review the same commit and can collect its own metrics.
+
+- **Review verdict and posted receipts**. The verdict records findings and their publication status. A receipt identifies a GitHub comment already posted for a finding and prevents duplicate publication.
+
+- **Commentable and off-diff lines**. GitHub accepts inline comments only where the diff allows them. An off-diff finding is attached to the first commentable line and names its actual location.
+
+- **Per-PR lock**. Prevents two sessions from publishing the same pull request's review at once. A stale lock is recoverable after its owner is inactive.
+
+- **Done marker**. Signals successful publication and includes the GitHub pending-review ID.
+
 ## Flowchart
+
+### Overall flow
+
+~~~mermaid
+flowchart TD
+  snapshot["Prepare the pull request snapshot"]:::start
+  assess["Run the quality gate and decide whether to post the guide"]
+  publish["Publish the pending review and hand it to the reviewer"]
+  stopped(["Report why the review stopped"])
+  reviewed(["Finish without a new pending review"])
+
+  snapshot -->|"Open pull request and usable snapshot"| assess
+  snapshot -->|"Closed, merged, or required preparation fails"| stopped
+  assess -->|"New verdict"| publish
+  assess -->|"Same reviewed head, post missing guide if needed"| reviewed
+  publish -->|"Local report or GitHub write fails"| stopped
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+~~~
 
 ### Prepare the pull request snapshot
 

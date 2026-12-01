@@ -16,6 +16,10 @@ Build a Word document with embedded images, then verify the converted Google Doc
 
 - **In place, new Doc, and manual import** are the delivery choices. In-place upload replaces the contents and keeps the URL and history.
 
+- **Drive token error** means the credentials for a Google Drive operation are missing, expired, or insufficient.
+
+- **Scratch Doc** is a temporary Google Doc used to test whether the Word file converts correctly before replacing content.
+
 ## Flowchart
 
 ~~~mermaid

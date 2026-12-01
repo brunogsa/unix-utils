@@ -12,6 +12,10 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 - **POST and PATCH** - GitHub application programming interface (API) methods. POST adds a reply to the thread. PATCH updates an existing reply.
 
+- **`in_reply_to`** - GitHub field that attaches the new reply to the original review comment.
+
+- **Session scratchpad** - Local folder for working files, including the fetched review comments.
+
 ## Flowchart
 
 ### Filter comments and publish approved replies

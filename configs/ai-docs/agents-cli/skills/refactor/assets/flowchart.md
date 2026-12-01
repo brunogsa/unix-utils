@@ -14,7 +14,26 @@ Scan changed code for simplifications and give the user a report they can act on
 
 - **Scout** is a task documenting the other side of a split convention, with the number and paths of affected files.
 
+- **Upstream** is the remote branch tracked by the current branch. The shared resolver tries other comparison bases if no upstream is available.
+
+- **Reviewer** is the background agent that writes the verdict. Its write guard limits it to review artifacts and scratch files.
+
 ## Flowchart
+
+### Overall flow
+
+~~~mermaid
+flowchart TD
+  scope["Prepare the review scope"]:::start
+  review["Dispatch the reviewer and present the verdict"]
+  stopped(["Report the preparation failure"])
+
+  scope -->|"Context and verdict path ready"| review
+  scope -->|"Preparation failed"| stopped
+  review -->|"Verdict absent or empty, re-dispatch"| review
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+~~~
 
 ### Prepare the review scope
 

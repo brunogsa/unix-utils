@@ -18,7 +18,27 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **Brief** - `brainstorm-how-brief.md` in the session scratchpad. It carries the interview decisions and proof into `to-plan`.
 
+- **Deferred HOW question**. A solution or design decision left open while the team settled the problem.
+
+- **Scratchpad and shared interview engine**. The scratchpad stores working notes. The interview engine controls question rounds and when enough is settled to close.
+
+- **`to-plan`**. The skill that turns the agreed approach and proof into an implementation plan.
+
 ## Flowchart
+
+### From the settled problem to a solution and proof
+
+```mermaid
+flowchart TD
+  setup["Resolve the problem and seed reminders"]:::start
+  interview["Interview on the solution and agree on proof"]
+  brainstormWhy(["Suggest Brainstorm Why"])
+
+  setup -->|"Problem resolved and reminders seeded"| interview
+  setup -->|"Problem still open"| brainstormWhy
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Resolve the problem and seed reminders
 

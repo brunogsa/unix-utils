@@ -24,7 +24,31 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 - **`cap-usd`** is the per-invocation US dollar cap. A valid overage can motivate a proposed experiment.
 
+- **Snapshot** records usage for one closed calendar day. The **config-change ledger** records committed changes that may explain shifts in usage.
+
+- **Delivered-work ledger** records shipped work so the viewer can relate usage to delivery.
+
+- **Watch signal** names the usage metric an experiment will track.
+
+- **Four cost drivers** in order are main model tier, unusually long sessions, share of spend on thinking, and subagents launched without a fixed model.
+
 ## Flowchart
+
+### Overall flow
+
+```mermaid
+flowchart TD
+  dateRange["Seed the tasklist and resolve the date range"]:::start
+  intent["Backfill and confirm change intent"]
+  viewer["Settle experiments and open the viewer"]
+  proposals["Seed experiments and offer a commit"]
+
+  dateRange -->|"Dates resolved, including when no new closed day exists"| intent
+  intent -->|"Every confirmed change recorded"| viewer
+  viewer -->|"Viewer open and usage findings shared"| proposals
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Seed the tasklist and resolve the date range
 

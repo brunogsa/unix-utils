@@ -18,7 +18,33 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **`--file`** points offload and import at the same dedicated tasklist file.
 
+- **Offload and tasklist sweeper**. Offload copies open tasks to `reboot-tasklist.md`. The sweeper deduplicates and renumbers the saved tasks before import.
+
+- **Handoff prompt and lateral session**. The prompt records the goal and context links. The launcher opens a fresh session in the same checkout and starts with task import.
+
+- **Closed-window recovery**. The handoff includes one command to relaunch with the same prompt if the new window closes before import.
+
+- **32 KiB prompt limit**. A handoff prompt must fit within 32 kibibytes (32,768 bytes).
+
 ## Flowchart
+
+### Overall flow
+
+```mermaid
+flowchart TD
+  offload["Record state and offload"]:::start
+  handoff["Prepare and launch the handoff"]
+  stopped(["Report why reboot stopped"])
+  recovery(["Use saved tasks to relaunch or import here"])
+  active(["Fresh session continues the goal"])
+
+  offload -->|"Offload succeeds and the sweeper finishes"| handoff
+  offload -->|"Outside tmux or task save fails"| stopped
+  handoff -->|"New session launches"| active
+  handoff -->|"Launch fails or the window closes"| recovery
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Record state and offload
 

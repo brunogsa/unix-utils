@@ -20,7 +20,27 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **[Scout]** - A tasklist entry for a file the reviewer flagged against documentation standards. The caller files it and the user decides whether to act.
 
+- **Quality-gate leg**. One check in the larger quality-gate run. It inherits that run's context file selections.
+
+- **Design metrics**. Measurements of the changed code, such as size or complexity, prepared for the reviewer.
+
+- **Agent-pinned, background, and serial**. The reviewer uses the model set in its agent definition and runs as one background job.
+
 ## Flowchart
+
+### From review inputs to a local verdict
+
+```mermaid
+flowchart TD
+  resolve["Resolve the review base and select context files"]:::start
+  dispatch["Dispatch the reviewer and report the verdict"]
+  cancelled(["Cancel the review"])
+
+  resolve -->|"Base and context selections resolved"| dispatch
+  resolve -->|"Developer cancels context selection"| cancelled
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
 
 ### Resolve the review base and select context files
 

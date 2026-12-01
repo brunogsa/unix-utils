@@ -9,7 +9,13 @@ Prepare, verify, and post a Brazilian Portuguese review guide for one pull reque
 
 ## Glossary
 
-- **PR (pull request)** supplies the head commit for the guide snapshot. **SHA** is the Git commit ID.
+- **PR (pull request)** compares a head branch with its target base. The **snapshot** pins the diff and metadata to the head commit. **SHA** is the Git commit ID.
+
+- **Stack** is a chain of pull requests built on one another. Parent PRs supply bases and child PRs build on the current head.
+
+- **Reminder** is a tasklist entry that keeps a step visible through compaction, when the session condenses earlier context.
+
+- **Writer and verifier** are separate agents. The writer drafts and revises the guide. The verifier checks its claims against the pinned commit.
 
 - **`--metrics`** names the metrics input. By default the guide uses the newest matching verdict in the current working directory (CWD), if newer than head.
 
@@ -23,7 +29,35 @@ Prepare, verify, and post a Brazilian Portuguese review guide for one pull reque
 
 - **`{EST1}` and `{EST2}`** are reading-time placeholders in the writer's copy. Stamping replaces them in the copy to post.
 
+- **Stamp and check results** use exit 0 for success and exit 1 for correctable errors. Guide check exit 4 means the Mermaid command-line tool is missing.
+
+- **Issue comment** is a top-level pull request comment. Readback compares the stored and sent body lengths to catch truncation.
+
 ## Flowchart
+
+### Overall flow
+
+~~~mermaid
+flowchart TD
+  reminders["Seed reminders"]:::start
+  snapshot["Resolve the pull request snapshot"]
+  context["Collect stack, intent, and risk context before writing"]
+  checks["Stamp and check the writer's output"]
+  publish["Verify against the head commit and post the snapshot"]
+  stopped(["Report the blocker"])
+
+  reminders --> snapshot
+  snapshot -->|"Snapshot ready"| context
+  snapshot -->|"Snapshot unavailable"| stopped
+  context -->|"Writer returns a draft"| checks
+  context -->|"Local preparation fails"| stopped
+  checks -->|"Checks pass"| publish
+  checks -->|"First correctable failure: revise draft"| checks
+  checks -->|"Checks cannot continue"| stopped
+  publish -->|"Verifier requests correction once"| checks
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+~~~
 
 ### Seed reminders
 
