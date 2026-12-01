@@ -290,29 +290,58 @@ Open `references/script-authoring.md` before you create, convert, rename, or add
 
 ### Scripts: human-friendly
 
-- [Instruction] Give every script a `--help` and a comment header.
-  - [Why] The next user (often future-you) won't read the source - `--help` is the contract surface.
+- [Instruction] Give every script a `--help` option.
+  - [Why] Users need the invocation forms and I/O contract at the command line.
+
+- [Instruction] Put the help text in a dedicated function as the string it prints directly.
+  - [Why] Help stops depending on source comments or docstrings that an editor can reformat.
 
 - [Instruction] Route help to stdout with exit 0, bad input to stderr with exit 1, unless the script's exit 1 reports a result - then bad input exits 2.
   - [Why] Callers tell success from misuse by exit code, and must also tell "found something" from "could not look".
 
   - [Example] grep and diff: 0 is clean, 1 is a match or difference, 2 is trouble.
 
-- [Instruction] Keep the header to exactly four things - the script's name, its one-line purpose, its invocation forms, and its stdin/stdout/exit-code I/O contract.
-  - [Why] Rationale and examples belong in the owning skill's `SKILL.md`; a header padded with them stops being brief to scan.
-
 - [Example]
 ```python
 #!/usr/bin/env python3
-# extract-field.py - Extract a field from JSON lines
-#
-# Usage:
-#   extract-field.py <field> [file]
-#   cat data.jsonl | extract-field.py .name
-#
-# stdin: JSON lines, when no file argument is given
-# stdout: the extracted field value, one per line
-# exit: 0 on success, 1 on bad input
+import fileinput
+import json
+import sys
+
+
+def print_help():
+    print("""extract-field.py - Extract a field from JSON lines
+
+Usage:
+  extract-field.py <field> [file]
+  cat data.jsonl | extract-field.py .name
+
+stdin: JSON lines, when no file argument is given
+stdout: the extracted field value, one per line
+exit: 0 on success, 1 on bad input""")
+
+
+def main(args):
+    if args == ["--help"]:
+        print_help()
+        return 0
+    if len(args) not in (1, 2) or args[0].startswith("-"):
+        print("Expected a field and optional file. See --help.", file=sys.stderr)
+        return 1
+
+    field = args[0].removeprefix(".")
+    try:
+        with fileinput.input(files=args[1:] or ("-",), encoding="utf-8") as lines:
+            for line in lines:
+                print(json.dumps(json.loads(line)[field]))
+    except (KeyError, OSError, TypeError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
 ```
 
 ### Scripts: composition

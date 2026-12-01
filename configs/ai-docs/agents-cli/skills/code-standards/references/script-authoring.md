@@ -1,11 +1,11 @@
 # Script authoring - language, conversion, naming and tests
 
-Read this before you create, convert, rename, or add tests for a standalone script. The help, exit-code, header and composition rules stay in `SKILL.md`.
+Read this before you create, convert, rename, or add tests for a standalone script. The help, exit-code and composition rules stay in `SKILL.md`.
 
 ## Language and conversion
 
-- [Instruction] Default every script's target language to Python; pick `.js` only when its header carries a `# Requires-npm: <package> - <stdlib gap>` line naming an npm package Python's stdlib cannot substitute.
-  - [Why] Python's stdlib covers this, so unstated npm reach forks the toolchain for nothing; the header names the exception.
+- [Instruction] Default script targets to Python unless a `# Requires-npm: <package> - <stdlib gap>` directive selects `.js` by naming a package Python's stdlib cannot substitute.
+  - [Why] A named stdlib gap justifies the cost of maintaining a second script language.
 
 - [Instruction] Convert a `.sh` script to its target language when it embeds `awk`, `jq`, `sed -E`, or a here-doc, or when it exceeds 128 lines with none of those four.
   - [Why] Either signal marks a script unreadable end-to-end by a junior - flagging 54 of 82 repo scripts for conversion.

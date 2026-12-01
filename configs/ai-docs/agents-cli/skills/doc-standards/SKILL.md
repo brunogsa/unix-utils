@@ -18,7 +18,7 @@ Principles and paired examples for any documentation work; not every principle n
   - [Example] (i) a legal or license header.
   - [Example] (ii) non-obvious behavior forced by a dependency, platform, vendor or protocol we cannot reshape.
   - [Example] (iii) a lint suppression whose rule is style-only.
-  - [Example] (iv) a doc comment defining an interface contract: a public API's, or a script's or hook's usage header.
+  - [Example] (iv) a doc comment defining a public API contract. Script or hook usage comments and docstrings fall outside the keep-list.
   - [Example] (v) a link (issue, RFC, LLD/spec/ADR, `path:line`) to where a constraint the code cannot express is explained, when the full rationale is worth the pointer.
 
   - [Example] (vi) a stakeholder business rule no name, type or test can express, with its ticket link.
