@@ -1,32 +1,29 @@
 # Resolve the spec, the plan and the base ref
 
-Read this in §2, before dispatching anything: how to find the spec and plan, what each missing or ambiguous case does, and how `<BASE_REF>` resolves.
+Use these selection rules and error messages during §1 and §2, before dispatch.
 
 ## Spec and plan
 
-Use any path given in the arguments as-is. For each of `spec` and `plan` not given, glob CWD, top-level only:
+An explicit `--spec` or `--plan` accepts any readable Markdown file. Positional paths use their `spec_` or `plan_` prefix to identify the kind.
 
-```bash
-ls -1 spec_*.md plan_*.md 2>/dev/null
-```
+- Reject duplicate selections for the same kind, including a flag and a positional argument. Name the kind and both selections in the error.
 
-- **Exactly one spec and one plan** → use both; print the resolved paths, no prompt.
-- **Zero of a kind** → proceed without it, and say so.
-  - No spec: the `auto-review` leg runs without spec-conformance context.
-  - No plan: the `test-sdd` leg does not run at all.
+- Reject a missing, unreadable, or invalid explicit file during argument validation. Name the path and the expected kind. A flag value of `none` explicitly leaves that kind absent and skips discovery.
 
-- **More than one of a kind** → prompt with a numbered list and let the user pick; never guess.
+- For ambiguous discovery, list the candidate paths in one prompt, grouped by kind. Let the user pick one path or choose to run without that kind.
 
-- **Under `--auto` or `--report-only`, never prompt on a multi-match** → proceed without that kind, as a zero match resolves.
+- With `--auto`, list the same candidates in the error and tell the caller to pass `--spec <path|none>`, `--plan <path|none>`, or both as applicable.
 
 ## Base ref
 
-Also resolve `<BASE_REF>`:
+Use the first applicable message and stop. Substitute the actual ref in the messages.
 
-```bash
-~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh
-```
+- Outside a Git worktree, say `Quality gate requires a Git worktree. Run it from the branch to review, or run /metrics-review for metrics alone.`
 
-If detection fails, ask which branch to diff against; under either flag, stop and print what failed, since a missing base has no safe default.
+- With no committed HEAD, say `Quality gate requires a committed HEAD. Run it from a branch with commits to review.`
 
-**No git repo encloses CWD** → skip this resolution and never stop: see [`metrics-leg.md`](../../metrics-review/references/metrics-leg.md) §3.
+- If automatic detection fails, say `Could not detect a review base from origin/HEAD, local main, or local master. Retry with --base-ref <ref>.`
+
+- If the chosen base fails commit validation, say `Review base <ref> does not resolve to a commit. Retry with --base-ref <ref>.`
+
+- If the chosen base has no common ancestor with HEAD, say `No common ancestor found for HEAD and <ref>. Fetch missing history or retry with --base-ref <ref>.`

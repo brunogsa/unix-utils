@@ -10,14 +10,6 @@ Nesting a reviewer inside it would spend one of the harness's four spawn-depth l
 
 The skills a leg invokes describe dispatching a reviewer, so without the explicit override the leg would follow that text literally. That is why `SKILL.md` tells the dispatcher to state the override in every leg's prompt.
 
-## Why a flagged run never prompts on a multi-match
-
-Either `--auto` or `--report-only` marks a skill-dispatched run with nobody standing by. That is the same premise `SKILL.md` §6 uses to force `--auto`.
-
-A prompt on a multi-match would stall the `/implement` tail indefinitely, so the run proceeds without that kind, exactly as a zero match resolves.
-
-`--auto` on the `/address-verdicts` call follows from the same premise: §1 already asked this run's one question, so a prompt now would re-ask it or stall a `/implement` tail.
-
 ## Why applying belongs to `/address-verdicts`
 
 `/address-verdicts` is the apply step for every `verdict_*.md` on disk, whoever wrote it. This skill decides which findings deserve a fix, and that skill owns how every fix lands.
@@ -77,10 +69,6 @@ The `test-sdd` leg's verdict lands in `<RUN_DIR>` for the same reason: a quality
 ## Why the merge count is checked as an equality
 
 An upper bound would let dropped findings pass, and the agent's own counts would let it hide one. Main counts the rendered file for `k` and every source itself, then requires the merged count to equal `k` plus the summed findings minus the absorbed.
-
-## Why the merged verdict still exists with no git
-
-With no git repo there is no base to diff against, so only the metrics leg can run, on the files the session edited. The verdict is still written, as `verdict_quality-gate_no-git_<ts>.md`, because stopping would hide a measurable result; the rendered file states which checks it skipped.
 
 ## Why the §3 legs have a 30-minute target and per-phase marks
 

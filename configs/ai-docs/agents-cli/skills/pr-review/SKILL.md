@@ -23,7 +23,7 @@ The run applies the same rules to every PR, its own author's included, and reads
 
 ## Execution
 
-Run the two guards, prepare the clone, then run `/quality-gate --report-only` in this session.
+Run the two guards, prepare the clone, then run `/quality-gate --auto --report-only` in this session.
 
 - Run both guards in `~/.claude/skills/code-review-pipeline/references/wave0-github-guards.md` first, before starting quality-gate or the guide: the closed/merged guard, then the prior-review guard.
   - Stop on the closed/merged guard's stop condition, printing its `abort: PR <state>` message, and start nothing else.
@@ -60,7 +60,7 @@ Run the two guards, prepare the clone, then run `/quality-gate --report-only` in
 
   - Why: Both consumers reuse the stored tier.
 
-- Run `/quality-gate --report-only` with the clone as CWD, `--base-ref` set to `origin/<baseRefName>`, `--intent-dir <work dir>/intent`, and `--risk-tier-file <work dir>/repo/risk-tier_pr-<pr number>.md`.
+- Run `/quality-gate --auto --report-only` in the clone. Pass `--base-ref origin/<baseRefName>`, `--intent-dir <work dir>/intent`, and `--risk-tier-file <work dir>/repo/risk-tier_pr-<pr number>.md`.
   - Why: the intent fetch already ran, so a second fetch by the engine would double the tracker calls.
 
   - The clone's code is unreviewed, so on a pr-review run no leg executes it: the verification-evidence leg reads only the PR's CI results, and the auto-review leg skips its repo-wide checks.

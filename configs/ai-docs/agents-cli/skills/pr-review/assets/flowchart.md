@@ -36,7 +36,7 @@ def pr_review(pr_url):                                         # 1
 
     # 4 · when the stamp shows the head already reviewed, neither starts;
     #     otherwise both start in the same turn and run in parallel
-    gate = start("/quality-gate --report-only",                # 4a
+    gate = start("/quality-gate --auto --report-only",         # 4a
                  cwd=clone, base_ref=clone.base_ref_name,
                  intent_dir=clone.work_dir + "/intent",    # verdict lands in the clone; its path is printed
                  risk_tier_file=tier_file)
@@ -82,7 +82,7 @@ flowchart TD
   n3["3. Prepare the clone (wave1-context-prep.md github mode):<br/>/tmp work dir, pr.json, commentable-lines.txt,<br/>clone of the PR head. The developer's tree is never touched"]:::state
   n3a["3a. Fetch the intent (intent-and-context-finding.md): every linked ticket<br/>into &lt;work dir&gt;/intent, then judge the business need.<br/>No stated need adds one context finding to post"]:::skill
   n3b(["3b. Fetch failed, or a gh read of the PR or a stack parent failed:<br/>post nothing, name the failure, and stop before any leg"]):::gate
-  n4a["4a. /quality-gate --report-only, CWD the clone,<br/>--base-ref origin/ plus the PR's baseRefName (fetched unshallow first), --intent-dir &lt;work dir&gt;/intent, --risk-tier-file &lt;the file from 3c&gt;.<br/>The verdict lands in the clone; print its path.<br/>On a re-review it reviews only the diff since the previous stamp<br/>(quality-gate re-review.md); the PR description is never written"]:::skill
+  n4a["4a. Run /quality-gate --auto --report-only in the clone and print the verdict path"]:::skill
   n4b["4b. /code-review-guide &lt;pr-url&gt; --intent-dir &lt;work dir&gt;/intent --risk-tier-file &lt;the file from 3c&gt; (no --metrics):<br/>posts its own collapsed PT-BR guide comment"]:::skill
   n5["5. Wait for the quality-gate verdict"]
   n5a(["5a. quality-gate printed that the head is already reviewed:<br/>post no comment and no second guide, and stop"]):::gate

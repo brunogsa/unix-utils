@@ -12,8 +12,9 @@ Append `## Unreviewed commits` with that list to the verdict, rewriting it throu
 ## Refresh the PR description
 
 Refresh the PR description only when all three hold: the developer started this run with their own `/quality-gate` command, never through a skill caller such as `/pr-review` or `/implement`'s batch-end tail; an open PR exists for the branch (`gh pr view --json number,body`); and the developer confirmed.
-- With `--auto` in the developer's own `/quality-gate` command, that flag is the confirmation: push the branch's fix commits and write the refreshed description without asking, and §7 lists both.
-  - Why: `--auto` never prompts, so asking left the refresh with no outcome and the PR stale; the developer typing `--auto` is the consent the prompt would have collected.
+- When the developer starts an auto-solve run with their own `--auto`, that flag confirms the push and description refresh. Report both in §7.
+
+- When the developer passes `--auto --report-only`, leave the refresh pending. In this combination `--auto` controls prompts.
 
 - Without `--auto`, ask the developer once to confirm the push and the write together, and do neither on a decline.
   - Why: the description lists commits as unreviewed on the PR, so writing it without pushing them describes a head the PR does not have.

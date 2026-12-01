@@ -4,10 +4,10 @@ Open this only when a case falls outside the inline usage in `SKILL.md`.
 
 ## Invocations by situation
 
-- `/quality-gate` - discover spec and plan in CWD, ask, with auto-solve as the default.
+- `/quality-gate` discovers both documents in the current directory and asks how to apply findings. The recommended choice is auto-solve.
 
-- `/quality-gate spec_acme-3374.md plan_acme-3374.md --auto` - explicit paths; a judge rules each finding Fix or Skip; every Fix and every `test-sdd` finding is applied.
+- `/quality-gate --spec spec_cart.md --plan plan_cart.md --auto` selects both files explicitly and auto-solves.
 
-- `/quality-gate --tasks 1,2 --base-ref abc1234 --report-only` - how `/implement`'s batch end scopes the `test-sdd` leg to its batch.
+- `/quality-gate --spec none --plan plan_cart.md --auto` checks the plan's tests with no spec.
 
-- `/quality-gate --base-ref abc1234 --report-only` - still writes the missing planned tests; applies nothing else.
+- `/quality-gate --tasks 1,2 --base-ref abc1234 --auto --report-only` applies missing planned tests for tasks 1 and 2. The other findings stay in the verdict.

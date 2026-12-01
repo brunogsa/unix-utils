@@ -79,11 +79,7 @@ Apply this decision tree **per kind** - the spec and the plan resolve independen
 
 A prompt is only worth its friction when the human has something to choose between. One candidate or none leaves nothing to pick, so the run proceeds and reports what it used.
 
-`/quality-gate` §2 resolves the same two files itself, then pushes the resolved paths into its `auto-review` leg - so a leg never reaches this step.
-
-That tree splits the same zero/one/many way but answers a multi-match differently - a single pick, and under either `--auto` or `--report-only` neither file rather than a prompt.
-
-So one CWD can yield different spec/plan context depending on the entry point. Read `/quality-gate` §2 before assuming an edit here covers both.
+The `auto-review` leg inside `/quality-gate` uses the document selections passed by the gate. For that entry point, use [the gate's selection rules](../quality-gate/references/resolve-spec-plan-base.md#spec-and-plan).
 
 Render the prompt like:
 

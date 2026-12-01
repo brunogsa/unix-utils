@@ -6,7 +6,8 @@ Read this in §4.1, once at least one leg produced a file: how to name the merge
 
 **No leg produced a file** → skip this step. Otherwise confirm each leg's file first, per [`confirmation-pass.md`](confirmation-pass.md), then merge whatever exists, so shape and tags are uniform on every run.
 
-Record the source paths and the merged path in CWD. Run `git branch --show-current` as its own call, swap each `/` in the name for `-` yourself, then run `date "+verdict_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` with that slug written literally, or `verdict_quality-gate_no-git_<ts>.md` with no git.
+Record the source paths and the merged path in CWD. Run `git branch --show-current` as its own call and replace each `/` in the name with `-`.
+Run `date "+verdict_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` with that slug written literally.
 
 Sources are the `refactor`, `auto-review`, `test-sdd` and `scout` files, `<RUN_DIR>/agents-md-compliance_<ts>.md`, `<RUN_DIR>/verification-evidence_<ts>.md`, the judge file, and `<RUN_DIR>/detector-edits.md` when main wrote one.
 

@@ -59,18 +59,19 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
 - Findings the fix judge ruled INVALID, each with its why.
 
 - The §6.2 description refresh outcome, one of:
-  - `pushed <old SHA>..<new SHA> to <branch>; description written (Reviewed commit: <REVIEWED>, <n> unreviewed commits)`, on the developer's own `--auto` or a confirmed prompt.
-  - `description refresh: pending (<reason>)`, for a later stamp already on the description, or an absent PR with no fix commit.
+  - `pushed <old SHA>..<new SHA> to <branch>; description written (Reviewed commit: <REVIEWED>, <n> unreviewed commits)`, after publication succeeds.
+
+  - `description refresh: pending (<reason>)` if held with no local-only fix commits. Name the reason, including when an unattended report-only run leaves it pending.
 
   - `WARNING: <n> fix commits exist only on the local branch; merging the PR now ships without them (<reason>)`.
-    - It covers a skill caller's run, a declined prompt, a failed push, or an absent PR.
+    - Reasons include a skill caller's run, an unattended report-only run, a declined prompt, a failed push, or an absent PR.
 
   - `WARNING: PR #<pr> merged (or closed) at <sha> without these <n> fix commits, which exist only on the local branch; offer: a follow-up PR from the base branch`.
     - It is §7's first line, used when §6.2's re-read finds the PR merged or closed.
 
   - Why: the developer reads this report and merges, so an outcome that leaves fixes off the PR must say so loudly, never as a neutral "pending".
 
-  - The push and the write publish to the PR with no prompt under `--auto`, so this line is the developer's only record of what reached the PR.
+  - The developer's own `--auto` on an auto-solve run authorizes publication, so this line records what reached the PR.
 
 - The statement that unannotated findings are untouched; tagging them `[AI!]` works them via a later `/address-verdicts` run.
 
@@ -81,7 +82,6 @@ Report the outcome that happened, and every bucket of ids that had members. Read
 - A run outcome, one of:
   - `scout leg: not run (no pending scout)`.
   - `scout leg: not run (no task directory for session <SESSION_ID>)`.
-  - `scout leg: not run (no git)`.
   - `scout leg: FAIL (export exited <rc>: <stderr>)`, a failing outcome, never a clean one.
   - `scout leg: merge fell back, no scout task deleted`.
   - `test-sdd: every plan task (no PR entry names <branch>)`.

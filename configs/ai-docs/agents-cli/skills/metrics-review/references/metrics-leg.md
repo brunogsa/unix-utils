@@ -53,11 +53,9 @@ A skipped `pre<script>` hook can leave a coverage source red, and the leg return
 
 ## 3. No git
 
-When no git repo encloses CWD (`git rev-parse --is-inside-work-tree` fails), skip base-ref resolution. Dispatch only the metrics lens, since the other `/quality-gate` legs diff against a base.
+Standalone `/metrics-review` can measure the files the session edited outside a Git worktree. Skip base-ref resolution for this run.
 
-The scout leg is not dispatched either, since it needs `git diff`, and `/quality-gate` §7 reports `scout leg: not run (no git)`.
-
-The rendered metrics verdict states which checks it skipped (the removed-code check and base-ref reads), and a `/quality-gate` caller's merged file is `verdict_quality-gate_no-git_<ts>.md`.
+The rendered metrics verdict states which checks it skipped, including removed code and reads from the base ref.
 
 ## 4. A failed leg
 

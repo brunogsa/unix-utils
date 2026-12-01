@@ -57,7 +57,7 @@ Everything else diverges per consumer; each consumer's own `SKILL.md` is canonic
 - **When and how that pick is asked.** `/auto-review` and `/quality-gate` prompt inline; `/create-pr` folds it into its one up-front interview.
   - `/implement` asks it as one of the only pre-flight questions it has no default for.
 
-- **What happens with no human to ask** - `/quality-gate` under either `--auto` or `--report-only` proceeds without that kind rather than stalling on a prompt.
+- **Unattended quality gate** - with `--auto`, ambiguous discovery stops and lists the candidates and the flags to select them. See [Spec and plan selection](../quality-gate/references/resolve-spec-plan-base.md#spec-and-plan).
 
 - **Zero matches, or only one kind.** Only `/implement` stops without a plan; every other consumer degrades to the diff alone.
 

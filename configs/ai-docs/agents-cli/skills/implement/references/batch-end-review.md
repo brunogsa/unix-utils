@@ -44,13 +44,15 @@ Delivered work reaches the remote before anything that can stall gets a turn - t
 
 This runs before §8.3's repo-green gate so that gate gets the last word, measuring a tree that already carries the `test-sdd` leg's written tests.
 
-§1.2's auto-fix answer picks the flag: yes passes `--auto`, no `--report-only`.
+Always pass `--auto` to prevent setup prompts. Add `--report-only` when §1.2's auto-fix answer was no.
 
-**Invoke the skill in this session** - `/quality-gate [<spec>] <plan> --tasks <this unit's task-ids> --base-ref <BATCH_BASE_SHA> --risk-tier-file risk-tier_<branch-slug>.md <--auto | --report-only>`.
+Invoke the skill in this session with the paths §1.1 resolved. Pass `--spec none` if §1.1 found no spec.
 
-Pass `<spec>` only when §1.1 resolved one - `/quality-gate` matches each path by its `spec_`/`plan_` prefix, so a missing argument needs no placeholder.
-
-Its `auto-review` leg then runs without spec-conformance context, by design.
+```text
+/quality-gate --spec <spec|none> --plan <plan> --tasks <this unit's task-ids>
+              --base-ref <BATCH_BASE_SHA> --risk-tier-file risk-tier_<branch-slug>.md
+              --auto [--report-only]
+```
 
 `--base-ref` stops it resolving `origin/HEAD` and reviewing a range this batch never touched.
 
@@ -58,8 +60,6 @@ It runs here, not in a subagent, for two reasons:
 
 - Its `test-sdd` leg's write-permission prompt only renders in the main session.
 - Four of its five legs are fresh-context subagents and the metrics leg runs in main - wrapping it would spend a nesting level deciding nothing.
-
-**One of the two flags is always passed, never omitted** - omitting both makes `/quality-gate` run its own opening interview, stalling the batch on a prompt nobody is watching.
 
 The tail skips no leg; the gate skips only the scout leg, when its export prints `0`.
 

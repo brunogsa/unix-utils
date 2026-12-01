@@ -18,48 +18,51 @@ The §3 span targets 30 minutes. Finish every leg regardless. Judge, apply and t
 ## Usage
 
 ```
-/quality-gate [spec] [plan] [--tasks <ids>] [--base-ref <ref>] [--intent-dir <dir>] [--runs <n>] [--risk-tier-file <path>] [--auto] [--report-only]
+/quality-gate [--spec <path|none>] [--plan <path|none>] [--tasks <ids>]
+              [--base-ref <ref>] [--intent-dir <dir>] [--runs <n>]
+              [--risk-tier-file <path>] [--auto] [--report-only]
 ```
 
-- `spec` / `plan` - paths in either order, recognised by their `spec_`/`plan_` filename prefix. Omit either to discover it in CWD.
+- `--spec` and `--plan` are optional. Pass `none` to skip discovery for that kind. Positional `spec_` and `plan_` paths work in either order.
 
 - `--tasks <ids>` - comma-list of plan task ids (`1,2,5`) for the `test-sdd` leg.
   - Omitted, §3 derives the ids from the plan's PR entry for the current branch.
 
-- `--base-ref <ref>` - review from this ref instead of `origin/HEAD` (branch, tag, or SHA).
+- `--base-ref <ref>` overrides automatic Git base detection with a branch, tag, or commit SHA.
 
-- `--intent-dir <dir>`, `--runs <n>` and `--risk-tier-file <path>` - their rules, and the rule for any flag this list does not name, are in [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Extra flags"; read it first.
+- Validate `--intent-dir`, `--runs`, `--risk-tier-file` and unknown flags against [Extra flags](references/run-count-and-flags.md#extra-flags).
 
-- `--auto` - never prompt: §1 takes its default (auto-solve) unless `--report-only` answers it, and every other question takes its default or stops with an error naming it.
-  - Auto-solve means a judge rules each `refactor`, `auto-review`, `metrics` and `scout` finding Fix or Skip, and every Fix applies.
+- `--auto` takes setup defaults and errors if a choice has none. It selects auto-solve unless combined with `--report-only`.
 
-- `--report-only` - skip the interview the other way; only `test-sdd` findings apply.
-  - A skill caller that already asked its human passes it, so §1 never stalls a batch.
+- `--report-only` applies only missing planned tests. Add `--auto` to skip prompts.
 
-- `--auto-solve` is retired: stop before any work, change no file, dispatch no finding, and write no queue record, with the error `--auto-solve is retired; use --auto`.
-  - A caller still passing the old name learns the new one at once, not as an unknown extra flag.
+- Reject `--auto-solve` before any work with `--auto-solve is retired; use --auto`.
 
-See [`references/more-examples.md`](references/more-examples.md) for example invocations when a flag case is unclear.
+See [invocation examples](references/more-examples.md) for flag combinations.
 
 ## Run count by tier
 
-Read the tier from the risk-tier file (re-rate with `review-risk` only when `check` fails) and set the run count N of the legs that repeat (defect-hunting, `refactor`, verification evidence) to 1 at every tier unless the developer explicitly passes `--runs` (a cost cap; the multi-run support stays), per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Risk tier" and its "Run count by tier" table; read it before §3.
+Before §3, read the [risk tier and run count rules](references/run-count-and-flags.md#risk-tier). Reuse a validated tier file or re-rate with `review-risk`. N defaults to 1 at every tier and changes only when the developer passes `--runs`.
 
-## 1. Ask about auto-solve - first, before anything else
+## 1. Validate arguments and resolve the review base
 
-**The question covers the `refactor`, `auto-review`, `metrics` and `scout` lenses.**
+Validate the arguments and require a Git worktree with a committed HEAD. Use `--base-ref` if given. Otherwise run `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh`.
 
-**Skip this step entirely when either `--auto` or `--report-only` was passed.** The flag is the answer.
+Verify that the base resolves to a commit with a common ancestor with HEAD. Stop on failure before asking questions or dispatching review legs. Use the [base error messages](references/resolve-spec-plan-base.md#base-ref).
 
-Otherwise ask the user once (the glossary's "ask me"), before resolving files or dispatching anything:
+## 2. Resolve documents and choose a fix policy
 
-- **Auto-solve** (recommended default) - a fresh judge rules each finding Fix or Skip, every Fix applies.
+Use at most one spec and one plan. For each kind without an explicit selection, look only at top-level `spec_*.md` or `plan_*.md` files in the current directory. Use a sole match. Zero matches leave that kind absent.
+
+Use the fix policy selected by the flags. If neither flag was passed, ask how to handle the `refactor`, `auto-review`, `metrics` and `scout` findings.
+
+- **Auto-solve** (recommended default) - a fresh judge rules each finding Fix or Skip, and every Fix applies.
 
 - **Report only** - only `test-sdd` findings apply; the human decides the rest, by hand or by tagging headings `[AI!]` for `/address-verdicts`.
 
-## 2. Resolve the spec and the plan
+If either kind has multiple matches, ask which one to use. Bundle both document choices and the fix-policy question into one prompt when they are open together. With `--auto`, stop on ambiguity and list the choices and flags. Follow [Spec and plan](references/resolve-spec-plan-base.md#spec-and-plan) for selection errors.
 
-Follow [`references/resolve-spec-plan-base.md`](references/resolve-spec-plan-base.md): it globs CWD for the spec and plan, sets what zero or multiple matches do under each flag, and resolves `<BASE_REF>`.
+Print the selected paths and name any absent kind. A missing plan skips `test-sdd`.
 
 ## 3. Dispatch the legs in parallel
 
@@ -75,11 +78,9 @@ Then follow [`references/re-review.md`](references/re-review.md) to find the pre
 Then follow [`references/intent-sources.md`](references/intent-sources.md) to read every intent source the PR has and learn the plan rules the `auto-review` leg applies; a named ticket whose fetch fails stops the run before any leg starts.
 - Why: a verdict written without the ticket judges the PR against an intent never read.
 
-With git, start [shared validation](references/shared-validation.md) alongside the review legs.
+Start [shared validation](references/shared-validation.md) alongside the review legs.
 
-Then export the pending scouts: `~/unix-utils/configs/ai-docs/agents-cli/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`, which prints their count.
-
-With no git, skip the export. Settle each outcome per [`scout-leg.md`](references/scout-leg.md) "Export outcomes".
+Export pending scouts with `~/unix-utils/configs/ai-docs/agents-cli/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`. Settle the result per [Export outcomes](references/scout-leg.md#export-outcomes).
 
 Before starting each leg, retry or checker run, wait for a GO from `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-machine-headroom.py --wait` per [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Machine headroom"; read that file now for it and the three legs after the metrics leg.
 
@@ -110,7 +111,7 @@ Spawn each leg as its own agent, all in the **same turn**, all in the background
 
 Push the developer's concern text into every leg as its focus, per [`references/run-count-and-flags.md`](references/run-count-and-flags.md) "Concern text".
 
-Tell each leg this, since its skill describes dispatching a reviewer. The rationale, the §2 multi-match rule and why main assembles in §4.1: [`references/dispatch-and-apply-rationale.md`](references/dispatch-and-apply-rationale.md).
+Tell each leg this, since its skill describes dispatching a reviewer. See [Dispatch and apply rationale](references/dispatch-and-apply-rationale.md).
 
 What to tell each leg about writes, the report-only hook and the `/tmp` half: [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "What to tell each leg about writes".
 
@@ -118,7 +119,14 @@ Run only commands whose flags exist on both BSD (macOS) and GNU (Linux); see [`r
 
 ## 4. Collect the reports
 
-When each leg returns, confirm its file exists and is non-empty: `refactor` and `auto-review` in CWD, `test-sdd`, `scout` (`scout-leg_<ts>.md` and `scout-classification.md`, each counting), `agents-md-compliance` (`agents-md-compliance_<ts>.md`), `verification-evidence` (`verification-evidence_<ts>.md`) and `metrics` in `<RUN_DIR>` (`verdict_{metrics,quality-gate_no-git}_*.md` plus `metrics-judge_*.md`).
+When each leg returns, confirm that its files exist and are non-empty.
+
+- In CWD, check the `refactor` and `auto-review` verdicts.
+
+- In `<RUN_DIR>`, check the `test-sdd` verdict, `agents-md-compliance_<ts>.md` and `verification-evidence_<ts>.md` for the legs that ran.
+
+- In `<RUN_DIR>`, check both scout files (`scout-leg_<ts>.md` and `scout-classification.md`) and both metrics files (`verdict_metrics_*.md` and `metrics-judge_*.md`) for the legs that ran.
+
 - **A leg's file is missing or empty** → re-dispatch once; still missing → flag it in the summary and let the other legs stand.
 
 - A leg run that fails counts as one failed run; re-dispatch it once, alone, and record a lost run in `<RUN_DIR>/leg-failures.md`.
@@ -191,7 +199,7 @@ Once re-enabled, follow [`references/fix-review.md`](references/fix-review.md) f
 
 Require [final integration proof](references/shared-validation.md#final-commit) before publishing.
 
-Runs after §6, or after §4.2 when §6 had nothing to apply, and only with a recorded `<REVIEWED>`. The developer's own `--auto` is the confirmation for pushing the fix commits and writing the description, so neither prompts. Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md).
+Runs after §6, or after §4.2 when §6 had nothing to apply, and only with a recorded `<REVIEWED>`. The developer's own `--auto` on an auto-solve run confirms pushing the fix commits and writing the description. Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md).
 
 ## 7. Close with a report
 

@@ -312,16 +312,11 @@ def run_unit(unit):
     if answers.quality_gate_tail:                           # 40 · else skipped by request
         # 41 · §8.2 - IN THIS SESSION, never wrapped in a subagent: its legs are
         #     already fresh-context reviewers, and its commits need a permission
-        #     prompt only main can render. The spec argument goes in only when
-        #     §1.1 resolved one - the skill matches paths by spec_/plan_ prefix.
-        #     §1.2's auto-fix choice picks the flag: yes → --auto,
-        #     no → --report-only. One of the two is ALWAYS passed -
-        #     omitting both drops into /quality-gate's own interview,
-        #     stalling on a prompt nobody is watching.
-        run_skill("/quality-gate", spec_if_resolved, plan,
+        #     prompt only main can render. Pass --spec none if §1.1 found no spec.
+        #     Always pass --auto. Add --report-only when §1.2's auto-fix answer was no.
+        run_skill("/quality-gate", spec=spec_if_resolved or "none", plan=plan,
                   tasks=unit.task_ids, base_ref=state.batch_base_sha,
-                  flag="--auto" if state.quality_gate.auto_fix
-                       else "--report-only")
+                  auto=True, report_only=not state.quality_gate.auto_fix)
         # 41a · inside it: refactor ∥ auto-review ∥ test-sdd ∥ metrics legs →
         #       one merged verdict_quality-gate_*.md carrying metrics and
         #       test-sdd entries. Auto-fix yes: a fresh judge rules each
@@ -669,7 +664,7 @@ flowchart TD
     n38["38. Native mode + the run's LAST PR only (skipped<br/>otherwise): load references/batch-end-pr-native-link.md.<br/>Registers the CROSS-UNIT chain - independent of 37b2a,<br/>which registers only this unit's own layers; both can<br/>fire on the same run"]:::skill
     n39["39. gh stack link registers the cross-unit chain,<br/>reusing the already-created PRs. Linking runs LAST so no<br/>branch is server-rebased mid-run; a failed link downgrades<br/>the plan's Mode: to merge and continues - never a halt"]
     n40{"40. Quality-gate tail requested?"}
-    n41["41. Step 8.2 · Invoke /quality-gate [&lt;spec&gt;] &lt;plan&gt;<br/>--tasks &lt;this unit's ids&gt;, base ref = BATCH_BASE_SHA,<br/>plus §1.2's auto-fix flag: yes → --auto, no →<br/>--report-only (one is always passed, never both omitted -<br/>that drops /quality-gate into its own interview and stalls<br/>the batch on an unwatched prompt). Findings it leaves<br/>unapplied are the human's, via /address-verdicts.<br/>Spec argument goes in only when §1.1 resolved one.<br/>IN THIS SESSION, never wrapped in a subagent:<br/>its legs are already fresh-context reviewers, and<br/>its commits need a prompt only main can render"]:::skill
+    n41["41. Step 8.2 · Run /quality-gate in this session<br/>--auto, selected --spec or none, --plan, unit --tasks, batch --base-ref<br/>Add --report-only if auto-fix was declined"]:::skill
     n41a["41a. Inside it: refactor ∥ auto-review ∥ test-sdd ∥ metrics leg<br/>→ one merged verdict_quality-gate_*.md (metrics and test-sdd<br/>entries included). Auto-fix yes: a fresh judge rules each<br/>finding Fix or Skip, every Fix applies → commit → mark [Done],<br/>then one fix review reports on those commits. Auto-fix no:<br/>only test-sdd findings apply"]:::dispatch
     n41b["41b. Hook: check-reviewer-writes<br/>(only verdict_*.md writes are approved)"]:::hook
     n41c["41c. Record each verdict PATH into the state file<br/>(never its content); a finding left unapplied stays<br/>in its verdict file, never a [Scout]; then phase=tails"]:::state

@@ -7,8 +7,6 @@ Read this at the start of §3 to record the reviewed commit, and in §4.1 before
 Record the reviewed commit now, before any leg or fix can move HEAD: `REVIEWED=$(git rev-parse HEAD)`, the full SHA. §4.1 stamps it and §6.2 reads it.
 - Why: every fix commit §6 lands moves HEAD, so a SHA read later would stamp a commit the legs never saw.
 
-- With no git, there is no commit to record: skip the stamp and §6.2.
-
 ## Write the stamp file
 
 Write `<RUN_DIR>/stamp.md` first, as the one line `Reviewed commit: <REVIEWED>` followed by a blank line.
