@@ -44,6 +44,8 @@ Why: a Bash rule "doesn't match the same program invoked in a different form" (h
 
 `Read(...)`/`Edit(...)` rules differ: `~/` means the home directory, and an allow rule applies only when both the requested path and the file it resolves to match (https://code.claude.com/docs/en/permissions#symlinks).
 
+For an absolute path in a Claude Code file permission, use two leading slashes, as in `Edit(//tmp/**)`. A single leading slash is project-relative. On macOS, also match `//private/tmp/**` when allowing edits through the `/tmp` symlink.
+
 ## Platform differences (macOS vs Linux)
 
 Home directory paths differ - `/Users/brunoagostini` on macOS, `/home/brunogsa` on Linux. Any path-based config (permissions, hooks, scripts) needs both entries.

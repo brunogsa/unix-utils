@@ -340,6 +340,9 @@ chmod +x "$SHARED_FAKE_BIN_DIR/ccburn"
 # JSON, side-effects a usage snapshot, and passes the same
 # JSON through on stdout unchanged.
 #
+# Keep collection detached in settings.json. Claude Code's
+# statusline debounce can cancel a render waiting on ccburn.
+#
 # The fake is reduced to the pass-through half, since the
 # snapshot write is ccburn's own tested behavior, not this
 # repo's.

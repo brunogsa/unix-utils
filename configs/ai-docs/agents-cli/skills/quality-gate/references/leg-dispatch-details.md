@@ -48,7 +48,7 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/ai-doc
 
   - Exit 2, or any exit other than 0 and 3, is a failed leg: report `change-coupling leg: FAIL (<stderr>)`, never as a clean pass.
 
-- `agent(subAgent=code-reviewer, title=AGENTS.md compliance check)` - follows [`agents-md-compliance-leg.md`](../../code-review-pipeline/references/agents-md-compliance-leg.md), with `<RUN_DIR>` and `<BASE_REF>` pushed in.
+- `agent(subAgent=code-reviewer, title=AGENTS.md compliance check)` - follows [`agents-md-compliance-leg.md`](../../code-review-pipeline/references/agents-md-compliance-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, and `<REVIEWED>` pushed in.
   - Its findings are judged and applied like the other legs' findings.
 
 - `agent(subAgent=code-reviewer, title=Verification-evidence check)` - follows [`verification-evidence-leg.md`](../../code-review-pipeline/references/verification-evidence-leg.md), with `<RUN_DIR>`, `<BASE_REF>`, the branch name and the risk tier pushed in.
