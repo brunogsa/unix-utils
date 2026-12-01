@@ -19,7 +19,7 @@ Three entry points: a change the user asks for after the push, step 4 finding th
 - Check the shared section with `check-evidence-section.py --risk <tier>` after the refresh.
 
 - **Drop a checker's pasted output from `## Evidences` once CI's badge for it finished** -- the rule is in [`risk-and-evidence-rendering.md`](risk-and-evidence-rendering.md).
-  - Write the badges file from `gh pr checks` and run `check-pr-evidence.sh --ci-badges <that file>` on the refreshed body.
+  - Write the badges file with verified execution SHAs and run `check-pr-evidence.sh --ci-badges <that file>` on the refreshed body.
 
 - **Edit `pr_<slug>_pr<N>.final.md` only** -- the `.ideal.md` is deliberately left to drift once the PR exists.
   - Re-deriving the final body from it would discard the user's own edits, and nobody reads the ideal description after the push.

@@ -39,8 +39,8 @@ Refresh the PR description only when all three hold: the developer started this 
 
 - Verify the refreshed body with the shared evidence checker at its displayed tier.
 
-- The evidence rewrite also drops a checker's pasted output once CI's badge for it finished, per `create-pr/references/risk-and-evidence-rendering.md`.
-  - Write the badges file from `gh pr checks` and run `check-pr-evidence.sh --ci-badges <that file>` on the rewritten body, as that file says.
+- The evidence rewrite replaces pasted checker output with a finished badge for the same execution SHA, per `create-pr/references/risk-and-evidence-rendering.md`.
+  - Write the badges file for same-SHA replacements and run `check-pr-evidence.sh --ci-badges <that file>` on the rewritten body, as that file says.
 
 - Re-read the description's stamp right before writing. When it differs from `<REVIEWED>` and `git merge-base --is-ancestor <REVIEWED> <stamp>` succeeds, a newer run stamped a later commit: leave the description untouched.
   - That covers the completion stamp and shared evidence together.

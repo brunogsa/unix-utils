@@ -79,7 +79,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
 
   - On a refresh of an existing PR, update the shared evidence and preserve the completed-review SHA as `create-pr/references/post-push-changes.md` defines it.
 
-  - The same refresh drops checker output that CI's badge now covers, per `post-push-changes.md`.
+  - The same refresh replaces checker output only with a finished CI badge for its execution SHA, per `post-push-changes.md`.
 
   - Put completed Scout / repo-green fix-loop (§8.3) commits under an **"Unexpected extras"** section in the PR body.
   - Pass §1.2's ticket ID or "none" ([`ticket-id.md`](../../create-pr/references/ticket-id.md)); the subagent cannot ask.

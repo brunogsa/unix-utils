@@ -52,11 +52,12 @@
 #       before the first scenario.
 #
 #   --ci-badges <path>
-#       One `<checker> <conclusion>` line per CI badge.
+#       One `<checker> <conclusion> <execution SHA>` line per CI badge.
+#       Legacy rows without a SHA match unstamped output only.
 #
 #       A checker whose badge finished (`success` or
 #       `failure`) has no `<details>` under Evidences
-#       whose summary reads `<checker> output`.
+#       whose summary reads `<checker> output` at that SHA.
 #
 #       Any other conclusion keeps the pasted output.
 #
@@ -392,26 +393,42 @@ check_scenario_flows() {
 
 if [[ -n "$flow_order" ]]; then add_failures "$(check_scenario_flows)"; fi
 
-# Reads the badges first (FNR == NR), then the body. Only a
-# finished badge replaces pasted output: skipped, cancelled,
-# timed_out and neutral say nothing about the checker.
+# Only a finished badge at the execution SHA replaces output.
 check_pasted_checker_output() {
     awk '
-    FNR == NR {
-        conclusion = $NF
+    function remove_output() {
+        if ((checker, execution_sha) in finished)
+            printf "PASTED OUTPUT KEPT AFTER CI BADGE - drop the %s output, the badge is its evidence\n", checker
+        checker = ""
+        execution_sha = ""
+    }
+    FILENAME == ARGV[1] {
         name = $0
+        badge_sha = ""
+        conclusion = $NF
+        if (length($NF) == 40 && $NF ~ /^[0-9a-f]+$/ && NF >= 3) {
+            badge_sha = $NF
+            conclusion = $(NF - 1)
+            sub(/[ \t]+[^ \t]+[ \t]*$/, "", name)
+        }
         sub(/[ \t]+[^ \t]+[ \t]*$/, "", name)
-        if (conclusion == "success" || conclusion == "failure") finished[name] = 1
+        if (conclusion == "success" || conclusion == "failure")
+            finished[name, badge_sha] = 1
         next
     }
+    /^[ \t]*```/ { in_fence = !in_fence; next }
+    in_fence { next }
     /^## / { in_evidences = ($0 ~ /^## Evid/) }
     in_evidences && /<summary>.* output<\/summary>/ {
         checker = $0
         sub(/.*<summary>/, "", checker)
         sub(/ output<\/summary>.*/, "", checker)
-        if (checker in finished)
-            printf "PASTED OUTPUT KEPT AFTER CI BADGE - drop the %s output, the badge is its evidence\n", checker
+        next
     }
+    checker != "" && /^Commit: `[0-9a-f]+`/ {
+        execution_sha = substr($0, 10, 40)
+    }
+    checker != "" && /^[ \t]*<\/details>/ { remove_output() }
     ' "$ci_badges" "$file"
 }
 

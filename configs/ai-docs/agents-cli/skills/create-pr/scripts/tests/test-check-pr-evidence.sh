@@ -746,6 +746,30 @@ it_should_fail_a_finished_badge_whose_checker_name_holds_a_space_when_its_output
   assert_eq "should fail a finished badge whose checker name holds a space when its output is still pasted (exit code)" "3" "$VERDICT_EXIT"
 }
 
+
+it_should_replace_checker_output_only_at_the_execution_commit() {
+  local fixture badges source_sha later_sha
+  source_sha=1111111111111111111111111111111111111111
+  later_sha=2222222222222222222222222222222222222222
+  fixture=$(write_body "pasted-lint-at-commit" "## Evidências
+
+<details>
+<summary>lint output</summary>
+
+Commit: \`$source_sha\` · Nível 4
+
+</details>")
+  badges="$work_dir/badges.txt"
+  printf 'lint success %s\n' "$source_sha" > "$badges"
+  run_script --ci-badges "$badges" "$fixture"
+  assert_eq "should replace output with a completed badge at the same commit" "3" "$VERDICT_EXIT"
+
+  printf 'lint success %s\n' "$later_sha" > "$badges"
+  run_script --ci-badges "$badges" "$fixture"
+  assert_eq "should keep output from an older commit" "0" "$VERDICT_EXIT"
+}
+
+it_should_replace_checker_output_only_at_the_execution_commit
 it_should_pass_a_scenario_whose_block_pastes_a_fenced_response_body
 it_should_pass_a_scenario_whose_only_artifact_is_a_screenshot
 it_should_pass_a_fully_automated_body_with_no_scenario_anchors

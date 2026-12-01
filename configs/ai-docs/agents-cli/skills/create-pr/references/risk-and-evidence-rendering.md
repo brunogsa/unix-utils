@@ -16,7 +16,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
   - With no report, record the missing report under coverage gaps and keep any independently verified proof.
 
-- Render the report's fresh proof under `## Evidences` using the shared format.
+- Render the report's fresh proof under `## Evidências` using the shared format.
   - Paste publishable text. Link only to tracked proof at the PR head or to URLs reviewers can open. For local images or videos, use an approved reviewer-accessible attachment.
 
   - If the proof cannot be shared safely, render `NOT PROVEN` with the reason. Keep local paths out of GitHub links.
@@ -26,7 +26,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
 - Carry forward unresolved report statuses, deduplicated against checker findings and after-deploy rows. Use [dated fences and scenario anchors](manual-evidence.md#proof-status-blocks).
 
-- **A real run of the changed path, kept in the CWD `evidence_<branch-slug>.md`, is copied under `## Evidences` inside a collapsed `<details>`** -- never expanded, never outside the section.
+- **A real run of the changed path, kept in the CWD `evidence_<branch-slug>.md`, is copied under `## Evidências` inside a collapsed `<details>`** -- never expanded, never outside the section.
   - Expanded or loose, the run spends page lines that a collapsed block gets for 1.
 
 - **Paste each run's fenced output verbatim** -- a paraphrase such as "rounded to 1058.34" is a claim, not the run.
@@ -36,7 +36,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
 ## Refresh: a finished CI badge replaces that checker's pasted output
 
-- **Drop a checker's pasted output from `## Evidences` on the next refresh once CI's badge for that checker ended `success` or `failure`** -- the badge is then that checker's evidence.
+- **Replace pasted checker output with a finished CI badge for the same checker and execution SHA.** Link and stamp the badge. Keep historical output for a different SHA, or where the badge ends without a verdict.
   - The output was pasted while the badge was pending; keeping it spends page lines on a run the checks tab now shows.
 
 - **Keep the pasted output when the badge ended `skipped`, `cancelled`, `timed_out` or `neutral`** -- none of those proves the checker ran to a verdict.
@@ -45,14 +45,14 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
 - **Every refresh applies this rule, whoever runs it** -- create-pr step 5, `implement`'s batch-end refresh through `pr-creator`, and `quality-gate`'s own-branch refresh.
 
-- **Check it with `check-pr-evidence.sh --ci-badges <path>`** -- the file holds one `<checker> <conclusion>` line per badge, and the check fails on a finished badge whose `<checker> output` block is still there.
-  - Write that file from the PR's checks before the call: `gh pr checks <n> --json name,state --jq '.[] | "\(.name) \(.state | ascii_downcase)"'`, piped into `~/unix-utils/configs/ai-docs/agents-cli/scripts/write-atomically.py <badges path>`.
+- **Check it with `check-pr-evidence.sh --ci-badges <path>`** -- the file holds one `<checker> <conclusion> <execution SHA>` line per badge, and the check fails when the matching `<checker> output` block is still there.
+  - Confirm each candidate badge against the run's head SHA before writing it to the file. Leave historical runs and unknown SHAs out.
 
   - A PR with no checks yet gives an empty file, which drops nothing.
 
 ## Manual scenarios: all of them, once each, grouped by flow
 
-- **List every manual scenario the evidence file holds** -- each is one collapsed `<details>` costing 1 line, counted against the Evidences budget in [`pr-page-budget.md`](pr-page-budget.md), which owns how many fit.
+- **List every manual scenario the evidence file holds** -- each is a nested `<details>` inside the collapsed manual evidence block.
 
 - **Show each check once** -- a run that proves a scenario is that scenario's collapsed block, never a second entry beside it.
 
