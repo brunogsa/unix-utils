@@ -17,13 +17,15 @@ See "How callers dispatch" in `~/.claude/skills/code-review-pipeline/SKILL.md` f
 
 ## Usage
 
-`/auto-review [base-ref] [--metrics]`
+`/auto-review [base-ref] [--check-run-dir <dir>] [--metrics]`
 
 - `base-ref` defaults to the repo's default branch (auto-detected; works for `main`, `master`, or anything else).
 
-- `--metrics` - also measure size, nesting, complexity and duplication with `measure-quality-metrics.py`, so the design review cites measured values.
-  - Off by default, because `/quality-gate` measures in its own `metrics` leg and a second run costs about 6 minutes.
-  - It runs the measuring script only; the `metrics-review` skill's judge and verdict stay out of it.
+- `--check-run-dir <dir>` - supply existing quality-gate check receipts for the reviewed commit.
+  Without receipts the review reports checker evidence as unavailable.
+
+- `--metrics` - the standalone caller measures design metrics before dispatch.
+  The review reads those results. Quality-gate uses its own metrics leg.
 
 Every invocation runs isolated - there is no in-session mode left to opt into or out of.
 
@@ -102,17 +104,22 @@ Resolve their selection into an absolute-path list and store it as `<SPEC_PLAN_P
 
 ### Dispatch the reviewer pipeline
 
+With `--metrics`, prepare the local Wave 1 diff context once and measure it before dispatch.
+Follow [the Wave 1 checks reference](../code-review-pipeline/references/wave1-repo-wide-checks.md#measured-quality-metrics).
+Pass the resulting directory as `Prepared local context`.
+
 The code-review-pipeline expects these inputs:
 
 - **Mode:** `local`
 - **Base ref:** `<BASE_REF>` (resolved above)
 - **Language:** English
-- **Session id:** your own session id, or the `<SESSION_ID>` a dispatch pushed into you.
-  - Why: the metrics tool map is keyed by the main session's id, and the pipeline's subagent has another.
-
 - **Focus:** the `Focus` a dispatch pushed into you, passed on unchanged; none when absent.
 
-- **Metrics:** `on` when `--metrics` was passed, otherwise `off`.
+- **Check run dir:** the optional absolute receipt directory, from `--check-run-dir`
+  or the quality-gate dispatch. The reviewer consumes existing check output.
+
+- **Prepared local context:** the absolute Wave 1 directory prepared by the standalone
+  `--metrics` caller, when present.
 
 - **Spec/plan files for `{pr_context}`:** `<SPEC_PLAN_PATHS>` (resolved above)
   - If `<none>`, no spec/plan is available - proceed with commit messages + diff only.

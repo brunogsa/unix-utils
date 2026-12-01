@@ -68,18 +68,14 @@ Testing:
 
 ## Coverage check (when available)
 
-Coverage is a forcing function for catching corner-case gaps that title-only
-review misses. Wave 1 already ran it - read `$work_dir/coverage.txt`.
+Coverage exposes corner cases a test title can miss. Read coverage output
+from the supplied receipt listed in `$work_dir/check-evidence.md`.
 
 Never run a coverage command or a test runner yourself. You consume only Wave
 1's pre-built context, which is what keeps the review reproducible and
 idempotent; a suite you launch here is neither.
 
-**Skip this section silently** when either holds:
-- `coverage.txt` is absent - Wave 1 collects it in local mode only.
-- It reads `not-available: <reason>` - the repo emits no coverage.
-
-Never fail the review for missing coverage.
+Skip this rubric when no coverage output was supplied.
 
 For each uncovered **branch or condition** in code added/changed by this diff:
 - Flag as **RECOMMENDED** with `scope_tag = "testing"`.

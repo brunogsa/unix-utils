@@ -77,21 +77,30 @@ Repo root for Wave 2 is the user's CWD; the work dir is scratch for diff/context
 
 See the script's own `if`/`else` for the exact fallback and its failure message.
 
+If the caller supplied `Prepared local context`, use that directory only while its
+`reviewed-commit.txt` matches HEAD. Rebuild the context below if HEAD moved,
+and mark the caller's metrics unavailable.
+
 ```bash
 work_dir=$(mktemp -d /tmp/auto-review.XXXXXX)
 # Run `git branch --show-current` as its own call first, then write its
 # output with each "/" replaced by "-" in place of <branch-slug> below.
 out_base="./verdict_auto-review_<branch-slug>_$(date +%Y-%m-%d_%H:%M)"
 
+reviewed=$(git rev-parse HEAD)
 bash ~/.claude/skills/code-review-pipeline/scripts/prep-local-context.sh \
-  "$base_ref" "$work_dir"
+  "$base_ref" "$work_dir" &&
+  test "$reviewed" = "$(git rev-parse HEAD)" &&
+  printf '%s\n' "$reviewed" > "$work_dir/reviewed-commit.txt"
 ```
 
-### Repo-wide static checks + tests + coverage (local mode)
+If preparation fails or HEAD changes before the SHA is recorded, stop and report
+the missing context.
 
-After the diff files are on disk, gather repo-wide signal (lint, typecheck, dead-code, circular, all test tiers, coverage) into `$work_dir/` for Wave 2 to read alongside the diff.
+### Supplied check evidence (local mode)
 
-Full discovery + outputs table + consumption rules live in [`wave1-repo-wide-checks.md`](wave1-repo-wide-checks.md). Load on demand. Local mode only today.
+Resolve the caller's check receipts for the reviewed commit using
+[`wave1-repo-wide-checks.md`](wave1-repo-wide-checks.md). Wave 2 uses those logs.
 
 ## Tiny-PR and large-PR flags
 

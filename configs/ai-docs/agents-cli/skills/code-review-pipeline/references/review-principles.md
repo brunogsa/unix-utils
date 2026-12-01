@@ -148,7 +148,8 @@ Why: observation-only comments ("this is interesting...") leave the author in li
 
 **Skip**: formatting/style, linting errors, test failures, minor naming preferences, subjective refactoring.
 
-**UNLESS** Wave 1's repo-wide check outputs (`static-lint.txt`, `tests-*.txt`) show that lint error or test failure landing **inside the diff**.
+**UNLESS** Wave 1's supplied check evidence shows that lint error or test failure
+landing **inside the diff**.
 
 Those become findings at IMPORTANT/RECOMMENDED severity, per `references/common-preamble.md`'s "Context you have" section.
 

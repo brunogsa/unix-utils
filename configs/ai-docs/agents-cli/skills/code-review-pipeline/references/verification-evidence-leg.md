@@ -1,12 +1,14 @@
 # Verification-evidence leg
 
-This leg runs the repo's checkers and the required runs of the changed path itself, and never takes the PR text's word for a result. It edits no source file: it writes only its findings file and its evidence section.
+This leg evaluates the shared checker results and the required runs of the changed path.
+Receipts and real runs provide the evidence. It writes its findings and evidence section.
 
 ## Skills to load
 
 - `evidence-standards` - the catalog and cross-cutting rules each agreed proof item is judged against in section 3.
 
-The dispatch pushes in `<RUN_DIR>`, `<BASE_REF>`, the branch name and the risk tier. The tier sets the depth of the real run in section 3.
+The dispatch supplies `<RUN_DIR>`, `<REVIEWED>`, `<BASE_REF>`, the branch name, and
+the risk tier. The tier sets the depth of the real run in section 3.
 
 Write the findings to `<RUN_DIR>/verification-evidence_<ts>.md`, one file per run. Quality-gate's §4 confirms that file exists and is non-empty.
 
@@ -14,38 +16,32 @@ Write the evidence section to `<RUN_DIR>/evidence-section_<ts>.md`. This agent c
 
 - The section holds the verbatim output of every checker run and every real run, at the reviewed commit and at the base commit.
 
-- The section's heading names the reviewed commit sha the leg ran at.
+- The section heading names `<REVIEWED>`.
 
-## 1. Run each checker at the reviewed commit
+## 1. Read the reviewed commit's checker receipts
 
-- Run each checker the repo declares (lint, types, unit tests), scoped to the changed files where the checker allows it.
+- Read the check inventory and receipts from quality-gate. Match the reviewed
+  commit, repository, command, scope and environment declared by the gate.
+  Use the raw log and exit status. Read the same receipts on every evidence run.
 
-- A checker counts as declared when the repo's test runner collects it as a suite, such as a lint check written as a test file.
-  - A command named in the runner's own text or the repo's docs counts too.
-  - Why: a linter wired in as a collected suite never appears in the runner's text, so reading only that text skips it.
-
-- A checker green at the reviewed commit is final: never run it at the base commit.
+  - [Why] Independent interpretations of one reviewer run preserve judgment without repeating
+    the program that produced the evidence.
 
 - A repo with no lint, type or unit checker, after checking the suites its test runner collects, gets one Recommended finding naming the gap, and nothing blocks.
 
-- A checker that exists but cannot run gets one Important finding.
+- A declared checker with a missing, stale or unavailable receipt gets one Important finding.
 
-## 2. Re-run each red checker at the base commit
+## 2. Compare red checker results with the base commit
 
-- A checker is red when the leg's own run fails, or when its CI badge on the PR is red.
+- A checker is red when its reviewed receipt has a completed nonzero exit
+  or its PR CI badge is red.
 
-- Compute the base commit once: `BASE_SHA=$(git merge-base HEAD <BASE_REF>)`, the commit the PR forked from; `<BASE_REF>` itself is the base branch's tip.
+- Use the gate's shared base checkout at `git merge-base <REVIEWED> <BASE_REF>`.
+  The gate executor runs each red command once there using the shared checker runner,
+  with equivalent scope and environment, and records the receipt in `<RUN_DIR>`.
 
-- Check out `$BASE_SHA` into a separate worktree under the scratchpad, never into the working tree, and run each red checker there.
-
-- Write every checker's output file to `<RUN_DIR>`, never inside the worktree.
-
-- When the leg's runs are done, delete the worktree directory the leg itself created (`rm -rf <that path>`, always under the scratchpad), then run `git worktree prune`.
-  - Never use `git worktree remove --force` or a `git clean` that is not a dry run.
-
-  - Why: checkers leave caches in the tree, so a plain `git worktree remove` refuses it, and the git guard blocks the forcing forms.
-
-- Delete only a worktree this run created.
+- Compare these same base receipts across evidence runs. Green reviewed
+  receipts require a base comparison only when CI reports a failure.
 
 - Match failures by signature: the file plus the test name, or the lint rule plus the file. Never match by message text or line number.
 
@@ -65,6 +61,10 @@ Write the evidence section to `<RUN_DIR>/evidence-section_<ts>.md`. This agent c
 ## 3. Do the real run the tier requires
 
 - Do the run the "Evidence the review requires" column of quality-gate's "Run count by tier" table names for the pushed-in tier, at the reviewed commit.
+
+- Use the gate's shared execution for a real run the inventory already covers.
+  Match its checkout, command, scope and environment. For a distinct proof,
+  give the gate executor the reproduction command and fixture requirements.
 
 - A run is possible when an E2E harness and an environment exist. Write its verbatim output to the evidence section.
 

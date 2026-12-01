@@ -44,15 +44,16 @@ It also needs the pipeline's reads - diff, rubrics, standards - kept out of its 
 - `PR URL` (github only)
 - `Base ref` (local only; a branch name, commit SHA, or `HEAD~N` - defaults to the repo's detected default branch)
 - `Language`: `Portuguese (Brazil)` (github) or `English` (local)
-- `Session id` (optional): the calling main session's id; Wave 1's metrics run passes it as `--session-id`, and absent means run without it.
 - `Focus` (optional): concern text steering every lens; absent means no focus. State in the Wave 6 summary whether any changed file matched it.
   - A file matches by the rule in `code-review-guide/references/read-list.md` under "Concern text".
 
 - No run count.
   - `/quality-gate` repeats this pipeline itself, each run a separate invocation.
 
-- `Metrics` (local only, optional): `on` or `off`; absent reads as `off`. `on` makes Wave 1 run `measure-quality-metrics.py`.
-  - `off` skips the run, since `/quality-gate` already measures in its own leg and `/auto-review --metrics` is the opt-in.
+- `Check run dir` (local only, optional): absolute directory holding the supplied check receipts.
+
+- `Prepared local context` (local only, optional): directory holding the standalone
+  caller's pre-built diff context and metrics for the reviewed commit.
 
 **Load lazily, by wave; keep afterward** - they ground your validation and decisions:
 
@@ -193,6 +194,9 @@ Post the review to GitHub (pending) or write local review artifact. Implementati
 ## Wave 6 - Summary
 
 Print a terminal summary using `references/wave6-summary-template.md`. Both modes share the structure; only the output path / review URL differ.
+
+- In local mode, report the available red and green receipts, unavailable checks,
+  and the path to `$work_dir/check-evidence.md`.
 
 - Before printing, run the command in that template's `Doc-standards flags` section and fill the summary's `Doc-standards flags` block from the file it writes.
   - Why: a lens cannot return flags, and a block filled by judgment appeared in one run of three.

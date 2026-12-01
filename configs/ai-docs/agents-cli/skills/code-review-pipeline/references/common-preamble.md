@@ -35,15 +35,12 @@ from the diff; pull full files only when you need broader context to decide.
 - **The rest of the codebase**: you may read any file under {repo_root}
   that helps you understand the change - callers, imports, related
   modules, tests. Use judgment; prefer targeted reads over broad exploration.
-- **Repo-wide check outputs (local mode only)**: in `$work_dir/`:
-  `static-lint.txt`, `static-typecheck.txt`, `static-dead-code.txt`,
-  `static-circular.txt`, `tests-unit.txt`, `tests-integration.txt`,
-  `tests-e2e.txt`, `coverage.txt`, `discovered-commands.txt`. Failures
-  **inside the diff** become findings (IMPORTANT/RECOMMENDED per severity);
-  failures **outside the diff** are not findings - Wave 4 drops anything
-  outside `commentable-lines.txt`, and Wave 6's drop log is where they
-  surface. A `not-available: <reason>` line means the project does not
-  expose that check - do not invent findings to fill the gap.
+- **Supplied check evidence (local mode only)**: read
+  `$work_dir/check-evidence.md` for statuses, scope and raw logs. Use
+  failures inside the diff as evidence for findings. Wave 4 drops findings
+  outside `commentable-lines.txt`. Treat an unavailable result as missing
+  proof. Read receipts without launching project lint, typecheck, tests,
+  or coverage commands.
 
 ## Shared inputs
 - Mode: {mode}  (github or local)
@@ -160,14 +157,14 @@ JSON. Each finding object:
   "unproven_step": 3                     // only when the run could not execute; else omit
 }
 
-A finding that claims a wrong runtime result, state, output, latency or crash
-carries `run_command`, `run_output` and `intended_output` for a run you executed,
-whichever lens raised it. A claim about the text or shape of the change needs
-no run, and neither does a claim about comment or doc text.
+A finding about a wrong runtime result, state, output, latency or crash
+carries `run_command`, `run_output` and `intended_output` from the relevant
+proof. Cite the supplied receipt if available. A claim about the text or shape
+of the change needs no run.
 
 - If `run_output` equals `intended_output`, drop the finding.
-- If the run cannot execute, keep the finding and set `unproven_step` to the
-  step that failed. Quote the error in `run_output`.
+- If the run is unavailable, keep the finding and set `unproven_step` to the
+  missing or failed step. Record the missing evidence or the error in `run_output`.
 - Write these in their own fields, never in `body`.
 
 `body` holds only the tag, summary, Suggestion, and Trade-off parts - no
