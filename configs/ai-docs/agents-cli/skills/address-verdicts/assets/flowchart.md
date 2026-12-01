@@ -327,16 +327,18 @@ flowchart TD
 
 Review the committed diff and ordinary apply proof after the initial batches in each checkout. One corrective pass can close gaps. Unresolved fixes hold publication in stack mode and quality-gate.
 
+[Fix verification](../references/fix-verification.md#resume-pending-fixes) records the ruling and correction attempt in the verdict so a retry can recheck proof for a correction already started.
+
 ```mermaid
 flowchart TD
-  n52(["52. Step 4.1 · Landed fixes and their evidence"]):::start --> n53{"53. Landed fixes need independent review?"}
+  n52(["52. Step 4.1 · Read apply proof and saved rulings"]):::start --> n53{"53. Judge enabled and any initial fix still needs a ruling?"}
   n53 -->|"Yes"| n53a["53a. Dispatch reviewer once (agent-pinned · serial · foreground)"]:::dispatch
-  n53a --> n53b["53b. Verify rulings cover the findings at the recorded HEAD"]
+  n53a --> n53b["53b. Verify rulings at the recorded HEAD and save them"]:::state
   n53b --> n54{"54. Judge found gaps or opt-out has a known pending gap?"}
-  n53 -->|"Opted out or none"| n54
-  n54 -->|"Yes"| n54a["54a. Apply one correction pass with ordinary checks"]
+  n53 -->|"No"| n54
+  n54 -->|"Yes, pass still unused"| n54a["54a. Record the attempt and apply one correction pass"]
   n54a --> n55["55. Add new scouts to TaskList"]:::state
-  n54 -->|"No"| n55
+  n54 -->|"No gap or pass already started"| n55
   n55 --> n56{"56. Any landed fix still unresolved?"}
   n56 -->|"Yes"| n56a["56a. Keep its mark and record pending evidence"]:::state
   n56a --> n57["57. Step 5 · Finalize proved fixes and append their records"]:::state
@@ -598,12 +600,13 @@ def record_batch_outcomes_and_hold_fixes(results):
 
 
 def settle_landed_fixes(outcomes, no_verify_fixes):
-    work = collect_landed_fixes_and_evidence(outcomes)                  # 52 · Step 4.1
-    if work and not no_verify_fixes:                                    # 53 ·
-        rulings = dispatch_one_read_only_reviewer(work, head())         # 53a ·
-        work = verify_rulings_against_findings_and_head(work, rulings)   # 53b ·
-    if work.has_proved_gaps_to_correct():                               # 54 ·
-        work = apply_one_corrective_pass_with_ordinary_checks(work)    # 54a ·
+    work = collect_fixes_proof_and_saved_rulings(outcomes)              # 52 · Step 4.1
+    unjudged_initial_fixes = work.initial_fixes_needing_a_ruling()
+    if unjudged_initial_fixes and not no_verify_fixes:                  # 53 ·
+        rulings = dispatch_one_read_only_reviewer(unjudged_initial_fixes, head())  # 53a ·
+        verify_and_save_rulings(work, rulings, head())                  # 53b ·
+    if work.has_proved_gaps_with_unused_correction():                   # 54 ·
+        work = record_attempt_and_apply_corrections(work)              # 54a ·
     tasklist.add_scouts_from_workers_and_judges()                       # 55 ·
     if work.has_unresolved_landed_fixes():                              # 56 ·
         keep_marks_and_record_pending_evidence(work)                   # 56a ·

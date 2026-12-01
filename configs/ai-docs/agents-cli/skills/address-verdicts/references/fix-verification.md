@@ -17,9 +17,9 @@ Capture the branch and HEAD. Dispatch one fresh, read-only `reviewer` with the e
 
 ## Correct once and record the outcome
 
-- Send insufficient fixes through one corrective pass with §4's normal routing. Give workers the finding, initial SHA, HEAD, judge evidence and requested correction.
+- Save the accepted ruling in the pending evidence. Before sending an insufficient fix through §4, record that its correction pass has started. Give workers the finding, initial SHA, HEAD, judge evidence and requested correction.
 
-- Verify the corrective commit and proof per finding. Finish after this pass without another judge or correction round.
+- When a correction returns, add its SHA and proof to the pending evidence. Verify the corrective commit and proof per finding, then finish the pass.
 
 - Record `APPLIED` once per sufficient fix or proved correction. For a correction, cite its SHA in the outcome and retain the initial SHA and both rounds' proof below it.
 
@@ -33,7 +33,9 @@ Capture the branch and HEAD. Dispatch one fresh, read-only `reviewer` with the e
 
 On retry, inspect the listed commits and current diff. Dispatch a fresh first fix only if those changes are absent. Recheck ordinary apply proof of surviving work.
 
-Judge proved surviving fixes at the current HEAD when enabled. Send a known gap that still lacks proof through the one corrective pass. Replace pending evidence with final evidence when the finding closes.
+If a correction pass started, recheck its commit and ordinary proof. Preserve an unresolved outcome if that evidence is missing. A resumed correction gets no further judge or corrective dispatch.
+
+For surviving initial fixes, reuse a recorded, valid ruling. Judge proved initial fixes without a usable ruling when enabled. Send an unresolved gap through the corrective pass if it has yet to start. Replace pending evidence when the finding closes.
 
 ## Report the result
 
