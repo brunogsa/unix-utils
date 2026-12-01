@@ -44,9 +44,11 @@
   dependents open when a prerequisite fails. Break ties by §3's lens order.
 
 - Keep `refactor` and `direct-coder` dispatches on their own routes, with one
-  commit per finding. For TDD, dispatch the ordered units with the shared
-  command and ask for every finding's status, SHA, covering test and evidence
-  path. A proved duplicate shares the unit's SHA and proof.
+  commit per finding. Give refactor workers the baseline receipt inputs from
+  [`validation-receipts.md`](validation-receipts.md). For TDD, dispatch the
+  ordered units with the shared command and ask for every finding's status,
+  SHA, covering test and evidence path. A proved duplicate shares the unit's
+  SHA and proof.
 
 ## Quality-gate handoff
 

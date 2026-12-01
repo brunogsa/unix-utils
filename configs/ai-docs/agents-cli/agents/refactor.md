@@ -17,6 +17,8 @@ The caller has already decided this specific change should land.
 
 The caller gives you an INPUT: a named scope (specific files/lines, or a specific finding to apply) and the exact test command(s) to run before and after.
 
+An address-verdicts caller can also supply the shared run directory, exact baseline check inputs and the path to its validation receipt procedure.
+
 ## Sources and tools
 
 The `refactor` skill (Skill tool, `refactor`) for its quality bar: preserve behavior exactly, simplify for clarity rather than brevity, don't over-simplify, classify subjective vs mechanical findings.
@@ -36,13 +38,14 @@ Read every file in the caller-named scope in that same first message - the scope
 1. Load the `refactor` skill (Skill tool, `refactor`) for its quality bar.
 
 2. Run the caller's test command(s) first and confirm green on the pre-change code - a refactor applied over a red baseline can't prove it stayed behavior-preserving.
+   - When supplied, follow the receipt procedure for the clean baseline. Stop and report separately if baseline proof is unavailable.
 
 3. Apply structure-only changes within the caller-named scope: rename, extract, dedup, delete dead code. Never a behavior change, bug fix, or new feature bundled in.
-4. Re-run the same test command(s) and confirm green after your change.
+4. Re-run the same test command(s) directly on the edited working tree and confirm green before committing.
 5. Commit, one commit per finding, in the order the caller listed them, each under `commit-standards` including the `Co-Authored-By` trailer - the git-guard hook rejects commits without it.
    - A finding whose post-change tests fail is reverted and never committed.
 
-6. Return a summary of exactly what changed, plus both test runs as evidence.
+6. Return a summary of exactly what changed, plus both check results, their evidence paths and whether each ran or reused a receipt.
 
 ## Boundaries
 

@@ -175,9 +175,9 @@ def address_verdicts(arg):
 
 
 def close_with_report(arg, findings):
-    # 19a · Step 6 - a standalone run saves full final validation output to
-    #       scratchpad. Marked mode validates per branch. Quality-gate runs
-    #       the final test command and the manifest of deferred suites.
+    # 19a · Step 6 - a standalone run saves final validation evidence to
+    #       scratchpad and reuses matching receipts. Marked mode checks
+    #       each branch. Quality-gate runs the final checks for its call.
     suite = final_validation_or_handoff(arg)               # 19a
     # 19 · Step 6 - applied findings with their SHAs, skipped findings with
     #      their reasons, and anything that failed to apply with exactly
@@ -359,9 +359,11 @@ def run_marked_stack(arg):
             # 1p · Validate only when the merge changed anything: lint plus
             #      the specs covering the merged diff. The apply agents need
             #      a green start to tell their own RED from an inherited one.
-            if changed_since(pre_merge_sha) and not lint_and_specs_green(pre_merge_sha):   # 1p
-                stop_subtree(dead, branch, "validate merge", "red")   # 1z
-                continue                                    # 1w
+            if changed_since(pre_merge_sha):
+                validation = validate_with_receipts(pre_merge_sha)
+                if not validation.passed:
+                    stop_subtree(dead, branch, "validate merge", validation.status)   # 1z
+                    continue                                    # 1w
 
         branch_start_sha = head_sha()
         if marked_for(branch, marked):                      # 1q
@@ -373,8 +375,9 @@ def run_marked_stack(arg):
             findings += apply_lens_entries(branch, marked, never_stage, answers)   # 1q -> 21
             # 1r · Validate the branch: lint plus the specs covering what
             #      the apply commits changed.
-            if not lint_and_specs_green(branch_start_sha):  # 1r
-                stop_subtree(dead, branch, "validate branch", "red")   # 1z
+            validation = validate_with_receipts(branch_start_sha)  # 1r
+            if not validation.passed:
+                stop_subtree(dead, branch, "validate branch", validation.status)   # 1z
                 continue                                    # 1w
 
         pushed = False
@@ -520,9 +523,9 @@ flowchart TD
     n1m["1m. Merge forward (on request only): git merge --no-edit<br/>its parent's new head, on each added direct child.<br/>The trunk is never merged into the tree"]
     n1n{"1n. Step 1 · Did the merge fail (a conflict, or a refusal<br/>over local changes)? Read the conflicting files first, then<br/>git merge --abort when in progress"}
     n1o["1o. Re-run the repo's documented build steps, only when<br/>the merge touched the paths they cover"]
-    n1p{"1p. Step 1 · Did the merge change anything, and is lint plus<br/>the specs covering the merged diff red? The apply agents<br/>need a green start to tell their own RED from an inherited one"}
+    n1p{"1p. Step 1 · Did the merge change anything?<br/>Validate lint and specs covering the merge with matching receipts."}
     n1q{"1q. Steps 3-5 · Does this branch have marked findings?<br/>Apply them through the batch loop and annotate each finding.<br/>Rerun build steps when an apply touched their paths."}
-    n1r{"1r. Step 1 · Is lint plus the specs covering this branch's<br/>apply commits red?"}
+    n1r{"1r. Step 1 · Validate lint and specs covering this branch's<br/>apply commits with matching receipts."}
     n1s{"1s. Step 1 · Is HEAD already equal to origin/&lt;branch&gt;?"}
     n1s1{"1s1. Step 1 · Is the tree clean apart from the never-stage list?<br/>A change left by a failed apply stops the chain"}
     n1t{"1t. Step 1 · git push origin &lt;branch&gt; - NEVER --force, never asked in chat.<br/>Was it accepted?"}
@@ -559,7 +562,7 @@ flowchart TD
   n17{"17. Step 4 · More findings left in this batch?"}
   n18{"18. Step 4 · More batches left?"}
   n18a{"18a. Step 4 · Which flow is this?"}
-  n19a["19a. Step 6 · Final validation<br/><br/>Standalone runs the final test command once.<br/>Quality-gate receives the command and deferred suite manifest."]:::dispatch
+  n19a["19a. Step 6 · Final validation<br/><br/>Standalone runs or reuses the final test check.<br/>Quality-gate receives the command and deferred suite manifest."]:::dispatch
   n19["19. Step 6 · Compose the ledger: applied findings with<br/>their SHAs, skipped findings with their reasons, and<br/>anything that failed to apply with exactly what<br/>it needs to retry. Each finding line names its verdict file.<br/>Marked mode adds one line per tree branch: merged-from,<br/>applied/skipped counts, pushed sha, CI result, one line per stopped<br/>subtree (branch, step, cause, conflicting files, skipped descendants),<br/>plus every [AI!] tag ignored in a non-quality-gate file.<br/>A scout found while applying goes to the tasklist, never into this run"]
   n20{"20. Step 6 · Who invoked this run?"}
   n20a(["20a. Print it, and state plainly EVERY time: every finding<br/>step 2 did not select is untouched and carries no<br/>annotation. Marked mode also says every finding still<br/>tagged [AI!] is retried by the next marked run, and deleting<br/>the tag drops it - except one carrying a SKIPPED line,<br/>which stays out until the human deletes that line"])
@@ -587,11 +590,11 @@ flowchart TD
   n1l -->|"yes"| n1m --> n1n
   n1n -->|"yes, conflicts read, merge aborted"| n1z
   n1n -->|"no"| n1o --> n1p
-  n1p -->|"red"| n1z
+  n1p -->|"failed or unavailable"| n1z
   n1p -->|"green, or nothing merged"| n1q
   n1q -->|"yes"| n21
   n1q -->|"no"| n1s
-  n1r -->|"red"| n1z
+  n1r -->|"failed or unavailable"| n1z
   n1r -->|"green"| n1s
   n1s -->|"yes, nothing to push"| n1w
   n1s -->|"no"| n1s1

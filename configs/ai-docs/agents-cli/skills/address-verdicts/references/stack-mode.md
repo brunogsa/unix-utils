@@ -153,12 +153,13 @@ Walk the tree parent before children, siblings by PR number. Every "stop" below 
 
 3. When the merge touched paths the build steps cover, re-run them.
 
-4. When the merge changed anything, validate `git diff --name-only <pre-merge-sha>..HEAD`. Red → stop.
+4. When the merge changed anything, validate `git diff --name-only <pre-merge-sha>..HEAD` through
+   [the shared receipt procedure](validation-receipts.md). Failed or unavailable → stop.
 
 5. Apply this branch's marked findings through §3-§5, annotating each batch as it returns.
    - When an apply touched paths the build steps cover, re-run them before the next dispatch.
 
-6. Validate `git diff --name-only <branch-start-sha>..HEAD`. Red → stop.
+6. Validate `git diff --name-only <branch-start-sha>..HEAD` through the same procedure. Failed or unavailable → stop.
 
 7. Push.
    - The tree must be clean apart from the never-stage list; a change left by a failed apply → stop.

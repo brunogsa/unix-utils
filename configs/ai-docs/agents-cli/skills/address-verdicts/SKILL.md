@@ -150,7 +150,7 @@ Why two marks: [`references/design-rationale.md`](references/design-rationale.md
 
 ## 6. Close with a report
 
-After the last batch, run the §2 test command once and save its full output to the session scratchpad. The quality-gate handoff and marked mode own their final validation, per [`references/lens-dispatch.md`](references/lens-dispatch.md) and [`references/stack-mode.md`](references/stack-mode.md).
+After the last batch, validate the §2 test command using [`references/validation-receipts.md`](references/validation-receipts.md). The quality-gate handoff and marked mode own their final validation, per [`references/lens-dispatch.md`](references/lens-dispatch.md) and [`references/stack-mode.md`](references/stack-mode.md).
 
 - Red is reported, never fixed: list each failing test and the commit range covered, under its own heading.
 - No test command (§2 under `--auto`): report `full suite: not run (no test command)` as a failure, never as clean.
@@ -172,7 +172,7 @@ State plainly, every time:
 
 In marked mode, also report one line per tree branch and stopped subtree, per [`references/stack-mode.md`](references/stack-mode.md).
 
-Invoked by a skill, hand back the finding list and the result or handoff for final validation.
+Include measured apply timing and verification counts per the receipt reference. Invoked by a skill, hand back the same evidence with the finding list and final validation result or handoff.
 
 ## 7. Done marker
 
