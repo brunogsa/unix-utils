@@ -3,7 +3,7 @@
 Shows the execution path at module/function level. Actors must be actual code components.
 
 - Always enable `autonumber` - it makes referencing steps in discussion and review much easier.
-- If the diagram needs more than 5 participants (lanes), split it into smaller sub-diagrams, each covering one logical phase or interaction boundary.
+- Each participant or actor lane counts as one node. Split at a logical phase or interaction boundary when the diagram needs more than four lanes.
 
 ~~~mermaid
 sequenceDiagram

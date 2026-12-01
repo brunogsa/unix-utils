@@ -33,6 +33,10 @@
           {
             "type": "command",
             "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/type-cast-guard.py || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/mermaid-complexity-hook.py || exit 2"
           }
         ]
       },
@@ -53,6 +57,11 @@
           {
             "type": "command",
             "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-agents-hook.py"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/mermaid-complexity-hook.py",
+            "timeout": 55
           }
         ]
       }

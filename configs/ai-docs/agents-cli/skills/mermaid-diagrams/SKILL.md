@@ -31,6 +31,18 @@ Install if missing: `npm i -g @mermaid-js/mermaid-cli`.
 
 Validate each fenced block independently - one broken block doesn't fail-fast the renderer for the others.
 
+### Diagram complexity
+
+Run `python3 scripts/check-mermaid-complexity.py <file.md-or-mmd>` from this skill's directory. The edit hook checks added and changed diagrams. Split diagrams at phase boundaries when they exceed the node or edge cap. Move long label details into prose near the diagram.
+
+| Diagram | Nodes | Edges | Words per node label | Words per edge label | Words per note |
+|---|---:|---:|---:|---:|---:|
+| Flowchart | 16 | 32 | 16 | 32 | |
+| C4 flowchart | 32 | 32 | 16 | 32 | |
+| Sequence | 4 | 32 | 16 | 32 | 64 |
+
+Put `%% complexity: c4` immediately above the flowchart declaration for C4L1 and C4L2. In a sequence diagram each lane counts as one node, including lanes introduced by messages. Total words help review density. ER and state diagrams still use the render check.
+
 ### Target renderer
 
 Author against the locally-installed `mmdc` (`mmdc --version`); validate every diagram with it before committing.
@@ -198,7 +210,7 @@ Load [`references/diagram-c4l2.md`](references/diagram-c4l2.md) when drawing one
 
 ## Sequence Diagram
 
-Execution path at module/function level. Actors must be actual code components. Always `autonumber`; split if >5 lanes.
+Execution path at module/function level. Actors must be actual code components. Always use `autonumber`. Split at a logical phase or interaction boundary when the diagram needs more than four lanes.
 
 Load [`references/diagram-sequence.md`](references/diagram-sequence.md) when drawing one - covers examples and the fan-out / filter-parameter / external-hop rules for implementation contracts.
 

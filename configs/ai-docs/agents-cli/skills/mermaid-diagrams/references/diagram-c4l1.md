@@ -3,6 +3,7 @@
 Shows the system under design and its external actors. Keep it high-level - no internal implementation details. Use `flowchart TD` with clear node shapes to distinguish actors from systems.
 
 ```mermaid
+%% complexity: c4
 flowchart TD
   user(["End User"]):::start
   api["Integrator API"]

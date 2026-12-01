@@ -8,13 +8,13 @@ A C4L1 (the Integrador as anti-corruption layer between Plataforma 1.0 and 2.0).
 
 ## Four reusable techniques
 
-[Instruction] **Focal system = one rich, self-documenting node, visually dominant.** Put its mission + responsibilities *inside the label* and give it a distinct `classDef` (thick border) so the eye lands there first.
+[Instruction] **Make the focal system visually dominant.** Give it a distinct `classDef` and put its mission in the label. Put the full responsibilities below the diagram.
 
-[Why] The focal node's contract explains its role without making readers reconstruct it from arrows.
+[Why] Readers can identify the system and trace its arrows before reading the details of its responsibilities.
 
 [Instruction] **Subgraph per environment / tenant / lifecycle-group, not per arbitrary cluster.** Group third-party systems by the business unit or migration cohort they belong to (here: Marca A, Marca B, Marca C, Marca D, Plataforma 2.0).
 
-[Why] Grouping 18 boxes into five clusters shows which systems share a lifecycle and retire together.
+[Why] Grouping systems by brand and platform shows which systems share a lifecycle and retire together.
 
 [Instruction] **Encode migration direction with color AND state the convention in a `%%` comment.** Legacy clusters red, modern target green, plus a comment naming the scheme.
 
@@ -28,8 +28,9 @@ A C4L1 (the Integrador as anti-corruption layer between Plataforma 1.0 and 2.0).
 
 ```mermaid
 %%{init: {"flowchart": {"defaultRenderer": "elk"}}}%%
+%% complexity: c4
 flowchart LR
-Integrator["<b>Integrador</b><br/>fachada de estrangulamento entre Plataforma 1.0 e 2.0;<br/>camada anti-corrupção;<br/>encolhe conforme 1.0 desidrata.<br/><br/><b>Responsabilidades:</b><br/>- Publica upserts de Acordos e Produtos (ERPs 1.0 e MDM → OMS, Configurador, Portal B2B)<br/>- Sincroniza Clientes (CRM → ERPs 1.0, filtrando por marca contratada)<br/>- Roteamento de Pedidos de Lojas 1.0 e Portal B2C 2.0 → OMS (B2B push, B2C push, B2B polling de plataformas de pedidos)<br/>- Faturamento de Pedidos/Remessas/Devoluções de Lojas 2.0 em ERPs 1.0 (OMS → ERPs 1.0; notifica Nota de volta ao OMS)<br/>- Cancelamentos<br/>- Expõe API Erros (consumida pelo Painel e pelo módulo Admin B2B)"]:::system
+Integrator["<b>Integrador</b><br/>camada anticorrupção entre as plataformas 1.0 e 2.0"]:::system
 
 subgraph MARCAA["Marca A 1.0"]
 erpA["ERP legado A<br/>ERP<br/>(Fonte da Verdade: Acordo)"]
@@ -120,6 +121,20 @@ style MARCAC fill:#fee2e2,stroke:#dc2626,stroke-width:2px
 style MARCAD fill:#fee2e2,stroke:#dc2626,stroke-width:2px
 style Modern fill:#d1fae5,stroke:#059669,stroke-width:2px
 ```
+
+O Integrador encolhe à medida que a plataforma legada é desativada. Suas responsabilidades cobrem seis fluxos.
+
+- Publica upserts de Acordos e Produtos dos ERPs 1.0 e do MDM para OMS, Configurador e Portal B2B.
+
+- Sincroniza Clientes do CRM para os ERPs 1.0, filtrando por marca contratada.
+
+- Roteia Pedidos de Lojas 1.0 e do Portal B2C 2.0 para o OMS via push B2B, push B2C e polling B2B das plataformas de pedidos.
+
+- Fatura Pedidos, Remessas e Devoluções de Lojas 2.0 nos ERPs 1.0 e notifica o OMS quando a Nota é emitida.
+
+- Processa cancelamentos.
+
+- Expõe a API Erros para o Painel e o módulo Admin B2B.
 
 ## Base rules it also realizes
 

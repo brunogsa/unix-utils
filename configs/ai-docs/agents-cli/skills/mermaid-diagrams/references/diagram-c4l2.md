@@ -11,6 +11,7 @@ Don't redraw the C4L1 from scratch - **build on it**:
 A reader who already saw the L1 should see the same outline (same actors, same external systems, same names) and just zoom into the boxes they care about. Redrawing breaks that continuity.
 
 ~~~mermaid
+%% complexity: c4
 flowchart TD
   user(["End User"]):::start
 
