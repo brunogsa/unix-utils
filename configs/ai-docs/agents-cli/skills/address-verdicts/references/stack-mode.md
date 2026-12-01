@@ -44,6 +44,7 @@ Also read every `verdict_scouts*.md` in CWD, with the same `[AI!]` heading test 
 - Each scouts branch is its own PR, so skip the tree walk and the merge forward from the parent branch.
   - Check out the branch, apply through §3-§5, validate, then use the
     [fast-forward push form](../../commit-standards/references/guarded-git-forms.md#push).
+  - Stop before pushing if §4.1 leaves a landed fix unresolved.
   - Why: scouts branches are independent PRs, so merging the trunk-ward neighbor in would drag unrelated changes between them.
 
 - Only on a merge-forward request (§"Merge forward is opt-in"), after that push, run `gh pr list --base <branch> --state open`, since scouts branches can themselves be stacked.
@@ -157,7 +158,7 @@ Walk the tree parent before children, siblings by PR number. Every "stop" below 
 4. When the merge changed anything, validate `git diff --name-only <pre-merge-sha>..HEAD` through
    [the shared receipt procedure](validation-receipts.md). Failed or unavailable → stop.
 
-5. Apply this branch's marked findings through §3-§5, annotating each batch as it returns.
+5. Apply this branch's marked findings through §3-§5. Stop its subtree if §4.1 reports an unresolved landed fix.
    - When an apply touched paths the build steps cover, re-run them before the next dispatch.
 
 6. Validate `git diff --name-only <branch-start-sha>..HEAD` through the same procedure. Failed or unavailable → stop.

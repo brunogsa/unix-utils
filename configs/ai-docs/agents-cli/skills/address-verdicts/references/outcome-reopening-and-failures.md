@@ -17,7 +17,7 @@ How an outcome is reopened, how a missing-evidence ruling is recorded, and which
 - On `AI?:` over a judge's ruling, the judge answers in the verdict file, the ruling stands, and the queue gains no record.
   - [Why] A question changes no outcome, so there is nothing new to record.
 
-- On a pull request finding, a reopened outcome also gets a second reply on the source thread naming the new `APPLIED` outcome.
+- In `address-pr-comments` only, a reopened pull request finding also gets a second reply on its source thread naming the new `APPLIED` outcome.
   - [Why] The thread already holds the first reply, and the reader there must see it changed.
 
 - Still record an `INVALID`, or a `SKIPPED` the AI judge wrote, that has no evidence below it, with `no_evidence` set.
@@ -58,7 +58,7 @@ How an outcome is reopened, how a missing-evidence ruling is recorded, and which
 - On exit 1 (failed queue write), warn naming every finding whose append failed, listed together in the run's report, and do not fail the run.
   - [Why] Only the learning record is lost, and the warning keeps that visible.
 
-- Still apply the finding and post its reply after a failed append.
+- Still apply the finding after a failed append. In `address-pr-comments`, post the reply.
   - [Why] The developer's fix must not wait on the learning queue.
 
 - Leave an `address-ai-comments` code-file marker unstripped after a failed append.

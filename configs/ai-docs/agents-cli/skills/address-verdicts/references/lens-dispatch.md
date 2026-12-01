@@ -55,8 +55,8 @@
 Use this handoff only when quality-gate invokes the skill in-session with
 `quality-gate-run-dir: <RUN_DIR>` and guarantees execution on final HEAD.
 Pass the guarantee and the caller's accepted final lint and typecheck
-commands and scopes to each TDD dispatch. A standalone or marked invocation
-keeps its own validation.
+commands and scopes to each TDD dispatch, including corrective dispatches in
+§4.1. Invocations without this guarantee own their final validation.
 
 - Require the worker to run a named integration suite before the commit when
   it is the unit's sole proof, a later unit needs its result, or the gate
@@ -66,7 +66,8 @@ keeps its own validation.
     can cover additional integration regressions once after the last fix.
 
 - Write `<RUN_DIR>/deferred-integration.json` as one JSON array, with `[]`
-  for an explicitly empty manifest. Each row has `suite` (repo-relative
+  for an explicitly empty manifest. Include eligible suites from both apply
+  and correction. Each row has `suite` (repo-relative
   path), `argv` (exact arguments from the repo root), `environment` (the
   agreed nonsecret key for the fixture and service setup), and `finding_ids`
   (full verdict paths suffixed with `#N`). Preserve distinct commands and

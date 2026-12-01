@@ -21,6 +21,9 @@ The severity and unselected-finding rules of the outcome record whose fields are
 
 ## Unmarked and unselected findings
 
+- For `--marked-in` and a quality-gate caller's explicit required-test list, leave unselected findings with their existing text and write no record for them.
+  - Why: choosing one file or a required-test subset does not express a decision on other findings.
+
 - Record `SKIPPED (user skipped it)` for a finding left unmarked in marked mode, or outside the developer's typed selection.
 
 - That record is decided by `developer` and carries no evidence and no `no_evidence` flag.

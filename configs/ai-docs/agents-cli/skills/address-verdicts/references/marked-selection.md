@@ -10,3 +10,20 @@
   - Branch, push, and merge-up: `references/stack-mode.md`.
 
   - An unmarked finding is never selected. With no `[AI!]`, `[AI:]` or `[AI?:]` anywhere, stop and say to mark one - never fall back to `all`.
+
+## One verdict file
+
+Require exactly one readable verdict file and reject a positional selection or merge-forward request. Stop before editing if the file declares a different branch or spans multiple branches. Pin the supplied path. Keep all work on the current checkout, with no stack setup or publication.
+
+- Inspect numbered headings outside code fences using the [mark grammar](mark-grammar.md). Warn about malformed marks. Leave unmarked, dropped and unselected findings untouched.
+
+- With no eligible marks, report that result and stop.
+
+## AI marker provenance
+
+Quality-gate records each marker it writes under `## Triage marker provenance` in that verdict, as `- N: <exact bracketed marker>`. Use the section only for outcome attribution. Select findings from the actual heading marks.
+
+- Recognize provenance only with one valid entry for the heading ID and an exact marker text match.
+  - Why: a human can replace a generated mark between runs. The exact match preserves the author's identity through retries without changing marker syntax.
+
+- Remove the matching provenance entry once the outcome consumes its mark. Retain it across a failed apply or judge so the next run can attribute the mark.

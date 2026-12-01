@@ -1,6 +1,6 @@
 # Outcome record
 
-`address-verdicts`, `address-pr-comments`, `address-ai-comments`, quality-gate's fix judge and the code-reviewer tail write the same outcome record. Each points here and never restates it. Marks and outcome lines are in `mark-grammar.md`; reopen and failure rules are in `outcome-reopening-and-failures.md`, both in this folder.
+`address-verdicts`, `address-pr-comments`, `address-ai-comments` and the reviewer tail write the same outcome record. Marks and outcome lines are in `mark-grammar.md`. Reopen and failure rules are in `outcome-reopening-and-failures.md`.
 
 Each address skill builds one self-contained record per finding once its outcome is final, and pipes it as one JSON object on stdin to `~/unix-utils/configs/ai-docs/agents-cli/scripts/append-learning-record.py --stamp <the finding's commit stamp>`, which adds `commit_stamp`, `frozen_code`, `repo`, `branch` and `cwd` and appends it to the gitignored learning queue. Fields are snake_case and every time is UTC ISO-8601 ending in `Z`, such as `2026-11-22T14:03:00Z`.
 
@@ -50,6 +50,8 @@ Each address skill builds one self-contained record per finding once its outcome
   - [Why] A null says "git could not say", never a skipped key.
 
 ## Other record rules
+
+For an AI-authored verdict mark identified by [marker provenance](marked-selection.md#ai-marker-provenance), set `decided_by: ai_judge` and omit `developer_note`. Keep an acted-on instruction in the verdict outcome where the mark grammar calls for it. The applying skill writes the final record.
 
 What a failed append does is in `outcome-reopening-and-failures.md`, "Append failures". The severity source rules (`developer`, `reviewer`, `assumed`) and the `SKIPPED (user skipped it)` rules for unmarked and unselected findings are in `outcome-severity-and-unselected.md`. Both are in this folder.
 
