@@ -2,7 +2,7 @@
 
 Reasoning behind rules `SKILL.md` states in one line. It adds no constraint; open it only to judge whether a rule still holds.
 
-## Why the dispatch cap is ~10 findings
+## Why dispatches target about 10 units
 
 The `refactor` agent's p90 is 44 assistant turns, so 30-50 findings can exhaust it mid-run, leaving findings unapplied.
 
@@ -16,11 +16,13 @@ A correctness fix needs `tdd-coder`'s test-first discipline; the refusal catches
 
 The [dispatch rules](../../session-work/references/dispatch.md) exclude prose from TDD even when the approved plan names a test.
 
-## Why batches are sized and commits stay per finding
+## Why TDD batches keep independent commits
 
 A batch that outruns its subagent's turn budget leaves work half-applied with no record of where it stopped.
 
-A lens-sized commit would bury which fix answers which finding, so a human reviews one commit per finding.
+A shared RED and GREEN save runner startup. One commit per patch lets the
+reviewer see which tests and findings the changes address, including when
+multiple lenses identified the same defect.
 
 ## Why skipping beats guessing
 
@@ -41,9 +43,9 @@ The heading `[Done]` prefix and the body `APPLIED`/`SKIPPED` line do different j
 
 Together they are the on-disk ledger of fixed versus deferred.
 
-## Why annotate lens by lens
+## Why annotate as each batch returns
 
-A session killed mid-run still leaves an accurate ledger for the finished lenses.
+A session killed mid-run still leaves an accurate ledger for completed batches.
 
 ## Why marked mode selects only `[AI!]` findings, with no fallback
 
@@ -117,7 +119,8 @@ The prose checker reads an unseparated line as a hard-wrapped continuation.
 
 Coders verify only the test files their batch touched, so no earlier step runs the whole suite, and a run skipping it could report green while a fix broke a test elsewhere.
 
-One run after the last lens costs one run instead of one per dispatch.
+One run after the last batch covers the combined changes. Quality-gate owns
+that run when it also verifies integration suites on final HEAD.
 
 Marked mode already validates each branch and watches CI, so it needs no second run.
 

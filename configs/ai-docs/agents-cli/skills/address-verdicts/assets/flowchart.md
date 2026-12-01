@@ -90,10 +90,8 @@ def address_verdicts(arg):
 
     # 9 · Step 3 - group findings by lens; ONE tasklist entry per lens that
     #     contributed at least one finding, NEVER one per finding - seeded in
-    #     the FIXED order test-sdd, auto-review, refactor, metrics, scout (also step 4's
-    #     dispatch order - each stage hands the next a stronger test safety
-    #     net). Shaped "Apply all N <lens> findings". First entry
-    #     in_progress, every other one pending. A real run yields 30-50
+    #     this order: test-sdd, auto-review, refactor, metrics, scout.
+    #     Shaped "Apply all N <lens> findings". A real run yields 30-50
     #     findings but at most 5 entries. A merged-file finding joins the
     #     entry its heading lens tag names, never a quality-gate entry; a
     #     heading with none of the five tags is SKIPPED (no lens tag).
@@ -101,95 +99,37 @@ def address_verdicts(arg):
                                   order=["test-sdd", "auto-review", "refactor", "metrics", "scout"])
     tasklist.seed([f"[Task] Apply all {len(e.findings)} {e.lens} findings"
                    for e in lens_entries],
-                  first="in_progress", rest="pending")     # 9
+                  status="pending")                       # 9
     # 10 · Step 3 - survives a mid-run compaction, so the wrap-up step
     #      cannot get silently skipped.
     tasklist.add("[Reminder] Close with the report (step 6)")       # 10
 
-    for entry in lens_entries:                             # 18 · outer loop, serial in the
-                                                             #      seeded order - NEVER parallel,
-                                                             #      since every dispatch commits to
-                                                             #      the same branch
-        # 21 · Step 4 - classify each finding by what it EDITS, not by which
-        #      lens found it. The per-lens routing below is only the default
-        #      for a code finding; a non-code target overrides it, because a
-        #      test over prose costs more to author and maintain than the
-        #      regressions it would catch.
-        code, non_code = split_by_target(entry.findings)       # 21
-        for f in non_code:
-            if entry.lens == "test-sdd" and f.planned_test_covers_prose:
-                # 22 · NOT written at all - AGENTS.md forbids the test.
-                f.skipped, f.reason = True, "tests prose, which AGENTS.md forbids"  # 22
-        prose = [f for f in non_code if not f.skipped]
-        if prose:
-            # 23 · Doc, spec, plan, prompt-markdown, SKILL.md, agent file,
-            #      comment, rename, file move, config or frontmatter value:
-            #      direct-coder, whichever lens reported it. It commits its
-            #      own work. A lens with ONLY non-code findings dispatches its
-            #      own agent zero times - a correct outcome, not a failure.
-            result = agent("direct-coder", title=f"Apply {entry.lens} prose findings",
-                            findings=prose)                    # 23
-
-        # 25 · Step 4 - a finding with a **Sites file** line gets its full
-        #      site list from get-fix-apply-list.py --sites before dispatch.
-        #      A missing file (exit 1) fails that finding to apply and no
-        #      agent fixes it; the other findings still go ahead.
-        for f in [f for f in code if f.sites_file]:
-            if not add_sites(f):                               # 25
-                f.outcome = failed_missing_sites(f)
-                code.remove(f)
-
-        # 11 · Step 4 - each dispatch carries ALL of this lens's selected
-        #      code findings at once. The refactor agent refuses any behavior
-        #      change BY DESIGN, so a correctness fix or a missing test
-        #      cannot route through it; both need tdd-coder's test-first
-        #      discipline instead.
-        match entry.lens if code else None:
-            case "test-sdd":
-                # 11a · A test-sdd finding names a planned test the repo
-                #       lacks, so writing that test IS the fix. Every
-                #       planned title is passed verbatim so each test lands
-                #       under the name the plan declared. Only the output of
-                #       get-test-sdd-dispatch-list.py is dispatched: it omits the
-                #       unplanned-tests finding, which stays unannotated.
-                result = agent("tdd-coder", title="Apply all test-sdd findings",
-                                findings=code, test_cmd=test_cmd)  # 11a
-            case "auto-review":
-                # 11b · Strict TDD, RED before GREEN, once per finding -
-                #       same as any other tdd-coder dispatch.
-                result = agent("tdd-coder", title="Apply all auto-review findings",
-                                findings=code, test_cmd=test_cmd)  # 11b
-            case "refactor":
-                # 11c · It applies the changes itself and confirms the
-                #       tests are green before and after.
-                result = agent("refactor", title="Apply all refactor findings",
-                                findings=code, test_cmd=test_cmd)  # 11c
-            case "metrics":
-                # 11d · Default split by what each fix edits: size, nesting,
-                #       complexity, extract-a-helper findings for duplicate
-                #       code, and hotspots go to refactor;
-                #       coverage/CRAP fixes that are missing, vacuous or
-                #       entangled tests go to tdd-coder. The unplanned-tests
-                #       finding is never dispatched.
-                for agent_name, group in split_metrics(code):
-                    result = agent(agent_name, title="Apply all metrics findings",
-                                    findings=group, test_cmd=test_cmd)  # 11d
-            case "scout":
-                # 11e · Default split by what each [scout] fix edits: a
-                #       behavior change goes to tdd-coder; a structure-only
-                #       change goes to refactor; a document, prose, config
-                #       or comment change goes to direct-coder.
-                for agent_name, group in split_scouts(code):
-                    result = agent(agent_name, title="Apply all scout findings",
-                                    findings=group, test_cmd=test_cmd)  # 11e
+    # 21 · Step 4 - classify all selected findings by what the fix changes.
+    # 22 · A planned test that covers prose is skipped.
+    # 23 · A prose, rename, move or config-value fix goes to direct-coder.
+    # 25 · Resolve Sites files before grouping. Leave findings with missing
+    #      Sites files open and report them as failed to apply.
+    eligible = classify_findings_and_resolve_sites(findings)
+    # 11 · Order serial dispatches by prerequisites, then lens order.
+    # 11a · Preserve every planned test title. The planned-test selector
+    #       excludes the unplanned-tests finding.
+    # 11b · Group equivalent patches with shared regression proof into a
+    #       TDD unit. Batch ready units with the same focused runner across
+    #       lenses. Each batch shares one RED and one GREEN.
+    # 11c · The refactor agent handles structural changes and proves green
+    #       before and after its changes.
+    # 11d · Metrics coverage findings can join a TDD batch. Size,
+    #       complexity, duplication and hotspot fixes go to refactor.
+    # 11e · Scout behavior and test fixes can join a TDD batch.
+    for batch in serial_batches(eligible, order=lens_entries):  # 18
+        result = dispatch_pinned_agent(batch, test_cmd)
 
         # 12 · Step 4 - one verify per dispatch, covering every finding in
         #      the batch. A subagent's summary describes intent; only the
         #      artifact shows what actually landed.
         verify_against_artifacts(result)                   # 12
 
-        for f in entry.findings:                           # 17 · inner loop, per finding
-                                                             #      in this lens's batch
+        for f in batch.findings:                           # 17
             # 13 · Step 4 - scored per finding, never per lens: a dispatch
             #      that landed 6 of its 9 findings is 6 applied, 3 failed.
             if f.skipped:                                   # 22 · straight to annotation
@@ -199,18 +139,14 @@ def address_verdicts(arg):
                 #       committed.
                 f.outcome = failed(result, f)               # 13a
             else:
-                # 14 · Step 4 - one commit per finding still holds inside a
-                #      batched dispatch: the saving is fewer agent spawns,
-                #      not a coarser diff - and the dispatched agent commits it.
+                # 14 · Commit per independent patch. Equivalent findings
+                #      can share a SHA and proof.
                 # 14a · tdd-coder, direct-coder and the refactor agent commit
                 #       their own work under commit-standards, so confirm the
                 #       SHA exists rather than re-committing.
                 f.sha = confirm_commit_exists(result, f)       # 14a
 
-            # ---- 15/16 · Step 5 - written in place the MOMENT this lens's
-            #      dispatch returns, never held back until the last lens
-            #      finishes: a killed session mid-run then still leaves an
-            #      accurate ledger for the lenses already processed. ----
+            # 15/16 · Step 5 - annotate each finding when its batch returns.
             if f.sha:
                 # 15 · The machine-checkable mark - a re-run skips it and
                 #      grep counts it. Same prefix-after-the-number
@@ -239,14 +175,10 @@ def address_verdicts(arg):
 
 
 def close_with_report(arg, findings):
-    # 19a · Step 6 - outside marked mode, run the test command once, after
-    #       the last lens's dispatch returned and step 5 annotated it. Full
-    #       output goes to a file in the session scratchpad and the result is read from there.
-    #       Red is reported with each failing test and the commit range the
-    #       run covered, never fixed. No test command (--auto) reports
-    #       "full suite: not run (no test command)" as a failure. Marked mode
-    #       skips it: per-branch Validate and the CI watch cover it.
-    suite = run_full_suite_once(arg) if not arg.marked else None   # 19a
+    # 19a · Step 6 - a standalone run saves full final validation output to
+    #       scratchpad. Marked mode validates per branch. Quality-gate runs
+    #       the final test command and the manifest of deferred suites.
+    suite = final_validation_or_handoff(arg)               # 19a
     # 19 · Step 6 - applied findings with their SHAs, skipped findings with
     #      their reasons, and anything that failed to apply with exactly
     #      what it needs to retry. Each finding line names its verdict file
@@ -433,8 +365,8 @@ def run_marked_stack(arg):
 
         branch_start_sha = head_sha()
         if marked_for(branch, marked):                      # 1q
-            # 1q · Steps 3-5 - the SAME lens loop as 21-18 above, run on this
-            #      branch's marked findings only, annotating each lens as it
+            # 1q · Steps 3-5 - the SAME batch loop as 21-18 above, run on this
+            #      branch's marked findings only, annotating each batch as it
             #      returns. Control comes back here at 18a. Re-run the build
             #      steps when an apply touched the paths they cover, before
             #      the next dispatch.
@@ -544,24 +476,24 @@ flowchart TD
   n8a{"8a. Was --auto passed?"}
   n8a1["8a1. The AI judge rules the ambiguity on that finding:<br/>APPLIED, SKIPPED (why it declined or could not decide)<br/>with evidence below, or INVALID - then carry on with the rest.<br/>A skip is final until the human deletes its line,<br/>where a wrong guess lands a commit nobody asked for.<br/>A missing test command skips only the findings that need<br/>one - refactor-lens findings still apply, since that<br/>agent brings its own green-before-and-after check"]
   n8a2["8a2. Ask ONE question, carrying your recommended reading.<br/>Never guess past an ambiguity - a wrong guess silently<br/>works the wrong finding. The test-command ask bundles<br/>into this one when it already fires, else is asked alone"]:::gate
-  n9["9. Step 3 · Group findings by lens. Add to tasklist ONE<br/>[Task] entry per contributing lens - NEVER one per<br/>finding - shaped 'Apply all N &lt;lens&gt; findings', seeded<br/>in the FIXED order test-sdd, auto-review, refactor, metrics, scout<br/>(also step 4's dispatch order - each stage hands the<br/>next a stronger test safety net). First entry<br/>in_progress, every other one pending. A real run<br/>yields 30-50 findings but at most 5 entries. A merged-file<br/>finding joins the entry its heading lens tag names;<br/>none of the five tags is an ambiguity (ask, or SKIPPED (no lens tag))"]:::state
+  n9["9. Step 3 · Seed one task per contributing lens<br/><br/>Order: test-sdd, auto-review, refactor, metrics, scout.<br/>Use the heading's lens tag for a merged finding."]:::state
   n10["10. Step 3 · Add to tasklist one closing [Reminder]<br/>entry for step 6's report, so a mid-run compaction<br/>cannot silently skip the wrap-up"]:::state
-  n21{"21. Step 4 · Classify each finding in this entry by what it EDITS,<br/>not by which lens found it. The per-lens routing below is only<br/>the default for a code finding - a non-code target overrides it"}
+  n21{"21. Step 4 · Classify selected findings by what each fix edits.<br/>Resolve Sites files before building batches."}
   n22["22. NOT written at all: a test-sdd finding whose planned test<br/>covers prose is annotated SKIPPED (tests prose, which AGENTS.md<br/>forbids). The forbidden test wins"]
   n23["23. Dispatch direct-coder (agent-pinned, background, serial) for a<br/>doc, spec, plan, prompt-markdown, SKILL.md, agent file, comment,<br/>rename, file move, config or frontmatter value, whichever lens<br/>reported it. A test over prose costs more to author and maintain<br/>than the regressions it would catch. A lens with only non-code<br/>findings dispatches its own agent zero times - correct, not a failure"]:::dispatch
-  n11{"11. Step 4 · Which lens does this seeded entry dispatch?<br/>Each dispatch carries ALL of that lens's selected<br/>findings at once, serially in the seeded order - NEVER<br/>in parallel, since every dispatch commits to the same<br/>branch. The refactor agent refuses any behavior change<br/>BY DESIGN, so a correctness fix or a missing test cannot<br/>route through it - both need tdd-coder's test-first<br/>discipline instead"}
+  n11{"11. Step 4 · Route the code findings.<br/>Dispatch ready batches serially in prerequisite order."}
 
-  n11a["11a. Dispatch tdd-coder (agent-pinned, background, serial)<br/>title: Apply all test-sdd findings. A test-sdd finding<br/>names a planned test the repo lacks, so writing that<br/>test IS the fix - pass every planned title verbatim so<br/>each lands under the name the plan declared.<br/>Dispatch only get-test-sdd-dispatch-list.py output, which omits<br/>the unplanned-tests finding - left unannotated"]:::dispatch
-  n11b["11b. Dispatch tdd-coder (agent-pinned, background, serial)<br/>title: Apply all auto-review findings (from the auto-review<br/>file or [auto-review]-tagged merged findings). Strict TDD, RED<br/>before GREEN, once per finding - same as any other<br/>tdd-coder dispatch"]:::dispatch
-  n11c["11c. Dispatch refactor (agent-pinned, background, serial)<br/>title: Apply all refactor findings (from the refactor file<br/>or [refactor]-tagged merged findings). It applies the<br/>changes itself and confirms the tests are green<br/>before and after"]:::dispatch
-  n11d["11d. Dispatch by what each [metrics] fix edits (default split):<br/>size, nesting, complexity, extract-a-helper findings for duplicate code,<br/>and hotspots go to refactor;<br/>coverage or CRAP fixes that are missing, vacuous or<br/>entangled tests go to tdd-coder; prose or config to<br/>direct-coder. The unplanned-tests finding is never dispatched"]:::dispatch
+  n11a["11a. Preserve each selected planned test title.<br/>The planned-test selector omits the unplanned-tests finding."]:::dispatch
+  n11b["11b. tdd-coder<br/><br/>Group findings with the same patch and regression proof into one unit.<br/>Batch compatible units across lenses for one focused RED and GREEN."]:::dispatch
+  n11c["11c. refactor<br/><br/>Apply structural fixes with green checks before and after."]:::dispatch
+  n11d["11d. Route metrics by the patch.<br/>Coverage findings can join TDD. Structural fixes go to refactor."]:::dispatch
 
-  n11e["11e. Dispatch by what each [scout] fix edits (default split):<br/>a behavior change goes to tdd-coder; a structure-only change<br/>goes to refactor; a document, prose, config or comment<br/>change goes to direct-coder"]:::dispatch
+  n11e["11e. Route scout findings by the patch.<br/>Behavior and test fixes can join TDD.<br/>Structural fixes go to refactor. Prose goes to direct-coder."]:::dispatch
 
   n12["12. Step 4 · Verify the dispatch's result against the<br/>artifacts - the diff, the test run - before trusting<br/>its done. One verify per dispatch, covering every<br/>finding in the batch; a summary describes intent,<br/>only the artifact shows what actually landed"]
   n13{"13. Step 4 · Did this finding's fix land? Scored per<br/>finding, never per lens - a dispatch that landed 6 of<br/>its 9 findings is 6 applied, 3 failed"}
   n13a["13a. Record it as failed, never as done.<br/>No commit, and no [Done] mark"]
-  n14["14. Step 4 · One commit per finding still holds inside a<br/>batched dispatch - the saving is fewer agent spawns,<br/>not a coarser diff - and the dispatched agent commits it"]
+  n14["14. Step 4 · One commit per independent patch.<br/>Findings in the same TDD unit share the commit and proof."]
   n14a["14a. tdd-coder, direct-coder and the refactor agent commit<br/>their own work under commit-standards, so confirm the<br/>SHA exists rather than re-committing"]
 
   n1b["1b. Step 1 · Marked mode: read references/stack-mode.md and<br/>follow it. Read EVERY verdict_quality-gate_*.md (not the<br/>newest per lens) and every verdict_scouts*.md; other verdict files never fire here and<br/>list each file's [AI!] / [AI!: msg] headings, fence-aware since a finding<br/>may quote a heading inside a code fence"]
@@ -589,7 +521,7 @@ flowchart TD
     n1n{"1n. Step 1 · Did the merge fail (a conflict, or a refusal<br/>over local changes)? Read the conflicting files first, then<br/>git merge --abort when in progress"}
     n1o["1o. Re-run the repo's documented build steps, only when<br/>the merge touched the paths they cover"]
     n1p{"1p. Step 1 · Did the merge change anything, and is lint plus<br/>the specs covering the merged diff red? The apply agents<br/>need a green start to tell their own RED from an inherited one"}
-    n1q{"1q. Steps 3-5 · Does this branch have marked findings?<br/>Yes = apply them through the same lens loop (nodes 21-18),<br/>annotating each lens as it returns, re-running the build steps<br/>when an apply touched their paths. A branch with none still<br/>gets the merge, push and CI steps, so the fixes below<br/>reach every PR above them"}
+    n1q{"1q. Steps 3-5 · Does this branch have marked findings?<br/>Apply them through the batch loop and annotate each finding.<br/>Rerun build steps when an apply touched their paths."}
     n1r{"1r. Step 1 · Is lint plus the specs covering this branch's<br/>apply commits red?"}
     n1s{"1s. Step 1 · Is HEAD already equal to origin/&lt;branch&gt;?"}
     n1s1{"1s1. Step 1 · Is the tree clean apart from the never-stage list?<br/>A change left by a failed apply stops the chain"}
@@ -608,7 +540,7 @@ flowchart TD
     n1y2{"1y2. What does the finding target?"}
     n1y2a["1y2a. A PR body or title: apply it with gh api -X PATCH<br/>repos/&lt;owner&gt;/&lt;repo&gt;/pulls/&lt;n&gt; from the live body.<br/>No checkout, no commit; annotate it"]
     n1y2b["1y2b. A section with no branch (e.g. local planning docs):<br/>apply in CWD, left uncommitted; annotate it"]
-    n1y2c["1y2c. A branch: git checkout it, then apply through the same<br/>lens loop (nodes 21-18)"]
+    n1y2c["1y2c. Check out the branch and apply through the batch loop."]
     n1y3{"1y3. Is lint plus the specs covering this branch's apply commits red?"}
     n1y4{"1y4. git push origin &lt;branch&gt; - NEVER --force. Was it accepted?"}
     n1y5["1y5. Only on a merge-forward request: gh pr list --base &lt;branch&gt; --state open. For each open child PR:<br/>git merge --no-edit the branch into it, then git push origin &lt;child branch&gt;<br/>(scouts branches can be stacked). No child: nothing more"]
@@ -617,17 +549,17 @@ flowchart TD
 
   n24(["24. STOP the whole run (a preflight or scouts failure): leave no<br/>merge in progress, name the branch, the step and the cause.<br/>Branches already pushed stay pushed, and NEVER return to the<br/>starting branch - the human resumes from where it broke"])
 
-  subgraph annotate["15/16. Step 5 · Written in place the MOMENT this lens's dispatch returns, never held back until the last lens finishes - a killed session mid-run then still leaves an accurate ledger for the lenses already processed."]
+  subgraph annotate["15/16. Step 5 · Annotate each finding when its batch returns"]
     direction TB
     n15["15. In the finding's HEADING, stamp a [Done] prefix right<br/>after the number, before the severity and lens tags. The<br/>machine-checkable mark: a re-run skips it and grep counts<br/>it. Same prefix-after-the-number convention /implement<br/>uses on plan task headings, so one rule covers both.<br/>A skipped or failed finding is left unmarked. Marked mode:<br/>[AI!] or [AI!: msg] is REPLACED by [Done], never stacked, the msg<br/>kept in the APPLIED line; a failed finding KEEPS its tag so the<br/>next marked run retries it; a skipped finding keeps its tag as<br/>the human's record of the choice"]:::state
     n16["16. In the finding's BODY, write the outcome and its<br/>evidence: APPLIED (sha), or SKIPPED (reason) - final, no later run<br/>selects it until the human deletes the line.<br/>A failed apply writes no body line.<br/>The heading alone cannot say WHY or point at the fix,<br/>and the body line alone is not greppable"]:::state
     n15 --> n16
   end
 
-  n17{"17. Step 4 · More findings left in this lens's batch?"}
-  n18{"18. Step 4 · More seeded lens entries left,<br/>in the fixed order?"}
-  n18a{"18a. Step 4 · Which flow is this?<br/>Quality-gate marked mode = this branch's lens loop is done, so control<br/>returns to the tree walk; scouts = control returns to the scouts loop;<br/>single-branch = go straight to the report"}
-  n19a["19a. Step 6 · Outside marked mode, run the test command once, after<br/>the last lens's dispatch returned and step 5 annotated it; full output<br/>to a session-scratchpad file. Red is reported with each failing test and the commit<br/>range, never fixed. No test command = reported as a failure,<br/>never as clean"]:::dispatch
+  n17{"17. Step 4 · More findings left in this batch?"}
+  n18{"18. Step 4 · More batches left?"}
+  n18a{"18a. Step 4 · Which flow is this?"}
+  n19a["19a. Step 6 · Final validation<br/><br/>Standalone runs the final test command once.<br/>Quality-gate receives the command and deferred suite manifest."]:::dispatch
   n19["19. Step 6 · Compose the ledger: applied findings with<br/>their SHAs, skipped findings with their reasons, and<br/>anything that failed to apply with exactly what<br/>it needs to retry. Each finding line names its verdict file.<br/>Marked mode adds one line per tree branch: merged-from,<br/>applied/skipped counts, pushed sha, CI result, one line per stopped<br/>subtree (branch, step, cause, conflicting files, skipped descendants),<br/>plus every [AI!] tag ignored in a non-quality-gate file.<br/>A scout found while applying goes to the tasklist, never into this run"]
   n20{"20. Step 6 · Who invoked this run?"}
   n20a(["20a. Print it, and state plainly EVERY time: every finding<br/>step 2 did not select is untouched and carries no<br/>annotation. Marked mode also says every finding still<br/>tagged [AI!] is retried by the next marked run, and deleting<br/>the tag drops it - except one carrying a SKIPPED line,<br/>which stays out until the human deletes that line"])
@@ -699,11 +631,13 @@ flowchart TD
   n21 -->|"code finding"| n11
   n21 -->|"prose test-sdd finding"| n22 --> n15
   n21 -->|"other non-code finding"| n23 --> n12
-  n11 -->|"test-sdd lens"| n11a --> n12
-  n11 -->|"auto-review lens"| n11b --> n12
-  n11 -->|"refactor lens"| n11c --> n12
-  n11 -->|"metrics lens"| n11d --> n12
-  n11 -->|"scout lens"| n11e --> n12
+  n11 -->|"planned test"| n11a --> n11b
+  n11 -->|"auto-review code finding"| n11b --> n12
+  n11 -->|"refactor finding"| n11c --> n12
+  n11 -->|"metrics finding"| n11d
+  n11d --> n11b & n11c
+  n11 -->|"scout finding"| n11e
+  n11e --> n11b & n11c & n23
   n12 --> n13
   n13 -->|"no"| n13a --> n15
   n13 -->|"yes"| n14
@@ -711,7 +645,7 @@ flowchart TD
   n16 --> n17
   n17 -->|"yes, next finding in this batch"| n13
   n17 -->|"no"| n18
-  n18 -->|"yes, next lens entry"| n21
+  n18 -->|"yes, next batch"| n21
   n18 -->|"no"| n18a
   n18a -->|"single-branch flow"| n19a --> n19
   n18a -->|"quality-gate stack loop"| n1r

@@ -62,7 +62,7 @@ A legacy verdict written with `HIGH`/`MEDIUM`/`LOW` still reads as `Important`/`
 
 A finding with an outcome line and no mark written since is never selected, by any selection (`references/mark-grammar.md`, Marks that are not acted on). Deleting the outcome line reopens it.
 
-An auto-review-lens finding also needs a test command, for RED-then-GREEN (§4). Infer it (a `package.json` script, a Makefile target, the repo's CLAUDE.md); ask only when it can't be inferred, bundled into §2's question if one fires.
+A TDD finding needs a test command for RED and GREEN (§4). Infer it from the repo's declared runner and bundle any missing-command question into §2.
 
 **Under `--auto`, nothing above prompts.** The AI judge rules each ambiguity instead, and the finding ends as the `--auto` rules in Usage say; the run continues.
 
@@ -78,9 +78,9 @@ Before applying, create one entry per lens that contributed a finding to §2's s
 
 A merged-file finding joins the entry its heading tag names (`### 1. 🔴 [Important][refactor] <title>`: `auto-review`, `refactor`, `test-sdd`, `metrics` or `scout`), never a `quality-gate` entry. A heading with none of the five is an ambiguity: ask, or under `--auto` the judge rules it and annotates `SKIPPED (no lens tag)` when it cannot place it.
 
-Seed them in this fixed order, §4's dispatch order too: **`test-sdd`, `auto-review`, `refactor`, `metrics`, then `scout`** - each stage hands the next a stronger safety net.
+Seed in this order: **`test-sdd`, `auto-review`, `refactor`, `metrics`, then `scout`**. Use it to break dispatch ties after prerequisites.
 
-A lens with no finding gets no entry. The first entry is `in_progress`, the rest `pending`.
+A lens with no finding gets no entry. A lens is `in_progress` while any of its findings is in flight.
 
 **One entry per lens, whoever invoked this skill** - except in marked mode, where `references/stack-mode.md` seeds one per branch and lens.
 
@@ -88,9 +88,9 @@ Each entry names its dispatched count.
 
 Add one closing `[Reminder]` entry for the final report (§6), so a mid-run compaction can't silently skip the wrap-up.
 
-## 4. Apply each lens through one pinned subagent
+## 4. Apply findings in serial batches
 
-Dispatch one subagent per seeded entry, **serially, in seeded order** - never in parallel, since every dispatch commits to the same branch.
+Classify every selected finding before the first dispatch. Dispatch the batches serially, since they commit to the same branch.
 
 **Classify each finding by what it edits, not by which lens found it.** The bullets below are the default for a code finding; a non-code finding overrides them.
 
@@ -98,49 +98,36 @@ A finding whose target is a document, spec, plan, prompt-markdown, `SKILL.md`, a
 
 A `test-sdd` finding whose planned test covers prose is **not written at all**. Annotate it `SKIPPED (tests prose, which AGENTS.md forbids)`.
 
-A lens with only non-code findings dispatches its own agent zero times; §3 still seeds it and §5 annotates.
-
 **A finding tagged `[AI!: <message>]` (or `[AI! <message>]`) carries its message into the dispatch verbatim, as the human's instruction.**
 
 - The message wins over the finding's suggested fix.
 - Classify the finding by what the fix edits once the message is applied, so a message can move it to another agent.
 
-Each dispatch carries **all** findings assigned to it at once, each with the identifier, scope, and evidence its report gives, plus the test command from §2:
+Each dispatch carries every assigned finding's verdict path, identifier, scope, and evidence, plus the test command from §2.
 
-When a finding names a Sites file, follow `references/sites-dispatch.md`.
+Resolve any Sites file before grouping, per [`references/sites-dispatch.md`](references/sites-dispatch.md).
 
-For each contributing lens, read its named section in `references/lens-dispatch.md` before dispatch.
-**Size every entry to the same cap** before dispatching - neither `tdd-coder` nor the `refactor` agent splits an oversized batch itself.
+Use [`references/lens-dispatch.md`](references/lens-dispatch.md) to route findings, define TDD units across lenses, and order batches. Keep the refactor and direct-coder routes for their own work.
 
-- Cluster related findings, and findings too small for their own RED-GREEN cycle, into the same dispatch - each still its own unit and commit.
-- Aim for ~10 units per dispatch; clustering may override.
-
-Split an entry of more than ~10 findings into sequential dispatches to its own agent - same branch and order, never one uncapped batch.
-
-Why the cap, and why code refactor findings keep their own agent: [`references/design-rationale.md`](references/design-rationale.md).
-
-**One commit per finding holds inside a batched dispatch** - say so in every dispatch prompt.
-
-- `tdd-coder` and the `refactor` agent commit their own work under `commit-standards`, one commit per finding - confirm each reported SHA exists, never re-commit.
-
-- `direct-coder` commits its own work under `commit-standards`, so a `refactor`-lens finding routed to it needs no commit from main.
+The agents commit under `commit-standards`. Confirm every reported SHA exists and covers the finding it claims.
 
 **A dispatched agent that judges its finding wrong does not apply it.** It commits nothing and returns an invalid ruling: why, plus brief evidence a human can verify (a `path:line`, command output or doc link).
 
 Main writes `INVALID (<why>)` into the finding's body with an Edit call, evidence directly below it, so the line lands in the transcript. The finding is never scored failed.
 
-Verify each subagent's result against the artifacts (diff, test run) before trusting its "done". A finding whose apply failed or was reverted is recorded as failed, never done, with no commit.
+Verify each finding against its commit diff and proof. A missing result, unrelated SHA, or proof that misses its case is a failed apply with no final outcome.
 
-**Score a partial batch per finding, never per lens.** A dispatch landing 6 of 9 findings records 6 applied and 3 failed.
+**Score a partial batch per finding.** A dispatch landing 6 of 9 findings records 6 applied and 3 failed.
 
-## 5. Annotate the verdict file, the moment each lens's dispatch returns
+## 5. Annotate each finding as its batch returns
 
-Write all of that lens's outcomes in place, next to each finding - never held back until the last lens finishes. Two marks per finding, doing different jobs:
+Write verified outcomes in place before dispatching the next batch, even when they span lenses.
 
 - **In the finding's heading**, a `[Done]` prefix right after the number, before the severity and lens tags: `### 1. [Done]🔴 [Important][refactor] <title>` - the `plan-status-markers` convention.
 
 - **In the finding's body**, the outcome and evidence, blank-line separated:
   - `APPLIED (<sha>)` - the fix commit's SHA, pairs with a `[Done]` heading.
+    - For a TDD fix, cite the covering test and evidence file below the outcome.
   - `SKIPPED (<reason>)` - why not applied; final - no later run selects it until the human deletes the line.
   - `INVALID (<why>)` - the agent judged the finding wrong, with its evidence directly below; held out of every later run exactly like `SKIPPED`, so no later run writes a second one.
 
@@ -159,11 +146,11 @@ The outcome record written per finding, which the skill pipes to `~/unix-utils/c
 
 - Skipped: drop the tag, and the `SKIPPED` line holds the finding out of every later run.
 
-Why two marks, and why lens by lens: [`references/design-rationale.md`](references/design-rationale.md).
+Why two marks: [`references/design-rationale.md`](references/design-rationale.md).
 
 ## 6. Close with a report
 
-Outside marked mode, run the §2 test command once, after §5 annotated the last lens, saving its full output to a file in the session scratchpad and reading the result there. Why: [`references/design-rationale.md`](references/design-rationale.md).
+After the last batch, run the §2 test command once and save its full output to the session scratchpad. The quality-gate handoff and marked mode own their final validation, per [`references/lens-dispatch.md`](references/lens-dispatch.md) and [`references/stack-mode.md`](references/stack-mode.md).
 
 - Red is reported, never fixed: list each failing test and the commit range covered, under its own heading.
 - No test command (§2 under `--auto`): report `full suite: not run (no test command)` as a failure, never as clean.
@@ -185,7 +172,7 @@ State plainly, every time:
 
 In marked mode, also report one line per tree branch and stopped subtree, per [`references/stack-mode.md`](references/stack-mode.md).
 
-Invoked by a skill, hand that same list and the full-suite result back to the caller, which composes the human's closing report.
+Invoked by a skill, hand back the finding list and the result or handoff for final validation.
 
 ## 7. Done marker
 

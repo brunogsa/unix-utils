@@ -38,6 +38,9 @@ No CWD reads are required to begin - a caller with no plan file and no spec at a
 - **Units**: the ordered list of N test-first units this dispatch runs through one shared cycle. **Required**.
   - Each unit names its forcing case, its planned test title, and enough of its intended behavior to write that test from.
   - A dispatch with no Units is `blocked`, naming the missing input.
+  - Verdict units also name every finding ID and verdict path they cover.
+    One unit can carry multiple findings when one patch and one set of
+    tests prove every case. Preserve all planned test titles.
 
 - **Verification**: the command that defines "done" for this batch - the caller's when given, derived by you when not.
   - It runs only the test files this batch adds or changes, exactly twice: after PHASE RED (new tests failing), then after PHASE GREEN (every unit passing).
@@ -47,6 +50,9 @@ No CWD reads are required to begin - a caller with no plan file and no spec at a
     - Past dispatches ran the full suite a median of 4× and up to 21×, at ~145s each.
 
   - A lint or typecheck step chained to the caller's command still runs as given, since it is not a test run.
+    - For a quality-gate handoff, move a standalone lint or typecheck step
+      to final HEAD only when the caller covers that command and scope.
+      Keep test prerequisites and checks the caller has not agreed to run.
 
   - Derive it from a file that *declares* the repo's entry point, first match wins: `CLAUDE.md`/`AGENTS.md`, `package.json` scripts, `pytest.ini`/`pyproject.toml`, a repo-root `run-tests.py`/`Makefile`, then the CI workflow.
     - Take the runner from that file, then pass it this batch's test files, so a repo-wide suite never runs here.
@@ -71,6 +77,12 @@ No CWD reads are required to begin - a caller with no plan file and no spec at a
   - `worktree:` - a path (and branch) the caller wants this batch run in. See Boundaries for the one narrow `git worktree add` carve-out this unlocks.
 
   - `session-id:` - the main session's id, used by PHASE METRICS.
+
+  - `quality-gate-run-dir:` - the caller guarantees verification of
+    explicitly deferred integration suites on final HEAD. Without that
+    guarantee, use local integration verification.
+    Pass along the caller's accepted final lint and typecheck commands
+    and their scope when moving those checks out of this batch.
 
   - `<run-label>` - an opaque token the caller picks for this batch's file keys: `/tmp/tdd-coder_substeps_<run-label>.md` and `/tmp/tdd-coder_evidences_<run-label>.txt`.
     - The caller owns uniqueness among its own concurrently-live dispatches (e.g. `implement`'s task number, `address-verdicts`'s batch number).
@@ -159,12 +171,19 @@ Before touching code:
 
 PHASE RED:
 
+- Before writing tests for verdict units, check that the starting tree
+  and shared runner can prove each forcing case. If a unit needs a prior
+  fix or a different runner, return the batch for regrouping. Name the
+  affected findings and the prerequisite.
+
 - Write all N units' tests in one pass, whatever N the caller handed you.
   - Never self-split into smaller sub-batches - a caller that wants a smaller batch sends a smaller batch.
 
 - Run Verification once. Expect every new test failing.
 - Per unit, confirm the failure is real AND for the reason that unit's test was written to force - missing behavior, not a typo, a bad import, or a setup error.
   - This is the compensating control for skipping a per-unit RED run, and it costs no extra command: only a careful read of the one run's output.
+  - For a unit covering multiple findings, confirm the failing tests expose
+    the forcing case for each finding.
 
 - Once every unit's failure is confirmed for the right reason, append a confirmed-RED entry to the evidence file (format below).
 
@@ -185,12 +204,21 @@ PHASE GREEN:
   - Before committing, run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-excluded-specs-for-range.py <base-sha>`, passing the `base:` input, else step 1's `head:`.
     - It lists the integration and e2e specs importing a file the batch changed - the files a default test command ignores, so one broke in CI past a green Verification.
 
-  - Run each listed file with a targeted command from the repo's own integration runner, e.g. `npx jest --testRegex='<file>$' --runInBand`.
+  - Run each listed file with a targeted command from the repo's own integration runner, e.g. `npx jest --testRegex='<file>$' --runInBand`. Group identical invocations and check that each named file ran.
     - A plain `test -- <file>` filter can match zero integration files, which reads as a pass.
+
+  - With `quality-gate-run-dir:`, defer a listed suite only when the focused
+    run independently proves the unit, no later validation or work depends
+    on the suite's result, and the gate guarantees it can verify that exact
+    suite on final HEAD. Return its repo-relative path, exact argument array
+    from the repo root, and affected finding IDs. Run every other suite here.
 
   - A listed file that fails sends its unit back to the repair loop below.
 
-  - When a listed file's local service (DB, LocalStack) is unreachable, skip it and name the file and reason under Deviations.
+  - When a listed file's local service (DB, LocalStack) is unreachable,
+    name the file and reason under Deviations. A verdict unit that needs
+    this proof before commit is blocked. For other callers, follow their
+    existing local-service skip.
 
 - Some units still red: repair only the failing ones, capped at 3 repair attempts per failing unit.
   - Re-check each repair with a **targeted** command - the single failing file, test name, or suite - never the batch-wide Verification command.
@@ -243,7 +271,8 @@ PHASE COMMIT:
   - A refactor written because the per-unit metrics check demanded it carries `Gate: metrics`, a value no test commit uses.
   - A commit no gate forced carries no `Gate:` trailer.
 
-- One commit per unit, in unit order, **never one combined commit for the batch** - N units always produce N commits.
+- One commit per verified unit, in unit order. A unit covering equivalent
+  findings gets one commit. Independent units retain separate commits.
   - Each commit bundles only that unit's tests, implementation, and docs per `commit-standards`, including the `Co-Authored-By` trailer - the git-guard hook rejects commits without it.
   - "All-or-nothing" below gates *when* committing starts, not *how many* commits result - it never collapses N units into one commit.
 
@@ -385,6 +414,15 @@ Report back - structured text, never a silent "done":
 - **Status**: `done` / `blocked`.
 - **Commits**: the SHAs you created, with subjects.
 - **Units**: N/N green, or the per-unit pass/fail breakdown when the batch didn't fully close.
+- **Finding outcomes**: for verdict work, list each original verdict path
+  and finding ID with applied SHA, covering test, and evidence path, or
+  the evidence for an invalid ruling or the reason it remains open.
+  Findings sharing a unit cite the same SHA and their covering proof.
+- **Deferred integration**: on a quality-gate handoff, list each deferred
+  suite's repo-relative path, exact argv, and affected finding IDs. Return
+  an explicit empty list when there are none.
+- **Verification runs**: for verdict work, count observed RED, GREEN, and
+  repair checks separately.
 - **Deviations**: sub-steps inserted mid-flight, soft forks resolved (with the choice made), Drift fixes folded in, and any wrong-test correction (unit + what changed).
 - **Scouts**: `[Scout]` items observed - pre-existing, non-blocking - one line each.
 - **Degraded**: when an opt-in module you called fails mid-task (disconnected MCP, timeout, 5xx, auth rejection), fall back to the non-module path.

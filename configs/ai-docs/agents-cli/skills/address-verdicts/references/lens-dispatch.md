@@ -1,16 +1,17 @@
 # Dispatch findings by review type
 
-- **`test-sdd` entry** (from `verdict_test-sdd_*.md`, or a `[test-sdd]` merged finding): `agent(subAgent=tdd-coder, title=Apply all test-sdd findings)`.
+## Routes
+
+- **`test-sdd`** → `tdd-coder`.
   - Dispatch only `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` output, which omits the unplanned-tests finding, left unannotated.
 
   - A test-sdd finding names a planned test the repo lacks, so writing that test IS the fix.
 
   - Pass every planned title verbatim.
 
-- **`auto-review` entry** (from `verdict_auto-review_*.md`, or an `[auto-review]`-tagged finding in `verdict_quality-gate_*.md`): `agent(subAgent=tdd-coder, title=Apply all auto-review findings)`.
-  - Strict TDD, RED before GREEN, once per finding.
+- **`auto-review`** → `tdd-coder` for code findings.
 
-- **`refactor` entry** (from `verdict_refactor_*.md`, or a `[refactor]`-tagged finding in `verdict_quality-gate_*.md`): `agent(subAgent=refactor, title=Apply all refactor findings)`.
+- **`refactor`** → `refactor` for structural changes.
   - It applies the changes itself and confirms tests are green before and after.
 
 - **`metrics` entry** (a `[metrics]` judge finding citing its record keys), split by what the fix edits - a default classification, not a spec rule:
@@ -23,3 +24,57 @@
   - A test-only fix (failing, flaky or skipped test) → `tdd-coder`; the failing test is the RED.
   - A structure-only change → `refactor`.
   - A document, prose, config or comment change → `direct-coder`.
+
+## TDD units and dispatch order
+
+- Form one unit when findings require the same patch and regression proof,
+  including the same scope and affected sites. Keep every original ID in the
+  unit and preserve each planned test title.
+  - [Why] Findings from different lenses can describe one defect. A shared
+    file, symptom, or runner alone does not establish that both fixes are
+    covered.
+
+- Batch ready units across lenses when the same focused command can exercise
+  all their tests using the same setup. Aim for about 10 units per dispatch.
+  - [Why] One RED and one GREEN run per compatible batch saves runner startup
+    and leaves each independent patch in its own reviewable commit.
+
+- Defer a unit to a later dispatch when its RED needs code from an earlier
+  fix to fail for the intended reason. Apply prerequisites first and leave
+  dependents open when a prerequisite fails. Break ties by §3's lens order.
+
+- Keep `refactor` and `direct-coder` dispatches on their own routes, with one
+  commit per finding. For TDD, dispatch the ordered units with the shared
+  command and ask for every finding's status, SHA, covering test and evidence
+  path. A proved duplicate shares the unit's SHA and proof.
+
+## Quality-gate handoff
+
+Use this handoff only when quality-gate invokes the skill in-session with
+`quality-gate-run-dir: <RUN_DIR>` and guarantees execution on final HEAD.
+Pass the guarantee and the caller's accepted final lint and typecheck
+commands and scopes to each TDD dispatch. A standalone or marked invocation
+keeps its own validation.
+
+- Require the worker to run a named integration suite before the commit when
+  it is the unit's sole proof, a later unit needs its result, or the gate
+  cannot run it on final HEAD. The worker returns other eligible suites
+  with their repo-relative path, exact argv, and affected finding IDs.
+  - [Why] Focused RED and GREEN must justify each patch. Final verification
+    can cover additional integration regressions once after the last fix.
+
+- Write `<RUN_DIR>/deferred-integration.json` as one JSON array, with `[]`
+  for an explicitly empty manifest. Each row has `suite` (repo-relative
+  path), `argv` (the exact argument array for the repo's declared runner,
+  from the repo root in the agreed environment), and `finding_ids` (full
+  verdict paths suffixed with `#N`). Preserve distinct commands for a
+  suite where the coverage conditions differ.
+
+- Treat an unaccounted worker or an unreadable suite handoff as a missing
+  manifest. Record the failure for the caller. The gate blocks publication
+  until every deferred suite has passing final-HEAD evidence.
+
+- Transfer the full §2 test command to the gate for one run on final HEAD
+  and report it as handed off in §6. Return the manifest path, TDD
+  dispatch/unit counts, and observed RED/GREEN runs and repair checks
+  alongside the per-finding outcomes. Report missing counts as unmeasured.
