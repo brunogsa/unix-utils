@@ -60,7 +60,7 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 - The Important intent finding when raised, with the unavailable sources and errors or the missing statement of intent.
 
 - The §6.2 description refresh outcome, one of:
-  - `pushed <old SHA>..<new SHA> to <branch>; description written (Reviewed commit: <REVIEWED>, <n> unreviewed commits)`, after publication succeeds.
+  - `pushed <old SHA>..<new SHA> to <branch>; description written (completed review: <REVIEWED>)`, after publication succeeds.
 
   - `description refresh: pending (<reason>)` if held with no local-only fix commits. Name the reason, including when an unattended report-only run leaves it pending.
 

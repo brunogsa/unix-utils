@@ -27,9 +27,10 @@ Read this when `--intent-dir`, `--runs` or `--risk-tier-file` is passed, when a 
 
 ## Risk tier
 
-The branch's risk tier comes from the `review-risk` skill, the one tier source; its "When to rate and re-rate" section owns the `check` and `write` calls and the re-rating rule, and its "Failure and missing rating" section owns the High default.
+Use the `review-risk` skill as the tier source. Its "When to rate and re-rate" section defines `check`, `write` and re-rating.
+Its "Failure and missing rating" section defines the High default.
 
-- Run `risk-tier-file.py check` with the `--risk-tier-file` path, `<REVIEWED>` and the trimmed concern text the developer passed.
+- Check the rating with the path, `<REVIEWED>`, trimmed concern and evidence basis, according to `review-risk`. For a PR review reuse its pinned basis; for a new standalone run collect the current basis first.
   - On exit 0 use the printed tier.
 
   - On any other exit, or with no flag, re-rate through `review-risk` over the whole branch diff and store it with `write`.
@@ -38,7 +39,7 @@ The branch's risk tier comes from the `review-risk` skill, the one tier source; 
 
 - When the re-rating fails or returns nothing for 30 minutes, count the tier as High and say why in the verdict.
 
-- Add the line `Tier: <Low|Medium|High>` to `stamp.md`, the tier used for `<REVIEWED>`, and write it in the §6.2 description refresh too. Never invent a tier here.
+- Add the line `Tier: <Low|Medium|High>` to `stamp.md`, the tier used for `<REVIEWED>`, and use it in the §6.2 refresh when the published head matches. Never invent a tier here.
 
 - Add the line `Runs: <N>` to `stamp.md` right after the tier line, the N the legs that repeat used.
   - Why: a `found by <m> of <N> runs` count reads right only next to the N it came from.

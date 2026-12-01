@@ -1,6 +1,6 @@
 # Read list
 
-Read this in Step 3, before the writer prompt. It holds how the guide's "Leitura recomendada" block is built: which files, how many, and in what order.
+Use these rules to choose and order files in **Guia de review**.
 
 The same block appears in authored bodies and review comments.
 
@@ -14,9 +14,9 @@ The same block appears in authored bodies and review comments.
 
 ## File cap by tier
 
-The caps are the "Files `code-review-guide` lists" column of the tier table in "Run count by tier" in the `quality-gate` skill: Low none, Medium at most 2, High at most 4.
+The [risk tier](../../quality-gate/references/run-count-and-flags.md#run-count-by-tier) sets the cap. Low lists zero files, Medium at most 2, and High at most 4.
 
-- Rank changed hunks by how directly they contribute to the PR\'s unresolved scenarios, then by consequence and likelihood, with ties in diff order.
+- Rank changed hunks by how directly they contribute to the PR's unresolved scenarios, then by consequence and likelihood. Use concern matches to break risk ties, then diff order.
 
 - List files in the order of their highest-ranked hunk.
 
@@ -48,7 +48,7 @@ The caps are the "Files `code-review-guide` lists" column of the tier table in "
 
 - A changed file matches the concern text when the file's path or any of its changed lines contains a word of the concern text, ignoring case.
 
-- With concern text, list first the files that match it, then fill the rest riskiest first, still within both caps.
+- With concern text, list a matching file ahead of equally risky files.
 
 - Concern text that matches no changed file leaves the riskiest-first order unchanged; say in the block that no changed file matched it.
 
@@ -56,7 +56,7 @@ The caps are the "Files `code-review-guide` lists" column of the tier table in "
 
 ## Block shape
 
-- Write one bullet per listed file, as the template's `{file}:{line}` link, with a one-sentence PT-BR reason.
+- Write one bullet per listed file, as a commit-pinned `{file}:{line}` link, with a one-sentence PT-BR reason.
 
 ## Posting failure
 
