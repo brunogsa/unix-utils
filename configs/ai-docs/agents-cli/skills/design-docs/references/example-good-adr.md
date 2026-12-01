@@ -56,13 +56,19 @@ A Alternativa C (notification + read-latest) foi descartada porque o PIC 1.9 nã
 
 #### Glossário das alternativas
 
-- **Fila SQS FIFO por ERP**. Entrega eventos agrupados por escola, marca e acordo. O Integrador remove a mensagem após concluir o processamento ou permite nova entrega quando ainda precisa processá-la.
+- **Anti-OLD** descarta eventos cuja versão seja igual ou inferior à última registrada.
 
-- **`versaoId` e anti-OLD**. A versão aumenta a cada alteração do acordo. A checagem anti-OLD descarta eventos cuja versão seja igual ou inferior à última registrada.
+- **Callback** informa ao PIC a versão integrada e o `idContratoERP`.
 
-- **Lease-lock e version guard**. O lease-lock reserva a chave até a liberação ou expiração. O version guard compara a versão em uma escrita condicional no DynamoDB.
+- **Fila SQS FIFO por ERP** entrega eventos agrupados por escola, marca e acordo. O Integrador remove a mensagem após concluir o processamento ou permite nova entrega quando ainda precisa processá-la.
 
-- **Upsert e callback**. O Integrador grava o acordo no ERP e informa ao PIC a versão integrada e o `idContratoERP`.
+- **Lease-lock** reserva a chave até a liberação ou expiração.
+
+- **Upsert** grava o acordo no ERP.
+
+- **`versaoId`** aumenta a cada alteração do acordo.
+
+- **Version guard** compara a versão em uma escrita condicional no DynamoDB.
 
 ### A.) [Escolhida] Lease-lock pessimista + re-check
 

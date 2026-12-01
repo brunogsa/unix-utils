@@ -756,29 +756,32 @@ A máquina de estados do evento de sync, do `received` aos terminais `discarded`
 
 ##### Glossário das sequências
 
-- **PIC 1.9 e ERP 1.0**. O PIC cadastra o Acordo de Vendas e envia um POST por marca. O ERP 1.0 alvo grava o acordo e devolve o identificador `idContratoERP`.
+- **Anti-OLD** compara `(versaoId, dataAlteracao)` com o último sucesso (`last_success`) sob a trava para descartar versões duplicadas ou antigas em silêncio.
 
-- **Middleware, Roteador e filas**. O middleware valida o schema e publica na
-  fila de ingestão. O Roteador usa `(brandSlug, tipoContrato)` para encaminhar cada
-  mensagem à fila do ERP alvo. As marcas seguem em paralelo.
+- **Data Quality** é um erro de cadastro (4XX) que o operador corrige no PIC.
 
-- **Orquestrador e Tradutor**. O Orquestrador consome a fila do ERP, controla o
-  estado e envia ao PIC o resultado por callback. O Tradutor mapeia o acordo para
-  o formato do ERP e faz a escrita.
+- **DLQ** é a fila que recebe mensagens após esgotar retries ou após um bug.
 
-- **Lease-lock e anti-OLD**. No DynamoDB, o Orquestrador adquire uma trava por
-  escola, marca e acordo, com prazo de expiração. Sob a trava, compara
-  `(versaoId, dataAlteracao)` com o último sucesso (`last_success`) para descartar
-  versões duplicadas ou antigas em silêncio.
+- **ERP 1.0** grava o acordo e devolve o identificador `idContratoERP`.
 
-- **Retry, DLQ e redrive**. Retry é a retentativa automática para falhas
-  transitórias. A DLQ é a fila que recebe mensagens após esgotar retries ou após
-  um bug. Redrive é a reentrega dessas mensagens para reprocessar o evento.
+- **Lease-lock** é a trava que o Orquestrador adquire no DynamoDB por escola, marca e acordo, com prazo de expiração.
 
-- **Data Quality e sucesso parcial**. Data Quality é um erro de cadastro (4XX)
-  que o operador corrige no PIC. Sucesso parcial ocorre quando uma chamada ao ERP
-  efetiva e outra da mesma série falha. A classe da falha determina o tratamento,
+- **Middleware** valida o schema e publica na fila de ingestão.
+
+- **Orquestrador** consome a fila do ERP, controla o estado e envia ao PIC o resultado por callback.
+
+- **PIC 1.9** cadastra o Acordo de Vendas e envia um POST por marca.
+
+- **Redrive** reentrega mensagens da DLQ para reprocessar o evento.
+
+- **Retry** é a retentativa automática para falhas transitórias.
+
+- **Roteador** usa `(brandSlug, tipoContrato)` para encaminhar cada mensagem à fila do ERP alvo. As marcas seguem em paralelo.
+
+- **Sucesso parcial** ocorre quando uma chamada ao ERP efetiva e outra da mesma série falha. A classe da falha determina o tratamento,
   e a idempotência permite repetir a série inteira sem duplicar registros.
+
+- **Tradutor** mapeia o acordo para o formato do ERP e faz a escrita.
 
 ##### Visão geral das sequências
 

@@ -6,7 +6,17 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 ## Glossary
 
-- **tmux** hosts both sessions. The `TMUX` environment variable tells the skill whether it can open a window.
+- **32 KiB prompt limit**. A handoff prompt must fit within 32 kibibytes (32,768 bytes).
+
+- **Closed-window recovery**. The handoff includes one command to relaunch with the same prompt if the new window closes before import.
+
+- **`--file`** points offload and import at the same dedicated tasklist file.
+
+- **Handoff prompt and lateral session**. The prompt records the goal and context links. The launcher opens a fresh session in the same checkout and starts with task import.
+
+- **HEAD** is the checked-out Git commit. The handoff records it alongside each worktree's branch and status.
+
+- **Offload and tasklist sweeper**. Offload copies open tasks to `reboot-tasklist.md`. The sweeper deduplicates and renumbers the saved tasks before import.
 
 - **`pending` and `in_progress`** mean queued and active. Reboot names both sets of IDs when it delegates the offload.
 
@@ -14,17 +24,7 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **Scratchpad** holds the session notes, handoff prompt, and dedicated tasklist file.
 
-- **HEAD** is the checked-out Git commit. The handoff records it alongside each worktree's branch and status.
-
-- **`--file`** points offload and import at the same dedicated tasklist file.
-
-- **Offload and tasklist sweeper**. Offload copies open tasks to `reboot-tasklist.md`. The sweeper deduplicates and renumbers the saved tasks before import.
-
-- **Handoff prompt and lateral session**. The prompt records the goal and context links. The launcher opens a fresh session in the same checkout and starts with task import.
-
-- **Closed-window recovery**. The handoff includes one command to relaunch with the same prompt if the new window closes before import.
-
-- **32 KiB prompt limit**. A handoff prompt must fit within 32 kibibytes (32,768 bytes).
+- **tmux** hosts both sessions. The `TMUX` environment variable tells the skill whether it can open a window.
 
 ## Flowchart
 

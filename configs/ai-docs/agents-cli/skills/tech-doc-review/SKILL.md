@@ -105,7 +105,7 @@ An engineer reads it before anything is sent. The control flow is in [`assets/fl
 
 7. Write the report from `assets/report-template.md`; read it now. Never overwrite an existing report.
 
-   - Open with its "Resumo executivo": context, the doc's demands, verdict and a glossary of the technical terms the report uses. There, clarity beats brevity.
+   - Open with "Resumo executivo": context, the doc's demands, verdict and a glossary of key technical terms. Follow [Glossaries](../doc-standards/references/glossaries.md).
 
    - Follow its plain-language and less-is-more rules.
 

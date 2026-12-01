@@ -6,21 +6,21 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 ## Glossary
 
-- **Shard** - One skill directory or the dedicated `claude-md` block in the manifest. A scoped invocation selects shards by skill name or path.
-
-- **Ensemble** - Three independent reads of one shard or pair. A finding needs two votes. Main receives a digest from the shard orchestrator.
-
-- **Manifest and digest** - The manifest lists shards and their files. A digest is one shard or pair's compact result, including its status, findings and scope.
+- **BLOCKING and ADVISORY** - Script-verified contradictions or broken links can trigger a rerun. Advisory findings are ranked and capped at five.
 
 - **Dispatch notation** - Agent-pinned uses the agent's configured model. `∥` means parallel. Wave 1 refills each of its four slots when a digest arrives.
+
+- **Ensemble** - Three independent reads of one shard or pair. A finding needs two votes. Main receives a digest from the shard orchestrator.
 
 - **`GOVERNS`** - The activities and paths a shard covers. The second wave pairs shards with overlapping scope.
 
 - **`[KEY]`** - The internal citation line used for voting. It is stripped from the report. The citation check confirms a blocking finding names the script and result that verified it.
 
-- **BLOCKING and ADVISORY** - Script-verified contradictions or broken links can trigger a rerun. Advisory findings are ranked and capped at five.
+- **Manifest and digest** - The manifest lists shards and their files. A digest is one shard or pair's compact result, including its status, findings and scope.
 
 - **OK, REVIEW, ISSUE and INCOMPLETE** - No findings, judgment needed, high-confidence problem, or a failed shard or pair, respectively.
+
+- **Shard** - One skill directory or the dedicated `claude-md` block in the manifest. A scoped invocation selects shards by skill name or path.
 
 ## Flowchart
 

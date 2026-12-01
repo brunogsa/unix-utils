@@ -9,29 +9,33 @@ Prepare, verify, and post a Brazilian Portuguese review guide for one pull reque
 
 ## Glossary
 
-- **PR (pull request)** compares a head branch with its target base. The **snapshot** pins the diff and metadata to the head commit. **SHA** is the Git commit ID.
-
-- **Stack** is a chain of pull requests built on one another. Parent PRs supply bases and child PRs build on the current head.
-
-- **Reminder** is a tasklist entry that keeps a step visible through compaction, when the session condenses earlier context.
-
-- **Writer and verifier** are separate agents. The writer drafts and revises the guide. The verifier checks its claims against the pinned commit.
-
-- **`--metrics`** names the metrics input. By default the guide uses the newest matching verdict in the current working directory (CWD), if newer than head.
-
-- **`--intent-dir`** reuses fetched business-goal sources. Without it, the skill builds a manifest and calls the shared fetcher.
+- **Camada 1** is the first layer checked by the verifier. The guide is written in Brazilian Portuguese (PT-BR).
 
 - **Intent coverage gap** means a source could not be read or the available sources leave the business need unverified.
 
+- **`--intent-dir`** reuses fetched business-goal sources. Without it, the skill builds a manifest and calls the shared fetcher.
+
+- **Issue comment** is a top-level pull request comment. Readback compares the stored and sent body lengths to catch truncation.
+
+- **`--metrics`** names the metrics input. By default the guide uses the newest matching verdict in the current working directory (CWD), if newer than head.
+
+- **Pull request (PR)** compares a head branch with its target base.
+
+- **Reading-time placeholders** (`{EST1}` and `{EST2}`) appear in the writer's copy. Stamping replaces them in the copy to post.
+
+- **Reminder** is a tasklist entry that keeps a step visible through compaction, when the session condenses earlier context.
+
 - **`--risk-tier-file`** supplies the risk tier and concern to validate against the guide's head. An unsuccessful re-rating falls back to **Alto** (High).
 
-- **PT-BR** is Brazilian Portuguese. **Camada 1** is the first layer checked by the verifier.
+- **Snapshot** pins the diff and metadata to the head commit.
 
-- **`{EST1}` and `{EST2}`** are reading-time placeholders in the writer's copy. Stamping replaces them in the copy to post.
+- **Stack** is a chain of pull requests built on one another. Parent PRs supply bases and child PRs build on the current head.
 
 - **Stamp and check results** use exit 0 for success and exit 1 for correctable errors. Guide check exit 4 means the Mermaid command-line tool is missing.
 
-- **Issue comment** is a top-level pull request comment. Readback compares the stored and sent body lengths to catch truncation.
+- **Verifier** checks the guide's claims against the pinned commit.
+
+- **Writer** drafts and revises the guide.
 
 ## Flowchart
 

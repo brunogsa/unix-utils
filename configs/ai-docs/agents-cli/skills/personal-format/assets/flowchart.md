@@ -6,13 +6,13 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 ## Glossary
 
-- **Changed paths** - The union of tracked files modified since Git HEAD and untracked files outside ignore rules.
+- **Agent-pinned** - Each fixer uses its configured model.
 
-- **Fixer batches** - Markdown goes to the Markdown fixer. TypeScript, JavaScript, shell, and Python go to the comment fixer.
+- **Changed paths** - The union of tracked files modified since Git HEAD and untracked files outside ignore rules.
 
 - **File outcomes** - Fixed, not reached, failed, or skipped because the path was deleted.
 
-- **Agent-pinned** - Each fixer uses its configured model.
+- **Fixer batches** - Markdown goes to the Markdown fixer. TypeScript, JavaScript, shell, and Python go to the comment fixer.
 
 - **Foreground** - The workflow waits for the fixer results before it reports.
 

@@ -8,38 +8,39 @@ Review an isolated pull request snapshot and prepare draft findings for the revi
 
 ## Glossary
 
-- **Pull request (PR)** supplies the head commit to review and the base branch to compare against.
-
-- **Re-review** uses the previous local verdict's `Reviewed commit: <sha>` stamp.
-  The clone restores the prior verdict for this PR. An already reviewed head can have a new context finding.
-
 - **`--auto --report-only`** runs the quality gate unattended and publishes a verdict for review. This PR-review run performs no fixes or planned-test writes.
 
-- **`--base-ref`, `--intent-dir`, and `--risk-tier-file`** pass the comparison branch, fetched issue context, and risk assessment to the quality gate.
+- **`--base-ref`** passes the comparison branch to the quality gate.
+
+- **Commentable line** is a diff line GitHub accepts as an inline comment anchor.
+
+- **Finding routing** uses the fix location to route Scout, Side, and Harness findings. Personal tooling findings stay in the local run report.
 
 - **Intent sources** include the PR description, linked tickets, and any needed follow-up.
   Failed fetches get one retry. Quality-gate adds one Important context finding when an expected
   source is unavailable or the available sources cannot establish the need.
 
+- **`--intent-dir`** passes the fetched issue context to the quality gate.
+
 - **`--metrics`** attaches metrics to the review guide. PR review omits it because the guide starts with the engine.
+
+- **Off-diff finding** attaches to the first commentable line and names its actual location.
 
 - **Pending review** is a GitHub draft. The reviewer decides which comments to edit, remove, or submit.
 
-- **Scout, Side, and Harness** are findings routed by where their fix belongs. Personal tooling findings go in the local run report.
-
-- **PT-BR** is Brazilian Portuguese, the language used in the GitHub comments.
-
-- **Snapshot and exact head**. The isolated checkout captures the pull request's precise head commit, base, and lines eligible for GitHub comments.
-
-- **Quality gate and review guide**. The gate checks proof and reports findings. The guide posts a separate comment explaining how to review the same commit and can collect its own metrics.
-
-- **Review verdict and posted receipts**. The verdict records findings and their publication status. A receipt identifies a GitHub comment already posted for a finding and prevents duplicate publication.
-
-- **Commentable and off-diff lines**. GitHub accepts inline comments only where the diff allows them. An off-diff finding is attached to the first commentable line and names its actual location.
-
 - **Per-PR lock**. Prevents two sessions from publishing the same pull request's review at once. A stale lock is recoverable after its owner is inactive.
 
-- **Done marker**. Signals successful publication and includes the GitHub pending-review ID.
+- **Posted receipt** identifies a GitHub comment already posted for a finding and prevents duplicate publication.
+
+- **Re-review** uses the restored verdict's `Reviewed commit: <sha>` stamp. An already reviewed head can still have a new context finding.
+
+- **Review guide** is a separate comment explaining how to review the same commit. It can collect its own metrics.
+
+- **Review verdict** records findings and their publication status.
+
+- **`--risk-tier-file`** passes the risk assessment to the quality gate.
+
+- **Snapshot** is an isolated checkout that captures the pull request's exact head commit, base, and lines eligible for comments.
 
 ## Flowchart
 

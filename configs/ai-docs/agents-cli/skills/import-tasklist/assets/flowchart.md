@@ -4,19 +4,19 @@ Restore selected backlog entries and their dependencies to the live tasklist. Th
 
 ## Glossary
 
+- **Background dispatch** queues the sweeper after all selected entries have been attempted. The import can report its results before cleanup finishes.
+
+- **`Depends on`** stores exact task titles. Only a unique live match can become a dependency.
+
 - **`--file <path>`** selects the backlog file. The default is `tasklist.md` in the working directory.
 
 - **Local ID** selects a backlog entry by its leading number. With no IDs, every entry is selected.
 
-- **Returned ID** identifies the created task. The folded subject adds the new ID to the task title so live titles can be indexed before restoring links.
-
 - **`pending` and `in_progress`** are task statuses. Absent or unrecognized values import as pending.
 
-- **`Depends on`** stores exact task titles. Only a unique live match can become a dependency.
+- **Returned ID** identifies the created task. The folded subject adds the new ID to the task title so live titles can be indexed before restoring links.
 
 - **Tasklist sweeper** removes successfully imported entries and deduplicates and renumbers the rest.
-
-- **Background dispatch** queues the sweeper after all selected entries have been attempted. The import can report its results before cleanup finishes.
 
 ## Flowchart
 

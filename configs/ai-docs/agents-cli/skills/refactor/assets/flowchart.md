@@ -6,17 +6,17 @@ Scan changed code for simplifications and give the user a report they can act on
 
 - **`--base-ref`** selects an explicit comparison base. The preparation script otherwise tries the upstream and then the shared resolver.
 
-- **Path or glob** limits the scan. Omitting it scans the full set of unpushed and uncommitted files.
-
 - **`--metrics`** adds size, nesting, complexity, and duplication measurements for committed changes. Exit 1 can still produce usable JSON.
 
-- **Verdict** is the full findings file in the current working directory (CWD). `/address-verdicts` can apply selected findings later.
+- **Path or glob** limits the scan. Omitting it scans the full set of unpushed and uncommitted files.
+
+- **Reviewer** is the background agent that writes the verdict. Its write guard limits it to review artifacts and scratch files.
 
 - **Scout** is a task documenting the other side of a split convention, with the number and paths of affected files.
 
 - **Upstream** is the remote branch tracked by the current branch. The shared resolver tries other comparison bases if no upstream is available.
 
-- **Reviewer** is the background agent that writes the verdict. Its write guard limits it to review artifacts and scratch files.
+- **Verdict** is the full findings file in the current working directory (CWD). `/address-verdicts` can apply selected findings later.
 
 ## Flowchart
 

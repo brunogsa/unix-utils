@@ -87,9 +87,9 @@ Snapshot gerado sobre o commit [`{SHORT_SHA}`]({COMMIT_URL}).
 
 - Entrada / Saída: {ENTRADA_SAIDA}.
 
-**Glossário.** As abstrações do código que o resto do guia usa, na ordem em que o fluxo passa por elas.
+**Glossário.** As abstrações do código que o resto do guia usa.
 
-<!-- Repeat per term, in flow order. The sub-bullet is optional. -->
+<!-- See ../../doc-standards/references/glossaries.md for term selection and order. The sub-bullet is optional. -->
 
 - *{TERM}* (`{CODE_NAME}`, [{FILE}:{LINE}]({BLOB}/{PATH}#L{LINE})): {DEFINITION}
 
@@ -170,7 +170,7 @@ Um ⚠️ numa caixa de diagrama marca uma métrica no limite ou acima dele, ou 
 
 <!-- END CATEGORY -->
 
-<!-- DIAGRAM: see mermaid-diagrams for the glossary and split layout. Use ⚠️ only for flagged nodes. -->
+<!-- DIAGRAM: see mermaid-diagrams for the split layout. Use ⚠️ only for flagged nodes. -->
 
 ```mermaid
 flowchart TD

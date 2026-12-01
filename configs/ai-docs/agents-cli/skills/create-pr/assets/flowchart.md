@@ -8,27 +8,27 @@ Gather branch context, compose a gated description, and publish it to GitHub. Th
 
 ## Glossary
 
-- **Pull request (PR)** proposes changes on a head branch against a base branch. A draft is visible for review while work continues.
-
-- **`<parent>`** selects an existing PR number or branch. Its head becomes the base of the new stacked PR.
-
-- **`--risk-tier-file <path>`** selects the risk assessment used in the description.
-
-- **PR number in the plan (`PR-N`)** selects one delivery batch when the plan defines multiple pull requests.
-
 - **Changes digest** summarizes the branch delta against the resolved base. The full log and diff stay in the scratchpad.
-
-- **Ideal and final bodies** are the draft in this skill's format and its repository-template rendering, respectively.
 
 - **Changes gatherer** summarizes the branch diff while inputs are resolved.
 
-- **Writer and finalizer** draft the ideal body and apply the repository template, respectively. The finalizer returns the checked title and body.
+- **Ideal and final bodies** are the draft in this skill's format and its repository-template rendering, respectively.
+
+- **`<parent>`** selects an existing PR number or branch. Its head becomes the base of the new stacked PR.
+
+- **PR number in the plan (`PR-N`)** selects one delivery batch when the plan defines multiple pull requests.
+
+- **Pull request (PR)** proposes changes on a head branch against a base branch. A draft is visible for review while work continues.
+
+- **Review guide** is a separate pull request comment that explains the change. **Linear** tracks the linked work item when a scope or decision change needs to update it.
 
 - **Reviewed commit** is a Git commit identifier stamped by a review run. Later body refreshes list subsequent commits as unreviewed.
 
+- **`--risk-tier-file <path>`** selects the risk assessment used in the description.
+
 - **Upstream** is the remote branch tracked by the checked-out branch. Pushing uploads commits and starts continuous integration (CI), whose badges show automated check results.
 
-- **Review guide** is a separate pull request comment that explains the change. **Linear** tracks the linked work item when a scope or decision change needs to update it.
+- **Writer and finalizer** draft the ideal body and apply the repository template, respectively. The finalizer returns the checked title and body.
 
 ## Flowchart
 

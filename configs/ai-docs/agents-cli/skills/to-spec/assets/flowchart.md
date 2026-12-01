@@ -10,21 +10,21 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 ## Glossary
 
-- **Brainstorm brief** records the original request, decisions, and evidence. The spec writer needs the brief from `brainstorm-why`.
+- **Acceptance criterion (AC)** describes expected behavior. The reviewer checks whether each AC contains a grounded failure mode.
 
-- **`sdd-grill`** is an optional brainstorm check. SDD means spec-driven development. An absent checklist still permits dispatch.
+- **Brainstorm brief** records the original request, decisions, and evidence. The spec writer needs the brief from `brainstorm-why`.
 
 - **Deferred HOW entries** are design questions owned by `brainstorm-how`. The interview leaves these entries in their own subsection.
 
+- **Deterministic gates** apply repeatable checks to the spec. The qualitative checklist covers judgments that need a reviewer.
+
 - **`qualitative_pass`** defaults to yes and controls the qualitative checklist. The toggle lives in session scratchpad JSON.
 
-- **`--spec-only`** runs deterministic gates for the spec. Exit 0 passes, 1 reports findings, and 2 means a check cannot run.
-
-- **Acceptance criterion (AC)** describes expected behavior. The reviewer checks whether each AC contains a grounded failure mode.
+- **`sdd-grill`** is an optional brainstorm check. SDD means spec-driven development. An absent checklist still permits dispatch.
 
 - **Spec writer, editor, and reviewer** are separate agents. The writer produces the spec, the editor applies accepted changes, and the reviewer checks the spec or its changed lines.
 
-- **Deterministic gates** apply repeatable checks to the spec. The qualitative checklist covers judgments that need a reviewer.
+- **`--spec-only`** runs deterministic gates for the spec. Exit 0 passes, 1 reports findings, and 2 means a check cannot run.
 
 ## Flowchart
 

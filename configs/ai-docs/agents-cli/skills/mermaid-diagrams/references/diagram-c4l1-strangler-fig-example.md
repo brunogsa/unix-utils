@@ -22,15 +22,33 @@ Use this example for a C4L1 with many third-party systems or a migration. For si
 
 ## Glossário
 
-- **Vermelho** indica o legado 1.0. **Verde** indica o destino 2.0. **Azul** destaca o Integrador, que adapta dados entre versões.
+- **Azul** destaca o Integrador, que adapta dados entre versões.
 
-- **B2B** indica vendas para empresas. **B2C** indica vendas para consumidores.
+- **B2B** indica vendas para empresas.
 
-- **ERP** é gestão empresarial. **CRM** é gestão de clientes. **OMS** é gestão de pedidos. **MDM** centraliza cadastros.
+- **B2C** indica vendas para consumidores.
 
-- **TMS** gerencia transportes. **WMS** gerencia armazéns. **CEP** é código postal.
+- **CEP** é código postal.
 
-- **Upsert** cria ou atualiza registros. **Cross-sell** oferece produtos complementares.
+- **CRM** é gestão de clientes.
+
+- **Cross-sell** oferece produtos complementares.
+
+- **ERP** é gestão empresarial.
+
+- **MDM** centraliza cadastros.
+
+- **OMS** é gestão de pedidos.
+
+- **TMS** gerencia transportes.
+
+- **Upsert** cria ou atualiza registros.
+
+- **Verde** indica o destino 2.0.
+
+- **Vermelho** indica o legado 1.0.
+
+- **WMS** gerencia armazéns.
 
 ## The diagram
 

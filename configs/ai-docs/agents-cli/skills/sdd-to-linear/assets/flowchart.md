@@ -10,25 +10,25 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 ## Glossary
 
-- **SDD** - Spec-driven development. The plan remains the source of truth for tasks, decisions, dependencies, and tests.
-
-- **PR** - Pull request. Each PR heading in the plan’s PR Breakdown maps to one issue.
-
-- **`linear=true` / `linear=false`** - Local module availability. Only an enabled module can prompt for export.
-
-- **Taxonomy** - Live Linear teams, initiatives, projects, labels, and project milestones. Application and Issue Type each take one value.
+- **`blockedBy`** - A dependency pointing to an existing PR or Clarify issue. All three plan dependency checks must accept the graph before it is copied.
 
 - **`[Clarify]`** - A task outside the PR Breakdown that gets a separate issue and can block PRs.
 
-- **`blockedBy`** - A dependency pointing to an existing PR or Clarify issue. All three plan dependency checks must accept the graph before it is copied.
+- **Handback** gives the user the issue or project URL when the skill cannot safely change an existing record.
 
 - **In-flight issue** - In Progress, In Review, Done, or an unknown status. Hand it back to the user without changing it.
+
+- **`linear=true` / `linear=false`** - Local module availability. Only an enabled module can prompt for export.
+
+- **PR** - Pull request. Each PR heading in the plan’s PR Breakdown maps to one issue.
 
 - **PT-BR** - Brazilian Portuguese. Use it for exported issue text, comments, and the project description.
 
 - **Recorded issue URL** identifies a previous export. When a PR or Clarify task has no recorded URL, the skill looks for a title match.
 
-- **Handback** gives the user the issue or project URL when the skill cannot safely change an existing record.
+- **SDD** - Spec-driven development. The plan remains the source of truth for tasks, decisions, dependencies, and tests.
+
+- **Taxonomy** - Live Linear teams, initiatives, projects, labels, and project milestones. Application and Issue Type each take one value.
 
 ## Flowchart
 

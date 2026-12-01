@@ -31,47 +31,37 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): [docs/des
 
 ## Glossary
 
-- **Integrator and Protheus**. The Integrator serves agreement reads and processes agreement sync events. Protheus is the
-  enterprise resource planning system for the ALFA, BETA and GAMA brands. GAMA exposes its Protheus contracts through the hub.
+- **B2B agreement** is the Venda (SALES) on its own for a business-to-business school.
 
-- **Agreement and contract types**. For a business-to-consumer (B2C) school, the SALES agreement combines the Venda (SALES)
-  with the Remessa (SHIPMENT) and an optional Bonificado (BONUS). For business-to-business (B2B), the Venda is the agreement
-  on its own. The school is identified by its CNPJ, the Brazilian company registration number. `modeloNegocio` names the
-  business model and `tipoContrato` names the contract type.
+- **B2C agreement** combines the Venda (SALES), the Remessa (SHIPMENT), and an optional Bonificado (BONUS) for a business-to-consumer school.
 
-- **Consumers and clients**. BKO is the Backoffice caller. The Store and order flows also read agreements. Sync consumers
-  read agreements after events and write changes to a DynamoDB snapshot table, which holds the previous synced state.
-  Protheus webhooks notify the Integrator that it should process a contract change.
+- **Base merge use case** is `BaseProtheusMergedAgreementUseCase`. It runs the shared pipeline to validate, classify and merge mapped contracts.
 
-- **API Gateway, middleware and route fork**. API Gateway accepts requests and caches replies by a key that includes
-  `contractMerge2`. The middleware validates requests against the OpenAPI contract. Controllers and sync consumers select
-  the algorithm by brand, year and opt-in. The v2 SKU router also serves offer listing and detail by ERP.
+- **BKO** is the Backoffice caller that reads agreements.
 
-- **v1 and v2 algorithms**. The v1 algorithm reads contracts using the original implementation. The v2 algorithm runs for
-  contract year 2027 or later after a literal `contractMerge2=true` or brand enablement. Algorithm versions are independent
-  of the v1 and v2 HTTP route versions. A `GET` is an HTTP read request.
+- **`ContractInput`** is the common contract shape that each brand implementation produces from its ERP data.
 
-- **Base merge use case and pipeline**. `BaseProtheusMergedAgreementUseCase` runs the shared merge pipeline. Each brand child
-  fetches contracts and maps them to `ContractInput`. Pure pipeline functions validate, classify and merge those inputs
-  without fetching or logging. `MergedSalesAgreement` is their agreement with kit-level and standalone SKUs.
+- **DLQ** is the dead-letter queue where messages wait for investigation after technical read failures exhaust their retries.
 
-- **SKU and classification**. A stock-keeping unit (SKU) identifies a kit, a child item or a standalone item. `targetUser`
-  says which group uses the item. Sold quantities are charged and bonified quantities are free. `isSupplementary` marks
-  a supplementary item. The supplementary validation flag selects whether to infer that classification from placement
-  or use the value Protheus sends.
+- **Integrator** serves agreement reads and processes agreement sync events.
 
-- **Grades, unpacking and offers**. Grade output groups the kit-level and standalone items by grade. Unpacking projects
-  kit contents for the v1 SKU output. The v2 SKU routes feed `SkuOfferSources` to `buildSkuOffersV2` to build offers,
-  the sellable units exposed by those routes.
+- **`MergedSalesAgreement`** is the pipeline's agreement output with kit-level and standalone SKUs.
 
-- **Rejection and delivery failure**. `SalesAgreementRejectedError` means the agreement violates a merge rule. It can produce
-  HTTP 422, a listing error or an error callback. A SKU-level violation on a v2 SKU route affects only its SKU. A technical
-  read failure can lead to retries and the dead-letter queue (DLQ), where exhausted messages wait for investigation.
+- **Protheus** is the enterprise resource planning system for ALFA, BETA and GAMA. GAMA exposes its Protheus contracts through the hub.
 
-- **Task and pull request dependencies**. `TN` is task N and `PRN` is pull request N. An arrow runs from a prerequisite
-  to the item that needs it. Foundation work defines and wires the algorithm. Rollout preparation includes the shadow test
-  (comparing the original and merged results), replay (resending upserts) and v2 SKU behavior. Enablement activates one
-  brand at a time. Follow-ups cover BKO access limits, contract cleanup and retirement of the opt-in parameter.
+- **Replay** resends agreement upserts.
+
+- **`SalesAgreementRejectedError`** signals a merge-rule violation. It can produce HTTP 422, a listing error or an error callback. On v2 SKU routes, a SKU-level violation affects only its SKU.
+
+- **Shadow test** compares the original and merged agreement results.
+
+- **SKU** means stock-keeping unit and identifies a kit, a child item or a standalone item.
+
+- **Task and pull request dependencies** use `TN` for task N and `PRN` for pull request N. An arrow runs from a prerequisite to the item that needs it.
+
+- **v1 algorithm** reads contracts using the original implementation.
+
+- **v2 algorithm** merges contracts for year 2027 or later when the request supplies `contractMerge2=true` or the brand is enabled. Algorithm versions are independent of HTTP route versions.
 
 ---
 ## Technical Approach & High Level Architecture

@@ -26,7 +26,7 @@ Linguagem simples, sempre que possível:
 
 - Nomes de campo, códigos de tabela do SAP, tipos e expressões regulares vão em sub-bullets, nunca na primeira frase.
 
-- Todo termo técnico que o relatório usa entra no "Glossário" do resumo, com uma explicação simples.
+- Defina os termos técnicos essenciais no glossário do resumo. Veja [seleção e ordem dos termos](../../doc-standards/references/glossaries.md).
 
 - Ruim: "`updatedAt` é DATS, sem fuso". Bom: "A data de alteração não traz a hora nem o fuso horário", com `updatedAt` e DATS num sub-bullet.
 
@@ -72,7 +72,7 @@ Olá, time! Segue a revisão do documento. Começa por um resumo, com o contexto
 
 - Uma demanda é cada consulta, operação ou evento que o documento define. Use o nome que o documento dá a ela.
 
-- O glossário traz só os termos técnicos que o relatório usa, inclusive siglas do domínio (como CNPJ ou NF-e). Sem nenhum, ele não aparece.
+- Inclua siglas do domínio quando a definição ajudar o leitor. Omita o glossário quando nenhum termo precisar de definição.
 
 - Um sub-bullet por achado de Bloqueia, com no máximo 12 palavras sobre o que ele impede.
 

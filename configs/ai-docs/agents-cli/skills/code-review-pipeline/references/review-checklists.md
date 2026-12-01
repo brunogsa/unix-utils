@@ -102,7 +102,7 @@ Supplementary checklists for code review. Companion to `review-principles.md`.
 - Unused code not cleaned up (dead imports, orphaned functions)
 - Unpinned dependency versions (ranges instead of exact)
 - Loops with I/O missing progress logging
-- Domain terms named inconsistently, or missing from the repo's domain glossary (keep one, and add each new term to it)
+- Domain terms named inconsistently or missing from the repository's shared vocabulary reference. Record new domain terms there. For a document's glossary, see [Glossaries](../../doc-standards/references/glossaries.md).
 
 ---
 

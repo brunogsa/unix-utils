@@ -9,41 +9,37 @@ The [address-verdicts skill](../SKILL.md) governs this workflow. Pseudo-code com
 
 ## Glossary
 
-- **Verdict and lens**. A verdict reports review findings. A lens groups findings by source, such as refactor or planned-test review. A merged quality-gate verdict carries findings from several lenses.
+- **Agent dispatch** uses the agent's model pin. Serial dispatch runs one agent at a time. The orchestrator waits for foreground agents and continues during background work.
 
-- **Selection**. Empty or `marked` enables marked mode across the branch tree. `all`, a lens, a severity floor, and explicit identifiers select on the current branch. A verdict path pins its generation.
-
-- **`--marked-in <verdict-file>`** reads only marked findings in that file and applies them on the current branch. This path skips stack traversal and publication.
-
-- **Severity floor**. `Important`, `Recommended`, and `Nit` rank findings from highest to lowest. A floor includes findings at that severity and higher.
-
-- **Marks**. `[AI!]` requests a fix and can include an instruction. `[AI: …]` provides a note and `[AI?: …]` asks a question. [Mark grammar and reopening rules](../references/mark-grammar.md).
+- **Apply proof** - Evidence that links a landed fix's commit to the requested behavior.
 
 - **`--auto`** uses the judge in place of questions. For a caller's explicit list, only ambiguities go to the judge. `--no-ask` and `--auto-solve` are retired. [Automatic selection](../references/auto-selection.md).
 
-- **`--test-cmd <cmd>`** supplies the command for test-driven development (TDD) and final validation. A missing command can block work that needs TDD.
+- **Fast-forward**. Advance a branch to a descendant commit without a merge commit. A fast-forward-only push rejects a remote branch that would need rewritten history.
+
+- **Lens**. The source of a finding, such as refactor or planned-test review. A merged quality-gate verdict carries findings from several lenses.
+
+- **`--marked-in <verdict-file>`** reads only marked findings in that file and applies them on the current branch. This path skips stack traversal and publication.
+
+- **Marks**. `[AI!]` requests a fix and can include an instruction. `[AI: …]` provides a note and `[AI?: …]` asks a question. [Mark grammar and reopening rules](../references/mark-grammar.md).
+
+- **Never-stage list**. Tracked changes present on entry. Keep them out of the run's commits and stop if switching tree branches would overwrite them.
 
 - **`--no-verify-fixes`** skips the independent review of landed fixes. Ordinary commit, proof, and test checks still apply.
 
 - **Outcomes**. `APPLIED` pairs with a fix commit and `[Done]`. `SKIPPED` records a decision to pass. `INVALID` records an incorrect finding. A failed apply keeps its mark for retry.
 
-- **Sites file**. A separate inventory of locations a finding covers. A missing required file leaves the finding open for retry.
-
-- **PR and CI** mean pull request and continuous integration. The gate workflow's PR filter must list the tree's trunk. Merge-forward requires a request and covers direct children.
-
-- **HEAD and SHA** identify the checked-out commit and its Git object hash. Validation receipts tie a check result to a command and commit range.
-
-- **Never-stage list**. Tracked changes present on entry. Keep them out of the run's commits and stop if switching tree branches would overwrite them.
-
-- **Pull request tree, trunk, and subtree**. The tree is the set of stacked PRs. The trunk is the branch they ultimately target. A subtree is a branch and its descendants.
-
-- **Fast-forward**. Advance a branch to a descendant commit without a merge commit. A fast-forward-only push rejects a remote branch that would need rewritten history.
+- **Pull request tree**. The set of stacked PRs. The trunk is the branch they ultimately target. A subtree is a branch and its descendants.
 
 - **Scouts**. Findings noticed during review but outside the current fix's scope. Marked scouts can target PR metadata, local text, or a branch.
 
-- **Landed fix and apply proof**. A landed fix has an apply commit. Its proof links that commit to evidence that the requested behavior works.
+- **Selection**. Empty or `marked` enables marked mode across the branch tree. `all`, a lens, a severity floor, and explicit identifiers select on the current branch. A verdict path pins its generation.
 
-- **Ledger and deferred suite manifest**. The ledger records outcomes. A deferred suite manifest lists checks the caller still needs to run.
+- **Severity floor**. `Important`, `Recommended`, and `Nit` rank findings from highest to lowest. A floor includes findings at that severity and higher.
+
+- **Sites file**. A separate inventory of locations a finding covers. A missing required file leaves the finding open for retry.
+
+- **Validation receipt**. A record tying a check result to a command and commit range.
 
 ## Flowchart
 
@@ -106,6 +102,8 @@ flowchart TD
 ```
 
 ### 2. Select current-branch findings
+
+Use `--test-cmd <cmd>` to set the command for test-driven development (TDD) and final validation. Work that needs TDD stops if no command can be resolved.
 
 After seeding the tasklist, [apply findings in serial batches](#7-apply-findings-in-serial-batches). This path does not push.
 
@@ -355,7 +353,7 @@ flowchart TD
 
 ### 10. Close with validation and a report
 
-Marked runs use their per-branch checks and CI watch. A qualifying quality-gate invocation receives the test command and deferred suite manifest for final HEAD.
+Marked runs use their per-branch checks and CI watch. A qualifying quality-gate invocation receives the ledger of finding outcomes, the test command, and a manifest of checks still due on the final commit.
 
 ```mermaid
 flowchart TD

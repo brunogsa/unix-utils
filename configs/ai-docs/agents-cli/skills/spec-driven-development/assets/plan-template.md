@@ -12,7 +12,7 @@ Follow `design-docs` for what this section holds and how long it runs.
 ---
 ## Glossary
 
-Define, one bullet each, every term a diagram or later section names that a newcomer may not know: what it is, why it exists, and where it lives. Write "None." when this plan adds no new term.
+Use [Glossaries](../../doc-standards/references/glossaries.md) to select and order terms. Give each retained term one bullet with what it means and why readers need it. Write "None." when this plan adds no new term.
 
 ---
 ## Technical Approach & High Level Architecture

@@ -8,21 +8,21 @@ Log one accomplishment or turn a week of calendar events and source leads into e
 
 ## Glossary
 
-- **STAR** means Situation, Task, Action, Result. Each entry follows this format.
+- **Cluster and placeholder**. A cluster groups related events and source leads by theme. A focus-time placeholder overlapping an ordinary event is excluded from totals.
 
-- **Single-entry formats** are a raw dump, a full STAR outline, or a freeform account. A calendar review works through a week at a time.
+- **Edit approval**. The permission prompt authorizes writing the confirmed entry to `brag.md`.
+
+- **`[FT]`** marks focus time. Overlap with an ordinary event makes it a placeholder to drop.
 
 - **Model Context Protocol (MCP)** supplies Google Calendar events. An iCalendar (ICS) archive is the fallback.
 
 - **`[OO]`** marks personal or out-of-office time. It is excluded from the totals and clusters.
 
-- **`[FT]`** marks focus time. Overlap with an ordinary event makes it a placeholder to drop.
+- **Single-entry formats** are a raw dump, a full STAR outline, or a freeform account. A calendar review works through a week at a time.
 
 - **Source lead** points to work found outside the calendar. Unmatched leads appear under **Off-calendar work** with no hours.
 
-- **Cluster and placeholder**. A cluster groups related events and source leads by theme. A focus-time placeholder overlapping an ordinary event is excluded from totals.
-
-- **Edit approval**. The permission prompt authorizes writing the confirmed entry to `brag.md`.
+- **STAR** means Situation, Task, Action, Result. Each entry follows this format.
 
 ## Flowchart
 

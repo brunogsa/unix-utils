@@ -4,21 +4,21 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Glossary
 
-- **CWD** is the current working directory, where reports are written.
-
-- **PT-BR** means Brazilian Portuguese.
-
-- **OpenAPI** describes HTTP interfaces. **AsyncAPI** describes event-driven interfaces.
-
 - **Baseline** is the previous report on the same contract.
-
-- **Severity tiers**, highest first, are **Bloqueia**, **Gera dúvida**, and **Boa prática**. Keep Bloqueia findings regardless of length.
 
 - **Check incomplete** means at least one checklist verdict is missing.
 
+- **Checklist reviewer** independently compares the contract and draft against 19 criteria.
+
+- **CWD** is the current working directory, where reports are written.
+
+- **OpenAPI** describes HTTP interfaces. **AsyncAPI** describes event-driven interfaces.
+
+- **PT-BR** means Brazilian Portuguese.
+
 - **Report checker exits** are 0 for pass, 1 for excessive length, 2 for invalid structure, and 3 for an invalid path.
 
-- **Checklist reviewer** independently compares the contract and draft against 19 criteria.
+- **Severity tiers**, highest first, are **Bloqueia**, **Gera dúvida**, and **Boa prática**. Keep Bloqueia findings regardless of length.
 
 ## Flowchart
 

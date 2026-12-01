@@ -9,61 +9,37 @@ The [implement skill](../SKILL.md) defines the workflow. The diagrams and pseudo
 
 ## Glossary
 
-- **PR (pull request) and unit** - One `PR-N` plan entry is a unit. A task-ID run groups its selected tasks into one unit.
+- **Agent dispatch** - The agent definition supplies the model for an agent-pinned run. A background agent runs while the orchestrator continues. ∥ means agents in a wave run in parallel.
 
-- **Stacked delivery** - Each task opens its own PR in a serial branch chain. Cross-unit stack mode is a separate plan setting for PR-label runs.
+- **Agent report statuses** - `done` supplies commits. `blocked` names what must change. `partial` reports incomplete work, and `Needs-TDD` hands it to `tdd-coder`.
 
-- **Native and merge modes** - Native uses the `gh-stack` extension for a linear cross-unit chain. Merge mode supports multiple parents and is the fallback.
+- **Batch base** - The commit at the start of a unit. The unit saves it as `BATCH_BASE_SHA` for review, tests, and reporting.
 
-- **`--auto`** - Take explicit answers and defaults without prompting. Stop before dispatch if a required decision has no answer.
+- **`by-hand`** - The push route for the default branches `main` and `master`. It skips remote publishing and watches.
 
-- **`--watch` and `--no-watch`** - Enable or disable the final continuous integration (CI) watch. Enabled by default.
-
-- **`--watch-auto-solve` and `--no-watch-auto-solve`** - Enable or disable fixes for review threads during that watch. Enabled by default and independent of gate auto-fixes.
-
-- **Quality gate** - Batch review. Auto-fix passes the verdict's markers to `address-verdicts`. Its `--report-only` path still writes missing planned tests.
+- **Dispatch lane** - Planned tests select `tdd-coder`. A task without tests selects `direct-coder`.
 
 - **Full-suite gate** - Runs repository-wide lint and tests against a preflight baseline. The local full-suite policy controls eligibility.
 
-- **DAG (directed acyclic graph)** - The task or PR dependency graph. A projection check catches dependencies in the wrong PR order.
-
-- **HEAD and batch base** - HEAD is the current Git commit. A unit saves its starting HEAD as `BATCH_BASE_SHA` for review, tests, and final reporting.
-
-- **TDD (test-driven development) and RED-GREEN** - Planned tests use `tdd-coder`. RED is the failing test. GREEN is the passing test after the fix.
-
-- **Agent report statuses** - `done` supplies commits. `blocked` names what must change. `partial` reports incomplete work, and `Needs-TDD` hands work to tdd-coder.
+- **Full-suite verdicts** - `GREEN` passes. `GREEN-WITH-EXCEPTIONS` keeps baseline or unclassifiable findings for the package. `HALT` stops on surviving failures or missing input.
 
 - **Loop verdicts** - `retry` repeats a task, `stuck` blocks it and its dependents, and `halt-budget` stops dispatch. The post-attempt verdict picks the next task, chunk, wait, gate, or halt.
 
-- **Full-suite verdicts** - `GREEN` passes. `GREEN-WITH-EXCEPTIONS` keeps baseline or unclassifiable findings for the package. `HALT` stops on surviving red or missing input.
+- **`NOT PROVEN`** - A required check has insufficient current evidence. After-deploy verification stays pending until the expected merge and deploy are verified.
 
-- **Plan and tasklist markers** - Plan titles use `[Done]` or `[Blocked]`. The tasklist uses `[Reminder]` for batch-end steps and `[Scout]` for discoveries.
+- **Plan ID leak** - An internal task ID or PR label in a commit message whose readers lack the plan context.
 
-- **`by-hand`** - The push route for the default branches `main` and `master`. Skips remote publishing and watches.
+- **Quality-gate publication hold** - An unresolved fix judgment or a missing or failed required check on the final commit. It stops branch splitting, re-push, and draft refresh.
 
-- **Quality-gate publication hold** - An unresolved fix judgment or a failed or missing required final check. It stops branch splitting, re-push, and draft refresh.
+- **Stack mode** - Native mode uses `gh-stack` for a linear cross-unit chain. Merge mode supports multiple parents and serves as the fallback.
+
+- **Stacked delivery** - Each task in a unit opens a PR in a serial branch chain. Cross-unit stack mode is a separate plan setting for PR-label runs.
 
 - **State phases** - `tasks`, `gates`, and `tails` keep the Stop hook closed. `watching`, `presented`, and `halted` allow it to release.
 
-- **`NOT PROVEN`** - A required check has insufficient current evidence. After-deploy Verification rows stay pending until the expected merge and deploy are verified.
+- **TDD** - Test-driven development. RED is a failing test. GREEN is the passing test after the fix.
 
-- **Checkout and worktree** - A checkout is the local set of files for a branch. A separate worktree gives parallel tasks their own checkout and staging area.
-
-- **Dispatch lane and wave** - Planned tests select `tdd-coder`. A task without tests selects `direct-coder`. A wave dispatches eligible tasks with disjoint paths together.
-
-- **Refspec and force-push lease** - The refspec names both branches. The lease permits a rewritten push only if the remote commit matches expectations.
-
-- **Plan ID leak** - An internal task or PR label that appears in a commit message where readers lack the plan context.
-
-- **Split forced refactors** - Move refactor-only commits to a separate draft branch, then set that branch as the feature draft's comparison base.
-
-- **Stop hook and Monitor** - The Stop hook keeps the session open during work. Monitor waits for agents and enforces the timeout.
-
-- **Linear issue claim** - Mark a linked issue in Linear as owned by the unit when the optional integration is enabled and the issue is unclaimed.
-
-- **Review package** - The final delivery report, review guide when a draft exists, and branch and PR links. The CI watch reports automated check results.
-
-- **Agent-pinned, background, and ∥** - The agent definition selects its model. A background agent runs while the orchestrator continues, and ∥ means agents run in parallel.
+- **Unit** - One `PR-N` plan entry, or all selected tasks in a task-ID run.
 
 ## Flowchart
 
@@ -159,9 +135,9 @@ flowchart TD
 
 Use a plan without a spec when the plan resolves on its own. Default to no worktree and one PR per unit. Draft a PR unless the repository commits directly.
 
-Enable the quality gate and its auto-fixes. Enable the full-suite gate for eligible units. Enable CI watch and watch auto-solve.
+Enable the quality gate and its auto-fixes. Enable the full-suite gate for eligible units. Continuous integration (CI) watch and its review-thread fixes default to enabled. Use `--no-watch` to skip the watch or `--no-watch-auto-solve` to watch without applying fixes to review threads.
 
-Resolve the base and ticket without prompting. Warn when the run would open more than four PRs. Explicit choices override defaults.
+Resolve the base and ticket without prompting. Warn when the run would open more than four PRs. Explicit choices override defaults. With `--auto`, stop before dispatch if a required decision has no answer.
 
 After stating defaults, [choose stacked or single-PR delivery](#choose-stacked-or-single-pr-delivery).
 
@@ -324,6 +300,8 @@ Capture a baseline before the unit's first dispatch. Save the suite inventory, l
 A next-task verdict returns to the stacked decision. Several eligible tasks go to **Run a parallel wave**. One activated task goes to **Dispatch and evaluate its report**. With no eligible tasks, use the state-script verdict, including `wait` if a sibling is still running.
 
 ### Run a parallel wave
+
+A wave runs eligible tasks with disjoint paths together. Each task gets a worktree with its own checkout and staging area.
 
 ~~~mermaid
 flowchart TD

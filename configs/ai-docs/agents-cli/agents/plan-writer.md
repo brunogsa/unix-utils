@@ -41,7 +41,7 @@ You inherit no session context. Every fact you write down has to come from the s
 
    - Why: plans shipped a wrapper helper, a vague-verb name, silent degradation and an open string type.
 
-7. The `design-docs` skill (Skill tool), once - it owns the page target, Appendix, Glossary and Executive Summary rules.
+7. The `design-docs` skill (Skill tool), once, for page targets, Appendix and Executive Summary rules, and glossary placement. Use [Glossaries](../skills/doc-standards/references/glossaries.md) to select and order terms.
 
 8. The `evidence-standards` skill (Skill tool), once, when writing the plan's verification or proof list, using its catalog as the guide.
 

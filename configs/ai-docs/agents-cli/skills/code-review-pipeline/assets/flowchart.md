@@ -9,31 +9,37 @@ Review a prepared diff through eight lenses, validate the findings, and write a 
 
 ## Glossary
 
-- **PR (pull request)** selects the GitHub review target. In **local** mode a Git base ref selects the comparison range.
+- **422** is GitHub's validation response on posting. The pipeline drops unresolvable anchors and retries once.
 
-- **GitHub guards** stop early when the pull request is closed or merged, or a prior review makes this run redundant.
+- **Check run dir** carries existing check receipts for local review.
 
-- **Wave** is a numbered stage of the pipeline. The **reviewer orchestrator** coordinates those stages and returns a summary to its caller.
+- **Commentable lines** are diff lines allowed as review anchors. Wave 4 requires every line in a finding's range to be commentable.
+
+- **Dispatch notation** - Agent-pinned uses the agent's configured model. Serial runs one at a time and `∥` means parallel. Background leaves the caller free to continue.
+
+- **Findings arrays** are the lists of findings each lens saves as JSON (JavaScript Object Notation).
 
 - **Focus** is the optional concern that steers all eight review lenses. The summary says whether a changed file matched it.
-
-- **Check run dir** carries existing check receipts for local review. **Prepared local context** supplies the caller's diff and metrics.
-
-- **`tiny_pr`** means fewer than 100 added lines. It skips the Wave 3 validator.
 
 - **`large_pr`** means a diff larger than 60,000 bytes. It selects parallel review in Wave 2.
 
 - **Lens** is one review rubric and its list of findings. Inline review runs one lens at a time. Fan-out runs one agent per unfinished lens in parallel.
 
-- **Dispatch notation** - Agent-pinned uses the agent's configured model. Serial runs one at a time and `∥` means parallel. Background leaves the caller free to continue.
-
-- **Verdict** is the local Markdown report. **Findings arrays** are the lists of findings each lens saves as JSON (JavaScript Object Notation).
-
-- **Commentable lines** are diff lines allowed as review anchors. Wave 4 requires every line in a finding's range to be commentable.
+- **Local mode** selects the comparison range through a Git base ref. A GitHub review uses a pull request.
 
 - **PENDING** is a GitHub draft review. The reviewer decides whether to submit it.
 
-- **422** is GitHub's validation response on posting. The pipeline drops unresolvable anchors and retries once. **Readback** checks the stored draft against the sent payload.
+- **Prepared local context** supplies the caller's diff and metrics.
+
+- **Readback** checks the stored draft against the sent payload.
+
+- **Reviewer orchestrator** coordinates the pipeline stages and returns a summary to its caller.
+
+- **`tiny_pr`** means fewer than 100 added lines. It skips the Wave 3 validator.
+
+- **Verdict** is the local Markdown report.
+
+- **Wave** is a numbered stage of the pipeline.
 
 ## Flowchart
 

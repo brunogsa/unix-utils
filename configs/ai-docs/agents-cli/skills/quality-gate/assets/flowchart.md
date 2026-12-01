@@ -11,67 +11,37 @@ Numbered comments in the pseudo-code match the diagram node IDs.
 
 ## Glossary
 
-- **Spec and plan** - Optional review inputs. The spec defines expected behavior. The plan describes implementation and lists planned tests.
+- **Agent dispatch** uses the agent's model pin. Background dispatch (∥) lets agents run alongside the main session. Serial foreground dispatch waits for each agent to finish.
 
-- **`--spec` and `--plan`** - Select one path per document or pass `none` to skip discovery for that document.
-
-  A positional path with a `spec_` or `plan_` basename also selects that document.
-
-- **`--tasks`** - Limits the planned-test check to the given comma-separated task IDs. The gate otherwise derives them from the current branch's plan entry.
-
-- **CWD** - Current working directory. The gate searches its top level for each document without an explicit selection.
+- **`--auto`** - Uses explicit choices and defaults without prompting. Selects auto-solve unless the caller also passes `--report-only`.
 
 - **Auto-solve** - Writes missing planned tests and uses the verdict's AI markers to address selected findings.
 
-- **`--report-only`** - Writes missing planned tests and reports other findings for the user to review. Ambiguous document choices can still prompt.
+- **Base ref** - The Git branch, tag, or commit used as the review baseline. The gate detects it unless the caller passes `--base-ref`.
 
-- **`--auto`** - Runs without prompts and selects auto-solve by default. Combine it with `--report-only` for an unattended report-only run.
+- **Change coupling** - A check for files that usually change together and may need to be included in the same change.
 
-- **Base ref** - The Git branch, tag, or commit used as the review baseline. The gate detects it automatically unless the caller passes `--base-ref`.
+- **Context finding** - One Important finding records that an expected intent source failed or the available sources could not establish why the change is needed.
 
-- **`--intent-dir`** - Reuses intent files and recorded source failures from an earlier fetch.
+- **Final-commit proof** - Evidence that required deferred checks passed on the final local commit.
 
-- **`--runs`** - Sets the count for repeatable review legs. The default is one, and explicit values from one to three are allowed.
+- **Fix review** - The result of the independent check on landed fixes returned by `/address-verdicts`.
 
-- **`--risk-tier-file`** - Reuses a risk rating validated against the reviewed commit and concern text. The rating sets the required proof depth.
+- **Machine headroom** - Available resources for dispatching a review agent or running a check. The run records a failure after three waits without GO.
 
-- **PR** - Pull request. Its linked ticket and description can supply review intent.
+- **Merged verdict verification** - Checks that the file exists and is nonempty, finding bodies pass format checks, counts agree with the sources, and each finding has one lens tag.
 
-- **HEAD** - The checked-out commit. The gate records its commit ID before dispatching reviewers or applying fixes.
+- **`--report-only`** - Writes missing planned tests and reports other findings for the user to review. Ambiguous document choices can still prompt unless `--auto` is set.
 
 - **Review leg** - One review check, such as refactor, metrics, or the planned-test check (`test-sdd`).
 
 - **Review stamp** - The `Reviewed commit: <sha>` line. A later run can review only changes after that commit while it remains in the current history.
 
-- **Shared validation** - Runs each distinct repo check once for the same commit, command, scope, and environment. Review legs reuse its result and log.
-
 - **Scout export** - Copies open TaskList scouts for classification. The scout leg turns actionable scouts tied to the reviewed change into findings. Off-scope scouts stay on TaskList.
 
-- **Merged verdict verification** - Checks that the file exists and is nonempty, finding bodies pass the format checks, counts reconcile with the sources, and each finding has one lens tag.
+- **Shared validation** - Runs each distinct repo check once for the same commit, command, scope, and environment. Review legs reuse its result and log.
 
 - **Triage judge** - Reads the human-facing verdict and proposes an `AI!` fix, `AI` note, or `AI?` question for each eligible finding. Main validates the proposals before marking headings.
-
-- **Fix review** - The verification result for landed fixes returned by `/address-verdicts`.
-
-- **Context finding**. One Important finding records that an expected intent source failed or the available sources could not establish why the change is needed.
-
-- **Machine headroom**. A resource check must return GO before each dispatch or retry. A run held after three waits is recorded as failed.
-
-- **Confirmation and lens tag**. A confirmation agent checks another agent's findings. A lens tag identifies the review check that produced a finding.
-
-- **Merge fallback**. If the combined verdict fails verification, retain each leg's verdict. The developer's own branch can still receive the required planned-test fixes.
-
-- **Final-commit proof**. Required deferred checks must pass on the final local commit.
-
-- **Pinned commit**. Publication verifies that the exact final commit reaches the PR head before refreshing its description.
-
-- **Done marker**. Indicates that the gate finished reporting. Commits added after the review stamp are listed for the next review.
-
-- **∥ background dispatch**. Review agents can run simultaneously while the main session measures metrics and reads results.
-
-- **Agent-pinned and serial foreground**. The agent definition selects its model. Foreground execution waits for each agent before proceeding.
-
-- **Change coupling**. A review check for files that typically change together and may need to be included in the same change.
 
 ## Flowchart
 
@@ -107,6 +77,8 @@ flowchart TD
 ### Resolve inputs
 
 The branch review needs a Git working tree and a base commit. [Input and base resolution](../references/resolve-spec-plan-base.md).
+
+The spec and plan are optional. Use `--spec`, `--plan`, or paths with a `spec_` or `plan_` basename to select them. Use `none` to skip discovery for that document. The gate otherwise searches the top level of the current working directory (CWD).
 
 ~~~mermaid
 flowchart TD
@@ -237,7 +209,7 @@ flowchart TD
 
 ### Merge verdicts
 
-[Merge and verify](../references/merge-and-verify-verdict.md) the available verdict files. A failed merge leaves the source verdicts available and the scout tasklist pending.
+[Merge and verify](../references/merge-and-verify-verdict.md) the available verdict files. A lens tag identifies the review check that produced a finding. A failed merge leaves the source verdicts available and the scout tasklist pending.
 
 [Confirmation](../references/confirmation-pass.md) retries and diagnoses failed runs before deciding whether to stop. Each confirmation agent checks findings raised by another agent.
 

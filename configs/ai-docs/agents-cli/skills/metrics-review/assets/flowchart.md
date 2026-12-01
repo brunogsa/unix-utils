@@ -4,23 +4,23 @@ Measure code metrics against a base, have a reviewer judge the records, and veri
 
 ## Glossary
 
+- **Agent-pinned, background, serial**. Configured model, asynchronous dispatch, one run at a time.
+
 - **`--base-ref`** selects the Git branch, tag, or commit used as the comparison base. A standalone no-Git run measures edited files without a base.
-
-- **Run directory** holds the verdict and judge files. The main session ID keys the tool map so the reviewer can use the same inspection results.
-
-- **Tooling ask** reports a missing or failed metric tool or an undeclared language. A declared deferral scores as a failure.
-
-- **Setup ask** reports a skipped test setup hook. The main session runs safe setup steps before the reviewer measures again.
-
-- **Judge coverage** verifies that the reviewer ruled on every measured record exactly once.
 
 - **Done marker** marks completion in a standalone run. A quality-gate leg leaves completion to its caller.
 
+- **Judge coverage** verifies that the reviewer ruled on every measured record exactly once.
+
+- **Run directory** holds the verdict and judge files. The main session ID keys the tool map so the reviewer can use the same inspection results.
+
+- **Setup ask** reports a skipped test setup hook. The main session runs safe setup steps before the reviewer measures again.
+
 - **Tool map**. An Explore agent records available measurement tools. Detectors select tools.
 
-- **Verdict and judge files**. The verdict explains results. The judge file lists individual decisions.
+- **Tooling ask** reports a missing or failed metric tool or an undeclared language. A declared deferral scores as a failure.
 
-- **Agent-pinned, background, serial**. Configured model, asynchronous dispatch, one run at a time.
+- **Verdict and judge files**. The verdict explains results. The judge file lists individual decisions.
 
 ## Flowchart
 

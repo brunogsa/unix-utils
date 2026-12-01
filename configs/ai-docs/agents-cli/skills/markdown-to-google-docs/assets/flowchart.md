@@ -6,17 +6,17 @@ Build a Word document with embedded images, then verify the converted Google Doc
 
 - **DOCX** is the Word document the build produces and Google Drive converts to a native Doc.
 
-- **PNG** means Portable Network Graphics. The build renders Mermaid diagrams to PNG for embedding.
-
-- **Mermaid CLI, Pandoc, and Google Cloud CLI** render diagrams, build the Word document, and authorize Drive writes, respectively.
-
-- **`--reference-doc` and `--lua-filter`** replace bundled style assets. The defaults format tables as bullets and add spacing after lists.
+- **Drive token error** means the credentials for a Google Drive operation are missing, expired, or insufficient.
 
 - **`--enable-gdrive-access`** requests Drive authorization. The user grants it when a token error blocks a Drive operation.
 
 - **In place, new Doc, and manual import** are the delivery choices. In-place upload replaces the contents and keeps the URL and history.
 
-- **Drive token error** means the credentials for a Google Drive operation are missing, expired, or insufficient.
+- **Mermaid CLI, Pandoc, and Google Cloud CLI** render diagrams, build the Word document, and authorize Drive writes, respectively.
+
+- **PNG** means Portable Network Graphics. The build renders Mermaid diagrams to PNG for embedding.
+
+- **`--reference-doc` and `--lua-filter`** replace bundled style assets. The defaults format tables as bullets and add spacing after lists.
 
 - **Scratch Doc** is a temporary Google Doc used to test whether the Word file converts correctly before replacing content.
 

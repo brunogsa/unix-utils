@@ -52,7 +52,7 @@ The human body is everything above the literal `# Appendix` heading. Appendix `#
 
 ## Size guideline
 
-The human body (everything above `# Appendix`) follows the page target, Appendix, Glossary and Executive Summary rules in the `design-docs` skill; simpler and shorter is better. A soft guideline, never a gate.
+For the human body (everything above `# Appendix`), use [design doc length and placement guidance](../../design-docs/references/doc-length-and-shape.md) as a soft guideline.
 
 Load `evidence-standards` when writing the plan's verification or proof list, and use its catalog as the guide.
 
@@ -82,8 +82,8 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 
 ## Glossary
 
-- Write the Glossary before any diagram, and define in it each term the diagrams name.
-  - Why: the developer learns the solution's abstractions from the glossary, and a diagram of undefined boxes ("pointers file", "task claims") makes them ask what each box is.
+- Write the Glossary before the first diagram. Select and order terms using [Glossaries](../../doc-standards/references/glossaries.md).
+  - Why: the glossary gives the developer the terms needed to read the diagrams.
 
 ## Diagram conventions
 

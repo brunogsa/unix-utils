@@ -4,19 +4,19 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Glossary
 
-- **Platform evidence** means a Jira or Linear link, the user's explicit choice, or a team prefix already resolved in the session.
-
 - **Adjacent priorities** are the nearest plausible rubric levels. The rationale explains which criteria rule them out.
 
 - **Batch mode** covers several issues. The user approves proposals before the skill writes to any issue.
 
-- **PT-BR** means Brazilian Portuguese, the language of the rationale comment.
-
-- **Triaged marker** means the platform label, where available. It is added after the priority and rationale.
+- **Platform evidence** means a Jira or Linear link, the user's explicit choice, or a team prefix already resolved in the session.
 
 - **Priority rubric** ranks evidence from Highest through Lowest. The skill maps these levels to the values available on Jira or Linear.
 
+- **PT-BR** means Brazilian Portuguese, the language of the rationale comment.
+
 - **Single-issue mode** applies the priority and rationale to the requested issue directly. Batch mode requires approval for each proposed change.
+
+- **Triaged marker** means the platform label, where available. It is added after the priority and rationale.
 
 ## Flowchart
 

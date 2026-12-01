@@ -6,23 +6,23 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 ## Glossary
 
-- **Worktree** is a separate checkout with its own Git index. This isolates concurrent staging.
-
-- **Wave** is the set of two to four eligible tasks dispatched together. The caller supplies candidate IDs, touched paths, one common base commit, and a unique run slug.
-
-- **In-flight ledger** records assigned tasks, branches, and paths before dispatch. Eligibility checks use it to prevent duplicate work.
-
-- **Top-up** is a new eligibility query while a wave is active. It checks proposed paths against live siblings as well as the main checkout.
-
-- **Fast-forward-only merge** advances the main branch to an accepted branch after rebase. The option is `--ff-only`.
-
-- **`evidences/`** holds review proof. Its presence causes the skill to retain the corresponding worktree and branch.
+- **∥ background dispatch**. Agents can run simultaneously while the caller continues to receive and check reports.
 
 - **Caller and acceptance check**. The caller is the workflow launching the wave. It checks each report to decide whether to integrate, retry, or halt.
 
+- **`evidences/`** holds review proof. Its presence causes the skill to retain the corresponding worktree and branch.
+
+- **Fast-forward-only merge** advances the main branch to an accepted branch after rebase. The option is `--ff-only`.
+
+- **In-flight ledger** records assigned tasks, branches, and paths before dispatch. Eligibility checks use it to prevent duplicate work.
+
 - **Rebase and conflict**. Rebase replays an accepted branch's commits on the current main checkout. If Git cannot apply a change, abort the rebase and preserve its worktree for recovery.
 
-- **∥ background dispatch**. Agents can run simultaneously while the caller continues to receive and check reports.
+- **Top-up** is a new eligibility query while a wave is active. It checks proposed paths against live siblings as well as the main checkout.
+
+- **Wave** is the set of two to four eligible tasks dispatched together. The caller supplies candidate IDs, touched paths, one common base commit, and a unique run slug.
+
+- **Worktree** is a separate checkout with its own Git index. This isolates concurrent staging.
 
 ## Flowchart
 

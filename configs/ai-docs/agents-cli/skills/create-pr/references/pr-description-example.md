@@ -68,20 +68,37 @@ A ordem `school → header → itens` das requests não é escolha nossa: o SGE 
 
 ### Glossário
 
-- **PIC Acme 1.9 e ASD**. O PIC é a fonte dos acordos aprovados. ASD agrupa as marcas Alfa, Beta, Gama (Delta) e Epsilon.
+- **ASD** agrupa as marcas Alfa, Beta, Gama (Delta) e Epsilon.
 
-- **SGE e B2C**. O SGE é o ERP legado de ASD para acordos B2C, que neste fluxo são contratos do tipo Loja Virtual.
+- **B2C** identifica os acordos que neste fluxo são contratos do tipo Loja Virtual.
 
-- **Integrator e Foundation**. O Integrator hospeda o orquestrador e o tradutor. A Foundation fornece fila, política de tentativas, callback e bloqueio.
+- **`chaveContrato`** é a chave do cabeçalho que o SGE devolve.
 
-- **CRM Salesforce e CNPJ**. O CRM fornece os dados fiscais da escola, identificada pelo CNPJ.
+- **CNPJ** identifica a escola.
 
-- **DTO, hub-mode e header**. DTO é o objeto de dados preparado para uma chamada. Hub-mode é o endpoint de escola. Header é o cabeçalho do contrato.
+- **CRM Salesforce** fornece os dados fiscais da escola.
 
-- **`idContratoERP` e `chaveContrato`**. O primeiro registra no PIC se o contrato já existe no ERP. O SGE devolve sua chave como `chaveContrato`.
+- **DLQ** retém mensagens para reprocessamento.
 
-- **DLQ, erro terminal e erro reenviável**. A DLQ retém mensagens para reprocessamento. O erro terminal encerra a mensagem.
-  O reenviável permite nova tentativa. Respostas HTTP 429 e 408 são reenviáveis, assim como as 5XX.
+- **DTO** é o objeto de dados preparado para uma chamada.
+
+- **Erro reenviável** permite nova tentativa. Respostas HTTP 429, 408 e 5XX são reenviáveis.
+
+- **Erro terminal** encerra o processamento da mensagem.
+
+- **Foundation** fornece fila, política de tentativas, callback e bloqueio.
+
+- **Header** é o cabeçalho do contrato.
+
+- **Hub-mode** é o endpoint de escola.
+
+- **`idContratoERP`** registra no PIC se o contrato já existe no ERP.
+
+- **Integrator** hospeda o orquestrador e o tradutor.
+
+- **PIC Acme 1.9** é a fonte dos acordos aprovados.
+
+- **SGE** é o ERP legado de ASD para acordos B2C.
 
 <details open>
 <summary>Context Diagram (C4L1): o SGE Translator (verde) é este PR; o Orchestrator (cinza) é herdado.</summary>

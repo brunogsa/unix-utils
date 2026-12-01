@@ -4,23 +4,23 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Glossary
 
-- **SDD** means spec-driven development. The plan supplies the expected test titles.
+- **`--base-ref`** selects the Git comparison point for detecting added tests. **HEAD** is the checked-out commit.
 
 - **CWD** is the current working directory and default search and output location.
 
-- **Task IDs** are numeric. Pass a comma-separated list or check every task by default.
-
-- **`--base-ref`** selects the Git comparison point for detecting added tests. **HEAD** is the checked-out commit.
-
-- **`--out-dir`** overrides the verdict directory. Quality gate uses its run directory.
-
-- **Task status markers** such as `[Done]`, `[Blocked]`, `[Deferred]`, and `[Dropped]` appear in the verdict. An explicit skip opts out.
+- **Learning store** tracks each unplanned test to improve future plans.
 
 - **N/A** means not applicable for tasks without planned titles.
 
-- **Verdict** is the findings file. **Recommended** marks a missing planned test. One **Nit** lists all tests added outside the plan.
+- **`--out-dir`** overrides the verdict directory. Quality gate uses its run directory.
 
-- **Learning store** tracks each unplanned test to improve future plans.
+- **SDD** means spec-driven development. The plan supplies the expected test titles.
+
+- **Task IDs** are numeric. Pass a comma-separated list or check every task by default.
+
+- **Task status markers** such as `[Done]`, `[Blocked]`, `[Deferred]`, and `[Dropped]` appear in the verdict. An explicit skip opts out.
+
+- **Verdict** is the findings file. **Recommended** marks a missing planned test. One **Nit** lists all tests added outside the plan.
 
 ## Flowchart
 

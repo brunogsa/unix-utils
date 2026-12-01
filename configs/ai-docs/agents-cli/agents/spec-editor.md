@@ -24,6 +24,8 @@ The caller gives you:
 1. `~/.claude/skills/spec-driven-development/SKILL.md` - naming convention and the Guidelines (English-only, lean, up-to-date) that any edit must still honor.
 
 2. The `design-docs` skill (Skill tool), once, when an edit touches the body's length, the Appendix, the Glossary or the Executive Summary.
+
+   For glossary contents, use [Glossaries](../skills/doc-standards/references/glossaries.md).
    - Why: it owns those rules, so loading it keeps an edit from undoing them.
 
 3. The `evidence-standards` skill (Skill tool), once, when an edit touches the spec's verification or proof answer.

@@ -6,13 +6,13 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 ## Glossary
 
-- **PR** - Pull request. A URL gives the owner and repository. With a bare PR number, use the current Git remote.
-
 - **`Claude:`** - Required reply prefix on its own line, followed by a blank line. It identifies the assistant as the speaker.
+
+- **`in_reply_to`** - GitHub field that attaches the new reply to the original review comment.
 
 - **POST and PATCH** - GitHub application programming interface (API) methods. POST adds a reply to the thread. PATCH updates an existing reply.
 
-- **`in_reply_to`** - GitHub field that attaches the new reply to the original review comment.
+- **PR** - Pull request. A URL gives the owner and repository. With a bare PR number, use the current Git remote.
 
 - **Session scratchpad** - Local folder for working files, including the fetched review comments.
 

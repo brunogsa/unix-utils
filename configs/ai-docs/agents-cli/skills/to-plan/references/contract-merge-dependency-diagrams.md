@@ -4,17 +4,15 @@
 
 ## Glossary
 
-- **Task and pull request dependencies**. `TN` is task N and `PRN` is pull request N. Arrows run from prerequisites
-  to the tasks or pull requests that need them. An overview edge groups the prerequisites shared between phases.
-
 - **Algorithm wiring**. The OpenAPI contract, merge pipeline, and controller, consumer or order integrations needed
   to serve the new agreement result.
+
+- **Enablement and follow-ups** cover rollout by brand, Backoffice access limits, contract cleanup, and retirement of the `contractMerge2` opt-in.
 
 - **Rollout preparation**. Replay resends agreement upserts. Shadow testing compares original and merged outputs.
   The v2 stock-keeping unit (SKU) routes expose merged offers and per-SKU errors.
 
-- **Enablement and follow-ups**. The rollout activates the merge for ALFA, BETA and GAMA one brand at a time.
-  Follow-ups include Backoffice access limits, contract cleanup and retirement of the `contractMerge2` opt-in.
+- **Task and pull request dependencies** point from prerequisites to the tasks or pull requests that need them. Overview edges group shared prerequisites.
 
 ## Task dependencies
 

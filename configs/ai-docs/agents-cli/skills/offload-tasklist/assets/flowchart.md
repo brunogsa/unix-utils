@@ -6,19 +6,19 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 ## Glossary
 
-- **`--file <path>`** selects the backlog. It defaults to `tasklist.md` in the current working directory (CWD), which also resolves relative paths.
-
-- **`pending` and `in_progress`** mean queued and active. A bare sweep selects queued tasks. Named IDs can select either status.
-
-- **Live ID and local ID** identify a task in the session and an entry in the backlog, respectively. Titles carry dependencies across renumbering.
-
-- **`tasklist-sweeper`** is the agent that deduplicates and renumbers the backlog after the append.
-
-- **Scratchpad** is the session's local working folder, where the formatted batch is prepared before appending it.
+- **Agent-pinned, background, serial** means run one sweeper with its configured model and continue without waiting for it.
 
 - **Exit 0** means the append command reported success. Only then can offload remove the appended tasks from the live list.
 
-- **Agent-pinned, background, serial** means run one sweeper with its configured model and continue without waiting for it.
+- **`--file <path>`** selects the backlog. It defaults to `tasklist.md` in the current working directory (CWD), which also resolves relative paths.
+
+- **Live ID and local ID** identify a task in the session and an entry in the backlog, respectively. Titles carry dependencies across renumbering.
+
+- **`pending` and `in_progress`** mean queued and active. A bare sweep selects queued tasks. Named IDs can select either status.
+
+- **Scratchpad** is the session's local working folder, where the formatted batch is prepared before appending it.
+
+- **`tasklist-sweeper`** is the agent that deduplicates and renumbers the backlog after the append.
 
 ## Flowchart
 

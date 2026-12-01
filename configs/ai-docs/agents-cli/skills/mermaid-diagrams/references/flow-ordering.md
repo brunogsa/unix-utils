@@ -29,9 +29,13 @@ Use letters (`1a`, `1b`, `1c`) for siblings inside a step that fan out in parall
 
 ### Glossary
 
-- **React UI** is the order form. The **API** accepts orders through `POST /orders`.
+- **API** accepts orders through `POST /orders`.
 
-- **Postgres** stores orders. **Redis** caches the order list, which the API marks stale after a new order.
+- **Postgres** stores orders.
+
+- **React UI** is the order form.
+
+- **Redis** caches the order list, which the API marks stale after a new order.
 
 ~~~mermaid
 flowchart TD

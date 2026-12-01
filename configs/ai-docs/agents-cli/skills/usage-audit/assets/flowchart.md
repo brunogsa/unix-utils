@@ -8,29 +8,29 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Glossary
 
-- **CLI** means command-line interface. Record whether each experiment affects Claude Code or Codex CLI.
-
-- **`SINCE` and `UNTIL`** bound the audit from the last committed snapshot day to yesterday.
-
 - **`--backfill`** captures missing closed days. Add **`--rebuild`** after a pricing or aggregation change to refresh existing snapshots.
 
-- **KPI** means key performance indicator, the usage measure an experiment is expected to move.
+- **`cap-usd`** is the per-invocation US dollar cap. A valid overage can motivate a proposed experiment.
 
-- **Enacted** means a committed experiment with an open observation window. **Proposed** means the change has yet to be committed.
+- **CLI** means command-line interface. Record whether each experiment affects Claude Code or Codex CLI.
 
 - **Confounder** means an incidental change that could affect a comparison. The audit records it without opening an experiment.
 
 - **Coverage and reconciliation** govern which daily snapshots can support a comparison. Claude Code and Codex have separate validation rules.
 
-- **`cap-usd`** is the per-invocation US dollar cap. A valid overage can motivate a proposed experiment.
+- **Delivered-work ledger** records shipped work so the viewer can relate usage to delivery.
+
+- **Enacted** means a committed experiment with an open observation window. **Proposed** means the change has yet to be committed.
+
+- **Four cost drivers** in order are main model tier, unusually long sessions, share of spend on thinking, and subagents launched without a fixed model.
+
+- **KPI** means key performance indicator, the usage measure an experiment is expected to move.
+
+- **`SINCE` and `UNTIL`** bound the audit from the last committed snapshot day to yesterday.
 
 - **Snapshot** records usage for one closed calendar day. The **config-change ledger** records committed changes that may explain shifts in usage.
 
-- **Delivered-work ledger** records shipped work so the viewer can relate usage to delivery.
-
 - **Watch signal** names the usage metric an experiment will track.
-
-- **Four cost drivers** in order are main model tier, unusually long sessions, share of spend on thinking, and subagents launched without a fixed model.
 
 ## Flowchart
 

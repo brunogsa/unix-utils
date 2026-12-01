@@ -28,31 +28,37 @@ Design doc (LLD, PT-BR): [docs/designs/sales-agreements_2027-contract-merge_lld.
 
 ## Glossary
 
-- **Protheus and the Integrator**. Protheus is the enterprise resource planning system that holds contracts for ALFA, BETA
-  and GAMA. GAMA exposes those contracts through the hub. The Integrator reads the contracts and serves the SALES agreement.
-  Protheus webhooks notify the Integrator that it should process a contract change.
+- **Algorithm selection** uses the original algorithm for older contracts and requests outside the rollout. From contract year 2027, the merge runs when a request supplies `contractMerge2=true` or the brand is enabled.
 
-- **Contract set**. A business-to-consumer (B2C) school has one Venda (SALES), one Remessa (SHIPMENT) and an optional
-  Bonificado (BONUS). The Venda names the sale, the Remessa lists what ships and the Bonificado lists courtesy items.
-  The Integrator links these by CNPJ (Brazilian company registration number), year and business model. A business-to-business
-  (B2B) Venda is translated on its own. `modeloNegocio` names the business model and `tipoContrato` names the contract type.
+- **Backoffice (BKO)** reads agreements for Early Shipment.
 
-- **SKU and classification**. A stock-keeping unit (SKU) identifies an item or kit. Bonified means free of charge.
-  `targetUser` identifies a student, teacher, coordinator or other user. `isSellable` indicates whether a Venda line is sold.
-  Supplementary items are learning boosters. With supplementary validation off, placement classifies them. With it on,
-  supplementary bonified items belong in the Venda and standard bonified items belong in the Bonificado.
+- **Bonificado (BONUS)** lists courtesy items.
 
-- **Grade and unpacking**. A grade groups kit-level and standalone items for the agreement listing. Unpacking expands
-  eligible kits into their child items after the grade is calculated.
+- **Bonified** means free of charge.
 
-- **Algorithm selection**. The original v1 algorithm serves older contracts and requests outside the rollout. From contract
-  year 2027, the merge runs when a request supplies `contractMerge2=true` or the brand is enabled. A GET is an HTTP read.
-  A registration error means the contract data violates a business rule for the agreement.
+- **CNPJ** is the Brazilian company registration number that identifies the school.
 
-- **Clients, deliveries and events**. The Backoffice (BKO) reads agreements for Early Shipment. Meu Acme B2C (Vela) uses them
-  for Store and order flows. Meu Acme B2B may read the agreement endpoints. The order management system (OMS) receives
-  agreement events on unfiltered queues. `SalesAgreementUpserted` signals an agreement update and
-  `SalesAgreementProductChanged` signals a change to an item in the agreement.
+- **Contract set** groups one Venda, one Remessa and an optional Bonificado by CNPJ, year and business model for a business-to-consumer (B2C) school. A business-to-business (B2B) Venda is translated on its own.
+
+- **Grade** groups kit-level and standalone items for the agreement listing.
+
+- **Integrator** reads the contracts and serves the SALES agreement. Protheus webhooks tell the Integrator to process a contract change.
+
+- **OMS** is the order management system that receives agreement events on unfiltered queues.
+
+- **Protheus** is the enterprise resource planning system that holds contracts for ALFA, BETA and GAMA. GAMA exposes those contracts through the hub.
+
+- **Registration error** means the contract data violates a business rule for the agreement.
+
+- **Remessa (SHIPMENT)** lists what ships to the school.
+
+- **SKU** means stock-keeping unit and identifies an item or kit.
+
+- **Supplementary items** are learning boosters. With supplementary validation off, placement classifies them. With it on, supplementary bonified items belong in the Venda and standard bonified items belong in the Bonificado.
+
+- **Unpacking** expands eligible kits into their child items after the grade is calculated.
+
+- **Venda (SALES)** names the sale.
 
 ## Evidence and working notes (not exhaustive)
 

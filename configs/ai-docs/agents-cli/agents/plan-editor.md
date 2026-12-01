@@ -24,6 +24,8 @@ The caller gives you:
 1. `~/.claude/skills/spec-driven-development/SKILL.md`'s "A plan may exist without a spec" section - read this only when the edit touches a light-write plan (no `Spec:` line), to keep the light-write deltas intact while editing.
 
 2. The `design-docs` skill (Skill tool), once, when an edit touches the body's length, the Appendix, the Glossary or the Executive Summary.
+
+   For glossary contents, use [Glossaries](../skills/doc-standards/references/glossaries.md).
    - Why: it owns those rules, so loading it keeps an edit from undoing them.
 
 3. The `evidence-standards` skill (Skill tool), once, when an edit touches the plan's verification or proof list.

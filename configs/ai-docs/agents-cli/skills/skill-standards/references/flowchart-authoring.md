@@ -15,8 +15,7 @@ The file carries an H1 title and a human-facing non-authoritative preamble (SKIL
 
 Follow the preamble with these sections.
 
-1. `## Glossary`. Give each unfamiliar term one bullet. Explain what it is, why it matters in the flow, and where to find it if relevant.
-   Expand acronyms and define any flag, mode, or status that changes a decision. Write `None.` when every term is familiar.
+1. `## Glossary`. Follow [Glossaries](../../doc-standards/references/glossaries.md). Define terms in context. Prioritize acronyms and flags, modes, or statuses that change decisions. Use `None.` when every term is familiar.
 
 2. `## Flowchart`. Show the skill's control flow in Mermaid. Split at phase boundaries when the diagram would exceed the complexity checks.
 

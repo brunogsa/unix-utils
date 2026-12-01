@@ -6,25 +6,25 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 ## Glossary
 
-- **PIC and ERP** - PIC sends the source contract webhook. The enterprise resource planning (ERP) system receives the mapped agreement.
-
 - **AWS profile** - Amazon Web Services credentials for the selected environment. A caller identity check confirms the active account. CloudWatch stores the service logs.
-
-- **Middleware and core** - Middleware receives the incoming PIC webhook. Core maps the contract, calls the ERP, and sends the callback to PIC.
 
 - **Contract ID** - Any contract identifier present in logs. The substring filter can match unrelated records.
 
-- **Transaction ID** - Identifies one webhook execution. A create and a later update have separate IDs.
-
 - **CSV** - Comma-separated values file. Keep middleware and core logs in separate temporary CSVs outside the repository.
-
-- **JSON** - JavaScript Object Notation. Keep each payload body intact in a fenced JSON block.
-
-- **`--trim-field`** - Replaces a known irrelevant array with its count. The default preserves every field.
 
 - **`--dry-run`** - Validates Jira conversion to Atlassian Document Format (ADF) without sending the comment.
 
 - **Jira ticket** - The issue where explicitly approved notes are posted. The HTTP status and response body help diagnose a failed post.
+
+- **JSON** - JavaScript Object Notation. Keep each payload body intact in a fenced JSON block.
+
+- **Middleware and core** - Middleware receives the incoming PIC webhook. Core maps the contract, calls the ERP, and sends the callback to PIC.
+
+- **PIC and ERP** - PIC sends the source contract webhook. The enterprise resource planning (ERP) system receives the mapped agreement.
+
+- **Transaction ID** - Identifies one webhook execution. A create and a later update have separate IDs.
+
+- **`--trim-field`** - Replaces a known irrelevant array with its count. The default preserves every field.
 
 ## Flowchart
 

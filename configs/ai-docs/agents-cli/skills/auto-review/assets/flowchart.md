@@ -6,25 +6,25 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 ## Glossary
 
-- **Base ref** - The Git reference used as the comparison point. Pass a branch, commit, or relative reference such as `HEAD~2`.
+- **Agent-pinned, background, and serial**. The reviewer uses the model set in its agent definition and runs as one background job.
 
-- **Spec and plan** - Review inputs for expected behavior and implementation coverage. Standalone runs select each kind independently from the current working directory.
+- **Base ref** - The Git reference used as the comparison point. Pass a branch, commit, or relative reference such as `HEAD~2`.
 
 - **`--check-run-dir`** - An existing quality-gate receipt directory for the reviewed commit. Without receipts, checker evidence is unavailable.
 
-- **`--metrics`** - Measures design metrics on the standalone run's prepared diff before dispatch. Quality gate runs metrics in its own leg.
+- **Design metrics**. Measurements of the changed code, such as size or complexity, prepared for the reviewer.
 
 - **Focus** - An optional review direction supplied by the caller and passed unchanged to the reviewer.
 
-- **Verdict** - The timestamped Markdown findings file produced by the review pipeline.
-
-- **[Scout]** - A tasklist entry for a file the reviewer flagged against documentation standards. The caller files it and the user decides whether to act.
+- **`--metrics`** - Measures design metrics on the standalone run's prepared diff before dispatch. Quality gate runs metrics in its own leg.
 
 - **Quality-gate leg**. One check in the larger quality-gate run. It inherits that run's context file selections.
 
-- **Design metrics**. Measurements of the changed code, such as size or complexity, prepared for the reviewer.
+- **[Scout]** - A tasklist entry for a file the reviewer flagged against documentation standards. The caller files it and the user decides whether to act.
 
-- **Agent-pinned, background, and serial**. The reviewer uses the model set in its agent definition and runs as one background job.
+- **Spec and plan** - Review inputs for expected behavior and implementation coverage. Standalone runs select each kind independently from the current working directory.
+
+- **Verdict** - The timestamped Markdown findings file produced by the review pipeline.
 
 ## Flowchart
 

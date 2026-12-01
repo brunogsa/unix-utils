@@ -19,21 +19,23 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **`--auto`** - Use setup defaults, stop when required setup has no default, and send held findings to the judge without prompting.
 
+- **Cluster** groups related findings.
+
 - **Held finding** - A finding with evidence against the request and no outcome yet. An interactive run waits for the developer to mark it.
 
-- **`APPLIED`, `SKIPPED`, and `INVALID`** - Outcomes that record the apply commit, the reason for declining, or why the mark was invalid.
+- **Judge** assesses ambiguous findings.
 
 - **Learning record** - The outcome queued by `append-learning-record.py`. The marker can be stripped only after that append succeeds.
 
-- **Review tails** - Optional simplification and correctness reviews. Both compare the working tree with the starting commit stored as `BATCH_BASE_SHA`.
+- **Outcome labels** are `APPLIED` for a committed fix, `SKIPPED` for a declined request, and `INVALID` for an invalid marker.
 
 - **Retired flags** - `--auto-solve` and `--no-ask` stop the run before any edits. Use `--auto` for unattended sweeps.
 
-- **Verdict and cluster**. A verdict tracks one finding per source mark. A cluster groups related findings.
+- **Review tails** are optional read-only simplification and correctness reviews. They compare against `BATCH_BASE_SHA`, the starting commit.
 
-- **Run state and scratchpad**. Setup and progress are saved in the session's working directory so the sweep can resume.
+- **Run state** records setup and progress in the session scratchpad so the sweep can resume.
 
-- **Judge and review write contract**. The judge assesses ambiguous findings. Review workers may write reports and must leave the reviewed files untouched.
+- **Verdict** tracks one finding per source mark.
 
 ## Flowchart
 

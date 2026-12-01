@@ -12,4 +12,6 @@ Spec and plan docs are a kind of design doc, so these rules hold for them too; t
 - **A Glossary may sit in the Appendix, and an Executive Summary is always present.**
   - The spec and plan templates keep their Glossary in the body, because their diagrams name the terms it defines.
 
+  - [Glossaries](../../doc-standards/references/glossaries.md) defines which terms to keep and how to order them.
+
 - **For weasel words, follow the global AGENTS.md rule "Replace every vague word with the fact behind it".**

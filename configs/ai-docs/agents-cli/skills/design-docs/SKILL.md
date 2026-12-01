@@ -167,7 +167,7 @@ flowchart TD
 
 ## Templates and worked examples - start here to write one
 
-When authoring a design doc or ADR: copy the matching `assets/` template, then read the matching `references/` example. Page target, Appendix, Glossary, Executive Summary: `references/doc-length-and-shape.md`.
+Copy the matching `assets/` template and read its `references/` example. See [page targets and section placement](references/doc-length-and-shape.md) and [glossary rules](../doc-standards/references/glossaries.md).
 
 Every diagram in these examples was validated with the `mermaid-diagrams` skill - load it before you paste your own.
 

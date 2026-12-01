@@ -12,9 +12,11 @@ A reader who already saw the L1 should see the same outline (same actors, same e
 
 ## Glossary
 
-- **tRPC** is the framework the React user interface uses to call the orders procedure on the API server.
+- **AuthService** verifies the token that identifies the user.
 
-- **AuthService** verifies the token that identifies the user. **Stripe** is the external service that charges the card.
+- **Stripe** is the external service that charges the card.
+
+- **tRPC** is the framework the React user interface uses to call the orders procedure on the API server.
 
 ~~~mermaid
 %% complexity: c4

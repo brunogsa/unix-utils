@@ -4,23 +4,23 @@ Numbered pseudo-code comments match the detail diagrams for [Brainstorm Why](../
 
 ## Glossary
 
-- **WHY and WHAT**. The problem, audience, constraints, and success criteria.
-
-- **HOW**. Save solution choices for Brainstorm How.
-
-- **[Reminder]**. A tasklist entry that survives context compaction and nested skill calls.
-
 - **Arco and SDD**. The `arco=` setting enables the optional spec-driven development interview module (`sdd:sdd-grill`).
 
 - **Brief**. The settled problem and observable proof saved in `brainstorm-why-brief.md`.
+
+- **HOW**. Save solution choices for Brainstorm How.
+
+- **Persist and Offer reminders**. Persist saves module findings and evidence. Offer then proposes `to-spec`.
+
+- **[Reminder]**. A tasklist entry that survives context compaction and nested skill calls.
 
 - **Scope decomposition**. Split the request into problems that can be understood and validated independently.
 
 - **Scratchpad and shared interview engine**. The scratchpad stores notes. The engine runs question rounds until success criteria are settled.
 
-- **Persist and Offer reminders**. Persist saves module findings and evidence. Offer then proposes `to-spec`.
-
 - **`to-spec`**. The skill that turns the settled problem and success criteria into a specification.
+
+- **WHY and WHAT**. The problem, audience, constraints, and success criteria.
 
 ## Flowchart
 

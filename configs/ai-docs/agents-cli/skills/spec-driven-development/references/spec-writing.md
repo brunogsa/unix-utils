@@ -14,7 +14,7 @@ Appendix `## ` headings come heading-first, with a `<details>` collapsible insid
 
 ## Size guideline
 
-The human body (everything above `# Appendix`) follows the page target, Appendix, Glossary and Executive Summary rules in the `design-docs` skill; simpler and shorter is better. This is a soft guideline, never a gate.
+For the human body (everything above `# Appendix`), use [design doc length and placement guidance](../../design-docs/references/doc-length-and-shape.md) as a soft guideline.
 
 When a detail the AI needs is already carried by another section, the Appendix does not repeat it - a rejected alternative lives once, in the Functional Decisions log.
 
@@ -34,8 +34,8 @@ What we want to achieve (outcomes, not implementation).
 
 ## Glossary
 
-- Write the Glossary before any diagram, and define in it each term the diagrams name.
-  - Why: the developer learns the solution's abstractions from the glossary, and a diagram of undefined boxes ("pointers file", "task claims") makes them ask what each box is.
+- Write the Glossary before the first diagram. Select and order terms using [Glossaries](../../doc-standards/references/glossaries.md).
+  - Why: the glossary gives the developer the terms needed to read the diagrams.
 
 ## User Stories
 

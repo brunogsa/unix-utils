@@ -11,47 +11,35 @@ execution.
 
 ## Glossary
 
-- **PR and checkout**. A pull request proposes changes to another branch. The
-  checkout is the local copy of the PR branch used for verification.
+- **Answered exchange** is an open thread whose latest comment comes from your GitHub account and ends with the skill's signature. [Eligibility rules](../references/self-ai-gate.md)
 
-- **Review thread** is an inline GitHub conversation on a PR. The skill reads
-  comment bodies only for open threads.
+- **Batch review** is one pass over addressed findings, committed fixes, and exact replies. `--skip-batch-judge` skips this pass while preserving ordinary checks.
 
-- **Thread owner** is the login that opened the thread. The `by` filter matches
-  that login, and `in` matches a path. A match keeps the entire conversation.
+- **Checkout** is the local copy of the pull request branch used for verification.
 
-- **Answered exchange** is an open thread whose latest comment comes from your
-  GitHub account and ends with the skill's signature. A later comment starts
-  work for a new run. [Eligibility rules](../references/self-ai-gate.md)
+- **Cluster** groups findings that share a fix. The apply handoff keeps each finding and its evidence.
 
-- **Verdict finding** is a thread's concern, full comment history, and source
-  identifiers in the run's new Markdown verdict file.
+- **Current exchange** is an open thread whose history still matches the captured comments, so the saved reply answers the intended comment.
 
-- **Mark** is an instruction, note, or question written in the verdict.
-  [Mark grammar](../../address-verdicts/references/mark-grammar.md)
+- **Mark** is an instruction, note, or question written in the verdict. [Mark grammar](../../address-verdicts/references/mark-grammar.md)
 
-- **Cluster** groups findings that share a fix. The apply handoff keeps each
-  source finding and its evidence. A shared fix can cover several findings.
+- **Pending reply** is a saved draft held when the thread changes, the verified push fails, or a cited commit is missing on the remote.
 
-- **Reviewer** is the fresh, read-only subagent used for automatic triage and
-  for the combined fix and reply review. Each dispatch starts with fresh eyes.
+- **Pull request** proposes integrating a branch's changes into another branch.
 
-- **Reply draft** is the local Markdown file containing the exact signed PT-BR
-  replies, each keyed to a thread and the source comment it answers.
+- **Reply draft** is the local Markdown file with exact signed PT-BR replies keyed to threads and source comments.
 
-- **Batch review** is one pass over the addressed findings, committed fixes,
-  and exact replies. `--skip-batch-judge` skips that pass. The normal apply,
-  correction, and publication checks still run when applicable.
+- **Review thread** is an inline GitHub conversation on a pull request. The skill reads comment bodies only for open threads.
 
-- **Watch allowlist** is the set of eligible thread IDs that `/watch-pr`
-  trusts to drive fixes. It preserves all replies in the selected threads.
+- **Reviewer** is a fresh, read-only subagent used for automatic triage and the combined fix and reply review.
 
-- **Verified commit and current exchange**. Verification checks a specific
-  commit. A current exchange is still open and matches the captured thread
-  history, so the saved reply still answers the intended comment.
+- **Thread owner** is the login that opened the thread. The `by` filter matches that login, and `in` matches a path. Matches keep the whole conversation.
 
-- **Pending reply** is a saved draft held when the thread changes, the
-  verified push fails, or a commit the reply cites is missing on the remote.
+- **Verdict finding** records a thread's concern, full comment history, and source identifiers in the run's new Markdown verdict.
+
+- **Verified commit** is the specific commit that passed verification.
+
+- **Watch allowlist** lists the eligible thread IDs that `/watch-pr` trusts to drive fixes. It preserves every reply in each selected thread.
 
 ## Flowchart
 

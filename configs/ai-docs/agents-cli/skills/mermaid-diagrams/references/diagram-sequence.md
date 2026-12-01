@@ -30,11 +30,11 @@ sequenceDiagram
 
 ### Glossary
 
-- **UI** is the user interface that sends the four requests.
-
 - **BFF** means backend for frontend. It forwards the UI requests to Integrator and relays the responses.
 
 - **GET** is a web request that retrieves data. Here the BFF forwards four GET requests while preserving their filters.
+
+- **UI** is the user interface that sends the four requests.
 
 ~~~mermaid
 sequenceDiagram

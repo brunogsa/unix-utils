@@ -45,17 +45,19 @@ Snapshot gerado sobre o commit [`2e38a6a`](https://github.com/acme-org/acme-repo
 
 - Entrada / Saída: só 2 GETs HTTP ao Protheus Omicron. Nenhum banco, fila, tópico ou cache.
 
-**Glossário.** As abstrações do código que o resto do guia usa, na ordem em que o fluxo passa por elas.
+**Glossário.** As abstrações do código que o resto do guia usa.
 
-- *Hook* ([B:124-143](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L124-L143)): um dos 4 métodos abstratos da classe base que a classe Omicron preenche: `fetchContracts`, `findAgreementYear`, `toContractInput` e `isProductUnpackingEnabled`.
+- *Acordo mesclado* (`MergedSalesAgreement`, [types.ts:149](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L149)): o resultado de um escopo aceito.
 
-- *Falha de leitura* (`ContractReadFailedError`, [contract-read-failed.error.ts:33](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/errors/contract-read-failed.error.ts#L33)): um GET ao Protheus que falhou. Derruba só o seu ano (B2C) ou o seu contrato.
+  - B2C: `mergeB2CContracts` junta o conjunto num acordo.
 
-  - A listagem a devolve em `errors[]`. Os caminhos de SKU a lançam com 500, e a mensagem volta à fila.
+  - B2B: `translateB2BContract` traduz a Venda sozinha, sem merge.
+
+- *Conjunto B2C* (`B2CContractSet`, [validate-contract-set.ts:23](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L23)): a Venda de um escopo B2C, com a sua Remessa e, se houver, o seu Bonificado.
+
+  - São rejeitados: Venda sem Remessa, Remessa ou Bonificado sem Venda, e 2 contratos do mesmo tipo no mesmo ano ([validate-contract-set.ts:165](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L165), [:118](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L118), [:135](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L135)).
 
 - *Contrato* (`ContractInput`, [types.ts:95](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L95)): um contrato do Protheus já mapeado pela classe Omicron, com id (`legacyId`), tipo, modelo de negócio, ano e linhas de SKU.
-
-- *Tipo de contrato* ([shared/types.ts:31](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/types.ts#L31)): Venda (`SALES`), Remessa (`SHIPMENT`) ou Bonificado (`BONUS`). O acordo leva o id e o cabeçalho do contrato de Venda.
 
 - *Escopo* ([B:262-283](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L262-L283)): a unidade que é mesclada ou rejeitada junta.
 
@@ -67,9 +69,23 @@ Snapshot gerado sobre o commit [`2e38a6a`](https://github.com/acme-org/acme-repo
 
   - Um ano malformado junta todos os contratos B2C da escola num só escopo, rejeitado inteiro. Só os ids que as violações nomeiam vão para `errors[]` ([B:413-424](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L413-L424), [B:431](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L431)).
 
-- *Conjunto B2C* (`B2CContractSet`, [validate-contract-set.ts:23](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L23)): a Venda de um escopo B2C, com a sua Remessa e, se houver, o seu Bonificado.
+- *Falha de leitura* (`ContractReadFailedError`, [contract-read-failed.error.ts:33](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/errors/contract-read-failed.error.ts#L33)): um GET ao Protheus que falhou. Derruba só o seu ano (B2C) ou o seu contrato.
 
-  - São rejeitados: Venda sem Remessa, Remessa ou Bonificado sem Venda, e 2 contratos do mesmo tipo no mesmo ano ([validate-contract-set.ts:165](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L165), [:118](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L118), [:135](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts#L135)).
+  - A listagem a devolve em `errors[]`. Os caminhos de SKU a lançam com 500, e a mensagem volta à fila.
+
+- *Hook* ([B:124-143](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L124-L143)): um dos 4 métodos abstratos da classe base que a classe Omicron preenche: `fetchContracts`, `findAgreementYear`, `toContractInput` e `isProductUnpackingEnabled`.
+
+- *Kit*: um SKU composto por outros SKUs, os filhos.
+
+  - Desempacotar ([B:381](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L381)) troca cada kit pelos seus filhos na saída de SKUs.
+
+  - Liga com `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_OMICRON_ENABLED` ou com `forceProductUnpacking` no pedido ([S:136-138](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.ts#L136-L138)).
+
+- *Rejeição* (`AgreementRejection`, [sales-agreement-rejected.error.ts:8](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/errors/sales-agreement-rejected.error.ts#L8)): o que a listagem devolve em `errors[]`, com as suas violações.
+
+  - Sai uma por id que as violações nomeiam. A violação sem id vai para a Venda do escopo, ou para o primeiro contrato se não há Venda ([B:426-449](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L426-L449)).
+
+- *SKU mesclado* (`MergedSku`, [types.ts:128](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L128)): um código de SKU do acordo, juntando as linhas dos contratos do conjunto. Guarda as quantidades vendida e bonificada separadas.
 
 - *Suplementar* (`isSupplementary`, [classify-supplementary.ts:9](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/classify-supplementary.ts#L9)): marca uma linha de SKU como suplementar ou padrão.
 
@@ -77,25 +93,9 @@ Snapshot gerado sobre o commit [`2e38a6a`](https://github.com/acme-org/acme-repo
 
   - Desligada, só o SKU de aluno bonificado recebe a marca: suplementar se veio da Venda, padrão se veio do Bonificado. As outras linhas perdem o valor.
 
+- *Tipo de contrato* ([shared/types.ts:31](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/types.ts#L31)): Venda (`SALES`), Remessa (`SHIPMENT`) ou Bonificado (`BONUS`). O acordo leva o id e o cabeçalho do contrato de Venda.
+
 - *Violação* (`AgreementViolation`, [types.ts:108](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L108)): uma regra quebrada, com código e mensagem. Um escopo com qualquer violação é rejeitado inteiro.
-
-- *Rejeição* (`AgreementRejection`, [sales-agreement-rejected.error.ts:8](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/errors/sales-agreement-rejected.error.ts#L8)): o que a listagem devolve em `errors[]`, com as suas violações.
-
-  - Sai uma por id que as violações nomeiam. A violação sem id vai para a Venda do escopo, ou para o primeiro contrato se não há Venda ([B:426-449](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L426-L449)).
-
-- *Acordo mesclado* (`MergedSalesAgreement`, [types.ts:149](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L149)): o resultado de um escopo aceito.
-
-  - B2C: `mergeB2CContracts` junta o conjunto num acordo.
-
-  - B2B: `translateB2BContract` traduz a Venda sozinha, sem merge.
-
-- *SKU mesclado* (`MergedSku`, [types.ts:128](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/merge-contracts/types.ts#L128)): um código de SKU do acordo, juntando as linhas dos contratos do conjunto. Guarda as quantidades vendida e bonificada separadas.
-
-- *Kit*: um SKU composto por outros SKUs, os filhos.
-
-  - Desempacotar ([B:381](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts#L381)) troca cada kit pelos seus filhos na saída de SKUs.
-
-  - Liga com `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_OMICRON_ENABLED` ou com `forceProductUnpacking` no pedido ([S:136-138](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.ts#L136-L138)).
 
 **Entrypoints.** Não há ponto de entrada único: nenhum controller, consumer ou handler chama esses use cases ainda. Só o registro em `sales-agreements.module.ts` ([:95](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/sales-agreements.module.ts#L95)).
 
@@ -137,22 +137,35 @@ Um ⚠️ numa caixa de diagrama marca uma métrica no limite ou acima dele, ou 
 
 ### Glossário dos fluxos
 
-- **CNPJ (`schoolDocNumber`)**. Identifica a escola na consulta. **Omicron** é a API do Protheus que fornece contratos e itens.
+- **`agreementId`** identifica o acordo.
 
-- **Escopo**. Conjunto de contratos B2C da escola no mesmo ano ou um único contrato B2B. A fusão devolve um acordo ou rejeita o escopo.
+- **`AgreementListResult`** reúne os acordos aceitos em `successes[]` e as rejeições ou falhas de leitura em `errors[]`.
 
-- **`ContractInput` e `MergeResult`**. O primeiro padroniza um contrato lido. O segundo reúne acordos, rejeições e falhas de leitura.
+- **Aviso (⚠️)** marca uma métrica no limite, acima dele ou uma linha sem cobertura unitária.
 
-- **`AgreementListResult`**. A listagem retorna acordos aceitos em `successes[]` e rejeições ou falhas de leitura em `errors[]`.
+- **Bonificação** indica item concedido sem cobrança.
 
-- **`agreementId`, `skuId` e `legacyId`**. O primeiro identifica o acordo. O segundo seleciona um SKU pelo seu identificador legado.
+- **CNPJ (`schoolDocNumber`)** identifica a escola na consulta.
 
-- **SKU e kit**. SKU identifica um item comercial. Kit reúne SKUs filhos. Desempacotar troca o kit pelos filhos.
+- **`ContractInput`** padroniza um contrato lido.
 
-- **`shrinkStatus` e bonificação**. O primeiro é o status do item que o Protheus fornece para a validação dos filhos antes
-  do desempacotamento. A bonificação indica item concedido sem cobrança.
+- **Escopo** reúne os contratos B2C da escola no mesmo ano ou um único contrato B2B. A fusão devolve um acordo ou rejeita o escopo.
 
-- **⚠️ e `L`**. O aviso marca uma métrica no limite, acima dele ou uma linha sem cobertura unitária. `L` indica o número da linha.
+- **Kit** reúne SKUs filhos. Desempacotar troca o kit pelos filhos.
+
+- **`L`** indica o número da linha.
+
+- **`legacyId`** é o identificador legado usado na busca de SKU.
+
+- **`MergeResult`** reúne acordos, rejeições e falhas de leitura.
+
+- **Omicron** é a API do Protheus que fornece contratos e itens.
+
+- **`shrinkStatus`** é o status do item que o Protheus fornece para validar os filhos antes do desempacotamento.
+
+- **SKU** identifica um item comercial.
+
+- **`skuId`** seleciona um SKU pelo identificador legado.
 
 ### Listagem: CNPJ → contratos Omicron → merge por escopo → successes[] + errors[]
 

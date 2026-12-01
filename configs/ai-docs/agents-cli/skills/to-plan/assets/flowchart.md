@@ -12,19 +12,19 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **Acceptance criterion (AC)** describes expected behavior. The `traces_to_ac` toggle checks whether plan lines trace to these criteria.
 
-- **`right_sized`** enables the check that tasks fit the work. **`qualitative_pass`** defaults to yes and controls the qualitative checklist.
-
-- **Scratchpad** holds the briefs, notes, and `sdd_<session_id>.json` with session-local toggles. SDD means spec-driven development.
-
-- **Proof list** records how the final user verifies delivery and whether verification runs after production deployment.
-
 - **`[Clarify]` task** tracks a question for an external party. A stated premise lets work proceed until an answer would change it.
 
 - **Deterministic gates** return 0 for pass, 1 for a finding, or 2 when a check cannot run. Judged checks still run when the qualitative toggle is off.
 
+- **Machine-facing sections** contain material intended for agents to consume. Their headings remain visible while their bodies are collapsed by default.
+
 - **Plan writer, editor, and reviewer** are separate agents. The writer produces the plan, the editor applies accepted changes, and the reviewer checks the plan or its changed lines.
 
-- **Machine-facing sections** contain material intended for agents to consume. Their headings remain visible while their bodies are collapsed by default.
+- **Proof list** records how the final user verifies delivery and whether verification runs after production deployment.
+
+- **`right_sized`** enables the check that tasks fit the work. **`qualitative_pass`** defaults to yes and controls the qualitative checklist.
+
+- **Scratchpad** holds the briefs, notes, and `sdd_<session_id>.json` with session-local toggles. SDD means spec-driven development.
 
 - **Traceability** links plan lines to acceptance criteria. **Sizing** checks whether tasks fit the work.
 
