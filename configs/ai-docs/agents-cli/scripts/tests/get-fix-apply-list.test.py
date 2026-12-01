@@ -337,6 +337,25 @@ NIT_CAP_DROP_VERDICT = """## Findings
 
 
 class TestFindingsKeptOutOfTheFixStep:
+    def test_excludes_dropped_findings_even_when_marked_with_details(self, tmp_path):
+        verdict = _write(
+            tmp_path,
+            "## Findings\n\n"
+            "### 1. 🟡 [Recommended][auto-review] Correct the invoice tax base\n\n"
+            "### 2. [AI?: which parser?]🟢 [Nit][auto-review] Rename the parser helper\n\n"
+            "### 3. [AI: consider the fixture]🟢 [Nit][refactor] Move the row fixture\n\n"
+            "### 4. [AI!: fix all branches]🟢 [Nit][refactor] Inline the tax helper\n\n"
+            "## Dropped\n\n"
+            "- Rename the parser helper - src/parse.py:7 - dropped by the nit cap\n"
+            "- Move the row fixture - tests/parse.py:8 - dropped by the nit cap\n"
+            "- Inline the tax helper - src/billing.py:9 - dropped by the nit cap\n",
+        )
+
+        completed = _run(verdict, "--candidates")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == ["1"]
+
     def test_should_leave_out_a_finding_the_dropped_section_lists_by_bullet(
         self, tmp_path
     ):

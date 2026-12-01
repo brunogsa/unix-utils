@@ -85,6 +85,29 @@ def _assert_nothing_dispatched(verdict, findings):
 
 
 class TestTestSddFindingsSentToTddCoder:
+    def test_keeps_required_tests_with_notes_and_questions(self, tmp_path):
+        verdict = tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md"
+        note = "### 1. [AI: use the csv fixture]🔴 [Important][test-sdd] Cover quoted fields"
+        question = "### 2. [AI?: which delimiter is valid?]🟡 [Recommended][test-sdd] Cover invalid delimiters"
+        unrelated = "### 3. [AI: keep this visible]🔴 [Important][auto-review] Preserve quoted fields"
+        omitted = "### 4. [AI?: do we need these?]🟢 [Nit][test-sdd] Unplanned tests added by the branch"
+        verdict.write_text(
+            "\n\n".join(("## Findings", note, question, unrelated, omitted)),
+            encoding="utf-8",
+        )
+
+        completed = _run(verdict, today=A_DAY_WITHIN_LEGACY_READ)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == [note, question]
+
+    def test_excludes_a_planned_test_with_an_applied_outcome(self, tmp_path):
+        _assert_nothing_dispatched(
+            tmp_path / "verdict_quality-gate_master_2026-11-16_10:00.md",
+            "### 1. [Done]🔴 [Important][test-sdd] Cover quoted fields\n\n"
+            "APPLIED (0123456789ab)\n",
+        )
+
     def test_should_keep_the_unplanned_tests_finding_off_the_tdd_coder_dispatch_list_while_a_missing_planned_test_stays_on_it(
         self, tmp_path
     ):

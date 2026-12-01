@@ -12,7 +12,7 @@
 # stdin: none.
 #
 # stdout: heading line of each finding to dispatch, verbatim,
-#   one per line in file order; SKIPPED, INVALID,
+#   one per line in file order; APPLIED, SKIPPED, INVALID,
 #   [Pre-Existing], [Harness] and [Intent] findings are left
 #   out; empty when none qualify.
 #
@@ -26,7 +26,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from finding_tags import NEVER_APPLIED_TAGS
+from finding_tags import NEVER_APPLIED_TAGS, VERDICT_SELECTION_MARK
 
 UNPLANNED_TESTS_FINDING_TITLE = "Unplanned tests added by the branch"
 
@@ -53,15 +53,8 @@ LEGACY_HEADING_LAST_DAY = date(2026, 12, 25)
 
 FAROLS = "🔴🟡🟢"
 
-# Optional mark before the farol: [Done], or the selection
-# mark [AI!], [AI!: <message>] or [AI! <message>]. Then the
-# farol and a space; the `farol` group is empty in a legacy
-# heading.
-#
-# Further bracket tags may follow the severity, as in a merged
-# verdict: [Recommended][refactor][LINTER GAP].
 FINDING_HEADING = re.compile(
-    r"^### \d+\. (?:\[Done\]|\[AI!(?:[: ][^\]]*)?\])?"
+    rf"^### \d+\. (?:\[Done\]|{VERDICT_SELECTION_MARK})?"
     rf"(?:(?P<farol>[{FAROLS}]) )?"
     rf"\[(?:{'|'.join(SEVERITY_TAGS + LEGACY_SEVERITY_TAGS)})\]"
     r"(?P<tags>(?:\[[^\]]*\])*) (?P<title>.*?)\s*$"
@@ -78,10 +71,7 @@ EXCLUDED_TAGS = NEVER_APPLIED_TAGS
 # previous finding's body.
 FINDING_START = re.compile(r"^### \d+\. ")
 
-# A ruling /address-verdicts wrote into a finding body at
-# column 0 - SKIPPED ( or INVALID ( - makes the finding final,
-# so it is never dispatched again.
-RULING_ANNOTATION = re.compile(r"^(?:SKIPPED|INVALID) \(")
+FINAL_OUTCOME = re.compile(r"^(?:APPLIED|SKIPPED|INVALID) \(")
 
 
 def is_test_sdd_finding(heading):
@@ -154,7 +144,7 @@ def list_dispatchable_headings(verdict_text, today):
             elif is_dispatchable_heading(heading):
                 current_finding = {"heading": line, "is_ruled": False}
                 findings.append(current_finding)
-        elif current_finding and RULING_ANNOTATION.match(line):
+        elif current_finding and FINAL_OUTCOME.match(line):
             current_finding["is_ruled"] = True
     headings = [f["heading"] for f in findings if not f["is_ruled"]]
     return headings, unparsed_headings

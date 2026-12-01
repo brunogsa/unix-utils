@@ -1,4 +1,4 @@
-"""finding_tags.py - tags no fix or test dispatch applies.
+"""finding_tags.py - shared tags for finding headings.
 
 Usage:
   from finding_tags import NEVER_APPLIED_TAGS
@@ -13,3 +13,7 @@ exit: not a command; imported by get-fix-apply-list.py
 # leg is never applied: the branch did not introduce it, or
 # it is routed to the harness backlog or the author.
 NEVER_APPLIED_TAGS = frozenset({"Pre-Existing", "Harness", "Intent"})
+
+VERDICT_SELECTION_MARK = (
+    r"\[(?:AI!(?:[: ][^\]]*)?|AI\??:[ \t]*[^\s\]][^\]]*)\]"
+)

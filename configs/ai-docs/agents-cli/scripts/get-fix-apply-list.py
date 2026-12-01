@@ -42,7 +42,7 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from finding_tags import NEVER_APPLIED_TAGS
+from finding_tags import NEVER_APPLIED_TAGS, VERDICT_SELECTION_MARK
 
 SCRIPTS_DIR = Path(__file__).parent
 PIPELINE_SCRIPTS = SCRIPTS_DIR.parent / "skills/code-review-pipeline/scripts"
@@ -56,8 +56,9 @@ FINDINGS_SECTION = re.compile(r"^## Findings\s*$")
 DROPPED_SECTION = re.compile(r"^## Dropped\b")
 DROPPED_BULLET = re.compile(r"^- (?P<title>.+?) - \S+:\d+ - dropped by the ")
 
-# An entry heading is "<severity icon> [tag]... <title>".
-HEADING_TITLE = re.compile(r"^\S+\s+(?:\[[^\]]*\])+\s*(?P<title>.+?)\s*$")
+HEADING_TITLE = re.compile(
+    rf"^(?:{VERDICT_SELECTION_MARK})?\S+\s+(?:\[[^\]]*\])+\s*(?P<title>.+?)\s*$"
+)
 
 JUDGED_FINDING_TAGS = {"metrics", "refactor", "auto-review", "scout"}
 EXCLUDED_TAGS = NEVER_APPLIED_TAGS | {"Done"}
