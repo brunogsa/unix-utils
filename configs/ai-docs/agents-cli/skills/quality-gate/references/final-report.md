@@ -26,6 +26,8 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
 - Name each deferred integration suite with its final commit, outcome and
   receipt. Report blocked publication with the missing or failing proof.
 
+- Report `Publication gate: clear` or `Publication gate: held (<reason>)`, with each failing finding or proof linked and the final local SHA when available.
+
 - Report apply time, TDD batches, units and observed RED and GREEN rounds from
   the apply ledger. Report a missing measurement as unavailable.
 
@@ -38,10 +40,7 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
 
 - Applied findings, with commit SHA.
 
-- Count Fix, Skip, INVALID and unresolved findings per severity. Link each
-  recorded reason the judge gave for exceeding a soft target.
-
-- Findings the judge ruled Skip, with their `**Standards check**` line - they stay open in the merged file.
+- Count applied, skipped, invalid and unresolved findings per severity. Link the triage judge's reasons for exceeding a soft target.
 
 - **On a report-only run, every `refactor`, `auto-review`, `metrics` and `scout` finding, under a heading naming them as never judged.**
   - Close it with both ways to work them: tag headings `[AI!]` and run `/address-verdicts`, or re-run as `/quality-gate --auto`.
@@ -50,13 +49,15 @@ What `SKILL.md` §7 closes the run with, read at §7 so the list loads fresh aft
   preflight. Report `judge: FAIL (<reason>)` or
   `judge: not run (merge fell back)` when that happened.
 
-- `fix review: disabled` while §6.1's notice stands; once deleted, the fix-review findings, "reported, never applied", or "fix review: clean", and on a failed check `fix review: FAIL (<reason>)`.
+- Report the apply ledger's `Fix verification` status and original or corrective SHAs with their evidence. If nothing landed, report `fix verification: not applicable`.
 
 - The `test-sdd` `Unplanned tests added by the branch` finding, its tests listed, never dispatched, for the human to mark `[Done]`.
 
 - Findings `/address-verdicts` skipped, with the reason, and findings whose apply failed, with what it needs to retry.
 
-- Findings the fix judge ruled INVALID, each with its why.
+- Findings ruled invalid, each with its reason and evidence.
+
+- The Important intent finding when raised, with the unavailable sources and errors or the missing statement of intent.
 
 - The §6.2 description refresh outcome, one of:
   - `pushed <old SHA>..<new SHA> to <branch>; description written (Reviewed commit: <REVIEWED>, <n> unreviewed commits)`, after publication succeeds.
@@ -92,6 +93,8 @@ Report the outcome that happened, and every bucket of ids that had members. Read
   - The in-goal ids completed as already fixed, with their evidence, never reported as dropped by the merge.
   - The ids kept because the merge dropped them or they failed the id check, each with its reason.
   - The off-goal ids left in the tasklist for the human, ids only, with no finding text.
+
+- List TaskList IDs for new Scouts from triage, apply, fix review or correction. Their details live on the TaskList.
 
 ## Done marker rules
 

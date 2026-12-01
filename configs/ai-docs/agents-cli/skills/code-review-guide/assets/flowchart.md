@@ -86,6 +86,7 @@ flowchart TD
 ### Collect stack, intent, and risk context before writing
 
 Use the snapshot and metrics from the previous phase. Both stack walks cap at 10 levels.
+When the saved tier cannot be reused, [review-risk](../../review-risk/SKILL.md) rates the current head.
 
 ~~~mermaid
 flowchart TD
@@ -96,9 +97,10 @@ flowchart TD
   n12{"12. Stack has a parent or a child?"}
   n12a["12a. Write the ordered stack with this pull request marked"]:::state
   n13["13. Collect business-goal sources through the supplied directory or shared fetcher"]:::state
-  n14{"14. Intent fetch failed or directory empty?"}
-  n14a["14a. Stop with intent error and the relevant path"]
-  n15["15. Validate the risk receipt or re-rate against the snapshot"]:::skill
+  n14{"14. Intent directory unreadable or local preparation failed?"}
+  n14a["14a. Stop with the local error and relevant path"]
+  n14b["14b. Use available intent and record any coverage gaps"]:::state
+  n15["15. Reuse a valid risk receipt or call /review-risk for this head"]:::skill
   n16["16. Read the reviewed commit stamp and list unreviewed commits"]
   n17{"17. Commit history read failed?"}
   n17a["17a. Report the harness failure and stop"]
@@ -111,7 +113,7 @@ flowchart TD
   n12 -->|"No"| n13
   n13 --> n14
   n14 -->|"Yes"| n14a
-  n14 -->|"No"| n15 --> n16 --> n17
+  n14 -->|"No"| n14b --> n15 --> n16 --> n17
   n17 -->|"Yes"| n17a
   n17 -->|"No"| n18
 
@@ -236,8 +238,9 @@ def write_review_guide(snapshot, args, metrics):                      # 9 ·
     if children or parents:                                          # 12 ·
         stack = write_ordered_stack(snapshot, parents, children)      # 12a ·
     intent = collect_intent_sources(args.intent_dir, parents)         # 13 ·
-    if intent.fatal or intent.empty:                                  # 14 ·
+    if intent.fatal:                                                 # 14 ·
         return stop_with_intent_path(intent)                         # 14a ·
+    record_coverage_gaps_and_keep_available_intent(intent)            # 14b ·
     risk = validate_or_rerate_risk(args.risk_tier_file, snapshot)      # 15 ·
     head_coverage = reviewed_commit_and_unreviewed_log(snapshot)      # 16 ·
     if head_coverage.read_failed:                                     # 17 ·

@@ -17,12 +17,10 @@ tests through their existing rules, outside these targets.
 - Rank the remaining patches by the consequence of leaving the issue open,
   confidence in the finding, and the cost and risk of the smallest viable fix.
 
-- Exceed a target when the concrete benefit warrants another patch. Record the
-  reason in each affected Fix ruling. Every Fix applies.
+- Exceed a target when the concrete benefit warrants another patch. Record the reason with each affected fix proposal.
 
-- Use Skip for an optional finding you defer. Quote the applicable selection
-  rule and describe the fix you considered and why you are leaving it open.
+- Use an `AI` note for an optional finding you defer. Quote the selection rule and explain why you are leaving the finding open.
 
-  - Example: `**Standards check**: Skip - "Rank the remaining patches by the consequence of leaving the issue open"; considered fix: rename the retry helper, which would improve readability in one caller`
+  - Example: `[AI: Skip this rename because the only caller already explains the retry and other findings prevent errors.]`
 
 The merge applies its existing report-level nit cap before the judge runs.

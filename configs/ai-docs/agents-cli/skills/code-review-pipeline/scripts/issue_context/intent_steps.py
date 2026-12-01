@@ -44,10 +44,7 @@ def run_intent_step(
     epic on another. A ref the PR itself links that no tracker
     knows also gets a broken-refs.md finding.
 
-    Returns the failures it tolerated: a stack-parent ticket
-    whose fetch failed. Any other failure raises
-    IntentFetchError, and every failure lands in
-    failed-sources.json first."""
+    Record unavailable sources alongside successful reads."""
     failures = []
     deadline_at = time.monotonic() + deadline_seconds
     try:
@@ -84,13 +81,12 @@ def _fetch_sources(
                 else ROLE_STACK_PARENT,
                 key,
             ),
-            failures, key not in linked_keys,
         )
         for tracker, key in merge_refs(tickets)
     }
     broken_keys = []
     trackers_by_key = {}
-    for key, fetched in run_phase(ticket_jobs, deadline_at).items():
+    for key, fetched in run_phase(ticket_jobs, deadline_at, failures).items():
         if fetched is None:
             continue
         snippet, resolved = fetched
@@ -111,12 +107,12 @@ def _fetch_sources(
 def run_follow_ups_step(intent_dir, timeout_seconds, deadline_seconds):
     """Write the Linear project and Jira epic of each ticket.
 
-    Reads the tickets the first pass saved in intent_dir. Any
-    failure raises IntentFetchError, after it is appended to
-    failed-sources.json with the role follow-up."""
+    Reads the tickets the first pass saved in intent_dir. A
+    failed read is appended to failed-sources.json."""
     deadline_at = time.monotonic() + deadline_seconds
     trackers_by_key = read_fetched_tickets(intent_dir)
     failures = read_failed_sources(intent_dir)
+    prior_failure_count = len(failures)
     jobs = {}
     for key, tracker in trackers_by_key.items():
         if tracker == TRACKER_LINEAR:
@@ -132,12 +128,13 @@ def run_follow_ups_step(intent_dir, timeout_seconds, deadline_seconds):
             label = f"epic {epic_key}"
             job = partial(epic_file, epic_key, timeout_seconds)
         jobs[label] = RecordedFetch(
-            job, FetchTarget(ROLE_FOLLOW_UP, label), failures, False
+            job, FetchTarget(ROLE_FOLLOW_UP, label)
         )
     try:
-        written_files = run_phase(jobs, deadline_at).values()
+        written_files = run_phase(jobs, deadline_at, failures).values()
         for written in written_files:
             if written is not None:
                 write_intent_file(intent_dir, *written)
     finally:
         replace_failed_sources(intent_dir, failures)
+    return failures[prior_failure_count:]

@@ -48,12 +48,11 @@ caller context. Main owns the final `--test-cmd` and the named integration proof
 accepted from `/address-verdicts`. Give the workers the exact commands and scopes
 for any lint or type checks the gate accepts for final validation.
 
-Capture the full final HEAD as `<FINAL_HEAD>` before validation. Use the shared runner for the
-transferred test command and accepted lint or type checks at that SHA. Record
-any missing test command or failed execution in the final report.
-Reuse an earlier receipt only when its full execution identity matches.
-If the transferred command already runs an accepted checker, use that
-invocation and its output for both requirements.
+Capture the full final HEAD as `<FINAL_HEAD>` before validation. Run the transferred test command and accepted lint or type checks through the shared runner at that SHA.
+
+Require a passing receipt with `exit_code: 0`, `problem: null` and a readable log for each accepted check. Reuse a receipt only when its full execution identity matches. When one command covers multiple accepted checks, use its receipt and output for each.
+
+A missing test command or a missing, failed or stale receipt holds publication. Report each failed requirement.
 
 - Read `<RUN_DIR>/deferred-integration.json` after the apply pass. Its JSON array
   has one row per suite requirement with `suite`, `argv`, `environment`

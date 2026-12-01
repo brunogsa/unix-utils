@@ -19,27 +19,22 @@
 # exit: 0 all fetched or no input, 1 any miss, 2 bad input/flag.
 #
 # --intent-dir reads no stdin and prints no markdown; it writes
-# .md files under DIR on a 4-thread pool and exits 3 on a
-# timeout, a transient tracker error that repeats or a write
-# failure.
-#
-# A fetch still running when the --deadline passes counts as
-# failed, so it exits 3 too, unless only stack-parent tickets
-# are unfinished.
+# .md files under DIR on a 4-thread pool. A local failure to
+# read or write the step's data exits 3.
 #
 # A failed fetch is recorded in DIR/failed-sources.json as
 # {role, ref, error}, role being "linked ticket", "stack
 # parent" or "follow-up".
 #
-# When only stack-parent tickets failed, the other sources
-# are still written and the exit is 4.
+# Either pass writes the sources it fetched and exits 4 when
+# any read failed, including unfinished reads at --deadline.
 #
 # The first pass fetches the PR text, the tickets and the stack
 # parents' tickets, never a Linear project or Jira epic.
 #
 # --follow-ups-only is the second pass. It fetches those for the
-# tickets the first pass saved, appends a failure to
-# failed-sources.json and exits 3, or 2 with no first pass.
+# tickets the first pass saved and appends failed reads to
+# failed-sources.json. It exits 2 with no first pass.
 
 import argparse
 import sys
@@ -55,7 +50,7 @@ from issue_context.intent_steps import run_follow_ups_step, run_intent_step
 DEFAULT_TIMEOUT_SECONDS = 30
 DEFAULT_DEADLINE_SECONDS = 540
 EXIT_HARNESS_FAILURE = 3
-EXIT_STACK_PARENT_FAILURE = 4
+EXIT_PARTIAL_INTENT = 4
 
 
 def _positive_float(raw):
@@ -109,15 +104,17 @@ def _build_parser():
 
 def _main_follow_ups(args):
     try:
-        run_follow_ups_step(args.intent_dir, args.timeout, args.deadline)
+        failures = run_follow_ups_step(
+            args.intent_dir, args.timeout, args.deadline
+        )
     except ValueError as error:
         print(f"fetch-issue-context.py: {error}", file=sys.stderr)
         sys.exit(2)
-    except IntentFetchError as error:
+    except (OSError, IntentFetchError) as error:
         print(f"fetch-issue-context.py: intent-fetch failed: {error}",
               file=sys.stderr)
         sys.exit(EXIT_HARNESS_FAILURE)
-    sys.exit(0)
+    _exit_after_fetches(failures)
 
 
 def _main_intent(args):
@@ -133,19 +130,23 @@ def _main_intent(args):
         print(f"fetch-issue-context.py: {error}", file=sys.stderr)
         sys.exit(2)
     try:
-        tolerated = run_intent_step(
+        failures = run_intent_step(
             args.intent_dir, manifest, args.timeout, args.deadline,
             args.commentable_lines,
         )
-    except IntentFetchError as error:
+    except (OSError, IntentFetchError) as error:
         print(f"fetch-issue-context.py: intent-fetch failed: {error}",
               file=sys.stderr)
         sys.exit(EXIT_HARNESS_FAILURE)
-    for failure in tolerated:
+    _exit_after_fetches(failures)
+
+
+def _exit_after_fetches(failures):
+    for failure in failures:
         print(f"fetch-issue-context.py: {failure['role']} "
               f"{failure['ref']} failed: {failure['error']}",
               file=sys.stderr)
-    sys.exit(EXIT_STACK_PARENT_FAILURE if tolerated else 0)
+    sys.exit(EXIT_PARTIAL_INTENT if failures else 0)
 
 
 def main():

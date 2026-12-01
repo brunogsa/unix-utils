@@ -1,117 +1,51 @@
-# Fix judge and fix review
+# Triage and required planned tests
 
-The briefs and checks `SKILL.md` §4.2, §5.2 and §6.1 follow. Main pushes §1 and §4 into a dispatch and runs §2 and §3 itself.
+## Select candidates
 
-## 1. The judge's brief
+Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py --candidates <merged>` and save stdout to `<RUN_DIR>/judge-candidates.txt`. This excludes dropped, informational, closed and non-applicable findings. Planned tests are selected separately.
 
-You are the Fix-or-Skip judge. You rule every in-scope finding of one merged verdict, and you change nothing else.
+- Exit 0 with an empty result means `judge: not run (no eligible findings)`.
 
-Inputs are the merged verdict path, `<BASE_REF>`, the recorded risk tier, and the candidate numbers main selected with §2. The verdict is a top-level `verdict_*.md` in CWD that `hooks/check-reviewer-writes.sh` lets a reviewer write.
+- A nonzero exit means `judge: FAIL (candidate selection: <reason>)`. Discard partial output and use the explicit required-test selection.
 
-- Load `code-standards` and `test-standards` (the glossary's "load a skill") first. The global principles are already in your context.
+- Preserve previously marked eligible headings. Give the judge only the remaining unmarked IDs. When every candidate already has a mark, skip judge dispatch and let the scoped apply interpret those marks.
 
-- Read the code each entry cites, at HEAD.
+- Check each existing mark the scoped invocation would read against the candidate and required-test IDs.
 
-- Rule the supplied candidate numbers using [risk-tier targets](fix-selection.md).
-  - The selector already accounts for findings the merge dropped or excluded.
+  If a mark falls outside that selection, leave it intact and use the explicit required-test path.
 
-- Rule a `[scout]` finding, or any finding carrying a `**Scout task**:` line, like a `refactor`, `auto-review` or `metrics` one: the same Fix or Skip lines, judged against the code at HEAD.
+## Dispatch the triage judge
 
-  - A Skip on such a finding quotes the rule that makes the fix wrong, never "out of scope": the scout leg already tied it to this branch.
+Dispatch one fresh `agent(subAgent=reviewer, title=Verdict triage)` with the exact merged verdict path, the candidate IDs, the recorded risk tier, the reviewed SHA and `<BASE_REF>`. Give it read-only instructions:
 
-- Append, as the last body lines of each in-scope entry, exactly one of:
+- Judge candidates in the user-facing verdict against the code at the reviewed SHA and the applicable standards.
 
-  ```
-  <previous body line>
+  Load `code-standards`, `test-standards` or the applicable lens rules. Use the [risk-tier targets](fix-selection.md), including for eligible `[scout]` findings.
 
-  **Standards check**: Fix
+- Return one decision per ID, with a proposed heading mark and a short reason.
 
-  <previous body line>
+  Use [the shared marker grammar](../../address-verdicts/references/mark-grammar.md). Use `[AI!]` or `[AI!: <instruction>]` for an agreed fix, `[AI: <note>]` for a skip, deferral or invalid finding, and `[AI?: <question>]` when a concrete question needs an answer. Give evidence for an invalid finding and a concrete reason when exceeding a target.
 
-  **Standards check**: Skip - "<shortest quoted rule>"; considered fix: <named fix>
+- Return any newly discovered Scout separately with its severity, location, impact and recommended handling. Main records it on the session TaskList through [session-work](../../session-work/references/scouts.md).
 
-  SKIPPED (judge ruled Skip)
-  ```
+## Validate and mark
 
-  The `SKIPPED` line follows only a Skip. For a Fix beyond a target, use `**Standards check**: Fix - <concrete reason>` on one line.
+Before dispatch, capture the exact candidate heading lines. On return, check IDs against the input. Fail on a missing, extra or duplicate ID, a malformed mark, or a changed or ambiguous target heading. Re-dispatch once with the reason when the proposal is invalid. If it still fails, report `judge: FAIL (<reason>)` and use the explicit required-test selection.
 
-- Put a blank line before `**Standards check**`, and another between it and `SKIPPED (judge ruled Skip)`.
+After successful validation and required-test selection, add the marks after each finding number using Edit. Apply marker edits as one batch with the captured headings as match context. Leave finding bodies as written.
 
-  - The prose checker reads an unseparated line as a hard-wrapped continuation.
+In the same edit, add one `## Triage marker provenance` section outside the findings, before `## Unreviewed commits`. Record only marks main added, including planned-test marks, with one bullet per heading in the form `- N: <exact bracketed marker>`. Keep decision reasons in the run ledger.
 
-- When a Skip's only reason is scope and the defect already exists at `<BASE_REF>`, list one Scout line for it in your reply to main.
+Verify that the edited heading lines and provenance rows match the proposal and the required-test marks. If the edit cannot be verified, fail triage and use explicit required-test selection. The scoped invocation reads selection and provenance from the marked verdict.
 
-  - Its shape is `**Scout task**: <what is wrong> at <path:line>; impact: <impact if left alone>; prior: <fix|skip> - <size>`.
+File each newly discovered Scout on the TaskList even when triage fails. Keep its text out of the verdict.
 
-  - A scope Skip otherwise leaves no trace, so a defect the default branch already carries is never fixed in its own PR.
+## Required planned tests
 
-  - Never write it into the merged file, where the finding-body checker counts it against the body's length cap.
+Use the exact IDs printed by `get-test-sdd-dispatch-list.py`. It omits `Unplanned tests added by the branch`, which stays in the report. On a verified auto-solve path, mark unmarked required headings `[AI!]` in the merged file.
 
-- Quote the rule's text and never name its file (`code-standards`, `AGENTS.md`); the checker rejects a named source.
-- A `[metrics]` finding whose only fix games the metric is a Skip, quoting the metrics-lens rule that says so.
+Keep a plain `[AI!]`, or an existing fix instruction that explicitly calls for the same planned test. Treat a different or ambiguous instruction, including an `AI!` with conflicting text, as a conflict. Leave the mark intact and use only the explicit required-test selection.
 
-  - Gaming means a hollow split, a vacuous test or an entangled test.
+On report-only, failed triage, marker conflict or merge fallback, pass only the required IDs pinned to the exact verdict path. Repeat them as `quality-gate required planned-test IDs: <ids>` in the caller context, using `<verdict-path>#N` for each.
 
-- A finding you verify is wrong, with evidence from the code at HEAD, is ruled INVALID instead of Fix or Skip.
-
-  - Append `INVALID (<why>)` with that evidence directly below it, and apply nothing.
-
-  - INVALID replaces the Fix or Skip ruling, so it takes no `**Standards check**` line.
-
-  - Both `get-fix-apply-list.py` and `/address-verdicts` skip an `INVALID (` line, so it is never applied.
-
-  - Put a blank line before it, as for `**Standards check**`.
-
-  - Its record is decided by the AI judge and carries `written_by: quality-gate`, per [the shared outcome record](../../address-verdicts/references/outcome-record.md).
-
-- Only append: never edit, reorder or delete an existing line. One line per ruling.
-
-## 2. The apply list
-
-On auto-solve after a verified merge, run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py --candidates <merged>` and save stdout to `<RUN_DIR>/judge-candidates.txt`.
-
-- Exit 0 with candidates supplies the numbers for §1.
-
-- Exit 0 with empty stdout skips the judge and reports `judge: not run (no eligible findings)`.
-
-- On a nonzero exit discard stdout, report `judge: FAIL (candidate selection: <reason>)`, and use the report-only list below. A partial list could hide an eligible finding.
-
-- Report-only: the numbers `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <merged>` prints, nothing else.
-
-- After a successful judge pass, auto-solve adds the numbers `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py <merged>` prints. The apply list includes every Fix, including those above a target.
-
-- No section of the rendered metrics verdict enters. Metrics reach the list only through `[metrics]` metrics-judge findings under `## Findings`, a duplication candidate only through one that says to extract it.
-
-- A Skip leaves the records a finding cites open in the rendered verdict, so Skip softens no gate.
-
-- A finding whose fix cannot clear its record, or a rejected exception, stays open and is reported first.
-
-## Prose-target planned tests
-
-The [dispatch rules](../../session-work/references/dispatch.md) bar writing a planned test that targets prose. It still enters the list, and `/address-verdicts` §4 annotates it `SKIPPED`.
-
-## 3. Main's checks after the judge
-
-None of these reads the merged file into main.
-
-1. `diff <RUN_DIR>/pre-judge.md <merged> | grep -c '^<'` prints 0: no line was deleted or changed, headings included.
-2. `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py --check --candidates-file <RUN_DIR>/judge-candidates.txt <merged>` exits 0.
-
-   Each selected number must appear once and have one explicit valid ruling.
-
-3. The finding-body checker exits 0 on the `## Findings` slice, catching a stray line the judge appended:
-
-   ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^## Findings/{p=1} p' <merged> | ~/.claude/skills/code-review-pipeline/scripts/check-finding-bodies.py /dev/stdin``
-4. A failed check: restore `pre-judge.md` over the merged file, then re-dispatch the judge once with the failure output.
-
-   Read `<RUN_DIR>/pre-judge.md` and write its content to `<merged>` with the Write tool.
-   - Why: `<merged>` sits in CWD, and `claude-bash-write-guard.sh` blocks every Bash write into a repo work tree, while a Write-tool write passes it.
-
-   - Fails again: restore `pre-judge.md` the same way, apply the report-only list (`test-sdd` only), and report `judge: FAIL (<reason>)`.
-     - Fix the judge, then re-run `/quality-gate`.
-
-   - No fallback apply of `refactor`, `auto-review`, `metrics` or `scout` findings.
-
-5. When the checks pass, file each `**Scout task**:` line in the judge's reply as one `[Scout]` tasklist entry.
-
-   - That line is the only trace of a scope Skip on a defect the default branch already carries.
+If the selector fails or yields no IDs, dispatch nothing from that source and report the error or empty result. A planned test targeting prose still reaches `/address-verdicts`, which records its normal prose-test skip.

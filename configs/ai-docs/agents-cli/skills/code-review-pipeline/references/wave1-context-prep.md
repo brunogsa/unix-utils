@@ -48,8 +48,7 @@ bash ~/.claude/skills/code-review-pipeline/scripts/extract-skipped-files.sh \
 # `jq -r '.title, .body' "$work_dir/pr.json" | extract-issue-refs.py
 # --known-prefixes-only`, never the PR text pasted into a shell command)
 # and parents [{title, body, tickets}] for each stack
-# parent. A harness failure stops the run: no `|| true`. Exit 4 is not one,
-# see intent-fetch.md.
+# parent. Keep successful files on partial retrieval (exit 4).
 ~/.claude/skills/code-review-pipeline/scripts/fetch-issue-context.py \
   --intent-dir "$work_dir/intent" --manifest "$work_dir/intent-manifest.json" \
   --commentable-lines "$work_dir/commentable-lines.txt"

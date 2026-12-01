@@ -8,7 +8,7 @@ Read this when `--intent-dir`, `--runs` or `--risk-tier-file` is passed, when a 
 
 ## Extra flags
 
-- `--intent-dir <dir>` - a directory of intent files an earlier fetch already wrote, such as `/pr-review`'s `<work dir>/intent`; `references/intent-sources.md` §1 reads its `.md` files and fetches nothing.
+- `--intent-dir <dir>` - reuse the available intent and failed-source records from an earlier fetch, such as `/pr-review`'s `<work dir>/intent`. See [Intent sources](intent-sources.md).
   - Why: a second fetch doubles tracker calls, and its failure could disagree with the first.
 
 - `--runs <n>` - how many times each leg that repeats N times runs (the defect-hunting legs, `refactor` and verification evidence), instead of the default of 1 in "Run count by tier".

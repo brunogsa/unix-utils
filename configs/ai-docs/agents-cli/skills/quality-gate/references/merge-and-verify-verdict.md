@@ -1,15 +1,19 @@
 # Merge the legs' files and verify the verdict
 
-Read this in §4.1, once at least one leg produced a file: how to name the merged file, dispatch the merge agent, assemble, verify and settle the scout tasks.
+Read this in §4.1 after a leg produced a file or intent preparation produced a finding.
 
 ## Merge and assemble
 
-**No leg produced a file** → skip this step. Otherwise confirm each leg's file first, per [`confirmation-pass.md`](confirmation-pass.md), then merge whatever exists, so shape and tags are uniform on every run.
+**No leg file or new intent finding** → skip this step. Otherwise confirm each leg's file first, per [`confirmation-pass.md`](confirmation-pass.md), then merge the available sources.
 
 Record the source paths and the merged path in CWD. Run `git branch --show-current` as its own call and replace each `/` in the name with `-`.
 Run `date "+verdict_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` with that slug written literally.
 
 Sources are the `refactor`, `auto-review`, `test-sdd` and `scout` files, `<RUN_DIR>/agents-md-compliance_<ts>.md`, `<RUN_DIR>/verification-evidence_<ts>.md`, the judge file, and `<RUN_DIR>/detector-edits.md` when main wrote one.
+
+Include `<RUN_DIR>/intent-context.md` when intent preparation wrote it. Count each finding in it once and preserve its severity, `[auto-review]` and `[Intent]` tags. The file can be the only source on a no-code-leg re-review. Its evidence is the prepared source record, so code-site confirmation leaves it alone.
+
+When the latest checkpoint is intent-only, pass it and the earlier complete code verdict selected by [Re-review](re-review.md) to the merge agent. Use the earlier file for code deduplication and still-pending code posts. Use the latest file for the intent finding and its publication state. Prior findings are comparison data and stay outside the count of current sources.
 
 Count findings fence-aware, since a finding may quote a `### 1.` line in a fence: ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^### [0-9]+\. /' <file> | wc -l``.
 - Run it on each source, and on `<tooling>` for k (0 with none): the `tooling_metrics_*.md` beside the rendered verdict, numbered as it numbers its deferred, tooling-ask and exception entries.

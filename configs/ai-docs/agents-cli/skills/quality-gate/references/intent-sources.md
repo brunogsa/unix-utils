@@ -11,39 +11,39 @@ The sources are the spec, the plan entry covering this PR, the PR title, the des
 
 - A PR that names no ticket skips the ticket source, and the run continues.
 
-- With `--intent-dir <dir>`, read the `.md` files in that dir as the ticket and intent sources, except `broken-refs.md`, and fetch nothing: skip the extraction and the fetch table below.
-  - Why: a second fetch doubles tracker calls, and its failure could disagree with the first; the dir's fetch already ran and settled its own failures.
+- With `--intent-dir <dir>`, read the saved `.md` sources, `failed-sources.json`, and `broken-refs.md` from that directory. The latter two record gaps. Reuse the completed fetch so every leg sees the same inputs.
 
-- Without it, extract the ticket the way the `auto-review` leg extracts issue references.
+- Without it, use the shared [intent fetch](../../code-review-pipeline/references/intent-fetch.md) under `<RUN_DIR>`. Build its manifest from the available PR text, parent PR text and cited tickets.
 
-- With no open PR, the title, description and stack position do not exist; read the rest.
+- Retry optional PR text and reference-discovery reads once. Save each exhausted read's role, reference, and diagnostic.
 
-Settle a named ticket's fetch by its result:
+- With no open PR, read the available local spec and plan. Optional sources with no document or reference are simply absent.
 
-| Result | Run |
-|---|---|
-| Fetched | continue |
-| The tracker reports not found | counts as no ticket; the verdict gets a broken-reference finding and the run continues |
-| 401 or 403 | stop the run, never read as not found |
-| 5xx | retry once; a second failure stops the run |
-| Any other failure | stop the run |
+The fetcher retries tracker errors once and keeps successful reads if any fail. Continue review after a failed fetch or absent intent. An authenticated not-found answer for a linked ticket is still a broken-reference finding.
 
-A stopped run:
-- Exits non-zero, with a verdict naming the failed fetch.
+## 2. Record missing or unavailable intent
 
-- Starts no leg and raises no leg-failure finding, because no leg ran.
+Write one `<RUN_DIR>/intent-context.md` finding tagged `[Important][auto-review][Intent]` when at least one expected source remains unavailable after the retry, or no readable source explains why the change is needed and what done looks like.
 
-- Posts nothing on GitHub from `/pr-review`, the guide comment included.
+- Use the heading `### 1. 🔴 [Important][auto-review][Intent] Review intent incomplete` and the standard finding body. The scope is the change as a whole.
 
-- Leaves the PR description unrefreshed on the developer's own branch.
+- Name each unavailable source, its failure reason and what intent could not be checked.
 
-Why: a verdict written without the ticket would judge the PR against an intent the run never read, and read as a clean pass.
+- When no source explains the change, ask for the need and the done criterion. Include confirmed broken references in the supporting context.
 
-## 2. Give the legs the intent
+- Include any intent preparation or read errors when the verdict can still be written. A colleague review still requires the exact PR head and base.
+
+- Write this finding once in main and include it in the merged verdict. For teammate PRs, `/pr-review` posts that finding using its [context anchor and duplicate rules](../../pr-review/references/intent-and-context-finding.md#post-the-context-finding).
+
+- For standalone runs, also bring confirmed broken-reference entries into `intent-context.md`, with numbered headings tagged `[Recommended][auto-review][Intent]` and standard finding bodies. Colleague review posts those entries separately.
+
+Why the finding matters: a diff and the remaining sources can support review, while conformance to missing intent is unverified.
+
+## 3. Give the legs the intent
 
 Pass the `auto-review` leg the text of each source it read, so spec and ticket conformance judge the real intent.
 
-## 3. Plan rules the `auto-review` leg applies
+## 4. Plan rules the `auto-review` leg applies
 
 Tell the leg these rules. Each finding is tagged `[auto-review]` like the rest of its output.
 

@@ -59,25 +59,26 @@ Invoke the skill in this session with the paths §1.1 resolved. Pass `--spec non
 It runs here, not in a subagent, for two reasons:
 
 - Its `test-sdd` leg's write-permission prompt only renders in the main session.
-- Four of its five legs are fresh-context subagents and the metrics leg runs in main - wrapping it would spend a nesting level deciding nothing.
-
-The tail skips no leg; the gate skips only the scout leg, when its export prints `0`.
+- Its review agents already use fresh context, and the metrics leg runs in main. Wrapping the call would spend a nesting level.
 
 `--tasks` scopes only the planned-test leg to **this** unit's task-ids - on a PR-label run, keeping PR-2's tail from reporting PR-3's unwritten tests as misses.
 
-What `/quality-gate` owns, and this skill does not restate: its verdict files, the Fix-or-Skip judge, the per-finding apply/commit/`[Done]` loop, and its closing report.
+Quality-gate owns the verdict files, triage, the `/address-verdicts` handoff, and the closing report.
 
 What this skill does with the result:
 
 - Record each verdict file **path** into `.quality_gate.reports`, never its content.
 - Carry its closing report into the package (§8.4), showing which findings landed, skipped, and why.
+- Save its `Publication gate` result to `.quality_gate.publication_gate` before advancing.
+
+  On `held` or a missing result, use §5.5 after recording the reports. Link the failed verification or missing proof and verdict. Name any local commit SHAs and leave those commits in place. A repo-green result cannot clear this hold.
 - Never file a finding it left unapplied as a `[Scout]` - it stays in its verdict file, which the package names by path.
   - The human reviews the verdict files directly, so a `[Scout]` per finding only copies them into the tasklist, and one 11-PR series once filed 85 such copies.
 
 - Treat the `claude-done: quality-gate` line it prints last as the end of its own run only, never of this skill's run: carry on with the next step.
   - A run ends only at the marker naming its owning skill, and this skill prints no marker of its own.
 
-With the tail behind it, set `phase: "tails"` - the Stop hook blocks on `tails` too, so the run cannot end before Finalize.
+With the tail behind it and its publication gate clear, set `phase: "tails"`. The Stop hook blocks on `tails` so the run reaches Finalize.
 
 The `Batch-end` reminder §2.2 seeded (only when `quality_gate.wanted`) tracks this step - flip that one entry. `/quality-gate` seeds its own per-finding entries underneath; don't duplicate them.
 
@@ -127,7 +128,7 @@ The human reviews this package once every task is `[Done]`. Unfinished units hal
 
   - A finding on the fallback path reads `<lens>#N (<file>:<lines>)`.
 
-  - Outcome is applied (with its commit SHA), ruled Skip (with its `**Standards check**` line), or failed to apply (with what it needs to retry).
+  - Include the outcome, the commit SHA if any, and the reason or proof needed to retry if skipped, invalid or unresolved.
 
 - **Missing planned tests** - the `test-sdd` leg's misses, called out on their own line, not buried in the finding list; the gap this batch exists to close, attempted every run.
 
@@ -174,6 +175,8 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
   - A run with no PR ends the line at the commit count.
 
 ## Finalize - the step order inside §8.4
+
+When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` before any Finalize step, including on resume. If held or missing, halt at §5.5 before splitting branches, re-pushing, or refreshing the PR.
 
 1. **Split forced refactors off the feature PR - only when `pr.wanted: true`.** Follow [`forced-refactor-split.md`](forced-refactor-split.md), which also says why it runs first.
 

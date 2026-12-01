@@ -57,12 +57,15 @@ function fetch-jira-review-context() {
 
   # Fetch issue with rendered HTML fields
   local response
-  response=$(jira-api-request GET "/rest/api/3/issue/${issue_key}?fields=summary,description,parent&expand=renderedFields")
+  if ! response=$(jira-api-request GET "/rest/api/3/issue/${issue_key}?fields=summary,description,parent&expand=renderedFields"); then
+    return 1
+  fi
 
-  if printf '%s' "$response" | jira-check-error >/dev/null 2>&1; then
-    :
-  else
-    echo "Error: Failed to fetch $issue_key" >&2
+  if ! printf '%s' "$response" | jira-check-error >/dev/null; then
+    return 1
+  fi
+  if ! printf '%s' "$response" | jq -e '.fields | type == "object"' >/dev/null; then
+    echo "Error: Jira returned an unreadable issue for $issue_key" >&2
     return 1
   fi
 

@@ -65,18 +65,20 @@ def run_fetcher_full(command, timeout_seconds):
     The fetcher gets its own process group so a timeout kills
     its children too; otherwise one would hold the pipe open.
     """
-    if ABORT.is_set():
-        return None, False, "aborted"
-    process = subprocess.Popen(
-        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, text=True, start_new_session=True,
-    )
+
+    # Register the child before the deadline handler lists it.
     with _ACTIVE_LOCK:
+        if ABORT.is_set():
+            return None, False, "aborted"
+        process = subprocess.Popen(
+            command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True, start_new_session=True,
+        )
         _ACTIVE_PROCESSES.add(process)
     try:
         stdout, stderr = process.communicate(timeout=timeout_seconds)
     except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
+        _kill_process(process)
         process.communicate()
         return None, True, ""
     finally:
@@ -100,11 +102,15 @@ def kill_active_fetchers():
     with _ACTIVE_LOCK:
         running = list(_ACTIVE_PROCESSES)
     for process in running:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            # macOS answers EPERM for a group that already died.
-            pass
+        _kill_process(process)
+
+
+def _kill_process(process):
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        # macOS answers EPERM for a group that already died.
+        pass
 
 
 def skip_reason(tracker):

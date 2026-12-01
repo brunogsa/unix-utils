@@ -56,7 +56,7 @@ Use at most one spec and one plan. For each kind without an explicit selection, 
 
 Use the fix policy selected by the flags. If neither flag was passed, ask how to handle the `refactor`, `auto-review`, `metrics` and `scout` findings.
 
-- **Auto-solve** (recommended default) - a fresh judge rules each finding Fix or Skip, and every Fix applies.
+- **Auto-solve** (recommended default) - a fresh judge triages eligible findings, main marks the verdict, and `/address-verdicts` handles those marks.
 
 - **Report only** - only `test-sdd` findings apply; the human decides the rest, by hand or by tagging headings `[AI!]` for `/address-verdicts`.
 
@@ -72,15 +72,13 @@ First mint the run directory: `RUN_DIR=$(mktemp -d <scratchpad>/quality-gate.XXX
 
 Record the reviewed commit now, before any leg or fix can move HEAD: `REVIEWED=$(git rev-parse HEAD)`, the full SHA, per [`references/reviewed-commit-and-stamp.md`](references/reviewed-commit-and-stamp.md) "Record the reviewed commit".
 
-Then follow [`references/re-review.md`](references/re-review.md) to find the previous stamp and choose a full review or a diff-only re-review before any leg starts.
-- Why: a branch reviewed once needs only its new commits reviewed; a stamp outside its history needs a full review.
+Follow [`references/intent-sources.md`](references/intent-sources.md) to collect intent and the plan rules for `auto-review`. Each failed fetch gets one retry. Keep the sources that loaded and record unavailable or missing intent as one Important finding.
 
-Then follow [`references/intent-sources.md`](references/intent-sources.md) to read every intent source the PR has and learn the plan rules the `auto-review` leg applies; a named ticket whose fetch fails stops the run before any leg starts.
-- Why: a verdict written without the ticket judges the PR against an intent never read.
+Follow [`references/re-review.md`](references/re-review.md) to find the previous stamp and choose a full review, a diff-only re-review, or no code legs. Carry a new Important intent finding forward even when there is no code diff to review.
 
 Start [shared validation](references/shared-validation.md) alongside the review legs.
 
-Export pending scouts with `~/unix-utils/configs/ai-docs/agents-cli/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`. Settle the result per [Export outcomes](references/scout-leg.md#export-outcomes).
+Snapshot pending TaskList scouts with `~/unix-utils/configs/ai-docs/agents-cli/scripts/export-open-scouts.py <SESSION_ID> <RUN_DIR>/open-scouts.md`. The Scout leg classifies those entries and converts the actionable ones tied to this change into findings. Follow [Export outcomes](references/scout-leg.md#export-outcomes).
 
 Before starting each leg, retry or checker run, wait for a GO from `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-machine-headroom.py --wait` per [`references/leg-dispatch-details.md`](references/leg-dispatch-details.md) "Machine headroom"; read that file now for it and the three legs after the metrics leg.
 
@@ -136,70 +134,37 @@ When each leg returns, confirm that its files exist and are non-empty.
 
 ### 4.1. Merge the legs' files into one verdict
 
-With no leg file, skip this step; otherwise follow [`references/merge-and-verify-verdict.md`](references/merge-and-verify-verdict.md): merge, assemble, verify, then settle the scout tasks on Pass.
+With no leg file or intent finding, skip this step. Otherwise follow [`references/merge-and-verify-verdict.md`](references/merge-and-verify-verdict.md) to merge, assemble, verify, then settle the scout tasks on Pass.
 
 On Pass, [`references/item-lifecycle.md`](references/item-lifecycle.md) then drains the run's Scout, Side and Harness TaskList items into findings or `SKIPPED (<reason>)` lines; read it for the lock, offload and delete rules.
 
-### 4.2. Judge each finding Fix or Skip - auto-solve only
+### 4.2. Triage the verdict in auto-solve
 
-Runs on auto-solve when §4.1 passed. Report-only and §4.1's fallback skip it.
-Run the preflight in [`references/fix-judge.md`](references/fix-judge.md) before dispatch. A successful empty result skips the judge and continues to §5.1. A failed preflight fails the judge and withholds its apply list.
+After a verified merge, follow [`references/fix-judge.md`](references/fix-judge.md) to select eligible headings and get marker proposals from one fresh judge reading the user-facing verdict. Main validates the whole proposal and edits only the headings.
 
-With eligible findings, main copies the merged file to `<RUN_DIR>/pre-judge.md`, dispatches ONE fresh `agent(subAgent=code-reviewer, title=Fix-or-Skip judge)` with the reviewed risk tier and that file's instructions, and runs its §3 checks.
+Report-only, merge fallback and the colleague-PR caller skip triage.
 
-The judge rules `[scout]` findings like the other lenses', so an in-goal scout is judged and, under auto-solve, applied.
+## 5. Select required planned tests
 
-That file's §3 also says how main files each `**Scout task**:` line as a `[Scout]` tasklist entry.
+Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` against the merged file, or the original `test-sdd` file on merge fallback. Follow [Required planned tests](references/fix-judge.md#required-planned-tests) for automatic marks and explicit fallback selection. A colleague-PR caller applies nothing, including planned tests.
 
-On §4.1's fallback under auto-solve, apply `test-sdd` only and report `judge: not run (merge fell back)`.
+## 6. Apply through `/address-verdicts`
 
-## 5. Assemble the apply list
+When selected findings exist, resolve the repo's test command and invoke in this session once:
 
-### 5.1. Every missing-planned-test finding goes in, without triage
+- Auto-solve with verified triage (including an empty candidate list) uses `/address-verdicts --marked-in <merged> --auto --test-cmd <cmd>`.
 
-Every finding `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <merged file>` prints enters the apply list (the `test-sdd` file on §4.1's fallback), in both modes; §7 reports the unplanned-tests finding it omits.
+- Report-only and fallback use explicit planned-test IDs pinned to their exact file, with `--auto --test-cmd <cmd>`.
 
-A prose-target planned test still enters the list but is never written: [`references/fix-judge.md`](references/fix-judge.md) "Prose-target planned tests".
+  Pass `quality-gate required planned-test IDs: <ids>` with the same pinned IDs.
 
-### 5.2. Fix-ruled findings go in on an auto-solve run
-
-After a successful judge, auto-solve adds every Fix printed by `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py <merged>` per [`references/fix-judge.md`](references/fix-judge.md) §2. A selector error withholds those findings and fails the judge.
-
-Report-only adds nothing else.
-
-Print the composed list, one line per finding, before applying.
-
-## 6. Hand the apply list to `/address-verdicts`
-
-**An empty apply list skips straight to §7.**
-
-**Applying is not this skill's job** - `/address-verdicts` applies every `verdict_*.md`. Resolve the repo's test command, then invoke **in this session**:
-
-```
-/address-verdicts <every finding identifier §5 assembled, with their verdict file paths - the merged file's path for merged findings> --auto --test-cmd <cmd>
-```
-
-**Pass the whole list in one invocation**, never one call per lens.
-
-- **The list is explicit** - each finding named as its report names it.
-
-- **`--auto` is mandatory here**, report-only or auto-solve alike: the AI judge rules an ambiguous finding instead of it becoming `SKIPPED`.
-
-- **Pass `--test-cmd` and the gate run directory**. Main owns [final validation](references/shared-validation.md#final-commit).
-
-- **A scout found while applying goes to the tasklist**, and the next gate run exports it; the scout leg never re-runs in this run.
-
-### 6.1. One fix review over every applied commit
-
-**Disabled since 2026-11-17: skip this step, and §7 reports `fix review: disabled`.** It is off while the user finds what slows a run. Delete this notice once the user reviews §7's timings and re-enables it.
-
-Once re-enabled, follow [`references/fix-review.md`](references/fix-review.md) for when to skip, the dispatch, and the checks.
+Pass `quality-gate-run-dir: <RUN_DIR>` for [final validation](references/shared-validation.md#final-commit). Use [the fix verification handoff](references/fix-review.md) for the outcome and publication checks.
 
 ### 6.2. List the fix commits as unreviewed and refresh the description
 
-Require [final integration proof](references/shared-validation.md#final-commit) before publishing.
+Require [final validation](references/shared-validation.md#final-commit) and a clear [publication gate](references/fix-review.md) before publishing.
 
-Runs after §6, or after §4.2 when §6 had nothing to apply, and only with a recorded `<REVIEWED>`. The developer's own `--auto` on an auto-solve run confirms pushing the fix commits and writing the description. Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md).
+Runs after §6 with a recorded `<REVIEWED>`, including when there was nothing to apply. The developer's own `--auto` on an auto-solve run confirms pushing the fix commits and writing the description. Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md).
 
 ## 7. Close with a report
 

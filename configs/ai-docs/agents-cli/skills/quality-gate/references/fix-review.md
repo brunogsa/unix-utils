@@ -1,33 +1,13 @@
-# The fix review's brief
+# Final validation and fix verification handoff
 
-Skip this review when the merged file has no unfenced `APPLIED (` line.
-Otherwise dispatch one `agent(subAgent=code-reviewer, title=Fix review)` in the foreground with this file, then run main's checks and the append below. Report the findings.
+`/address-verdicts` owns the one-pass review of landed fixes. It returns fix verification status in its ledger. Read the ledger before quality-gate runs final validation.
 
-Inputs: the merged path; the applied SHAs; M, the merged file's finding count from `SKILL.md` §4.1's count awk. The SHAs come from:
+- On `failed`, keep the reported local commits and their evidence. Block publication and record the unresolved finding and reason. Successful final checks cannot settle an unresolved fix judgment.
 
-```bash
-awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^APPLIED \(/{sub(/^APPLIED \(/,""); sub(/\).*/,""); print}' <merged>
-```
+- On `passed` or `corrected`, use the final commit and checks from [shared validation](shared-validation.md#final-commit) before publication. Report original and corrective SHAs when the ledger lists both.
 
-The reviewer loads `code-standards` and `test-standards` (the glossary's "load a skill") and runs `git show` on each SHA. It reviews for:
+- When no fixes landed, report `fix verification: not applicable`. A missing result for a landed fix is a failing outcome and holds publication.
 
-- regressions and standards breaks,
-- metric gaming in metrics fixes (the metrics-lens judgments),
-- test quality in `test-sdd` commits.
+Set the caller-visible `Publication gate` to `held (<reason>)` when fix verification is unresolved or any required final proof failed or is missing. Otherwise set it to `clear`. A clear gate confirms readiness; authorization and PR state are checked separately in §6.2.
 
-It writes `<RUN_DIR>/fix-review_<ts>.md` under `## Fix review (<n>)`, with headings `### N. 🟡 [Recommended][auto-review] <title>` numbered from M+1 and four-part bodies as [`merge-review-verdicts.md`](merge-review-verdicts.md) defines, with the farol and tag of the finding's own severity.
-
-Use `auto-review` when behavior changed and `refactor` when only structure changed. Never `test-sdd`, and never an untagged heading: `get-test-sdd-dispatch-list.py` reads an untagged heading as `test-sdd`.
-
-Main then checks that `check-finding-bodies.py` exits 0 on that file and that `SKILL.md` §4.1's lens-tag awk prints 0 on it. Then it appends:
-
-```bash
-cat <merged> <RUN_DIR>/fix-review_<ts>.md | ~/unix-utils/configs/ai-docs/agents-cli/scripts/write-atomically.py <merged>
-```
-
-`write-atomically.py` reads all of stdin before it replaces the file.
-
-- No findings: append nothing, and §7 says "fix review: clean".
-- A check fails: keep the file in `<RUN_DIR>`, append nothing, and report `fix review: FAIL (<reason>)`.
-
-The fix review never applies: `## Fix review` is outside every apply script's sections and nothing after §6.1 applies, so the run cannot loop. The human may tag a fix-review finding `[AI!]` for a later `/address-verdicts`.
+Carry any Scouts returned by triage, apply, fix review or correction to the session TaskList. Report their IDs without appending them to the verdict or reopening the Scout leg.

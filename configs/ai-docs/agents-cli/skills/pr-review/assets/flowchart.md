@@ -10,11 +10,16 @@ Review an isolated pull request snapshot and prepare draft findings for the revi
 
 - **Pull request (PR)** supplies the head commit to review and the base branch to compare against.
 
-- **Re-review** uses the previous verdict stamp to scope the review to new changes. An already reviewed head skips the inline review.
+- **Re-review** uses the previous local verdict's `Reviewed commit: <sha>` stamp.
+  The clone restores the prior verdict for this PR. An already reviewed head can have a new context finding.
 
 - **`--auto --report-only`** runs the quality gate unattended and publishes a verdict for review. This PR-review run performs no fixes or planned-test writes.
 
 - **`--base-ref`, `--intent-dir`, and `--risk-tier-file`** pass the comparison branch, fetched issue context, and risk assessment to the quality gate.
+
+- **Intent sources** include the PR description, linked tickets, and any needed follow-up.
+  Failed fetches get one retry. Quality-gate adds one Important context finding when an expected
+  source is unavailable or the available sources cannot establish the need.
 
 - **`--metrics`** attaches metrics to the review guide. PR review omits it because the guide starts with the engine.
 
@@ -40,12 +45,14 @@ flowchart TD
   n3{"3. Prior review found?"}
   n3a["3a. Announce a re-review"]
   n4["4. Clone PR head and capture metadata and commentable lines"]:::state
-  n5["5. Fetch intent and judge the business need"]:::skill
-  n6{"6. Intent or GitHub read failed?"}
-  n6a["6a. Name the failed read and stop before either review starts"]
-  n7["7. Keep missing-context and broken-reference findings"]:::state
+  n5["5. Fetch intent, retry each failed source once, and judge the need"]
+  n6{"6. Required metadata or local preparation failed?"}
+  n6a["6a. Report the blocking snapshot or preparation failure"]
+  n7["7. Keep available intent, source failures, and broken references"]:::state
+  n7a{"7a. Expected source unavailable or intent missing?"}
+  n7b["7b. Pass facts for one Important context finding to quality-gate"]:::state
   n8["8. Fetch the PR base and unshallow the clone"]:::hook
-  n9["9. Rate risk and save the result by head commit"]:::skill
+  n9["9. Call /review-risk and save the result by head commit"]:::skill
   n10["10. Name the clone branch and restore the previous verdict on re-review"]:::state
   n11["11. Continue to the quality gate and review guide"]
 
@@ -54,9 +61,12 @@ flowchart TD
   n2 -->|"No"| n3
   n3 -->|"Yes"| n3a --> n4
   n3 -->|"No"| n4
-  n4 --> n5 --> n6
+  n4 --> n5 --> n8 --> n6
   n6 -->|"Yes"| n6a
-  n6 -->|"No"| n7 --> n8 --> n9 --> n10 --> n11
+  n6 -->|"No"| n7 --> n7a
+  n7a -->|"Yes"| n7b --> n9
+  n7a -->|"No"| n9
+  n9 --> n10 --> n11
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -68,26 +78,33 @@ flowchart TD
 
 ### Run the quality gate and decide whether to post the guide
 
-On a re-review, check the prior verdict stamp before starting the guide. If that head is reviewed and its guide exists, stop after the gate's message.
+On a re-review, check the prior verdict stamp before starting the guide. Reuse an existing guide for the same head and let a new verdict proceed to posting. If the gate says the head is already reviewed, stop inline publishing after its message.
+
+Called skills · [/quality-gate](../../quality-gate/assets/flowchart.md), [/code-review-guide](../../code-review-guide/assets/flowchart.md).
 
 ~~~mermaid
 flowchart TD
   n12(["12. Start review of the prepared snapshot"]):::start
-  n13{"13. Re-review already stamped at this head?"}
-  n13a["13a. Run quality-gate alone and print the reviewed-head result"]:::skill
+  n13{"13. Same reviewed head with no new intent or pending work?"}
+  n13a["13a. /quality-gate with the existing guide for this head"]:::skill
   n13b{"13b. Guide for this head already posted?"}
-  n13b1["13b1. Stop after printing the reviewed-head result"]
-  n13b2["13b2. Run code-review-guide for the missing snapshot"]:::skill
-  n14["14. Start quality-gate and code-review-guide together in this session"]:::skill
+  n13b1["13b1. Print already reviewed and stop"]
+  n13b2["13b2. /code-review-guide for the missing snapshot"]:::skill
+  n13c{"13c. Guide for this head already posted?"}
+  n14["14. /quality-gate · this session · ∥"]:::skill
+  n14g["14g. /code-review-guide · this session · ∥"]:::skill
   n15{"15. Gate says this head was already reviewed?"}
   n15a["15a. Stop inline publishing after the reviewed-head message"]
   n16["16. Print the new verdict path and continue to inline publishing"]:::state
 
   n12 --> n13
-  n13 -->|"Yes"| n13a --> n13b
+  n13 -->|"Yes"| n13b
   n13b -->|"Yes"| n13b1
   n13b -->|"No"| n13b2
-  n13 -->|"No"| n14 --> n15
+  n13 -->|"No"| n13c
+  n13c -->|"Yes"| n13a --> n15
+  n13c -->|"No"| n14 --> n15
+  n13c -->|"No"| n14g
   n15 -->|"Yes"| n15a
   n15 -->|"No"| n16
 
@@ -105,7 +122,7 @@ The guide posts its own collapsed comment. Inline publishing follows the [GitHub
 
 Tag issues already on the default branch as `[Pre-Existing]`. Anchor off-diff findings at the first commentable line and name their actual location.
 
-Raise one finding for missing verification evidence at every risk tier. Include context and broken-reference findings in the top-level review body if no lines accept comments.
+Raise one finding for missing verification evidence at every risk tier on a code review. Post the Important context finding from quality-gate at the first commentable line, and keep existing duplicate suppression for an open context thread. Include context and broken-reference findings in the top-level review body if no lines accept comments.
 
 ~~~mermaid
 flowchart TD
@@ -115,7 +132,7 @@ flowchart TD
   n19a["19a. Print the local findings and exit nonzero"]
   n20{"20. Acquire the per-PR lock and recover stale locks"}:::gate
   n21["21. Reconcile existing comments and posted receipts from the previous verdict"]:::state
-  n22["22. Post checked PT-BR findings in a new or existing pending review"]:::skill
+  n22["22. Post checked PT-BR findings in a new or existing pending review"]
   n23["23. Record posted status for each finding in the verdict"]:::state
   n24{"24. Any GitHub write failed?"}
   n24a["24a. Record each failed write, release the lock, and exit nonzero"]:::state
@@ -149,41 +166,46 @@ def pr_review(pr_url):                                                # 1 ·
     if is_rereview:
         announce_rereview()                                          # 3a ·
     snapshot = clone_pr_head_with_commentable_lines(pr_url)           # 4 ·
-    intent = fetch_intent_and_judge_need(snapshot)                     # 5 ·
-    if intent.read_failed:                                            # 6 ·
-        return report_failed_read(intent.error)                      # 6a ·
-    context_findings = collect_intent_findings(intent)                # 7 ·
-    fetch_and_unshallow_base(snapshot)                                # 8 ·
+    intent = fetch_intent_retrying_each_failed_source_once(snapshot)  # 5 ·
+    base = fetch_and_unshallow_base(snapshot)                         # 8 ·
+    if required_metadata_or_preparation_failed(snapshot, base, intent): # 6 ·
+        return report_required_preparation_failure()                 # 6a ·
+    intent_context = collect_usable_intent_and_diagnostics(intent)    # 7 ·
+    if intent.expected_source_unavailable or not intent.established:  # 7a ·
+        include_important_context_finding_inputs(intent_context)      # 7b ·
     risk_file = rate_and_record_risk(snapshot)                         # 9 ·
     name_branch_and_restore_prior_verdict(snapshot, is_rereview)      # 10 ·
-    verdict, guide = run_review(snapshot, intent, risk_file)          # 11 ·
+    verdict, guide = run_review(snapshot, intent_context, risk_file)  # 11 ·
     if verdict:
-        publish_pending(snapshot, verdict, context_findings, guide)
+        publish_pending(snapshot, verdict, intent.broken_references, guide)
 
 
 def run_review(snapshot, intent, risk_file):                          # 12 ·
-    if previous_stamp_matches_head(snapshot):                         # 13 ·
-        run_quality_gate(snapshot, intent, risk_file)                # 13a ·
+    if reviewed_head_has_no_new_intent_or_pending_work(snapshot, intent): # 13 ·
         if guide_already_posted_for_head(snapshot):                   # 13b ·
-            return None, None                                        # 13b1 ·
+            return print_already_reviewed(snapshot)                  # 13b1 ·
         return None, run_review_guide(snapshot, intent, risk_file)    # 13b2 ·
-    gate, guide = start_gate_and_guide_in_parallel(                   # 14 ·
-        snapshot, intent, risk_file
-    )
+    if guide_already_posted_for_head(snapshot):                       # 13c ·
+        gate = run_quality_gate(snapshot, intent, risk_file)          # 13a ·
+        guide = reuse_review_guide(snapshot)
+    else:
+        gate = start_quality_gate(snapshot, intent, risk_file)       # 14 ·
+        guide = start_review_guide(snapshot, intent, risk_file)       # 14g ·
     if gate.head_already_reviewed():                                 # 15 ·
-        return None, None                                            # 15a ·
+        return None, guide                                           # 15a ·
     return print_verdict_path(gate.wait()), guide                     # 16 ·
 
 
-def publish_pending(snapshot, verdict, context_findings, guide):      # 17 ·
-    local, inline = route_by_fix_location(verdict, context_findings)  # 18 ·
-    add_missing_evidence_finding_if_needed(inline)
+def publish_pending(snapshot, verdict, broken_references, guide):    # 17 ·
+    local, inline = route_by_fix_location(verdict, broken_references)  # 18 ·
+    if verdict.reviewed_code:
+        add_missing_evidence_finding_if_needed(inline)
     if not write_local_run_report(local):                            # 19 ·
         return print_local_findings_and_exit(local)                  # 19a ·
     with per_pull_request_lock(snapshot, stale_minutes=30):           # 20 ·
         batch = skip_existing_and_previously_posted(inline)          # 21 ·
         outcome = emit_github_pending_pt_br(snapshot, batch)         # 22 ·
-        # 22 · Body check, one batch and one 422 retry. Name the reviewed
+        # Body check, one batch and one 422 retry. Name the reviewed
         # head before the footer and use the top-level body for empty diffs.
         write_posted_statuses(verdict, outcome)                      # 23 ·
         if outcome.write_failures:                                  # 24 ·

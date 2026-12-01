@@ -41,11 +41,7 @@ Run the two guards, prepare the clone, then run `/quality-gate --auto --report-o
   - Why: The temporary clone isolates the developer’s tree.
 
 - Fetch the intent and judge the business need per [`references/intent-and-context-finding.md`](references/intent-and-context-finding.md), before starting `/quality-gate`.
-  - A failed fetch, or a failed `gh` read of the PR or a stack parent's PR, stops the run before any leg, with nothing posted and the failure named.
-
-  - When no source states the business need, that file's one `🟡 [Recommended]` context finding joins the findings to post, and so does each `intent/broken-refs.md` entry.
-
-  - Why: Without the stated need, reviewers would guess the author’s intent.
+  - An optional read gets one retry. Continue with the saved sources and record unavailable intent. The exact PR code checks still gate review.
 
 - Run `git -C <work dir>/repo fetch --unshallow origin "+refs/heads/<baseRefName>:refs/remotes/origin/<baseRefName>"`, with `<baseRefName>` from `pr.json`, before starting `/quality-gate`.
   - Why: A shallow single-branch clone can omit non-default bases and older merge bases.
@@ -73,8 +69,11 @@ Run the two guards, prepare the clone, then run `/quality-gate --auto --report-o
 
   - Why: quality-gate writes its verdict to CWD, and the clone is the CWD that keeps the developer's tree clean.
 
-- On a re-review, `/quality-gate` reviews only the diff since the previous stamp, per its `references/re-review.md`.
-  - Before running `/quality-gate`, copy the newest `verdict_quality-gate_*.md` from `/tmp/pr-review-<pr number>.prev-*/repo/` into the new clone, so its stamp is found there. The PR description is never written by this skill.
+- On a re-review, `/quality-gate` reads the previous stamp from the saved local verdict per `references/re-review.md`.
+  Keep the colleague's PR description untouched.
+  - Copy the newest complete `verdict_quality-gate_*.md` from `/tmp/pr-review-<pr number>.prev-*/repo/` into the new clone.
+
+  - If it says `Review scope: intent only`, also copy the newest earlier complete code verdict when available, so quality-gate retains finding history and receipts.
     - Why: the clone step moves the old work dir to a `.prev-<ts>` name before cloning, so the previous verdict is not in the new clone.
 
   - Every inline comment names the new head as the reviewed commit.
@@ -86,7 +85,7 @@ Run the two guards, prepare the clone, then run `/quality-gate --auto --report-o
   - Why: the findings are for the PR's author to judge, and a review run that edits the branch changes what it reviews.
 
 - Post that verdict's findings as inline comments in one PENDING review, following every step of `~/.claude/skills/code-review-pipeline/references/wave5-emit-github.md`.
-  - Post the context finding and each broken-ref entry from the intent step too, when it produced them.
+  - Use the context finding anchor rules for `[Intent]` and add each `intent/broken-refs.md` entry.
 
   - Write the verdict's findings to `<work dir>/wave4-findings.json` as the JSON array that file's step 2 checks, so `check-finding-bodies.py` runs and any flagged body is rewritten before posting.
 
@@ -152,13 +151,13 @@ After the posts, the review is PENDING on GitHub. Open `<pr-url>/files` to filte
 
 ## Review guide
 
-Check the stamp first, per `~/.claude/skills/quality-gate/references/re-review.md` section 2. When the head is already reviewed, start no `/quality-gate`, and start the guide only when no PR comment holds `Guia de review</strong> · commit <code><short SHA>`.
+Check the stamp, intent and pending work per `~/.claude/skills/quality-gate/references/re-review.md` section 2. At the stamped head, run quality-gate when intent changed or work is pending.
 
-Otherwise start `/code-review-guide <pr-url> --intent-dir <work dir>/intent --risk-tier-file <work dir>/repo/risk-tier_pr-<pr number>.md` in this session, with no `--metrics`, in the same turn that starts `/quality-gate`, so the two run in parallel.
+When the head has no guide, start `/code-review-guide <pr-url> --intent-dir <work dir>/intent --risk-tier-file <work dir>/repo/risk-tier_pr-<pr number>.md` in this session with no `--metrics`. Start both in parallel when the gate is due.
 
 It posts its own collapsed PT-BR guide as a new PR comment, one snapshot per head commit, and prints that comment's URL.
 
-- Skip it when the closed/merged guard in "Execution" stopped the run, or a re-review found the head reviewed and its guide posted.
+- Skip it when the closed/merged guard in "Execution" stopped the run, or an existing guide names this head.
   - A repeat would only add a second snapshot of the same commit.
 
 - Run it here, never inside the engine's legs: the skill dispatches its own writer and verifier subagents and needs this session's clone of the PR's repo.

@@ -16,10 +16,12 @@ Run this after Step 2's stack walk, since the manifest needs the parents.
 - Run `~/.claude/skills/code-review-pipeline/scripts/fetch-issue-context.py --intent-dir <work_dir>/intent --manifest <work_dir>/intent-manifest.json`.
 
 - Read its exit codes per [`intent-fetch.md`](../../code-review-pipeline/references/intent-fetch.md), which also covers the `--follow-ups-only` second pass. Read it now.
-  - Exit 3 stops the guide with the error and the work dir's path.
+  - Exit 4 keeps the sources that loaded. Exit 2 or 3 stops the guide with the error and work dir path.
 
 ## Reading the dir
 
 - List ticket, project and epic files first, then the PR's.
 
-- An empty or missing dir stops the guide with an error naming the dir's path.
+- Use the PR metadata already read when the directory has no intent files. Mark the business need unverified when no loaded source states it, and report unavailable sources from `failed-sources.json`.
+
+- A missing or unreadable directory stops the guide with an error naming its path.

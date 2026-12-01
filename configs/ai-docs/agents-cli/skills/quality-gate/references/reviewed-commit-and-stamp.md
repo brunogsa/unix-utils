@@ -9,7 +9,7 @@ Record the reviewed commit now, before any leg or fix can move HEAD: `REVIEWED=$
 
 ## Write the stamp file
 
-Write `<RUN_DIR>/stamp.md` first, as the one line `Reviewed commit: <REVIEWED>` followed by a blank line.
+Write `<RUN_DIR>/stamp.md` first, starting with `Reviewed commit: <REVIEWED>` followed by a blank line.
 - The line sits above every finding, so each finding in the file was reviewed at that commit.
 
 - Why: a finding read next to a later head must show which commit it judged.
@@ -21,8 +21,16 @@ Read the PR description's stamp before the legs start, when an open PR exists (`
 
 - A stamp that is missing lists nothing; one that is not an ancestor of `<REVIEWED>` is handled by `re-review.md`, never silently overwritten.
 
-When an open PR exists, add the line `Intent: <digest>` to `stamp.md`, the `shasum -a 256` of the PR title and the description's `## Context` section.
+When the PR title and description are available, add `Intent: <digest>` to `stamp.md`. The digest is the `shasum -a 256` of the PR title and the description's `## Context` section. If they could not be fetched, carry forward the prior complete verdict's `Intent:` line when present.
 - Why: the next run compares it to see whether the run's goal changed since this stamp.
+
+Add `Intent context: <digest>` when there is an Important intent context finding. Compute the digest
+as described in [Re-review](re-review.md#2-nothing-to-review). Omit it when intent is available and
+sufficient. Save it in the local verdict so the next run can deduplicate the finding.
+
+Write `Review scope: intent only` when the run writes a verdict after skipping the code legs on
+the same head or on a base-merge-only diff. The next run uses this verdict's stamp for the range and
+retains the latest earlier code verdict for finding history and pending posts.
 
 ## A failed verdict write
 

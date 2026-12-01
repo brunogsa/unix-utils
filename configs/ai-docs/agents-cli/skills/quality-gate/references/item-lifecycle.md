@@ -20,7 +20,7 @@ Everything outside the scope stays untouched, and no conversion rule applies to 
 
 An item raised by a review run of another repo or branch is untouched and never mentioned in the verdict file, a GitHub review or `tasklist.md`; report them as one line, `left: <n> items from other reviews`.
 
-An item filed after the drain starts is listed by id in the verdict file; the next run picks it up through its run id.
+List other items filed after the drain starts by ID in the verdict file. The next gate picks them up through their run ID. Keep Scouts discovered during triage, application, fix review or correction on the TaskList and leave them out of this verdict.
 
 ## Lock each item first
 

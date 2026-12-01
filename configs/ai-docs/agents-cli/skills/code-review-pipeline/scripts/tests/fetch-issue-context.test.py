@@ -17,6 +17,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parent.parent / "fetch-issue-context.py"
 CHECKER = Path(__file__).parent.parent / "check-finding-bodies.py"
 
@@ -469,9 +471,9 @@ def _make_intent_stubs(tmp_path, tickets, delays=None, errors=None, jira_errors=
         f'[ -e "{data}/$key.slow" ] && sleep "$(cat "{data}/$key.slow")"\n'
         f"{probe_after}"
         f'[ -e "{data}/$key.err" ] && {{ cat "{data}/$key.err" >&2; exit 1; }}\n'
-        f'[ -e "{data}/$key.jira" ] && exit 1\n'
+        f'[ -e "{data}/$key.jira" ] && {{ echo "Issue $key not found" >&2; exit 1; }}\n'
         'ext=md; for a in "$@"; do [ "$a" = "--json" ] && ext=json; done\n'
-        f'[ -e "{data}/$key.$ext" ] || exit 1\n'
+        f'[ -e "{data}/$key.$ext" ] || {{ echo "Issue $key not found" >&2; exit 1; }}\n'
         f'cat "{data}/$key.$ext"\n',
         encoding="utf-8",
     )
@@ -487,7 +489,7 @@ def _make_intent_stubs(tmp_path, tickets, delays=None, errors=None, jira_errors=
         f'  [ -e "{data}/$1.slow" ] && sleep "$(cat "{data}/$1.slow")"\n'
         f'  [ -e "{data}/$1.err" ] && {{ cat "{data}/$1.err" >&2; return 1; }}\n'
         f'  [ -e "{data}/$1.jira-err" ] && {{ cat "{data}/$1.jira-err" >&2; return 1; }}\n'
-        f'  [ -e "{data}/$1.md" ] || return 1\n'
+        f'  [ -e "{data}/$1.md" ] || {{ echo "Issue $1 not found" >&2; return 1; }}\n'
         f'  cat "{data}/$1.md"\n'
         "}\n",
         encoding="utf-8",
@@ -672,14 +674,37 @@ def test_intent_step_runs_four_fetches_at_a_time(tmp_path):
     assert max(counts) == 4, counts
 
 
-def test_intent_step_stops_with_exit_three_naming_the_ticket_when_a_429_repeats_on_its_one_retry(tmp_path):
+def test_intent_step_reports_partial_context_when_a_429_repeats_on_its_one_retry(tmp_path):
     tickets = {"ABC-1": _linear_ticket("ABC-1")}
     env = _make_intent_stubs(tmp_path, tickets, errors={"ABC-1": "HTTP 429 Too Many Requests"})
     result, _ = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-1"]]))
-    assert result.returncode == 3
+    assert result.returncode == PARTIAL_INTENT_EXIT
     assert "ABC-1" in result.stderr
     assert "429" in result.stderr
     assert _logged_keys(tmp_path, "linear-called.log") == ["ABC-1", "ABC-1"]
+
+
+@pytest.mark.parametrize("message", [
+    "",
+    "unexpected response from tracker",
+    "HTTP 401 Unauthorized",
+    "Issue does not exist or you do not have permission to see it.",
+    "Issue XYZ-9 not found",
+])
+def test_intent_step_retries_an_unrecognized_fetch_failure_and_preserves_other_tickets(tmp_path, message):
+    tickets = {key: _linear_ticket(key) for key in ("ABC-1", "ABC-2")}
+    env = _make_intent_stubs(tmp_path, tickets, errors={"ABC-1": message})
+    manifest = _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]])
+
+    result, intent_dir = _intent_run(tmp_path, env, manifest)
+
+    assert result.returncode == PARTIAL_INTENT_EXIT, result.stderr
+    assert sorted(_logged_keys(tmp_path, "linear-called.log")) == ["ABC-1", "ABC-1", "ABC-2"]
+    assert (intent_dir / "ticket-ABC-2.md").exists()
+    assert not (intent_dir / BROKEN_REFS).exists()
+    [failure] = _failed_sources(intent_dir)
+    assert failure["ref"] == "ABC-1"
+    assert (message or "without a diagnostic") in failure["error"]
 
 
 def test_intent_step_asks_only_linear_for_a_bare_key_linear_finds(tmp_path):
@@ -708,11 +733,11 @@ def test_intent_step_keeps_the_jira_ticket_when_linear_misses_a_bare_key_and_jir
     assert _logged_keys(tmp_path, "jira-called.log") == ["PAY-7"]
 
 
-def test_intent_step_stops_naming_the_key_and_jira_url_when_linear_misses_and_jira_url_is_unset(tmp_path):
+def test_intent_step_names_the_missing_jira_url_when_linear_misses(tmp_path):
     env = _make_intent_stubs(tmp_path, {})
     env.pop("JIRA_URL")
     result, _ = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]))
-    assert result.returncode == 3
+    assert result.returncode == PARTIAL_INTENT_EXIT
     assert "ABC-12" in result.stderr
     assert "JIRA_URL" in result.stderr
 
@@ -727,21 +752,22 @@ def test_intent_step_counts_a_bare_key_as_not_found_when_linear_and_jira_both_an
     assert _logged_keys(tmp_path, "jira-called.log") == ["ABC-12"]
 
 
-def test_intent_step_exits_three_when_linear_misses_a_bare_key_and_jira_answers_with_an_error(tmp_path):
+def test_intent_step_reports_partial_context_when_linear_misses_and_jira_fails(tmp_path):
     env = _make_intent_stubs(tmp_path, {}, jira_errors={"ABC-12": "HTTP 503 Service Unavailable"})
     result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]))
-    assert result.returncode == 3
+    assert result.returncode == PARTIAL_INTENT_EXIT
     assert "ABC-12" in result.stderr
     assert not (intent_dir / "ticket-ABC-12.md").exists()
 
 
-def test_intent_step_exits_three_when_linear_misses_a_bare_key_and_jira_times_out(tmp_path):
+def test_intent_step_reports_partial_context_when_linear_misses_and_jira_times_out(tmp_path):
     env = _make_intent_stubs(tmp_path, {}, delays={"ABC-12": 5})
     linear = tmp_path / "bin" / "linear"
-    linear.write_text('#!/bin/bash\nexit 1\n', encoding="utf-8")
+    linear.write_text('#!/bin/bash\necho "Issue ABC-12 not found" >&2\nexit 1\n', encoding="utf-8")
     result, _ = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]), None, "--timeout", "0.5")
-    assert result.returncode == 3
+    assert result.returncode == PARTIAL_INTENT_EXIT
     assert "ABC-12" in result.stderr
+    assert "timed out" in result.stderr
 
 
 BROKEN_REFS = "broken-refs.md"
@@ -766,19 +792,20 @@ def test_intent_step_counts_a_linked_ref_that_a_tracker_answers_not_found_for_as
     assert _logged_keys(tmp_path, "jira-called.log") == ["PAY-99"]
 
 
-def test_intent_step_answers_not_found_for_a_key_whose_number_reads_like_an_http_status_instead_of_retrying_it(tmp_path):
-    env = _make_intent_stubs(tmp_path, {}, errors={"ABC-503": "Issue ABC-503 not found"})
+def test_intent_step_recognizes_linear_not_found_even_when_the_ticket_number_matches_an_http_error(tmp_path):
+    diagnostic = "\x1b[31mFailed to view issue: Issue not found: ABC-503\x1b[0m"
+    env = _make_intent_stubs(tmp_path, {}, errors={"ABC-503": diagnostic})
     result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-503"]]))
     assert result.returncode == 0, result.stderr
     assert "ABC-503" in (intent_dir / BROKEN_REFS).read_text(encoding="utf-8")
     assert _logged_keys(tmp_path, "linear-called.log") == ["ABC-503"]
 
 
-def test_intent_step_exits_three_naming_the_missing_jira_token_instead_of_calling_a_jira_ref_not_found(tmp_path):
+def test_intent_step_reports_missing_jira_credentials_for_a_named_jira_ticket(tmp_path):
     env = _make_intent_stubs(tmp_path, {})
     env.pop("JIRA_API_TOKEN")
     result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["jira", "PAY-99"]]))
-    assert result.returncode == 3
+    assert result.returncode == PARTIAL_INTENT_EXIT
     assert "PAY-99" in result.stderr
     assert "JIRA_API_TOKEN" in result.stderr
     assert not (intent_dir / BROKEN_REFS).exists()
@@ -867,16 +894,17 @@ def test_intent_step_exits_two_for_a_manifest_key_that_is_not_a_plain_issue_key(
     assert not intent_dir.exists()
 
 
-def test_intent_step_exits_three_naming_the_unfinished_tickets_when_the_self_deadline_passes(tmp_path):
+def test_intent_step_reports_unfinished_tickets_and_preserves_completed_reads_at_the_deadline(tmp_path):
     tickets = {"ABC-1": _linear_ticket("ABC-1"), "ABC-2": _linear_ticket("ABC-2")}
     env = _make_intent_stubs(tmp_path, tickets, delays={"ABC-2": SLOW_FETCH_SECONDS})
     started = time.monotonic()
-    result, _ = _intent_run(
+    result, intent_dir = _intent_run(
         tmp_path, env, _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]]), None,
         "--deadline", SELF_DEADLINE_SECONDS,
     )
     elapsed = time.monotonic() - started
-    assert result.returncode == 3
+    assert result.returncode == PARTIAL_INTENT_EXIT
+    assert (intent_dir / "ticket-ABC-1.md").exists()
     assert "deadline" in result.stderr
     assert "ABC-2" in result.stderr
     assert "ABC-1" not in result.stderr
@@ -886,7 +914,7 @@ def test_intent_step_exits_three_naming_the_unfinished_tickets_when_the_self_dea
 # --- Failed sources and the two fetch passes ------------------
 
 FAILED_SOURCES = "failed-sources.json"
-STACK_PARENT_EXIT = 4
+PARTIAL_INTENT_EXIT = 4
 
 
 def _failed_sources(intent_dir):
@@ -903,7 +931,7 @@ def test_intent_step_exits_four_and_records_the_stack_parent_when_only_its_ticke
     tickets = {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET)}
     env = _make_intent_stubs(tmp_path, tickets, jira_errors={JIRA_PARENT_TICKET: "HTTP 503 Service Unavailable"})
     result, intent_dir = _intent_run(tmp_path, env, _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET))
-    assert result.returncode == STACK_PARENT_EXIT, result.stderr
+    assert result.returncode == PARTIAL_INTENT_EXIT, result.stderr
     assert JIRA_PARENT_TICKET in result.stderr
     assert (intent_dir / f"ticket-{LINEAR_TICKET}.md").exists()
     assert (intent_dir / "pr.md").exists()
@@ -913,12 +941,13 @@ def test_intent_step_exits_four_and_records_the_stack_parent_when_only_its_ticke
     assert "503" in failure["error"]
 
 
-def test_intent_step_exits_three_and_records_the_linked_ticket_when_its_fetch_fails(tmp_path):
+def test_intent_step_records_failed_linked_ticket_and_preserves_the_parent_ticket(tmp_path):
     tickets = {JIRA_PARENT_TICKET: {"tracker": "jira", "text": f"## Jira Card: {JIRA_PARENT_TICKET} - Card form"}}
     env = _make_intent_stubs(tmp_path, tickets, errors={LINEAR_TICKET: "HTTP 503 Service Unavailable"})
     manifest = _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET)
     result, intent_dir = _intent_run(tmp_path, env, manifest)
-    assert result.returncode == 3, result.stderr
+    assert result.returncode == PARTIAL_INTENT_EXIT, result.stderr
+    assert (intent_dir / f"ticket-{JIRA_PARENT_TICKET}.md").exists()
     [failure] = _failed_sources(intent_dir)
     assert failure["role"] == "linked ticket"
     assert failure["ref"] == LINEAR_TICKET
@@ -932,7 +961,7 @@ def test_intent_step_records_the_linked_ticket_with_the_deadline_error_when_the_
         tmp_path, env, _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]]), None,
         "--deadline", SELF_DEADLINE_SECONDS,
     )
-    assert result.returncode == 3, result.stderr
+    assert result.returncode == PARTIAL_INTENT_EXIT, result.stderr
     [failure] = _failed_sources(intent_dir)
     assert failure["role"] == "linked ticket"
     assert failure["ref"] == "ABC-2"
@@ -946,7 +975,7 @@ def test_intent_step_exits_four_and_records_the_stack_parent_when_only_its_ticke
         tmp_path, env, _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET), None,
         "--deadline", SELF_DEADLINE_SECONDS,
     )
-    assert result.returncode == STACK_PARENT_EXIT, result.stderr
+    assert result.returncode == PARTIAL_INTENT_EXIT, result.stderr
     assert (intent_dir / "pr.md").exists()
     assert (intent_dir / f"ticket-{LINEAR_TICKET}.md").exists()
     assert not (intent_dir / f"ticket-{JIRA_PARENT_TICKET}.md").exists()
@@ -995,12 +1024,13 @@ def test_follow_ups_pass_fetches_only_the_project_and_epic_of_the_tickets_alread
     assert before == {p.name: p.read_text() for p in intent_dir.glob("ticket-*.md")}
 
 
-def test_follow_ups_pass_exits_three_naming_the_ticket_and_records_the_follow_up_when_the_project_fetch_fails(tmp_path):
+def test_follow_ups_pass_records_the_failed_project_and_preserves_the_epic(tmp_path):
     env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
     _, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
     (tmp_path / "data" / f"{LINEAR_TICKET}.err").write_text("HTTP 503 Service Unavailable", encoding="utf-8")
     result = _follow_ups_run(env, intent_dir)
-    assert result.returncode == 3
+    assert result.returncode == PARTIAL_INTENT_EXIT
+    assert (intent_dir / f"epic-{JIRA_EPIC}.md").exists()
     assert LINEAR_TICKET in result.stderr
     [failure] = _failed_sources(intent_dir)
     assert failure["role"] == "follow-up"
@@ -1008,15 +1038,34 @@ def test_follow_ups_pass_exits_three_naming_the_ticket_and_records_the_follow_up
     assert "503" in failure["error"]
 
 
-def test_follow_ups_pass_exits_three_and_appends_the_follow_up_when_the_self_deadline_passes_keeping_the_first_pass_entries(tmp_path):
+def test_follow_ups_pass_appends_any_reads_still_in_progress_at_the_deadline(tmp_path):
     env = _make_intent_stubs(tmp_path, STACKED_TICKETS, jira_errors={JIRA_PARENT_TICKET: "HTTP 503 Service Unavailable"})
     _, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
     (tmp_path / "data" / f"{LINEAR_TICKET}.slow").write_text(str(SLOW_FETCH_SECONDS), encoding="utf-8")
     result = _run("", env, "--intent-dir", str(intent_dir), "--follow-ups-only", "--deadline", SELF_DEADLINE_SECONDS)
-    assert result.returncode == 3, result.stderr
+    assert result.returncode == PARTIAL_INTENT_EXIT, result.stderr
     roles = [(f["role"], f["ref"]) for f in _failed_sources(intent_dir)]
     assert roles == [("stack parent", JIRA_PARENT_TICKET), ("follow-up", f"project of {LINEAR_TICKET}")]
     assert "deadline" in _failed_sources(intent_dir)[1]["error"]
+
+
+@pytest.mark.parametrize("reply", [
+    "invalid JSON",
+    '{"project": false}',
+    '{"project": {"name": 42}}',
+    '{"project": {"description": []}}',
+])
+def test_follow_ups_pass_retries_a_malformed_project_reply_and_preserves_the_epic(tmp_path, reply):
+    env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
+    _, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
+    (tmp_path / "data" / f"{LINEAR_TICKET}.json").write_text(reply, encoding="utf-8")
+
+    result = _follow_ups_run(env, intent_dir)
+
+    assert result.returncode == PARTIAL_INTENT_EXIT, result.stderr
+    assert _logged_keys(tmp_path, "linear-called.log") == [LINEAR_TICKET] * 3
+    assert (intent_dir / f"epic-{JIRA_EPIC}.md").exists()
+    assert "unreadable Linear JSON" in _failed_sources(intent_dir)[0]["error"]
 
 
 def test_follow_ups_pass_keeps_the_stack_parent_failure_the_first_pass_recorded(tmp_path):

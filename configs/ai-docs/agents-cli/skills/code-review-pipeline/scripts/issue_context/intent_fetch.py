@@ -27,17 +27,14 @@ INTENT_ATTEMPTS = 2
 INTENT_LOOKUP_ORDER = (TRACKER_LINEAR, TRACKER_JIRA)
 DEADLINE_ERROR = "deadline passed before this ref finished"
 
-# A fetcher's stderr that names one of these means the tracker
-# never answered (rate limit, auth, server or network error),
-# so it is a harness failure, not proof the ticket does not
-# exist.
-#
-# A status code must not be part of a ticket key like ABC-503.
-TRANSIENT_ERROR = re.compile(
-    r"(?<![-\w])(429|401|403|5\d\d)(?![-\w])|rate.?limit|"
-    r"timed? ?out|connection|unauthori[sz]ed|forbidden",
-    re.IGNORECASE,
+NOT_FOUND = re.compile(
+    r"^(?:(?:Error|Failed to view issue):[ \t]*)?"
+    r"(?:HTTP 404(?: Not Found)?|"
+    r"Issue(?: (?P<leading_key>[A-Z][A-Z0-9]+-[0-9]+))? "
+    r"(?:not found|does not exist)(?:: (?P<trailing_key>[A-Z][A-Z0-9]+-[0-9]+))?)\.?$",
+    re.IGNORECASE | re.MULTILINE,
 )
+ANSI_COLOR = re.compile(r"\x1b\[[\d;]*m")
 
 # The Jira helper prints the ticket's parent as this line, in
 # the header above the description.
@@ -59,11 +56,6 @@ class IntentFetchError(Exception):
     the trackers simply do not know is no such failure."""
 
 
-class IntentFetchAborted(IntentFetchError):
-    """A fetch stopped because another one already failed, so it
-    is no failure of its own."""
-
-
 class FetchTarget(NamedTuple):
     """What a fetch is for: the role it plays and the ref it
     fetches, as failed-sources.json records them."""
@@ -72,23 +64,38 @@ class FetchTarget(NamedTuple):
     ref: str
 
 
-def _run_with_one_retry(command, key, timeout_seconds):
-    """Return stdout or None on a miss; a timeout or a transient
-    tracker error is retried once and then raised naming the
-    ticket."""
+def _is_not_found(stderr, key):
+    clean = ANSI_COLOR.sub("", stderr)
+    for line in clean.splitlines():
+        miss = NOT_FOUND.fullmatch(line.strip())
+        if miss and all(
+            ref is None or ref.upper() == key
+            for ref in miss.groups()
+        ):
+            return True
+    return False
+
+
+def _run_with_one_retry(command, key, timeout_seconds, decode=None):
+    """Retry an unavailable or invalid response once."""
     failure = ""
     for _ in range(INTENT_ATTEMPTS):
-        stdout, did_time_out, stderr = run_fetcher_full(
-            command, timeout_seconds
-        )
-        if ABORT.is_set():
-            raise IntentFetchAborted(f"{key} fetch aborted")
-        if did_time_out:
-            failure = f"timed out after {timeout_seconds:g}s"
-        elif stdout is None and TRANSIENT_ERROR.search(stderr):
-            failure = f"answered: {stderr.strip().splitlines()[-1]}"
-        else:
-            return stdout
+        try:
+            stdout, did_time_out, stderr = run_fetcher_full(
+                command, timeout_seconds
+            )
+            if ABORT.is_set():
+                return None
+            if did_time_out:
+                failure = f"timed out after {timeout_seconds:g}s"
+                continue
+            if stdout is not None:
+                return stdout if decode is None else decode(stdout)
+            if _is_not_found(stderr, key):
+                return None
+            failure = stderr.strip() or "fetch failed without a diagnostic"
+        except (OSError, UnicodeError, IntentFetchError) as error:
+            failure = str(error)
     raise IntentFetchError(
         f"{key} {failure} ({INTENT_ATTEMPTS} attempts)"
     )
@@ -112,43 +119,45 @@ def fetch_ticket(tracker, key, timeout_seconds):
     candidates = (
         INTENT_LOOKUP_ORDER if tracker == TRACKER_UNKNOWN else (tracker,)
     )
-    skipped = []
+    unavailable = []
     for candidate in candidates:
         reason = skip_reason(candidate)
         if reason is not None:
-            skipped.append(reason)
+            unavailable.append(reason)
             continue
         build = _jira_command if candidate == TRACKER_JIRA else _linear_command
-        snippet = _run_with_one_retry(build(key), key, timeout_seconds)
+        try:
+            snippet = _run_with_one_retry(build(key), key, timeout_seconds)
+        except IntentFetchError as error:
+            unavailable.append(str(error))
+            continue
         if snippet is not None:
             return snippet, candidate
-    if skipped:
+    if unavailable:
         raise IntentFetchError(
-            f"{key} not found and could not be asked everywhere: "
-            + "; ".join(skipped)
+            f"{key} unavailable: " + "; ".join(unavailable)
         )
     return None, None
 
 
-def _linear_project(key, timeout_seconds):
-    """Return the ticket's Linear project as markdown, or None
-    when it has none."""
-    raw = _run_with_one_retry(
-        [*LINEAR_COMMAND, key, "--json"], key, timeout_seconds
-    )
-    if raw is None:
-        return None, None
+def _decode_linear_project(raw):
     try:
         project = json.loads(raw).get("project")
     except (ValueError, AttributeError) as error:
         raise IntentFetchError(
-            f"{key} returned unreadable Linear JSON: {error}"
+            f"unreadable Linear JSON: {error}"
         ) from error
-    if not project:
-        return None, None
-    name = project.get("name") or "unnamed project"
-    body = project.get("description") or ""
-    return name, f"# Linear project: {name}\n\n{body}\n"
+    if project is None:
+        return None
+    if not isinstance(project, dict):
+        raise IntentFetchError("unreadable Linear JSON: expected a project object")
+    for field in ("name", "description"):
+        value = project.get(field)
+        if value is not None and not isinstance(value, str):
+            raise IntentFetchError(
+                f"unreadable Linear JSON: expected project {field} to be text"
+            )
+    return project
 
 
 def jira_epic_key(snippet):
@@ -166,8 +175,15 @@ def _slug(text):
 def project_file(key, timeout_seconds):
     """Return (file name, markdown) of the ticket's Linear
     project, or None when it has none."""
-    name, text = _linear_project(key, timeout_seconds)
-    return None if name is None else (f"project-{_slug(name)}.md", text)
+    project = _run_with_one_retry(
+        [*LINEAR_COMMAND, key, "--json"], key, timeout_seconds,
+        decode=_decode_linear_project,
+    )
+    if not project:
+        return None
+    name = project.get("name") or "unnamed project"
+    body = project.get("description") or ""
+    return f"project-{_slug(name)}.md", f"# Linear project: {name}\n\n{body}\n"
 
 
 def epic_file(epic_key, timeout_seconds):
@@ -196,49 +212,27 @@ def merge_refs(refs):
 
 
 class RecordedFetch:
-    """A fetch whose failure is recorded with its role.
+    """Carry the fetch's target so its result can be logged."""
 
-    Calling it runs the fetch. A tolerated failure returns None
-    instead of raising. record_stall() records the fetch as
-    unfinished at the deadline and returns whether that is
-    tolerated."""
-
-    def __init__(self, job, target, failures, is_tolerated):
+    def __init__(self, job, target):
         self._job = job
         self._target = target
-        self._failures = failures
-        self._is_tolerated = is_tolerated
 
-    def _record(self, error):
-        self._failures.append(
-            {"role": self._target.role, "ref": self._target.ref,
-             "error": error}
-        )
+    def failure(self, error):
+        return {
+            "role": self._target.role, "ref": self._target.ref,
+            "error": str(error),
+        }
 
     def __call__(self):
         try:
             return self._job()
-        except IntentFetchAborted:
-            raise
         except IntentFetchError as error:
-            self._record(str(error))
-            if not self._is_tolerated:
-                raise
-            return None
-
-    def record_stall(self):
-        self._record(DEADLINE_ERROR)
-        return self._is_tolerated
+            return error
 
 
-def run_phase(jobs, deadline_at):
-    """Run {label: callable} on the pool and return {label:
-    result}. The first failure stops every running fetch and
-    raises IntentFetchError.
-
-    When the deadline passes, every unfinished fetch is stopped
-    and recorded as failed. If all of them are tolerated, their
-    labels map to None; otherwise IntentFetchError is raised."""
+def run_phase(jobs, deadline_at, failures):
+    """Keep successful reads and log failures and timeouts."""
     executor = ThreadPoolExecutor(max_workers=POOL_WORKERS)
     futures = {executor.submit(job): label for label, job in jobs.items()}
     try:
@@ -246,27 +240,21 @@ def run_phase(jobs, deadline_at):
             futures, timeout=max(deadline_at - time.monotonic(), 0),
             return_when=FIRST_EXCEPTION,
         )
-        for future in done:
-            failure = future.exception()
-            if failure is not None:
-                raise failure
         if pending:
             kill_active_fetchers()
-            unfinished = sorted(futures[f] for f in pending)
-
-            # A list, so every stall is recorded.
-            tolerated = [jobs[label].record_stall() for label in unfinished]
-            if not all(tolerated):
-                raise IntentFetchError(
-                    "deadline passed before these refs finished: "
-                    + ", ".join(unfinished)
-                )
-            executor.shutdown(wait=False, cancel_futures=True)
-            results = {futures[future]: future.result() for future in done}
-            return {**results, **dict.fromkeys(unfinished)}
+        results = {}
+        for future, label in futures.items():
+            result = (
+                future.result() if future in done
+                else IntentFetchError(DEADLINE_ERROR)
+            )
+            if isinstance(result, IntentFetchError):
+                failures.append(jobs[label].failure(result))
+            else:
+                results[label] = result
+        return results
     except BaseException:
         kill_active_fetchers()
-        executor.shutdown(wait=False, cancel_futures=True)
         raise
-    executor.shutdown()
-    return {futures[future]: future.result() for future in done}
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)

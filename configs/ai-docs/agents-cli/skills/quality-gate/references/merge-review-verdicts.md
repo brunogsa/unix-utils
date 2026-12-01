@@ -2,7 +2,7 @@
 
 Rules for the `reviewer` agent that `/quality-gate` §4.1 dispatches to fold the legs' findings into one file. Main hands over the source paths that exist, the number `k`, and the one path to write, `<RUN_DIR>/merged-findings.md`.
 
-The sources are up to six files: the `refactor` verdict, the `auto-review` verdict, the `test-sdd` verdict, the `scout` file (`scout-leg_<ts>.md`), the metrics judge file (`metrics-judge_<ts>.md`), and a `detector-edits.md` main wrote. The rendered metrics verdict is not a source: main puts its tooling problems ahead of your file, holding entries `1` to `k`.
+Use the exact source paths main supplies per [Merge the legs' files](merge-and-verify-verdict.md#merge-and-assemble). Main puts the rendered metrics verdict's tooling problems ahead of your file, holding entries `1` to `k`.
 
 ## Scope
 
@@ -41,6 +41,8 @@ Write the file in the layout of [`local-review-template.md`](../../code-review-p
 
 - A `detector-edits.md` finding is copied verbatim, `### N. [Done]🟡 [Recommended][metrics] <title>`, keeping its `[Done]` mark ahead of the severity and its commit SHA.
 
+- Findings from `intent-context.md` keep their title, body, severity, `[auto-review]` and `[Intent]` tags. Count them separately from code findings.
+
 - An `agents-md-compliance` or `verification-evidence` finding takes `[auto-review]` when its fix changes behavior and `[refactor]` when the fix is structure-only, the same test as Duplicates below.
   - Its leg name stays as an extra tag after the lens tag: `### N. 🟡 [Recommended][auto-review][agents-md-compliance] <title>`.
   - Reason: neither leg name is one of the five lens tags, so without this rule the merge agent guesses a tag, or the heading-tag check fails.
@@ -63,7 +65,7 @@ A duplicate is the same defect at overlapping lines of the same file, across the
 
 A `scout` finding that duplicates a finding from any other leg, metrics included, collapses into that finding, and two `scout` findings that duplicate each other collapse into one. The absorbing finding keeps every `**Scout task**: #<id>` line of what it absorbed, so main can still find each id.
 
-Apart from that scout rule, a `test-sdd`, metrics judge or detector-edit finding never collapses into another, even at the same lines.
+Apart from that scout rule, a `test-sdd`, metrics judge or detector-edit finding never collapses into another, even at the same lines. Keep the intent-context finding separate from code findings.
 
 Everything that is not a duplicate is copied verbatim, with its source lens as its tag, or for an `agents-md-compliance` or `verification-evidence` finding the lens tag the rule above assigns.
 

@@ -1,15 +1,24 @@
 # Re-review: review only what changed since the stamp
 
-Read this from §3, right after `<REVIEWED>` is recorded. It decides whether the run is a full review or a re-review, and what a re-review changes in §3 to §6.2. A re-review is the same command as a first review: `/quality-gate` on the branch again, or `/pr-review <pr-url>` again, with no new flag.
+Read this from §3 after recording `<REVIEWED>` and [collecting intent](intent-sources.md). A re-review uses the same command as a first review, `/quality-gate` on the branch or `/pr-review <pr-url>`.
 
 ## 1. Find the stamp and classify it
 
-The stamp is a `Reviewed commit: <sha>` line. Take it from the first source that has one:
+The stamp is a `Reviewed commit: <sha>` line. Its source depends on who owns the PR.
 
-- On the developer's own branch with an open PR, the description's `## Unreviewed commits` section.
+- **Your own branch with an open PR.** Read `## Unreviewed commits` in the PR description first.
+  Fall back to the newest complete verdict for the branch in CWD if there is no stamp or open PR.
 
-- The newest complete verdict for this branch in CWD. A complete verdict has the stamp line and a `## Unreviewed commits` section, because §6.2 writes that section last, through `write-atomically.py`.
-  - A verdict without that section was cut short by a crash: ignore it, so the run re-reviews from the stamp the last complete run left.
+- **A colleague's PR.** [PR review](../../pr-review/SKILL.md) copies the newest complete verdict
+  from `/tmp/pr-review-<number>.prev-*/repo/` into its fresh clone. Quality-gate reads its stamp there.
+  PR review leaves the description untouched and uses posted findings to suppress duplicate comments.
+
+A complete verdict has both the stamp and a `## Unreviewed commits` section. Quality-gate writes the section last through `write-atomically.py`, so a verdict from an interrupted run cannot advance the checkpoint.
+
+If the newest complete verdict says `Review scope: intent only`, use it for the range and intent
+fingerprint. Also read the latest earlier complete verdict without that scope line for code findings
+and posting receipts. PR review restores both files when they exist. This preserves code history even
+when an intent-only verdict advances the stamp past base-branch merges.
 
 With no stamp anywhere this is a first review: run §3 to §6.2 as written, and say nothing about a stamp.
 
@@ -31,14 +40,27 @@ With a stamp, classify it:
 
 ## 2. Nothing to review
 
-When `<REVIEWED>` equals the stamp, no write is pending, and the intent sources are unchanged, run no leg, post no second guide, and print `head <short SHA> already reviewed`. A pending write is a description refresh or a finding post the previous verdict lists as pending.
+When `<REVIEWED>` equals the stamp, there is no pending write, and the available intent is unchanged, run no code leg and post no second guide. Print `head <short SHA> already reviewed` only if there is no new Important context finding. A pending write is a description refresh or a finding post the previous verdict lists as pending.
 
-- Re-read the intent sources first: the PR title and the description's `## Context` section.
-  - Compare their `shasum -a 256` digest with the `Intent:` line the stamped run wrote into its `stamp.md`.
+- Check both prior verdicts for pending writes if the latest verdict covered intent only. Reconcile
+  them with posted receipts before retrying a write.
 
-  - A difference means the run's goal changed, so run a full review at `<REVIEWED>`, the same commit.
+- Compare the available PR title and description's `## Context` section with the `Intent:` digest in the saved stamp. Use `shasum -a 256` on the same inputs as the stamped run.
+  - A confirmed difference means the run's goal changed, so run a full review at `<REVIEWED>`, the same commit.
 
-  - With no open PR there are no such sources, and the digest check is skipped.
+  - When those inputs are unavailable or there is no open PR, skip the digest comparison. A source retrieval error alone is insufficient evidence of an intent change.
+
+- If the code legs can be skipped but a new Important context finding remains, include it in the
+  verdict and report. Use the normal duplicate checks when reviewing a colleague's PR.
+
+  - Compare the finding's fingerprint with `Intent context: <digest>` from the prior complete verdict.
+    Compute SHA-256 of compact ASCII JSON with no trailing line break, shaped as
+    `[missing_need, [[role, ref], ...]]`. Use a Boolean for `missing_need`. Sort and deduplicate the
+    role and source ID pairs. Leave out error text so changing timeout messages do not create findings.
+
+  - A missing or different prior fingerprint makes the finding new. When it matches, keep the finding
+    in the prior verdict and follow the pending-write rules. A fingerprint change calls for context
+    reporting. A confirmed intent content change still calls for a full code review.
 
 ## 3. The new diff
 
@@ -50,7 +72,7 @@ The new diff is what `git log -p --cc --reverse <stamp>..<REVIEWED> --not <BASE_
   - So the diff holds the fix commits' changes and the conflict edits, never the base branch's own changes.
 
 - A `rereview.diff` with no `diff --` line means only base merges landed since the stamp.
-  - Run no leg, and write the verdict saying the new diff is empty.
+  - Run no code leg. Write that the new diff is empty and carry any new Important context finding to the verdict.
 
   - Let §6.2 write the stamp with `<REVIEWED>` as its commit.
   - Why: nothing new was reviewable, but the stamp must still move or every later run would re-list those merges.
@@ -68,8 +90,9 @@ Give every leg `<RUN_DIR>/rereview.diff` as the code to review, with `<BASE_REF>
 - Never report a Recommended or Nit issue outside the new diff.
   - Why: a re-review that nitpicks old lines drifts into a second full review.
 
-- Raise none of the findings the previous complete verdict lists, nor any posted as a PR comment, as a new finding.
-  - Give the merge agent the previous verdict's path and the posted comments' bodies, and tell it to match by defect, never by line or wording.
+- Keep earlier findings and posted PR comments out of the new-finding count.
+  - Give the merge agent the previous complete verdict, the earlier code verdict if needed, and the
+    posted comments' bodies. Match findings by defect rather than line or wording.
 
   - A finding whose defect is still present at `<REVIEWED>` is reported once as `not fixed`, naming the earlier finding; that is not a repeat.
 

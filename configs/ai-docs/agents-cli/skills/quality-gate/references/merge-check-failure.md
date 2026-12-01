@@ -4,11 +4,13 @@ Read this only when a §4.1 verification check fails and the merged file cannot 
 
 ## What to move back
 
-Move the merged file into `<RUN_DIR>`, and move every source file except the scout files, and the rendered metrics verdict, back into CWD.
+Move the merged file into `<RUN_DIR>`. Restore the leg sources and rendered metrics verdict to CWD, excluding the scout files and `intent-context.md`.
 
 When N is above 1, that means every one of the N `auto-review` run files, never just one.
 - Why: a restore that skips a run file loses that run's findings from the fallback verdict.
 
 Leave `scout-leg_<ts>.md` in `<RUN_DIR>` and change no scout task: they stay pending for the next gate run.
+
+When `<RUN_DIR>/intent-context.md` exists, include its path with the fallback sources. Give it to the colleague-PR caller so it can publish the context finding using its normal anchor and duplicate checks.
 
 Say so in `SKILL.md` §7.

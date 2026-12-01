@@ -21,7 +21,7 @@ The [implement skill](../SKILL.md) defines the workflow. The diagrams and pseudo
 
 - **`--watch-auto-solve` and `--no-watch-auto-solve`** - Enable or disable fixes for review threads during that watch. Enabled by default and independent of gate auto-fixes.
 
-- **Quality gate** - Batch review. Auto-fix applies findings ruled Fix. Its `--report-only` path still writes missing planned tests.
+- **Quality gate** - Batch review. Auto-fix passes the verdict's markers to `address-verdicts`. Its `--report-only` path still writes missing planned tests.
 
 - **Full-suite gate** - Runs repository-wide lint and tests against a preflight baseline. The local full-suite policy controls eligibility.
 
@@ -438,8 +438,11 @@ A failed draft dispatch goes to **Halt or close the invocation**. A failed withi
 flowchart TD
   n40{"40. Quality gate enabled?"}
   n40a["40a. Report that hard metrics were skipped by request"]
-  n41["41. Step 8.2 · Run quality-gate with unit task IDs, batch base, and chosen fix policy"]:::skill
-  n41c["41c. Save verdict paths and mark phase tails"]:::state
+  n41["41. Step 8.2 · Call /quality-gate with the unit review scope and fix policy"]:::skill
+  n41a["41a. Save verdict paths and the publication result"]:::state
+  n41b{"41b. Did quality-gate clear publication?"}
+  n41b1["41b1. Report the hold and local commits, then halt"]
+  n41c["41c. Mark phase tails"]:::state
   n42{"42. Local full-suite gate enabled for this unit?"}
   n42a{"42a. Does the baseline have all three required fields?"}:::hook
   n42b["42b. Report missing baseline fields and halt"]
@@ -451,7 +454,9 @@ flowchart TD
   n40 -->|"No"| n40a
   n40a --> n42
   n40 -->|"Yes"| n41
-  n41 --> n41c --> n42
+  n41 --> n41a --> n41b
+  n41b -->|"Clear"| n41c --> n42
+  n41b -->|"Held or missing"| n41b1
   n42 -->|"Yes"| n42a
   n42a -->|"Yes"| n43
   n42a -->|"No"| n42b
@@ -467,9 +472,11 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Use `--report-only` when auto-fix is off. Leave unapplied findings in their verdict files. The runner owns the repository-wide lint, test, and repair loop. Pass the baseline failures, inventory, and log path. Count this dispatch against the run budget.
+Pass the spec or `none`, plan, task IDs, batch base, and risk tier to `/quality-gate`. Use `--report-only` when auto-fix is off. Save its returned verdict paths and publication result. Leave unapplied findings in their verdict files.
 
-A green result, green with exceptions, or disabled suite proceeds to **Refresh proof and package the delivery**. A missing baseline, remaining batch failures, or a timeout goes to **Halt or close the invocation**.
+The runner owns the repository-wide lint, test, and repair loop. Pass the baseline failures, inventory, and log path. Count this dispatch against the run budget.
+
+A green result, green with exceptions, or disabled suite proceeds to **Refresh proof and package the delivery**. A publication hold, missing baseline, remaining batch failures, or timeout goes to **Halt or close the invocation**.
 
 ### Refresh proof and package the delivery
 
@@ -486,9 +493,9 @@ flowchart TD
   n49a["49a. Refresh draft via pr-creator (agent-pinned · background · serial)"]:::dispatch
   n49b{"49b. Refresh succeeded and PR number recorded?"}
   n50{"50. Was a draft opened or updated?"}
-  n50a["50a. Main posts the code-review-guide against the final commit"]:::skill
+  n50a["50a. Call /code-review-guide with the draft PR number and risk tier"]:::skill
   n51["51. Step 8.4 · Print review package and complete remaining reminders"]:::state
-  n51a["51a. Write watching before first poll, then watch PRs and report CI outcomes"]:::skill
+  n51a["51a. Set watching and call /watch-pr with opened PRs and watch policy"]:::skill
   n52["52. Mark presented and remove unit state and final expected marker"]:::state
   n53{"53. Pull request labels remaining?"}
 
@@ -520,17 +527,21 @@ flowchart TD
 
 When the split moves commits, push the refactor branch and the rewritten feature branch with its explicit lease. Open and record the refactor draft, retarget the feature draft, and force a refresh.
 
+Before resuming this phase, confirm a clear publication result when quality-gate ran. A held or missing result goes to **Halt or close the invocation** before any branch or draft mutation.
+
 A kept outcome leaves the commits on the feature branch. A conflict leaves them in place and adds its finding to the package. Without a draft, report the skipped split in the package.
 
-A push or draft refresh failure goes to **Halt or close the invocation** without printing a package. Start each remaining PR unit at branch checkout. The watch reads the PR numbers from Artifacts and uses its own auto-solve setting.
+A push or draft refresh failure goes to **Halt or close the invocation** without printing a package. Start each remaining PR unit at branch checkout.
+
+Call `/code-review-guide` in the main session at the final commit so it can post the guide. Set the watch phase before polling. Pass recorded PR numbers and the watch auto-solve setting to `/watch-pr`, then report its CI outcomes.
 
 ### Halt or close the invocation
 
 ~~~mermaid
 flowchart TD
-  n54["54. Load failure and halt rules"]:::skill
+  n54["54. Read the failure and halt reference"]
   n55["55. Step 5.5 · Record blockers, preserve worktrees, and leave reminders pending"]:::gate
-  n55a["55a. After halt report, watch already-opened eligible pull requests when enabled"]:::skill
+  n55a["55a. Call /watch-pr with already-opened eligible PRs and watch policy"]:::skill
   n56(["56. Invocation ends"])
   n56a["56a. Stop hook blocks release during tasks, gates, or tails"]:::hook
 
@@ -815,9 +826,13 @@ def publish_and_gate(unit):
             link_cross_unit_stack_or_write_merge_mode(prs)                      # 39 ·
 
     if options.quality_gate:                                                    # 40 ·
-        run_quality_gate_here(unit, base=state.batch_base_sha,                   # 41 · Step 8.2
-                              spec=spec or "none", report_only=not options.auto_fix)
-        record_verdict_paths_and_mark_tails()                                    # 41c ·
+        gate = call_quality_gate(plan, unit.task_ids, spec=spec or "none",       # 41 · Step 8.2
+                                 base=state.batch_base_sha, risk_tier=risk_tier,
+                                 report_only=not options.auto_fix)
+        record_verdict_paths_and_publication_result(gate)                       # 41a ·
+        if gate.publication != "clear":                                         # 41b ·
+            raise HaltRequired(report_hold_and_local_commits(gate))             # 41b1 ·
+        mark_phase_tails()                                                      # 41c ·
     else:
         note_hard_metrics_skipped_by_request()                                   # 40a ·
     if unit.full_suite:                                                         # 42 ·
@@ -833,6 +848,7 @@ def publish_and_gate(unit):
                 check_budget_and_report_surviving_failures(outcome)             # 43c ·
                 raise HaltRequired(unit)
 
+    # On resume, confirm the recorded publication result again before Finalize.
     split = skip_split_for_no_draft()
     if options.draft_pr and prs:                                                # 44 · Step 8.4
         split = split_forced_refactors_and_apply_outcome_or_halt(unit)
@@ -850,20 +866,21 @@ def publish_and_gate(unit):
         if refreshed.failed:                                                    # 49b ·
             raise HaltRequired(refreshed.failure)
     if prs:                                                                        # 50 ·
-        post_review_guide_in_main_for_final_heads(prs)                              # 50a ·
+        call_code_review_guide_in_main(prs, risk_tier)                               # 50a ·
     print_package_and_complete_reminders(unit)                                     # 51 · Step 8.4
     if unit.is_last and options.watch and opened_prs_for_run():
         state.phase = "watching"                                                   # 51a ·
-        watch_opened_prs_and_print_ci_outcomes()
+        report_ci_outcomes(call_watch_pr(opened_prs_for_run(), options.watch_auto_solve))
     present_and_remove_finalized_unit_state(unit)                                  # 52 ·
 
 
 def halt(blocker, units):
-    load("failure-and-halt")                                                       # 54 ·
+    read_reference("failure-and-halt")                                             # 54 ·
     record_blockers_keep_worktrees_and_report_halt(blocker, units)                  # 55 · Step 5.5
     if options.watch and opened_prs_for_run():
         set_watch_state_before_first_poll()                                         # 55a ·
-        watch_opened_prs_and_print_ci_outcomes(final_phase="halted")
+        report_ci_outcomes(call_watch_pr(opened_prs_for_run(), options.watch_auto_solve),
+                           final_phase="halted")
 
 
 def resume_after_deploy(delivery):

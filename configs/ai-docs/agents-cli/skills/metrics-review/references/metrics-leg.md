@@ -70,7 +70,7 @@ Merge the other legs with k = 0 and report `metrics: FAIL - leg failed (<reason>
 
 The rendered verdict lists every raw record (open and gate-input violations, duplication, dead code, mutants, coverage sources) as an unnumbered `- ` bullet. Only `## Deferred metrics`, `## Tooling asks (<n>)` and `## Exceptions (<n>)` keep numbered `### N.` entries.
 
-None of them enters the apply list: `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-fix-apply-list.py` takes only the `[metrics]` judge findings under `## Findings`, per `quality-gate/SKILL.md` §5.2 and [`fix-judge.md`](../../quality-gate/references/fix-judge.md) §2.
+Only `[metrics]` judge findings under `## Findings` enter quality-gate's [triage and marker selection](../../quality-gate/references/fix-judge.md#select-candidates).
 - [Why] A raw record reaches the fix step only through the finding that cites its key, so the judge's ruling is never bypassed.
 
 In the merged file only the tooling problems, from `tooling_metrics_*.md`, come first, and their numbered entries keep numbers 1 to k, and each judge finding is numbered from k+1.
