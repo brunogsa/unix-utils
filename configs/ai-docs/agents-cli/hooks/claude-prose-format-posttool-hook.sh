@@ -1,21 +1,14 @@
 #!/bin/bash
-# claude-prose-format-posttool-hook - detect-only prose/comment
-# format reminder, fired right after a Write/Edit lands.
+# claude-prose-format-posttool-hook - check Markdown after
+# a Write or Edit.
 #
 # Usage (Claude Code hooks):
 #   PostToolUse matcher Write|Edit -> read the stdin
 #   payload, check the file(s) just written, report or stay
 #   silent.
 #
-# The user's complaint is walls of text in docs and code
-# comments. The rule already exists (doc-standards), but
-# nothing triggers it: today's checkers are opt-in via a
-# skill that may never load.
-#
-# This hook is the trigger. It never fixes anything - it
-# only puts the checkers' own findings back in front of the
-# model that just wrote the file, on stderr, on a non-zero
-# exit - the one channel PostToolUse feeds back to it.
+# PostToolUse surfaces findings to the author through stderr
+# with exit 2.
 #
 # Scope: only lines this session itself added
 # (--changed-only on every checker), never pre-existing
@@ -28,7 +21,7 @@
 #
 # Fail-open is the safety property this hook lives or dies
 # by: a missing file, a missing checker, a checker that
-# errors (e.g. a non-UTF-8 file), or a missing python3/node
+# errors (e.g. a non-UTF-8 file), or a missing python3
 # must all read as "no signal" and exit 0, never as a block.
 #
 # Any checker exit code other than 0 (clean) or 1
@@ -108,56 +101,13 @@ check_file() {
   [ -f "$FILE_PATH" ] || return 0
   is_ephemeral_temp_file "$FILE_PATH" && return 0
 
-# Lowercased like the bash write guard does, so notes.MD is
-# gated too. `tr`, not `${var,,}`, which bash 3.2 lacks.
-ext="$(printf '%s' "${FILE_PATH##*.}" | tr '[:upper:]' '[:lower:]')"
 base="$(basename -- "$FILE_PATH")"
 
 # tasklist.md bodies are TaskGet text kept verbatim by the
 # sweeper, so no edit may fix them. Exact basename only.
 [ "$base" = "tasklist.md" ] && return 0
 
-# quality_metrics/gate_inputs.py writes a temporary copy of the
-# base ref's jest config into the measured repo and deletes it.
-# That text is the base ref's, not the session's, so skip it.
-case "$base" in
-  .quality-metrics-base-*) return 0 ;;
-esac
-
-# checker_names holds the checker basenames for this file's
-# extension, in the fixed order they run and report in.
-checker_names=()
-case " ${PROSE_FORMAT_MARKDOWN_EXTENSIONS:-} " in
-  *" $ext "*)
-    checker_names=(check-density.sh check-hard-wrap.py check-bullet-gap.py check-bullet-structure.py)
-    ;;
-esac
-case " ${PROSE_FORMAT_COMMENT_EXTENSIONS:-} " in
-  *" $ext "*)
-    checker_names=(check-comment-format.js)
-    ;;
-esac
-[ "${#checker_names[@]}" -eq 0 ] && return 0
-
-# label_for_tag - normalize a checker's own violation tag
-# (the first token of its output line) to this hook's
-# report label.
-#
-# check-density.sh/check-hard-wrap.py/check-bullet-gap.py
-# lines start with the line number directly, so their
-# caller passes the fixed label instead of a tag;
-# check-bullet-structure.py's rule token is already a label.
-label_for_tag() {
-  case "$1" in
-    WIDTH) echo "width" ;;
-    PARAGRAPH) echo "paragraph" ;;
-    SENTENCE-BREAK) echo "sentence-break" ;;
-    BULLET-SPACING) echo "bullet-spacing" ;;
-    BULLET-BLANK) echo "bullet-blank" ;;
-    CODE-GAP) echo "code-gap" ;;
-    *) echo "$1" ;;
-  esac
-}
+checker_names=(check-density.sh check-hard-wrap.py check-bullet-gap.py check-bullet-structure.py)
 
 # description_for_label - the over-threshold table's fixed
 # right-hand description for each known label.
@@ -169,12 +119,6 @@ description_for_label() {
     dangling-colon) echo "bullet ends in a colon but introduces no deeper item" ;;
     dangling-dash) echo "bullet ends in a dash and the next bullet continues its sentence" ;;
     staircase) echo "3+ single-child bullets, each a level deeper" ;;
-    width) echo "comment line over its width cap" ;;
-    paragraph) echo "comment paragraph over its line cap with no blank break" ;;
-    sentence-break) echo "comment run ends without a blank line" ;;
-    bullet-spacing) echo "bullet marker missing its required spacing" ;;
-    bullet-blank) echo "code-adjacent bullet missing its blank line" ;;
-    code-gap) echo "comment separated from its code by a blank line" ;;
     *) echo "" ;;
   esac
 }
@@ -201,30 +145,9 @@ for name in "${checker_names[@]}"; do
   chk="$doc_scripts_dir/$name"
   [ -x "$chk" ] || continue
 
-  # invocation_path guards a FILE_PATH whose first character is
-  # "-": passed raw, every checker here would parse it as an
-  # option instead of a path.
-  #
-  # check-density.sh, check-hard-wrap.py, check-bullet-gap.py
-  # and check-bullet-structure.py all accept a "--"
-  # end-of-options separator.
-  #
-  # check-comment-format.js does not, so it gets a "./"-prefixed
-  # path instead.
-  invocation_path="$FILE_PATH"
-  case "$name" in
-    check-comment-format.js)
-      case "$invocation_path" in
-        -*) invocation_path="./$invocation_path" ;;
-      esac
-      out=$("$chk" ${scope_flag:+"$scope_flag"} "$invocation_path" 2>/dev/null)
-      ;;
-    *)
-      case "$invocation_path" in
-        -*) out=$("$chk" ${scope_flag:+"$scope_flag"} -- "$invocation_path" 2>/dev/null) ;;
-        *) out=$("$chk" ${scope_flag:+"$scope_flag"} "$invocation_path" 2>/dev/null) ;;
-      esac
-      ;;
+  case "$FILE_PATH" in
+    -*) out=$("$chk" ${scope_flag:+"$scope_flag"} -- "$FILE_PATH" 2>/dev/null) ;;
+    *) out=$("$chk" ${scope_flag:+"$scope_flag"} "$FILE_PATH" 2>/dev/null) ;;
   esac
   rc=$?
 
@@ -245,18 +168,6 @@ for name in "${checker_names[@]}"; do
     check-bullet-structure.py)
       printf '%s\n' "$out" | awk -F: '/^== / {next} NF>=2 {print $2 "\t" $1 "\t"}' >> "$rows_file"
       ;;
-    check-comment-format.js)
-      printf '%s\n' "$out" | awk '
-        /^== / {next}
-        {
-          tag = $1
-          rest = $0
-          sub(/^[A-Z-]+ /, "", rest)
-          line = rest
-          sub(/[:-].*/, "", line)
-          print tag "\t" line "\t"
-        }' >> "$rows_file"
-      ;;
   esac
 
   echo "$name" >> "$hit_checkers_file"
@@ -268,25 +179,13 @@ if [ "$total" -eq 0 ]; then
   return 0
 fi
 
-# The guidance printed must match the checker set that ran: a
-# comment finding told "never hard-wrap" contradicts
-# check-comment-format.js, which wants a long comment wrapped.
 PROSE_RULES='Prose: small paragraphs of 1-4 sentences, blank line between each.
 Bullets + sub-bullets: 1-2 sentences each.
 One paragraph = one physical line - never hard-wrap. Never drop information.
 Colon-ended bullet: nest the items it introduces under it, or end it with a period. Single-child chain 3+ levels deep: flatten it into siblings under the shared parent.
 Dash-ended bullet whose next bullet continues its sentence: rewrite the pair as two full sentences, or rejoin them into one bullet. Before flattening a chain, rewrite as a full sentence any line that continues the sentence above it.'
-COMMENT_RULES='Comment: at most 64 characters per line, indentation and code included; wrap a longer one onto the next comment line.
-Comment paragraph: at most 4 consecutive comment lines; split a longer one with a blank comment line after a sentence ending in "." or ";".
-Comment bullet: one space between the comment prefix and "-"; a bullet wrapping over 2+ lines gets a blank comment line after it.
-Comment block under a code line: leave a blank line between them.'
 FIX_LINE='Fix these by re-issuing Write/Edit with the corrected text. Never bypass this hook by writing or editing the file through Bash (sed, heredoc, redirect, tee, scripts).'
-
-if [ "${checker_names[0]}" = "check-comment-format.js" ]; then
-  RULE_BLOCK="$COMMENT_RULES"$'\n'"$FIX_LINE"
-else
-  RULE_BLOCK="$PROSE_RULES"$'\n'"$FIX_LINE"
-fi
+RULE_BLOCK="$PROSE_RULES"$'\n'"$FIX_LINE"
 
 {
   printf 'prose-format: %s - %s violation%s\n\n' "$base" "$total" "$([ "$total" -eq 1 ] && echo "" || echo "s")"
@@ -294,8 +193,7 @@ fi
   # labels_seen preserves first-appearance order across
   # checkers, matching the fixed run order above.
   labels_seen=()
-  while IFS=$'\t' read -r raw_label line detail; do
-    label=$(label_for_tag "$raw_label")
+  while IFS=$'\t' read -r label _; do
     seen=0
     for l in "${labels_seen[@]:-}"; do
       [ "$l" = "$label" ] && seen=1 && break
@@ -312,7 +210,7 @@ fi
 
   if [ "$total" -gt "$VIOLATION_THRESHOLD" ]; then
     for label in "${labels_seen[@]}"; do
-      count=$(awk -F'\t' -v l="$label" 'BEGIN{c=0} {rl=$1; if (rl=="WIDTH") rl="width"; else if (rl=="PARAGRAPH") rl="paragraph"; else if (rl=="SENTENCE-BREAK") rl="sentence-break"; else if (rl=="BULLET-SPACING") rl="bullet-spacing"; else if (rl=="BULLET-BLANK") rl="bullet-blank"; else if (rl=="CODE-GAP") rl="code-gap"; if (rl==l) c++} END{print c}' "$rows_file")
+      count=$(awk -F'\t' -v label="$label" '$1 == label {count++} END {print count+0}' "$rows_file")
       desc=$(description_for_label "$label")
       printf '  %-*s %3d  %s\n' "$((label_width + 2))" "$label" "$count" "$desc"
     done
@@ -327,25 +225,11 @@ fi
     done < "$hit_checkers_file"
 
     while IFS= read -r name; do
-      # print_path/extra_flag mirror the invocation guard above,
-      # so the printed command is the exact one that was
-      # actually run - never a bare unquoted path a shell
-      # metacharacter or a space could split or execute out of.
-      print_path="$FILE_PATH"
       extra_flag=""
-      case "$name" in
-        check-comment-format.js)
-          case "$print_path" in
-            -*) print_path="./$print_path" ;;
-          esac
-          ;;
-        *)
-          case "$print_path" in
-            -*) extra_flag="-- " ;;
-          esac
-          ;;
+      case "$FILE_PATH" in
+        -*) extra_flag="-- " ;;
       esac
-      quoted_path=$(printf '%q' "$print_path")
+      quoted_path=$(printf '%q' "$FILE_PATH")
       printf '  ~/.claude/skills/doc-standards/scripts/%-*s   %s%s%s\n' \
         "$name_width" "$name" "${scope_flag:+$scope_flag }" "$extra_flag" "$quoted_path"
     done < "$hit_checkers_file"
@@ -359,9 +243,8 @@ fi
       # flood of detail on every label defeats the
       # under-threshold regime's whole point.
       lines_for_label=()
-      while IFS=$'\t' read -r raw_label line detail; do
-        rl=$(label_for_tag "$raw_label")
-        [ "$rl" = "$label" ] || continue
+      while IFS=$'\t' read -r row_label line detail; do
+        [ "$row_label" = "$label" ] || continue
         if [ "$label" = "density" ] && [ -n "$detail" ]; then
           lines_for_label+=("L$line $detail")
         else
@@ -393,6 +276,13 @@ esac
 
 FILE_PATH=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty' 2>/dev/null)
 [ -n "$FILE_PATH" ] || exit 0
+
+# macOS Bash 3.2 lacks the lowercase expansion `${var,,}`.
+ext="$(printf '%s' "${FILE_PATH##*.}" | tr '[:upper:]' '[:lower:]')"
+case " ${PROSE_FORMAT_MARKDOWN_EXTENSIONS:-} " in
+  *" $ext "*) ;;
+  *) exit 0 ;;
+esac
 
 # LOCATE_EDITED_LINES_PY prints the line numbers an Edit's
 # new_string occupies in the post-edit file, every occurrence,

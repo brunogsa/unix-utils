@@ -25,10 +25,6 @@
 #   into this event's {decision:"block"} JSON contract and wires
 #   it in.
 #
-# Not a session-scoped diff filter, unlike the
-# markdown/agent-contract/ comment-format gates it sits
-# beside in the orchestrator.
-#
 # The checker scans a fixed corpus (settings.json + install.sh +
 # markdown across both covered repos), not "what this session
 # touched", so there is no transcript filter to apply the same

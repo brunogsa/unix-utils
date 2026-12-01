@@ -227,33 +227,6 @@ it_should_still_report_a_wall_of_text_in_a_file_that_only_ends_in_tasklist_md() 
   assert_contains "should name the file in the report" "my-tasklist.md" "$HOOK_OUT"
 }
 
-# The quality-metrics tool writes a temporary copy of the base
-# ref's jest config into the measured repo; that text was not
-# authored by the session, so the hook skips it by name prefix.
-it_should_skip_an_over_width_comment_in_a_quality_metrics_base_config_copy() {
-  local dir
-  dir=$(new_repo_fixture)
-  git -C "$dir" -c user.name=fixture -c user.email=fixture@example.com commit -q --allow-empty -m "seed"
-  mkdir "$dir/core"
-  printf '// %s\n' "$(python3 -c "print('word ' * 30)")" \
-    > "$dir/core/.quality-metrics-base-abc123-jest.config.js"
-  run_hook "Write" "$dir/core/.quality-metrics-base-abc123-jest.config.js"
-  assert_eq "should exit 0 on a quality-metrics base config copy" "0" "$HOOK_EXIT"
-  assert_eq "should print nothing on a quality-metrics base config copy" "" "$HOOK_OUT"
-}
-
-it_should_still_report_an_over_width_comment_in_a_jest_config_without_the_quality_metrics_base_prefix() {
-  local dir
-  dir=$(new_repo_fixture)
-  git -C "$dir" -c user.name=fixture -c user.email=fixture@example.com commit -q --allow-empty -m "seed"
-  mkdir "$dir/core"
-  printf '// %s\n' "$(python3 -c "print('word ' * 30)")" \
-    > "$dir/core/quality-metrics-base-abc123-jest.config.js"
-  run_hook "Write" "$dir/core/quality-metrics-base-abc123-jest.config.js"
-  assert_eq "should exit 2 on a lookalike name without the leading dot" "2" "$HOOK_EXIT"
-  assert_contains "should name the file in the report" "quality-metrics-base-abc123-jest.config.js" "$HOOK_OUT"
-}
-
 it_should_use_the_counts_regime_over_the_threshold() {
   local dir long_line i
   dir=$(new_repo_fixture)
@@ -319,7 +292,7 @@ it_should_use_the_line_number_regime_under_the_threshold() {
     "doc-standards/scripts/check-density.sh" "$HOOK_OUT"
 }
 
-it_should_route_a_shell_file_to_the_comment_checker() {
+it_should_stay_silent_on_a_shell_write_with_an_over_width_comment() {
   local dir
   dir=$(new_repo_fixture)
   {
@@ -328,14 +301,8 @@ it_should_route_a_shell_file_to_the_comment_checker() {
     printf 'echo hi\n'
   } > "$dir/wide.sh"
   run_hook "Write" "$dir/wide.sh"
-  assert_eq "should exit 2 on an over-wide shell comment" "2" "$HOOK_EXIT"
-  assert_contains "should report the comment-format finding" "width" "$HOOK_OUT"
-  assert_not_contains "should not run the density checker on a shell file" "density" "$HOOK_OUT"
-
-  # A shell file's report prints the comment rules, which
-  # never mention hard-wrap, so a "hard-wrap" label row can
-  # only come from the markdown checker running on it.
-  assert_not_contains "should not run the hard-wrap checker on a shell file" "  hard-wrap " "$HOOK_OUT"
+  assert_eq "should exit 0 on a shell Write with an over-width comment" "0" "$HOOK_EXIT"
+  assert_eq "should print nothing on a shell Write with an over-width comment" "" "$HOOK_OUT"
 }
 
 it_should_stay_silent_on_an_unknown_extension() {
@@ -356,15 +323,6 @@ it_should_report_a_markdown_wall_of_text_outside_a_git_repo() {
   assert_eq "should exit 2 on a wall of text outside a git work tree" "2" "$HOOK_EXIT"
   assert_contains "should open the report with the prose-format header outside a git work tree" "prose-format: wall.md" "$HOOK_OUT"
   assert_line_number_row_matches "should report the over-cap line as a density row outside a git work tree" "L1" "$HOOK_OUT"
-}
-
-it_should_report_an_over_width_comment_outside_a_git_repo() {
-  local dir
-  dir=$(new_plain_dir_fixture)
-  printf '# This comment line is deliberately far longer than the comment-format width cap so the checker has something concrete to report.\nx = 1\n' > "$dir/outside-probe.py"
-  run_hook "Write" "$dir/outside-probe.py"
-  assert_eq "should exit 2 on an over-width comment outside a git work tree" "2" "$HOOK_EXIT"
-  assert_contains "should label the over-width comment as width outside a git work tree" "width" "$HOOK_OUT"
 }
 
 it_should_not_report_pre_existing_violations_inside_a_git_repo_after_a_clean_edit() {
@@ -390,6 +348,16 @@ run_edit_hook() {
     '{tool_name: "Edit", tool_input: {file_path: $f, old_string: $o, new_string: $n, replace_all: $r}}')
   HOOK_OUT=$(printf '%s' "$stdin_json" | "$bash_bin" "$SCRIPT" 2>&1)
   HOOK_EXIT=$?
+}
+
+it_should_stay_silent_on_a_python_edit_that_adds_an_over_width_comment() {
+  local dir long_comment
+  dir=$(new_repo_fixture)
+  long_comment="# $(python3 -c "print('word ' * 30)")"
+  printf '%s\nx = 1\n' "$long_comment" > "$dir/wide.py"
+  run_edit_hook "$dir/wide.py" "# short" "$long_comment" false
+  assert_eq "should exit 0 on a Python Edit with an over-width comment" "0" "$HOOK_EXIT"
+  assert_eq "should print nothing on a Python Edit with an over-width comment" "" "$HOOK_OUT"
 }
 
 # write_untracked_notes_with_three_long_lines - writes an
@@ -564,42 +532,6 @@ it_should_carry_the_rule_block_verbatim_in_every_report() {
   assert_contains "over-threshold report should carry rule line 3 verbatim" "$rule3" "$HOOK_OUT"
   assert_contains "over-threshold report should carry rule line 4 verbatim" "$rule4" "$HOOK_OUT"
   assert_contains "over-threshold report should carry rule line 5 verbatim" "$rule5" "$HOOK_OUT"
-}
-
-it_should_print_comment_rules_not_prose_rules_for_a_code_file() {
-  local dir i comment_line
-  local comment1 comment2 comment3 comment4 advice
-  comment1='Comment: at most 64 characters per line, indentation and code included; wrap a longer one onto the next comment line.'
-  comment2='Comment paragraph: at most 4 consecutive comment lines; split a longer one with a blank comment line after a sentence ending in "." or ";".'
-  comment3='Comment bullet: one space between the comment prefix and "-"; a bullet wrapping over 2+ lines gets a blank comment line after it.'
-  comment4='Comment block under a code line: leave a blank line between them.'
-  advice='Fix these by re-issuing Write/Edit with the corrected text. Never bypass this hook by writing or editing the file through Bash (sed, heredoc, redirect, tee, scripts).'
-  comment_line=$(python3 -c "print('word ' * 30)")
-
-  dir=$(new_repo_fixture)
-  printf '# %s\nx = 1\n' "$comment_line" > "$dir/wide.py"
-  run_hook "Write" "$dir/wide.py"
-  assert_contains "under-threshold report on a python file should carry comment rule 1 verbatim" "$comment1" "$HOOK_OUT"
-  assert_contains "under-threshold report on a python file should carry comment rule 2 verbatim" "$comment2" "$HOOK_OUT"
-  assert_contains "under-threshold report on a python file should carry comment rule 3 verbatim" "$comment3" "$HOOK_OUT"
-  assert_contains "under-threshold report on a python file should carry comment rule 4 verbatim" "$comment4" "$HOOK_OUT"
-  assert_contains "under-threshold report on a python file should tell the model never to bypass the hook through Bash" "$advice" "$HOOK_OUT"
-  assert_not_contains "under-threshold report on a python file should not tell the model never to hard-wrap" "never hard-wrap" "$HOOK_OUT"
-  assert_not_contains "under-threshold report on a python file should not carry the prose paragraph rule" "One paragraph = one physical line" "$HOOK_OUT"
-
-  dir=$(new_repo_fixture)
-  printf '#!/bin/bash\n' > "$dir/wide.sh"
-  for ((i = 0; i < 12; i++)); do
-    printf '# %s\necho hi\n' "$comment_line" >> "$dir/wide.sh"
-  done
-  run_hook "Write" "$dir/wide.sh"
-  assert_contains "over-threshold report on a shell file should carry comment rule 1 verbatim" "$comment1" "$HOOK_OUT"
-  assert_contains "over-threshold report on a shell file should carry comment rule 2 verbatim" "$comment2" "$HOOK_OUT"
-  assert_contains "over-threshold report on a shell file should carry comment rule 3 verbatim" "$comment3" "$HOOK_OUT"
-  assert_contains "over-threshold report on a shell file should carry comment rule 4 verbatim" "$comment4" "$HOOK_OUT"
-  assert_contains "over-threshold report on a shell file should tell the model never to bypass the hook through Bash" "$advice" "$HOOK_OUT"
-  assert_not_contains "over-threshold report on a shell file should not tell the model never to hard-wrap" "never hard-wrap" "$HOOK_OUT"
-  assert_not_contains "over-threshold report on a shell file should not carry the prose paragraph rule" "One paragraph = one physical line" "$HOOK_OUT"
 }
 
 it_should_run_the_printed_pointer_command_for_a_nested_file() {
@@ -1015,16 +947,6 @@ it_should_skip_a_wall_of_text_under_private_tmp() {
   rm -rf "$dir"
 }
 
-it_should_skip_an_over_width_comment_under_slash_tmp() {
-  local dir
-  dir=$(mktemp -d /tmp/prose-hook-skipXXXXXX)
-  printf '# This comment line is deliberately far longer than the comment-format width cap so the checker has something concrete to report.\nx = 1\n' > "$dir/dump.py"
-  run_hook_with_tmpdir "$dir/dump.py" ""
-  assert_eq "should exit 0 on an over-width comment in a /tmp script" "0" "$HOOK_EXIT"
-  assert_eq "should print nothing on an over-width comment in a /tmp script" "" "$HOOK_OUT"
-  rm -rf "$dir"
-}
-
 it_should_skip_a_wall_of_text_under_a_tmpdir_that_points_elsewhere() {
   local dir
   dir=$(new_plain_dir_fixture)
@@ -1078,30 +1000,10 @@ it_should_ignore_an_empty_or_root_tmpdir() {
   assert_eq "should exit 2 when TMPDIR is / (it would exempt every file)" "2" "$HOOK_EXIT"
 }
 
-# The hook reads a literal extension list from
-# lib/prose-format-extensions.sh so an unhandled extension
-# returns without a node startup on every write.
-#
-# This pins that literal to the checker's own
-# --list-extensions, so widening one without the other fails
-# here instead of silently leaving files ungated.
-it_should_gate_exactly_the_extensions_the_checker_lists() {
-  local checker="$script_dir/../skills/doc-standards/scripts/check-comment-format.js"
-  local checker_set hook_set
-  checker_set=$(node "$checker" --list-extensions | sed 's/^\.//' | sort)
-  hook_set=$(
-    # shellcheck source=../lib/prose-format-extensions.sh
-    . "$script_dir/lib/prose-format-extensions.sh"
-    printf '%s\n' "$PROSE_FORMAT_COMMENT_EXTENSIONS" | tr ' ' '\n' | sort
-  )
-  assert_eq "should gate exactly the extensions check-comment-format.js lists" "$checker_set" "$hook_set"
-}
-
 it_should_stay_silent_on_a_clean_markdown_write
 it_should_skip_a_wall_of_text_under_slash_tmp
 it_should_report_a_wall_of_text_under_slash_tmp_when_asked_to_check_scratch
 it_should_skip_a_wall_of_text_under_private_tmp
-it_should_skip_an_over_width_comment_under_slash_tmp
 it_should_skip_a_wall_of_text_under_a_tmpdir_that_points_elsewhere
 it_should_skip_a_wall_of_text_under_a_tmpdir_spelled_with_a_trailing_slash
 it_should_still_report_a_wall_of_text_in_a_non_temp_dir_named_tmpfiles
@@ -1113,15 +1015,13 @@ it_should_report_a_wall_of_text_markdown_write
 it_should_report_a_wall_of_text_write_with_an_uppercase_extension
 it_should_skip_a_wall_of_text_in_a_file_named_tasklist_md
 it_should_still_report_a_wall_of_text_in_a_file_that_only_ends_in_tasklist_md
-it_should_skip_an_over_width_comment_in_a_quality_metrics_base_config_copy
-it_should_still_report_an_over_width_comment_in_a_jest_config_without_the_quality_metrics_base_prefix
 it_should_use_the_counts_regime_over_the_threshold
 it_should_not_flake_when_the_fixture_path_contains_l_digit_over_threshold
 it_should_use_the_line_number_regime_under_the_threshold
-it_should_route_a_shell_file_to_the_comment_checker
+it_should_stay_silent_on_a_shell_write_with_an_over_width_comment
+it_should_stay_silent_on_a_python_edit_that_adds_an_over_width_comment
 it_should_stay_silent_on_an_unknown_extension
 it_should_report_a_markdown_wall_of_text_outside_a_git_repo
-it_should_report_an_over_width_comment_outside_a_git_repo
 it_should_not_report_pre_existing_violations_inside_a_git_repo_after_a_clean_edit
 it_should_not_report_pre_existing_violations_in_an_untracked_file_after_a_clean_edit
 it_should_not_report_pre_existing_violations_in_a_staged_new_file_after_a_clean_edit
@@ -1136,7 +1036,6 @@ it_should_fail_open_on_a_missing_file
 it_should_fail_open_on_a_non_write_edit_payload
 it_should_carry_the_rule_block_verbatim_in_every_report
 it_should_tell_the_model_to_fix_through_write_or_edit_never_through_bash
-it_should_print_comment_rules_not_prose_rules_for_a_code_file
 it_should_run_the_printed_pointer_command_for_a_nested_file
 it_should_keep_the_basename_in_the_header_for_a_nested_file
 it_should_align_the_flag_column_across_printed_commands
@@ -1148,7 +1047,6 @@ it_should_describe_the_dangling_dash_row_over_the_threshold
 it_should_run_correctly_when_the_path_has_a_space
 it_should_produce_an_inert_command_for_a_shell_metacharacter_path
 it_should_treat_a_leading_dash_filename_as_a_path_not_a_flag
-it_should_gate_exactly_the_extensions_the_checker_lists
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]

@@ -16,7 +16,6 @@ Usage:
 import importlib.util
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -1136,51 +1135,17 @@ def test_blocks_even_read_only_git_commands_with_redirects(repo, command):
     assert_blocked(run_hook(command, repo))
 
 
-# Staged comment format, and a guard installed without its libs
-
-LONG_COMMENT = "# this standalone comment line runs well past the sixty-four character cap\n"
-
-
-def stage_script_after_a_first_commit(repo, text):
-    """Commit notes.txt, then stage f.sh holding text: the
-    format gate reads changed lines against HEAD, so it needs
-    a HEAD to exist."""
+def test_allows_a_commit_with_an_over_width_staged_source_comment(repo):
     subprocess.run(["git", "-C", str(repo), "add", "notes.txt"], check=True)
     subprocess.run(
         ["git", "-C", str(repo), "-c", "commit.gpgsign=false", "commit", "-q", "-m", "Add notes"], check=True
     )
-    (repo / "f.sh").write_text(text, encoding="utf-8")
-    subprocess.run(["git", "-C", str(repo), "add", "f.sh"], check=True)
-
-
-def copy_hook_without_lib(tmp_path_factory, missing_lib):
-    """Copy the hook beside a lib/ holding every lib but
-    missing_lib; returns the copied hook's path."""
-    hooks_dir = tmp_path_factory.mktemp("hooks")
-    hook = hooks_dir / HOOK.name
-    shutil.copy(HOOK, hook)
-    shutil.copytree(HOOK.parent / "lib", hooks_dir / "lib", ignore=shutil.ignore_patterns(missing_lib))
-    return hook
-
-
-def test_blocks_a_commit_whose_staged_file_breaks_the_comment_format(repo):
-    stage_script_after_a_first_commit(repo, LONG_COMMENT)
-    assert_blocked(run_hook(COMMIT, repo))
-
-
-def test_allows_a_commit_whose_staged_file_respects_the_comment_format(repo):
-    stage_script_after_a_first_commit(repo, "# short comment\n")
-    assert_allowed(run_hook(COMMIT, repo))
-
-
-def test_allows_a_comment_format_violation_when_the_format_gate_is_not_installed(repo, tmp_path_factory):
-    stage_script_after_a_first_commit(repo, LONG_COMMENT)
-    hook = copy_hook_without_lib(tmp_path_factory, "check-staged-comment-format.sh")
-    payload = {"tool_name": "Bash", "tool_input": {"command": COMMIT}, "cwd": str(repo)}
-    result = subprocess.run(
-        [sys.executable, str(hook)], input=json.dumps(payload), capture_output=True, text=True, timeout=60
+    (repo / "f.sh").write_text(
+        "# this standalone comment line runs well past the sixty-four character cap\n",
+        encoding="utf-8",
     )
-    assert_allowed(result)
+    subprocess.run(["git", "-C", str(repo), "add", "f.sh"], check=True)
+    assert_allowed(run_hook(COMMIT, repo))
 
 
 # Gitignored runtime folders

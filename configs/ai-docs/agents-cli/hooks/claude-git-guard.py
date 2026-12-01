@@ -578,13 +578,6 @@ def check_commit_content(command, cwd, vendor):
     subject = run_lib([command], cwd, vendor)
     if subject.returncode == 0 and subject.stdout.strip():
         block(subject.stdout.strip().rstrip("."))
-    try:
-        staged = subprocess.run(["bash", str(LIB_DIR / "check-staged-comment-format.sh"), command],
-                                cwd=cwd or ".", stdout=sys.stderr)
-    except OSError:
-        return
-    if staged.returncode == 1:
-        block("the staged files break the comment format (report above)")
 
 
 def check(command, cwd, vendor):

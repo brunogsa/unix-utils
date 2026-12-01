@@ -6,7 +6,7 @@ When a doc shows a request/response/event payload, render it as one annotated JS
 
 Keep every line ≤80 chars: short annotations stay inline.
 
-- The example file itself keeps the repo's 64-char source-comment cap (the comment-format gate lexes `.jsonc`); schemas rendered in a markdown doc keep the 80-char guidance.
+- The comment formatter reads `.jsonc` files and applies the 64-character source-comment cap. Schemas rendered in Markdown follow the 80-character guidance.
 
 - When a full annotation would push the field line past 80, move the comment above the field (wrapped, multi-line), preceded by a blank line so it hugs its field.
 

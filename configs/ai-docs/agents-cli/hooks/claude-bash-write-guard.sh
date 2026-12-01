@@ -10,24 +10,9 @@
 # stderr: the denial message, when blocking
 # exit: 0 to allow, 2 to block.
 #
-# The PostToolUse prose-format checker only ever sees a write
-# that went through the Edit or Write tool.
-#
-# A file authored through a heredoc, a `>` redirect, `tee` or
-# `sed -i` reaches disk with nothing checking its comment and
-# prose format, and the violation surfaces later as a red test
-# suite instead of at write time.
-#
-# This guard closes that route by denying the write and naming
-# the tool that keeps the checker in the loop.
-#
-# It fails OPEN on everything it cannot resolve, the same way
-# claude-scan-hang-guard.sh does and the opposite of
-# claude-rm-guard.sh.
-#
-# A false block costs every later session a legitimate command
-# and gets the guard switched off, while a false allow costs
-# only a format violation that the test suite surfaces later.
+# Edit and Write expose the changed lines before applying
+# them. A heredoc, redirect or in-place editor can bypass
+# that review.
 #
 # This guard is the before-check: it reads the command text and
 # the disk as they are before the command runs.
@@ -39,7 +24,7 @@
 #
 # Allowed by design: any path under /tmp or /private/tmp, any
 # path outside a git work tree, any git-ignored path, any
-# extension the prose checkers do not handle, and any target
+# extension outside the guarded list, and any target
 # the guard cannot resolve to a literal path.
 #
 # An in-place sed/gsed/perl edit is also blocked on any
@@ -58,8 +43,8 @@
 #
 # Also allowed: a bare system `cat` copying only literal,
 # existing files into a guarded path, such as
-# `cat /tmp/batch.md >> notes.md`, once every source passes the
-# destination's format checker, run here before the write.
+# `cat /tmp/batch.md >> notes.md`. A Markdown destination
+# requires its format checks to pass before the write.
 #
 # The source cannot be trusted as already checked: a /tmp
 # scratch file is written by Bash unguarded, and the PostToolUse
@@ -80,9 +65,8 @@
 # at all cannot be checked.
 #
 # A bare system `cp`, `mv` or `install` into a guarded path
-# gets the same check: each literal source must pass the
-# checker of the file it lands as. A directory destination or
-# `-t DIR` lands it as DIR/<source basename>.
+# gets the same check for Markdown destinations. A directory
+# destination or `-t DIR` lands it as DIR/<source basename>.
 #
 # The one exception: a bare system `cp` landing a file on a
 # markdown path is allowed unchecked, since a Write of it would
@@ -106,9 +90,6 @@
 # Python writes through `open(<path>, 'w'|'a'|...)` or
 # `Path(<path>).write_text` / `write_bytes`, node through
 # `fs.writeFileSync` / `fs.appendFileSync`.
-#
-# It is the same skipped checker behind an interpreter call, so
-# the same allow-list applies.
 #
 # A write whose path or mode the guard cannot read off the
 # program, a `chdir` inside it, or a relative guarded path
@@ -143,11 +124,9 @@ CLAUDE_HOOKS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export CLAUDE_HOOKS_DIR
 export CLAUDE_BASH_WRITE_CMD="$CMD"
 
-# why: the prose-format hook routes these same extensions to its
-# checkers, so one list keeps the two hooks from drifting.
 # shellcheck source=lib/prose-format-extensions.sh
 . "$CLAUDE_HOOKS_DIR/lib/prose-format-extensions.sh" 2>/dev/null
-export CLAUDE_GUARDED_EXTENSIONS="${PROSE_FORMAT_MARKDOWN_EXTENSIONS:-} ${PROSE_FORMAT_COMMENT_EXTENSIONS:-}"
+export CLAUDE_GUARDED_EXTENSIONS="${PROSE_FORMAT_MARKDOWN_EXTENSIONS:-} ${SOURCE_WRITE_GUARD_EXTENSIONS:-}"
 export CLAUDE_MARKDOWN_EXTENSIONS="${PROSE_FORMAT_MARKDOWN_EXTENSIONS:-}"
 python3 - <<'PYEOF'
 import ast
@@ -173,10 +152,6 @@ _spec.loader.exec_module(_parse_shell_command)
 strip_heredoc_bodies = _parse_shell_command.strip_heredoc_bodies
 split_into_pipelines = _parse_shell_command.split_into_pipelines
 
-# The extensions the PostToolUse prose-format hook routes to a
-# checker. Any other extension has no checker to bypass, so a
-# Bash write to it costs nothing.
-#
 # An empty set means the shared list could not be read; the
 # guard then treats every extension as guarded, since the
 # list's absence is a broken install, not a command it cannot
@@ -896,7 +871,7 @@ def is_markdown_copy(tokens, destination):
 
 
 def format_report(source, destination):
-    """The prose-format hook's report on `source` checked as if written to `destination`, or '' when it passes."""
+    """Report unreadable source files and Markdown findings."""
     # why: the copy lands the source's text in the destination
     # unchanged, so the destination's checker must pass on it.
     #
@@ -915,6 +890,8 @@ def format_report(source, destination):
             shutil.copyfile(source, copy)
         except OSError as error:
             return 'could not read {} to check it: {}\n'.format(source, error)
+        if file_extension(destination) not in MARKDOWN_EXTENSIONS:
+            return ''
         payload = json.dumps({'tool_name': 'Write', 'tool_input': {'file_path': copy}})
         result = subprocess.run(['bash', PROSE_FORMAT_HOOK], input=payload,
                                 capture_output=True, text=True, env=payload_env)
@@ -1181,12 +1158,11 @@ if blocked:
     message.append('bash write guard blocked this command - these paths must be written through the Edit or Write tool:')
     for path in blocked:
         message.append('  - ' + path)
-    message.append('A Bash write skips the PostToolUse prose-format checker, so its violations surface later as a red suite.')
     message.append('Scratch under /tmp, git-ignored paths, and anything outside a git work tree are allowed.')
     if not GUARDED_EXTENSIONS:
         message.append('Every extension is guarded because the shared extension list could not be read: ' + EXTENSION_LIST_PATH)
     if format_reports:
-        message.append('A `cat`, `mv` or `install` copy of existing files, a `cp` onto a code file, or a `cat` of them piped into `write-atomically.py`, passes only when every source passes the destination format checker; these did not:')
+        message.append('File copies require readable sources and may require Markdown format checks:')
         message.extend(format_reports)
     if has_repo_move_block:
         message.append('To rename a tracked file, use `git mv` instead: it is always allowed and rewrites no text.')

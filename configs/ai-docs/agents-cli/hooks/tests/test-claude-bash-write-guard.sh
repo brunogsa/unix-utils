@@ -146,14 +146,14 @@ it_should_allow_a_redirect_into_tmp() {
   assert_eq "should allow a redirect into /tmp, where scratch belongs" "0" "$HOOK_EXIT"
 }
 
-it_should_allow_a_redirect_onto_an_extension_the_prose_checkers_ignore() {
+it_should_allow_a_redirect_onto_an_unguarded_extension() {
   run_hook "printf '{}' > data.json"
-  assert_eq "should allow a redirect onto an extension the prose checkers ignore" "0" "$HOOK_EXIT"
+  assert_eq "should allow a redirect onto an unguarded extension" "0" "$HOOK_EXIT"
 }
 
-it_should_block_a_redirect_onto_a_yaml_file_the_comment_checker_handles() {
+it_should_block_a_redirect_authoring_a_yaml_file_in_the_repo() {
   run_hook "printf 'retries: 3' > config.yaml"
-  assert_eq "should block a redirect onto a yaml file, which the prose-format hook routes to the comment checker" "2" "$HOOK_EXIT"
+  assert_eq "should block a redirect authoring a YAML file inside the repo" "2" "$HOOK_EXIT"
 }
 
 # run_guard_copy_without_extension_list - runs a copy of the
@@ -454,6 +454,12 @@ it_should_allow_copying_a_scratch_file_that_breaks_the_format_rules_onto_a_taskl
 it_should_allow_cp_copying_a_scratch_file_that_breaks_the_format_rules_over_a_tracked_markdown_file() {
   run_hook "cp $scratch_dir/batch.md README.md"
   assert_eq "should allow cp copying a /tmp scratch file whose prose breaks the markdown format rules over a tracked markdown file" "0" "$HOOK_EXIT"
+}
+
+it_should_allow_copying_a_file_with_an_over_width_source_comment() {
+  printf '# %s\necho hi\n' "$(python3 -c "print('word ' * 30)")" > "$scratch_dir/source.sh"
+  run_hook "cp $scratch_dir/source.sh src/source.sh"
+  assert_eq "should allow copying a source file with an over-width comment" "0" "$HOOK_EXIT"
 }
 
 it_should_block_mv_moving_a_scratch_file_that_breaks_the_format_rules_over_a_tracked_markdown_file() {
@@ -878,8 +884,8 @@ it_should_block_an_in_place_sed_on_a_tracked_source_file
 it_should_block_an_in_place_sed_using_the_attached_backup_suffix_form
 it_should_allow_reading_a_repo_file
 it_should_allow_a_redirect_into_tmp
-it_should_allow_a_redirect_onto_an_extension_the_prose_checkers_ignore
-it_should_block_a_redirect_onto_a_yaml_file_the_comment_checker_handles
+it_should_allow_a_redirect_onto_an_unguarded_extension
+it_should_block_a_redirect_authoring_a_yaml_file_in_the_repo
 it_should_block_any_extension_when_the_shared_extension_list_is_missing
 it_should_block_a_cat_copy_when_the_shared_extension_list_is_missing
 it_should_name_the_missing_extension_list_when_it_blocks_for_lack_of_it
@@ -929,6 +935,7 @@ it_should_allow_echo_piped_into_write_atomically_onto_a_gitignored_markdown_file
 it_should_allow_a_command_output_piped_into_write_atomically_onto_a_diff_file
 it_should_allow_copying_a_scratch_file_that_breaks_the_format_rules_onto_a_tasklist
 it_should_allow_cp_copying_a_scratch_file_that_breaks_the_format_rules_over_a_tracked_markdown_file
+it_should_allow_copying_a_file_with_an_over_width_source_comment
 it_should_block_mv_moving_a_scratch_file_that_breaks_the_format_rules_over_a_tracked_markdown_file
 it_should_suggest_git_mv_when_it_blocks_an_in_repo_mv_of_a_markdown_file_that_breaks_the_format_rules
 it_should_block_install_copying_a_scratch_file_that_breaks_the_format_rules_over_a_tracked_markdown_file
