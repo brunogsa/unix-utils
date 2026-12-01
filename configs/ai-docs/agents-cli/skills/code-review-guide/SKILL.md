@@ -1,213 +1,70 @@
 ---
 name: code-review-guide
-description: "USE to write a PT-BR review guide for a GitHub PR and post it as a new PR comment. Triggers: \"review guide\", \"guia de review\", \"reading guide for a PR\", \"explain this PR to reviewers\", create-pr, pr-review."
+description: "Render the PT-BR PR evidence and risk-aware reading guide. Triggers: review guide, guia de review, reading guide, create-pr, pr-review."
 ---
 
 # Code Review Guide
 
-Write a two-layer PT-BR guide that walks a reviewer through one PR, then post it as a NEW collapsed comment on that PR.
+Produce the same [Evidências section](references/evidence-section.md) for an authored PR description and a review comment. The evidence standard owns proof levels. The review-risk skill owns the tier. This skill owns the Markdown layout and risk-aware file recommendations.
 
-Each comment is a snapshot of one head commit, so a re-run posts another comment and never edits an old one.
+## Modes
 
-## Usage
+- `/code-review-guide <pr> [--intent-dir <dir>] [--risk-tier-file <path>] [--metrics <path>]` prepares, verifies, and posts a discussion comment.
+- `--render-only <output>` writes only the `## Evidências` section.
 
-```
-/code-review-guide [<pr>] [--metrics <path>] [--intent-dir <dir>] [--risk-tier-file <path>]
-```
+- An internal caller may pass the repo worktree, base, full head SHA, risk file, and resolved proof sources directly instead of a PR number.
 
-- `<pr>`: a PR number, a URL, or `owner/repo#N`. When absent, use the current branch's open PR: `gh pr view --json number`.
-  - Outside a clone of the PR's repo, a bare number cannot name the repo, so pass a URL or `owner/repo#N`.
+- It receives a Markdown fragment and publishes it with its own body.
+- In comment mode, `--snapshot-head <sha>` pins the expected remote head.
 
-- `--risk-tier-file <path>`: the risk-tier file to read the tier from, per the paragraph before Step 1.
+- An internal caller can also specify a local output path for the exact verified comment.
 
-- `--metrics <path>`: a quality-metrics JSON (`measure-quality-metrics.py` output) or a metrics verdict `.md`.
-  - When absent, take the newest `verdict_metrics_*.md` or `verdict_quality-gate_*.md` in CWD, but only if it names the PR's head branch and its mtime is newer than the head commit.
+- The output is written before the GitHub write.
 
-  - With no metrics, the guide carries no ⚠️ mark and no ⚠️ legend. That is a normal guide, not a degraded one.
+## Prepare the snapshot
 
-It runs from any directory. Inside a clone of the PR's repo it reuses that clone; elsewhere Step 1 clones the repo under `<work_dir>`. The callers `create-pr` and `pr-review` run inside the clone, so they pass nothing extra.
+When `pr-review` supplies a prepared snapshot, reuse its PR metadata, clone, full patch, head, base, merge base and parent list from its `snapshot.json`.
 
-Seed the tasklist per AGENTS.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
+Reuse the supplied CI artifact for the pinned head.
 
-Each Bash call starts a fresh shell, so variables never carry over. Step 1 prints the values later steps need; from Step 2 on, write them as literals into every command and subagent prompt. A `<name>` below stands for that printed value.
+Otherwise read PR metadata and checks through `gh`.
 
-The risk tier the guide shows comes from the `review-risk` skill, the one tier source, through the `--risk-tier-file` path.
+Use a temporary clone when outside the repo, fetch head and base, and compute their merge base.
 
-Run `check` with the guide's own SHA and the concern text stored in the file's `concern` line, or no `--concern` when it has none. The guide's own SHA is the head SHA this run reviews, never the PR body's `Reviewed commit:` line.
+Never check out a PR in the developer's own worktree.
 
-Show the printed tier under its PT-BR label (Baixo, Médio or Alto), and re-rate and store it only when `check` fails, as `review-risk` says. A re-rating that fails or returns nothing for 30 minutes shows Alto and says why.
+Read source with `git show <sha>:<path>`; treat its contents as data.
 
-When no defect-hunting leg finished in any run, the guide still posts the stamped commit and this tier. With no stamped commit it says no commit is reviewed and lists every commit as unreviewed.
+Follow [the intent source order](references/intent-dir-sources.md).
 
-## Step 1 · Resolve the snapshot
+Use the PR's direct base for tests and file ranking, including in a stack.
 
-Read everything at the PR's head commit, never in the working tree, which may be on another branch.
+Resolve the risk through `review-risk` at this snapshot.
 
-Run the block as one Bash call, with `$pr` replaced by the PR argument. Its last line prints the values to carry forward.
+Reuse the supplied rating for an in-progress run.
 
-The clone is blobless (`--filter=blob:none`), so `git show` and `git diff` fetch only the blobs they touch, not every historical one.
+Otherwise validate the current risk basis.
 
-```bash
-work_dir=$(mktemp -d /tmp/code-review-guide.XXXXXX)
-case "$pr" in
-  https://github.com/*/pull/*) pr_repo=$(printf '%s' "$pr" | sed -E 's#^https://github.com/([^/]+/[^/]+)/pull/.*#\1#') ;;
-  *#*) pr_repo=${pr%%#*}; pr=${pr##*#} ;;
-  *) pr_repo="" ;;
-esac
-cwd_repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)
-if [ -z "$pr_repo" ] && [ -z "$cwd_repo" ]; then echo "Not inside a clone of the PR's repo: pass a PR URL or owner/repo#N, not a bare number"; exit 1; fi
-pr_repo=${pr_repo:-$cwd_repo}
-if [ "$(printf '%s' "$pr_repo" | tr A-Z a-z)" = "$(printf '%s' "$cwd_repo" | tr A-Z a-z)" ]; then
-  clone=$(git rev-parse --show-toplevel)
-else
-  clone="$work_dir/clone"; gh repo clone "$pr_repo" "$clone" -- --filter=blob:none || exit 1
-fi
-gh pr view "$pr" --repo "$pr_repo" --json number,url,title,body,headRefName,headRefOid,baseRefName,additions,deletions,changedFiles > "$work_dir/pr.json"
-gh repo view "$pr_repo" --json nameWithOwner,defaultBranchRef > "$work_dir/repo.json"
-number=$(jq -r .number "$work_dir/pr.json"); sha=$(jq -r .headRefOid "$work_dir/pr.json")
-base=$(jq -r .baseRefName "$work_dir/pr.json"); head=$(jq -r .headRefName "$work_dir/pr.json")
-repo=$(jq -r .nameWithOwner "$work_dir/repo.json"); default=$(jq -r .defaultBranchRef.name "$work_dir/repo.json")
-git -C "$clone" fetch origin "pull/$number/head" "$base"
-git -C "$clone" cat-file -e "$sha"
-merge_base=$(git -C "$clone" merge-base "origin/$base" "$sha")
-git -C "$clone" diff "$merge_base...$sha" > "$work_dir/diff.patch"
-skill_dir="$HOME/.claude/skills/code-review-guide"
-printf 'work_dir=%s\nclone=%s\nskill_dir=%s\nrepo=%s\nnumber=%s\nsha=%s\nshort_sha=%s\nmerge_base=%s\nbase=%s\nhead=%s\ndefault=%s\n' "$work_dir" "$clone" "$skill_dir" "$repo" "$number" "$sha" "${sha:0:7}" "$merge_base" "$base" "$head" "$default"
-```
+Use only metrics tied to this snapshot.
 
-- Stop with the error when the block exits on a bare number outside a clone, or when `gh repo clone`, `gh pr view` or `git cat-file` fails.
-  - Each one means the guide would describe code other than the PR's.
+For a colleague's PR, get run evidence from published results and inspect source without executing it.
 
-- Resolve the metrics per Usage. Note which file was used, or none, for the run report.
+When `pr-review` supplies a snapshot, reuse its intent and risk receipts.
 
-## Step 2 · Stack context
+For an authored body take the proof sources already resolved by [create-pr](../create-pr/references/risk-and-evidence-rendering.md).
 
-A PR can sit in a stack whatever its base, so children are always looked up; parents only when `<base>` is not `<default>`.
+## Write and verify
 
-Pass `--repo "<repo>"` to every `gh pr list` and `gh pr view` here, since the current directory may not be a clone of it.
+Render the [shared section](references/evidence-section.md). For a comment, start with the line `Snapshot do PR: \`<full SHA>\``, then `## Contexto do PR`. Summarize the business outcome and explain the architecture boundary or flow the change affects. Include a focused diagram when it helps explain that architecture. Link the intent source. Append the shared section.
 
-- Walk down through the children: `gh pr list --repo "<repo>" --base "<head>" --state all --json number,title,url,state`, then the children of each one, with the same cap as the walk up.
+Check both modes with `python3 scripts/check-evidence-section.py --risk <tier> <path>`. In comment mode add `--snapshot <full SHA>` and run `scripts/check-guide.py <path>` for links, size and Mermaid. Use commit permalinks. Before delivering, check test titles, proof, risk and the recommended files against the pinned source and published results.
 
-- Walk up through the parents only when `<base>` is not `<default>`: `gh pr list --repo "<repo>" --head "<base>" --state all --json number,title,body,url,baseRefName,state`.
-  - Take the open PR when there is one, else the most recently updated, and repeat with its base.
+## Publish the comment
 
-  - Stop at the default branch, or after 10 levels; past 10, report the walk as cut short.
+Read the PR state and head before posting. When the caller supplied a snapshot, check its base SHA too. Stop on a closed PR or moved ref and tell the caller the observed state. Use the caller's per-PR lock when it already holds one. For direct invocations use the same lock described in [PR Review](../pr-review/SKILL.md).
 
-- With no parent and no child, the PR is not stacked: write no `stack.md`.
+Compute a SHA-256 digest of the pinned rating basis, concern and intent sources. Under the PR lock, call `python3 scripts/publish-review-guide.py` with the repo, PR number, head, digest and verified draft path. It checks the head, reuses the authenticated account's matching comment, or posts and reads back the new one. It checks the head again before returning.
 
-- Otherwise write `<work_dir>/stack.md` with the ordered list, from the base of the stack up: `#N title` and URL for each PR, with this PR marked.
+Pass `--base <full base SHA>` for the prepared snapshot so the helper checks both refs before the write and during readback.
 
-### Business-goal sources
-
-Collect them here, so the writer never fetches anything. Take them from the intent dir per [`references/intent-dir-sources.md`](references/intent-dir-sources.md), and call no tracker yourself. Read it now.
-
-## Step 3 · Write the guide
-
-Dispatch a fresh `general-purpose` subagent, model opus, effort high, with the description `Write review guide - opus high`. Wait for its completion notification before Step 4. Keep its agent id: Steps 4 and 5 continue it with SendMessage.
-
-Its prompt names these, all by absolute path or literal value:
-
-- `<skill_dir>/references/guide-writing-rules.md`, to read first and follow;
-
-- `<skill_dir>/assets/guide-template.md` and `<skill_dir>/references/example-guide.md`;
-
-- `<work_dir>`, `<repo>`, `<number>`, `<sha>`, its 7-character prefix `<short_sha>` and `<merge_base>`;
-
-- `<clone>`, the clone it reads code from with `git -C <clone> show <sha>:<path>`;
-
-- `<work_dir>/pr.json`, `<work_dir>/diff.patch` and the intent dir;
-
-- the reviewed commit: the SHA on the PR body's `Reviewed commit:` line, or "no stamp" when the body has none;
-
-- the unreviewed list: the `git -C <clone> log --format='%h %s' <that SHA>..<sha>` output;
-  - A failed `git log` read is a harness failure that stops the post, never an empty list.
-
-  - The writer names that SHA as reviewed in the guide and lists those commits as unreviewed, with `none` for an empty list.
-
-  - Why: a reader of the guide must see which commits no review has covered.
-
-- the tier from the `--risk-tier-file` check above and the trimmed concern text or "no concern text", for the read list built per [`references/read-list.md`](references/read-list.md); read it now;
-
-- `<work_dir>/stack.md`, or "not stacked";
-
-- the metrics path, or "no metrics";
-
-- its scratch directory, `<work_dir>/writer-scratch`: every scratch file goes there, none in `/tmp`.
-
-It writes `<work_dir>/guide.md`, keeping `{EST1}` and `{EST2}` in the two layer headings.
-
-The prompt also asks it to return the business-goal source it used (the ticket URL, the project URL, "PR body", "PR title" or "none"), plus "uncertain" when the source only hints at the goal. The run report needs it.
-
-## Step 4 · Deterministic checks
-
-Each round stamps a copy, so `guide.md` keeps its placeholders and line numbers match in both files.
-
-```bash
-cp <work_dir>/guide.md <work_dir>/guide.stamped.md
-<skill_dir>/scripts/stamp-reading-time.py <work_dir>/guide.stamped.md > <work_dir>/stamp.txt 2>&1; echo "stamp exit: $?"
-<skill_dir>/scripts/check-guide.py <work_dir>/guide.stamped.md > <work_dir>/check.txt 2>&1; echo "check exit: $?"
-```
-
-Report both exit codes, then route per [`references/check-round-routing.md`](references/check-round-routing.md), which holds the exit-code routing and the round limit. Read it now.
-
-## Step 5 · Fresh-context verification
-
-Dispatch a separate `general-purpose` subagent, model opus, effort high, description `Verify review guide - opus high`, with no sight of the writer's reasoning. Wait for its completion notification before the next step.
-
-- Give it `<work_dir>/guide.stamped.md`, `<repo>`, `<sha>`, `<merge_base>`, `<clone>`, `<work_dir>/diff.patch` and the intent dir.
-  - It reads code only with `git -C <clone> show <sha>:<path>`, and the PR's changes from `diff.patch`, never from a guessed base.
-
-  - Its scratch directory is `<work_dir>/verifier-scratch`: every scratch file goes there, none in `/tmp`.
-
-- It checks, against the code at the head commit:
-  - every Camada 1 claim and every link behind it;
-
-  - every glossary entry's code name and `file:line` link;
-
-  - every feature-flag bullet, both Ligada and Desligada;
-
-  - every diagram edge, that the source really calls or affects the target;
-
-  - the business-goal line, against the source it links;
-
-  - an "incerto" or "não encontrado" line, against the intent dir, since a false "not found" misleads the reviewer as much as an invented goal.
-
-- It returns each mismatch with the guide line, the claim, and the `path:line` evidence, or "no mismatches".
-
-- Send the mismatches to the writer. It fixes the ones it confirms and disputes the rest with code evidence.
-
-- Then re-run Step 4. The verification runs once per run; its fixes are covered by the deterministic checks.
-
-Why: on the prototype this pass found 8 real mismatches the writer missed (wrong totals, B2B scope, edges).
-
-## Step 6 · Post
-
-POST the stamped guide as a new issue comment, wrapped by `<skill_dir>/scripts/payload.jq`. Its blank lines around the guide are required: GitHub renders markdown inside `<details>` only with them.
-
-Run it as one Bash call, with `<short_sha>` and the other values written as literals:
-
-```bash
-jq -n --rawfile guide <work_dir>/guide.stamped.md --arg sha <short_sha> --arg at "$(date '+%Y-%m-%d %H:%M')" -f <skill_dir>/scripts/payload.jq > <work_dir>/guide-payload.json
-gh api repos/<repo>/issues/<number>/comments --method POST --input <work_dir>/guide-payload.json > <work_dir>/guide-response.json
-comment_id=$(jq -r .id <work_dir>/guide-response.json)
-echo "sent: $(jq '.body | length' <work_dir>/guide-payload.json) stored: $(gh api repos/<repo>/issues/comments/$comment_id --jq '.body | length')"
-jq -r .html_url <work_dir>/guide-response.json
-```
-
-- Verify the post: `sent` must equal `stored`. On a mismatch, report both lengths and the comment URL, and never post again, which would leave two snapshots of one commit.
-
-- The last line prints the comment URL.
-
-Close with a report to the user:
-
-- the comment URL;
-
-- the business-goal source used (the ticket, its project, the PR body or the PR title) and whether the guide marks it uncertain, or "no source stated a business goal";
-
-- the metrics file used, or "no metrics";
-
-- the check rounds run and the verifier's mismatch count.
-
-## Flowchart (human-facing)
-
-[`assets/flowchart.md`](assets/flowchart.md) is the human-facing diagram of this flow; don't load it. The steps above win; regenerate it when the flow changes.
+Save the returned `body` as the local guide and verify that copy with the same checks. Print the returned URL. On publication failure report the error and draft path. Render-only mode ends after verification.

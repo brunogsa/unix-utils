@@ -21,6 +21,39 @@ FULL_SHA = "0123456789abcdef0123456789abcdef01234567"
 
 CONCERN = "touches invoice totals"
 
+
+@pytest.mark.parametrize(
+    ("likelihood", "consequence", "tier"),
+    [
+        (1, 1, "Low"),
+        (1, 2, "Low"),
+        (2, 1, "Low"),
+        (1, 3, "Medium"),
+        (2, 2, "Medium"),
+        (3, 1, "Medium"),
+        (2, 3, "High"),
+        (3, 2, "High"),
+        (3, 3, "High"),
+    ],
+)
+def test_scores_failure_likelihood_and_recovery_consequence(likelihood, consequence, tier):
+    result = _run("score", "--likelihood", str(likelihood), "--consequence", str(consequence))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == tier
+
+
+def test_rating_expires_when_verified_proof_changes_with_same_head(tmp_path):
+    path = tmp_path / "risk-tier.md"
+    identity = ("--file", str(path), "--sha", FULL_SHA, "--concern", CONCERN)
+    first_basis = "a" * 64
+    updated_basis = "b" * 64
+    assert _run("write", *identity, "--tier", "High", "--basis", first_basis).returncode == 0
+    match = _run("check", *identity, "--basis", first_basis)
+    stale = _run("check", *identity, "--basis", updated_basis)
+    assert match.returncode == 0 and match.stdout.strip() == "High"
+    assert stale.returncode == 1
+    assert "evidence basis differs" in stale.stderr
+
 RE_RATE_EXIT = 1
 
 BAD_USAGE_EXIT = 2

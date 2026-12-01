@@ -3,21 +3,20 @@
 Three entry points: a change the user asks for after the push, step 4 finding the branch already had an open PR, or a later change that alters the PR's scope or a decision its body states. In every case:
 
 - **Pull GitHub's current body into the file first** -- `gh pr view <n> --json body`, so a hand-edit made there is not overwritten by the next push.
-  - Skip this on step 4's already-exists entry: the `.final.md` just composed IS the replacement, so pulling would overwrite it with the body it replaces.
+  - On the already-exists entry, save the live body separately. The composed file is the draft; the live body carries the review stamp and any manual edits.
 
 - **Load the `doc-standards` skill before editing** -- this is the only prose the main session writes, so density cap, BLUF ordering, and collapse rules apply.
   - Steps 1-4 never need it: `pr-writer` and `pr-finalizer` each load it and own their own gates; step 4 only checks the artifact exists.
 
-- **Refresh the body's `## Unreviewed commits` section when it carries a `Reviewed commit:` line** -- keep that line's SHA as it is.
-  - List each commit `git log --format='%h %s' <that SHA>..HEAD` prints under it.
-  - Why: the push added commits no review has seen, and only a review run may move the stamp; a stamp you advance would mark them reviewed.
+- Render the shared evidence block at the new head using the published
+  body and resolved sources. Preserve each proof's actual execution SHA.
+  Remove any superseded standalone guide from the authored body.
 
-  - A body with no such line gets no section, and a push never blocks the merge.
+- Run `python3 <quality-gate>/scripts/pr-review-stamp.py render <body-file>`
+  to keep the existing completed-review SHA and migrate the legacy section.
+  If the new draft has no stamp, read the live body's stamp and pass it as `--reviewed` to render. The push cannot advance that SHA.
 
-  - Name the diff-only re-review next to the list, the command `quality-gate/references/re-review.md` defines.
-    - Why: the reader of an unreviewed list needs the one command that reviews exactly those commits.
-
-  - Tell the guide step the same stamp and list, so the guide names the commit reviewed and lists the rest.
+- Check the shared section with `check-evidence-section.py --risk <tier>` after the refresh.
 
 - **Drop a checker's pasted output from `## Evidences` once CI's badge for it finished** -- the rule is in [`risk-and-evidence-rendering.md`](risk-and-evidence-rendering.md).
   - Write the badges file from `gh pr checks` and run `check-pr-evidence.sh --ci-badges <that file>` on the refreshed body.

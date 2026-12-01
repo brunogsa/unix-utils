@@ -28,10 +28,8 @@ The scale is adapted from the Low / Medium / High table in https://claude.dev/bl
 - [Instruction] Weigh the diff, the coupling between the changed files and their callers, and the concern text together, and let the change set the tier, not the author.
   - [Why] Who wrote the change says nothing about what it can break.
 
-- [Instruction] Rate the impact of the source change only: tests, evidence, the PR description and metrics never lower the tier and never appear among its reasons.
-  - [Why] Identical source changes carry identical risk regardless of test coverage or PR wording.
-
-  - [Example] Two PRs change one payment handler; only one adds tests, a prod-like E2E run, a description and clean metrics. Both get one tier.
+- [Instruction] Score the scenarios that can still fail after the verified mitigations in [the rating rubric](references/rating-rubric.md).
+  - [Why] Proof and rollout controls affect failure likelihood and recovery cost for the same change.
 
 - [Instruction] Always return exactly one of `Low`, `Medium` or `High`.
   - [Why] A downstream skill maps the value to its label and run count, and any other word has no mapping.
@@ -55,22 +53,21 @@ Concern text is optional text the developer passes when running a review, such a
 
 ## When to rate and re-rate
 
-The tier lives in the risk-tier file the caller names (`risk-tier_<branch-slug>.md` in CWD by default; `/pr-review` uses `risk-tier_pr-<pr number>.md` in its clone), managed by `scripts/risk-tier-file.py`. Every rating, a reader's re-rating included, is stored through its `write` mode.
+The caller names the risk-tier file. An explicit new run computes the
+[evidence basis](references/rating-rubric.md#evidence-basis) before checking
+the rating. A caller and its consumers share that rating for the run.
 
-- [Instruction] After every rating, store the result with `scripts/risk-tier-file.py write --file <path> --tier <tier> --sha <commit sha> [--concern <text>] [--reason <text> ...]`.
-  - [Why] create-pr and code-review-guide read the stored rating. A missing value forces a second rating.
+- [Instruction] Write the rating using `risk-tier-file.py write` with the full SHA, optional concern, evidence basis and reasons.
+  - [Why] The gate and renderer must use the same pre-review judgment.
 
-- [Instruction] Let the last writer win when two ratings of one branch both write the file.
-  - [Why] The file is replaced whole, so a reader never sees a half-written tier.
+- [Instruction] Check the stored rating using `risk-tier-file.py check` with the full SHA, optional concern and evidence basis.
+  - [Why] A different commit, concern or evidence can change the tier.
 
-- [Instruction] Re-rate when quality-gate runs again on a reviewed commit with different concern text, and let the new tier replace the stored one.
-  - [Why] A changed input can change the answer, and a stale tier would mislead the guide and the PR page.
+- [Instruction] Re-rate on exit 1.
+  - [Why] The file cannot establish the rating for the inputs requested.
 
-- [Instruction] Have quality-gate, create-pr and code-review-guide run `scripts/risk-tier-file.py check --file <path> --sha <commit sha> [--concern <text>]` and use the printed tier on exit 0.
-  - [Why] Exit 0 means the stored tier, sha and trimmed concern text all match, so the stored tier is current.
-
-- [Instruction] Re-rate the branch through this skill and store the result with `write` on any other `check` exit.
-  - [Why] Exit 1 names a missing, unreadable, off-scale, or stale file, exit 2 a bad call, and either leaves no tier to show.
+- [Instruction] Pin the selected rating for the duration of a review run.
+  - [Why] Review output cannot reduce the proof depth for the run that produced it.
 
 ## Failure and missing rating
 
@@ -91,4 +88,4 @@ The tier lives in the risk-tier file the caller names (`risk-tier_<branch-slug>.
 
 ## Readers
 
-- quality-gate, code-review-guide and create-pr each run `check`, and re-rate and `write` only when it fails.
+- `quality-gate`, `code-review-guide` and `create-pr` reuse the caller\'s pinned rating or check a new basis before rating.

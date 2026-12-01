@@ -1,30 +1,11 @@
 # Risk section and evidence rendering
 
-Read before writing the risk block or `## Evidences`. Checked by `scripts/check-pr-evidence.sh`: each section names the flag that gates it.
+Read before rendering `## Evidências`. Use the [shared evidence section](../../code-review-guide/references/evidence-section.md) through `code-review-guide --render-only`.
 
-## The risk block, checked with `--risk <tier>`
-
-- **CRITICAL: Run `risk-tier-file.py check` on the `--risk-tier-file` path with the PR head's full SHA and the concern text stored in the file's `concern` line, or no `--concern` when it has none**.
-  - The `review-risk` skill owns the check, the re-rating and the file.
-
-  - On exit 0 show the printed tier and do not re-rate; on any other exit, or with no flag, re-rate through `review-risk` and store it with `write`.
-
-  - A re-rating that fails or returns nothing for 30 minutes shows High, with the reason in the reasons text - the rule is `review-risk`'s.
-
-- **One collapsed block, the first thing under the `## Evidences` heading** -- it costs 1 rendered line, whatever it holds.
-
-- **The summary reads `Risk: <tier>`, in the body's language** -- Low, Medium or High in English; Baixo, Médio or Alto in PT-BR, the same labels `code-review-guide` shows.
-
-- **The body gives the reasons, in plain words** -- what the change touches that earned this tier, never a restatement of the tier.
-
-Shape:
-
-    <details>
-    <summary>Risk: Medium</summary>
-
-    Stored invoice totals are rewritten with a new rounding rule, so a wrong round changes money values.
-
-    </details>
+Resolve risk with `review-risk` at the intended PR head. Pass the base,
+head, risk file, resolved delivery report and manual artifacts to the
+renderer. On refresh also pass the current published body and available
+CI results. The renderer uses the exact head and preserves older run SHAs.
 
 ## Verification evidence
 
@@ -33,9 +14,9 @@ Shape:
 
   - Render each finding as `NOT PROVEN: <subject> - <reason>`. On checker exit 2, render the checker failure as `NOT PROVEN: delivery report - <reason>`.
 
-  - With no report, render `NOT PROVEN: delivery report - missing` and continue with any other proof source.
+  - With no report, record the missing report under coverage gaps and keep any independently verified proof.
 
-- Render the report's fresh proof under `## Evidences` using collapsed blocks.
+- Render the report's fresh proof under `## Evidences` using the shared format.
   - Paste publishable text. Link only to tracked proof at the PR head or to URLs reviewers can open. For local images or videos, use an approved reviewer-accessible attachment.
 
   - If the proof cannot be shared safely, render `NOT PROVEN` with the reason. Keep local paths out of GitHub links.
@@ -80,10 +61,10 @@ Shape:
   - Entries of one flow sit together, in the order a reader would redo them: seed, act, then read back.
   - The flow that changes money values, security boundaries or stored data comes before one that changes a display; the evidence file's own order never decides it.
 
-- **The counted-tests line stays before every group.**
+- **The collapsed automated-tests block comes before every manual group.**
 
 - **The same scenarios show whether the PR rates Low, Medium or High** -- the tier changes the risk block, never which scenarios are listed.
 
 - **Check it with `check-pr-evidence.sh --flow-order "<riskiest flow>,<next flow>,..."`** -- it fails on a repeated check or a flow split by another.
-  - It also fails on flows out of the given order, and on a scenario before the counted-tests line.
+  - It also fails on flows out of the given order, and on a scenario before the automated-tests block.
   - The order inside a group is a judgment the script does not check.

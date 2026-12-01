@@ -24,6 +24,7 @@ The caller gives you an INPUT naming:
 - Either the repo's PR template path, or an explicit statement that the repo has none.
 - The output path to write.
 - The resolved ticket ID, or "none".
+- The risk tier used by the evidence renderer.
 
 ## Sources and tools
 
@@ -42,7 +43,7 @@ The repo's template is the base structure, never the thing being replaced.
 1. Read the `.ideal.md` and the repo's template. Those two files are your only content sources - never re-derive anything from the diff, and never re-open the changes digest.
 
 2. Merge them under source 1's merge contract.
-   Read that step rather than working from a paraphrase of it: its checklist-verbatim and mandatory-`## Evidences` clauses are the ones a merge silently violates.
+   Read that step rather than working from a paraphrase of it: its checklist-verbatim and mandatory-`## Evidências` clauses are the ones a merge silently violates.
 
 3. **Caller said the repo has no template** - copy the `.ideal.md` into the output path verbatim, with no merge and no re-authoring.
    Then run the gates below on it like any other final body.
@@ -54,6 +55,7 @@ The repo's template is the base structure, never the thing being replaced.
    ```bash
    ~/.claude/skills/doc-standards/scripts/check-density.sh <file>
    ~/.claude/skills/create-pr/scripts/check-pr-body-size.sh <file>
+   python3 ~/.claude/skills/code-review-guide/scripts/check-evidence-section.py --risk <tier> <file>
    ~/.claude/skills/create-pr/scripts/check-pr-mermaid.sh <file>
    ```
 
@@ -66,12 +68,13 @@ The repo's template is the base structure, never the thing being replaced.
    Still exit 3 with both already dropped → stop and return a blocking caveat naming the character count, rather than cutting deeper.
    Everything left is body content the reviewer reads, so the caller decides what a body that large costs - you never silently delete it.
 
+   On an evidence structure failure, restore the shared section verbatim from the ideal body and recheck.
+
 5. Never run the page-fit check on the final body - source 2's "Measure the ideal description, never the final body" rule carries the reason.
 
 6. Compose the PR title and return it in your report - imperative, no trailing period, and no `AC-N`/`PR-N` token or untracked filename, same as the body.
    Derive it from the `## Context` section the ideal description already carries, never from the branch name, which encodes the plan slice rather than the change.
-   **Lead with the payoff the reader already feels; the cause goes in trailing parens.**
-   A reviewer skims a column of titles, so the half that survives truncation has to be the reason to open this one; the cause is what the body is for.
+   Use one short phrase that states the delivered behavior. Cut every word that does not help identify it. Keep mechanisms and rationale in the body. Do not add an emoji, Conventional Commit prefix or trailing explanation.
 
    The title is `[<ID>] <Title>` when the caller gave you a ticket ID, plain `<Title>` when it gave you "none".
 
@@ -79,7 +82,7 @@ The repo's template is the base structure, never the thing being replaced.
 
    Capitalize the first word of the `<Title>` part, except a leading code token (`gh`, `npm`, a backticked identifier), which keeps its own case.
 
-   Good: `[ACME-1234] Remove 26 phantom changes from every plan (dead eventbridge IAM role)`. Bad: `Remove dead eventbridge IAM role and colliding policy`.
+   Good: `[ACME-1234] Remove phantom changes from Terraform plans`.
 
    That title is often permanent: a squash-only repo with `squash_merge_commit_title: PR_TITLE` writes it into `main` as the commit subject, discarding the branch's own messages.
 

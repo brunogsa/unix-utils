@@ -292,7 +292,14 @@ check_risk_section() {
     ' "$file"
 }
 
-if [[ -n "$risk_tier" ]]; then add_failures "$(check_risk_section)"; fi
+if [[ -n "$risk_tier" ]]; then
+    if grep -qx '## Evidências' "$file" && grep -qx '### Nível de risco' "$file"; then
+        checker="$(dirname "$0")/../../code-review-guide/scripts/check-evidence-section.py"
+        add_failures "$(python3 "$checker" --risk "$risk_tier" "$file" 2>&1)"
+    else
+        add_failures "$(check_risk_section)"
+    fi
+fi
 
 # Reads the evidence file first (FNR == NR), then the body.
 # Text counts as collapsed only inside a <details> that has
@@ -357,6 +364,7 @@ check_scenario_flows() {
         scenario_seen = 1
         next
     }
+    in_evidences && /<summary>Testes automatizados<\/summary>/ { has_coverage_line = 1 }
     in_evidences && depth == 0 && $0 !~ /^[ \t]*$/ && $0 !~ /^#/ && !scenario_seen { has_coverage_line = 1 }
     /<summary>Scenario [0-9]+ - .*<\/summary>/ {
         title = $0

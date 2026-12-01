@@ -94,53 +94,11 @@ Each diagram sits in its own `<details open><summary>One-line caption</summary> 
 
 Diagrams are the fastest thing in the PR to review, so they must not start collapsed.]
 
-## Evidences
-[Budget: 8 lines - this heading, the collapsed risk block, the counted-tests line, and one line per collapsed manual scenario.
+## Evidências
 
-Open with the collapsed risk block; read [`risk-and-evidence-rendering.md`](risk-and-evidence-rendering.md) for the rest of the section.
-
-Prove the change was tested, in the fewest words that still convince. Two parts, in this order: automated coverage, then manual evidence.
-
-**Automated coverage is ONE line**: how many tests were added and how many acceptance criteria they cover, pointing at the appendix for the criteria themselves.
-
-Never index the criteria here - no per-criterion bullets, no happy-path/failure/corner-case groups.
-
-The tests are in the diff and the criteria are in the appendix, so a body-side index is a third copy of both.
-
-**Manual evidence** covers only what automation could not prove. Omit the part entirely when everything is automated.
-
-Each manual scenario sits in its own `<details>`, COLLAPSED by default, preceded by an explicit `<a id="scenario-N"></a>` anchor.
-
-Its methodology goes INSIDE that collapsed block, not above it: 2-3 sentences in plain words on what you ran, against what, and what you looked at.
-
-Then the exact command and its verbatim response - [`manual-evidence.md`](manual-evidence.md) is canonical on what "paste the artifact" requires and why length is never a reason to summarize instead.
-
-GitHub does NOT auto-generate anchors from `<details><summary>` text - only from headings - which is why the explicit anchor is mandatory.
-
-Drop lint, generic build, and security scans once their badge finished; while one is pending, follow the "Refresh" section of [`risk-and-evidence-rendering.md`](risk-and-evidence-rendering.md). Screenshots only when UI actually changed.
-
-Manual-scenario layout:
-
-```
-<a id="scenario-1"></a>
-<details>
-<summary>Scenario 1 - short description</summary>
-
-2026-09-18T14:32:07-03:00, stage.erp.example.com
-
-```bash
-curl -sS https://stage.erp.example.com/v1/sales-agreements?totalItems=1
-```
-
-`HTTP/1.1 200 OK`
-
-```json
-{ ... pretty-printed ... }
-```
-
-</details>
-```
-]
+[Insert the shared evidence section from `code-review-guide --render-only`.
+See the [evidence sources](risk-and-evidence-rendering.md) and
+[section contract](../../code-review-guide/references/evidence-section.md).]
 
 ## Appendix - optional reading
 [Budget: 5 lines - this heading, at most 1 line of intro, and one collapsed block per subsection.

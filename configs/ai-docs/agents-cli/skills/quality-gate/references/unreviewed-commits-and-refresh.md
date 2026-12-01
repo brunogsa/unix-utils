@@ -24,21 +24,26 @@ Refresh the PR description only when all three hold: the developer started this 
 
 - The push is this step's own, not `address-verdicts`': `address-verdicts` keeps its rule of never pushing outside stack mode, and §6 still calls it that way.
 
-- The refresh rewrites `## Unreviewed commits`: its first line `Reviewed commit: <REVIEWED>`, then the list. Every other section stays as it is, except the evidence rewrite below.
+- Render the shared evidence section using `code-review-guide --render-only`
+  at `<FINAL_HEAD>`. Give it the current body, agreed proof and available
+  artifacts. Keep tests' execution SHAs, manual evidence, gaps and pending
+  checks with their sources. A rating for another SHA cannot be reused.
 
-- Write it after the verdict file, never before, and take the REST command and read-back from the `gh-cli-usage` skill.
-  - Why: a crash before the description write then leaves the old stamp, so the next run lists the crashed run's commits as unreviewed instead of trusting a review that never finished.
+- Use `python3 scripts/pr-review-stamp.py render <body-file> --reviewed <REVIEWED>`
+  to replace the legacy section with the hidden completion marker.
+  Update the evidence and completion marker. During migration remove the
+  superseded guide block from the body and preserve its other context.
 
-- The refresh also rewrites the risk section so it shows the tier this run used for `<REVIEWED>`, per "Risk tier" in `run-count-and-flags.md`.
+- Write after saving the verdict. Use the REST command and readback from
+  `gh-cli-usage`. A failed write must leave the earlier completion marker.
 
-- The refresh also rewrites the leg output inside `## Evidences`: this run's own block, and each proof attached to a manual scenario.
-  - Never touch create-pr's automated-coverage line or a manual scenario's own text, and leave the revert steps as create-pr wrote them.
+- Verify the refreshed body with the shared evidence checker at its displayed tier.
 
 - The evidence rewrite also drops a checker's pasted output once CI's badge for it finished, per `create-pr/references/risk-and-evidence-rendering.md`.
   - Write the badges file from `gh pr checks` and run `check-pr-evidence.sh --ci-badges <that file>` on the rewritten body, as that file says.
 
 - Re-read the description's stamp right before writing. When it differs from `<REVIEWED>` and `git merge-base --is-ancestor <REVIEWED> <stamp>` succeeds, a newer run stamped a later commit: leave the description untouched.
-  - That covers the stamp, the unreviewed list, the evidence and the risk section alike, so they all stay as the newer run wrote them.
+  - That covers the completion stamp and shared evidence together.
 
   - Why: an older run that finishes last would otherwise move the stamp back onto a commit the newer run already reviewed past.
 

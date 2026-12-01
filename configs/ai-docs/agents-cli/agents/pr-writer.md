@@ -25,7 +25,7 @@ The caller gives you an INPUT naming the output path to write, plus:
 - The resolved spec and plan paths, when any resolved.
 - The resolved manual-evidence artifact path the caller resolved in step 1, or "none".
 
-  - None resolved → the Evidences section carries the automated-coverage line only. Your own recollection of a manual scenario is never a source; only that artifact is.
+  - None resolved → the manual block records any verifiable published proof or its absence. Do not turn recollection into recorded proof.
 
 - The stored risk tier, as Low, Medium or High, read as the `review-risk` skill defines; High when none is stored.
 
@@ -72,7 +72,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
    Paste each extracted section verbatim inside its collapsed block, then apply the numbered-token strip that the "ZERO references to untracked session docs" rule in `writing-style.md` mandates for pasted spec/plan text.
    You load that file as source 3 every dispatch, so it already reaches you with the token list and the replace-or-drop choice.
 
-4. Author the remaining sections from the changes digest, not from a raw diff.
+4. Use `code-review-guide --render-only` with the base, head, risk file and proof sources for `## Evidências`. Author the other sections from the changes digest.
    If the digest is insufficient for one section, read that file's targeted diff (`git diff <base> -- <path>`); never fall back to reading the full diff.
 
 5. Write the file, then run every gate - see **Fixing what a gate flags** for which ones you loop on and which one you only report:
@@ -94,8 +94,8 @@ The format has to stay stable, because the page-fit script can only hold a secti
 
    Page-fit exit 0 and exit 2 both mean it fits - exit 2 only adds that under a fifth of the page is left. Exit 3 is the one failing outcome.
    Read the per-section breakdown on every outcome anyway and hold every section to its own budget.
-   A body can clear the total while one section has quietly eaten another's allowance.
-   Exit 3, or any section over its own budget, means apply the cut order in the skill's one-page-goal section, in the order it lists, then re-run.
+   Additional required delivery categories may use free space in the total, as the page budget specifies.
+   Exit 3, or any section over its applicable budget, means apply the cut order in the skill's one-page-goal section, in the order it lists, then re-run.
 
    **Re-cut with a targeted `Edit` on the section the breakdown flagged - never a `Write` of the whole file.**
    The breakdown names which section is over, so rewriting the body wholesale re-generates every section that already fit, and each extra iteration pays for the entire document again.

@@ -548,7 +548,7 @@ flowchart TD
   n49a["49a. Refresh draft via pr-creator (agent-pinned · background · serial)"]:::dispatch
   n49b{"49b. Refresh succeeded and PR number recorded?"}
   n50{"50. Was a draft opened or updated?"}
-  n50a["50a. Call /code-review-guide with the draft PR number and risk tier"]:::skill
+  n50a["50a. Verify the authored description has the guide for final HEAD"]:::skill
   n51["51. Step 8.4 · Print review package and complete remaining reminders"]:::state
   n51a["51a. Set watching and call /watch-pr with opened PRs and watch policy"]:::skill
   n52["52. Mark presented and remove unit state and final expected marker"]:::state
@@ -588,7 +588,7 @@ A kept outcome leaves the commits on the feature branch. A conflict leaves them 
 
 A push or draft refresh failure goes to **Halt or close the invocation** without printing a package. Start each remaining PR unit at branch checkout.
 
-Call `/code-review-guide` in the main session at the final commit so it can post the guide. Set the watch phase before polling. Pass recorded PR numbers and the watch auto-solve setting to `/watch-pr`, then report its CI outcomes.
+Verify the guide in the authored description at the final commit. Set the watch phase before polling. Pass recorded PR numbers and the watch auto-solve setting to `/watch-pr`, then report its CI outcomes.
 
 ### Halt or close the invocation
 

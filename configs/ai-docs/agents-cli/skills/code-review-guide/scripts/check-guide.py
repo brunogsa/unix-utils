@@ -96,19 +96,19 @@ def find_line_violations(lines):
 def find_template_comment_violations(lines):
     return [
         (number, "template-comment", line.strip())
-        for number, line in enumerate(lines, start=1)
-        if TEMPLATE_COMMENT_OPENER in line
+        for number, line, language in lines_with_fence_language(lines)
+        if language is None and TEMPLATE_COMMENT_OPENER in line
     ]
 
 
 def find_summary_violations(lines):
     found = []
-    for index, line in enumerate(lines):
-        if "<summary>" not in line:
+    for number, line, language in lines_with_fence_language(lines):
+        if language is not None or "<summary>" not in line:
             continue
-        following = lines[index + 1] if index + 1 < len(lines) else None
+        following = lines[number] if number < len(lines) else None
         if following is None or following.strip():
-            found.append((index + 1, "summary-spacing", line.strip()))
+            found.append((number, "summary-spacing", line.strip()))
     return found
 
 

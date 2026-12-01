@@ -16,7 +16,7 @@ Write `<RUN_DIR>/stamp.md` first, starting with `Reviewed commit: <REVIEWED>` fo
 
 Below the reviewed-commit line sit `Tier: <tier>` and `Runs: <N>`, per `run-count-and-flags.md` "Risk tier"; a reader of the stamp takes the commit from the `Reviewed commit:` line alone and ignores the other lines.
 
-Read the PR description's stamp before the legs start, when an open PR exists (`gh pr view --json body`), and add the line `Unreviewed before this run: <short SHA> <subject>` to `stamp.md` for each commit `git log --format='%h %s' <description stamp>..<REVIEWED>` prints. Accept the stamp only when it is exactly 40 lowercase hex characters; any other value counts as a missing stamp.
+Read the PR description's completion stamp with `pr-review-stamp.py read` before the legs start, when an open PR exists, and add the line `Unreviewed before this run: <short SHA> <subject>` to `stamp.md` for each commit `git log --format='%h %s' <description stamp>..<REVIEWED>` prints. Accept the stamp only when it is exactly 40 lowercase hex characters; any other value counts as a missing stamp.
 - A full review re-reviews those commits, such as a crashed run's fix commits, and a re-review's new diff holds them.
 
 - A stamp that is missing lists nothing; one that is not an ancestor of `<REVIEWED>` is handled by `re-review.md`, never silently overwritten.

@@ -77,7 +77,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
     - **Updating an existing PR's body: use the REST API, never `gh pr edit --body-file`** - the command and its mandatory read-back live in the `gh-cli-usage` skill.
       - Name the skill in the dispatch prompt; never paste the command.
 
-  - On a refresh of an existing PR, refresh `## Unreviewed commits` as `create-pr/references/post-push-changes.md` defines it.
+  - On a refresh of an existing PR, update the shared evidence and preserve the completed-review SHA as `create-pr/references/post-push-changes.md` defines it.
 
   - The same refresh drops checker output that CI's badge now covers, per `post-push-changes.md`.
 

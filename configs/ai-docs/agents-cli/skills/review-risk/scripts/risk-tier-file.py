@@ -3,15 +3,17 @@
 #
 # Usage:
 #   risk-tier-file.py write --file <path> --tier <T> --sha <SHA>
-#       [--concern <text>] [--reason <text> ...]
+#       [--concern <text>] [--basis <digest>] [--reason <text> ...]
 #
 #   risk-tier-file.py check [--file <path>] --sha <SHA>
-#       [--concern <text>]
+#       [--concern <text>] [--basis <digest>]
+#
+#   risk-tier-file.py score --likelihood <1-3> --consequence <1-3>
 #
 # stdin: none.
 #
 # stdout: check prints the file's tier when the sha and the
-#   trimmed concern text both match.
+#   trimmed concern text match, as does the evidence basis when supplied.
 #
 # exit: 0 on success, 2 on bad usage, 1 when check asks
 #   for a re-rating.
@@ -46,12 +48,13 @@ def _trim(concern):
 FRONTMATTER_FENCE = "---"
 
 
-def _render(*, tier, sha, concern, reasons):
+def _render(*, tier, sha, concern, basis, reasons):
     lines = [
         FRONTMATTER_FENCE,
         f"tier: {tier}",
         f"sha: {sha}",
         f"concern: {json.dumps(_trim(concern), ensure_ascii=False)}",
+        *([f"basis: {basis}"] if basis else []),
         FRONTMATTER_FENCE,
         "",
         "## Reasons",
@@ -64,7 +67,8 @@ def _render(*, tier, sha, concern, reasons):
 
 def _run_write(args):
     text = _render(
-        tier=args.tier, sha=args.sha, concern=args.concern, reasons=args.reason
+        tier=args.tier, sha=args.sha, concern=args.concern,
+        basis=args.basis, reasons=args.reason
     )
     target = Path(args.file)
     write_text_atomically(target, text, f".{target.name}.")
@@ -82,6 +86,12 @@ SHA_PATTERN = re.compile(r"[0-9a-f]{40}")
 def _tier_word(value):
     if value not in TIERS:
         raise argparse.ArgumentTypeError(f'"{value}" is not one of {", ".join(TIERS)}')
+    return value
+
+
+def _evidence_digest(value):
+    if not re.fullmatch("[0-9a-f]{64}", value):
+        raise argparse.ArgumentTypeError("expected a lowercase SHA-256 evidence digest")
     return value
 
 
@@ -113,7 +123,7 @@ def _read_fields(file):
     fields = {}
     for line in _read_text(file).splitlines():
         key, separator, value = line.partition(": ")
-        if separator and key in ("tier", "sha", "concern"):
+        if separator and key in ("tier", "sha", "concern", "basis"):
             fields.setdefault(key, value)
     return fields
 
@@ -142,7 +152,20 @@ def _matching_tier(args):
         raise ReRateNeeded("the file's sha differs from the caller's")
     if file_concern != _trim(args.concern):
         raise ReRateNeeded("the file's concern differs from the caller's")
+    if args.basis is not None and fields.get("basis") != args.basis:
+        raise ReRateNeeded("the evidence basis differs from the caller\'s")
     return tier
+
+
+def _run_score(args):
+    product = args.likelihood * args.consequence
+    if product <= 2:
+        print("Low")
+    elif product <= 4:
+        print("Medium")
+    else:
+        print("High")
+    return 0
 
 
 def _run_check(args):
@@ -165,6 +188,7 @@ def _build_parser():
     write.add_argument("--tier", required=True, type=_tier_word)
     write.add_argument("--sha", required=True, type=_full_sha)
     write.add_argument("--concern", default="")
+    write.add_argument("--basis", type=_evidence_digest)
     write.add_argument("--reason", action="append", default=[])
     write.set_defaults(run=_run_write)
 
@@ -172,7 +196,13 @@ def _build_parser():
     check.add_argument("--file", default=None)
     check.add_argument("--sha", required=True)
     check.add_argument("--concern", default="")
+    check.add_argument("--basis", type=_evidence_digest)
     check.set_defaults(run=_run_check)
+
+    score = modes.add_parser("score")
+    score.add_argument("--likelihood", required=True, type=int, choices=(1, 2, 3))
+    score.add_argument("--consequence", required=True, type=int, choices=(1, 2, 3))
+    score.set_defaults(run=_run_score)
 
     return parser
 

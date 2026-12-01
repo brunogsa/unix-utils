@@ -2,7 +2,7 @@
 
 Read this in Step 3, before the writer prompt. It holds how the guide's "Leitura recomendada" block is built: which files, how many, and in what order.
 
-The block lives only in the posted guide comment. Neither the local verdict file nor the PR description holds a read list.
+The same block appears in authored bodies and review comments.
 
 ## Inputs
 
@@ -16,13 +16,13 @@ The block lives only in the posted guide comment. Neither the local verdict file
 
 The caps are the "Files `code-review-guide` lists" column of the tier table in "Run count by tier" in the `quality-gate` skill: Low none, Medium at most 2, High at most 4.
 
-- Rank each changed hunk by the `review-risk` tier it alone would get, High first, then Medium, then Low, with ties in diff order.
+- Rank changed hunks by how directly they contribute to the PR\'s unresolved scenarios, then by consequence and likelihood, with ties in diff order.
 
 - List files in the order of their highest-ranked hunk.
 
 - Stop at the tier's file cap. A Low PR lists no file.
 
-- On a Low PR with no Human attention entry, omit the block.
+- On a Low PR show the empty marker and any Human attention entry when available.
 
 ## Line cap
 

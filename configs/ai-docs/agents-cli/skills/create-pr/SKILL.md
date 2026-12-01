@@ -13,7 +13,7 @@ description: "Create or update a GitHub PR with a rich description. Auto-detects
 
 Read [`references/pr-page-budget.md`](references/pr-page-budget.md) before drafting or reviewing a PR body. It owns the one-page budget and cut order.
 
-Load `evidence-standards` before resolving proof sources. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, including draft-only agent runs.
+Load `evidence-standards` before resolving proof sources. Use `code-review-guide --render-only` for the shared section. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, including draft-only agent runs.
 
 ## Process
 
@@ -88,7 +88,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
   - Tell it to read the resolved proof sources and apply [the rendering rules](references/risk-and-evidence-rendering.md#verification-evidence), including when manual evidence is "none".
 
-  - Also give it the risk tier resolved per `references/risk-and-evidence-rendering.md`, which the `--risk` gate checks.
+  - Give it the pinned base and head, the resolved proof sources and the risk-tier file. The writer uses the shared render-only workflow.
 
   - It loads this skill and `doc-standards` itself, runs the extractors, and runs all four gates before returning - none of that belongs in the dispatch prompt.
 
@@ -139,14 +139,14 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
 - **A different agent from step 2's, deliberately** -- this step re-derives nothing, so it runs a tier below the author that produced its input.
   - Effort is frontmatter-only, so the cheaper stage needs its own file; the two cannot be one agent taking a mode argument.
 
-- Give it three paths - the `pr_<slug>_pr<N>.ideal.md` from step 2, the repo's template, and the output `./pr_<slug>_pr<N>.final.md` - plus the ticket ID.
+- Give it three paths - the `pr_<slug>_pr<N>.ideal.md` from step 2, the repo's template, and the output `./pr_<slug>_pr<N>.final.md` - plus the ticket ID and the resolved risk tier.
 
 - No template found → say so instead of naming one; the agent copies the ideal description verbatim into the final body.
 
 - **Never copy the file here instead** -- the body-size and mermaid gates run only inside the agent.
   - A `cp` in the main session would push a `.final.md` no gate ever measured, on the path most repos take.
 
-- It re-reads the merge rules itself, and owns the density, body-size and mermaid gates end to end - same as step 2, they are never re-run.
+- It re-reads the merge rules itself, and owns the density, body-size, evidence and mermaid gates end to end - same as step 2, they are never re-run.
 
 - **It also returns the PR title**, `[<ID>] `-prefixed when a ticket resolved.
   - Carry that line to step 4's `--title`; the body file is the only other thing this step hands forward.
@@ -185,14 +185,10 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
 
   - The user reviews on GitHub, where the rendered body is the artifact they will judge; a chat-side approval would review a different one.
 
-  - **Branch already has an open PR** (`gh pr create` errors that one exists) → not a failure: take that PR's number, run the guide below, then step 5.
+  - **Branch already has an open PR** (`gh pr create` errors that one exists) → not a failure: take that PR's number and continue to step 5.
     - This is the "or update" half of the description; without it a re-run dead-ends, wasting steps 1-3's two paid dispatches.
 
-- **Post the review guide once the PR number is known** -- run `code-review-guide <number>` in main on a new or an already-open PR, before returning the URL.
-
-  - As a subagent (e.g. `pr-creator`), skip it and report "review guide not run": its POST needs main's permission UI.
-
-- Return the PR URL.
+- Return the PR URL. The authored description already contains the guide.
 
 ### 5. Apply post-push changes
 

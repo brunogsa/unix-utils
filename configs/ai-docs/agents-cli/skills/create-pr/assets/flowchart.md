@@ -20,9 +20,9 @@ Gather branch context, compose a gated description, and publish it to GitHub. Th
 
 - **Pull request (PR)** proposes changes on a head branch against a base branch. A draft is visible for review while work continues.
 
-- **Review guide** is a separate pull request comment that explains the change. **Linear** tracks the linked work item when a scope or decision change needs to update it.
+- **Review guide** is the risk-aware file list inside the evidence section. **Linear** tracks the linked work item when a scope or decision change needs to update it.
 
-- **Reviewed commit** is a Git commit identifier stamped by a review run. Later body refreshes list subsequent commits as unreviewed.
+- **Reviewed commit** is a Git commit identifier stamped by a review run. The description stores the completed review SHA in a hidden marker.
 
 - **`--risk-tier-file <path>`** selects the risk assessment used in the description.
 
@@ -110,10 +110,8 @@ flowchart TD
   n17["17. Step 4 · Push the branch, setting its upstream when absent"]:::state
   n17 --> n18["18. Create draft PR with title, body file, and base when resolved"]:::hook
   n18 --> n19{"19. Branch already has an open PR?"}
-  n19 -->|"Yes"| n19a["19a. Use existing PR number and schedule a body update"] --> n20
-  n19 -->|"No"| n20{"20. Running in the main session?"}
-  n20 -->|"Yes"| n20a["20a. Run code-review-guide for the PR number"]:::skill --> n21
-  n20 -->|"No"| n20b["20b. Report the guide was skipped for the caller to post"] --> n21
+  n19 -->|"Yes"| n19a["19a. Use existing PR number and schedule a body update"] --> n21
+  n19 -->|"No"| n21
   n21(["21. Return the PR URL and check whether the body needs updating"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px

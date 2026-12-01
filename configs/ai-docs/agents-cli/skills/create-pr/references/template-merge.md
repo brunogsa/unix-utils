@@ -15,4 +15,4 @@ Read before writing a final body against a repo template - `pr-finalizer`'s merg
 
 - Add whatever the ideal description carries that the template has no slot for WITHIN it (preferred) or as an appendix, **NEVER** replacing it.
 
-- **CRITICAL: `## Evidences` is MANDATORY** regardless of the template -- add it inside the template structure when absent.
+- **CRITICAL: `## Evidências` is MANDATORY** regardless of the template -- insert it when absent. Map an English or Portuguese evidence slot to this heading and preserve the shared section verbatim.
