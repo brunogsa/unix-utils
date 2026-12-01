@@ -5,6 +5,8 @@
 
 set -u
 
+unset CODEX_THREAD_ID CODEX_SESSION_ID CODEX_VERSION CLAUDE_CODE_ENTRYPOINT
+
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../lateral-session.sh"
 
@@ -92,10 +94,10 @@ wait_for() {
 # with `--` then the prompt as its only 2 args, leave
 # automatic-rename at 1 with no window name, and exit 0 with
 # no stdout
-test_opens_window_running_claude_with_double_dash_and_prompt() {
+test_inherits_claude_with_double_dash_and_prompt() {
   local before out rc last
   before=$(windows)
-  out=$(TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+  out=$(CLAUDE_CODE_ENTRYPOINT=cli TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
     bash "$SCRIPT" "$REPO_DIR" "$PROMPT_FILE" 2>"$WORK/stderr")
   rc=$?
   wait_for "$OUT_DIR/arg2"
@@ -197,17 +199,15 @@ test_passes_through_tmux_failure() {
   esac
 }
 
-# should open the window running codex, not claude, with
-# `--no-daemon`, `--`, then the prompt as its 3 args when the
-# target tool is codex
-test_launches_codex_when_target_tool_is_codex() {
+test_inherits_codex_through_a_symlinked_skill_directory() {
   local rc
+  ln -s "$HERE/../.." "$WORK/lateral-skill"
   rm -f "$OUT_DIR"/codex-* "$OUT_DIR/arg1" "$OUT_DIR/arg2"
-  TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
-    bash "$SCRIPT" --tool codex "$REPO_DIR" "$PROMPT_FILE"
+  CODEX_THREAD_ID=codex-parent TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+    bash "$WORK/lateral-skill/scripts/lateral-session.sh" "$REPO_DIR" "$PROMPT_FILE"
   rc=$?
   wait_for "$OUT_DIR/codex-arg3"
-  check "exit code for codex target" "0" "$rc"
+  check "exit code when inheriting codex" "0" "$rc"
   check "codex cwd is the repo dir" "$REPO_DIR" \
     "$(cat "$OUT_DIR/codex-pwd" 2>/dev/null)"
   check "codex gets exactly 3 args" "3" \
@@ -236,11 +236,12 @@ make_handoff_sources() {
 
 # should copy the tasklist, notes and scratchpad files into the
 # receiving session's folders before the receiving tool starts
-test_copies_handoff_into_receiving_session_folders() {
+test_copies_handoff_and_honors_explicit_tool_with_both_vendor_markers() {
   local rc
   make_handoff_sources
   rm -f "$OUT_DIR"/codex-*
-  TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+  CODEX_THREAD_ID=codex-parent CLAUDE_CODE_ENTRYPOINT=cli \
+    TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
     bash "$SCRIPT" --tool codex --handoff-dest "$HANDOFF_DEST" \
       --tasklist "$WORK/src/tasklist.md" \
       --notes "$WORK/src/notes.md" \
@@ -299,6 +300,20 @@ assert_refused() {
   check "stderr prefix for $1" \
     "lateral-session: refused" "${3:0:24}"
   check "no window opened for $1" "$2" "$(windows)"
+}
+
+test_refuses_ambiguous_nested_vendor_without_an_explicit_tool() {
+  local before err rc
+  before=$(windows)
+  err=$(CODEX_THREAD_ID=codex-parent CLAUDE_CODE_ENTRYPOINT=cli \
+    TMUX="$SOCKET_PATH,0,0" TMUX_PANE="$PANE" \
+    bash "$SCRIPT" "$REPO_DIR" "$PROMPT_FILE" 2>&1 >/dev/null)
+  rc=$?
+  assert_refused "ambiguous nested vendor" "$before" "$err" "$rc"
+  case "$err" in
+    *"--tool"*) check "refusal names the tool override" ok ok ;;
+    *) check "refusal names the tool override" "--tool" "$err" ;;
+  esac
 }
 
 # should exit 2 and open no window when the target tool is
@@ -399,12 +414,13 @@ test_refuses_when_handoff_tasklist_missing
 test_refuses_when_handoff_scratchpad_missing
 test_refuses_when_handoff_copy_fails
 test_refuses_when_repo_dir_missing
-test_opens_window_running_claude_with_double_dash_and_prompt
+test_inherits_claude_with_double_dash_and_prompt
 test_delivers_hostile_30000_byte_prompt_from_awkward_path
 test_passes_through_tmux_failure
-test_launches_codex_when_target_tool_is_codex
-test_copies_handoff_into_receiving_session_folders
+test_inherits_codex_through_a_symlinked_skill_directory
+test_copies_handoff_and_honors_explicit_tool_with_both_vendor_markers
 test_refuses_before_window_when_handoff_file_missing
+test_refuses_ambiguous_nested_vendor_without_an_explicit_tool
 
 echo "lateral-session: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

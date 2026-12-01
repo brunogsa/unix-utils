@@ -7,7 +7,7 @@
 #           --notes <file> --scratchpad <dir>]
 #          <repo-dir> <prompt-file>.
 #
-# --tool names the receiving tool; the default is claude.
+# Without --tool, the launcher detects the current CLI.
 #
 # --handoff-dest copies the tasklist, the notes and the
 # scratchpad into a hand-off folder before the
@@ -22,7 +22,7 @@
 # Fire-and-forget: no stdout, and tmux's exit code and stderr
 # pass through on failure.
 
-tool="claude"
+unset tool
 handoff_dest=""
 tasklist=""
 notes=""
@@ -59,6 +59,13 @@ prompt_file="${2-}"
 [ -n "${TMUX:-}" ] || refuse "not inside tmux"
 
 [ -d "$repo_dir" ] || refuse "no such dir: $repo_dir"
+
+if [ -z "${tool+x}" ]; then
+  tool=$({
+    CDPATH= cd -P -- "$(dirname "${BASH_SOURCE[0]}")/../../.." &&
+      ./scripts/get-agent-vendor.py
+  } 2>&1) || refuse "could not detect current tool; pass --tool claude or --tool codex ($tool)"
+fi
 
 case "$tool" in
   claude|codex) ;;

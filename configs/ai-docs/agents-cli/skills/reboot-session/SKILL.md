@@ -1,6 +1,6 @@
 ---
 name: reboot-session
-description: "Hand this session's goal to a fresh Claude session in a new tmux window, same folder and branch, carrying its tasklist over. Trigger: /reboot-session, 'this session is too long', 'too many compactions', 'start a fresh session to continue'."
+description: "Hand this session's goal to a fresh session in the same CLI, folder and branch in a new tmux window, carrying its tasklist over. Trigger: /reboot-session, 'this session is too long', 'too many compactions', 'start a fresh session to continue'."
 ---
 
 # Reboot Session

@@ -1,11 +1,11 @@
 ---
 name: lateral-session
-description: Hand a side, spike or scout item to a new Claude session in its own tmux window. USE only on an explicit ask - 'open a new session', 'new window', 'in tmux', 'start a session for this' - about one item. Never for unprompted delegation.
+description: Hand one side, spike or scout item to a new session in its own tmux window. USE only on an explicit ask such as 'open a new session', 'new window', 'in tmux' or 'start a session for this'.
 ---
 
 # lateral-session
 
-Hand one item to a separate Claude session in a new tmux window, so the user can work it in parallel while I keep going on the main goal.
+Hand one item to a separate session in a new tmux window, so the user can work it in parallel while I keep going on the main goal.
 
 ## When to use
 
@@ -39,7 +39,7 @@ One narrow exception launches a session by design: `reboot-session` launches one
 
 - File paths to read instead of pasted contents.
 
-  - The prompt reaches `claude` as a single argument, and Linux caps one argument at 128 KiB (`MAX_ARG_STRLEN`), so keep it well under that.
+  - The prompt reaches the receiving CLI as a single argument. Keep it well under Linux's 128 KiB limit (`MAX_ARG_STRLEN`).
 
 - A note that main compacted after the user explained the item, when that happened.
 
@@ -51,13 +51,11 @@ One narrow exception launches a session by design: `reboot-session` launches one
 
 ## Choosing the target tool
 
-The user names the tool the new session runs: "in Codex" or "in Claude", or "in the other tool".
+The launcher detects the current CLI with `get-agent-vendor.py` and opens the same CLI. Omit `--tool` unless the user asks for a specific CLI.
 
-- Pass `--tool codex` or `--tool claude` before the repo dir.
+- For "in Codex" or "in Claude", pass `--tool codex` or `--tool claude` before the repo directory.
 
 - For "the other tool", run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-agent-vendor.py` and pass the one it does not print.
-
-- With no `--tool`, the new session runs `claude`.
 
 ## Handing the task over
 
@@ -102,13 +100,14 @@ A start that exits closes its window within ~0.3s and loses the error while `new
 | Exit 2, `lateral-session: refused - not inside tmux` | Refuse. Do not fall back to a subagent. Leave the entry open and tell the user. |
 | Exit 2, `lateral-session: refused - no such dir: <path>` | Name the path looked for. Leave the entry open. |
 | Exit 2, `lateral-session: refused - unknown tool: <name>` | Name the tool passed. Leave the entry open; the tool is `claude` or `codex`. |
+| Exit 2, `lateral-session: refused - could not detect current tool` | Report the detector error. Leave the entry open until the current tool is resolved or the user names a tool. |
 | Exit 2, `lateral-session: refused - missing hand-off file: <path>` | Name the path. The window did not open and nothing was copied. Leave the entry open and write the missing file first. |
 | Exit 2, `lateral-session: refused - missing hand-off scratchpad: <dir>` | Name the dir. The window did not open and nothing was copied. Leave the entry open. |
 | Exit 2, `lateral-session: refused - hand-off copy failed into: <dir>` | Name the dir and say the copy may be partial. The window did not open. Leave the entry open. |
 | Any other non-zero exit | Name that it was tmux's `new-window` that failed, quote its stderr, leave the entry open. |
 | User later reports the window closed at once | Re-open the entry. |
 
-If the new window shows claude's trust prompt for an untrusted directory, that is the user's to answer there; it is not a launch failure in main.
+If the new window shows a workspace trust prompt, the user answers it there.
 
 ## After the launch
 
