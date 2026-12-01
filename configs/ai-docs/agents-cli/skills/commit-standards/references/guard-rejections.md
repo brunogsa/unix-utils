@@ -20,7 +20,8 @@ Each row's reason is the guard's own: it keeps lost work, a peer's staged files 
 | `git ... 2>&1 \| tail`, `> file`, `; git ...`, `git status && git push ...` | The guarded command alone; filter its output in the next call |
 | `X=$(git branch --show-current)`, `date "+$(git branch ...)"` | Run `git branch --show-current` alone, then write its output literally into the next command |
 | `git push`, `git push -u origin HEAD`, `git push origin main` | `git push -u origin <branch name>`, the name from `git branch --show-current` |
-| `git push --force`, `--force-if-includes`, `+branch`, `src:dst` | `--force-with-lease` plus a plain branch name |
+| `git push --force`, `--force-if-includes`, `+branch` | `--force-with-lease` plus a plain branch name |
+| An unpinned source or non-branch destination in a push refspec | Use `git push origin '<verified full SHA>^{commit}:refs/heads/<branch>'` |
 | `git push origin feat/a feat/b` | One push per branch |
 | `git reset --hard`, any other reset option | `--soft` or `--mixed`; `git restore <path>` to drop one path's changes |
 | `git clean -f`, `-fd` | `git clean -nd` to list, then `rm` the named files |

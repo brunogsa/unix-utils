@@ -419,6 +419,44 @@ def test_allows_a_guarded_command_the_shell_passes_literally(repo, command):
     assert_allowed(run_hook(command, repo))
 
 
+@pytest.mark.parametrize(("object_format", "oid_length"), [("sha1", 40), ("sha256", 64)])
+def test_allows_pushing_a_full_commit_sha_to_one_feature_branch(tmp_path, object_format, oid_length):
+    subprocess.run(["git", "init", "-q", f"--object-format={object_format}", str(tmp_path)], check=True)
+    oid = ("a07eb314" * 8)[:oid_length]
+    assert_allowed(run_hook(f"git push origin '{oid}^{{commit}}:refs/heads/feat/review-fix'", tmp_path))
+
+
+@pytest.mark.parametrize(("object_format", "oid_length"), [("sha1", 64), ("sha256", 40)])
+def test_blocks_a_source_sha_whose_length_does_not_match_the_repository(tmp_path, object_format, oid_length):
+    subprocess.run(["git", "init", "-q", f"--object-format={object_format}", str(tmp_path)], check=True)
+    oid = ("a07eb314" * 8)[:oid_length]
+    assert_blocked(run_hook(f"git push origin '{oid}^{{commit}}:refs/heads/feat/review-fix'", tmp_path))
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param("'{commit}:refs/heads/Master'", id="protected branch"),
+        pytest.param("'{commit}:refs/heads/HEAD'", id="HEAD destination"),
+        pytest.param("'{commit}:refs/heads/-review-fix'", id="branch starting with a dash"),
+        pytest.param("'{commit}:refs/heads/feat//review-fix'", id="invalid branch name"),
+        pytest.param("'{commit}:refs/tags/review-fix'", id="tag destination"),
+        pytest.param("'HEAD^{{commit}}:refs/heads/feat/review-fix'", id="moving source"),
+        pytest.param("'a07eb31^{{commit}}:refs/heads/feat/review-fix'", id="abbreviated source"),
+        pytest.param("{oid}:refs/heads/feat/review-fix", id="source missing commit suffix"),
+        pytest.param("{commit}:refs/heads/feat/review-fix", id="unquoted commit suffix"),
+        pytest.param(":refs/heads/feat/review-fix", id="branch deletion"),
+        pytest.param("'+{commit}:refs/heads/feat/review-fix'", id="forced refspec"),
+        pytest.param("--force-with-lease '{commit}:refs/heads/feat/review-fix'", id="force option"),
+        pytest.param("-u '{commit}:refs/heads/feat/review-fix'", id="upstream option"),
+        pytest.param("'{commit}:refs/heads/feat/review-fix' feat/other", id="multiple destinations"),
+    ],
+)
+def test_blocks_pinned_pushes_outside_the_single_fast_forward_form(repo, arguments):
+    oid = "a07eb314" * 5
+    assert_blocked(run_hook("git push origin " + arguments.format(oid=oid, commit=f"{oid}^{{commit}}"), repo))
+
+
 def test_block_message_names_the_line_selection_form_of_the_chain(repo):
     result = run_hook(f"{DIFF_CHECK} || git-hunk stage 2a70dfa0 -l 4-11 && {COMMIT}", repo)
     assert_blocked(result)

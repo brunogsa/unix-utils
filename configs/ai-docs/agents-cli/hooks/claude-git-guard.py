@@ -103,7 +103,7 @@ FORMS = {
                "(git-hunk has no -C and stages in the cwd's repository: a chain with a git-hunk step"
                " runs from the repository it commits)"],
     "push": ["git push [-u|--set-upstream] [--force-with-lease] origin <branch>",
-             "(one plain branch name: no ':', '+' or '-' prefix, never main, master or HEAD)"],
+             "git push origin '<full-sha>^{commit}:refs/heads/<branch>'  (no options)"],
     "reset": ["git reset [--soft|--mixed] [-q] [<ref>] [--] [<paths>]"],
     "clean": ["git clean -n|--dry-run [-d] [-x|-X] [-q]   (short clusters like -nd work)"],
     "checkout": ["git checkout <branch>  |  git checkout -b <branch> [<start>]",
@@ -258,11 +258,38 @@ def is_protected_branch(name):
     return is_expression or short.startswith("refs/") or short.casefold() in PROTECTED_BRANCHES
 
 
-def check_push(args, _base_dir):
-    _, positionals, _ = parse_args(args, {"-u", "--set-upstream", "--force-with-lease"})
+def is_full_object_id(source, base_dir):
+    object_format = subprocess.run(
+        ["git", "rev-parse", "--show-object-format"], cwd=base_dir,
+        capture_output=True, text=True, check=False,
+    )
+    full_length = {"sha1": 40, "sha256": 64}.get(object_format.stdout.strip())
+    return object_format.returncode == 0 and len(source) == full_length
+
+
+def is_pinned_branch_push(refspec, base_dir):
+    match = re.fullmatch(r"([0-9a-fA-F]{40}|[0-9a-fA-F]{64})\^\{commit\}:refs/heads/(.+)", refspec)
+    if match is None:
+        return False
+    object_id, branch = match.groups()
+    if branch.startswith(("+", "-")) or is_protected_branch(branch):
+        return False
+    if not is_full_object_id(object_id, base_dir):
+        return False
+    result = subprocess.run(
+        ["git", "check-ref-format", f"refs/heads/{branch}"], cwd=base_dir,
+        capture_output=True, check=False,
+    )
+    return result.returncode == 0
+
+
+def check_push(args, base_dir):
+    options, positionals, _ = parse_args(args, {"-u", "--set-upstream", "--force-with-lease"})
     if len(positionals) != 2 or positionals[0] != "origin":
         return "git push names exactly origin and one branch"
     branch = positionals[1]
+    if ":" in branch and not options and is_pinned_branch_push(branch, base_dir):
+        return None
     if ":" in branch or branch[0] in "+-" or is_protected_branch(branch):
         return f"git push may not push {branch}"
     return None

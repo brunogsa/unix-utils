@@ -41,6 +41,9 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage 2a70dfa0 -
 git push -u origin feat/abc-805-blank-business-model
 git push --force-with-lease origin feat/abc-805-blank-business-model
 
+# Use the commit expression so a branch named like the SHA cannot shadow it
+git push origin '0123456789abcdef0123456789abcdef01234567^{commit}:refs/heads/feat/example'
+
 # reset: --soft or --mixed only
 git reset --soft HEAD~1
 git reset -q -- configs/foo.txt
