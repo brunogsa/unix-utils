@@ -97,4 +97,3 @@ Main reads it for the final report and keeps it as the audit trail. It is never 
 ## Return
 
 The two paths written, the exported count, and the in-goal and off-goal counts.
-

@@ -38,4 +38,3 @@ If the inventory has no applicable rules, report that and continue to the instru
 - Anchor each finding at the relevant path and line. State its kind, quote the rule when available, and give the evidence and correction in the template's existing fields.
 
 - For a removal, cite the deleted line and explain which guidance becomes unreachable.
-
