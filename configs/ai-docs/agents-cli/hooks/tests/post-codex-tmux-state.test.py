@@ -18,6 +18,7 @@ import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK_SOURCE = HOOKS_DIR / "post-codex-tmux-state.py"
+NOTIFICATION_SCRIPT = HOOKS_DIR / "claude-tmux-notification.sh"
 
 FAKE_SCRIPT = """#!/bin/bash
 echo "$1" >> "$FAKE_TMUX_LOG"
@@ -51,7 +52,7 @@ exit 2
 
 
 def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT,
-             pane=None):
+             pane=KNOWN_PANE):
     """Run the hook; a str payload is sent as raw stdin text."""
     hook = tmp_path / "post-codex-tmux-state.py"
     shutil.copy(HOOK_SOURCE, hook)
@@ -202,3 +203,107 @@ def test_should_exit_1_when_the_tint_script_fails_on_a_known_pane(tmp_path):
 
     assert calls == ["done"]
     assert result.returncode == 1
+
+
+@pytest.mark.parametrize(
+    ("event", "tool", "response"),
+    [
+        ("PreToolUse", "request_user_input", None),
+        ("PostToolUse", "request_user_input_async", '{"accepted":true}'),
+    ],
+    ids=["blocking questionnaire", "delivered asynchronous question"],
+)
+def test_should_mark_waiting_when_codex_asks_a_structured_question(tmp_path, event, tool, response):
+    result, calls = run_hook(
+        tmp_path,
+        {"hook_event_name": event, "tool_name": tool, "tool_response": response},
+    )
+
+    assert result.returncode == 0
+    assert calls == ["notification"]
+
+
+@pytest.mark.parametrize(
+    "response", ['{"accepted":false}', "questions must not be empty"],
+    ids=["rejected", "error"],
+)
+def test_should_stay_silent_when_codex_cannot_deliver_an_async_question(tmp_path, response):
+    result, calls = run_hook(
+        tmp_path,
+        {
+            "hook_event_name": "PostToolUse",
+            "tool_name": "request_user_input_async",
+            "tool_response": response,
+        },
+    )
+
+    assert result.returncode == 0
+    assert calls == []
+
+
+def test_should_stay_silent_for_a_subagent_question(tmp_path):
+    result, calls = run_hook(
+        tmp_path,
+        {
+            "hook_event_name": "PreToolUse",
+            "tool_name": "request_user_input",
+            "agent_id": "a5605242-bc46-4a53-a71f-b2a351688587",
+        },
+    )
+
+    assert result.returncode == 0
+    assert calls == []
+
+
+def test_should_skip_the_alert_when_tmux_has_no_target_pane(tmp_path):
+    result, calls = run_hook(tmp_path, stop_payload("Shall I proceed?"), pane=None)
+
+    assert result.returncode == 0
+    assert calls == []
+
+
+@pytest.fixture
+def sound_notification(tmp_path):
+    tmux = tmp_path / "tmux"
+    tmux.write_text('#!/bin/bash\nif [ "$1" = "display-message" ]; then echo "$FAKE_VIEW"; fi\n')
+    tmux.chmod(0o700)
+    player = tmp_path / "afplay"
+    player.write_text("#!/bin/bash\nexit 0\n")
+    player.chmod(0o700)
+
+    def run(*, view, state="notification", mode=("--pane-attention",)):
+        env = {
+            **os.environ,
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "FAKE_VIEW": view,
+            "TMUX": "/tmp/test-tmux/default,1234,0",
+            "TMUX_PANE": KNOWN_PANE,
+        }
+        result = subprocess.run(
+            ["bash", "-x", str(NOTIFICATION_SCRIPT), state, *mode],
+            env=env, input="", check=True, text=True, capture_output=True,
+        )
+        executed = result.stderr.splitlines()
+        return [line.removeprefix("+ afplay ") for line in executed if line.startswith("+ afplay ")]
+
+    return run
+
+
+@pytest.mark.parametrize(
+    "view", ["0 1 1", "1 0 1"],
+    ids=["another split is focused", "another window is focused"],
+)
+def test_should_play_the_codex_waiting_sound_outside_the_focused_pane(sound_notification, view):
+    assert sound_notification(view=view) == ["/System/Library/Sounds/Tink.aiff"]
+
+
+def test_should_keep_the_codex_waiting_sound_silent_in_the_focused_pane(sound_notification):
+    assert sound_notification(view="1 1 2") == []
+
+
+@pytest.mark.parametrize(
+    ("state", "mode"), [("notification", ()), ("done", ("--pane-attention",))],
+    ids=["claude waiting", "codex completion"],
+)
+def test_should_keep_other_sounds_silent_in_a_visible_split(sound_notification, state, mode):
+    assert sound_notification(view="0 1 1", state=state, mode=mode) == []

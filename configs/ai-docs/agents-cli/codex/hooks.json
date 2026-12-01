@@ -1,5 +1,5 @@
 {
-  "description": "Codex hooks: tmux attention tint, SessionEnd releases title ownership (timeout 3 s, the Codex cap), nested-vendor ask, the session-start marker and workspace-policy warning, and the git, secret-read (the settings.json Read deny list, since a Codex deny-read profile cannot extend danger-full-access), dash, subagent-notes and TypeScript type-cast guards, and the subagent model guard on spawn_agent (it reads the agent pins through the renderer's Claude-to-OpenAI model map), each answering through hook_vendor_adapter. The tdd-coder commit-evidence gate runs on every Bash call, since Codex has no per-agent hooks, and skips any caller whose agent_type is not tdd-coder; it reads the stamps from the subagent's own rollout and never blocks on a crash of its wrapper. The Codex agent re-render (render-codex-agents-hook.py) runs on every SessionStart and after an apply_patch that touches agents/*.md or codex/agents/*.toml, and never blocks: Codex reads agents only from the rendered TOML files. The Grep|Glob guard is not ported: Codex has no Grep or Glob tool. The tmux title hooks and the implement compaction reminder run on SessionStart, whose additionalContext output Codex reads as is. The canary has no hook: the global instructions carry it, and Codex loads them as ~/.codex/AGENTS.md. Named gaps, with no Codex event: PostToolUseFailure (the Bash prose aftercheck on a failed command) and StopFailure (resume on an API error). The compaction skill-reload hook (claude-compact-skill-reload) is a gap too: it reads Skill tool calls from a Claude transcript, which a Codex transcript never holds.",
+  "description": "Codex hooks: tmux attention tint, SessionEnd releases title ownership (timeout 3 s, the Codex cap), nested-vendor ask, the session-start marker and workspace-policy warning, and the git, secret-read (the settings.json Read deny list, since a Codex deny-read profile cannot extend danger-full-access), dash, subagent-notes and TypeScript type-cast guards, and the subagent model guard on spawn_agent (it reads the agent pins through the renderer's Claude-to-OpenAI model map), each answering through hook_vendor_adapter. The tdd-coder commit-evidence gate runs on every Bash call, since Codex has no per-agent hooks, and skips any caller whose agent_type is not tdd-coder; it reads the stamps from the subagent's own rollout and never blocks on a crash of its wrapper. The Codex agent re-render (render-codex-agents-hook.py) runs on every SessionStart and after an apply_patch that touches agents/*.md or codex/agents/*.toml, and never blocks: Codex reads agents only from the rendered TOML files. The Grep|Glob guard is not ported: Codex has no Grep or Glob tool. The first title and implement reminders use SessionStart additionalContext. PostCompact updates the title counter. Structured questions use PreToolUse and PostToolUse for tmux attention. The canary has no hook: the global instructions carry it, and Codex loads them as ~/.codex/AGENTS.md. Named gaps, with no Codex event: PostToolUseFailure (the Bash prose aftercheck on a failed command) and StopFailure (resume on an API error). The compaction skill-reload hook (claude-compact-skill-reload) is a gap too: it reads Skill tool calls from a Claude transcript, which a Codex transcript never holds.",
   "hooks": {
     "PreToolUse": [
       {
@@ -52,6 +52,15 @@
             "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/subagent-model-guard.py || exit 2"
           }
         ]
+      },
+      {
+        "matcher": "^request_user_input$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-state.py"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -66,6 +75,15 @@
             "type": "command",
             "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/mermaid-complexity-hook.py",
             "timeout": 55
+          }
+        ]
+      },
+      {
+        "matcher": "^request_user_input_async$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-state.py"
           }
         ]
       }
@@ -109,7 +127,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-tmux-title-reminder.sh"
+            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-tmux-title-reminder.sh --codex"
           },
           {
             "type": "command",
@@ -123,14 +141,17 @@
           {
             "type": "command",
             "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-implement-compact-reminder.sh"
-          },
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "matcher": "^(manual|auto)$",
+        "hooks": [
           {
             "type": "command",
-            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-tmux-title-compact-reminder.sh"
-          },
-          {
-            "type": "command",
-            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --bump-counter"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-compact.py"
           }
         ]
       }

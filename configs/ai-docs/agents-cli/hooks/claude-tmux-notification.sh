@@ -3,8 +3,9 @@
 # as needing attention.
 #
 # Usage (Claude Code Notification/Stop hooks):
-#   claude-tmux-notification.sh <state>
+#   claude-tmux-notification.sh <state> [--pane-attention]
 #   state: notification | done
+#   --pane-attention: sound waiting alerts in other splits
 #
 # Rationale: Lets you run Claude Code in one tmux window while
 # working in another, and still notice when Claude is blocked on
@@ -59,6 +60,7 @@
 set -e
 
 STATE="${1:-}"
+ATTENTION_SCOPE="${2:-}"
 
 case "$STATE" in
   notification|done) ;;
@@ -173,7 +175,16 @@ read -r PANE_ACTIVE WINDOW_ACTIVE SESSION_ATTACHED <<< "$(
 # window) -- no point flagging or sounding an alert for a window
 # you can already see.
 IS_WINDOW_VIEWED=0
-if [ "$WINDOW_ACTIVE" = "1" ] && [ "$SESSION_ATTACHED" = "1" ]; then
+HAS_VIEWING_CLIENT="$SESSION_ATTACHED"
+if [ "$ATTENTION_SCOPE" = "--pane-attention" ] && [ "$STATE" = "notification" ]; then
+  # session_attached counts clients, including shared sessions
+  # with multiple viewers.
+  HAS_VIEWING_CLIENT=0
+  if [[ "$SESSION_ATTACHED" =~ ^[1-9][0-9]*$ ]]; then
+    HAS_VIEWING_CLIENT=1
+  fi
+fi
+if [ "$WINDOW_ACTIVE" = "1" ] && [ "$HAS_VIEWING_CLIENT" = "1" ]; then
   IS_WINDOW_VIEWED=1
 fi
 
@@ -202,9 +213,11 @@ if [ "$IS_PANE_VIEWED" = "0" ]; then
   tmux set-option -p -t "$TMUX_PANE" "@claude_pane_state" "$STATE"
 fi
 
-# Audible "go look" cue -- skip it under the same condition the
-# icon uses (unchanged from before the tint gate existed): no
-# point sounding an alert for a window you're already viewing.
-if [ "$IS_WINDOW_VIEWED" = "0" ]; then
+# Codex can wait for input in another split of the same window.
+IS_ALERT_TARGET_VIEWED="$IS_WINDOW_VIEWED"
+if [ "$ATTENTION_SCOPE" = "--pane-attention" ] && [ "$STATE" = "notification" ]; then
+  IS_ALERT_TARGET_VIEWED="$IS_PANE_VIEWED"
+fi
+if [ "$IS_ALERT_TARGET_VIEWED" = "0" ]; then
   play_attention_sound "$STATE"
 fi

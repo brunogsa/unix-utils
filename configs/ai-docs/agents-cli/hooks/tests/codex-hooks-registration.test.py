@@ -27,6 +27,8 @@ TDD_CODER_GATE_COMMAND = (
     " ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-tdd-coder-commit-evidence.py || true"
 )
 EXPLORE_MANDATE_SCRIPT ="claude-explore-mandate-hook.sh"
+TMUX_COMPACT_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-compact.py"
+TMUX_STATE_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-state.py"
 
 
 def load_hooks_file():
@@ -117,3 +119,29 @@ def test_registers_no_grep_glob_guard_because_codex_has_no_such_tools():
     registered = json.dumps(load_hooks_file()["hooks"])
 
     assert EXPLORE_MANDATE_SCRIPT not in registered
+
+
+@pytest.mark.parametrize("trigger", ["manual", "auto"])
+def test_updates_the_title_as_soon_as_codex_compacts(trigger):
+    assert TMUX_COMPACT_COMMAND in commands_for_matcher("PostCompact", trigger)
+
+
+def test_startup_uses_the_codex_goal_title_reminder():
+    commands = commands_for_matcher("SessionStart", "startup")
+    assert any(command.endswith("claude-tmux-title-reminder.sh --codex") for command in commands)
+
+
+def test_compact_session_start_keeps_the_implement_reminder_without_updating_the_title():
+    commands = commands_for_matcher("SessionStart", "compact")
+    commands += commands_for_every_source("SessionStart")
+
+    assert any("claude-implement-compact-reminder.sh" in command for command in commands)
+    assert all("tmux" not in command for command in commands)
+
+
+@pytest.mark.parametrize(
+    ("event", "tool_name"),
+    [("PreToolUse", "request_user_input"), ("PostToolUse", "request_user_input_async")],
+)
+def test_routes_structured_questions_to_the_tmux_attention_hook(event, tool_name):
+    assert TMUX_STATE_COMMAND in commands_for_matcher(event, tool_name)

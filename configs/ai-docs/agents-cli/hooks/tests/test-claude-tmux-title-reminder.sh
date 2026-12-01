@@ -47,7 +47,7 @@ assert_eq() {
 run_hook() {
   HOOK_STDOUT=$(printf '%s' "$1" \
     | env -u TMUX_PANE TMUX="/tmp/fake-tmux-socket,1234,0" CLAUDE_CODE_ENTRYPOINT="cli" \
-      bash "$HOOK_SCRIPT" 2>/dev/null)
+      bash "$HOOK_SCRIPT" "${@:2}" 2>/dev/null)
   HOOK_EXIT=$?
 }
 
@@ -102,6 +102,14 @@ it_should_carry_no_instruction_to_re_title_on_a_topic_shift() {
     "no" "$(emitted_directive | grep -Eiq 'shift|new topic' && echo yes || echo no)"
 }
 
+it_should_title_from_the_explicit_codex_request_before_other_work() {
+  run_hook '{}' --codex
+  assert_eq "should read the first request before choosing a Codex title" \
+    "yes" "$(emitted_directive | grep -q 'derive the title directly from it' && echo yes || echo no)"
+  assert_eq "should look up a PR title only for a bare skill call" \
+    "yes" "$(emitted_directive | grep -q '^Only for a bare skill call' && echo yes || echo no)"
+}
+
 # run_hook_in_pane - run the hook as a Claude living in pane
 # `$2` of the private tmux server on socket `$1`, so the
 # window-ownership check reads real tmux state. Sets
@@ -137,6 +145,7 @@ it_should_emit_the_directive_only_to_the_first_claude_of_a_tmux_window() {
 it_should_emit_the_directive_for_the_orchestrator_when_no_agent_field_is_present
 it_should_emit_the_directive_only_to_the_first_claude_of_a_tmux_window
 it_should_carry_no_instruction_to_re_title_on_a_topic_shift
+it_should_title_from_the_explicit_codex_request_before_other_work
 it_should_stay_silent_when_a_subagent_identified_by_agent_id_starts
 it_should_emit_the_directive_when_a_main_session_started_with_agent_flag_starts
 it_should_stay_silent_outside_tmux_regardless_of_agent_field

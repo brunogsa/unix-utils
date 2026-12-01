@@ -9,6 +9,7 @@ Why live: the hooks run inside Codex's own session lifecycle,
 so only a real session can show they fire.
 """
 
+import re
 import shutil
 import subprocess
 import tempfile
@@ -16,7 +17,7 @@ import time
 from pathlib import Path
 
 from codex_probe_helpers import (
-    CODEX_STARTUP_SECONDS, PANE_POLL_SECONDS,
+    PANE_POLL_SECONDS,
     TUI_ANSWER_TIMEOUT_SECONDS, codex_session, git, nonce_marker,
     probe_with_nonce, read_pane, remove_session_marker_started_in,
     require_codex, require_system_install, require_tmux,
@@ -193,26 +194,15 @@ def test_should_write_no_marker_when_hooks_are_off():
             remove_session_marker_started_in(work_dir)
 
 
-def test_should_write_the_marker_and_retitle_the_window_on_start():
-    """The non-guard hooks run: marker written, window retitled.
-
-    Guessed, unverified on a live session:
-
-    - the title reminder hook leads the model to rename the
-      window during its first turn;
-    - the window starts named after the codex command, so any
-      later name counts as the change.
-    """
+def test_should_title_on_the_first_prompt_and_count_a_manual_compaction_immediately():
     require_codex()
     require_tmux()
     require_system_install()
 
-    # The window name is read before the startup wait.
-    with codex_session(startup_seconds=0,
-                       prefix="probe-codex-hooks-") as (pane, work_dir):
+    with codex_session(prefix="probe-codex-hooks-") as (pane, work_dir):
         try:
             name_before = read_window_name(pane)
-            time.sleep(CODEX_STARTUP_SECONDS)
+            assert name_before == "codex"
             answer_one_tui_turn(pane)
             marker = require_session_marker_path(work_dir)
             assert marker.exists(), (
@@ -223,5 +213,52 @@ def test_should_write_the_marker_and_retitle_the_window_on_start():
             assert name_after is not None, (
                 f"window name stayed {name_before!r} for "
                 f"{TITLE_CHANGE_TIMEOUT_SECONDS}s after the first turn")
+            answer_one_tui_turn(pane)
+            assert read_window_name(pane) == name_after
+
+            submit_tui_prompt(pane, "/compact")
+            compacted_title = wait_for_window_name_change(
+                pane, name_after, TITLE_CHANGE_TIMEOUT_SECONDS)
+            assert compacted_title == f"{name_after}[1]"
+        finally:
+            remove_session_marker_started_in(work_dir)
+
+
+def test_should_signal_attention_while_a_codex_question_is_unanswered():
+    require_codex()
+    require_tmux()
+    require_system_install()
+
+    with codex_session(prefix="probe-codex-question-") as (pane, work_dir):
+        try:
+            subprocess.run(["tmux", "send-keys", "-t", pane, "BTab"], check=True)
+            submit_tui_prompt(
+                pane, "Use the request_user_input tool to ask which test to run, "
+                "with two choices named Unit and Integration. Wait for the answer.",
+            )
+            content = wait_for_pane_text(pane, "Question 1/1 (1 unanswered)",
+                                         TUI_ANSWER_TIMEOUT_SECONDS)
+            assert content is not None, read_pane(pane)[-2000:]
+            state = subprocess.check_output(
+                ["tmux", "show-options", "-w", "-v", "-t", pane, "@claude_state"],
+                text=True,
+            ).strip()
+            assert state == "notification"
+        finally:
+            remove_session_marker_started_in(work_dir)
+
+
+def test_should_count_automatic_compaction_by_the_end_of_the_turn():
+    require_codex()
+    require_tmux()
+    require_system_install()
+
+    with codex_session("-c", "model_auto_compact_token_limit=2000",
+                       prefix="probe-codex-auto-compact-") as (pane, work_dir):
+        try:
+            answer_one_tui_turn(pane)
+            answer_one_tui_turn(pane)
+            title = read_window_name(pane)
+            assert re.search(r"\[[1-9][0-9]*\]$", title), title
         finally:
             remove_session_marker_started_in(work_dir)

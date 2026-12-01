@@ -68,7 +68,7 @@ INSTALL_GATE ="scripts/run-codex-link-install.py (install.sh)"
 # this rendered file. Matching its path suffix, not one repo
 # path, lets a probe run from a worktree of the repo.
 SYSTEM_CONFIG_LINK = Path("/etc/codex/config.toml")
-SYSTEM_CONFIG_SOURCE_SUFFIX = ("configs", "ai-docs", "claude",
+SYSTEM_CONFIG_SOURCE_SUFFIX = ("configs", "ai-docs", "agents-cli",
                                ".generated", "codex-config",
                                "config.toml")
 

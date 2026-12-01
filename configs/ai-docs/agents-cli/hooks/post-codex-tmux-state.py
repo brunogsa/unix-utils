@@ -19,14 +19,39 @@ TINT_SCRIPT = Path(__file__).resolve().parent / "claude-tmux-notification.sh"
 WAITING_STATE = "notification"
 DONE_STATE = "done"
 PERMISSION_EVENT = "PermissionRequest"
+STOP_EVENT = "Stop"
+USER_INPUT_TOOL = "request_user_input"
+ASYNC_USER_INPUT_TOOL = "request_user_input_async"
 
 
-def pick_state(*, event_name, last_message):
+def is_async_question_accepted(response):
+    if isinstance(response, str):
+        try:
+            response = json.loads(response)
+        except json.JSONDecodeError:
+            return False
+    return isinstance(response, dict) and response.get("accepted") is True
+
+
+def pick_state(payload):
+    if payload.get("agent_id"):
+        return None
+
+    event_name = payload.get("hook_event_name")
     if event_name == PERMISSION_EVENT:
         return WAITING_STATE
-    if last_message.strip().endswith("?"):
+    if event_name == STOP_EVENT:
+        last_message = payload.get("last_assistant_message") or ""
+        return WAITING_STATE if last_message.rstrip().endswith("?") else DONE_STATE
+
+    tool_name = payload.get("tool_name")
+    is_question = (event_name, tool_name) == ("PreToolUse", USER_INPUT_TOOL)
+    if is_question:
         return WAITING_STATE
-    return DONE_STATE
+    is_async_question = (event_name, tool_name) == ("PostToolUse", ASYNC_USER_INPUT_TOOL)
+    if is_async_question and is_async_question_accepted(payload.get("tool_response")):
+        return WAITING_STATE
+    return None
 
 
 def pane_is_unknown_to_tmux(pane):
@@ -43,28 +68,27 @@ def pane_is_unknown_to_tmux(pane):
 
 
 def main():
-    if not os.environ.get("TMUX"):
-        return 0
-
-    # Hooks inherit the daemon's env, so a daemon-backed
-    # session carries a TMUX_PANE that may no longer exist.
     pane = os.environ.get("TMUX_PANE")
-    if pane and pane_is_unknown_to_tmux(pane):
-        print(
-            f"post-codex-tmux-state: pane {pane} not found "
-            "(stale daemon env?), skipping tint",
-            file=sys.stderr,
-        )
+    if not os.environ.get("TMUX") or not pane:
         return 0
 
     try:
         payload = json.load(sys.stdin)
-        state = pick_state(
-            event_name=payload.get("hook_event_name", ""),
-            last_message=payload.get("last_assistant_message") or "",
-        )
+        state = pick_state(payload)
+        if state is None:
+            return 0
+
+        # Daemon sessions can retain a closed pane's tmux state.
+        if pane_is_unknown_to_tmux(pane):
+            print(
+                f"post-codex-tmux-state: pane {pane} not found "
+                "(stale daemon env?), skipping tint",
+                file=sys.stderr,
+            )
+            return 0
+
         subprocess.run(
-            [str(TINT_SCRIPT), state],
+            [str(TINT_SCRIPT), state, "--pane-attention"],
             input=json.dumps(payload),
             text=True,
             capture_output=True,

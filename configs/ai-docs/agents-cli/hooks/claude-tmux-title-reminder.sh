@@ -4,6 +4,8 @@
 #
 # Usage (Claude Code SessionStart hook):
 #   claude-tmux-title-reminder.sh
+# Usage (Codex SessionStart hook):
+#   claude-tmux-title-reminder.sh --codex
 #
 # Rationale:
 #   A descriptive window title ("fix auth bug") beats the
@@ -22,8 +24,8 @@
 #
 #   Wired on SessionStart sources startup|clear|resume|fork,
 #   so the directive is injected when a session begins. The
-#   compact source is excluded: the compact reminder and the
-#   main compaction bump speak there instead.
+#   compact source is excluded because compaction has its
+#   own title hooks.
 #
 #   Skipped entirely outside tmux -- no window to title, so no
 #   point nagging.
@@ -93,14 +95,25 @@ if ! bash "$(dirname "${BASH_SOURCE[0]}")/../scripts/tmux-window-title.sh" --cla
   exit 0
 fi
 
-read -r -d '' DIRECTIVE <<'EOF' || true
-You are running inside tmux. Set the tmux window title ONCE, now, to the SHORTEST name that conveys the session's goal. Rules: hyphen-separated (no spaces), no prefixes, at most 16 characters (the script truncates longer ones), only lowercase letters, digits and hyphens ([a-z0-9-]) so a quote, "$", backtick or ";" copied from a PR title or branch name never reaches the command, and shorter is always better -- prefer "auth-fix" over "fix-the-auth-bug". The title names the goal, never a skill name, a step name, or an issue-tracker ID. Set it by running:
-  ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh '<title>'
+if [ "${1:-}" = "--codex" ]; then
+  read -r -d '' GOAL_SOURCE <<'EOF' || true
+When the first user request names the task, derive the title directly from it and run the title command as your first tool call, before other work.
+Only for a bare skill call with no topic (for example "/implement"), look up the open PR title with `gh pr view --json title`. If that lookup finds no title, use the Git branch topic, then fall back to the first request. Drop ticket IDs and Conventional Commit prefixes before choosing the label.
+EOF
+else
+  read -r -d '' GOAL_SOURCE <<'EOF' || true
 Pick the goal from the first of these sources that exists, in this order:
   1. The open PR's title: run `gh pr view --json title` yourself. Drop ticket IDs and "feat(...)"-style prefixes from it. If the lookup fails or finds nothing, go to the next source.
   2. The git branch topic, with the ticket ID dropped: read the branch name yourself.
   3. The goal of the user's first real request.
 Use this order whenever the first request is a bare skill call with no topic (for example "/implement").
+EOF
+fi
+
+read -r -d '' DIRECTIVE <<'EOF' || true
+You are running inside tmux. Set the tmux window title ONCE, now, to the SHORTEST name that conveys the session's goal. Rules: hyphen-separated (no spaces), no prefixes, at most 16 characters (the script truncates longer ones), only lowercase letters, digits and hyphens ([a-z0-9-]) so a quote, "$", backtick or ";" copied from a PR title or branch name never reaches the command, and shorter is always better -- prefer "auth-fix" over "fix-the-auth-bug". The title names the goal, never a skill name, a step name, or an issue-tracker ID. Set it by running:
+  ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh '<title>'
+GOAL_SOURCE
 Never re-title before the first main compaction, even when the conversation changes subject. The script refuses a second title and exits 0 with a note saying so; do not retry it.
 A window name starting with "." is the user's own: it is never changed before the first main compaction and its root is never replaced after one. The script refuses it and exits 0 with a note; do not retry.
 If the user asks for a new title before the first main compaction, do not call the script and never call "tmux rename-window" directly. Reply that they rename the window by hand with "prefix ," (tmux's rename-window key).
@@ -108,8 +121,8 @@ Pass ONLY the goal label, never a composed title. Once this session has survived
 This applies only to you, the top-level session -- sub-agents spawned via the Agent/Task tool must never call tmux-window-title.sh or be told to, since their fragment would clobber the window's real title.
 EOF
 
-# SessionStart additionalContext: this text is added to Claude's
+# SessionStart additionalContext is added to the model's
 # context for the session. jq builds the JSON so the multi-line
 # directive is escaped correctly.
-jq -n --arg ctx "$DIRECTIVE" \
+jq -n --arg ctx "${DIRECTIVE/GOAL_SOURCE/$GOAL_SOURCE}" \
   '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $ctx}}'
