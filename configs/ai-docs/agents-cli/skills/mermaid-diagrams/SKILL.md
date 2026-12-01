@@ -7,11 +7,7 @@ description: "Best practices for writing Mermaid diagrams. Use when writing, rev
 
 ## Validate before paste - non-negotiable
 
-Mermaid has subtle syntax traps the eye misses.
-
-- A broken diagram renders as plain text in GitHub/GitLab/Jira and most previewers - silent doc degradation, no error.
-- **Run every diagram through `mmdc` before pasting into any `.md`, PR, ticket, wiki, or chat.**
-- No exceptions, even one-liners - the trap is usually a one-char typo that looks fine.
+Run every diagram through `mmdc` before sharing it. A syntax error can leave readers with raw source.
 
 ```bash
 # <scratchpad> = the scratchpad directory your system prompt names.
@@ -33,7 +29,9 @@ Validate each fenced block independently - one broken block doesn't fail-fast th
 
 ### Diagram complexity
 
-Run `python3 scripts/check-mermaid-complexity.py <file.md-or-mmd>` from this skill's directory. The edit hook checks added and changed diagrams. Split diagrams at phase boundaries when they exceed the node or edge cap. Move long label details into prose near the diagram.
+Run `python3 scripts/check-mermaid-complexity.py <file.md-or-mmd>` from this skill's directory.
+
+The edit hook checks changed diagrams. Move long labels into nearby prose.
 
 | Diagram | Nodes | Edges | Words per node label | Words per edge label | Words per note |
 |---|---:|---:|---:|---:|---:|
@@ -42,6 +40,16 @@ Run `python3 scripts/check-mermaid-complexity.py <file.md-or-mmd>` from this ski
 | Sequence | 4 | 32 | 16 | 32 | 64 |
 
 Put `%% complexity: c4` immediately above the flowchart declaration for C4L1 and C4L2. In a sequence diagram each lane counts as one node, including lanes introduced by messages. Total words help review density. ER and state diagrams still use the render check.
+
+### Split diagrams with the overview first
+
+- Split at phase or component boundaries when a diagram exceeds the node or edge cap.
+
+- Put the overview first. Show each detail as a named node connected by actual handoffs, branches, loops, or relationships.
+
+- Follow with one smaller diagram per phase or component group in overview reading order.
+
+- Match each detail heading to its overview label so readers can trace the connections between diagrams.
 
 ### Target renderer
 
@@ -78,6 +86,14 @@ When `mmdc` reports `Parse error on line N` with a caret:
 - The caret points at the first token the parser couldn't accept.
 - The actual cause is usually one or two characters before it (the unbalanced `(`, the reserved word, etc.).
 - Read the line right-to-left from the caret.
+
+## Glossary
+
+**CRITICAL** In `flowchart.md` and specs or plans with a glossary, each diagram must be clear with the glossary alone.
+
+Prefer a glossary beside each chart or chart family. Define unfamiliar labels, abbreviations, and roles.
+
+Read the chart and its glossary with the surrounding prose and pseudo-code hidden to check that each step is clear.
 
 ## Naming
 
@@ -172,7 +188,7 @@ Reviewer checklist:
 ## Readability Rules
 
 - One diagram = one question answered. Don't try to show everything in one diagram.
-- Aim for 5-10 nodes. More than 15 usually means it should be two diagrams.
+- Aim for 5-10 nodes. Above 15, consider the [overview-first split](#split-diagrams-with-the-overview-first).
 - Label edges when the relationship isn't obvious from node names alone.
 - Use `subgraph` to group related components, not just for visual decoration - but on dense graphs grouping is a trade-off (see Layout below).
 
@@ -210,7 +226,9 @@ Load [`references/diagram-c4l2.md`](references/diagram-c4l2.md) when drawing one
 
 ## Sequence Diagram
 
-Execution path at module/function level. Actors must be actual code components. Always use `autonumber`. Split at a logical phase or interaction boundary when the diagram needs more than four lanes.
+Show the execution path between code components with `autonumber`.
+
+Use the [overview-first split](#split-diagrams-with-the-overview-first) for sequences with more than four lanes.
 
 Load [`references/diagram-sequence.md`](references/diagram-sequence.md) when drawing one - covers examples and the fan-out / filter-parameter / external-hop rules for implementation contracts.
 
