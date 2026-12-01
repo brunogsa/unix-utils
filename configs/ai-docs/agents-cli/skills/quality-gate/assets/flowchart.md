@@ -41,11 +41,37 @@ Numbered comments in the pseudo-code match the diagram node IDs.
 
 - **Review leg** - One review check, such as refactor, metrics, or the planned-test check (`test-sdd`).
 
-- **Review stamp** - A record of the reviewed commit and context. The next run uses it to decide whether to review only new changes.
+- **Review stamp** - The `Reviewed commit: <sha>` line. A later run can review only changes after that commit while it remains in the current history.
 
-- **Fix-or-Skip judge** - A separate reviewer who decides whether each eligible finding should be fixed.
+- **Shared validation** - Runs each distinct repo check once for the same commit, command, scope, and environment. Review legs reuse its result and log.
 
-- **Apply list** - The findings handed to `/address-verdicts`. It includes missing planned tests and any verified Fix rulings.
+- **Scout export** - Copies open TaskList scouts for classification. The scout leg turns actionable scouts tied to the reviewed change into findings. Off-scope scouts stay on TaskList.
+
+- **Merged verdict verification** - Checks that the file exists and is nonempty, finding bodies pass the format checks, counts reconcile with the sources, and each finding has one lens tag.
+
+- **Triage judge** - Reads the human-facing verdict and proposes an `AI!` fix, `AI` note, or `AI?` question for each eligible finding. Main validates the proposals before marking headings.
+
+- **Fix review** - The verification result for landed fixes returned by `/address-verdicts`.
+
+- **Context finding**. One Important finding records that an expected intent source failed or the available sources could not establish why the change is needed.
+
+- **Machine headroom**. A resource check must return GO before each dispatch or retry. A run held after three waits is recorded as failed.
+
+- **Confirmation and lens tag**. A confirmation agent checks another agent's findings. A lens tag identifies the review check that produced a finding.
+
+- **Merge fallback**. If the combined verdict fails verification, retain each leg's verdict. The developer's own branch can still receive the required planned-test fixes.
+
+- **Final-commit proof**. Required deferred checks must pass on the final local commit.
+
+- **Pinned commit**. Publication verifies that the exact final commit reaches the PR head before refreshing its description.
+
+- **Done marker**. Indicates that the gate finished reporting. Commits added after the review stamp are listed for the next review.
+
+- **∥ background dispatch**. Review agents can run simultaneously while the main session measures metrics and reads results.
+
+- **Agent-pinned and serial foreground**. The agent definition selects its model. Foreground execution waits for each agent before proceeding.
+
+- **Change coupling**. A review check for files that typically change together and may need to be included in the same change.
 
 ## Flowchart
 

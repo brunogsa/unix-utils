@@ -41,6 +41,8 @@ The [implement skill](../SKILL.md) defines the workflow. The diagrams and pseudo
 
 - **`by-hand`** - The push route for the default branches `main` and `master`. Skips remote publishing and watches.
 
+- **Quality-gate publication hold** - An unresolved fix judgment or a failed or missing required final check. It stops branch splitting, re-push, and draft refresh.
+
 - **State phases** - `tasks`, `gates`, and `tails` keep the Stop hook closed. `watching`, `presented`, and `halted` allow it to release.
 
 - **`NOT PROVEN`** - A required check has insufficient current evidence. After-deploy Verification rows stay pending until the expected merge and deploy are verified.

@@ -35,7 +35,9 @@ Review an isolated pull request snapshot and prepare draft findings for the revi
 
 The clone isolates the working tree. The cloned code stays unexecuted. Verification reads the pull request's continuous integration results.
 
-When the risk rating fails or is missing or out of range, store High and report the failure locally.
+Exact head, base, and local snapshot preparation are required. A partial set of intent sources can still inform the review. [Intent fetch and context finding](../references/intent-and-context-finding.md)
+
+When the risk rating fails or is missing or out of range, store High and report the failure locally. [/review-risk](../../review-risk/SKILL.md)
 
 ~~~mermaid
 flowchart TD

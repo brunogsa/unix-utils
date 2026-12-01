@@ -15,7 +15,9 @@ Prepare, verify, and post a Brazilian Portuguese review guide for one pull reque
 
 - **`--intent-dir`** reuses fetched business-goal sources. Without it, the skill builds a manifest and calls the shared fetcher.
 
-- **`--risk-tier-file`** supplies the risk tier and concern to validate against the guide's head. An unsuccessful re-rating falls back to Alto.
+- **Intent coverage gap** means a source could not be read or the available sources leave the business need unverified.
+
+- **`--risk-tier-file`** supplies the risk tier and concern to validate against the guide's head. An unsuccessful re-rating falls back to **Alto** (High).
 
 - **PT-BR** is Brazilian Portuguese. **Camada 1** is the first layer checked by the verifier.
 
