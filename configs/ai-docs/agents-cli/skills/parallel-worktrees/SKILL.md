@@ -125,12 +125,8 @@ Preserving the work is what lets a human resolve it, where guessing at the confl
 
 After each merge, check for `evidences/` in the worktree root. If present, retain the worktree and branch and report both for the user's batch cleanup, so the proof stays available for review.
 
-Otherwise, remove the worktree and delete its branch only if removal succeeds:
-
-```bash
-git worktree remove "<worktree-path>" &&
-  git branch -d "parallel/<slug>/t<id>"
-```
+Otherwise, run `git worktree remove "<worktree-path>"`. If it succeeds, run
+`git branch -d "parallel/<slug>/t<id>"` in a separate call.
 
 `git branch -d` refuses an unmerged branch, so the delete cannot outrun the merge.
 

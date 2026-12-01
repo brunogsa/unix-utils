@@ -202,7 +202,6 @@ if [[ "$OS" == "macos" ]]; then
     # and Go coverage tools need it
     brew install go
 
-    # shfmt: Bash function end lines, via its syntax tree
     brew install shfmt
 elif [[ "$OS" == "linux" ]]; then
     # Already installed shellcheck in core utilities above
@@ -231,9 +230,6 @@ elif [[ "$OS" == "linux" ]]; then
 
     # uv (official installer; no apt package)
     curl -LsSf https://astral.sh/uv/install.sh | sh
-
-    # shfmt: Bash function end lines, via its syntax tree
-    sudo apt-get install -y shfmt
 
     # go: the quality metrics' Go dead-code check (deadcode)
     # and Go coverage tools need it. Pinned tarball from
@@ -270,6 +266,18 @@ elif [[ "$OS" == "linux" ]]; then
 
     grep -q '/usr/local/go/bin' ~/.zshrc || echo "export PATH=\"/usr/local/go/bin:\$PATH\"" >> ~/.zshrc
 
+    # The Git guard needs Zsh parsing, which older Ubuntu
+    # shfmt packages lack.
+    if ! printf 'true\n' | shfmt --to-json -ln=zsh >/dev/null 2>&1; then
+        SHFMT_TEMP_DIR="$(mktemp -d)" || exit 1
+        if ! GOBIN="$SHFMT_TEMP_DIR" go install mvdan.cc/sh/v3/cmd/shfmt@v3.14.1 \
+            || ! sudo install -m 0755 "$SHFMT_TEMP_DIR/shfmt" /usr/local/bin/shfmt; then
+            rm -r "$SHFMT_TEMP_DIR"
+            exit 1
+        fi
+        rm -r "$SHFMT_TEMP_DIR"
+    fi
+
     # deno
     curl -fsSL https://deno.land/install.sh | sh
 
@@ -279,6 +287,11 @@ elif [[ "$OS" == "linux" ]]; then
 
     # shellcheck disable=SC2016
     grep -q 'DENO_INSTALL/bin' ~/.zshrc || echo 'export PATH="$DENO_INSTALL/bin:$PATH"' >> ~/.zshrc
+fi
+
+if ! printf 'true\n' | shfmt --to-json -ln=zsh >/dev/null 2>&1; then
+    echo 'Install shfmt with Zsh JSON support and make it available on PATH.' >&2
+    exit 1
 fi
 
 # Node 22: dependency-cruiser 18.7.2 needs Node ^22, ^24, >=26.

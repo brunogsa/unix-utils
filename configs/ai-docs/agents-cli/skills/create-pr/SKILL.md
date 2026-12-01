@@ -166,7 +166,8 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
   - Its density, body-size and mermaid gates already ran inside that agent; a failure still announces itself.
     - An over-budget body shows in the rendered PR; an over-cap one makes `gh pr create` fail loudly at the API.
 
-- **Push the branch here, never earlier** -- `git push -u origin <branch>` when it has no upstream.
+- **Push the branch here, never earlier.** Use the
+  [feature-branch push form](../commit-standards/references/guarded-git-forms.md#push), with `-u` when it has no upstream.
 
   - The push is the run's first outward-facing act - it fires CI and makes the branch visible, while every step above only writes local files.
 

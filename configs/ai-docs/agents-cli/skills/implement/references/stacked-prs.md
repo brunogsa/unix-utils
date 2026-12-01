@@ -13,8 +13,8 @@ git checkout -b feat-part1 master        # part 1 off the default branch
 # ...commit...
 git checkout -b feat-part2 feat-part1    # part 2 off part 1
 # ...commit...
-git push -u origin feat-part1
-git push -u origin feat-part2
+git push -u origin refs/heads/feat-part1:refs/heads/feat-part1
+git push -u origin refs/heads/feat-part2:refs/heads/feat-part2
 
 gh pr create --head feat-part1 --base master ...
 gh pr create --head feat-part2 --base feat-part1 ...   # base = PARENT branch
@@ -35,7 +35,7 @@ When asked, the commits propagate with a plain merge, parent into child:
 ```bash
 git checkout feat-part2
 git merge feat-part1
-git push origin feat-part2
+git push origin refs/heads/feat-part2:refs/heads/feat-part2
 ```
 
 Merge, not rebase, is the default here: history stays append-only, so every push is plain and the server rejects any push that would drop someone else's commits.
@@ -77,7 +77,7 @@ Retarget via REST, not `gh pr edit --base` - the same `gh pr edit` deprecation h
 git fetch origin
 git checkout feat-part2
 git merge origin/master
-git push origin feat-part2
+git push origin refs/heads/feat-part2:refs/heads/feat-part2
 ```
 
 4. Repeat for the next PR up until the stack is drained.

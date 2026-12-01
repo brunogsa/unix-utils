@@ -649,7 +649,7 @@ flowchart TD
     n29["29. Step 5.4 · Advance: state file status=done<br/>(flipped BEFORE the verdict script, which picks by<br/>status - a passed task left pending is re-dispatched);<br/>plan [Done]; tasklist_add [Scout] items; tasklist_update completed"]:::state
     n30{"30. Step 5.4 · implement-loop-state.py: verdict?<br/>ONLY this script sends a unit to the gates"}:::hook
     n31["31. Load references/batch-end-review.md"]:::skill
-    n32["32. Step 8.1 · First run git branch --show-current as its<br/>own call, then git push -u origin &lt;branch&gt; with that<br/>name written literally -<br/>ALWAYS, on every batch end, whatever pr.wanted says, and<br/>BEFORE either gate: two audited batches sat with the<br/>repo-green gate in_progress and no verdict, stranding 9<br/>and 16 local commits for ~40 hours because push waited<br/>behind it. A stacked unit pushes EVERY layer branch, in<br/>layer order, one push per branch; else just the unit's single<br/>branch. A pushed branch with no PR is the ordinary<br/>outcome, not a half-finished state. Record the SHA it<br/>pushed - step 44 reads it back"]:::gate
+    n32["32. Step 8.1 · First run git branch --show-current as its<br/>own call. Then push with -u and the explicit feature-branch<br/>refspec from the batch-end instructions.<br/>Push on every batch end before either gate, regardless of<br/>pr.wanted. Two audited batches stranded 9 and 16 commits<br/>for about 40 hours while the push waited behind a gate.<br/>Push each stack layer in order, one call per branch.<br/>Record the pushed SHA for step 44."]:::gate
     n33{"33. Push succeeded?<br/>(no remote / rejected non-fast-forward /<br/>missing credentials)"}
     n33a["33a. Step 8.1 · check-plan-id-leaks.py --base &lt;BATCH_BASE_SHA&gt;<br/>until exit 0; commit and re-push a fix per printed line"]:::gate
   n34{"34. PR-label run?"}
@@ -680,7 +680,7 @@ flowchart TD
     n43b{"43b. Fix attempts left?"}
     n43c["43c. Step 8.3 · Dispatch tdd-coder to fix it<br/>(agent-pinned, 1h Monitor cap, attempt recorded).<br/>Preserve RED on return, then re-run the suite."]:::dispatch
     n44{"44. Step 8.4 · New commits to push?<br/>git rev-list --count @{u}..HEAD &gt; 0"}
-    n44a["44a. Step 8.4 · First run git branch --show-current as its<br/>own call, then git push origin &lt;branch&gt; with that name<br/>written literally (one push per branch), so the<br/>remote carries the gate fixes before anything<br/>describes them"]:::gate
+    n44a["44a. Step 8.4 · Read the branch in a standalone call,<br/>then push its explicit refspec in a separate call.<br/>The remote carries the gate fixes before the PR describes them."]:::gate
     n44b{"44b. Re-push succeeded?<br/>(halts on 33's terms)"}
     n44r["44r. Write the delivery report at final HEAD"]
     n44s["44s. Check links and re-capture stale proof"]

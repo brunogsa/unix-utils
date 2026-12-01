@@ -242,7 +242,7 @@ it_should_hand_over_the_batch_end_directive_once_every_task_is_done() {
   assert_eq "should resume the batch-end procedure once the task loop has drained" \
     "yes" "$(says "Resume the §8 batch-end procedure")"
   assert_eq "should still order the push once the task loop has drained, the step a batch really did nearly drop" \
-    "yes" "$(says "git push -u origin <branch>")"
+    "yes" "$(says "git push -u origin refs/heads/<branch>:refs/heads/<branch>")"
 }
 
 # The git guard allows a push only to a branch it can read
@@ -265,7 +265,7 @@ it_should_hand_over_the_batch_end_directive_when_the_unit_records_no_tasks() {
   run_hook "{\"session_id\":\"$session_id\",\"source\":\"compact\"}"
 
   assert_eq "should read a unit with no tasks[] as having none unfinished, which is what phase gates means" \
-    "yes" "$(says "git push -u origin <branch>")"
+    "yes" "$(says "git push -u origin refs/heads/<branch>:refs/heads/<branch>")"
 }
 
 it_should_still_remind_the_owner_when_the_payload_carries_an_empty_agent_id() {

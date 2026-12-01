@@ -55,7 +55,7 @@ Refresh the PR description only when all three hold: the developer started this 
   moved, hold publication and report why.
 
 - Push the pinned commit to the PR head branch with a normal fast-forward push,
-  `git push <remote> <FINAL_HEAD>:refs/heads/<PR head branch>`.
+  `git push origin '<FINAL_HEAD>^{commit}:refs/heads/<PR head branch>'`, with literal values.
   This pins the push even if another process changes the local branch.
 
 - Before writing the description, check that the PR still has `<FINAL_HEAD>`

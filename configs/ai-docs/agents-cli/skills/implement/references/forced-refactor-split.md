@@ -20,9 +20,12 @@ Only when `pr.wanted: true`, because the split needs an open PR to move commits 
 
 Run `scripts/split-forced-refactors.py` (next to this skill's `SKILL.md`) with these flags.
 
-- `--repo` the repo root, `--base` `origin/<base>` (the PR's base branch) after `git fetch`, since a stale local base recounts already-merged `Gate: metrics` commits, `--feature-branch` the unit's branch.
+- `--repo` the repo root, `--base` `origin/<base>` (the PR's base branch) after `git fetch origin`, since a stale local base recounts already-merged `Gate: metrics` commits, `--feature-branch` the unit's branch.
 
   - `<base>` is the bare branch name, so a confirmed base of `origin/main` passes `origin/main`, never `origin/origin/main`.
+
+- Record the feature branch's reviewed remote commit before the split with `git ls-remote origin refs/heads/<feature-branch>`.
+  Use that commit ID as the explicit lease if the split rewrites the feature branch.
 
 - `--refactor-branch <feature-branch>-forced-refactor`, so the new branch name traces back to its feature branch.
 
@@ -42,11 +45,9 @@ Read `outcome` in the JSON.
 
 - **`moved`** - the commits now sit on the refactor branch and the feature branch was rebased.
 
-  - Push every branch in `needs_push` with its own call, `git push origin <branch>`, adding `--force-with-lease` before `origin` where its `force_with_lease` is true.
-
-  - One branch per call, because the git guard accepts `origin` plus a single branch name and refuses a bare `git push`.
-
-  - Never use `--force`, which `configs/ai-docs/agents-cli/hooks/claude-git-guard.py` blocks and which can overwrite a remote change this run never saw.
+  - Push each branch in `needs_push` with its own call, using the
+    [feature-branch push form](../../commit-standards/references/guarded-git-forms.md#push).
+    Include the explicit lease for the feature branch when its `force_with_lease` is true.
 
   - That push replaces the next step's plain re-push for the feature branch.
 

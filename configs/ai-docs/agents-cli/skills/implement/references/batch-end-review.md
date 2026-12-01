@@ -18,7 +18,8 @@ SKILL.md's `§8.1 → §8.2 → §8.3 → §8.4` is the running order and the on
 Delivered work reaches the remote before anything that can stall gets a turn - two audited batches once stalled unpushed for ~40 hours.
 
 1. **Push the branch on every batch end, regardless of `pr.wanted`.**
-   - Use `git push -u origin <branch>`, with the name `git branch --show-current` printed; the git guard blocks `HEAD`.
+   - Use the [feature-branch push form](../../commit-standards/references/guarded-git-forms.md#push) with `-u`
+     and the literal name printed by `git branch --show-current`.
    - **`~/.claude/skills/implement/scripts/get-push-route.py` printing `by-hand` (main/master, which `hooks/claude-git-guard.py` blocks) skips every §8 push, never halting.**
      - The package prints `git rev-list --count @{u}..HEAD` (`<BATCH_BASE_SHA>..HEAD` when `@{u}` does not resolve) and `git push -u origin HEAD`.
 
@@ -176,7 +177,7 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
 
 1. **Split forced refactors off the feature PR - only when `pr.wanted: true`.** Follow [`forced-refactor-split.md`](forced-refactor-split.md), which also says why it runs first.
 
-2. **Re-push gate fixes.** If `git rev-list --count @{u}..HEAD` is positive, run `git push -u origin <branch>` so the remote has the gate fixes.
+2. **Re-push gate fixes.** If `git rev-list --count '@{u}..HEAD'` is positive, push again with the same explicit refspec.
 
    - A push failure halts at §5.5. The `by-hand` route skips the push per §8.1.
 

@@ -29,7 +29,8 @@ The watch's clone, and the rule never to touch the developer's working tree, are
 
 ## Pushing and a rejected push
 
-- Push with a plain `git push` from the watch's clone, never a force push.
+- Push from the watch's clone using the
+  [fast-forward push form](../../commit-standards/references/guarded-git-forms.md#push).
 
 - When origin rejects the push because the branch moved on origin, fetch, merge origin's branch into the clone's branch and push again.
   - Why: a force push or a rebase would erase the commit a teammate pushed after the watch's last fetch.
@@ -50,10 +51,12 @@ The watch's clone, and the rule never to touch the developer's working tree, are
 
   - That review covers only the conflict-resolution hunks, never the teammate's merged-in change.
 
-- When carrying a fix up a stack, or cherry-picking a main fix into the lowest watched layer, conflicts, resolve it the same way.
+- For a main fix in the lowest watched layer, run `git cherry-pick -n <commit>` with the literal commit ID.
+  Inspect the staged change and commit it with the watch's trailer.
   - The layer receiving it spends no round.
 
-  - The resolved merge or cherry-pick joins the fix-commit review, and the review covers only its conflict hunks.
+  - If carrying a fix up the stack or cherry-picking a main fix conflicts, resolve it the same way.
+    Include the resulting commit in the fix-commit review, covering only its conflict hunks.
 
   - Example: layer 1's fix conflicts in one file when merged into layer 2; the merge lands on layer 2, layer 2 spends no round, and the review lists the merge SHA.
 

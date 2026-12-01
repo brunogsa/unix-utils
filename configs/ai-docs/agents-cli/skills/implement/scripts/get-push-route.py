@@ -14,6 +14,7 @@
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -42,7 +43,8 @@ def get_checked_out_branch():
 
 
 def get_guard_route(branch, cwd):
-    batch_end_push = f"git push -u origin {branch}"
+    target = f"refs/heads/{branch}"
+    batch_end_push = shlex.join(["git", "push", "-u", "origin", f"{target}:{target}"])
     hook_input = json.dumps({"tool_input": {"command": batch_end_push}, "cwd": cwd})
     result = subprocess.run(
         [sys.executable, str(GIT_GUARD)],

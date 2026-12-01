@@ -58,10 +58,9 @@ bash ~/.claude/skills/code-review-pipeline/scripts/extract-skipped-files.sh \
 What the step writes and how to read each exit code (0, 2, 3, 4), including the `--follow-ups-only` second pass, `intent/broken-refs.md` and `intent/failed-sources.json`: [`intent-fetch.md`](intent-fetch.md). Read it before the first leg runs.
 
 ```bash
-# Clone the PR head
+# Clone the PR head. Run each Git command in its own call with literal arguments.
 gh repo clone "$repo" "$work_dir/repo" -- --depth=50 --filter=blob:none
-git -C "$work_dir/repo" fetch origin "pull/$pr_number/head" --depth=50
-# The guard blocks `$` beside checkout: write the work dir's literal path here.
+git -C /tmp/pr-review-<pr_number>/repo fetch origin pull/<pr_number>/head --depth=50
 git -C /tmp/pr-review-<pr_number>/repo checkout FETCH_HEAD
 ```
 
@@ -81,18 +80,14 @@ If the caller supplied `Prepared local context`, use that directory only while i
 `reviewed-commit.txt` matches HEAD. Rebuild the context below if HEAD moved,
 and mark the caller's metrics unavailable.
 
-```bash
-work_dir=$(mktemp -d /tmp/auto-review.XXXXXX)
-# Run `git branch --show-current` as its own call first, then write its
-# output with each "/" replaced by "-" in place of <branch-slug> below.
-out_base="./verdict_auto-review_<branch-slug>_$(date +%Y-%m-%d_%H:%M)"
+Create the work directory with `mktemp -d /tmp/auto-review.XXXXXX`. Use
+`git branch --show-current` in its own call, replacing each slash in the result with
+a hyphen for the output base `./verdict_auto-review_<branch-slug>_<YYYY-MM-DD_HH:MM>`.
 
-reviewed=$(git rev-parse HEAD)
-bash ~/.claude/skills/code-review-pipeline/scripts/prep-local-context.sh \
-  "$base_ref" "$work_dir" &&
-  test "$reviewed" = "$(git rev-parse HEAD)" &&
-  printf '%s\n' "$reviewed" > "$work_dir/reviewed-commit.txt"
-```
+Record the result of a standalone `git rev-parse HEAD`. Run this skill's
+`scripts/prep-local-context.sh` by absolute path from the repo root, passing the base ref and work directory.
+Read `git rev-parse HEAD` again in a separate call. If the results match, write the recorded SHA to
+`<work-dir>/reviewed-commit.txt`.
 
 If preparation fails or HEAD changes before the SHA is recorded, stop and report
 the missing context.

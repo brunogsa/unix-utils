@@ -1,8 +1,8 @@
 # Guarded git forms
 
-The git guard (`configs/ai-docs/agents-cli/hooks/claude-git-guard.py`, a PreToolUse hook on Bash) lets `commit`, `push`, `reset`, `clean`, `checkout`, `restore`, `branch` and `worktree` run only in the forms below.
+The Git guard is a shared Claude Code and Codex PreToolUse hook. It checks literal `git` and `git-hunk` invocations in shell command positions. A shell call without either executable in command position passes this hook.
 
-Anything else exits 2 and prints the rule it broke.
+An explicit invocation outside the allowlist exits 2 and prints the relevant rule.
 
 Read the guard's `FORMS` table and `block(...)` messages for the exact rules; this file is the working summary.
 
@@ -10,13 +10,16 @@ Read the guard's `FORMS` table and `block(...)` messages for the exact rules; th
 
 It protects against lost work, a peer session's staged files, and pushes to protected branches.
 
-It cannot inspect a command built at runtime, so it refuses any `$`, backtick or `$( )` in a command that runs a guarded subcommand.
-
-A guarded subcommand therefore runs as a lone command starting with `git`, with at most `-C <dir>` before the subcommand, or as the one fixed commit chain.
+Use a standalone call with literal arguments, or use the fixed commit chain. Run a read or search in a separate call when Git output needs filtering.
 
 ## Allowed forms
 
-One example per subcommand, each verified against the guard.
+Use `git status`, `diff`, `log`, `show`, `rev-parse`, `rev-list`, `ls-files`, `cat-file`,
+`merge-base`, `describe`, `ls-tree`, `for-each-ref`, `show-ref`, `ls-remote`, `check-ref-format`,
+and `blame` for inspection. `git symbolic-ref --short HEAD`, read-only `git config`, and
+`git remote -v` or `git remote get-url origin` also work. Use `git-hunk list` or `git-hunk show` to inspect hunks.
+
+Common working forms include the following.
 
 ```bash
 # commit: -m flags, Co-Authored-By as the last -m, subject at most 64 characters
@@ -36,13 +39,6 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage 2a70dfa0 -
 
 # git-hunk has no -C and stages in the repository of the shell's cwd, so a chain with a git-hunk step
 # runs from inside the repository it commits; -C on its git steps may only name that same repository
-
-# push: origin plus one plain branch name, never main, master or HEAD
-git push -u origin feat/abc-805-blank-business-model
-git push --force-with-lease origin feat/abc-805-blank-business-model
-
-# Use the commit expression so a branch named like the SHA cannot shadow it
-git push origin '0123456789abcdef0123456789abcdef01234567^{commit}:refs/heads/feat/example'
 
 # reset: --soft or --mixed only
 git reset --soft HEAD~1
@@ -64,6 +60,15 @@ git branch --show-current
 git branch feat/new-branch origin/master
 git branch -d feat/new-branch
 
+# update a branch or resolve an in-progress operation
+git switch feat/new-branch
+git fetch origin
+git merge --ff-only origin/master
+git rebase origin/master
+git cherry-pick -n 0123456789abcdef0123456789abcdef01234567
+git stash push -m "save changes" -- configs/foo.txt
+git stash pop
+
 # worktree: add, list, remove, unlock, prune
 git worktree add -b feat/new-branch /path/to/worktree origin/master
 git worktree list
@@ -72,14 +77,30 @@ git worktree unlock /path/to/worktree   # a finished agent's stale lock; then re
 git worktree prune -n
 
 # another directory: -C is the only global option, and it takes a literal path
-git -C /path/to/repo push origin feat/new-branch
+git -C /path/to/repo status --short
 ```
+
+## Push
+
+Use `origin` and one fully qualified feature-branch destination. Add `-u` when setting the upstream.
+
+```bash
+git push -u origin refs/heads/feat/example:refs/heads/feat/example
+git push origin '0123456789abcdef0123456789abcdef01234567^{commit}:refs/heads/feat/example'
+```
+
+For an authorized rewrite, record the reviewed remote tip before rewriting with
+`git ls-remote origin refs/heads/feat/example`. Use its full commit ID as the expected value in the lease.
+Git rejects the push if the remote moved since that commit was recorded.
+
+```bash
+git push --force-with-lease=refs/heads/feat/example:0123456789abcdef0123456789abcdef01234567 \
+  origin refs/heads/feat/example:refs/heads/feat/example
+```
+
+`main` and `master` are blocked destinations. The `^{commit}` suffix resolves a pinned object ID as a commit,
+even if a branch has the same name.
 
 ## Blocked, and what to run instead
 
 For a rejected command, match it against `guard-rejections.md` before retrying.
-## Unguarded by design
-
-`git switch -f`, `git stash drop`, `git stash clear`, `git rm -f` and the aliases in `~/.gitconfig` pass the guard.
-
-Passing it does not make one safe: each can lose the same work the guard exists to protect, so never use one as a way around a block.

@@ -285,7 +285,7 @@ INSTALL_SH = REPO_ROOT / "install.sh"
 # A later task declaring a global tool adds its row here.
 GLOBAL_TOOL_INSTALL_LINES = {
     "uv": {"macos": r"brew install\b.*\buv\b", "linux": r"astral\.sh/uv/install\.sh"},
-    "shfmt": {"macos": r"brew install\b.*\bshfmt\b", "linux": r"apt-get install\b.*\bshfmt\b"},
+    "shfmt": {"macos": r"brew install\b.*\bshfmt\b", "linux": r"go install\b.*mvdan\.cc/sh/v3/cmd/shfmt@v"},
     "lizard": {"macos": r"pipx install\b.*\blizard\b", "linux": r"pipx install\b.*\blizard\b"},
     "c8": {"macos": r"npm install -g c8\b", "linux": r"npm install -g c8\b"},
     "jscpd": {

@@ -46,8 +46,6 @@ Principles for any git commit. Each rule is an instruction with its nested why; 
 ```bash
 git-hunk list --json           # list hunks with ids
 git-hunk show <id>             # inspect a hunk before staging
-git-hunk stage <id>            # stage a whole hunk
-git-hunk stage <id> -l 3,5-7   # stage only lines 3 and 5-7
 ```
 
 ## Message format
@@ -67,7 +65,7 @@ A second paragraph goes inside the same quotes." -m "Co-Authored-By: Claude Sonn
 
 ## How to commit
 
-- [Instruction] Commit in roughly one `git status + git diff` then the stage-and-commit chain below - don't pad with extra inspection calls.
+- [Instruction] Inspect once with separate `git status` and `git diff` calls, then run the stage-and-commit chain.
   - [Why] We want frequent small commits, and those only stay cheap if each one's tool overhead and context noise stay minimal.
   - [Example] Don't inspect `git log` or prior commits to learn commit style - the format here is authoritative across all repos.
 
@@ -101,12 +99,12 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 - [Instruction] When the chain stops on files you did not stage that are still staged 4 seconds later, run `git restore --staged <those paths>`, then run the chain again.
   - [Why] Waiting can deadlock. Unstaging preserves the owner's edits for restaging.
 
-- [Example] Foreground `sleep` is blocked in Claude Code's Bash tool, so wait with a `run_in_background` call such as `sleep 4; git diff --cached --name-only`.
+- [Example] Wait with a standalone background `sleep 4` when Claude Code blocks foreground sleep. Then run `git diff --cached --name-only` in its own call.
 
 - [Example] Unstage each path that wait still lists as its own `git restore --staged <path>` command.
 
 ## Guarded git commands
 
-The guarded subcommands are `commit`, `push`, `reset`, `clean`, `checkout`, `restore`, `branch` and `worktree`.
+The guard applies to explicit `git` and `git-hunk` invocations. Run each allowed standalone command separately.
 
 Open [`references/guarded-git-forms.md`](references/guarded-git-forms.md) before the first guarded command other than `commit` in a task, and whenever the guard blocks one: it lists each subcommand's allowed form and what to run in place of every blocked one.

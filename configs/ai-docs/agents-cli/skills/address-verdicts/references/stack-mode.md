@@ -42,12 +42,13 @@ Also read every `verdict_scouts*.md` in CWD, with the same `[AI!]` heading test 
 - A finding in a section with no branch (e.g. "Local planning docs (uncommitted, no branch)") is applied in CWD and left uncommitted.
 
 - Each scouts branch is its own PR, so skip the tree walk and the merge forward from the parent branch.
-  - Check out the branch, apply through §3-§5, validate, then push with `git push origin <branch>`, never force.
+  - Check out the branch, apply through §3-§5, validate, then use the
+    [fast-forward push form](../../commit-standards/references/guarded-git-forms.md#push).
   - Why: scouts branches are independent PRs, so merging the trunk-ward neighbor in would drag unrelated changes between them.
 
 - Only on a merge-forward request (§"Merge forward is opt-in"), after that push, run `gh pr list --base <branch> --state open`, since scouts branches can themselves be stacked.
   - For each open direct child PR, merge the branch up into it, as the tree walk does.
-  - Push the child with `git push origin <child branch>`, never force.
+  - Push the child with the same fast-forward form, naming the child branch.
   - With no open child, nothing more.
 
 - Quality-gate files keep the tree walk, opt-in merge-up, and CI watch in the rest of this file.
@@ -164,7 +165,7 @@ Walk the tree parent before children, siblings by PR number. Every "stop" below 
 7. Push.
    - The tree must be clean apart from the never-stage list; a change left by a failed apply → stop.
 
-   - `git push origin <branch>`, never `--force`, and never confirmed in chat: the human authorized marked-mode pushes without a confirmation.
+   - Use the fast-forward push form. The human authorized marked-mode pushes without a confirmation.
 
    - Skip it when HEAD equals `origin/<branch>`; a rejection stops the subtree.
 

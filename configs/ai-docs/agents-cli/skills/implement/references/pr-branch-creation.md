@@ -40,7 +40,7 @@ When `need-git-checkout.sh` prints `yes`, create or adopt the PR branch below. [
 
     - The confirmed base is often the remote-tracking ref `origin/main`, and git then makes it the new branch's upstream.
 
-    - The batch-end `git push -u origin <pr_branch>` resets the upstream to the branch's own remote copy, so no push targets `main`.
+    - The batch-end push with `-u` resets the upstream to the PR branch's own remote copy.
 
     - No parent to guard against or record.
 

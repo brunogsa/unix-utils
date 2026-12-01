@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# claude-git-guard.py - Let a Bash command run a risky git
-# subcommand only in a few fixed, allowlisted forms.
+# claude-git-guard.py - Allow specific forms of literal
+# git and git-hunk invocations in Bash and Zsh tool calls.
 #
 # Usage:
 #   claude-git-guard.py < pretooluse.json
@@ -18,7 +18,6 @@ import shlex
 import subprocess
 import sys
 from collections.abc import Set as AbstractSet
-from itertools import dropwhile
 from pathlib import Path
 
 LIB_DIR = Path(__file__).resolve().parent / "lib"
@@ -34,53 +33,8 @@ def load_lib_module(name):
 
 
 chain_checks = load_lib_module("commit_chain_checks")
-plain_search = load_lib_module("plain_search")
-
+shell = load_lib_module("git_guard_shell")
 FOOTER = "See the commit-standards skill."
-GUARDED = ("commit", "push", "reset", "clean", "checkout", "restore", "branch", "worktree")
-MAY_NAME_GIT = re.compile(r"\b(git|aigitcommit)\b")
-UNPARSED_GUARDED = re.compile(r"\b(git\b.*?\b(" + "|".join(GUARDED) + r")|aigitcommit)\b", re.S)
-GUARDED_WORD = re.compile(r"\b(" + "|".join(GUARDED) + r")\b")
-
-# add stays out of GUARDED, which would block every narrow add,
-# so a git add this guard cannot parse needs its own pattern.
-UNPARSED_ADD = re.compile(r"\bgit\b.*?\badd\b", re.S)
-
-# The only heredoc readers whose body is never run as code;
-# any other reader keeps its body in the text the guard reads.
-INERT_READER = re.compile(r"cat( >>? ?[\w./~-]+)?|tee( -a)? [\w./~-]+|git commit( [\w-]+)* -F -")
-HEREDOC_START = re.compile(r"(?<!<)<<(?!<)")
-HEREDOC_DELIMITER = re.compile(r"-?\s*(['\"]?)\w+\1")
-REDIRECT_TO_FILE = re.compile(r"\s*(>>?\s*[\w./~-]+)?\s*")
-
-# Ways to point git at config that defines an alias, so that
-# an unguarded-looking `git p` runs `git push`.
-ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
-CONFIG_ROUTE = re.compile(r"alias\.|include(if)?\.|^(GIT_CONFIG\w*|HOME|XDG_CONFIG_HOME)=", re.I)
-
-# A word the shell rewrites before running it: a variable, a
-# substitution, or a glob or brace pattern.
-REWRITTEN_CHARS = "$`*?[{"
-GLOB_CHARS = "*?[{"
-LITERAL_COMMANDS = {"git", "git-hunk"}
-OPERATOR_CHARS = "();<>|&\n"
-REDIRECT_OPERATORS = {"<", ">", ">>", "<<", "<<<", "<>", ">|", "&>", "&>>", ">&", "<&"}
-WRAPPERS = {"sh", "bash", "zsh", "eval"}
-
-# Commands that run a shell string given as an argument:
-# su -c <string>, ssh <host> <string>, watch <string>,
-# parallel <string>.
-STRING_RUNNERS = {"su", "ssh", "watch", "parallel"}
-
-# The only words that may precede a git add: NAME=value
-# assignments and these option-less prefixes.
-PLAIN_PREFIXES = {"env", "command", "time", "nice", "nohup"}
-ENV_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
-
-# Commands that only print or search their words, so a git word
-# after one is text and never runs.
-TEXT_COMMANDS = {"echo", "printf", "grep", "egrep", "fgrep", "rg"}
-TEXT_CARRIER = re.compile(r"(?<![|>])\|(?!\|)|<\(|>\(")
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE_ADD_PATHS = {".", "./", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
@@ -102,8 +56,9 @@ FORMS = {
                COMMIT_CHAIN,
                "(git-hunk has no -C and stages in the cwd's repository: a chain with a git-hunk step"
                " runs from the repository it commits)"],
-    "push": ["git push [-u|--set-upstream] [--force-with-lease] origin <branch>",
-             "git push origin '<full-sha>^{commit}:refs/heads/<branch>'  (no options)"],
+    "push": ["git push [-u|--set-upstream] origin refs/heads/<branch>:refs/heads/<branch>",
+             "git push origin '<full-oid>^{commit}:refs/heads/<branch>'",
+             "git push --force-with-lease=refs/heads/<branch>:<full-expected-oid> origin <refspec>"],
     "reset": ["git reset [--soft|--mixed] [-q] [<ref>] [--] [<paths>]"],
     "clean": ["git clean -n|--dry-run [-d] [-x|-X] [-q]   (short clusters like -nd work)"],
     "checkout": ["git checkout <branch>  |  git checkout -b <branch> [<start>]",
@@ -133,42 +88,6 @@ def block(rule, subcommand: str | None = "commit"):
     raise Blocked("\n".join(lines))
 
 
-def tokenize(command, commenters="", punctuation_chars=OPERATOR_CHARS):
-    """Split a command into shell words and operator tokens.
-
-    Raises ValueError when the command does not parse.
-    """
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=punctuation_chars)
-    lexer.whitespace = " \t\r"
-    lexer.whitespace_split = True
-    lexer.commenters = commenters
-    return list(lexer)
-
-
-def dequote(text):
-    return re.sub(r"[\"'\\]", "", text)
-
-
-def is_operator(token):
-    return all(char in OPERATOR_CHARS for char in token)
-
-
-def split_segments(tokens):
-    segments, operators, current = [], [], []
-    for token in tokens:
-        if is_operator(token):
-            segments.append(current)
-            operators.append(token)
-            current = []
-        else:
-            current.append(token)
-    return [*segments, current], operators
-
-
-def is_git_word(token):
-    return token == "git" or token.endswith("/git")
-
-
 def skip_globals(tokens, start):
     """Return the global options after a `git` token, and
     the index of its subcommand."""
@@ -176,23 +95,6 @@ def skip_globals(tokens, start):
     while index < len(tokens) and tokens[index].startswith("-"):
         index += 2 if tokens[index] in GLOBALS_WITH_VALUE else 1
     return tokens[start:index], index
-
-
-def guarded_subcommands(tokens):
-    found = []
-    for index, token in enumerate(tokens):
-        if is_git_word(token):
-            _, sub_index = skip_globals(tokens, index + 1)
-            if sub_index < len(tokens) and tokens[sub_index] in GUARDED:
-                found.append(tokens[sub_index])
-    return found
-
-
-def names_guarded_git(text, strip_heredoc_bodies):
-    try:
-        return bool(guarded_subcommands(tokenize(strip_heredoc_bodies(text))))
-    except ValueError:
-        return bool(UNPARSED_GUARDED.search(text))
 
 
 def parse_args(args, flags: AbstractSet[str] = frozenset(), valued: AbstractSet[str] = frozenset()):
@@ -259,40 +161,51 @@ def is_protected_branch(name):
 
 
 def is_full_object_id(source, base_dir):
+    if not re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", source):
+        return False
     object_format = subprocess.run(
-        ["git", "rev-parse", "--show-object-format"], cwd=base_dir,
+        ["git", "-C", base_dir, "rev-parse", "--show-object-format"],
         capture_output=True, text=True, check=False,
     )
     full_length = {"sha1": 40, "sha256": 64}.get(object_format.stdout.strip())
     return object_format.returncode == 0 and len(source) == full_length
 
 
-def is_pinned_branch_push(refspec, base_dir):
-    match = re.fullmatch(r"([0-9a-fA-F]{40}|[0-9a-fA-F]{64})\^\{commit\}:refs/heads/(.+)", refspec)
-    if match is None:
-        return False
-    object_id, branch = match.groups()
-    if branch.startswith(("+", "-")) or is_protected_branch(branch):
-        return False
-    if not is_full_object_id(object_id, base_dir):
-        return False
+def is_ref_name(ref, base_dir):
     result = subprocess.run(
-        ["git", "check-ref-format", f"refs/heads/{branch}"], cwd=base_dir,
+        ["git", "-C", base_dir, "check-ref-format", ref],
         capture_output=True, check=False,
     )
     return result.returncode == 0
 
 
 def check_push(args, base_dir):
-    options, positionals, _ = parse_args(args, {"-u", "--set-upstream", "--force-with-lease"})
-    if len(positionals) != 2 or positionals[0] != "origin":
-        return "git push names exactly origin and one branch"
-    branch = positionals[1]
-    if ":" in branch and not options and is_pinned_branch_push(branch, base_dir):
-        return None
-    if ":" in branch or branch[0] in "+-" or is_protected_branch(branch):
-        return f"git push may not push {branch}"
+    options = args[:-2]
+    if len(args) < 2 or args[-2] != "origin" or len(options) > 1:
+        return "git push names exactly origin and one explicit branch refspec"
+    source, _, destination = args[-1].partition(":")
+    if (not destination.startswith("refs/heads/") or destination.removeprefix("refs/heads/").startswith(("-", "+"))
+            or is_protected_branch(destination)
+            or not is_ref_name(destination, base_dir)):
+        return f"git push may not push {args[-1]}"
+    same_branch = source == destination
+    pinned = source.endswith("^{commit}") and is_full_object_id(source.removesuffix("^{commit}"), base_dir)
+    if not (same_branch or pinned):
+        return f"git push may not push {args[-1]}"
+    if options:
+        option = options[0]
+        if same_branch and option in {"-u", "--set-upstream"}:
+            return None
+        if not option.startswith("--force-with-lease=") or not lease_matches(
+            option.removeprefix("--force-with-lease="), destination, base_dir
+        ):
+            return f"option {option} is not allowed for this refspec"
     return None
+
+
+def lease_matches(lease, destination, base_dir):
+    expected_ref, _, expected_id = lease.partition(":")
+    return expected_ref == destination and is_full_object_id(expected_id, base_dir)
 
 
 def stages_cwd_or_more(path, base_dir):
@@ -374,9 +287,141 @@ def check_worktree(args, _base_dir):
     return None if fewest <= len(positionals) <= most else f"wrong number of paths for git worktree {args[0]}"
 
 
-FORM_CHECKS = {"commit": check_commit, "push": check_push, "reset": check_reset, "clean": check_clean,
-               "checkout": check_checkout, "restore": check_restore, "branch": check_branch,
-               "worktree": check_worktree}
+INSPECTION_COMMANDS = {
+    "status", "diff", "log", "show", "rev-parse", "rev-list", "ls-files", "cat-file",
+    "merge-base", "describe", "ls-tree", "for-each-ref", "show-ref", "ls-remote",
+    "check-ref-format", "blame",
+}
+WRITING_OPTIONS = {
+    "--output", "--ext-diff", "--textconv", "--exec", "--exec-path", "--filters",
+    "--stdin", "--upload-pack", "--exclude-hidden",
+}
+
+
+def check_switch(args, _base_dir):
+    options, positionals, _ = parse_args(args, {"--detach"}, {"-c", "--create"})
+    if len(options) > 1 or len(positionals) > 1 or not (positionals or options in (["-c"], ["--create"])):
+        return "git switch takes a branch, -c <new-branch> [<start>] or --detach <ref>"
+    return None
+
+
+def check_merge(args, _base_dir):
+    if args in (["--continue"], ["--abort"]):
+        return None
+    options, positionals, _ = parse_args(args, {"--ff-only", "--no-edit"}, {"-m", "--message"})
+    if len(positionals) != 1 or len(options) > 2:
+        return "git merge takes one ref with --ff-only, --no-edit or -m <message>"
+    return None
+
+
+def check_rebase(args, _base_dir):
+    if args in (["--continue"], ["--abort"], ["--skip"]):
+        return None
+    options, positionals, _ = parse_args(args, {"--update-refs"}, {"--onto"})
+    if len(positionals) == 1 or (len(positionals) == 2 and "--onto" in options):
+        return None
+    return "git rebase takes one upstream, or --onto <new-base> <old-base> [<branch>]"
+
+
+def check_fetch(args, _base_dir):
+    args = [word for arg in args for word in (arg.split("=", 1) if arg.startswith("--depth=") else [arg])]
+    depth_options = [index for index, arg in enumerate(args) if arg == "--depth"]
+    if depth_options and not valid_fetch_depth(args, depth_options):
+        return "git fetch takes one positive decimal --depth"
+    _, positionals, _ = parse_args(args, {"--prune", "-p", "--tags", "--no-tags"}, {"--depth"})
+    if not positionals or positionals[0] != "origin":
+        return "git fetch names origin"
+    if any(":" in ref or ref.startswith("+") for ref in positionals[1:]):
+        return "git fetch takes only source refs from origin"
+    return None
+
+
+def valid_fetch_depth(args, options):
+    return (
+        len(options) == 1 and options[0] + 1 < len(args)
+        and re.fullmatch(r"0*[1-9][0-9]*", args[options[0] + 1]) is not None
+    )
+
+
+def check_cherry_pick(args, _base_dir):
+    if args == ["--abort"]:
+        return None
+    if len(args) == 2 and args[0] == "-n" and re.fullmatch(r"(?![-^])(?!.*\.\.)(?!.*\^[@!-]).+", args[1]):
+        return None
+    return "git cherry-pick supports --abort or -n <one ref>"
+
+
+def check_stash(args, base_dir):
+    action, *options = args or [""]
+    if action in {"list", "show"}:
+        return check_inspection_options(options)
+    if action == "pop" and (not options or (len(options) == 1 and re.fullmatch(r"stash@\{\d+\}", options[0]))):
+        return None
+    if action == "push":
+        _, positionals, paths = parse_args(options, {"--"}, {"-m", "--message"})
+        if not positionals and (paths is None or (paths and all(pathspec_is_safe(p, base_dir) for p in paths))):
+            return None
+    return "git stash supports list, show, push [-m <message>] [-- <named paths>] and pop [<stash>]"
+
+
+def check_remote(args, _base_dir):
+    if args in ([], ["-v"], ["--verbose"]) or (
+        len(args) == 2 and args[0] == "get-url" and not args[1].startswith("-")
+    ):
+        return None
+    return "git remote supports -v or get-url <remote>"
+
+
+def check_config(args, _base_dir):
+    if args[:1] in (["get"], ["list"]):
+        options = {"--get-all", "--show-origin", "--show-scope", "--local", "--global", "--system"}
+        _, positionals, _ = parse_args(args[1:], options)
+        if len(positionals) == int(args[0] == "get"):
+            return None
+    else:
+        reads = {"--get", "--get-all", "--get-regexp", "--list", "-l"}
+        options, positionals, _ = parse_args(args, reads | {"--show-origin", "--show-scope", "--local", "--global", "--system"})
+        actions = [option for option in options if option in reads]
+        if len(actions) == 1 and len(positionals) == int(actions[0] not in {"--list", "-l"}):
+            return None
+    return "git config supports read-only get and list forms"
+
+
+def check_symbolic_ref(args, _base_dir):
+    options, positionals, _ = parse_args(args, {"-q", "--quiet", "--short"})
+    if positionals != ["HEAD"] or len(options) > 2:
+        return "git symbolic-ref supports [-q|--quiet] [--short] HEAD"
+    return None
+
+
+def check_inspection_options(args):
+    for arg in args:
+        if arg == "--":
+            break
+        option = arg.split("=", 1)[0]
+        if option.startswith("--") and any(disallowed.startswith(option) for disallowed in WRITING_OPTIONS):
+            return f"option {option} is not allowed"
+    return None
+
+
+def check_add(args, base_dir):
+    reason = get_broad_add_reason(args, base_dir)
+    if reason:
+        return f"git add must stage only named paths: {reason}"
+    _, positionals, paths = parse_args(args, {"--", "-u", "--update"})
+    if not (positionals or paths):
+        return "git add must stage only named paths"
+    return None
+
+
+FORM_CHECKS = {
+    "commit": check_commit, "push": check_push, "reset": check_reset, "clean": check_clean,
+    "checkout": check_checkout, "restore": check_restore, "branch": check_branch,
+    "worktree": check_worktree, "add": check_add, "switch": check_switch, "merge": check_merge,
+    "rebase": check_rebase, "fetch": check_fetch, "cherry-pick": check_cherry_pick, "stash": check_stash,
+    "remote": check_remote,
+    "config": check_config, "symbolic-ref": check_symbolic_ref,
+}
 
 
 def read_git_segment(segment, subcommand):
@@ -416,35 +461,16 @@ def get_home_path_word(words, subcommand):
 
 def check_form(subcommand, args, base_dir):
     try:
-        rule = FORM_CHECKS[subcommand](args, base_dir)
+        if subcommand in FORM_CHECKS:
+            rule = FORM_CHECKS[subcommand](args, base_dir)
+        elif subcommand in INSPECTION_COMMANDS:
+            rule = check_inspection_options(args)
+        else:
+            rule = f"git {subcommand} is outside the allowed forms"
     except ValueError as error:
         rule = f"{error} for git {subcommand}"
     if rule:
         block(rule, subcommand)
-
-
-def check_single(segment, first_guarded, cwd):
-    subcommand, args, git_dir = read_git_segment(segment, first_guarded)
-    if subcommand not in GUARDED:
-        block(f"run git {first_guarded} on its own, not inside git {subcommand}", first_guarded)
-    check_form(subcommand, args, os.path.normpath(os.path.join(cwd, git_dir or ".")))
-
-
-def check_words_are_literal(tokens, text, subcommand):
-    """Blocks a glob or brace pattern the shell would expand in
-    any word of a guarded git command, since git would then get
-    branches, paths or hunks the guard never saw.
-
-    A second tokenize pass, with the glob characters as
-    punctuation, splits an unquoted one out of its word, while a
-    quoted or escaped one stays inside it. A word made only of
-    glob characters reads the same either way, so it blocks.
-    """
-    glob_tokens = tokenize(text, punctuation_chars=OPERATOR_CHARS + GLOB_CHARS)
-    has_glob_only_word = any(word and all(char in GLOB_CHARS for char in word) for word in tokens)
-    if glob_tokens != tokens or has_glob_only_word:
-        block("a guarded git command names literal branches, paths or hunks: quote or drop the glob",
-              subcommand)
 
 
 def read_staging_step(step, commit_dir):
@@ -463,9 +489,7 @@ def read_staging_step(step, commit_dir):
     return staged, stage_dir
 
 
-def check_chain(segments, operators, cwd):
-    if any(operator != "&&" for operator in operators):
-        block(f"the only chain allowed is: {COMMIT_CHAIN}")
+def check_chain(segments, cwd):
     first, *steps, last = segments
     diff_sub, diff_args, diff_dir = read_git_segment(first, "commit")
     commit_sub, commit_args, commit_dir = read_git_segment(last, "commit")
@@ -476,6 +500,8 @@ def check_chain(segments, operators, cwd):
         staged, stage_dir = read_staging_step(step, commit_dir)
         if not staged or any(arg.startswith("-") for arg in staged) or len({diff_dir, stage_dir, commit_dir}) != 1:
             block("the chain stages named paths or hunks, and every git step uses the same -C <dir>")
+        if step[0] == "git":
+            check_form("add", staged, chain_dir)
         rule = chain_checks.get_staging_step_rule(staged=staged, is_git_add=step[0] == "git",
                                                   cwd=cwd, chain_dir=chain_dir)
         if rule:
@@ -539,74 +565,6 @@ def get_broad_add_reason(args, base_dir):
     return None
 
 
-def find_git_adds(segment):
-    """Yield (index, global options, add's first word index) for
-    each git add in a segment."""
-    for index, token in enumerate(segment):
-        if not is_git_word(token):
-            continue
-        options, sub_index = skip_globals(segment, index + 1)
-        if sub_index < len(segment) and segment[sub_index] == "add":
-            yield index, options, sub_index
-
-
-def get_dash_c_directory(options):
-    """The directories of every -C in git's global options,
-    joined in order, or "" when there is none."""
-    directories, index = [], 0
-    while index < len(options):
-        if options[index] == "-C" and index + 1 < len(options):
-            directories.append(options[index + 1])
-        index += 2 if options[index] in GLOBALS_WITH_VALUE else 1
-    return os.path.join("", *directories)
-
-
-def is_text_command(segment):
-    """Whether the segment's command, after NAME=value words and
-    a { group opener, only prints or searches its words."""
-    command = next((word for word in segment if word != "{" and not ENV_ASSIGNMENT.match(word)), "")
-    return Path(command).name in TEXT_COMMANDS
-
-
-def refuse_runnable_add_text(segment, text_may_run):
-    if text_may_run and UNPARSED_ADD.search(dequote(" ".join(segment))):
-        block("git add must stage only named paths, and this text may be run by another command", "add")
-
-
-def check_broad_add(segments, operators, cwd):
-    """Blocks a git add, wherever its segment sits, that uses
-    one of these forms: a word before git other than
-    NAME=value or env, command, time, nice, nohup,
-    unless the segment's command only prints or searches text
-    and the whole line has no |, |&, <( or >(: any of them
-    may carry the text to a command that runs it, through a
-    redirect or group the segment's neighbours would hide.
-    A redirect to a file that a later command runs
-    (echo git add . > f && sh f) is not covered;
-    -A or --all, -u or --update with no path, a path
-    naming the whole tree or resolving to the cwd or
-    above the repo root.
-    A path starting with : (a magic pathspec) is refused.
-    Every -C is joined in order into the add's directory.
-
-    Also blocked: a path holding a glob character,
-    --pathspec-from-file, and a `$(` or backtick substitution.
-    A long option is refused under any abbreviation that
-    git accepts."""
-    text_may_run = any(TEXT_CARRIER.search(operator) for operator in operators)
-    for segment in segments:
-        if is_text_command(segment):
-            refuse_runnable_add_text(segment, text_may_run)
-            continue
-        for index, options, sub_index in find_git_adds(segment):
-            if not all(word in PLAIN_PREFIXES or ENV_ASSIGNMENT.match(word) for word in segment[:index]):
-                block("a command before git can feed git add paths the guard cannot see", "add")
-            base_dir = os.path.normpath(os.path.join(cwd, get_dash_c_directory(options)))
-            reason = get_broad_add_reason(segment[sub_index + 1:], base_dir)
-            if reason:
-                block(f"git add must stage only named paths: {reason}", "add")
-
-
 def run_lib(args, cwd, vendor):
     env = {**os.environ, "CLAUDE_GIT_COMMIT_CWD": cwd, "CLAUDE_GIT_COMMIT_VENDOR": vendor}
     return subprocess.run([sys.executable, str(LIB_DIR / "check-commit-subject-length.py"), *args],
@@ -629,278 +587,36 @@ def check_commit_content(command, cwd, vendor):
         block("the staged files break the comment format (report above)")
 
 
-def load_strip_heredoc_bodies():
-    """Return the lib's heredoc stripper, or a no-op when the
-    lib cannot load: nothing stripped means nothing hidden."""
-    spec = importlib.util.spec_from_file_location("parse_shell_command", LIB_DIR / "parse-shell-command.py")
-    if spec is None or spec.loader is None:
-        return lambda text: text
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.strip_heredoc_bodies
-
-
-def same_tokens_with_comments(text):
-    """True when text parses, and reads the same whether `#`
-    starts a comment or not, so no comment hides a quote."""
-    try:
-        return tokenize(text) == tokenize(text, "#")
-    except ValueError:
-        return False
-
-
-def heredoc_is_inert(command, opener):
-    """True only when the `<<` at opener is a real heredoc read
-    by cat, tee or git commit -F -, with nothing after its
-    delimiter but a redirect to a file."""
-    line_start = command.rfind("\n", 0, opener.start()) + 1
-    line_end = command.find("\n", opener.end())
-    after = command[opener.end():line_end if line_end != -1 else len(command)]
-    delimiter = HEREDOC_DELIMITER.match(after)
-    if not delimiter or not REDIRECT_TO_FILE.fullmatch(after[delimiter.end():]):
-        return False
-    prefix = command[:opener.start()]
-    if same_tokens_with_comments(prefix):
-        reader = re.split(r"(?<!\\)[;&|(\n]", prefix)[-1]
-
-    # Inside an open double quote only a $( substitution runs
-    # a command, so the reader is whatever follows it.
-    elif same_tokens_with_comments(prefix + '"') and "$(" in command[line_start:opener.start()]:
-        reader = prefix.rpartition("$(")[2]
-    else:
-        return False
-    return bool(INERT_READER.fullmatch(" ".join(reader.split())))
-
-
-def strip_inert_heredocs(command, strip_heredoc_bodies):
-    """Return the command with its heredoc bodies dropped, and
-    False; or the command whole, and True, when any heredoc
-    may not be inert, so a body that runs as code is read."""
-    if all(heredoc_is_inert(command, opener) for opener in HEREDOC_START.finditer(command)):
-        return strip_heredoc_bodies(command), False
-    return command, True
-
-
-def may_run_git(command):
-    """False only when no word can spell git: quotes and
-    backslashes removed, no git, no $ or backtick, and no
-    glob or brace pattern beside a guarded word."""
-    plain = dequote(command)
-    if MAY_NAME_GIT.search(plain) or "$" in command or "`" in command:
-        return True
-    return any(char in command for char in REWRITTEN_CHARS) and bool(GUARDED_WORD.search(plain))
-
-
-def unparsed_is_risky(text):
-    plain = dequote(text)
-    is_rewritten = any(char in text for char in REWRITTEN_CHARS) and GUARDED_WORD.search(plain)
-    names_alias = MAY_NAME_GIT.search(plain) and CONFIG_ROUTE.search(text)
-    return bool(UNPARSED_GUARDED.search(plain) or is_rewritten or names_alias)
-
-
-def runs_git(tokens):
-    return any(is_git_word(token) for token in tokens)
-
-
-def has_redirect_before_subcommand(tokens, start, sub_index):
-    """True when a redirect sits in git's words from start up
-    to its subcommand at sub_index, and a word git runs still
-    follows it, so the redirect hides that subcommand.
-
-    A number just before a redirect is that redirect's fd, as
-    in 2>, so `git 2>/dev/null` alone hides nothing."""
-    is_fd = sub_index + 1 < len(tokens) and tokens[sub_index].isdigit() and is_redirect(tokens[sub_index + 1])
-    if not is_fd and not any(is_redirect(word) for word in tokens[start:sub_index + 1]):
-        return False
-    git_words = get_commands_without_redirects(tokens[start:])[0]
-    fd_words = 1 if is_fd else 0
-    return len(git_words) > fd_words
-
-
-def check_git_subcommand(tokens, start):
-    """Blocks the git just before start when a redirect hides
-    its subcommand, the shell rewrites it, or a -c option can
-    define an alias that renames it."""
-    options, sub_index = skip_globals(tokens, start)
-    if has_redirect_before_subcommand(tokens, start, sub_index):
-        block("a redirect goes after git's subcommand and its arguments, never between git"
-              " and its subcommand", None)
-    if any(option == "-c" or option.startswith("--config-env") for option in options):
-        block("git -c and --config-env can define an alias; run git without them", None)
-    if sub_index < len(tokens) and any(char in tokens[sub_index] for char in REWRITTEN_CHARS):
-        block("git's subcommand must be a plain word, never built from $, a backtick,"
-              " a glob or braces", None)
-
-
-def check_git_words(tokens):
-    """Blocks a git whose subcommand the shell rewrites or a
-    redirect hides, or whose config can define an alias that
-    renames one."""
-    for index, token in enumerate(tokens):
-        if is_git_word(token):
-            check_git_subcommand(tokens, index + 1)
-    if runs_git(tokens) and any(CONFIG_ROUTE.search(token) for token in tokens):
-        block("a git alias or include, or a GIT_CONFIG, HOME or XDG_CONFIG_HOME override, can"
-              " rename a guarded subcommand; leave git config alone", None)
-
-
-def is_redirect(token):
-    """True for <, >, >>, &>, >&, <<< and the like; false
-    for <( and >(, which start a command, not a file name."""
-    return is_operator(token) and bool(set(token) & set("<>")) and not set(token) & set("()")
-
-
-def check_glued_redirects(tokens):
-    """Blocks an operator token that glues a command separator
-    to a redirect, as in ;>f: is_redirect reads it as one
-    redirect, so the two commands it splits read as one."""
-    glued = next((token for token in tokens if is_redirect(token) and token not in REDIRECT_OPERATORS), None)
-    if glued:
-        block(f"a command separator and a redirect need a space between them, not {glued}", None)
-
-
-def get_commands_without_redirects(tokens):
-    """Return each command's words, with every redirect and
-    its target file dropped, so `a > "$f" b` reads as `a b`."""
-    commands, current, is_target_next = [], [], False
-    for token in tokens:
-        if is_redirect(token):
-            is_target_next = True
-        elif is_operator(token):
-            commands.append(current)
-            current, is_target_next = [], False
-        elif is_target_next:
-            is_target_next = False
-        else:
-            current.append(token)
-    return [*commands, current]
-
-
-def check_command_words(tokens, text):
-    """Blocks a guarded word that a literal git may not be
-    the one to run: after any other command, or beside a
-    command name the shell rewrites. A redirect's target is
-    a file name, never a command name.
-
-    A plain search such as grep runs no program, so a guarded
-    word in its own command is only the text it looks for;
-    every other command of a chain is still judged alone."""
-    names_guarded = GUARDED_WORD.search(text)
-    for command in get_commands_without_redirects(tokens):
-        words = list(dropwhile(ASSIGNMENT.match, command))
-        if not words:
-            continue
-        if names_guarded and any(char in words[0] for char in REWRITTEN_CHARS):
-            block("a command name built from $, a backtick, a glob or braces runs beside a"
-                  " guarded git word; run git by name", None)
-        guarded = next((word for word in words[1:] if word in GUARDED), None)
-        if guarded and words[0] not in LITERAL_COMMANDS and not plain_search.is_plain_search(words):
-            block(f"{words[0]} comes before the guarded word {guarded}; run git {guarded}"
-                  " with nothing before git", guarded)
-
-
-def check_wrapped_add(text, strip_heredoc_bodies, cwd):
-    """Judges a shell command string like a command line.
-    A string that does not parse is refused when it names
-    a git add."""
-    try:
-        segments, operators = split_segments(tokenize(text))
-    except ValueError:
-        if UNPARSED_ADD.search(dequote(text)):
-            block("git add must stage only named paths, and this shell string does not parse", "add")
-        return
-    check_wrappers(segments, strip_heredoc_bodies, cwd)
-    check_broad_add(segments, operators, cwd)
-
-
-def check_wrappers(segments, strip_heredoc_bodies, cwd):
-    for segment in segments:
-        runner_at = next((i for i, token in enumerate(segment) if Path(token).name in WRAPPERS | STRING_RUNNERS), None)
-        if runner_at is None:
-            continue
-        for arg in segment[runner_at + 1:]:
-            if names_guarded_git(arg, strip_heredoc_bodies):
-                block("a guarded git command inside sh -c, bash -c, zsh -c, eval, su -c, ssh, watch or parallel;"
-                      " run git directly")
-            check_wrapped_add(arg, strip_heredoc_bodies, cwd)
-
-
-def check_shape(command, segments, operators, first_guarded, cwd):
-    if "$" in command or "`" in command:
-        block("no $ or backtick anywhere in a guarded git command; put such a message in a -F file",
-              first_guarded)
-    if operators and len(segments) < 3:
-        block(f"a guarded git command runs alone, or as: {COMMIT_CHAIN}", first_guarded)
-    if operators:
-        check_chain(segments, operators, cwd)
-    else:
-        check_single(segments[0], first_guarded, cwd)
-
-
-def substitution_bodies(text):
-    """Yield the text inside each backtick or $( ) substitution;
-    one whose end cannot be found runs to the end of text."""
-    for match in re.finditer(r"`([^`]*)`?", text):
-        yield match.group(1)
-    for match in re.finditer(r"\$\(", text):
-        depth, end = 1, match.end()
-        while end < len(text) and depth:
-            depth += {"(": 1, ")": -1}.get(text[end], 0)
-            end += 1
-        body = text[match.end():end - 1 if depth == 0 else end]
-        yield body if same_tokens_with_comments(body) else text[match.end():]
-
-
-def check_text(text, kept_heredocs):
-    """Blocks a guarded git command hidden from the tokens: in
-    a backtick or $( ) substitution, or in a heredoc body
-    that may run as code."""
-    for body in substitution_bodies(text):
-        plain = dequote(body)
-        is_rewritten = GUARDED_WORD.search(plain) and any(char in body for char in REWRITTEN_CHARS)
-        if UNPARSED_GUARDED.search(plain) or is_rewritten:
-            block("a guarded git command inside a backtick or $( ) substitution; run git directly", None)
-    if kept_heredocs and UNPARSED_GUARDED.search(dequote(text)):
-        block("a guarded git command inside a heredoc that may run as code; run git directly", None)
-
-
-def check_tokens(tokens, segments, text, strip_heredoc_bodies, cwd):
-    if any(token == "aigitcommit" or token.endswith("/aigitcommit") for token in tokens):
-        block("aigitcommit is never allowed; run git commit directly")
-    check_wrappers(segments, strip_heredoc_bodies, cwd)
-    check_glued_redirects(tokens)
-    check_command_words(tokens, text)
-    check_git_words(tokens)
-
-
 def check(command, cwd, vendor):
-    command = command.replace("\\\n", "")
-    if not may_run_git(command):
+    statements = shell.get_statements(command)
+    if statements is None:
+        if shell.LEADING_GIT.match(command):
+            block("this command does not parse or shfmt is unavailable; run git directly", None)
         return
-    strip_heredoc_bodies = load_strip_heredoc_bodies()
-    text, kept_heredocs = strip_inert_heredocs(command, strip_heredoc_bodies)
-    text = text.strip()
-    try:
-        tokens = tokenize(text)
-    except ValueError:
-        if unparsed_is_risky(text):
-            block("this command does not parse (an unbalanced quote?); run the git command on its own")
-        if UNPARSED_ADD.search(dequote(text)):
-            block("git add must stage only named paths, and this command does not parse"
-                  " (an unbalanced quote?)", "add")
+    source = command.encode()
+    if not shell.find_invocation(statements, source):
         return
-    check_text(text, kept_heredocs)
-    segments, operators = split_segments(tokens)
-    base_cwd = os.path.abspath(cwd or ".")
-    check_tokens(tokens, segments, text, strip_heredoc_bodies, base_cwd)
-    check_broad_add(segments, operators, base_cwd)
-    found = guarded_subcommands(tokens)
-    if not found:
+    segments = shell.chain_words(statements, source)
+    if not segments or len(segments) == 2:
+        block(f"a guarded git command runs alone; the only chain allowed is: {COMMIT_CHAIN}")
+    if any(word is None for segment in segments for word in segment):
+        block("a guarded git command names only literal branches, paths or hunks: quote or drop the glob")
+    base_dir = os.path.abspath(cwd or ".")
+    if len(segments) > 1:
+        check_chain(segments, base_dir)
+        check_commit_content(" && ".join(shlex.join(segment) for segment in segments), base_dir, vendor)
         return
-    check_words_are_literal(tokens, text, found[0])
-    check_shape(command, segments, operators, found[0], base_cwd)
-    if "commit" in found:
-        check_commit_content(command, cwd or "", vendor)
+    segment = segments[0]
+    if segment[0] == "git-hunk":
+        if segment[1:] in (["-h"], ["--help"], ["-V"], ["--version"]) or segment[1:2] in (
+            ["list"], ["show"], ["skills"],
+        ):
+            return
+        block("git-hunk supports list, show and skills, and stages only in the commit chain", None)
+    subcommand, args, git_dir = read_git_segment(segment, None)
+    check_form(subcommand, args, os.path.normpath(os.path.join(base_dir, git_dir or ".")))
+    if subcommand == "commit":
+        check_commit_content(shlex.join(segment), base_dir, vendor)
 
 
 def main():
