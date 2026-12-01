@@ -11,6 +11,10 @@
           },
           {
             "type": "command",
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/terraform-apply-guard.py || exit 2"
+          },
+          {
+            "type": "command",
             "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/secret-read-guard.py || exit 2"
           },
           {
