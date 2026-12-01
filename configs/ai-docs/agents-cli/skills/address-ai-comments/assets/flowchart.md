@@ -1,157 +1,55 @@
-# address-ai-comments - flow overview
+---
+# The diagram and pseudo-code carry the same workflow for human readers.
+words-budget: 2048
+---
 
-Regenerate both views when the authoritative [skill](../SKILL.md) changes. Match each pseudo-code `# N` to its diagram node ID.
+# Address AI Comments flow
 
-## Pseudo-code
+The [owning skill](../SKILL.md) defines the workflow. Update both views when it changes.
 
-Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
+The numbered pseudo-code comments match the diagram node IDs.
 
-```python
-# 1 · Entry: /address-ai-comments <path(s)>, or natural phrasing
-#     ("raise/gather/check/find/see the AI?/AI!/AI: comments I left on <path>").
-def address_ai_comments(arg):
-    # 2 · Step 1 - both questions in ONE message, never two round-trips.
-    targets, run_tails = ask_together(
-        "Which file(s)/folder(s) to sweep?",
-        "Run refactor/auto-review tails after?",   # default: no
-    )
+## Glossary
 
-    # 3 · run-state file, persisted before any scanning starts
-    state = create(f"{scratchpad_dir}/address-ai-comments_{session_id}_{ts}.json")
-    state.write(targets=targets, run_tails=run_tails)
+- **`AI!`** - A requested action. Resolve it in the action pass.
 
-    if run_tails:                                          # 4
-        state.write(BATCH_BASE_SHA=git("rev-parse", "HEAD"))   # 4a · persist immediately
+- **`AI?`** - A question. Answer in its verdict finding during the batch-wide question pass.
 
-    # ---- Step 2 · locate and classify ----
-    # 5 · judged ONCE, at the start of step 2, before the grep+read pass begins.
-    if scan_fits_main_session_cheaply():                   # 5 · yes, the default
-        hits = grep("-n", ["AI!", "AI?", "AI:"], targets)  # 5a
-        for hit in hits:
-            read_surrounding_context(hit)                  # 5b
-            match marker_of(hit):                          # 5c
-                case "AI!": hit.kind = "action"            # 5c1
-                case "AI?": hit.kind = "question"          # 5c2
-                case "AI:": hit.kind = "note"              # 5c3
-    else:  # 5 · no - many files or a large tree
-        # 5d · optional, NOT the default. One subagent per subdirectory,
-        #      mechanical locate+classify only - no fixing, no answering.
-        hits = dispatch_parallel("general-purpose · haiku · low", per=subdirs(targets))
+- **`AI:`** - A note for the judge to assess before recording an outcome.
 
-    # 6 · themes appended to the run-state file as they are produced, not at the end
-    clusters = cluster_into_themes(hits)
-    state.append(clusters)
+- **`--auto`** - Use setup defaults, stop when required setup has no default, and send held findings to the judge without prompting.
 
-    # 7 · Step 3 - the FULL list is populated before any cluster executes.
-    for c in clusters:
-        tasklist_add(description=c.theme, metadata={"refs": c.file_lines, "text": c.markers})
+- **Held finding** - A finding with evidence against the request and no outcome yet. An interactive run waits for the developer to mark it.
 
-    # 8 · Step 4 pass 1 (Q&A): every AI? across the whole run, answered before any AI! is touched.
-    while questions_remaining(clusters):                   # 8
-        marker = next_question(clusters)
-        answer_in_finding(marker)                          # 8a2 · Step 4b - the verdict-file finding, never the code file
-        delete_marker_from_source(marker)                  # 8b · only once resolved
+- **`APPLIED`, `SKIPPED`, and `INVALID`** - Outcomes that record the apply commit, the reason for declining, or why the mark was invalid.
 
-    # 8d · Step 4 pass 2 (action): sequential by design - inline in main, nothing here parallelizes
-    while clusters_remaining():                            # 8d
-        cluster = next_cluster()
-        for marker in cluster.markers:   # 8a · a mixed cluster runs in file order
-            match marker.kind:                             # 8a
-                case "action":   perform_the_change(marker)      # 8a1 · Step 4a
-                case "note":     act_on_note(marker)             # 8a3 · per judge-and-auto.md
-            delete_marker_from_source(marker)              # 8c · only once resolved
+- **Learning record** - The outcome queued by `append-learning-record.py`. The marker can be stripped only after that append succeeds.
 
-    tails = None
-    if run_tails:                                          # 9
-        # 9a · Step 5 - code-reviewer x2, agent-pinned, dispatched in the SAME turn (∥):
-        #      simplification + correctness lenses, over BATCH_BASE_SHA..working tree.
-        #      ref: code-review-pipeline/references/code-reviewer-tail-pair.md
-        tails = dispatch_parallel("code-reviewer", lenses=["simplification", "correctness"])
-        # 9b · hook: check-reviewer-writes.sh - writes allowed only to
-        #      verdict_*.md or under /tmp; anything else is denied and aborts the run.
+- **Review tails** - Optional simplification and correctness reviews. Both compare the working tree with the starting commit stored as `BATCH_BASE_SHA`.
 
-        # 9c · read BOTH verdict reports, synthesize a prioritized summary,
-        #      and close with an apply-offer - opt-in only, never auto-applied.
-        tails = triage(read_all(tails))
-        report.append(tails.paths, tails.top_findings, tails.apply_offer)   # 9d
-
-    # 10 · Step 6 - ONE final report. No per-cluster reports along the way.
-    print(tasks_created, tasks_executed, file_line_refs, tails)
-    return  # 11 · Done
-```
+- **Retired flags** - `--auto-solve` and `--no-ask` stop the run before any edits. Use `--auto` for unattended sweeps.
 
 ## Flowchart
 
+### Validate flags and persist run setup
+
+Interactive setup batches missing targets and the optional review toggle in one message. The toggle defaults to off. The scratchpad state records the answers and starting commit so a resumed run can recover them.
+
 ```mermaid
 flowchart TD
-  n1(["1. /address-ai-comments &lt;path(s)&gt;<br/>or natural phrasing: 'raise/gather/check/find/see<br/>the AI?/AI!/AI: comments I left on &lt;path&gt;'"]):::start
-  n2["2. Step 1 · Ask together (one message): 'Which file(s)/folder(s)<br/>to sweep?' + 'Run refactor/auto-review tails after? (default no)'"]:::gate
-  n3["3. Create run-state file<br/>scratchpad/address-ai-comments_&lt;session_id&gt;_&lt;ts&gt;.json;<br/>persist target(s) + toggle answer"]:::state
-  n4{"4. Tails toggle on?"}
-  n4a["4a. Capture BATCH_BASE_SHA = git rev-parse HEAD;<br/>persist into run-state JSON immediately"]:::state
-  n5{"5. Scan fits main session cheaply?<br/>(judged once, start of step 2,<br/>before grep+read pass begins)"}
-  n5a["5a. Step 2 · Grep -n for AI!, AI? and AI: in target(s)"]
-  n5b["5b. Read surrounding context for each hit"]
-  n5c{"5c. Classify marker"}
-  n5c1["5c1. AI! -&gt; action item"]
-  n5c2["5c2. AI? -&gt; question item"]
-  n5c3["5c3. AI: -&gt; note item"]
-  n6["6. Cluster markers into themes;<br/>append classification + theme to run-state file as produced"]:::state
-  n5d[["5d. (optional, not default) Dispatch subagents in parallel (∥)<br/>pin: general-purpose · haiku · low<br/>one per subdirectory, mechanical locate+classify only"]]:::dispatch
-  n7["7. Step 3 · Create one tasklist task per cluster -<br/>metadata: file:line refs + marker text;<br/>description: theme summary.<br/>Populate full list before executing any"]:::state
-  n8{"8. Step 4 pass 1 (Q&A) · AI? markers remaining<br/>across every cluster?"}
-  n8a2["8a2. Step 4b · AI?: answer in the verdict-file finding, never in the code file"]
-  n8b["8b. Delete the marker from source once resolved"]
-  n8d{"8d. Step 4 pass 2 (action) · Clusters remaining?<br/>(loop runs sequentially - inline in main<br/>session by design, nothing to parallelize)"}
-  n8a{"8a. Cluster's next marker type?<br/>(mixed clusters: markers process in file order)"}
-  n8a1["8a1. Step 4a · AI!: perform the action/change first"]
-  n8a3["8a3. AI:: act on the note, then close the finding"]
-  n8c["8c. Delete the marker from source once resolved"]
-  n9{"9. Step 1 toggle was on?"}
-  n9a[["9a. Step 5 · Dispatch code-reviewer x2 · agent-pinned,<br/>in parallel (∥, same turn) - simplification + correctness lenses<br/>(ref: code-review-pipeline/references/code-reviewer-tail-pair.md);<br/>diff BATCH_BASE_SHA..working tree"]]:::dispatch
-  n9b["9b. PreToolUse hook: check-reviewer-writes.sh<br/>allows writes only to verdict_*.md or under /tmp;<br/>denies + aborts run otherwise"]:::hook
-  n9c["9c. Triage: read both verdict reports, synthesize<br/>prioritized summary, close with apply-offer<br/>(opt-in only - never auto-applied)"]:::gate
-  n9d["9d. Append tails' two report paths + top findings<br/>+ apply-offer to final report"]
-  n10["10. Step 6 · Report tasks created/executed + file:line refs<br/>(single final report - no per-cluster reports)"]
-  n11(["11. Done"])
-
-  n1 --> n2
-  n2 --> n3
-  n3 --> n4
-  n4 -->|"yes"| n4a
-  n4 -->|"no"| n5
-  n4a --> n5
-  n5 -->|"yes, fits (default)"| n5a
-  n5 -->|"no, many files/large tree"| n5d
-  n5d --> n6
-  n5a --> n5b
-  n5b --> n5c
-  n5c -->|"AI!"| n5c1
-  n5c -->|"AI?"| n5c2
-  n5c -->|"AI:"| n5c3
-  n5c1 --> n6
-  n5c2 --> n6
-  n5c3 --> n6
-  n6 --> n7
-  n7 --> n8
-  n8 -->|"yes, a question remains"| n8a2
-  n8a2 --> n8b
-  n8b --> n8
-  n8 -->|"no, every AI? answered"| n8d
-  n8d -->|"yes, cluster remains"| n8a
-  n8a -->|"AI!"| n8a1
-  n8a -->|"AI:"| n8a3
-  n8a1 --> n8c
-  n8a3 --> n8c
-  n8c --> n8d
-  n8d -->|"no, all clusters done"| n9
-  n9 -->|"yes"| n9a
-  n9 -->|"no"| n10
-  n9a -.->|"guarded by"| n9b
-  n9a --> n9c
-  n9c --> n9d
-  n9d --> n10
-  n10 --> n11
+  n1(["1. Invoke /address-ai-comments or ask to sweep AI comments"]):::start
+  n1 --> n2{"2. Is a retired flag present?"}
+  n2 -->|"Yes"| n2a(["2a. Stop and name --auto"])
+  n2 -->|"No"| n3{"3. Step 1 · Is this an --auto run?"}
+  n3 -->|"No"| n3a["3a. Ask once for missing targets and the optional review toggle"]:::gate
+  n3 -->|"Yes"| n4{"4. Is a target available?"}
+  n4 -->|"No"| n4a(["4a. Stop before writing and name the missing target"])
+  n4 -->|"Yes, reviews off"| n5["5. Store targets and the review toggle in scratchpad run state"]:::state
+  n3a --> n5
+  n5 --> n6{"6. Are the review tails enabled?"}
+  n6 -->|"Yes"| n6a["6a. Persist BATCH_BASE_SHA from the current Git HEAD"]:::state
+  n6 -->|"No"| n7["7. Proceed with persisted setup"]
+  n6a --> n7
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -159,4 +57,167 @@ flowchart TD
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Recover interrupted work and gather verdict findings
+
+The [marker lifecycle](../references/marker-lifecycle.md) defines run recovery and record ordering. Search only the target files and folders, recursively for folders. Ignore verdict files, invalidated marks, design-doc registries, and TODO or XXX comments. On resume, read the existing scratchpad state before scanning.
+
+```mermaid
+flowchart TD
+  n8(["8. Persisted sweep setup"]):::start
+  n8 --> n9["9. Step 2 · Load marker lifecycle and judge rules"]:::skill
+  n9 --> n10["10. Recover interrupted records and marker strips before reading new marks"]:::state
+  n10 --> n11{"11. Does the scan fit the main session cheaply?"}
+  n11 -->|"Yes"| n11a["11a. Locate AI marks and classify each with its surrounding context"]
+  n11 -->|"No, optionally delegate"| n11b[["11b. Dispatch general-purpose per subdirectory · haiku · low · background · ∥"]]:::dispatch
+  n11a --> n12["12. Group all hits by theme and append classifications to run state as found"]:::state
+  n11b --> n12
+  n12 --> n13["13. Reuse earlier findings or write one verdict finding per new mark"]:::state
+  n13 --> n14["14. Step 3 · Add one task per cluster before execution"]:::state
+  n14 --> n15["15. Proceed with all tasks and findings recorded"]
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Answer questions, decide actions, and strip resolved marks
+
+The question pass covers every cluster before the action pass starts. The action pass works through clusters in order. Task metadata carries file locations and original marker text. For a duplicate, reuse its finding and act only if it still needs an outcome.
+
+```mermaid
+flowchart TD
+  n16(["16. Recorded findings and complete tasklist"]):::start
+  n16 --> n17{"17. Step 4 · Does any AI? question remain?"}
+  n17 -->|"Yes"| n17a["17a. Answer in its finding with evidence, then close and record it"]:::state
+  n17a --> n17b["17b. Strip only after the learning record exists"]:::state
+  n17b --> n17
+  n17 -->|"No"| n18["18. Report all answers in one message with cluster and file locations"]
+  n18 --> n19{"19. Does a cluster still have an action or note to resolve?"}
+  n19 -->|"Yes"| n19a{"19a. Is the finding held in interactive mode without a developer ruling?"}
+  n19a -->|"Yes"| n19a1["19a1. Keep the marker and report the held finding with evidence"]
+  n19a1 --> n19
+  n19a -->|"No"| n19b["19b. Decide each action or note using the developer mark or judge rules"]
+  n19b --> n19c["19c. Commit each applied change alone and record its outcome"]:::state
+  n19c --> n19d["19d. Append the learning record for the closed finding"]:::state
+  n19d -->|"Append succeeds"| n19e["19e. Strip only the handled marker line"]:::state
+  n19d -->|"Append fails"| n19f["19f. Retain the marker and report the failed append"]
+  n19e --> n19
+  n19f --> n19
+  n19 -->|"No"| n20["20. Commit eligible marker strips together after the last apply commit"]:::state
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+If a requested action proves invalid during resolution, write `INVALID (<why>)` directly above the source marker with evidence below before stripping. The invalidation remains in the source. If the record append fails, preserve the marker and include any affected pushed apply in the warning.
+
+### Run optional review tails and report once
+
+The [shared tail flow](../../code-review-pipeline/references/code-reviewer-tail-pair.md) owns the review write guard, report triage, and opt-in apply offer. A tail that errors leaves the other report usable. A mutation that violates the review contract aborts the run.
+
+```mermaid
+flowchart TD
+  n21(["21. Resolved clusters and recorded holds or failures"]):::start
+  n21 --> n22{"22. Were optional review tails enabled?"}
+  n22 -->|"Yes"| n22a[["22a. Step 5 · Dispatch two code-reviewer tails · agent-pinned · background · ∥"]]:::dispatch
+  n22a --> n22b{"22b. Did a tail violate the review mutation contract?"}
+  n22b -->|"Yes"| n22b1(["22b1. Abort and report the contract violation"])
+  n22b -->|"No"| n22c["22c. Collect usable findings and note any missing tail"]
+  n22c --> n23["23. Step 6 · Report tasks, file locations, holds, failures, and any tail findings"]
+  n22 -->|"No"| n23
+  n23 --> n24(["24. Step 7 · Print the done marker with commit scope if known"])
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+## Pseudo-code
+
+These function names describe workflow actions. This pseudo-code is illustrative.
+
+```python
+def address_ai_comments(args):                                   # 1 ·
+    if args.uses_retired_flag:                                    # 2 ·
+        return stop_and_name_auto()                              # 2a ·
+
+    if args.auto:                                                # 3 · Step 1 ·
+        targets = args.targets
+        if not targets:                                          # 4 ·
+            return stop_before_writing("target path")            # 4a ·
+        review_tails = False
+    else:
+        targets, review_tails = batch_missing_setup_questions(args)  # 3a ·
+
+    state = persist_run_setup(targets, review_tails)              # 5 ·
+    if review_tails:                                             # 6 ·
+        state.save_batch_base_sha(git_head())                     # 6a ·
+    confirm_persisted_setup(state)                               # 7 ·
+    findings = gather_findings_from_persisted_setup(state)       # 8 ·
+    results = resolve_clusters(findings)                         # 16 ·
+    return finish_sweep(state, results)                          # 21 ·
+
+
+def gather_findings_from_persisted_setup(state):
+    lifecycle, judge = load_marker_rules()                       # 9 · Step 2 ·
+    recover_interrupted_record_appends_and_strips(lifecycle)     # 10 ·
+    if scan_fits_main_session():                                 # 11 ·
+        hits = locate_and_classify_with_context(state.targets)   # 11a ·
+    else:
+        # Optional. Main owns clustering and all cross-reference judgment.
+        hits = delegate_mechanical_locate_and_classify(state.targets)  # 11b ·
+
+    clusters = group_by_theme_and_append_to_state(hits, state)   # 12 ·
+    findings = reuse_or_write_verdict_findings(clusters)          # 13 ·
+    add_task_per_cluster(clusters)                               # 14 · Step 3 ·
+    return recorded_cluster_findings(findings)                   # 15 ·
+
+
+def resolve_clusters(findings):
+    answers = []
+    while findings.has_unanswered_questions():                   # 17 · Step 4 ·
+        finding = findings.next_question()
+        answers.append(answer_close_and_record(finding))         # 17a ·
+        strip_if_learning_record_exists(finding)                 # 17b ·
+    report_all_answers_with_locations(answers)                   # 18 ·
+
+    while findings.has_more_actions_or_notes():                   # 19 ·
+        finding = findings.next_by_cluster()
+        if interactive_hold_without_developer_ruling(finding):   # 19a ·
+            retain_marker_and_report_hold(finding)               # 19a1 ·
+            continue
+
+        # 19b · Record invalidation and evidence above the source mark when applicable.
+        outcome = decide_using_developer_mark_or_judge(finding)
+        commit_applied_change_alone_and_record_outcome(outcome)  # 19c ·
+        if append_learning_record(outcome):                     # 19d ·
+            strip_only_handled_marker(finding)                    # 19e ·
+        else:
+            retain_marker_and_report_append_failure(finding)     # 19f ·
+
+    return commit_eligible_strips_together(findings)              # 20 ·
+
+
+def finish_sweep(state, results):
+    if state.review_tails:                                       # 22 ·
+        # 22a · Step 5 · Review working tree against the persisted batch base.
+        tails = dispatch_simplification_and_correctness_tails(state.batch_base_sha)
+        if tails.has_mutation_contract_violation():               # 22b ·
+            return abort_and_report_violation(tails)             # 22b1 ·
+        results.collect_usable_tails_and_offer_opt_in_apply(tails)  # 22c ·
+
+    report_once(results)                                         # 23 · Step 6 ·
+    print_done_marker(results.applied_commit_scope_if_known)     # 24 · Step 7 ·
 ```

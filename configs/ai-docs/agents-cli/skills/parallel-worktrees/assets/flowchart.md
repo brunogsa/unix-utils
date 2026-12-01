@@ -1,188 +1,149 @@
----
-# performance-check budget overrides, not part of the diagram itself.
-# This file's size is fixed by the number of steps the skill actually has, and
-# it renders each step twice - once as pseudo-code, once as a diagram node - so
-# trimming to the bundled defaults would drop steps from the flow audit or drop
-# a whole rendering. Two renderings is the point: they cross-check each other.
-# Parked in assets/ and never loaded by the model, so its words cost no context.
-words-budget: 2048
-lines-budget: 256
----
+# Parallel worktrees flow overview
 
-# parallel-worktrees - flow overview
+The orchestrator gives eligible concurrent tasks separate Git worktrees and integrates their accepted branches in task order. The [parallel-worktrees skill](../SKILL.md) defines the workflow.
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the prose in [`../SKILL.md`](../SKILL.md) wins on any conflict. Regenerate this file whenever the skill's flow changes.
+Numbered pseudo-code comments match the diagram node IDs.
 
-Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comments in the pseudo-code are the diagram's node ids, so an id with no matching comment is drift.
+## Glossary
 
-## Pseudo-code
+- **Worktree** is a separate checkout with its own Git index. This isolates concurrent staging.
 
-Python-shaped for readability only; nothing here is runnable, and the function names stand for orchestrator actions, not real APIs.
+- **Wave** is the set of two to four eligible tasks dispatched together. The caller supplies candidate IDs, touched paths, one common base commit, and a unique run slug.
 
-```python
-# 1 · Entry: a caller loads this skill holding 2+ dispatchable items.
-#     Four inputs and no others. Every extra one would be a precondition the
-#     next caller has to satisfy before it could reuse any of this.
-def parallel_worktrees(candidates, files_by_item, base_sha, slug):
+- **In-flight ledger** records assigned tasks, branches, and paths before dispatch. Eligibility checks use it to prevent duplicate work.
 
-    # 2 · Dependency satisfaction encodes ORDERING, never shared files, so two
-    #     items the caller called independent can still edit one file and
-    #     collide at merge-back. Keep the lowest id of any overlapping pair.
-    wave = drop_pairwise_file_overlaps(candidates, files_by_item)
+- **Top-up** is a new eligibility query while a wave is active. It checks proposed paths against live siblings as well as the main checkout.
 
-    # 3 · A --ff-only merge refuses to overwrite a locally-modified file, so an
-    #     item touching one would halt the very merge-back it was meant to
-    #     make cheap. Drop it now rather than discover it at 12c.
-    wave = drop_items_touching(wave, git("status", "--porcelain"))
+- **Fast-forward-only merge** advances the main branch to an accepted branch after rebase. The option is `--ff-only`.
 
-    # 4 · Past 4 the worktrees contend for one disk and one test runner: the
-    #     wall-clock curve flattens while the merge queue keeps growing.
-    wave = wave[:4]
-
-    if len(wave) < 2:                                      # 5
-        # 5a · A worktree exists ONLY to keep concurrent siblings off one
-        #      index. With fewer than two there are none, so create nothing
-        #      and let the caller dispatch in its main tree as usual.
-        return HandBack(wave)
-
-    for item in wave:
-        # 6 · Off base_sha, NOT HEAD: one common base is what makes 12's
-        #     ascending-id merge order deterministic.
-        dirname = f"{original_checkout.name}-{slug}-t{item.id}"
-        item.worktree = original_checkout.parent / dirname
-        git("worktree", "add", "-b", f"parallel/{slug}/t{item.id}", item.worktree, base_sha)
-
-        # 7 · That checkout carries TRACKED files only, so every untracked
-        #     artifact the agent must read is brought in by hand. Symlink, so
-        #     an append in one tree is visible in the others; .env* is copied
-        #     instead, being worktree-local by design and never shared state.
-        #
-        #     Gitignored dependency dirs the repo's tests or hooks load
-        #     (node_modules, from git ls-files --ignored) are symlinked too,
-        #     keeping one install instead of a copy or a fresh npm install.
-        symlink_into(item.worktree, caller.untracked_shared_artifacts)
-        symlink_into(item.worktree, ignored_dependency_dirs(original_checkout))
-        copy_into(item.worktree, glob(".env*"))
-
-        # 8 · BEFORE the spawn, never after. This mark is the only thing
-        #     stopping a later round from dispatching the same item into a
-        #     second worktree. A caller with no ledger has no guard to write:
-        #     it dispatches once and runs no top-up round at 9a.
-        caller.ledger.mark_in_flight(item, branch=item.branch,
-                                     worktree_path=item.path)
-
-    # 9 · ONE message for the whole set, so they run concurrently. One message
-    #     per agent serializes the fan-out and gives back the wall-clock the
-    #     worktrees just bought. Each prompt adds two fields to whatever the
-    #     caller already pushes per item: the worktree path, and the branch.
-    reports = dispatch_all_in_one_message(
-        [(caller.agent, item, cwd=item.worktree) for item in wave])
-
-    # 9a · Advisory, for a caller that re-queries eligibility mid-wave: use a
-    #      query that accounts for in-flight items. One that assumes nothing is
-    #      in flight reads a wave-in-progress as a stalled run. Anything it
-    #      returns must clear 2 and 3 against the LIVE siblings' files too.
-
-    while not caller.accepted_all(wave):                    # 10, 11
-        # 11a · A failure or block is that item's alone: it re-dispatches into
-        #       its OWN worktree while its siblings keep working. The caller's
-        #       acceptance check, retry rule and chain-abort all apply here
-        #       exactly as they would in a sequential run.
-        wait_for_next_report()
-
-    # 12 · ASCENDING id, one at a time. That order is the whole reason the
-    #      resulting history is indistinguishable from a sequential run's:
-    #      the same commits, in the same order, on one line.
-    for item in sorted(wave, key=lambda i: int(i.id)):
-        # 12a · INSIDE the worktree: git refuses to rebase a branch that is
-        #       checked out elsewhere. Rebase every branch, including the
-        #       first, where it is a no-op - a uniform two-step has no
-        #       special case left to get wrong.
-        if not git("-C", item.worktree, "rebase", caller.base_branch):   # 12b
-            # 12b1 · A conflict means predicate 2 or 3 was wrong for that
-            #        pair. Preserving the work is what lets a human resolve
-            #        it; guessing would bury what actually collided.
-            git("-C", item.worktree, "rebase", "--abort")
-            raise CallerHalt(item.branch)   # cleanup stops entirely below
-
-        git("merge", "--ff-only", item.branch)              # 12c
-        # 12h · Per merge, never batched to the end of the wave. git branch -d
-        #       refuses an unmerged branch, so the delete cannot outrun the
-        #       merge that made it safe.
-        if is_directory(item.worktree / "evidences"):       # 12e
-            caller.report_retained(item.worktree, item.branch)  # 12f
-            continue
-        removal = git("worktree", "remove", item.worktree)  # 12g
-        if removal.succeeded:
-            git("branch", "-d", item.branch)                # 12h
-        else:
-            caller.report_retained(item.worktree, item.branch, removal.error)  # 12f
-
-    # 13 · Back to the caller. A worktree the caller made for its own reasons
-    #      was never touched here: it may exist for a human to review, so it
-    #      has to outlive the run.
-    return Done()
-```
+- **`evidences/`** holds review proof. Its presence causes the skill to retain the corresponding worktree and branch.
 
 ## Flowchart
 
+### Filter eligible tasks
+
+The lowest task ID wins a file overlap. Carry the survivors to [Create and dispatch the wave](#create-and-dispatch-the-wave).
+
 ```mermaid
 flowchart TD
-  n1["1. A caller loads this skill holding 2+ dispatchable items,<br/>passing four inputs and no others: the candidate ids, one<br/>Files list per candidate, the base SHA every worktree branches<br/>from, and a slug unique to the run. Each extra input would be<br/>one more precondition the next caller has to satisfy"]:::start
+  n1(["1. Caller supplies candidate IDs, per-item paths, a common base commit, and a run slug"]):::start
+  n1 --> n2["2. Defer tasks sharing paths with lower-ID candidates"]
+  n2 --> n3["3. Defer tasks touching uncommitted paths in the main checkout"]
+  n3 --> n4["4. Cap the wave at four tasks"]
+  n4 --> n5{"5. At least two eligible tasks?"}
+  n5 -->|"No"| n5a(["5a. Return the set to the caller for main-checkout dispatch"])
 
-  n2["2. Drop pairwise file overlaps, keeping the lowest id of each<br/>colliding pair: dependency satisfaction encodes ORDERING,<br/>never shared files, so two items the caller called independent<br/>can still edit one file and collide at merge-back"]
-  n3["3. Drop any item touching a path in git status --porcelain:<br/>a --ff-only merge refuses to overwrite a locally-modified<br/>file, so that item would halt the merge-back it was<br/>supposed to make cheap"]
-  n4["4. Cap the survivors at 4 - past that the worktrees contend<br/>for one disk and one test runner, so the wall-clock curve<br/>flattens while the merge queue keeps growing"]
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
 
-  n5{"5. Are 2 or more left?"}
-  n5a["5a. Hand the set back and create NOTHING. A worktree exists<br/>only to keep concurrent siblings off one index, and below<br/>two there are none: the caller dispatches in its main tree"]
+### Create and dispatch the wave
 
-  subgraph perItem["Per item in the set - the whole loop runs before any agent is spawned, so the ledger is complete when the fan-out goes out"]
-    direction TB
-    n6["6. Add parallel/&lt;slug&gt;/t&lt;id&gt; from the common base SHA<br/>at &lt;repo&gt;/../&lt;repo&gt;-&lt;slug&gt;-t&lt;id&gt; so it survives reboots"]
-    n7["7. Symlink every untracked artifact the agent must read into<br/>the worktree - the checkout carries tracked files only - plus<br/>every gitignored dependency dir the repo's tests or hooks load<br/>(node_modules, found via git ls-files --ignored), and<br/>COPY any .env*, which is worktree-local by design. A symlink<br/>keeps one file; a copy would drift on the next append"]:::state
-    n8["8. Mark the item in-flight in the CALLER's ledger, with its<br/>branch and worktree path - BEFORE the spawn, never after.<br/>That mark is the only thing stopping a later round from<br/>dispatching the same item into a second worktree"]:::state
-  end
+After all reports pass acceptance, continue to [Rebase and integrate accepted branches](#rebase-and-integrate-accepted-branches).
 
-  n9["9. Dispatch the whole set in ONE message, each agent pointed at<br/>its own worktree. One message per agent serializes the fan-out<br/>and gives back the wall-clock the worktrees just bought"]:::dispatch
-  n9a["9a. Advisory for a caller re-querying eligibility mid-wave:<br/>use a query that accounts for in-flight items, or a<br/>wave-in-progress reads as a stalled run. Anything it<br/>returns must clear 2 and 3 against the LIVE siblings too"]
+```mermaid
+flowchart TD
+  n6{"6. Eligible item still needs a worktree?"}
+  n6 -->|"Yes"| n6a["6a. Create a sibling checkout and branch from the common base commit"]:::state
+  n6a --> n6b["6b. Link needed artifacts and read-only dependencies, and copy environment files"]:::state
+  n6b --> n6c["6c. Record the item's branch and checkout in the caller's ledger when present"]:::state
+  n6c --> n6
+  n6 -->|"No"| n7["7. Dispatch caller-selected agents together (caller configuration · ∥ · background) with checkout and branch"]:::dispatch
+  n7 -.->|"If the caller queries again mid-wave"| n7a["7a. Exclude in-flight items and check live siblings for path overlap"]
+  n7 --> n8["8. Run the caller's acceptance check as each report arrives"]
+  n8 --> n9{"9. All reports accepted?"}
+  n9 -->|"No"| n9a["9a. Retry in place or halt per caller rules (caller configuration · ∥ · background)"]:::dispatch
+  n9a -->|"Next report"| n8
 
-  n10["10. The caller runs its OWN acceptance check, per report,<br/>as each one lands"]
-  n11{"11. Has every item in the set been accepted?"}
-  n11a["11a. Keep waiting. A failure or block is that item's alone:<br/>it re-dispatches into its OWN worktree while its siblings<br/>keep working, and the caller's retry and chain-abort<br/>rules apply exactly as in a sequential run"]
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
 
-  n12{"12. Any accepted branch still unmerged? Take them in<br/>ASCENDING id order - that order is the whole reason<br/>the resulting history is indistinguishable from a<br/>sequential run's: same commits, same order, one line"}
-  n12a["12a. git -C &lt;worktree&gt; rebase &lt;base-branch&gt; - INSIDE the<br/>worktree, since git refuses to rebase a branch checked out<br/>elsewhere. Rebase even the first, where it is a no-op: a<br/>uniform two-step has no special case left to get wrong"]
-  n12b{"12b. Did the rebase apply cleanly?"}
-  n12b1["12b1. git rebase --abort, leave that worktree AND branch<br/>untouched, then halt down the caller's own halt path naming<br/>the branch. Cleanup stops entirely on the way out: these<br/>branches hold work only a human can resolve"]:::gate
-  n12c["12c. git merge --ff-only &lt;branch&gt; in the main tree"]
-  n12e{"12e. Does the worktree root contain evidences/?"}
-  n12f["12f. Keep the worktree and branch. Report both for batch cleanup<br/>and include Git's error if removal failed"]
-  n12g{"12g. Did git worktree remove succeed without forcing?"}
-  n12h["12h. Delete the merged branch with git branch -d"]:::state
+### Rebase and integrate accepted branches
 
-  n13["13. Return to the caller. Caller-created worktrees stay available for review"]
+Process the accepted branches in ascending task ID order.
 
-  n1 --> n2 --> n3 --> n4 --> n5
-  n5 -->|"fewer than 2"| n5a
-  n5 -->|"2 or more"| n6 --> n7 --> n8 --> n9
-  n9 -.->|"advises"| n9a
-  n9 --> n10 --> n11
-  n11 -->|"not yet"| n11a --> n10
-  n11 -->|"yes"| n12
-  n12 -->|"yes"| n12a --> n12b
-  n12b -->|"no - conflict"| n12b1
-  n12b -->|"yes"| n12c --> n12e
-  n12e -->|"yes"| n12f --> n12
-  n12e -->|"no"| n12g
-  n12g -->|"yes"| n12h --> n12
-  n12g -->|"no"| n12f
-  n12 -->|"no - all merged"| n13
+```mermaid
+flowchart TD
+  n10{"10. Accepted branch still unmerged?"}
+  n10 -->|"Yes"| n10a["10a. Rebase the branch inside its own worktree"]
+  n10a --> n10b{"10b. Rebase succeeded?"}
+  n10b -->|"Conflict"| n10b1(["10b1. Abort the rebase, report the branch, and halt with cleanup stopped"])
+  n10b -->|"Yes"| n10c["10c. Fast-forward merge the accepted branch in the main checkout"]:::state
+  n10c --> n10d{"10d. Worktree contains evidences/?"}
+  n10d -->|"Yes"| n10d1["10d1. Retain and report the worktree and branch"] --> n10
+  n10d -->|"No"| n10e{"10e. Worktree removal succeeded without forcing?"}
+  n10e -->|"Yes"| n10e1["10e1. Delete the merged branch in a separate call"]:::state
+  n10e1 --> n10
+  n10e -->|"No"| n10e2["10e2. Retain and report the worktree and branch with the Git error"] --> n10
+  n10 -->|"No"| n11(["11. Return to caller with caller-created worktrees available"])
 
-classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
-classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+## Pseudo-code
+
+Function names represent orchestrator actions and serve as non-runnable examples.
+
+```python
+# 1 · Caller owns candidate selection and supplies the common base commit.
+def parallel_worktrees(candidates, files_by_item, base_commit, slug):
+    wave = defer_file_overlaps(candidates, files_by_item) # 2 ·
+    wave = defer_main_checkout_overlaps(wave)             # 3 ·
+    wave = wave[:4]                                      # 4 ·
+    if len(wave) < 2:                                    # 5 ·
+        return hand_back(wave)                          # 5a ·
+
+    for item in wave:                                    # 6 ·
+        # 6a · Use parallel/<slug>/t<id> and sibling <repo>-<slug>-t<id>.
+        create_sibling_worktree(item, base_commit, slug)
+        # 6b · Symlink shared artifacts and ignored dependencies. A task
+        # that modifies dependencies removes the link before installing.
+        # Copy .env* files so each checkout keeps its own environment.
+        provision_workspace(item)
+        if ledger_exists():
+            mark_in_flight(item, item.branch, item.path)  # 6c ·
+
+    # 7 · Supply each worktree path and branch in one concurrent dispatch.
+    reports = dispatch_wave(wave)
+    # 7a · A caller with no ledger dispatches once. Any top-up accounts
+    # for live tasks and repeats both path-overlap checks.
+    if caller_requests_top_up():
+        evaluate_against_live_work(wave)
+    while True:
+        check_each_new_report(reports)                   # 8 ·
+        if all_accepted(wave):                           # 9 ·
+            break
+        # 9a · Retry only the affected item in its own checkout. Pending
+        # items wait, and terminal failures follow the caller's abort rules.
+        reports = retry_or_wait_according_to_caller()
+
+    for item in accepted_branches_in_id_order(wave):      # 10 ·
+        result = rebase_inside_worktree(item)             # 10a ·
+        if not result.succeeded:                         # 10b ·
+            abort_rebase_and_halt_preserving_wave(item)  # 10b1 ·
+        fast_forward_in_main_checkout(item)               # 10c ·
+        if has_evidences_directory(item):                 # 10d ·
+            report_retained_worktree_and_branch(item)    # 10d1 ·
+            continue
+        removal = remove_worktree_without_force(item)     # 10e ·
+        if removal.succeeded:
+            delete_merged_branch(item)                   # 10e1 ·
+        else:
+            report_retained_with_git_error(item, removal) # 10e2 ·
+
+    return done()                                        # 11 ·
 ```

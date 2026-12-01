@@ -1,114 +1,62 @@
-# pr-review - flow overview
+---
+words-budget: 2048
+---
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+# GitHub pull request review flow
 
-Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comments in the pseudo-code are the diagram's node ids, so an id with no matching comment is drift.
+Review an isolated pull request snapshot and prepare draft findings for the reviewer. The [owning skill](../SKILL.md) defines the workflow. Numbered comments in the pseudo-code match the label IDs in the flowchart.
 
-The review engine's own legs are collapsed into the quality-gate node; they live in `../../quality-gate/assets/flowchart.md`.
+## Glossary
 
-## Pseudo-code
+- **Pull request (PR)** supplies the head commit to review and the base branch to compare against.
 
-Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
+- **Re-review** uses the previous verdict stamp to scope the review to new changes. An already reviewed head skips the inline review.
 
-```python
-def pr_review(pr_url):                                         # 1
-    # 2 · wave0-github-guards.md, before anything starts
-    if pr_state(pr_url) in ("CLOSED", "MERGED"):
-        return "abort: PR <state>"                             # 2a
-    re_review = has_prior_review(pr_url)
-    if re_review:
-        print("prior review detected, running a re-review")    # 2b · no longer a stop
+- **`--auto --report-only`** runs the quality gate unattended and publishes a verdict for review. This PR-review run performs no fixes or planned-test writes.
 
-    # 3 · wave1-context-prep.md github mode: work dir, pr.json,
-    #     commentable-lines.txt and a clone of the PR head in /tmp;
-    #     the developer's own working tree is never touched
-    clone = prepare_clone(pr_url)
+- **`--base-ref`, `--intent-dir`, and `--risk-tier-file`** pass the comparison branch, fetched issue context, and risk assessment to the quality gate.
 
-    # 3a · references/intent-and-context-finding.md, before any leg starts:
-    #      fetch every linked ticket into <work dir>/intent and judge the business need
-    intent = fetch_intent(pr_url, clone)
-    if intent.fetch_failed:                                    # 3b · a failed fetch, or a failed gh read of the PR or a stack parent
-        return "stop: nothing posted, failure named"           #      no leg, no guide, no GitHub write
-    # when no source states the business need, one context finding joins the findings to post
+- **`--metrics`** attaches metrics to the review guide. PR review omits it because the guide starts with the engine.
 
-    # 3c · rate the tier first and store it in the clone's risk-tier file
-    tier_file = rate_and_store_risk(clone, default="High")
+- **Pending review** is a GitHub draft. The reviewer decides which comments to edit, remove, or submit.
 
-    # 4 · when the stamp shows the head already reviewed, neither starts;
-    #     otherwise both start in the same turn and run in parallel
-    gate = start("/quality-gate --auto --report-only",         # 4a
-                 cwd=clone, base_ref=clone.base_ref_name,
-                 intent_dir=clone.work_dir + "/intent",    # verdict lands in the clone; its path is printed
-                 risk_tier_file=tier_file)
-    guide = start("/code-review-guide", pr_url,                # 4b · no --metrics; posts its own PT-BR comment
-                  intent_dir=clone.work_dir + "/intent",       #      reads the fetched intent, calls no tracker
-                  risk_tier_file=tier_file)
-    # 4a · on a re-review, quality-gate reviews only the diff since the previous
-    #      stamp (quality-gate/references/re-review.md); the PR description is
-    #      never written by this skill
+- **Scout, Side, and Harness** are findings routed by where their fix belongs. Personal tooling findings go in the local run report.
 
-    verdict = gate.wait()                                      # 5
-    if verdict.head_already_reviewed:                          # 5a · quality-gate printed that the head is reviewed
-        return "no comment, no second guide"                   #      (the guide is skipped too)
-
-    with per_pr_lock(pr_url):                                  # 6 · mkdir lock, stale after 30 minutes
-        # 7 · wave5-emit-github.md in full: finding-body check, PT-BR bodies,
-        #     signature footer, empty top-level body, one batch POST,
-        #     one 422 retry, never submitted; each comment carries
-        #     "Reviewed commit: <sha>" (the new head) right before the footer; a still-PENDING earlier
-        #     review gets the comments added, never deleted; a finding the
-        #     previous verdict records as posted is never posted again
-        #     7a · each Scout, Side and Harness finding is routed by where its fix lands:
-        #          the PR's own repo posts in the review; a Harness for personal tooling
-        #          goes to the local run report
-        findings = route_scout_side_harness(verdict.findings)  # 7a
-        post_pending_review(findings, skip_already_posted=True)
-
-    print(review_url, per_severity_counts, skipped_files, guide.comment_url)   # 8
-
-    # 9 · submitting is the human's decision alone -- the review stays
-    #     PENDING until they act on <pr-url>/files
-    return "PENDING review posted; human filters, edits, deletes or submits"
-```
+- **PT-BR** is Brazilian Portuguese, the language used in the GitHub comments.
 
 ## Flowchart
 
-```mermaid
+### Prepare the pull request snapshot
+
+The clone isolates the working tree. The cloned code stays unexecuted. Verification reads the pull request's continuous integration results.
+
+When the risk rating fails or is missing or out of range, store High and report the failure locally.
+
+~~~mermaid
 flowchart TD
-  n1(["1. Invoke /pr-review &lt;pr-url&gt;"]):::start
-  n2{"2. Guards (wave0-github-guards.md):<br/>PR closed or merged, or already carries<br/>a prior review?"}:::gate
-  n2a(["2a. PR closed or merged: print abort: PR state, and stop.<br/>Neither quality-gate nor the guide starts"]):::gate
-  n2b["2b. Prior review: print prior review detected,<br/>running a re-review, and go on"]:::state
-  n3["3. Prepare the clone (wave1-context-prep.md github mode):<br/>/tmp work dir, pr.json, commentable-lines.txt,<br/>clone of the PR head. The developer's tree is never touched"]:::state
-  n3a["3a. Fetch the intent (intent-and-context-finding.md): every linked ticket<br/>into &lt;work dir&gt;/intent, then judge the business need.<br/>No stated need adds one context finding to post"]:::skill
-  n3b(["3b. Fetch failed, or a gh read of the PR or a stack parent failed:<br/>post nothing, name the failure, and stop before any leg"]):::gate
-  n4a["4a. Run /quality-gate --auto --report-only in the clone and print the verdict path"]:::skill
-  n4b["4b. /code-review-guide &lt;pr-url&gt; --intent-dir &lt;work dir&gt;/intent --risk-tier-file &lt;the file from 3c&gt; (no --metrics):<br/>posts its own collapsed PT-BR guide comment"]:::skill
-  n5["5. Wait for the quality-gate verdict"]
-  n5a(["5a. quality-gate printed that the head is already reviewed:<br/>post no comment and no second guide, and stop"]):::gate
-  n6["6. Take the per-PR lock: mkdir /tmp/pr-review-lock-...d<br/>(a lock over 30 minutes old is stale)"]:::gate
-  n7a["7a. Route each Scout, Side and Harness finding by where its fix lands:<br/>the PR's own repo posts in the review, a Harness for personal tooling<br/>goes to the local run report"]
-  n3c["3c. Rate the PR's risk with review-risk and store it with write<br/>in the risk-tier file in the clone; a missing, failed or<br/>out-of-range rating is stored as High"]:::skill
-  n7["7. Post the verdict's findings as inline comments in one PENDING review,<br/>following wave5-emit-github.md in full: skip comments already there,<br/>body check, PT-BR bodies, footer, empty top-level body,<br/>one batch POST, one 422 retry, never submitted.<br/>Each comment carries Reviewed commit: the new head right before the footer; a still-PENDING<br/>earlier review gets the comments added, never deleted;<br/>a finding the previous verdict records as posted is never posted again.<br/>A failed write still writes the verdict plus an Important finding"]
-  n8["8. Remove the lock; print the review URL, per-severity counts,<br/>skipped files and the guide comment's URL"]
-  n9(["9. Human opens &lt;pr-url&gt;/files to filter,<br/>edit, delete or submit --<br/>the review stays PENDING until then"]):::gate
+  n1(["1. Invoke /pr-review with a GitHub pull request URL"]):::start
+  n2{"2. Pull request closed or merged?"}:::gate
+  n2a["2a. Print the pull request state and stop"]
+  n3{"3. Prior review found?"}
+  n3a["3a. Announce a re-review"]
+  n4["4. Clone PR head and capture metadata and commentable lines"]:::state
+  n5["5. Fetch intent and judge the business need"]:::skill
+  n6{"6. Intent or GitHub read failed?"}
+  n6a["6a. Name the failed read and stop before either review starts"]
+  n7["7. Keep missing-context and broken-reference findings"]:::state
+  n8["8. Fetch the PR base and unshallow the clone"]:::hook
+  n9["9. Rate risk and save the result by head commit"]:::skill
+  n10["10. Name the clone branch and restore the previous verdict on re-review"]:::state
+  n11["11. Continue to the quality gate and review guide"]
 
   n1 --> n2
-  n2 -->|"closed or merged"| n2a
-  n2 -->|"prior review"| n2b --> n3
-  n2 -->|"neither"| n3
-  n3 --> n3a
-  n3a -->|"fetch failed"| n3b
-  n3a -->|"fetched"| n3c
-  n3c --> n4a
-  n3c --> n4b
-  n4a --> n5
-  n5 -->|"head already reviewed"| n5a
-  n5 -->|"new verdict"| n6
-  n6 --> n7a --> n7
-  n7 --> n8
-  n4b --> n8
-  n8 --> n9
+  n2 -->|"Yes"| n2a
+  n2 -->|"No"| n3
+  n3 -->|"Yes"| n3a --> n4
+  n3 -->|"No"| n4
+  n4 --> n5 --> n6
+  n6 -->|"Yes"| n6a
+  n6 -->|"No"| n7 --> n8 --> n9 --> n10 --> n11
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -116,4 +64,131 @@ flowchart TD
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
-```
+~~~
+
+### Run the quality gate and decide whether to post the guide
+
+On a re-review, check the prior verdict stamp before starting the guide. If that head is reviewed and its guide exists, stop after the gate's message.
+
+~~~mermaid
+flowchart TD
+  n12(["12. Start review of the prepared snapshot"]):::start
+  n13{"13. Re-review already stamped at this head?"}
+  n13a["13a. Run quality-gate alone and print the reviewed-head result"]:::skill
+  n13b{"13b. Guide for this head already posted?"}
+  n13b1["13b1. Stop after printing the reviewed-head result"]
+  n13b2["13b2. Run code-review-guide for the missing snapshot"]:::skill
+  n14["14. Start quality-gate and code-review-guide together in this session"]:::skill
+  n15{"15. Gate says this head was already reviewed?"}
+  n15a["15a. Stop inline publishing after the reviewed-head message"]
+  n16["16. Print the new verdict path and continue to inline publishing"]:::state
+
+  n12 --> n13
+  n13 -->|"Yes"| n13a --> n13b
+  n13b -->|"Yes"| n13b1
+  n13b -->|"No"| n13b2
+  n13 -->|"No"| n14 --> n15
+  n15 -->|"Yes"| n15a
+  n15 -->|"No"| n16
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+### Publish the pending review and hand it to the reviewer
+
+The guide posts its own collapsed comment. Inline publishing follows the [GitHub emitter](../../code-review-pipeline/references/wave5-emit-github.md).
+
+Tag issues already on the default branch as `[Pre-Existing]`. Anchor off-diff findings at the first commentable line and name their actual location.
+
+Raise one finding for missing verification evidence at every risk tier. Include context and broken-reference findings in the top-level review body if no lines accept comments.
+
+~~~mermaid
+flowchart TD
+  n17(["17. Take the new verdict and the intent findings"]):::start
+  n18["18. Record local-only findings and keep actionable PR findings"]:::state
+  n19{"19. Local report written successfully?"}
+  n19a["19a. Print the local findings and exit nonzero"]
+  n20{"20. Acquire the per-PR lock and recover stale locks"}:::gate
+  n21["21. Reconcile existing comments and posted receipts from the previous verdict"]:::state
+  n22["22. Post checked PT-BR findings in a new or existing pending review"]:::skill
+  n23["23. Record posted status for each finding in the verdict"]:::state
+  n24{"24. Any GitHub write failed?"}
+  n24a["24a. Record each failed write, release the lock, and exit nonzero"]:::state
+  n25["25. Release the lock and print review results and guide URL"]
+  n26["26. Print the done marker with the review ID"]
+  n27{"27. Reviewer edits or submits the pending review on GitHub"}:::gate
+
+  n17 --> n18 --> n19
+  n19 -->|"No"| n19a
+  n19 -->|"Yes"| n20 --> n21 --> n22 --> n23 --> n24
+  n24 -->|"Yes"| n24a
+  n24 -->|"No"| n25 --> n26 --> n27
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+## Pseudo-code
+
+Function names represent orchestrator actions. Numbered comments refer to diagram nodes.
+
+~~~python
+def pr_review(pr_url):                                                # 1 ·
+    if closed_or_merged(pr_url):                                      # 2 ·
+        return print_abort_state()                                   # 2a ·
+    is_rereview = prior_review_found(pr_url)                          # 3 ·
+    if is_rereview:
+        announce_rereview()                                          # 3a ·
+    snapshot = clone_pr_head_with_commentable_lines(pr_url)           # 4 ·
+    intent = fetch_intent_and_judge_need(snapshot)                     # 5 ·
+    if intent.read_failed:                                            # 6 ·
+        return report_failed_read(intent.error)                      # 6a ·
+    context_findings = collect_intent_findings(intent)                # 7 ·
+    fetch_and_unshallow_base(snapshot)                                # 8 ·
+    risk_file = rate_and_record_risk(snapshot)                         # 9 ·
+    name_branch_and_restore_prior_verdict(snapshot, is_rereview)      # 10 ·
+    verdict, guide = run_review(snapshot, intent, risk_file)          # 11 ·
+    if verdict:
+        publish_pending(snapshot, verdict, context_findings, guide)
+
+
+def run_review(snapshot, intent, risk_file):                          # 12 ·
+    if previous_stamp_matches_head(snapshot):                         # 13 ·
+        run_quality_gate(snapshot, intent, risk_file)                # 13a ·
+        if guide_already_posted_for_head(snapshot):                   # 13b ·
+            return None, None                                        # 13b1 ·
+        return None, run_review_guide(snapshot, intent, risk_file)    # 13b2 ·
+    gate, guide = start_gate_and_guide_in_parallel(                   # 14 ·
+        snapshot, intent, risk_file
+    )
+    if gate.head_already_reviewed():                                 # 15 ·
+        return None, None                                            # 15a ·
+    return print_verdict_path(gate.wait()), guide                     # 16 ·
+
+
+def publish_pending(snapshot, verdict, context_findings, guide):      # 17 ·
+    local, inline = route_by_fix_location(verdict, context_findings)  # 18 ·
+    add_missing_evidence_finding_if_needed(inline)
+    if not write_local_run_report(local):                            # 19 ·
+        return print_local_findings_and_exit(local)                  # 19a ·
+    with per_pull_request_lock(snapshot, stale_minutes=30):           # 20 ·
+        batch = skip_existing_and_previously_posted(inline)          # 21 ·
+        outcome = emit_github_pending_pt_br(snapshot, batch)         # 22 ·
+        # 22 · Body check, one batch and one 422 retry. Name the reviewed
+        # head before the footer and use the top-level body for empty diffs.
+        write_posted_statuses(verdict, outcome)                      # 23 ·
+        if outcome.write_failures:                                  # 24 ·
+            return record_failures_and_exit(verdict, outcome)       # 24a ·
+    print_review_summary_and_guide_url(outcome, guide.wait())        # 25 ·
+    print_done_marker(snapshot, outcome.review_id)                   # 26 ·
+    # 27 · The human reviews, edits, and submits on GitHub.
+~~~

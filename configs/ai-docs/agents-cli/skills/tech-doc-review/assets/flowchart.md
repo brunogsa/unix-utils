@@ -1,120 +1,192 @@
----
-words-budget: 2048
----
+# Tech Doc Review flowchart
 
-# tech-doc-review flowchart
+The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code comments match diagram nodes.
 
-Human-facing and non-authoritative: SKILL.md's numbered steps win on conflict.
+## Glossary
 
-The `# <id> ·` comments in the pseudo-code are load-bearing: each matches a diagram node id, so drift between the two renderings is something `grep` finds.
+- **CWD** means current working directory, where the skill writes its local report.
 
-## Pseudo-code
+- **PT-BR** means Brazilian Portuguese, the report's language.
 
-The function names stand for orchestrator actions, not real APIs.
+- **OpenAPI and AsyncAPI** describe HTTP and event-driven interfaces respectively.
 
-```python
-def halt(reason):
-    # 3a · stop: name the source and the sign, ask, write no report
-    ask_engineer(reason)
-    return
+- **Baseline** means the previous report on the same contract, used to identify resolved and recurring findings.
 
-# 1 · engineer runs the skill with doc, context, optional reference contract, optional last report
-load_read_tools_via_toolsearch()                      # 2 · read-only Drive and Slack tools, by function
-sources = read(doc_with_comments, thread, reference, baseline)   # 3 ·
-if not every_source_whole_and_parsed(sources):        # 4 · incl. JSON/YAML parse, xlsx tab count
-    return halt("unreadable, incomplete, unparseable or ambiguous source")  # 4a ·
-save_text_to_scratchpad(sources)                      # 5 · checker reads the same bytes
-missing = operations_without_goal()                   # 6 ·
-if missing:
-    ask_engineer_in_one_batch(missing)                # 6a ·
-findings = review_against_checklist()                 # 7 · clusters, tiers, tags, baseline match
-if baseline:                                          # 7b ·
-    if source_line_differs():                         # 8 ·
-        if engineer_says_different_doc():             # 8a ·
-            return halt("different doc, no report")
-    findings = mark_resolved_and_recurring(findings)  # 9 · re-check item at its places first
-report = write_report_from_template(findings)         # 10 · never overwrite
-rc = check_report(report)                             # 11 ·
-while rc != 0:                                        # 12 · exit code
-    if rc == 1 and non_bloqueia_left(report):
-        cut_lowest_finding_of_lowest_tier(report)     # 12a · record the cut
-    elif rc == 1:
-        relay_word_count_in_chat()                    # 12b · only Bloqueia left, kept
-        break
-    elif rc == 2:
-        fix_report_shape(report)                      # 12c · skill defect
-    else:
-        report = rerun_with_report_path()             # 12d · exit 3: wrong, missing or unreadable path
-    rc = check_report(report)
-verdicts = opus_check(report)                         # 13 · general-purpose, once per run
-apply_verdicts_once(report, verdicts)                 # 14 · the verdicts it gave, no second check
-if not covers_items_1_to_19(verdicts):                # 15 ·
-    say_in_chat("check incomplete")                   # 15a · never present as checked
-rc = check_report(report)                             # 16 ·
-while rc != 0:                                        # 17 · exit code
-    if rc == 1 and non_bloqueia_left(report):
-        cut_lowest_finding_of_lowest_tier(report)     # 17a · name the cut in chat
-    elif rc == 1:
-        relay_word_count_in_chat()                    # 17b · only Bloqueia left, kept
-        break
-    elif rc == 2:
-        fix_report_shape(report)                      # 17c · skill defect
-    else:
-        report = rerun_with_report_path()             # 17d · exit 3: wrong, missing or unreadable path
-    rc = check_report(report)
-chat_notes(report, cuts, not_applicable, check_result, words)   # 18 ·
-```
+- **Bloqueia**, **Gera dúvida**, and **Boa prática** are severity tiers. Bloqueia findings survive word-budget cuts.
+
+- **Check incomplete** means the reviewer failed to return a verdict for one or more checklist items.
 
 ## Flowchart
 
+### Read and validate sources
+
+Read Slack and Drive sources with read-only tools. The engineer decides what leaves the machine.
+
+Ask the engineer to confirm the spreadsheet tab count if export cannot establish it. Note manual tab confirmation or unavailable YAML validation in the report.
+
 ```mermaid
 flowchart TD
-  n1(["1. Engineer runs the skill"]):::start --> n2
-  n2["2. Load Drive and Slack read tools via ToolSearch"]:::skill --> n3
-  n3["3. Read doc with comments, thread, reference contract, baseline"] --> n4
-  n4{"4. Every source read whole and parsed?"}:::gate
-  n4 -- no --> n4a(["4a. Stop: name source and sign, ask, write no report"]):::gate
-  n4 -- yes --> n5
-  n5["5. Save fetched text to the scratchpad"]:::state --> n6
-  n6{"6. Goal known for every operation?"}:::gate
-  n6 -- no --> n6a["6a. Ask every missing goal in one batch; declined goal ranks as generic consumer"]:::gate --> n7
-  n6 -- yes --> n7
-  n7["7. Review against checklist: findings, clusters, tiers, tags"] --> n7b
-  n7b{"7b. Baseline given?"}:::gate
-  n7b -- no --> n10
-  n7b -- yes --> n8
-  n8{"8. Baseline source differs from new doc?"}:::gate
-  n8 -- yes --> n8a{"8a. Engineer says different doc?"}:::gate
-  n8a -- yes --> n4a
-  n8a -- no --> n9
-  n8 -- no --> n9
-  n9["9. Mark resolved and recurring after re-checking each item"] --> n10
-  n10["10. Write report from template, never overwriting"]:::state --> n11
-  n11["11. Run bash check-report.sh"]:::hook --> n12
-  n12{"12. Exit code?"}:::gate
-  n12 -- "1, non-Bloqueia left" --> n12a["12a. Cut lowest finding of lowest tier, record the cut"] --> n11
-  n12 -- "1, only Bloqueia left" --> n12b["12b. Relay word count in chat"] --> n13
-  n12 -- "2" --> n12c["12c. Skill defect: fix the report shape"] --> n11
-  n12 -- "3" --> n12d["12d. Wrong path: rerun with the report's path"] --> n11
-  n12 -- 0 --> n13
-  n13["13. Opus subagent checks report, cuts and N/A as decided, serial"]:::dispatch --> n14
-  n14["14. Apply verdicts once"]:::state --> n15
-  n15{"15. Verdicts cover items 1 to 19?"}:::gate
-  n15 -- no --> n15a(["15a. Apply verdicts given, say check incomplete"]):::gate --> n16
-  n15 -- yes --> n16
-  n16["16. Re-run check-report.sh"]:::hook --> n17
-  n17{"17. Exit code?"}:::gate
-  n17 -- "1, non-Bloqueia left" --> n17a["17a. Cut again, name the cut in chat"] --> n16
-  n17 -- "1, only Bloqueia left" --> n17b["17b. Relay word count in chat"] --> n18
-  n17 -- "2" --> n17c["17c. Skill defect: fix the report shape"] --> n16
-  n17 -- "3" --> n17d["17d. Wrong path: rerun with the report's path"] --> n16
-  n17 -- 0 --> n18
-  n18(["18. Chat: path, cuts, N/A items, check result, word count"]):::start
 
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  n1(["1. Engineer requests a technical contract review"]):::start --> n2["2. Step 1 · Load Drive and Slack read tools"]:::skill
+  n2 --> n3["3. Read contract, comments, thread, reference contract, and baseline"]
+  n3 --> n4{"4. Step 2 · Every source read whole and parsed?"}
+  n4 -->|"No"| n4a["4a. Explain the source failure and ask how to proceed"]:::gate
+  n4a -->|"Authorized retry or replacement"| n3
+  n4a -->|"Abort"| n4b(["4b. Stop without a report"])
+  n4a -->|"Engineer drops the only failing source, the reference"| n5
+  n4 -->|"Yes"| n5["5. Step 3 · Save fetched text to scratchpad"]:::state
+  n5 --> n6{"6. Step 4 · Any operation goal unclear?"}
+  n6 -->|"Yes"| n6a["6a. Ask in one batch and treat unanswered goals as generic consumers"]:::gate
+  n6 -->|"No"| n7["7. Step 5 · Review checklist, cluster, tier by goal, and tag findings"]
+  n6a --> n7
+
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+```
+
+### Reconcile the baseline and draft the report
+
+Continue to the independent check when the draft fits the budget or contains only Bloqueia findings.
+
+```mermaid
+flowchart TD
+
+  n8{"8. Step 6 · Baseline supplied?"}
+  n8 -->|"Yes"| n8a{"8a. Source line differs?"}
+  n8a -->|"Yes"| n8a1["8a1. Ask whether this is a new version of the same contract"]:::gate
+  n8a1 -->|"Different doc"| n8a1a(["8a1a. Stop without a report"])
+  n8a -->|"No"| n8b["8b. Recheck baseline findings and mark resolved or recurring"]
+  n8a1 -->|"Same contract"| n8b
+  n8 -->|"No"| n9["9. Step 7 · Write a new PT-BR report from the template"]:::state
+  n8b --> n9
+  n9 --> n10["10. Step 8 · Run check-report.sh on the draft"]:::hook
+  n10 --> n11{"11. Report check result?"}
+  n11 -->|"1 and lower tiers remain"| n11a["11a. Cut and record the lowest finding of the lowest tier"]:::state
+  n11a --> n10
+  n11 -->|"2"| n11b["11b. Fix report shape"]:::state
+  n11b --> n10
+  n11 -->|"3"| n11c["11c. Correct report path"]
+  n11c --> n10
+  n11 -->|"1 and only Bloqueia remains"| n11d["11d. Keep findings and relay word count"]
+  n11 -->|"0"| n12["12. Continue to the independent checklist check"]
+  n11d --> n12
+
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+```
+
+### Check the report and share the result
+
+The checker receives the saved inputs, report, checklist, baseline, cuts, and inapplicable items.
+
+```mermaid
+flowchart TD
+
+  n13["13. Step 9 · Dispatch general-purpose (opus · serial · background)"]:::dispatch
+  n13 --> n14{"14. Step 10 · Checker returned verdicts?"}
+  n14 -->|"Yes"| n14a["14a. Apply returned verdicts once"]:::state
+  n14a --> n14b{"14b. All checklist items 1 to 19 covered?"}
+  n14 -->|"Error or empty"| n15["15. Say check incomplete"]
+  n14b -->|"No"| n15
+  n14b -->|"Yes"| n16["16. Step 11 · Run check-report.sh again"]:::hook
+  n15 --> n16
+  n16 --> n17{"17. Report check result?"}
+  n17 -->|"1 and lower tiers remain"| n17a["17a. Cut and name the lowest finding of the lowest tier"]:::state
+  n17a --> n16
+  n17 -->|"2"| n17b["17b. Fix report shape"]:::state
+  n17b --> n16
+  n17 -->|"3"| n17c["17c. Correct report path"]
+  n17c --> n16
+  n17 -->|"1 and only Bloqueia remains"| n17d["17d. Keep findings and relay word count"]
+  n17 -->|"0"| n18["18. Step 12 · Report path, cuts, inapplicable items, check result, and word count"]
+  n17d --> n18
+
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+```
+
+## Pseudo-code
+
+Function names describe orchestrator actions. The pseudo-code is illustrative and cannot run.
+
+```python
+# 1 · Engineer requests a contract review.
+def review_contract(request):
+    load_drive_and_slack_read_tools()  # 2 · Step 1
+    while True:
+        sources = read_contract_comments_thread_reference_and_baseline(request)  # 3 ·
+        if every_source_is_whole_and_parsed(sources):  # 4 · Step 2
+            break
+        # Ask about retry, local export, or abort.
+        response = explain_source_issue_and_ask_engineer()  # 4a ·
+        if response.abort:
+            return  # 4b ·
+        if only_reference_failed(sources) and response.drops_reference:
+            record_reference_dropped(sources)
+            break
+        request = use_authorized_retry_or_export(response)
+    save_doc_and_thread_to_scratchpad(sources)  # 5 · Step 3
+    if unknown_operation_goals(sources):  # 6 · Step 4
+        batch_ask_goals_and_rank_unanswered_as_generic_consumers()  # 6a ·
+    findings = review_checklist_and_tier_findings(sources)  # 7 · Step 5
+
+    if sources.baseline:  # 8 · Step 6
+        if source_line_differs(sources):  # 8a ·
+            answer = ask_engineer_to_confirm_source()  # 8a1 ·
+            if answer == "different doc":
+                return  # 8a1a ·
+        findings = recheck_and_mark_resolved_or_recurring(findings)  # 8b ·
+    report = write_fresh_portuguese_report_from_template(findings)  # 9 · Step 7
+    cuts = []
+    while True:
+        result = check_report(report)  # 10 · Step 8
+        match result.exit_code:  # 11 ·
+            case 0:
+                break
+            case 1 if report.has_lower_tier_findings():
+                cuts.append(cut_lowest_finding_of_lowest_tier(report))  # 11a ·
+            case 1:
+                relay_word_count(result)  # 11d ·
+                break
+            case 2:
+                fix_report_shape(report)  # 11b ·
+            case 3:
+                report = correct_report_path(report)  # 11c ·
+
+    # 12 · Continue to the independent checklist check.
+    verdicts = dispatch_checklist_review_once(sources, report, cuts)  # 13 · Step 9
+    complete = False
+    if verdicts:  # 14 · Step 10
+        apply_returned_verdicts_once(report, verdicts)  # 14a ·
+        complete = covers_items_1_to_19(verdicts)  # 14b ·
+    if not complete:
+        say_check_incomplete()  # 15 ·
+
+    while True:
+        result = check_report(report)  # 16 · Step 11
+        match result.exit_code:  # 17 ·
+            case 0:
+                break
+            case 1 if report.has_lower_tier_findings():
+                cuts.append(cut_and_name_lowest_finding(report))  # 17a ·
+            case 1:
+                relay_word_count(result)  # 17d ·
+                break
+            case 2:
+                fix_report_shape(report)  # 17b ·
+            case 3:
+                report = correct_report_path(report)  # 17c ·
+    present_results(report, cuts, complete, result.word_count)  # 18 · Step 12
 ```

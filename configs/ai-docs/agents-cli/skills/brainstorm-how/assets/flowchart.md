@@ -1,35 +1,122 @@
----
-# performance-check budget override, not part of the diagram itself.
-# One diagram carries every step, branch and stop condition of the skill,
-# and trimming to the bundled default would drop steps from the flow audit.
-# Parked in assets/ and never loaded by the model, so its words cost no context.
-words-budget: 512
----
+# Brainstorm How flow
 
-# brainstorm-how - flow overview
+The [owning skill](../SKILL.md) defines the workflow. Update both views when it changes.
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the numbered steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+The numbered pseudo-code comments match the diagram node IDs.
+
+## Glossary
+
+- **Spec** - An approved specification in the current working directory. It can seed the interview and supply agreed verification.
+
+- **[Reminder]** - A tasklist entry that keeps a workflow step visible after context compaction.
+
+- **Final-user verification** - The outcome the user can observe when the delivery succeeds.
+
+- **Proof list** - Evidence the user agrees will show the delivery worked. Suggested items use the evidence catalog.
+
+- **Prod check after deploy** - The user's choice about verifying the delivery in production after deployment. Record yes or no on every risk tier.
+
+- **Brief** - `brainstorm-how-brief.md` in the session scratchpad. It carries the interview decisions and proof into `to-plan`.
+
+## Flowchart
+
+### Resolve the problem and seed reminders
+
+If there is no spec, use the settled problem in the conversation and user-linked investigation documents, tickets, or threads. An unresolved problem goes to Brainstorm Why.
 
 ```mermaid
 flowchart TD
-  n1(["1. /brainstorm-how, no arguments<br/>starts from a settled problem, never a raw request.<br/>An approved spec in CWD is optional"]):::start
-  n2{"2. How many spec_*.md in CWD?"}
-  n2a["2a. Proceed without a spec: seed from the settled problem<br/>(conversation, investigation docs, tickets, threads).<br/>If why/what is genuinely open, suggest brainstorm-why"]
-  n2b["2b. Use it, printing the resolved path"]
-  n2c["2c. List them numbered, ask which one<br/>in an ask-me call"]:::gate
-  n3["3. Seed one tasklist Reminder per step.<br/>Scaffolding only, never a go-ahead to run a step early"]
-  n4["4. Step 1 · Run brainstorm-why/references/interview-engine.md.<br/>No module, no get-enabled-modules.py, no nested Skill call,<br/>never offer sdd-grill-tech.<br/>Seed: the spec when one exists, else the settled-problem sources, plus codebase read.<br/>Only how questions, grounded in the user's own conventions"]:::gate
-  n5["5. Close criterion met: compose<br/>brainstorm-how-brief.md once, a real input to to-plan"]
-  n6["6. Step 2 · Load evidence-standards. Reuse the spec's final-user verification,<br/>proof list and prod-check intent; ask only for what it lacks, once.<br/>Propose proof items citing catalog rows, user confirms in one ask-me call.<br/>Record the list and Prod check after deploy: yes|no in the brief, on every tier"]:::gate
-  n7(["7. Step 3 · ask-me call, recommended first:<br/>to-plan or something else, free text always open.<br/>Do not run to-plan until the user picks it. No /clear"]):::done
 
-  n1 --> n2
-  n2 -->|"none"| n2a --> n3
-  n2 -->|"one"| n2b --> n3
-  n2 -->|"several"| n2c --> n3
-  n3 --> n4 --> n5 --> n6 --> n7
+  n1(["1. Invoke /brainstorm-how with a settled problem"]):::start
+  n1 --> n2{"2. How many specifications are in the current directory?"}
+  n2 -->|"One"| n2a["2a. Print and use its path"]
+  n2 -->|"Several"| n2b["2b. Ask the user to pick from a numbered list"]:::gate
+  n2 -->|"None"| n2c{"2c. Is the problem settled in the available context?"}
+  n2c -->|"No"| n2c1(["2c1. Suggest Brainstorm Why and stop"])
+  n2c -->|"Yes"| n2c2["2c2. Use the settled problem and linked material"]
+  subgraph reminders["3. Seed reminders before the interview so steps survive context compaction"]
+    n3a["3a. Add a Reminder to interview on the solution"]:::state
+    n3b["3b. Add a Reminder to settle the proof list"]:::state
+    n3c["3c. Add a Reminder to offer to-plan"]:::state
+    n3a --> n3b --> n3c
+  end
+  n2a --> n3a
+  n2b --> n3a
+  n2c2 --> n3a
 
-  classDef start fill:#d4edda,stroke:#28a745
-  classDef gate fill:#fff3cd,stroke:#d39e00
-  classDef done fill:#d4edda,stroke:#28a745
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Interview on the solution and agree on proof
+
+Use the shared interview engine for architecture, alternatives, risks, and failure modes. Bring each deferred HOW question from the spec into the agenda. The engine records notes in the session scratchpad and controls when the interview closes.
+
+```mermaid
+flowchart TD
+
+  n4(["4. Resolved problem and seeded reminders"]):::start
+  n4 --> n5["5. Step 1 · Read code and conventions, then run the solution interview"]:::gate
+  n5 --> n6["6. Write the scratchpad brief once the interview closes"]:::state
+  n6 --> n7["7. Step 2 · Load evidence-standards and read its proof catalog"]:::skill
+  n7 --> n8{"8. Is any verification choice missing from the spec?"}
+  n8 -->|"Yes"| n8a["8a. Ask once for missing choices and confirm proposed proof"]:::gate
+  n8 -->|"No"| n9["9. Record final-user verification, the proof list, and prod-check intent in the brief"]:::state
+  n8a --> n9
+  n9 --> n10["10. Step 3 · Recommend to-plan and accept a free-text alternative"]:::gate
+  n10 --> n11(["11. Keep session context and wait for the user's choice"])
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+## Pseudo-code
+
+These function names describe workflow actions. This pseudo-code is illustrative.
+
+```python
+
+def brainstorm_how():                                             # 1 ·
+    specs = find_specs_in_current_directory()                     # 2 ·
+    problem = None
+    match len(specs):
+        case 1:
+            problem = print_and_use(specs[0])                     # 2a ·
+        case 0:
+            if not has_settled_problem():                         # 2c ·
+                return suggest_brainstorm_why()                   # 2c1 ·
+            problem = recover_settled_problem_and_links()         # 2c2 ·
+        case _:
+            problem = ask_which_spec(numbered_list(specs))        # 2b ·
+
+    add_reminder("Interview on the solution")                     # 3a ·
+    add_reminder("Settle the proof list")                          # 3b ·
+    add_reminder("Offer to-plan")                                 # 3c ·
+    interview_on_solution(problem)                               # 4 ·
+
+
+def interview_on_solution(problem):
+    # 5 · Step 1 · Use the codebase and deferred HOW questions with
+    # the shared interview engine. Keep notes.md during the interview.
+    notes = run_solution_interview(problem)
+    brief = write_brief_once_at_close(notes)                      # 6 ·
+
+    catalog = load_evidence_standards()                           # 7 · Step 2 ·
+    verification = read_spec_verification()
+    if verification.has_missing_choices():                       # 8 ·
+        # 8a · Ask only what is missing, in one call with recommended answers.
+        # Suggest proof citing catalog rows and ask for prod intent on every tier.
+        verification = confirm_missing_choices(verification, catalog)
+    append_verification_to_brief(brief, verification)             # 9 ·
+
+    offer_to_plan_or_free_text()                                 # 10 · Step 3 ·
+    return wait_for_choice_keep_session_context()                 # 11 ·
 ```

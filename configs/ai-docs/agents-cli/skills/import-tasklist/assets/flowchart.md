@@ -1,101 +1,42 @@
-# import-tasklist - flow overview
+# Import tasklist flow overview
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the numbered steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+Restore selected backlog entries and their dependencies to the live tasklist. The [owning skill](../SKILL.md) defines the workflow.
 
-Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comments in the pseudo-code are the diagram's node ids, so an id with no matching comment is drift.
+## Glossary
 
-## Pseudo-code
+- **`--file <path>`** selects the backlog file. The default is `tasklist.md` in the working directory.
 
-Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
+- **Local ID** selects a backlog entry by its leading number. With no IDs, every entry is selected.
 
-```python
-# 1 · Entry: /import-tasklist [--file <path>] [local-id...]
-def import_tasklist(local_ids, file="tasklist.md"):  # file defaults to tasklist.md in CWD
-    if not exists(file) or is_empty(file):                  # 2
-        return stop("nothing to import")                    # 2a
+- **Returned ID** identifies the created task. Add it to the subject before restoring links.
 
-    # 3 · Step 2 - split on the "### <id>. [" header line;
-    #     no args = every entry, named ids = exact local-id match
-    #     (an unresolved name is skipped and reported, not an error).
-    entries = apply_scope_rule(split_entries(read(file)), local_ids)
-    if not entries:                                          # 4
-        return stop("nothing selected")                      # 4a
+- **`pending` and `in_progress`** are task statuses. Absent or unrecognized values import as pending.
 
-    for e in entries:
-        # 5 · Step 3 - status from the optional Status line (absent =
-        #     pending); Depends-on titles split on "; "; description
-        #     captured verbatim with the one trailing blank-line
-        #     separator stripped off, byte-identical to the original.
-        e.status, e.depends_on, e.description = extract_fields(e)
+- **`Depends on`** stores exact task titles. Only a unique live match can become a dependency.
 
-        e.task_id = task_create(e.subject_header, e.description)   # 6 · Step 4
-
-        # 7 · Step 5 - fold the subject in to "[#<id>]"; an in_progress
-        #     entry sets status in this same call. Any other status
-        #     value stays pending and is named in the report. Inspect
-        #     success rather than trusting a thrown error alone.
-        status = "in_progress" if e.status == "in_progress" else None
-        e.fold_ok = task_update(e.task_id, subject=folded(e), status=status).success
-
-    # 8 · Step 6 - only entries where BOTH calls succeeded are
-    #     eligible for step 7's resolution and step 8's removal list.
-    tracked = [e for e in entries if e.task_id and e.fold_ok]
-
-    # 9 · Step 7a - one fresh tasklist call, made after every entry
-    #     was attempted, already covers this batch's own new tasks.
-    title_to_ids = build_title_map(task_list())
-
-    for e in tracked:
-        for title in e.depends_on:                          # 10 · once per title
-            ids = title_to_ids.get(title, [])
-            if len(ids) != 1:                                # 10
-                report_unresolved(e, title, ids)              # 10a · 0 = gone, 2+ = ambiguous
-                continue
-            task_update(e.task_id, add_blocked_by=ids[0])    # 11
-
-    # 12 · Step 8 - spawn once, passing step 6's successful ids
-    #     as the already-imported removal list.
-    dispatch("tasklist-sweeper", background=True, file=abspath(file),
-             remove=[e.local_id for e in tracked])
-
-    return report(tracked, entries)
-```
+- **Tasklist sweeper** removes successfully imported entries and deduplicates and renumbers the rest.
 
 ## Flowchart
 
-```mermaid
+### Recreate selected entries
+
+~~~mermaid
 flowchart TD
-  n1(["1. /import-tasklist [--file &lt;path&gt;] [local-id...]"]):::start
-  n2{"2. Step 1 · Tasklist file exists and is non-empty?"}
-  n2a(["2a. Stop: nothing to import"])
-  n3["3. Step 2 · Read file, split into entries<br/>on the header line; apply scope rule<br/>(no args = every entry; named ids = exact<br/>local-id match, unresolved ones reported)"]
-  n4{"4. Selection empty?"}
-  n4a(["4a. Report and stop"])
-  n5["5. Step 3 · Per selected entry, extract<br/>status (absent = pending), Depends-on titles (split on '; ') and<br/>description (trailing blank-line separator<br/>stripped, byte-identical to the original)"]
-  n6["6. Step 4 · tasklist_add each entry<br/>(subject = header remainder,<br/>description = extracted text)"]:::state
-  n7["7. Step 5 · tasklist_update to fold the subject<br/>in to [#&lt;returned-id&gt;] shape, also setting<br/>status in_progress in the same call when the entry says so<br/>(other values stay pending, named in the report);<br/>inspect every result's success field"]
-  n8["8. Step 6 · Track the local id of every entry<br/>where tasklist_add AND its fold-in tasklist_update<br/>both succeeded"]
-
-  n9["9. Step 7a · Build one title→id-list map<br/>from a single fresh tasklist call, made after<br/>every selected entry has been attempted"]
-
-  subgraph resolve["Step 7b-c · Per Depends-on title of each Step-6-tracked entry"]
-    direction TB
-    n10{"10. Title resolves to exactly one id?"}
-    n10a["10a. Unresolved (0 matches) or ambiguous<br/>(2+ matches) - name it in the report,<br/>never guess"]
-    n11["11. tasklist_update addBlockedBy on<br/>the entry's own task id"]:::state
-  end
-
-  n12["12. Step 8 · Dispatch tasklist-sweeper<br/>(agent-pinned · background), passing<br/>the tasklist file's absolute path and Step 6's ids as the already-imported<br/>removal list"]:::dispatch
-
-  n1 --> n2
-  n2 -->|"no"| n2a
-  n2 -->|"yes"| n3 --> n4
-  n4 -->|"yes"| n4a
-  n4 -->|"no"| n5 --> n6 --> n7 --> n8 --> n9 --> n10
-  n10 -->|"no"| n10a
-  n10 -->|"yes"| n11
-  n10a --> n12
-  n11 --> n12
+  n1(["1. Invoke import-tasklist"]):::start --> n2{"2. Step 1 · Backlog file exists and is nonempty?"}
+  n2 -->|"No"| n2a(["2a. Report nothing to import"])
+  n2 -->|"Yes"| n3["3. Step 2 · Read entries and select by local ID"]
+  n3 --> n4{"4. Any entries selected?"}
+  n4 -->|"No"| n4a(["4a. Report unresolved IDs and stop"])
+  n4 -->|"Yes"| n5{"5. Any selected entry still to attempt?"}
+  n5 -->|"Yes"| n5a["5a. Step 3 · Extract status, dependency titles, and verbatim description"]
+  n5a --> n5b["5b. Step 4 · Create task with the backlog subject and description"]:::state
+  n5b -->|"Task created"| n5c["5c. Step 5 · Fold returned ID into subject and set recognized status"]:::state
+  n5b -->|"Creation failed"| n5d["5d. Step 6 · Record the failed entry and retain it"]
+  n5c -->|"Update failed"| n5d
+  n5c -->|"Update succeeded"| n5e["5e. Step 6 · Record successful local ID for linking and removal"]
+  n5d --> n5
+  n5e --> n5
+  n5 -->|"No"| n6(["6. Proceed to dependency restoration"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -103,4 +44,70 @@ flowchart TD
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
-```
+~~~
+
+### Restore dependencies and queue cleanup
+
+~~~mermaid
+flowchart TD
+  n7["7. Step 7a · Read the live tasklist once and index folded subjects by title"]
+  n7 --> n8{"8. More dependency titles for successful imports?"}
+  n8 -->|"Yes"| n8a{"8a. Steps 7b and 7c · Exactly one task matches the title?"}
+  n8a -->|"Yes"| n8a1["8a1. Attach the matching task ID as a dependency"]:::state
+  n8a -->|"No"| n8a2["8a2. Record missing or ambiguous title and any matching IDs"]
+  n8a1 --> n8
+  n8a2 --> n8
+  n8 -->|"No"| n9["9. Step 8 · Dispatch tasklist-sweeper · agent-pinned · background · serial"]:::dispatch
+  n9 --> n10(["10. Report imports, failures, statuses, and unresolved dependencies"])
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+## Pseudo-code
+
+Function names represent orchestrator actions. Numbered comments match nodes in the flowchart.
+
+~~~python
+def import_tasklist(local_ids, file="tasklist.md"):               # 1 ·
+    if missing_or_empty(file):                                  # 2 · Step 1
+        return report_nothing_to_import()                       # 2a ·
+    entries, unresolved_ids = split_and_select(file, local_ids) # 3 · Step 2
+    if not entries:                                             # 4 ·
+        return report_empty_selection(unresolved_ids)           # 4a ·
+
+    tracked = []
+    for entry in entries:                                       # 5 ·
+        # 5a · Step 3 · Split titles on "; " and strip one trailing blank separator.
+        status, titles, description = extract_fields(entry)
+        created = task_add(entry.subject, description)           # 5b · Step 4
+        updated = None
+        if created.success:
+            # 5c · Step 5 · Leave unrecognized statuses pending and report them.
+            updated = fold_subject_and_set_status(created.id, entry, status)
+        if not created.success or not updated.success:
+            # 5d · Step 6 · A failed fold leaves an unfolded task and the original entry.
+            record_import_failure(entry, created, updated)
+            continue
+        tracked.append((entry, created.id, titles))               # 5e · Step 6
+
+    restore_dependencies_and_queue_cleanup(file, tracked)        # 6 ·
+    return report_import(tracked, entries, unresolved_ids)       # 10 ·
+
+
+def restore_dependencies_and_queue_cleanup(file, tracked):
+    tasks = index_folded_subjects_by_title(task_list())           # 7 · Step 7a
+    for entry, task_id, titles in tracked:
+        for title in titles:                                    # 8 ·
+            matches = tasks.get(title, [])
+            if len(matches) == 1:                               # 8a · Steps 7b and 7c
+                attach_dependency(task_id, matches[0])           # 8a1 ·
+            else:
+                record_unresolved_title(entry, title, matches)  # 8a2 ·
+    # 9 · Step 8 · Dispatch once with the absolute path and only successful local IDs.
+    dispatch_sweeper(absolute_path(file), local_ids_of(tracked))
+~~~

@@ -1,155 +1,181 @@
-# test-sdd - flow overview
+# Test-SDD flowchart
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the numbered steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code comments match diagram nodes.
 
-Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comments in the pseudo-code are the diagram's node ids, so an id with no matching comment is drift.
+## Glossary
 
-## Pseudo-code
+- **SDD** means spec-driven development. This check uses a plan's test design as the expected list.
 
-Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
+- **CWD** means current working directory, where standalone runs discover plans and write the verdict.
 
-```python
-# 1 · Entry: /test-sdd <plan-file> <task-ids>
-#     or natural language ("are the planned tests there?").
-def test_sdd(arg):
-    plans = [read(arg.plan_file)] if readable(arg.plan_file) else glob("plan_*.md")  # 2 · Step 1
-    if len(plans) == 0:                                    # 3
-        return stop("no plan to check against")            # 3a
-    plan = plans[0] if len(plans) == 1 else ask_user_to_pick(numbered(plans))   # 3b
+- **Plan and task arguments** select a readable plan and a comma-separated list of numeric task IDs. The default covers all tasks.
 
-    # 4 · Step 2 - every "### N." heading by default, else exact-match the arg's ids.
-    tasks = resolve_task_ids(plan, arg.task_ids)
-    for t in tasks:
-        t.status_marker = plan.status_of(t)
-    if not each_id_matched_exactly_one(tasks):             # 5
-        return stop(the_id_that_missed_or_the_collision)   # 5a · a collision = malformed plan
+- **`--base-ref`** selects the Git reference used to find added tests. A base equal to HEAD requires a different ref.
 
-    # 6 · Step 3 - minted in --out-dir when given, else CWD; one per run, never reused.
-    name = f"verdict_test-sdd_{now('%Y-%m-%d_%H:%M')}.md"
-    verdict_path = join(arg.out_dir, name) if arg.out_dir else name
+- **`--out-dir`** sends the verdict to another directory. Quality gate uses its run directory.
 
-    # 7 · Step 4 - ONE test-reviewer, agent-pinned, background, fresh context.
-    dispatch("test-reviewer", plan, tasks, verdict_path)
-    # 7a · hook: check-reviewer-writes (only verdict_*.md writes are approved)
+- **Task status markers** such as `[Done]`, `[Blocked]`, `[Deferred]`, and `[Dropped]` appear in the report. An explicit skip decision opts a task out.
 
-    # ---- 8-13 · Step 5 · inside the reviewer, once per resolved task-id ----
-    for task in tasks:
-        if task.carries_decision_skip:                     # 8
-            report_opted_out(task, quoting=task.stated_reason)   # 8a
-            continue
+- **N/A** means not applicable. It covers a task with no planned titles and yields no finding.
 
-        titles, exit_code = extract_planned_tests_for_task(plan, task.id)   # 9
-        if exit_code in (1, 2):                            # 10
-            record_parse_failure(task)   # 10a · marks the WHOLE run inconclusive
-            continue
-        if not titles:                                     # exit 0, empty
-            report_na(task)              # 10b · task declared N/A, never a finding
-            continue
-
-        for title in titles:             # 11 · exit 0 with titles
-            hit = git_grep("-nF", "--untracked", title)     # over the working tree
-            if not hit:                                    # 12
-                # 12a · AI semantic pass - reworded, wrapped or templated titles
-                #       count as present ONLY with a path:line citation.
-                hit = semantic_pass(title, require="path:line")
-            classify(title, found_at=hit)                  # 13 · found (path:line) or missing
-
-    # 13a · Step 5 - once per run, over the WHOLE plan whatever --tasks narrows.
-    unplanned, exit_code = get_unplanned_tests(plan, base=base_ref)
-    if exit_code == 2:                                     # 13b · bad ref, unreadable plan, no titles
-        record_failure_and_mark_run_inconclusive()
-    else:
-        # 13c · drop a test whose name is a reworded planned title
-        #       (semantic pass), then write a one-line design per remaining test.
-        unplanned = drop_reworded_planned_titles(unplanned)
-
-    # 14 · Step 6 - the reviewer writes the COMPLETE report to VERDICT_PATH:
-    #      summary table, N/A list, opt-out list, one "### N. 🟡 [Recommended]" per missing title,
-    #      and one "[Nit] Unplanned tests added by the branch" listing every unplanned test.
-    reviewer.write(verdict_path)
-
-    while not present_and_non_empty(verdict_path):         # 15 · Step 7
-        redispatch_once("test-reviewer")   # 15a · never report from the truncated return
-
-    read_end_to_end(verdict_path)                          # 16 · Step 7
-    print(plan, checked_ids, found_missing_unplanned_counts, one_line_per_finding)
-
-    return  # 17 · Stop - report only. Writing the missing tests is
-            #      /quality-gate, or a direct ask.
-```
+- **Unplanned tests** are branch additions absent from the entire plan. The report lists them as one Nit and records each in the learning store.
 
 ## Flowchart
 
+### Resolve the plan, tasks, and base
+
+The default Git base comes from `resolve-base-ref.sh`. A supplied ref lets a caller such as quality gate compare the same range.
+
 ```mermaid
 flowchart TD
-  n1(["1. /test-sdd &lt;plan-file&gt; &lt;task-ids&gt;<br/><br/>or natural language<br/>('are the planned tests there?')"]):::start
-  n2["2. Step 1 · Resolve the plan: use the arg path<br/>if readable, else glob ls -1 plan_*.md in CWD"]
-  n3{"3. How many plans?"}
-  n3a(["3a. Stop: no plan to check against"])
-  n3b["3b. Prompt with a numbered list;<br/>the user picks one plan"]:::gate
-  n4["4. Step 2 · Resolve task-ids: every ### N. heading<br/>by default, else exact-match the arg's ids;<br/>record each task's status marker"]
-  n5{"5. Every id matched exactly one heading?"}
-  n5a(["5a. Stop: name the id that missed,<br/>or the collision (malformed plan)"])
-  n6["6. Step 3 · Mint VERDICT_PATH in --out-dir<br/>when given, else in CWD:<br/>date +verdict_test-sdd_%Y-%m-%d_%H:%M.md<br/>(one per run, never reused)"]:::state
-  n7["7. Step 4 · Dispatch ONE test-reviewer<br/>(agent-pinned, background, fresh context)"]:::dispatch
-  n7a["7a. Hook: check-reviewer-writes<br/>(only verdict_*.md writes are approved)"]:::hook
 
-  subgraph reviewer["Step 5 · Inside the reviewer, once per resolved task-id"]
-    direction TB
-    n8{"8. Task carries DECISION: Skip<br/>planned-test check?"}
-    n8a["8a. Report the task as opted out,<br/>quoting its stated reason"]
-    n9["9. Run extract-planned-tests-for-task.sh<br/>&lt;plan&gt; &lt;N&gt;"]:::hook
-    n10{"10. Script exit code?"}
-    n10a["10a. Exit 1 or 2 · record the parse failure;<br/>mark the whole run inconclusive"]
-    n10b["10b. Exit 0, empty · task declared N/A;<br/>report it, never a finding"]
-    n11["11. Exit 0, titles · per title run<br/>git grep -nF --untracked over the working tree"]:::hook
-    n12{"12. Grep matched the title?"}
-    n12a["12a. AI semantic pass - reworded, wrapped,<br/>or templated titles count as present<br/>ONLY with a path:line citation"]
-    n13["13. Classify each title found (path:line)<br/>or missing"]
-  end
+  n1(["1. Request the planned-test presence check"]):::start --> n2["2. Step 1 · Use the readable plan argument or look for plan files in CWD"]
+  n2 --> n3{"3. How many matching plans?"}
+  n3 -->|"None"| n3a(["3a. Stop and report no plan"])
+  n3 -->|"Several"| n3b["3b. Ask the user to choose from the numbered plans"]:::gate
+  n3b --> n4["4. Step 2 · Resolve task IDs and record their status markers"]
+  n3 -->|"One"| n4
+  n4 --> n5{"5. Each ID matches exactly one task heading?"}
+  n5 -->|"No"| n5a(["5a. Stop and report the missing or duplicate ID"])
+  n5 -->|"Yes"| n6["6. Resolve the supplied or default base ref"]
+  n6 --> n7{"7. Base equals HEAD?"}
+  n7 -->|"Yes"| n7a(["7a. Stop and ask for a different --base-ref"]):::gate
+  n7 -->|"No"| n8["8. Step 3 · Mint a branch-slugged, timestamped verdict path"]:::state
 
-  n13a["13a. Step 5 · Once per run, over the whole plan:<br/>get-unplanned-tests.py &lt;plan&gt; --base &lt;base-ref&gt;"]:::hook
-  n13b{"13b. Script exit code?"}
-  n13c["13c. Exit 2 · record the failure;<br/>mark the whole run inconclusive"]
-  n13d["13d. Otherwise · drop reworded planned titles<br/>(semantic pass), one-line design per remaining test"]
-
-  n14["14. Step 6 · Reviewer writes the COMPLETE report<br/>to VERDICT_PATH: summary table, N/A list,<br/>opt-out list, one ### N. 🟡 [Recommended] finding<br/>per missing title, one [Nit] Unplanned tests<br/>added by the branch finding"]:::state
-  n15{"15. Step 7 · VERDICT_PATH present and non-empty?"}
-  n15a["15a. Re-dispatch the reviewer once;<br/>never report from the truncated return"]:::dispatch
-  n16["16. Step 7 · Read VERDICT_PATH end-to-end,<br/>then print the plan, the checked ids,<br/>found/missing/unplanned counts, one line per finding"]
-  n17(["17. Stop - report only.<br/>Writing the missing tests is<br/>/quality-gate, or a direct ask"])
-
-  n1 --> n2 --> n3
-  n3 -->|"zero"| n3a
-  n3 -->|"many"| n3b --> n4
-  n3 -->|"one"| n4
-  n4 --> n5
-  n5 -->|"no"| n5a
-  n5 -->|"yes"| n6 --> n7
-  n7 -.->|"guards"| n7a
-  n7 --> n8
-  n8 -->|"yes"| n8a
-  n8 -->|"no"| n9 --> n10
-  n10 -->|"1 / 2"| n10a
-  n10 -->|"0, empty"| n10b
-  n10 -->|"0, titles"| n11 --> n12
-  n12 -->|"no"| n12a --> n13
-  n12 -->|"yes"| n13
-  n13 --> n13a
-  n8a --> n13a
-  n10a --> n13a
-  n10b --> n13a
-  n13a --> n13b
-  n13b -->|"2"| n13c --> n14
-  n13b -->|"otherwise"| n13d --> n14
-  n14 --> n15
-  n15 -->|"no"| n15a --> n15
-  n15 -->|"yes"| n16 --> n17
-
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+```
+
+### Check each selected task
+
+Once all selected tasks were checked, look for branch-added tests across the whole plan.
+
+```mermaid
+flowchart TD
+
+  n9["9. Step 4 · Dispatch test-reviewer (agent-pinned · serial · background)"]:::dispatch
+  n9 -.->|"Guarded by"| n9a["9a. Hook: check-reviewer-writes"]:::hook
+  n9 --> n10{"10. Step 5 · Selected task remaining?"}
+  n10 -->|"Yes"| n10a{"10a. Task carries an explicit skip decision?"}
+  n10a -->|"Yes"| n10a1["10a1. Report the opt-out with its stated reason"]
+  n10a1 --> n10
+  n10a -->|"No"| n10b["10b. Run extract-planned-tests-for-task.sh"]:::hook
+  n10b --> n10c{"10c. Extraction result?"}
+  n10c -->|"Exit 1 or 2"| n10c1["10c1. Record parse failure and mark the run inconclusive"]
+  n10c1 --> n10
+  n10c -->|"Empty success"| n10c2["10c2. Report N/A"]
+  n10c2 --> n10
+  n10c -->|"Titles"| n10d{"10d. Planned title remaining?"}
+  n10d -->|"No"| n10
+  n10d -->|"Yes"| n10d1["10d1. Search the working tree, including untracked files, for the exact title"]:::hook
+  n10d1 --> n10d2{"10d2. Exact title found?"}
+  n10d2 -->|"No"| n10d2a["10d2a. Check semantic matches and require a path and line"]
+  n10d2a --> n10d3["10d3. Record citation or missing title"]
+  n10d2 -->|"Yes"| n10d3
+  n10d3 --> n10d
+  n10 -->|"No"| n11["11. Continue to the whole-plan comparison"]
+
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+```
+
+### Compare branch additions and present the verdict
+
+The verdict contains a summary, opt-outs, N/A tasks, Recommended findings for missing tests, and a Nit when unplanned tests exist.
+
+```mermaid
+flowchart TD
+
+  n12["12. Step 5 · Run get-unplanned-tests.py against the base and whole plan"]:::hook
+  n12 --> n13{"13. Unplanned-test script failed?"}
+  n13 -->|"Yes"| n13a["13a. Record failure and mark the run inconclusive"]
+  n13 -->|"No"| n14["14. Drop reworded planned titles and describe each remaining test"]
+  n14 --> n15{"15. Any unplanned tests to record?"}
+  n15 -->|"Yes"| n15a["15a. Append one learning record per unplanned test and report append failures"]:::state
+  n15a --> n16["16. Step 6 · Write the full verdict, even with zero findings"]:::state
+  n15 -->|"No"| n16
+  n13a --> n16
+  n16 --> n17{"17. Step 7 · Verdict present and non-empty?"}
+  n17 -->|"Yes"| n18["18. Read the full verdict and report plan, checked tasks, counts, and findings"]
+  n17 -->|"No, first attempt"| n17a["17a. Re-dispatch test-reviewer (agent-pinned · serial · background) once"]:::dispatch
+  n17a --> n17
+  n17 -->|"No, retry exhausted"| n17b(["17b. Report failure"])
+  n18 --> n19(["19. Stop at the report"])
+
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+```
+
+## Pseudo-code
+
+Function names describe orchestrator actions. The pseudo-code is illustrative and cannot run.
+
+```python
+# 1 · Planned-test presence request.
+def test_sdd(args):
+    plans = find_plans(args.plan_file)  # 2 · Step 1
+    match len(plans):  # 3 ·
+        case 0:
+            return stop("No plan")  # 3a ·
+        case 1:
+            plan = plans[0]
+        case _:
+            plan = ask_user_to_pick(plans)  # 3b ·
+    tasks = resolve_tasks_and_statuses(plan, args.task_ids)  # 4 · Step 2
+    if not each_id_matches_once(tasks):  # 5 ·
+        return stop("Missing or duplicate task ID")  # 5a ·
+    base = args.base_ref or resolve_default_base_ref()  # 6 ·
+    if base == head():  # 7 ·
+        return ask_for_base_ref()  # 7a ·
+    path = mint_branch_timestamped_path(args.out_dir)  # 8 · Step 3
+
+    dispatch_test_reviewer(plan, tasks, base, path)  # 9 · Step 4
+    # 9a · check-reviewer-writes guards the dispatch.
+    if not nonempty(path):  # 17 · Step 7
+        dispatch_test_reviewer(plan, tasks, base, path)  # 17a ·
+        if not nonempty(path):
+            return report_failed_run()  # 17b ·
+    report_full_verdict(read_end_to_end(path))  # 18 ·
+    return  # 19 ·
+
+def reviewer(plan, tasks, base, path):
+    for task in tasks:  # 10 · Step 5
+        if task.explicit_skip_decision:  # 10a ·
+            report_opt_out(task, task.stated_reason)  # 10a1 ·
+            continue
+        rc, titles = extract_planned_tests(plan, task.id)  # 10b ·
+        match rc, titles:  # 10c ·
+            case (1 | 2, _):
+                record_parse_failure_and_mark_inconclusive(task)  # 10c1 ·
+                continue
+            case (0, []):
+                report_not_applicable(task)  # 10c2 ·
+                continue
+        for title in titles:  # 10d ·
+            hit = search_working_tree_and_untracked(title)  # 10d1 ·
+            if not hit:  # 10d2 ·
+                hit = semantic_search_requiring_path_and_line(title)  # 10d2a ·
+            record_title_citation_or_miss(title, hit)  # 10d3 ·
+
+    # 11 · Continue to the whole-plan comparison.
+    rc, added = get_unplanned_tests(plan, base)  # 12 · Step 5
+    if rc == 2:  # 13 ·
+        record_failure_and_mark_inconclusive()  # 13a ·
+    else:
+        unplanned = describe_tests_not_matching_planned_titles(added)  # 14 ·
+        if unplanned:  # 15 ·
+            append_learning_records_and_report_failures(unplanned)  # 15a ·
+    write_full_verdict(path)  # 16 · Step 6
 ```

@@ -1,55 +1,163 @@
----
-# performance-check budget override, not part of the diagram itself.
-# One diagram carries every step, branch and stop condition of the skill,
-# and trimming to the bundled default would drop steps from the flow audit.
-# Parked in assets/ and never loaded by the model, so its words cost no context.
-words-budget: 512
----
+# Brainstorm Why flow
 
-# brainstorm-why - flow overview
+The [owning skill](../SKILL.md) defines the workflow. Update both views when it changes.
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the numbered steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+The numbered pseudo-code comments match the diagram node IDs.
+
+## Glossary
+
+- **WHY and WHAT** - The problem, audience, constraints, and success criteria to settle in the interview.
+
+- **HOW** - A solution or design choice. Park it in scratchpad notes for Brainstorm How.
+
+- **[Reminder]** - A tasklist entry that keeps a workflow step visible after context compaction or a nested skill call.
+
+- **Arco** - An optional module provider. The `arco=` line from `get-enabled-modules.py` controls whether to offer `sdd:sdd-grill`.
+
+- **SDD** - Spec-driven development. Its optional `sdd:sdd-grill` module uses tasklist reminders to carry the handoff after invocation.
+
+- **Brief** - `brainstorm-why-brief.md` in the session scratchpad. It carries the settled problem and observable evidence into `to-spec`.
+
+## Flowchart
+
+### Seed reminders and detect the optional interview module
 
 ```mermaid
 flowchart TD
-  n1(["1. /brainstorm-why, no arguments<br/>a run always starts from an idea, never a document"]):::start
-  n1a["1a. Seed one tasklist Reminder per step.<br/>Scaffolding only, never a go-ahead to run a step early"]
-  n2["2. Step 1 · Run get-enabled-modules.py<br/>and read the arco= line"]
-  n3{"3. arco=true?"}
-  n3a["3a. No module selected.<br/>Never show the opt-in question"]
-  n3b{"3b. Ask-me call, recommended first:<br/>finish with the sdd-grill module?"}
-  n4["4. Step 2 · Run references/interview-engine.md.<br/>Seed: raw request plus codebase read.<br/>Notes: scratchpad notes.md throughout.<br/>Only why and what questions, never the how"]:::changed
-  n4a["4a. Request looks decomposable:<br/>follow references/decompose-scope.md"]
-  n4b["4b. HOW question raised by user or draft:<br/>name it a HOW in one line, park it in notes.md Open questions,<br/>ask the open WHY"]:::added
-  n4c["4c. Success settled: ask what the end user observes.<br/>Tests pass is valid only for a refactor;<br/>otherwise re-ask once, then park the question"]:::added
-  n5["5. Close criterion met: compose<br/>brainstorm-why-brief.md once"]
-  n6{"6. Step 3 · Module selected?"}
-  n7["7. Seed two Reminders with the resolved scratchpad path inline:<br/>Persist the grill findings into notes.md and the brief,<br/>Offer to-spec. State the AGENTS.md-wins override as a pointer"]
-  n8{"8. Invoke sdd-grill as this skill's LAST ACT.<br/>Module unavailable or failing?"}
-  n8a["8a. Tell the user loudly, never abort, never fail closed.<br/>Run this skill's own interview from step 2 to its close,<br/>then complete the Persist and Offer reminders"]:::gate
-  n9(["9. Step 4 · ask-me call, recommended first:<br/>to-spec or something else, free text always open.<br/>Do not run to-spec until the user picks it. No /clear"]):::done
-
-  n1 --> n1a --> n2 --> n3
-  n3 -->|"no"| n3a --> n4
-  n3 -->|"yes"| n3b
-  n3b -->|"declined"| n3a
-  n3b -->|"accepted"| n4
-  n4 --> n4a --> n4b
-  n4 --> n4b --> n4c --> n5
-  n5 --> n6
-  n6 -->|"no"| n9
-  n6 -->|"yes"| n7 --> n8
-  n8 -->|"works"| n9
-  n8 -->|"fails"| n8a --> n9
-
-  subgraph Legend["Legend"]
-    lg1["added step"]:::added
-    lg2["changed step"]:::changed
+  n1(["1. Invoke /brainstorm-why with an idea"]):::start
+  subgraph reminders["2. Seed reminders before preflight so steps survive context compaction"]
+    n2a["2a. Add a Reminder to detect the optional module"]:::state
+    n2b["2b. Add a Reminder to interview on the problem"]:::state
+    n2c["2c. Add a Reminder to hand off the interview"]:::state
+    n2d["2d. Add a Reminder to offer to-spec"]:::state
+    n2a --> n2b --> n2c --> n2d
   end
+  n1 --> n2a
+  n2d --> n3["3. Step 1 · Read arco from get-enabled-modules.py via its installed symlink"]:::hook
+  n3 --> n4{"4. Is arco enabled?"}
+  n4 -->|"Yes"| n4a["4a. Ask whether to finish with sdd:sdd-grill and accept a free-text alternative"]:::gate
+  n4 -->|"No"| n5["5. Carry the module selection into the interview"]
+  n4a --> n5
 
-  classDef added fill:#d5e8d4,stroke:#82b366
-  classDef changed fill:#fff2cc,stroke:#d6b656
-  classDef start fill:#d4edda,stroke:#28a745
-  classDef gate fill:#fff3cd,stroke:#d39e00
-  classDef done fill:#d4edda,stroke:#28a745
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Interview on the problem and write the brief
+
+The shared interview engine controls the question rounds and close criterion. A HOW answer stays parked even if the user supplies it during this interview.
+
+```mermaid
+flowchart TD
+  n6(["6. Idea and optional module selection"]):::start
+  n6 --> n7["7. Step 2 · Read the codebase and run the problem interview, updating scratchpad notes"]:::gate
+  n7 --> n8{"8. Does the request look decomposable?"}
+  n8 -->|"Yes"| n8a["8a. Apply the scope decomposition workflow"]
+  n8a --> n9{"9. Did the user or draft raise a HOW question?"}
+  n8 -->|"No"| n9
+  n9 -->|"Yes"| n9a["9a. Park the HOW in notes and bring the open WHY back to the interview"]:::state
+  n9a --> n7
+  n9 -->|"No"| n10{"10. Are the success criteria settled?"}
+  n10 -->|"No"| n7
+  n10 -->|"Yes"| n11["11. Load evidence-standards before asking what the end user can observe"]:::skill
+  n11 --> n12["12. Ask for observable proof of success"]:::gate
+  n12 --> n13{"13. Is the answer only that tests pass for a non-refactor?"}
+  n13 -->|"Yes"| n13a["13a. Ask again once, then park the question if still unanswered"]:::gate
+  n13 -->|"No"| n14["14. Write the scratchpad brief once the interview closes"]:::state
+  n13a --> n14
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Hand off to the optional module or offer to-spec
+
+The two module reminders carry full instructions and absolute scratchpad paths. The Persist reminder writes findings with evidence to the notes and brief. The Offer reminder runs after Persist. The nested call is the final in-skill action on success, so subsequent work uses those reminders.
+
+```mermaid
+flowchart TD
+  n15(["15. Closed interview and scratchpad brief"]):::start
+  n15 --> n16{"16. Step 3 · Did the user select sdd:sdd-grill?"}
+  n16 -->|"Yes"| n16a["16a. Add a Persist Reminder for module findings and evidence"]:::state
+  n16a --> n16b["16b. Add an Offer Reminder to ask about to-spec after Persist"]:::state
+  n16b --> n16c["16c. Point the module to the user's AGENTS.md and skill precedence"]
+  n16c --> n16d["16d. Invoke sdd:sdd-grill as the final in-skill action"]:::skill
+  n16d -->|"Success"| n16e(["16e. Persist and Offer reminders carry the handoff"])
+  n16d -->|"Unavailable or failed"| n16f["16f. Tell the user the module failed and explain why"]
+  n16f --> n16g["16g. Run the problem interview to its close"]
+  n16g --> n16h["16h. Complete the Persist Reminder before offering to-spec"]:::state
+  n16 -->|"No"| n17["17. Step 4 · Offer to-spec with a free-text alternative"]:::gate
+  n16h --> n17
+  n17 --> n18(["18. Keep session context and wait for the user's choice"])
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+## Pseudo-code
+
+These function names describe workflow actions. This pseudo-code is illustrative.
+
+```python
+def brainstorm_why(idea):                                         # 1 ·
+    add_reminder("Detect the optional module")                    # 2a ·
+    add_reminder("Interview on the problem")                       # 2b ·
+    add_reminder("Hand off the interview")                         # 2c ·
+    add_reminder("Offer to-spec")                                 # 2d ·
+
+    arco = read_installed_module_status()                         # 3 · Step 1 ·
+    selected = False
+    if arco.enabled:                                              # 4 ·
+        selected = offer_module_or_free_text()                    # 4a ·
+    interview = start_problem_interview(idea, selected)           # 5 ·
+    brief = run_problem_interview(interview)                       # 6 ·
+    return hand_off(brief, selected)                               # 15 ·
+
+
+def run_problem_interview(interview):
+    # 7 · Step 2 · Seed the shared interview engine from the idea and codebase.
+    seed_problem_interview_and_notes(interview)
+    while True:
+        round = ask_next_problem_questions(interview)
+        if round.scope_looks_decomposable:                         # 8 ·
+            apply_scope_decomposition(round)                      # 8a ·
+        if round.raised_how_question:                              # 9 ·
+            park_how_and_return_to_why(round)                     # 9a ·
+            continue
+        if round.success_criteria_settled:                          # 10 ·
+            break
+
+    load_evidence_standards()                                     # 11 ·
+    proof = ask_what_end_user_observes()                           # 12 ·
+    if only_tests_pass_for_non_refactor(proof):                     # 13 ·
+        proof = reask_once_or_park_question()                     # 13a ·
+    return write_brief_once_at_close(interview, proof)             # 14 ·
+
+
+def hand_off(brief, selected):
+    if selected:                                                  # 16 · Step 3 ·
+        add_persist_reminder_with_absolute_paths(brief)            # 16a ·
+        add_offer_reminder_after_persist_with_absolute_paths()     # 16b ·
+        point_to_user_instruction_precedence()                    # 16c ·
+        result = invoke_sdd_grill_as_final_skill_action()          # 16d ·
+        if result.succeeded:
+            return handoff_to_persist_and_offer_reminders()       # 16e ·
+        report_module_failure_and_cause(result)                   # 16f ·
+        brief = run_problem_interview_to_close(brief)              # 16g ·
+        complete_persist_reminder(brief)                          # 16h ·
+
+    offer_to_spec_or_free_text()                                  # 17 · Step 4 ·
+    return wait_for_choice_keep_session_context()                 # 18 ·
 ```

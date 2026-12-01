@@ -1,661 +1,49 @@
 ---
-# performance-check budget override, not part of the diagram itself.
-# This file renders one flow twice - once as pseudo-code, once as a diagram - so
-# its size is fixed by the skill's step count, and trimming to the bundled default
-# would drop steps from the flow audit or drop a whole rendering.
-# The same two renderings also overrun the default line cap, so lines-budget is raised too.
-# Parked in assets/ and never loaded by the model, so its words and lines cost no context.
-words-budget: 8192
+words-budget: 4096
 lines-budget: 1024
 ---
 
-# address-verdicts - flow overview
+# How address-verdicts applies review findings
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the numbered steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+The [address-verdicts skill](../SKILL.md) governs this workflow. Pseudo-code comments match the diagram node IDs.
 
-Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comments in the pseudo-code are the diagram's node ids, so an id with no matching comment is drift.
+## Glossary
 
-## Pseudo-code
+- **Verdict and lens**. A verdict reports review findings. A lens groups findings by source, such as refactor or planned-test review. A merged quality-gate verdict carries findings from several lenses.
 
-Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
+- **Selection**. Empty or `marked` enables marked mode across the branch tree. `all`, a lens, a severity floor, and explicit identifiers select on the current branch. A verdict path pins its generation.
 
-```python
-# 1 · Entry: /address-verdicts <which ones> [--auto] [--test-cmd <cmd>].
-#     A human invokes it, or a skill dispatches it - /quality-gate passes an
-#     explicit finding list plus --auto, having already triaged. The retired
-#     --no-ask and --auto-solve stop the run before any work, naming --auto.
-def address_verdicts(arg):
-    # 1a · Step 1 - an empty arg or `marked` selects MARKED MODE: only
-    #      findings the human tagged [AI!], across a whole PR tree. Every
-    #      other selection (all, a lens, a severity floor, an explicit list)
-    #      is the unchanged single-branch, no-push flow from 2 onward.
-    if arg.which_ones in ("", "marked"):                   # 1a
-        findings = run_marked_stack(arg)                   # 1b-1x
-        return close_with_report(arg, findings)            # 19
-    # 2 · Step 1 - several timestamped generations can exist per lens. A
-    #     verdict_quality-gate_*.md counts as a source for all five lenses
-    #     (refactor, auto-review, test-sdd, metrics, scout).
-    files = glob("verdict_refactor_*.md", "verdict_auto-review_*.md",
-                 "verdict_test-sdd_*.md", "verdict_quality-gate_*.md")
+- **Severity floor**. `Important`, `Recommended`, and `Nit` rank findings from highest to lowest. A floor includes findings at that severity and higher.
 
-    if not files:                                          # 3
-        # 3a · Nothing to address yet - run /quality-gate, or a single lens
-        #      first. NEVER fabricate a report by re-running a reviewer;
-        #      this skill only consumes reports already on disk.
-        return stop("no verdict file for any lens")        # 3a
+- **Marks**. `[AI!]` requests a fix and can include an instruction. `[AI: …]` provides a note and `[AI?: …]` asks a question. [Mark grammar and reopening rules](../references/mark-grammar.md).
 
-    for lens in lenses_with_no_source(files):              # 4
-        if arg.names_explicitly(lens):
-            return stop(f"no report exists for the {lens} lens")   # 4a
-        # 4 · Otherwise proceed with the lenses that DO have a source,
-        #     and say which one was missing in step 6's report. A lens only
-        #     a merged file covers is not missing.
+- **`--auto`** uses the judge in place of questions. For a caller's explicit list, only ambiguities go to the judge. `--no-ask` and `--auto-solve` are retired. [Automatic selection](../references/auto-selection.md).
 
-    # 5 · Step 1 - per lens, the newest source by mtime wins: the newest
-    #     merged file's findings tagged with that lens, or the newest
-    #     standalone file, never both. A verdict file path inside
-    #     <which ones> pins an older generation instead.
-    selected_files = newest_source_per_lens(files, pinned=arg.paths)
+- **`--test-cmd <cmd>`** supplies the command for test-driven development (TDD) and final validation. A missing command can block work that needs TDD.
 
-    # 6 · Step 2 - match in this order: all (the default when the arg is
-    #     empty), a lens name, a severity floor, then an explicit list of
-    #     finding identifiers. A finding whose body carries a `SKIPPED (`
-    #     line is NEVER selected, by any selection (named, floor, all or
-    #     marked) - deleting the line reopens it.
-    findings = match(arg.which_ones, selected_files)
+- **Outcomes**. `APPLIED` pairs with a fix commit and `[Done]`. `SKIPPED` records a decision to pass. `INVALID` records an incorrect finding. A failed apply keeps its mark for retry.
 
-    # 7 · Step 2 - needed to run RED-then-GREEN in step 4. Taken from
-    #     --test-cmd, else inferred from a package.json test script, a
-    #     Makefile target, or the repo's own CLAUDE.md.
-    test_cmd = arg.test_cmd or infer_test_command()
+- **Sites file**. A separate inventory of locations a finding covers. A missing required file leaves the finding open for retry.
 
-    # 8 · Step 2 - an identifier matching more than one finding, a severity
-    #     floor the report never labels, a lens name that looks like a typo,
-    #     or a test command that would not infer. Never guess past one: a
-    #     wrong guess silently works the wrong finding.
-    for ambiguity in ambiguities(findings, test_cmd):
-        if arg.auto:                                       # 8a
-            # 8a1 · The AI judge rules the ambiguity APPLIED, SKIPPED or INVALID; a skip it writes is final
-            #       until the human deletes its line, whereas a wrong guess
-            #       lands a commit nobody asked for.
-            #       A missing test command skips only the findings that need
-            #       one - refactor-lens findings still apply, since the
-            #       refactor agent brings its own green-before-and-after check.
-            judge_rules(ambiguity.finding)  # APPLIED | SKIPPED | INVALID  # 8a1
-        else:
-            # 8a2 · ONE question, carrying your recommended reading. The
-            #       test-command ask bundles into it when one already fires,
-            #       and is asked alone otherwise.
-            resolve(ask(ambiguity))                        # 8a2
+- **PR and CI** mean pull request and continuous integration. The gate workflow's PR filter must list the tree's trunk. Merge-forward requires a request and covers direct children.
 
-    # 9 · Step 3 - group findings by lens; ONE tasklist entry per lens that
-    #     contributed at least one finding, NEVER one per finding - seeded in
-    #     this order: test-sdd, auto-review, refactor, metrics, scout.
-    #     Shaped "Apply all N <lens> findings". A real run yields 30-50
-    #     findings but at most 5 entries. A merged-file finding joins the
-    #     entry its heading lens tag names, never a quality-gate entry; a
-    #     heading with none of the five tags is SKIPPED (no lens tag).
-    lens_entries = group_by_lens(findings,
-                                  order=["test-sdd", "auto-review", "refactor", "metrics", "scout"])
-    tasklist.seed([f"[Task] Apply all {len(e.findings)} {e.lens} findings"
-                   for e in lens_entries],
-                  status="pending")                       # 9
-    # 10 · Step 3 - survives a mid-run compaction, so the wrap-up step
-    #      cannot get silently skipped.
-    tasklist.add("[Reminder] Close with the report (step 6)")       # 10
+- **HEAD and SHA** identify the checked-out commit and its Git object hash. Validation receipts tie a check result to a command and commit range.
 
-    # 21 · Step 4 - classify all selected findings by what the fix changes.
-    # 22 · A planned test that covers prose is skipped.
-    # 23 · A prose, rename, move or config-value fix goes to direct-coder.
-    # 25 · Resolve Sites files before grouping. Leave findings with missing
-    #      Sites files open and report them as failed to apply.
-    eligible = classify_findings_and_resolve_sites(findings)
-    # 11 · Order serial dispatches by prerequisites, then lens order.
-    # 11a · Preserve every planned test title. The planned-test selector
-    #       excludes the unplanned-tests finding.
-    # 11b · Group equivalent patches with shared regression proof into a
-    #       TDD unit. Batch ready units with the same focused runner across
-    #       lenses. Each batch shares one RED and one GREEN.
-    # 11c · The refactor agent handles structural changes and proves green
-    #       before and after its changes.
-    # 11d · Metrics coverage findings can join a TDD batch. Size,
-    #       complexity, duplication and hotspot fixes go to refactor.
-    # 11e · Scout behavior and test fixes can join a TDD batch.
-    for batch in serial_batches(eligible, order=lens_entries):  # 18
-        result = dispatch_pinned_agent(batch, test_cmd)
-
-        # 12 · Step 4 - one verify per dispatch, covering every finding in
-        #      the batch. A subagent's summary describes intent; only the
-        #      artifact shows what actually landed.
-        verify_against_artifacts(result)                   # 12
-
-        for f in batch.findings:                           # 17
-            # 13 · Step 4 - scored per finding, never per lens: a dispatch
-            #      that landed 6 of its 9 findings is 6 applied, 3 failed.
-            if f.skipped:                                   # 22 · straight to annotation
-                pass
-            elif not landed(result, f):                     # 13
-                # 13a · Recorded as failed, never as done, and never
-                #       committed.
-                f.outcome = failed(result, f)               # 13a
-            else:
-                # 14 · Commit per independent patch. Equivalent findings
-                #      can share a SHA and proof.
-                # 14a · tdd-coder, direct-coder and the refactor agent commit
-                #       their own work under commit-standards, so confirm the
-                #       SHA exists rather than re-committing.
-                f.sha = confirm_commit_exists(result, f)       # 14a
-
-            # 15/16 · Step 5 - annotate each finding when its batch returns.
-            if f.sha:
-                # 15 · The machine-checkable mark - a re-run skips it and
-                #      grep counts it. Same prefix-after-the-number
-                #      convention /implement uses on plan task headings, so
-                #      one rule covers both surfaces. A skipped or failed
-                #      finding is left unmarked - except in marked mode,
-                #      where [AI!] or [AI!: msg] is REPLACED by [Done]
-                #      (never stacked; the msg moves to the APPLIED line),
-                #      a failed finding KEEPS its tag so the next marked
-                #      run retries it, and a skipped finding keeps its tag
-                #      as the human's record of the choice.
-                stamp_heading(f, "[Done]")                   # 15
-            # 16 · The evidence. APPLIED (<sha>) pairs with a [Done] heading;
-            #      SKIPPED is final - no later run selects the finding until
-            #      the human deletes the line.
-            #      A failed apply writes no body line. The heading alone
-            #      cannot say WHY or point at the fix, and the body line
-            #      alone is not greppable - hence both.
-            write_body_line(f, f"APPLIED ({f.sha})" if f.sha
-                               else f"SKIPPED ({f.reason})")   # 16
-
-    # 18a · Loop exit. Single-branch flow: straight to the report. In marked
-    #       mode the same loop body runs inside run_marked_stack (1q), and
-    #       control returns THERE (to 1r) instead of reaching 19.
-    return close_with_report(arg, findings)                 # 19
-
-
-def close_with_report(arg, findings):
-    # 19a · Step 6 - a standalone run saves final validation evidence to
-    #       scratchpad and reuses matching receipts. Marked mode checks
-    #       each branch. Quality-gate runs the final checks for its call.
-    suite = final_validation_or_handoff(arg)               # 19a
-    # 19 · Step 6 - applied findings with their SHAs, skipped findings with
-    #      their reasons, and anything that failed to apply with exactly
-    #      what it needs to retry. Each finding line names its verdict file
-    #      (quality-gate#N repeats across files). Marked mode adds one line
-    #      per tree branch: merged-from, applied/skipped counts, pushed sha,
-    #      CI result, one line per stopped subtree (branch, step, cause,
-    #      conflicting files, skipped descendants), plus every [AI!] tag
-    #      ignored in a non-quality-gate file. A scout found while applying
-    #      goes to the tasklist, never into this run.
-    ledger = compose_ledger(findings, suite)                # 19
-
-    if arg.invoked_by_skill:                                # 20
-        # 20b · Hand it back rather than only printing it: the caller
-        #       composes the report the human actually reads, and can only
-        #       name what it was told.
-        return ledger                                       # 20b
-
-    # 20a · Print it, and state plainly EVERY time: every finding step 2 did
-    #       not select is untouched and carries no annotation. Marked mode
-    #       also says every finding still tagged [AI!] is retried by the
-    #       next marked run, and that deleting the tag drops it - except one
-    #       carrying a SKIPPED line, which stays out until the human deletes
-    #       that line.
-    print(ledger, untouched_note())                         # 20a
-
-
-class StopChain(Exception):
-    pass
-
-
-def halt(branch, step, cause):
-    # 24 · A preflight failure or a scouts failure stops the whole run: no
-    #      merge left in progress, branches already pushed stay pushed, and
-    #      the repo is NEVER returned to the starting branch - the human
-    #      resumes from where it broke. Raised as an exception so it
-    #      propagates out of the helpers.
-    raise StopChain(f"{branch}: {step}: {cause}")           # 24
-
-
-def stop_subtree(dead, branch, step, cause, conflicts=()):
-    # 1z · A failure on one tree branch stops only that branch and its
-    #      descendants. Record the branch, step, cause and conflicting files
-    #      for the final report; branches already pushed stay pushed, and the
-    #      walk carries on with siblings and other subtrees.
-    dead.add(branch)                                        # 1z
-    record_stop(branch, step, cause, conflicts)             # 1z
-
-
-def run_marked_stack(arg):
-    # 1b · Step 1 - read references/stack-mode.md and follow it. EVERY
-    #      verdict_quality-gate_*.md counts (not the newest per lens); other
-    #      verdict files never fire here. Headings listed fence-aware, since
-    #      a finding may quote a heading inside a code fence.
-    #      verdict_scouts*.md counts too, its findings grouped under
-    #      `## ... `<branch>`` section headings.
-    files = glob("verdict_quality-gate_*.md")               # 1b
-    scouts_files = glob("verdict_scouts*.md")               # 1b
-    marked = {f: awk_marked_headings(f) for f in files + scouts_files}   # 1b
-
-    if not any(marked.values()):                            # 1c
-        # 1c1 · NEVER fall back to `all` - tell the human to tag a heading
-        #       `### N. [AI!][...]` first.
-        return stop("nothing is marked")                    # 1c1
-
-    # 1c2 · Only scouts findings are marked: no stack to walk, so go straight
-    #       to the scouts flow and return to the starting branch after it.
-    if not any(marked[f] for f in files):                   # 1c2
-        start_branch = current_branch()                     # 1y
-        findings = apply_scouts(scouts_files, marked, start_branch)   # 1y-1y6
-        git("checkout", start_branch)                       # 1x
-        return findings
-
-    # 1d · Fetch once, FIRST, so every branch check and remote comparison is
-    #      fresh. Each file's branch comes from its first header line, never
-    #      its filename (the filename turned / into -), and must pass
-    #      `git rev-parse --verify origin/<branch>`. The TREE comes from ONE
-    #      gh pr list (--limit 1000), never one call per branch: a PR's
-    #      parent is its baseRefName, a base heading no open PR is the trunk.
-    #      The tree is every verdict branch, plus their direct children only
-    #      when the developer asked for a merge forward (never asked, never
-    #      past one level, --auto alone never). Walk order: a parent before
-    #      its children, siblings by PR number. A linear stack is a tree with
-    #      no fork.
-    git("fetch", "origin")                                  # 1d
-    branch_of = {f: branch_from_header_line(f) for f in files}   # 1d
-    prs = gh_pr_list_once(limit=1000)                       # 1d
-    chain = build_tree(branch_of, prs)                      # 1d
-
-    # 1e · Stop on an unparsable header, a branch origin/<branch> rejects, a
-    #      PR count equal to the limit (a cut-off list can drop a middle PR),
-    #      a marked branch with no open PR, or roots based on two different
-    #      trunks. A fork is NOT a stop.
-    if not chain.is_valid_tree or len(prs) == 1000:         # 1e
-        halt("(preflight)", "resolve tree", chain.problem)  # 1e
-
-    # 1e1 · Record the starting branch first, to return to on a clean finish.
-    start_branch = current_branch()                         # 1e1
-
-    # 1f · git refuses a checkout of a branch held by another worktree.
-    if any(b in worktree_list() for b in chain.walk_order): # 1f
-        halt("(preflight)", "worktree check", "branch checked out elsewhere")  # 1f
-
-    # 1h · Step 2 - ALL questions for ALL marked findings, in one
-    #      ask-me call: a question asked mid-chain blocks a run that has
-    #      already pushed half the stack.
-    answers = ask_all_questions_upfront(marked)             # 1h
-
-    # 1g · Record the tracked modifications as the NEVER-STAGE list. Never
-    #      stash them (the stash stack is shared across
-    #      worktrees), never discard them, and every dispatch prompt carries
-    #      the list since a subagent's `git add -A` would sweep them in. Stage
-    #      explicit file paths only, never a directory holding a listed file.
-    never_stage = tracked_modifications()                   # 1g
-
-    # 1g1 · A listed file that differs between chain branches makes checkout
-    #       refuse to carry it (compared against every other tree branch).
-    if differs_between_any(chain.walk_order, never_stage):  # 1g1
-        halt("(preflight)", "never-stage files", "differ between tree branches")  # 1g1
-
-    # 1g2 · The repo's documented pre-test setup (its CLAUDE.md names it, e.g.
-    #       starting and migrating a test DB), run once for the whole chain.
-    run_pre_test_setup()                                    # 1g2
-
-    # 1g3 · The gate workflow is the one whose on.pull_request.branches lists
-    #       the trunk. A workflow with no branches filter is never the gate -
-    #       it runs on every PR, so its pass says nothing about the full gate.
-    #       None found: CI is never watched, and the report says so.
-    gate = resolve_gate_workflow(trunk=chain.trunk)         # 1g3
-
-    # 1i · Step 3 - per tree branch, in walk order: "Merge forward <branch>" (on request only),
-    #      then one entry per lens with marked findings on it (lens order),
-    #      then "Validate, push, watch CI <branch>" so it is not done before
-    #      the push it names; plus one closing [Reminder] for the report. The
-    #      count is only known at runtime, so it is a single node. Progress
-    #      (pre-merge SHA, branch-start SHA, pushed SHA, CI run id and result)
-    #      goes in task metadata the moment it happens, so a compaction
-    #      mid-chain loses nothing.
-    tasklist.seed(entries_per_branch(chain, marked))        # 1i
-
-    findings, dead = [], set()        # dead = stopped branches and skipped descendants
-    for branch in chain.walk_order:                         # 1w · loop-check, top-down
-        # 1i1 · A branch whose parent is stopped or skipped is skipped too: it
-        #       would build on a head that never got the parent's fixes.
-        #       Siblings and other subtrees carry on.
-        if chain.parent_of(branch) in dead:                 # 1i1
-            dead.add(branch)                                # 1i1
-            continue                                        # 1w
-        # 1j · Untracked verdict files survive the checkout, so step 5's
-        #      annotations keep landing in CWD.
-        git("checkout", branch)                             # 1j
-        # 1k · A diverged branch stops its subtree.
-        if not git_ok("merge", "--ff-only", f"origin/{branch}"):    # 1k
-            stop_subtree(dead, branch, "ff-only", "local branch diverged from origin")  # 1z
-            continue                                        # 1w
-        # 1j · Then the repo's documented build steps (its CLAUDE.md names
-        #      them, e.g. a library build and a generated client), since the
-        #      previous branch's build outputs do not match this one's sources.
-        run_build_steps()                                   # 1j
-
-        pre_merge_sha = head_sha()
-        if chain.is_added_child(branch):                    # 1l
-            # 1m · Merge forward, only on request: its parent's new head, one
-            #      merge commit, on each direct child the request added. The
-            #      trunk is never merged into the tree.
-            merged = git_ok("merge", "--no-edit", chain.parent_of(branch))   # 1m
-            if not merged:                                  # 1n
-                # 1n · Any merge failure, not only a conflict: a refusal over
-                #      local changes stops too. Read the conflicting files
-                #      first, then abort, for the report.
-                conflicts = conflicting_files()             # 1n
-                if merge_in_progress():
-                    git("merge", "--abort")                 # 1n
-                stop_subtree(dead, branch, "merge forward", "merge failed", conflicts)  # 1z
-                continue                                    # 1w
-            # 1o · Re-run the build steps when the merge touched the paths
-            #      they cover.
-            run_build_steps_if_paths_changed(changed_since(pre_merge_sha))   # 1o
-            # 1p · Validate only when the merge changed anything: lint plus
-            #      the specs covering the merged diff. The apply agents need
-            #      a green start to tell their own RED from an inherited one.
-            if changed_since(pre_merge_sha):
-                validation = validate_with_receipts(pre_merge_sha)
-                if not validation.passed:
-                    stop_subtree(dead, branch, "validate merge", validation.status)   # 1z
-                    continue                                    # 1w
-
-        branch_start_sha = head_sha()
-        if marked_for(branch, marked):                      # 1q
-            # 1q · Steps 3-5 - the SAME batch loop as 21-18 above, run on this
-            #      branch's marked findings only, annotating each batch as it
-            #      returns. Control comes back here at 18a. Re-run the build
-            #      steps when an apply touched the paths they cover, before
-            #      the next dispatch.
-            findings += apply_lens_entries(branch, marked, never_stage, answers)   # 1q -> 21
-            # 1r · Validate the branch: lint plus the specs covering what
-            #      the apply commits changed.
-            validation = validate_with_receipts(branch_start_sha)  # 1r
-            if not validation.passed:
-                stop_subtree(dead, branch, "validate branch", validation.status)   # 1z
-                continue                                    # 1w
-
-        pushed = False
-        # 1s · Skip the push when HEAD already equals origin/<branch>.
-        if head_sha() != origin_sha(branch):                # 1s
-            # 1s1 · The tree must be clean apart from the never-stage list;
-            #       a change left by a failed apply stops the subtree.
-            if not clean_apart_from(never_stage):           # 1s1
-                stop_subtree(dead, branch, "clean tree", "change left by a failed apply")  # 1z
-                continue                                    # 1w
-            # 1t · NEVER --force, and never asked in chat. A rejection
-            #      stops the subtree.
-            if not git_ok("push"):                          # 1t
-                stop_subtree(dead, branch, "push", "rejected")   # 1z
-                continue                                    # 1w
-            pushed = True
-
-        # 1u · Watch CI only when step 1t pushed and the PR's base is the
-        #      trunk the gate workflow triggers on (no gate workflow: never).
-        if pushed and gate and pr_base_is_gate_trunk(branch):   # 1u
-            # 1v · Poll `gh run list --workflow <gate> --commit <pushed sha>`
-            #      until it prints a run id, timing out after 10 minutes
-            #      (keying on the SHA keeps the previous commit's green run
-            #      from counting). Then `gh run watch <id> --exit-status` in
-            #      the background (a full gate outlives the Bash foreground
-            #      cap), and WAIT for it before the next branch. A failed run
-            #      or a poll timeout stops the subtree.
-            if not watch_ci_in_background(gate, head_sha()):    # 1v
-                stop_subtree(dead, branch, "CI", "failed run or poll timeout")   # 1z
-                continue                                    # 1w
-        # 1w · The for loop moves on to the next branch in walk order.
-
-    # 1y · Scouts findings marked too: each applies on the branch of its
-    #      enclosing `##` heading, pushed alone (see apply_scouts below).
-    if any(marked[f] for f in scouts_files):                # 1y
-        findings += apply_scouts(scouts_files, marked, start_branch)   # 1y1-1y6
-
-    # 1x · Return to where the run started only when no subtree stopped;
-    #      otherwise stay on the last branch the walk checked out.
-    if not stopped_subtrees():                              # 1x
-        git("checkout", start_branch)                       # 1x
-    return findings
-
-
-def apply_scouts(scouts_files, marked, start_branch):
-    findings = []
-    # 1y1 · Branch = the backticked branch in the finding's enclosing `##`
-    #       heading, never the file name (one scouts file spans many PRs).
-    for finding in marked_findings(scouts_files, marked):   # 1y1
-        # 1y2 · What does the finding target?
-        if finding.targets_pr_body_or_title:                # 1y2a
-            # 1y2a · From the live body, no checkout, no commit.
-            gh_api_patch_pull(finding.pr_number)            # 1y2a
-            annotate(finding)
-            continue
-        if finding.section_branch is None:                  # 1y2b
-            # 1y2b · Applied in CWD, left uncommitted.
-            apply_in_cwd(finding); annotate(finding)        # 1y2b
-            continue
-        git("checkout", finding.section_branch)             # 1y2c
-        findings += apply_lens_entries(finding.section_branch, marked, never_stage=[], answers=None)   # 1y2c -> 21
-        # 1y3 · Validate the branch: lint plus the specs covering what the
-        #       apply commits changed.
-        if not lint_and_specs_green(finding.section_branch):    # 1y3
-            halt(finding.section_branch, "validate branch", "red")   # 1y3
-        # 1y4 · Push the branch with its explicit fast-forward refspec. A rejection stops the chain.
-        if not git_ok("push"):                              # 1y4
-            halt(finding.section_branch, "push", "rejected")   # 1y4
-        # 1y5 · Only on a merge-forward request: scouts branches can be
-        #       stacked, so merge up into each open direct child PR and push
-        #       it plainly. Not asked, or no child: nothing more.
-        for child in (open_child_prs(finding.section_branch) if merge_forward_asked else []):  # 1y5
-            git("checkout", child)
-            if not git_ok("merge", "--no-edit", finding.section_branch):
-                if merge_in_progress():
-                    git("merge", "--abort")
-                halt(child, "merge forward", "merge failed")
-            if not git_ok("push"):
-                halt(child, "push", "rejected")
-        # 1y6 · Loop: more marked scouts findings left?     # 1y6
-    return findings
-```
+- **Never-stage list**. Tracked changes present on entry. Keep them out of the run's commits and stop if switching tree branches would overwrite them.
 
 ## Flowchart
 
+### 1. Select a run mode
+
+[Select current-branch findings](#2-select-current-branch-findings) or [prepare a marked run](#3-prepare-a-marked-run).
+
 ```mermaid
 flowchart TD
-  n1(["1. /address-verdicts &lt;which ones&gt;<br/>[--auto] [--test-cmd &lt;cmd&gt;]<br/><br/>A human's invocation, or a skill's dispatch -<br/>/quality-gate passes an explicit finding list<br/>plus --auto, having already triaged.<br/>The retired --no-ask or --auto-solve stops the run<br/>before any work, with an error naming --auto"]):::start
-  n1a{"1a. Step 1 · Is &lt;which ones&gt; empty or 'marked'?<br/>Yes = MARKED MODE: only findings the human tagged [AI!],<br/>across a whole PR tree, with push. Any other selection<br/>(all, a lens, a severity floor, an explicit list) is the<br/>single-branch, no-push flow from node 2"}
-  n2["2. Step 1 · Glob CWD for verdict_refactor_*.md,<br/>verdict_auto-review_*.md, verdict_test-sdd_*.md,<br/>verdict_quality-gate_*.md (a source for all five lenses:<br/>refactor, auto-review, test-sdd, metrics, scout). Several timestamped generations<br/>can exist per lens"]
-  n3{"3. Step 1 · Any verdict file at all?"}
-  n3a(["3a. STOP - nothing to address yet. Run /quality-gate,<br/>or a single lens, first. NEVER fabricate a report by<br/>re-running a reviewer; this skill only consumes<br/>reports already on disk"])
-  n4{"4. Step 1 · A lens has no source (a merged file covers<br/>all five lenses) - did &lt;which ones&gt;<br/>name that lens explicitly?"}
-  n4a(["4a. STOP - say no report exists for that lens"])
-  n5["5. Step 1 · Per lens, the newest source by mtime wins: the<br/>newest merged file's findings tagged with that lens, or<br/>the newest standalone file, never both. A verdict file<br/>path inside &lt;which ones&gt; pins an older generation.<br/>A lens with no source is dropped, and named in step 6"]
-  n6["6. Step 2 · Match &lt;which ones&gt; in this order: all (the<br/>default when empty), a lens name, a severity floor,<br/>then an explicit list of finding identifiers.<br/>A finding with a SKIPPED ( line in its body is never selected,<br/>by any selection - deleting the line reopens it"]
-  n7["7. Step 2 · Resolve the test command, needed to run<br/>RED-then-GREEN in step 4: --test-cmd if given, else<br/>infer from a package.json script, a Makefile target,<br/>or the repo's own CLAUDE.md"]
-  n8{"8. Step 2 · Any ambiguity left? An identifier matching<br/>more than one finding, a severity floor the report<br/>never labels, a lens name that looks like a typo,<br/>or a test command that would not infer"}
-  n8a{"8a. Was --auto passed?"}
-  n8a1["8a1. The AI judge rules the ambiguity on that finding:<br/>APPLIED, SKIPPED (why it declined or could not decide)<br/>with evidence below, or INVALID - then carry on with the rest.<br/>A skip is final until the human deletes its line,<br/>where a wrong guess lands a commit nobody asked for.<br/>A missing test command skips only the findings that need<br/>one - refactor-lens findings still apply, since that<br/>agent brings its own green-before-and-after check"]
-  n8a2["8a2. Ask ONE question, carrying your recommended reading.<br/>Never guess past an ambiguity - a wrong guess silently<br/>works the wrong finding. The test-command ask bundles<br/>into this one when it already fires, else is asked alone"]:::gate
-  n9["9. Step 3 · Seed one task per contributing lens<br/><br/>Order: test-sdd, auto-review, refactor, metrics, scout.<br/>Use the heading's lens tag for a merged finding."]:::state
-  n10["10. Step 3 · Add to tasklist one closing [Reminder]<br/>entry for step 6's report, so a mid-run compaction<br/>cannot silently skip the wrap-up"]:::state
-  n21{"21. Step 4 · Classify selected findings by what each fix edits.<br/>Resolve Sites files before building batches."}
-  n22["22. NOT written at all: a test-sdd finding whose planned test<br/>covers prose is annotated SKIPPED (tests prose, which AGENTS.md<br/>forbids). The forbidden test wins"]
-  n23["23. Dispatch direct-coder (agent-pinned, background, serial) for a<br/>doc, spec, plan, prompt-markdown, SKILL.md, agent file, comment,<br/>rename, file move, config or frontmatter value, whichever lens<br/>reported it. A test over prose costs more to author and maintain<br/>than the regressions it would catch. A lens with only non-code<br/>findings dispatches its own agent zero times - correct, not a failure"]:::dispatch
-  n11{"11. Step 4 · Route the code findings.<br/>Dispatch ready batches serially in prerequisite order."}
-
-  n11a["11a. Preserve each selected planned test title.<br/>The planned-test selector omits the unplanned-tests finding."]:::dispatch
-  n11b["11b. tdd-coder<br/><br/>Group findings with the same patch and regression proof into one unit.<br/>Batch compatible units across lenses for one focused RED and GREEN."]:::dispatch
-  n11c["11c. refactor<br/><br/>Apply structural fixes with green checks before and after."]:::dispatch
-  n11d["11d. Route metrics by the patch.<br/>Coverage findings can join TDD. Structural fixes go to refactor."]:::dispatch
-
-  n11e["11e. Route scout findings by the patch.<br/>Behavior and test fixes can join TDD.<br/>Structural fixes go to refactor. Prose goes to direct-coder."]:::dispatch
-
-  n12["12. Step 4 · Verify the dispatch's result against the<br/>artifacts - the diff, the test run - before trusting<br/>its done. One verify per dispatch, covering every<br/>finding in the batch; a summary describes intent,<br/>only the artifact shows what actually landed"]
-  n13{"13. Step 4 · Did this finding's fix land? Scored per<br/>finding, never per lens - a dispatch that landed 6 of<br/>its 9 findings is 6 applied, 3 failed"}
-  n13a["13a. Record it as failed, never as done.<br/>No commit, and no [Done] mark"]
-  n14["14. Step 4 · One commit per independent patch.<br/>Findings in the same TDD unit share the commit and proof."]
-  n14a["14a. tdd-coder, direct-coder and the refactor agent commit<br/>their own work under commit-standards, so confirm the<br/>SHA exists rather than re-committing"]
-
-  n1b["1b. Step 1 · Marked mode: read references/stack-mode.md and<br/>follow it. Read EVERY verdict_quality-gate_*.md (not the<br/>newest per lens) and every verdict_scouts*.md; other verdict files never fire here and<br/>list each file's [AI!] / [AI!: msg] headings, fence-aware since a finding<br/>may quote a heading inside a code fence"]
-  n1c{"1c. Step 1 · Is any finding marked [AI!] in any file (quality-gate or scouts)?"}
-  n1c2{"1c2. Step 1 · Is any quality-gate finding marked? No = only<br/>verdict_scouts*.md findings are marked, so there is no tree to walk"}
-  n1c1(["1c1. STOP - nothing is marked; tag a heading<br/>### N. [AI!][...] first. NEVER fall back to all"])
-  n1d["1d. Step 1 · git fetch origin once, FIRST, so every check below is fresh.<br/>Resolve each file's branch from its first header line (never its<br/>filename, which turned / into -); git rev-parse --verify<br/>origin/&lt;branch&gt; must accept it. Build the tree from ONE<br/>gh pr list --limit 1000, never one call per branch: a PR's parent is<br/>its base, a base heading no open PR is the trunk. The tree is every<br/>verdict branch, plus their direct children only on a merge-forward request.<br/>Walk order: parent before children, siblings by PR number"]
-  n1e{"1e. Step 1 · Is it a valid tree? Stop on an unparsable<br/>header, a branch origin/&lt;branch&gt; rejects, a PR count equal to<br/>the limit (a cut-off list can drop a middle PR), a marked branch<br/>with no open PR, or roots based on two different trunks.<br/>A fork is not a stop"}
-  n1e1["1e1. Preflight · Record the starting branch first,<br/>to return to on a clean finish"]
-  n1f{"1f. Preflight · Is a tree branch checked out in another<br/>worktree? git refuses that checkout"}
-  n1h["1h. Step 2 · Ask ALL questions for ALL marked findings, upfront,<br/>in one ask-me call.<br/>A question asked mid-chain blocks a run that has already<br/>pushed half the stack"]:::gate
-  n1g["1g. Preflight · Record the tracked modifications as the<br/>NEVER-STAGE list. Never stash them (the stash<br/>stack is shared across worktrees), never discard them, stage explicit<br/>file paths only, and every dispatch prompt carries the list since<br/>a subagent's git add -A would sweep them in"]
-  n1g1{"1g1. Preflight · Does a never-stage file differ between<br/>any two tree branches? checkout refuses to carry it"}
-  n1g2["1g2. Preflight · Run the repo's documented pre-test setup once<br/>(its CLAUDE.md names it, e.g. start and migrate a test DB)"]
-  n1g3["1g3. Preflight · Resolve the gate workflow: the one whose<br/>on.pull_request.branches lists the trunk. A workflow with no<br/>branches filter is never the gate. None found = CI is never<br/>watched, and the report says so"]
-  n1i["1i. Step 3 · Add to tasklist, per tree branch in walk order:<br/>'Merge forward &lt;branch&gt;', then one entry per lens with marked<br/>findings (lens order), then 'Validate, push, watch CI &lt;branch&gt;';<br/>plus one closing [Reminder]. Runtime-sized, so one node.<br/>Progress (pre-merge SHA, branch-start SHA, pushed SHA, CI run id<br/>and result) goes in task metadata the moment it happens"]:::state
-
-  subgraph chain_loop["Per tree branch, top-down - any failure stops that branch's subtree, never the walk"]
-    direction TB
-    n1i1{"1i1. Step 1 · Is this branch's parent stopped or skipped?<br/>Then this branch is skipped too, since it would build on a head<br/>that never got the parent's fixes. Siblings and other subtrees carry on"}
-    n1j["1j. git checkout the branch, then git merge --ff-only<br/>origin/&lt;branch&gt;, then run the repo's documented build steps<br/>(its CLAUDE.md names them), since the previous branch's build<br/>outputs do not match this one's sources. Untracked verdict<br/>files survive the checkout, so step 5's annotations keep<br/>landing in CWD"]
-    n1k{"1k. Step 1 · Did the branch diverge from origin?"}
-    n1l{"1l. Step 1 · Is this a direct child a merge-forward<br/>request added? (opt-in, one level only)"}
-    n1m["1m. Merge forward (on request only): git merge --no-edit<br/>its parent's new head, on each added direct child.<br/>The trunk is never merged into the tree"]
-    n1n{"1n. Step 1 · Did the merge fail (a conflict, or a refusal<br/>over local changes)? Read the conflicting files first, then<br/>git merge --abort when in progress"}
-    n1o["1o. Re-run the repo's documented build steps, only when<br/>the merge touched the paths they cover"]
-    n1p{"1p. Step 1 · Did the merge change anything?<br/>Validate lint and specs covering the merge with matching receipts."}
-    n1q{"1q. Steps 3-5 · Does this branch have marked findings?<br/>Apply them through the batch loop and annotate each finding.<br/>Rerun build steps when an apply touched their paths."}
-    n1r{"1r. Step 1 · Validate lint and specs covering this branch's<br/>apply commits with matching receipts."}
-    n1s{"1s. Step 1 · Is HEAD already equal to origin/&lt;branch&gt;?"}
-    n1s1{"1s1. Step 1 · Is the tree clean apart from the never-stage list?<br/>A change left by a failed apply stops the chain"}
-    n1t{"1t. Step 1 · Push the branch with its explicit fast-forward refspec.<br/>Was it accepted?"}
-    n1u{"1u. Step 1 · Did 1t push, does a gate workflow exist, and is the PR's<br/>base the trunk it triggers on?"}
-    n1v{"1v. Step 1 · Poll gh run list --workflow &lt;gate&gt; --commit &lt;pushed sha&gt;<br/>until it prints a run id (10-minute timeout; keying on the SHA<br/>keeps the previous commit's green run from counting). Then<br/>gh run watch &lt;id&gt; --exit-status in the background (a full gate<br/>outlives the Bash foreground cap) and WAIT for it. Did it pass?"}
-    n1z["1z. Step 1 · Stop this branch's SUBTREE: mark the branch and every<br/>descendant stopped or skipped, record the branch, step, cause and<br/>conflicting files for the report. Branches already pushed stay pushed"]
-    n1w{"1w. Step 1 · More tree branches left in walk order?"}
-  end
-
-  n1y{"1y. Step 1 · Are any verdict_scouts*.md findings marked? A scouts-only run<br/>records the starting branch first"}
-  n1x(["1x. git checkout the starting branch only if no subtree stopped<br/>(otherwise stay on the last branch the walk checked out),<br/>then go to the report"])
-  subgraph scouts_loop["Per marked scouts finding - each scouts branch is its own PR, never merged up from the branch below"]
-    direction TB
-    n1y1["1y1. Read the finding's branch from the backticked branch in its<br/>enclosing ## heading, never from the file name"]
-    n1y2{"1y2. What does the finding target?"}
-    n1y2a["1y2a. A PR body or title: apply it with gh api -X PATCH<br/>repos/&lt;owner&gt;/&lt;repo&gt;/pulls/&lt;n&gt; from the live body.<br/>No checkout, no commit; annotate it"]
-    n1y2b["1y2b. A section with no branch (e.g. local planning docs):<br/>apply in CWD, left uncommitted; annotate it"]
-    n1y2c["1y2c. Check out the branch and apply through the batch loop."]
-    n1y3{"1y3. Is lint plus the specs covering this branch's apply commits red?"}
-    n1y4{"1y4. Push the branch with its explicit fast-forward refspec. Was it accepted?"}
-    n1y5["1y5. Only on a merge-forward request: gh pr list --base &lt;branch&gt; --state open. For each open child PR:<br/>git merge --no-edit the branch into it, then push the child with its explicit fast-forward refspec.<br/>Scout branches can be stacked."]
-    n1y6{"1y6. More marked scouts findings left?"}
-  end
-
-  n24(["24. STOP the whole run (a preflight or scouts failure): leave no<br/>merge in progress, name the branch, the step and the cause.<br/>Branches already pushed stay pushed, and NEVER return to the<br/>starting branch - the human resumes from where it broke"])
-
-  subgraph annotate["15/16. Step 5 · Annotate each finding when its batch returns"]
-    direction TB
-    n15["15. In the finding's HEADING, stamp a [Done] prefix right<br/>after the number, before the severity and lens tags. The<br/>machine-checkable mark: a re-run skips it and grep counts<br/>it. Same prefix-after-the-number convention /implement<br/>uses on plan task headings, so one rule covers both.<br/>A skipped or failed finding is left unmarked. Marked mode:<br/>[AI!] or [AI!: msg] is REPLACED by [Done], never stacked, the msg<br/>kept in the APPLIED line; a failed finding KEEPS its tag so the<br/>next marked run retries it; a skipped finding keeps its tag as<br/>the human's record of the choice"]:::state
-    n16["16. In the finding's BODY, write the outcome and its<br/>evidence: APPLIED (sha), or SKIPPED (reason) - final, no later run<br/>selects it until the human deletes the line.<br/>A failed apply writes no body line.<br/>The heading alone cannot say WHY or point at the fix,<br/>and the body line alone is not greppable"]:::state
-    n15 --> n16
-  end
-
-  n17{"17. Step 4 · More findings left in this batch?"}
-  n18{"18. Step 4 · More batches left?"}
-  n18a{"18a. Step 4 · Which flow is this?"}
-  n19a["19a. Step 6 · Final validation<br/><br/>Standalone runs or reuses the final test check.<br/>Quality-gate receives the command and deferred suite manifest."]:::dispatch
-  n19["19. Step 6 · Compose the ledger: applied findings with<br/>their SHAs, skipped findings with their reasons, and<br/>anything that failed to apply with exactly what<br/>it needs to retry. Each finding line names its verdict file.<br/>Marked mode adds one line per tree branch: merged-from,<br/>applied/skipped counts, pushed sha, CI result, one line per stopped<br/>subtree (branch, step, cause, conflicting files, skipped descendants),<br/>plus every [AI!] tag ignored in a non-quality-gate file.<br/>A scout found while applying goes to the tasklist, never into this run"]
-  n20{"20. Step 6 · Who invoked this run?"}
-  n20a(["20a. Print it, and state plainly EVERY time: every finding<br/>step 2 did not select is untouched and carries no<br/>annotation. Marked mode also says every finding still<br/>tagged [AI!] is retried by the next marked run, and deleting<br/>the tag drops it - except one carrying a SKIPPED line,<br/>which stays out until the human deletes that line"])
-  n20b(["20b. Hand the same ledger back to the caller rather than<br/>only printing it - the caller composes the report the<br/>human actually reads, and can only name what it was told"])
-
-  n1 --> n1a
-  n1a -->|"yes, marked mode"| n1b --> n1c
-  n1a -->|"no, any other selection"| n2
-  n1c -->|"no"| n1c1
-  n1c -->|"yes"| n1c2
-  n1c2 -->|"yes, quality-gate marked"| n1d --> n1e
-  n1c2 -->|"no, scouts only"| n1y
-  n1e -->|"no"| n24
-  n1e -->|"yes"| n1e1 --> n1f
-  n1f -->|"yes"| n24
-  n1f -->|"no"| n1h --> n1g
-  n1g --> n1g1
-  n1g1 -->|"yes, differs"| n24
-  n1g1 -->|"no"| n1g2 --> n1g3 --> n1i --> n1i1
-  n1i1 -->|"yes, skipped with its parent"| n1w
-  n1i1 -->|"no"| n1j --> n1k
-  n1k -->|"yes, diverged"| n1z
-  n1k -->|"no"| n1l
-  n1l -->|"no"| n1q
-  n1l -->|"yes"| n1m --> n1n
-  n1n -->|"yes, conflicts read, merge aborted"| n1z
-  n1n -->|"no"| n1o --> n1p
-  n1p -->|"failed or unavailable"| n1z
-  n1p -->|"green, or nothing merged"| n1q
-  n1q -->|"yes"| n21
-  n1q -->|"no"| n1s
-  n1r -->|"failed or unavailable"| n1z
-  n1r -->|"green"| n1s
-  n1s -->|"yes, nothing to push"| n1w
-  n1s -->|"no"| n1s1
-  n1s1 -->|"no, dirty"| n1z
-  n1s1 -->|"yes, clean"| n1t
-  n1t -->|"rejected"| n1z
-  n1t -->|"accepted"| n1u
-  n1u -->|"no, CI not run"| n1w
-  n1u -->|"yes"| n1v
-  n1v -->|"run failed or poll timed out"| n1z
-  n1v -->|"pass"| n1w
-  n1z --> n1w
-  n1w -->|"yes, next branch in walk order"| n1i1
-  n1w -->|"no"| n1y
-  n1y -->|"yes"| n1y1 --> n1y2
-  n1y -->|"no"| n1x --> n19
-  n1y2 -->|"PR body or title"| n1y2a --> n1y6
-  n1y2 -->|"no branch"| n1y2b --> n1y6
-  n1y2 -->|"a branch"| n1y2c --> n21
-  n1y3 -->|"red"| n24
-  n1y3 -->|"green"| n1y4
-  n1y4 -->|"rejected"| n24
-  n1y4 -->|"accepted"| n1y5 --> n1y6
-  n1y6 -->|"yes, next finding"| n1y1
-  n1y6 -->|"no"| n1x
-  n2 --> n3
-  n3 -->|"no file for any lens"| n3a
-  n3 -->|"at least one"| n4
-  n4 -->|"yes"| n4a
-  n4 -->|"no"| n5
-  n5 --> n6 --> n7 --> n8
-  n8 -->|"no"| n9
-  n8 -->|"yes"| n8a
-  n8a -->|"yes"| n8a1 --> n9
-  n8a -->|"no"| n8a2 --> n9
-  n9 --> n10 --> n21
-  n21 -->|"code finding"| n11
-  n21 -->|"prose test-sdd finding"| n22 --> n15
-  n21 -->|"other non-code finding"| n23 --> n12
-  n11 -->|"planned test"| n11a --> n11b
-  n11 -->|"auto-review code finding"| n11b --> n12
-  n11 -->|"refactor finding"| n11c --> n12
-  n11 -->|"metrics finding"| n11d
-  n11d --> n11b & n11c
-  n11 -->|"scout finding"| n11e
-  n11e --> n11b & n11c & n23
-  n12 --> n13
-  n13 -->|"no"| n13a --> n15
-  n13 -->|"yes"| n14
-  n14 --> n14a --> n15
-  n16 --> n17
-  n17 -->|"yes, next finding in this batch"| n13
-  n17 -->|"no"| n18
-  n18 -->|"yes, next batch"| n21
-  n18 -->|"no"| n18a
-  n18a -->|"single-branch flow"| n19a --> n19
-  n18a -->|"quality-gate stack loop"| n1r
-  n18a -->|"scouts loop"| n1y3
-  n19 --> n20
-  n20 -->|"a human"| n20a
-  n20 -->|"a skill"| n20b
+  n1(["1. Run address-verdicts"]):::start --> n2{"2. Retired flag present?"}
+  n2 -->|"Yes"| n2a(["2a. Stop and name --auto as the replacement"])
+  n2 -->|"No"| n3{"3. Step 1 · Selection empty or marked?"}
+  n3 -->|"Yes"| n3a(["3a. Prepare a marked run"])
+  n3 -->|"No"| n4(["4. Select current-branch findings"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -663,4 +51,476 @@ flowchart TD
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### 2. Select current-branch findings
+
+After seeding the tasklist, [apply findings in serial batches](#7-apply-findings-in-serial-batches). This path does not push.
+
+```mermaid
+flowchart TD
+  n5(["5. Step 1 · Locate standalone and merged verdict files"]):::start --> n6{"6. Any verdict file?"}
+  n6 -->|"No"| n6a(["6a. Stop and suggest generating a verdict"])
+  n6 -->|"Yes"| n7{"7. Explicitly named lens missing a source?"}
+  n7 -->|"Yes"| n7a(["7a. Stop and name the missing lens"])
+  n7 -->|"No"| n8["8. Pick the newest source per lens or use a pinned generation"]
+  n8 --> n9["9. Step 2 · Select by all, lens, severity floor, or explicit identifiers"]
+  n9 --> n10["10. Resolve the test command from --test-cmd or the repository runner"]
+  n10 --> n11{"11. Ambiguity or required test command missing?"}
+  n11 -->|"Yes, --auto"| n11a["11a. Rule automatically and continue with remaining findings"]
+  n11 -->|"Yes, interactive"| n11b["11b. Ask one batched question with recommended readings"]:::gate
+  n11 -->|"No"| n12["12. Step 3 · Seed one task per contributing lens in dispatch order"]:::state
+  n11a --> n12
+  n11b --> n12
+  n12 --> n13["13. Add a final-report reminder so it survives compaction"]:::state
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### 3. Prepare a marked run
+
+Use every merged quality-gate verdict and scouts verdict in the current working directory. The [mark grammar](../references/mark-grammar.md) governs selection and reopening. For a valid tree, continue to [walk the pull request tree](#4-walk-the-pull-request-tree). When only scouts are marked, complete shared preflight before you [process scouts](#6-process-scouts-and-restore-the-checkout).
+
+```mermaid
+flowchart TD
+  n14(["14. Step 1 · Read marked quality-gate and scouts verdicts, ignoring quoted headings"]):::start
+  n14 --> n15{"15. Any eligible marked finding?"}
+  n15 -->|"No"| n15a(["15a. Stop and tell the developer how to mark a finding"])
+  n15 -->|"Yes"| n16{"16. Any marked quality-gate finding?"}
+  n16 -->|"Yes"| n17["17. Fetch origin once and resolve the tree from verdict headers and open PRs"]
+  n17 --> n18{"18. Valid single-trunk tree with a complete PR list?"}
+  n18 -->|"No"| n18a(["18a. Stop the run and report the preflight failure"])
+  n18 -->|"Yes"| n19["19. Record the starting branch"]:::state
+  n16 -->|"No"| n19
+  n19 --> n20{"20. Any tree branch checked out elsewhere?"}
+  n20 -->|"Yes"| n18a
+  n20 -->|"No tree or no conflict"| n21["21. Step 2 · Settle all marked questions before the first checkout"]:::gate
+  n21 --> n22["22. Save the never-stage list and pass it to each worker"]:::state
+  n22 --> n23{"23. Any never-stage file differs between tree branches?"}
+  n23 -->|"Yes"| n18a
+  n23 -->|"No tree or no difference"| n24["24. Run documented pre-test setup once"]
+  n24 --> n25{"25. Pull request tree to walk?"}
+  n25 -->|"No"| n25a(["25a. Continue to scouts with answers and protected paths"])
+  n25 -->|"Yes"| n25b["25b. Step 3 · Resolve trunk CI and seed branch tasks plus the final-report reminder"]:::state
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### 4. Walk the pull request tree
+
+Process parents before children and siblings in pull request number order. [Apply marked findings](#7-apply-findings-in-serial-batches), then [validate, push, and watch](#5-validate-push-and-watch-each-branch). After the final branch, [process scouts](#6-process-scouts-and-restore-the-checkout).
+
+```mermaid
+flowchart TD
+  n26(["26. Begin the branch walk"]):::start --> n27{"27. More branches in walk order?"}
+  n27 -->|"No"| n28(["28. Continue to scouts and restore"])
+  n27 -->|"Yes"| n27a{"27a. Parent stopped or skipped?"}
+  n27a -->|"Yes"| n27b["27b. Skip branch with its parent"] --> n27
+  n27a -->|"No"| n27c["27c. Check out branch and fast-forward to origin"]
+  n27c --> n27d{"27d. Fast-forward succeeds?"}
+  n27d -->|"No"| n27e["27e. Record cause and stop this subtree"]:::state
+  n27e --> n27
+  n27d -->|"Yes"| n27f["27f. Run documented build steps"]
+  n27f --> n27g{"27g. Direct child added by a merge-forward request?"}
+  n27g -->|"Yes"| n27h["27h. Save pre-merge SHA and merge the parent's new head"]
+  n27h -->|"Fails"| n27i["27i. Capture conflicting files and abort any active merge"] --> n27e
+  n27h -->|"Succeeds"| n27j["27j. Rebuild touched outputs and validate a changed merge with receipts"]
+  n27j -->|"Failed or unavailable"| n27e
+  n27j -->|"Green or unchanged"| n27k{"27k. Branch has marked findings?"}
+  n27g -->|"No"| n27k
+  n27k -->|"Yes"| n27l["27l. Steps 3 to 5 · Apply marked findings and rebuild affected outputs"]
+  n27l --> n27m(["27m. Continue to branch validation and push"])
+  n27k -->|"No"| n27m
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### 5. Validate, push, and watch each branch
+
+Both an ordinary finish and a stopped subtree return to the [branch walk](#4-walk-the-pull-request-tree). A stopped subtree leaves earlier pushes intact and skips its descendants.
+
+```mermaid
+flowchart TD
+  n29(["29. Branch after merge or apply"]):::start --> n30{"30. Applicable branch lint and related tests pass?"}
+  n30 -->|"Failed or unavailable"| n30a["30a. Record cause and stop this subtree"]:::state
+  n30a --> n36(["36. Advance the branch walk"])
+  n30 -->|"Green or skipped"| n31{"31. HEAD equals origin branch?"}
+  n31 -->|"Yes"| n36
+  n31 -->|"No"| n32{"32. Clean apart from never-stage files?"}
+  n32 -->|"No"| n30a
+  n32 -->|"Yes"| n33{"33. Explicit fast-forward push accepted?"}
+  n33 -->|"No"| n30a
+  n33 -->|"Yes"| n34{"34. Gate workflow exists and this PR targets its trunk?"}
+  n34 -->|"No"| n36
+  n34 -->|"Yes"| n35{"35. Run for pushed SHA appears within ten minutes and passes?"}
+  n35 -->|"No"| n30a
+  n35 -->|"Yes"| n36
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### 6. Process scouts and restore the checkout
+
+For a code finding on a scouts branch, use the [serial batch loop](#7-apply-findings-in-serial-batches). On a clean finish, proceed to [final validation and reporting](#9-close-with-validation-and-a-report).
+
+```mermaid
+flowchart TD
+  n37(["37. Scouts-only run or finished branch walk"]):::start --> n38{"38. Any marked scouts findings left?"}
+  n38 -->|"No"| n39["39. Restore the starting branch if no subtree stopped"]
+  n38 -->|"Yes"| n38a["38a. Read the branch from the enclosing verdict heading"]
+  n38a --> n38b{"38b. What does the finding target?"}
+  n38b -->|"PR title or body"| n38b1["38b1. Patch the live PR metadata and annotate the finding"] --> n38
+  n38b -->|"Local section without a branch"| n38b2["38b2. Apply and annotate locally without committing"] --> n38
+  n38b -->|"Branch"| n38b3["38b3. Check out the scouts branch and run serial batches"]
+  n38b3 --> n38c{"38c. Lint and related tests pass?"}
+  n38c -->|"No"| n38d(["38d. Stop the run, clear any active merge, and report the failure"])
+  n38c -->|"Yes"| n38e{"38e. Explicit fast-forward push accepted?"}
+  n38e -->|"No"| n38d
+  n38e -->|"Yes"| n38f{"38f. Direct-child merge forward requested?"}
+  n38f -->|"No"| n38
+  n38f -->|"Yes"| n38g["38g. Merge into open direct children and push each child"]
+  n38g -->|"Fails"| n38d
+  n38g -->|"Succeeds"| n38
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### 7. Apply findings in serial batches
+
+Sort by prerequisites, then lens order. Resolve required Sites files before grouping. After each dispatch, [record finding outcomes](#8-record-finding-outcomes) before continuing.
+
+```mermaid
+flowchart TD
+  n40(["40. Selected findings for the current branch"]):::start
+  n40 --> n41["41. Step 4 · Apply developer instructions and classify by the edit's target"]
+  n41 --> n42{"42. Required Sites file available?"}
+  n42 -->|"No"| n42a["42a. Keep finding open and report the missing Sites file"]
+  n42 -->|"Yes"| n43{"43. Edit route?"}
+  n43 -->|"Planned test covers prose"| n43a["43a. Skip and annotate the planned prose test"]
+  n43 -->|"Other non-code change"| n43b["43b. Dispatch direct-coder (agent-pinned · serial · background)"]:::dispatch
+  n43 -->|"Structural change"| n43c["43c. Dispatch refactor (agent-pinned · serial · background)"]:::dispatch
+  n43 -->|"Behavior or test"| n43d["43d. Preserve planned titles and batch compatible TDD units across lenses"]
+  n43d --> n43e["43e. Dispatch tdd-coder (agent-pinned · serial · background)"]:::dispatch
+  n43b --> n44["44. Confirm commits and verify each finding against diff and proof"]
+  n43c --> n44
+  n43e --> n44
+  n42a --> n45(["45. Record finding outcomes"])
+  n43a --> n45
+  n44 --> n45
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### 8. Record finding outcomes
+
+Repeat the [batch loop](#7-apply-findings-in-serial-batches) while work remains. Return to the calling branch or scouts flow for its validation. Standalone runs go to [final validation and reporting](#9-close-with-validation-and-a-report).
+
+```mermaid
+flowchart TD
+  n46(["46. Findings from a completed batch"]):::start --> n47{"47. Verified outcome per finding?"}
+  n47 -->|"Applied"| n47a["47a. Step 5 · Mark Done and write APPLIED with proof"]:::state
+  n47 -->|"Skipped or invalid"| n47b["47b. Step 5 · Write reason and evidence, and consume the mark"]:::state
+  n47 -->|"Failed"| n47c["47c. Keep the mark for retry and record the apply failure"]:::state
+  n47a --> n48["48. Append final outcome to the learning queue"]:::hook
+  n47b --> n48
+  n48 -->|"Append fails"| n48a["48a. Save finding and append error for the report"]
+  n48 -->|"Appended"| n49{"49. More findings in the batch?"}
+  n48a --> n49
+  n47c --> n49
+  n49 -->|"Yes"| n47
+  n49 -->|"No"| n50{"50. More batches remain?"}
+  n50 -->|"Yes"| n50a(["50a. Return to serial batches"])
+  n50 -->|"No"| n51(["51. Return to caller flow or proceed to final validation"])
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### 9. Close with validation and a report
+
+Marked runs use their per-branch checks and CI watch. A qualifying quality-gate invocation receives the test command and deferred suite manifest for final HEAD.
+
+```mermaid
+flowchart TD
+  n52(["52. Applied findings and validation receipts"]):::start
+  n52 --> n53["53. Step 6 · Validate the final range, hand off validation, or use marked branch checks"]
+  n53 --> n54["54. Record developer skips where outcome rules allow them"]:::state
+  n54 --> n55["55. Compose the findings ledger, warnings, validation counts, and timing"]
+  n55 --> n56{"56. Invoked by another skill?"}
+  n56 -->|"Yes"| n56a(["56a. Return ledger and validation evidence to caller"])
+  n56 -->|"No"| n57["57. Print the final report"]
+  n57 --> n58(["58. Step 7 · Print the done marker last"])
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+## Pseudo-code
+
+Function names stand for orchestrator actions. Numbered comments match flowchart nodes.
+
+```python
+def address_verdicts(arguments):                                     # 1 ·
+    if arguments.has_retired_flag():                                  # 2 ·
+        return stop_with_flag_replacement("--auto")                   # 2a ·
+
+    if arguments.selection in ("", "marked"):                          # 3 · Step 1
+        results = run_marked_flow(arguments)                           # 3a ·
+    else:
+        results = select_and_apply_on_current_branch(arguments)         # 4 ·
+    if results.ended_early:
+        return results
+    return close_run(arguments, results)
+
+
+def select_and_apply_on_current_branch(arguments):
+    files = locate_standalone_and_merged_verdicts()                      # 5 · Step 1
+    if not files:                                                       # 6 ·
+        return stop_and_suggest_generating_a_verdict()                  # 6a ·
+    if missing_explicitly_requested_lens(files, arguments):             # 7 ·
+        return stop_and_name_missing_lens()                            # 7a ·
+
+    # 8 · A stand-alone verdict and a merged source compete by modification time.
+    #     An explicit path pins its generation. Report absent unrequested lenses.
+    sources = select_sources(files, arguments.pinned_paths)
+    findings = select_unsettled_findings(sources, arguments.selection)  # 9 · Step 2
+    test_command = arguments.test_cmd or infer_declared_test_runner()    # 10 ·
+    issues = collect_selection_ambiguities_and_missing_test_command(findings)  # 11 ·
+    if arguments.auto:
+        # 11a · An explicit list from a caller sends only ambiguities to the judge.
+        #       A missing test command skips only work that needs that command.
+        rule_automatically(findings, issues, arguments.selection)
+    elif issues:
+        settle_one_batched_question_with_recommended_readings(issues)  # 11b ·
+
+    # 12 · Step 3 · Use the source lens in merged verdict headings. The order
+    #      breaks dispatch ties after prerequisites, and empty lenses get no task.
+    tasklist.seed_one_task_per_lens(
+        findings, order=["test-sdd", "auto-review", "refactor", "metrics", "scout"]
+    )
+    tasklist.add_reminder("Close with the final report")                # 13 ·
+    return apply_serial_batches(findings, test_command)
+
+
+def run_marked_flow(arguments):
+    # 14 · Step 1 · Read all quality-gate and scouts files. Ignore standalone
+    #      marks here and name them in the report. Skip quoted headings.
+    selected = collect_marked_findings_fence_aware()
+    if not selected.eligible:                                          # 15 ·
+        return stop_and_show_how_to_mark_findings()                     # 15a ·
+    tree = None
+    if selected.quality_gate:                                         # 16 ·
+        # 17 · Resolve branches from verdict headers and verify their origin refs.
+        #      Get all open PRs in a single call with a limit of 1000.
+        fetch_origin()
+        tree = build_tree_from_headers_and_open_prs(
+            selected, include_direct_children=arguments.merge_forward_requested
+        )
+        if not tree.valid_single_trunk or tree.pr_limit_hit:            # 18 ·
+            return halt_run(tree.problem)                              # 18a ·
+    starting_branch = current_branch()                               # 19 ·
+    if tree and tree.has_branch_checked_out_elsewhere:                 # 20 ·
+        return halt_run("tree branch checked out elsewhere")           # 18a ·
+
+    # 21 · Step 2 · Resolve questions for all marked branches before switching.
+    #      Automatic mode uses the judge for setup that would prompt.
+    answers = resolve_marked_questions_upfront(selected, arguments.auto)
+    never_stage = tracked_modifications()                              # 22 ·
+    if tree and differs_between_tree_branches(tree, never_stage):       # 23 ·
+        return halt_run("modified files differ between tree branches")  # 18a ·
+    run_documented_pre_test_setup()                                    # 24 ·
+    if not tree:                                                       # 25 ·
+        return finish_marked_flow(selected, starting_branch, empty_branch_results(),
+                                  answers, never_stage)               # 25a ·
+
+    # 25b · Step 3 · In walk order, add requested merge-forward work, one task
+    #       per contributing lens, and validation/push/watch work per branch.
+    #       Store each SHA and CI run ID and result as the branch advances.
+    gate = find_workflow_listing_trunk_as_pr_base(tree.trunk)
+    tasklist.seed_tree_entries_and_final_report_reminder(tree, selected)
+    result = walk_tree(tree, selected, answers, never_stage, gate)
+    return finish_marked_flow(selected, starting_branch, result, answers, never_stage)
+
+
+def walk_tree(tree, selected, answers, never_stage, gate):
+    result = new_branch_ledger(tree)                                   # 26 ·
+    for branch in tree.parents_before_children_then_pr_number():       # 27 ·
+        if tree.parent_of(branch) in result.stopped_or_skipped:         # 27a ·
+            result.skip_descendant(branch)                             # 27b ·
+            continue
+        checkout(branch)                                               # 27c ·
+        if not fast_forward_to_origin(branch):                         # 27d ·
+            result.stop_subtree(branch, "diverged from origin")        # 27e ·
+            continue
+        run_documented_build_steps()                                   # 27f ·
+
+        if tree.added_by_merge_forward_request(branch):                # 27g ·
+            pre_merge_sha = head()                                     # 27h ·
+            if not merge_parent_new_head(tree, branch):
+                conflicting_files = collect_conflicting_files()         # 27i ·
+                abort_merge_if_active()
+                result.stop_subtree(branch, "merge failed", conflicting_files)  # 27e ·
+                continue
+            rebuild_outputs_if_touched(pre_merge_sha)                  # 27j ·
+            if changed_since(pre_merge_sha):
+                if not validate_with_matching_receipt(pre_merge_sha).passed:
+                    result.stop_subtree(branch, "merge validation failed")  # 27e ·
+                    continue
+
+        start_sha = head()
+        marked = selected.for_branch(branch)
+        if marked:                                                     # 27k ·
+            # 27l · Steps 3 to 5 · Rebuild affected outputs before the next dispatch.
+            result.findings += apply_marked_batches(marked, answers, never_stage)
+        advance_after_branch_validation(branch, start_sha, marked, never_stage, gate, result)  # 27m ·
+    return result                                                       # 28 ·
+
+
+def advance_after_branch_validation(branch, start_sha, marked, never_stage, gate, result):
+    result.save_branch_validation_range(branch, start_sha, head())     # 29 ·
+    if marked and not validate_with_matching_receipt(start_sha).passed: # 30 ·
+        return result.stop_subtree(branch, "apply validation failed")  # 30a ·
+    if head() == origin_head(branch):                                 # 31 ·
+        return result.advance()                                        # 36 ·
+    if not clean_apart_from(never_stage):                              # 32 ·
+        return result.stop_subtree(branch, "leftover changes")          # 30a ·
+    if not push_explicit_fast_forward_refspec(branch):                  # 33 ·
+        return result.stop_subtree(branch, "push rejected")             # 30a ·
+    if gate and pr_base_matches_gate_trunk(branch, gate):              # 34 ·
+        # 35 · Look up the run for the exact pushed SHA, with a 10-minute limit.
+        #      Watch its result in the background and wait before advancing.
+        if not look_up_and_watch_ci(gate, pushed_sha=head()).passed:
+            return result.stop_subtree(branch, "CI failed or timed out")  # 30a ·
+    return result.advance()                                             # 36 ·
+
+
+def finish_marked_flow(selected, starting_branch, result, answers, never_stage):
+    scouts = selected.scouts                                           # 37 ·
+    for finding in scouts:                                             # 38 ·
+        branch = branch_from_enclosing_heading(finding)                 # 38a ·
+        target = classify_scout_target(finding)                         # 38b ·
+        if target.is_pr_title_or_body:
+            patch_live_pr_and_annotate(finding)                         # 38b1 ·
+            continue
+        if branch is None:
+            apply_locally_without_commit_and_annotate(finding)          # 38b2 ·
+            continue
+
+        checkout(branch)                                               # 38b3 ·
+        result.findings += apply_scout_batches(finding, answers, never_stage)
+        if not lint_and_related_tests_pass(branch):                     # 38c ·
+            return halt_run("scouts branch validation failed")         # 38d ·
+        if not push_explicit_fast_forward_refspec(branch):              # 38e ·
+            return halt_run("scouts branch push rejected")              # 38d ·
+        if merge_forward_explicitly_requested():                        # 38f ·
+            if not merge_into_open_direct_children_and_push(branch):   # 38g ·
+                abort_merge_if_active()
+                return halt_run("scouts child merge or push failed")   # 38d ·
+
+    if not result.stopped_subtrees:                                    # 39 ·
+        checkout(starting_branch)
+    return result
+
+
+def apply_serial_batches(findings, test_command):
+    selected = findings                                                # 40 ·
+    # 41 · Step 4 · Carry a developer's AI! instruction verbatim and let it
+    #      override the proposed patch before choosing a lane.
+    classified = classify_by_target_after_developer_override(selected)
+    eligible, missing_sites = resolve_required_sites(classified)        # 42 ·
+    outcomes = keep_open_and_report_missing_sites(missing_sites)         # 42a ·
+
+    for batch in ordered_ready_batches(eligible):                       # 43 ·
+        match batch.route:
+            case "prose test":
+                results = skip_planned_tests_that_cover_prose(batch)    # 43a ·
+            case "non-code":
+                results = dispatch_direct_coder(batch)                  # 43b ·
+            case "structure only":
+                results = dispatch_refactor(batch)                      # 43c ·
+            case "behavior or test":
+                # 43d · Preserve planned test titles. Omit the unplanned-tests
+                #       report item. Share proof only for equivalent patches.
+                units = form_tdd_units_and_group_by_focused_runner(batch)
+                results = dispatch_tdd_coder(units, test_command)       # 43e ·
+
+        if batch.dispatched:
+            results = verify_per_finding_with_commit_diff_and_proof(results)  # 44 ·
+        outcomes += record_batch_outcomes(results)                     # 45 ·
+
+        if not any_batches_remain():                                   # 50 ·
+            break
+        advance_to_next_ready_batch()                                  # 50a ·
+    return results_for_caller(outcomes)                                # 51 ·
+
+
+def record_batch_outcomes(results):
+    findings = results.findings                                        # 46 ·
+    outcomes = []
+    for finding in findings:                                            # 49 ·
+        match finding.verified_outcome:                                 # 47 ·
+            case "APPLIED":
+                write_done_heading_and_applied_line_with_proof(finding) # 47a · Step 5
+            case "SKIPPED" | "INVALID":
+                consume_mark_and_write_outcome_reason_and_evidence(finding)  # 47b · Step 5
+            case "failed":
+                outcomes.append(finding.keep_mark_for_retry())          # 47c ·
+                continue
+        outcomes.append(finding)
+        if not append_final_outcome_record(finding):                    # 48 ·
+            record_append_problem_for_report(finding)                    # 48a ·
+    return outcomes
+
+
+def close_run(arguments, results):
+    findings_and_receipts = collect_range_receipts(results)            # 52 ·
+    # 53 · Step 6 · For standalone runs, validate or reuse evidence for the
+    #      final range. Report red without fixing it and a missing command as
+    #      failure to run. Marked branches own their checks. Send the command
+    #      and deferred integration manifest to a qualified quality-gate caller.
+    validation = validate_final_range_or_handoff(arguments, findings_and_receipts)
+    record_eligible_unselected_findings_as_developer_skips(results)      # 54 ·
+    report = compose_ledger_with_counts_timing_and_warnings(results, validation)  # 55 ·
+    if arguments.invoked_by_skill:                                      # 56 ·
+        return hand_back_ledger_and_evidence(report, validation)         # 56a ·
+    print_final_report(report)                                         # 57 ·
+    print_done_marker_with_known_commit_range()                         # 58 · Step 7
 ```

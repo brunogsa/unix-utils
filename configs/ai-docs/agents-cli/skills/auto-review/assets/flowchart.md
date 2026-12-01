@@ -1,122 +1,55 @@
-# auto-review - flow overview
+# Auto Review flow
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+The [owning skill](../SKILL.md) defines the workflow. Update both views when it changes.
 
-Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comments in the pseudo-code are the diagram's node ids, so an id with no matching comment is drift.
+The numbered pseudo-code comments match the diagram node IDs.
 
-The pipeline's own waves are collapsed into the dispatch node; they live in `../../code-review-pipeline/assets/flowchart.md`.
+## Glossary
 
-## Pseudo-code
+- **Base ref** - The Git reference used as the comparison point. Pass a branch, commit, or relative reference such as `HEAD~2`.
 
-Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
+- **Spec and plan** - Review inputs for expected behavior and implementation coverage. Standalone runs select each kind independently from the current working directory.
 
-```python
-def auto_review(base_ref_arg=None, metrics=False):                            # 1
-    if base_ref_arg:                                           # 2
-        base_ref = base_ref_arg          # used as-is, any git ref
-    else:
-        base_ref = run("~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh")   # 2a
-        if not base_ref:                                       # 2b
-            # 2b1 · never guess a base -- the diff would be against the wrong branch
-            base_ref = ask_user("Which branch should I diff against?")
+- **`--check-run-dir`** - An existing quality-gate receipt directory for the reviewed commit. Without receipts, checker evidence is unavailable.
 
-    # 3 · top-level CWD only, never recursive
-    candidates = run("ls -1 spec_*.md plan_*.md")
+- **`--metrics`** - Measures design metrics on the standalone run's prepared diff before dispatch. Quality gate runs metrics in its own leg.
 
-    # 4 · loop check: the spec and the plan resolve independently
-    chosen = []
-    for kind in ("spec", "plan"):
-        of_kind = [c for c in candidates if c.startswith(kind)]
-        match len(of_kind):                                    # 4a
-            case 1:
-                chosen += of_kind; print(of_kind)              # 4a1
-            case 0:
-                print(f"no {kind}; proceeding without it")     # 4a2
-            case _:
-                # 4a3 · a prompt is only worth its friction with something to choose
-                reply = ask_user(numbered_list(of_kind), options="all | <numbers> | none | cancel")
-                if reply == "cancel":                          # 4a3a
-                    return abort("review cancelled by the user")   # 4a3a1
-                chosen += resolve_selection(reply, of_kind)    # 4a3b
+- **Focus** - An optional review direction supplied by the caller and passed unchanged to the reviewer.
 
-    # 5 · space-separated absolute paths, or the literal <none>
-    spec_plan_paths = " ".join(absolute(chosen)) or "<none>"
+- **Verdict** - The timestamped Markdown findings file produced by the review pipeline.
 
-    # 6 · fresh context is the point: this session usually wrote the diff
-    agent = dispatch("code-reviewer", title="Run code-review pipeline",
-                     prompt={"Mode": "local", "Base ref": base_ref,
-                             "Language": "English",
-                             "Spec/plan files": spec_plan_paths,
-                             # 6 · opt-in --metrics; off, Wave 1 skips
-                             #     measure-quality-metrics.py
-                             "Metrics": "on" if metrics else "off"}
-                            + "read code-review-pipeline/SKILL.md and run Waves 0-6")
-
-    report = await_completion_notification(agent)              # 7
-
-    # 8 · verdict path comes from the Wave 6 summary in the report
-    print(report.verdict_path, report.per_severity_counts,
-          report.skipped_files, report.wave6_summary)
-
-    # 9 · runtime-sized set: one entry per file the summary's
-    #     doc-standards-flags block lists; the isolated pipeline cannot
-    #     reach the user's tasklist, so this session files them
-    for flagged in report.doc_standards_flags:
-        task_create(f"[Scout] {flagged.file}: {flagged.what_is_off_standard}")
-
-    # 10 · report only; applying is /address-verdicts' job
-    return "verdict written; nothing applied"
-```
+- **[Scout]** - A tasklist entry for a file the reviewer flagged against documentation standards. The caller files it and the user decides whether to act.
 
 ## Flowchart
 
+### Resolve the review base and select context files
+
+Base detection tries `origin/HEAD`, local `main`, then local `master`. A quality-gate leg uses that gate's document selections.
+
 ```mermaid
 flowchart TD
-  n1(["1. Invoke /auto-review [base-ref] [--metrics], or a phrase like<br/>'review this branch', or another skill's flow"]):::start
-  n2{"2. base-ref argument passed?"}
-  n2a["2a. Run ~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh<br/>(origin/HEAD, then local main, then local master)"]:::hook
-  n2b{"2b. Resolved?"}
-  n2b1["2b1. Ask the user which branch to diff against<br/>-- never guess"]:::gate
-  n3["3. Discover candidates in CWD, top-level only:<br/>ls -1 spec_*.md plan_*.md"]:::hook
-  n4{"4. Kinds left to resolve<br/>(spec, plan -- each independently)?"}
-  n4a{"4a. How many candidates of that kind?"}
-  n4a1["4a1. Exactly one: use it, print the path"]
-  n4a2["4a2. Zero: proceed without it, say so plainly"]
-  n4a3["4a3. More than one: prompt a numbered list<br/>-- all | numbers | none | cancel"]:::gate
-  n4a3a{"4a3a. Reply is cancel?"}
-  n4a3a1(["4a3a1. Abort the review"])
-  n4a3b["4a3b. Resolve the selection into absolute paths"]
-  n5["5. Set SPEC_PLAN_PATHS: space-separated<br/>absolute paths, or the literal &lt;none&gt;"]
-  n6["6. Dispatch code-reviewer, title Run code-review pipeline<br/>(agent-pinned · background · serial):<br/>Mode local · Base ref · Language English · spec/plan paths ·<br/>Metrics on only with --metrics (else Wave 1 skips the script)<br/>in the prompt body; it reads code-review-pipeline/SKILL.md<br/>and runs Waves 0-6 in fresh context"]:::dispatch
-  n7["7. Wait for its completion notification<br/>(never poll)"]
-  n8["8. Print from its report: verdict path<br/>./verdict_auto-review_&lt;branch&gt;_&lt;timestamp&gt;.md,<br/>per-severity counts, skipped files, Wave 6 summary"]
-  n9["9. Add to tasklist one [Scout] per file in the summary's<br/>doc-standards-flags block, naming the file and what is<br/>off standard -- the isolated pipeline cannot file them"]:::state
-  n10(["10. Stop: report only. Applying findings<br/>is /address-verdicts' job"])
-
-  n1 --> n2
-  n2 -->|"yes -- use as-is"| n3
-  n2 -->|"no"| n2a
-  n2a --> n2b
-  n2b -->|"yes"| n3
-  n2b -->|"no"| n2b1
+  n1(["1. Invoke /auto-review for a local branch or commit range"]):::start
+  n1 --> n2{"2. Is a base ref supplied?"}
+  n2 -->|"Yes, use as supplied"| n3{"3. Is this a quality-gate leg?"}
+  n2 -->|"No"| n2a["2a. Run resolve-base-ref.sh"]:::hook
+  n2a --> n2b{"2b. Did the script resolve a base?"}
+  n2b -->|"Yes"| n3
+  n2b -->|"No"| n2b1["2b1. Ask the user which branch to diff against"]:::gate
   n2b1 --> n3
-  n3 --> n4
-  n4 -->|"yes"| n4a
-  n4a -->|"one"| n4a1
-  n4a -->|"zero"| n4a2
-  n4a -->|"many"| n4a3
-  n4a3 --> n4a3a
-  n4a3a -->|"yes"| n4a3a1
-  n4a3a -->|"no"| n4a3b
-  n4a1 --> n4
-  n4a2 --> n4
-  n4a3b --> n4
-  n4 -->|"no -- both resolved"| n5
-  n5 --> n6
-  n6 --> n7
-  n7 --> n8
-  n8 --> n9
-  n9 --> n10
+  n3 -->|"Yes"| n3a["3a. Use quality gate's document selections"]
+  n3 -->|"No"| n4["4. Find top-level spec_*.md and plan_*.md candidates"]
+  n4 --> n5{"5. Is there another document kind to resolve?"}
+  n5 -->|"Yes"| n5a{"5a. How many candidates are there for that kind?"}
+  n5a -->|"One"| n5a1["5a1. Use the file and print its path"]
+  n5a -->|"None"| n5a2["5a2. Report that context kind is absent"]
+  n5a -->|"Several"| n5a3["5a3. Ask for all, selected numbers, none, or cancel"]:::gate
+  n5a3 -->|"Cancel"| n5a3a(["5a3a. Abort the review"])
+  n5a3 -->|"Selection"| n5a3b["5a3b. Resolve the chosen files"]
+  n5a1 --> n5
+  n5a2 --> n5
+  n5a3b --> n5
+  n5 -->|"Neither kind remains"| n6["6. Set context to absolute paths or &lt;none&gt;"]
+  n3a --> n6
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -124,4 +57,82 @@ flowchart TD
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Dispatch the reviewer and report the verdict
+
+The reviewer runs the [code review pipeline](../../code-review-pipeline/assets/flowchart.md) in local mode with English output. Pass the resolved base, context files, optional focus, receipt directory, and any prepared metrics context. When both documents are absent, review uses the commit messages and diff.
+
+```mermaid
+flowchart TD
+  n7(["7. Resolved review base and document selections"]):::start
+  n7 --> n8{"8. Does this standalone run request --metrics?"}
+  n8 -->|"Yes"| n8a["8a. Prepare the local diff context and measure design metrics"]:::hook
+  n8 -->|"No"| n9[["9. Dispatch code-reviewer with local inputs · agent-pinned · background · serial"]]:::dispatch
+  n8a --> n9
+  n9 --> n10["10. Wait for the reviewer's completion notification"]
+  n10 --> n11["11. Print verdict path, severity counts, skipped files, and pipeline summary"]
+  n11 --> n12["12. Add a Scout task per documentation-standards file flag"]:::state
+  n12 --> n13{"13. Does auto-review own the run?"}
+  n13 -->|"No"| n13a(["13a. Return the verdict to the caller"])
+  n13 -->|"Yes"| n14(["14. Print the done marker with the reviewed scope if known"])
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+## Pseudo-code
+
+These function names describe workflow actions. This pseudo-code is illustrative.
+
+```python
+def auto_review(args, caller):                                   # 1 ·
+    base = args.base_ref
+    if not base:                                                 # 2 ·
+        base = run_resolve_base_ref()                             # 2a ·
+        if not base:                                             # 2b ·
+            base = ask_user_for_base_branch()                    # 2b1 ·
+
+    if caller.is_quality_gate_leg():                             # 3 ·
+        documents = caller.selected_documents                    # 3a ·
+    else:
+        candidates = find_top_level_specs_and_plans()            # 4 ·
+        documents = []
+        for kind in ("spec", "plan"):                             # 5 ·
+            files = candidates.of_kind(kind)
+            match len(files):                                    # 5a ·
+                case 1:
+                    documents.append(print_and_use(files[0]))    # 5a1 ·
+                case 0:
+                    report_missing_context_kind(kind)            # 5a2 ·
+                case _:
+                    choice = ask_for_numbered_selection(files)   # 5a3 ·
+                    if choice == "cancel":
+                        return abort_review()                    # 5a3a ·
+                    documents.extend(resolve_selection(choice))  # 5a3b ·
+
+    context = absolute_paths(documents) or "<none>"               # 6 ·
+    return run_local_review(base, context, args, caller)          # 7 ·
+
+
+def run_local_review(base, context, args, caller):
+    prepared_context = None
+    if not caller.is_quality_gate_leg() and args.metrics:        # 8 ·
+        prepared_context = prepare_diff_and_measure_metrics(base) # 8a ·
+
+    # 9 · Local mode, English. Pass caller focus unchanged and existing receipts when present.
+    reviewer = dispatch_background_code_reviewer(
+        base, context, caller.focus, args.check_run_dir or caller.receipts, prepared_context,
+    )
+    report = wait_for_completion_notification(reviewer)          # 10 ·
+    report_verdict_path_counts_skips_and_summary(report)         # 11 ·
+    # 12 · Each Scout names the file, issue, and a fix-or-skip prior.
+    add_scout_per_flagged_file(report.doc_standards_flags)
+    if not caller.auto_review_owns_run:                         # 13 ·
+        return report.verdict_path                               # 13a ·
+    print_done_marker(report.reviewed_scope_if_known)             # 14 ·
 ```

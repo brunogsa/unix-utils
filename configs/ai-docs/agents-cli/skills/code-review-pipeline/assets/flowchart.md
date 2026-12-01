@@ -1,335 +1,308 @@
 ---
-# performance-check budget overrides, not part of the diagram itself.
-# This file renders one flow twice - once as pseudo-code, once as a diagram - so
-# its size is fixed by the skill's step count, and trimming to the bundled default
-# would drop steps from the flow audit or drop a whole rendering.
-# Parked in assets/ and never loaded by the model, so its words cost no context.
-words-budget: 4096
+words-budget: 2048
 lines-budget: 512
 ---
 
-# code-review-pipeline - flow overview
+# Code review pipeline flow
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the numbered steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+Review a prepared diff through eight lenses, validate the findings, and write a local verdict or GitHub draft. The [owning skill](../SKILL.md) defines the workflow. Numbered comments in the pseudo-code match the label IDs in the flowchart.
 
-Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comments in the pseudo-code are the diagram's node ids, so an id with no matching comment is drift.
+## Glossary
 
-## Pseudo-code
+- **PR (pull request)** selects the GitHub review target. In **local** mode a Git base ref selects the comparison range.
 
-Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
+- **Focus** is the optional concern that steers all eight review lenses. The summary says whether a changed file matched it.
 
-```python
-# 1 · Entry: /auto-review (local) resolves its input header. (/pr-review never
-#     dispatches this pipeline: it reaches it through /quality-gate's auto-review
-#     leg and runs the Wave 0 guards itself.)
-def caller(arg):
-    # 2 · one code-reviewer orchestrator runs the WHOLE pipeline, serial, in the
-    #     background -- agent-pinned (model/effort live in agents/code-reviewer.md).
-    #     /auto-review needs the fresh context for bias and the diff/rubric reads
-    #     out of its own window.
-    report = dispatch("code-reviewer", arg, background=True)
-    print(report)                                              # 21 · caller prints URL/path, counts, Wave 6 summary
-    # 22 · pending review (github) or verdict file (local) awaits a human read/submit.
+- **Check run dir** carries existing check receipts for local review. **Prepared local context** supplies the caller's diff and metrics.
 
-def code_review_pipeline(arg):   # runs inside the code-reviewer orchestrator
-    mode, target, language = parse_input_header(arg)          # 3
-    load_skill("review-principles.md", "review-checklists.md")   # 4 · grounds every wave
+- **`tiny_pr`** means fewer than 100 added lines. It skips the Wave 3 validator.
 
-    if mode == "github" and pr_closed_or_merged():                             # 5 · Wave 0
-        return abort("PR closed/merged")                                       # 5a
-    if mode == "github" and prior_review_found():                              # 5 · Wave 0
-        return abort("prior review detected")                                  # 5a
+- **`large_pr`** means a diff larger than 60,000 bytes. It selects parallel review in Wave 2.
 
-    # 6 · Wave 1 · context prep: mode decides the path
-    work_dir = create_work_dir()   # an existing dir is moved aside, never rm -rf'd
-    if mode == "github":
-        assemble_diff_and_metadata()                          # 6a · pr.diff, changed-files,
-                                                              #      pr.json, commit-messages
-        if not clone():
-            return abort("clone failed")                      # 6a1
-        run("extract-commentable-lines.sh", "extract-skipped-files.sh")   # 6b
-        run("fetch-issue-context.py --intent-dir --manifest")   # 6b1 · intent files (PR, parents, tickets) under $work_dir/intent
-    else:
-        # 6c · one script call writes all 8 artifacts Wave 2 needs, tiny-pr.txt
-        #      and large-pr.txt included.
-        run("prep-local-context.sh", base_ref, work_dir)
-        # 6d · repo-wide static checks: lint, typecheck, dead-code,
-        #      circular, tests, coverage.
-        run_repo_wide_static_checks()
+- **Lens** is one rubric and its findings array. Attempt two or later fans out if any lens remains unfinished.
 
-    # 7 · github computes+persists both flags here; local's script (6c) already
-    #     wrote them. tiny_pr skips Wave 3's validator (13a); large_pr
-    #     (diff > 60000 bytes) selects Wave 2's fan-out path (10).
-    persist(f"{work_dir}/tiny-pr.txt", added_lines_under_100(work_dir))
-    persist(f"{work_dir}/large-pr.txt", diff_bytes_over_60000(work_dir))
+- **Commentable lines** are diff lines allowed as review anchors. Wave 4 requires every line in a finding's range to be commentable.
 
-    # 8 · Wave 2 resume check, from disk only: flags (missing file = false),
-    #     attempt counter bumped on every entry, lens files already written.
-    #     Never Read a tool-results/*.txt the compaction reminder names --
-    #     everything needed is re-derivable from work_dir.
-    tiny_pr, large_pr = read_flag("tiny-pr.txt"), read_flag("large-pr.txt")
-    attempts = bump(f"{work_dir}/wave2-attempts.txt")
-    done = {f.stem for f in glob(f"{work_dir}/wave2-lens-*.json")}
-    remaining = [lens for lens in LENSES_8 if lens not in done]
-
-    if remaining:                                             # 9
-        # 10 · path selection: fan out when the diff is large, or when an
-        #      earlier attempt already failed to finish inline -- retrying the
-        #      same inline pass reproduces the compaction loop.
-        fan_out = large_pr or (attempts >= 2 and len(done) < 8)
-        if not fan_out:
-            # 10a · inline setup (once): preamble + code-standards + CLAUDE.md.
-            #       Lazy test-/doc-standards only when a remaining lens triggers.
-            load_skill("common-preamble.md", "code-standards", "CLAUDE.md")
-            # 10b · strictly one lens at a time: read ONLY that rubric, walk the
-            #       diff, write the lens file BEFORE reading the next rubric --
-            #       the file is the only thing a compaction cannot erase.
-            for lens in remaining:
-                load_skill(f"specialists/{lens}.md")
-                #       A runtime claim carries run_command/run_output/intended_output,
-                #       or unproven_step when the run cannot execute.
-                persist(f"{work_dir}/wave2-lens-{lens}.json", review_one_lens(lens))
-        else:
-            # 10c · one message, background, ∥: one code-reviewer per remaining
-            #       lens (agent-pinned), each given the resolved preamble
-            #       placeholders, its single rubric path and its output path,
-            #       returning one line (path + count).
-            #       The orchestrator never reads the diff on this path.
-            #       On attempts >= 2, ListAgents first and skip lenses with a
-            #       live agent -- a compaction mid-wait leaves them running.
-            dispatch_parallel([f"Review lens {lens}" for lens in remaining])
-            wait_for_completion_notifications()
-            # 10d · verify every expected file exists and parses as an array.
-            bad = [lens for lens in remaining
-                   if not jq_is_array(f"{work_dir}/wave2-lens-{lens}.json")]
-            if bad:                                           # 10e
-                # 10e1 · a compaction mid-fan-out cannot tell running from dead:
-                #        check ListAgents for a live "Review lens <name>" first,
-                #        then re-dispatch each still-missing lens exactly once.
-                redispatch_once(bad)
-                if still_bad(bad):                            # 10e2
-                    return abort(f"wave2: lens {bad} failed twice")   # 10e2a
-
-    # 11 · hard guard: an absent file and an empty array are
-    #      indistinguishable downstream, so count before merging.
-    if count(f"{work_dir}/wave2-lens-*.json") != 8:
-        return abort("expected 8 lens outputs, found fewer")   # 11a
-
-    findings = merge_json(f"{work_dir}/wave2-lens-*.json")      # 12 · jq -s add
-    persist(f"{work_dir}/wave2-findings.json", findings)
-    # dedup is NOT done here -- eight lenses over the same diff can still flag
-    # one defect twice under two scope_tags; Wave 3 (13b) resolves overlaps.
-
-    if exists(f"{work_dir}/wave3-findings.json"):             # 13
-        pass   # already completed -- resume straight to Wave 4
-    elif tiny_pr:                                             # 13a
-        # 13a1 · tiny_pr skips the validator pass entirely -- at <100 added
-        #        lines the change is in context and hallucinations are rare.
-        persist(f"{work_dir}/wave3-findings.json", findings)
-        persist(f"{work_dir}/wave3-drop-log.txt", "")
-    else:
-        # 13b · Wave 3 dedup pre-pass: first step holding all 8 lens arrays at
-        #       once, so cross-lens overlap gets resolved here, not in Wave 2.
-        findings = dedup_across_lenses(findings)
-        # 13c · per-finding validation: drop false positives, tighten line
-        #       anchors. Threshold LOW -- keep when in doubt. On the fan-out
-        #       path read only each finding's anchored sed -n range, never
-        #       the whole diff or file. Drop a finding whose run_output equals
-        #       its intended_output; keep one with unproven_step set, labeled.
-        findings = validate(findings)
-        persist(f"{work_dir}/wave3-findings.json", f"{work_dir}/wave3-drop-log.txt")
-
-    if not exists(f"{work_dir}/wave4-findings.json"):         # 14
-        # 14a · Wave 4 · drop every finding anchored outside commentable-lines.txt.
-        run("filter-off-diff-findings.sh")   # writes wave4-findings.json + wave4-drop-log.txt
-        findings = load(f"{work_dir}/wave4-findings.json")
-
-    if not findings:                                          # 15 · the normal outcome
-        match mode:                                           # 15a
-            case "github": skip_pending_review()              # 15a1 · straight to 20
-            case "local":  write_verdict_file("no findings")  # 15a2 · straight to 20
-    else:
-        match mode:                                           # 16
-            case "github":
-                # 17 · body check (check-finding-bodies.py --findings-json,
-                #      rewrite flagged bodies at most twice), then one single batch call.
-                post_pending_review(build("review-payload.json"))
-                if response.status == 422:                    # 18
-                    drop_unresolvable_anchors()               # 18a · retry once, same batch shape
-                    if retry().status == 422:                 # 18a1
-                        return stop(report=response.body)     # 18a1a
-
-                # 19 · re-fetch and compare before touching anything else.
-                if not (state_is_pending() and comments_match_payload()):
-                    # 19a · no GitHub cleanup without the human's go-ahead.
-                    return stop("mismatch")
-
-            case "local":
-                out_file = write(f"verdict_auto-review_{branch}_{ts}", to=CWD)   # 16a
-
-    return terminal_summary()                                 # 20 · Wave 6, returned to the caller
-```
+- **PENDING** is a GitHub draft review. The reviewer decides whether to submit it.
 
 ## Flowchart
 
-```mermaid
+### Resolve the input and prepare review context
+
+The caller waits for the code-reviewer orchestrator. GitHub and local modes build separate context for the same lens review.
+
+~~~mermaid
 flowchart TD
-  n1(["1. Invoke /auto-review (local);<br/>caller resolves the input header"]):::start
-  n2["2. Dispatch code-reviewer orchestrator<br/>(agent-pinned · background · serial) --<br/>one instance runs the whole pipeline"]:::dispatch
-  n3["3. Parse input header<br/>(mode, PR/branch, language)"]
-  n4["4. Load review-principles.md<br/>+ review-checklists.md<br/>(grounds every wave)"]:::skill
+  n1(["1. /auto-review supplies the local input header"]):::start
+  n2[["2. Dispatch code-reviewer orchestrator (agent-pinned · serial · background)"]]:::dispatch
+  n3["3. Parse target, mode, language, focus, and supplied receipts"]
+  n4["4. Read review principles and checklists"]:::skill
+  n5{"5. Wave 0 · GitHub guards find a closed or merged pull request or prior review?"}:::gate
+  n5a["5a. Abort and report the guard result"]
+  n6{"6. Wave 1 · Which mode prepares context?"}
+  n6a["6a. GitHub · Capture diff and metadata, then clone head"]:::hook
+  n6a1["6a1. Abort with the clone error and work directory"]
+  n6b["6b. GitHub · Extract commentable and skipped lines, then fetch intent"]:::hook
+  n6c["6c. Local · Prepare or reuse diff context and check receipts"]:::hook
+  n7["7. Persist the tiny and large diff flags"]:::state
+  n8["8. Continue to lens review"]
 
-  n5{"5. Wave 0 (github-only): PR closed/merged,<br/>or prior review detected?"}
-  n5a(["5a. Abort: PR closed/merged,<br/>or prior review found"])
-
-  n6{"6. Wave 1: context prep -- Mode?<br/>(an existing work dir is moved aside)"}
-
-  n6a["6a. github: assemble diff + metadata<br/>(pr.diff, changed-files.txt, pr.json,<br/>commit-messages.txt), clone PR head<br/>into $work_dir/repo"]
-  n6a1(["6a1. Abort: clone failed (github-only)"])
-  n6b["6b. extract-commentable-lines.sh<br/>extract-skipped-files.sh"]:::hook
-  n6b1["6b1. fetch-issue-context.py --intent-dir<br/>(manifest: PR, stack parents, Jira/Linear tickets)"]:::hook
-
-  n6c["6c. local: scripts/prep-local-context.sh --<br/>writes 8 artifacts to $work_dir:<br/>diff, changed-files.txt, commit-messages.txt,<br/>commentable-lines.txt, skipped-binary.txt,<br/>skipped-deleted.txt, tiny-pr.txt, large-pr.txt"]:::hook
-  n6d["6d. local: repo-wide static checks --<br/>lint/typecheck/dead-code/circular,<br/>all test tiers, coverage"]:::hook
-
-  n7["7. tiny_pr = added_lines less than 100,<br/>large_pr = diff bytes over 60000,<br/>persisted to tiny-pr.txt + large-pr.txt<br/>(github computes here; local already<br/>wrote them via 6c). tiny_pr skips<br/>Wave 3 (13a);<br/>large_pr selects the fan-out path (10)"]:::state
-
-  n8["8. Wave 2 resume check, from disk only:<br/>read both flags (missing file = false),<br/>bump $work_dir/wave2-attempts.txt,<br/>list wave2-lens-*.json for the lenses<br/>still lacking a file. Never Read a<br/>tool-results/*.txt the compaction<br/>reminder names"]:::state
-
-  n9{"9. Any lenses remaining?"}
-  n10{"10. Fan out? large_pr, or<br/>attempts >= 2 with fewer<br/>than 8 lens files"}
-  n10a["10a. Inline setup (once): read<br/>common-preamble.md, load code-standards<br/>+ CLAUDE.md; test-/doc-standards only<br/>when a remaining lens triggers them"]:::skill
-  n10b["10b. Inline, one lens at a time (of 8:<br/>correctness, corner-cases, testing, security,<br/>design, ai-slop, docs, performance): read<br/>ONLY that rubric, walk the diff, tag findings<br/>scope_tag=&lt;lens&gt;, write wave2-lens-&lt;name&gt;.json<br/>BEFORE reading the next rubric.<br/>A runtime claim carries run_command, run_output,<br/>intended_output, or unproven_step if the run cannot execute"]:::changed
-  n10c["10c. Fan out, one message, ∥ background:<br/>one code-reviewer per remaining lens<br/>(agent-pinned) with resolved preamble<br/>placeholders, its single rubric path and<br/>output path; returns one line (path + count).<br/>Orchestrator never reads the diff here.<br/>attempts &gt;= 2: ListAgents first, skip<br/>lenses with a live agent"]:::dispatch
-  n10d["10d. Wait for every completion, then<br/>jq -e 'type==&quot;array&quot;' on each expected<br/>wave2-lens-&lt;name&gt;.json"]
-  n10e{"10e. Any lens file missing<br/>or unparsable?"}
-  n10e1["10e1. ListAgents: a live 'Review lens &lt;name&gt;'<br/>means still running, wait; otherwise<br/>re-dispatch that lens exactly once"]:::dispatch
-  n10e2{"10e2. Still missing after<br/>the one re-dispatch?"}
-  n10e2a(["10e2a. Abort Wave 2, naming the lens"])
-
-  n11{"11. count($work_dir/wave2-lens-*.json)<br/>== 8?"}
-  n11a(["11a. Abort: expected 8 lens<br/>outputs, found fewer"])
-  n12["12. jq -s 'add' merge into<br/>wave2-findings.json"]:::state
-
-  n13{"13. $work_dir/wave3-findings.json<br/>exists?"}
-  n13a{"13a. tiny_pr? (not yet<br/>completed)"}
-  n13a1["13a1. Copy wave2-findings.json to<br/>wave3-findings.json verbatim,<br/>write empty wave3-drop-log.txt --<br/>skip the validator entirely"]
-  n13b["13b. Wave 3: dedup pre-pass across all<br/>8 lens arrays -- same path,<br/>overlapping lines, same underlying<br/>defect = duplicate; keep highest<br/>severity/confidence; log each drop"]
-  n13c["13c. Wave 3: per-finding validation --<br/>false-positive check, then line-range<br/>check; threshold LOW -- keep when in doubt.<br/>Fan-out path: read only each finding's<br/>anchored sed -n range, never the whole diff.<br/>persist wave3-findings.json + wave3-drop-log.txt.<br/>Drop a finding whose run_output equals intended_output;<br/>keep one with unproven_step set, labeled"]:::changed
-
-  n14{"14. $work_dir/wave4-findings.json<br/>exists?"}
-  n14a["14a. Wave 4: filter-off-diff-findings.sh<br/>(anchor outside commentable-lines.txt)<br/>persist wave4-findings.json + wave4-drop-log.txt"]:::hook
-
-  n15{"15. Any findings survive Wave 4?"}
-  n15a{"15a. Mode?"}
-  n15a1["15a1. Skip pending review"]
-  n15a2["15a2. Write verdict file:<br/>'no findings'"]:::state
-
-  n16{"16. Mode?"}
-
-  n17["17. check-finding-bodies.py --findings-json<br/>(rewrite flagged bodies, at most twice),<br/>build review-payload.json,<br/>POST pending review (single batch call)"]:::state
-  n18{"18. POST returned 422?"}
-  n18a["18a. Drop unresolvable anchors,<br/>retry once (same batch shape)"]
-  n18a1{"18a1. Retry also failed?"}
-  n18a1a(["18a1a. Stop: report 422 body to user"]):::gate
-
-  n19{"19. Re-fetched state is PENDING<br/>and comments match payload?"}
-  n19a(["19a. Stop: report mismatch,<br/>no GitHub cleanup without go-ahead"]):::gate
-
-  n16a["16a. Write verdict_auto-review_TIMESTAMP<br/>file to CWD"]:::state
-
-  n20["20. Wave 6: terminal summary,<br/>returned in the orchestrator's report"]
-  n21["21. Caller prints review URL / verdict path,<br/>per-severity counts, skipped files,<br/>Wave 6 summary from that report"]
-  n22(["22. Pending review (github) or verdict file (local)<br/>awaits human read/submit -- nothing auto-submits"]):::gate
-
-  n1 --> n2
-  n2 --> n3
-  n3 --> n4
-  n4 --> n5
-
-  n5 -->|"closed/merged, or prior review"| n5a
-  n5 -->|"no (github) / no-op (local)"| n6
-
-  n6 -->|"github"| n6a
-  n6a -->|"clone fails"| n6a1
-  n6a -->|"clone ok"| n6b
-  n6b --> n6b1
-  n6b1 --> n7
-
-  n6 -->|"local"| n6c
-  n6c --> n6d
-  n6d --> n7
-
+  n1 --> n2 --> n3 --> n4 --> n5
+  n5 -->|"Yes"| n5a
+  n5 -->|"No or local"| n6
+  n6 -->|"GitHub"| n6a
+  n6a -->|"Clone failed"| n6a1
+  n6a -->|"Cloned"| n6b --> n7
+  n6 -->|"Local"| n6c --> n7
   n7 --> n8
-  n8 --> n9
-  n9 -->|"yes -- some lenses remaining"| n10
-  n9 -->|"no -- all 8 already done (resumed)"| n11
 
-  n10 -->|"no -- inline"| n10a
-  n10a --> n10b
-  n10b --> n11
-  n10 -->|"yes -- fan out"| n10c
-  n10c --> n10d
-  n10d --> n10e
-  n10e -->|"no"| n11
-  n10e -->|"yes"| n10e1
-  n10e1 --> n10e2
-  n10e2 -->|"no"| n11
-  n10e2 -->|"yes"| n10e2a
-
-  n11 -->|"count != 8"| n11a
-  n11 -->|"count == 8"| n12
-  n12 --> n13
-
-  n13 -->|"yes -- already completed, resume"| n14
-  n13 -->|"no"| n13a
-  n13a -->|"yes"| n13a1
-  n13a -->|"no"| n13b
-  n13a1 --> n14
-  n13b --> n13c
-  n13c --> n14
-
-  n14 -->|"yes -- skip Wave 4"| n15
-  n14 -->|"no"| n14a
-  n14a --> n15
-
-  n15 -->|"none (normal outcome)"| n15a
-  n15 -->|"some"| n16
-
-  n15a -->|"github"| n15a1
-  n15a -->|"local"| n15a2
-  n15a1 --> n20
-  n15a2 --> n20
-
-  n16 -->|"github"| n17
-  n16 -->|"local"| n16a
-
-  n17 --> n18
-  n18 -->|"no"| n19
-  n18 -->|"yes"| n18a
-  n18a --> n18a1
-  n18a1 -->|"yes"| n18a1a
-  n18a1 -->|"no"| n19
-
-  n19 -->|"yes"| n20
-  n19 -->|"no"| n19a
-
-  n16a --> n20
-
-  n20 --> n21
-  n21 --> n22
-
-  subgraph Legend["Legend"]
-    lg1["added step"]:::added
-    lg2["changed step"]:::changed
-  end
-
-  classDef added fill:#d5e8d4,stroke:#82b366
-  classDef changed fill:#fff2cc,stroke:#d6b656
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
-```
+~~~
+
+### Review remaining lenses inline or in parallel
+
+Review context is read from disk. Wave 2 runs without external calls.
+
+~~~mermaid
+flowchart TD
+  n9(["9. Wave 2 · Read persisted flags and completed lens files, then bump attempts"]):::start
+  n10{"10. Any of the eight lenses remaining?"}
+  n11{"11. Large diff or repeat attempt with unfinished lenses?"}
+  n11a["11a. Load the common preamble, code standards, and applicable instruction files"]:::skill
+  n11b["11b. Review one lens at a time and save each findings array before proceeding"]:::state
+  n11c[["11c. Dispatch code-reviewer per missing lens (agent-pinned · ∥ · background)"]]:::dispatch
+  n11d["11d. Wait and verify each expected JSON array"]
+  n11e{"11e. Missing or malformed lens output?"}
+  n11e1[["11e1. Wait for live agents, then retry missing lenses once (agent-pinned · ∥ · background)"]]:::dispatch
+  n11e2{"11e2. Any lens still missing or malformed?"}
+  n11e2a["11e2a. Abort Wave 2 and name the failed lenses"]
+  n12{"12. Exactly eight lens files?"}
+  n12a["12a. Abort instead of merging incomplete findings"]
+  n13["13. Merge all arrays to the Wave 2 findings file"]:::state
+
+  n9 --> n10
+  n10 -->|"Yes"| n11
+  n10 -->|"No"| n12
+  n11 -->|"Inline"| n11a --> n11b --> n12
+  n11 -->|"Fan out"| n11c --> n11d --> n11e
+  n11e -->|"No"| n12
+  n11e -->|"Yes"| n11e1 --> n11e2
+  n11e2 -->|"Yes"| n11e2a
+  n11e2 -->|"No"| n12
+  n12 -->|"No"| n12a
+  n12 -->|"Yes"| n13
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+### Validate findings and filter off-diff anchors
+
+The validator keeps uncertain findings and labels claims it cannot prove. On the fan-out path, it reads the anchored ranges only.
+
+~~~mermaid
+flowchart TD
+  n14(["14. Wave 3 · Take merged lens findings"]):::start
+  n15{"15. Wave 3 output already exists?"}
+  n16{"16. Tiny diff?"}
+  n16a["16a. Copy findings verbatim and write an empty drop log"]:::state
+  n16b["16b. Deduplicate cross-lens findings"]
+  n16c["16c. Check findings and ranges, then persist findings and drop log"]:::state
+  n17{"17. Wave 4 · Filtered outputs already exist?"}
+  n17a["17a. Drop findings with any off-diff line and persist the results"]:::hook
+  n18["18. Continue to output with the Wave 4 findings"]
+
+  n14 --> n15
+  n15 -->|"Yes"| n17
+  n15 -->|"No"| n16
+  n16 -->|"Yes"| n16a --> n17
+  n16 -->|"No"| n16b --> n16c --> n17
+  n17 -->|"No"| n17a --> n18
+  n17 -->|"Yes"| n18
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+### Write the local verdict or publish a GitHub draft
+
+The same batch endpoint handles the initial post and its one retry. A readback mismatch stops before the summary.
+
+~~~mermaid
+flowchart TD
+  n19(["19. Wave 5 · Take filtered findings and mode"]):::start
+  n20{"20. Any findings left?"}
+  n20a{"20a. Which mode has an empty result?"}
+  n20a1["20a1. GitHub · Skip the pending review"]
+  n20a2["20a2. Local · Write a no-findings verdict"]:::state
+  n21{"21. Which mode has findings?"}
+  n21a["21a. Local · Write the review verdict"]:::state
+  n22["22. GitHub · Check bodies and rewrite flagged bodies up to twice"]:::hook
+  n23["23. Post the findings as one pending review"]:::state
+  n24{"24. Post returned 422?"}
+  n24a["24a. Drop unresolvable anchors and retry once"]
+  n24b{"24b. Retry failed?"}
+  n24b1["24b1. Stop and report the API error"]
+  n25{"25. Readback is PENDING and comments match the payload?"}
+  n25a["25a. Stop and report the actual state and comments"]
+  n26["26. Continue to the review summary"]
+
+  n19 --> n20
+  n20 -->|"No"| n20a
+  n20a -->|"GitHub"| n20a1 --> n26
+  n20a -->|"Local"| n20a2 --> n26
+  n20 -->|"Yes"| n21
+  n21 -->|"Local"| n21a --> n26
+  n21 -->|"GitHub"| n22 --> n23 --> n24
+  n24 -->|"Yes"| n24a --> n24b
+  n24b -->|"Yes"| n24b1
+  n24b -->|"No"| n25
+  n24 -->|"No"| n25
+  n25 -->|"No"| n25a
+  n25 -->|"Yes"| n26
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+### Summarize findings and return control
+
+The caller receives the review URL or verdict path, severity counts, and skipped-file information.
+
+~~~mermaid
+flowchart TD
+  n27(["27. Wave 6 · Take review output and drop logs"]):::start
+  n28["28. Collect documentation flags from the summary check"]:::hook
+  n29["29. Report review counts, skipped files, focus match, and available local check receipts"]
+  n30{"30. Does the pipeline own this run?"}
+  n30a["30a. Print the done marker last"]
+  n31["31. Return the summary to the caller to print"]
+  n32{"32. User reads the verdict or edits and submits the GitHub draft"}:::gate
+
+  n27 --> n28 --> n29 --> n30
+  n30 -->|"Yes"| n30a --> n32
+  n30 -->|"No"| n31 --> n32
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+## Pseudo-code
+
+Function names represent orchestrator actions. Numbered comments refer to diagram nodes.
+
+~~~python
+def auto_review_caller(header):                                      # 1 ·
+    report = dispatch_orchestrator_and_wait(header)                  # 2 ·
+    print(report)                                                    # 31 ·
+
+
+def code_review_pipeline(header):
+    args = parse_input_header(header)                                # 3 ·
+    read_principles_and_checklists()                                 # 4 ·
+    if args.github and github_guards_stop(args):                      # 5 · Wave 0
+        return report_guard_stop()                                   # 5a ·
+    work_dir = prepare_work_directory(args)
+    match args.mode:                                                  # 6 · Wave 1
+        case "github":
+            if not collect_github_diff_and_clone(args, work_dir):     # 6a ·
+                return report_clone_error(work_dir)                  # 6a1 ·
+            extract_commentable_lines_skips_and_intent(work_dir)     # 6b ·
+        case "local":
+            prepare_or_reuse_local_context_and_receipts(args)        # 6c ·
+    persist_diff_flags(work_dir)                                     # 7 ·
+    merged = review_lenses(work_dir)                                  # 8 ·
+    if merged is None:
+        return
+    findings = validate_and_filter(work_dir, merged)
+    result = emit(args.mode, findings)
+    if result is not None:
+        return summarize(args, result)
+
+
+def review_lenses(work_dir):                                          # 9 · Wave 2
+    tiny, large = read_diff_flags(work_dir, default=False)
+    attempts = bump_attempts(work_dir)
+    remaining = lenses_without_saved_files(work_dir)
+    if remaining:                                                    # 10 ·
+        if large or attempts >= 2:                                    # 11 ·
+            dispatch_missing_lenses_skipping_live_agents(remaining)  # 11c ·
+            bad_arrays = wait_and_check_json_arrays(remaining)       # 11d ·
+            if bad_arrays:                                           # 11e ·
+                wait_for_live_agents_and_retry_once(bad_arrays)       # 11e1 ·
+                if still_missing_or_malformed(bad_arrays):          # 11e2 ·
+                    return abort_with_failed_lens_names(bad_arrays) # 11e2a ·
+        else:
+            load_preamble_code_standards_and_instructions()         # 11a ·
+            for lens in remaining:
+                review_and_persist_lens_with_scope_tag(lens)         # 11b ·
+    if count_lens_files(work_dir) != 8:                               # 12 ·
+        return abort_incomplete_lens_review()                       # 12a ·
+    return merge_lens_arrays_and_write_output(work_dir)               # 13 ·
+
+
+def validate_and_filter(work_dir, merged):                            # 14 · Wave 3
+    validated = read_existing_validation(work_dir)                    # 15 ·
+    if validated is None:
+        if tiny_diff_flag(work_dir):                                  # 16 ·
+            validated = copy_without_validation(work_dir, merged)    # 16a ·
+        else:
+            issues = deduplicate_cross_lens_findings(merged)         # 16b ·
+            validated = validate_anchors_and_persist(issues)         # 16c ·
+    filtered = read_existing_filter_output(work_dir)                  # 17 · Wave 4
+    if filtered is None:
+        filtered = filter_off_diff_and_persist(validated)            # 17a ·
+    return filtered                                                   # 18 ·
+
+
+def emit(mode, findings):                                             # 19 · Wave 5
+    if not findings:                                                 # 20 ·
+        match mode:                                                  # 20a ·
+            case "github":
+                return skip_pending_review()                        # 20a1 ·
+            case "local":
+                return write_empty_verdict()                        # 20a2 ·
+
+    if mode == "local":                                               # 21 ·
+        return write_local_verdict(findings)                         # 21a ·
+    payload = check_bodies_and_build_payload(findings)                # 22 ·
+    response = post_pending_review(payload)                           # 23 ·
+    if response.status == 422:                                       # 24 ·
+        response, payload = retry_without_unresolvable_anchors()     # 24a ·
+        if response.failed:                                          # 24b ·
+            return report_api_error_and_stop(response)              # 24b1 ·
+    if not check_pending_review_readback(response, payload):          # 25 ·
+        return report_readback_mismatch_and_stop(response)           # 25a ·
+    return response                                                   # 26 ·
+
+
+def summarize(args, result):                                          # 27 · Wave 6
+    flags = collect_doc_standards_flags()                            # 28 ·
+    report = build_summary_from_logs_and_receipts(result, flags)      # 29 ·
+    if args.pipeline_owns_run:                                       # 30 ·
+        print_summary_and_done_marker(report)                       # 30a ·
+    else:
+        return report                                                # 31 ·
+    # 32 · The reviewer owns any edit or submission on GitHub.
+~~~

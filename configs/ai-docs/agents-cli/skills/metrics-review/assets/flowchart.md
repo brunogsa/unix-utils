@@ -1,120 +1,38 @@
----
-# performance-check budget override, not part of the diagram itself.
-# This file renders one flow twice - once as pseudo-code, once as a diagram.
-# Parked in assets/ and never loaded by the model, so its words cost no context.
-words-budget: 2048
----
+# Metrics review flow overview
 
-# metrics-review - flow overview
+Measure code metrics against a base, have a reviewer judge the records, and verify the verdict. The [owning skill](../SKILL.md) defines the workflow.
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+## Glossary
 
-Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comments in the pseudo-code are the diagram's node ids, so an id with no matching comment is drift.
+- **`--base-ref`** selects the Git branch, tag, or commit used as the comparison base. A standalone no-Git run measures edited files without a base.
 
-## Pseudo-code
+- **Run directory** holds the verdict and judge files. The main session ID keys the tool map so the reviewer can use the same inspection results.
 
-Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
+- **Tooling ask** reports a missing or failed metric tool or an undeclared language. A declared deferral scores as a failure.
 
-```python
-def metrics_review(base_ref_arg=None, pushed=None):          # 1 · /metrics-review, or /quality-gate section 3
-    if pushed:                                               # 2
-        run_dir, base_ref, session_id = pushed               # 2a · a caller pushed them in; resolve nothing twice
-    else:
-        run_dir = mktemp_dir("<scratchpad>/metrics-review.XXXXXX")   # 2b
-        base_ref = base_ref_arg or run("resolve-base-ref.sh")   # 2b · asks which branch when detection fails
-        session_id = scratchpad_segment_above("scratchpad")  # 2b
+- **Setup ask** reports a skipped test setup hook. The main session runs safe setup steps before the reviewer measures again.
 
-    if tool_map_has_no_entry(repo, base_ref, session_id):    # 3
-        report = dispatch("Explore", "metrics-tool-inspector")   # 3a · read-only; main double-checks it
-        # 3a1 · a tool no detector matches becomes a detector edit main commits
+- **Judge coverage** verifies that the reviewer ruled on every measured record exactly once.
 
-    lens = dispatch("code-reviewer", title="Metrics-lens review",
-                    follow="metrics-lens.md",
-                    inputs=(run_dir, base_ref, "HEAD", session_id))   # 4 · background; /tmp told writable
-
-    # 4a · hook: check-reviewer-writes guards the lens's writes at the tool layer.
-    while lens.returns_tooling_ask():                        # 5
-        answer = "fix now"                                   # 5a · main fixes the tool in every mode, no question; defer only if the user explicitly said so
-        lens = resume_or_redispatch(lens, answer)            # 5c
-
-    if lens.returns_setup_ask():                             # 5d · a skipped pre<script> hook left coverage red
-        steps = expand_hook_chain(lens.ask)                  # 5e · run only start and wait steps; skip and record every deleting step
-        run_safe_steps(steps, skip_running=True, gate="check-machine-headroom.py --wait &&")
-        lens = redispatch(lens, harness_observation(steps))  # 5f · the script re-measures; the lens writes a [Harness] finding
-        teardown_only_what_main_started(steps)               # 5g · scoped to the compose project, never a global prune
-        if lens.coverage_still_red_build():                  # 5h
-            score_coverage("0%, red build", reason=failed_service_or_step)   # 5h1 · never "not measured"
-
-    if not outputs_present_and_non_empty(run_dir):           # 6
-        redispatch_once(lens)                                # 6a
-        if still_missing(run_dir):                           # 6b
-            return "metrics: FAIL - leg failed"              # 6b1 · never read as clean
-
-    # 6c · main runs check-metrics-judge-coverage.py itself: every rendered
-    #      Record key ruled exactly once, by a finding or a dismissal
-    if run("check-metrics-judge-coverage.py", run_dir).exit != 0:
-        redispatch_once(lens)                                # 6c1
-        if run("check-metrics-judge-coverage.py", run_dir).exit != 0:
-            return "metrics: FAIL - leg failed"              # 6c2 · same failure as 6b1
-
-    # 7 · print both verdict paths, counts, deferred asks and detector edits;
-    #     applying is /address-verdicts' job
-    return run_dir
-```
+- **Done marker** marks completion in a standalone run. A quality-gate leg leaves completion to its caller.
 
 ## Flowchart
 
-```mermaid
-flowchart TD
-  n1(["1. /metrics-review [--base-ref ref], or /quality-gate section 3<br/>pushing in RUN_DIR, BASE_REF, HEAD, SESSION_ID"]):::start
-  n2{"2. Did a caller push the inputs in?"}
-  n2a["2a. Use the pushed RUN_DIR, BASE_REF and SESSION_ID"]
-  n2b["2b. Mint RUN_DIR (mktemp -d scratchpad/metrics-review.XXXXXX),<br/>resolve BASE_REF (argument, else resolve-base-ref.sh,<br/>else ask which branch), take SESSION_ID from the scratchpad path"]:::state
-  n3{"3. Per-session tool map has no entry<br/>for this repo and base ref?"}
-  n3a["3a. Main dispatches the read-only metrics-tool-inspector<br/>(Explore · serial) and double-checks its report"]:::dispatch
-  n3a1["3a1. Commit each detector edit it justifies<br/>in the global config repo"]:::state
-  n4["4. Dispatch code-reviewer, title Metrics-lens review<br/>(agent-pinned · background) following metrics-lens.md<br/>with RUN_DIR, BASE_REF, HEAD, SESSION_ID; told /tmp is writable"]:::dispatch
-  n4a["4a. Hook: check-reviewer-writes"]:::hook
-  n5{"5. Did the lens return a tooling ask?"}
-  n5a["5a. Main fixes the tool without asking, in every mode<br/>(defer only if the user explicitly said so)"]:::gate
-  n5c["5c. Continue or re-dispatch the lens with the answer"]
-  n5d{"5d. Did the lens return a setup ask<br/>(a skipped pre-script hook left coverage red)?"}
-  n5e["5e. Expand the hook chain; run only start and wait steps<br/>behind check-machine-headroom --wait; skip and record deleting steps"]:::gate
-  n5f["5f. Re-dispatch the lens with the repo-harness observation;<br/>the script re-measures and the lens writes a Harness finding"]:::dispatch
-  n5g["5g. Tear down only what main started, scoped to the compose project"]:::state
-  n5h{"5h. Coverage source still a red build?"}
-  n5h1["5h1. Coverage scores 0% as a red build naming<br/>the service or step, never not measured"]
-  n6{"6. Verdict and judge files<br/>present and non-empty?"}
-  n6a["6a. Re-dispatch the lens once"]:::dispatch
-  n6b{"6b. Still missing?"}
-  n6b1(["6b1. Report: metrics: FAIL - leg failed (reason)"])
-  n6c{"6c. Main runs check-metrics-judge-coverage.py:<br/>every Record key ruled once - exit 0?"}
-  n6c1["6c1. Re-dispatch the lens once with the checker output"]:::dispatch
-  n6c2{"6c2. Checker still non-zero?"}
-  n7(["7. Print both verdict paths, counts, deferred asks and<br/>detector edits. Stop: applying is /address-verdicts' job"])
+### Resolve inputs and inspect measurement tools
 
-  n1 --> n2
-  n2 -->|"yes"| n2a --> n3
-  n2 -->|"no"| n2b --> n3
-  n3 -->|"yes"| n3a --> n3a1 --> n4
-  n3 -->|"no"| n4
-  n4 -.->|"guards"| n4a
-  n4 --> n5
-  n5 -->|"yes"| n5a --> n5c
-  n5c --> n5
-  n5 -->|"no"| n5d
-  n5d -->|"yes"| n5e --> n5f --> n5g --> n5h
-  n5h -->|"yes"| n5h1 --> n6
-  n5h -->|"no"| n6
-  n5d -->|"no"| n6
-  n6 -->|"no"| n6a --> n6b
-  n6b -->|"yes"| n6b1
-  n6b -->|"no"| n6
-  n6 -->|"yes"| n6c
-  n6c -->|"yes"| n7
-  n6c -->|"no"| n6c1 --> n6c2
-  n6c2 -->|"yes"| n6b1
-  n6c2 -->|"no"| n7
+~~~mermaid
+flowchart TD
+  n1(["1. Invoke metrics-review or run the quality-gate metrics leg"]):::start
+  n1 --> n2{"2. Did the caller provide inputs?"}
+  n2 -->|"Yes"| n2a["2a. Use the supplied run directory, base, HEAD and session ID"] --> n3
+  n2 -->|"No"| n2b["2b. Create a run directory and read the main session ID"]:::state
+  n2b --> n2c{"2c. Git worktree available?"}
+  n2c -->|"Yes"| n2c1["2c1. Resolve the base ref, asking if detection fails"]:::gate --> n3
+  n2c -->|"No"| n2c2["2c2. Measure session-edited files and record unavailable Git checks"] --> n3
+  n3{"3. Step 1 · Tool map lacks an entry for the repository and base?"}
+  n3 -->|"Yes"| n3a["3a. Dispatch Explore inspector · agent-pinned · foreground · serial"]:::dispatch
+  n3a --> n3b["3b. Verify cited lines and commit any justified detector fixes"]:::state --> n4
+  n3 -->|"No"| n4(["4. Proceed to metrics measurement"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -122,4 +40,117 @@ flowchart TD
   classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
   classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
-```
+~~~
+
+### Measure and resolve tooling or setup failures
+
+~~~mermaid
+flowchart TD
+  n5["5. Step 2 · Dispatch code-reviewer · agent-pinned · background · serial"]:::dispatch
+  n5 -.->|"Write guard"| n5a["5a. Hook checks reviewer writes"]:::hook
+  n5 --> n6{"6. Step 3 · Did the reviewer return a tooling ask?"}
+  n6 -->|"Yes"| n6a["6a. Fix the tool, propose a language entry, or honor an explicit deferral"]
+  n6a --> n6b["6b. Resume or dispatch code-reviewer again · agent-pinned · background · serial"]:::dispatch
+  n6b --> n6
+  n6 -->|"No"| n7{"7. Step 3 · Did the reviewer return a setup ask?"}
+  n7 -->|"Yes"| n7a["7a. Run safe start and wait steps after checking headroom"]
+  n7a --> n7b["7b. Dispatch code-reviewer with observations · agent-pinned · background · serial"]:::dispatch
+  n7b --> n7c["7c. Tear down the resources started by the main session"]:::state
+  n7c --> n7d{"7d. Coverage source still failing?"}
+  n7d -->|"Yes"| n7d1["7d1. Score coverage as 0% and name the failed service or step"] --> n8
+  n7d -->|"No"| n8
+  n7 -->|"No"| n8(["8. Proceed to output checks"])
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+### Verify outputs and report the verdict
+
+~~~mermaid
+flowchart TD
+  n9{"9. Step 4 · Required verdict and judge outputs usable?"}
+  n9 -->|"No"| n9a["9a. Dispatch code-reviewer once more · agent-pinned · background · serial"]:::dispatch
+  n9a --> n9b{"9b. Outputs still unusable?"}
+  n9b -->|"Yes"| n9b1(["9b1. Report the failed metrics leg and reason"])
+  n9b -->|"No"| n10
+  n9 -->|"Yes"| n10{"10. Step 4 · Main verifies judge coverage successfully?"}:::hook
+  n10 -->|"No"| n10a["10a. Dispatch code-reviewer with checker output · agent-pinned · background · serial"]:::dispatch
+  n10a --> n10b{"10b. Judge coverage still fails?"}:::hook
+  n10b -->|"Yes"| n9b1
+  n10b -->|"No"| n11
+  n10 -->|"Yes"| n11["11. Report verdict paths, counts, detector fixes, deferrals, and setup results"]
+  n11 --> n12{"12. Standalone metrics review?"}
+  n9b1 --> n12
+  n12 -->|"Yes"| n13(["13. Print the metrics-review done marker"])
+  n12 -->|"No"| n12a(["12a. Return result to the calling skill"])
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+## Pseudo-code
+
+Function names represent orchestrator actions. Numbered comments match nodes in the flowchart.
+
+~~~python
+def metrics_review(base_ref_arg=None, pushed=None):              # 1 ·
+    if pushed:                                                  # 2 ·
+        inputs = use_pushed_inputs(pushed)                       # 2a ·
+    else:
+        inputs = create_run_and_read_session_id()                # 2b ·
+        if in_git_worktree():                                   # 2c ·
+            inputs.base_ref = resolve_base_or_ask(base_ref_arg)  # 2c1 ·
+        else:
+            inputs = use_edited_files_without_git(inputs)       # 2c2 ·
+    if tool_map_lacks_entry(inputs):                             # 3 · Step 1
+        report = dispatch_inspector(inputs)                     # 3a ·
+        # 3b · Record verified detector changes and include the inspector report in the prompt.
+        inputs.inspection = verify_report_and_commit_detector_fixes(report)
+
+    lens = measure_and_handle_asks(inputs)                       # 4 ·
+    result = verify_outputs(lens, inputs)                        # 8 ·
+    if result.usable:
+        report_verdict_and_setup_results(result)                 # 11 ·
+    if pushed:                                                   # 12 ·
+        return result                                            # 12a ·
+    emit_done_marker(result.known_commit_range)                  # 13 ·
+
+
+def measure_and_handle_asks(inputs):
+    # 5 · Step 2 · Tell the reviewer that /tmp is writable for compaction recovery.
+    lens = dispatch_code_reviewer(inputs)
+    # 5a · check-reviewer-writes enforces write scope during measurement.
+    while lens.tooling_ask:                                      # 6 · Step 3
+        # 6a · Explicitly deferred asks score as failures. An undeclared language earns a proposal.
+        action = resolve_tooling_ask(lens.tooling_ask)
+        lens = resume_or_redispatch(lens, action)                # 6b ·
+    if lens.setup_ask:                                           # 7 · Step 3
+        started = run_safe_start_and_wait_steps(lens.setup_ask)  # 7a ·
+        lens = redispatch_with_setup_observations(lens, started) # 7b ·
+        teardown_started_resources(started)                      # 7c ·
+        if lens.coverage_still_fails:                            # 7d ·
+            record_zero_coverage_and_reason(lens)                # 7d1 ·
+    return lens
+
+
+def verify_outputs(lens, inputs):
+    # 9 · Step 4 · Check the single no-Git verdict where applicable.
+    if not outputs_usable(inputs):
+        lens = redispatch_once(lens)                             # 9a ·
+        if not outputs_usable(inputs):                          # 9b ·
+            return report_failed_leg("unusable outputs")         # 9b1 ·
+    if not main_checks_judge_coverage(inputs):                   # 10 · Step 4
+        lens = redispatch_with_checker_output(lens)              # 10a ·
+        if not main_checks_judge_coverage(inputs):               # 10b ·
+            return report_failed_leg("judge coverage failed")   # 9b1 ·
+    return usable_result(lens, inputs)
+~~~

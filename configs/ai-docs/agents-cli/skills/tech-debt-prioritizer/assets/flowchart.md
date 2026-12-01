@@ -1,109 +1,99 @@
-# tech-debt-prioritizer - flow overview
+# Tech Debt Prioritizer flowchart
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the numbered steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code comments match diagram nodes.
 
-Two renderings of the same flow, kept cross-checkable on purpose. The `# N` comments in the pseudo-code are the diagram's node ids, so an id with no matching comment is drift.
+## Glossary
 
-## Pseudo-code
+- **Platform evidence** means a Jira or Linear link, the user's explicit choice, or a team prefix already resolved in the session.
 
-Python-shaped for readability only; nothing here runs, and the function names stand for steps this skill performs, not real APIs.
+- **Adjacent priorities** are the nearest plausible rubric levels. The rationale explains which criteria rule them out.
 
-```python
-# 1 · Entry: "prioriza", "triar", "refina esses débitos", "set the priority on these",
-#     "review the priorities of this project", pasted Jira keys or Linear ids/URLs.
-def tech_debt_prioritizer(issues_or_project):
-    # 2 · Choosing the platform - evidence only, never key shape
-    #     (ACME-3160 and ABC-399 look the same).
-    platform = platform_from_evidence(issues_or_project)
-    if platform is None:                                       # 2
-        platform = ask_user("Jira or Linear?")                 # 2a · gate
+- **Batch mode** covers several issues. The user approves proposals before the skill writes to any issue.
 
-    # 3 · read ONLY the matching file; the other one is never opened
-    ref = read(f"references/{platform}.md")
+- **PT-BR** means Brazilian Portuguese, the language of the rationale comment.
 
-    # 4 · batch over a project, or several issues (Linear: open issues only by default)
-    issues = list_issues(issues_or_project, ref)
-    batch = len(issues) > 1
-
-    proposals = []
-    for issue in issues:                                       # 5 · per-issue loop
-        read_issue_and_comments(issue, ref)                    # 5a · Step 1
-        level = classify_naming_adjacent_levels(issue)         # 5b · Step 2
-        confirm_priority_values(platform, ref)                 # 5c · Step 3
-        if batch:                                              # 5d · gate on batch mode
-            proposals.append((issue, level))                   # 5e · table: key, current, proposed, reason
-        else:
-            write_issue(issue, level, ref)                     # 5f · write now, Steps 4-6
-
-    if batch:                                                  # 6 · gate on batch mode
-        approved = ask_user_approval(proposals)                # 6a · changes first, unchanged compact
-        for issue, level in approved:                          # 6b · write only what the user approved
-            write_issue(issue, level, ref)                     # Steps 4-6, same helper as 5f
-
-    # 7 · Step 7 - verify priority + triaged marker landed, report each final state
-    verify_and_report(ref)
-    return  # 8 · Done
-
-
-def write_issue(issue, level, ref):
-    set_priority(issue, level, ref)                            # 5f1 · Step 4
-    post_ptbr_comment(issue, level, ref)                       # 5f2 · Step 5
-    mark_triaged(issue, ref)                                   # 5f3 · Step 6, last
-```
+- **Triaged marker** means the platform label, where available. It is added after the priority and rationale.
 
 ## Flowchart
 
+### Choose a platform and classify issues
+
+Continue to **Approve and apply changes** after every issue is classified.
+
 ```mermaid
 flowchart TD
-  n1(["1. 'prioriza' / 'triar' / 'set the priority on these' /<br/>pasted Jira keys or Linear ids/URLs"]):::start
-  n2{"2. Platform known from evidence?<br/>(linear.app or atlassian.net URL, user naming it,<br/>team prefix resolved earlier - never key shape)"}
-  n2a["2a. Ask the user: Jira or Linear?"]:::gate
-  n3["3. Read only the matching reference file:<br/>references/jira.md or references/linear.md"]
-  n4["4. Collect issues (pasted ids, or list_issues for a project -<br/>open issues by default)"]
-  n5{"5. Issues remaining?"}
-  n5a["5a. Step 1 · Read issue + comments"]
-  n5b["5b. Step 2 · Classify, naming adjacent levels ruled out"]
-  n5c["5c. Step 3 · Confirm priority values on the platform"]
-  n5d{"5d. Batch mode?"}
-  n5e["5e. Add to proposal table: key, current, proposed, one-line reason"]
-  n5f["5f. Write issue now"]
-  n5f1["5f1. Step 4 · Set priority"]
-  n5f2["5f2. Step 5 · Post PT-BR rationale comment"]
-  n5f3["5f3. Step 6 · Mark triaged (label, last)"]
-  n6{"6. Batch mode?"}
-  n6a["6a. Present proposals: changes first, unchanged listed compactly;<br/>user approves"]:::gate
-  n6b["6b. Write only approved issues (steps 4-6 each)"]
-  n7["7. Step 7 · Verify priority + marker landed;<br/>report each final state"]
-  n8(["8. Done"])
 
-  n1 --> n2
-  n2 -->|"no"| n2a
-  n2 -->|"yes"| n3
+  n1(["1. Request to prioritize, triage, or classify Jira or Linear issues"]):::start --> n2{"2. Platform known from evidence?"}
+  n2 -->|"No"| n2a["2a. Ask the user to choose Jira or Linear"]:::gate
+  n2 -->|"Yes"| n3["3. Read the matching platform reference"]
   n2a --> n3
-  n3 --> n4
-  n4 --> n5
-  n5 -->|"yes"| n5a
-  n5a --> n5b
-  n5b --> n5c
-  n5c --> n5d
-  n5d -->|"yes"| n5e
-  n5d -->|"no"| n5f
-  n5e --> n5
-  n5f --> n5f1
-  n5f1 --> n5f2
-  n5f2 --> n5f3
-  n5f3 --> n5
-  n5 -->|"no, all read"| n6
-  n6 -->|"yes"| n6a
-  n6 -->|"no"| n7
-  n6a --> n6b
-  n6b --> n7
-  n7 --> n8
+  n3 --> n4["4. Collect requested issues or list open project issues"]
+  n4 --> n5{"5. More issues to classify?"}
+  n5 -->|"Yes"| n5a["5a. Step 1 · Read issue and comments"]
+  n5a --> n5b["5b. Step 2 · Classify against objective criteria and rule out adjacent priorities"]
+  n5b --> n5c["5c. Step 3 · Confirm platform priority values"]
+  n5c --> n5d["5d. Record key, current and proposed priorities, and one-line reason"]
+  n5d --> n5
+  n5 -->|"No"| n6["6. Continue to approval and application"]
 
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+```
+
+### Approve and apply changes
+
+In batch mode, show changed priorities first and list unchanged issues compactly.
+
+```mermaid
+flowchart TD
+
+  n7{"7. Is this a batch?"}
+  n7 -->|"Yes"| n7a["7a. Present proposals and ask which issues to approve"]:::gate
+  n7 -->|"No"| n8{"8. Any approved or single-issue writes remaining?"}
+  n7a --> n8
+  n8 -->|"Yes"| n8a["8a. Step 4 · Set priority"]:::state
+  n8a --> n8b["8b. Step 5 · Post the PT-BR rationale"]:::state
+  n8b --> n8c["8c. Step 6 · Mark the issue triaged"]:::state
+  n8c --> n8
+  n8 -->|"No"| n9["9. Step 7 · Verify priority and marker, then report each final state"]
+
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+```
+
+## Pseudo-code
+
+Function names describe orchestrator actions. The pseudo-code is illustrative and cannot run.
+
+```python
+# 1 · A human asks to prioritize, triage, or classify issues.
+def prioritize(request):
+    platform = detect_platform_from_evidence(request)  # 2 ·
+    if platform is None:
+        platform = ask_user("Jira or Linear?")  # 2a ·
+    reference = read_platform_reference(platform)  # 3 ·
+    issues = collect_issues(request, reference)  # 4 ·
+
+    proposals = []
+    for issue in issues:  # 5 ·
+        read_issue_and_comments(issue, reference)  # 5a · Step 1
+        priority = classify_against_rubric_and_adjacent_levels(issue)  # 5b · Step 2
+        confirm_priority_value(priority, reference)  # 5c · Step 3
+        proposals.append(describe_proposal(issue, priority))  # 5d ·
+    # 6 · Continue to approval and application.
+    if len(issues) > 1:  # 7 ·
+        proposals = present_and_get_approval(proposals)  # 7a ·
+    for issue, priority in proposals:  # 8 ·
+        set_priority(issue, priority, reference)  # 8a · Step 4
+        post_portuguese_rationale(issue, priority, reference)  # 8b · Step 5
+        mark_triaged(issue, reference)  # 8c · Step 6
+    verify_priority_and_marker_and_report(issues)  # 9 · Step 7
 ```

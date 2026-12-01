@@ -1,51 +1,123 @@
-# consistency-check-principles-and-skills - flow overview
+# Consistency check flow overview
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the numbered steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+Audit AGENTS.md and skills for contradictions and gaps in shared instructions. The [owning skill](../SKILL.md) defines the procedure.
+
+Numbered comments link the pseudo-code steps to their diagram nodes.
+
+## Glossary
+
+- **Shard** - One skill directory or the dedicated `claude-md` block in the manifest. A scoped invocation selects shards by skill name or path.
+
+- **Ensemble** - Three independent reads of one shard or pair. A finding needs two votes. Main receives a digest from the shard orchestrator.
+
+- **`GOVERNS`** - The activities and paths a shard covers. The second wave pairs shards with overlapping scope.
+
+- **`[KEY]`** - The internal citation line used for voting. It is stripped from the report.
+
+- **BLOCKING and ADVISORY** - Script-verified contradictions or broken links can trigger a rerun. Advisory findings are ranked and capped at five.
+
+- **OK, REVIEW, ISSUE and INCOMPLETE** - No findings, judgment needed, high-confidence problem, or a failed shard or pair, respectively.
+
+## Flowchart
+
+### Sample selected shards and overlapping pairs
+
+The manifest lists the whole corpus. Choose scope before dispatch and carry both waves’ digests into the merge.
 
 ```mermaid
 flowchart TD
-  n1(["1. /consistency-check-principles-and-skills, optional path or skill names"]):::start
-  n2["2. Wave 1 step 1 · Run gen-shard-manifest.sh.<br/>It always emits every shard: one per skill dir plus a claude-md shard"]
-  n3{"3. Scoped invocation?"}
-  n3a["3a. Keep only the shards whose slug matches the named skills or paths"]
-  n3b["3b. No argument: keep every shard.<br/>Never narrow the corpus or stop early because the count looks expensive"]
-  n4["4. Step 2 · Dispatch consistency-shard-orchestrator per shard,<br/>at most 4 in flight. Refill the instant any digest lands.<br/>Forward each shard's own file list verbatim"]:::dispatch
-  n5["5. Each orchestrator dispatches 3 consistency-ensemble-child in one message,<br/>runs the 2-of-3 vote and returns a fixed-schema digest.<br/>A child never spawns further children"]:::dispatch
-  n6["6. Step 3 · Collect each digest: STATUS, BLOCKING count and lines, ADVISORY count, GOVERNS"]
-  n7["7. Wave 2 step 4 · Pair shards whose GOVERNS activities or paths overlap.<br/>Cap of 5 pairs per run"]
-  n8["8. Step 5 · Re-dispatch the orchestrator per pair at the union of both file lists.<br/>Same 3-child vote, deduped against wave-1 findings"]:::dispatch
-  n9["9. Step 6 · Sum BLOCKING across every shard and pair that returned OK.<br/>Emit the BLOCKING count trailer"]
-  n10{"10. Any shard or pair with all children dead,<br/>a malformed digest, or BLOCKING findings failing the citation gate?"}
-  n10a["10a. Step 8 · Run STATUS is INCOMPLETE, naming the shard or pair.<br/>Never reported as 0 BLOCKING"]:::gate
-  n11["11. Step 7 · Rank ADVISORY from all shards and pairs by confidence then heuristic priority.<br/>Keep the top 5 for the whole run"]
-  n12["12. Strip the KEY lines and render the merged report.<br/>Report only, never auto-fix"]
-  n13{"13. BLOCKING count above 0 after the user applies fixes?"}
-  n13a["13a. Re-run, capped at 5 rounds"]
-  n14(["14. Hand the report back to the user"]):::done
-
-  subgraph child["Ensemble child lifecycle, on its own shard only"]
-    c1["Read the shard's files plus AGENTS.md in full, load skill-standards"]
-    c2["Scan each heuristic and collect draft findings"]
-    c3["Adversarial check: one sentence defending the current state.<br/>If it cites the rule's mechanism, downgrade one tier"]
-    c4["Apply gates: drop LOW, keep MEDIUM and HIGH with file:line and a 1-line diff"]
-    c5["Render findings numbered section.index, with a KEY line each"]
-    c1 --> c2 --> c3 --> c4 --> c5
-  end
+  n1(["1. /consistency-check-principles-and-skills with optional skills or paths"]):::start
+  n2["2. Step 1 · Generate the complete shard manifest"]:::hook
+  n3{"3. Did the user specify a scope?"}
+  n3a["3a. Select shards matching the named skills or paths"]
+  n4["4. Mint a scratchpad report path for each selected shard"]:::state
+  n5["5. Step 2 · Dispatch consistency-shard-orchestrator · agent-pinned · background · ∥ up to four"]:::dispatch
+  n6["6. Step 3 · Collect digest and refill that slot immediately"]
+  n7{"7. More shard digests pending?"}
+  n8["8. Step 4 · Pair overlapping GOVERNS scopes, up to five pairs"]
+  n9["9. Step 5 · Dispatch consistency-shard-orchestrator per union · agent-pinned · background · ∥"]:::dispatch
+  n10(["10. Pass shard and pair digests to the merge"])
 
   n1 --> n2 --> n3
-  n3 -->|"yes"| n3a --> n4
-  n3 -->|"no"| n3b --> n4
-  n4 --> n5
-  n5 -.-> c1
-  n5 --> n6 --> n7 --> n8 --> n9 --> n10
-  n10 -->|"yes"| n10a --> n11
-  n10 -->|"no"| n11
-  n11 --> n12 --> n13
-  n13 -->|"yes"| n13a --> n2
-  n13 -->|"no"| n14
+  n3 -->|"Yes"| n3a --> n4
+  n3 -->|"No, keep every shard"| n4
+  n4 --> n5 --> n6 --> n7
+  n7 -->|"Yes"| n6
+  n7 -->|"No"| n8 --> n9 --> n10
 
-  classDef start fill:#d4edda,stroke:#28a745
-  classDef gate fill:#fff3cd,stroke:#d39e00
-  classDef dispatch fill:#d6e9f8,stroke:#2f7fc1
-  classDef done fill:#d4edda,stroke:#28a745
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Merge verified findings and report
+
+Each orchestrator votes across three independent reads. The pair runs deduplicate against the two constituent shard results.
+
+```mermaid
+flowchart TD
+  n11(["11. Shard and pair digests"]):::start
+  n12["12. Step 6 · Sum BLOCKING counts from OK digests and emit the trailer"]
+  n13{"13. Did a shard or pair fail the digest or citation checks?"}
+  n13a["13a. Step 8 · Report INCOMPLETE and name each failed shard or pair"]
+  n14["14. Step 7 · Keep five ADVISORY findings by confidence and heuristic priority"]
+  n15["15. Strip KEY lines and deliver the merged report"]
+  n16{"16. Blocking findings, fixes applied, and fewer than five rounds?"}
+  n16a(["16a. Re-run from manifest generation"])
+  n17(["17. Hand back the report"])
+
+  n11 --> n12 --> n13
+  n13 -->|"Yes"| n13a --> n14
+  n13 -->|"No"| n14
+  n14 --> n15 --> n16
+  n16 -->|"Yes"| n16a
+  n16 -->|"No"| n17
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+## Pseudo-code
+
+Function names represent workflow actions. They are illustrative and cannot run.
+
+```python
+def audit_consistency(scope=None):                                # 1 ·
+    for round_number in range(1, 6):
+        manifest = generate_complete_shard_manifest()              # 2 · Step 1
+        shards = manifest                                          # 3 ·
+        if scope:
+            shards = match_shard_slugs(manifest, scope)              # 3a ·
+        report_paths = mint_scratchpad_report_paths(shards)          # 4 ·
+        in_flight = start_shard_orchestrators(                       # 5 · Step 2
+            shards, report_paths, forward_file_lists_verbatim=True, max_in_flight=4,
+        )
+        shard_digests = []
+        while in_flight.pending:                                    # 7 ·
+            shard_digests.append(collect_digest_and_refill(in_flight)) # 6 · Step 3
+
+        pairs = pair_overlapping_governs(shard_digests, limit=5)      # 8 · Step 4
+        # Same three-child vote per union, with separate report paths and
+        # deduplication against both source shards.
+        pair_digests = run_pair_orchestrators(pairs, max_in_flight=4) # 9 · Step 5
+        digests = shard_digests + pair_digests                       # 10 ·
+        # 11 · Merge both waves.
+
+        blocking = sum_ok_blocking_counts_and_emit_trailer(digests)  # 12 · Step 6
+        failures = find_digests_with_all_children_dead_or_invalid(digests) # 13 ·
+        if failures:
+            report_incomplete_without_a_clean_result(failures)       # 13a · Step 8
+        advisory = rank_advisory(digests, limit=5)                   # 14 · Step 7
+        report = deliver_report_without_key_lines(blocking, advisory) # 15 ·
+
+        if blocking and round_number < 5 and user_has_applied_fixes(): # 16 ·
+            continue                                                # 16a ·
+        return report                                               # 17 ·
 ```

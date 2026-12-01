@@ -1,69 +1,237 @@
 ---
-# performance-check budget override, not part of the diagram itself.
-# One diagram carries every step, branch and stop condition of the skill,
-# and trimming to the bundled default would drop steps from the flow audit.
-# Parked in assets/ and never loaded by the model, so its words cost no context.
-words-budget: 1024
+words-budget: 2048
 ---
 
-# sdd-to-linear - flow overview
+# Export a plan to Linear
 
-Human-facing overview for auditing the flow at a glance. Non-authoritative - the numbered steps in [`../SKILL.md`](../SKILL.md) win on any conflict. Regenerate this file whenever the skill's flow changes.
+Project an approved plan into Linear issues and record their links in the plan. The [owning skill](../SKILL.md) defines the procedure.
+
+Numbered comments link the pseudo-code steps to their diagram nodes.
+
+## Glossary
+
+- **SDD** - Spec-driven development. The plan remains the source of truth for tasks, decisions, dependencies, and tests.
+
+- **PR** - Pull request. Each PR heading in the plan’s PR Breakdown maps to one issue.
+
+- **`linear=true` / `linear=false`** - Local module availability. Only an enabled module can prompt for export.
+
+- **Taxonomy** - Live Linear teams, initiatives, projects, labels, and project milestones. Application and Issue Type each take one value.
+
+- **`[Clarify]`** - A task outside the PR Breakdown that gets a separate issue and can block PRs.
+
+- **`blockedBy`** - A dependency pointing to an existing PR or Clarify issue. All three plan dependency checks must accept the graph before it is copied.
+
+- **In-flight issue** - In Progress, In Review, Done, or an unknown status. Hand it back to the user without changing it.
+
+- **PT-BR** - Brazilian Portuguese. Use it for exported issue text, comments, and the project description.
+
+## Flowchart
+
+### Check availability and resolve export inputs
+
+The first phase uses only local reads and read-only Linear calls. Without the module or explicit approval, the skill makes zero Linear calls.
 
 ```mermaid
 flowchart TD
-  n1(["1. /sdd-to-linear [path]<br/>no path: the plan to-plan just wrote, else ask"]):::start
-  n2["2. Step 1 · Run get-enabled-modules.py<br/>and read the linear= line"]
-  n3{"3. linear=true?"}
-  n3a(["3a. STOP - say the Linear module is absent.<br/>Zero Linear calls"])
-  n3b{"3b. Ask-me call, recommended first:<br/>export the plan to Linear?"}
-  n3c(["3c. STOP - declined means no Linear call anywhere"])
-  n4["4. Step 2 · Parse the plan's PR-N headings with their<br/>Tasks, Branch and Linear fields"]
-  n5{"5. Any PRs in the PR Breakdown?"}
-  n5a(["5a. STOP - zero PRs, zero Linear writes.<br/>Never invent a catch-all issue"])
-  n6["6. Step 3 · Read-only taxonomy calls: list_teams, list_initiatives,<br/>list_projects, list_issue_labels, list_milestones.<br/>Never hardcode a label value"]
-  n7["7. ONE ask-me call for initiative, project and team,<br/>unless the plan's document-level Linear line names them"]:::gate
-  n8["8. Step 4 · Per PR: derive the single Application<br/>and Issue Type labels. Never set Issue Origin.<br/>Milestone only where the PR is a feature"]
-  n9{"9. PR tasks span two or more Application values,<br/>or no Issue Type clearly applies?"}
-  n9a["9a. Ask which single value, recommended first.<br/>Write that PR only once answered;<br/>keep going with the other PRs meanwhile"]:::gate
-  n10["10. Step 5 · Read references/issue-write-rules.md,<br/>then create exactly one issue per PR in plan order,<br/>plus one per Clarify task,<br/>PT-BR body carrying the plan's task content"]
-  n11["11. After each create, write the issue URL into that PR's<br/>(or Clarify task's) Linear field, in backticks. After the first issue,<br/>write the document-level Linear line the same way"]
-  n12{"12. A write failed partway?"}
-  n12a["12a. Step 6 · STOP the export. Report which PRs got issues<br/>and which did not, write the Linear field only for created ones,<br/>never retry silently, offer the retry"]:::gate
-  n13["13. All issues exist: write each PR's Depends on as a blockedBy<br/>relation, only for a graph the three DAG gates accepted.<br/>Also each PR issue whose task depends on a Clarify task<br/>is blockedBy that Clarify task's issue.<br/>Verify with get_issue includeRelations"]
-  n13a["13a. Relation with no blocking issue: name it,<br/>finish the rest, never report clean"]:::gate
-  n14["14. One decisions comment per PR via save_comment, PT-BR.<br/>A PR with no recorded decision gets none"]
-  n15{"15. spec_slug.md beside the plan?"}
-  n15a["15a. Leave the project description as the user set it"]
-  n15b{"15b. Current description non-empty and not<br/>written by a previous run?"}
-  n15c["15c. Hand it back with the project URL, write nothing"]:::gate
-  n15d["15d. Write Background and Functional Decisions<br/>from the spec, PT-BR"]
-  n16{"16. Module disconnected, timed out, 5xx or auth rejected<br/>before any write was possible?"}
-  n16a["16a. Degrade to the plan file alone, report loudly<br/>naming the failed call, continue. Never abort"]:::gate
-  n17(["17. Step 7 · Report the URL tree in plan order.<br/>Flag handed-back issues, PRs with no issue,<br/>unwritten relations, rejected comments and description"]):::done
+  n1(["1. /sdd-to-linear with optional plan path"]):::start
+  n2["2. Step 1 · Read linear= from get-enabled-modules.py"]:::hook
+  n3{"3. Is the Linear module enabled?"}
+  n3a(["3a. Report that the optional module is absent"])
+  n4{"4. Ask once whether to export to Linear"}:::gate
+  n4a(["4a. Close without Linear calls"])
+  n5["5. Step 2 · Resolve and parse the plan’s PR Breakdown"]
+  n6{"6. Does the breakdown contain any PRs?"}
+  n6a(["6a. Report zero PRs and zero issue writes"])
+  n7["7. Step 3 · Read the live taxonomy before any write"]
+  n8{"8. Does the plan name the initiative, project, and team?"}
+  n8a["8a. Ask once for all three, with the recommendation first"]:::gate
+  n9{"9. Did the module fail before any write was possible?"}
+  n9a(["9a. Name the failed call and continue with the plan alone"])
+  n10(["10. Carry the parsed plan and selected taxonomy into issue preparation"])
 
   n1 --> n2 --> n3
-  n3 -->|"no"| n3a
-  n3 -->|"yes"| n3b
-  n3b -->|"no"| n3c
-  n3b -->|"yes"| n4 --> n5
-  n5 -->|"zero"| n5a
-  n5 -->|"some"| n6 --> n7 --> n8 --> n9
-  n9 -->|"yes"| n9a --> n10
-  n9 -->|"no"| n10
-  n10 --> n11 --> n12
-  n12 -->|"yes"| n12a --> n17
-  n12 -->|"no"| n13 --> n13a --> n14
-  n13 --> n14
-  n14 --> n15
-  n15 -->|"no"| n15a --> n16
-  n15 -->|"yes"| n15b
-  n15b -->|"yes"| n15c --> n16
-  n15b -->|"no"| n15d --> n16
-  n16 -->|"yes"| n16a --> n17
-  n16 -->|"no"| n17
+  n3 -->|"No"| n3a
+  n3 -->|"Yes"| n4
+  n4 -->|"Declined"| n4a
+  n4 -->|"Approved"| n5 --> n6
+  n6 -->|"No"| n6a
+  n6 -->|"Yes"| n7 --> n8
+  n7 -->|"Read failed"| n9
+  n8 -->|"No"| n8a --> n9
+  n8 -->|"Yes"| n9
+  n9 -->|"Yes"| n9a
+  n9 -->|"No"| n10
 
-  classDef start fill:#d4edda,stroke:#28a745
-  classDef gate fill:#fff3cd,stroke:#d39e00
-  classDef done fill:#d4edda,stroke:#28a745
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Resolve labels, find existing issues, and write in plan order
+
+Each PR gets one issue. A Clarify task gets its own issue so a PR can depend on it. Keep working on unambiguous entries while answers are pending.
+
+```mermaid
+flowchart TD
+  n11(["11. Plan and live Linear taxonomy"]):::start
+  n12["12. Step 4 · Derive one Application and Issue Type per PR or Clarify task"]
+  n13{"13. Do any entries have ambiguous labels?"}
+  n13a["13a. Ask per ambiguous entry and defer its write until answered"]:::gate
+  n14["14. Step 5 · Read the issue write rules before the first write"]
+  n15{"15. Any eligible entries left in plan order?"}
+  n15a["15a. Match by recorded URL, then title if absent"]
+  n15b{"15b. Did title search find several matches?"}
+  n15b1["15b1. Show each candidate and status, then ask the user to select one"]:::gate
+  n15c{"15c. Is the matched issue already in flight or status unknown?"}
+  n15c1["15c1. Hand it back with the issue URL and status"]
+  n15d["15d. Create missing issue, or update an eligible issue only if its content differs"]
+  n15e{"15e. Did the issue write fail?"}
+  n15e1(["15e1. Step 6 · Stop and name completed and missing issues, then offer a retry"])
+  n15f["15f. Record the backticked issue URL and add the document Linear line after first creation"]:::state
+  n16(["16. Send existing issues to dependency and context updates"])
+
+  n11 --> n12 --> n13
+  n13 -->|"Yes"| n13a --> n14
+  n13 -->|"No"| n14
+  n14 --> n15
+  n15 -->|"Yes"| n15a --> n15b
+  n15 -->|"No"| n16
+  n15b -->|"Yes"| n15b1 --> n15c
+  n15b -->|"No"| n15c
+  n15c -->|"Yes"| n15c1 --> n15f
+  n15c -->|"No or no match"| n15d --> n15e
+  n15e -->|"Yes"| n15e1
+  n15e -->|"No"| n15f --> n15
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+### Verify relations and publish decisions and project context
+
+Write relations only after both issue endpoints exist. Backlog and Todo issues can receive plan updates. Preserve writes that already succeeded if a later operation fails.
+
+```mermaid
+flowchart TD
+  n17(["17. Existing issues from the export"]):::start
+  n18{"18. Did all three dependency graph checks accept the plan?"}
+  n18a["18a. Record unexported dependencies for the report"]
+  n19["19. Write and read back blockedBy relations with both endpoints available"]
+  n20{"20. Any relation left unwritten?"}
+  n20a["20a. Name both ends and continue with the remaining operations"]
+  n21["21. Post one PT-BR decision comment per PR with recorded decisions"]
+  n22{"22. Is there an adjacent spec?"}
+  n22a["22a. Leave the project description as found"]
+  n23{"23. Does the project have a description written outside this export?"}
+  n23a["23a. Hand it back with the project URL"]
+  n24["24. Write the spec’s Background and Functional Decisions in PT-BR"]
+  n25["25. Record any rejected comment or project description update"]
+  n26(["26. Step 7 · Report the URL tree, handbacks, and every incomplete write"])
+
+  n17 --> n18
+  n18 -->|"No"| n18a --> n21
+  n18 -->|"Yes"| n19 --> n20
+  n20 -->|"Yes"| n20a --> n21
+  n20 -->|"No"| n21
+  n21 --> n22
+  n22 -->|"No"| n22a --> n25
+  n22 -->|"Yes"| n23
+  n23 -->|"Yes"| n23a --> n25
+  n23 -->|"No"| n24 --> n25
+  n25 --> n26
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+```
+
+## Pseudo-code
+
+Function names represent workflow actions. They are illustrative and cannot run.
+
+```python
+def export_plan_to_linear(path=None):                                 # 1 ·
+    enabled = read_linear_module_flag()                              # 2 · Step 1
+    if not enabled:                                                  # 3 ·
+        return report_module_absent()                                # 3a ·
+    if not ask_once_for_export_approval():                            # 4 ·
+        return                                                      # 4a ·
+
+    plan = read_pr_breakdown(resolve_given_recent_or_requested_path(path)) # 5 · Step 2
+    if not plan.prs:                                                 # 6 ·
+        return report_no_prs()                                       # 6a ·
+    try:
+        taxonomy = read_live_taxonomy()                              # 7 · Step 3
+        destination = plan.linear_destination                        # 8 ·
+        if not destination:
+            destination = ask_once_for_initiative_project_and_team(taxonomy) # 8a ·
+        taxonomy = read_project_milestones(taxonomy, destination)
+    except LinearModuleUnavailable as failure:                       # 9 ·
+        return report_plan_only_with_failed_call(plan, failure)       # 9a ·
+
+    return export_resolved_plan(plan, taxonomy, destination)         # 10 ·
+
+
+def export_resolved_plan(plan, taxonomy, destination):                # 11 ·
+    entries = derive_single_select_labels(plan, taxonomy)             # 12 · Step 4
+    for entry in ambiguous_label_entries(entries):                    # 13 ·
+        ask_per_entry_and_defer_until_answered(entry)                  # 13a ·
+    rules = read_issue_write_rules()                                 # 14 · Step 5
+
+    outcome = start_export_record(destination)
+    for entry in ready_entries_in_plan_order(entries):                # 15 ·
+        # If a failed lookup makes a first write impossible, use the plan-only path.
+        match = match_issue_by_recorded_url_or_title(entry, destination) # 15a ·
+        if match.is_ambiguous:                                        # 15b ·
+            match = ask_user_to_choose_issue_with_statuses(match)     # 15b1 ·
+        if match.exists and is_in_flight_or_unknown(match.status):    # 15c ·
+            outcome.record_handed_back_issue(entry, match)            # 15c1 ·
+            issue = match
+        else:
+            # Set a milestone only for feature PRs. Leave Issue Origin to its owner.
+            # Use the plan's content for issue titles and task bodies.
+            issue = create_or_update_only_changed_content(entry, match, rules) # 15d ·
+            if issue.write_failed:                                   # 15e ·
+                offer_retry_and_record_partial_export(outcome, entry) # 15e1 · Step 6
+                return report_url_tree(plan, outcome)
+
+        record_issue_url_in_backticks(plan, entry, issue)             # 15f ·
+        if issue.created and outcome.is_first_creation:
+            record_backticked_document_destination(plan, destination)
+        outcome.record_issue(entry, issue)
+
+    return export_context_and_report(plan, outcome)                   # 16 ·
+
+
+def export_context_and_report(plan, outcome):                         # 17 ·
+    if dependency_graph_checks_all_accepted(plan):                    # 18 ·
+        relation_results = write_and_read_back_available_relations(plan, outcome) # 19 ·
+        if relation_results.unwritten:                              # 20 ·
+            record_missing_relation_endpoints(outcome, relation_results) # 20a ·
+    else:
+        record_dependencies_not_exported(outcome, plan)              # 18a ·
+
+    comments = post_pt_br_decisions_for_prs_with_decisions(plan, outcome) # 21 ·
+    spec = find_adjacent_spec(plan)                                   # 22 ·
+    description = None
+    if not spec:
+        leave_project_description_as_found()                        # 22a ·
+    elif project_description_is_externally_authored(outcome):         # 23 ·
+        record_description_handoff_with_url(outcome)                # 23a ·
+    else:
+        description = write_pt_br_description_from_spec(spec, outcome) # 24 ·
+
+    record_rejected_context_writes(outcome, comments, description)     # 25 ·
+    return report_url_tree_and_incomplete_writes(plan, outcome)        # 26 · Step 7
 ```
