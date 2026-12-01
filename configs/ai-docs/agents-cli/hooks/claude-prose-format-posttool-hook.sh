@@ -94,23 +94,6 @@ is_ephemeral_temp_file() {
   return 1
 }
 
-# check_file - run one file's checkers and print its report on
-# stderr, returning 2 when it found anything and 0 when clean.
-check_file() {
-  local FILE_PATH="$1"
-  [ -f "$FILE_PATH" ] || return 0
-  is_ephemeral_temp_file "$FILE_PATH" && return 0
-
-base="$(basename -- "$FILE_PATH")"
-
-# tasklist.md bodies are TaskGet text kept verbatim by the
-# sweeper, so no edit may fix them. Exact basename only.
-[ "$base" = "tasklist.md" ] && return 0
-
-checker_names=(check-density.sh check-hard-wrap.py check-bullet-gap.py check-bullet-structure.py)
-
-# description_for_label - the over-threshold table's fixed
-# right-hand description for each known label.
 description_for_label() {
   case "$1" in
     density) echo "line over its cap (prose 512c/64w, bullet 256c/32w)" ;;
@@ -122,6 +105,23 @@ description_for_label() {
     *) echo "" ;;
   esac
 }
+
+# check_file - run one file's checkers and print its report on
+# stderr, returning 2 when it found anything and 0 when clean.
+check_file() {
+  local FILE_PATH="$1"
+  [ -f "$FILE_PATH" ] || return 0
+  is_ephemeral_temp_file "$FILE_PATH" && return 0
+
+local base
+base="$(basename -- "$FILE_PATH")"
+
+# tasklist.md bodies are TaskGet text kept verbatim by the
+# sweeper, so no edit may fix them. Exact basename only.
+[ "$base" = "tasklist.md" ] && return 0
+
+local checker_names=(check-density.sh check-hard-wrap.py check-bullet-gap.py check-bullet-structure.py)
+local scope_flag rows_file hit_checkers_file name chk out rc total
 
 # scope_flag is --changed-only only for a file inside a git
 # work tree, resolved from the FILE's own directory - never
@@ -179,20 +179,29 @@ if [ "$total" -eq 0 ]; then
   return 0
 fi
 
-PROSE_RULES='Prose: small paragraphs of 1-4 sentences, blank line between each.
+  print_markdown_report "$FILE_PATH" "$total" "$scope_flag" "$rows_file" "$hit_checkers_file" >&2
+  rm -f "$rows_file" "$hit_checkers_file"
+  return 2
+}
+
+print_markdown_report() {
+  local file_path="$1" total="$2" scope_flag="$3" rows_file="$4" hit_checkers_file="$5"
+  local labels_seen=() lines_for_label=()
+  local base label seen l label_width count desc name_width name extra_flag quoted_path row_label line detail joined
+  base="$(basename -- "$file_path")"
+
+  local PROSE_RULES='Prose: small paragraphs of 1-4 sentences, blank line between each.
 Bullets + sub-bullets: 1-2 sentences each.
 One paragraph = one physical line - never hard-wrap. Never drop information.
 Colon-ended bullet: nest the items it introduces under it, or end it with a period. Single-child chain 3+ levels deep: flatten it into siblings under the shared parent.
 Dash-ended bullet whose next bullet continues its sentence: rewrite the pair as two full sentences, or rejoin them into one bullet. Before flattening a chain, rewrite as a full sentence any line that continues the sentence above it.'
-FIX_LINE='Fix these by re-issuing Write/Edit with the corrected text. Never bypass this hook by writing or editing the file through Bash (sed, heredoc, redirect, tee, scripts).'
-RULE_BLOCK="$PROSE_RULES"$'\n'"$FIX_LINE"
+  local FIX_LINE='Fix these by re-issuing Write/Edit with the corrected text. Never bypass this hook by writing or editing the file through Bash (sed, heredoc, redirect, tee, scripts).'
+  local RULE_BLOCK="$PROSE_RULES"$'\n'"$FIX_LINE"
 
-{
   printf 'prose-format: %s - %s violation%s\n\n' "$base" "$total" "$([ "$total" -eq 1 ] && echo "" || echo "s")"
 
   # labels_seen preserves first-appearance order across
   # checkers, matching the fixed run order above.
-  labels_seen=()
   while IFS=$'\t' read -r label _; do
     seen=0
     for l in "${labels_seen[@]:-}"; do
@@ -226,10 +235,10 @@ RULE_BLOCK="$PROSE_RULES"$'\n'"$FIX_LINE"
 
     while IFS= read -r name; do
       extra_flag=""
-      case "$FILE_PATH" in
+      case "$file_path" in
         -*) extra_flag="-- " ;;
       esac
-      quoted_path=$(printf '%q' "$FILE_PATH")
+      quoted_path=$(printf '%q' "$file_path")
       printf '  ~/.claude/skills/doc-standards/scripts/%-*s   %s%s%s\n' \
         "$name_width" "$name" "${scope_flag:+$scope_flag }" "$extra_flag" "$quoted_path"
     done < "$hit_checkers_file"
@@ -263,10 +272,6 @@ RULE_BLOCK="$PROSE_RULES"$'\n'"$FIX_LINE"
     done
     printf '\n%s\n' "$RULE_BLOCK"
   fi
-} >&2
-
-  rm -f "$rows_file" "$hit_checkers_file"
-  return 2
 }
 
 case "$TOOL_NAME" in
