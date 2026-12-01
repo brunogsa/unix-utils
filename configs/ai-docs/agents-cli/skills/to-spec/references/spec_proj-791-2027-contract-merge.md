@@ -13,6 +13,7 @@ Design doc (LLD, PT-BR): [docs/designs/sales-agreements_2027-contract-merge_lld.
 
 ## Contents
 
+- [Glossary](#glossary)
 - [Evidence and working notes (not exhaustive)](#evidence-and-working-notes-not-exhaustive)
 - [Background / Context](#background--context)
 - [Goals and Success Metrics / KPIs](#goals-and-success-metrics--kpis)
@@ -24,6 +25,34 @@ Design doc (LLD, PT-BR): [docs/designs/sales-agreements_2027-contract-merge_lld.
 - [Coverage Checklists](#coverage-checklists)
 - [Functional Decisions](#functional-decisions)
 - [Working Files](#working-files)
+
+## Glossary
+
+- **Protheus and the Integrator**. Protheus is the enterprise resource planning system that holds contracts for ALFA, BETA
+  and GAMA. GAMA exposes those contracts through the hub. The Integrator reads the contracts and serves the SALES agreement.
+  Protheus webhooks notify the Integrator that it should process a contract change.
+
+- **Contract set**. A business-to-consumer (B2C) school has one Venda (SALES), one Remessa (SHIPMENT) and an optional
+  Bonificado (BONUS). The Venda names the sale, the Remessa lists what ships and the Bonificado lists courtesy items.
+  The Integrator links these by CNPJ (Brazilian company registration number), year and business model. A business-to-business
+  (B2B) Venda is translated on its own. `modeloNegocio` names the business model and `tipoContrato` names the contract type.
+
+- **SKU and classification**. A stock-keeping unit (SKU) identifies an item or kit. Bonified means free of charge.
+  `targetUser` identifies a student, teacher, coordinator or other user. `isSellable` indicates whether a Venda line is sold.
+  Supplementary items are learning boosters. With supplementary validation off, placement classifies them. With it on,
+  supplementary bonified items belong in the Venda and standard bonified items belong in the Bonificado.
+
+- **Grade and unpacking**. A grade groups kit-level and standalone items for the agreement listing. Unpacking expands
+  eligible kits into their child items after the grade is calculated.
+
+- **Algorithm selection**. The original v1 algorithm serves older contracts and requests outside the rollout. From contract
+  year 2027, the merge runs when a request supplies `contractMerge2=true` or the brand is enabled. A GET is an HTTP read.
+  A registration error means the contract data violates a business rule for the agreement.
+
+- **Clients, deliveries and events**. The Backoffice (BKO) reads agreements for Early Shipment. Meu Acme B2C (Vela) uses them
+  for Store and order flows. Meu Acme B2B may read the agreement endpoints. The order management system (OMS) receives
+  agreement events on unfiltered queues. `SalesAgreementUpserted` signals an agreement update and
+  `SalesAgreementProductChanged` signals a change to an item in the agreement.
 
 ## Evidence and working notes (not exhaustive)
 
@@ -141,13 +170,13 @@ flowchart TD
   model{"Business model<br/>of the contract?"}
   b2bType{"B2B contract type?"}
   b2bOut["B2B: the Venda alone, translated<br/><br/>no linking, no merge<br/>sold teacher, coordinator, other: accepted, warning logged"]
-  link["B2C: link by CNPJ + year + business model<br/><br/>Venda + Remessa, Bonificado optional<br/>a B2B contract never joins"]
-  asm["Check the contract set<br/><br/>exactly 1 Venda, 1 Remessa, at most 1 Bonificado<br/>no blank modeloNegocio or tipoContrato"]
-  asm2["Check the Venda against the Remessa<br/><br/>each Venda student SKU is in the Remessa<br/>with at least the Venda quantity<br/>SKU GETs: the queried id is the Venda's"]
-  place["Check student SKU placement<br/><br/>Venda: isSellable says sold or bonified<br/>Bonificado: all lines bonified<br/>flag off: placement sets supplementary or standard, bonified in both is rejected<br/>flag on: bonified supplementary in Venda, standard in Bonificado"]
+  link["B2C: link Venda, Remessa and optional Bonificado by CNPJ, year and business model"]
+  asm["Check contract counts, modeloNegocio and tipoContrato"]
+  asm2["Require Venda ID on SKU reads and verify student quantities in the Remessa"]
+  place["Check student SKU placement and supplementary classification"]
   place2["Check teacher, coordinator and other SKUs<br/><br/>only in the Remessa, where every one is bonified"]
-  sku["Check each contract's SKU lines<br/><br/>targetUser is STUDENT, TEACHER, COORDINATOR or OTHER<br/>repeated lines of one SKU agree on price and fields"]
-  ok["Agreement accepted<br/><br/>repeated lines summed, sold kept apart from bonified<br/>grades derived from the kit-level and standalone SKUs, before unpacking"]
+  sku["Check targetUser and matching price and fields on repeated SKU lines"]
+  ok["Agreement accepted<br/>Sum repeated lines and derive grades before unpacking"]
   rej["Whole agreement rejected<br/>as a registration error"]
 
   req --> optin
@@ -176,6 +205,8 @@ flowchart TD
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ```
+
+The [Assembly](#assembly) and [SKU classification](#sku-classification) sections explain the validation and merge rules.
 
 What each caller returns for each result:
 

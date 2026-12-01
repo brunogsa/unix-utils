@@ -10,6 +10,12 @@ Don't redraw the C4L1 from scratch - **build on it**:
 
 A reader who already saw the L1 should see the same outline (same actors, same external systems, same names) and just zoom into the boxes they care about. Redrawing breaks that continuity.
 
+## Glossary
+
+- **tRPC** is the framework the React user interface uses to call the orders procedure on the API server.
+
+- **AuthService** verifies the token that identifies the user. **Stripe** is the external service that charges the card.
+
 ~~~mermaid
 %% complexity: c4
 flowchart TD

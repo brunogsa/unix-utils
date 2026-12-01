@@ -135,9 +135,36 @@ Cada fluxo abaixo traz primeiro os seus testes, depois o seu diagrama. Cada test
 
 Um ⚠️ numa caixa de diagrama marca uma métrica no limite ou acima dele, ou linhas que nenhum dos 803 testes unitários de `shared/` executa. Os testes e2e não rodaram.
 
+### Glossário dos fluxos
+
+- **CNPJ (`schoolDocNumber`)**. Identifica a escola na consulta. **Omicron** é a API do Protheus que fornece contratos e itens.
+
+- **Escopo**. Conjunto de contratos B2C da escola no mesmo ano ou um único contrato B2B. A fusão devolve um acordo ou rejeita o escopo.
+
+- **`ContractInput` e `MergeResult`**. O primeiro padroniza um contrato lido. O segundo reúne acordos, rejeições e falhas de leitura.
+
+- **`AgreementListResult`**. A listagem retorna acordos aceitos em `successes[]` e rejeições ou falhas de leitura em `errors[]`.
+
+- **`agreementId`, `skuId` e `legacyId`**. O primeiro identifica o acordo. O segundo seleciona um SKU pelo seu identificador legado.
+
+- **SKU e kit**. SKU identifica um item comercial. Kit reúne SKUs filhos. Desempacotar troca o kit pelos filhos.
+
+- **`shrinkStatus` e bonificação**. O primeiro é o status do item que o Protheus fornece para a validação dos filhos antes
+  do desempacotamento. A bonificação indica item concedido sem cobrança.
+
+- **⚠️ e `L`**. O aviso marca uma métrica no limite, acima dele ou uma linha sem cobertura unitária. `L` indica o número da linha.
+
 ### Listagem: CNPJ → contratos Omicron → merge por escopo → successes[] + errors[]
 
 A listagem **nunca lança** por problema de um acordo: violações e falhas de leitura viram `errors[]`. Exceção: falha na primeira `findSalesAgreement` ([S:73](https://github.com/acme-org/acme-repo/blob/2e38a6a/core/src/modules/sales-agreements/shared/use-cases/protheus-omicron-merged-agreement.use-case.ts#L73)) propaga.
+
+```mermaid
+flowchart TD
+  read["1. Leitura no Omicron"] -->|"Contratos no formato comum"| merge["2. Merge por escopo"]
+  merge -->|"Acordos e rejeições"| result(["Resultado de listAgreements"])
+  read -->|"Falhas de leitura de ano ou contrato"| result
+  read -.->|"Falha na primeira findSalesAgreement"| error(["Erro propagado"])
+```
 
 #### Fluxo 1: leitura no Omicron
 
@@ -312,11 +339,11 @@ A listagem **nunca lança** por problema de um acordo: violações e falhas de l
 ```mermaid
 flowchart TD
   caller(("schoolDocNumber<br/>filters")):::ioIn
-  la["listAgreements<br/>(schoolDocNumber, filters) → AgreementListResult<br/><br/>Lista os acordos de uma escola: aceitos em successes[], rejeições e falhas de leitura em errors[]"]
+  la["listAgreements<br/>(schoolDocNumber, filters) → AgreementListResult<br/><br/>Lista acordos da escola"]
   omicron{{"Protheus Omicron « HTTP GET »<br/><br/>findSalesAgreement<br/>findSalesAgreementItems"}}
 
   subgraph merge["mergeAgreements(query: ContractQuery) → MergeResult"]
-    fc["Omicron · fetchContracts<br/>(query) → FetchedContracts#lt;OmicronRawContract#gt;<br/><br/>Lê os contratos e os itens de cada um. Uma leitura que falha derruba só o seu ano ou contrato"]
+    fc["Omicron · fetchContracts<br/>(query) → FetchedContracts#lt;OmicronRawContract#gt;<br/><br/>Lê contratos e seus itens"]
     tci["Omicron · toContractInput<br/>(raw) → ContractInput<br/><br/>Converte o contrato do Omicron no formato comum do merge"]
   end
 
@@ -494,12 +521,12 @@ flowchart TD
 
   subgraph merge["mergeAgreements, continuação"]
     grp["groupB2CContractsByYear<br/>→ ContractInput[][]<br/><br/>Separa os contratos B2C em um escopo por ano"]
-    b2c["mergeB2CScope<br/>(contracts, requestedAgreementId)<br/><br/>Valida o escopo B2C e funde os seus contratos num acordo<br/><br/>⚠️ mergeB2CAgreements: L317 sem teste"]
+    b2c["mergeB2CScope<br/>(contracts, requestedAgreementId)<br/><br/>Valida e funde os contratos B2C<br/><br/>⚠️ mergeB2CAgreements: L317 sem teste"]
     b2b["mergeB2BScope<br/>(contract)<br/><br/>Valida um contrato B2B e o traduz sozinho num acordo"]
     rej["rejectScope<br/>(contracts, violations)<br/><br/>Transforma as violações de um escopo em uma rejeição por acordo"]
   end
 
-  mc["merge-contracts/*<br/><br/>Validações e merge que os escopos chamam:<br/>validateMandatoryFields<br/>mergeRepeatedSkuLines<br/>validateContractSet<br/>indexContractSetBySku + classifySupplementary (B2C)<br/>validateSkuLines (B2C)<br/>mergeB2CContracts<br/>translateB2BContract"]
+  mc["merge-contracts/*<br/><br/>Validações e merge compartilhados pelos escopos"]
   back(("MergeResult<br/>volta a listAgreements<br/>no fluxo 1")):::ioOut
 
   input -->|"5a. B2C: ContractInput[]"| grp
@@ -516,9 +543,21 @@ flowchart TD
   classDef ioOut fill:#ffffff,color:#000000,stroke:#000000,stroke-width:2px
 ```
 
+Os dois escopos usam `validateMandatoryFields`, `mergeRepeatedSkuLines` e `validateContractSet`.
+B2C usa também `indexContractSetBySku`, `classifySupplementary` e `validateSkuLines` antes de `mergeB2CContracts`.
+B2B chama `translateB2BContract`.
+
 ### SKUs: agreementId → ano → merge → Sku[] ou throw
 
 Os caminhos de SKU **lançam**. `getSku` é `listSkus` + busca por `legacyId`.
+
+```mermaid
+flowchart TD
+  merge["1. Acha o ano e funde o acordo"] -->|"Acordo mesclado"| output["2. Prepara os SKUs de saída"]
+  merge -.->|"Ano ausente ou acordo não fundiu"| error(["Erro lançado"])
+  output -->|"Lista completa ou SKU pedido"| result(["Sku[] ou Sku"])
+  output -.->|"Validação reprovada ou SKU ausente"| error
+```
 
 #### Fluxo 1: acha o ano e funde o acordo
 
@@ -695,12 +734,12 @@ A leitura, o mapeamento e o merge por escopo são os mesmos da listagem, então 
 ```mermaid
 flowchart TD
   caller(("Chamador futuro<br/>nenhum neste PR")):::ioIn
-  gs["getSku<br/>(agreementId, schoolDocNumber, skuId, options) → Sku<br/><br/>Devolve um SKU do acordo: lista os SKUs e acha o pedido<br/><br/>⚠️ getSku: L150 sem teste"]
+  gs["getSku<br/>(agreementId, schoolDocNumber, skuId, options) → Sku<br/><br/>⚠️ getSku: L150 sem teste"]
   ls["listSkus<br/>(agreementId, schoolDocNumber, options) → Sku[]<br/><br/>Devolve os SKUs mesclados de um acordo, ou lança"]
-  fy["Omicron · findAgreementYear<br/>({schoolDocNumber, agreementId}) → string | undefined<br/><br/>Descobre o ano do acordo lendo o seu contrato no Omicron"]
+  fy["Omicron · findAgreementYear<br/>({schoolDocNumber, agreementId}) → string | undefined<br/><br/>Lê o ano do contrato"]
   omicron{{"Protheus Omicron API « HTTP GET »<br/><br/>findSalesAgreement por numeroContrato"}}
-  ma["mergeAgreements<br/>(query: ContractQuery) → MergeResult<br/><br/>Mesma leitura e merge por escopo da listagem, só do ano do acordo, e pede também os filhos de cada kit"]
-  nm["toAgreementNotMergedError<br/>(MergeResult, agreementId, schoolDocNumber) → Error<br/><br/>Escolhe o erro a lançar quando o acordo pedido não fundiu, nesta ordem: 1 falha de leitura do próprio acordo (ContractReadFailedError 500, a mensagem volta à fila), 2 SalesAgreementRejectedError 422 (mensagem descartada), 3 fetchFailures[0], 4 SalesAgreementNotFoundError"]
+  ma["mergeAgreements<br/>(query: ContractQuery) → MergeResult<br/><br/>Funde o ano do acordo e busca filhos dos kits"]
+  nm["toAgreementNotMergedError<br/>(MergeResult, agreementId, schoolDocNumber) → Error<br/><br/>Escolhe o erro pela ordem de precedência"]
   err(("Erro<br/>lançado")):::ioOut
   next(("MergedSalesAgreement<br/>segue no fluxo 2")):::ioOut
 
@@ -717,6 +756,17 @@ flowchart TD
   classDef ioIn fill:#000000,color:#ffffff,stroke:#000000
   classDef ioOut fill:#ffffff,color:#000000,stroke:#000000,stroke-width:2px
 ```
+
+O merge repete a leitura e a fusão por escopo da listagem para o ano do acordo e inclui os filhos dos kits.
+Quando o acordo pedido não funde, `toAgreementNotMergedError` escolhe o primeiro caso aplicável nesta ordem.
+
+1. Falha de leitura do próprio acordo. `ContractReadFailedError` (500) devolve a mensagem à fila.
+
+2. Rejeição do acordo. `SalesAgreementRejectedError` (422) descarta a mensagem.
+
+3. Primeira falha de leitura restante (`fetchFailures[0]`).
+
+4. Acordo ausente (`SalesAgreementNotFoundError`).
 
 #### Fluxo 2: prepara os SKUs de saída
 
@@ -815,8 +865,8 @@ flowchart TD
 flowchart TD
   input(("MergedSalesAgreement<br/>do fluxo 1")):::ioIn
   ts["toSku<br/>(agreement, mergedSku) → Sku<br/><br/>Converte cada SKU mesclado no Sku de saída"]
-  pso["prepareSkusForOutput<br/>({skuPairs, agreement, agreementId, options}) → Sku[]<br/><br/>Valida bonificação (com flag) e shrinkStatus dos filhos, e desempacota os kits se ligado"]
-  nest["buildNestedChildSkusByKit<br/>→ Map#lt;kit, Map#lt;child, Sku#gt;#gt;<br/><br/>Monta, para cada kit, os Skus dos seus filhos<br/><br/>⚠️ buildNestedChildrenOfKit: L622 sem teste"]
+  pso["prepareSkusForOutput<br/>({skuPairs, agreement, agreementId, options}) → Sku[]<br/><br/>Valida bonificação e shrinkStatus dos filhos"]
+  nest["buildNestedChildSkusByKit<br/>→ Map#lt;kit, Map#lt;child, Sku#gt;#gt;<br/><br/>Indexa filhos por kit<br/><br/>⚠️ buildNestedChildrenOfKit: L622 sem teste"]
   unp["unpackSalesAgreementKits<br/><br/>Use case existente: troca cada kit pelos SKUs filhos"]
   out(("Sku[]<br/>retorno de listSkus")):::ioOut
   find["getSku, depois do seu listSkus<br/><br/>Acha no Sku[] o SKU com legacyId = skuId"]

@@ -27,6 +27,12 @@ If the diagram describes a multi-step flow (Apply → derive → cache → query
 
 Use letters (`1a`, `1b`, `1c`) for siblings inside a step that fan out in parallel or whose internal order doesn't matter - they all "happen as part of step 1":
 
+### Glossary
+
+- **React UI** is the order form. The **API** accepts orders through `POST /orders`.
+
+- **Postgres** stores orders. **Redis** caches the order list, which the API marks stale after a new order.
+
 ~~~mermaid
 flowchart TD
   user(["End User"]):::start

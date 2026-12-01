@@ -754,11 +754,54 @@ A máquina de estados do evento de sync, do `received` aos terminais `discarded`
 
 #### 5.5.2. Diagramas de Sequência
 
-##### 5.5.2.1. Sync feliz - multimarca → multi-ERP
+##### Glossário das sequências
 
-PIC quebra o Acordo multimarca em N POSTs (1 por marca).
+- **PIC 1.9 e ERP 1.0**. O PIC cadastra o Acordo de Vendas e envia um POST por marca. O ERP 1.0 alvo grava o acordo e devolve o identificador `idContratoERP`.
 
-Cada marca é roteada por `(brandSlug, tipoContrato)` para a fila do seu ERP 1.0 e segue o mesmo pipeline em paralelo - o diagrama detalha 1 marca após o fan-out.
+- **Middleware, Roteador e filas**. O middleware valida o schema e publica na fila de ingestão. O Roteador usa `(brandSlug, tipoContrato)` para encaminhar cada mensagem à fila do ERP alvo. As marcas seguem em paralelo.
+
+- **Orquestrador e Tradutor**. O Orquestrador consome a fila do ERP, controla o estado e envia ao PIC o resultado por callback. O Tradutor mapeia o acordo para o formato do ERP e faz a escrita.
+
+- **Lease-lock e anti-OLD**. No DynamoDB, o Orquestrador adquire uma trava por escola, marca e acordo, com prazo de expiração. Sob a trava, compara `(versaoId, dataAlteracao)` com o último sucesso (`last_success`) para descartar versões duplicadas ou antigas em silêncio.
+
+- **Retry, DLQ e redrive**. Retry é a retentativa automática para falhas transitórias. A DLQ é a fila que recebe mensagens após esgotar retries ou após um bug. Redrive é a reentrega dessas mensagens para reprocessar o evento.
+
+- **Data Quality e sucesso parcial**. Data Quality é um erro de cadastro (4XX) que o operador corrige no PIC. Sucesso parcial ocorre quando uma chamada ao ERP efetiva e outra da mesma série falha. A classe da falha determina o tratamento, e a idempotência permite repetir a série inteira sem duplicar registros.
+
+##### Visão geral das sequências
+
+```mermaid
+flowchart TD
+  intake["Receber e rotear por marca"]:::start
+  lease["Adquirir lease e checar anti-OLD"]
+  write["Sincronizar em uma chamada ao ERP"]
+  multi["Sincronizar em chamadas em série"]
+  bug["Tratar exceção de tradução"]
+  synced["Registrar sucesso e notificar o PIC"]
+  failed["Registrar falha, notificar o PIC e destinar a mensagem"]
+  replay["Reentregar mensagem da DLQ"]
+  discard(["Descarte silencioso"])
+
+  intake -->|"1. Uma entrega por mensagem da fila do ERP"| lease
+  lease -->|"2. Evento duplicado ou antigo"| discard
+  lease -->|"2. Evento aceito, ERP exige uma requisição"| write
+  lease -->|"2. Evento aceito, ERP exige várias requisições"| multi
+  lease -->|"2. Evento aceito, Tradutor falha antes da escrita"| bug
+  write -->|"3. 2XX"| synced
+  write -->|"3. 4XX ou retentativas esgotadas"| failed
+  multi -->|"3. Todas as chamadas efetivadas"| synced
+  multi -->|"3. Uma chamada da série falha"| failed
+  bug -->|"3. Exceção inesperada, sem retry"| failed
+  failed -->|"4. Após corrigir cadastro, operador retenta na UI"| intake
+  failed -->|"4. Retentativas esgotadas ou bug, engenheiro redriva após corrigir a causa"| replay
+  replay -->|"5. Fila do ERP reentrega o evento"| lease
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
+
+##### Receber e rotear por marca
+
+O PIC divide o acordo multimarca antes do envio (P-04). Cada marca segue em paralelo após o fan-out.
 
 ```mermaid
 sequenceDiagram
@@ -766,176 +809,162 @@ sequenceDiagram
   participant PIC as PIC 1.9
   participant MW as API GW + Middleware
   participant ROT as Roteador + Filas
-  participant ORQ as Orquestrador
-  participant TR as Tradutor
-  participant DDB as DynamoDB
-  participant ERP as ERP 1.0
 
-  Note over PIC,MW: Acordo multimarca: o PIC quebra em N POSTs (1 por marca). Sem splitting no Conector de Integração (P-04).
   PIC->>MW: POST /sync-agreements (marca=SPE, Venda Padrão)
   PIC->>MW: POST /sync-agreements (marca=Theta)
-  Note right of PIC: N POSTs em paralelo - cada um responde 202 Accepted em < 500ms
-  MW-->>PIC: 202 Accepted (apenas valida schema + enfileira)
-  MW->>ROT: publica na fila de ingestão (1 msg por marca)
-  ROT->>ROT: roteia por (brandSlug, tipoContrato) p/ a fila do ERP alvo
-  Note over ROT,ERP: SPE Venda Padrão → fila Oracle EBS - Theta → fila SAP B1. A seguir, o pipeline de 1 marca - cada marca roda igual, em paralelo, na fila do seu ERP.
-  ROT->>ORQ: entrega evento (consumido da fila do ERP)
+  Note right of PIC: Um POST por marca, em paralelo. Cada requisição recebe 202 Accepted em menos de 500 ms.
+  MW-->>PIC: 202 Accepted (validação de schema e enfileiramento)
+  MW->>ROT: publica na fila de ingestão (uma mensagem por marca)
+  ROT->>ROT: roteia por (brandSlug, tipoContrato) para a fila do ERP alvo
+  Note right of ROT: SPE Venda Padrão segue para o Oracle EBS, Theta segue para o SAP B1.
+```
+
+##### Adquirir lease e checar anti-OLD
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Q as Fila do ERP
+  participant ORQ as Orquestrador
+  participant DDB as DynamoDB
+
+  Q->>ORQ: entrega o evento da marca
   ORQ->>DDB: adquire lease-lock (cnpj#brand#agreementId, TTL)
   DDB-->>ORQ: lock adquirido
   ORQ->>DDB: lê last_success (versaoId, dataAlteracao)
-  DDB-->>ORQ: stored | inexistente
-  Note over ORQ,DDB: anti-OLD re-check DENTRO do lock: evento é mais novo → aceita
-  ORQ->>TR: delega tradução + sync (template method)
-  TR->>TR: de/para PIC 1.9 → formato do ERP
+  DDB-->>ORQ: registro de último sucesso ou inexistente
+  alt evento duplicado ou antigo
+    Note over Q,ORQ: Descarta o evento em silêncio, sem callback.
+    ORQ->>DDB: delete lock
+  else evento mais novo ou primeiro sync
+    Note over ORQ,DDB: Segue para tradução com o lock ativo.
+  end
+```
+
+##### Sincronizar em uma chamada ao ERP
+
+Se a versão passar no anti-OLD, o Orquestrador delega a tradução e a escrita ao Tradutor via template method.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant ORQ as Orquestrador
+  participant TR as Tradutor
+  participant ERP as ERP 1.0
+
+  ORQ->>TR: delega tradução + sync
+  TR->>TR: de/para PIC 1.9 para o formato do ERP
   TR->>ERP: PUT acordo (HTTP síncrono)
-  ERP-->>TR: 2XX + idContratoERP
-  TR-->>ORQ: sucesso (idContratoERP)
+  alt sucesso
+    ERP-->>TR: 2XX + idContratoERP
+    TR-->>ORQ: sucesso (idContratoERP)
+  else erro de cadastro
+    ERP-->>TR: 4XX (cadastro errado ou faltante)
+    TR-->>ORQ: erro de negócio (sem retry)
+  else falha técnica transitória
+    ERP-->>TR: 5XX ou timeout
+    loop até N retentativas com backoff exponencial e jitter
+      TR->>ERP: PUT acordo (HTTP síncrono)
+      ERP-->>TR: resultado da nova tentativa
+    end
+    alt nova tentativa aceita
+      TR-->>ORQ: sucesso (idContratoERP)
+    else cadastro rejeitado durante as tentativas
+      TR-->>ORQ: erro de negócio (sem novo retry)
+    else retentativas esgotadas
+      TR-->>ORQ: erro técnico transitório
+    end
+  end
+```
+
+##### Sincronizar em chamadas em série
+
+Nos ERPs que exigem duas ou mais requisições, o Tradutor grava o dado crítico por último. Qualquer retry ou redrive reexecuta a série inteira, e a idempotência protege a primeira escrita.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant ORQ as Orquestrador
+  participant TR as Tradutor
+  participant ERP as ERP 1.0
+
+  ORQ->>TR: delega tradução + sync
+  TR->>ERP: chamada 1: cliente + cabeçalho do acordo
+  ERP-->>TR: 2XX (primeira chamada efetivada)
+  TR->>ERP: chamada 2: endereço de entrega (dado crítico, por último)
+  alt todas as chamadas efetivadas
+    ERP-->>TR: 2XX
+    TR-->>ORQ: sucesso (idContratoERP)
+  else sucesso parcial
+    ERP-->>TR: 5XX ou 4XX
+    TR-->>ORQ: falha da série, classificada pelo erro da chamada
+  end
+```
+
+##### Tratar exceção de tradução
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant ORQ as Orquestrador
+  participant TR as Tradutor
+
+  ORQ->>TR: delega tradução + sync
+  TR-->>ORQ: exceção inesperada na tradução
+  Note over ORQ,TR: A exceção ocorre antes da chamada ao ERP. O Orquestrador segue direto para o tratamento de erro.
+```
+
+##### Registrar sucesso e notificar o PIC
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant ORQ as Orquestrador
+  participant DDB as DynamoDB
+  participant PIC as PIC 1.9
+
   ORQ->>DDB: atualiza last_success + estado = synced
   ORQ->>PIC: callback /contract_callback/{versaoId} status=integrado, idContratoERP, message=null
   PIC-->>ORQ: 200 OK
   ORQ->>DDB: delete lock
 ```
 
-##### 5.5.2.2. Erro técnico transitório - ERP fora
+##### Registrar falha, notificar o PIC e destinar a mensagem
 
-ERP 1.0 fora do ar ou em timeout (5XX). N retentativas com backoff exponencial + jitter.
-
-Ao esgotar, callback de erro ao PIC e a mensagem vai para a DLQ do ERP.
-
-O prefixo (middleware → ingestão → roteamento) é idêntico ao do happy path e foi omitido.
+Em erro de cadastro, o operador corrige os dados no PIC e retenta pela UI. Falhas transitórias vão para a DLQ ao esgotar retries. Bugs vão direto para a DLQ. Sucesso parcial segue a mesma regra conforme a classe do erro da chamada.
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant ORQ as Orquestrador
-  participant TR as Tradutor
-  participant ERP as ERP 1.0
   participant DDB as DynamoDB
   participant PIC as PIC 1.9
+  participant DLQ as DLQ do ERP
 
-  Note over ORQ,PIC: Evento já roteado e consumido da fila do ERP. Orquestrador detém o lock - anti-OLD passou.
-  ORQ->>TR: delega tradução + sync
-  TR->>TR: de/para PIC 1.9 → formato do ERP
-  loop N retentativas com backoff exponencial + jitter
-    TR->>ERP: PUT acordo (HTTP síncrono)
-    ERP-->>TR: 5XX | timeout (ERP fora)
+  Note over ORQ,DDB: last_success fica intacto para permitir o reprocessamento do evento.
+  ORQ->>DDB: estado = sync-failed
+  ORQ->>PIC: callback status=erro, idContratoERP=null, message
+  PIC-->>ORQ: 200 OK
+  opt retentativas esgotadas ou exceção inesperada
+    ORQ->>DLQ: envia a mensagem para a DLQ do ERP
   end
-  TR-->>ORQ: erro técnico transitório (retries esgotados)
-  Note over ORQ,DDB: last_success NÃO é atualizado → retry/redrive seguro reprocessa o evento
-  ORQ->>DDB: estado = sync-failed
-  ORQ->>PIC: callback status=erro, idContratoERP=null, message
-  PIC-->>ORQ: 200 OK
-  Note over ORQ: mensagem vai para a DLQ do ERP (esgotou retries) - engenheiro redriva após o ERP voltar
   ORQ->>DDB: delete lock
 ```
 
-##### 5.5.2.3. Erro de negócio - cadastro errado/faltante
+##### Reentregar mensagem da DLQ
 
-Data Quality (4XX): cadastro errado ou faltante que o sistema não corrige sozinho.
-
-Sem retry e sem DLQ - callback de erro imediato ao PIC, e o operador corrige no PIC e retenta pela UI.
-
-O prefixo (middleware → ingestão → roteamento) é idêntico ao do happy path e foi omitido.
+Quando o ERP volta ou após corrigir o bug, o engenheiro redriva a DLQ. O evento recomeça pela aquisição do lease e pela checagem anti-OLD. Se a retentativa pela UI já sincronizou a mesma versão, o evento é descartado em silêncio.
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant ORQ as Orquestrador
-  participant TR as Tradutor
-  participant ERP as ERP 1.0
-  participant DDB as DynamoDB
-  participant PIC as PIC 1.9
+  actor ENG as Engenheiro
+  participant DLQ as DLQ do ERP
+  participant Q as Fila do ERP
 
-  Note over ORQ,PIC: Evento já roteado e consumido da fila do ERP. Orquestrador detém o lock - anti-OLD passou.
-  ORQ->>TR: delega tradução + sync
-  TR->>TR: de/para PIC 1.9 → formato do ERP
-  TR->>ERP: PUT acordo (HTTP síncrono)
-  ERP-->>TR: 4XX (data quality: cadastro errado/faltante)
-  TR-->>ORQ: erro de negócio (sem chance de sucesso no retry)
-  Note over ORQ,DDB: last_success NÃO atualizado - SEM retry, SEM DLQ (sistema não corrige sozinho)
-  ORQ->>DDB: estado = sync-failed
-  ORQ->>PIC: callback status=erro, idContratoERP=null, message (operador corrige no PIC e retenta pela UI)
-  PIC-->>ORQ: 200 OK
-  ORQ->>DDB: delete lock
-```
-
-##### 5.5.2.4. Bug no Conector de Integração - DLQ + redrive
-
-Erro técnico inesperado (bug nosso): sem retry, callback de erro + DLQ.
-
-Após o fix, o engenheiro redriva a DLQ e o evento é reprocessado inteiro.
-
-O `alt` mostra as duas saídas do redrive: se o operador já retentou com sucesso pela UI, o anti-OLD/dedup descarta em silêncio (sem callback) - caso contrário, segue para sucesso.
-
-```mermaid
-sequenceDiagram
-  autonumber
-  participant DLQ as Fila ERP + DLQ
-  participant ORQ as Orquestrador
-  participant TR as Tradutor
-  participant ERP as ERP 1.0
-  participant DDB as DynamoDB
-  participant PIC as PIC 1.9
-
-  Note over DLQ,PIC: Bug do Conector de Integração (ex.: exceção inesperada na tradução). Lock já adquirido - anti-OLD passou.
-  DLQ->>ORQ: entrega evento
-  ORQ->>TR: delega tradução + sync
-  TR-->>ORQ: exceção inesperada (bug) - sem chamada ao ERP
-  Note over ORQ,DDB: SEM retry - last_success NÃO atualizado
-  ORQ->>DDB: estado = sync-failed
-  ORQ->>PIC: callback status=erro, idContratoERP=null, message
-  ORQ->>DLQ: envia para a DLQ do ERP
-  ORQ->>DDB: delete lock
-
-  Note over DLQ,PIC: Após o fix do bug, engenheiro redriva a DLQ → reprocessa o evento inteiro
-  DLQ->>ORQ: redrive (reentrega o evento)
-  ORQ->>DDB: adquire lease-lock + lê last_success
-  alt operador já retentou com sucesso via UI (mesma versão já salva)
-    Note over ORQ,DDB: anti-OLD/dedup: versão duplicada/antiga → descarta SILENCIOSO (sem callback)
-    ORQ->>DDB: delete lock
-  else ainda não sincronizado com sucesso
-    ORQ->>TR: delega tradução + sync (bug corrigido)
-    TR->>ERP: PUT acordo (HTTP síncrono)
-    ERP-->>TR: 2XX + idContratoERP
-    TR-->>ORQ: sucesso (idContratoERP)
-    ORQ->>DDB: atualiza last_success + estado = synced
-    ORQ->>PIC: callback status=integrado, idContratoERP
-    ORQ->>DDB: delete lock
-  end
-```
-
-##### 5.5.2.5. Sucesso parcial - Tradutor faz 2 POSTs ao ERP 1.0, 1 falha
-
-ERPs que exigem 2+ requisições para um Acordo completo: chamadas em série, dado crítico (endereço de entrega) por último.
-
-A 1ª efetiva, a 2ª falha - sucesso parcial é tratado como erro do fluxo: `last_success` não atualiza e o PIC recebe callback de erro.
-
-Retry/redrive reprocessa o evento inteiro e a idempotência impede que a chamada 1 duplique registro.
-
-O prefixo (middleware → ingestão → roteamento) é idêntico ao do happy path e foi omitido.
-
-```mermaid
-sequenceDiagram
-  autonumber
-  participant ORQ as Orquestrador
-  participant TR as Tradutor
-  participant ERP as ERP 1.0
-  participant DDB as DynamoDB
-  participant PIC as PIC 1.9
-
-  Note over ORQ,PIC: ERP exige 2+ requisições. Chamadas em série - dado crítico (endereço de entrega) por último.
-  ORQ->>TR: delega tradução + sync
-  TR->>ERP: chamada 1: cliente + cabeçalho do acordo
-  ERP-->>TR: 2XX (efetivou - sucesso parcial)
-  TR->>ERP: chamada 2: endereço de entrega (dado crítico, por último)
-  ERP-->>TR: 5XX | erro (falhou)
-  TR-->>ORQ: sucesso parcial = erro do fluxo
-  Note over ORQ,DDB: last_success NÃO atualizado (mit. 5) - idempotência (mit. 3) faz o retry/redrive re-executar a chamada 1 sem duplicar registro
-  ORQ->>DDB: estado = sync-failed
-  ORQ->>PIC: callback status=erro, idContratoERP=null, message
-  PIC-->>ORQ: 200 OK
-  Note over ORQ,PIC: comportamento de retry/DLQ segue a classe do erro da chamada que falhou (transitório → retry/DLQ - 4XX → callback imediato)
-  ORQ->>DDB: delete lock
+  ENG->>DLQ: redrive após restaurar o ERP ou corrigir o bug
+  DLQ->>Q: devolve o evento à fila do ERP
+  Note right of Q: A reentrega volta à etapa de aquisição do lease e checagem anti-OLD.
 ```
 
 ### 5.6. Pontos de Atenção e Riscos

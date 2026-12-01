@@ -29,7 +29,8 @@ Remove HTML comments. Keep headings and fixed PT-BR sentences verbatim, in order
 - {EACH_REST}, {EACH_TOTAL}, {EACH_LINE}: unlisted cases, all cases, the it.each line.
 - {SHARED_STEPS}, {EARLIER_PATH}, {EARLIER_FLOW_NUMBER}: the shared code and the flow testing it.
 - {FLOW_INPUT}, {FLOW_OUTPUT}: what enters and leaves the diagram.
-- {NODE_ID}, {FUNCTION}, {PARAMS}, {RETURN_TYPE}, {NODE_DOES}: a code node.
+- Replace `functionNode` on the node and its edges.
+- {FUNCTION}, {PARAMS}, {RETURN_TYPE}, {NODE_DOES}: the code node label.
 - {EXTERNAL_SYSTEM}, {PROTOCOL}, {CALLS}: a system outside the repo.
 - {EDGE_LABEL}: what an edge carries, in PT-BR.
 - {METRIC}, {VALUE}, {LIMIT}, {UNTESTED_LINES}: a metric over its limit, or untested lines.
@@ -169,20 +170,20 @@ Um ⚠️ numa caixa de diagrama marca uma métrica no limite ou acima dele, ou 
 
 <!-- END CATEGORY -->
 
-<!-- DIAGRAM: one flowchart per flow; split past about 10 nodes. ⚠️ lines only where metrics flag that node. -->
+<!-- DIAGRAM: see mermaid-diagrams for the glossary and split layout. Use ⚠️ only for flagged nodes. -->
 
 ```mermaid
 flowchart TD
   input(("{FLOW_INPUT}")):::ioIn
-  {NODE_ID}["{FUNCTION}<br/>({PARAMS}) → {RETURN_TYPE}<br/><br/>{NODE_DOES}<br/><br/>⚠️ {FUNCTION}: {METRIC} {VALUE}/{LIMIT}<br/>⚠️ {FUNCTION}: L{UNTESTED_LINES} sem teste"]
+  functionNode["{FUNCTION}<br/>({PARAMS}) → {RETURN_TYPE}<br/><br/>{NODE_DOES}<br/><br/>⚠️ {FUNCTION}: {METRIC} {VALUE}/{LIMIT}<br/>⚠️ {FUNCTION}: L{UNTESTED_LINES} sem teste"]
   ext{{"{EXTERNAL_SYSTEM} « {PROTOCOL} »<br/><br/>{CALLS}"}}
   out(("{FLOW_OUTPUT}")):::ioOut
   err(("Erro<br/>lançado")):::ioOut
 
-  input -->|"1. {EDGE_LABEL}"| {NODE_ID}
-  {NODE_ID} -->|"2. {EDGE_LABEL}"| ext
-  {NODE_ID} -->|"3. {EDGE_LABEL}"| out
-  {NODE_ID} -.->|"{EDGE_LABEL}"| err
+  input -->|"1. {EDGE_LABEL}"| functionNode
+  functionNode -->|"2. {EDGE_LABEL}"| ext
+  functionNode -->|"3. {EDGE_LABEL}"| out
+  functionNode -.->|"{EDGE_LABEL}"| err
   classDef ioIn fill:#000000,color:#ffffff,stroke:#000000
   classDef ioOut fill:#ffffff,color:#000000,stroke:#000000,stroke-width:2px
 ```

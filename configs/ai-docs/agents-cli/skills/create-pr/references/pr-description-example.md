@@ -66,6 +66,23 @@ A ordem `school → header → itens` das requests não é escolha nossa: o SGE 
 
 ## Arquitetura
 
+### Glossário
+
+- **PIC Acme 1.9 e ASD**. O PIC é a fonte dos acordos aprovados. ASD agrupa as marcas Alfa, Beta, Gama (Delta) e Epsilon.
+
+- **SGE e B2C**. O SGE é o ERP legado de ASD para acordos B2C, que neste fluxo são contratos do tipo Loja Virtual.
+
+- **Integrator e Foundation**. O Integrator hospeda o orquestrador e o tradutor. A Foundation fornece fila, política de tentativas, callback e bloqueio.
+
+- **CRM Salesforce e CNPJ**. O CRM fornece os dados fiscais da escola, identificada pelo CNPJ.
+
+- **DTO, hub-mode e header**. DTO é o objeto de dados preparado para uma chamada. Hub-mode é o endpoint de escola. Header é o cabeçalho do contrato.
+
+- **`idContratoERP` e `chaveContrato`**. O primeiro registra no PIC se o contrato já existe no ERP. O SGE devolve sua chave como `chaveContrato`.
+
+- **DLQ, erro terminal e erro reenviável**. A DLQ retém mensagens para reprocessamento. O erro terminal encerra a mensagem.
+  O reenviável permite nova tentativa. Respostas HTTP 429 e 408 são reenviáveis, assim como as 5XX.
+
 <details open>
 <summary>Context Diagram (C4L1): o SGE Translator (verde) é este PR; o Orchestrator (cinza) é herdado.</summary>
 
@@ -101,12 +118,32 @@ flowchart LR
 
 ```mermaid
 flowchart TD
+    A(["Orchestrator calls the SGE Translator"]) --> T["1. Translate and validate the payloads"]
+    T -->|"3 validated DTOs"| P["2. Publish the school, header and items"]
+    T -.->|"Delivery rejected or invalid DTO"| E(["Return classified error to the Orchestrator"])
+    P -.->|"SGE call failed"| E
+    P -->|"3 calls succeeded"| OK(["Return idContratoERP to the Orchestrator"])
+```
+
+### 1. Translate and validate the payloads
+
+O tradutor usa o registro `School` lido pelo orquestrador e reconcilia o rateio do kit ao preparar os DTOs.
+
+```mermaid
+flowchart TD
     A(["Orchestrator calls translate → publish on the Translator"]) --> G6{"translate: delivery.local = E (school)?"}
     G6 -->|"No"| ERRG["throw SgeAgreementDeliveryNotToSchoolError<br/>terminal (shouldDeleteMessage: true), without calling SGE"]
-    G6 -->|"Yes"| BUILD["translate: builds the 3 DTOs (hub-mode school, header, items)<br/>from the School read by the orchestrator; reconciles the kit apportionment"]
+    G6 -->|"Yes"| BUILD["translate: builds the 3 DTOs<br/>hub-mode school, header and items"]
     BUILD --> VAL{"3 DTOs valid locally?"}
     VAL -->|"No"| ERRV["throw BEFORE any mutating call<br/>e.g.: irreconcilable apportionment → retryable<br/>integrity: no PUT/POST is sent"]
-    VAL -->|"Yes → publish"| SUP["publish (1/3): PUT /v1/integrator-hub/schools<br/>school upsert (DTO already built); shared logic from the Foundation"]
+    VAL -->|"Yes"| NEXT(["Pass validated DTOs to publish"])
+```
+
+### 2. Publish the school, header and items
+
+```mermaid
+flowchart TD
+    START(["Validated DTOs from translate"]) --> SUP["publish (1/3): PUT /v1/integrator-hub/schools<br/>school upsert (DTO already built); shared logic from the Foundation"]
     SUP --> RH{"2XX?"}
     RH -->|"No"| ERRS["throw: 4XX terminal (shouldDeleteMessage: true)<br/>5XX + 429/408 retryable (shouldDeleteMessage: false)"]
     RH -->|"Yes"| S1{"pic.idContratoERP present?"}

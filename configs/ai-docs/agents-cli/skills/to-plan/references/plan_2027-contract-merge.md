@@ -17,6 +17,7 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): [docs/des
 
 ## Contents
 
+- [Glossary](#glossary)
 - [Technical Approach & High Level Architecture](#technical-approach--high-level-architecture)
 - [Threat Model](#threat-model)
 - [General Flow](#general-flow)
@@ -27,6 +28,50 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): [docs/des
 - [Task Details](#task-details)
 - [Files to Create or Modify](#files-to-create-or-modify)
 - [Technical Decisions](#technical-decisions)
+
+## Glossary
+
+- **Integrator and Protheus**. The Integrator serves agreement reads and processes agreement sync events. Protheus is the
+  enterprise resource planning system for the ALFA, BETA and GAMA brands. GAMA exposes its Protheus contracts through the hub.
+
+- **Agreement and contract types**. For a business-to-consumer (B2C) school, the SALES agreement combines the Venda (SALES)
+  with the Remessa (SHIPMENT) and an optional Bonificado (BONUS). For business-to-business (B2B), the Venda is the agreement
+  on its own. The school is identified by its CNPJ, the Brazilian company registration number. `modeloNegocio` names the
+  business model and `tipoContrato` names the contract type.
+
+- **Consumers and clients**. BKO is the Backoffice caller. The Store and order flows also read agreements. Sync consumers
+  read agreements after events and write changes to a DynamoDB snapshot table, which holds the previous synced state.
+  Protheus webhooks notify the Integrator that it should process a contract change.
+
+- **API Gateway, middleware and route fork**. API Gateway accepts requests and caches replies by a key that includes
+  `contractMerge2`. The middleware validates requests against the OpenAPI contract. Controllers and sync consumers select
+  the algorithm by brand, year and opt-in. The v2 SKU router also serves offer listing and detail by ERP.
+
+- **v1 and v2 algorithms**. The v1 algorithm reads contracts using the original implementation. The v2 algorithm runs for
+  contract year 2027 or later after a literal `contractMerge2=true` or brand enablement. Algorithm versions are independent
+  of the v1 and v2 HTTP route versions. A `GET` is an HTTP read request.
+
+- **Base merge use case and pipeline**. `BaseProtheusMergedAgreementUseCase` runs the shared merge pipeline. Each brand child
+  fetches contracts and maps them to `ContractInput`. Pure pipeline functions validate, classify and merge those inputs
+  without fetching or logging. `MergedSalesAgreement` is their agreement with kit-level and standalone SKUs.
+
+- **SKU and classification**. A stock-keeping unit (SKU) identifies a kit, a child item or a standalone item. `targetUser`
+  says which group uses the item. Sold quantities are charged and bonified quantities are free. `isSupplementary` marks
+  a supplementary item. The supplementary validation flag selects whether to infer that classification from placement
+  or use the value Protheus sends.
+
+- **Grades, unpacking and offers**. Grade output groups the kit-level and standalone items by grade. Unpacking projects
+  kit contents for the v1 SKU output. The v2 SKU routes feed `SkuOfferSources` to `buildSkuOffersV2` to build offers,
+  the sellable units exposed by those routes.
+
+- **Rejection and delivery failure**. `SalesAgreementRejectedError` means the agreement violates a merge rule. It can produce
+  HTTP 422, a listing error or an error callback. A SKU-level violation on a v2 SKU route affects only its SKU. A technical
+  read failure can lead to retries and the dead-letter queue (DLQ), where exhausted messages wait for investigation.
+
+- **Task and pull request dependencies**. `TN` is task N and `PRN` is pull request N. An arrow runs from a prerequisite
+  to the item that needs it. Foundation work defines and wires the algorithm. Rollout preparation includes the shadow test
+  (comparing the original and merged results), replay (resending upserts) and v2 SKU behavior. Enablement activates one
+  brand at a time. Follow-ups cover BKO access limits, contract cleanup and retirement of the opt-in parameter.
 
 ---
 ## Technical Approach & High Level Architecture
@@ -112,16 +157,40 @@ Trade-offs the diagram cannot show:
 ---
 ## General Flow
 
+### Overview
+
+```mermaid
+flowchart TD
+  read["Route the request and read contracts"]
+  merge["Merge contract inputs and return the outcome"]
+  legacy["v1 algorithm"]
+  read -->|"Not opted in or contract predates 2027"| legacy
+  read -->|"2027+ inputs ready"| merge
+```
+
+### Route the request and read contracts
+
 ```mermaid
 sequenceDiagram
+  autonumber
   participant C as Caller (BKO, Store, order flow, consumer)
   participant K as Controller or consumer
   participant U as BaseProtheusMergedAgreementUseCase (brand child)
   participant P as Protheus or hub
-  participant M as Pure pipeline functions
   C->>K: GET with contractMerge2=true, or event for an enabled brand
   K->>U: year 2027+ and opted in or enabled
   U->>P: fetchContracts: read Venda, then related contracts
+  P-->>U: contract payloads
+```
+
+### Merge contract inputs and return the outcome
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Caller (BKO, Store, order flow, consumer)
+  participant U as BaseProtheusMergedAgreementUseCase (brand child)
+  participant M as Pure pipeline functions
   U->>M: ContractInput list, plus the supplementary validation flag as a boolean
   alt accepted
     M-->>U: MergedSalesAgreement
@@ -162,42 +231,105 @@ The base use case owns the whole pipeline; each brand child only fetches its con
 
   - Task 29 builds the v2 branch, and Task 31 sets how SKU-level violations and the grade clash behave on the v2 routes.
 
+#### Pipeline overview
+
 ```mermaid
 flowchart TD
-  entry(["BaseProtheusMergedAgreementUseCase<br/>listAgreements, listSkus or getSku<br/><br/>callers: controller fork, sync consumers, order flows"]):::start
-  fetch["fetchContracts + toContractInput<br/>« abstract, one child per brand »<br/><br/>ALFA, BETA: Protheus by CNPJ, year and model<br/>GAMA: hub list by CNPJ, plus enrichChildSkusWithShrinkStatus<br/>kit children fetched only for the SKU paths"]
-  mand["validateMandatoryFields « pure »<br/><br/>runs right after the fetch: contract id, lines list,<br/>each line's SKU code, quantities and price<br/>AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING<br/>each line's targetUser: STUDENT, TEACHER, COORDINATOR or OTHER<br/>AGREEMENT_INVALID_TARGET_USER"]
-  rep["mergeRepeatedSkuLines « pure », once per contract<br/><br/>B2C and B2B: sums sold with sold, bonified with bonified<br/>a divergent match field becomes a line-conflict violation"]
-  set["validateContractSet « pure »<br/><br/>B2C and B2B: blank classification, year, B2B BONUS or SHIPMENT<br/>B2C only: Venda and Remessa pair, duplicate type,<br/>direct Remessa or Bonificado id, B2B contract offered to B2C"]
-  model{"Venda modeloNegocio"}
-  index["indexContractSetBySku « pure », B2C only<br/><br/>Venda, Remessa and Bonificado lines grouped by<br/>kit-level SKU code, each keeping its source contract"]
-  cls["classifySupplementary « pure », B2C only, per SKU<br/><br/>sets isSupplementary on each of the SKU's lines<br/>flag off: from where the SKU is bonified; flag on: as Protheus sent<br/>FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED"]
-  skus["validateSkuLines « pure », B2C only<br/><br/>Remessa presence and quantity on kit-level codes,<br/>staff placement, Venda and Bonificado line conflicts,<br/>misplaced supplementary when the flag is on"]
-  b2c["mergeB2CContracts « pure »<br/><br/>folds the validated index into one agreement<br/>with the Venda's id and header<br/>a B2B input throws MergeInputNotB2CError"]
-  b2b["translateB2BContract « pure »<br/><br/>each Venda is its own agreement, no merge<br/>isSupplementary as Protheus sent, false if absent"]
-  reject["throw SalesAgreementRejectedError<br/><br/>422, non-retryable, every violation collected so far"]
-  merged["MergedSalesAgreement<br/><br/>kit-level and standalone SKUs, nothing unpacked yet"]
-  grades["deriveContractedSegmentsAndGrades « pure »<br/><br/>agreement listing, B2C and B2B: from kit-level SKUs<br/>and standalone SKUs with no kit parent, never kit children<br/>four bonused targetUsers, one entry per grade code"]
-  bonif["validateSkuBonification<br/><br/>FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED"]
-  unpack["validateSkuShrinkStatus, unpackSalesAgreementKits, stripShrinkStatus<br/><br/>FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_ALFA_ENABLED,<br/>_BETA_ENABLED, _GAMA_ENABLED, or forceProductUnpacking<br/>leaves with the v1 unpacking, per ADR 29"]
-  offerSources["merged SkuOfferSources<br/><br/>kit-level and standalone SKUs, isShrinked kept,<br/>nestedChildSkusByKit, salesContractLegacyId = the Venda's id,<br/>skuViolations = one entry per dropped SKU"]
-  offers["buildSkuOffersV2 « pure, unchanged »<br/><br/>explodes kits into offers"]
-
-  entry --> fetch --> mand
-  mand -->|"missing field or invalid targetUser: stop"| reject
-  mand -->|"ok"| rep --> set
-  set -->|"contract-set violations: collect all, then stop"| reject
-  set -->|"ok"| model
-  model -->|"B2C"| index --> cls --> skus
-  skus -->|"v1 routes, events, orders: any SKU-line violation, one throw with all of them<br/>v2 SKU routes: each violated SKU dropped and reported under it"| reject
-  skus -->|"ok"| b2c --> merged
-  model -->|"B2B"| b2b --> merged
-  merged -->|"listAgreements"| grades
-  merged -->|"v1 routes: listSkus, getSku, product sync, orders"| bonif --> unpack
-  merged -->|"v2 routes: /v2 skus listing and detail"| offerSources --> offers
+  prepare["Fetch and validate contract inputs"]:::start
+  merge["Build the agreement by business model"]
+  output["Project the caller-specific output"]
+  reject["SalesAgreementRejectedError"]
+  prepare -->|"Inputs valid"| merge
+  prepare -->|"Required fields or contract set invalid"| reject
+  merge -->|"Agreement accepted"| output
+  merge -->|"SKU violations reject agreement on v1 routes, events and orders"| reject
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ```
+
+#### Fetch and validate contract inputs
+
+```mermaid
+flowchart TD
+  entry(["BaseProtheusMergedAgreementUseCase<br/>listAgreements, listSkus or getSku"]):::start
+  fetch["fetchContracts + toContractInput<br/>One implementation per brand"]
+  mandatory["validateMandatoryFields"]
+  repeated["mergeRepeatedSkuLines<br/>Once per contract"]
+  contractSet["validateContractSet"]
+  build["Build the agreement by business model"]
+  reject["SalesAgreementRejectedError"]
+  entry --> fetch --> mandatory
+  mandatory -->|"Required fields missing or invalid targetUser rejects the request"| reject
+  mandatory -->|"Validation can continue"| repeated --> contractSet
+  contractSet -->|"Collected violations"| reject
+  contractSet -->|"Valid contract set"| build
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
+
+- ALFA and BETA fetch from Protheus by CNPJ, year and business model. GAMA lists contracts via the hub by CNPJ and uses
+  `enrichChildSkusWithShrinkStatus`. Kit children are fetched for SKU paths only.
+
+- `validateMandatoryFields` checks the contract ID, line list and each line's SKU code, quantities and price
+  (`AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`). It accepts STUDENT, TEACHER, COORDINATOR or OTHER as `targetUser`
+  (`AGREEMENT_INVALID_TARGET_USER`). On v2 SKU routes, an invalid target user drops the affected SKU before repeated lines are merged.
+
+- `mergeRepeatedSkuLines` sums sold and bonified quantities separately. A divergent match field becomes a line-conflict violation.
+
+- `validateContractSet` checks for blank classifications, the agreement year and B2B BONUS or SHIPMENT contract types.
+  For B2C it also checks the Venda and Remessa pair, duplicate types, a requested Remessa or Bonificado ID and a B2B contract
+  offered to the B2C merge.
+
+#### Build the agreement by business model
+
+```mermaid
+flowchart TD
+  model{"Venda modeloNegocio"}
+  index["indexContractSetBySku<br/>Group lines by kit-level SKU and source contract"]
+  supplementary["classifySupplementary"]
+  sku["validateSkuLines"]
+  rejected["SalesAgreementRejectedError"]
+  mergeB2C["mergeB2CContracts<br/>Keep the Venda ID and header"]
+  translateB2B["translateB2BContract<br/>Translate the Venda alone"]
+  merged["MergedSalesAgreement<br/>Kit-level and standalone SKUs"]
+  model -->|"B2C"| index --> supplementary --> sku
+  sku -->|"Violations on v1 routes, events or orders"| rejected
+  sku -->|"Valid SKUs, with violations reported per SKU on v2 routes"| mergeB2C --> merged
+  model -->|"B2B"| translateB2B --> merged
+```
+
+- `classifySupplementary` assigns `isSupplementary` per line. With
+  `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` off, it uses where the SKU is bonified. With the flag on,
+  it uses the value sent by Protheus.
+
+- `validateSkuLines` checks Remessa coverage and quantity at kit level, staff placement and Venda or Bonificado line
+  conflicts. With the supplementary flag on, it also checks for misplaced supplementary items.
+
+- `mergeB2CContracts` raises `MergeInputNotB2CError` for B2B input. `translateB2BContract` uses Protheus's
+  `isSupplementary` value, defaulting to false when absent.
+
+#### Project the caller-specific output
+
+```mermaid
+flowchart TD
+  merged["MergedSalesAgreement"]
+  grades["deriveContractedSegmentsAndGrades<br/>Kit-level and standalone SKUs only"]
+  bonification["validateSkuBonification"]
+  unpack["validateSkuShrinkStatus<br/>unpackSalesAgreementKits<br/>stripShrinkStatus"]
+  offerSources["SkuOfferSources<br/>Merged SKU and nested kit child details"]
+  offers["buildSkuOffersV2<br/>Explode kits into offers"]
+  merged -->|"listAgreements"| grades
+  merged -->|"v1 listSkus, getSku, product sync or orders"| bonification --> unpack
+  merged -->|"v2 SKU listing or detail"| offerSources --> offers
+```
+
+- Agreement listing emits one entry per grade code and includes bonified counts for all four target users.
+
+- The v1 SKU branch uses `FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED` for bonification and the brand-specific
+  `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_*_ENABLED` flag or `forceProductUnpacking` for unpacking.
+
+- `SkuOfferSources` retains `isShrinked` and `nestedChildSkusByKit`. Its `salesContractLegacyId` is the Venda ID
+  and its `skuViolations` holds one entry per dropped SKU.
 
 Signatures the tasks below build. The existing unpack helpers (`validateSkuBonification`, `validateSkuShrinkStatus`, `unpackSalesAgreementKits`, `stripShrinkStatus`) are reused as they are.
 
@@ -698,61 +830,7 @@ describe("v1 algorithm use cases after the rename", () => {
 ---
 ## Task Breakdown
 
-```mermaid
-flowchart TD
-  T1 --> T7
-  T2 --> T7
-  T3 --> T4 --> T5 --> T6 --> T7
-  T7 --> T8
-  T1 --> T8
-  T6 --> T9
-  T8 --> T9
-  T13 --> T9
-  T6 --> T11
-  T10 --> T11
-  T8 --> T11
-  T13 --> T11
-  T7 --> T12
-  T3 --> T12
-  T8 --> T12
-  T7 --> T13
-  T3 --> T13
-  T8 --> T13
-  T8 --> T16
-  T16 --> T17
-  T15 --> T18
-  T16 --> T18
-  T17 --> T18
-  T15 --> T19
-  T16 --> T19
-  T8 --> T19
-  T8 --> T20
-  T12 --> T20
-  T13 --> T20
-  T18 --> T20
-  T19 --> T20
-  T9 --> T21
-  T20 --> T21
-  T11 --> T22
-  T21 --> T22
-  T11 --> T23
-  T22 --> T23
-  T11 --> T24
-  T22 --> T24
-  T11 --> T25
-  T22 --> T25
-  T11 --> T26
-  T14 --> T27
-  T20 --> T27
-  T22 --> T28
-  T7 --> T29
-  T8 --> T29
-  T9 --> T29
-  T11 --> T29
-  T29 --> T31
-  T31 --> T19
-  T31 --> T20
-```
+[Task dependency overview and phase diagrams](contract-merge-dependency-diagrams.md#task-dependencies)
 
 ### 1. [Done] OpenAPI contract and contract tests (contractMerge2 param; cache key; 422 on /skus; wording)
 
@@ -1296,52 +1374,7 @@ The v1 routes keep the whole-agreement 422 for every code.
 
 Mode: merge
 
-```mermaid
-flowchart TD
-  PR1 --> PR2
-  PR2 --> PR3
-  PR3 --> PR4
-  PR4 --> PR5
-  PR5 --> PR6
-  PR6 --> PR7
-  PR7 --> PR8
-  PR8 --> PR9
-  PR9 --> PR10
-  PR6 --> PR12
-  PR12 --> PR13
-  PR11 --> PR14
-  PR12 --> PR14
-  PR13 --> PR14
-  PR11 --> PR15
-  PR12 --> PR15
-  PR6 --> PR15
-  PR6 --> PR16
-  PR7 --> PR16
-  PR10 --> PR16
-  PR14 --> PR16
-  PR15 --> PR16
-  PR8 --> PR17
-  PR16 --> PR17
-  PR9 --> PR18
-  PR17 --> PR18
-  PR9 --> PR19
-  PR18 --> PR19
-  PR9 --> PR20
-  PR18 --> PR20
-  PR9 --> PR21
-  PR18 --> PR21
-  PR9 --> PR22
-  PR1 --> PR23
-  PR16 --> PR23
-  PR18 --> PR24
-  PR5 --> PR25
-  PR6 --> PR25
-  PR8 --> PR25
-  PR9 --> PR25
-  PR25 --> PR26
-  PR26 --> PR15
-  PR26 --> PR16
-```
+[Pull request dependency overview and phase diagrams](contract-merge-dependency-diagrams.md#pull-request-dependencies)
 
 Every PR targets `main`; one stacks on its predecessor's branch only while that predecessor is in review.
 

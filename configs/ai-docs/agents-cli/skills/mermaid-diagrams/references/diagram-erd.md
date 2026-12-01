@@ -2,6 +2,20 @@
 
 Shows the data model: entities (tables/collections), the attributes that carry a decision, and the cardinality between them.
 
+## Glossary
+
+- **PK** means primary key, the column or combination of columns that identifies a row.
+
+- **FK** means foreign key, a column or combination of columns that references a key in another table.
+
+- **UK** means unique key. No two rows can have the same value for the marked column in this example.
+
+- **UUID** is a universally unique identifier used as the type of the key columns.
+
+- **Relationship ends** use a circle for zero, a bar for one, and a crow's foot for many. Each end shows the count at that end.
+
+- **Solid and dotted lines** distinguish relationships that do and do not use the parent key as part of the child key.
+
 ~~~mermaid
 erDiagram
   CUSTOMER ||--o{ ORDER : places

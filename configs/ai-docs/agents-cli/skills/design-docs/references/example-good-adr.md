@@ -54,6 +54,16 @@ A Alternativa C (notification + read-latest) foi descartada porque o PIC 1.9 nã
 [-] → desvantagens
 [~] → trade-off
 
+#### Glossário das alternativas
+
+- **Fila SQS FIFO por ERP**. Entrega eventos agrupados por escola, marca e acordo. O Integrador remove a mensagem após concluir o processamento ou permite nova entrega quando ainda precisa processá-la.
+
+- **`versaoId` e anti-OLD**. A versão aumenta a cada alteração do acordo. A checagem anti-OLD descarta eventos cuja versão seja igual ou inferior à última registrada.
+
+- **Lease-lock e version guard**. O lease-lock reserva a chave até a liberação ou expiração. O version guard compara a versão em uma escrita condicional no DynamoDB.
+
+- **Upsert e callback**. O Integrador grava o acordo no ERP e informa ao PIC a versão integrada e o `idContratoERP`.
+
 ### A.) [Escolhida] Lease-lock pessimista + re-check
 
 Adquire um lock por chave, re-checa o anti-OLD dentro do lock, então escreve no ERP.
@@ -61,15 +71,29 @@ Adquire um lock por chave, re-checa o anti-OLD dentro do lock, então escreve no
 O lock impede duas instâncias vivas de entrarem na seção crítica ao mesmo tempo.
 
 ```mermaid
+flowchart TD
+  check["Adquirir lease e checar versão"]:::start
+  write["Gravar no ERP e atualizar last_success"]
+  notify["Notificar o PIC e remover a mensagem"]
+  discard(["Descarte silencioso"])
+
+  check -->|"Lease ocupado: aguardar nova entrega"| check
+  check -->|"Versão anterior ou duplicada"| discard
+  check -->|"Versão mais recente"| write
+  write -->|"ERP confirmou a escrita"| notify
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
+
+#### Adquirir lease e checar versão
+
+```mermaid
 sequenceDiagram
   autonumber
   participant Q as Per-ERP SQS FIFO
   participant C as Integrador
   participant D as Dynamo
-  participant E as ERP 1.0
-  participant P as PIC 1.9
-
-  Note over Q,P: Lease-lock + re-check. Lock stops two live Integrador instances from entering.
+  Note over C,D: O lease expira pelo timestamp leaseExpiresAt. Outra instância pode adquiri-lo após a expiração.
 
   Q->>C: deliver event key=school#brand#agreement versaoId=7
   C->>D: acquireLock(key) IF lockHolder absent OR leaseExpiresAt < now
@@ -82,14 +106,36 @@ sequenceDiagram
       C->>D: release lock
       C->>Q: delete message - silent discard
     else versaoId > last_success
-      C->>E: PUT upsert(agreementId, payload v7)
-      E-->>C: 200 OK + idContratoERP
-      C->>D: set last_success=7 AND release lock
-      C->>P: callback success versaoId=7 + idContratoERP
-      C->>Q: delete message
+      Note over C,D: O Integrador segue para a escrita no ERP com o lease ativo.
     end
   end
-  Note over D,E: lease = expiry timestamp attribute checked on acquire. Expirable so a dead holder is reclaimed.
+```
+
+#### Gravar no ERP e atualizar last_success
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Integrador
+  participant E as ERP 1.0
+  participant D as DynamoDB
+
+  C->>E: PUT upsert(agreementId, payload v7)
+  E-->>C: 200 OK + idContratoERP
+  C->>D: set last_success=7 AND release lock
+```
+
+#### Notificar o PIC e remover a mensagem
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Integrador
+  participant P as PIC 1.9
+  participant Q as Per-ERP SQS FIFO
+
+  C->>P: callback success versaoId=7 + idContratoERP
+  C->>Q: delete message
 ```
 
 - [+] Menor risco de race condition entre os viáveis - duas instâncias vivas não entram juntas na seção crítica
@@ -106,15 +152,27 @@ FIFO dá ordenação; **um** conditional write faz dedup + anti-OLD + state de u
 Sem lock - detecta o conflito na hora da escrita, não previne a entrada concorrente.
 
 ```mermaid
+flowchart TD
+  check["Ler e comparar a versão armazenada"]:::start
+  write["Gravar no ERP e registrar a versão condicionalmente"]
+  notify["Notificar o PIC e remover a mensagem"]
+  discard(["Descarte silencioso"])
+
+  check -->|"Versão anterior ou duplicada"| discard
+  check -->|"Versão mais recente"| write
+  write -->|"Escrita condicional efetuada"| notify
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
+
+#### Ler e comparar a versão armazenada
+
+```mermaid
 sequenceDiagram
   autonumber
   participant Q as Per-ERP SQS FIFO
   participant C as Integrador
   participant D as Dynamo
-  participant E as ERP 1.0
-  participant P as PIC 1.9
-
-  Note over Q,P: Optimistic version guard. One conditional write does dedup + anti-OLD + state. No lock.
 
   Q->>C: deliver event key=school#brand#agreement versaoId=7
   C->>D: getItem(key) returns stored high-water version
@@ -122,12 +180,35 @@ sequenceDiagram
   alt versaoId <= stored_version (duplicate or old)
     C->>Q: delete message - silent discard, no callback
   else versaoId > stored_version
-    C->>E: PUT upsert(agreementId, payload v7)
-    E-->>C: 200 OK + idContratoERP
-    C->>D: UpdateItem set version=7 IF stored_version < 7
-    C->>P: callback success versaoId=7 + idContratoERP
-    C->>Q: delete message
+    Note over C,D: O Integrador segue para a escrita no ERP sem adquirir lock.
   end
+```
+
+#### Gravar no ERP e registrar a versão condicionalmente
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Integrador
+  participant E as ERP 1.0
+  participant D as DynamoDB
+
+  C->>E: PUT upsert(agreementId, payload v7)
+  E-->>C: 200 OK + idContratoERP
+  C->>D: UpdateItem set version=7 IF stored_version < 7
+```
+
+#### Notificar o PIC e remover a mensagem
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Integrador
+  participant P as PIC 1.9
+  participant Q as Per-ERP SQS FIFO
+
+  C->>P: callback success versaoId=7 + idContratoERP
+  C->>Q: delete message
 ```
 
 - [+] Mais simples - um único conditional write cobre dedup + anti-OLD + atualização de estado

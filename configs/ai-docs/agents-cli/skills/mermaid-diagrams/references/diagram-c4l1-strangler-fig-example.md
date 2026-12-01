@@ -1,10 +1,6 @@
 # C4L1 worked example - strangler-fig migration context
 
-Read this when drawing a C4L1 with many third-party systems or a legacy-vs-target split.
-
-[`diagram-c4l1.md`](diagram-c4l1.md) carries the base rules - edge incidence, roles-not-fields, uniform pattern - and is enough on its own for a simple diagram.
-
-A C4L1 (the Integrador as anti-corruption layer between Plataforma 1.0 and 2.0). It realizes every rule in `diagram-c4l1.md` and adds four techniques worth reusing. Validated with `mmdc` before inclusion.
+Use this example for a C4L1 with many third-party systems or a migration. For simpler diagrams, see [C4L1 rules](diagram-c4l1.md).
 
 ## Four reusable techniques
 
@@ -23,6 +19,18 @@ A C4L1 (the Integrador as anti-corruption layer between Plataforma 1.0 and 2.0).
 [Instruction] **A bypass that skips the focal system goes in a node label, not as an arrow.** Configurador's label notes "envia Remessas B2C direto ao OMS" rather than drawing `config --> orders`.
 
 [Why] An annotation records the bypass while keeping every arrow incident on the focal system.
+
+## Glossário
+
+- **Vermelho** indica o legado 1.0. **Verde** indica o destino 2.0. **Azul** destaca o Integrador, que adapta dados entre versões.
+
+- **B2B** indica vendas para empresas. **B2C** indica vendas para consumidores.
+
+- **ERP** é gestão empresarial. **CRM** é gestão de clientes. **OMS** é gestão de pedidos. **MDM** centraliza cadastros.
+
+- **TMS** gerencia transportes. **WMS** gerencia armazéns. **CEP** é código postal.
+
+- **Upsert** cria ou atualiza registros. **Cross-sell** oferece produtos complementares.
 
 ## The diagram
 
@@ -136,11 +144,6 @@ O Integrador encolhe à medida que a plataforma legada é desativada. Suas respo
 
 - Expõe a API Erros para o Painel e o módulo Admin B2B.
 
-## Base rules it also realizes
+Each arrow touches Integrador. Legacy ERPs share labels where their roles match. Separate arrows show requests and replies.
 
-[Example] It also realizes `diagram-c4l1.md`'s base rules:
-
-- **edge-incidence** - every arrow touches the Integrador; the Configurador bypass lives in a label.
-- **uniform pattern** - the 4 ERPs share one skeleton label, deltas appended per brand.
-- **bidirectional handshakes** - drawn as two role-labeled edges (request out, notification back).
-- **ELK renderer** - for a subgraph-heavy layout.
+ELK arranges the subgraphs.

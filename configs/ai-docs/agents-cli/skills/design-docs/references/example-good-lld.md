@@ -627,11 +627,19 @@ O Tradutor implementa o par `translate` (monta os payloads Hub/cabeçalho/itens)
 
 Ordem **decidida** (D-07): escola primeiro (imposto pelo SGE), depois cabeçalho, depois itens; em série e idempotentes.
 
+#### Glossário das chamadas
+
+- **PIC, CRM e Hub**. O PIC fornece os endereços. O CRM fornece os campos fiscais da escola. O Tradutor invoca a lógica compartilhada da Fundação para gravar esses dados pelo `PUT /v1/integrator-hub/schools` (D-03/D-04).
+
+- **`chaveContrato` e `idContratoERP`**. O SGE devolve a chave do cabeçalho, que identifica a gravação de itens e que `publish` devolve como `idContratoERP`. No PIC, a presença de `idContratoERP` escolhe a atualização do cabeçalho.
+
+- **`shouldDeleteMessage`**. Em erro terminal, o Orquestrador remove a mensagem. Em erro retryável, a mensagem fica disponível para nova tentativa. A classificação usa o status HTTP.
+
 ```mermaid
 flowchart TD
     A(["Orquestrador chama translate → publish do Tradutor"]) --> G6{"entrega.local = E (escola)?"}
     G6 -->|"Não"| ERRG["throw SgeAgreementDeliveryNotToSchoolError<br/>terminal (shouldDeleteMessage: true), sem chamar Hub/SGE (D-06)"]
-    G6 -->|"Sim"| SUP["PUT /v1/integrator-hub/schools<br/>upsert escola: endereços (PIC) + campos fiscais (CRM)<br/>lógica compartilhada da Fundação, invocada pelo Tradutor (D-03/D-04)"]
+    G6 -->|"Sim"| SUP["PUT /v1/integrator-hub/schools<br/><br/>Upsert da escola com endereços do PIC e campos fiscais do CRM"]
     SUP --> RH{"2XX?"}
     RH -->|"Não"| ERRS["throw 🟡: 4XX terminal (shouldDeleteMessage: true)<br/>5XX + 429/408 retryável (shouldDeleteMessage: false) - D-07"]
     RH -->|"Sim"| S1{"pic.idContratoERP presente?"}
