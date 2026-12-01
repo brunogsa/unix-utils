@@ -1,0 +1,1247 @@
+{
+  "generated_at": "2026-11-30T16:00:48-03:00",
+  "day": "2026-11-17",
+  "coverage": "complete",
+  "observed_days": 1,
+  "kpis": {
+    "cost_per_day": 1715.38,
+    "user_messages": 333,
+    "interruptions": 3,
+    "session_hours": 77.0,
+    "cost_per_user_message": 5.15
+  },
+  "total": 1715.38,
+  "main_cost": 652.98,
+  "subagent_cost": 1062.4,
+  "api_calls": {
+    "main": 4016,
+    "sub": 9750
+  },
+  "compactions": 172,
+  "session_count": 18,
+  "cache_hit_rate": 0.943,
+  "thinking_blocks": 9234,
+  "text_blocks": 2660,
+  "thinking_block_share": 0.776,
+  "tokens": {
+    "input": 17362808,
+    "output": 11818817,
+    "cache_read": 1569315678,
+    "cache_write_5m": 51760062,
+    "cache_write_1h": 26137209
+  },
+  "by_family": {
+    "sonnet": 200.24,
+    "haiku": 5.11,
+    "opus": 1275.06,
+    "fable": 234.97
+  },
+  "by_model": {
+    "claude-opus-5-5": 1275.06,
+    "claude-fable-5-2": 234.97,
+    "claude-sonnet-5-5": 200.24,
+    "claude-haiku-5-5": 5.11
+  },
+  "by_day": {
+    "2026-11-17": {
+      "main": 652.98,
+      "sub": 1062.4
+    }
+  },
+  "by_repo_class": {
+    "work": {
+      "cost": 1041.96,
+      "subagent_cost": 754.91,
+      "user_messages": 130,
+      "interruptions": 1
+    },
+    "tooling": {
+      "cost": 673.42,
+      "subagent_cost": 307.49,
+      "user_messages": 203,
+      "interruptions": 2
+    }
+  },
+  "by_subagent_type": {
+    "direct-coder": {
+      "cost": 56.42,
+      "runs": 71
+    },
+    "tdd-coder": {
+      "cost": 577.88,
+      "runs": 94
+    },
+    "refactor": {
+      "cost": 13.79,
+      "runs": 9
+    },
+    "Plan": {
+      "cost": 8.15,
+      "runs": 1
+    },
+    "general-purpose": {
+      "cost": 31.81,
+      "runs": 23
+    },
+    "tasklist-sweeper": {
+      "cost": 0.51,
+      "runs": 4
+    },
+    "performance-check-auditor": {
+      "cost": 6.08,
+      "runs": 1
+    },
+    "markdown-standards-fixer": {
+      "cost": 3.2,
+      "runs": 7
+    },
+    "Explore": {
+      "cost": 7.33,
+      "runs": 7
+    },
+    "code-reviewer": {
+      "cost": 351.44,
+      "runs": 78
+    },
+    "test-reviewer": {
+      "cost": 5.79,
+      "runs": 6
+    }
+  },
+  "by_skill": {
+    "recap": {
+      "cost": 1438.94,
+      "invocations": 9,
+      "sessions": 4,
+      "compactions": 152,
+      "interruptions": 1,
+      "tokens": {
+        "input": 13789380,
+        "output": 9836564,
+        "cache_read": 1321332465,
+        "cache_write_5m": 45520820,
+        "cache_write_1h": 21299269
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 1020.27,
+          "invocations": 3,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 418.68,
+          "invocations": 6,
+          "sessions": 3
+        }
+      }
+    },
+    "html-artifacts": {
+      "cost": 1196.63,
+      "invocations": 2,
+      "sessions": 2,
+      "compactions": 109,
+      "interruptions": 1,
+      "tokens": {
+        "input": 12395408,
+        "output": 8185161,
+        "cache_read": 1078375895,
+        "cache_write_5m": 39505040,
+        "cache_write_1h": 15386802
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 1020.27,
+          "invocations": 1,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 176.36,
+          "invocations": 1,
+          "sessions": 1
+        }
+      }
+    },
+    "commit-standards": {
+      "cost": 1180.95,
+      "invocations": 6,
+      "sessions": 6,
+      "compactions": 99,
+      "interruptions": 1,
+      "tokens": {
+        "input": 13037543,
+        "output": 7887552,
+        "cache_read": 1052749930,
+        "cache_write_5m": 39174245,
+        "cache_write_1h": 14526074
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 1020.27,
+          "invocations": 1,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 160.69,
+          "invocations": 5,
+          "sessions": 5
+        }
+      }
+    },
+    "lateral-session": {
+      "cost": 1044.14,
+      "invocations": 2,
+      "sessions": 2,
+      "compactions": 91,
+      "interruptions": 2,
+      "tokens": {
+        "input": 10955296,
+        "output": 6878562,
+        "cache_read": 932955034,
+        "cache_write_5m": 36310529,
+        "cache_write_1h": 12896243
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 1020.27,
+          "invocations": 1,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 23.87,
+          "invocations": 1,
+          "sessions": 1
+        }
+      }
+    },
+    "agent-standards": {
+      "cost": 1033.01,
+      "invocations": 2,
+      "sessions": 2,
+      "compactions": 89,
+      "interruptions": 1,
+      "tokens": {
+        "input": 11087187,
+        "output": 6736183,
+        "cache_read": 920839663,
+        "cache_write_5m": 35748803,
+        "cache_write_1h": 12655939
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 1020.27,
+          "invocations": 1,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 12.74,
+          "invocations": 1,
+          "sessions": 1
+        }
+      }
+    },
+    "quality-gate": {
+      "cost": 1020.27,
+      "invocations": 3,
+      "sessions": 1,
+      "compactions": 88,
+      "interruptions": 1,
+      "tokens": {
+        "input": 10820725,
+        "output": 6647853,
+        "cache_read": 911452791,
+        "cache_write_5m": 35601717,
+        "cache_write_1h": 12380957
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 1020.27,
+          "invocations": 3,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        }
+      }
+    },
+    "address-verdicts": {
+      "cost": 1020.27,
+      "invocations": 3,
+      "sessions": 1,
+      "compactions": 88,
+      "interruptions": 1,
+      "tokens": {
+        "input": 10820725,
+        "output": 6647853,
+        "cache_read": 911452791,
+        "cache_write_5m": 35601717,
+        "cache_write_1h": 12380957
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 1020.27,
+          "invocations": 3,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        }
+      }
+    },
+    "address-pr-comments": {
+      "cost": 1020.27,
+      "invocations": 1,
+      "sessions": 1,
+      "compactions": 88,
+      "interruptions": 1,
+      "tokens": {
+        "input": 10820725,
+        "output": 6647853,
+        "cache_read": 911452791,
+        "cache_write_5m": 35601717,
+        "cache_write_1h": 12380957
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 1020.27,
+          "invocations": 1,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        }
+      }
+    },
+    "metrics-review": {
+      "cost": 1020.27,
+      "invocations": 1,
+      "sessions": 1,
+      "compactions": 88,
+      "interruptions": 1,
+      "tokens": {
+        "input": 10820725,
+        "output": 6647853,
+        "cache_read": 911452791,
+        "cache_write_5m": 35601717,
+        "cache_write_1h": 12380957
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 1020.27,
+          "invocations": 1,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        }
+      }
+    },
+    "doc-standards": {
+      "cost": 326.38,
+      "invocations": 4,
+      "sessions": 4,
+      "compactions": 50,
+      "interruptions": 0,
+      "tokens": {
+        "input": 2616142,
+        "output": 2353930,
+        "cache_read": 312399740,
+        "cache_write_5m": 8021741,
+        "cache_write_1h": 7257308
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        },
+        "tooling": {
+          "cost": 326.38,
+          "invocations": 4,
+          "sessions": 4
+        }
+      }
+    },
+    "mermaid-diagrams": {
+      "cost": 189.1,
+      "invocations": 2,
+      "sessions": 2,
+      "compactions": 22,
+      "interruptions": 0,
+      "tokens": {
+        "input": 1841145,
+        "output": 1625638,
+        "cache_read": 176309976,
+        "cache_write_5m": 4050409,
+        "cache_write_1h": 3280827
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        },
+        "tooling": {
+          "cost": 189.1,
+          "invocations": 2,
+          "sessions": 2
+        }
+      }
+    },
+    "offload-tasklist": {
+      "cost": 102.2,
+      "invocations": 5,
+      "sessions": 5,
+      "compactions": 5,
+      "interruptions": 1,
+      "tokens": {
+        "input": 1200111,
+        "output": 682524,
+        "cache_read": 93941089,
+        "cache_write_5m": 2107045,
+        "cache_write_1h": 1719562
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 8.79,
+          "invocations": 1,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 93.41,
+          "invocations": 4,
+          "sessions": 4
+        }
+      }
+    },
+    "skill-standards": {
+      "cost": 90.86,
+      "invocations": 3,
+      "sessions": 3,
+      "compactions": 8,
+      "interruptions": 0,
+      "tokens": {
+        "input": 1222336,
+        "output": 734506,
+        "cache_read": 77845404,
+        "cache_write_5m": 2331933,
+        "cache_write_1h": 1475017
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        },
+        "tooling": {
+          "cost": 90.86,
+          "invocations": 3,
+          "sessions": 3
+        }
+      }
+    },
+    "personal-environment": {
+      "cost": 90.86,
+      "invocations": 3,
+      "sessions": 3,
+      "compactions": 8,
+      "interruptions": 0,
+      "tokens": {
+        "input": 1222336,
+        "output": 734506,
+        "cache_read": 77845404,
+        "cache_write_5m": 2331933,
+        "cache_write_1h": 1475017
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        },
+        "tooling": {
+          "cost": 90.86,
+          "invocations": 3,
+          "sessions": 3
+        }
+      }
+    },
+    "performance-check-principles-and-skills": {
+      "cost": 58.9,
+      "invocations": 1,
+      "sessions": 1,
+      "compactions": 6,
+      "interruptions": 0,
+      "tokens": {
+        "input": 459839,
+        "output": 522145,
+        "cache_read": 54706901,
+        "cache_write_5m": 2004322,
+        "cache_write_1h": 941133
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        },
+        "tooling": {
+          "cost": 58.9,
+          "invocations": 1,
+          "sessions": 1
+        }
+      }
+    },
+    "improve-from-user": {
+      "cost": 33.32,
+      "invocations": 2,
+      "sessions": 2,
+      "compactions": 4,
+      "interruptions": 1,
+      "tokens": {
+        "input": 423750,
+        "output": 283962,
+        "cache_read": 27054472,
+        "cache_write_5m": 708812,
+        "cache_write_1h": 726418
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        },
+        "tooling": {
+          "cost": 33.32,
+          "invocations": 2,
+          "sessions": 2
+        }
+      }
+    },
+    "slack-format": {
+      "cost": 12.9,
+      "invocations": 1,
+      "sessions": 1,
+      "compactions": 2,
+      "interruptions": 0,
+      "tokens": {
+        "input": 270231,
+        "output": 57855,
+        "cache_read": 9311139,
+        "cache_write_5m": 0,
+        "cache_write_1h": 382102
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 12.9,
+          "invocations": 1,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        }
+      }
+    },
+    "debug-standards": {
+      "cost": 8.79,
+      "invocations": 1,
+      "sessions": 1,
+      "compactions": 1,
+      "interruptions": 0,
+      "tokens": {
+        "input": 143885,
+        "output": 25535,
+        "cache_read": 5229481,
+        "cache_write_5m": 44879,
+        "cache_write_1h": 377738
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 8.79,
+          "invocations": 1,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        }
+      }
+    },
+    "test-standards": {
+      "cost": 8.79,
+      "invocations": 1,
+      "sessions": 1,
+      "compactions": 1,
+      "interruptions": 0,
+      "tokens": {
+        "input": 143885,
+        "output": 25535,
+        "cache_read": 5229481,
+        "cache_write_5m": 44879,
+        "cache_write_1h": 377738
+      },
+      "by_repo_class": {
+        "work": {
+          "cost": 8.79,
+          "invocations": 1,
+          "sessions": 1
+        },
+        "tooling": {
+          "cost": 0.0,
+          "invocations": 0,
+          "sessions": 0
+        }
+      }
+    }
+  },
+  "by_skill_marginal": {
+    "recap": {
+      "dedicated_sessions": 1,
+      "dedicated_cost": 6.8,
+      "mixed_sessions": 3,
+      "mixed_cost_estimate": 485.46,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 248.68
+        },
+        "tooling": {
+          "dedicated_sessions": 1,
+          "dedicated_cost": 6.8,
+          "mixed_sessions": 2,
+          "mixed_cost_estimate": 236.77
+        }
+      }
+    },
+    "quality-gate": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 1,
+      "mixed_cost_estimate": 428.24,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 428.24
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        }
+      }
+    },
+    "commit-standards": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 6,
+      "mixed_cost_estimate": 138.13,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 26.3
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 5,
+          "mixed_cost_estimate": 111.82
+        }
+      }
+    },
+    "html-artifacts": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 2,
+      "mixed_cost_estimate": 102.93,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 99.72
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 3.21
+        }
+      }
+    },
+    "mermaid-diagrams": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 2,
+      "mixed_cost_estimate": 95.31,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 2,
+          "mixed_cost_estimate": 95.31
+        }
+      }
+    },
+    "address-verdicts": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 1,
+      "mixed_cost_estimate": 82.08,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 82.08
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        }
+      }
+    },
+    "agent-standards": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 2,
+      "mixed_cost_estimate": 71.0,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 70.68
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 0.32
+        }
+      }
+    },
+    "doc-standards": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 4,
+      "mixed_cost_estimate": 66.39,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 4,
+          "mixed_cost_estimate": 66.39
+        }
+      }
+    },
+    "offload-tasklist": {
+      "dedicated_sessions": 3,
+      "dedicated_cost": 33.04,
+      "mixed_sessions": 2,
+      "mixed_cost_estimate": 7.55,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 3.47
+        },
+        "tooling": {
+          "dedicated_sessions": 3,
+          "dedicated_cost": 33.04,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 4.08
+        }
+      }
+    },
+    "metrics-review": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 1,
+      "mixed_cost_estimate": 40.37,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 40.37
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        }
+      }
+    },
+    "address-pr-comments": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 1,
+      "mixed_cost_estimate": 20.51,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 20.51
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        }
+      }
+    },
+    "improve-from-user": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 2,
+      "mixed_cost_estimate": 18.88,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 2,
+          "mixed_cost_estimate": 18.88
+        }
+      }
+    },
+    "personal-environment": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 3,
+      "mixed_cost_estimate": 15.51,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 3,
+          "mixed_cost_estimate": 15.51
+        }
+      }
+    },
+    "lateral-session": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 2,
+      "mixed_cost_estimate": 14.27,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 3.68
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 10.59
+        }
+      }
+    },
+    "slack-format": {
+      "dedicated_sessions": 1,
+      "dedicated_cost": 12.9,
+      "mixed_sessions": 0,
+      "mixed_cost_estimate": 0.0,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 1,
+          "dedicated_cost": 12.9,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        }
+      }
+    },
+    "performance-check-principles-and-skills": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 1,
+      "mixed_cost_estimate": 8.9,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 8.9
+        }
+      }
+    },
+    "test-standards": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 1,
+      "mixed_cost_estimate": 4.43,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 4.43
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        }
+      }
+    },
+    "skill-standards": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 3,
+      "mixed_cost_estimate": 0.0,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 3,
+          "mixed_cost_estimate": 0.0
+        }
+      }
+    },
+    "debug-standards": {
+      "dedicated_sessions": 0,
+      "dedicated_cost": 0.0,
+      "mixed_sessions": 1,
+      "mixed_cost_estimate": 0.0,
+      "by_repo_class": {
+        "work": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 1,
+          "mixed_cost_estimate": 0.0
+        },
+        "tooling": {
+          "dedicated_sessions": 0,
+          "dedicated_cost": 0.0,
+          "mixed_sessions": 0,
+          "mixed_cost_estimate": 0.0
+        }
+      }
+    }
+  },
+  "top_sessions": [
+    {
+      "path": "/Users/brunoagostini/.claude/projects/work-d8a7f3a1/9a8c27c7-aaac-46a0-bb96-30246519abc7.jsonl",
+      "title": "",
+      "cost": 265.55,
+      "subagent_cost": 754.72,
+      "api_calls": 1554,
+      "duration_hours": 22.7,
+      "compactions": 88,
+      "user_messages": 117,
+      "interruptions": 1,
+      "tokens": {
+        "input": 545241,
+        "output": 1128351,
+        "cache_read": 214720074,
+        "cache_write_5m": 0,
+        "cache_write_1h": 12380957
+      },
+      "cache_hit_rate": 0.943,
+      "skills": {
+        "address-pr-comments": 1,
+        "address-verdicts": 3,
+        "agent-standards": 1,
+        "commit-standards": 1,
+        "html-artifacts": 1,
+        "lateral-session": 1,
+        "metrics-review": 1,
+        "quality-gate": 3,
+        "recap": 3
+      }
+    },
+    {
+      "path": "/Users/brunoagostini/.claude/projects/unix-utils/c1088e2b-febf-4a19-bdfc-1d53648a31d7.jsonl",
+      "title": "",
+      "cost": 122.68,
+      "subagent_cost": 112.84,
+      "api_calls": 685,
+      "duration_hours": 3.6,
+      "compactions": 42,
+      "user_messages": 23,
+      "interruptions": 0,
+      "tokens": {
+        "input": 447184,
+        "output": 464300,
+        "cache_read": 96908408,
+        "cache_write_5m": 0,
+        "cache_write_1h": 5782291
+      },
+      "cache_hit_rate": 0.94,
+      "skills": {
+        "doc-standards": 1,
+        "recap": 2
+      }
+    },
+    {
+      "path": "/Users/brunoagostini/.claude/projects/unix-utils/bf849179-e929-4e61-b454-bad85c11e57a.jsonl",
+      "title": "",
+      "cost": 94.32,
+      "subagent_cost": 82.05,
+      "api_calls": 644,
+      "duration_hours": 5.9,
+      "compactions": 21,
+      "user_messages": 56,
+      "interruptions": 0,
+      "tokens": {
+        "input": 592457,
+        "output": 621425,
+        "cache_read": 84103087,
+        "cache_write_5m": 0,
+        "cache_write_1h": 3005845
+      },
+      "cache_hit_rate": 0.959,
+      "skills": {
+        "html-artifacts": 1,
+        "mermaid-diagrams": 1,
+        "recap": 2
+      }
+    },
+    {
+      "path": "/Users/brunoagostini/.claude/projects/unix-utils/d7c3970a-8c9d-41a0-a9eb-b3d972b0a684.jsonl",
+      "title": "",
+      "cost": 29.67,
+      "subagent_cost": 29.24,
+      "api_calls": 194,
+      "duration_hours": 3.2,
+      "compactions": 6,
+      "user_messages": 37,
+      "interruptions": 0,
+      "tokens": {
+        "input": 247747,
+        "output": 197120,
+        "cache_read": 25036056,
+        "cache_write_5m": 0,
+        "cache_write_1h": 941133
+      },
+      "cache_hit_rate": 0.955,
+      "skills": {
+        "commit-standards": 1,
+        "doc-standards": 1,
+        "performance-check-principles-and-skills": 1,
+        "personal-environment": 1,
+        "skill-standards": 1
+      }
+    },
+    {
+      "path": "/Users/brunoagostini/.claude/projects/neovim/584024de-9cec-41c4-8f4a-dbebb9a4cc82.jsonl",
+      "title": "",
+      "cost": 18.52,
+      "subagent_cost": 41.85,
+      "api_calls": 148,
+      "duration_hours": 5.5,
+      "compactions": 2,
+      "user_messages": 26,
+      "interruptions": 0,
+      "tokens": {
+        "input": 199501,
+        "output": 109344,
+        "cache_read": 17785189,
+        "cache_write_5m": 0,
+        "cache_write_1h": 458968
+      },
+      "cache_hit_rate": 0.964,
+      "skills": {
+        "commit-standards": 1,
+        "offload-tasklist": 1
+      }
+    },
+    {
+      "path": "/Users/brunoagostini/.claude/projects/unix-utils/4c227a91-4c29-4b9c-ad35-1406abec43a6.jsonl",
+      "title": "",
+      "cost": 16.69,
+      "subagent_cost": 7.18,
+      "api_calls": 120,
+      "duration_hours": 0.9,
+      "compactions": 3,
+      "user_messages": 6,
+      "interruptions": 1,
+      "tokens": {
+        "input": 134364,
+        "output": 128386,
+        "cache_read": 13551107,
+        "cache_write_5m": 0,
+        "cache_write_1h": 515286
+      },
+      "cache_hit_rate": 0.954,
+      "skills": {
+        "improve-from-user": 1,
+        "lateral-session": 1
+      }
+    },
+    {
+      "path": "/Users/brunoagostini/.claude/projects/work-455bde25/6d633630-7dac-464e-b2cb-d2d51e819da2.jsonl",
+      "title": "",
+      "cost": 12.9,
+      "subagent_cost": 0.0,
+      "api_calls": 72,
+      "duration_hours": 0.7,
+      "compactions": 2,
+      "user_messages": 7,
+      "interruptions": 0,
+      "tokens": {
+        "input": 270231,
+        "output": 57855,
+        "cache_read": 9311139,
+        "cache_write_5m": 0,
+        "cache_write_1h": 382102
+      },
+      "cache_hit_rate": 0.935,
+      "skills": {
+        "slack-format": 1
+      }
+    },
+    {
+      "path": "/Users/brunoagostini/.claude/projects/unix-utils/2e03ac20-b9b6-4bb3-a090-96b23f4a2e65.jsonl",
+      "title": "",
+      "cost": 12.59,
+      "subagent_cost": 11.62,
+      "api_calls": 83,
+      "duration_hours": 3.2,
+      "compactions": 1,
+      "user_messages": 9,
+      "interruptions": 0,
+      "tokens": {
+        "input": 247254,
+        "output": 70129,
+        "cache_read": 9325646,
+        "cache_write_5m": 0,
+        "cache_write_1h": 311414
+      },
+      "cache_hit_rate": 0.943,
+      "skills": {}
+    }
+  ],
+  "reconciliation": {
+    "status": "ok",
+    "worst_delta_pct": 0.457,
+    "tokens": {
+      "input": {
+        "script": 17362808,
+        "ccusage": 17362808,
+        "delta_pct": 0.0
+      },
+      "output": {
+        "script": 11818817,
+        "ccusage": 11818817,
+        "delta_pct": 0.0
+      },
+      "cache_read": {
+        "script": 1569315678,
+        "ccusage": 1569315678,
+        "delta_pct": 0.0
+      },
+      "cache_write": {
+        "script": 77897271,
+        "ccusage": 78255200,
+        "delta_pct": -0.457
+      }
+    },
+    "ccusage_cost_untrusted": 1066.97
+  },
+  "codex": {
+    "coverage": "unavailable",
+    "validation": {
+      "status": "unavailable"
+    },
+    "message_coverage": "complete",
+    "skill_coverage": "unavailable",
+    "pricing_complete": true,
+    "unpriced_tokens": {},
+    "total": 0.0,
+    "main_cost": 0.0,
+    "subagent_cost": 0.0,
+    "session_count": 0,
+    "kpis": {
+      "cost_per_day": 0.0,
+      "session_hours": 0,
+      "user_messages": 0,
+      "interruptions": 0,
+      "cost_per_user_message": 0
+    },
+    "compactions": 0,
+    "subagent_compactions": 0,
+    "cache_hit_rate": 0,
+    "reasoning_token_share": 0,
+    "tokens": {
+      "output": 0
+    },
+    "by_model": {},
+    "by_family": {},
+    "responses_by_effort": {},
+    "by_subagent_type": {},
+    "by_repo_class": {},
+    "by_skill": {},
+    "by_skill_marginal": {},
+    "ab_tests": {},
+    "ab_tests_contaminated_sessions": {},
+    "top_sessions": []
+  }
+}

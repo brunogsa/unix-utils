@@ -1,9 +1,9 @@
 {
   "commit_repos": {
-    "brag": 3,
-    "workspace/code/team-engineering/acme-monitor": 20,
-    "workspace/code/team-engineering/acme-repo": 31,
-    "workspace/code/team-engineering/technical-refining": 14
+    "brag": 5,
+    "work-15da82f8": 35,
+    "work-d9adbc06": 14,
+    "work-fa88b8d2": 153
   },
   "days": {
     "2026-06-17": {
@@ -38,83 +38,348 @@
     },
     "2026-07-16": {
       "merged_prs": 1,
-      "pr_work_minutes": 317.4,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 1
     },
     "2026-07-17": {
       "merged_prs": 4,
-      "pr_work_minutes": 413.1,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 4
     },
     "2026-07-21": {
       "merged_prs": 3,
-      "pr_work_minutes": 1187.1,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 3
     },
     "2026-07-22": {
       "merged_prs": 1,
-      "pr_work_minutes": 2.9,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 1
     },
     "2026-07-23": {
       "merged_prs": 3,
-      "pr_work_minutes": 796.3,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 3
     },
     "2026-07-24": {
       "merged_prs": 1,
-      "pr_work_minutes": 402.1,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 1
     },
     "2026-07-27": {
       "merged_prs": 2,
-      "pr_work_minutes": 790.2,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 3
     },
     "2026-07-28": {
       "merged_prs": 3,
-      "pr_work_minutes": 1090.9,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 2
     },
     "2026-07-29": {
       "merged_prs": 1,
-      "pr_work_minutes": 437.4,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 1
     },
     "2026-07-30": {
       "merged_prs": 1,
-      "pr_work_minutes": 579.2,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 1
     },
     "2026-08-03": {
       "merged_prs": 1,
-      "pr_work_minutes": 38.3,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 4
     },
     "2026-08-04": {
       "merged_prs": 1,
-      "pr_work_minutes": 111.7,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 30
     },
     "2026-08-05": {
       "merged_prs": 1,
-      "pr_work_minutes": 152.9,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 0
     },
     "2026-08-11": {
       "merged_prs": 2,
-      "pr_work_minutes": 198.4,
-      "shipped_commits": 2
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 9
     },
     "2026-08-12": {
       "merged_prs": 2,
-      "pr_work_minutes": 353.8,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 2
     },
     "2026-08-14": {
       "merged_prs": 4,
-      "pr_work_minutes": 559.6,
+      "pr_work_minutes": 0.0,
       "shipped_commits": 4
+    },
+    "2026-08-17": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-08-18": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-08-20": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-08-21": {
+      "merged_prs": 4,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 4
+    },
+    "2026-08-24": {
+      "merged_prs": 2,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 2
+    },
+    "2026-08-28": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-08-31": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 2
+    },
+    "2026-09-01": {
+      "merged_prs": 3,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 2
+    },
+    "2026-09-02": {
+      "merged_prs": 2,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 2
+    },
+    "2026-09-03": {
+      "merged_prs": 3,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 3
+    },
+    "2026-09-09": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-09-11": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-09-14": {
+      "merged_prs": 0,
+      "pr_work_minutes": 0,
+      "shipped_commits": 4
+    },
+    "2026-09-15": {
+      "merged_prs": 3,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 7
+    },
+    "2026-09-17": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-09-18": {
+      "merged_prs": 3,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 3
+    },
+    "2026-09-21": {
+      "merged_prs": 2,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 2
+    },
+    "2026-09-22": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-09-23": {
+      "merged_prs": 5,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 0
+    },
+    "2026-09-28": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-09-29": {
+      "merged_prs": 4,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 4
+    },
+    "2026-09-30": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-10-02": {
+      "merged_prs": 2,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 2
+    },
+    "2026-10-06": {
+      "merged_prs": 3,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 3
+    },
+    "2026-10-07": {
+      "merged_prs": 1,
+      "pr_work_minutes": 110.3,
+      "shipped_commits": 2
+    },
+    "2026-10-08": {
+      "merged_prs": 3,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 3
+    },
+    "2026-10-09": {
+      "merged_prs": 2,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-10-10": {
+      "merged_prs": 8,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 8
+    },
+    "2026-10-16": {
+      "merged_prs": 5,
+      "pr_work_minutes": 232.6,
+      "shipped_commits": 5
+    },
+    "2026-10-19": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-10-20": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-10-21": {
+      "merged_prs": 3,
+      "pr_work_minutes": 4.8,
+      "shipped_commits": 3
+    },
+    "2026-10-22": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-10-26": {
+      "merged_prs": 2,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-10-28": {
+      "merged_prs": 1,
+      "pr_work_minutes": 8.9,
+      "shipped_commits": 1
+    },
+    "2026-10-29": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.2,
+      "shipped_commits": 1
+    },
+    "2026-10-30": {
+      "merged_prs": 3,
+      "pr_work_minutes": 99.9,
+      "shipped_commits": 3
+    },
+    "2026-11-03": {
+      "merged_prs": 12,
+      "pr_work_minutes": 1195.7,
+      "shipped_commits": 12
+    },
+    "2026-11-04": {
+      "merged_prs": 2,
+      "pr_work_minutes": 68.9,
+      "shipped_commits": 2
+    },
+    "2026-11-06": {
+      "merged_prs": 9,
+      "pr_work_minutes": 1244.6,
+      "shipped_commits": 8
+    },
+    "2026-11-09": {
+      "merged_prs": 6,
+      "pr_work_minutes": 92.9,
+      "shipped_commits": 6
+    },
+    "2026-11-10": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-11-11": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-11-12": {
+      "merged_prs": 1,
+      "pr_work_minutes": 46.9,
+      "shipped_commits": 1
+    },
+    "2026-11-13": {
+      "merged_prs": 3,
+      "pr_work_minutes": 997.0,
+      "shipped_commits": 3
+    },
+    "2026-11-17": {
+      "merged_prs": 1,
+      "pr_work_minutes": 533.0,
+      "shipped_commits": 1
+    },
+    "2026-11-19": {
+      "merged_prs": 0,
+      "pr_work_minutes": 0,
+      "shipped_commits": 2
+    },
+    "2026-11-23": {
+      "merged_prs": 1,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 0
+    },
+    "2026-11-24": {
+      "merged_prs": 1,
+      "pr_work_minutes": 62.7,
+      "shipped_commits": 1
+    },
+    "2026-11-25": {
+      "merged_prs": 3,
+      "pr_work_minutes": 699.3,
+      "shipped_commits": 3
+    },
+    "2026-11-26": {
+      "merged_prs": 2,
+      "pr_work_minutes": 0.0,
+      "shipped_commits": 1
+    },
+    "2026-11-27": {
+      "merged_prs": 2,
+      "pr_work_minutes": 26.1,
+      "shipped_commits": 2
+    },
+    "2026-11-29": {
+      "merged_prs": 7,
+      "pr_work_minutes": 7354.3,
+      "shipped_commits": 7
     }
   },
   "excluded_personal_env": [
@@ -125,375 +390,1687 @@
     "ghostty"
   ],
   "pr_repos": {
-    "acme-org/acme-monitor": 3,
-    "acme-org/acme-repo": 31,
-    "acme-org/b2b-store-front": 1
+    "work-15da82f8": 5,
+    "work-45286570": 1,
+    "work-e835c56d": 1,
+    "work-fa88b8d2": 159
   },
   "pull_requests": [
     {
-      "branch": "feat/xyz-841-842",
+      "branch": "(work)",
       "lead_hours": 0.0,
       "merged_day": "2026-06-17",
       "number": 219,
       "records": 0,
-      "repo": "acme-org/b2b-store-front",
-      "title": "[XYZ-841][XYZ-842] Erros de Sync: aba abre direto \u00e0 tabela de erros, com filtro de escola opcional",
+      "repo": "work-e835c56d",
+      "title": "(work)",
       "work_minutes": 0.0
     },
     {
-      "branch": "design/hld-sync-agreements-pic1.9",
+      "branch": "(work)",
       "lead_hours": 0.0,
       "merged_day": "2026-06-25",
       "number": 2147,
       "records": 0,
-      "repo": "acme-org/acme-repo",
-      "title": "docs(designs): add HLD for PIC 1.9 sync agreements to ERPs 1.0",
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
       "work_minutes": 0.0
     },
     {
-      "branch": "feat/enable-unpack-prod",
+      "branch": "(work)",
       "lead_hours": 0.0,
       "merged_day": "2026-07-04",
       "number": 2190,
       "records": 0,
-      "repo": "acme-org/acme-repo",
-      "title": "feat(terraform): enable Omicron product unpacking feature flag in prod",
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
       "work_minutes": 0.0
     },
     {
-      "branch": "design/lld-sync-agreements-sge",
+      "branch": "(work)",
       "lead_hours": 0.0,
       "merged_day": "2026-07-13",
       "number": 2191,
       "records": 0,
-      "repo": "acme-org/acme-repo",
-      "title": "[Sync Acordos PIC 1.9 > ERPs 1.0] LLD Tradutor SGE",
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
       "work_minutes": 0.0
     },
     {
-      "branch": "feat/acme-2947_sge-translator",
-      "lead_hours": 6.6,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-16",
       "number": 2212,
-      "records": 4404,
-      "repo": "acme-org/acme-repo",
-      "title": "Tradutor SGE para sync de acordos PIC",
-      "work_minutes": 317.4
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "fix/acme-3288",
-      "lead_hours": 17.9,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-17",
       "number": 2233,
-      "records": 2030,
-      "repo": "acme-org/acme-repo",
-      "title": "fix(ACME-3288): remove obrigatoriedade de pagamentos para Acordos B2C",
-      "work_minutes": 119.8
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "build/skip_migrations-terraform-approval",
-      "lead_hours": 3.5,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-17",
       "number": 2237,
-      "records": 2512,
-      "repo": "acme-org/acme-repo",
-      "title": "feat(ci): switch infra approval-gate signal from terraform plan-diff to git diff",
-      "work_minutes": 186.6
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "fix/b2c-agreements-pagamento-ignore",
-      "lead_hours": 0.3,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-17",
       "number": 2239,
-      "records": 700,
-      "repo": "acme-org/acme-repo",
-      "title": "Sync Agreements: OpenAPI ignores \"pagamento\" field on B2C agreements, instead of rejecting with 400",
-      "work_minutes": 31.1
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "fix/sge-consumer",
-      "lead_hours": 1.3,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-17",
       "number": 2246,
-      "records": 909,
-      "repo": "acme-org/acme-repo",
-      "title": "fix: SGE consumer n\u00e3o estava sendo registrado em sales-agreements.module.ts",
-      "work_minutes": 75.6
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "test/acme-3283",
-      "lead_hours": 95.0,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-21",
       "number": 2241,
-      "records": 17725,
-      "repo": "acme-org/acme-repo",
-      "title": "test(ACME-3283): add PIC\u2192ERP E2E specs for Oracle EBS, SAP B1, and Ra\u00edzes",
-      "work_minutes": 621.5
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "test/acme-3280",
-      "lead_hours": 19.7,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-21",
       "number": 2250,
-      "records": 6196,
-      "repo": "acme-org/acme-repo",
-      "title": "fix(ACME-3280): stop mutating PIC marca casing, enforce brand enum in OpenAPI",
-      "work_minutes": 282.8
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "test/acme-3280",
-      "lead_hours": 23.7,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-21",
       "number": 2256,
-      "records": 6196,
-      "repo": "acme-org/acme-repo",
-      "title": "Resolve merge conflict na main",
-      "work_minutes": 282.8
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "logs/smoke-test-lambda",
+      "branch": "(work)",
       "lead_hours": 0.0,
       "merged_day": "2026-07-22",
       "number": 2262,
-      "records": 41,
-      "repo": "acme-org/acme-repo",
-      "title": "feat(smoke-tests): log response body and underlying fetch cause",
-      "work_minutes": 2.9
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "test/acme-3283",
-      "lead_hours": 146.4,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-23",
       "number": 2260,
-      "records": 17725,
-      "repo": "acme-org/acme-repo",
-      "title": "test(ACME-3283): E2E mediador presence/absence + SGE reject + isolate e2e suite",
-      "work_minutes": 621.5
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "test/acme-3341",
-      "lead_hours": 25.9,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-23",
       "number": 2271,
-      "records": 1213,
-      "repo": "acme-org/acme-repo",
-      "title": "fix(ACME-3341): detect Oracle EBS customer upsert failures masked by HTTP 200",
-      "work_minutes": 84.8
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "test/acme-3345",
-      "lead_hours": 24.6,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-23",
       "number": 2277,
-      "records": 1128,
-      "repo": "acme-org/acme-repo",
-      "title": "fix(sge): read chaveContrato from the real SGE response shape (ACME-3345)",
-      "work_minutes": 90.0
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "test/acme-3340",
-      "lead_hours": 47.2,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-24",
       "number": 2279,
-      "records": 5568,
-      "repo": "acme-org/acme-repo",
-      "title": "[ACME-3340] Payload de erro completo enviado ao PIC no callback de contrato",
-      "work_minutes": 402.1
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "test/acme-3311",
-      "lead_hours": 124.8,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-27",
       "number": 2282,
-      "records": 8994,
-      "repo": "acme-org/acme-repo",
-      "title": "feat(sales-agreements): bill from CRM, deliver from PIC (ACME-3311)",
-      "work_minutes": 790.2
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "chore/sf-update-script",
+      "branch": "(work)",
       "lead_hours": 0.0,
       "merged_day": "2026-07-27",
       "number": 2288,
       "records": 0,
-      "repo": "acme-org/acme-repo",
-      "title": "feat(salesforce): add update-sobject script and improve tooling",
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
       "work_minutes": 0.0
     },
     {
-      "branch": "feat/acme-3373",
-      "lead_hours": 10.1,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-28",
       "number": 2296,
-      "records": 4754,
-      "repo": "acme-org/acme-repo",
-      "title": "fix(sales-agreements): [ACME-3373] recover from PIC\u2192SGE duplicate-contract errors via PUT-retry",
-      "work_minutes": 340.4
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "feat/acme-3374",
-      "lead_hours": 14.4,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-28",
       "number": 2297,
-      "records": 11522,
-      "repo": "acme-org/acme-repo",
-      "title": "fix(sales-agreements): correct SGE contract payload per QA capture (ACME-3374)",
-      "work_minutes": 606.5
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "fix/log-erro-sge",
-      "lead_hours": 7.0,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-28",
       "number": 2310,
-      "records": 1608,
-      "repo": "acme-org/acme-repo",
-      "title": "fix(sge-client): log resolvable duplicate-contract failures at info, not error",
-      "work_minutes": 144.0
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "feat/acme-3363",
-      "lead_hours": 24.1,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-29",
       "number": 2316,
-      "records": 5108,
-      "repo": "acme-org/acme-repo",
-      "title": "fix(ACME-3363): remove dead multi-kit rateio branch from CollectionSplitPriceUseCase",
-      "work_minutes": 437.4
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "feat/acme-3372",
-      "lead_hours": 48.9,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-07-30",
       "number": 2319,
-      "records": 7686,
-      "repo": "acme-org/acme-repo",
-      "title": "ci(ACME-3372): wire PIC\u2192ERP e2e suite into CI, repair stale specs",
-      "work_minutes": 579.2
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "feat/ai-readiness",
-      "lead_hours": 4.9,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-08-03",
       "number": 64,
-      "records": 675,
-      "repo": "acme-org/acme-monitor",
-      "title": "chore: agent-onboard Tier Climb \u2014 tooling, CI coverage gates, and agent-readiness docs",
-      "work_minutes": 38.3
+      "records": 0,
+      "repo": "work-15da82f8",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "docs/agent-readiness-silver",
-      "lead_hours": 0.4,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-08-04",
       "number": 65,
-      "records": 1007,
-      "repo": "acme-org/acme-monitor",
-      "title": "docs: auditoria Agent Readiness (Prata) + reconcilia\u00e7\u00e3o de docs",
-      "work_minutes": 111.7
+      "records": 0,
+      "repo": "work-15da82f8",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "tests/add-e2e-boilerplate",
-      "lead_hours": 22.2,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-08-05",
       "number": 66,
-      "records": 3340,
-      "repo": "acme-org/acme-monitor",
-      "title": "test(frontend): add harness de e2e com Playwright para o dashboard",
-      "work_minutes": 152.9
+      "records": 0,
+      "repo": "work-15da82f8",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "brunoagostini/abc-84-foundational-tabel",
-      "lead_hours": 117.0,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-08-11",
       "number": 2352,
-      "records": 1265,
-      "repo": "acme-org/acme-repo",
-      "title": "\ud83d\udfe2 [ABC-84] feat: provisiona tabela de cooldown para controle de vaz\u00e3o do reprocessamento",
-      "work_minutes": 79.2
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "brunoagostini/abc-89-foundational-contr",
-      "lead_hours": 4.5,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-08-11",
       "number": 2358,
-      "records": 1887,
-      "repo": "acme-org/acme-repo",
-      "title": "\ud83d\udfe2 [ABC-89] feat: controle de vaz\u00e3o do reprocessamento e rota provis\u00f3ria no Integrador",
-      "work_minutes": 119.2
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "chore/add-core-typecheck-script",
-      "lead_hours": 21.8,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-08-12",
       "number": 2361,
-      "records": 478,
-      "repo": "acme-org/acme-repo",
-      "title": "\ud83d\udfe2 chore: add standalone typecheck script for core",
-      "work_minutes": 37.9
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "fix/ACME-3471/detalhes-contrato-suplementar",
-      "lead_hours": 25.3,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-08-12",
       "number": 2362,
-      "records": 3164,
-      "repo": "acme-org/acme-repo",
-      "title": "\ud83d\udfe2 fix(ACME-3471): include suplementar product SKU in DetalhesContrato",
-      "work_minutes": 315.9
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "feat/acme-3409_prepara",
-      "lead_hours": 74.2,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-08-14",
       "number": 2376,
-      "records": 2943,
-      "repo": "acme-org/acme-repo",
-      "title": "\ud83d\udfe2 feat(pic-client): add PREPARA_INTENSIVO to PicSerie enum (ACME-3409)",
-      "work_minutes": 270.6
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "feat/acme-3409_prepara-t2",
-      "lead_hours": 70.8,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-08-14",
       "number": 2377,
-      "records": 794,
-      "repo": "acme-org/acme-repo",
-      "title": "\ud83d\udfe2 [ACME-3409] feat(docs): accept nivel PV / serie PREPARA INTENSIVO in Sync de Acordos OpenAPI",
-      "work_minutes": 64.8
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "feat/acme-3409_prepara-t3",
-      "lead_hours": 70.7,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-08-14",
       "number": 2380,
-      "records": 390,
-      "repo": "acme-org/acme-repo",
-      "title": "\ud83d\udfe2 feat(sync-pic-agreements): map PREPARA_INTENSIVO to Ensino M\u00e9dio 3 in SGE de/para (ACME-3409)",
-      "work_minutes": 43.9
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
     },
     {
-      "branch": "feat/acme-3409_prepara-t4",
-      "lead_hours": 70.5,
+      "branch": "(work)",
+      "lead_hours": 0.0,
       "merged_day": "2026-08-14",
       "number": 2381,
-      "records": 2866,
-      "repo": "acme-org/acme-repo",
-      "title": "\ud83d\udfe2 Map PREPARA_INTENSIVO to Ensino Medio 3 in Oracle EBS series de/para",
-      "work_minutes": 180.3
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-08-17",
+      "number": 2379,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-08-18",
+      "number": 2388,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-08-20",
+      "number": 2408,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-08-21",
+      "number": 2409,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-08-21",
+      "number": 2410,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-08-21",
+      "number": 2411,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-08-21",
+      "number": 2412,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-08-24",
+      "number": 2432,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-08-24",
+      "number": 2434,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-08-28",
+      "number": 2468,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-08-31",
+      "number": 2489,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-01",
+      "number": 2490,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-01",
+      "number": 2491,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-01",
+      "number": 2494,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-02",
+      "number": 2510,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-02",
+      "number": 2511,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-03",
+      "number": 2503,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-03",
+      "number": 2504,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-03",
+      "number": 2505,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-09",
+      "number": 2538,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-11",
+      "number": 2554,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-15",
+      "number": 2570,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-15",
+      "number": 2573,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-15",
+      "number": 2575,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-17",
+      "number": 2576,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-18",
+      "number": 2583,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-18",
+      "number": 2585,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-18",
+      "number": 2587,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-21",
+      "number": 2588,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-21",
+      "number": 2590,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-22",
+      "number": 2601,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-23",
+      "number": 2370,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-23",
+      "number": 2372,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-23",
+      "number": 2373,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-23",
+      "number": 2374,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-23",
+      "number": 2375,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-28",
+      "number": 2602,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-29",
+      "number": 2633,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-29",
+      "number": 2634,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-29",
+      "number": 2635,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-29",
+      "number": 2655,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-09-30",
+      "number": 2670,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-02",
+      "number": 2676,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-02",
+      "number": 2677,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-06",
+      "number": 2665,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-06",
+      "number": 2698,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-06",
+      "number": 2699,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-07",
+      "number": 2671,
+      "records": 4998,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 110.3
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-08",
+      "number": 2700,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-08",
+      "number": 2715,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-08",
+      "number": 2716,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-09",
+      "number": 2729,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-09",
+      "number": 2730,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-10",
+      "number": 2736,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-10",
+      "number": 2737,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-10",
+      "number": 2738,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-10",
+      "number": 2739,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-10",
+      "number": 2740,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-10",
+      "number": 2741,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-10",
+      "number": 2742,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-10",
+      "number": 2743,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 15.4,
+      "merged_day": "2026-10-16",
+      "number": 2753,
+      "records": 1217,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 120.2
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-16",
+      "number": 2756,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-16",
+      "number": 2757,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 1.7,
+      "merged_day": "2026-10-16",
+      "number": 2758,
+      "records": 23,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.6
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 2.0,
+      "merged_day": "2026-10-16",
+      "number": 2760,
+      "records": 1349,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 111.8
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-19",
+      "number": 2759,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-20",
+      "number": 2774,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-21",
+      "number": 2761,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-21",
+      "number": 2783,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.5,
+      "merged_day": "2026-10-21",
+      "number": 2787,
+      "records": 361,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 4.8
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-22",
+      "number": 2779,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-26",
+      "number": 67,
+      "records": 0,
+      "repo": "work-15da82f8",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-10-26",
+      "number": 2565,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.8,
+      "merged_day": "2026-10-28",
+      "number": 2809,
+      "records": 319,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 8.9
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 2.6,
+      "merged_day": "2026-10-29",
+      "number": 2828,
+      "records": 21,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.2
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 13.2,
+      "merged_day": "2026-10-30",
+      "number": 2831,
+      "records": 576,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 92.8
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 13.1,
+      "merged_day": "2026-10-30",
+      "number": 2832,
+      "records": 178,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 2.1
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 13.1,
+      "merged_day": "2026-10-30",
+      "number": 2833,
+      "records": 446,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 5.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 307.4,
+      "merged_day": "2026-11-03",
+      "number": 2762,
+      "records": 4504,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 200.3
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 312.0,
+      "merged_day": "2026-11-03",
+      "number": 2763,
+      "records": 751,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 33.2
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 312.1,
+      "merged_day": "2026-11-03",
+      "number": 2764,
+      "records": 734,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 22.3
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 139.3,
+      "merged_day": "2026-11-03",
+      "number": 2813,
+      "records": 1792,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 64.4
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 144.4,
+      "merged_day": "2026-11-03",
+      "number": 2814,
+      "records": 4261,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 130.9
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 143.9,
+      "merged_day": "2026-11-03",
+      "number": 2815,
+      "records": 6198,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 468.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 131.3,
+      "merged_day": "2026-11-03",
+      "number": 2817,
+      "records": 1444,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 49.8
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 131.0,
+      "merged_day": "2026-11-03",
+      "number": 2818,
+      "records": 1500,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 54.3
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 136.2,
+      "merged_day": "2026-11-03",
+      "number": 2821,
+      "records": 3303,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 126.9
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.1,
+      "merged_day": "2026-11-03",
+      "number": 2840,
+      "records": 136,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 3.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 1.3,
+      "merged_day": "2026-11-03",
+      "number": 2843,
+      "records": 62,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 19.8
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 2.0,
+      "merged_day": "2026-11-03",
+      "number": 2844,
+      "records": 78,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 22.8
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 327.2,
+      "merged_day": "2026-11-04",
+      "number": 2765,
+      "records": 1155,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 68.7
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-11-04",
+      "number": 2855,
+      "records": 19,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.2
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.9,
+      "merged_day": "2026-11-06",
+      "number": 71,
+      "records": 44,
+      "repo": "work-15da82f8",
+      "title": "(work)",
+      "work_minutes": 2.6
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 381.6,
+      "merged_day": "2026-11-06",
+      "number": 2766,
+      "records": 1431,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 125.2
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 382.3,
+      "merged_day": "2026-11-06",
+      "number": 2767,
+      "records": 7450,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 562.1
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 207.4,
+      "merged_day": "2026-11-06",
+      "number": 2819,
+      "records": 5322,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 110.1
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 206.5,
+      "merged_day": "2026-11-06",
+      "number": 2820,
+      "records": 3634,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 116.4
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 205.7,
+      "merged_day": "2026-11-06",
+      "number": 2822,
+      "records": 5826,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 313.2
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 3.0,
+      "merged_day": "2026-11-06",
+      "number": 2860,
+      "records": 39,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.3
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 3.3,
+      "merged_day": "2026-11-06",
+      "number": 2861,
+      "records": 73,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 9.5
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 1.8,
+      "merged_day": "2026-11-06",
+      "number": 2863,
+      "records": 210,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 5.2
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 66.5,
+      "merged_day": "2026-11-09",
+      "number": 2862,
+      "records": 45,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.4
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 70.5,
+      "merged_day": "2026-11-09",
+      "number": 2865,
+      "records": 22,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.2
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 70.5,
+      "merged_day": "2026-11-09",
+      "number": 2867,
+      "records": 42,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 1.5
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 70.5,
+      "merged_day": "2026-11-09",
+      "number": 2868,
+      "records": 47,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.8
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.2,
+      "merged_day": "2026-11-09",
+      "number": 2882,
+      "records": 21,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.1
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.6,
+      "merged_day": "2026-11-09",
+      "number": 2883,
+      "records": 1587,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 89.9
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-11-10",
+      "number": 2884,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-11-11",
+      "number": 2890,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.5,
+      "merged_day": "2026-11-12",
+      "number": 2894,
+      "records": 368,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 46.9
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 861.3,
+      "merged_day": "2026-11-13",
+      "number": 2717,
+      "records": 25510,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 954.2
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-11-13",
+      "number": 2718,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 71.9,
+      "merged_day": "2026-11-13",
+      "number": 2885,
+      "records": 1105,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 42.8
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 111.4,
+      "merged_day": "2026-11-17",
+      "number": 2719,
+      "records": 12541,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 533.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-11-23",
+      "number": 2887,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 14.7,
+      "merged_day": "2026-11-24",
+      "number": 2929,
+      "records": 1666,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 62.7
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 289.1,
+      "merged_day": "2026-11-25",
+      "number": 2720,
+      "records": 15282,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 533.4
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 23.6,
+      "merged_day": "2026-11-25",
+      "number": 2932,
+      "records": 224,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 165.9
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-11-25",
+      "number": 2935,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-11-26",
+      "number": 106,
+      "records": 0,
+      "repo": "work-45286570",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-11-26",
+      "number": 2938,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.8,
+      "merged_day": "2026-11-27",
+      "number": 2939,
+      "records": 1034,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 26.1
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 0.0,
+      "merged_day": "2026-11-27",
+      "number": 2945,
+      "records": 0,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 0.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 387.1,
+      "merged_day": "2026-11-29",
+      "number": 2721,
+      "records": 4877,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 121.5
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 387.7,
+      "merged_day": "2026-11-29",
+      "number": 2722,
+      "records": 3290,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 69.4
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 1234.9,
+      "merged_day": "2026-11-29",
+      "number": 2723,
+      "records": 7080,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 260.0
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 388.6,
+      "merged_day": "2026-11-29",
+      "number": 2724,
+      "records": 10153,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 270.2
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 266.8,
+      "merged_day": "2026-11-29",
+      "number": 2726,
+      "records": 6610,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 208.4
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 300.9,
+      "merged_day": "2026-11-29",
+      "number": 2903,
+      "records": 11296,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 313.1
+    },
+    {
+      "branch": "(work)",
+      "lead_hours": 298.4,
+      "merged_day": "2026-11-29",
+      "number": 2904,
+      "records": 200262,
+      "repo": "work-fa88b8d2",
+      "title": "(work)",
+      "work_minutes": 6111.7
     }
   ],
   "warnings": [
-    "acme-org/b2b-store-front: 1 merged PR(s) but no shipped commits \u2014 last fetched 2026-06-03",
-    "5 of 35 merged PR(s) have no transcript records on their branch \u2014 transcripts aged out, so they are excluded from work time rather than read as zero"
+    "work-45286570: 1 merged PR(s) but no shipped commits - last fetched 2026-11-26",
+    "work-e835c56d: 1 merged PR(s) but no shipped commits - last fetched 2026-09-04",
+    "112 of 166 merged PR(s) have no transcript records on their branch - transcripts aged out, so they are excluded from work time rather than read as zero"
   ],
   "window": {
     "since": "2026-06-14",
-    "until": "2026-08-15"
+    "until": "2026-11-29"
   },
   "work_time": {
-    "attributed_prs": 30,
-    "hours_per_merged_pr": 4.13,
+    "attributed_prs": 54,
+    "hours_per_merged_pr": 3.94,
     "idle_cap_minutes": 30,
-    "unattributed_prs": 5,
-    "work_hours": 123.9
+    "unattributed_prs": 112,
+    "work_hours": 213.0
   }
 }

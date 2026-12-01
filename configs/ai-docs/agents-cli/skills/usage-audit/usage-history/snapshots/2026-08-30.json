@@ -1,0 +1,101 @@
+{
+  "generated_at": "2026-11-30T15:58:46-03:00",
+  "day": "2026-08-30",
+  "coverage": "unretained",
+  "observed_days": 1,
+  "kpis": {
+    "cost_per_day": 0.0,
+    "user_messages": 0,
+    "interruptions": 0,
+    "session_hours": 0.0,
+    "cost_per_user_message": 0.0
+  },
+  "total": 0.0,
+  "main_cost": 0.0,
+  "subagent_cost": 0.0,
+  "api_calls": {
+    "main": 0,
+    "sub": 0
+  },
+  "compactions": 0,
+  "session_count": 0,
+  "cache_hit_rate": 0.0,
+  "thinking_blocks": 0,
+  "text_blocks": 0,
+  "thinking_block_share": 0.0,
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "cache_read": 0,
+    "cache_write_5m": 0,
+    "cache_write_1h": 0
+  },
+  "by_family": {},
+  "by_model": {},
+  "by_day": {},
+  "by_repo_class": {
+    "work": {
+      "cost": 0.0,
+      "subagent_cost": 0.0,
+      "user_messages": 0,
+      "interruptions": 0
+    },
+    "tooling": {
+      "cost": 0.0,
+      "subagent_cost": 0.0,
+      "user_messages": 0,
+      "interruptions": 0
+    }
+  },
+  "by_subagent_type": {},
+  "by_skill": {},
+  "by_skill_marginal": {},
+  "top_sessions": [],
+  "reconciliation": {
+    "status": "unretained",
+    "script_tokens": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0,
+      "cache_write": 0
+    }
+  },
+  "codex": {
+    "coverage": "unavailable",
+    "validation": {
+      "status": "unavailable"
+    },
+    "message_coverage": "complete",
+    "skill_coverage": "unavailable",
+    "pricing_complete": true,
+    "unpriced_tokens": {},
+    "total": 0.0,
+    "main_cost": 0.0,
+    "subagent_cost": 0.0,
+    "session_count": 0,
+    "kpis": {
+      "cost_per_day": 0.0,
+      "session_hours": 0,
+      "user_messages": 0,
+      "interruptions": 0,
+      "cost_per_user_message": 0
+    },
+    "compactions": 0,
+    "subagent_compactions": 0,
+    "cache_hit_rate": 0,
+    "reasoning_token_share": 0,
+    "tokens": {
+      "output": 0
+    },
+    "by_model": {},
+    "by_family": {},
+    "responses_by_effort": {},
+    "by_subagent_type": {},
+    "by_repo_class": {},
+    "by_skill": {},
+    "by_skill_marginal": {},
+    "ab_tests": {},
+    "ab_tests_contaminated_sessions": {},
+    "top_sessions": []
+  }
+}

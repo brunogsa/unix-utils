@@ -344,12 +344,40 @@ Commit `6e7d138e`. Confirmed by the user 2026-08-16, in the same breath as flagg
 - **This is a decision, not an open hypothesis** - the user has already weighed cost against catch-rate and chosen `high`. Logged so a future audit does not re-propose raising it.
 - Relates to open question 3 below (`high` vs `xhigh`), which is about catch-rate at a higher tier than `max→high` ever touched.
 
-### Pending reversion, not opened as an entry - code-review-pipeline Wave 2 concurrent fan-out
+### 2026-11-25 - Claude Code defaults to medium effort and uses high effort for spec and plan review
+
+Commit `eae9b5a6a`. The user confirmed the experiment on 2026-11-30.
+
+- **Tool and surface**: Claude Code defaults and the spec-reviewer and plan-reviewer agents.
+
+- **Hypothesis**: Medium default effort lowers routine spend while high effort preserves the findings those reviewers catch.
+
+- **Watch signal**: Daily main and reviewer list-price spend, compactions, and findings caught on comparable specs and plans.
+
+- **First reading**: `snapshots/2026-11-23.json` and `snapshots/2026-11-24.json` pass token reconciliation.
+  The four closed post-change days from November 26 through 29 all have token drift. Keep watching until matching days pass reconciliation.
+
+### Confounder note - November 26 Codex CLI agent effort rendering
+
+Commit `c70472d00` carries configured effort into generated Codex agent definitions. The user classified it as a configuration change
+on 2026-11-30. It can change observed reasoning tokens where a role now gets its configured effort.
+
+### Confounder note - August review fan-out and reversion
 
 Commit `ce5e1491` (08-13, fanned Wave 2 to 8 concurrent specialists). The user reported 2026-08-16, in a parallel session, reverting *"the concurrent specialists way of doing"* review.
 
 - **No watch window opened.** A commit already scheduled for reversion would straddle its own revert the way the 08-06 settings cluster straddled `ea55036` - the exact shape the "Enacted" split exists to avoid.
-- **Next audit**: check the ledger for the revert commit. If landed, file the round-trip (fan out → revert) as a confounder note with both commit hashes; if not yet landed, repeat this note rather than opening a window on a moving target.
+- Commit `920b1f53e` on August 16 replaced the eight concurrent specialists with one inline pass.
+
+### Confounder notes - August 15 through November 29 configuration changes
+
+The config-change ledger counted 3,796 commits. Use the commit markers when comparing across changes to review routing,
+skill bodies, worktree execution, agent pins, and hooks. Examples are the October 1 review fan-out (`6a949eb78`)
+and October 16 plan and spec reviewer effort increase (`d4c2443de`), superseded by the November 25 experiment.
+The November 29 folder rename (`b0f41b385`) changed where git records the same harness tree.
+
+On November 30, the checked-in Claude defaults read `model=sonnet` and `effortLevel=medium`, with no `advisorModel` field.
+Session overrides can differ. Historical dates for uncommitted overrides remain unverified.
 
 ### Confounder notes - 2026-08-12 to 2026-08-15 commits with no observation window
 
@@ -470,6 +498,16 @@ These remaining clusters still move the numbers, so any later delta spanning 202
 - The aggregator now skips any session with zero priced API calls, so a queued-but-abandoned prompt no longer enters a snapshot.
 
 ## Proposed - no change enacted yet
+
+### 2026-11-30 - give fresh Claude Code review agents exact file paths and invariants
+
+- **Tweak**: Replay matched reviews with the same agent, model, and effort. Compare a short task description with one
+  that also names the files and the invariants the review must check.
+
+- **Hypothesis**: Precise context reduces search turns and input tokens while preserving findings. A fresh Claude Code
+  subagent starts with its own context. [Claude Code documentation](https://code.claude.com/docs/en/how-claude-code-works#manage-context-with-skills-and-subagents)
+
+- **Watch signal**: Review-agent search turns, input and cache-write tokens, elapsed time, and confirmed findings from both prompts.
 
 Nothing here can be settled by a snapshot. An entry either becomes Enacted with a commit, or gets dropped.
 
@@ -775,6 +813,8 @@ The user's standing workflow questions (raised 2026-07-24). Each audit advances 
    - Settle by: replay the same diffs at both efforts and compare found-issue sets against cost; historical diffs whose bugs escaped to review give ground truth for catch rate.
 
 4. **Should dispatch prompts carry more context (file paths, decisions, digests) to cut subagent re-gathering?**
+
+   - Advanced on 2026-11-30 as the proposed matched review trial above. Hold the agent, model, and effort fixed to isolate the prompt.
    - Verified 2026-07-24: a non-fork subagent starts with its agent prompt, the dispatch message, CLAUDE.md (skipped by built-in Explore/Plan), git status, and any `skills` frontmatter preloads - no conversation history (https://code.claude.com/docs/en/sub-agents.md).
 
    - Hypothesis: exact paths, constraints, and a done-criterion are cheap and cut turns; pasting whole file bodies is usually worse than letting the agent read.
