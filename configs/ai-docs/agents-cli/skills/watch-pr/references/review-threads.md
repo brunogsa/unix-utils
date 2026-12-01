@@ -9,32 +9,35 @@ Read this file when auto-solve is on, at each poll start and after every compact
 
 ## Which threads count as addressed
 
-- A thread is addressed only when one of these holds:
-  - it is resolved
-  - its last comment is from the developer's account
-  - a code change was pushed for it and no comment is newer than that push
-
-- Every other thread is unaddressed, including one posted before the watch started and never replied to, and one the developer opened that has no reply yet.
-
-- A thread whose last comment is the traced reply to the developer's `AI?:` is addressed, and the watch does not rule it again until a new comment arrives on it.
+- Use [the address-pr-comments eligibility rules](../../address-pr-comments/references/self-ai-gate.md).
+  A resolved thread is out of scope. An open thread remains unaddressed until its
+  latest comment carries the skill's signature and comes from the developer's
+  account. A later comment makes the thread eligible again, including a comment
+  from the developer.
 
 ## Running address-pr-comments
 
-- Check the PR out at its head commit first, each stack layer at its own head, then run `address-pr-comments --auto --in-watch` on it.
-  - Rule only on unaddressed threads from these authors:
+- Check the PR out at its head commit first, each stack layer at its own head.
+  Identify unaddressed threads opened by one of these authors:
 
     - the developer
     - an account whose `author_association` is `OWNER`, `MEMBER` or `COLLABORATOR`
     - a bot the repo installed, AI review bots included
 
-  - List every other unaddressed thread open in the outcome block, unaddressed.
+  - Use the opening author's association or the repo's installed bot identity
+    to establish trust. Leave threads with insufficient trust data out.
 
-  - Why: any account that can comment would otherwise get code pushed with no developer approval, and GitHub returns `author_association` on every review comment.
+  - List every other unaddressed thread in the outcome block.
+
+- Run `address-pr-comments --auto --in-watch` with an in-session allowlist of
+  those thread IDs, bound to the repo, PR and head. If the PR head changes,
+  refresh the allowlist before invoking. The allowlist limits which threads can
+  drive changes. Every reply in each selected thread remains context.
 
   - `--in-watch` keeps that run from starting another watch and from asking anything, so the watch never waits on the developer.
 
-- When that run answers an `AI?:` it ends the finding `SKIPPED (<answer summary>)` and posts the outcome as the thread's traced reply.
-  - The next poll runs on schedule, and the thread counts as addressed.
+- The next poll counts a signed reply as addressed once it is visible at the end
+  of the thread.
 
 - A run that pushes code spends one round of that PR, however many commits it pushed, per "Fix rounds" in `SKILL.md`.
   - Its commits join the diff-only review of the watch's fix commits.

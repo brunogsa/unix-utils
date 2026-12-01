@@ -15,12 +15,14 @@ The watch's clone, and the rule never to touch the developer's working tree, are
 
 ## Marking the watch's commits
 
-- End the message of every commit the watch writes with the trailer line `Generated-By: watch-pr`.
+- Include the trailer line `Generated-By: watch-pr` in every commit the watch writes.
   - This covers fix commits, conflict-merge commits, cherry-picks and every commit an address-pr-comments run inside the watch makes.
 
   - Why: the trailer lets a later count of fix escapes attribute a commit to the watch and never to the developer.
 
-- Add the trailer to an address-pr-comments commit before pushing it, by amending the watch's own unpushed commit.
+- Pass the trailer to `address-pr-comments` so its workers write it when committing.
+  Check that trailer before publication. Keep the verified commit hashes used
+  in the review and reply drafts.
   - That commit keeps address-pr-comments' own marker as well, so it is identifiable as both.
 
   - Never amend a commit already pushed.

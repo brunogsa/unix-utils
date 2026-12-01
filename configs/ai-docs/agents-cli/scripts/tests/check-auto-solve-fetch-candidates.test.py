@@ -1,18 +1,4 @@
-"""Blackbox CLI tests for check-auto-solve-fetch-candidates.py.
-
-The address-pr-comments auto-solve fetch pass writes the PR's
-review threads to gql.json and the threads the judge must rule
-to candidates.json. The check recomputes the candidate threads
-from gql.json and names each one candidates.json gets wrong.
-
-Fixtures: each test writes a throwaway gql.json and
-candidates.json under tmp_path. The four-thread fixture keeps
-the shape of a real run's under-report - four unresolved bot
-threads and an empty candidates.json - with neutral values.
-
-Usage:
-  ./run-tests.py <this file>
-"""
+"""Test thread eligibility and transcript checks."""
 
 import json
 import subprocess
@@ -22,326 +8,241 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-auto-solve-fetch-candidates.py"
-
 ME = "octo-author"
-BOT = "review-bot"
-TEAMMATE = "carol"
-
-RETRY_THREAD = "PRRT_kwDOAbc001"
-NAMING_THREAD = "PRRT_kwDOAbc002"
-CACHE_THREAD = "PRRT_kwDOAbc003"
-STATUS_THREAD = "PRRT_kwDOAbc004"
-
-FOUR_BOT_THREADS = [RETRY_THREAD, NAMING_THREAD, CACHE_THREAD, STATUS_THREAD]
-
-BOT_REVIEW_TIME = "2026-01-05T10:00:00Z"
-ME_REPLY_TIME = "2026-01-05T11:30:00Z"
-BOT_FOLLOW_UP_TIME = "2026-01-05T12:15:00Z"
-
+REVIEWER = "review-bot"
+THREAD_ID = "PRRT_kwDOAbc001"
+OTHER_THREAD_ID = "PRRT_kwDOAbc002"
+REVIEW_TIME = "2026-01-05T10:00:00Z"
+REPLY_TIME = "2026-01-05T11:30:00Z"
+FOLLOW_UP_TIME = "2026-01-05T12:15:00Z"
 CART_PATH = "src/widgets/cart.py"
-CLIENT_PATH = "src/widgets/client.py"
-DOCS_PATH = "docs/widgets/caching.md"
-
-# The line every address-pr-comments reply ends with
-# (skills/address-pr-comments/references/reply-patterns.md).
-SKILL_SIGNATURE = "_via Claude Code (`address-pr-comments`)_"
-
-# The line every --auto reply ends with
-# (skills/address-pr-comments/references/auto-solve-judge.md).
-AUTO_SOLVE_SIGNATURE = "_via Claude Code (`address-pr-comments --auto`, juiz automático)_"
+CLAUDE_SIGNATURE = "_via Claude Code (`address-pr-comments`)_"
+CODEX_AUTO_SIGNATURE = "_via Codex (`address-pr-comments --auto`, juiz automático)_"
 
 
-def _comment(author, body="Should this retry on a timeout?", created_at=BOT_REVIEW_TIME,
-             path=CART_PATH):
+def review_comment(
+    *, number=1234567, author=REVIEWER, created_at=REVIEW_TIME,
+    body="Should this retry on a timeout?", path=CART_PATH, database_id=True,
+):
     return {
-        "databaseId": 1234567,
-        "author": None if author is None else {"login": author},
+        "id": f"PRRC_kwDOAbc{number}",
+        "fullDatabaseId": str(number) if database_id else None,
+        "author": {"login": author} if author else None,
         "createdAt": created_at,
         "body": body,
         "path": path,
-        "line": 42,
-        "url": "https://github.com/acme/widgets/pull/7#discussion_r1234567",
-        "diffHunk": "@@ -40,3 +40,4 @@\n+    response = client.get(url)",
+        "url": f"https://github.com/acme/widgets/pull/7#discussion_r{number}",
     }
 
 
-def _thread(thread_id, comments=None, is_resolved=False):
+def connection(nodes, *, has_next_page=False):
+    return {"pageInfo": {"hasNextPage": has_next_page, "endCursor": None}, "nodes": nodes}
+
+
+def thread(*comments, thread_id=THREAD_ID, resolved=False, has_next_page=False):
+    if resolved:
+        return {"id": thread_id, "isResolved": True}
     return {
         "id": thread_id,
-        "isResolved": is_resolved,
-        "comments": {"nodes": [_comment(BOT)] if comments is None else comments},
+        "isResolved": False,
+        "comments": connection(list(comments), has_next_page=has_next_page),
     }
 
 
-def _skill_replied_thread(signature=SKILL_SIGNATURE):
-    # The bot spoke after the signed reply, so "latest is mine"
-    # cannot be what leaves the thread out.
-    return [
-        _comment(BOT),
-        _comment(ME, body=f"Retries once on a timeout now.\n\n{signature}",
-                 created_at=ME_REPLY_TIME),
-        _comment(BOT, body="Thanks, looks right.", created_at=BOT_FOLLOW_UP_TIME),
-    ]
+def candidate(thread_id, *comments):
+    return {
+        "thread_id": thread_id,
+        "path": CART_PATH,
+        "comments": [
+            {
+                "id": comment.get("fullDatabaseId") or comment.get("databaseId") or comment["id"],
+                "author": comment["author"]["login"] if comment["author"] else None,
+                "created_at": comment["createdAt"],
+                "url": comment["url"],
+                "body": comment["body"],
+            }
+            for comment in comments
+        ],
+    }
 
 
-def _four_bot_threads():
-    return [_thread(thread_id) for thread_id in FOUR_BOT_THREADS]
-
-
-def _gql(threads):
-    return {"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": threads}}}}}
-
-
-def _candidate(thread_id):
-    return {"thread_id": thread_id, "path": CART_PATH, "line": 42, "comments": []}
-
-
-def _run(tmp_path, threads, candidate_ids, *filters):
-    gql_path = tmp_path / "gql.json"
-    gql_path.write_text(json.dumps(_gql(threads)), encoding="utf-8")
-    candidates_path = tmp_path / "candidates.json"
-    candidates_path.write_text(
-        json.dumps([_candidate(thread_id) for thread_id in candidate_ids]), encoding="utf-8"
-    )
-    return _run_files(gql_path, candidates_path, *filters)
-
-
-def _run_files(gql_path, candidates_path, *filters):
+def run_checker(tmp_path, threads, candidates, *filters, has_next_page=False, errors=None):
+    raw = {"data": {"repository": {"pullRequest": {
+        "reviewThreads": connection(threads, has_next_page=has_next_page),
+    }}}}
+    if errors is not None:
+        raw["errors"] = errors
+    threads_file = tmp_path / "gql.json"
+    candidates_file = tmp_path / "candidates.json"
+    threads_file.write_text(json.dumps(raw), encoding="utf-8")
+    candidates_file.write_text(json.dumps(candidates), encoding="utf-8")
     return subprocess.run(
-        [sys.executable, str(SCRIPT), "--threads", str(gql_path),
-         "--candidates", str(candidates_path), "--me", ME, *filters],
-        capture_output=True, text=True,
+        [sys.executable, str(SCRIPT), "--threads", str(threads_file),
+         "--candidates", str(candidates_file), "--me", ME, *filters],
+        capture_output=True,
+        text=True,
     )
 
 
-class TestFetchPassReport:
-    def test_should_fail_naming_each_unresolved_bot_thread_when_the_candidates_list_is_empty(
-        self, tmp_path
-    ):
-        completed = _run(tmp_path, _four_bot_threads(), [])
+class TestEligibility:
+    def test_reports_each_eligible_thread_missing_from_candidates(self, tmp_path):
+        threads = [
+            thread(review_comment()),
+            thread(review_comment(), thread_id=OTHER_THREAD_ID),
+        ]
+        result = run_checker(tmp_path, threads, [])
 
-        assert completed.returncode == 1
-        assert sorted(completed.stdout.splitlines()) == sorted(
-            f"{thread_id}: missing from candidates" for thread_id in FOUR_BOT_THREADS
+        assert result.returncode == 1
+        assert result.stdout.splitlines() == [
+            f"{THREAD_ID}: missing from candidates",
+            f"{OTHER_THREAD_ID}: missing from candidates",
+        ]
+
+    def test_rejects_a_resolved_thread_even_without_a_signed_reply(self, tmp_path):
+        result = run_checker(tmp_path, [thread(resolved=True)], [candidate(THREAD_ID)])
+
+        assert result.returncode == 1
+        assert result.stdout.splitlines() == [f"{THREAD_ID}: not a candidate"]
+
+    @pytest.mark.parametrize("signature", [CLAUDE_SIGNATURE, CODEX_AUTO_SIGNATURE])
+    def test_excludes_a_thread_whose_latest_comment_has_my_skill_signature(self, tmp_path, signature):
+        comments = [
+            review_comment(),
+            review_comment(number=1234568, author=ME, created_at=REPLY_TIME,
+                           body=f"Fixed in the client.\n\n{signature}\n"),
+        ]
+        result = run_checker(tmp_path, [thread(*comments)], [])
+
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    @pytest.mark.parametrize("author", [ME, REVIEWER])
+    def test_keeps_all_comments_when_a_follow_up_arrives_after_my_signature(self, tmp_path, author):
+        comments = [
+            review_comment(),
+            review_comment(number=1234568, author=ME, created_at=REPLY_TIME,
+                           body=f"Fixed in the client.\n\n{CLAUDE_SIGNATURE}"),
+            review_comment(number=1234569, author=author, created_at=FOLLOW_UP_TIME,
+                           body="Could we cover two timeouts as well?"),
+        ]
+        result = run_checker(tmp_path, [thread(*comments)], [candidate(THREAD_ID, *comments)])
+
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    @pytest.mark.parametrize("author,body", [
+        (ME, "I will check the retry contract."),
+        (ME, "AI!: Add one retry."),
+        (ME, "Trace: APPLIED - re: https://github.com/acme/widgets/pull/7#discussion_r1234567"),
+        (ME, f"> {CLAUDE_SIGNATURE}"),
+        (ME, f"{CLAUDE_SIGNATURE}\n\nMy follow-up needs more context."),
+        (REVIEWER, CLAUDE_SIGNATURE),
+    ])
+    def test_keeps_latest_comments_without_a_matching_signature_from_me(self, tmp_path, author, body):
+        comments = [
+            review_comment(),
+            review_comment(number=1234568, author=author, created_at=REPLY_TIME, body=body),
+        ]
+        result = run_checker(tmp_path, [thread(*comments)], [candidate(THREAD_ID, *comments)])
+
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    def test_filters_by_the_opening_author_and_file(self, tmp_path):
+        opening = review_comment()
+        my_reply = review_comment(number=1234568, author=ME, created_at=REPLY_TIME)
+        outside = review_comment(path="docs/cart.md")
+        threads = [thread(opening, my_reply), thread(outside, thread_id=OTHER_THREAD_ID)]
+        result = run_checker(
+            tmp_path, threads, [candidate(THREAD_ID, opening, my_reply)],
+            "--by", REVIEWER, "--in", "src/widgets/",
         )
 
-    def test_should_pass_when_the_candidates_hold_every_unresolved_bot_thread(self, tmp_path):
-        completed = _run(tmp_path, _four_bot_threads(), FOUR_BOT_THREADS)
+        assert result.returncode == 0, result.stdout + result.stderr
 
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-        assert completed.stdout == ""
+    def test_does_not_match_a_reply_author_as_the_opening_author(self, tmp_path):
+        opening = review_comment()
+        my_reply = review_comment(number=1234568, author=ME, created_at=REPLY_TIME)
+        result = run_checker(tmp_path, [thread(opening, my_reply)], [], "--by", ME)
 
-    def test_should_fail_naming_a_candidate_the_rules_leave_out(self, tmp_path):
-        threads = [*_four_bot_threads()[:3], _thread(STATUS_THREAD, _skill_replied_thread(),
-                                                     is_resolved=True)]
-
-        completed = _run(tmp_path, threads, FOUR_BOT_THREADS)
-
-        assert completed.returncode == 1
-        assert completed.stdout.splitlines() == [f"{STATUS_THREAD}: not a candidate"]
+        assert result.returncode == 0, result.stdout + result.stderr
 
 
-class TestThreadsLeftOut:
-    def test_should_leave_out_a_thread_whose_latest_comment_is_mine(self, tmp_path):
-        threads = [
-            *_four_bot_threads()[:3],
-            _thread(STATUS_THREAD, [
-                _comment(BOT),
-                _comment(ME, body="Done, it retries once now.", created_at=ME_REPLY_TIME),
-            ]),
-        ]
+class TestTranscript:
+    def test_rejects_a_transcript_that_omits_a_human_reply(self, tmp_path):
+        opening = review_comment()
+        my_reply = review_comment(number=1234568, author=ME, created_at=REPLY_TIME)
+        result = run_checker(tmp_path, [thread(opening, my_reply)], [candidate(THREAD_ID, opening)])
 
-        completed = _run(tmp_path, threads, FOUR_BOT_THREADS[:3])
+        assert result.returncode == 1
+        assert result.stdout.splitlines() == [f"{THREAD_ID}: comments differ from fetched history"]
 
-        assert completed.returncode == 0, completed.stdout + completed.stderr
+    def test_rejects_a_transcript_whose_comment_body_was_rewritten(self, tmp_path):
+        opening = review_comment()
+        revised = review_comment(body="Should this retry three times on a timeout?")
+        result = run_checker(tmp_path, [thread(opening)], [candidate(THREAD_ID, revised)])
 
-    def test_should_keep_a_thread_the_bot_answered_after_my_unmarked_reply(self, tmp_path):
-        threads = [
-            *_four_bot_threads()[:3],
-            _thread(STATUS_THREAD, [
-                _comment(BOT),
-                _comment(ME, body="Not sure this applies here.", created_at=ME_REPLY_TIME),
-                _comment(BOT, body="It does, the client never retries.",
-                         created_at=BOT_FOLLOW_UP_TIME),
-            ]),
-        ]
+        assert result.returncode == 1
+        assert result.stdout.splitlines() == [f"{THREAD_ID}: comments differ from fetched history"]
 
-        completed = _run(tmp_path, threads, FOUR_BOT_THREADS)
-
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-
-    # My marker wins over the judge, so the thread is mine to
-    # address even when the bot spoke last. A marker is the
-    # first token of a line, list markers skipped, any case.
-    @pytest.mark.parametrize("note", [
-        "AI! retry the cart fetch once",
-        "ai? does the client retry already",
-        "Thanks.\n- AI: rename the helper",
-        "1. AI!retry once",
-    ])
-    def test_should_leave_out_a_thread_holding_my_marked_note(self, tmp_path, note):
-        threads = [
-            *_four_bot_threads()[:3],
-            _thread(STATUS_THREAD, [
-                _comment(BOT),
-                _comment(ME, body=note, created_at=ME_REPLY_TIME),
-                _comment(BOT, body="Noted.", created_at=BOT_FOLLOW_UP_TIME),
-            ]),
-        ]
-
-        completed = _run(tmp_path, threads, FOUR_BOT_THREADS[:3])
-
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-
-    # Each note opens with "AI" but is no marker: a word that
-    # starts with it, a marker word mid-sentence, the colon-less
-    # legacy alias.
-    @pytest.mark.parametrize("note", [
-        "AI-generated summary looks fine",
-        "AIM for one retry",
-        "Maybe AI! could do it",
-        "AI rename the helper",
-    ])
-    def test_should_keep_a_thread_whose_note_of_mine_only_resembles_a_marker(
-        self, tmp_path, note
-    ):
-        threads = [
-            *_four_bot_threads()[:3],
-            _thread(STATUS_THREAD, [
-                _comment(BOT),
-                _comment(ME, body=note, created_at=ME_REPLY_TIME),
-                _comment(BOT, body="Noted.", created_at=BOT_FOLLOW_UP_TIME),
-            ]),
-        ]
-
-        completed = _run(tmp_path, threads, FOUR_BOT_THREADS)
-
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-
-    def test_should_keep_a_thread_whose_marker_was_written_by_someone_else(self, tmp_path):
-        threads = [
-            *_four_bot_threads()[:3],
-            _thread(STATUS_THREAD, [_comment(TEAMMATE, body="AI! retry the cart fetch once")]),
-        ]
-
-        completed = _run(tmp_path, threads, FOUR_BOT_THREADS)
-
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-
-    def test_should_keep_a_thread_whose_latest_comment_lost_its_deleted_author(self, tmp_path):
-        threads = [
-            *_four_bot_threads()[:3],
-            _thread(STATUS_THREAD, [
-                _comment(BOT),
-                _comment(None, body="Agreed.", created_at=ME_REPLY_TIME),
-            ]),
-        ]
-
-        completed = _run(tmp_path, threads, FOUR_BOT_THREADS)
-
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-
-
-class TestResolvedThreads:
-    # A thread resolved before the skill replied still owes a
-    # ruling; only the skill's own signed reply proves a
-    # resolved thread was handled.
-    def test_should_keep_a_resolved_thread_the_skill_never_replied_to(self, tmp_path):
-        threads = [*_four_bot_threads()[:3], _thread(STATUS_THREAD, is_resolved=True)]
-
-        completed = _run(tmp_path, threads, FOUR_BOT_THREADS)
-
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-
-    def test_should_leave_out_a_resolved_thread_holding_a_skill_reply(self, tmp_path):
-        threads = [
-            *_four_bot_threads()[:3],
-            _thread(STATUS_THREAD, _skill_replied_thread(), is_resolved=True),
-        ]
-
-        completed = _run(tmp_path, threads, FOUR_BOT_THREADS[:3])
-
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-
-    def test_should_leave_out_a_resolved_thread_holding_an_auto_solve_reply(self, tmp_path):
-        threads = [
-            *_four_bot_threads()[:3],
-            _thread(STATUS_THREAD, _skill_replied_thread(AUTO_SOLVE_SIGNATURE), is_resolved=True),
-        ]
-
-        completed = _run(tmp_path, threads, FOUR_BOT_THREADS[:3])
-
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-
-    def test_should_keep_an_unresolved_thread_holding_a_skill_reply(self, tmp_path):
-        threads = [*_four_bot_threads()[:3], _thread(STATUS_THREAD, _skill_replied_thread())]
-
-        completed = _run(tmp_path, threads, FOUR_BOT_THREADS)
-
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-
-
-class TestUserFilters:
-    def test_should_keep_only_the_threads_a_by_login_opened(self, tmp_path):
-        threads = [
-            *_four_bot_threads()[:3],
-            _thread(STATUS_THREAD, [
-                _comment(TEAMMATE),
-                _comment(BOT, body="Agreed.", created_at=BOT_FOLLOW_UP_TIME),
-            ]),
-        ]
-
-        completed = _run(tmp_path, threads, [STATUS_THREAD], "--by", TEAMMATE, "dave")
-
-        assert completed.returncode == 0, completed.stdout + completed.stderr
-
-    def test_should_keep_only_the_threads_under_an_in_path(self, tmp_path):
-        threads = [
-            _thread(RETRY_THREAD, [_comment(BOT, path=CART_PATH)]),
-            _thread(NAMING_THREAD, [_comment(BOT, path=CLIENT_PATH)]),
-            _thread(CACHE_THREAD, [_comment(BOT, path=DOCS_PATH)]),
-        ]
-
-        completed = _run(
-            tmp_path, threads, [RETRY_THREAD, CACHE_THREAD], "--in", CART_PATH, "docs/widgets"
+    def test_rejects_a_transcript_in_reverse_chronological_order(self, tmp_path):
+        opening = review_comment()
+        my_reply = review_comment(number=1234568, author=ME, created_at=REPLY_TIME)
+        result = run_checker(
+            tmp_path, [thread(opening, my_reply)], [candidate(THREAD_ID, my_reply, opening)]
         )
 
-        assert completed.returncode == 0, completed.stdout + completed.stderr
+        assert result.returncode == 1
+        assert result.stdout.splitlines() == [f"{THREAD_ID}: comments differ from fetched history"]
+
+    def test_accepts_a_graphql_id_when_the_database_id_or_author_is_unavailable(self, tmp_path):
+        opening = review_comment(database_id=False, author=None)
+        result = run_checker(tmp_path, [thread(opening)], [candidate(THREAD_ID, opening)])
+
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    def test_preserves_a_full_database_id_beyond_the_javascript_safe_integer_range(self, tmp_path):
+        opening = review_comment(number=9007199254740993)
+        expected = candidate(THREAD_ID, opening)
+        expected["comments"][0]["id"] = "9007199254740993"
+        result = run_checker(tmp_path, [thread(opening)], [expected])
+
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    def test_accepts_legacy_database_ids_from_saved_raw_data(self, tmp_path):
+        opening = review_comment(database_id=False)
+        opening["databaseId"] = 1234567
+        expected = candidate(THREAD_ID, opening)
+        expected["comments"][0]["id"] = 1234567
+        result = run_checker(tmp_path, [thread(opening)], [expected])
+
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    def test_rejects_a_candidate_list_with_duplicate_threads(self, tmp_path):
+        opening = review_comment()
+        item = candidate(THREAD_ID, opening)
+        result = run_checker(tmp_path, [thread(opening)], [item, item])
+
+        assert result.returncode == 2
+        assert THREAD_ID in result.stderr
 
 
-class TestUnusableInput:
-    def test_should_exit_2_naming_the_threads_file_when_it_is_missing(self, tmp_path):
-        candidates_path = tmp_path / "candidates.json"
-        candidates_path.write_text("[]", encoding="utf-8")
+class TestIncompleteFetch:
+    def test_rejects_unfetched_thread_discovery_pages(self, tmp_path):
+        result = run_checker(tmp_path, [], [], has_next_page=True)
 
-        completed = _run_files(tmp_path / "gql_missing.json", candidates_path)
+        assert result.returncode == 2
+        assert "thread discovery pages" in result.stderr
 
-        assert completed.returncode == 2
-        assert "gql_missing.json" in completed.stderr
+    def test_rejects_an_open_thread_with_unfetched_comment_pages(self, tmp_path):
+        opening = review_comment()
+        result = run_checker(
+            tmp_path, [thread(opening, has_next_page=True)], [candidate(THREAD_ID, opening)]
+        )
 
-    def test_should_exit_2_naming_the_threads_file_when_it_holds_no_review_threads(
-        self, tmp_path
-    ):
-        gql_path = tmp_path / "gql_errors-only.json"
-        gql_path.write_text(json.dumps({"errors": [{"message": "Bad credentials"}]}),
-                            encoding="utf-8")
-        candidates_path = tmp_path / "candidates.json"
-        candidates_path.write_text("[]", encoding="utf-8")
+        assert result.returncode == 2
+        assert THREAD_ID in result.stderr
+        assert "comment pages" in result.stderr
 
-        completed = _run_files(gql_path, candidates_path)
+    def test_rejects_partial_graphql_data_with_errors(self, tmp_path):
+        result = run_checker(tmp_path, [], [], errors=[{"message": "Query timeout"}])
 
-        assert completed.returncode == 2
-        assert "gql_errors-only.json" in completed.stderr
-
-    def test_should_exit_2_naming_the_candidates_file_when_it_is_not_a_thread_list(
-        self, tmp_path
-    ):
-        gql_path = tmp_path / "gql.json"
-        gql_path.write_text(json.dumps(_gql(_four_bot_threads())), encoding="utf-8")
-        candidates_path = tmp_path / "candidates_object.json"
-        candidates_path.write_text(json.dumps({"items": []}), encoding="utf-8")
-
-        completed = _run_files(gql_path, candidates_path)
-
-        assert completed.returncode == 2
-        assert "candidates_object.json" in completed.stderr
+        assert result.returncode == 2
+        assert "GraphQL errors" in result.stderr

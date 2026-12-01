@@ -9,6 +9,9 @@ Skip this step unless the developer asked for a merge forward in the invocation 
 
 When asked, run `check-stack-merged-forward.py <n> --json`. When it exits 1, load [`references/stack-merge-forward.md`](stack-merge-forward.md) and merge this PR's branch into its direct child PR only, never further down the stack, per that reference's "How far to walk" section.
 
+Under `--in-watch`, perform a requested merge only if that child belongs to
+the watched set.
+
 ### 9d. Watch CI after the last push (main)
 
 Step 0 also asks one toggle in its call, "Watch CI after pushing?", default yes.

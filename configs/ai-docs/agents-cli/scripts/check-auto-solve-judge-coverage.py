@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # check-auto-solve-judge-coverage.py - check that the
-#   address-pr-comments auto-solve judge ruled every candidate
-#   review thread once, with evidence behind each `none`.
+#   address-pr-comments findings judge ruled every candidate
+#   review thread once, with evidence behind every ruling.
 #
 # Usage:
 #   check-auto-solve-judge-coverage.py --candidates <file> \
@@ -12,7 +12,7 @@
 #
 # stdout: one "<thread_id>: <problem>" line per candidate with
 #   no ruling, per ruling kind outside AI!, AI? and none, per
-#   `none` with a blank reason, no evidence or evidence that is
+#   ruling with a blank reason, no evidence or evidence that is
 #   not a path:line, URL or SHA, and per ruled non-candidate.
 #
 #   Nothing when every candidate is ruled correctly.
@@ -27,7 +27,6 @@ from pathlib import Path
 from typing import NoReturn
 
 RULING_KINDS = ("AI!", "AI?", "none")
-NONE_RULING = "none"
 
 PATH_LINE = re.compile(r"[\w./-]*[A-Za-z][\w./-]*:\d+(-\d+)?")
 URL = re.compile(r"https?://\S+")
@@ -44,24 +43,36 @@ def fail(message) -> NoReturn:
     sys.exit(2)
 
 
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate key {key}")
+        result[key] = value
+    return result
+
+
 def load_json(path, description):
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError) as error:
-        fail(f"cannot read {description} {path}: {error}")
-    except json.JSONDecodeError as error:
-        fail(f"{description} {path} is not JSON: {error}")
+        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
+    except (OSError, ValueError) as error:
+        fail(f"cannot load {description} {path}: {error}")
 
 
 def load_candidate_ids(path):
     candidates = load_json(path, "candidates file")
     is_thread_list = isinstance(candidates, list) and all(
-        isinstance(candidate, dict) and isinstance(candidate.get("thread_id"), str)
+        isinstance(candidate, dict)
+        and isinstance(candidate.get("thread_id"), str)
+        and candidate["thread_id"].strip()
         for candidate in candidates
     )
     if not is_thread_list:
         fail(f"candidates file {path} must hold a JSON list of objects with a thread_id")
-    return [candidate["thread_id"] for candidate in candidates]
+    ids = [candidate["thread_id"] for candidate in candidates]
+    if len(set(ids)) != len(ids):
+        fail(f"candidates file {path} contains duplicate thread IDs")
+    return ids
 
 
 def load_rulings(path):
@@ -80,14 +91,18 @@ def is_openable_evidence(evidence):
     )
 
 
-def list_none_problems(thread_id, ruling):
+def list_ruling_problems(thread_id, ruling):
+    kind = ruling.get("ruling")
+    if kind not in RULING_KINDS:
+        return [f'{thread_id}: ruling "{kind}" is not one of {", ".join(RULING_KINDS)}']
+
     problems = []
     reason = ruling.get("text")
     if not isinstance(reason, str) or not reason.strip():
-        problems.append(f"{thread_id}: none ruling gives no reason")
+        problems.append(f"{thread_id}: {kind} ruling gives no reason")
     evidence_list = ruling.get("evidence")
     if not isinstance(evidence_list, list) or not evidence_list:
-        problems.append(f"{thread_id}: none ruling gives no evidence")
+        problems.append(f"{thread_id}: {kind} ruling gives no evidence")
         return problems
     problems += [
         f'{thread_id}: evidence "{evidence}" is not a path:line, URL or SHA'
@@ -95,15 +110,6 @@ def list_none_problems(thread_id, ruling):
         if not is_openable_evidence(evidence)
     ]
     return problems
-
-
-def list_ruling_problems(thread_id, ruling):
-    kind = ruling.get("ruling")
-    if kind not in RULING_KINDS:
-        return [f'{thread_id}: ruling "{kind}" is not one of {", ".join(RULING_KINDS)}']
-    if kind == NONE_RULING:
-        return list_none_problems(thread_id, ruling)
-    return []
 
 
 def list_problems(candidate_ids, rulings):
@@ -122,8 +128,8 @@ def list_problems(candidate_ids, rulings):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Check that the auto-solve judge ruled every candidate review "
-        "thread as AI!, AI? or none, each none with a reason and openable evidence.",
+        description="Check that the findings judge ruled every candidate review "
+        "thread as AI!, AI? or none, each with a reason and openable evidence.",
     )
     parser.add_argument("--candidates", required=True, type=Path,
                         help="JSON list of candidate threads, each with a thread_id")

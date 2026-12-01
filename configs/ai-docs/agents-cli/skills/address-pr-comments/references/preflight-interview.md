@@ -4,9 +4,14 @@ Loaded by main at Step 0, before any other step. Probe read-only - run nothing y
 
 - `git status --porcelain`.
 - Lint/test runners, with 1c's table.
-- The branch pair - 1b's `PR_BRANCH`/`CUR_BRANCH` commands - and `git worktree list`, to find another worktree holding `PR_BRANCH`.
+- The PR head branch from GitHub and current branch from Git. Run `git worktree list` to find any other checkout of the PR branch.
 
-Then ask the user (the glossary's "ask me"), only the questions whose condition holds - never a freeform chat message.
+- The live PR head and local HEAD. A preflight commit is available only when leaving a different branch, so the PR starts at the exact remote head.
+
+Then ask the user (the glossary's "ask me") only the questions whose condition
+holds. Use AskUserQuestion in Claude Code and the numbered chat options in
+Codex, with a question last so tmux signals a wait. In `--auto` use defaults
+without prompting and stop on any unapproved branch switch or dirty tree.
 
 Each option gets a `description` (what picking it does) and a `preview` (the detail behind "what you mean" - dirty-file list, runner candidates, what the gate runs) so the user checks detail without a round trip. Recommended option always first, labeled "(Recommended)".
 
@@ -17,11 +22,11 @@ Candidate questions, in priority order (only those whose condition holds are sen
 | # | Header | Condition | Question | Options (default first) |
 |---|---|---|---|---|
 | 0 | `Branch` | `PR_BRANCH != CUR_BRANCH`, and no other worktree holds `PR_BRANCH` (when one does, skip the question - `gh pr checkout` cannot succeed, so 1b aborts naming that worktree's path) | "This checkout is on `<CUR_BRANCH>`, but PR #<n> is on `<PR_BRANCH>` - should I switch this checkout to the PR branch?" | **Switch for me (Rec.)** - 1b runs `gh pr checkout <n>`, after 1a handles the dirty tree on the current branch; preview: both branch names, "this worktree leaves `<CUR_BRANCH>`; untracked files carry over; a tracked change the checkout would overwrite aborts it" / **Stop here** - abort before committing anything, so you switch by hand or use another worktree. |
-| 1 | `Dirty tree` | `git status --porcelain` printed output | "Working tree has uncommitted changes - what should I do before clustering?" | **Commit now (Rec.)** - commit via `commit-standards` on `<CUR_BRANCH>`, before any branch switch, then continue / **Proceed without committing** - these files are untouched by cluster work (step 7 only ever stages cluster-relevant paths); skip past without aborting or committing / **Stop here** - abort so you commit/stash by hand, re-run. All three preview the dirty file list. |
-| 2 | `Baseline` | always | "Record a lint+test baseline before any cluster edit, to catch pre-existing breakage?" | **No - skip (Rec.)** - faster, only worth it if the repo might already be red; preview: "1c skipped, step 7 still runs whatever gate you pick" / **Yes - capture baseline** - runs 1c's probe now, aborts if red; preview: 1c's runner table from `opt-in-gates.md`. |
+| 1 | `Dirty tree` | `git status --porcelain` printed output | "Working tree has uncommitted changes - what should I do before clustering?" | **Proceed without committing (Rec.)** - protect these paths from the handoff and hold any overlapping fix / **Stop here** - abort so you can use another checkout or prepare these changes / **Commit before switching** (when leaving a different branch) - commit via `commit-standards` on `<CUR_BRANCH>` first. Each option previews the dirty file list. |
+| 2 | `Baseline` | always | "Record a lint+test baseline before any cluster edit, to catch pre-existing breakage?" | **No - skip (Rec.)** - faster, only worth it if the repo might already be red, and step 7 honors your green gate choice / **Yes - capture baseline** - runs 1c's probe now, aborts if red, and previews the runner table from `opt-in-gates.md`. |
 | 3 | `Checker cmd` | 1c's table matched multiple markers or none | "Which lint/test commands should establish the baseline?" | One option per matched candidate (or best guess when none matched), each previewing its exact command; "Other" always lets the user type a custom command. Sent regardless of Q2's answer, consumed only if Q2 is "Yes". |
-| 4 | `Green gate` | always | "Gate the push on a green full-repo lint+test run, fixing any batch-caused regression?" | **No - skip (Rec.)** - faster; preview: "step 7 goes straight from commits to step 8's push" / **Yes - gate before push** - blocks push until green, pre-existing red reported never fixed; preview: gate mechanics from `opt-in-gates.md`. |
-| 5 | `Tails` | always | "After pushing, run the refactor + auto-review tail pair over this batch's commit range?" | **No - skip (Rec.)** - stop after step 9c's opt-in merge forward and step 10's report / **Yes - run tails** - dispatches the shared code-reviewer tail pair, report-only; preview: `code-reviewer-tail-pair.md`'s scope. |
+| 4 | `Green gate` | always | "Gate the push on a green full-repo lint+test run, fixing any batch-caused regression?" | **No - skip (Rec.)** - omits the full-repo run while retaining focused proof and the batch judgment / **Yes - gate before push** - blocks push until green, pre-existing red reported; preview: gate mechanics from `opt-in-gates.md`. |
+| 5 | `Tails` | always | "After pushing, run the refactor + auto-review tail pair over this batch's commit range?" | **No - skip (Rec.)** - goes straight to optional merge and watch follow-up / **Yes - run tails** - dispatches the shared reviewer tail pair, report-only; preview: `code-reviewer-tail-pair.md`'s scope. |
 | 6 | `Watch CI` | no flag pre-answers it, the run has no `--auto`, and no `--in-watch` is passed (under `--auto` it takes the default yes, under `--in-watch` it reads no; neither asks) | "After the last push, watch CI with `watch-pr` on this PR?" | **Yes - watch (Rec.)** - step 9d starts `watch-pr` after the last push, with the auto-solve mode this run used; preview: "a run that pushed nothing starts no watch" / **No - skip** - step 9d starts nothing. |
 
 ## Row 4 vs row 2

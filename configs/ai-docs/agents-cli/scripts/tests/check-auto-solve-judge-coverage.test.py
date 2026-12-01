@@ -2,7 +2,7 @@
 
 The auto-solve judge of address-pr-comments rules every
 candidate review thread once, as AI!, AI? or none, and backs
-each none with a reason and evidence a reader can open.
+each ruling with text and evidence a reader can open.
 
 Fixtures: each test writes a throwaway candidates.json and
 judge-rulings.json under tmp_path. Nothing reads the live repo.
@@ -41,11 +41,11 @@ def _candidate(thread_id):
 
 
 def _command(text="Retry the cart fetch once on a timeout"):
-    return {"ruling": "AI!", "text": text}
+    return {"ruling": "AI!", "text": text, "evidence": ["src/widgets/cart.py:42"]}
 
 
 def _question(text="Does the cart fetch already retry inside the client?"):
-    return {"ruling": "AI?", "text": text}
+    return {"ruling": "AI?", "text": text, "evidence": ["src/widgets/client.py:88"]}
 
 
 def _none(reason="Já tratado: o cliente já repete a chamada no timeout.", evidence=None):
@@ -103,6 +103,27 @@ class TestEveryThreadRuled:
 
 
 class TestThreadsRuledWrong:
+    @pytest.mark.parametrize("kind", ["AI!", "AI?"])
+    def test_rejects_a_command_or_question_without_evidence(self, tmp_path, kind):
+        rulings = {**_every_thread_ruled(), RETRY_THREAD: {"ruling": kind, "text": "Check retries"}}
+
+        completed = _run(tmp_path, rulings)
+
+        assert completed.returncode == 1
+        assert completed.stdout.splitlines() == [f"{RETRY_THREAD}: {kind} ruling gives no evidence"]
+
+    @pytest.mark.parametrize("kind", ["AI!", "AI?"])
+    def test_rejects_a_blank_command_or_question(self, tmp_path, kind):
+        rulings = {
+            **_every_thread_ruled(),
+            RETRY_THREAD: {"ruling": kind, "text": " ", "evidence": [REVIEW_URL]},
+        }
+
+        completed = _run(tmp_path, rulings)
+
+        assert completed.returncode == 1
+        assert completed.stdout.splitlines() == [f"{RETRY_THREAD}: {kind} ruling gives no reason"]
+
     def test_should_fail_naming_the_candidate_the_judge_left_without_a_ruling(self, tmp_path):
         rulings = _every_thread_ruled()
         del rulings[NAMING_THREAD]
@@ -171,6 +192,24 @@ class TestThreadsRuledWrong:
 
 
 class TestUnusableInput:
+    def test_rejects_duplicate_rulings_for_one_thread(self, tmp_path):
+        candidates_path = tmp_path / "candidates.json"
+        candidates_path.write_text(json.dumps([_candidate(RETRY_THREAD)]), encoding="utf-8")
+        rulings_path = tmp_path / "judge-rulings.json"
+        ruling = json.dumps(_command())
+        rulings_path.write_text(
+            f'{{"{RETRY_THREAD}":{ruling},"{RETRY_THREAD}":{ruling}}}', encoding="utf-8"
+        )
+
+        completed = subprocess.run(
+            [sys.executable, str(SCRIPT), "--candidates", str(candidates_path),
+             "--rulings", str(rulings_path)],
+            capture_output=True, text=True,
+        )
+
+        assert completed.returncode == 2
+        assert RETRY_THREAD in completed.stderr
+
     def test_should_exit_2_naming_the_rulings_file_when_it_is_missing(self, tmp_path):
         candidates_path = tmp_path / "candidates.json"
         candidates_path.write_text(json.dumps([_candidate(RETRY_THREAD)]))

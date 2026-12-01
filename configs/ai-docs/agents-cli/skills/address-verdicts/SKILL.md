@@ -37,6 +37,10 @@ This is the only apply step for any `verdict_*.md` (`/refactor`, `/auto-review`,
 
 ## 1. Locate the verdict files
 
+When `address-pr-comments` supplies an in-session `pr-comments` handoff, follow
+[Apply PR-comment findings](references/pr-comments-handoff.md) before file
+discovery. It pins one verdict and its finding IDs and defines when to return.
+
 **Marked mode** (empty arg or `marked`): read [`references/stack-mode.md`](references/stack-mode.md) now and follow it.
 
 - It replaces the rest of this section - every `verdict_quality-gate_*.md` counts, not the newest per lens.

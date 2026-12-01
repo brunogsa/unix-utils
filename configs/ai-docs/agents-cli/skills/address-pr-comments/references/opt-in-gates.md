@@ -26,7 +26,7 @@ If multiple or no markers matched, use the persisted step-0 answer instead. Run 
 
 If either is red, abort - fix pre-existing breakage first so cluster commits don't conflate new regressions with old.
 
-## Repo-green gate - step 7's baseline + gate
+## Repo-green gate - step 6 baseline and step 7 gate
 
 Runs only on a yes to step 0 row 4 - a single toggle covering both the internal baseline dispatch below and the pre-push gate. The user is asked about the pre-push outcome only, never about the baseline capture separately.
 
@@ -36,7 +36,7 @@ This gate is repo-wide, actively fixes any regression the batch itself introduce
 
 Unlike 1c's file-scoped discovery, both dispatches below use the repo's **full**, repo-wide lint + test commands - the same ones you'd run before opening a PR, not just this batch's files.
 
-**Baseline - dispatched at the start of step 7, before the first cluster edit.**
+**Baseline - dispatched at the start of step 6, before the first cluster edit.**
 
 Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)` in the background. Pass `mode: baseline` and the repo-wide lint and test commands. Request checker launch counts. Wait for the baseline before editing.
 
@@ -44,7 +44,7 @@ It fixes nothing in this mode - the run only gives the gate below evidence to di
 
 Record its **Log path** (never the log content), **Failure signatures**, and **Suite inventory** into the run-state file's `repo_green.baseline`.
 
-**Gate - dispatched after the thread-verification repairs are committed.**
+**Gate - dispatched after provisional fixes and before drafting and batch judgment.**
 
 Skip the gate when the run created no commits. Capture HEAD before dispatch so main can identify changes that invalidate thread evidence.
 
@@ -61,19 +61,22 @@ Record checker launches and reuses from the runner and from step 1c for step 10.
 
 What step 7 does with the verdict:
 
-- `GREEN` - return to thread verification for the affected-target recheck before step 8.
+- `GREEN` - return to step 7 and collect focused evidence for any changed target before drafting and judging the batch.
 
 - `GREEN-WITH-EXCEPTIONS` - perform the same recheck and carry the Scout and Unclassifiable lists into step 10.
 
-- `HALT` - stop before step 8; surface the runner's surviving red set and let the user resolve it. Never push broken commits, never retry the gate automatically.
+- `HALT` - hold publication and report the runner's surviving red set.
 
 If the baseline dispatch halted or timed out, the gate has nothing to diff against - treat that the same as `HALT` and stop before the push.
+
+If the single batch judgment leads to a code correction, rerun the same
+checks at final HEAD without a second review or general repair pass.
 
 ## Refactor + auto-review tails - step 9b
 
 Runs only on a yes to step 1d's persisted toggle. When it is off, skip straight to step 9c.
 
-Otherwise dispatch the shared code-reviewer tail pair - [`code-reviewer-tail-pair.md`](../../code-review-pipeline/references/code-reviewer-tail-pair.md).
+Otherwise dispatch the [shared reviewer tail pair](../../code-review-pipeline/references/code-reviewer-tail-pair.md).
 
 Pass `<BASE_REF>` = `<BATCH_BASE_SHA>` and no `<SPEC_PLAN_PATHS>`, since this flow has no spec/plan.
 

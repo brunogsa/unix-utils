@@ -1,44 +1,32 @@
-# Used by references/fetch-cluster-propose.md step 3a - inline review comments via GraphQL (need isResolved).
 # Page reviewThreads with $after until pageInfo.hasNextPage is false.
-query($owner: String!, $repo: String!, $n: Int!, $after: String) {
+query DiscoverReviewThreads($owner: String!, $repo: String!, $n: Int!, $after: String) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $n) {
       reviewThreads(first: 100, after: $after) {
         pageInfo { hasNextPage endCursor }
         nodes {
-          # PRRT_... node id - the reply unit for addPullRequestReviewThreadReply.
           id
           isResolved
-          comments(first: 50) {
-            pageInfo { hasNextPage endCursor }
-            nodes {
-              databaseId
-              author { login }
-              createdAt
-              body
-              path
-              line
-              url
-              diffHunk
-              originalCommit { oid }
-            }
-          }
         }
       }
     }
   }
 }
 
-# Used by step 3a for a thread whose first comments page has hasNextPage true.
+# Fetch comment bodies only for threads that discovery found open.
 # Page with $after until pageInfo.hasNextPage is false.
-query($thread: ID!, $after: String) {
+query FetchOpenReviewThreadComments($thread: ID!, $after: String) {
   node(id: $thread) {
     ... on PullRequestReviewThread {
+      id
+      isResolved
       comments(first: 50, after: $after) {
         pageInfo { hasNextPage endCursor }
         nodes {
-          databaseId
+          id
+          fullDatabaseId
           author { login }
+          authorAssociation
           createdAt
           body
           path
@@ -48,6 +36,15 @@ query($thread: ID!, $after: String) {
           originalCommit { oid }
         }
       }
+    }
+  }
+}
+
+query CheckReviewThreadResolution($thread: ID!) {
+  node(id: $thread) {
+    ... on PullRequestReviewThread {
+      id
+      isResolved
     }
   }
 }

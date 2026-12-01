@@ -1,298 +1,276 @@
 ---
 words-budget: 2048
-lines-budget: 512
 ---
 
 # How address-pr-comments handles PR review threads
 
-Your latest hand-typed reply can stop a thread from reaching the automatic judge. If someone replies later and the thread passes the other filters, your reply travels with the conversation. The [skill instructions](../SKILL.md) govern the workflow. Pseudo-code comments match the diagram node IDs.
+A hand-typed reply stays in the conversation used for the verdict, clustering,
+and automatic judgment. You close a thread by resolving it. The skill records
+its own answers with a signature. The numbered steps in `SKILL.md` govern
+execution.
 
 ## Glossary
 
-- **Review thread** is an inline GitHub conversation on a diff. The fetch also collects top-level comments and review summaries.
+- **PR and checkout**. A pull request proposes changes to another branch. The
+  checkout is the local copy of the PR branch used for verification.
 
-- **`ME`** is the signed-in GitHub login. Hand-typed replies and replies posted by the skill share the login. The skill identifies its own replies by signature and trace. [Eligibility rules](../references/self-ai-gate.md).
+- **Review thread** is an inline GitHub conversation on a PR. The skill reads
+  comment bodies only for open threads.
 
-- **Thread owner** is the login that opened an inline thread or authored a top-level item. A matching owner keeps the whole conversation. [Ownership rules](../references/by-filter-ownership.md).
+- **Thread owner** is the login that opened the thread. The `by` filter matches
+  that login, and `in` matches a path. A match keeps the entire conversation.
 
-- **Verdict finding** records the concern, source, and latest captured comment. It quotes eligible developer replies in order.
+- **Answered exchange** is an open thread whose latest comment comes from your
+  GitHub account and ends with the skill's signature. A later comment starts
+  work for a new run. [Eligibility rules](../references/self-ai-gate.md)
 
-- **`pr-review` footer** identifies who raised a finding. [Verdict writer](../references/fetch-cluster-propose.md#3h-write-the-verdict-file).
+- **Verdict finding** is a thread's concern, full comment history, and source
+  identifiers in the run's new Markdown verdict file.
 
-- **Developer mark** is a designation in the local verdict. `AI!` requests a fix, `AI` supplies a note, and `AI?` asks for an answer. [Mark grammar](../../address-verdicts/references/mark-grammar.md).
+- **Mark** is an instruction, note, or question written in the verdict.
+  [Mark grammar](../../address-verdicts/references/mark-grammar.md)
 
-- **Judge ruling** is `AI!` to edit, `none` to reply with evidence, or `AI?` to ask the PR author. The judge reads the complete comment history. [Judge inputs](../references/candidate-and-judge-contracts.md#judge-brief).
+- **Cluster** groups findings that share a fix. The apply handoff keeps each
+  source finding and its evidence. A shared fix can cover several findings.
 
-- **Cluster** groups related findings. An apply cluster records the general rule and matching sites on lines the PR adds or changes.
+- **Reviewer** is the fresh, read-only subagent used for automatic triage and
+  for the combined fix and reply review. Each dispatch starts with fresh eyes.
 
-- **Reply trace** identifies the outcome and the comment answered. A **pending reply** lacks a matching trace and awaits verification in a later run. [Posting rules](../references/reply-posting-and-pending.md).
+- **Reply draft** is the local Markdown file containing the exact signed PT-BR
+  replies, each keyed to a thread and the source comment it answers.
 
-- **PR and CI** mean pull request and continuous integration. The CI watch can run after a successful push when requested.
+- **Batch review** is one pass over the addressed findings, committed fixes,
+  and exact replies. `--skip-batch-judge` skips that pass. The normal apply,
+  correction, and publication checks still run when applicable.
 
-- **`--auto`** lets the judge make rulings without approval and requires a clean checkout at the PR head. `--auto-solve` and `--no-ask` are retired.
+- **Watch allowlist** is the set of eligible thread IDs that `/watch-pr`
+  trusts to drive fixes. It preserves all replies in the selected threads.
 
-- **`--in-watch`** means `watch-pr` started the run. It uses defaults, suppresses a new watch, and limits requested direct-child merges to the watched set.
+- **Verified commit and current exchange**. Verification checks a specific
+  commit. A current exchange is still open and matches the captured thread
+  history, so the saved reply still answers the intended comment.
 
-- **`by` and `in`** respectively filter by owner login and file or directory. Omitting a filter leaves that dimension unrestricted.
-
-- **Repo-green gate** checks the branch after repairs when enabled. `HALT` holds publication. `GREEN` and `GREEN-WITH-EXCEPTIONS` allow it to proceed.
-
-- **HEAD and SHA** identify the checked-out commit and its Git object hash. Verification pins a SHA so publishing uses the checked commit.
+- **Pending reply** is a saved draft held when the thread changes, the
+  verified push fails, or a commit the reply cites is missing on the remote.
 
 ## Flowchart
 
-### 1. Validate the invocation and fetch the PR discussion
+```mermaid
+flowchart TD
+  n1["1. Validate and fetch open threads"]:::start
+  n2["2. Filter threads and save a fresh verdict"]
+  n3["3. Turn verdict marks into decisions"]
+  n4["4. Apply fixes and review the draft once"]
+  n5["5. Push the verified head and post replies"]
+
+  n1 -->|"Complete histories"| n2
+  n2 -->|"Findings"| n3
+  n3 -->|"Selected fixes or replies"| n4
+  n4 -->|"Proved fixes and replies"| n5
+
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
+```
+
+### 1. Validate and fetch open threads
 
 ```mermaid
 flowchart TD
-  n1(["1. Run address-pr-comments"]):::start --> n2{"2. PR number present and flags valid?"}
-  n2 -->|"No"| n2a(["2a. Stop with the invocation error"])
-  n2 -->|"Yes"| n3["3. Create scratchpad run state"]:::state
-  n3 --> n4{"4. Automatic or inside a watch?"}
-  n4 -->|"Yes"| n4a["4a. Use mode defaults and suppress nested watches"]
-  n4 -->|"No"| n4b["4b. Step 0 · Ask applicable preflight questions"]:::gate
-  n4a --> n5["5. Save preflight choices"]:::state
-  n4b --> n5
-  n5 --> n6{"6. Step 1 · Checkout and requested baseline pass?"}
-  n6 -->|"No"| n6a(["6a. Stop with the failed check and suggested fix"])
-  n6 -->|"Yes"| n7["7. Step 2 · Resolve repository and signed-in GitHub login"]
-  n7 --> n8["8. Step 3 · Fetch every comment page (general-purpose · sonnet/high · serial)"]:::dispatch
-  n8 --> n9{"9. Fetch complete?"}
-  n9 -->|"No"| n9a(["9a. Stop and report the failed PR fetch"])
-  n9 -->|"Yes"| n10(["10. Continue to thread eligibility"])
+  n1(["1. Run address-pr-comments"]):::start
+  n2{"2. Invocation and checkout checks pass?"}
+  n3["3. Discover thread IDs and resolution"]
+  n4["4. Fetch every comment page for open threads"]
+  n5{"5. Fetch complete?"}
+  n5a(["5a. Report the failed check or fetch"])
+  n6(["6. Continue to eligibility"])
 
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
-  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  n1 --> n2
+  n2 -->|"Yes"| n3 --> n4 --> n5
+  n2 -->|"No"| n5a
+  n5 -->|"Yes"| n6
+  n5 -->|"No"| n5a
+
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
 
-### 2. Filter items and retain complete thread context
+### 2. Filter threads and save a fresh verdict
 
 ```mermaid
 flowchart TD
-  n11(["11. Fetched comments in chronological order"]):::start --> n12{"12. Passes guide and resolved-thread checks?"}
-  n12 -->|"No"| n12a["12a. Omit item"]
-  n12 -->|"Yes"| n13{"13. Already answered under the login rule?"}
-  n13 -->|"Yes"| n13a["13a. Record as already answered"]
-  n13 -->|"No"| n14{"14. Matches owner and path filters?"}
-  n14 -->|"No"| n12a
-  n14 -->|"Yes"| n14a["14a. Retain all comments on the eligible thread"]
-  n12a --> n15{"15. Any items left to filter?"}
-  n13a --> n15
-  n14a --> n15
-  n15 -->|"Yes"| n12
-  n15 -->|"No"| n16(["16. Continue to manual marks or automatic rulings"])
+  n1(["1. Open threads with full comment histories"]):::start
+  n2{"2. Latest comment is signed by the skill and posted under your login?"}
+  n2a["2a. Omit thread"]
+  n3{"3. Matches owner, path and watch trust restrictions?"}
+  n4["4. Preserve all comments, including your replies"]
+  n5["5. Create a fresh verdict, including when empty"]:::state
+  n6(["6. Continue to marking"])
 
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
-  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  n1 --> n2
+  n2 -->|"Yes"| n2a
+  n2 -->|"No"| n3
+  n3 -->|"Yes"| n4
+  n3 -->|"No"| n2a
+  n2a --> n5
+  n4 --> n5 --> n6
+
+  classDef state fill:#f3f4f6,stroke:#6b7280,color:#111827
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
 
-### 3. Turn marks or judge rulings into eligible work
+### 3. Turn verdict marks into decisions
 
 ```mermaid
 flowchart TD
-  n17(["17. Eligible items and any pending replies"]):::start --> n18{"18. Automatic mode?"}
-  n18 -->|"No, eligible items exist"| n18a["18a. Step 3 · Write or reuse the verdict with reply context"]:::state
-  n18a --> n18b["18b. Wait for the developer's marks"]:::gate
-  n18b --> n18c["18c. Refetch and cluster marks (general-purpose · sonnet/high · serial · background)"]:::dispatch
-  n18c --> n19{"19. Any clusters or reply work?"}
-  n18 -->|"No eligible items"| n19
-  n18 -->|"Yes"| n18d["18d. Step 3 · Check automatic candidates, retrying the fetch once"]:::hook
-  n18d -->|"Coverage fails twice"| n18d1(["18d1. Stop before editing or posting"])
-  n18d -->|"Candidates present"| n18d2["18d2. Judge candidates (code-reviewer · agent-pinned · serial · foreground)"]:::dispatch
-  n18d -->|"No candidates"| n18d3["18d3. Cluster edits (general-purpose · sonnet/high · serial · foreground) and retain direct replies"]:::dispatch
-  n18d2 -->|"Coverage passes"| n18d3
-  n18d2 -->|"Coverage fails twice"| n18d1
-  n18d3 --> n19
-  n19 -->|"No"| n19a(["19a. Report no work"])
-  n19 -->|"Yes"| n20(["20. Continue to tasklist and plan"])
+  n1(["1. Fresh verdict file"]):::start
+  n2{"2. Contains findings?"}
+  n3{"3. Automatic mode?"}
+  n3a["3a. Ask the developer to signal when marks are ready"]:::gate
+  n3b{"3b. Developer confirmed marks are ready?"}
+  n3b1(["3b1. Keep the verdict and pause"])
+  n3c["3c. Dispatch reviewer · agent-pinned · serial · background"]:::dispatch
+  n4["4. Read developer marks or write reviewer marks"]:::state
+  n5{"5. Any selected fixes or replies?"}
+  n5a(["5a. Report no work"])
+  n6["6. Group shared fixes, retaining each source finding"]
+  n7(["7. Continue to apply and draft"])
 
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
-  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  n1 --> n2
+  n2 -->|"No"| n5a
+  n2 -->|"Yes"| n3
+  n3 -->|"No"| n3a --> n3b
+  n3b -->|"Yes"| n4
+  n3b -->|"No"| n3b1
+  n3 -->|"Yes"| n3c --> n4
+  n4 --> n5
+  n5 -->|"No"| n5a
+  n5 -->|"Yes"| n6 --> n7
+
+  classDef gate fill:#fef3c7,stroke:#d97706,color:#111827
+  classDef dispatch fill:#ede9fe,stroke:#7c3aed,color:#111827
+  classDef state fill:#f3f4f6,stroke:#6b7280,color:#111827
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
 
-### 4. Plan clusters and verify every reply before publication
+### 4. Apply fixes and review the draft once
+
+[Address-verdicts flowchart](../../address-verdicts/assets/flowchart.md)
 
 ```mermaid
 flowchart TD
-  n21(["21. Clusters and due replies"]):::start --> n22["22. Step 4 · Add one task per cluster and one sub-step per marked finding"]:::state
-  n22 --> n23{"23. Manual marks to settle?"}
-  n23 -->|"Yes"| n23a["23a. Step 5 · Settle marked questions and challenges"]
-  n23a --> n24["24. Step 6 · Save the plan and drafted replies"]:::state
-  n23 -->|"No"| n24
-  n24 --> n25{"25. Any apply clusters?"}
-  n25 -->|"Yes"| n25a["25a. Step 7 · Capture optional baseline, edit matching sites, and commit by cluster"]
-  n25a --> n26["26. Verify all due replies (general-purpose · opus · one per batch)"]:::dispatch
-  n25 -->|"No"| n26
-  n26 --> n27["27. Retry missing verification once and repair unsolved targets once"]
-  n27 --> n28{"28. Optional repo-green gate halts?"}
-  n28 -->|"Yes"| n28a(["28a. Report halt before publication"])
-  n28 -->|"No or skipped"| n29["29. Pin final SHA and recheck affected targets once"]
-  n29 --> n30["30. Persist verified outcomes and hold replies without current proof"]:::state
-  n30 --> n31(["31. Continue to push and reply"])
+  n1(["1. Selected fixes and reply decisions"]):::start
+  n2["2. Run /address-verdicts on selected fixes"]:::skill
+  n3["3. Run the enabled repo gate and draft signed replies in Markdown"]:::state
+  n4{"4. Batch review enabled?"}
+  n4a["4a. Dispatch reviewer once · agent-pinned · serial · background"]:::dispatch
+  n4b["4b. Apply any required corrections and run focused checks"]
+  n5{"5. Final checks pass?"}
+  n5a(["5a. Hold publication and report the gap"])
+  n6(["6. Finalize verdict and continue to publication"])
 
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
-  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  n1 --> n2 --> n3 --> n4
+  n4 -->|"Yes"| n4a --> n4b --> n5
+  n4 -->|"No"| n5
+  n5 -->|"Yes"| n6
+  n5 -->|"No"| n5a
+
+  classDef skill fill:#dbeafe,stroke:#2563eb,color:#111827
+  classDef state fill:#f3f4f6,stroke:#6b7280,color:#111827
+  classDef dispatch fill:#ede9fe,stroke:#7c3aed,color:#111827
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
 
-### 5. Push the verified commit, deliver replies, and report
+### 5. Push the verified head and post replies
 
 ```mermaid
 flowchart TD
-  n32(["32. Pinned SHA and verified replies"]):::start --> n33{"33. Step 8 · HEAD still matches?"}
-  n33 -->|"No"| n33a(["33a. Report held publication and pending replies"])
-  n33 -->|"Yes"| n34{"34. Run created commits?"}
-  n34 -->|"Yes"| n34a{"34a. Batch push succeeds?"}
-  n34a -->|"No"| n33a
-  n34a -->|"Yes"| n35["35. Step 9 · Re-read source comments and post only still-current verified replies"]
-  n34 -->|"No, reply-only run"| n35
-  n35 --> n36["36. Record traces, posting failures, and held replies"]:::state
-  n36 --> n37["37. Run requested tails and direct-child merge"]
-  n37 --> n38["38. Start opted-in CI watch after a push, except inside a watch"]:::skill
-  n38 --> n39(["39. Step 10 · Print final summary and done marker"])
+  n1(["1. Final verdict and local draft"]):::start
+  n2{"2. Live PR and fix sources unchanged?"}
+  n3{"3. New verified commits?"}
+  n3a{"3a. Verified batch push succeeds?"}
+  n2a(["2a. Report pending replies"])
+  n4{"4. More drafted replies?"}
+  n4a["4a. Re-read the destination thread"]
+  n4b{"4b. Open and current, with cited commits on remote?"}
+  n4b1["4b1. Post exact draft once"]
+  n4b2["4b2. Record delivery, skip or hold"]
+  n5(["5. Run enabled follow-up and report outcomes"])
 
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
-  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+  n1 --> n2
+  n2 -->|"Yes"| n3
+  n2 -->|"No"| n2a
+  n3 -->|"Yes"| n3a
+  n3 -->|"No"| n4
+  n3a -->|"Yes"| n4
+  n3a -->|"No"| n2a
+  n4 -->|"Yes"| n4a --> n4b
+  n4b -->|"Yes"| n4b1 --> n4
+  n4b -->|"No"| n4b2 --> n4
+  n4 -->|"No"| n5
+
+  classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
-
-The automatic fetch contract excludes threads whose latest comment is from `ME`. The candidate checker also excludes threads containing a marker from `ME`. That difference can trigger the fetch retry before judging. [Fetch contract](../references/candidate-and-judge-contracts.md#fetch-pass-step-3-subagent) · [Candidate checker](../../../scripts/check-auto-solve-fetch-candidates.py).
-
-The fetch worker runs in the foreground under `--auto` and in the background otherwise. A failed judge coverage check retries once. The automatic cluster pass also runs when there are no judge candidates, so it can pick up existing marks. [Automatic run instructions](../references/auto-solve-judge.md).
 
 ## Pseudo-code
 
-Function names stand for orchestrator actions. Numbered comments match flowchart nodes.
+Function names describe workflow actions.
 
 ```python
-def address_pr_comments(pr, filters, auto, in_watch):              # 1 ·
-    if not invocation_valid(pr):                                  # 2 ·
-        return stop_with_invocation_error()                        # 2a ·
-    state = create_scratchpad_run_state(pr)                        # 3 ·
-    if auto or in_watch:                                           # 4 ·
-        options = mode_defaults(auto, in_watch)                     # 4a ·
-    else:
-        options = ask_applicable_preflight_questions(pr)           # 4b · Step 0
-    state.save(options)                                            # 5 ·
-    if not check_checkout_and_optional_baseline(pr, options):      # 6 · Step 1
-        return report_failed_check_and_suggest_fix()               # 6a ·
-    repo, me = resolve_repository_and_signed_in_login()            # 7 · Step 2
-    fetched = dispatch_fetch_agent(repo, pr, me)                     # 8 · Step 3
-    if not fetched.complete:                                       # 9 ·
-        return report_failed_fetch(pr)                             # 9a ·
-    eligible = filter_items(fetched, filters, me)                    # 10 ·
+def address_pr_comments(pr, filters, auto, in_watch, skip_batch_judge):
+    options = preflight(pr, auto, in_watch)
+    thread_ids = discover_thread_ids_and_resolution(pr)
+    open_threads = fetch_all_comments_or_abort(thread_ids.open)
+    eligible = check_candidates(open_threads, filters, options.developer_login)
+    eligible = apply_watch_allowlist_when_required(eligible, options)
+    verdict = create_new_verdict(pr, eligible.with_full_history())
+    if not verdict.findings:
+        return report_no_findings(verdict)
 
-    pending = find_pending_replies(pr, fetched)                      # 17 ·
-    clusters, replies = [], []
-    if auto:                                                       # 18 ·
-        try:
-            fetched, eligible, candidates, diff = check_candidates_or_refetch_once(
-                pr, fetched, eligible, filters, me
-            )                                                       # 18d · Step 3
-            rulings = empty_rulings()
-            if candidates:
-                rulings = judge_and_check_coverage_or_retry_once(candidates, diff)  # 18d2 ·
-        except CoverageFailure:
-            return stop_with_coverage_error()                      # 18d1 ·
-        pending = find_pending_replies(pr, fetched)
-        clusters, replies = cluster_edits_and_keep_direct_replies(eligible, rulings)  # 18d3 ·
-    elif eligible:
-        verdict = write_or_reuse_verdict_with_reply_context(eligible)  # 18a · Step 3
-        wait_for_marks(verdict)                                    # 18b ·
-        fetched, eligible, pending = refetch_and_filter(pr, filters, me)
-        clusters = cluster_findings_from_verdict_marks(eligible, verdict)  # 18c ·
+    if auto:
+        rulings = reviewer_triage(verdict, options.pr_head)
+        require_complete_evidenced_rulings(rulings, verdict)
+        write_ruling_marks_and_reply_decisions(verdict, rulings)
+    elif not ask_when_marks_are_ready(verdict):
+        return report_marking_paused(verdict)
 
-    if not (clusters or replies or pending):                       # 19 ·
-        return report_no_work()                                    # 19a ·
-    prepare_delivery(pr, state, fetched, clusters, replies, pending, options, auto, in_watch)  # 20 ·
+    selected = read_settled_verdict_decisions(verdict)
+    if not selected:
+        return report_no_work(verdict)
 
+    clustered_fixes = cluster_selected_fixes(selected, verdict)
+    capture_enabled_repo_gate_baseline(options)
+    applied = empty_fix_results(options)
+    if clustered_fixes:
+        applied = apply_exact_verdict_fixes(verdict, clustered_fixes, options)
+    applied = run_enabled_repo_gate(options, applied)
+    draft = write_signed_reply_draft(verdict, selected, applied)
+    if not skip_batch_judge:
+        review = reviewer_check_batch_once(verdict, applied, draft)
+        if not review.valid:
+            return hold_publication(verdict, draft, review.errors)
+        if review.corrections:
+            applied = correct_exact_verdict_fixes_once(verdict, applied, review)
+            revise_exact_reply_draft(draft, applied, review)
+            prove_corrections_with_focused_checks(applied, draft, review)
 
-def filter_items(fetched, filters, me):
-    kept = []
-    chronological_items = fetched.chronological_items             # 11 ·
-    for item in chronological_items:                              # 15 ·
-        if item.is_review_guide or resolved_with_skill_reply(item):  # 12 ·
-            continue                                               # 12a ·
-        if already_answered_under_login_rule(item, me):             # 13 ·
-            record_already_answered(item)                          # 13a ·
-            continue
-        if not matches_owner_and_path(item, filters):              # 14 ·
-            continue                                               # 12a ·
-        kept.append(item.with_all_replies())                        # 14a ·
-    return group_by_source_kind(kept)                              # 16 ·
+    final = check_final_batch(applied, draft, options)
+    finalize_settled_verdict_fixes(verdict, final)
+    if not final.can_publish:
+        return hold_publication(verdict, draft, final.errors)
 
-
-def already_answered_under_login_rule(item, me):
-    if not item.is_inline:
-        return has_later_prefixed_reply_from_login(item, me)
-    if item.owner != me:
-        return item.latest_comment.author == me
-    return (
-        me_replied_to_someone_elses_reply(item, me)
-        or latest_comment_is_traced_skill_reply(item)
-    )
-
-
-def prepare_delivery(pr, state, fetched, clusters, replies, pending, options, auto, in_watch):
-    work = clusters, replies, pending                              # 21 ·
-    create_cluster_tasks_and_marked_finding_substeps(clusters)       # 22 · Step 4
-    if not auto and clusters:                                      # 23 ·
-        settle_marked_questions_and_challenges(clusters)            # 23a · Step 5
-    plan = build_plan_and_draft_missing_replies(work)                # 24 · Step 6
-    state.save(plan)
-    if plan.apply_clusters:                                       # 25 ·
-        capture_optional_repo_green_baseline(options)              # 25a · Step 7
-        for cluster in plan.apply_clusters:
-            check_edit_and_commit_matching_sites(cluster, state)
-
-    targets = collect_every_due_reply(plan)
-    checked = verify_at_committed_head(targets, fetched.pr_head)    # 26 ·
-    checked = retry_missing_verification_once(checked)              # 27 ·
-    repair_unsolved_targets_once(checked)
-    gate = run_repo_green_gate_if_enabled_with_commits(options)
-    if gate.halted:                                               # 28 ·
-        return report_gate_halt()                                  # 28a ·
-
-    verified_sha = pin_verified_head(gate, state, fetched.pr_head)  # 29 ·
-    verified, held = recheck_affected_targets_once(targets, verified_sha)
-    persist_verified_outcomes_and_held_targets(verified, held, verified_sha)  # 30 ·
-    publish_and_report(pr, state, verified_sha, verified, options, auto, in_watch)  # 31 ·
-
-
-def publish_and_report(pr, state, verified_sha, verified, options, auto, in_watch):
-    publication = verified_sha, verified                           # 32 ·
-    if current_head() != verified_sha:                            # 33 · Step 8
-        return report_publication_held_and_pending_replies()       # 33a ·
-    if state.created_commits:                                     # 34 ·
-        if not push_once_with_verified_commit_refspec(verified_sha):  # 34a ·
-            return report_publication_held_and_pending_replies()   # 33a ·
-
-    for reply in publication[1]:                                  # 35 · Step 9
-        if new_comment_missing_from_verification(reply):
-            hold_reply_for_later(reply)                           # 36 ·
+    if not check_live_pr_and_fix_sources(final):
+        return report_pending_replies(verdict, draft)
+    if final.commits and not push_verified_head_once(final):
+        return report_pending_replies(verdict, draft)
+    for reply in draft:
+        current = refetch_open_exchange(reply.thread_id)
+        if same_reply_already_exists(current, reply):
+            record_already_posted(reply)
+        elif differs_from_captured_exchange(current, reply):
+            record_pending_reply(reply)
+        elif cited_commits_are_on_remote(reply):
+            post_exact_draft_body_and_record_result(reply)
         else:
-            post_and_record_reply_result(reply)                    # 36 ·
+            record_pending_reply(reply)
 
-    run_requested_tails_and_merge(pr, options, state, restrict_to_watched_set=in_watch)  # 37 ·
-    if options.watch_ci and state.pushed_anything and not in_watch:  # 38 ·
-        watch_pr_with_same_auto_mode(pr, auto)
-    print_summary_and_done_marker(state)                           # 39 · Step 10
+    run_enabled_follow_up(options, final)
+    return report_outcomes(verdict, draft)
 ```

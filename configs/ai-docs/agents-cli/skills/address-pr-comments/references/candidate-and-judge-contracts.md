@@ -1,63 +1,64 @@
+# Candidate and triage contracts
 
-## Fetch pass (step-3 subagent)
+## Candidates
 
-3a also saves its raw `gh api graphql` response as `<run>/gql.json`. 3e's stop on zero items does not apply: always write all three files. After 3a-3e, write three files and return only `items: <count>, candidates: <count>`:
+Save `<run>/candidates.json` as a list with one record per eligible thread:
 
-- `<run>/items.json` holds `{"items": [...], "dropped": [...]}`.
-  - `items` are the items 3d's gate and 3e's filters kept, with the fields 3f lists.
-  - `dropped` are the items 3d dropped as already answered.
-
-- `<run>/pr.diff` holds the output of `gh pr diff <n>`.
-
-- `<run>/candidates.json` holds a JSON list, one object per inline thread that 3e's filters keep and that is unresolved, or resolved with no comment holding this skill's reply signature.
-  - Count the plain signature in `reply-patterns.md`, the [auto-solve signature](auto-solve-judge.md#replies-and-report-main), or a `Trace:` line defined in `self-ai-gate.md`.
-  - Leave out a thread whose latest comment is by `ME`.
-
-```json
+~~~json
 [
   {
     "thread_id": "PRRT_kwDOAbc123",
     "path": "src/widgets/cart.py",
     "line": 42,
-    "url": "https://github.com/acme/widgets/pull/7#discussion_r1234567",
-    "comments": [{"author": "alice", "created_at": "2026-01-05T10:00:00Z", "body": "Should this retry on a timeout?"}],
-    "diff_hunk": "@@ -40,3 +40,4 @@ ..."
+    "diff_hunk": "@@ -40,3 +40,4 @@ ...",
+    "comments": [
+      {
+        "id": 1234567,
+        "author": "alice",
+        "created_at": "2026-01-05T10:00:00Z",
+        "url": "https://github.com/acme/widgets/pull/7#discussion_r1234567",
+        "body": "Should this retry on a timeout?"
+      }
+    ]
   }
 ]
-```
+~~~
 
-## Judge brief
+Use `fullDatabaseId` as returned for comment `id` when present. Fall back
+to the legacy `databaseId`, then to the GraphQL `id`.
+Keep the original body and all history in chronological order. Use `null` for
+the deleted account's login. Carry the metadata and provenance into the
+verdict even where comment paths or lines are outdated.
 
-You are the auto-solve judge. Rule each candidate thread once; edit, commit and post nothing.
+## Fresh triage reviewer
 
-Inputs: `<run>/candidates.json` and `<run>/pr.diff`. Read the code a thread cites in the checkout, which step 0 guarantees equals the PR's head commit, so you see the code the reviewer saw. Use `git log` and the diff too. When a reviewer asks a question, answer it yourself from that code before ruling.
+In `--auto` mode, spawn a fresh read-only `reviewer` using the Opus high
+(Claude Code) or Astra high (Codex) pin. Pass the exact verdict path first,
+then the candidate JSON, PR diff, pinned head and checkout location. Ask it
+to rule once on every eligible thread, considering what the developer said in
+the thread, what other participants said later, and the code at that head.
 
-Rule each thread as one of:
+| Ruling | Meaning | Required text |
+|---|---|---|
+| `AI!` | The batch should make a right, in-scope change | Concrete instruction |
+| `none` | The thread needs an answer or a reason to decline | PT-BR reply grounded in code or thread evidence |
+| `AI?` | A decision only the developer can make remains | PT-BR question with evidence and the recommended option |
 
-- `AI!` - the thread asks for a change, or your answer shows one is needed, that is right, in scope and not done yet.
-  - Prefer it whenever the answer leads to an action.
-  - `text` is the instruction, written as the PR author would write an `AI!` note.
+The reviewer returns the JSON object in its response. Main saves it as
+`<run>/judge-rulings.json`. Each thread ID appears exactly once. Each entry
+has `ruling`, nonempty `text` and nonempty `evidence` containing independently
+checkable `path:line` locations, links or commit SHAs. Main runs the existing
+coverage checker before applying the marks.
 
-- `none` - no change is needed, including a question the code answers. `text` is a PT-BR reply for the reviewer.
-  - It opens with the case that applies: `Já tratado`, `Não acionável`, `Fora do escopo`, `Incorreto` or `Resposta`.
-  - `evidence` lists what backs it, each a bare `path:line`, an `http(s)` URL or a commit SHA - never prose.
-
-- `AI?` - only a question the code cannot answer and only the PR author (`ME`) can decide: intent, a business rule, or a choice between valid options.
-  - `text` is that question in PT-BR, written to the PR author, with what the code shows and your recommended option.
-  - Never rule `AI?` for something the code answers.
-
-When torn between `AI!` and `none`, rule `AI!` if the change is cheap and inside scope, else `none` with the reason.
-
-Write only `<run>/judge-rulings.json`, then return one line: `AI!: <count>, AI?: <count>, none: <count>`.
-
-```json
+~~~json
 {
-  "PRRT_kwDOAbc123": {"ruling": "AI!", "text": "Retry the cart fetch once on a timeout"},
-  "PRRT_kwDOAbc456": {"ruling": "AI?", "text": "O retry de timeout deve ficar no cart ou no client? O client já repete 1x em get() (src/widgets/client.py:88); recomendo manter só no client."},
-  "PRRT_kwDOAbc789": {
-    "ruling": "none",
-    "text": "Já tratado: o cliente já repete a chamada uma vez no timeout.",
-    "evidence": ["src/widgets/client.py:88", "3f9c2a7"]
+  "PRRT_kwDOAbc123": {
+    "ruling": "AI!",
+    "text": "Retry the cart fetch once on a timeout.",
+    "evidence": ["src/widgets/cart.py:42"]
   }
 }
-```
+~~~
+
+The reviewer reads files and returns judgment. Main owns marks, worker
+handoffs and publication.

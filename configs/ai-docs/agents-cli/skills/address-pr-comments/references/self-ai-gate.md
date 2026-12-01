@@ -1,46 +1,28 @@
-# Self-AI gate
+# Open thread eligibility
 
-Step 3d of the fetch in `fetch-cluster-propose.md`: always applied, before user filters.
+Consider open GitHub inline review threads. Top-level comments and review
+summaries are outside this fetch, including review guides. Skip resolved
+threads before fetching their comment bodies.
 
-## Checks a candidate item must pass
+An open thread is answered when its newest comment is from the authenticated
+GitHub account and its last nonblank line is one of these signatures:
 
-A candidate item - inline thread, top-level comment, or review-summary body - proceeds only if ALL hold:
+~~~text
+_via Claude Code (`address-pr-comments`)_
+_via Codex (`address-pr-comments`)_
+_via Claude Code (`address-pr-comments --auto`, juiz automático)_
+_via Codex (`address-pr-comments --auto`, juiz automático)_
+~~~
 
-- **Not resolved, or resolved with no reply of this skill's.** An inline thread passes when `isResolved == false`, or when it is resolved and no comment holds this skill's reply signature.
-  - That signature is `_via Claude Code (`address-pr-comments`)_`, from `reply-patterns.md`, or its `--auto` form from `auto-solve-judge.md`.
+A signature quoted within a body, a signature from another account or a
+`Trace:` line alone leaves the thread eligible. A newer comment by any author
+makes the thread eligible again.
 
-  - A traced reply of this skill's is a comment holding a line `Trace: <KIND> - re: <comment url>` (`reply-posting-and-pending.md` "Traces"), and it counts as the signature too.
-    - Why: a dictated reply is unsigned but still traced, and the trace is what a later run reads.
+Attribute unsigned replies from the authenticated account to the developer.
+When that account's comment has a recognized AI footer, such as the
+[`/pr-review` footer](../../code-review-pipeline/references/wave5-emit-github.md),
+record that provenance. Keep every comment in the history used for the
+verdict, clustering and both judges.
 
-  - Why: a reviewer, or the user, may resolve a thread before the skill addressed its note, and only the skill's own signed reply proves a resolved thread was handled.
-
-  - Top-level comments and review-summary bodies have no resolved concept, so they pass.
-
-  - The gate only reads the resolved state: the skill never resolves or reopens a thread.
-
-- **Not already answered.** An item is already answered, and dropped, per its kind:
-  - Inline thread, ordered by `createdAt` over every page of comments: answered by the latest-comment rule below, signed or not.
-    - Why: step 9 posts dictated replies unsigned, and they are still answers.
-
-  - Opened by someone else: answered once the thread's latest comment is `ME`'s.
-
-  - Opened by `ME`: answered once `ME` replied to someone else's reply, or once the latest comment is this skill's traced reply.
-
-  - Top-level comment or review summary: a later issue comment by `ME` (`created_at`) holding step 9's reply prefix from `reply-posting-and-pending.md`.
-
-  - That prefix is `re: <that comment's html_url> - `, including the trailing ` - `.
-    - Why: the delimiter keeps `re: ...#issuecomment-12` from matching a reply to `#issuecomment-123`.
-
-  - A new comment posted after that reply makes the item a candidate again, because the user is asking for more.
-    - Why: a reply means a prior run addressed the finding, and the user resolving threads by hand must not be the only thing that stops a re-run.
-
-- **Not pr-review's guide comment.** A top-level comment whose body opens with `<details>` then `<summary><strong>Guia de review</strong>` is the guide `code-review-guide` posts, and it makes no finding.
-  - Why: it is a reading aid for reviewers, not a request to the developer, and its posting script wraps every guide this way.
-
-## Own AI marks and dropped items
-
-A comment's own `AI!:`, `AI?:` or `AI:` start marks nothing: its finding is unmarked and keeps the comment's full text. Only the developer's mark in the verdict file counts (`../../address-verdicts/references/mark-grammar.md`).
-
-Drop anything failing a check before clustering: no reply is owed and no cluster entry exists. Failing the resolved check (a resolved thread holding a signed reply of this skill's) or the guide-comment check is silent; an item dropped as already answered is listed in the proposal block's `Dropped as already answered` section.
-
-Why: a later `ME` comment is not proof the finding was handled - it may be the user's own hand-typed reply to the reviewer while the change is still undone - so the drop stays visible and reversible.
+Main never resolves or reopens a thread in GitHub. The developer resolves
+their threads in GitHub.

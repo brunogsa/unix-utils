@@ -1,27 +1,49 @@
+# Mark the fresh verdict
 
-### Pause for marks (main, without `--auto`)
+## Manual run
 
-Post one chat message naming the verdict file and its finding count, then stop: no cluster, commit, push or reply yet.
+Show the fresh verdict's absolute path and finding count. Ask the developer
+to mark it and confirm when the marks are ready. Use `AskUserQuestion` in
+Claude Code with a recommended confirmation after editing and an option to
+stop. In Codex, follow the ask-me glossary: present numbered chat options and
+make the final sentence the confirmation question ending in `?`. With hooks
+enabled, the Stop hook treats the final question as a notification and tints
+the tmux window. Leave `request_user_input` unused on this path. Save the
+completion marker for the final report so the pause still ends in `?`.
 
-- The developer writes marks in that file (`../address-verdicts/references/mark-grammar.md`) and says the marks are in; that message approves every commit, push and reply, with no further prompt.
-  - Why: the developer decides which findings act, and only after marking them.
+Persist the pause and the exact artifact path. Resume on explicit
+confirmation for that run only. A fresh invocation fetches again and creates
+a new verdict. The confirmed marks authorize their fixes, push and replies
+subject to the remaining checks.
 
-- A session that dies during the pause loses nothing: a re-run finds the same file (`references/fetch-cluster-propose.md` 3h), keeps its marks and pauses again.
+## Auto run
 
-- Under `--auto` there is no pause: the judge marks the findings.
+Use [the fresh triage reviewer](candidate-and-judge-contracts.md). Validate full
+coverage with
+`check-auto-solve-judge-coverage.py --candidates <run>/candidates.json --rulings <run>/judge-rulings.json`.
+If coverage or evidence is missing, stop before applying marks or publishing.
 
-### Marks pass
+Main writes the reviewer-supported marks to the fresh verdict using the
+[mark grammar](../../address-verdicts/references/mark-grammar.md). Map
+`AI!` to an `AI!:` fix instruction, `none` to an `AI:` note with the
+disposition, and `AI?` to an `AI?:` question with its evidence. Record
+the ruling beside its mark and the exact generated marker under
+`## Triage marker provenance` per the
+[provenance rules](../../address-verdicts/references/marked-selection.md#ai-marker-provenance).
+Retain the distinction between the developer and AI judge in the outcome
+provenance. An author-only question in
+`--auto` gets a signed question reply where appropriate. It does not pause
+the run.
 
-Once the marks are in, dispatch the same agent in the background:
+## Both modes
 
-```
-Read ~/.claude/skills/address-pr-comments/references/fetch-cluster-propose.md
-and cluster-and-propose.md in the same folder, and execute 3a-3g, skipping 3h,
-for PR <n> in <OWNER_REPO> with the same
-ME and filters, reading the developer's marks from the verdict file <path>
-and nothing else for marks.
+Read marks only from the fresh verdict, outside the quoted GitHub history.
+Keep unmarked findings visible with no action or reply. Warn about invalid
+marks according to the shared grammar.
 
-Return ONLY the proposal block - never the raw fetched JSON.
-```
-
-Under `--auto` the cluster pass in `references/auto-solve-judge.md` runs 3f-3g in place of this dispatch.
+Settle marked questions from the thread and cited code before edits. For a
+manual `AI:` or `AI?:` decision that needs independent judgment, use a fresh
+read-only `reviewer` with the same verdict and context, then record its
+answer. Follow the shared outcome grammar for answer-only, declined and
+deferred findings. Pass through the developer's exact requested treatment
+when they specify how to answer or decline.
