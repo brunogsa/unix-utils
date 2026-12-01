@@ -30,7 +30,7 @@ A human understands the entire skill from the diagram alone, never opening SKILL
 
 Spell out every step this skill owns; never collapse a range into a prose pointer ("mirror steps 1-8 as tasklist entries"), and never label a node with a bare section number.
 
-This doesn't contradict collapsing a callee (below): collapse what belongs to *another* file's flow, never this skill's own steps.
+For calls into another skill, follow [Calls to other skills](#calls-to-other-skills).
 
 Why: the flowchart is read *instead of* the numbered steps - a pointer into SKILL.md reintroduces the cross-reference the diagram exists to spare, and rots the moment a step is renumbered.
 
@@ -129,13 +129,19 @@ Why: the diagram is the human's audit of the run's whole timeline - a collapsed 
 
 Draw the edge in and the edge out; never redraw what happens inside.
 
-Keep only what this skill's own flow branches on: a returned status the next decision node reads is its business, not how the callee produced it.
+Keep a call's inputs and returned outcomes only where they explain what the caller does.
 
 Why: those internals live in their own file and change on its schedule - a copy here rots unnoticed, and the reader can't tell stale from live.
 
 Collapsing also holds the diagram at a single altitude - what makes it auditable at a glance.
 
 Bad: a dispatch node listing the five skills an agent preloads, or a hook node spelling out its auto-approved write paths. Good: `Dispatch tdd-coder (agent-pinned, background, serial)`, `Hook: check-reviewer-writes`.
+
+### Calls to other skills
+
+Show each call as a `:::skill` node labeled with the callee's slash command, such as `Run /address-verdicts with the selected findings`.
+
+Keep the callee's steps in its own `assets/flowchart.md`. When that file exists, link to it next to the caller's diagram.
 
 ## Model and effort come from the agent file
 
@@ -151,7 +157,7 @@ Every hand-copied effort here had gone stale: two read "default effort" for agen
 
 ## Node kinds and rendering
 
-Mark node kinds with the shared classDef legend (`:::start` trigger, `:::gate` question/approval, `:::dispatch` subagent, `:::state` durable-state write, `:::skill` skill load, `:::hook` hook/script).
+Mark node kinds with the shared classDef legend (`:::start` trigger, `:::gate` question/approval, `:::dispatch` subagent, `:::state` durable-state write, `:::skill` skill call or load, `:::hook` hook/script).
 
 Copied verbatim from any existing flowchart.md, so every skill's diagram renders identically.
 

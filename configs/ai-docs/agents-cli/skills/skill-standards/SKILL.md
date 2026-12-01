@@ -188,7 +188,7 @@ This specializes the intact-move rule above: examples are what moves, and each s
   - [Why] Readers need definitions before following decision branches or checking the same steps in pseudo-code.
 
 - [Instruction] Read [`references/flowchart-authoring.md`](references/flowchart-authoring.md) before writing or regenerating a flowchart.
-  - [Why] It carries the node-numbering scheme, collapse rule, classDef legend, and the `mmdc` validation step.
+  - [Why] It defines node IDs, skill calls, and render checks so both views describe the same workflow.
 
 - [Instruction] Cite shared session rules instead of repeating them.
   - [Why] A restated rule drifts from its source on the next edit, leaving two versions and no way to tell which one binds.
