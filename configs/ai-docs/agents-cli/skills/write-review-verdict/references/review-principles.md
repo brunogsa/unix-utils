@@ -68,19 +68,13 @@ Every review comment opens with a bold, bracketed severity tag on its own line, 
   - Example: *"subtotal R$200 × 3.11% deveria dar R$6.22, mas a função retorna 622"*.
   - Never omitted.
 
-Why: the problem alone leaves the author guessing about severity, and the tag fixes that immediately.
-
-The summary line tells the reader in one pass whether to care, Sugestão shows the next step as code they can apply, and Trade-off de não fazer is what educates.
-
-It makes the cost of ignoring the comment explicit instead of leaving it as the reviewer's taste.
-
-Two sections instead of four because the summary line already states what is wrong; a section for that only restated the same defect at greater length.
+The severity shows urgency, the summary identifies the problem, Sugestão gives the author a fix, and Trade-off de não fazer explains the cost of leaving it.
 
 Length budget per body: **≤512 characters**. An IMPORTANT finding may go to **≤1024 characters and ≤16 lines**.
 
 Fenced code blocks count toward neither - the visual diff is the point, and charging it against the budget pushes reviewers back to prose.
 
-Never pad to reach the budget. A finding whose summary line and suggestion block already say everything is finished.
+Never pad to reach the budget.
 
 ## Priority tags - match severity to tone, and each tag to an ordinal rank
 
