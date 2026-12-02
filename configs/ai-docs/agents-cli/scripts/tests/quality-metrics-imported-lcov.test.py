@@ -32,3 +32,22 @@ def test_source_only_import_measures_only_files_present_in_pinned_report(tmp_pat
                            '--coverage-commit', base, '--coverage-lcov', str(report), '/ci/checkout')
     assert mismatch.returncode == 2
     assert 'must match the full reviewed SHA' in mismatch.stderr
+
+
+def test_source_only_import_maps_workspace_relative_coverage(tmp_path):
+    repo = make_repo(tmp_path, {'core/src/cart.js': 'export const amount = 0;\n'})
+    base = head_of(repo)
+    (repo / 'core/src/cart.js').write_text('export const amount = 1;\n')
+    commit_all(repo, 'change cart')
+    head = head_of(repo)
+    declaration = tmp_path / 'declaration.yaml'
+    declaration.write_text('excluded_paths: []\nper_unit: []\nlanguages:\n  js:\n    extensions: [.js]\n    metrics: [coverage]\n')
+    report = tmp_path / 'lcov.info'
+    report.write_text('SF:src/cart.js\nDA:1,1\nend_of_record\n')
+
+    result = run_measure(repo, declaration, '--source-only', '--diff', f'{base}...{head}',
+                         '--coverage-commit', head, '--coverage-lcov', str(report), 'core')
+
+    assert result.returncode == 0, result.stderr
+    coverage = [row for row in json.loads(result.stdout)['measurements'] if row['metric'] == 'coverage']
+    assert [(row['file'], row['value']) for row in coverage] == [('core/src/cart.js', 100)]

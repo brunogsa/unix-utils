@@ -59,14 +59,17 @@ def imported_lcov_hits(reports):
 
 def _imported_paths(report_hits, producer_root):
     normalized = {}
+    root = PurePosixPath(producer_root)
     for name, hits in report_hits.items():
         path = PurePosixPath(name)
         if not hits or ".." in path.parts:
             continue
         if path.is_absolute():
-            if not path.is_relative_to(producer_root):
+            if not path.is_relative_to(root):
                 continue
-            path = path.relative_to(producer_root)
+            path = path.relative_to(root)
+        elif not root.is_absolute():
+            path = root / path
         if path.parts:
             key = path.as_posix()
             file_hits = normalized.setdefault(key, {})

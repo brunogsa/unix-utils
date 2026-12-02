@@ -284,7 +284,8 @@ def _parse_arguments(arguments):
     parser.add_argument("--source-only", action="store_true",
                         help="measure size and function structure without running repo tools")
     parser.add_argument("--coverage-lcov", action="append", nargs=2, metavar=("REPORT", "SOURCE_ROOT"),
-                        help="read LCOV with --source-only; SOURCE_ROOT is its checkout root or '.'")
+                        help="read LCOV with --source-only; SOURCE_ROOT is its absolute checkout root "
+                             "or the repo-relative workspace for relative report paths")
     parser.add_argument("--coverage-commit", metavar="SHA", help="the reviewed SHA the LCOV measures")
     parser.add_argument("--layers", metavar="FILE",
                         help="layer map the layer imports are checked against "
@@ -314,8 +315,8 @@ def _validate_imported_lcov(parser, options):
     if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", reviewed_sha) or options.coverage_commit != reviewed_sha:
         parser.error("--coverage-commit must match the full reviewed SHA in --diff")
     for _, root in options.coverage_lcov:
-        if root != "." and (not PurePosixPath(root).is_absolute() or ".." in PurePosixPath(root).parts):
-            parser.error("LCOV SOURCE_ROOT must be an absolute POSIX path or '.'")
+        if not root or ".." in PurePosixPath(root).parts or "\\" in root:
+            parser.error("LCOV SOURCE_ROOT must be an absolute checkout root or a repo-relative workspace")
     options.coverage_lcov = [(Path(report).absolute(), root) for report, root in options.coverage_lcov]
 
 
