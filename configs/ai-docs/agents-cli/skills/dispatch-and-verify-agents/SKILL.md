@@ -1,3 +1,12 @@
+---
+name: dispatch-and-verify-agents
+description: "Choose, dispatch, or verify a subagent for a scoped task. Accepts prepared inputs and returns the dispatch result or verification evidence."
+user-invocable: false
+---
+
+# Dispatch and verify agents
+
+Accept the scoped task and prepared inputs for dispatch, or the agent report and its artifacts for verification. Apply the rules below and return the dispatch result or fresh verification evidence.
 
 ## Subagents
 

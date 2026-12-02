@@ -1,3 +1,12 @@
+---
+name: route-session-discoveries
+description: "Classify an observed issue, test gap, or documentation defect. Routes it to the appropriate session task category and returns its task ID."
+user-invocable: false
+---
+
+# Route session discoveries
+
+Accept the discovery, location, impact, and relationship to the current goal. Apply the rules below to choose its category, severity, and destination. For a session task, pass the classified entry to [track-session-tasks](../track-session-tasks/SKILL.md) and return the task ID.
 
 ## Scout discipline
 

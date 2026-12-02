@@ -17,7 +17,7 @@ The caller supplies the run directory, reviewed revision and diff, intent source
 
 ## The binding rule
 
-Apply the [scout routing rules](../../session-work/SKILL.md).
+Apply the [scout routing rules](../../route-session-discoveries/SKILL.md).
 
 - **In-goal** (serves this branch's goal): a `[scout]` finding if the issue still reproduces. Quality-gate may settle the task after verifying its merged verdict.
   - The LLM judge may rule on it and apply it, even on auto-solve.
@@ -72,7 +72,7 @@ The source file main merges. `<ts>` is `date +%Y-%m-%d_%H:%M`.
 **Scout task**: #<id>
 ```
 
-- One finding per in-goal Scout that still reproduces, in the four-part body of the [verdict format](../../prepare-review-verdict/SKILL.md), with the lens tag `[scout]` after the severity tag.
+- One finding per in-goal Scout that still reproduces, in the four-part body of the [verdict format](../../write-review-verdict/SKILL.md), with the lens tag `[scout]` after the severity tag.
 
 - Tag each finding `Important`, `Recommended` or `Nit` by its kind, per the severity tag rule in the template above, never by felt severity.
   - [Why] The same scale on every lens keeps `/address-verdicts`' floor comparable across the merged file.
@@ -86,7 +86,7 @@ The source file main merges. `<ts>` is `date +%Y-%m-%d_%H:%M`.
 - With no in-goal scout that reproduces, still write `## Findings`, then the line `No in-goal scout among <N> pending scouts.`, with `<N>` the exported count.
   - Reason: an empty file triggers a re-dispatch.
 
-- The caller's shared verdict validation checks finding bodies. When standalone, request validation of <RUN_DIR>/scout-leg_<ts>.md from [prepare-review-verdict](../../prepare-review-verdict/SKILL.md) and report any failures.
+- The caller's shared verdict validation checks finding bodies. When standalone, request validation of <RUN_DIR>/scout-leg_<ts>.md from [validate-review-verdict](../../validate-review-verdict/SKILL.md) and report any failures.
 
 ### `<RUN_DIR>/scout-classification.md`
 

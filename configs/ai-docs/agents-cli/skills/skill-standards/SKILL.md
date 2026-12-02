@@ -115,6 +115,11 @@ and natural-language instructions that cannot be resolved from literals.
 - [Instruction] Extract an independently needed job into a skill when existing public entry points cannot deliver it.
   - [Why] A caller that only needs validation would otherwise repeat a complete review or reach into its implementation.
 
+- [Instruction] Keep a job with one indirect caller and no independent invocation in that caller's private reference or script.
+  - [Why] A public entry point adds a routing decision and an interface no other caller needs.
+
+  - [Example] Count an agent, hook, or direct human invocation with its own use as an operational consumer. Mentions in diagrams and examples do not count.
+
 - [Instruction] Define the accepted inputs, returned result and write effects as the public contract for each operation.
   - [Why] A workflow can pass prepared inputs and use the result without reopening the provider's implementation.
 
@@ -193,7 +198,7 @@ When a file exceeds its budget, apply [budget overrides and trimming](references
 
 - [Instruction] Cite shared session rules instead of repeating them.
   - [Why] A restated rule drifts from its source on the next edit, leaving two versions and no way to tell which one binds.
-  - [Example] Give [session-work](../session-work/SKILL.md) the dispatch task to obtain its handoff rules.
+  - [Example] Pass a scoped task to [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to obtain its dispatch result.
 
 ## Shared names and modes
 

@@ -1,3 +1,12 @@
+---
+name: track-session-tasks
+description: "Create and update live session tasks from approved plans, approved work, or classified discoveries. Returns task IDs and state."
+user-invocable: false
+---
+
+# Track session tasks
+
+Accept the approved plan or task entries, the running CLI, and the requested state changes. Return task identifiers and resulting state. In Claude Code, write through the Task tools. In Codex, resolve the session scratchpad through [record-session-notes](../record-session-notes/SKILL.md) and update its `tasklist.md`.
 
 ## TaskList discipline
 
@@ -56,13 +65,13 @@
 
   - [Example] `### ✓ 24. [#24][Task] Append upcoming open task IDs to the clickable HUD summary`.
 
-- [Instruction] Keep narrative findings, evidence, and decision rationale in the session scratchpad.
+- [Instruction] Keep narrative findings, evidence, and decision rationale in the session scratchpad through [record-session-notes](../record-session-notes/SKILL.md).
   - [Why] Narrative in the TaskList taxes every turn; the scratchpad reads on demand (https://code.claude.com/docs/en/memory).
 
 - [Instruction] Cross-reference the two surfaces by task id and file path - never duplicate the same content on both.
   - [Why] Content stored twice drifts into two versions on the next edit; a pointer keeps one source of truth.
 
-- [Instruction] On a leveraged tasklist, execute each task via a pinned subagent - main orchestrates and validates against artifacts with fresh eyes.
+- [Instruction] On a leveraged tasklist, execute each task via a pinned subagent using [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
   - [Why] Inline execution burns the main window that compactions are rationed by.
 
 - [Instruction] **Pick the pin per task** -- haiku when the dispatch prompt carries the exact content to place (trivial transform), sonnet when the subagent must compose or restructure under conventions.

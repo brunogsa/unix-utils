@@ -83,13 +83,13 @@ Each entry is a Markdown header line, an optional Status line, an optional Depen
 
 4. `tasklist_add` the task, passing the extracted `description`.
 
-   - Its initial subject reuses the entry's local id for [tasklist numbering](../session-work/SKILL.md) as ` <local-id>. [<category>] <title>`.
+   - Its initial subject reuses the entry's local id for [tasklist numbering](../track-session-tasks/SKILL.md) as ` <local-id>. [<category>] <title>`.
 
    - The `[<category>] <title>` portion is already the header line's remainder after its leading `### <local-id>. `.
 
 5. Once `tasklist_add` returns its new id, `tasklist_update` the subject to fold it in, producing the final shape ` <local-id>. [#<returned-id>][<category>] <title>`.
 
-   - The entry's local id fills the ` <id>. ` slot in the [tasklist convention](../session-work/SKILL.md).
+   - The entry's local id fills the ` <id>. ` slot in the [tasklist convention](../track-session-tasks/SKILL.md).
 
    - `tasklist_update` returns a result object rather than throwing on failure (`success: false`, with an `error` string). Inspect every call's `success` field.
 

@@ -11,7 +11,7 @@ Review pending Scouts and retain actionable in-goal findings in a verdict. Use t
 
 Quality-gate supplies the current CLI, session ID, run directory, reviewed changes, resolved intent, and Scout snapshot. Reuse the supplied inputs. If the caller supplied an empty snapshot outcome, return that outcome.
 
-For a standalone review, create a new scratchpad run directory. Prepare the base, reviewed changes, and intent with [prepare-review-context](../prepare-review-context/SKILL.md). Read [tasklist rules](../session-work/SKILL.md) for the running CLI.
+For a standalone review, create a new scratchpad run directory. Prepare the base, reviewed changes, and intent with [prepare-review-context](../prepare-review-context/SKILL.md). Read [tasklist rules](../track-session-tasks/SKILL.md) for the running CLI.
 
 Snapshot pending Scouts once. Use the session ID from the active CLI and pass its vendor explicitly:
 
