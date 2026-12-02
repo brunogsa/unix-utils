@@ -68,7 +68,7 @@ Per-PR iteration order, the fail-fast stop predicate, label resolution, branch c
 
 ## 1. Pre-flight (orchestrator)
 
-Keep §1.2's worktree for the human. `parallel-worktrees` owns its own worktrees.
+Keep §1.2's worktree for the human. `run-tasks-in-worktrees` owns its own worktrees.
 
 **Run §1 and §2 once** before execution. §3 starts each unit.
 
@@ -76,7 +76,7 @@ Keep §1.2's worktree for the human. `parallel-worktrees` owns its own worktrees
 
 ### 1.1. Locate the plan (and spec)
 
-If the requested plan was approved in chat, use [session-work](../session-work/SKILL.md) to track and dispatch its tasks in dependency order. Carry forward the approved scope and verification, then report the results. The numbered procedure below is for file-based plans.
+If the requested plan was approved in chat, use [track-session-tasks](../track-session-tasks/SKILL.md) to record its approved tasks and [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to dispatch them in dependency order. Carry forward the approved scope and verification, then report the results. The numbered procedure below is for file-based plans.
 
 Otherwise, glob in CWD (top-level only):
 
@@ -185,7 +185,7 @@ Commands, ordering, and result handling live in [`references/full-suite-baseline
 
 ## 2. Seed the whole tasklist upfront, in execution order
 
-Before dispatching anything, use [session-work](../session-work/SKILL.md) to seed the live tasklist in execution order, even for a one-task plan.
+Before dispatching anything, use [track-session-tasks](../track-session-tasks/SKILL.md) to seed the live tasklist in execution order, even for a one-task plan.
 
 Within each batch: **tasks first, then that batch's batch-end reminders**, since reminders fire after the last task lands.
 
@@ -201,7 +201,7 @@ On a PR-label run, prefix each subject with its owning label: `PR-2 · 5. <task 
 
 The tasklist carries **status only** - attempt counts, gate outcomes, and fix SHAs live in the JSON state file (§2.3).
 
-The [session-work](../session-work/SKILL.md) yields here because the verdict script and Stop hook cannot read it.
+The tasklist stores task status. The verdict script and Stop hook read the JSON state file for execution details.
 
 ### 2.2. One reminder per batch-end step this run will perform (they survive compaction)
 
@@ -239,7 +239,7 @@ Create the run's durable state **immediately after §2.2's reminders land**, nev
   - `/tmp/implement_<session_id>.json` on a plain `<task-ids>` run.
   - `/tmp/implement_<session_id>_pr<n>.json` per PR on a PR-label run (`_pr1`, `_pr2`, …) - one per label, **all created now**, never lazily.
 
-- **`<scratchpad>/notes.md`**, per the [session-work](../session-work/SKILL.md). Holds blocked-task notes (§5.5).
+- **`<scratchpad>/notes.md`**, per the [record-session-notes](../record-session-notes/SKILL.md). Holds blocked-task notes (§5.5).
 
 Each state file's shape and field meanings live in [`references/state-file.md`](references/state-file.md), loaded here.
 
@@ -315,15 +315,15 @@ When a helper or drift surfaces mid-task, the subagent inserts new RED-GREEN lin
 
 Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch.
 Non-empty stdout routes to `tdd-coder` (§4.1). Empty stdout routes to [`direct-coder`](references/direct-coder-dispatch.md).
-See the [session-work](../session-work/SKILL.md) for the rationale.
+See the [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) for the rationale.
 
 Exit 1 (malformed task section) is a plan defect, not a lane choice - stop, per §1.3's non-zero-exit rule.
 
-§5.4's `parallel-worktrees` wave dispatches per-lane: check every eligible id, then spawn each lane's subset as its own batch - never one mixed dispatch.
+§5.4's `run-tasks-in-worktrees` wave dispatches per-lane: check every eligible id, then spawn each lane's subset as its own batch - never one mixed dispatch.
 
 Spawn one fresh-context `agent(subAgent=<lane>, title=Implement task <N>: <task subject>)` per task, in the background - only a background dispatch can carry the Monitor cap below.
 
-Model is omitted: each agent file pins its own model and the subagent-model-guard hook enforces it.
+Model is omitted: each agent file pins its own model and the check-subagent-dispatch-policy hook enforces it.
 
 Cap the dispatch with a 30-minute `Monitor` timeout (`timeout_ms: 1800000` - the tool's maximum).
 
@@ -352,7 +352,7 @@ The gate turns an in-goal scout into a finding (its `**Scout task**: #<id>` line
 
 ### 4.4. Report back
 
-On each `tdd-coder` return, [preserve RED evidence](references/delivery-evidence.md#preserve-red-on-return) before another dispatch or worktree cleanup.
+On each worker return, [preserve its manual proof and TDD RED evidence](references/delivery-evidence.md) before another dispatch or worktree cleanup.
 
 The agent file (§4.0) defines the report:
 
@@ -413,7 +413,7 @@ Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` an
 - **`next-task`** → its `task` field names the next task-id; re-run §3.4 on it. §1, §2, and §3.1-§3.3 don't repeat.
   - **When `stack.wanted` is true, take the next id from `stack.order` instead**, and dispatch that one alone (`stacked-by-task.md`'s "Stacked mode is strictly sequential" covers why).
 
-  - When `--eligible-set` returns several ids, dispatch them all at once instead: load `parallel-worktrees`.
+  - When `--eligible-set` returns several ids, dispatch them all at once instead: load `run-tasks-in-worktrees`.
     - It names its own four inputs; bind its base to this unit branch's HEAD at wave time, never `batch_base_sha`.
 
     - Its ledger is this state file: it writes `in_progress`, `branch`, and `worktree_path` before each spawn.

@@ -92,24 +92,10 @@ Those are finished work with no test owed. Route them to `direct-coder`, which e
 
 "Nothing to falsify" denies the behavior exists at all - and is wrong the instant you can name the distinguishing input.
 
-**Exception**: the [dispatch rules](../session-work/SKILL.md) exclude non-code artifacts from TDD, even with a nameable distinguishing input.
+**Exception**: the [dispatch rules](../dispatch-and-verify-agents/SKILL.md) exclude non-code artifacts from TDD, even with a nameable distinguishing input.
 
 ---
 
-## Manual tests - evidence file
+## Manual tests
 
-When manual testing is the right call - `test-standards` owns that call - log it in `./manual-tests-evidences.md` at project root.
-
-The file is owed only when the check is multi-step, environment-dependent, or irreversible - the cases a future regression would have to re-run.
-
-A single command whose output you read in-session earns no entry. You already verified it, and the entry would cost more to read back than the command costs to re-run.
-
-**Lifecycle:** untracked (never gitignored), session-scoped - same as the spec and the plan. Delete or archive after PR.
-
-**Format:** see template at [`assets/manual-tests-evidences-template.md`](assets/manual-tests-evidences-template.md).
-
-- Each entry is a bold one-liner (timestamp + what + outcome marker).
-- Plus an indented code block with the smallest verifiable artifact (command output, HTTP response, log line, JSON payload, file diff excerpt).
-- Avoid screenshots - text artifacts are diff-able and grep-able.
-- Exception: before and after screenshots or videos of each state when the agreed proof list holds them (evidence-standards catalog, "Frontend & design" row).
-- Append-only, grouped by task.
+When [test-standards](../test-standards/SKILL.md) calls for manual verification, pass the observed result and its source to [evidence-standards](../evidence-standards/SKILL.md) for filing. Return the evidence path with the test-cycle report.
