@@ -1,715 +1,313 @@
 # AI harness graph
 
-Follow the arrows from the component doing the work. Each label explains why it uses the component at the other end.
+Start at the human action that matches your task. Follow the numbered arrows when a workflow has an execution order. An arrow's source performs the action named on the edge.
 
-1. [How skills compose](#how-skills-compose)
-2. [How skills and agents work together](#how-skills-and-agents-work-together)
-3. [How hooks enforce the harness](#how-hooks-enforce-the-harness)
-
-## How skills compose
-
-Skills can call another skill, use its rules, consume its output, or update it with approved feedback. Standalone nodes identify skills without a documented dependency.
-
-### Skill workflow overview
+## Start with a use case
 
 ```mermaid
-flowchart TB
-    planning["Planning and implementation"] -->|"Send the completed batch for review"| review["Pull request review"]
-    planning -->|"Draft and verify the PR body"| publishing["Publishing and artifacts"]
-    planning -->|"Track approved work until completion"| session["Session continuity and usage"]
-    review -->|"Stage findings for the human to assess"| feedback["Review feedback and follow-up"]
-    feedback -->|"Preserve finding outcomes for the learning batch"| maintenance["Harness maintenance"]
-    maintenance -->|"Apply authoring and rendering rules"| publishing
-    session -->|"Refresh review evidence for usage reporting"| feedback
-    synced["Locally synced skills"]
+flowchart LR
+    human(("Human")):::start
+    human -->|"State the problem and approve the plan"| plan(["Define and plan work"])
+    human -->|"Authorize execution and inspect proof"| build(["Implement a plan"])
+    human -->|"Supply a PR and inspect pending findings"| review(["Review a pull request"])
+    human -->|"Annotate a finding or select a fix"| feedback(["Address feedback"])
+    human -->|"Review a draft body or guide"| publish(["Publish evidence"])
+    human -->|"Give feedback and approve rule changes"| learn(["Learn from feedback"])
+    human -->|"Request an audit or change a harness rule"| maintain(["Maintain the harness"])
+    human -->|"Resume tasks or run a standalone operation"| session(["Manage sessions and standalone tools"])
+    classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ```
 
-Glossary
+### Legend
+
+```mermaid
+flowchart LR
+    human(("Human")):::start
+    useCase(["Use case"])
+    skill["Skill"]
+    agent[["Agent"]]
+    hook{{"Hook program"}}
+    artifact[("File or store")]
+    system[/"External system or event"/]
+    classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
+
+**Glossary**
+
+- **Checkout** is the repository working directory. A linked Git worktree has its own checkout and index.
 
 - **PR** means pull request. A pending PR review holds draft findings until its author submits it.
 
-- **Scout** means a discovery recorded in the session tasklist.
+- **Scratchpad** is storage assigned to a session. A separate review run can own a directory under it. Session artifacts survive compaction. The workflow may leave cleanup unspecified.
 
-- **Verdict** means a review report whose findings can be selected for fixes.
+- **Scout** is a discovery recorded in the session tasklist.
 
-### Planning and implementation
+- **Verdict** is a review report with findings that can be selected for fixes.
 
-The planning and execution entrypoints define the handoffs and capability calls. [Plan authoring](skills/to-plan/SKILL.md), [spec authoring](skills/to-spec/SKILL.md), [implementation](skills/implement/SKILL.md).
+Skills send values directly or supply an exact path. The diagrams show the reader or writer pointing at each exchanged file. Section headings below match the overview. [Agent definitions](agents/) · [Skill definitions](skills/)
 
-#### Discovery hands decisions to spec and plan authoring
+- [Define and plan work](#define-and-plan-work)
 
-```mermaid
-flowchart TB
-    skill_brainstorm_why["brainstorm-why"]
-    skill_interview_for_decisions["interview-for-decisions"]
-    skill_brainstorm_how["brainstorm-how"]
-    skill_evidence_standards["evidence-standards"]
-    skill_to_spec["to-spec"]
-    skill_spec_driven_development["spec-driven-development"]
-    skill_to_plan["to-plan"]
-    skill_sdd_to_linear["sdd-to-linear"]
-    skill_read_plan_tasks["read-plan-tasks"]
-    skill_brainstorm_why -->|"Interview for the problem and acceptance criteria"| skill_interview_for_decisions
-    skill_brainstorm_how -->|"Interview for solution trade-offs"| skill_interview_for_decisions
-    skill_brainstorm_why -->|"Make acceptance criteria verifiable"| skill_evidence_standards
-    skill_brainstorm_how -->|"Define a check for each proposed outcome"| skill_evidence_standards
-    skill_to_spec -->|"Self-review the draft specification"| skill_spec_driven_development
-    skill_to_plan -->|"Self-review the draft implementation plan"| skill_spec_driven_development
-    skill_to_spec -->|"Define proof for each acceptance criterion"| skill_evidence_standards
-    skill_to_plan -->|"Carry proof into planned checks"| skill_evidence_standards
-    skill_sdd_to_linear -->|"Validate dependencies and PR groupings before export"| skill_read_plan_tasks
-    skill_brainstorm_why -->|"Hand the agreed problem brief to spec drafting when selected"| skill_to_spec
-    skill_brainstorm_how -->|"Hand the agreed design decisions to plan drafting when selected"| skill_to_plan
-```
+- [Implement a plan](#implement-a-plan)
 
-#### Implementation reads task dependencies and coordinates delivery
+- [Review a pull request](#review-a-pull-request)
+
+- [Address feedback](#address-feedback)
+
+- [Publish evidence](#publish-evidence)
+
+- [Learn from feedback](#learn-from-feedback)
+
+- [Maintain the harness](#maintain-the-harness)
+
+- [Manage sessions and standalone tools](#manage-sessions-and-standalone-tools)
+
+## Define and plan work
+
+### Approval starts implementation
+
+A spec lives in the checkout as `spec_<slug>.md`. A plan lives there as `plan_<slug>.md`. Specifications carry acceptance criteria and plans carry numbered task headings and test designs. Both can carry open questions and an appendix. The human reviews these working documents in place. An approved plan can also exist only in chat. [Spec authoring](skills/spec-authoring-standards/SKILL.md) · [Plan authoring](skills/plan-authoring-standards/SKILL.md)
+
+The Codex live tasklist is `tasklist.md` under the current session scratchpad, normally `/tmp/agent-cli/codex/<session-id>/scratchpad`. Entries have IDs, categories, status, and dependencies. Claude uses its live task tools. The worktree does not own the live tasklist. Reboot carries pending work into the next session. [Task tracking](skills/track-session-tasks/SKILL.md) · [Reboot](skills/reboot-session/SKILL.md)
 
 ```mermaid
 flowchart TB
-    skill_implement["implement"]
-    skill_session_work["session-work"]
-    skill_read_plan_tasks["read-plan-tasks"]
-    skill_evidence_standards["evidence-standards"]
-    skill_watch_pr["watch-pr"]
-    skill_create_pr["create-pr"]
-    skill_quality_gate["quality-gate"]
-    skill_parallel_worktrees["parallel-worktrees"]
-    skill_plan_status_markers["plan-status-markers"]
-    skill_commit_standards["commit-standards"]
-    skill_measure_code_changes["measure-code-changes"]
-    skill_metrics_review["metrics-review"]
-    skill_debug_standards["debug-standards"]
-    skill_gh_cli_usage["gh-cli-usage"]
-    skill_implement -->|"Seed and track plan tasks in execution order"| skill_session_work
-    skill_implement -->|"Verify task and PR graphs and route planned tests"| skill_read_plan_tasks
-    skill_implement -->|"Collect proof for the delivery report"| skill_evidence_standards
-    skill_implement -->|"Monitor the last pushed PR after the batch"| skill_watch_pr
-    skill_implement -->|"Resolve the ticket and reuse the PR body contract"| skill_create_pr
-    skill_implement -->|"Run the batch-end review"| skill_quality_gate
-    skill_implement -->|"Run independent eligible tasks in isolation"| skill_parallel_worktrees
-    skill_implement -->|"Write task and PR progress in the plan"| skill_plan_status_markers
-    skill_implement -->|"Commit and push using the shared Git rules"| skill_commit_standards
-    skill_implement -->|"Prepare the local metrics tools for coder tasks"| skill_measure_code_changes
-    skill_implement -->|"Give the review leg any claimed exceptions"| skill_metrics_review
-    skill_implement -->|"Diagnose failed work before retrying"| skill_debug_standards
-    skill_implement -->|"Update an existing PR body and verify the write"| skill_gh_cli_usage
+    human(("Human")):::start
+    toSpec["to-spec"]
+    toPlan["to-plan"]
+    specWriter[["spec-writer"]]
+    planWriter[["plan-writer"]]
+    spec[("spec_#lt;slug#gt;.md")]
+    plan[("plan_#lt;slug#gt;.md")]
+    implement["implement"]
+    tracker["track-session-tasks"]
+    tasks[("Live tasklist")]
+    human -->|"1. Supplies objective and resolves spec questions"| toSpec
+    toSpec -->|"2. Dispatches the approved brief"| specWriter
+    specWriter -->|"3. Writes the specification in the checkout"| spec
+    human -->|"4. Requests the plan and resolves open questions"| toPlan
+    toPlan -->|"5. Dispatches the implementation objective"| planWriter
+    planWriter -->|"6. Reads the supplied spec when present"| spec
+    planWriter -->|"7. Writes the plan in the checkout"| plan
+    human -->|"8. Approves execution with the plan path or chat plan"| implement
+    implement -->|"9. Reads the plan when supplied as a file"| plan
+    implement -->|"10. Passes approved tasks in dependency order"| tracker
+    tracker -->|"11. Writes and updates task state"| tasks
+    human -->|"12. Inspects progress and resolves blocked decisions"| tasks
+    classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ```
 
-#### Design guides explain contracts and required proof
+### Discovery hands decisions to spec and plan authoring
 
 ```mermaid
 flowchart TB
-    skill_design_docs["design-docs"]
-    skill_spec_driven_development["spec-driven-development"]
-    skill_glossary_standards["glossary-standards"]
-    skill_task_breakdown["task-breakdown"]
-    skill_mermaid_diagrams["mermaid-diagrams"]
-    skill_test_driven_development["test-driven-development"]
-    skill_evidence_standards["evidence-standards"]
-    skill_plan_status_markers["plan-status-markers"]
-    skill_tech_doc_review["tech-doc-review"]
-    skill_doc_standards["doc-standards"]
-    skill_test_standards["test-standards"]
-    skill_correctness_review["correctness-review"]
-    skill_check_doc_format["check-doc-format"]
-    skill_session_work["session-work"]
-    skill_design_docs -->|"Use the spec and plan authoring contracts"| skill_spec_driven_development
-    skill_design_docs -->|"Define the terms needed to read the design"| skill_glossary_standards
-    skill_spec_driven_development -->|"Prioritize tasks before plan authoring"| skill_task_breakdown
-    skill_spec_driven_development -->|"Show design boundaries and flows under shared diagram rules"| skill_mermaid_diagrams
-    skill_spec_driven_development -->|"Define the terms needed to read planning diagrams"| skill_glossary_standards
-    skill_spec_driven_development -->|"Use the test-first procedure for implementation"| skill_test_driven_development
-    skill_spec_driven_development -->|"Trace checks to scope and acceptance criteria"| skill_evidence_standards
-    skill_spec_driven_development -->|"Use shared living-plan status markers"| skill_plan_status_markers
-    skill_tech_doc_review -->|"Define technical terms in the executive summary"| skill_glossary_standards
-    skill_design_docs -->|"Validate design diagrams before sharing"| skill_mermaid_diagrams
-    skill_spec_driven_development -->|"Use ownership and detail-level rules for the draft"| skill_design_docs
-    skill_spec_driven_development -->|"Apply prose rules while authoring and reviewing"| skill_doc_standards
-    skill_spec_driven_development -->|"Keep planned test titles in domain language"| skill_test_standards
-    skill_spec_driven_development -->|"Select reliability checks for changes to state and retries"| skill_correctness_review
-    skill_spec_driven_development -->|"Check prose shape and line lengths before handoff"| skill_check_doc_format
-    skill_spec_driven_development -->|"Route prose work outside the test-first lane"| skill_session_work
-    skill_evidence_standards -->|"Define executable proof at the caller boundary"| skill_test_standards
+    n1["brainstorm-why"]
+    n2["interview-for-decisions"]
+    n3["brainstorm-how"]
+    n4["evidence-standards"]
+    n5["to-spec"]
+    n6["check-spec-and-plan"]
+    n7["to-plan"]
+    n8["sdd-to-linear"]
+    n9["read-plan-tasks"]
+    n1 -->|"Interview for the problem and acceptance criteria"| n2
+    n3 -->|"Interview for solution trade-offs"| n2
+    n1 -->|"Make acceptance criteria verifiable"| n4
+    n3 -->|"Define a check for each proposed outcome"| n4
+    n5 -->|"Self-review the draft specification"| n6
+    n7 -->|"Self-review the draft implementation plan"| n6
+    n5 -->|"Define proof for each acceptance criterion"| n4
+    n7 -->|"Carry proof into planned checks"| n4
+    n8 -->|"Validate dependencies and PR groupings before export"| n9
+    n1 -->|"Hand the agreed problem brief to spec drafting when selected"| n5
+    n3 -->|"Hand the agreed design decisions to plan drafting when selected"| n7
 ```
 
-### Pull request review
-
-The PR adapter pins the comparison before the quality gate assigns its review legs. [PR review](skills/pr-review/SKILL.md), [quality gate preparation](skills/quality-gate/references/prepare-and-dispatch.md).
-
-#### PR review prepares intent and stages the checked findings
+### Design guides explain contracts and required proof
 
 ```mermaid
 flowchart TB
-    skill_pr_review["pr-review"]
-    skill_collect_review_intent["collect-review-intent"]
-    skill_rate_change_risk["rate-change-risk"]
-    skill_code_review_guide["code-review-guide"]
-    skill_quality_gate["quality-gate"]
-    skill_edit_pending_pr_review["edit-pending-pr-review"]
-    skill_proof_review["proof-review"]
-    skill_format_pr_evidence["format-pr-evidence"]
-    skill_glossary_standards["glossary-standards"]
-    skill_create_pr["create-pr"]
-    skill_pr_review -->|"Fetch the PR, parent and ticket intent"| skill_collect_review_intent
-    skill_pr_review -->|"Rate the pinned diff before choosing proof and reading depth"| skill_rate_change_risk
-    skill_pr_review -->|"Render the guide from the pinned evidence"| skill_code_review_guide
-    skill_pr_review -->|"Review the pinned range in report-only mode"| skill_quality_gate
-    skill_pr_review -->|"Stage findings and verify the pending review"| skill_edit_pending_pr_review
-    skill_pr_review -->|"Fill eligible evidence gaps locally"| skill_proof_review
-    skill_code_review_guide -->|"Render the evidence section consistently"| skill_format_pr_evidence
-    skill_code_review_guide -->|"Fetch intent when running standalone"| skill_collect_review_intent
-    skill_code_review_guide -->|"Explain acronyms the reader needs"| skill_glossary_standards
-    skill_code_review_guide -->|"Set the size of the reading list"| skill_rate_change_risk
-    skill_code_review_guide -->|"Use the proof sources already resolved for the authored PR"| skill_create_pr
-    skill_code_review_guide -->|"Reuse the PR lock for a standalone publication"| skill_pr_review
+    n1["design-docs"]
+    n2["plan-authoring-standards"]
+    n3["glossary-standards"]
+    n4["task-breakdown"]
+    n5["check-spec-and-plan"]
+    n6["mermaid-diagrams"]
+    n7["test-driven-development"]
+    n8["evidence-standards"]
+    n9["plan-status-markers"]
+    n10["tech-doc-review"]
+    n11["doc-standards"]
+    n12["test-standards"]
+    n13["correctness-review"]
+    n14["check-doc-format"]
+    n15["dispatch-and-verify-agents"]
+    n16["spec-authoring-standards"]
+    n1 -->|"Use the plan template and writing conventions"| n2
+    n1 -->|"Define the terms needed to read the design"| n3
+    n2 -->|"Prioritize tasks before plan authoring"| n4
+    n5 -->|"Show design boundaries and flows under shared diagram rules"| n6
+    n5 -->|"Define the terms needed to read planning diagrams"| n3
+    n5 -->|"Use the test-first procedure for implementation"| n7
+    n5 -->|"Trace checks to scope and acceptance criteria"| n8
+    n2 -->|"Use shared living-plan status markers"| n9
+    n10 -->|"Define technical terms in the executive summary"| n3
+    n1 -->|"Validate design diagrams before sharing"| n6
+    n5 -->|"Use ownership and detail-level rules for the draft"| n1
+    n5 -->|"Apply prose rules while authoring and reviewing"| n11
+    n2 -->|"Keep planned test titles in domain language"| n12
+    n5 -->|"Select reliability checks for changes to state and retries"| n13
+    n5 -->|"Check prose shape and line lengths before handoff"| n14
+    n5 -->|"Route prose work outside the test-first lane"| n15
+    n8 -->|"Define executable proof at the caller boundary"| n12
+    n1 -->|"Use the template and writing conventions"| n16
 ```
-
-#### Quality gate shares one evidence bundle across review legs
 
 ```mermaid
 flowchart TB
-    skill_quality_gate["quality-gate"]
-    skill_prepare_review_context["prepare-review-context"]
-    skill_collect_review_intent["collect-review-intent"]
-    skill_rate_change_risk["rate-change-risk"]
-    skill_proof_review["proof-review"]
-    skill_pr_review["pr-review"]
-    skill_measure_code_changes["measure-code-changes"]
-    skill_scout_review["scout-review"]
-    skill_check_doc_format["check-doc-format"]
-    skill_prepare_review_verdict["prepare-review-verdict"]
-    skill_session_work["session-work"]
-    skill_parse_ai_markers["parse-ai-markers"]
-    skill_address_verdicts["address-verdicts"]
-    skill_gh_cli_usage["gh-cli-usage"]
-    skill_quality_gate -->|"Pin the range, diff and shared inputs"| skill_prepare_review_context
-    skill_quality_gate -->|"Fetch PR and ticket text when absent"| skill_collect_review_intent
-    skill_quality_gate -->|"Select proof depth and run count from the pinned diff"| skill_rate_change_risk
-    skill_quality_gate -->|"Collect baseline and final receipts once"| skill_proof_review
-    skill_quality_gate -->|"Reuse PR checkpoint and local fallback rules"| skill_pr_review
-    skill_quality_gate -->|"Share source and coupling measurements"| skill_measure_code_changes
-    skill_quality_gate -->|"Snapshot and settle pending Scout discoveries"| skill_scout_review
-    skill_quality_gate -->|"Check the merged findings for formatting violations"| skill_check_doc_format
-    skill_quality_gate -->|"Confirm supported findings and validate the merged format"| skill_prepare_review_verdict
-    skill_quality_gate -->|"Assign severity and record newly discovered Scouts"| skill_session_work
-    skill_quality_gate -->|"Write actionable marks using the shared grammar"| skill_parse_ai_markers
-    skill_quality_gate -->|"Apply the marked findings and required planned tests"| skill_address_verdicts
-    skill_quality_gate -->|"Refresh the PR body through the verified REST write"| skill_gh_cli_usage
-```
-
-#### Quality gate routes findings to independent review legs
-
-```mermaid
-flowchart TB
-    skill_quality_gate["quality-gate"]
-    skill_correctness_review["correctness-review"]
-    skill_testing_review["testing-review"]
-    skill_security_review["security-review"]
-    skill_docs_and_logging_review["docs-and-logging-review"]
-    skill_refactor_check["refactor-check"]
-    skill_metrics_review["metrics-review"]
-    skill_agents_md_review["agents-md-review"]
-    skill_compare_plan_and_tests["compare-plan-and-tests"]
-    skill_record_finding_outcome["record-finding-outcome"]
-    skill_code_standards["code-standards"]
-    skill_test_standards["test-standards"]
-    skill_review_comment_fixes["review-comment-fixes"]
-    skill_quality_gate -->|"Check logic against the pinned behavior and intent"| skill_correctness_review
-    skill_quality_gate -->|"Find coverage and assertion gaps"| skill_testing_review
-    skill_quality_gate -->|"Check changed trust boundaries"| skill_security_review
-    skill_quality_gate -->|"Check docs and logs against behavior"| skill_docs_and_logging_review
-    skill_quality_gate -->|"Find behavior-preserving simplifications"| skill_refactor_check
-    skill_quality_gate -->|"Review metrics and proposed exceptions"| skill_metrics_review
-    skill_quality_gate -->|"Check repository instruction changes and compliance"| skill_agents_md_review
-    skill_quality_gate -->|"Find missing and unplanned tests for a resolved plan"| skill_compare_plan_and_tests
-    skill_quality_gate -->|"Save learning from applied findings"| skill_record_finding_outcome
-    skill_quality_gate -->|"Judge proposed code fixes against the applicable standards"| skill_code_standards
-    skill_quality_gate -->|"Judge proposed test fixes against the applicable standards"| skill_test_standards
-    skill_quality_gate -->|"Use the common report-only reviewer boundary"| skill_review_comment_fixes
-```
-
-#### Review legs reuse pinned context and the verdict contract
-
-```mermaid
-flowchart TB
-    skill_correctness_review["correctness-review"]
-    skill_prepare_review_context["prepare-review-context"]
-    skill_testing_review["testing-review"]
-    skill_security_review["security-review"]
-    skill_docs_and_logging_review["docs-and-logging-review"]
-    skill_compare_plan_and_tests["compare-plan-and-tests"]
-    skill_read_plan_tasks["read-plan-tasks"]
-    skill_scout_review["scout-review"]
-    skill_agents_md_review["agents-md-review"]
-    skill_prepare_review_verdict["prepare-review-verdict"]
-    skill_agents_md_standards["agents-md-standards"]
-    skill_session_work["session-work"]
-    skill_code_standards["code-standards"]
-    skill_test_standards["test-standards"]
-    skill_doc_standards["doc-standards"]
-    skill_correctness_review -->|"Review the same pinned diff and evidence"| skill_prepare_review_context
-    skill_correctness_review -->|"Apply the relevant code rules to logic findings"| skill_code_standards
-    skill_security_review -->|"Apply code rules for changed trust boundaries"| skill_code_standards
-    skill_testing_review -->|"Apply code rules to test source"| skill_code_standards
-    skill_testing_review -->|"Judge behavioral coverage and assertions"| skill_test_standards
-    skill_docs_and_logging_review -->|"Check diagnostics against the implementation"| skill_code_standards
-    skill_docs_and_logging_review -->|"Apply rules for meaningful logs and comments"| skill_doc_standards
-    skill_testing_review -->|"Review the tests in the pinned comparison"| skill_prepare_review_context
-    skill_security_review -->|"Review the trust boundaries in the pinned comparison"| skill_prepare_review_context
-    skill_docs_and_logging_review -->|"Review docs and logs against the pinned code"| skill_prepare_review_context
-    skill_compare_plan_and_tests -->|"Pin the diff when called standalone"| skill_prepare_review_context
-    skill_compare_plan_and_tests -->|"Read test declarations for the selected tasks"| skill_read_plan_tasks
-    skill_scout_review -->|"Review pending discoveries against the pinned diff"| skill_prepare_review_context
-    skill_agents_md_review -->|"Pin the reviewed diff and instruction inputs"| skill_prepare_review_context
-    skill_agents_md_review -->|"Write findings in the common verdict format"| skill_prepare_review_verdict
-    skill_agents_md_review -->|"Audit changed instructions against the authoring rubric"| skill_agents_md_standards
-    skill_compare_plan_and_tests -->|"Use a fresh reviewer to avoid self-review bias"| skill_session_work
-    skill_scout_review -->|"Find the live tasklist when reviewing standalone"| skill_session_work
-    skill_scout_review -->|"Write findings in the common verdict format"| skill_prepare_review_verdict
-```
-
-#### Proof and metrics review share measurements and verdict preparation
-
-```mermaid
-flowchart TB
-    skill_refactor_check["refactor-check"]
-    skill_prepare_review_context["prepare-review-context"]
-    skill_prepare_review_verdict["prepare-review-verdict"]
-    skill_measure_code_changes["measure-code-changes"]
-    skill_metrics_review["metrics-review"]
-    skill_proof_review["proof-review"]
-    skill_rate_change_risk["rate-change-risk"]
-    skill_evidence_standards["evidence-standards"]
-    skill_check_doc_format["check-doc-format"]
-    skill_glossary_standards["glossary-standards"]
-    skill_doc_standards["doc-standards"]
-    skill_refactor_check -->|"Explain simplifications against a pinned diff"| skill_prepare_review_context
-    skill_refactor_check -->|"Write the supported simplifications as a verdict"| skill_prepare_review_verdict
-    skill_refactor_check -->|"Use measurements to target complex code"| skill_measure_code_changes
-    skill_metrics_review -->|"Share metrics receipts, or collect them standalone"| skill_measure_code_changes
-    skill_metrics_review -->|"Record supported findings in the common format"| skill_prepare_review_verdict
-    skill_proof_review -->|"Bind evidence to the compared commit"| skill_prepare_review_context
-    skill_proof_review -->|"Set the proof requirements from the risk tier"| skill_rate_change_risk
-    skill_proof_review -->|"Judge the claimed proof against the shared rules"| skill_evidence_standards
-    skill_prepare_review_context -->|"Prepare comment format results once for reviewers"| skill_check_doc_format
-    skill_prepare_review_context -->|"Share pinned inputs for verdict preparation"| skill_prepare_review_verdict
-    skill_prepare_review_verdict -->|"Define terms needed to read the findings"| skill_glossary_standards
-    skill_prepare_review_verdict -->|"Write concise, usable findings"| skill_doc_standards
-```
-
-#### Context and proof use the PR review fallback for missing evidence
-
-```mermaid
-flowchart TB
-    skill_prepare_review_context["prepare-review-context"]
-    skill_proof_review["proof-review"]
-    skill_pr_review["pr-review"]
-    skill_prepare_review_verdict["prepare-review-verdict"]
-    skill_docs_and_logging_review["docs-and-logging-review"]
-    skill_quality_gate["quality-gate"]
-    skill_measure_code_changes["measure-code-changes"]
-    skill_metrics_review["metrics-review"]
-    skill_address_verdicts["address-verdicts"]
-    skill_refactor_check["refactor-check"]
-    skill_prepare_review_context -->|"Collect baselines before dispatching review legs"| skill_proof_review
-    skill_prepare_review_context -->|"Limit local PR checks to the fallback route"| skill_pr_review
-    skill_prepare_review_verdict -->|"Use the comment keep rules to identify reportable defects"| skill_docs_and_logging_review
-    skill_proof_review -->|"Use its resource and concurrency limits on shared checks"| skill_quality_gate
-    skill_proof_review -->|"Pass remaining proof gaps to targeted local checks"| skill_pr_review
-    skill_measure_code_changes -->|"Leave repository validation to the shared proof run"| skill_proof_review
-    skill_metrics_review -->|"Apply selected findings through the shared verdict route"| skill_address_verdicts
-    skill_refactor_check -->|"Apply selected simplifications through the shared verdict route"| skill_address_verdicts
-```
-
-### Review feedback and follow-up
-
-The comment workflows record human feedback before changing a draft or settling a selected finding. [AI comments](skills/address-ai-comments/SKILL.md), [posted PR comments](skills/address-pr-comments/SKILL.md), [finding outcomes](skills/record-finding-outcome/SKILL.md).
-
-#### Review markers feed local edits, draft changes and durable learning
-
-```mermaid
-flowchart TB
-    skill_address_ai_comments["address-ai-comments"]
-    skill_parse_ai_markers["parse-ai-markers"]
-    skill_edit_pending_pr_review["edit-pending-pr-review"]
-    skill_record_finding_outcome["record-finding-outcome"]
-    skill_review_comment_fixes["review-comment-fixes"]
-    skill_address_pr_comments["address-pr-comments"]
-    skill_select_review_threads["select-review-threads"]
-    skill_prepare_review_context["prepare-review-context"]
-    skill_address_verdicts["address-verdicts"]
-    skill_gh_cli_usage["gh-cli-usage"]
-    skill_commit_standards["commit-standards"]
-    skill_plan_status_markers["plan-status-markers"]
-    skill_session_work["session-work"]
-    skill_prepare_review_verdict["prepare-review-verdict"]
-    skill_address_ai_comments -->|"Read notes, questions and instructions"| skill_parse_ai_markers
-    skill_address_ai_comments -->|"Read or edit only the pending review"| skill_edit_pending_pr_review
-    skill_address_ai_comments -->|"Save human feedback before editing the draft"| skill_record_finding_outcome
-    skill_address_ai_comments -->|"Verify changes made in response to comments"| skill_review_comment_fixes
-    skill_address_pr_comments -->|"Select eligible threads with their full history"| skill_select_review_threads
-    skill_address_pr_comments -->|"Pin the comparison before judging findings"| skill_prepare_review_context
-    skill_address_pr_comments -->|"Read the marks that choose the fixes"| skill_parse_ai_markers
-    skill_address_pr_comments -->|"Save findings and their outcomes for learning"| skill_record_finding_outcome
-    skill_address_pr_comments -->|"Apply the selected fixes"| skill_address_verdicts
-    skill_address_pr_comments -->|"Optionally review the commit range after pushing fixes"| skill_review_comment_fixes
-    skill_address_pr_comments -->|"Use the verified GitHub thread operations"| skill_gh_cli_usage
-    skill_address_pr_comments -->|"Commit and push the fixes using the shared rules"| skill_commit_standards
-    skill_address_verdicts -->|"Select marked findings using the shared grammar"| skill_parse_ai_markers
-    skill_address_verdicts -->|"Save applied and skipped outcomes for learning"| skill_record_finding_outcome
-    skill_address_verdicts -->|"Mark finding progress using the shared Done convention"| skill_plan_status_markers
-    skill_address_verdicts -->|"Track verdict work and discoveries"| skill_session_work
-    skill_address_verdicts -->|"Commit each applied fix using the shared rules"| skill_commit_standards
-    skill_edit_pending_pr_review -->|"Validate the finding structure before staging"| skill_prepare_review_verdict
-```
-
-#### Post-fix reviewers check behavior, tests and refactoring
-
-```mermaid
-flowchart TB
-    skill_review_comment_fixes["review-comment-fixes"]
-    skill_prepare_review_context["prepare-review-context"]
-    skill_correctness_review["correctness-review"]
-    skill_testing_review["testing-review"]
-    skill_refactor_check["refactor-check"]
-    skill_compare_plan_and_tests["compare-plan-and-tests"]
-    skill_watch_pr["watch-pr"]
-    skill_select_review_threads["select-review-threads"]
-    skill_address_pr_comments["address-pr-comments"]
-    skill_commit_standards["commit-standards"]
-    skill_address_verdicts["address-verdicts"]
-    skill_implement["implement"]
-    skill_pr_review["pr-review"]
-    skill_review_comment_fixes -->|"Pin the comparison that contains the fixes"| skill_prepare_review_context
-    skill_review_comment_fixes -->|"Check behavior after the fixes"| skill_correctness_review
-    skill_review_comment_fixes -->|"Check the tests added or changed by the fixes"| skill_testing_review
-    skill_review_comment_fixes -->|"Find simpler implementations after the fixes"| skill_refactor_check
-    skill_review_comment_fixes -->|"Confirm that required planned tests were added"| skill_compare_plan_and_tests
-    skill_watch_pr -->|"Identify eligible threads while polling a PR"| skill_select_review_threads
-    skill_watch_pr -->|"Hand off eligible threads for auto-solve"| skill_address_pr_comments
-    skill_watch_pr -->|"Push check fixes with the prescribed Git route"| skill_commit_standards
-    skill_review_comment_fixes -->|"Apply only the findings the user selects"| skill_address_verdicts
-    skill_address_pr_comments -->|"Resume monitoring after the last push when requested"| skill_watch_pr
-    skill_watch_pr -->|"Pass the verified deployment run to the after-deploy workflow"| skill_implement
-    skill_select_review_threads -->|"Recognize the staged review signature"| skill_pr_review
-```
-
-#### Outcome records preserve developer intent for later learning
-
-```mermaid
-flowchart TB
-    skill_record_finding_outcome["record-finding-outcome"]
-    skill_parse_ai_markers["parse-ai-markers"]
-    skill_improve_from_user["improve-from-user"]
-    skill_capture_review_results["capture-review-results"]
-    skill_address_verdicts["address-verdicts"]
-    skill_proof_review["proof-review"]
-    skill_prepare_review_verdict["prepare-review-verdict"]
-    skill_record_finding_outcome -->|"Interpret the developer mark consistently"| skill_parse_ai_markers
-    skill_improve_from_user -->|"Refresh evidence before reading the batch learning window"| skill_capture_review_results
-    skill_address_verdicts -->|"Collect validation receipts against the applied fix"| skill_proof_review
-    skill_improve_from_user -->|"Send reviewer-missed defects to the verdict authoring rules"| skill_prepare_review_verdict
-    skill_improve_from_user -->|"Route approved code patterns to coding standards"| codeRules["code-standards"]
-    skill_improve_from_user -->|"Route approved testing strategies to test standards"| testRules["test-standards"]
-    skill_improve_from_user -->|"Route approved spec and plan workflow lessons to the shared procedure"| sddRules["spec-driven-development"]
-```
-
-### Publishing and artifacts
-
-The composing skill and the artifact router choose the format and verify the result. [PR creation](skills/create-pr/SKILL.md), [artifact routing](skills/render-reader-artifact/SKILL.md).
-
-#### PR publishing shares proof, risk and GitHub operations
-
-```mermaid
-flowchart TB
-    skill_create_pr["create-pr"]
-    skill_format_pr_evidence["format-pr-evidence"]
-    skill_gh_cli_usage["gh-cli-usage"]
-    skill_rate_change_risk["rate-change-risk"]
-    skill_read_plan_tasks["read-plan-tasks"]
-    skill_evidence_standards["evidence-standards"]
-    skill_commit_standards["commit-standards"]
-    skill_quality_gate["quality-gate"]
-    skill_prepare_review_verdict["prepare-review-verdict"]
-    skill_create_pr -->|"Use the shared PR evidence section"| skill_format_pr_evidence
-    skill_create_pr -->|"Update the body through the verified GitHub route"| skill_gh_cli_usage
-    skill_create_pr -->|"Size the reading and proof sections from the diff"| skill_rate_change_risk
-    skill_create_pr -->|"Read the plan scope relevant to the PR"| skill_read_plan_tasks
-    skill_create_pr -->|"Show evidence that establishes the change worked"| skill_evidence_standards
-    skill_create_pr -->|"Apply the shared Git conventions before publishing"| skill_commit_standards
-    skill_format_pr_evidence -->|"Use the shared proof content and success rules"| skill_evidence_standards
-    skill_format_pr_evidence -->|"Render the supplied rating with the evidence"| skill_rate_change_risk
-    skill_create_pr -->|"Render the verified review stamp"| skill_quality_gate
-    skill_format_pr_evidence -->|"Read the Human attention findings for the file guide"| skill_prepare_review_verdict
-```
-
-#### Document and diagram tooling shares presentation rules
-
-```mermaid
-flowchart TB
-    skill_render_reader_artifact["render-reader-artifact"]
-    skill_markdown_to_google_docs["markdown-to-google-docs"]
-    skill_check_doc_format["check-doc-format"]
-    skill_doc_standards["doc-standards"]
-    skill_mermaid_diagrams["mermaid-diagrams"]
-    skill_glossary_standards["glossary-standards"]
-    skill_docs_and_logging_review["docs-and-logging-review"]
-    skill_design_docs["design-docs"]
-    skill_render_reader_artifact -->|"Publish Markdown when the chosen format is Google Docs"| skill_markdown_to_google_docs
-    skill_render_reader_artifact -->|"Check the density of converted HTML"| skill_check_doc_format
-    skill_render_reader_artifact -->|"Apply authoring constraints to the output"| skill_doc_standards
-    skill_render_reader_artifact -->|"Split dense diagrams into smaller charts"| skill_mermaid_diagrams
-    skill_doc_standards -->|"Select and order terms for reader-facing docs"| skill_glossary_standards
-    skill_doc_standards -->|"Measure Markdown formatting violations"| skill_check_doc_format
-    skill_doc_standards -->|"Check changed comments at batch end"| skill_docs_and_logging_review
-    skill_mermaid_diagrams -->|"Define the terms needed to read the charts"| skill_glossary_standards
-    skill_doc_standards -->|"Select the template and ownership rules for a full design document"| skill_design_docs
-```
-
-### Harness maintenance
-
-The authoring skills share checks for diagrams, instruction budgets and text formatting. [Skill authoring](skills/skill-standards/SKILL.md), [agent authoring](skills/agent-standards/SKILL.md).
-
-#### Authoring standards share instruction, formatting and verification rules
-
-```mermaid
-flowchart TB
-    skill_agent_standards["agent-standards"]
-    skill_skill_standards["skill-standards"]
-    skill_session_work["session-work"]
-    skill_performance_check_principles_and_skills["performance-check-principles-and-skills"]
-    skill_personal_environment["personal-environment"]
-    skill_check_doc_format["check-doc-format"]
-    skill_consistency_check_principles_and_skills["consistency-check-principles-and-skills"]
-    skill_test_driven_development["test-driven-development"]
-    skill_code_standards["code-standards"]
-    skill_test_standards["test-standards"]
-    skill_debug_standards["debug-standards"]
-    skill_commit_standards["commit-standards"]
-    skill_doc_standards["doc-standards"]
-    skill_agents_md_standards["agents-md-standards"]
-    skill_personal_format["personal-format"]
-    skill_agent_standards -->|"Use the shared description-writing rules"| skill_skill_standards
-    skill_agent_standards -->|"Use the shared dispatch contract"| skill_session_work
-    skill_skill_standards -->|"Hand dispatch jobs to the shared workflow"| skill_session_work
-    skill_skill_standards -->|"Apply the shared budget override contract"| skill_performance_check_principles_and_skills
-    skill_skill_standards -->|"Edit the versioned source behind the installed skill"| skill_personal_environment
-    skill_performance_check_principles_and_skills -->|"Apply skill budget rules and pressure-test exceptions"| skill_skill_standards
-    skill_performance_check_principles_and_skills -->|"Measure document density and hard wrap"| skill_check_doc_format
-    skill_consistency_check_principles_and_skills -->|"Audit instruction and skill coherence against shared rules"| skill_skill_standards
-    skill_test_driven_development -->|"Apply implementation conventions during GREEN and refactor"| skill_code_standards
-    skill_test_driven_development -->|"Use the shared test design and naming rules"| skill_test_standards
-    skill_test_driven_development -->|"Diagnose failures that do not prove the intended behavior"| skill_debug_standards
-    skill_test_driven_development -->|"Commit the tested change using the shared rules"| skill_commit_standards
-    skill_test_driven_development -->|"Apply documentation conventions to changed comments"| skill_doc_standards
-```
-
-#### Skill and agent checks use shared authoring and diagram rules
-
-```mermaid
-flowchart TB
-    skill_skill_standards["skill-standards"]
-    skill_glossary_standards["glossary-standards"]
-    skill_check_doc_format["check-doc-format"]
-    skill_mermaid_diagrams["mermaid-diagrams"]
-    skill_performance_check_principles_and_skills["performance-check-principles-and-skills"]
-    skill_agent_standards["agent-standards"]
-    skill_test_driven_development["test-driven-development"]
-    skill_session_work["session-work"]
-    skill_skill_standards -->|"Define terms required in skill flowcharts"| skill_glossary_standards
-    skill_skill_standards -->|"Measure density in skill prose"| skill_check_doc_format
-    skill_skill_standards -->|"Author and validate the skill flowchart"| skill_mermaid_diagrams
-    skill_performance_check_principles_and_skills -->|"Apply the canonical agent-authoring contract"| skill_agent_standards
-    skill_test_driven_development -->|"Exclude non-code artifacts from the test-first lane"| skill_session_work
-```
-
-### Session continuity and usage
-
-Session skills transfer work through the tasklist and measure usage from transcripts. [Session work](skills/session-work/SKILL.md), [reboot](skills/reboot-session/SKILL.md), [usage audit](skills/usage-audit/SKILL.md).
-
-#### The tasklist and session audit preserve handoffs and evidence
-
-```mermaid
-flowchart TB
-    skill_reboot_session["reboot-session"]
-    skill_offload_tasklist["offload-tasklist"]
-    skill_import_tasklist["import-tasklist"]
-    skill_session_work["session-work"]
-    skill_open_in_tmux["open-in-tmux"]
-    skill_lateral_session["lateral-session"]
-    skill_usage_audit["usage-audit"]
-    skill_capture_review_results["capture-review-results"]
-    skill_audit_session["audit-session"]
-    skill_personal_cli_discovery["personal-cli-discovery"]
-    skill_reboot_session -->|"Persist unfinished tasks before restarting"| skill_offload_tasklist
-    skill_reboot_session -->|"Restore retained tasks in the new session"| skill_import_tasklist
-    skill_reboot_session -->|"Reuse tasklist and scratchpad rules"| skill_session_work
-    skill_session_work -->|"Show the full tasklist in a pane on request"| skill_open_in_tmux
-    skill_session_work -->|"Route a side item to a new session only when asked"| skill_lateral_session
-    skill_import_tasklist -->|"Restore task state into the live tasklist"| skill_session_work
-    skill_usage_audit -->|"Capture finished reviews for usage and learning snapshots"| skill_capture_review_results
-    skill_audit_session -->|"Read the shared usage and skill-cost measures"| skill_usage_audit
-```
-
-#### Independent tools act on their own domain inputs
-
-```mermaid
-flowchart TB
-    skill_set_issue_priority["set-issue-priority"]
-    skill_jira_cli["jira-cli"]
-    skill_brag["brag"]
-    skill_debug_sync_agreement_flow["debug-sync-agreement-flow"]
-    skill_slack_format["slack-format"]
-    skill_set_issue_priority -->|"Read and update Jira issues"| skill_jira_cli
-    skill_brag -->|"Fetch ticket context for the achievements"| skill_jira_cli
-```
-
-### Locally synced skills
-
-These nodes come from Claude's local sync directory. Identical skill entrypoints share a node. The two sync identifiers distinguish differing copies of `google-workspace`, `pptx`, and `xlsx`.
-
-#### Claude sync supplies office document workflows
-
-```mermaid
-flowchart TB
-    skill_docs["docs"]
-    skill_docx["docx"]
-    skill_pdf["pdf"]
-    skill_pptx__sync_19205fdd["pptx (sync 19205fdd)"]
-    skill_pptx__sync_906ecd05["pptx (sync 906ecd05)"]
-    skill_xlsx__sync_19205fdd["xlsx (sync 19205fdd)"]
-    skill_xlsx__sync_906ecd05["xlsx (sync 906ecd05)"]
-    skill_google_workspace__sync_19205fdd["google-workspace (sync 19205fdd)"]
-    skill_google_workspace__sync_906ecd05["google-workspace (sync 906ecd05)"]
-    skill_docx -->|"Route a general document to the available Claude Docs workflow"| skill_docs
-    skill_docs -->|"Use the Word workflow for a requested Word file or tracked changes"| skill_docx
-```
-
-#### Claude sync supplies research, browser and session workflows
-
-```mermaid
-flowchart TB
-    skill_built_in_browser["built-in-browser"]
-    skill_chrome_browser["chrome-browser"]
-    skill_computer_use["computer-use"]
-    skill_deep_research["deep-research"]
-    skill_import_memory["import-memory"]
-    skill_morning["morning"]
-    skill_skill_creator["skill-creator"]
-    skill_computer_use -->|"Route website work to Claude in Chrome when selected"| skill_chrome_browser
-    skill_computer_use -->|"Route website work to the built-in browser when selected"| skill_built_in_browser
-```
-
-## How skills and agents work together
-
-The arrows name the caller and explain what it asks the other component to do. See the [agent definitions](agents/) and [skill definitions](skills/).
-
-### Agent dispatch and skill loads
-
-A skill dispatches an agent to give it a separate task and context. An agent loads a skill to follow its procedure. Claude supplies the two marked frontmatter preloads at startup. The Codex renderer omits the `skills` field. [Codex agent renderer](scripts/render-codex-agents.py)
-
-```mermaid
-flowchart TD
     n1["to-spec"]
-    n2["Specification agents"]
+    n2["check-spec-and-plan"]
     n3["to-plan"]
-    n4["Planning agents"]
-    n5["implement"]
-    n6["Implementation agents"]
-    n7["Pull request agents"]
-    n8["quality-gate"]
-    n9["Review agents"]
-    n10["audit-session"]
-    n11["Audit and research agents"]
-    n12["offload-tasklist"]
-    n13["Tasklists and formatting agents"]
-    n14["Implementation standards"]
-    n15["Read-only advice"]
-    n16["direct-coder"]
-    n1 -->|"Dispatches drafting, editing and review"| n2
-    n3 -->|"Dispatches drafting, editing and review"| n4
-    n5 -->|"Dispatches edits and suite checks"| n6
-    n5 -->|"Delegates end-of-batch composition"| n7
-    n8 -->|"Dispatches independent review legs"| n9
-    n10 -->|"Delegates transcript analysis"| n11
-    n12 -->|"Delegates tasklist cleanup"| n13
-    n5 -->|"Coding agents load standards as needed"| n14
-    n16 -->|"Can request independent advice"| n15
+    n1 -->|"Collect answers and carry open questions"| n2
+    n3 -->|"Collect answers and carry open questions"| n2
 ```
 
 ### Specification agents
 
 ```mermaid
-flowchart TD
+flowchart TB
     n1["to-spec"]
-    n2["spec-writer"]
-    n3["spec-editor"]
-    n4["spec-reviewer"]
-    n5["spec-driven-development"]
-    n6["design-docs"]
-    n7["glossary-standards"]
-    n8["evidence-standards"]
-    n9["code-standards"]
-    n10["test-standards"]
-    n11["check-doc-format"]
+    n2[["spec-writer"]]
+    n3[["spec-editor"]]
+    n4[["spec-reviewer"]]
+    n5["check-spec-and-plan"]
+    n6["spec-authoring-standards"]
+    n7["design-docs"]
+    n8["glossary-standards"]
+    n9["evidence-standards"]
+    n10["code-standards"]
+    n11["test-standards"]
+    n12["check-doc-format"]
     n1 -->|"Dispatches to draft a specification"| n2
     n1 -->|"Dispatches to revise a specification"| n3
     n1 -->|"Dispatches to judge scope and behavior"| n4
     n5 -->|"Dispatches an independent spec gate"| n4
-    n2 -->|"Uses the spec template and authoring rules"| n5
+    n2 -->|"Uses the spec template and authoring rules"| n6
     n2 -->|"Consults a worked example when a section is unclear"| n1
-    n2 -->|"Loads document scope and ownership rules"| n6
-    n2 -->|"Uses shared glossary conventions"| n7
-    n2 -->|"Loads proof criteria when specifying verification"| n8
-    n2 -->|"Loads rules for named code shapes"| n9
-    n2 -->|"Loads rules for acceptance tests"| n10
-    n2 -->|"Checks prose density and structure"| n11
-    n3 -->|"Reads naming and editing conventions"| n5
-    n3 -->|"Loads length and section rules when relevant"| n6
-    n3 -->|"Uses shared glossary conventions"| n7
-    n3 -->|"Loads criteria when editing verification"| n8
-    n3 -->|"Checks the revised spec"| n11
-    n4 -->|"Loads rules when judging code shapes"| n9
-    n4 -->|"Loads rules when judging proposed tests"| n10
+    n2 -->|"Loads document scope and ownership rules"| n7
+    n2 -->|"Uses shared glossary conventions"| n8
+    n2 -->|"Loads proof criteria when specifying verification"| n9
+    n2 -->|"Loads rules for named code shapes"| n10
+    n2 -->|"Loads rules for acceptance tests"| n11
+    n2 -->|"Checks prose density and structure"| n12
+    n3 -->|"Reads naming and editing conventions"| n6
+    n3 -->|"Loads length and section rules when relevant"| n7
+    n3 -->|"Uses shared glossary conventions"| n8
+    n3 -->|"Loads criteria when editing verification"| n9
+    n3 -->|"Checks the revised spec"| n12
+    n4 -->|"Loads rules when judging code shapes"| n10
+    n4 -->|"Loads rules when judging proposed tests"| n11
 ```
 
 ### Planning agents
 
 ```mermaid
-flowchart TD
+flowchart TB
     n1["to-plan"]
-    n2["plan-writer"]
-    n3["plan-editor"]
-    n4["plan-reviewer"]
-    n5["spec-driven-development"]
-    n6["code-standards"]
-    n7["test-standards"]
-    n8["design-docs"]
-    n9["glossary-standards"]
-    n10["evidence-standards"]
-    n11["task-breakdown"]
-    n12["check-doc-format"]
+    n2[["plan-writer"]]
+    n3[["plan-editor"]]
+    n4[["plan-reviewer"]]
+    n5["check-spec-and-plan"]
+    n6["plan-authoring-standards"]
+    n7["code-standards"]
+    n8["test-standards"]
+    n9["design-docs"]
+    n10["glossary-standards"]
+    n11["evidence-standards"]
+    n12["task-breakdown"]
+    n13["check-doc-format"]
     n1 -->|"Dispatches to draft a task plan"| n2
     n1 -->|"Dispatches to apply specific revisions"| n3
     n1 -->|"Dispatches to judge traceability and test coverage"| n4
     n5 -->|"Dispatches an independent plan gate"| n4
-    n2 -->|"Uses the plan template and authoring rules"| n5
+    n2 -->|"Uses the plan template and authoring rules"| n6
     n2 -->|"Consults a worked example when a section is unclear"| n1
-    n2 -->|"Loads rules for proposed code"| n6
-    n2 -->|"Loads rules for proposed tests"| n7
-    n2 -->|"Loads document scope and ownership rules"| n8
-    n2 -->|"Uses shared glossary conventions"| n9
-    n2 -->|"Loads criteria when planning proof"| n10
-    n2 -->|"Uses ordered and sized task boundaries"| n11
-    n2 -->|"Checks the finished plan"| n12
-    n3 -->|"Reads rules when editing a plan without a spec"| n5
-    n3 -->|"Loads rules when changing document structure"| n8
-    n3 -->|"Uses shared glossary conventions"| n9
-    n3 -->|"Loads criteria when editing proof"| n10
-    n3 -->|"Checks the revised plan"| n12
-    n4 -->|"Loads rules when judging proposed code"| n6
-    n4 -->|"Loads rules when judging planned tests"| n7
-    n4 -->|"Applies PR slicing requirements when judging the plan"| n5
+    n2 -->|"Loads rules for proposed code"| n7
+    n2 -->|"Loads rules for proposed tests"| n8
+    n2 -->|"Loads document scope and ownership rules"| n9
+    n2 -->|"Uses shared glossary conventions"| n10
+    n2 -->|"Loads criteria when planning proof"| n11
+    n2 -->|"Uses ordered and sized task boundaries"| n12
+    n2 -->|"Checks the finished plan"| n13
+    n3 -->|"Reads rules when editing a plan without a spec"| n6
+    n3 -->|"Loads rules when changing document structure"| n9
+    n3 -->|"Uses shared glossary conventions"| n10
+    n3 -->|"Loads criteria when editing proof"| n11
+    n3 -->|"Checks the revised plan"| n13
+    n4 -->|"Loads rules when judging proposed code"| n7
+    n4 -->|"Loads rules when judging planned tests"| n8
+    n4 -->|"Applies PR slicing requirements when judging the plan"| n6
+```
+
+## Implement a plan
+
+### Execution leaves commits and inspectable proof
+
+The worktree runner receives eligible tasks, paths, a base commit, and a run identifier directly. A worker receives the task, branch, and worktree path. The runner retains caller-owned worktrees and those with unresolved work, cleanup failures, or an `evidences/` directory. Evidence does not transfer just because a branch fast-forwards. [Worktree runner](skills/run-tasks-in-worktrees/SKILL.md)
+
+An `evidence_<slug>.md` in the checkout records commands, expected and observed behavior, and outcomes. Keep raw receipts in `evidences/` when needed. The delivery report `delivery-report_<slug>.md` gives the human a summary and links the proof after implementation. [Evidence contract](skills/evidence-standards/SKILL.md) · [Implementation](skills/implement/SKILL.md)
+
+```mermaid
+flowchart TB
+    implement["implement"]
+    planner["read-plan-tasks"]
+    runner["run-tasks-in-worktrees"]
+    worker[["tdd-coder"]]
+    evidence[("evidence_#lt;slug#gt;.md")]
+    report[("delivery-report_#lt;slug#gt;.md")]
+    repo[/"Git checkout"/]
+    human(("Human"))
+    implement -->|"Passes the plan path and receives task dependencies"| planner
+    implement -->|"Passes ready tasks, paths, base commit and run identifier"| runner
+    runner -->|"Assigns the branch and worktree path for eligible batches"| worker
+    worker -->|"Commits each verified task"| repo
+    worker -->|"Writes permitted manual verification in the checkout"| evidence
+    implement -->|"Reads verification evidence"| evidence
+    implement -->|"Writes the delivery report after verification"| report
+    human -->|"Reads the result and evidence locations"| report
+```
+
+### Implementation reads task dependencies and coordinates delivery
+
+```mermaid
+flowchart TB
+    n1["implement"]
+    n2["track-session-tasks"]
+    n3["read-plan-tasks"]
+    n4["evidence-standards"]
+    n5["watch-pr"]
+    n6["create-pr"]
+    n7["quality-gate"]
+    n8["run-tasks-in-worktrees"]
+    n9["plan-status-markers"]
+    n10["commit-standards"]
+    n11["measure-code-changes"]
+    n12["metrics-review"]
+    n13["debug-standards"]
+    n14["gh-cli-usage"]
+    n1 -->|"Seed and track plan tasks in execution order"| n2
+    n1 -->|"Verify task and PR graphs and route planned tests"| n3
+    n1 -->|"Collect proof for the delivery report"| n4
+    n1 -->|"Monitor the last pushed PR after the batch"| n5
+    n1 -->|"Resolve the ticket and reuse the PR body contract"| n6
+    n1 -->|"Run the batch-end review"| n7
+    n1 -->|"Run independent eligible tasks in isolation"| n8
+    n1 -->|"Write task and PR progress in the plan"| n9
+    n1 -->|"Commit and push using the shared Git rules"| n10
+    n1 -->|"Prepare the local metrics tools for coder tasks"| n11
+    n1 -->|"Give the review leg any claimed exceptions"| n12
+    n1 -->|"Diagnose failed work before retrying"| n13
+    n1 -->|"Update an existing PR body and verify the write"| n14
 ```
 
 ### Implementation agents
@@ -717,15 +315,15 @@ flowchart TD
 The `refactor` agent also names a `refactor` skill. Its corresponding skill entrypoint is absent from the [versioned skills](skills/).
 
 ```mermaid
-flowchart TD
+flowchart TB
     n1["implement"]
-    n2["tdd-coder"]
-    n3["direct-coder"]
-    n4["repo-green-runner"]
+    n2[["tdd-coder"]]
+    n3[["direct-coder"]]
+    n4[["repo-green-runner"]]
     n5["address-pr-comments"]
-    n6["session-work"]
+    n6["dispatch-and-verify-agents"]
     n7["address-verdicts"]
-    n8["refactor"]
+    n8[["refactor"]]
     n9["quality-gate"]
     n10["debug-standards"]
     n11["commit-standards"]
@@ -747,16 +345,16 @@ flowchart TD
 ### Implementation standards
 
 ```mermaid
-flowchart TD
-    n1["tdd-coder"]
+flowchart TB
+    n1[["tdd-coder"]]
     n2["test-driven-development"]
     n3["test-standards"]
     n4["code-standards"]
     n5["doc-standards"]
     n6["commit-standards"]
     n7["debug-standards"]
-    n8["Explore"]
-    n9["direct-coder"]
+    n8[["Explore"]]
+    n9[["direct-coder"]]
     n1 -->|"Claude preloads the test-first workflow"| n2
     n1 -->|"Loads before writing the first test"| n3
     n1 -->|"Loads before editing production code"| n4
@@ -769,20 +367,617 @@ flowchart TD
     n9 -->|"Loads before the first commit"| n6
 ```
 
+### Claude stop checks
+
+```mermaid
+flowchart TB
+    n1[/"Claude UserPromptSubmit"/]
+    n2{{"build-implement-invocation-marker.sh"}}
+    n3{{"check-unfinished-implement-units.sh"}}
+    n4[/"Claude Stop"/]
+    n5{{"run-session-stop-checks.sh"}}
+    n6{{"check-agent-contracts-before-stop.sh"}}
+    n7["agent-standards"]
+    n8["implement"]
+    n9{{"check-spec-and-plan-coverage.sh"}}
+    n10["check-spec-and-plan"]
+    n11{{"check-script-references-before-stop.sh"}}
+    n12{{"check-rename-references.py"}}
+    n13{{"post-tmux-attention-notification.sh"}}
+    n1 -->|"Records user intent to start an implementation batch"| n2
+    n2 -->|"Lets the stop gate identify an active batch"| n3
+    n4 -->|"Runs gates in sequence before the done notification"| n5
+    n5 -->|"Checks changed agent definitions at handoff"| n6
+    n6 -->|"Validates definitions against the agent contract"| n7
+    n5 -->|"Keeps unfinished implementation work active"| n3
+    n3 -->|"Identifies the unfinished batch step"| n8
+    n5 -->|"Checks spec and plan coverage at handoff"| n9
+    n9 -->|"Invokes coverage with the plan and optional spec"| n10
+    n5 -->|"Blocks handoff when a script move left a broken reference"| n11
+    n11 -->|"Checks script paths for dangling references"| n12
+    n5 -->|"Notifies after gates pass and implementation and background work are idle"| n13
+```
+
+## Review a pull request
+
+### Pinned review input becomes a pending GitHub review
+
+The review context directory belongs to the run. `prepare-review-context` publishes `context.json` after writing the pinned diff and changed-path inputs. The JSON records the repository, base, start and reviewed commit, and artifact paths.
+
+Reviewers receive the directory path and read it after publication. `quality-gate` places leg outputs under the run directory and assembles a `verdict_quality-gate_<branch>_<timestamp>.md` in the checkout. Standalone callers can supply a different verdict path. [Context contract](skills/prepare-review-context/SKILL.md) · [Quality gate](skills/quality-gate/SKILL.md)
+
+```mermaid
+flowchart TB
+    human(("Human")):::start
+    review["pr-review"]
+    gate["quality-gate"]
+    prep["prepare-review-context"]
+    ctx[("Run context directory")]
+    judge[["reviewer"]]
+    legs[("Review-leg verdict files")]
+    merged[("verdict_quality-gate_#lt;branch#gt;_#lt;timestamp#gt;.md")]
+    stage["edit-pending-pr-review"]
+    draft[("Pending GitHub review")]
+    gh[/"GitHub"/]
+    human -->|"1. Supplies the PR URL"| review
+    review -->|"2. Passes the pinned comparison and review mode"| gate
+    gate -->|"3. Passes the comparison, supplied inputs and context path"| prep
+    prep -->|"4. Writes reusable inputs once"| ctx
+    judge -->|"5. Reads the passed context path"| ctx
+    judge -->|"6. Writes the assigned verdict path"| legs
+    gate -->|"7. Reads and deduplicates review findings"| legs
+    gate -->|"8. Writes the merged verdict in the checkout"| merged
+    review -->|"9. Reads selected findings and maps them to anchors"| merged
+    review -->|"10. Passes the selected findings and review identity"| stage
+    stage -->|"11. Stages draft findings"| draft
+    human -->|"12. Reads and annotates the pending findings"| draft
+    human -->|"13. Submits the ready review"| gh
+    classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
+
+### PR review prepares intent and stages the checked findings
+
+`collect-review-intent` receives the caller's manifest and a fresh intent directory. It writes `pr.md`, `parent-<n>.md`, `ticket-<KEY>.md` and source receipts there. Review passes can reuse this directory without refetching. [Intent collection](skills/collect-review-intent/SKILL.md)
+
+```mermaid
+flowchart TB
+    n1["pr-review"]
+    n2["collect-review-intent"]
+    n3["rate-change-risk"]
+    n4["code-review-guide"]
+    n5["quality-gate"]
+    n6["edit-pending-pr-review"]
+    n7["proof-review"]
+    n8["format-pr-evidence"]
+    n9["glossary-standards"]
+    n10["create-pr"]
+    n1 -->|"Fetch the PR, parent and ticket intent"| n2
+    n1 -->|"Rate the pinned diff before choosing proof and reading depth"| n3
+    n1 -->|"Render the guide from the pinned evidence"| n4
+    n1 -->|"Review the pinned range in report-only mode"| n5
+    n1 -->|"Stage findings and verify the pending review"| n6
+    n1 -->|"Fill eligible evidence gaps locally"| n7
+    n4 -->|"Render the evidence section consistently"| n8
+    n4 -->|"Fetch intent when running standalone"| n2
+    n4 -->|"Explain acronyms the reader needs"| n9
+    n4 -->|"Set the size of the reading list"| n3
+    n4 -->|"Use the proof sources already resolved for the authored PR"| n10
+    n4 -->|"Reuse the PR lock for a standalone publication"| n1
+```
+
+### Quality gate shares one evidence bundle across review legs
+
+```mermaid
+flowchart TB
+    n1["quality-gate"]
+    n2["prepare-review-context"]
+    n3["collect-review-intent"]
+    n4["rate-change-risk"]
+    n5["proof-review"]
+    n6["pr-review"]
+    n7["measure-code-changes"]
+    n8["scout-review"]
+    n9["check-doc-format"]
+    n10["route-session-discoveries"]
+    n11["parse-ai-markers"]
+    n12["address-verdicts"]
+    n13["gh-cli-usage"]
+    n1 -->|"Pin the range, diff and shared inputs"| n2
+    n1 -->|"Fetch PR and ticket text when absent"| n3
+    n1 -->|"Select proof depth and run count from the pinned diff"| n4
+    n1 -->|"Collect baseline and final receipts once"| n5
+    n1 -->|"Reuse PR checkpoint and local fallback rules"| n6
+    n1 -->|"Share source and coupling measurements"| n7
+    n1 -->|"Snapshot and settle pending Scout discoveries"| n8
+    n1 -->|"Check the merged findings for formatting violations"| n9
+    n1 -->|"Assign severity and record newly discovered Scouts"| n10
+    n1 -->|"Write actionable marks using the shared grammar"| n11
+    n1 -->|"Apply the marked findings and required planned tests"| n12
+    n1 -->|"Refresh the PR body through the verified REST write"| n13
+```
+
+### Quality gate routes findings to independent review legs
+
+```mermaid
+flowchart TB
+    n1["quality-gate"]
+    n2["correctness-review"]
+    n3["testing-review"]
+    n4["security-review"]
+    n5["docs-and-logging-review"]
+    n6["refactor-check"]
+    n7["metrics-review"]
+    n8["agents-md-review"]
+    n9["compare-plan-and-tests"]
+    n10["record-finding-outcome"]
+    n11["code-standards"]
+    n12["test-standards"]
+    n13["review-fix-diff"]
+    n14["validate-review-verdict"]
+    n1 -->|"Check logic against the pinned behavior and intent"| n2
+    n1 -->|"Find coverage and assertion gaps"| n3
+    n1 -->|"Check changed trust boundaries"| n4
+    n1 -->|"Check docs and logs against behavior"| n5
+    n1 -->|"Find behavior-preserving simplifications"| n6
+    n1 -->|"Review metrics and proposed exceptions"| n7
+    n1 -->|"Check repository instruction changes and compliance"| n8
+    n1 -->|"Find missing and unplanned tests for a resolved plan"| n9
+    n1 -->|"Save learning from applied findings"| n10
+    n1 -->|"Judge proposed code fixes against the applicable standards"| n11
+    n1 -->|"Judge proposed test fixes against the applicable standards"| n12
+    n1 -->|"Use the common report-only reviewer boundary"| n13
+    n1 -->|"Passes merged findings to check format"| n14
+```
+
+### Review legs reuse pinned context and the verdict contract
+
+```mermaid
+flowchart TB
+    n1["correctness-review"]
+    n2["prepare-review-context"]
+    n3["code-standards"]
+    n4["security-review"]
+    n5["testing-review"]
+    n6["test-standards"]
+    n7["docs-and-logging-review"]
+    n8["doc-standards"]
+    n9["compare-plan-and-tests"]
+    n10["read-plan-tasks"]
+    n11["scout-review"]
+    n12["agents-md-review"]
+    n13["write-review-verdict"]
+    n14["agents-md-standards"]
+    n15["dispatch-and-verify-agents"]
+    n16["track-session-tasks"]
+    n1 -->|"Review the same pinned diff and evidence"| n2
+    n1 -->|"Apply the relevant code rules to logic findings"| n3
+    n4 -->|"Apply code rules for changed trust boundaries"| n3
+    n5 -->|"Apply code rules to test source"| n3
+    n5 -->|"Judge behavioral coverage and assertions"| n6
+    n7 -->|"Check diagnostics against the implementation"| n3
+    n7 -->|"Apply rules for meaningful logs and comments"| n8
+    n5 -->|"Review the tests in the pinned comparison"| n2
+    n4 -->|"Review the trust boundaries in the pinned comparison"| n2
+    n7 -->|"Review docs and logs against the pinned code"| n2
+    n9 -->|"Pin the diff when called standalone"| n2
+    n9 -->|"Read test declarations for the selected tasks"| n10
+    n11 -->|"Review pending discoveries against the pinned diff"| n2
+    n12 -->|"Pin the reviewed diff and instruction inputs"| n2
+    n12 -->|"Write findings in the common verdict format"| n13
+    n12 -->|"Audit changed instructions against the authoring rubric"| n14
+    n9 -->|"Use a fresh reviewer to avoid self-review bias"| n15
+    n11 -->|"Find the live tasklist when reviewing standalone"| n16
+    n11 -->|"Write findings in the common verdict format"| n13
+```
+
+```mermaid
+flowchart TB
+    n1["correctness-review"]
+    n2["validate-review-verdict"]
+    n3["docs-and-logging-review"]
+    n4["security-review"]
+    n5["testing-review"]
+    n6["agents-md-review"]
+    n1 -->|"Passes the written verdict for diagnostics"| n2
+    n3 -->|"Passes the written verdict for diagnostics"| n2
+    n4 -->|"Passes the written verdict for diagnostics"| n2
+    n5 -->|"Passes the written verdict for diagnostics"| n2
+    n6 -->|"Passes the written verdict for diagnostics"| n2
+```
+
+### Proof and metrics review share measurements and verdict preparation
+
+```mermaid
+flowchart TB
+    n1["refactor-check"]
+    n2["prepare-review-context"]
+    n3["write-review-verdict"]
+    n4["measure-code-changes"]
+    n5["metrics-review"]
+    n6["proof-review"]
+    n7["rate-change-risk"]
+    n8["evidence-standards"]
+    n9["check-doc-format"]
+    n10["glossary-standards"]
+    n11["doc-standards"]
+    n1 -->|"Explain simplifications against a pinned diff"| n2
+    n1 -->|"Write the supported simplifications as a verdict"| n3
+    n1 -->|"Use measurements to target complex code"| n4
+    n5 -->|"Share metrics receipts, or collect them standalone"| n4
+    n5 -->|"Record supported findings in the common format"| n3
+    n6 -->|"Bind evidence to the compared commit"| n2
+    n6 -->|"Set the proof requirements from the risk tier"| n7
+    n6 -->|"Judge the claimed proof against the shared rules"| n8
+    n2 -->|"Prepare comment format results once for reviewers"| n9
+    n2 -->|"Share pinned inputs for verdict preparation"| n3
+    n3 -->|"Define terms needed to read the findings"| n10
+    n3 -->|"Write concise, usable findings"| n11
+```
+
+### Context and proof use the PR review fallback for missing evidence
+
+```mermaid
+flowchart TB
+    n1["prepare-review-context"]
+    n2["proof-review"]
+    n3["pr-review"]
+    n4["write-review-verdict"]
+    n5["docs-and-logging-review"]
+    n6["quality-gate"]
+    n7["measure-code-changes"]
+    n8["metrics-review"]
+    n9["address-verdicts"]
+    n10["refactor-check"]
+    n1 -->|"Collect baselines before dispatching review legs"| n2
+    n1 -->|"Limit local PR checks to the fallback route"| n3
+    n4 -->|"Use the comment keep rules to identify reportable defects"| n5
+    n2 -->|"Use its resource and concurrency limits on shared checks"| n6
+    n2 -->|"Pass remaining proof gaps to targeted local checks"| n3
+    n7 -->|"Leave repository validation to the shared proof run"| n2
+    n8 -->|"Apply selected findings through the shared verdict route"| n9
+    n10 -->|"Apply selected simplifications through the shared verdict route"| n9
+```
+
+### Review agents
+
+```mermaid
+flowchart TB
+    n1["quality-gate"]
+    n2[["reviewer"]]
+    n3[["test-reviewer"]]
+    n4["compare-plan-and-tests"]
+    n5["metrics-review"]
+    n6["refactor-check"]
+    n7["scout-review"]
+    n8["address-pr-comments"]
+    n9["address-verdicts"]
+    n10["prepare-review-context"]
+    n11["write-review-verdict"]
+    n12["measure-code-changes"]
+    n13[["Explore"]]
+    n1 -->|"Dispatches independent review and merge judgments"| n2
+    n1 -->|"Dispatches a planned-test presence check"| n3
+    n4 -->|"Dispatches a focused plan-to-suite comparison"| n3
+    n5 -->|"Dispatches to judge branch metrics"| n2
+    n6 -->|"Dispatches to judge simplification candidates"| n2
+    n7 -->|"Dispatches to judge pending discoveries"| n2
+    n8 -->|"Dispatches to judge threads, fixes and replies"| n2
+    n9 -->|"Dispatches to verify selected fixes"| n2
+    n2 -->|"Uses the supplied pinned comparison"| n10
+    n2 -->|"Uses the shared verdict format"| n11
+    n12 -->|"Dispatches to identify undocumented measuring tools"| n13
+```
+
+### Standalone review skills dispatch a fresh reviewer
+
+Standalone `agents-md-review` checks the pinned comparison and writes its verdict in the invoking session. [Repository instruction review](skills/agents-md-review/SKILL.md)
+
+```mermaid
+flowchart TB
+    n1["correctness-review"]
+    n2[["reviewer"]]
+    n3["testing-review"]
+    n4["security-review"]
+    n5["docs-and-logging-review"]
+    n6["proof-review"]
+    n1 -->|"Dispatches to judge runtime behavior against intent"| n2
+    n3 -->|"Dispatches to judge test coverage and assertions"| n2
+    n4 -->|"Dispatches to inspect trust boundaries and authorization"| n2
+    n5 -->|"Dispatches to judge accuracy and diagnostic value"| n2
+    n6 -->|"Dispatches to judge the prepared proof against risk"| n2
+```
+
+### Agent-local checks
+
+The three fixer permissions use inline commands in their agent definitions. The reviewer write gate restricts outputs to verdicts, inferred layer maps, and scratch files. [Agent definitions](agents/)
+
+```mermaid
+flowchart TB
+    n1[["reviewer"]]
+    n2{{"check-reviewer-writes.sh"}}
+    n3[["plan-reviewer"]]
+    n4[["spec-reviewer"]]
+    n5[["test-reviewer"]]
+    n6[["performance-check-auditor"]]
+    n7[["tdd-coder"]]
+    n8{{"run-committed-hook.py"}}
+    n9[/"Codex Bash PreToolUse"/]
+    n10{{"check-tdd-coder-commit-evidence.py"}}
+    n11{{"check-tdd-coder-report-files.py"}}
+    n12[["mermaid-fixer"]]
+    n13["mmdc"]
+    n14[["markdown-standards-fixer"]]
+    n15["doc-standards"]
+    n16[["comment-format-fixer"]]
+    n1 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
+    n3 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
+    n4 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
+    n5 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
+    n6 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
+    n7 -->|"Claude Bash PreToolUse and Stop run committed checks"| n8
+    n9 -->|"Runs the commit gate scoped to tdd-coder"| n8
+    n8 -->|"Uses the committed gate to verify test-cycle stamps at commit"| n10
+    n8 -->|"On Claude Stop, verifies evidence file placement and reporting"| n11
+    n12 -->|"Claude Bash PreToolUse allows rendering"| n13
+    n14 -->|"Claude Bash PreToolUse allows the Markdown format checkers"| n15
+    n16 -->|"Claude Bash PreToolUse allows the comment checker"| n15
+```
+
+## Address feedback
+
+### Pending marks become verified edits and learning receipts
+
+`AI:` records a note, `AI?:` asks a question, and `AI!:` requests an action. Legacy spellings remain parseable. Only an explicit removal request authorizes deletion. The original staged body and comment ID separate human annotations from instructions already present in the review. [Marker grammar](skills/parse-ai-markers/SKILL.md) · [Pending marker workflow](skills/address-ai-comments/references/pending-review.md)
+
+The persistent local learning store keeps `draft-feedback/<digest>.json` before the GitHub write. Completed records go to dated `YYYY-MM-DD.jsonl` files under `skills/improve-from-user/learning-store/`. The record includes the PR, review and comment identity, reviewed commit, original finding, exact human words, and intended result.
+
+Completion is a separate, verified outcome and allows the learning reader to retrieve the resolution. A retry reconciles the stored preimage and intended result with the live draft. [Outcome contract](skills/record-finding-outcome/SKILL.md)
+
+```mermaid
+flowchart TB
+    human(("Human")):::start
+    draft[("Pending GitHub finding")]
+    addr["address-ai-comments"]
+    parse["parse-ai-markers"]
+    capture["record-finding-outcome"]
+    receipt[("Persistent learning store")]
+    edit["edit-pending-pr-review"]
+    gh[/"GitHub"/]
+    human -->|"1. Adds a note, question or explicit action"| draft
+    human -->|"2. Passes the PR URL to process marks"| addr
+    addr -->|"3. Reads draft and staged baseline by identity"| draft
+    addr -->|"4. Passes marked text and provenance, receives parsed markers"| parse
+    addr -->|"5. Passes intended edit and exact human feedback before mutation"| capture
+    capture -->|"6. Writes pending capture and returns receipt"| receipt
+    addr -->|"7. Passes guarded edit or explicit removal with expected body"| edit
+    edit -->|"8. Updates the draft and verifies the result by readback"| draft
+    addr -->|"9. Passes verified result to complete the receipt"| capture
+    human -->|"10. Submits the updated review"| gh
+    classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
+
+### Selected verdict findings become verified fixes
+
+Review verdict files default to `verdict_<skill>_<branch>_<timestamp>.md` in the checkout. Caller-owned paths can also point into a scratch directory. Standard findings use a numbered heading with rank and location plus a priority tag, summary, suggestion, and trade-off.
+
+Posted threads carry provenance, source links, and quoted history. Planned-test findings carry their own test details. The applicable mark, pending verification evidence, and final outcome can be added in place. [Verdict writer](skills/write-review-verdict/SKILL.md) · [Verdict validator](skills/validate-review-verdict/SKILL.md) · [Apply verdicts](skills/address-verdicts/SKILL.md)
+
+The per-finding judge checks the original defect, applied commit, and verification evidence. The optional batch review checks correctness, test quality, and refactoring across the diff. Additional findings require the applicable selection before they are applied. Local file marker mode applies its own marked changes. Posted eligible threads enter through `address-pr-comments`, which hands selected findings to the verdict applier. [Batch review](skills/review-fix-diff/SKILL.md)
+
+```mermaid
+flowchart TB
+    human(("Human")):::start
+    threads["address-pr-comments"]
+    verdict[("verdict_*.md")]
+    apply["address-verdicts"]
+    judge[["reviewer"]]
+    batch["review-fix-diff"]
+    outcomes["record-finding-outcome"]
+    git[/"Git checkout"/]
+    human -->|"1. Adds selection with an AI marker"| verdict
+    threads -->|"2. Writes posted history outside local selection syntax"| verdict
+    threads -->|"3. Passes the exact verdict path and selected IDs"| apply
+    human -->|"4. Invokes with the verdict path or marked selection"| apply
+    apply -->|"5. Reads findings and updates verification and outcome"| verdict
+    apply -->|"6. Passes original finding, commit and proof for a ruling"| judge
+    judge -->|"7. Checks the landed commit against the original defect"| git
+    threads -->|"8. Passes the changed range if batch review is requested"| batch
+    batch -->|"9. Writes report-only findings for selection"| verdict
+    apply -->|"10. Passes finalized finding and proof for learning"| outcomes
+    classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+```
+
+### Review markers feed local edits, draft changes and durable learning
+
+`select-review-threads` saves the full paginated GraphQL response in `gql.json` and writes `eligible.json` with filtered, ordered histories. `address-pr-comments` reads the selection from the same run directory. A changed PR head requires a fresh selection. [Thread selection](skills/select-review-threads/SKILL.md)
+
+```mermaid
+flowchart TB
+    n1["address-ai-comments"]
+    n2["parse-ai-markers"]
+    n3["edit-pending-pr-review"]
+    n4["record-finding-outcome"]
+    n5["review-fix-diff"]
+    n6["address-pr-comments"]
+    n7["select-review-threads"]
+    n8["prepare-review-context"]
+    n9["address-verdicts"]
+    n10["gh-cli-usage"]
+    n11["commit-standards"]
+    n12["plan-status-markers"]
+    n13["validate-review-verdict"]
+    n14["track-session-tasks"]
+    n15["route-session-discoveries"]
+    n16["watch-pr"]
+    n1 -->|"Read notes, questions and instructions"| n2
+    n1 -->|"Read or edit only the pending review"| n3
+    n1 -->|"Save human feedback before editing the draft"| n4
+    n1 -->|"Verify changes made in response to comments"| n5
+    n6 -->|"Select eligible threads with their full history"| n7
+    n6 -->|"Pin the comparison before judging findings"| n8
+    n6 -->|"Read the marks that choose the fixes"| n2
+    n6 -->|"Save findings and their outcomes for learning"| n4
+    n6 -->|"Apply the selected fixes"| n9
+    n6 -->|"Optionally review the commit range after pushing fixes"| n5
+    n6 -->|"Use the verified GitHub thread operations"| n10
+    n6 -->|"Commit and push the fixes using the shared rules"| n11
+    n9 -->|"Select marked findings using the shared grammar"| n2
+    n9 -->|"Save applied and skipped outcomes for learning"| n4
+    n9 -->|"Mark finding progress using the shared Done convention"| n12
+    n9 -->|"Commit each applied fix using the shared rules"| n11
+    n3 -->|"Validate the finding structure before staging"| n13
+    n9 -->|"Updates selected task work"| n14
+    n9 -->|"Routes discoveries to session tasks"| n15
+    n16 -->|"Passes snapshot and trust inputs for eligibility"| n7
+    n6 -->|"Reuses selected histories and provenance for the pinned head"| n7
+    n6 -->|"Resolves marker decisions without writing"| n4
+    n1 -->|"Resolves marker decisions without writing"| n4
+```
+
+### Post-fix reviewers check behavior, tests and refactoring
+
+```mermaid
+flowchart TB
+    n1["review-fix-diff"]
+    n2["prepare-review-context"]
+    n3["correctness-review"]
+    n4["testing-review"]
+    n5["refactor-check"]
+    n6["compare-plan-and-tests"]
+    n7["watch-pr"]
+    n8["select-review-threads"]
+    n9["address-pr-comments"]
+    n10["commit-standards"]
+    n11["address-verdicts"]
+    n12["implement"]
+    n13["pr-review"]
+    n1 -->|"Pin the comparison that contains the fixes"| n2
+    n1 -->|"Check behavior after the fixes"| n3
+    n1 -->|"Check the tests added or changed by the fixes"| n4
+    n1 -->|"Find simpler implementations after the fixes"| n5
+    n1 -->|"Confirm that required planned tests were added"| n6
+    n7 -->|"Identify eligible threads while polling a PR"| n8
+    n7 -->|"Hand off eligible threads for auto-solve"| n9
+    n7 -->|"Push check fixes with the prescribed Git route"| n10
+    n1 -->|"Apply only the findings the user selects"| n11
+    n9 -->|"Resume monitoring after the last push when requested"| n7
+    n7 -->|"Pass the verified deployment run to the after-deploy workflow"| n12
+    n8 -->|"Recognize the staged review signature"| n13
+```
+
+### Outcome records preserve developer intent for later learning
+
+```mermaid
+flowchart TB
+    n1["record-finding-outcome"]
+    n2["parse-ai-markers"]
+    n3["improve-from-user"]
+    n4["capture-review-results"]
+    n5["address-verdicts"]
+    n6["proof-review"]
+    n7["write-review-verdict"]
+    n8["code-standards"]
+    n9["test-standards"]
+    n10["check-spec-and-plan"]
+    n1 -->|"Interpret the developer mark consistently"| n2
+    n3 -->|"Refresh evidence before reading the batch learning window"| n4
+    n5 -->|"Collect validation receipts against the applied fix"| n6
+    n3 -->|"Send reviewer-missed defects to the verdict authoring rules"| n7
+    n3 -->|"Route approved code patterns to coding standards"| n8
+    n3 -->|"Route approved testing strategies to test standards"| n9
+    n3 -->|"Route approved spec and plan workflow lessons to the shared procedure"| n10
+```
+
+## Publish evidence
+
+### One evidence fragment feeds both GitHub publishers
+
+`format-pr-evidence` accepts the pinned diff, risk, proof, and output path. It writes the PT-BR `Evidências` Markdown fragment and reports validation results. The caller chooses the local fragment path and owns its cleanup. The published PR description or review guide owns the remote copy. [Evidence renderer](skills/format-pr-evidence/SKILL.md) · [PR body](skills/create-pr/SKILL.md) · [Review guide](skills/code-review-guide/SKILL.md)
+
+```mermaid
+flowchart TB
+    proof[("evidence_#lt;slug#gt;.md")]
+    formatter["format-pr-evidence"]
+    fragment[("Evidências Markdown fragment")]
+    create["create-pr"]
+    guide["code-review-guide"]
+    gate["quality-gate"]
+    github[/"GitHub"/]
+    human(("Human"))
+    formatter -->|"Reads the supplied manual proof"| proof
+    create -->|"Passes pinned comparison, proof, risk and output path"| formatter
+    guide -->|"Passes pinned comparison, proof, risk and output path"| formatter
+    gate -->|"Passes pinned inputs for an evidence-only refresh"| formatter
+    formatter -->|"Writes the verified fragment to the caller path"| fragment
+    create -->|"Reads the verified fragment for the PR body"| fragment
+    guide -->|"Reads the verified fragment for the guide"| fragment
+    create -->|"Publishes the PR description when authorized"| github
+    guide -->|"Publishes the reading guide when authorized"| github
+    human -->|"Reviews the draft or published text"| github
+```
+
+### PR publishing shares proof, risk and GitHub operations
+
+```mermaid
+flowchart TB
+    n1["create-pr"]
+    n2["format-pr-evidence"]
+    n3["gh-cli-usage"]
+    n4["rate-change-risk"]
+    n5["read-plan-tasks"]
+    n6["evidence-standards"]
+    n7["commit-standards"]
+    n8["quality-gate"]
+    n9["write-review-verdict"]
+    n1 -->|"Use the shared PR evidence section"| n2
+    n1 -->|"Update the body through the verified GitHub route"| n3
+    n1 -->|"Size the reading and proof sections from the diff"| n4
+    n1 -->|"Read the plan scope relevant to the PR"| n5
+    n1 -->|"Show evidence that establishes the change worked"| n6
+    n1 -->|"Apply the shared Git conventions before publishing"| n7
+    n2 -->|"Use the shared proof content and success rules"| n6
+    n2 -->|"Render the supplied rating with the evidence"| n4
+    n1 -->|"Render the verified review stamp"| n8
+    n2 -->|"Read the Human attention findings for the file guide"| n9
+```
+
+### Document and diagram tooling shares presentation rules
+
+```mermaid
+flowchart TB
+    n1["render-reader-artifact"]
+    n2["markdown-to-google-docs"]
+    n3["check-doc-format"]
+    n4["doc-standards"]
+    n5["mermaid-diagrams"]
+    n6["glossary-standards"]
+    n7["docs-and-logging-review"]
+    n8["design-docs"]
+    n1 -->|"Publish Markdown when the chosen format is Google Docs"| n2
+    n1 -->|"Check the density of converted HTML"| n3
+    n1 -->|"Apply authoring constraints to the output"| n4
+    n1 -->|"Split dense diagrams into smaller charts"| n5
+    n4 -->|"Select and order terms for reader-facing docs"| n6
+    n4 -->|"Measure Markdown formatting violations"| n3
+    n4 -->|"Check changed comments at batch end"| n7
+    n5 -->|"Define the terms needed to read the charts"| n6
+    n4 -->|"Select the template and ownership rules for a full design document"| n8
+```
+
 ### Pull request agents
 
 ```mermaid
-flowchart TD
+flowchart TB
     n1["implement"]
-    n2["pr-creator"]
+    n2[["pr-creator"]]
     n3["create-pr"]
-    n4["changes-gatherer"]
-    n5["pr-writer"]
-    n6["pr-finalizer"]
+    n4[["changes-gatherer"]]
+    n5[["pr-writer"]]
+    n6[["pr-finalizer"]]
     n7["doc-standards"]
     n8["format-pr-evidence"]
     n9["rate-change-risk"]
-    n10["mermaid-fixer"]
+    n10[["mermaid-fixer"]]
     n1 -->|"Dispatches opted-in batch PR composition"| n2
     n3 -->|"Dispatches to summarize the compared revisions"| n4
     n3 -->|"Dispatches to draft the description"| n5
@@ -802,82 +997,127 @@ flowchart TD
     n6 -->|"Dispatches if the merged diagram fails"| n10
 ```
 
-### Review agents
+## Learn from feedback
+
+### Human approval turns stored feedback into harness changes
+
+Session feedback and review outcomes feed `improve-from-user`. Review capture can refresh the available evidence first. The workflow proposes changes to the rules that own the behavior and applies changes the human approves. [Learning workflow](skills/improve-from-user/SKILL.md) · [Review capture](skills/capture-review-results/SKILL.md)
 
 ```mermaid
-flowchart TD
-    n1["quality-gate"]
-    n2["reviewer"]
-    n3["test-reviewer"]
-    n4["compare-plan-and-tests"]
-    n5["metrics-review"]
-    n6["refactor-check"]
-    n7["scout-review"]
-    n8["address-pr-comments"]
-    n9["address-verdicts"]
-    n10["prepare-review-context"]
-    n11["prepare-review-verdict"]
-    n12["measure-code-changes"]
-    n13["Explore"]
-    n1 -->|"Dispatches independent review and merge judgments"| n2
-    n1 -->|"Dispatches a planned-test presence check"| n3
-    n4 -->|"Dispatches a focused plan-to-suite comparison"| n3
-    n5 -->|"Dispatches to judge branch metrics"| n2
-    n6 -->|"Dispatches to judge simplification candidates"| n2
-    n7 -->|"Dispatches to judge pending discoveries"| n2
-    n8 -->|"Dispatches to judge threads, fixes and replies"| n2
-    n9 -->|"Dispatches to verify selected fixes"| n2
-    n2 -->|"Uses the supplied pinned comparison"| n10
-    n2 -->|"Uses the shared verdict format"| n11
-    n12 -->|"Dispatches to identify undocumented measuring tools"| n13
+flowchart TB
+    human(("Human"))
+    transcript[("Session transcript")]
+    record["record-finding-outcome"]
+    store[("Persistent learning store")]
+    sync["capture-review-results"]
+    learn["improve-from-user"]
+    changes[("Harness rules and skill Markdown")]
+    human -->|"Supplies corrections and workflow feedback"| transcript
+    record -->|"Writes review feedback and finding outcomes"| store
+    sync -->|"Refreshes review capture evidence"| store
+    learn -->|"Reads captured human feedback and verified outcomes"| store
+    learn -->|"Reads feedback from the selected session"| transcript
+    human -->|"Reviews proposals and approves specific changes"| learn
+    learn -->|"Edits the owning rules after approval"| changes
 ```
 
-#### Standalone review skills dispatch a fresh reviewer
+### Human feedback can change what authors and reviewers check
+
+The user approves each change before the learning workflow updates an agent. [Spec and plan learning targets](skills/improve-from-user/references/spec-plan-lesson-targets.md)
 
 ```mermaid
-flowchart TD
-    n1["correctness-review"]
-    n2["testing-review"]
-    n3["security-review"]
-    n4["docs-and-logging-review"]
-    n5["proof-review"]
-    n6["reviewer"]
-    n1 -->|"Dispatches to judge runtime behavior against intent"| n6
-    n2 -->|"Dispatches to judge test coverage and assertions"| n6
-    n3 -->|"Dispatches to inspect trust boundaries and authorization"| n6
-    n4 -->|"Dispatches to judge accuracy and diagnostic value"| n6
-    n5 -->|"Dispatches to judge the prepared proof against risk"| n6
+flowchart TB
+    n1["improve-from-user"]
+    n2[["spec-writer"]]
+    n3[["plan-writer"]]
+    n4[["spec-reviewer"]]
+    n5[["plan-reviewer"]]
+    n1 -->|"Update how specifications express acceptance criteria"| n2
+    n1 -->|"Update which task kinds the plan must include"| n3
+    n1 -->|"Record what a specification review should catch"| n4
+    n1 -->|"Record what a plan review should catch"| n5
 ```
 
-Standalone `agents-md-review` checks the pinned comparison and writes its verdict in the invoking session. [Repository instruction review](skills/agents-md-review/SKILL.md)
+## Maintain the harness
+
+### Authoring standards share instruction, formatting and verification rules
+
+```mermaid
+flowchart TB
+    n1["agent-standards"]
+    n2["skill-standards"]
+    n3["dispatch-and-verify-agents"]
+    n4["harness-perf-check"]
+    n5["personal-environment"]
+    n6["check-doc-format"]
+    n7["harness-consistency-check"]
+    n8["test-driven-development"]
+    n9["code-standards"]
+    n10["test-standards"]
+    n11["debug-standards"]
+    n12["commit-standards"]
+    n13["doc-standards"]
+    n14["agents-md-standards"]
+    n15["personal-format"]
+    n1 -->|"Use the shared description-writing rules"| n2
+    n1 -->|"Use the shared dispatch contract"| n3
+    n2 -->|"Hand dispatch jobs to the shared workflow"| n3
+    n2 -->|"Apply the shared budget override contract"| n4
+    n2 -->|"Edit the versioned source behind the installed skill"| n5
+    n4 -->|"Apply skill budget rules and pressure-test exceptions"| n2
+    n4 -->|"Measure document density and hard wrap"| n6
+    n7 -->|"Audit instruction and skill coherence against shared rules"| n2
+    n8 -->|"Apply implementation conventions during GREEN and refactor"| n9
+    n8 -->|"Use the shared test design and naming rules"| n10
+    n8 -->|"Diagnose failures that do not prove the intended behavior"| n11
+    n8 -->|"Commit the tested change using the shared rules"| n12
+    n8 -->|"Apply documentation conventions to changed comments"| n13
+```
+
+### Skill and agent checks use shared authoring and diagram rules
+
+```mermaid
+flowchart TB
+    n1["skill-standards"]
+    n2["glossary-standards"]
+    n3["check-doc-format"]
+    n4["mermaid-diagrams"]
+    n5["harness-perf-check"]
+    n6["agent-standards"]
+    n7["test-driven-development"]
+    n8["dispatch-and-verify-agents"]
+    n1 -->|"Define terms required in skill flowcharts"| n2
+    n1 -->|"Measure density in skill prose"| n3
+    n1 -->|"Author and validate the skill flowchart"| n4
+    n5 -->|"Apply the canonical agent-authoring contract"| n6
+    n7 -->|"Exclude non-code artifacts from the test-first lane"| n8
+```
 
 ### Audit and research agents
 
 ```mermaid
-flowchart TD
+flowchart TB
     n1["audit-session"]
-    n2["session-auditor"]
-    n3["general-purpose"]
-    n4["deep-research"]
+    n2[["session-auditor"]]
+    n3["usage-audit"]
+    n4[["general-purpose"]]
     n5["improve-from-user"]
     n6["tech-doc-review"]
     n7["address-ai-comments"]
     n8["skill-standards"]
-    n9["consistency-check-principles-and-skills"]
-    n10["consistency-shard-orchestrator"]
-    n11["consistency-ensemble-child"]
-    n12["performance-check-principles-and-skills"]
-    n13["performance-check-auditor"]
-    n14["usage-audit"]
+    n9["harness-consistency-check"]
+    n10[["consistency-shard-orchestrator"]]
+    n11[["consistency-ensemble-child"]]
+    n12["harness-perf-check"]
+    n13[["performance-check-auditor"]]
     n1 -->|"Dispatches transcript analysis and report assembly"| n2
     n2 -->|"Uses the timeline extractor and report renderer"| n1
-    n2 -->|"Obtains a cost snapshot for the audited session"| n14
-    n2 -->|"Dispatches four analysis shards then one synthesis shard"| n3
-    n4 -->|"Dispatches fact gathering and report synthesis"| n3
-    n5 -->|"Dispatches session feedback extraction"| n3
-    n6 -->|"Dispatches fresh-context review of the draft"| n3
-    n7 -->|"Can dispatch marker discovery and classification"| n3
-    n8 -->|"Dispatches isolated skill evaluations"| n3
+    n2 -->|"Obtains a cost snapshot for the audited session"| n3
+    n2 -->|"Dispatches four analysis shards then one synthesis shard"| n4
+    n5 -->|"Dispatches session feedback extraction"| n4
+    n6 -->|"Dispatches fresh-context review of the draft"| n4
+    n7 -->|"Can dispatch marker discovery and classification"| n4
+    n8 -->|"Dispatches isolated skill evaluations"| n4
     n9 -->|"Dispatches one orchestrator per shard"| n10
     n10 -->|"Dispatches three samples for the majority vote"| n11
     n10 -->|"Reads the majority vote procedure"| n9
@@ -887,61 +1127,128 @@ flowchart TD
     n13 -->|"Loads marker rules before proposing cuts"| n8
 ```
 
-### Tasklists and formatting agents
+### Shell command guards
 
-```mermaid
-flowchart TD
-    n1["offload-tasklist"]
-    n2["tasklist-sweeper"]
-    n3["import-tasklist"]
-    n4["personal-format"]
-    n5["comment-format-fixer"]
-    n6["markdown-standards-fixer"]
-    n7["doc-standards"]
-    n8["code-review-guide"]
-    n9["mermaid-fixer"]
-    n10["skill-standards"]
-    n11["spec-driven-development"]
-    n1 -->|"Dispatches to deduplicate and renumber saved work"| n2
-    n3 -->|"Dispatches to remove imported entries"| n2
-    n4 -->|"Dispatches approved source comment fixes"| n5
-    n4 -->|"Dispatches approved Markdown fixes"| n6
-    n5 -->|"Reads rules for retained comments"| n7
-    n6 -->|"Reads safe prose rewrite rules"| n7
-    n7 -->|"Dispatches to verify and retarget rule citations"| n6
-    n8 -->|"Dispatches to repair a failed review-guide diagram"| n9
-    n10 -->|"Dispatches to repair a failed skill flowchart"| n9
-    n11 -->|"Dispatches to repair a failed spec or plan diagram"| n9
-```
-
-#### Human feedback can change what authors and reviewers check
-
-The user approves each change before the learning workflow updates an agent. [Spec and plan learning targets](skills/improve-from-user/references/spec-plan-lesson-targets.md)
+The shell Git wrapper remains an entrypoint for older Claude sessions. Both checked-in client registrations call the Python guard directly. The old filenames for renamed entrypoints are relative symlinks for sessions with cached registrations. [Shell wrapper](hooks/claude-git-guard.sh) · [Claude registrations](settings.json) · [Codex registrations](codex/hooks.json)
 
 ```mermaid
 flowchart TB
-    learn["improve-from-user"] -->|"Update how specifications express acceptance criteria"| specWriter["spec-writer"]
-    learn -->|"Update which task kinds the plan must include"| planWriter["plan-writer"]
-    learn -->|"Record what a specification review should catch"| specReviewer["spec-reviewer"]
-    learn -->|"Record what a plan review should catch"| planReviewer["plan-reviewer"]
+    n1[/"Claude and Codex Bash PreToolUse"/]
+    n2{{"check-git-commands.py"}}
+    n3{{"check-production-terraform-apply.py"}}
+    n4["commit-standards"]
+    n5{{"claude-git-guard.sh"}}
+    n6[/"Codex Bash PreToolUse"/]
+    n7{{"check-shell-secret-paths.py"}}
+    n8[/"Claude Bash PreToolUse"/]
+    n9{{"check-file-removal-recoverability.sh"}}
+    n10{{"check-shell-scan-commands.sh"}}
+    n11{{"check-shell-file-writes.sh"}}
+    n12{{"check-prose-after-shell-changes.sh"}}
+    n13[/"Claude Bash PostToolUse and PostToolUseFailure"/]
+    n14{{"check-prose-after-edit.sh"}}
+    n15[/"scripts/check-prose-file"/]
+    n16[/"hooks/lib/shell_commands.py"/]
+    n1 -->|"Enforces approved Git command forms"| n2
+    n1 -->|"Gates Terraform apply commands"| n3
+    n2 -->|"Enforces command and commit policy"| n4
+    n5 -->|"Forwards legacy Claude Bash registrations"| n2
+    n6 -->|"Enforces the Claude secret path deny list for shell reads"| n7
+    n8 -->|"Blocks forbidden removal commands"| n9
+    n8 -->|"Prevents scans likely to hang"| n10
+    n8 -->|"Prevents shell writes that bypass the edit tools"| n11
+    n8 -->|"Snapshots scratch prose before Bash runs"| n12
+    n13 -->|"Finds unchecked prose writes even after a command fails"| n12
+    n12 -->|"Checks changed scratch files with candidate mode"| n15
+    n14 -->|"Checks changed checkout lines with worktree mode"| n15
+    n2 -->|"Parses Bash command boundaries"| n16
+    n3 -->|"Parses Bash command boundaries"| n16
+```
+
+### Edit and publication checks
+
+```mermaid
+flowchart TB
+    n1[/"Claude Write or Edit and Codex apply_patch"/]
+    n2{{"check-edited-mermaid-diagrams.py"}}
+    n3[/"scripts/check-mermaid"/]
+    n4[/"Claude document edit tools and Codex apply_patch PreToolUse"/]
+    n5{{"check-new-en-and-em-dashes.py"}}
+    n6[/"Claude Slack and Linear write PreToolUse"/]
+    n7{{"check-subagent-scratchpad-writes.py"}}
+    n8{{"check-new-typescript-casts.py"}}
+    n9[/"Claude Write and Edit PostToolUse"/]
+    n10{{"check-prose-after-edit.sh"}}
+    n11["doc-standards"]
+    n12[/"Claude Edit, MultiEdit and Write PostToolUse"/]
+    n13{{"check-lint-suppressions.py"}}
+    n14[/"Codex apply_patch PostToolUse"/]
+    n15{{"render-codex-agents-on-edit-or-start.py"}}
+    n16[/"Codex agent definitions"/]
+    n1 -->|"Checks Mermaid edits before and after the tool call"| n2
+    n2 -->|"Extracts candidate blocks and checks changes"| n3
+    n4 -->|"Checks the configured dash rule"| n5
+    n6 -->|"Checks the configured dash rule"| n5
+    n4 -->|"Restricts writes to subagent notes"| n7
+    n4 -->|"Checks TypeScript casts"| n8
+    n9 -->|"Checks the edited prose"| n10
+    n10 -->|"Enforces density, hard wrap and bullet rules"| n11
+    n12 -->|"Checks lint suppression directives"| n13
+    n14 -->|"Watches Markdown and Codex-only TOML agent sources"| n15
+    n15 -->|"Refreshes the installed TOML agent definitions"| n16
+```
+
+### Dispatch and search checks
+
+```mermaid
+flowchart TB
+    n1[/"Claude Agent and Codex spawn_agent PreToolUse"/]
+    n2{{"check-subagent-dispatch-policy.py"}}
+    n3[("Agent definitions")]
+    n4[["custom-advisor"]]
+    n16[/"scripts/advisor_policy.py"/]
+    n2 -->|"Checks whether advisor consultation is enabled"| n16
+    n5[/"Claude Agent or Workflow PreToolUse"/]
+    n6{{"check-subagent-tool-permissions.py"}}
+    n7[/"Claude Grep or Glob PreToolUse"/]
+    n8{{"check-repeated-main-session-searches.sh"}}
+    n9[["Explore"]]
+    n10[/"Claude Agent PostToolUse"/]
+    n11[/"Claude SubagentStop"/]
+    n12{{"render-subagent-compaction-count.py"}}
+    n13{{"check-uncollected-background-output.py"}}
+    n14[/"Claude PostToolUse or UserPromptSubmit"/]
+    n15{{"check-stale-subagents.py"}}
+    n16[/"Claude SessionStart outside compact"/]
+    n1 -->|"Enforces the target agent model policy"| n2
+    n2 -->|"Reads pins and permitted model overrides"| n3
+    n2 -->|"Checks whether consultation is enabled and prevents recursive advice"| n4
+    n5 -->|"Checks who may dispatch agents"| n6
+    n7 -->|"Routes repeated exploration to the Explore agent"| n8
+    n8 -->|"Requests an Explore dispatch when the search budget runs out"| n9
+    n10 -->|"Resets the search budget after delegation"| n8
+    n11 -->|"Reconciles subagent compaction with the owning session title"| n12
+    n11 -->|"Flags results the parent still needs to collect"| n13
+    n14 -->|"Looks for stalled subagents during work"| n15
+    n16 -->|"Initializes stale-subagent tracking"| n15
 ```
 
 ### Read-only advice
 
-Nine Claude source definitions explicitly allow `custom-advisor` in `allowedSubagents`. In both clients the shared policy requires the advisor switch to be on and a user request, an unresolved blocker, or a decision with costly consequences. [Shared instructions](CLAUDE.md) · [Dispatch guard](hooks/subagent-model-guard.py)
+Nine Claude source definitions explicitly allow `custom-advisor` in `allowedSubagents`. In both clients the shared policy requires the advisor switch to be on and a user request, an unresolved blocker, or a decision with costly consequences. [Shared instructions](CLAUDE.md) · [Dispatch guard](hooks/check-subagent-dispatch-policy.py)
 
 ```mermaid
-flowchart TD
-    n1["tdd-coder"]
-    n2["custom-advisor"]
-    n3["direct-coder"]
-    n4["repo-green-runner"]
-    n5["reviewer"]
-    n6["consistency-ensemble-child"]
-    n7["comment-format-fixer"]
-    n8["markdown-standards-fixer"]
-    n9["mermaid-fixer"]
-    n10["tasklist-sweeper"]
+flowchart TB
+    n1[["tdd-coder"]]
+    n2[["custom-advisor"]]
+    n3[["direct-coder"]]
+    n4[["repo-green-runner"]]
+    n5[["reviewer"]]
+    n6[["consistency-ensemble-child"]]
+    n7[["comment-format-fixer"]]
+    n8[["markdown-standards-fixer"]]
+    n9[["mermaid-fixer"]]
+    n10[["tasklist-sweeper"]]
     n1 -->|"Can request a second opinion under the shared advisor policy"| n2
     n3 -->|"Can request a second opinion under the shared advisor policy"| n2
     n4 -->|"Can request a second opinion under the shared advisor policy"| n2
@@ -953,18 +1260,7 @@ flowchart TD
     n10 -->|"Can request a second opinion under the shared advisor policy"| n2
 ```
 
-#### Codex grants consultation in rendered worker instructions
-
-```mermaid
-flowchart TD
-    n1["render-codex-agents.py"]
-    n2["Generated Codex worker definitions"]
-    n3["custom-advisor"]
-    n4["codex/agents/custom-advisor.toml"]
-    n1 -->|"Adds advisor permission to each generated worker"| n2
-    n2 -->|"Can consult in a fresh context when the shared switch is on"| n3
-    n4 -->|"Defines the advisor role separately and forbids spawning"| n3
-```
+### Codex grants consultation in rendered worker instructions
 
 The permission applies to all generated workers, including those without a Claude advisor allowlist. Codex replaces the generated advisor definition with a hand-authored TOML that uses its own model pin and inherits the session's effort. [Codex advisor definition](codex/agents/custom-advisor.toml)
 
@@ -991,129 +1287,184 @@ flowchart TB
     Codex -->|"Updates attention and titles"| Tmux
 ```
 
-### Shell command guards
+```mermaid
+flowchart TB
+    n1[/"render-codex-agents.py"/]
+    n2[("Generated Codex worker definitions")]
+    n3[["custom-advisor"]]
+    n4[("codex/agents/custom-advisor.toml")]
+    n1 -->|"Adds advisor permission to each generated worker"| n2
+    n2 -->|"Can consult in a fresh context when the shared switch is on"| n3
+    n4 -->|"Defines the advisor role separately and forbids spawning"| n3
+```
+
+## Manage sessions and standalone tools
+
+### The tasklist and session audit preserve handoffs and evidence
+
+For a Claude audit, the worker writes structured cost, timeline, and narrative JSON under `/tmp/audit-session-<sid>/`. The renderer reads them and writes `audit_session-<sid>.html` in the requesting checkout for the human to open. [Audit workflow](skills/audit-session/SKILL.md) · [Claude audit outputs](skills/audit-session/assets/subagent-prompt.md)
 
 ```mermaid
 flowchart TB
-    Bash["Claude and Codex Bash PreToolUse"] -->|"Enforces approved Git command forms"| Git["claude-git-guard.py"]
-    Bash -->|"Gates Terraform apply commands"| Tf["terraform-apply-guard.py"]
-    Git -->|"Enforces command and commit policy"| Commits["commit-standards"]
-    Old["claude-git-guard.sh"] -->|"Forwards legacy Claude Bash registrations"| Git
-    Codex["Codex Bash PreToolUse"] -->|"Enforces the Claude secret path deny list for shell reads"| Secrets["secret-read-guard.py"]
-    Claude["Claude Bash PreToolUse"] -->|"Blocks forbidden removal commands"| Rm["claude-rm-guard.sh"]
-    Claude -->|"Prevents scans likely to hang"| Scan["claude-scan-hang-guard.sh"]
-    Claude -->|"Prevents shell writes that bypass the edit tools"| Write["claude-bash-write-guard.sh"]
-    Claude -->|"Snapshots scratch prose before Bash runs"| Prose["claude-bash-prose-aftercheck.sh"]
-    Post["Claude Bash PostToolUse and PostToolUseFailure"] -->|"Finds unchecked prose writes even after a command fails"| Prose
-    Prose -->|"Passes changed prose for format checks"| Format["claude-prose-format-posttool-hook.sh"]
+    n1["reboot-session"]
+    n2["offload-tasklist"]
+    n3["import-tasklist"]
+    n4["track-session-tasks"]
+    n5["open-in-tmux"]
+    n6["route-session-discoveries"]
+    n7["lateral-session"]
+    n8["usage-audit"]
+    n9["capture-review-results"]
+    n10["audit-session"]
+    n11["record-session-notes"]
+    n12["personal-cli-discovery"]
+    n1 -->|"Persist unfinished tasks before restarting"| n2
+    n1 -->|"Restore retained tasks in the new session"| n3
+    n1 -->|"Reuse tasklist and scratchpad rules"| n4
+    n4 -->|"Show the full tasklist in a pane on request"| n5
+    n6 -->|"Route a side item to a new session only when asked"| n7
+    n3 -->|"Restore task state into the live tasklist"| n4
+    n8 -->|"Capture finished reviews for usage and learning snapshots"| n9
+    n10 -->|"Read the shared usage and skill-cost measures"| n8
+    n1 -->|"Retrieves working notes from the current scratchpad"| n11
 ```
 
-The shell Git wrapper remains an entrypoint for older Claude sessions. Both checked-in client registrations call the Python guard directly. [Shell wrapper](hooks/claude-git-guard.sh)
+### Independent tools act on their own domain inputs
 
-### Edit and publication checks
+`task-breakdown` takes the work directly from the caller and writes ordered tasks and dependencies to `task-breakdown_<slug>.md` in its scratchpad or to a caller-named path. `brag` writes dated entries into the persistent `~/brag/brag.md` for the human to review. [Task breakdown](skills/task-breakdown/SKILL.md) · [Brag log](skills/brag/SKILL.md)
 
 ```mermaid
 flowchart TB
-    Edit["Claude Write or Edit and Codex apply_patch"] -->|"Checks Mermaid edits before and after the tool call"| Mermaid["mermaid-complexity-hook.py"]
-    Mermaid -->|"Runs the diagram complexity checker"| Diagrams["mermaid-diagrams"]
-    Pre["Claude document edit tools and Codex apply_patch PreToolUse"] -->|"Checks the configured dash rule"| Dash["dash-guard.py"]
-    Publish["Claude Slack and Linear write PreToolUse"] -->|"Checks the configured dash rule"| Dash
-    Pre -->|"Restricts writes to subagent notes"| Notes["subagent-notes-guard.py"]
-    Pre -->|"Checks TypeScript casts"| Cast["type-cast-guard.py"]
-    Post["Claude Write and Edit PostToolUse"] -->|"Checks the edited prose"| Format["claude-prose-format-posttool-hook.sh"]
-    Format -->|"Enforces density, hard wrap and bullet rules"| Docs["doc-standards"]
-    PostMulti["Claude Edit, MultiEdit and Write PostToolUse"] -->|"Checks lint suppression directives"| Suppress["check-lint-suppressions.py"]
-    Patch["Codex apply_patch PostToolUse"] -->|"Watches Markdown and Codex-only TOML agent sources"| Render["render-codex-agents-hook.py"]
-    Render -->|"Refreshes the installed TOML agent definitions"| Agents["Codex agent definitions"]
+    n1["set-issue-priority"]
+    n2["jira-cli"]
+    n3["brag"]
+    n4["slack-format"]
+    n1 -->|"Read and update Jira issues"| n2
+    n3 -->|"Fetch ticket context for the achievements"| n2
 ```
 
-### Dispatch and search checks
+### Tasklists and formatting agents
 
 ```mermaid
 flowchart TB
-    Dispatch["Claude Agent and Codex spawn_agent PreToolUse"] -->|"Enforces the target agent model policy"| Model["subagent-model-guard.py"]
-    Model -->|"Reads pins and permitted model overrides"| Definitions["Agent definitions"]
-    Model -->|"Checks whether consultation is enabled and prevents recursive advice"| Advisor["custom-advisor"]
-    Claude["Claude Agent or Workflow PreToolUse"] -->|"Checks who may dispatch agents"| Deny["subagent-disallowed-tools-guard.py"]
-    Search["Claude Grep or Glob PreToolUse"] -->|"Routes repeated exploration to the Explore agent"| Mandate["claude-explore-mandate-hook.sh"]
-    Mandate -->|"Requests an Explore dispatch when the search budget runs out"| Explore["Explore"]
-    Returned["Claude Agent PostToolUse"] -->|"Resets the search budget after delegation"| Mandate
-    Ended["Claude SubagentStop"] -->|"Reconciles subagent compaction with the owning session title"| Bump["resolve-subagent-compaction-bump.py"]
-    Ended -->|"Flags results the parent still needs to collect"| Output["check-uncollected-background-output.py"]
-    Tool["Claude PostToolUse or UserPromptSubmit"] -->|"Looks for stalled subagents during work"| Stale["check-stale-subagents.py"]
-    Start["Claude SessionStart outside compact"] -->|"Initializes stale-subagent tracking"| Stale
+    n1["offload-tasklist"]
+    n2[["tasklist-sweeper"]]
+    n3["import-tasklist"]
+    n4["personal-format"]
+    n5[["comment-format-fixer"]]
+    n6[["markdown-standards-fixer"]]
+    n7["doc-standards"]
+    n8["code-review-guide"]
+    n9[["mermaid-fixer"]]
+    n10["skill-standards"]
+    n11["check-spec-and-plan"]
+    n1 -->|"Dispatches to deduplicate and renumber saved work"| n2
+    n3 -->|"Dispatches to remove imported entries"| n2
+    n4 -->|"Dispatches approved source comment fixes"| n5
+    n4 -->|"Dispatches approved Markdown fixes"| n6
+    n5 -->|"Reads rules for retained comments"| n7
+    n6 -->|"Reads safe prose rewrite rules"| n7
+    n7 -->|"Dispatches to verify and retarget rule citations"| n6
+    n8 -->|"Dispatches to repair a failed review-guide diagram"| n9
+    n10 -->|"Dispatches to repair a failed skill flowchart"| n9
+    n11 -->|"Dispatches to repair a failed spec or plan diagram"| n9
 ```
-
-### Agent-local checks
-
-```mermaid
-flowchart TB
-    Reviewer["reviewer"] -->|"Gates Write, Edit and Bash at PreToolUse"| Writes["check-reviewer-writes.sh"]
-    Plan["plan-reviewer"] -->|"Gates Write, Edit and Bash at PreToolUse"| Writes
-    Spec["spec-reviewer"] -->|"Gates Write, Edit and Bash at PreToolUse"| Writes
-    Test["test-reviewer"] -->|"Gates Write, Edit and Bash at PreToolUse"| Writes
-    Audit["performance-check-auditor"] -->|"Gates Write, Edit and Bash at PreToolUse"| Writes
-    Tdd["tdd-coder"] -->|"Claude Bash PreToolUse and Stop run committed checks"| Committed["run-committed-hook.py"]
-    Shell["Codex Bash PreToolUse"] -->|"Runs the commit gate scoped to tdd-coder"| Committed
-    Committed -->|"Uses the committed gate to verify test-cycle stamps at commit"| Evidence["check-tdd-coder-commit-evidence.py"]
-    Committed -->|"On Claude Stop, verifies evidence file placement and reporting"| Reports["check-tdd-coder-report-files.py"]
-    Mermaid["mermaid-fixer"] -->|"Claude Bash PreToolUse allows rendering"| Mmdc["mmdc"]
-    Markdown["markdown-standards-fixer"] -->|"Claude Bash PreToolUse allows the Markdown format checkers"| Docs["doc-standards"]
-    Comment["comment-format-fixer"] -->|"Claude Bash PreToolUse allows the comment checker"| Docs
-```
-
-The three fixer permissions use inline commands in their agent definitions. The reviewer write gate restricts outputs to verdicts, inferred layer maps, and scratch files. [Agent definitions](agents/)
 
 ### Session start and compaction
 
 ```mermaid
 flowchart TB
-    CStart["Claude SessionStart outside compact"] -->|"Warns if a review learning source is stale"| Capture["claude-capture-staleness-hook.py"]
-    Capture -->|"Reads review capture results used by the learning pipeline"| Learning["capture-review-results"]
-    CStart -->|"Asks which client owns an ambiguous nested session"| Nested["session-start-nested-vendor.py"]
-    Start["Codex SessionStart"] -->|"Asks which client owns an ambiguous nested session"| Nested
-    Start -->|"Writes the session-start marker and warns when workspace policy can block hooks"| Policy["check-codex-session-policy.py"]
-    Start -->|"Refreshes Codex agents from source definitions"| Render["render-codex-agents-hook.py"]
-    Init["Codex SessionStart outside compact"] -->|"Provides the session scratchpad path"| Scratch["codex_scratchpad.py"]
-    Scratch -->|"Locates the live tasklist"| Tasks["session-work"]
-    Compact["Claude and Codex SessionStart compact"] -->|"Restores unfinished implementation steps"| Reminder["claude-implement-compact-reminder.sh"]
-    Reminder -->|"Reminds the session which batch step remains"| Implementation["implement"]
-    ClaudeCompact["Claude SessionStart compact"] -->|"Recovers recorded Skill invocations"| Reload["claude-compact-skill-reload.sh"]
-    Reload -->|"Prioritizes reloading this workflow if still needed"| Brainstorm["brainstorm-why"]
-    Reload -->|"Prioritizes reloading this workflow if still needed"| Implementation
-```
-
-### Claude stop checks
-
-```mermaid
-flowchart TB
-    Prompt["Claude UserPromptSubmit"] -->|"Records user intent to start an implementation batch"| Marker["build-implement-invocation-marker.sh"]
-    Marker -->|"Lets the stop gate identify an active batch"| Implementation["claude-implement-stop-hook.sh"]
-    Stop["Claude Stop"] -->|"Runs gates in sequence before the done notification"| Coordinator["claude-stop-orchestrator.sh"]
-    Coordinator -->|"Checks changed agent definitions at handoff"| Agents["claude-agent-contract-stop-hook.sh"]
-    Agents -->|"Validates definitions against the agent contract"| Standard["agent-standards"]
-    Coordinator -->|"Keeps unfinished implementation work active"| Implementation
-    Implementation -->|"Identifies the unfinished batch step"| Implement["implement"]
-    Coordinator -->|"Checks spec and plan coverage at handoff"| Sdd["claude-sdd-stop-hook.sh"]
-    Sdd -->|"Runs the coverage and test-distribution checks"| Spec["spec-driven-development"]
-    Coordinator -->|"Blocks handoff when a script move left a broken reference"| Rename["claude-rename-guard-stop-hook.sh"]
-    Rename -->|"Checks script paths for dangling references"| Checker["check-rename-references.py"]
-    Coordinator -->|"Notifies after gates pass and implementation and background work are idle"| Tmux["claude-tmux-notification.sh"]
+    n1[/"Claude SessionStart outside compact"/]
+    n2{{"check-review-capture-freshness.py"}}
+    n3["capture-review-results"]
+    n4{{"post-nested-session-vendor-question.py"}}
+    n5[/"Codex SessionStart"/]
+    n6{{"check-codex-session-policy.py"}}
+    n7{{"render-codex-agents-on-edit-or-start.py"}}
+    n8[/"Codex SessionStart outside compact"/]
+    n9{{"codex_scratchpad.py"}}
+    n10["track-session-tasks"]
+    n11[/"Claude and Codex SessionStart compact"/]
+    n12{{"post-implement-progress-reminder.sh"}}
+    n13["implement"]
+    n14[/"Claude SessionStart compact"/]
+    n15{{"post-skill-reload-reminder.sh"}}
+    n16["brainstorm-why"]
+    n1 -->|"Warns if a review learning source is stale"| n2
+    n2 -->|"Reads review capture results used by the learning pipeline"| n3
+    n1 -->|"Asks which client owns an ambiguous nested session"| n4
+    n5 -->|"Asks which client owns an ambiguous nested session"| n4
+    n5 -->|"Writes the session-start marker and warns when workspace policy can block hooks"| n6
+    n5 -->|"Refreshes Codex agents from source definitions"| n7
+    n8 -->|"Provides the session scratchpad path"| n9
+    n9 -->|"Locates the live tasklist"| n10
+    n11 -->|"Restores unfinished implementation steps"| n12
+    n12 -->|"Reminds the session which batch step remains"| n13
+    n14 -->|"Recovers recorded Skill invocations"| n15
+    n15 -->|"Prioritizes reloading this workflow if still needed"| n16
+    n15 -->|"Prioritizes reloading this workflow if still needed"| n13
 ```
 
 ### tmux attention and recovery
 
 ```mermaid
 flowchart TB
-    Start["Claude and Codex SessionStart outside compact"] -->|"Prompts the session to name its tmux window"| Title["claude-tmux-title-reminder.sh"]
-    Start -->|"Resets the title compaction counter"| Window["tmux-window-title.sh"]
-    Ended["Claude and Codex SessionEnd"] -->|"Releases window title ownership"| Window
-    CCompact["Claude SessionStart compact"] -->|"Prompts for the root title after compaction"| CompactTitle["claude-tmux-title-compact-reminder.sh"]
-    CCompact -->|"Bumps the title compaction counter"| Window
-    XCompact["Codex PostCompact"] -->|"Routes manual and automatic compaction events"| Compact["post-codex-tmux-compact.py"]
-    Compact -->|"Bumps the title compaction counter"| Window
-    Attention["Codex PermissionRequest, Stop, and question tool hooks"] -->|"Signals attention or idle state"| State["post-codex-tmux-state.py"]
-    Notice["Claude Notification"] -->|"Signals that user attention is needed"| Notify["claude-tmux-notification.sh"]
-    Failed["Claude StopFailure"] -->|"Schedules a bounded tmux retry for transient API errors"| Retry["claude-stopfailure-resume.sh"]
-    Stop["Claude Stop"] -->|"Clears the consecutive retry counter"| Retry
+    n1[/"Claude and Codex SessionStart outside compact"/]
+    n2{{"post-tmux-title-reminder.sh"}}
+    n3{{"tmux-window-title.sh"}}
+    n4[/"Claude and Codex SessionEnd"/]
+    n5[/"Claude SessionStart compact"/]
+    n6{{"post-tmux-retitle-reminder-after-compaction.sh"}}
+    n7[/"Codex PostCompact"/]
+    n8{{"render-codex-tmux-compaction-count.py"}}
+    n9[/"Codex PermissionRequest, Stop, and question tool hooks"/]
+    n10{{"post-codex-tmux-attention-state.py"}}
+    n11[/"Claude Notification"/]
+    n12{{"post-tmux-attention-notification.sh"}}
+    n13[/"Claude StopFailure"/]
+    n14{{"post-resume-prompt-after-api-error.sh"}}
+    n15[/"Claude Stop"/]
+    n1 -->|"Prompts the session to name its tmux window"| n2
+    n1 -->|"Resets the title compaction counter"| n3
+    n4 -->|"Releases window title ownership"| n3
+    n5 -->|"Prompts for the root title after compaction"| n6
+    n5 -->|"Bumps the title compaction counter"| n3
+    n7 -->|"Routes manual and automatic compaction events"| n8
+    n8 -->|"Bumps the title compaction counter"| n3
+    n9 -->|"Signals attention or idle state"| n10
+    n11 -->|"Signals that user attention is needed"| n12
+    n13 -->|"Schedules a bounded tmux retry for transient API errors"| n14
+    n15 -->|"Clears the consecutive retry counter"| n14
+```
+
+### Live state and handoff files have different owners
+
+`notes.md` is the running scratchpad record. It groups terse entries under Findings, Decisions, Rejected, Open questions, and Artifacts. A separate `<skill>-brief.md` gives the receiving workflow the interview seed, decisions, alternatives, and evidence. The session reads notes again after compaction and moves actionable findings into the live tasklist. [Notes contract](skills/record-session-notes/SKILL.md) · [Interview handoff](skills/interview-for-decisions/SKILL.md)
+
+A checkout's `tasklist.md` is an offload file. The offloader exports unfinished entries to that path by default. The sweeper removes duplicates and renumbers the entries. Import explicitly reads the chosen path and moves tasks back to the live list. [Offload](skills/offload-tasklist/SKILL.md) · [Import](skills/import-tasklist/SKILL.md)
+
+```mermaid
+flowchart TB
+    human(("Human"))
+    notes["record-session-notes"]
+    tasks["track-session-tasks"]
+    interview["interview-for-decisions"]
+    listener["to-plan"]
+    scratch[("Scratchpad notes.md")]
+    brief[("Scratchpad skill brief")]
+    live[("Live tasklist")]
+    offload["offload-tasklist"]
+    saved[("Checkout tasklist.md")]
+    restore["import-tasklist"]
+    human -->|"Answers questions and approves handoff"| interview
+    interview -->|"Provides settled answers and rationale"| notes
+    notes -->|"Writes or updates working notes"| scratch
+    interview -->|"Writes the handoff brief"| brief
+    listener -->|"Reads the supplied handoff path"| brief
+    tasks -->|"Updates actionable work"| live
+    human -->|"Chooses to offload unfinished tasks"| offload
+    offload -->|"Reads pending entries"| live
+    offload -->|"Writes the chosen checkout file"| saved
+    restore -->|"Reads the chosen checkout file"| saved
+    restore -->|"Moves imported tasks into the session"| live
 ```
