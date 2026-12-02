@@ -254,6 +254,7 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 
 - [Instruction] Make batch operations idempotent and resumable, so a crash mid-flight can safely re-run from where it stopped.
   - [Why] Long batches eventually crash; without idempotent resumability you re-run the whole thing and risk duplicates.
+  - [Example] Recovery after an interrupted file replacement restores the original bytes. An empty file at the original path still loses the user data.
 
 - [Instruction] Retry a transient failure - a timeout, a rate limit, a dropped connection - at least once before escalating it.
   - [Why] A transient failure often clears on its own, so escalating the first one reports a gap that does not exist.
