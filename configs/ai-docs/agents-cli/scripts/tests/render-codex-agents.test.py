@@ -25,10 +25,17 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "render-codex-agents.py"
 HARNESS = SCRIPT.parent.parent
 REAL_AGENTS = HARNESS / "agents"
+REAL_CODEX_AGENTS = HARNESS / "codex" / "agents"
 REAL_RENDERED = HARNESS / ".generated" / "codex-agents"
 REPO_ROOT = HARNESS.parent.parent.parent
 ADVISOR_DISPATCH = 'spawn_agent with agent_type="custom-advisor"'
 FRESH_ADVISOR_DISPATCH = f'{ADVISOR_DISPATCH} and fork_turns="none"'
+EXPECTED_CODEX_MODELS = {
+    "fable": "gpt-6.2-astra",
+    "opus": "gpt-6.2-astra",
+    "sonnet": "gpt-6.2-sol",
+    "haiku": "gpt-6.1-terra",
+}
 
 REVIEWER_BODY = (
     "You review a diff for correctness.\n"
@@ -329,17 +336,47 @@ def test_real_tree_check_passes_or_skips_when_the_generated_folder_is_absent():
 
 @pytest.mark.parametrize(
     "claude_model, codex_model",
-    [
-        ("fable", "gpt-6.2-astra"),
-        ("opus", "gpt-6.2-astra"),
-        ("sonnet", "gpt-6.2-sol"),
-        ("haiku", "gpt-6.1-terra"),
-    ],
+    EXPECTED_CODEX_MODELS.items(),
 )
 def test_maps_each_claude_model_tier_to_its_openai_tier(tmp_path, claude_model, codex_model):
     rendered = render_one(tmp_path, model=claude_model)
 
     assert rendered["model"] == codex_model
+
+
+def test_every_real_agent_model_pin_has_its_expected_counterpart(tmp_path):
+    out = tmp_path / "out"
+
+    result = run_script(
+        "--agents-dir", str(REAL_AGENTS),
+        "--codex-agents-dir", str(REAL_CODEX_AGENTS),
+        "--out-dir", str(out),
+    )
+
+    assert result.returncode == 0, result.stderr
+    claude_models = claude_agent_models()
+    codex_models = {
+        source.stem: tomllib.loads(source.read_text()).get("model")
+        for source in out.glob("*.toml")
+    }
+    assert claude_models, "no Claude agents found"
+    for agent in sorted(claude_models.keys() | codex_models.keys()):
+        claude_model = claude_models.get(agent)
+        codex_model = codex_models.get(agent)
+        expected_codex_model = EXPECTED_CODEX_MODELS[claude_model] if claude_model else None
+        assert codex_model == expected_codex_model, (
+            f"{agent}: Anthropic pin {claude_model!r}, OpenAI pin {codex_model!r}, "
+            f"expected OpenAI pin {expected_codex_model!r}"
+        )
+
+
+def claude_agent_models():
+    renderer = load_script_module()
+    models = {}
+    for source in REAL_AGENTS.glob("*.md"):
+        fields, _ = renderer.split_frontmatter(source.read_text(), source)
+        models[fields["name"]] = fields.get("model")
+    return models
 
 
 @pytest.mark.parametrize("effort", ["low", "medium", "high", "xhigh", "max"])
