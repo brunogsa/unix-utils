@@ -11,6 +11,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 import learning_store
 
+DRAFT_INTENT_FIELDS = (
+    "requested_operation", "expected_body", "marked_body", "target_comment_id",
+    "target_requested_operation", "target_expected_body", "target_marked_body",
+    "source_first", "resolution", "answer", "evidence",
+)
+
 
 def nonblank(record, field):
     value = record.get(field)
@@ -32,18 +38,29 @@ def capture(folder, record):
         if type(value) is not int or value < 1:
             raise ValueError(f"{field} requires a positive integer")
         saved[field] = value
-    key = [saved[k] for k in ("pr", "review_id", "comment_id", "original_finding",
-                              "feedback_text", "occurrence")]
-    digest = hashlib.sha256(json.dumps(key).encode()).hexdigest()
-    saved.update(finding_id="draft:" + digest, captured_at=utc_now(), state="captured")
-    draft_intent = ("requested_operation", "expected_body", "marked_body",
-                    "resolution", "answer", "evidence")
-    saved.update({k: record[k] for k in draft_intent if k in record})
-    path = folder / "draft-feedback" / (digest + ".json")
+    finding_key = [saved[k] for k in ("pr", "review_id", "comment_id", "original_finding",
+                                      "feedback_text", "occurrence")]
+    intent = {field: record[field] for field in DRAFT_INTENT_FIELDS if field in record}
+    retry_key = [finding_key, saved["reviewed_commit"], intent]
+    return save_capture(folder=folder, finding_key=finding_key, retry_key=retry_key,
+                        record={**saved, **intent})
+
+
+def save_capture(*, folder, finding_key, retry_key, record):
+    receipts = folder / "draft-feedback"
+    digest = hashlib.sha256(json.dumps(finding_key).encode()).hexdigest()
+    path = receipts / (digest + ".json")
     if path.exists():
-        return json.loads(path.read_text())
-    learning_store.replace_whole_file(path, json.dumps(saved))
-    return saved
+        existing = json.loads(path.read_text())
+        if existing.get("outcome") != "held" or record.get("resolution") == "held":
+            return existing
+        retry_digest = hashlib.sha256(json.dumps(retry_key, sort_keys=True).encode()).hexdigest()
+        path = receipts / (retry_digest + ".json")
+        if path.exists():
+            return json.loads(path.read_text())
+    record.update(finding_id="draft:" + path.stem, captured_at=utc_now(), state="captured")
+    learning_store.replace_whole_file(path, json.dumps(record))
+    return record
 
 
 def utc_now():

@@ -39,6 +39,37 @@ def test_distinct_annotation_occurrences_and_revised_findings_survive(tmp_path):
     assert len({r["finding_id"] for r in receipts}) == len(records)
 
 
+def test_retry_after_held_feedback_keeps_history_and_exact_edits(tmp_path):
+    held = invoke(tmp_path, "complete", {
+        **invoke(tmp_path, "capture", MARK), "resolution": "held",
+    })
+    intent = {
+        "marked_body": "AI? Which caller?\nPlease keep this note.",
+        "expected_body": "Please keep this note.",
+        "requested_operation": "edit",
+        "target_comment_id": 41,
+        "target_marked_body": "The caller is missing.",
+        "target_expected_body": "Checkout calls it.",
+        "target_requested_operation": "edit",
+        "source_first": False,
+    }
+    retry_mark = {**MARK, **intent}
+
+    retry = invoke(tmp_path, "capture", retry_mark)
+    assert retry["finding_id"] != held["finding_id"]
+    assert {key: retry[key] for key in intent} == intent
+    assert invoke(tmp_path, "capture", retry_mark) == retry
+    assert invoke(tmp_path, "pending", None, PR) == [retry]
+
+    verified = invoke(tmp_path, "complete", retry)
+    assert invoke(tmp_path, "capture", retry_mark) == verified
+    assert invoke(tmp_path, "pending", None, PR) == []
+    assert invoke(tmp_path, "complete", held) == held
+    entries = [json.loads(line) for day in sorted(tmp_path.glob("*.jsonl"))
+               for line in day.read_text().splitlines()]
+    assert entries == [held, verified]
+
+
 def test_recovery_after_queue_append_finishes_receipt_without_a_duplicate(tmp_path):
     captured = invoke(tmp_path, "capture", MARK)
     verified = invoke(tmp_path, "complete", captured)
