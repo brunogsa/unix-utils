@@ -1,6 +1,6 @@
 from collections import Counter, defaultdict
 
-from usage_report_codex_prices import response_cost
+from usage_report_codex_prices import pricing_day, response_cost
 from usage_report_codex_rollouts import scan_rollouts
 from usage_report_codex_skills import read_skill_export
 from usage_report_core import local_day, repo_class
@@ -184,8 +184,10 @@ class CodexDay:
         self.tokens.update(tokens)
         model_name = usage.model or "unknown"
         pricing_complete = tokens["input_tokens"] + tokens["output_tokens"] == tokens["total_tokens"]
-        cost = response_cost(model=usage.model, tier=usage.tier, tokens=tokens,
-                             day=self.day, cache_ttl=usage.cache_ttl) if pricing_complete else None
+        cost = response_cost(
+            model=usage.model, tier=usage.tier, tokens=tokens,
+            day=pricing_day(usage.epoch), cache_ttl=usage.cache_ttl,
+        ) if pricing_complete else None
         if cost is None:
             self.unpriced[model_name] += tokens["total_tokens"]
         amount = cost or 0
