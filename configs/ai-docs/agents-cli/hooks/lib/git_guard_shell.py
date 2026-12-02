@@ -1,7 +1,14 @@
-import json
 import os
 import re
-import subprocess
+from pathlib import Path
+from runpy import run_path
+
+
+_shell = run_path(str(Path(__file__).with_name("shell_commands.py")))
+get_statements = _shell["get_statements"]
+raw_word = _shell["raw_word"]
+literal = _shell["literal"]
+call_nodes = _shell["call_nodes"]
 
 
 EXECUTABLES = {"git", "git-hunk"}
@@ -12,59 +19,6 @@ LEADING_GIT = re.compile(
 )
 WRAPPERS = {"command", "env", "exec", "nice", "nohup", "sudo", "time", "xargs"}
 WRAPPERS_WITH_TERMINATOR = {"command", "env", "exec"}
-
-
-def get_statements(command):
-    for language in ("bash", "zsh"):
-        try:
-            result = subprocess.run(
-                ["shfmt", "--to-json", f"-ln={language}"], input=command, text=True,
-                capture_output=True, timeout=2, check=False,
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            return None
-        if result.returncode == 0:
-            try:
-                return json.loads(result.stdout)["Stmts"] or []
-            except (ValueError, KeyError, TypeError):
-                return None
-    return None
-
-
-def raw_word(word, source):
-    return source[word["Pos"]["Offset"]:word["End"]["Offset"]].decode()
-
-
-def is_static(part):
-    kind = part["Type"]
-    if kind == "DblQuoted":
-        return not part.get("Dollar") and all(is_static(child) for child in part.get("Parts") or [])
-    return kind == "Lit" or (kind == "SglQuoted" and not part.get("Dollar"))
-
-
-def part_value(part, *, double_quoted=False):
-    if part["Type"] == "DblQuoted":
-        return "".join(part_value(child, double_quoted=True) for child in part.get("Parts") or [])
-    value = part.get("Value", "")
-    if part["Type"] == "SglQuoted":
-        return value
-    escape = r'\\([\\"$`])' if double_quoted else r"\\(.)"
-    return re.sub(escape, r"\1", value, flags=re.S)
-
-
-def literal(word, source, *, strict=False):
-    parts = word.get("Parts") or []
-    if not all(is_static(part) for part in parts):
-        return None
-    if strict and any(
-        part["Type"] == "Lit" and re.search(r"[*?\[{]", re.sub(r"\\.", "", part.get("Value", ""), flags=re.S))
-        for part in parts
-    ):
-        return None
-    raw = raw_word(word, source)
-    if strict and ("$" in raw or "`" in raw):
-        return None
-    return "".join(part_value(part) for part in parts)
 
 
 def wrapper_operand(wrapper, remaining):
@@ -88,18 +42,6 @@ def executable(words, source):
             return None
         name = wrapper_operand(basename, remaining)
     return None
-
-
-def call_nodes(tree):
-    pending = [tree]
-    while pending:
-        node = pending.pop()
-        if isinstance(node, list):
-            pending.extend(reversed(node))
-        elif isinstance(node, dict):
-            if node.get("Type") == "CallExpr":
-                yield node
-            pending.extend(reversed(list(node.values())))
 
 
 def find_invocation(tree, source):
