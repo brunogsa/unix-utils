@@ -1,39 +1,72 @@
 # Address marks in a pending review
 
+## Find and validate the sources
+
 1. Locate the PR's verified snapshot and staged receipts. Call
    [edit-pending-pr-review](../../edit-pending-pr-review/SKILL.md) to read
-   the authenticated reviewer's draft. Match each finding by PR, reviewed
-   commit, review and comment ID. Preserve the original body, human edits,
-   anchors, stamp and footer. For a summary finding, omit the comment ID
-   and match the saved finding boundaries unambiguously.
-2. Recover incomplete records with
-   [record-finding-outcome](../../record-finding-outcome/SKILL.md) for the PR.
-   Reconcile their saved requests against current GitHub state before
-   inspecting new marks. On matching readback complete the recorded outcome;
-   on a changed target report its ID and preserve the human's edit.
-3. Call [parse-ai-markers](../../parse-ai-markers/SKILL.md) with each original
-   and current body. Report malformed marks and ambiguous source attribution.
-   Prepare one record per human mark, including exact text, original finding,
-   reviewed SHA, PR/review/comment identity and occurrence among identical
-   marks.
-4. Use the read-only `resolve` operation of [record-finding-outcome](../../record-finding-outcome/SKILL.md) for each pending-review mark. Answer questions against the pinned code before applying instructions.
-   Fold supported answers into submit-ready PT-BR prose. When evidence
-   undermines the finding, report the evidence and hold it for the human.
-   A note keeps the finding. Apply an instruction to the comment itself.
-   Only an explicit request to remove a finding authorizes its deletion.
-5. Compose one change per comment starting from the current human-edited
-   text. Strip only processed marks. Retain unrelated prose, unresolved marks
-   and evidence. Hold conflicting requests. Persist each intended operation,
-   starting body as `marked_body`, exact desired body as `expected_body`,
-   answer and evidence in the proposed capture. Call record-finding-outcome
-   to capture every mark before the first remote write. If any capture fails,
-   stop before changing the comment. Capture held feedback as well. Complete
-   its record with the reason and evidence after verifying the draft still
-   contains the held finding.
-6. Send the prepared operation to edit-pending-pr-review and complete each
-   associated outcome only after verified readback. If the review was submitted
-   or changed, leave the capture available for learning and reconciliation.
-   Use the new verified body as the baseline on the next round. Preserve
-   the earlier original in the learning record.
-7. Return the draft URL and counts of verified, held, and malformed marks.
-   The human submits the review. Run no new code review for this operation.
+   the authenticated reviewer's pending draft. Match the PR, reviewed commit
+   and review ID. Use the staged body for each exact finding ID or
+   unambiguous summary boundary. Keep the review's commit as the provenance
+   when the PR branch moves.
+
+2. Recover outstanding captures through
+   [record-finding-outcome](../../record-finding-outcome/SKILL.md).
+   Compare the saved source and target requests with the current draft.
+   Complete a record when both intended results are verified. Resume
+   the first unverified operation in the saved order if its preimage
+   still matches. Preserve changed human text and prepare a fresh
+   decision from the live draft.
+
+3. Scan the review summary, inline findings and draft replies. For a
+   staged finding, pass the original and current bodies to
+   [parse-ai-markers](../../parse-ai-markers/SKILL.md). For a reply in the
+   authenticated reviewer's pending draft, verify its author, review ID,
+   comment ID and thread parent. Parse its human-authored text using an
+   empty original when it has no staged body. Read the parent and thread
+   for context. If the parent has no verified staged finding, use the
+   verified thread context for a standalone question or instruction.
+   For a marker-only comment with no staged original, verify ownership
+   and draft membership before treating its request as standalone.
+   Hold requests that depend on a finding you cannot identify.
+
+## Resolve and verify on GitHub
+
+4. Use the read-only `resolve` operation of
+   [record-finding-outcome](../../record-finding-outcome/SKILL.md).
+   Answer questions against the pinned evidence. Put supported answers
+   and dispositions in the draft in submit-ready PT-BR. Preserve a
+   finding when addressing a note. If evidence undermines a finding,
+   preserve it and put the evidence in the draft for the reviewer.
+   An instruction may revise a finding. Require an explicit request
+   to delete a finding. A marker-only comment asking to remove itself
+   can be deleted by its verified ID even without a staged finding.
+
+5. Compose one change per body using its current text. Preserve anchors,
+   stamps, footers, unrelated prose and unresolved marks. Where an
+   instruction from a reply revises another draft body, verify that
+   edit before cleaning the source reply. For an explicit parent deletion,
+   process the source reply first to guard against a cascade. Hold a
+   deletion that could remove unrelated replies. Keep the answer or disposition
+   in the reply when the parent is outside the pending review or the
+   mark has no staged finding.
+
+6. Before the first remote write, capture each mark's exact text, comment
+   ID (omit for summary), matching original finding or verified thread
+   context, reviewed commit, PR, review ID and occurrence among identical
+   marks. Save the exact source and target preimages, intended bodies,
+   operation order, answer and evidence through record-finding-outcome.
+   Stop a write if any required capture fails. Capture held feedback
+   and verify the mark remains before completing it as held. If that
+   mark remains on a later run, reassess it and capture a changed plan
+   before editing.
+
+7. Send the prepared operations through edit-pending-pr-review. Complete
+   each outcome after readback verifies the response and the removal of
+   only the processed mark. Remove a marker-only source reply after
+   verifying its disposition in the same draft or when its only mark
+   explicitly requests its own deletion. On a concurrent edit,
+   re-read and reconcile before attempting another write. Re-read the
+   whole pending draft to verify all responses and list remaining marks
+   by comment ID or summary.
+   Return the draft URL and counts of verified, held and malformed marks.
+   The human submits the review.
