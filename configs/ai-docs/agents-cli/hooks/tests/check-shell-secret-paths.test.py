@@ -1,4 +1,4 @@
-"""Prove secret-read-guard denies a shell command that names
+"""Prove check-shell-secret-paths denies a shell command that names
 a path the Claude deny list protects, and lets every other
 command through.
 

@@ -1,4 +1,4 @@
-"""Prove subagent-notes-guard keeps subagents off the main
+"""Prove check-subagent-scratchpad-writes keeps subagents off the main
 session's notes file.
 
 Each test drives the real hooks/check-subagent-scratchpad-writes.py as a
@@ -30,7 +30,7 @@ GUARD_COMMAND = "python3 ~/.claude/hooks/check-subagent-scratchpad-writes.py"
 # Every built-in tool that can create or modify a file by
 # path: Write and Edit per the hooks reference, NotebookEdit
 # per https://code.claude.com/docs/en/tools-reference;
-# MultiEdit, as the sibling dash-guard matcher covers it.
+# MultiEdit, as the sibling check-new-en-and-em-dashes matcher covers it.
 WRITE_CAPABLE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 
 MAIN_SESSION_NOTES = (

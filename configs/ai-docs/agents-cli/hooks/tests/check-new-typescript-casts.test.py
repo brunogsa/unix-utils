@@ -1,4 +1,4 @@
-"""Prove type-cast-guard denies net-new TypeScript type casts
+"""Prove check-new-typescript-casts denies net-new TypeScript type casts
 and lets everything else through.
 
 Each test drives the real hooks/check-new-typescript-casts.py as a

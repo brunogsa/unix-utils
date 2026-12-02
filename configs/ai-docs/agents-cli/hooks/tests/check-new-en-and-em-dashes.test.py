@@ -1,4 +1,4 @@
-"""Prove dash-guard denies net-new em/en dashes and lets
+"""Prove check-new-en-and-em-dashes denies net-new em/en dashes and lets
 everything else through.
 
 Each test drives the real hooks/check-new-en-and-em-dashes.py as a subprocess

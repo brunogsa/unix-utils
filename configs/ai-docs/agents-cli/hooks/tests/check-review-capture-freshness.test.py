@@ -1,4 +1,4 @@
-"""Prove claude-capture-staleness-hook warns at session start
+"""Prove check-review-capture-freshness warns at session start
 when a capture source has gone more than 3 days without a
 successful read.
 

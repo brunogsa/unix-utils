@@ -3,7 +3,7 @@
 # onto a markdown file versus a `cp` onto a code file.
 #
 # Usage:
-#   bash test-claude-bash-write-guard-cp-prose.sh
+#   bash test-check-shell-file-writes-cp-prose.sh
 #
 # Exits 0 when every assertion passes, non-zero otherwise.
 #
@@ -41,7 +41,7 @@ sandbox_dir=""
 scratch_dir=""
 
 setup_fixtures() {
-  fixture_base=$(mktemp -d "$HOME/.claude-bash-write-guard-cp-prose-test.XXXXXX")
+  fixture_base=$(mktemp -d "$HOME/.check-shell-file-writes-cp-prose-test.XXXXXX")
   sandbox_dir="$fixture_base/repo"
   mkdir -p "$sandbox_dir/src" "$sandbox_dir/docs"
   (
@@ -57,7 +57,7 @@ setup_fixtures() {
 
   # Scratch under /tmp, which a Bash write never guards, holding
   # text that breaks each destination's format checker.
-  scratch_dir=$(mktemp -d /tmp/claude-bash-write-guard-cp-prose-scratch.XXXXXX)
+  scratch_dir=$(mktemp -d /tmp/check-shell-file-writes-cp-prose-scratch.XXXXXX)
   printf '### 1. Review guide\n- The prototype spans\n80 lines.\n- Copy it in.\n' > "$scratch_dir/review-guide.md"
   printf '# This comment line is deliberately far longer than the comment-format width cap so the checker has something concrete to report.\nx = 1\n' \
     > "$scratch_dir/settings.py"

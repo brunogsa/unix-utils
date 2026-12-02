@@ -46,7 +46,7 @@ outside_dir=""
 scratch_dir=""
 
 setup_fixtures() {
-  fixture_base=$(mktemp -d "$HOME/.claude-bash-write-guard-test.XXXXXX")
+  fixture_base=$(mktemp -d "$HOME/.check-shell-file-writes-test.XXXXXX")
   sandbox_dir="$fixture_base/repo"
   outside_dir="$fixture_base/plain"
   mkdir -p "$sandbox_dir/src" "$sandbox_dir/docs" "$sandbox_dir/build" "$outside_dir"
@@ -69,7 +69,7 @@ setup_fixtures() {
   # Scratch under /tmp, where a Bash write is never guarded and
   # the PostToolUse checker skips the file, so its content
   # reaches a copy unchecked unless the guard checks it.
-  scratch_dir=$(mktemp -d /tmp/claude-bash-write-guard-scratch.XXXXXX)
+  scratch_dir=$(mktemp -d /tmp/check-shell-file-writes-scratch.XXXXXX)
   printf 'This paragraph was typed by hand and\nhard-wrapped across two lines.\n' > "$scratch_dir/batch.md"
   printf 'This paragraph was typed by hand and\nhard-wrapped across two lines.\n' > "$scratch_dir/draft"
   mkdir -p "$scratch_dir/notes"
@@ -142,7 +142,7 @@ it_should_allow_reading_a_repo_file() {
 }
 
 it_should_allow_a_redirect_into_tmp() {
-  run_hook "printf 'scratch' > /tmp/claude-bash-write-guard-scratch.md"
+  run_hook "printf 'scratch' > /tmp/check-shell-file-writes-scratch.md"
   assert_eq "should allow a redirect into /tmp, where scratch belongs" "0" "$HOOK_EXIT"
 }
 
@@ -210,7 +210,7 @@ it_should_allow_git_stash_even_though_it_rewrites_the_work_tree() {
 }
 
 it_should_allow_a_test_run_whose_output_is_saved_outside_the_repo() {
-  run_hook "./run-tests.sh > /tmp/claude-bash-write-guard-out.txt 2>&1"
+  run_hook "./run-tests.sh > /tmp/check-shell-file-writes-out.txt 2>&1"
   assert_eq "should allow a test run whose output is saved outside the repo" "0" "$HOOK_EXIT"
 }
 
