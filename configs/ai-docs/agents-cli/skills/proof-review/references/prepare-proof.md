@@ -32,7 +32,11 @@ When pinned CI shows a red checker that passed locally, use the CI log for its f
 
 Read the caller's pinned `ci-evidence.json`. Match its `repository` and `reviewed_commit` to the snapshot, then read check runs, statuses, and any available logs. For a base comparison, read the separate CI artifact for the pinned merge-base SHA and match the original check's identity and failure signatures.
 
-Use read-only inspection to map each required check to the changed behavior it exercises. Fetch a successful job's log when its conclusion alone cannot establish its command or scope. Verify the workflow ran the reviewed commit even if the run metadata names that commit. A workflow can override the checkout ref.
+Use read-only inspection to map each required check to the changed behavior it exercises.
+Fetch a successful job's log when its conclusion alone cannot establish its command or scope.
+Verify the actual checkout SHA because a workflow can override the checkout ref.
+For a GitHub merge commit, confirm that it includes the reviewed head and record the merge SHA as the execution SHA.
+Use that check for behavior the merge still exercises and flag relevant differences from the reviewed tree.
 
 For each LCOV report, verify the workflow, checkout SHA, suite, working directory, and shard scope before using it.
 Record its path, producer source root and covered files in the inventory.
