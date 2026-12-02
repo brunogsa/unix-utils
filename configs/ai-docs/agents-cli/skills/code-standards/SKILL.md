@@ -229,6 +229,7 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
 
 - [Instruction] Always validate input at trust boundaries (user input, external APIs, queue payloads, a runtime-derived enum value); trust internals.
   - [Why] Validating internals wastes effort; only the trust boundary takes untrusted data - the one place a check catches it.
+  - [Example] An export contract accepts recognized formats, defaults an omitted format to CSV, and rejects unknown values before passing a narrowed format to the exporter.
 
 - [Example] A runtime-derived enum value checked at the boundary, throwing a domain error on mismatch:
 ```ts
