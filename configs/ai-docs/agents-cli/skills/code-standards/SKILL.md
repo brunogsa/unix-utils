@@ -159,6 +159,7 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
 
 - [Instruction] When a filter/dedup/build-style pipeline is hard to follow in one combined pass, split it into named steps even at a performance cost, absent profiling proof the combined form is needed.
   - [Why] A combined pass forces holding every stage in mind; named steps verify one at a time.
+  - [Example] Deduplicating by owner and local event ID collapses a replay for one owner and keeps both events when two owners use the same local ID.
 
 ## Functions, purity & side effects
 
