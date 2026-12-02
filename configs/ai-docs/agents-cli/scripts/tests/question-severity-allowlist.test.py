@@ -22,14 +22,14 @@ SEARCH_PATTERN = "QUESTION|PERGUNTA"
 
 # Files whose QUESTION use is prose, not a severity value.
 OPEN_QUESTION_MARKER_FILES = {
-    "skills/spec-driven-development/assets/spec-template.md",
-    "skills/spec-driven-development/assets/plan-template.md",
-    "skills/spec-driven-development/references/plan-writing.md",
-    "skills/spec-driven-development/references/resolving-drift.md",
-    "skills/spec-driven-development/references/self-review-checks.md",
-    "skills/spec-driven-development/scripts/check-open-questions.awk",
-    "skills/spec-driven-development/scripts/check-open-questions.sh",
-    "skills/spec-driven-development/scripts/tests/test-check-open-questions.sh",
+    "skills/spec-authoring-standards/assets/spec-template.md",
+    "skills/plan-authoring-standards/assets/plan-template.md",
+    "skills/plan-authoring-standards/references/plan-writing.md",
+    "skills/check-spec-and-plan/references/resolving-drift.md",
+    "skills/check-spec-and-plan/references/self-review-checks.md",
+    "skills/check-spec-and-plan/scripts/check-open-questions.awk",
+    "skills/check-spec-and-plan/scripts/check-open-questions.sh",
+    "skills/check-spec-and-plan/scripts/tests/test-check-open-questions.sh",
     "scripts/plan_tasks/tests/test-plan-section.sh",
     "skills/plan-status-markers/SKILL.md",
 }
