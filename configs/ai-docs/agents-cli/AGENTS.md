@@ -133,7 +133,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **Use web search, preferring trusted/official sources** -- triggers: complex themes, walls, consecutive failures, confirmation requests.
   - [Why] Training-data drift makes stale answers feel current, and only current primary sources detect it.
 
-- [Instruction] When you notice a pre-existing issue, test gap or incorrect text, follow the Scout classification and routing rules. Use `session-work` for Scout classification.
+- [Instruction] When you notice a pre-existing issue, test gap or incorrect text, follow the Scout classification and routing rules. Use `route-session-discoveries` for Scout classification.
 
 ### PR stacks
 
@@ -217,7 +217,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
   - [Why] Completed batches benefit from one place for evidence. Routine changes can report verification in chat.
 
 - [Instruction] Persist a multi-step, environment-dependent or irreversible manual verification to `evidence_<slug>.md` in CWD, even when a delivery report exists.
-  - [Why] `create-pr` reads only `evidence_*.md` into the PR's Evidences, so a manual proof kept elsewhere drops out silently.
+  - [Why] The PR body and review guide use the evidence contract to discover manual checks in the checkout.
 
 - [Instruction] **CRITICAL: Verify proof more than code** -- load `evidence-standards`, building on "Verify everything you build, accept, or claim" and "Fresh evidence only".
   - [Why] Otherwise the human stays the bottleneck, re-checking what the proof should have shown.
@@ -241,7 +241,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] Write the answer as `{"vendor": "codex"}` or `{"vendor": "claude"}` to `/tmp/agent-cli/nested/<session-id>/vendor.json`.
   - [Why] A nested session's environment is ambiguous. Harness scripts consult this file first.
 
-  - [Example] The hook (`hooks/session-start-nested-vendor.py`) injects the full path with the session id filled in; write to that exact path.
+  - [Example] The hook (`hooks/post-nested-session-vendor-question.py`) injects the full path with the session id filled in; write to that exact path.
 
 - [Instruction] Pass `HEAD` as the base of every Codex worktree.
   - [Why] Claude branches from HEAD, so Codex needs the same base to start from the same commit.
@@ -320,11 +320,11 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] **CRITICAL: Change file contents with Edit or Write, never through Bash** (sed, awk, perl, heredoc), whatever the harness prompt allows - except an editor-style replace-all of the same text.
   - [Why] A Bash edit can silently change the wrong line or nothing, with no diff prompt, mismatch error or hook to catch it.
 
-- [Instruction] For two or more things to do, or a tasklist request, follow the tasklist rules before recording or dispatching work. Use `session-work` for tasklists.
+- [Instruction] For two or more things to do, or a tasklist request, follow the tasklist rules before recording or dispatching work. Use `track-session-tasks` for tasklists.
 
-- [Instruction] Update subagent-model-guard.py’s docstring before revising the corresponding pin rule.
+- [Instruction] Update check-subagent-dispatch-policy.py’s docstring before revising the corresponding pin rule.
 
-- [Instruction] When recording findings, resuming after compaction, or handing off context, follow the scratchpad rules. Use `session-work` for scratchpad notes.
+- [Instruction] When recording findings, resuming after compaction, or handing off context, follow the scratchpad rules. Use `record-session-notes` for scratchpad notes.
 
 ### Slow commands
 
@@ -402,4 +402,4 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
   - [Example] Bad: `FILES="a.md b.md"; git add $FILES` → fails, pathspec matches nothing. Good: `files=(a.md b.md); git add "${files[@]}"`.
 
-- [Instruction] Before splitting work, dispatching, or verifying your own or a subagent’s output, follow the subagent rules. Use `session-work` for agent dispatch.
+- [Instruction] Before splitting work, dispatching, or verifying your own or a subagent’s output, follow the subagent rules. Use `dispatch-and-verify-agents` for agent dispatch.

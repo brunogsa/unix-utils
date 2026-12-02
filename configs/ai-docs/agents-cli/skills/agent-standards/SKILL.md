@@ -36,7 +36,7 @@ Every non-shadow agent file carries these six `## ` headings, in this exact orde
 
 The harness command `~/.claude/scripts/check-agent-contract.sh <agents-directory>` validates frontmatter, heading order, heading level and non-empty content.
 
-The `claude-agent-contract-stop-hook.sh` Stop gate runs it on each agent file a session edited.
+The `check-agent-contracts-before-stop.sh` Stop gate runs it on each agent file a session edited.
 A broken contract blocks that stop instead of surviving to the next `performance-check` audit.
 No instruction here to remember it.
 
@@ -71,16 +71,16 @@ slice of subagent spend in usage telemetry and had no native turn cap.
   - [Why] An empty or missing description leaves the dispatching caller no way to decide whether this agent fits the task.
 
 - [Instruction] Give every non-shadow agent file a frontmatter `model:` key.
-  - [Why] subagent-model-guard.py treats a missing model: as unpinned, inheriting the session's model, often priciest.
+  - [Why] check-subagent-dispatch-policy.py treats a missing model: as unpinned, inheriting the session's model, often priciest.
 
 - [Instruction] Give every non-shadow agent file a frontmatter `effort:` key.
-  - [Why] subagent-model-guard.py gates model only, so an undeclared effort inherits the dispatching session's tier unreported.
+  - [Why] check-subagent-dispatch-policy.py gates model only, so an undeclared effort inherits the dispatching session's tier unreported.
 
 - [Instruction] Exempt a shadow file from the `model:` and `effort:` requirements only - its `name:`/`description:` still must pass.
   - [Why] A shadow file's purpose can be leaving those unpinned, so forcing them there breaks the behavior it preserves.
 
 - [Instruction] Add `allowedModelOverrides:` to an agent file only when a minority of its dispatches genuinely need a tier the pin doesn't give, listing each by family alias.
-  - [Why] subagent-model-guard.py reads that list as the pin's only escape hatch - every alias listed becomes spendable later.
+  - [Why] check-subagent-dispatch-policy.py reads that list as the pin's only escape hatch - every alias listed becomes spendable later.
 
   - [Example] `tdd-coder.md` pins `model: sonnet` for ordinary task execution and declares `allowedModelOverrides: opus` for the `[Harness]`-task dispatches AGENTS.md routes to it.
 
@@ -111,8 +111,7 @@ Use [skill-standards](../skill-standards/SKILL.md) for description authoring.
 - [Instruction] State an agent's purpose and when to dispatch it, never an inventory of its internal steps or procedure.
   - [Why] A caller decides whether to dispatch from the description alone; an inventory buries the one thing it needs.
 
-- [Instruction] Treat a description that buries its trigger behind procedure as a drift to fix, not a passing check.
-  - [Why] Frontmatter validation only checks that description: is non-empty, so an unhelpful-but-present one slips through.
+  - [Example] A non-empty description that buries its trigger behind procedure passes frontmatter validation but fails this rule.
 
 - [Instruction] Keep every agent description at 250 chars or fewer, exempting only a guard the caller must read BEFORE dispatching, such as an ask-the-user-first rule.
   - [Why] Nothing truncates an agent description the way a skill's tail past 250 chars stops routing - every word stays live.
@@ -133,11 +132,14 @@ Any other exemption is a deliberate edit to that script's `DESC_BUDGET_EXEMPT` l
 - [Instruction] Name the result the caller will receive in the agent's report format.
   - [Why] The next task can consume an explicit result without reconstructing the agent's work.
 
+- [Instruction] Call skills from agents and dispatch instructions through their public operations.
+  - [Why] Inputs, outputs, and write effects stay clear even when the provider reorganizes its scripts or references.
+
 - [Instruction] Give a recurring, repeatable unit of work its own dedicated agent type, rather than running it inline in the main session.
   - [Why] Inline work reads as the session's spend and can't be budgeted or compared; a type gets its own report row.
 
-- [Instruction] Name the model when dispatching to an agent with no file or no `model:` pin, using [session-work](../session-work/SKILL.md) for dispatch.
-  - [Why] subagent-model-guard.py denies an omitted model only there - that call inherits the session's model, often priciest.
+- [Instruction] Name the model when dispatching to an agent with no file or no `model:` pin, using [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) for dispatch.
+  - [Why] check-subagent-dispatch-policy.py denies an omitted model only there - that call inherits the session's model, often priciest.
 
 - [Instruction] Omit the model on a dispatch to a pinned agent type, letting that file's `model:` bind.
   - [Why] The guard accepts a pinned model only when absent or matching the file - naming it is redundant, denied on repin.
