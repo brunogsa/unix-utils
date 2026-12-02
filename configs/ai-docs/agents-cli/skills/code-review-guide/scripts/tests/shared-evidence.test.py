@@ -11,6 +11,7 @@ GUIDE = SKILLS / "code-review-guide"
 HEAD = "1" * 40
 OLD = "2" * 40
 BASE = "4" * 40
+LIVE_BASE = "5" * 40
 EXAMPLE = (GUIDE / "references/evidence-section.md").read_text(encoding="utf-8")
 EVIDENCE = EXAMPLE.split("\x60\x60\x60markdown\n", 1)[1].split("\x60\x60\x60", 1)[0]
 CHECK = runpy.run_path(str(GUIDE / "scripts/check-evidence-section.py"))["check_evidence"]
@@ -90,10 +91,12 @@ class GitHub:
     def __init__(self):
         self.sha = HEAD
         self.base = BASE
+        self.live_base = LIVE_BASE
         self.saved = None
         self.fail_post = False
         self.move_after_post = False
         self.move_base_after_post = False
+        self.move_live_base_after_post = False
         self.posts = 0
 
     def request(self, command, *, input=None, text):
@@ -108,6 +111,8 @@ class GitHub:
                 self.sha = OLD
             if self.move_base_after_post:
                 self.base = OLD
+            if self.move_live_base_after_post:
+                self.live_base = OLD
             return json.dumps(self.saved)
         if command[-1] == "user":
             return '{"id": 4}'
@@ -115,7 +120,13 @@ class GitHub:
             return json.dumps([[self.saved]] if self.saved else [[]])
         if command[-1].endswith("/comments/3"):
             return json.dumps(self.saved)
-        return json.dumps({"state": "open", "head": {"sha": self.sha}, "base": {"sha": self.base}})
+        if command[-1].endswith("/git/ref/heads/main"):
+            return json.dumps({"ref": "refs/heads/main", "object": {"type": "commit", "sha": self.live_base}})
+        return json.dumps({
+            "state": "open",
+            "head": {"sha": self.sha},
+            "base": {"sha": self.base, "ref": "main"},
+        })
 
 
 @pytest.fixture
@@ -153,7 +164,9 @@ def test_proof_shortfall_needs_a_visible_reason():
 
 
 def publish_guide(base=None):
-    args = SimpleNamespace(repo="owner/repo", number=1, head=HEAD, base=base, basis="3" * 64)
+    args = SimpleNamespace(
+        repo="owner/repo", number=1, head=HEAD, base=base, basis="3" * 64, snapshot=None
+    )
     return PUBLISH(args, wrapped_guide())
 
 
@@ -197,3 +210,30 @@ def test_base_movement_before_or_during_post_stops_pinned_snapshot_publication(g
     with pytest.raises(ValueError, match="PR base"):
         publish_guide(base=BASE)
     assert github.posts == 1
+
+
+@pytest.mark.parametrize("move_before_post", [True, False])
+def test_live_target_movement_stops_publication_even_with_unchanged_pr_base(
+    move_before_post, github, tmp_path
+):
+    snapshot = tmp_path / "snapshot.json"
+    snapshot.write_text(json.dumps({
+        "repository": "owner/repo",
+        "number": 1,
+        "head_sha": HEAD,
+        "reported_base_sha": BASE,
+        "base_sha": LIVE_BASE,
+        "base_ref": "main",
+    }))
+    args = SimpleNamespace(
+        repo="owner/repo", number=1, head=HEAD, base=None, basis="3" * 64, snapshot=snapshot
+    )
+    if move_before_post:
+        github.live_base = OLD
+    else:
+        github.move_live_base_after_post = True
+
+    with pytest.raises(ValueError, match="live target"):
+        PUBLISH(args, wrapped_guide())
+
+    assert github.posts == (0 if move_before_post else 1)

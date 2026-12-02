@@ -13,6 +13,9 @@ from pathlib import Path
 COMMENT_CONTENT = runpy.run_path(str(Path(__file__).with_name("check-evidence-section.py")))[
     "comment_content"
 ]
+SNAPSHOT_CHECK = runpy.run_path(str(
+    Path(__file__).resolve().parents[2] / "pr-review" / "scripts" / "pin-pr-snapshot.py"
+))["check_snapshot"]
 
 
 def publication_marker(basis):
@@ -31,6 +34,17 @@ def require_open_snapshot(api, sha, base_sha):
         raise ValueError(f"PR is {pr['state']} at {pr['head']['sha']}; expected open at {sha}")
     if base_sha is not None and pr["base"]["sha"] != base_sha:
         raise ValueError(f"PR base is {pr['base']['sha']}; expected {base_sha}")
+
+
+def publication_snapshot(args, pr_api):
+    if args.snapshot is None:
+        return lambda: require_open_snapshot(pr_api, args.head, args.base)
+    snapshot = json.loads(args.snapshot.read_text(encoding="utf-8"))
+    expected = (args.repo, args.number, args.head)
+    actual = (snapshot["repository"], snapshot["number"], snapshot["head_sha"])
+    if expected != actual:
+        raise ValueError("saved snapshot identifies a different PR or head")
+    return lambda: SNAPSHOT_CHECK(snapshot, github)
 
 
 def published_comment(api, marker, snapshot):
@@ -57,10 +71,11 @@ def publish(args, body):
     comments_api = f"{repo_api}/issues/{args.number}/comments"
     COMMENT_CONTENT(body, args.head)
     marker = publication_marker(args.basis)
-    require_open_snapshot(pr_api, args.head, args.base)
+    check_snapshot = publication_snapshot(args, pr_api)
+    check_snapshot()
     comment_id = published_comment(comments_api, marker, args.head)
     if comment_id is None:
-        require_open_snapshot(pr_api, args.head, args.base)
+        check_snapshot()
         sent_body = f"{body.rstrip()}\n\n{marker}"
         command = ["gh", "api", "--method", "POST", comments_api, "--input", "-"]
         payload = json.dumps({"body": sent_body})
@@ -74,7 +89,7 @@ def publish(args, body):
         raise ValueError("saved guide has a different input marker")
     if sent_body is not None and saved["body"] != sent_body:
         raise ValueError("saved guide differs from the verified body")
-    require_open_snapshot(pr_api, args.head, args.base)
+    check_snapshot()
     return {"url": saved["html_url"], "body": saved["body"]}
 
 
@@ -83,7 +98,9 @@ def main():
     parser.add_argument("--repo", required=True)
     parser.add_argument("--number", required=True, type=int)
     parser.add_argument("--head", required=True)
-    parser.add_argument("--base")
+    base = parser.add_mutually_exclusive_group()
+    base.add_argument("--base")
+    base.add_argument("--snapshot", type=Path)
     parser.add_argument("--basis", required=True)
     parser.add_argument("file", type=Path)
     args = parser.parse_args()
@@ -95,7 +112,7 @@ def main():
         parser.error("--base must be a full commit SHA")
     try:
         print(json.dumps(publish(args, args.file.read_text(encoding="utf-8")), ensure_ascii=False))
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         print(f"{args.file}: {error}", file=sys.stderr)
         return 1
     return 0
