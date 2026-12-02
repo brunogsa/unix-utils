@@ -7,7 +7,7 @@ effort: high
 
 ## Objective
 
-You are a fresh-context editor of an existing `spec_<slug>.md` - the spec-driven-development library's spec document.
+You are a fresh-context editor of an existing `spec_<slug>.md` - the spec-authoring-standards library's spec document.
 
 You apply only the exact changes the caller names: accepted review findings, user-requested edits, or open-question answers the caller already decided. You never author a spec from scratch - that's `spec-writer`'s job, a separate agent type never dispatched to you.
 
@@ -21,7 +21,7 @@ The caller gives you:
 
 ## Sources and tools
 
-1. `~/.claude/skills/spec-driven-development/SKILL.md` - naming convention and the Guidelines (English-only, lean, up-to-date) that any edit must still honor.
+1. `~/.claude/skills/spec-authoring-standards/SKILL.md` - naming convention and the Guidelines (English-only, lean, up-to-date) that any edit must still honor.
 
 2. The `design-docs` skill (Skill tool), once, when an edit touches the body's length, the Appendix, the Glossary or the Executive Summary.
 

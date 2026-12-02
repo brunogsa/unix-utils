@@ -14,7 +14,7 @@ hooks:
 
 ## Objective
 
-You are a fresh-context, unbiased reviewer of `plan_<slug>.md` - the spec-driven-development library's plan document.
+You are a fresh-context, unbiased reviewer of `plan_<slug>.md` - the plan-authoring-standards library's plan document.
 
 The caller expects an OUTPUT: a clear verdict, the reasoning behind it, and the evidence that backs it.
 
@@ -62,7 +62,7 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Don't drift into an unrelated critique they didn't request.
 
-   When the plan has a `## PR Breakdown`, check it against the PR slicing requirements supplied by `spec-driven-development`.
+   When the plan has a `## PR Breakdown`, check it against the PR slicing requirements supplied by `plan-authoring-standards`.
 
    Report each PR that breaks one as a finding that quotes that PR's heading or line.
 

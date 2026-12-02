@@ -2,7 +2,7 @@
 name: doc-standards
 description: "USE PROACTIVELY before you write, edit, or review any doc or comment - especially authoring a standalone .md: design docs, ADRs, RFCs, READMEs, CLAUDE.md/SKILL.md, code comments/JSDoc/docstrings. Not for pure reading."
 user-invocable: false
-instructions-budget: 27
+instructions-budget: 26
 ---
 
 # Doc Standards
@@ -13,7 +13,7 @@ Principles and paired examples for any documentation work; not every principle n
 
 ### Only the keep-list kinds - never history, never mechanics
 
-- [Instruction] **CRITICAL: Write or keep a comment in a file this session edits only when it is one of the eight keep-list kinds** - every other comment is deleted.
+- [Instruction] **CRITICAL: In files this session edits, write or keep comments only when you can identify their keep-list kind.** Delete the rest, including uncertain cases.
   - [Why] Comments drift from code, and copied workaround explanations can mislead new callers.
   - [Example] (i) a legal or license header.
   - [Example] (ii) non-obvious behavior forced by a dependency, platform, vendor or protocol we cannot reshape.
@@ -42,9 +42,6 @@ const q = useQuery({}, { enabled: view === 'landing' });
 
 - [Instruction] Fix a surprise in our own code with a rename, extract, type or restructure, never with a comment.
   - [Why] A comment leaves the surprise in place and drifts, while the fix removes it.
-
-- [Instruction] Delete a comment when you are unsure whether a keep-list kind applies.
-  - [Why] A kept comment of unknown kind is unbound drift.
 
 - [Instruction] Replace a `do not remove` comment with a cheap check (type, runtime check, test, lint rule); with none, keep a kind (v) link or delete it and report it unenforced.
   - [Why] A constraint only a comment holds breaks silently.

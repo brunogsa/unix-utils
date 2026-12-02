@@ -30,7 +30,7 @@ Both edits land in this PR's own entry in the plan's PR Breakdown, in one pass:
 
 Write both inline, in a task-level marker's edit style - never scripted.
 
-Each PR is its own `###` heading and each field its own line, per the plan authoring contract of `spec-driven-development`.
+Each PR is its own `###` heading and each field its own line, per the plan authoring contract of `plan-authoring-standards`.
 A plan written before that grammar packs the same fields onto one numbered-list line; `/read-plan-tasks pr-breakdown` reads either, so edit whichever shape the plan already uses.
 The backticks are load-bearing: `/read-plan-tasks pr-breakdown` reads the name between them, so a branch containing periods survives.
 

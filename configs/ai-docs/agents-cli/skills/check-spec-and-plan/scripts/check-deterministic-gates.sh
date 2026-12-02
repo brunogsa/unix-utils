@@ -107,10 +107,15 @@ for f in ${plan:+"$plan"} ${spec:+"$spec"}; do
 done
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-assets_dir="$(cd "$script_dir/../assets" && pwd)" || {
-  echo "error: cannot resolve the assets directory: $script_dir/../assets" >&2
-  exit 2
-}
+template_lookup="$script_dir/../../../scripts/get-authoring-template"
+plan_template=""
+spec_template=""
+if [ -n "$plan" ]; then
+  plan_template=$("$template_lookup" plan) || exit 2
+fi
+if [ -n "$spec" ]; then
+  spec_template=$("$template_lookup" spec) || exit 2
+fi
 
 format_checker="$script_dir/../../../scripts/check-doc-format"
 if [ ! -x "$format_checker" ]; then
@@ -180,8 +185,8 @@ run_spec_gate prose spec check-density.sh "$format_checker" density "$spec"
 run_spec_gate prose spec check-bullet-gap.py "$format_checker" bullet-gap "$spec"
 run_spec_gate prose spec check-bullet-structure.py "$format_checker" bullet-structure "$spec"
 run_spec_gate prose spec check-hard-wrap.py "$format_checker" hard-wrap "$spec"
-run_plan_gate gate plan check-sections.sh bash "$script_dir/check-sections.sh" "$plan" "$assets_dir/plan-template.md"
-run_spec_gate gate spec check-sections.sh bash "$script_dir/check-sections.sh" "$spec" "$assets_dir/spec-template.md"
+run_plan_gate gate plan check-sections.sh bash "$script_dir/check-sections.sh" "$plan" "$plan_template"
+run_spec_gate gate spec check-sections.sh bash "$script_dir/check-sections.sh" "$spec" "$spec_template"
 run_plan_gate gate plan check-test-distribution.sh bash "$script_dir/check-test-distribution.sh" "$plan"
 run_plan_gate gate plan check-pr-dag.sh "$script_dir/../../../scripts/read-plan-tasks" validate-prs "$plan"
 run_plan_gate gate plan check-tasks-dag.sh "$script_dir/../../../scripts/read-plan-tasks" validate-tasks "$plan"

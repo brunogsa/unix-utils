@@ -87,7 +87,7 @@ Both an empty list and a settled list proceed to [Run deterministic checks](#run
 ```mermaid
 flowchart TD
   n9{"9. Open questions outside Deferred to brainstorm-how?"}
-  n9 -->|"Yes"| n9a["9a. Step 4 · Interview the user on each question in groups of up to four"]:::gate
+  n9 -->|"Yes"| n9a["9a. Step 4 · Use interview-for-decisions to settle written questions"]:::gate
   n9a --> n9b["9b. Apply answers through spec-editor and retain explicitly deferred entries (agent-pinned · foreground · serial)"]:::dispatch
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -105,7 +105,7 @@ Continue to [Review and close](#review-and-close) when the gates pass.
 ```mermaid
 flowchart TD
   n10["10. Step 5 · Read self-review rules and copy the spec to scratchpad"]:::state
-  n10 --> n11["11. Run deterministic gates in spec-only mode"]:::hook
+  n10 --> n11["11. Use check-spec-and-plan to validate the spec"]:::hook
   n11 --> n12{"12. Runner exit code?"}
   n12 -->|"1"| n12a["12a. Fix findings through spec-editor (agent-pinned · foreground · serial)"]:::dispatch
   n12a --> n11
@@ -147,7 +147,7 @@ Function names represent orchestrator actions and serve as non-runnable examples
 ```python
 # 1 · /to-spec or invocation after brainstorm-why
 def to_spec():
-    # 2 · Step 1 · Read the spec-driven development library by path.
+    # 2 · Step 1 · Use spec-authoring-standards for the template and writing rules.
     # Ground from live context, notes, and the brainstorm-why brief.
     context, brief = read_existing_sources()
     if not brief.exists:                                  # 3 ·

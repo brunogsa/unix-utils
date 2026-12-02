@@ -15,9 +15,8 @@
 # usage error, the section has content but no PR-N entry could
 # be parsed, or a ``` / ~~~ fence is left open at EOF.
 #
-# The entry grammar is authored by the spec-driven-development
-# skill's assets/plan-template.md; how each caller uses these
-# fields is in implement/references/pr-awareness.md.
+# The plan-authoring-standards skill defines the entry grammar.
+# The implement skill consumes these fields when executing a plan.
 #
 # Both the section boundary and the entry-heading match are
 # fence-aware: a `## `/`### PR-N` line shown as sample markup

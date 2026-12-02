@@ -3,7 +3,7 @@ name: test-standards
 description: "USE PROACTIVELY whenever you write, edit, or review tests - choosing test type (unit/integration/e2e), mocking, flakes, coverage gaps, regression tests, test titles. Any test edit, not pure reading."
 user-invocable: false
 words-budget: 4096
-instructions-budget: 57
+instructions-budget: 56
 ---
 
 # Test Standards
@@ -93,10 +93,7 @@ it('should filter by assignee', ...);
 - [Instruction] **Observably-non-empty BEFORE and AFTER** - for filter/transition tests (UI or API), baseline and final state must both be non-empty.
   - [Why] Empty-to-something only proves the filter renders/returns something - not that it changes the result meaningfully.
 
-- [Instruction] Follow [AGENTS.md's test policy](../../AGENTS.md#slow-commands) when choosing focused local tests, a full local suite, or PR CI.
-  - [Why] A shared policy keeps batch-end verification within the same runtime and risk limits as other work.
-
-  - [Example] Full suite: every tier the change could reach - unit, integration/contract, e2e - workspace-wide, never the diff-scoped subset.
+The [global test policy](../../AGENTS.md#slow-commands) sets the local and CI run conditions. A full suite covers every reachable test tier across the workspace, including unit, integration, contract and end-to-end tests.
 
 - [Instruction] Prefer the project's ci/agentic test variant when one exists over the bare test runner.
   - [Why] The ci/agentic variant exits non-zero cleanly, so automation can trust its exit code instead of scraping output.

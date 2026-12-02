@@ -15,9 +15,7 @@ It builds no context through an interview - it asks only to settle the written p
 
 Why: the skill that produced a finding owns persisting it, so a `to-plan` that had to append would be repairing an upstream skill's omission.
 
-The document conventions - naming, template, self-review gates - live in the `spec-driven-development` library.
-
-Read it by path (`~/.claude/skills/spec-driven-development/SKILL.md`); it is a library with no procedure to run, so a skill load (the glossary's "load a skill") adds nothing over reading the file.
+Use [plan-authoring-standards](../plan-authoring-standards/SKILL.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
 
 ## Skills to load
 
@@ -79,7 +77,7 @@ Why once: a question already answered upstream makes the user repeat a decision 
 
 Derive a short kebab-case `<slug>` from the spec when one exists, else from the original request in the briefs or session context, without asking the user.
 
-`plan-writer` loads `task-breakdown` over the work, under the [spec-driven-development](../spec-driven-development/SKILL.md) authoring contract; this session does not load it.
+`plan-writer` loads `task-breakdown` over the work, under the [plan-authoring-standards](../plan-authoring-standards/SKILL.md) contract; this session does not load it.
 
 Dispatch `agent(subAgent=plan-writer, title=Write the plan)` in the background and wait for it. Pass it:
 
@@ -104,38 +102,17 @@ Then check the written plan: every machine-facing section body sits inside a col
 
 ### 4. Interview the user on every open question
 
-Read the plan's `## Open Questions` section. When it is empty, skip this step.
+Give the plan’s open entries to [interview-for-decisions](../interview-for-decisions/SKILL.md) in document-question mode. For an external dependency, recommend a `[Clarify]` task with the premise that lets unaffected work proceed. Its tracker issue blocks only the dependent tasks.
 
-Interview the user on every entry before any review runs, with an ask-me call: recommended answer first, each question self-contained - why it exists, what changes per option, and the thing decided quoted rather than named by id or line.
-
-Cluster every question open at the same moment into one call, at most 4 per call, and use more calls when there are more.
-
-Settle each question in the interview by default. Apply each answer through `agent(subAgent=plan-editor, title=Apply plan edits)`: remove the answered entry from `## Open Questions` and write the decision where it belongs in the plan.
-Pass that dispatch the reasoning and every source the question cited, for the decision's `__because__` and the `[Why]` of any rule it sets.
-
-Why: the question's text is gone once the ask-me call returns, and `plan-editor` sees only what it is handed, so research left in the question is lost.
-
-Keep an entry in `## Open Questions` only when the user explicitly says to keep it open, typically because they don't know either and it needs discovery. Never keep one on your own judgment.
-
-For a question only an external party can answer (another team, a vendor), the interview's recommended option is a `[Clarify]` task over keeping it open, plus a stated premise the plan proceeds on until the answer lands. Its tracker issue blocks only the tasks the premise cannot cover, typically the deploy.
-
-Why a clarify task: an `## Open Questions` entry blocks nothing in the tracker, so dependent work can start before the answer lands.
-
-Why a premise: waiting on another team stalls the plan, while a premise that names what a contrary answer reopens costs one targeted edit if it proves false. Asking the party runs in parallel and never freezes the plan.
-
-Carry the task's full shape inline in the `plan-editor` dispatch - heading, body fields, Task Details entry, and each dependent's `- Task N` bullet - because `plan-editor` reads only the plan and its instructions. Request the clarify-task shape from [spec-driven-development](../spec-driven-development/SKILL.md).
-
-Why before the review: the reviewer judges the settled plan, so reviewing a plan with open questions reviews text the answers will change, and the review would run twice.
-
-Why settle by default: the common path is a plan with no open question left, and an entry the user never chose to keep is a decision this session skipped asking about.
+Get the clarify-task shape from [plan-authoring-standards](../plan-authoring-standards/SKILL.md). Send the complete heading, body, Task Details and dependency bullets to `plan-editor` alongside the returned decisions, rationale and cited sources before self-review.
 
 ### 5. Self-review the plan once, with fresh eyes
 
-Use the self-review operation of [spec-driven-development](../spec-driven-development/SKILL.md) for the gates below.
+Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below.
 
 Before the first gate run, copy the plan file to the session scratchpad. The plan is untracked in git, so `git diff` shows nothing, and the copy is the only baseline.
 
-Run the deterministic gates first with `/spec-driven-development validate <plan> [<spec>]`, passing the spec path when one exists, and fix each miss through `plan-editor`. Re-run the same gates after every `plan-editor` batch in this step, and send each new miss back through `plan-editor` the same way.
+Run the deterministic gates first with `/check-spec-and-plan validate <plan> [<spec>]`, passing the spec path when one exists, and fix each miss through `plan-editor`. Re-run the same gates after every `plan-editor` batch in this step, and send each new miss back through `plan-editor` the same way.
 
 A runner exit of 1 is a finding to fix. **Exit 2, or a `FAIL exit=2` line, means a gate could not run** - report it to the user, never route it to `plan-editor`, and never count the plan as gated.
 

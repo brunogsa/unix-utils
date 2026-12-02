@@ -19,7 +19,9 @@ The split that matters most is **purpose**: HLD, LLD, and ADR are **decision & a
 
 So durable docs carry tests, tasks, and launch at **alignment altitude** - strategy, titles, cross-team deps - while the plan carries the **concrete** version - commit-tasks, file paths, test titles.
 
-The spec/plan/tasks workflow splits by phase: interviewing lives in `brainstorm-why` and `brainstorm-how`; drafting and self-review live in `to-spec`, `to-plan`, and `task-breakdown`. The self-review gates both `to-spec` and `to-plan` run belong to [spec-driven-development](../spec-driven-development/SKILL.md). This skill only covers their shape and altitude.
+The spec/plan/tasks workflow splits by phase: interviewing lives in `brainstorm-why` and `brainstorm-how`; drafting and self-review live in `to-spec`, `to-plan`, and `task-breakdown`. The self-review gates both `to-spec` and `to-plan` run belong to [check-spec-and-plan](../check-spec-and-plan/SKILL.md). This skill only covers their shape and altitude.
+
+For specs and plans, apply the [living document conventions](references/living-spec-and-plan.md) for filenames, discovery, worktree lifetime and updates during implementation.
 
 ## Who owns what (single source of truth)
 
@@ -184,12 +186,12 @@ Every diagram in these examples was validated with the `mermaid-diagrams` skill 
   - The top comment block holds the HLD↔LLD boundary rule.
 
 - The spec - do **not** improvise from this skill's altitude/ownership notes.
-  - Use the spec authoring contract from [spec-driven-development](../spec-driven-development/SKILL.md).
+  - Use the spec authoring contract from [spec-authoring-standards](../spec-authoring-standards/SKILL.md).
 
 
-  - This skill owns only the spec's *altitude and ownership*; the section structure and self-review gates live in that library, and the interview workflow in `brainstorm-why` and `brainstorm-how`.
+  - This skill owns only the spec's *altitude and ownership*; the authoring standard supplies the section structure and `check-spec-and-plan` supplies the gates, and the interview workflow in `brainstorm-why` and `brainstorm-how`.
 
-- The plan - same rule: use the plan authoring contract from [spec-driven-development](../spec-driven-development/SKILL.md).
+- The plan - same rule: use the plan authoring contract from [plan-authoring-standards](../plan-authoring-standards/SKILL.md).
   - Authoring a spec/plan from the altitude notes above instead of these templates is the known failure mode this route exists to prevent.
 
 - Schema as JSONC - render request/response/event payloads as annotated JSONC (real values, each field tagged with type/required/constraints/description); copy `references/example-good-schema.jsonc`.

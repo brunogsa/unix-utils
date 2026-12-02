@@ -22,7 +22,7 @@ You may receive a planning-conventions file (ADR/HLD/LLD or other naming constra
 
 ## Sources and tools
 
-- `assets/plan-template.md` and the "Self-review gates" section of `SKILL.md`.
+- `assets/plan-template.md` and the checks returned by `check-spec-and-plan`.
 - The `task-breakdown` skill, which emits a prioritized breakdown artifact in your scratchpad directory.
 - The relevant existing code the spec references.
 
@@ -30,7 +30,7 @@ You may receive a planning-conventions file (ADR/HLD/LLD or other naming constra
 
 1. Read the spec file in full, even the parts you wrote, plus any planning-conventions file named - recall won't flag where memory and spec diverged.
 
-2. Read `assets/plan-template.md` and `SKILL.md`'s "Self-review gates" - your output must pass the AC-coverage, test-distribution, and DAG checks.
+2. Read `assets/plan-template.md` and `check-spec-and-plan` - your output must pass the AC-coverage, test-distribution, and DAG checks.
 
    Load `task-breakdown` over the spec's work per `references/plan-tasks-and-appendix.md`'s Task Breakdown section.
 

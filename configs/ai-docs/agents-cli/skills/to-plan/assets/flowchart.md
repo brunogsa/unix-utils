@@ -86,7 +86,7 @@ Both an empty list and a settled list proceed to [Run deterministic checks](#run
 ```mermaid
 flowchart TD
   n10{"10. Plan has Open Questions entries?"}
-  n10 -->|"Yes"| n10a["10a. Step 4 · Interview the user on each question in groups of up to four"]:::gate
+  n10 -->|"Yes"| n10a["10a. Step 4 · Use interview-for-decisions to settle written questions"]:::gate
   n10a --> n10b["10b. Apply answers through plan-editor and retain explicitly deferred entries (agent-pinned · foreground · serial)"]:::dispatch
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -104,7 +104,7 @@ Continue to [Review and close](#review-and-close) when the gates pass.
 ```mermaid
 flowchart TD
   n11["11. Step 5 · Read self-review rules and copy the plan to scratchpad"]:::state
-  n11 --> n12["12. Run deterministic gates with the spec when available"]:::hook
+  n11 --> n12["12. Use check-spec-and-plan to validate the plan and optional spec"]:::hook
   n12 --> n13{"13. Runner exit code?"}
   n13 -->|"1"| n13a["13a. Fix findings through plan-editor (agent-pinned · foreground · serial)"]:::dispatch
   n13a --> n12
@@ -146,7 +146,7 @@ Function names represent orchestrator actions and serve as non-runnable examples
 ```python
 # 1 · /to-plan or invocation after brainstorm-how
 def to_plan():
-    # 2 · Step 1 · Read the spec-driven development library by path.
+    # 2 · Step 1 · Use plan-authoring-standards for the template and writing rules.
     # Use live context and notes, plus any spec and available briefs.
     # Put gaps in Open Questions instead of filling them by inference.
     context, spec = ground_plan_from_existing_sources()

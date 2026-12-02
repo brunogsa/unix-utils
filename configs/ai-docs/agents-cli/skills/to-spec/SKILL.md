@@ -15,9 +15,7 @@ It builds no context through an interview - it asks only to settle the written s
 
 Why: the skill that produced a finding owns persisting it, so a `to-spec` that had to append would be repairing an upstream skill's omission.
 
-The document conventions - naming, template, self-review gates - live in the `spec-driven-development` library.
-
-Read it by path (`~/.claude/skills/spec-driven-development/SKILL.md`); it is a library with no procedure to run, so a skill load (the glossary's "load a skill") adds nothing over reading the file.
+Use [spec-authoring-standards](../spec-authoring-standards/SKILL.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
 
 ## Usage
 
@@ -87,38 +85,17 @@ Check the file on disk, never the agent's "done" message alone.
 
 ### 4. Interview the user on every open question
 
-Read the spec's `## Open Questions` section. When it is empty, skip this step.
+Give the spec’s open entries to [interview-for-decisions](../interview-for-decisions/SKILL.md) in document-question mode. Exclude every entry under `### Deferred to brainstorm-how` because those design choices belong to the next interview.
 
-Never interview, answer, or offer to answer an entry under its `### Deferred to brainstorm-how` subsection - leave every such entry as written.
-
-Why: those are how-questions `brainstorm-how` owns, and settling one here decides the design before its owning stage runs.
-
-Interview the user on every entry before any review runs, with an ask-me call: recommended answer first, each question self-contained - why it exists, what changes per option, and the thing decided quoted rather than named by id or line.
-
-Cluster every question open at the same moment into one call, at most 4 per call, and use more calls when there are more.
-
-Settle each question in the interview by default. Apply each answer through `agent(subAgent=spec-editor, title=Apply spec edits)`: remove the answered entry from `## Open Questions` and write the decision where it belongs in the spec.
-Pass that dispatch the reasoning and every source the question cited, for the decision's `__because__` and the `[Why]` of any rule it sets.
-
-Why: the question's text is gone once the ask-me call returns, and `spec-editor` sees only what it is handed, so research left in the question is lost.
-
-Keep an entry in `## Open Questions` only when the user explicitly says to keep it open, typically because they don't know either and it needs discovery. Never keep one on your own judgment.
-
-For a question only an external party can answer (another team, a vendor), the recommended option is to keep the entry open with the link to where it was asked, and state the premise the spec proceeds on meanwhile and what a contrary answer reopens.
-
-Why: the spec keeps moving while the answer is chased, and the reversal note turns a "no" into one targeted edit.
-
-Why before the review: the reviewer judges the settled spec, so reviewing a spec with open questions reviews text the answers will change, and the review would run twice.
-
-Why settle by default: the common path is a spec with no open question left, and an entry the user never chose to keep is a decision this session skipped asking about.
+For an external dependency, recommend keeping the linked question open with the premise the spec proceeds on. Send the returned decisions, rationale and cited sources to `spec-editor` before self-review.
 
 ### 5. Self-review the spec once, with fresh eyes
 
-Use the self-review operation of [spec-driven-development](../spec-driven-development/SKILL.md) for the gates below.
+Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below.
 
 Before the first gate run, copy the spec file to the session scratchpad. The spec is untracked in git, so `git diff` shows nothing, and the copy is the only baseline.
 
-Run the deterministic gates first with `/spec-driven-development validate --spec-only <spec>`, and fix each miss through `spec-editor`. Re-run the same gates after every `spec-editor` batch in this step, and send each new miss back through `spec-editor` the same way.
+Run the deterministic gates first with `/check-spec-and-plan validate --spec-only <spec>`, and fix each miss through `spec-editor`. Re-run the same gates after every `spec-editor` batch in this step, and send each new miss back through `spec-editor` the same way.
 
 A runner exit of 1 is a finding to fix. **Exit 2, or a `FAIL exit=2` line, means a gate could not run** - report it to the user, never route it to `spec-editor`, and never count the spec as gated.
 

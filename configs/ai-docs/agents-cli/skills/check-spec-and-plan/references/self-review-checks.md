@@ -16,7 +16,7 @@ A run may write the plan alone (SKILL.md) - never report the absent spec as a fi
   - `--spec-only <spec>` runs only the spec gates, `SKIP`ping the rest.
 
 - Dispatch the mermaid fixer at its agent file's pinned model - never name one here.
-  - Why: `subagent-model-guard.py` hard-denies an override, so no caller can follow a named model.
+  - Why: `check-subagent-dispatch-policy.py` hard-denies an override, so no caller can follow a named model.
 
 **Judged** - the *routed judge* decides.
 
@@ -92,7 +92,7 @@ Every `### AC-N:` in the spec is proven by ≥1 test in the plan's AC-grouped co
 
 Never judge a missing section by eye.
 
-Run it on the plan against `assets/plan-template.md`, and on any spec against `assets/spec-template.md`.
+The runner obtains each document’s canonical template through the public `get-authoring-template` command.
 
 Heading presence only - an `N/A - <reason>` body satisfies it, a dropped heading does not, an author-added section never fails.
 

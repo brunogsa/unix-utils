@@ -737,7 +737,7 @@ describe("SgeSeriesMapper", () => {
 
 **Coverage completeness** - each acceptance criterion in the spec block above ends with its own `Covered by` pointer, so a criterion and its proof are read together.
 
-`/spec-driven-development check-ac-coverage <plan> <spec>` verifies that every criterion has at least one test, and that every test it names exists.
+`/check-spec-and-plan check-ac-coverage <plan> <spec>` verifies that every criterion has at least one test, and that every test it names exists.
 
 ---
 ### Technical Decisions

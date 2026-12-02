@@ -6,8 +6,10 @@ user-invocable: false
 
 # Interview for decisions
 
+For open questions in a written spec or plan, use [document questions](references/document-questions.md) and return the decisions for its editor. For an exploratory interview, use the brief workflow below.
+
 Accept the caller's objective, initial context, notes path, and brief path.
-Return the brief path and remaining open questions to the caller after the interview.
+Return the brief path and remaining open questions to the caller after the exploratory interview.
 
 ## Build the design tree
 

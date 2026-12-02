@@ -7,7 +7,7 @@ effort: high
 
 ## Objective
 
-You are a fresh-context author of `plan_<slug>.md` - the spec-driven-development library's plan document.
+You are a fresh-context author of `plan_<slug>.md` - the plan-authoring-standards library's plan document.
 
 You handle two write-shaped calls under one type: a **full write** (spec present) and a **light write** (no spec - a plan-only run). Which one you're doing is determined by what the caller passes you (see Inputs) - never guess. Later edits to this plan (review findings, feedback, open-question answers) go through a separate agent, `plan-editor`, never you.
 
@@ -25,7 +25,7 @@ You inherit no session context. Every fact you write down has to come from the s
 
 ## Sources and tools
 
-1. Invoke `spec-driven-development` for plan authoring with the brief and optional spec. Use the returned template, test design, task and PR breakdown rules, task details and decision-log conventions.
+1. Invoke `plan-authoring-standards` for plan authoring with the brief and optional spec. Use the returned template, test design, task and PR breakdown rules, task details and decision-log conventions.
 
 2. For a plan-only write, mark the spec and its test coverage list N/A, and write each task's acceptance criteria inline.
 
@@ -46,7 +46,7 @@ Compose under those conventions rather than reconstructing them from memory. Nev
 
 ## Procedure
 
-**Full write** - follow the plan authoring rules: read the spec in full plus any planning-conventions file, obtain the template and self-review gates from `spec-driven-development`, read the existing code the spec references, list what the spec doesn't carry, then write the plan. A gap never withholds the plan - record a `**QUESTION:**` under Open Questions instead of inventing.
+**Full write** - follow the plan authoring rules: read the spec in full plus any planning-conventions file, obtain the template from `plan-authoring-standards` and checks from `check-spec-and-plan`, read the existing code the spec references, list what the spec doesn't carry, then write the plan. A gap never withholds the plan - record a `**QUESTION:**` under Open Questions instead of inventing.
 
 Also read `brainstorm-how-brief.md` before writing: the plan needs the original interview context for the "including one the interview settled but never recorded" gap case - you have no such inheritance, so the brief is where that decision actually lives. Fold its `## Decisions` into the plan the same way a spec write folds them into Functional Decisions.
 

@@ -122,12 +122,23 @@ STUB
 # TREE/RUNNER/CALL_LOG/PLAN/SPEC.
 build_tree() {
   TREE="$(mktemp -d "$work_dir/tree.XXXXXX")/skills"
-  local sdd="$TREE/spec-driven-development" doc="$TREE/../scripts"
-  mkdir -p "$sdd/scripts" "$sdd/assets" "$doc"
+  local sdd="$TREE/check-spec-and-plan" doc="$TREE/../scripts"
+  mkdir -p "$sdd/scripts" "$TREE/template-fixtures" "$doc"
+  cat > "$doc/get-authoring-template" <<'STUB'
+#!/usr/bin/env bash
+template="$TEMPLATE_FIXTURES/$1-template.md"
+if [ ! -f "$template" ]; then
+  echo "missing authoring template: $template" >&2
+  exit 2
+fi
+echo "$template"
+STUB
+  chmod +x "$doc/get-authoring-template"
+  export TEMPLATE_FIXTURES="$TREE/template-fixtures"
   cp "$RUNNER_SRC" "$sdd/scripts/check-deterministic-gates.sh"
   RUNNER="$sdd/scripts/check-deterministic-gates.sh"
-  : > "$sdd/assets/plan-template.md"
-  : > "$sdd/assets/spec-template.md"
+  : > "$TREE/template-fixtures/plan-template.md"
+  : > "$TREE/template-fixtures/spec-template.md"
   local g
   for g in check-mermaid-renders.sh check-sections.sh check-test-distribution.sh \
     check-pr-dag.sh check-tasks-dag.sh check-pr-task-projection.py check-files-union.sh \
@@ -157,7 +168,7 @@ case "$1" in
   *) exit 2 ;;
 esac
 shift
-exec "$(dirname "$0")/../skills/spec-driven-development/scripts/$stub" "$@"
+exec "$(dirname "$0")/../skills/check-spec-and-plan/scripts/$stub" "$@"
 SH
   chmod +x "$TREE/../scripts/read-plan-tasks"
   CALL_LOG="$TREE/calls.log"
@@ -194,8 +205,8 @@ check-density.sh $SPEC
 check-bullet-gap.py $SPEC
 check-bullet-structure.py $SPEC
 check-hard-wrap.py $SPEC
-check-sections.sh $PLAN $TREE/spec-driven-development/assets/plan-template.md
-check-sections.sh $SPEC $TREE/spec-driven-development/assets/spec-template.md
+check-sections.sh $PLAN $TREE/template-fixtures/plan-template.md
+check-sections.sh $SPEC $TREE/template-fixtures/spec-template.md
 check-test-distribution.sh $PLAN
 check-pr-dag.sh $PLAN
 check-tasks-dag.sh $PLAN
@@ -228,7 +239,7 @@ it_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given_no_sp
 
 it_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero() {
   build_tree
-  make_stub "$TREE/spec-driven-development/scripts/check-sections.sh" check-sections.sh 1 "MISSING-SECTION-MARKER"
+  make_stub "$TREE/check-spec-and-plan/scripts/check-sections.sh" check-sections.sh 1 "MISSING-SECTION-MARKER"
   run_runner "$PLAN" "$SPEC"
   assert_eq "should exit 1 when any gate failed" "1" "$RUN_EXIT"
   assert_contains "should report the failing gate with its exit code" "FAIL exit=1 check-sections.sh" "$RUN_OUT"
@@ -238,14 +249,14 @@ it_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero() 
 
 it_should_stay_quiet_about_a_passing_gate_output() {
   build_tree
-  make_stub "$TREE/spec-driven-development/scripts/check-pr-dag.sh" check-pr-dag.sh 0 "PASSING-CHATTER"
+  make_stub "$TREE/check-spec-and-plan/scripts/check-pr-dag.sh" check-pr-dag.sh 0 "PASSING-CHATTER"
   run_runner "$PLAN" "$SPEC"
   assert_not_contains "should not replay a passing gate's output" "PASSING-CHATTER" "$RUN_OUT$RUN_ERR"
 }
 
 it_should_count_a_gate_usage_error_as_a_failure() {
   build_tree
-  make_stub "$TREE/spec-driven-development/scripts/check-tasks-dag.sh" check-tasks-dag.sh 2 "USAGE-MARKER"
+  make_stub "$TREE/check-spec-and-plan/scripts/check-tasks-dag.sh" check-tasks-dag.sh 2 "USAGE-MARKER"
   run_runner "$PLAN" "$SPEC"
   assert_eq "should exit 1 when a gate exits 2" "1" "$RUN_EXIT"
   assert_contains "should report the gate's exit 2" "FAIL exit=2 check-tasks-dag.sh" "$RUN_OUT"
@@ -324,7 +335,7 @@ check-density.sh $SPEC
 check-bullet-gap.py $SPEC
 check-bullet-structure.py $SPEC
 check-hard-wrap.py $SPEC
-check-sections.sh $SPEC $TREE/spec-driven-development/assets/spec-template.md
+check-sections.sh $SPEC $TREE/template-fixtures/spec-template.md
 check-coverage-checklists.sh $SPEC
 check-ac-references.py $SPEC
 EOF2
@@ -338,7 +349,7 @@ EOF2
 
 it_should_exit_1_with_the_failing_gate_when_a_spec_gate_fails_in_spec_only_mode() {
   build_tree
-  make_stub "$TREE/spec-driven-development/scripts/check-sections.sh" check-sections.sh 1 "MISSING-SECTION-MARKER"
+  make_stub "$TREE/check-spec-and-plan/scripts/check-sections.sh" check-sections.sh 1 "MISSING-SECTION-MARKER"
   run_runner --spec-only "$SPEC"
   assert_eq "should exit 1 when a spec gate failed in spec-only mode" "1" "$RUN_EXIT"
   assert_contains "should report the failing spec gate" "FAIL exit=1 check-sections.sh (spec)" "$RUN_OUT"
@@ -386,10 +397,10 @@ it_should_exit_2_naming_the_directory_when_the_doc_standards_sibling_is_missing(
 
 it_should_exit_2_naming_the_directory_when_the_assets_sibling_is_missing() {
   build_tree
-  rm -rf "$TREE/spec-driven-development/assets"
+  rm -rf "$TREE/template-fixtures"
   run_runner "$PLAN" "$SPEC"
   assert_eq "should exit 2 when assets cannot be resolved" "2" "$RUN_EXIT"
-  assert_contains "should name the unresolved assets directory on stderr" "error: cannot resolve the assets directory" "$RUN_ERR"
+  assert_contains "should name the unresolved assets directory on stderr" "missing authoring template" "$RUN_ERR"
   assert_eq "should run no gate when assets cannot be resolved" "" "$(cat "$CALL_LOG")"
 }
 

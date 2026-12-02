@@ -1,12 +1,12 @@
 ---
 name: plan-status-markers
-description: "Status-marker convention for a plan_[slug].md task heading - [Doing]/[Done]/[Blocked]/[Deferred]/[Dropped]. Trigger: marking a plan task's progress, or asking what a marker means, in spec-driven-development, /implement, address-verdicts, or test-sdd"
+description: "Status-marker convention for a plan_[slug].md task heading - [Doing]/[Done]/[Blocked]/[Deferred]/[Dropped]. Trigger: marking a plan task's progress, or asking what a marker means, in plan-authoring-standards, /implement, address-verdicts, or test-sdd"
 user-invocable: true
 ---
 
 # Plan Status Markers
 
-The status convention every `plan_<slug>.md` task heading follows - shared by `spec-driven-development`, `/implement`, `address-verdicts`, and `test-sdd`, so all four read and write the same marker.
+The status convention every `plan_<slug>.md` task heading follows - shared by `plan-authoring-standards`, `/implement`, `address-verdicts`, and `test-sdd`, so all four read and write the same marker.
 
 ## Placement
 
@@ -16,7 +16,7 @@ Omitted entirely in the initial (pending) state - a task with no marker hasn't s
 
 Single value, mutually exclusive - `[Blocked]` *replaces* `[Doing]`, never stacks with it.
 
-Status is a file edit only, never committed - the plan stays session-scoped through implementation, per `spec-driven-development`.
+Status is a file edit only, never committed - the plan stays session-scoped through implementation, per `plan-authoring-standards`.
 
 ## Semantics
 

@@ -97,11 +97,11 @@ Sources: code.claude.com/docs (permission-modes, hooks-guide, sandboxing, server
 
 ---
 
-## 1. [Task] Over-engineering audit - brainstorm + spec-driven-development skills
+## 1. [Task] Over-engineering audit - brainstorm and planning skills
 
-**Goal**: Check whether the `brainstorm` and `spec-driven-development` skills are over-engineered; simplify if so.
+**Goal**: Check whether the brainstorm, document-authoring and planning validation skills are over-engineered; simplify if so.
 
-**Scope**: `configs/ai-docs/agents-cli/skills/brainstorm/` and `configs/ai-docs/agents-cli/skills/spec-driven-development/` (SKILL.md + assets/scripts).
+**Scope**: `brainstorm-why`, `brainstorm-how`, `spec-authoring-standards`, `plan-authoring-standards`, and `check-spec-and-plan` under `configs/ai-docs/agents-cli/skills/`.
 Look for machinery with no real caller, speculative configurability, ceremony that outweighs its payoff, or steps a simpler path would replace.
 
 **Deliverable**: a verdict (over-engineered where? or "no, justified") plus the simplifying edits if any. No change is a valid outcome - but state the evidence either way.
@@ -201,7 +201,7 @@ The Given/When/Then body stayed untouched and keeps carrying the concrete exampl
 
 - Test Design breadcrumbs (`<describe> > it`) are compared verbatim by `check-test-distribution.sh`, and AC titles never enter that comparison.
 
-**The five patterns** live in the Title rule of `configs/ai-docs/agents-cli/skills/spec-driven-development/assets/spec-template.md` - not restated here, so the two can't drift apart.
+**The five patterns** live in the Title rule of `configs/ai-docs/agents-cli/skills/spec-authoring-standards/assets/spec-template.md` - not restated here, so the two can't drift apart.
 
 What makes them checkable at all is that they are a closed keyword set in fixed clause order.
 
@@ -230,7 +230,7 @@ The template keeps Given/When/Then beneath the title for exactly that reason; wa
 
 **Ecosystem status - a bet, not a consensus**: Kiro adopted EARS; spec-kit has an open request (`github/spec-kit#1356`, filed 2025-12) with no maintainer response; BMAD and OpenSpec don't use it.
 
-**Relation to #1**: that audit may simplify `spec-driven-development` - if it rewrites the Acceptance Criteria section, carry the Title rule through rather than dropping it by omission.
+**Relation to #1**: that audit may simplify `spec-authoring-standards` - if it rewrites the Acceptance Criteria section, carry the Title rule through rather than dropping it by omission.
 
 **Deliverable**: a written verdict - keep the EARS titles / keep plus add a `check-ac-syntax.sh` / revert to free-form - backed by pattern-classification counts from real specs, not from reasoning alone.
 
