@@ -39,6 +39,17 @@ GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE_ADD_PATHS = {".", "./", "*"}
 COMMIT_MESSAGE_OPTIONS = {"-m", "--message"}
 PROTECTED_BRANCHES = {"main", "master", "head"}
+HTTPS_CLONE_URL = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]+)?/[A-Za-z0-9_./~%+-]+")
+GITHUB_CLONE_URL = re.compile(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+REVIEW_CLONE_OPTIONS = [
+    "--no-checkout", "--template=", "--no-recurse-submodules",
+    "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+]
+GITHUB_CREDENTIAL_OPTIONS = ["-c", "credential.helper=!gh auth git-credential"]
+REVIEW_FETCH_REFS = (
+    re.compile(r"refs/pull/[1-9][0-9]*/head:refs/pinned/head"),
+    re.compile(r"refs/heads/[A-Za-z0-9_./-]+:refs/pinned/base"),
+)
 BRANCH_LISTING = {"-a", "--all", "-r", "--remotes", "-l", "--list", "-v", "-vv", "--verbose",
                   "--show-current", "--merged", "--no-merged", "--contains"}
 COMMIT_CHAIN = ("git diff --cached --quiet && <step> [&& <step> ...] && git commit ...,"
@@ -70,6 +81,8 @@ FORMS = {
             " a parent path reaching the repository root, or -u / --update with no path)"],
     "worktree": ["git worktree add [-b <branch>] [--detach] <path> [<commit>]",
                  "git worktree list [--porcelain]  |  remove <path>  |  unlock <path>  |  prune [-n|--dry-run] [-v]"],
+    "clone": ["git clone [--no-checkout] [--no-recurse-submodules] <https-url> [<directory>]",
+              "for PR review, use the isolated GitHub clone form in the pr-review skill"],
 }
 
 # Every form above also runs in another directory through -C;
@@ -323,6 +336,69 @@ def check_rebase(args, _base_dir):
     return "git rebase takes one upstream, or --onto <new-base> <old-base> [<branch>]"
 
 
+def check_clone(args, _base_dir):
+    _, positionals, _ = parse_args(args, {"--no-checkout", "--no-recurse-submodules"})
+    if len(positionals) in (1, 2) and HTTPS_CLONE_URL.fullmatch(positionals[0]):
+        return None
+    return "git clone takes one HTTPS repository URL and an optional destination directory"
+
+
+def check_review_clone(args, git_dir):
+    remaining = args[len(REVIEW_CLONE_OPTIONS):]
+    if remaining[:2] == GITHUB_CREDENTIAL_OPTIONS:
+        remaining = remaining[2:]
+    has_review_options = args[:len(REVIEW_CLONE_OPTIONS)] == REVIEW_CLONE_OPTIONS
+    if git_dir is not None or not has_review_options or len(remaining) != 2:
+        block("isolated git clone requires the PR review options and an explicit destination", "clone")
+    url, destination = remaining
+    if not GITHUB_CLONE_URL.fullmatch(url) or not os.path.isabs(destination):
+        block("isolated git clone requires a GitHub HTTPS URL and an absolute destination", "clone")
+
+
+def has_review_clone_config(git_dir):
+    environment = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"}
+    try:
+        result = subprocess.run(
+            ["git", "-C", git_dir, "config", "--local", "--no-includes", "--null", "--list"],
+            env=environment, capture_output=True, text=True, timeout=2,
+        )
+    except (OSError, UnicodeError, subprocess.TimeoutExpired):
+        return False
+    if result.returncode:
+        return False
+    entries = [entry.partition("\n") for entry in result.stdout.split("\0") if entry]
+    hooks_paths = [value for key, _, value in entries if key == "core.hookspath"]
+    fsmonitors = [value for key, _, value in entries if key == "core.fsmonitor"]
+    origin_urls = [value for key, _, value in entries if key == "remote.origin.url"]
+    has_config_includes = any(key.startswith(("include.", "includeif.")) for key, _, _ in entries)
+    has_disabled_hooks = hooks_paths == ["/dev/null"] and fsmonitors == ["false"]
+    has_github_origin = len(origin_urls) == 1 and GITHUB_CLONE_URL.fullmatch(origin_urls[0])
+    return has_disabled_hooks and bool(has_github_origin) and not has_config_includes
+
+
+def check_review_fetch(args):
+    if args[:2] != ["--no-recurse-submodules", "origin"] or len(args) != 4:
+        block("isolated git fetch takes only the two PR review refspecs from origin", None)
+    if not all(pattern.fullmatch(ref) for pattern, ref in zip(REVIEW_FETCH_REFS, args[2:])):
+        block("isolated git fetch writes only the pinned PR head and base refs", None)
+
+
+def check_review_git(segment):
+    subcommand, args, git_dir = read_git_segment(segment, None)
+    if subcommand == "clone":
+        return check_review_clone(args, git_dir)
+    if not git_dir or not os.path.isabs(git_dir) or not has_review_clone_config(git_dir):
+        block("isolated Git commands after clone require an absolute review clone path", None)
+    if subcommand == "fetch":
+        return check_review_fetch(args)
+    if subcommand in INSPECTION_COMMANDS:
+        return check_form(subcommand, args, git_dir)
+    is_pinned_branch = len(args) == 3 and args[0] == "-c" and args[2] == "refs/pinned/head"
+    if subcommand == "switch" and is_pinned_branch and re.fullmatch(r"pr-[1-9][0-9]*", args[1]):
+        return None
+    block("isolated Git configuration is limited to PR review commands", None)
+
+
 def check_fetch(args, _base_dir):
     args = [word for arg in args for word in (arg.split("=", 1) if arg.startswith("--depth=") else [arg])]
     depth_options = [index for index, arg in enumerate(args) if arg == "--depth"]
@@ -420,7 +496,7 @@ FORM_CHECKS = {
     "worktree": check_worktree, "add": check_add, "switch": check_switch, "merge": check_merge,
     "rebase": check_rebase, "fetch": check_fetch, "cherry-pick": check_cherry_pick, "stash": check_stash,
     "remote": check_remote,
-    "config": check_config, "symbolic-ref": check_symbolic_ref,
+    "config": check_config, "symbolic-ref": check_symbolic_ref, "clone": check_clone,
 }
 
 
@@ -596,10 +672,15 @@ def check(command, cwd, vendor):
         block("a guarded git command names only literal branches, paths or hunks: quote or drop the glob")
     base_dir = os.path.abspath(cwd or ".")
     if len(segments) > 1:
+        if any(segment[0] == shell.ISOLATED_GIT_ENV[0] for segment in segments):
+            block("isolated Git commands must run alone", None)
         check_chain(segments, base_dir)
         check_commit_content(" && ".join(shlex.join(segment) for segment in segments), base_dir, vendor)
         return
     segment = segments[0]
+    if tuple(segment[:2]) == shell.ISOLATED_GIT_ENV:
+        check_review_git(segment[2:])
+        return
     if segment[0] == "git-hunk":
         if segment[1:] in (["-h"], ["--help"], ["-V"], ["--version"]) or segment[1:2] in (
             ["list"], ["show"], ["skills"],

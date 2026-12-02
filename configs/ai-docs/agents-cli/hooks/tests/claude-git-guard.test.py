@@ -180,6 +180,83 @@ def test_blocks_fetch_depth_outside_the_positive_decimal_form(repo, depth):
     assert_blocked(run_hook(f"git fetch origin pull/1/head {depth}", repo))
 
 
+ISOLATED_GIT_ENV = "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null"
+GITHUB_REPO = "https://github.com/arco-cv/arco2-integrator.git"
+ISOLATED_CLONE_OPTIONS = (
+    "--no-checkout --template= --no-recurse-submodules "
+    "-c core.hooksPath=/dev/null -c core.fsmonitor=false"
+)
+REVIEW_REFS = "refs/pull/2875/head:refs/pinned/head refs/heads/feat/parent:refs/pinned/base"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"git clone {GITHUB_REPO}",
+        f"git clone --no-checkout {GITHUB_REPO} 'review clone'",
+        f"{ISOLATED_GIT_ENV} git clone {ISOLATED_CLONE_OPTIONS} {GITHUB_REPO} /tmp/review/repo",
+        f"{ISOLATED_GIT_ENV} git clone {ISOLATED_CLONE_OPTIONS} "
+        f"-c 'credential.helper=!gh auth git-credential' {GITHUB_REPO} /tmp/review/repo",
+    ],
+    ids=["https", "explicit-directory", "isolated", "isolated-with-github-auth"],
+)
+def test_allows_safe_standalone_clone(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
+@pytest.fixture
+def isolated_review(repo):
+    for key, value in (
+        ("core.hooksPath", "/dev/null"),
+        ("core.fsmonitor", "false"),
+        ("remote.origin.url", GITHUB_REPO),
+    ):
+        subprocess.run(["git", "-C", str(repo), "config", "--local", key, value], check=True)
+    return str(repo)
+
+
+def test_allows_pinning_review_refs_in_isolated_clone(repo, isolated_review):
+    command = f"{ISOLATED_GIT_ENV} git -C '{isolated_review}' fetch --no-recurse-submodules origin {REVIEW_REFS}"
+    assert_allowed(run_hook(command, repo))
+
+
+@pytest.mark.parametrize("args", ["rev-parse refs/pinned/head", "switch -c pr-2875 refs/pinned/head"])
+def test_allows_reading_and_checking_out_the_isolated_review(repo, isolated_review, args):
+    assert_allowed(run_hook(f"{ISOLATED_GIT_ENV} git -C '{isolated_review}' {args}", repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"git clone --recurse-submodules {GITHUB_REPO}",
+        f"git clone --template=/tmp/templates {GITHUB_REPO}",
+        f"git clone -c core.hooksPath=/dev/null {GITHUB_REPO}",
+        "git clone ext::helper",
+        f"{ISOLATED_GIT_ENV} git clone --no-checkout {GITHUB_REPO} /tmp/review/repo",
+        f"{ISOLATED_GIT_ENV} git clone {ISOLATED_CLONE_OPTIONS} "
+        f"-c 'credential.helper=!other-tool' {GITHUB_REPO} /tmp/review/repo",
+        f"{ISOLATED_GIT_ENV} git clone {ISOLATED_CLONE_OPTIONS} "
+        "-c 'credential.helper=!gh auth git-credential' https://example.com/owner/repo /tmp/review/repo",
+        f"{ISOLATED_GIT_ENV} GIT_CONFIG_COUNT=0 git clone {ISOLATED_CLONE_OPTIONS} {GITHUB_REPO} /tmp/review/repo",
+        f"{ISOLATED_GIT_ENV} git clone {ISOLATED_CLONE_OPTIONS} {GITHUB_REPO} /tmp/review/repo && git status",
+        f"{ISOLATED_GIT_ENV} git push origin refs/heads/fix:refs/heads/fix",
+    ],
+)
+def test_keeps_unsafe_clone_options_and_unrelated_config_overrides_blocked(repo, command):
+    assert_blocked(run_hook(command, repo))
+
+
+def test_blocks_pinning_review_refs_in_an_ordinary_checkout(repo):
+    command = f"{ISOLATED_GIT_ENV} git -C '{repo}' fetch --no-recurse-submodules origin {REVIEW_REFS}"
+    assert_blocked(run_hook(command, repo))
+
+
+def test_blocks_writing_a_local_branch_with_the_review_fetch(repo, isolated_review):
+    refs = REVIEW_REFS.replace("refs/pinned/head", "refs/heads/main")
+    command = f"{ISOLATED_GIT_ENV} git -C '{isolated_review}' fetch --no-recurse-submodules origin {refs}"
+    assert_blocked(run_hook(command, repo))
+
+
 @pytest.mark.parametrize("args", ["--abort", "-n HEAD~1"])
 def test_allows_aborting_or_staging_one_cherry_pick_without_committing(repo, args):
     assert_allowed(run_hook(f"git cherry-pick {args}", repo))

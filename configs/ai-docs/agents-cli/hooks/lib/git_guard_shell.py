@@ -5,7 +5,11 @@ import subprocess
 
 
 EXECUTABLES = {"git", "git-hunk"}
-LEADING_GIT = re.compile(r"""\A\s*(?:[^\s'"|;&<>()]+/)?(?:git|git-hunk)(?![ \t]*\()(?=$|[\s|;&<>])""")
+ISOLATED_GIT_ENV = ("GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
+LEADING_GIT = re.compile(
+    r"\A\s*(?:" + r"\s+".join(map(re.escape, ISOLATED_GIT_ENV)) + r"\s+)?"
+    r"""(?:[^\s'"|;&<>()]+/)?(?:git|git-hunk)(?![ \t]*\()(?=$|[\s|;&<>])"""
+)
 WRAPPERS = {"command", "env", "exec", "nice", "nohup", "sudo", "time", "xargs"}
 WRAPPERS_WITH_TERMINATOR = {"command", "env", "exec"}
 
@@ -119,10 +123,13 @@ def chain_words(statements, source):
         if command.get("Type") == "BinaryCmd" and command.get("Op") == "&&":
             pending.extend((command["Y"], command["X"]))
             continue
-        if command.get("Type") != "CallExpr" or command.get("Assigns"):
+        if command.get("Type") != "CallExpr":
             return None
         words = command.get("Args") or []
         if not words or raw_word(words[0], source) not in EXECUTABLES:
             return None
-        calls.append([literal(word, source, strict=True) for word in words])
+        assignments = [raw_word(assignment, source) for assignment in command.get("Assigns") or []]
+        if assignments and tuple(assignments) != ISOLATED_GIT_ENV:
+            return None
+        calls.append(assignments + [literal(word, source, strict=True) for word in words])
     return calls
