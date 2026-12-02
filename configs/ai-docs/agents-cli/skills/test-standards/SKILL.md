@@ -36,6 +36,8 @@ For a coverage-taxonomy request, return the corner-case and failure-mode checkli
 - [Instruction] **CRITICAL: Prefer blackbox tests over whitebox - test at the caller's boundary, not the internals.**
   - [Why] Blackbox survives refactors; whitebox couples to implementation, breaking on rename even when behavior holds.
 
+  - [Example] A customer lookup returning 200 without the required name passes a status-only assertion. Checking the response name proves the caller receives what its profile screen needs.
+
 - [Instruction] **CRITICAL: Mock only at external/IO boundaries (DB, HTTP, queues, file system); keep everything inside the boundary real.**
   - [Why] Integration tests survive internal refactors and exercise the path the caller takes.
 
