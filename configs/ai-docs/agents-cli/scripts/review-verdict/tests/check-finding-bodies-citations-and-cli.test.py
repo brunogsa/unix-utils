@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from finding_bodies_support import (
     NON_IMPORTANT_CAP,
+    PRE_EXISTING_TAG,
     PT_NIT_PREFIX,
     PT_SUGGESTION,
     PT_TRADEOFF,
@@ -205,6 +206,23 @@ class TestFindingsJsonMode:
         )
         findings = [make_json_finding(), make_json_finding(body=nit, line=7, severity="low")]
         assert_passes(run_findings_json(write_json_file(tmp_path, findings)))
+
+    def test_pre_existing_marker_in_the_severity_line_passes(self, tmp_path):
+        body = make_body(tag="Recommended", is_pre_existing=True, summary=PT_SUMMARY)
+        finding = make_json_finding(body=body)
+        assert_passes(run_findings_json(write_json_file(tmp_path, [finding])))
+
+    def test_pre_existing_marker_in_the_problem_paragraph_is_rejected(self, tmp_path):
+        body = make_body(tag="Recommended", summary=f"{PRE_EXISTING_TAG} {PT_SUMMARY}")
+        path = write_json_file(tmp_path, [make_json_finding(body=body)])
+        lines = violations_of(run_findings_json(path))
+        assert len(lines) == 1
+        assert f"{PRE_EXISTING_TAG} must appear immediately after the severity tag" in lines[0]
+
+    def test_problem_paragraph_can_quote_the_marker_as_code(self, tmp_path):
+        body = make_body(tag="Recommended", summary=f"O código retorna `{PRE_EXISTING_TAG}`.")
+        finding = make_json_finding(body=body)
+        assert_passes(run_findings_json(write_json_file(tmp_path, [finding])))
 
     def test_body_over_the_512_char_cap_is_flagged_with_its_index_path_and_line(self, tmp_path):
         long_body = padded_body(NON_IMPORTANT_CAP + 1, "Recommended")

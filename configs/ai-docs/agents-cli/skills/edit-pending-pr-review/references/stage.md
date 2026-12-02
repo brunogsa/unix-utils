@@ -28,6 +28,8 @@
 
 ## Validate and post
 
+- Preserve the pre-existing marker in the bold severity line, for example `**🟡 [Recommended] [Pre-Existing]**`.
+
 - Pass the routed finding bodies as a JSON array to [validate-review-verdict](../../validate-review-verdict/SKILL.md) for validation.
 
 - On exit 1 rewrite only flagged bodies and recheck up to twice.

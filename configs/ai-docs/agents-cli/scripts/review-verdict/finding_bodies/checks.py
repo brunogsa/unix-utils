@@ -149,6 +149,18 @@ def _check_pre_existing_spelling(heading_tokens, prose):
     ]
 
 
+def _check_routed_pre_existing_position(body_lines, tag_body_index):
+    for index, (line, is_fenced) in enumerate(body_lines):
+        if is_fenced or index == tag_body_index or line.startswith(BLOCKQUOTE_PREFIX):
+            continue
+        if PRE_EXISTING_TAG in CODE_SPAN.sub("", line):
+            return [
+                f"{PRE_EXISTING_TAG} must appear immediately after the severity tag"
+                " on the same bold line"
+            ]
+    return []
+
+
 def _check_sections(prose):
     suggestion_index = _first_index(prose, SUGGESTION_LABELS)
     tradeoff_index = _first_index(prose, TRADEOFF_LABELS)
@@ -266,9 +278,11 @@ def check_json_body(text, path):
     """Return every violation of one JSON finding body; the
     heading checks are skipped because a JSON finding has no
     heading."""
-    body, prose, tag_body_index, tag = _split_body(fence_body_text(text))
+    body_lines = fence_body_text(text)
+    body, prose, tag_body_index, tag = _split_body(body_lines)
     return (
         _check_tag_position(body, tag_body_index, tag)
+        + _check_routed_pre_existing_position(body_lines, tag_body_index)
         + _check_sections(prose)
         + _check_budget(prose, tag)
         + _check_citations(prose, path)
