@@ -52,6 +52,10 @@ Run `python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/review-verdict/get-
 
 - Add `verdict: drop` when its confirmation dropped it, and `item` such as `#30` when it came from a TaskList item.
 
+- Set `pre_existing: true` when the finding heading carries `[Pre-Existing]`.
+
+- If the Nit cap binds, drop pre-existing Nits first so defects introduced by the PR get the available slots.
+
 - The script prints the kept and dropped findings as JSON and appends the `## Dropped` section to the verdict file.
 
 - `get-fix-apply-list.py` leaves out any `## Findings` entry whose title a `## Dropped` bullet lists, so a dropped finding is never applied.

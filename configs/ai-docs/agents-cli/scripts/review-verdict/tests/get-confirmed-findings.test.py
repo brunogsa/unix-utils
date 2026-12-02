@@ -79,6 +79,26 @@ def test_should_keep_the_4_ranked_highest_and_move_each_other_nit_to_the_dropped
     assert "nit cap" in dropped["text"]
 
 
+def test_keeps_new_nits_ahead_of_more_confident_pre_existing_nits_when_the_cap_binds(tmp_path):
+    new_nits = [_finding(f"New nit {n}", 0.85, line=n) for n in range(1, 4)]
+    inherited_nits = [
+        dict(_finding("Higher confidence inherited nit", 0.99, line=4), pre_existing=True),
+        dict(_finding("Lower confidence inherited nit", 0.95, line=5), pre_existing=True),
+    ]
+    inherited_recommendation = dict(
+        _finding("Inherited recommendation", 0.93, line=6, severity="Recommended"),
+        pre_existing=True,
+    )
+    leg = inherited_nits + [inherited_recommendation] + new_nits
+
+    result = _result(_run(tmp_path, [leg]))
+
+    assert result["findings"] == [inherited_nits[0], inherited_recommendation, *new_nits]
+    assert [(item["title"], item["stage"]) for item in result["dropped"]] == [
+        ("Lower confidence inherited nit", "nit cap"),
+    ]
+
+
 def test_should_rank_only_findings_the_confirmation_pass_kept_when_the_legs_findings_merge(tmp_path):
     first_leg = [_finding("Nit a", 0.95, line=1), _finding("Nit b", 0.92, line=2),
                  _finding("Nit c", 0.90, line=3)]

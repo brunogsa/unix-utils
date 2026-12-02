@@ -23,7 +23,8 @@
 # finding: {"title", "severity", "confidence",
 #   "sites": [{"path", "line", "content"}]}, plus
 #   "verdict": "drop" when the confirmation drops it at any
-#   confidence.
+#   confidence and "pre_existing": true for a finding tagged
+#   [Pre-Existing].
 #
 # A drop by the confirmation names the confidence it rated.
 #
@@ -114,7 +115,9 @@ def split_by_confirmation(findings):
 
 def rank_key(finding):
     first_site = finding["sites"][0]
+    is_pre_existing = finding.get("pre_existing") is True
     return (
+        is_pre_existing,
         -finding["confidence"],
         -len(finding["sites"]),
         first_site["path"],
