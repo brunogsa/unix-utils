@@ -267,6 +267,7 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 
 - [Instruction] **Normalize data at the entry point - convert string dates and numbers-as-strings to proper types right after validation.**
   - [Why] Defer normalization and you scatter `parseInt`/`new Date` across the codebase.
+  - [Example] A daily completions report uses completion time. A job starting before midnight and completing at midnight belongs to the new day when its start cutoff is inclusive.
 
 - [Instruction] Never recover a value by parsing a string the same codebase composed - carry the original value alongside the composed one instead.
   - [Why] The parse re-derives what the code already held, and it breaks silently the moment the composition format changes.
