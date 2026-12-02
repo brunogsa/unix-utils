@@ -35,7 +35,7 @@ flowchart TB
     Plan["to-plan"] -->|Write the implementation plan| PW["plan-writer"]
     Plan -->|Review the plan with fresh context| PR["plan-reviewer"]
     Impl["implement"] -->|Run a task with planned tests| TDD["tdd-coder"]
-    Impl -->|Run a task without planned tests| Direct["direct-coder"]
+    Impl -->|Commit prose or a task without a testable change| Direct["direct-coder"]
     TDD -->|Preload the RED, GREEN and refactor procedure| TDDS["test-driven-development"]
     Direct -->|Apply writing rules when editing prose| Docs["doc-standards"]
     Gate["quality-gate"] -->|Judge independent review legs| Reviewer["reviewer"]
@@ -70,3 +70,41 @@ The model guard reads agent definitions before dispatch. The renderer reads sour
 | Dispatch policy | [Subagent model guard](hooks/subagent-model-guard.py) |
 | Agent rendering | [Codex renderer hook](hooks/render-codex-agents-hook.py) |
 | Diagram checking | [Mermaid hook](hooks/mermaid-complexity-hook.py), [Mermaid skill](skills/mermaid-diagrams/SKILL.md) |
+
+## Dependency index
+
+The diagrams show 27 labeled edges. The index adds 29 caller-to-capability relationships from other routes in the versioned harness. Each row combines calls that serve the same purpose. Links point to the instructions or registration. A menu that suggests a follow-up skill is a navigation link and is outside this index.
+
+### Skill calls and contracts
+
+| Caller | Capability used | Operational reason |
+| --- | --- | --- |
+| [brainstorm-why](skills/brainstorm-why/SKILL.md), [brainstorm-how](skills/brainstorm-how/SKILL.md) | `interview-for-decisions` | Use one decision interview procedure for problem framing and solution design. |
+| [to-spec](skills/to-spec/SKILL.md), [to-plan](skills/to-plan/SKILL.md) | `spec-driven-development` | Run the self-review gate appropriate to the artifact. |
+| [sdd-to-linear](skills/sdd-to-linear/SKILL.md) | `read-plan-tasks` | Validate the plan graph before exporting PR work to Linear. |
+| [implement](skills/implement/SKILL.md) | `session-work`, `read-plan-tasks` | Seed the live tasklist and obtain each task's planned-test routing signal. |
+| [proof-review](skills/proof-review/SKILL.md) | `prepare-review-context`, `rate-change-risk` | Pin the standalone comparison and obtain the rating that determines what proof is expected. |
+| [correctness-review](skills/correctness-review/SKILL.md), [security-review](skills/security-review/SKILL.md), [testing-review](skills/testing-review/SKILL.md) | `prepare-review-context` | Use the same pinned context and report-only verdict contract for independent judgments. |
+| [doc-standards](skills/doc-standards/SKILL.md), [mermaid-diagrams](skills/mermaid-diagrams/SKILL.md) | `glossary-standards` | Select and order glossary terms under one convention for documents and diagrams. |
+| [agent-standards](skills/agent-standards/SKILL.md) | `skill-standards` | Apply the shared description-authoring convention to agent descriptions. |
+
+### Agent dispatch and skill loading
+
+| Caller | Agent or skill used | Operational reason |
+| --- | --- | --- |
+| [create-pr](skills/create-pr/SKILL.md) | `changes-gatherer`, `pr-writer`, `pr-finalizer` | Gather a compact diff digest, draft the PR body and then apply the repository template. |
+| [audit-session](skills/audit-session/SKILL.md) | `session-auditor` | Delegate transcript analysis and report assembly to one agent. |
+| [offload-tasklist](skills/offload-tasklist/SKILL.md), [import-tasklist](skills/import-tasklist/SKILL.md) | `tasklist-sweeper` | Delegate removal of imported entries and deduplication and renumbering of the saved tasklist. |
+| [consistency-check-principles-and-skills](skills/consistency-check-principles-and-skills/SKILL.md) | `consistency-shard-orchestrator` | Review shards independently with separate samples and a majority vote. |
+| [performance-check-principles-and-skills](skills/performance-check-principles-and-skills/SKILL.md) | `performance-check-auditor` | Find candidate cuts when a harness instruction file exceeds its budget. |
+| [pr-creator](agents/pr-creator.md) | `create-pr` | Apply the established PR composition and publishing workflow. |
+| [refactor](agents/refactor.md) | `commit-standards` | Apply the shared commit rules to structure-only work. |
+
+### Hook integrations
+
+| Hook | Skill or agent affected | Operational reason |
+| --- | --- | --- |
+| [TDD commit evidence check](hooks/check-tdd-coder-commit-evidence.py) | [tdd-coder](agents/tdd-coder.md) | Require recorded evidence at commit time. Claude registers this on the agent and [Codex](codex/hooks.json) routes the same check by caller type. |
+| [Claude compaction skill reload](hooks/claude-compact-skill-reload.sh) | Previously loaded workflow skills, including `brainstorm-why` and `implement` | Recover stateful workflow instructions from recorded Claude skill calls after compaction. |
+| [Implement compaction reminder](hooks/claude-implement-compact-reminder.sh) | `implement` | Remind the session which task or batch-end step remains after compaction. |
+| [Implement stop hook](hooks/claude-implement-stop-hook.sh) | `implement` | Keep an unfinished implementation batch active when the session attempts to stop. |
