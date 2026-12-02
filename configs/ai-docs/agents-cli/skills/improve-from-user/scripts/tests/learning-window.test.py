@@ -559,17 +559,82 @@ def rollout_line(kind, payload):
                        "type": kind, "payload": payload})
 
 
-def write_rollout(sessions_root, session_id, user_messages=(),
-                  day="2026/12/01"):
+def write_codex_records(sessions_root, session_id, records, day="2026/12/01"):
     folder = Path(sessions_root) / day
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"rollout-2026-12-01T10-00-00-{session_id}.jsonl"
-    lines = [rollout_line("session_meta", {"id": session_id})]
-    lines += [rollout_line("event_msg",
-                           {"type": "user_message", "message": message})
-              for message in user_messages]
+    lines = [rollout_line(kind, payload) for kind, payload in records]
     path.write_text("\n".join(lines) + "\n")
     return path
+
+
+def write_rollout(sessions_root, session_id, user_messages=(), day="2026/12/01"):
+    records = [("session_meta", {"id": session_id})]
+    records.extend(("event_msg", {"type": "user_message", "message": message})
+                   for message in user_messages)
+    return write_codex_records(sessions_root, session_id, records, day)
+
+
+def completed_codex_user_event(session_id, item_id, content):
+    return "event_msg", {
+        "type": "item_completed", "thread_id": session_id,
+        "item": {"type": "UserMessage", "id": item_id, "content": content},
+    }
+
+
+def test_should_read_completed_codex_user_messages_once_per_item(tmp_path):
+    human_text = "Keep the original payload.\nInclude the error code."
+    content = [
+        {"type": "text", "text": human_text, "text_elements": []},
+        {"type": "mention", "name": "review", "path": "skills/review/SKILL.md"},
+    ]
+    human_event = completed_codex_user_event(CODEX_SESSION_ID, "msg-1", content)
+    path = write_codex_records(tmp_path, CODEX_SESSION_ID, [
+        ("session_meta", {"id": CODEX_SESSION_ID}),
+        ("event_msg", {"type": "user_message", "message": "Keep the legacy feedback."}),
+        ("response_item", {"type": "message", "role": "user", "content": [
+            {"type": "input_text", "text": "<environment_context />"},
+            {"type": "input_text", "text": human_text},
+        ]}),
+        human_event,
+        human_event,
+        completed_codex_user_event(OTHER_SESSION_ID, "msg-other", content),
+        completed_codex_user_event(CODEX_SESSION_ID, "msg-2", content),
+    ])
+
+    items = learning_window.codex_transcript_items(tmp_path)
+
+    assert items == [
+        {"transcript_path": str(path), "session_id": CODEX_SESSION_ID, "text": text}
+        for text in ["Keep the legacy feedback.", human_text, human_text]
+    ]
+
+
+def test_should_skip_user_messages_replayed_before_a_codex_childs_history(
+        tmp_path):
+    write_codex_records(tmp_path, CODEX_SESSION_ID, [
+        ("session_meta", {"id": CODEX_SESSION_ID, "subagent_history_start_ordinal": 3}),
+        ("event_msg", {"type": "user_message", "message": "Feedback copied from the parent."}),
+        ("event_msg", {"type": "user_message", "message": "Feedback in the child."}),
+    ])
+
+    items = learning_window.codex_transcript_items(tmp_path)
+
+    assert [item["text"] for item in items] == ["Feedback in the child."]
+
+
+def test_should_name_the_codex_rollout_with_malformed_completed_user_content(
+        tmp_path):
+    usage_report_codex = importlib.import_module("usage_report_codex")
+    event = completed_codex_user_event(CODEX_SESSION_ID, "msg-1", [
+        {"type": "text", "text": None},
+    ])
+    path = write_codex_records(tmp_path, CODEX_SESSION_ID, [
+        ("session_meta", {"id": CODEX_SESSION_ID}), event,
+    ])
+
+    with pytest.raises(usage_report_codex.CodexLayoutError, match=path.name):
+        learning_window.codex_transcript_items(tmp_path)
 
 
 def test_should_count_a_record_written_in_a_codex_session_and_its_rollout_copy_of_the_same_text_once(

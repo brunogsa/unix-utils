@@ -24,6 +24,7 @@ import github_reader
 import learning_dedupe
 import learning_sources
 import learning_store
+from codex_subagents import parse_rollout_metadata
 
 usage_report_codex = importlib.import_module("usage_report_codex")
 
@@ -198,28 +199,60 @@ def normalized_text(text):
 
 
 def rollout_user_texts(path):
-    """(session id, user messages) of one Codex rollout file.
-    The session id is the id of its session_meta line. A line or
-    file outside the known layout raises a CodexLayoutError that
-    names the file."""
-    session_id = None
-    texts = []
     with open(path, encoding="utf-8") as handle:
-        for line in handle:
-            if not line.strip():
-                continue
-            _, record = usage_report_codex.parse_rollout_line(path, line)
-            payload = record["payload"]
-            if record["type"] == "session_meta":
-                session_id = payload.get("id")
-            elif (record["type"] == "event_msg"
-                  and payload.get("type") == "user_message"):
-                texts.append(payload.get("message"))
-    if not isinstance(session_id, str) or not all(
-            isinstance(text, str) for text in texts):
+        records = (usage_report_codex.parse_rollout_line(path, line)[1]
+                   for line in handle if line.strip())
+        first_record = next(records, {})
+        metadata = parse_rollout_metadata(first_record)
+        if first_record.get("type") != "session_meta" or metadata.thread_id is None:
+            raise usage_report_codex.CodexLayoutError(path, "no session_meta id")
+        return metadata.thread_id, list(user_event_texts(path, records, metadata))
+
+
+def user_event_texts(path, records, metadata):
+    seen_item_ids = set()
+    history_start = metadata.history_start_ordinal or 1
+    for index, record in enumerate(records, 2):
+        if record.get("ordinal", index) < history_start or record["type"] != "event_msg":
+            continue
+        item_id, text = user_event_text(path, record["payload"], metadata.thread_id)
+        if text is None or item_id in seen_item_ids:
+            continue
+        if item_id is not None:
+            seen_item_ids.add(item_id)
+        yield text
+
+
+def user_event_text(path, payload, session_id):
+    if payload.get("type") == "user_message":
+        text = payload.get("message")
+        if not isinstance(text, str):
+            raise usage_report_codex.CodexLayoutError(path, "user_message requires text")
+        return None, text
+    item = payload.get("item")
+    is_completed_user_message = (
+        payload.get("type") == "item_completed"
+        and payload.get("thread_id") == session_id
+        and isinstance(item, dict)
+        and item.get("type") == "UserMessage"
+    )
+    if is_completed_user_message:
+        return completed_user_text(path, item)
+    return None, None
+
+
+def completed_user_text(path, item):
+    item_id = item.get("id")
+    content = item.get("content")
+    if not isinstance(item_id, str) or not isinstance(content, list):
         raise usage_report_codex.CodexLayoutError(
-            path, "no session_meta id or a user_message without text")
-    return session_id, texts
+            path, "completed UserMessage requires an id and content list")
+    texts = [part.get("text") for part in content
+             if isinstance(part, dict) and part.get("type") == "text"]
+    if not all(isinstance(text, str) for text in texts):
+        raise usage_report_codex.CodexLayoutError(
+            path, "completed UserMessage text must be a string")
+    return item_id, "\n".join(texts) or None
 
 
 def codex_transcript_items(sessions_root, *, since_epoch=None):
