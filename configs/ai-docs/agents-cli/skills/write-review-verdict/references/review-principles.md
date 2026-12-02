@@ -35,6 +35,8 @@ Avoid speculative "maybe"/"possibly"/"consider" at the emission gate without str
 
 Every review comment opens with a bold, bracketed severity tag on its own line, followed by the summary and two bold-labeled sections.
 
+Give each defect its own finding if the author can resolve or reject it independently. Findings may share a line.
+
 - **Severity tag**: one of the tags under "Priority tags" below, in bold.
   - It is a farol then the English tag: `**🔴 [Important]**`, `**🟡 [Recommended]**` or `**🟢 [Nit]**`.
 
