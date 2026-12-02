@@ -24,10 +24,9 @@ Refresh the PR description only when all three hold: the developer started this 
 
 - The push is this step's own, not `address-verdicts`': `address-verdicts` keeps its rule of never pushing outside stack mode, and §6 still calls it that way.
 
-- Render the shared evidence section using `code-review-guide --render-only`
-  at `<FINAL_HEAD>`. Give it the current body, agreed proof and available
-  artifacts. Keep tests' execution SHAs, manual evidence, gaps and pending
-  checks with their sources. A rating for another SHA cannot be reused.
+- Obtain the [risk rating](../../rate-change-risk/SKILL.md) for the final pinned comparison.
+
+- Pass the base, `<FINAL_HEAD>`, rating, intent, changed hunks, current body, agreed proof and published CI to [format-pr-evidence](../../format-pr-evidence/SKILL.md). Use its verified fragment and preserve each execution SHA and proof gap.
 
 - Use `python3 scripts/pr-review-stamp.py render <body-file> --reviewed <REVIEWED>`
   to replace the legacy section with the hidden completion marker.

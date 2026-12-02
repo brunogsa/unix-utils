@@ -23,7 +23,7 @@ The caller gives you an INPUT naming the output path to write, plus:
 
 - The changes digest.
 - The resolved spec and plan paths, when any resolved.
-- The resolved manual-evidence artifact path the caller resolved in step 1, or "none".
+- The list of manual-evidence artifact paths resolved for this change in step 1, or "none".
 
   - None resolved → the manual block records any verifiable published proof or its absence. Do not turn recollection into recorded proof.
 
@@ -84,7 +84,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
    ~/.claude/scripts/check-pr-mermaid.sh <file>
    ```
 
-   Pass `--evidence-file` only when a manual-evidence artifact resolved, and `--flow-order` only when the body lists manual scenarios, riskiest flow first.
+   Run the evidence check once per selected source with its `--evidence-file` path, or once without that option for an empty list. Pass `--flow-order` when the body lists manual scenarios, riskiest flow first.
 
    Never pass `--ci-badges`: no PR exists yet, so no CI badge does either.
 

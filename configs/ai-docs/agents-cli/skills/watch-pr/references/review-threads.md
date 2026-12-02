@@ -7,37 +7,17 @@ Read this file when auto-solve is on, at each poll start and after every compact
 - A watch that `address-pr-comments` started has the mode that run used.
   - Without `--auto` it is off: the watch addresses no thread, and the "Stop rules" section of `SKILL.md` says what it reports.
 
-## Which threads count as addressed
-
-- Use [the address-pr-comments eligibility rules](../../select-review-threads/SKILL.md).
-  A resolved thread is out of scope. An open thread remains unaddressed until its
-  latest comment carries the skill's signature and comes from the developer's
-  account. A later comment makes the thread eligible again, including a comment
-  from the developer.
-
 ## Running address-pr-comments
 
-- Check the PR out at its head commit first, each stack layer at its own head.
-  Identify unaddressed threads opened by one of these authors:
+- At each poll, check out the PR head for this stack layer. Request [select-review-threads](../../select-review-threads/SKILL.md) for the repo, PR, head and login, with unattended trust checks enabled.
 
-    - the developer
-    - an account whose `author_association` is `OWNER`, `MEMBER` or `COLLABORATOR`
-    - a bot the repo installed, AI review bots included
+- List unaddressed exclusions and their reasons in the outcome block.
 
-  - Use the opening author's association or the repo's installed bot identity
-    to establish trust. Leave threads with insufficient trust data out.
+- Give `address-pr-comments --auto --in-watch` the selection and snapshot paths, digest, exclusions, provenance and head-bound trusted IDs. An empty trusted set has no work.
 
-  - List every other unaddressed thread in the outcome block.
+- Refresh the selection if the head or source snapshot changes. A stale handoff requires a fresh poll.
 
-- Run `address-pr-comments --auto --in-watch` with an in-session allowlist of
-  those thread IDs, bound to the repo, PR and head. If the PR head changes,
-  refresh the allowlist before invoking. The allowlist limits which threads can
-  drive changes. Every reply in each selected thread remains context.
-
-  - `--in-watch` keeps that run from starting another watch and from asking anything, so the watch never waits on the developer.
-
-- The next poll counts a signed reply as addressed once it is visible at the end
-  of the thread.
+- The callee keeps the complete history of trusted threads and handles the selected batch without starting another watch. At the next poll the selector observes any replies or reopened conversations.
 
 - A run that pushes code spends one round of that PR, however many commits it pushed, per "Fix rounds" in `SKILL.md`.
   - Its commits join the diff-only review of the watch's fix commits.

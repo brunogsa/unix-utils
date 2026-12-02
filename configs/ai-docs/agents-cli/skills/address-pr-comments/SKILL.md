@@ -33,12 +33,7 @@ as they occur so a resumed run can continue from the right step.
 
 ## Step 3. Fetch and create the verdict
 
-Follow [fetch and eligibility](references/fetch-cluster-propose.md). Fetch every
-page of open inline thread history and verify the candidate set before creating
-one fresh `verdict_pr-comments_*.md`. A complete, empty fetch still produces a
-verdict, then ends the run. All comments in each eligible thread are context,
-including the authenticated user's comments. In a watch, restrict the verdict
-to the caller's trusted thread IDs.
+Use the [selection handoff](references/fetch-cluster-propose.md) to obtain a verified selection, or reuse the one the watch supplied. Write one fresh `verdict_pr-comments_*.md` even when no threads qualify. In a watch the trusted allowlist limits which threads can authorize fixes; the verdict preserves the full selected histories.
 
 ## Step 4. Mark and decide
 

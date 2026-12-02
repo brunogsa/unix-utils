@@ -32,7 +32,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 - **Paste each run's fenced output verbatim** -- a paraphrase such as "rounded to 1058.34" is a claim, not the run.
   - [`manual-evidence.md`](manual-evidence.md) is canonical on what the pasted artifact holds.
 
-- **Check it with `check-pr-evidence.sh --evidence-file <path>`** -- it fails when a fenced block of the evidence file is missing from a collapsed block under Evidences.
+- **Run `check-pr-evidence.sh --evidence-file <path>` for every selected source.** A missing fenced block from any file fails verification.
 
 ## Refresh: a finished CI badge replaces that checker's pasted output
 

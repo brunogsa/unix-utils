@@ -65,15 +65,18 @@ flowchart TD
 flowchart TD
   n1(["1. Run address-pr-comments"]):::start
   n2{"2. Invocation and checkout checks pass?"}
-  n3["3. Discover thread IDs and resolution"]
-  n4["4. Fetch every comment page for open threads"]
-  n5{"5. Fetch complete?"}
-  n5a(["5a. Report the failed check or fetch"])
-  n6(["6. Continue to eligibility"])
+  n3{"3. Called by a watch?"}
+  n4["4. Request a verified selection from select-review-threads"]
+  n4a["4a. Open the caller's head-bound selection"]
+  n5{"5. Complete and valid for this scope?"}
+  n5a(["5a. Report a failed check or stale selection"])
+  n6(["6. Continue with verified histories"])
 
   n1 --> n2
-  n2 -->|"Yes"| n3 --> n4 --> n5
+  n2 -->|"Yes"| n3
   n2 -->|"No"| n5a
+  n3 -->|"Yes"| n4a --> n5
+  n3 -->|"No"| n4 --> n5
   n5 -->|"Yes"| n6
   n5 -->|"No"| n5a
 
@@ -84,21 +87,17 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  n1(["1. Open threads with full comment histories"]):::start
-  n2{"2. Latest comment is signed by the skill and posted under your login?"}
-  n2a["2a. Omit thread"]
-  n3{"3. Matches owner, path and watch trust restrictions?"}
-  n4["4. Preserve all comments, including your replies"]
+  n1(["1. Read the selection and exclusions"]):::start
+  n2{"2. Watch run?"}
+  n3["3. Consume the verified trusted subset"]
+  n4["4. Consume all selected histories"]
   n5["5. Create a fresh verdict, including when empty"]:::state
   n6(["6. Continue to marking"])
 
   n1 --> n2
-  n2 -->|"Yes"| n2a
-  n2 -->|"No"| n3
-  n3 -->|"Yes"| n4
-  n3 -->|"No"| n2a
-  n2a --> n5
-  n4 --> n5 --> n6
+  n2 -->|"Yes"| n3 --> n5
+  n2 -->|"No"| n4 --> n5
+  n5 --> n6
 
   classDef state fill:#f3f4f6,stroke:#6b7280,color:#111827
   classDef start fill:#fef3c7,stroke:#d97706,color:#111827
@@ -218,10 +217,12 @@ Function names describe workflow actions.
 ```python
 def address_pr_comments(pr, filters, auto, in_watch, skip_batch_judge):
     options = preflight(pr, auto, in_watch)
-    thread_ids = discover_thread_ids_and_resolution(pr)
-    open_threads = fetch_all_comments_or_abort(thread_ids.open)
-    eligible = check_candidates(open_threads, filters, options.developer_login)
-    eligible = apply_watch_allowlist_when_required(eligible, options)
+    if in_watch:
+        selection = require_matching_watch_selection(pr, options)
+        eligible = selection.trusted_threads
+    else:
+        selection = select_review_threads(pr, filters, options.developer_login)
+        eligible = selection.eligible_threads
     verdict = create_new_verdict(pr, eligible.with_full_history())
     if not verdict.findings:
         return report_no_findings(verdict)

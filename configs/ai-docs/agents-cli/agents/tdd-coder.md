@@ -64,7 +64,7 @@ No CWD reads are required to begin - a caller with no plan file and no spec at a
     - A repo with no declared way to run its own tests is a caller problem, never a guess for you to make.
 
   - Manual verification is the fallback for a unit no command can cover - a rare UI flow, a third-party integration with no sandbox.
-    - Log the run in `./manual-tests-evidences.md` per `test-driven-development`, and raise a Deviation naming the unit and why automation was impossible.
+    - File the run through [evidence-standards](../skills/evidence-standards/SKILL.md). Return its `evidence_<slug>.md` path and raise a Deviation naming the unit and why automation was impossible.
     - Never reach for it because a test is merely awkward to write: an unlogged manual check dies with your context, which is exactly the regression signal the batch existed to create.
 
 - **Optional**:

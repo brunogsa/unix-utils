@@ -7,6 +7,12 @@ instructions-budget: 15
 
 # Evidence Standards
 
+## Manual proof in a checkout
+
+Write multi-step, environment-dependent or irreversible manual checks to `evidence_<slug>.md` in CWD. Keep the file untracked for review through PR handoff. Use the [manual proof template](assets/manual-proof-template.md) to append each dated check and its redacted evidence under its task. Keep existing artifacts available for the human's cleanup.
+
+For manual proof discovery, run `python3 scripts/get-manual-evidence.py <checkout>` from this skill's directory. Return its JSON array of root-relative filenames. It includes current evidence files and `manual-tests-evidences.md` from earlier runs. An empty list means no local manual evidence was found. The caller selects evidence relevant to its pinned change.
+
 Principles for what counts as proof that a delivery works. Open [`references/catalog.md`](references/catalog.md) when you propose, check, or report proof for a delivery type.
 
 ## The proof scale

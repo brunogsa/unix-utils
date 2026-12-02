@@ -22,9 +22,9 @@ Record unmarked findings using the
 
 ## Address-verdicts handoff
 
-Invoke `address-verdicts` in-session. Use the absolute fresh verdict path and
-the exact numbered fix IDs for the current mode. Skip the call for an empty
-fix selection.
+Invoke `address-verdicts` in-session. Use the absolute fresh verdict path and exact numbered fix IDs. Skip an empty fix selection.
+
+For a watched fix, recheck its head and selected threads through [select-review-threads](../../select-review-threads/SKILL.md) immediately before dispatch. If the head, resolution or ordered conversation changed, hold the affected work for a fresh selection and ruling.
 
 ~~~text
 address-verdicts <absolute verdict_pr-comments_*.md> #1 #3 --auto [--test-cmd <cmd>]

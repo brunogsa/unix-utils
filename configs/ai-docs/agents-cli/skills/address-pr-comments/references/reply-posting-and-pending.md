@@ -24,12 +24,7 @@ change a proved SHA.
 
 ## Before each reply
 
-Check `CheckReviewThreadResolution` first. Skip resolved threads before
-reading bodies. For an open target, re-read all its comment pages using
-[queries.graphql](queries.graphql). Verify the current PR head and compare
-ordered IDs, authors, timestamps and bodies against the snapshot.
-A new comment, edit, deletion, or incomplete read holds that target.
-A new incoming comment belongs in a fresh verdict and judgment.
+Verify the current PR head and request a freshness check from [select-review-threads](../../select-review-threads/SKILL.md) for the target and the saved snapshot. Only an unchanged open target can receive a new reply. A changed conversation belongs in a fresh verdict and judgment. Use the returned current history to detect a previous delivery before applying the changed-conversation rule.
 
 If the latest comment from the authenticated account is already the exact
 signed draft body, record its URL as delivered without posting again.

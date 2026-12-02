@@ -51,7 +51,7 @@ For a colleague's PR, get run evidence from published results and inspect source
 
 When `pr-review` supplies a snapshot, reuse its intent and risk receipts.
 
-For an authored body take the proof sources already resolved by [create-pr](../create-pr/SKILL.md).
+For an authored body reuse the proof sources supplied by [create-pr](../create-pr/SKILL.md). When preparing an authored guide directly, request manual proof discovery from [evidence-standards](../evidence-standards/SKILL.md) using the supplied checkout. Pass relevant files to the formatter with their original execution evidence.
 
 ## Write and verify
 

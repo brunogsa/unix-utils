@@ -2,6 +2,12 @@
 
 Keep proof at the delivery checkout root so it survives cleanup and later sessions.
 
+## Preserve returned manual evidence
+
+On each worker return, resolve any reported `evidence_<slug>.md` or legacy `manual-tests-evidences.md` relative to the worker checkout. For a separate checkout, copy the report to the delivery checkout before cleanup or retry. Use `evidence_<unit>-<task>-<attempt>.md` when the original name is legacy or already used for different content. Reuse identical copies on retry.
+
+Copy its linked proof files into the delivery checkout and update the copied links to resolve there. Preserve the original execution SHA, date and outcome. Record the destination in the delivery report. If a source or link cannot be verified, retain the worker checkout and report the proof gap. A worker using the delivery checkout can return its existing path directly.
+
 ## Preserve RED on return
 
 - On every `tdd-coder` return, including retries, parallel waves, lane bounces and batch-end fixes, open the report's **Evidence** file immediately.

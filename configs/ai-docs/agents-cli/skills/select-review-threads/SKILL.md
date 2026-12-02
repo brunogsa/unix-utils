@@ -1,22 +1,22 @@
 ---
 name: select-review-threads
-description: Return eligible open PR review threads, exclusion reasons, full histories and author provenance. Reads a prepared snapshot and writes the requested selection file.
+description: Fetch or reuse a pinned PR review snapshot and verify eligible threads, histories, exclusions and trust scope. Return saved paths or check one thread for changes.
 user-invocable: false
 ---
 
 # Select review threads
 
-Accept complete paginated discovery and histories, the authenticated login,
-and optional opening-author or file-prefix filters. Reject incomplete input.
-Return selected thread IDs with all comments in order and an exclusion reason
-for other threads. Verify the caller's selection file with the harness command
-`check-auto-solve-fetch-candidates.py --threads <snapshot> --candidates <selected> --me <login>`,
-forwarding the supplied author and path filters.
+Accept repo, PR, pinned head, authenticated login, opening-author or path filters and a caller-supplied run directory. Fetch a fresh snapshot when the caller has none. A prepared snapshot from the same PR, head and source revision can be passed by path.
 
-For an unattended watch, restrict this verified selection to threads opened
-by the authenticated user, an owner, member, collaborator, or a verified
-repository-installed bot. Bind the returned allowlist to the repo, PR and
-head. Report missing trust evidence as an exclusion.
+Use [gh-cli-usage](../gh-cli-usage/SKILL.md) and the named [GraphQL operations](references/queries.graphql). Discover every thread before fetching all pages of each open thread's history. Skip bodies for threads resolved during discovery or history fetch. Restart when the head changes. Stop on errors, missing fields or incomplete or inconsistent pagination.
+
+Save the complete response in `<run>/gql.json`. Flatten pages under `.data.repository.pullRequest.reviewThreads`, mark complete connections with `pageInfo.hasNextPage: false`, and order comments by creation time, preserving page order on ties.
+
+Apply `by` to the opening author's login and `in` to file path prefixes. Combine supplied filters. Write all eligible threads with full ordered histories to `<run>/eligible.json`. Check it once with the harness command `check-auto-solve-fetch-candidates.py --threads <snapshot> --candidates <selected> --me <login>`, forwarding the supplied filters. Return diagnostics on failure.
+
+Return the verified selection and snapshot paths, the snapshot's SHA-256, repo, PR, head, login, filters, excluded IDs with reasons, and author provenance. For unattended watches return the trusted subset separately. A trusted opening author is the authenticated user, an owner, member, collaborator, or a verified repository-installed bot. Record missing trust evidence as an exclusion. The empty set is valid.
+
+For a freshness check of one target, check its resolution first. If open, page its full current history and compare the ordered IDs, authors, timestamps and bodies to the supplied snapshot. Return changed, unchanged, resolved or incomplete. A changed conversation invalidates its judgment even when the PR head has stayed fixed.
 
 Consider open GitHub inline review threads. Top-level comments and review
 summaries are outside this fetch, including review guides. Skip resolved

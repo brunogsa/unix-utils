@@ -1,11 +1,11 @@
 ---
-name: parallel-worktrees
+name: run-tasks-in-worktrees
 description: "Run independent items concurrently, one git worktree each, then merge back so history reads sequential. Trigger: an orchestrator has 2+ dispatchable items to fan out - implement's parallel wave, or any fan-out that would share one index."
 ---
 
 # Parallel execution in per-item worktrees
 
-A worktree exists only to keep concurrent siblings off one index, so nothing else ever earns one.
+For a parallel batch, create worktrees only to keep concurrent siblings off one index. For an existing checkout, accept the standalone provisioning operation below.
 A single-item set dispatches in the main tree as usual, and a sequential run creates none at all.
 
 Parallelism is derived, never asked: the caller's own dependency data already says which items are independent, so a run gets it for free and no interview grows a question for it.
@@ -56,29 +56,17 @@ Branching from the base commit rather than `HEAD` keeps every sibling on one com
 
 A worktree checks out that commit clean, so each item's diff is its own - no hunk staging, whatever the main tree has uncommitted.
 
-### What to bring in
+### Provision an existing checkout
 
-A clean checkout carries tracked files only, so every untracked artifact the dispatched agent must read has to be brought in by hand - a plan, a spec, a shared notes file:
+Accept the original checkout, the already-created destination worktree and the relative paths of required untracked inputs. A parallel task may also need local dependency directories. A per-unit caller supplies its plan and optional spec. Return the destination path and any missing inputs.
 
-```bash
-ln -s <original-checkout-path>/<file> <worktree-path>/<file>
-```
+For each required untracked input, create a symlink at the same relative path in the destination, using the absolute source path. Both worktrees then see edits to a plan, spec or shared note. A tracked input already present comes from the checked-out commit.
 
-Symlink rather than copy: a copy drifts the moment either side appends to the file, where the symlink keeps every worktree reading and writing the same one.
+Copy checkout `.env*` files, including nested project environments, as independent files at the same relative paths. On retry preserve existing destination files and links. Report conflicting destinations before dispatch.
 
-Symlink every gitignored dependency directory the repo's own tests or hooks load from inside the repo, such as a `node_modules` folder, the same way, stripping the trailing slash the listing prints, since BSD `ln -s` exits 1 on it:
+For parallel tasks, inspect `git ls-files --others --ignored --exclude-standard --directory` in the source checkout. Link the ignored dependency directories required by tests or hooks, including nested `node_modules`. Strip trailing slashes before linking. A task that changes a dependency manifest or lockfile must unlink that dependency directory and install its own copy before modifying it.
 
-```bash
-git -C <original-checkout-path> ls-files --others --ignored --exclude-standard --directory \
-  | grep 'node_modules/$' | sed 's:/$::' \
-  | while read -r dir; do ln -s "<original-checkout-path>/$dir" "<worktree-path>/$dir"; done
-```
-
-The link is read-only by contract: an item whose task changes a dependency manifest or lockfile removes the link first and installs into its own folder, since an install through the link rewrites the main checkout's dependencies and every sibling's.
-
-Without it, a script that needs that dependency exits without a verdict in the worktree, so its tests fail there while passing in the main tree. A symlink rather than a copy or a fresh `npm install` keeps one install and costs nothing.
-
-Copy - never symlink - any `.env*` file. Those are worktree-local by design, never shared state.
+The caller retains ownership of creation, dispatch, merge and cleanup. Provisioning an existing worktree performs none of those operations.
 
 ## The write that prevents a double dispatch
 
@@ -123,7 +111,7 @@ Preserving the work is what lets a human resolve it, where guessing at the confl
 
 ## Cleanup, and the exception it carves
 
-After each merge, check for `evidences/` in the worktree root. If present, retain the worktree and branch and report both for the user's batch cleanup, so the proof stays available for review.
+After each merge, inspect the worktree root for `evidences/` or manual proof files returned by [evidence-standards](../evidence-standards/SKILL.md). When either exists, retain the worktree and branch and report both for human cleanup after proof handoff.
 
 Otherwise, run `git worktree remove "<worktree-path>"`. If it succeeds, run
 `git branch -d "parallel/<slug>/t<id>"` in a separate call.

@@ -1,6 +1,6 @@
-# Parallel worktrees flow overview
+# Run tasks in worktrees
 
-The orchestrator gives eligible concurrent tasks separate Git worktrees and integrates their accepted branches in task order. The [parallel-worktrees skill](../SKILL.md) defines the workflow.
+The orchestrator gives eligible concurrent tasks separate Git worktrees and integrates their accepted branches in task order. The [run-tasks-in-worktrees skill](../SKILL.md) defines the workflow.
 
 Numbered pseudo-code comments match the diagram node IDs.
 
@@ -10,7 +10,7 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **Caller and acceptance check**. The caller is the workflow launching the wave. It checks each report to decide whether to integrate, retry, or halt.
 
-- **`evidences/`** holds review proof. Its presence causes the skill to retain the corresponding worktree and branch.
+- **Review proof** includes the `evidences/` directory and root manual evidence files. Its presence keeps the corresponding worktree and branch available.
 
 - **Fast-forward-only merge** advances the main branch to an accepted branch after rebase. The option is `--ff-only`.
 
@@ -107,7 +107,7 @@ flowchart TD
   n10a --> n10b{"10b. Rebase succeeded?"}
   n10b -->|"Conflict"| n10b1(["10b1. Abort the rebase, report the branch, and halt with cleanup stopped"])
   n10b -->|"Yes"| n10c["10c. Fast-forward merge the accepted branch in the main checkout"]:::state
-  n10c --> n10d{"10d. Worktree contains evidences/?"}
+  n10c --> n10d{"10d. Worktree contains review proof?"}
   n10d -->|"Yes"| n10d1["10d1. Retain and report the worktree and branch"] --> n10
   n10d -->|"No"| n10e{"10e. Worktree removal succeeded without forcing?"}
   n10e -->|"Yes"| n10e1["10e1. Delete the merged branch in a separate call"]:::state
@@ -129,7 +129,7 @@ Function names represent orchestrator actions and serve as non-runnable examples
 
 ```python
 # 1 · Caller owns candidate selection and supplies the common base commit.
-def parallel_worktrees(candidates, files_by_item, base_commit, slug):
+def run_tasks_in_worktrees(candidates, files_by_item, base_commit, slug):
     wave = defer_file_overlaps(candidates, files_by_item) # 2 ·
     wave = defer_main_checkout_overlaps(wave)             # 3 ·
     wave = wave[:4]                                      # 4 ·
@@ -165,7 +165,7 @@ def parallel_worktrees(candidates, files_by_item, base_commit, slug):
         if not result.succeeded:                         # 10b ·
             abort_rebase_and_halt_preserving_wave(item)  # 10b1 ·
         fast_forward_in_main_checkout(item)               # 10c ·
-        if has_evidences_directory(item):                 # 10d ·
+        if contains_review_proof(item):                   # 10d ·
             report_retained_worktree_and_branch(item)    # 10d1 ·
             continue
         removal = remove_worktree_without_force(item)     # 10e ·

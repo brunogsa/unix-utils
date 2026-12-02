@@ -41,8 +41,10 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
   - None found → proceed from the changes digest (below) only, auto-resolved.
 
-- **Discover proof sources in cwd** by separate top-level globs `evidence_*.md` and `delivery-report_*.md`.
-  - Resolve each independently. One → use it. Zero → "none". Several → number the candidates in **(C) Evidence artifact** or **(E) Delivery report**.
+- **Discover proof sources in CWD.** Request the manual proof file list from [evidence-standards](../evidence-standards/SKILL.md). Discover delivery reports separately with the top-level glob `delivery-report_*.md`.
+  - Use all manual evidence files for this change. For ambiguous candidates, list them under **(C) Evidence artifacts** and accept multiple selections. Zero means "none".
+
+  - Resolve delivery reports independently. Use the single report, or ask **(E) Delivery report** to select one from several.
   - [`references/risk-and-evidence-rendering.md`](references/risk-and-evidence-rendering.md) owns rendering and missing-report handling.
 
 - **Resolve the output filename's `<slug>` and `<N>` (used in step 2)**: `<slug>` is the shared filename slug from the resolved spec/plan filenames.
@@ -71,7 +73,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
   - Each resolves a different thing, so merging forces one answer to cover several.
 
 - Once answered, create `./pr_<slug>_pr<N>.ideal.md` with an HTML comment logging each answer.
-  - Record spec/plan, PR-N, base, evidence artifact, delivery report and ticket in that hidden comment.
+  - Record spec/plan, PR-N, base, all selected evidence paths, delivery report and ticket in that hidden comment.
 
   - It is this skill's durable record, not a separate scratchpad -- it survives a mid-flow compaction that would drop the answers.
 
@@ -84,7 +86,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 **CRITICAL: The main session orchestrates and never composes the prose itself** -- dispatch the agent and let it hand back a finished file.
 
 - `agent(subAgent=pr-writer, title=Compose ideal PR description)` in the background, waiting for it - step 3 reads the file it writes.
-  - Pass the digest, spec/plan paths, evidence artifact, delivery report, ticket, appendix sections, output path and any `<parent>`. Use "none" for absent inputs.
+  - Pass the digest, spec/plan paths, selected evidence paths, delivery report, ticket, appendix sections, output path and any `<parent>`. Use "none" for absent inputs.
 
   - Tell it to read the resolved proof sources and apply [the rendering rules](references/risk-and-evidence-rendering.md#verification-evidence), including when manual evidence is "none".
 
