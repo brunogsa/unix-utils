@@ -132,7 +132,6 @@ python3 - <<'PYEOF'
 import ast
 import collections
 import importlib.util
-import json
 import os
 import re
 import shlex
@@ -193,7 +192,7 @@ COPY_OPTION_ARGUMENT_FLAGS = {
     'install': ('-m', '-o', '-g'),
 }
 
-PROSE_FORMAT_HOOK = os.path.join(os.environ['CLAUDE_HOOKS_DIR'], 'check-prose-after-edit.sh')
+CHECK_PROSE = os.path.join(os.environ['CLAUDE_HOOKS_DIR'], '..', 'scripts', 'check-prose-file')
 
 IN_PLACE_EDITORS = ('sed', 'gsed', 'perl')
 
@@ -883,7 +882,6 @@ def format_report(source, destination):
         # why: the hook reads the same missing list, so it would
         # check nothing and pass every source.
         return 'could not check {}: no shared extension list\n'.format(source)
-    payload_env = dict(os.environ, CLAUDE_PROSE_FORMAT_CHECK_SCRATCH='1')
     with tempfile.TemporaryDirectory() as directory:
         copy = os.path.join(directory, os.path.basename(destination))
         try:
@@ -892,9 +890,8 @@ def format_report(source, destination):
             return 'could not read {} to check it: {}\n'.format(source, error)
         if file_extension(destination) not in MARKDOWN_EXTENSIONS:
             return ''
-        payload = json.dumps({'tool_name': 'Write', 'tool_input': {'file_path': copy}})
-        result = subprocess.run(['bash', PROSE_FORMAT_HOOK], input=payload,
-                                capture_output=True, text=True, env=payload_env)
+        result = subprocess.run(['bash', CHECK_PROSE, '--candidate', copy],
+                                capture_output=True, text=True)
     if result.returncode != 2:
         return ''
     return '{}:\n{}'.format(source, result.stderr)

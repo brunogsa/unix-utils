@@ -533,9 +533,11 @@ def _deny_reason(result):
 def _guard_with_advisor_policy(home, enabled):
     root = home / "install"
     script = _install_guard_copy(root, with_adapter=True, with_renderer=True)
-    (root / "scripts" / ADVISOR_POLICY_NAME).write_text(
-        f"ADVISOR_ENABLED = {enabled}\n", encoding="utf-8",
-    )
+    policy = (SCRIPT.parent.parent / "scripts" / ADVISOR_POLICY_NAME).read_text()
+    assignment = f"ADVISOR_ENABLED = {enabled}"
+    (root / "scripts" / ADVISOR_POLICY_NAME).write_text("\n".join(
+        assignment if line.startswith("ADVISOR_ENABLED = ") else line for line in policy.splitlines()
+    ), encoding="utf-8")
     return script
 
 

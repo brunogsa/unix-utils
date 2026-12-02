@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 
 import hashlib
-import importlib.util
 import json
 import os
 import stat
@@ -14,7 +13,7 @@ from pathlib import Path
 
 from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, read_hook_call
 
-SKILL_SCRIPTS = Path(__file__).resolve().parents[1] / "skills/mermaid-diagrams/scripts"
+CHECKER = Path(__file__).resolve().parents[1] / "scripts/check-mermaid"
 SUPPORTED_SUFFIXES = {".md", ".mmd"}
 SNAPSHOT_LIFETIME_SECONDS = 24 * 60 * 60
 CHECKER_TIMEOUT_SECONDS = 45
@@ -52,18 +51,16 @@ def fingerprint(source):
 
 
 def get_blocks(*, paths, allow_unclosed):
-    extractor_path = SKILL_SCRIPTS / "mermaid_blocks.py"
-    spec = importlib.util.spec_from_file_location("mermaid_blocks", extractor_path)
-    extractor = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(extractor)
-
-    return [
-        block
-        for path in paths if path.is_file()
-        for block in extractor.mermaid_blocks(
-            path.read_text(encoding="utf-8"), str(path), allow_unclosed=allow_unclosed
-        )
-    ]
+    files = [path for path in paths if path.is_file()]
+    if not files:
+        return []
+    operation = "--extract-before-edit" if allow_unclosed else "--extract"
+    result = subprocess.run(
+        [CHECKER, operation, *files], text=True, capture_output=True, timeout=CHECKER_TIMEOUT_SECONDS,
+    )
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or f"extractor exited {result.returncode}")
+    return json.loads(result.stdout)
 
 
 def save_snapshot(*, path, blocks):
@@ -104,9 +101,8 @@ def check_changed_blocks(blocks):
     if not blocks:
         return 0
 
-    checker = SKILL_SCRIPTS / "check-mermaid-complexity.py"
     result = subprocess.run(
-        [sys.executable, str(checker), "--changed-blocks-json"],
+        [CHECKER, "--changed-blocks-json"],
         input=json.dumps(blocks),
         text=True,
         capture_output=True,

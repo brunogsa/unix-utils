@@ -4,7 +4,7 @@ import re
 import sys
 from collections import deque
 
-from lib.git_guard_shell import call_nodes, get_statements, literal, raw_word
+from lib.shell_commands import call_nodes, get_statements, literal, raw_word
 from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, DECISION_DENY, read_hook_call
 
 

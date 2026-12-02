@@ -12,6 +12,9 @@ PreToolUse hook, matchers "spawn_agent" and
   exit code).
 
 Policy:
+  Advisor eligibility is evaluated by the shared advisor policy before model
+  selection. A denied consultation stops here even if its model is valid.
+
   Both tools deny custom-advisor dispatch when the shared HUD
   policy is off or cannot load, including calls from workers.
 
@@ -321,7 +324,7 @@ def load_module(name, path):
         spec.loader.exec_module(module)
     except Exception as error:
         raise DependencyLoadError(
-            f"subagent-model-guard cannot check the dispatch policy: "
+            f"check-subagent-dispatch-policy cannot check the dispatch policy: "
             f"loading {path} failed ({type(error).__name__}: {error}). "
             f"{LINK_FIX_HINT}"
         ) from error
@@ -492,38 +495,9 @@ def find_advisor_denial(payload, tool_input, is_codex_spawn):
     if (tool_input.get(target_key) or "").strip() != CUSTOM_ADVISOR:
         return None
     policy = load_module("advisor_policy", ADVISOR_POLICY_PATH)
-    if getattr(policy, "ADVISOR_ENABLED", False) is not True:
-        return "custom-advisor is off."
-    if is_codex_spawn:
-        return find_codex_advisor_denial(payload, tool_input)
-    return None
-
-
-def find_codex_advisor_denial(payload, tool_input):
-    if payload.get("agent_type") == CUSTOM_ADVISOR:
-        return "custom-advisor cannot spawn another custom-advisor."
-
-    fork_turns = tool_input.get("fork_turns")
-    is_fresh_spawn = (
-        isinstance(fork_turns, str)
-        and fork_turns.strip().lower() == "none"
-        and "fork_context" not in tool_input
-    )
-    if is_fresh_spawn:
-        return None
-
-    is_fresh_legacy_spawn = (
-        payload.get("tool_name") == CODEX_SPAWN_TOOL
-        and tool_input.get("fork_context") is False
-        and "fork_turns" not in tool_input
-    )
-    if is_fresh_legacy_spawn:
-        return None
-
-    return (
-        'custom-advisor needs a fresh context. Retry with fork_turns="none", '
-        "or fork_context=false on the legacy tool."
-    )
+    if not callable(getattr(policy, "dispatch_denial", None)):
+        raise DependencyLoadError(f"Cannot check advisor eligibility with {ADVISOR_POLICY_PATH}.")
+    return policy.dispatch_denial(payload, tool_input, is_codex_spawn=is_codex_spawn)
 
 
 def find_dispatch_denial(read_dispatch, tool_input):

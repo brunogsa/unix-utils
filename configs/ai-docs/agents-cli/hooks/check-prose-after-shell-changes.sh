@@ -21,7 +21,7 @@
 #
 # The marker is keyed by tool_use_id, so parallel Bash calls
 # never share one. Each file goes to
-# check-prose-after-edit.sh as a Write payload, so
+# the shared prose checker by file path, so
 # findings reach the model on stderr with exit 2 the same way.
 #
 # Known limits:
@@ -48,7 +48,8 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROSE_HOOK="$script_dir/check-prose-after-edit.sh"
+CHECK_PROSE="$script_dir/../scripts/check-prose-file"
+[ -x "$CHECK_PROSE" ] || exit 0
 MARKER_DIR="${TMPDIR:-/tmp}/claude-bash-prose-aftercheck"
 
 # why: the prose hook's own fix line says to re-issue the
@@ -97,8 +98,7 @@ fi
 # work-tree check; ":/" lists the whole tree from a subdir.
 status=0
 while IFS= read -r -d '' changed_path; do
-  jq -n --arg path "$changed_path" '{tool_name: "Write", tool_input: {file_path: $path}}' \
-    | bash "$PROSE_HOOK" || status=2
+  bash "$CHECK_PROSE" --worktree "$changed_path" || status=2
 done < <(git ls-files -m -o --exclude-standard -z -- ':/' 2>/dev/null \
   | python3 -c "$CHANGED_SINCE_MARKER_PY" "$marker" 2>/dev/null)
 
