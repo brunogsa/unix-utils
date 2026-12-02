@@ -78,6 +78,22 @@ def test_a_clean_guide_exits_0_with_no_output(tmp_path):
     assert result.stdout == ""
 
 
+def test_context_needs_one_line_per_paragraph(tmp_path):
+    text = "## Contexto do PR\n\nResumo da mudança.\nContinuação na mesma ideia.\n"
+    result = check_text(tmp_path, text)
+    assert result.returncode == 1
+    assert violations(result)[0][:2] == ("4", "context-spacing")
+
+
+def test_context_accepts_paragraphs_links_and_fenced_diagrams(tmp_path):
+    text = (
+        "## Contexto do PR\n\nResumo da mudança.\n\n"
+        "\x60\x60\x60mermaid\nflowchart LR\nA --> B\n\x60\x60\x60\n\n"
+        "[Origem](https://example.org/ticket)\n\n## Evidências\n"
+    )
+    assert check_text(tmp_path, text).returncode == 0
+
+
 def test_flags_a_leftover_reading_time_placeholder(tmp_path):
     text = CLEAN_GUIDE.replace("(~1 min)", "{EST1}")
 

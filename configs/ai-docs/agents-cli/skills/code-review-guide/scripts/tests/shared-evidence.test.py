@@ -14,22 +14,23 @@ BASE = "4" * 40
 EXAMPLE = (GUIDE / "references/evidence-section.md").read_text(encoding="utf-8")
 EVIDENCE = EXAMPLE.split("\x60\x60\x60markdown\n", 1)[1].split("\x60\x60\x60", 1)[0]
 CHECK = runpy.run_path(str(GUIDE / "scripts/check-evidence-section.py"))["check_evidence"]
+COMMENT_CONTENT = runpy.run_path(str(GUIDE / "scripts/check-evidence-section.py"))["comment_content"]
 STAMP = runpy.run_path(str(SKILLS / "quality-gate/scripts/pr-review-stamp.py"))
 PUBLISH = runpy.run_path(str(GUIDE / "scripts/publish-review-guide.py"))["publish"]
 
 
 def test_authored_and_comment_modes_share_one_valid_evidence_section():
-    CHECK("## Contexto do PR\n\nMudança de compra.\n\n" + EVIDENCE, "Medium")
+    CHECK(COMMENT_CONTENT(wrapped_guide(), HEAD), "Medium")
     CHECK(EVIDENCE + f"\n<!-- quality-gate-reviewed-commit: {OLD} -->\n", "Medium")
 
 
 @pytest.mark.parametrize(
     ("old", "replacement", "violation"),
     [
-        ("<details>\n<summary>Testes", "<details open>\n<summary>Testes", "collapsed"),
+        ("<details>\n<summary>Resultados", "<details open>\n<summary>Resultados", "collapsed"),
         ("#### Preexistentes", "#### Outros", "both test groups"),
         ("Commit: \x600123456789abcdef0123456789abcdef01234567\x60", "", "title, level and commit"),
-        ("Cenários sem cobertura", "Guia de review", "coverage|Cenários"),
+        ("### Lacunas de verificação", "### Guia de review", "evidence headings"),
         ("Nível 2 de 6", "validado", "delivery category"),
         ("Risco: Médio", "Risco: Baixo", "Risco: Médio"),
     ],
@@ -44,9 +45,16 @@ def test_low_guide_cannot_recommend_files():
         CHECK(EVIDENCE.replace("Risco: Médio", "Risco: Baixo"), "Low")
 
 
+def test_recommended_file_needs_a_paragraph_next_to_its_link():
+    link = "[checkout.ts:42](https://github.com/owner/repo/blob/abc1234/checkout.ts#L42)"
+    without_description = EVIDENCE.replace(link + " Confira", link + "\nConfira")
+    with pytest.raises(ValueError, match="recommendation needs a link followed by a paragraph"):
+        CHECK(without_description, "Medium")
+
+
 def test_manual_claim_without_verified_commit_stays_at_step_one():
-    manual = "<summary>Evidências manuais</summary>\n\n- Nenhum."
-    claim = "<summary>Evidências manuais</summary>\n\n- Claim · Commit: desconhecido · Nível 1"
+    manual = "### Evidências manuais\n\n- Nenhum."
+    claim = "### Evidências manuais\n\n- Claim · Commit: desconhecido · Nível 1"
     CHECK(EVIDENCE.replace(manual, claim), "Medium")
     with pytest.raises(ValueError, match="step-1"):
         CHECK(EVIDENCE.replace(manual, claim.replace("Nível 1", "Nível 6")), "Medium")
@@ -117,9 +125,36 @@ def github(monkeypatch):
     return fake
 
 
+def wrapped_guide():
+    return (
+        f"<details>\n<summary>Snapshot do PR: <code>{HEAD}</code></summary>\n\n"
+        f"## Contexto do PR\n\nMudança de compra.\n\n{EVIDENCE.rstrip()}\n\n</details>"
+    )
+
+
+def test_comment_needs_one_closed_wrapper_at_the_pinned_snapshot():
+    with pytest.raises(ValueError, match="snapshot"):
+        COMMENT_CONTENT(wrapped_guide(), OLD)
+    with pytest.raises(ValueError, match="collapsed|wrapper"):
+        COMMENT_CONTENT(wrapped_guide().replace("<details>", "<details open>", 1), HEAD)
+    with pytest.raises(ValueError, match="wrapper|unclosed"):
+        COMMENT_CONTENT(wrapped_guide().removesuffix("</details>"), HEAD)
+
+
+def test_proof_shortfall_needs_a_visible_reason():
+    category = "Nível 2 de 6 · Inspeção de código rumo à execução em ambiente real."
+    gap = "**Falta para o nível exigido** Falta executar o fluxo com o provedor real."
+    with pytest.raises(ValueError, match="shortfall"):
+        CHECK(EVIDENCE.replace(gap, ""), "Medium")
+    CHECK(
+        EVIDENCE.replace(category, "Nível 6 de 6 · Execução em ambiente real.").replace(gap, ""),
+        "Medium",
+    )
+
+
 def publish_guide(base=None):
     args = SimpleNamespace(repo="owner/repo", number=1, head=HEAD, base=base, basis="3" * 64)
-    return PUBLISH(args, f"Snapshot do PR: \x60{HEAD}\x60\n\n{EVIDENCE}")
+    return PUBLISH(args, wrapped_guide())
 
 
 def test_publication_reads_back_and_reuses_the_existing_snapshot(github):
@@ -129,7 +164,7 @@ def test_publication_reads_back_and_reuses_the_existing_snapshot(github):
     assert first == retry
     assert retry["url"] == "comment-url"
     assert retry["body"] == github.saved["body"]
-    CHECK(retry["body"], "Medium")
+    CHECK(COMMENT_CONTENT(retry["body"], HEAD), "Medium")
 
 
 def test_publication_failure_does_not_return_a_verified_guide(github):

@@ -55,7 +55,13 @@ For an authored body take the proof sources already resolved by [create-pr](../c
 
 ## Write and verify
 
-Render the [shared section](references/evidence-section.md). For a comment, start with the line `Snapshot do PR: \`<full SHA>\``, then `## Contexto do PR`. Summarize the business outcome and explain the architecture boundary or flow the change affects. Include a focused diagram when it helps explain that architecture. Link the intent source. Append the shared section.
+Render the [shared section](references/evidence-section.md).
+
+Wrap comments in `<details>` with `<summary>Snapshot do PR: <code>FULL_SHA</code></summary>` on the next line.
+
+Start the body with `## Contexto do PR`. Explain the business outcome and architecture boundary. Use one physical line per paragraph.
+
+Separate paragraphs, optional diagrams and the intent link with blank lines. Append the shared section and close the wrapper after a blank line.
 
 Check both modes with `python3 scripts/check-evidence-section.py --risk <tier> <path>`. In comment mode add `--snapshot <full SHA>` and run `scripts/check-guide.py <path>` for links, size and Mermaid. Use commit permalinks. Before delivering, check test titles, proof, risk and the recommended files against the pinned source and published results.
 

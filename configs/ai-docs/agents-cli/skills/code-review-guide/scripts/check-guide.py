@@ -8,7 +8,7 @@
 # stdin: unused
 # stdout: one line per violation, "<line>: <rule>: <excerpt>".
 # Rules: placeholder, anchor-link, sha-in-url,
-#   template-comment, too-long, summary-spacing, mermaid.
+#   template-comment, too-long, summary-spacing, context-spacing, mermaid.
 #
 # The mermaid rule runs create-pr's check-pr-mermaid.sh, which
 # needs mmdc.
@@ -116,6 +116,24 @@ def find_summary_violations(lines):
     return found
 
 
+def find_context_spacing_violations(lines):
+    found = []
+    in_context = False
+    previous_prose_line = 0
+    for number, line, language in lines_with_fence_language(lines):
+        if language is not None:
+            continue
+        if line.startswith("## "):
+            in_context = line == "## Contexto do PR"
+            continue
+        if not in_context or not line.strip():
+            continue
+        if previous_prose_line == number - 1:
+            found.append((number, "context-spacing", "use one line per paragraph and blank lines between blocks"))
+        previous_prose_line = number
+    return found
+
+
 def find_size_violation(text):
     if len(text) <= MAX_GUIDE_CHARS:
         return []
@@ -171,6 +189,7 @@ def main(argv):
         find_line_violations(lines)
         + find_template_comment_violations(lines)
         + find_summary_violations(lines)
+        + find_context_spacing_violations(lines)
         + find_size_violation(visible_text)
     )
     mermaid_exit, mermaid_stderr = run_mermaid_check(guide_path)

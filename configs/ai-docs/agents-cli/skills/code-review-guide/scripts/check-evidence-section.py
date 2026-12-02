@@ -12,29 +12,45 @@ COMMIT = re.compile(r"Commit: (\x60[0-9a-f]{40}\x60|desconhecido)")
 LEVEL = re.compile(r"\bNível [1-7]\b")
 TITLE = re.compile(r"^- (\x60+).+\1(?=\s|$)")
 FILE = re.compile(r"^##### \[[^]]+\]\(https://[^)]+\)$")
+RECOMMENDATION = re.compile(r"^- \[[^]]+\]\(https://[^)]+\) \S.*$")
 CATEGORY = re.compile(
-    r"^\*\*Categoria de entrega\*\* .+ · (Nível [1-7] de [1-7]|Sem prova de Nível [1-7])$"
+    r"^\*\*Categoria de entrega\*\* .+? · "
+    r"(?:Nível (?P<achieved>[1-7]) de |Sem prova de Nível )"
+    r"(?P<required>[1-7]) · \S.*$"
 )
+PROOF_GAP = "**Falta para o nível exigido** "
 SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 TOGGLE_FENCE = runpy.run_path(str(SCRIPTS / "parse-fences.py"))["toggle_fence"]
-BLOCKS = ("Testes automatizados", "Evidências manuais", "Cenários sem cobertura")
+HEADINGS = (
+    "### Testes automatizados",
+    "### Evidências manuais",
+    "### Lacunas de verificação",
+    "### Nível de risco",
+    "### Guia de review",
+)
+GAP_HEADINGS = ("#### Antes do merge", "#### Após o deploy")
 TEST_GROUPS = ("#### Preexistentes", "#### Novos ou alterados")
 EMPTY = "- Nenhum."
 
 
 def without_guide_marker(text):
-    return re.sub(r"\n\n<!-- review-guide-inputs: [0-9a-f]{64} -->\Z", "", text)
+    return re.sub(r"\n\n<!-- review-guide-inputs: [0-9a-f]{64} -->\n?\Z", "", text)
+
+
+def markdown_lines(text):
+    fence = (False, "", 0)
+    for line in text.splitlines():
+        was_in_fence = fence[0]
+        fence = TOGGLE_FENCE(line.lstrip(), *fence)
+        if was_in_fence or fence[0] or not line.strip():
+            continue
+        yield line
 
 
 def evidence_lines(text):
     lines = []
     started = False
-    fence = (False, "", 0)
-    for line in without_guide_marker(text).splitlines():
-        was_in_fence = fence[0]
-        fence = TOGGLE_FENCE(line.lstrip(), *fence)
-        if was_in_fence or fence[0] or not line.strip():
-            continue
+    for line in markdown_lines(without_guide_marker(text)):
         if line.startswith("## "):
             if started:
                 break
@@ -57,6 +73,22 @@ def collapsed_block(lines, start, label):
                 raise ValueError(f"empty {label}")
             return lines[start + 2 : index], index + 1
     raise ValueError(f"unclosed {label}")
+
+
+def comment_content(text, snapshot):
+    if not re.fullmatch(r"[0-9a-f]{40}", snapshot):
+        raise ValueError("comment needs a full snapshot SHA")
+    label = f"Snapshot do PR: <code>{snapshot}</code>"
+    raw = without_guide_marker(text).rstrip().splitlines()
+    if raw[:3] != ["<details>", f"<summary>{label}</summary>", ""]:
+        raise ValueError("comment needs a collapsed wrapper with the matching snapshot")
+    visible = list(markdown_lines("\n".join(raw)))
+    _, end = collapsed_block(visible, 0, label)
+    if end != len(visible) or raw[-2:] != ["", "</details>"]:
+        raise ValueError("comment wrapper must contain the entire visible guide")
+    if raw[3:4] != ["## Contexto do PR"]:
+        raise ValueError("comment needs Contexto do PR before the evidence")
+    return "\n".join(raw[3:-2])
 
 
 def check_test_group(lines):
@@ -127,29 +159,64 @@ def check_manual(lines):
                 raise ValueError(f"expected a stamped manual claim or captured run: {line}")
 
 
-def check_evidence(text, tier):
-    lines = evidence_lines(text)
-    sections = []
+def evidence_sections(lines):
+    headings = [line for line in lines if line.startswith("### ")]
+    if headings[:len(HEADINGS)] != list(HEADINGS) or lines[:1] != list(HEADINGS[:1]):
+        raise ValueError("expected the evidence headings in order, including Lacunas de verificação")
+    boundaries = [index for index, line in enumerate(lines) if line.startswith("### ")]
+    boundaries.append(len(lines))
+    return [lines[start + 1:end] for start, end in zip(boundaries, boundaries[1:])][:len(HEADINGS)]
+
+
+def check_coverage_gaps(lines):
+    if lines == [EMPTY]:
+        return
+    headings = [line for line in lines if line.startswith("#### ")]
+    expected = [heading for heading in GAP_HEADINGS if heading in headings]
+    if not headings or headings != expected or lines[0] != headings[0]:
+        raise ValueError("coverage gaps need Antes do merge or Após o deploy headings in order")
+
+
+def check_risk(lines, label):
     index = 0
-    for label in BLOCKS:
-        section, index = collapsed_block(lines, index, label)
-        sections.append(section)
-    check_tests(sections[0])
-    check_manual(sections[1])
-    if lines[index : index + 1] != ["### Nível de risco"]:
-        raise ValueError("expected the risk heading after coverage gaps")
-    start = index + 1
-    index = start
-    while index < len(lines) and CATEGORY.fullmatch(lines[index]):
+    while index < len(lines):
+        category = CATEGORY.fullmatch(lines[index])
+        if category is None:
+            break
         index += 1
-    if index == start:
-        raise ValueError("risk needs a delivery category and achieved/required proof")
+        achieved = int(category["achieved"] or 0)
+        if achieved >= int(category["required"]):
+            continue
+        reason = lines[index] if index < len(lines) else ""
+        if not reason.startswith(PROOF_GAP) or not reason[len(PROOF_GAP):].strip():
+            raise ValueError("proof shortfall needs a visible Falta para o nível exigido reason")
+        index += 1
+    if index == 0:
+        raise ValueError("risk needs a delivery category and an explanation of achieved/required proof")
+    _, end = collapsed_block(lines, index, f"Risco: {label}")
+    if end != len(lines):
+        raise ValueError("unexpected content after the collapsed risk rating")
+
+
+def check_evidence(text, tier):
+    automated, manual, gaps, risk, recommendations = evidence_sections(evidence_lines(text))
+    tests, end = collapsed_block(automated, 0, "Resultados por arquivo")
+    if end != len(automated):
+        raise ValueError("unexpected content after the collapsed automated tests")
+    check_tests(tests)
+    if not manual:
+        raise ValueError("manual evidence needs an entry or an empty marker")
+    check_manual(manual)
+    check_coverage_gaps(gaps)
     label, cap = RISK[tier]
-    _, index = collapsed_block(lines, index, f"Risco: {label}")
-    guide, index = collapsed_block(lines, index, "Guia de review")
-    if sum(line.startswith("- [") for line in guide) > cap:
+    check_risk(risk, label)
+    guide, end = collapsed_block(recommendations, 0, "Arquivos recomendados")
+    files = [line for line in guide if line.startswith("- [")]
+    if len(files) > cap:
         raise ValueError(f"review guide exceeds the {tier} cap of {cap} files")
-    if index != len(lines) and not lines[index].startswith("### "):
+    if any(not RECOMMENDATION.fullmatch(line) for line in files):
+        raise ValueError("a file recommendation needs a link followed by a paragraph")
+    if end != len(recommendations):
         raise ValueError("unexpected content after the review guide")
 
 
@@ -161,12 +228,9 @@ def main():
     args = parser.parse_args()
     try:
         text = args.file.read_text(encoding="utf-8")
+        if args.snapshot:
+            text = comment_content(text, args.snapshot)
         check_evidence(text, args.risk)
-        if args.snapshot and not (
-            re.fullmatch("[0-9a-f]{40}", args.snapshot)
-            and text.splitlines().count(f"Snapshot do PR: \x60{args.snapshot}\x60") == 1
-        ):
-            raise ValueError("comment needs exactly one matching full snapshot SHA")
     except (OSError, UnicodeError, ValueError) as error:
         print(f"{args.file}: {error}", file=sys.stderr)
         return 1

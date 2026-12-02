@@ -23,10 +23,11 @@ Use the PR merge base and the full snapshot SHA to classify tests.
   Record missing execution as a gap. An unsubstantiated manual claim is
   step 1 and uses `Commit: desconhecido` when no SHA can be traced.
 
-- Preserve dated, redacted manual artifacts, their scenario anchors in
-  authored bodies, and the existing staleness and RED/GREEN rules. Paste
-  published artifacts verbatim. Organize manual runs by flow, riskiest
-  first, and then in execution order.
+- Preserve dated, redacted manual artifacts, their scenario anchors in authored bodies, and the existing staleness and RED/GREEN rules. Organize manual runs by flow, riskiest first, and then in execution order.
+
+- In review comments, give run metadata, complete JSON payloads and results their own fences. Leave incomplete JSON fragments in their original text.
+
+- Follow the [shared JSON example](../../create-pr/references/json-format-example.md). Preserve all tokens, surrounding transcript lines and their order. Link the original run.
 
 - Name each relevant gap and its consequence. Distinguish absent tests,
   unverified execution, and missing real-system proof. Keep unresolved
@@ -42,8 +43,10 @@ categories. Stamp a test file group or its individual entries, using
 ```markdown
 ## Evidências
 
+### Testes automatizados
+
 <details>
-<summary>Testes automatizados</summary>
+<summary>Resultados por arquivo</summary>
 
 #### Preexistentes
 
@@ -59,23 +62,21 @@ Commit: `0123456789abcdef0123456789abcdef01234567`
 
 </details>
 
-<details>
-<summary>Evidências manuais</summary>
+### Evidências manuais
 
 - Nenhum.
 
-</details>
+### Lacunas de verificação
 
-<details>
-<summary>Cenários sem cobertura</summary>
+#### Antes do merge
 
 - Falta verificar a recusa pelo provedor real.
 
-</details>
-
 ### Nível de risco
 
-**Categoria de entrega** Backend e integrações · Nível 2 de 6
+**Categoria de entrega** Backend e integrações · Nível 2 de 6 · Inspeção de código rumo à execução em ambiente real.
+
+**Falta para o nível exigido** Falta executar o fluxo com o provedor real.
 
 <details>
 <summary>Risco: Médio</summary>
@@ -85,17 +86,23 @@ Reverter a versão restaura o fluxo anterior. Falta medir a resposta real.
 
 </details>
 
-<details>
-<summary>Guia de review</summary>
+### Guia de review
 
-- [checkout.ts:42](https://github.com/owner/repo/blob/abc1234/checkout.ts#L42)
-  Confira quando a finalização é retomada após o prazo do provedor.
+<details>
+<summary>Arquivos recomendados</summary>
+
+- [checkout.ts:42](https://github.com/owner/repo/blob/abc1234/checkout.ts#L42) Confira quando a finalização é retomada após o prazo do provedor. Essa transição determina se a compra pode prosseguir quando a primeira resposta demora.
 
 </details>
 ```
 
-- Show one category line per applicable proof target from the catalog.
-  Use `Nível <alcançado> de <exigido>` or `Sem prova de Nível <exigido>`.
+- Give each catalog target one line. Use `Nível <alcançado> de <exigido> · <explicação>` or `Sem prova de Nível <exigido> · <explicação>`.
+
+- Explain applicable levels in PT-BR using the [proof scale](../../evidence-standards/SKILL.md#the-proof-scale).
+
+- For a shortfall or no assigned level, put `**Falta para o nível exigido** <lacuna específica>` in its own paragraph directly below that category.
+
+- Show only populated gap subsections, in before-merge then after-deploy order. Use `- Nenhum.` directly below the heading if both are empty.
 
 - In the manual block each claim is a stamped bullet. Each captured run
   is a nested collapsed `Scenario N - <fluxo>: <verificação>` with its

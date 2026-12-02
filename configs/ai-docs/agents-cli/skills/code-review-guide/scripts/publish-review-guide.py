@@ -1,11 +1,23 @@
 #!/usr/bin/env python3
 
 import argparse
+import hashlib
 import json
 import re
+import runpy
 import subprocess
 import sys
 from pathlib import Path
+
+
+COMMENT_CONTENT = runpy.run_path(str(Path(__file__).with_name("check-evidence-section.py")))[
+    "comment_content"
+]
+
+
+def publication_marker(basis):
+    digest = hashlib.sha256(f"wrapped-evidence-v2\n{basis}".encode("ascii")).hexdigest()
+    return f"<!-- review-guide-inputs: {digest} -->"
 
 
 def github(*args):
@@ -21,7 +33,7 @@ def require_open_snapshot(api, sha, base_sha):
         raise ValueError(f"PR base is {pr['base']['sha']}; expected {base_sha}")
 
 
-def published_comment(api, marker, stamp):
+def published_comment(api, marker, snapshot):
     viewer = github("user")["id"]
     pages = github("--paginate", "--slurp", f"{api}?per_page=100")
     comments = [comment for page in pages for comment in page]
@@ -29,8 +41,13 @@ def published_comment(api, marker, stamp):
         body = comment["body"] or ""
         if comment["user"]["id"] != viewer:
             continue
-        if body.startswith(stamp + "\n") and body.endswith("\n" + marker):
-            return comment["id"]
+        if not body.endswith("\n" + marker):
+            continue
+        try:
+            COMMENT_CONTENT(body, snapshot)
+        except ValueError:
+            continue
+        return comment["id"]
     return None
 
 
@@ -38,12 +55,10 @@ def publish(args, body):
     repo_api = f"repos/{args.repo}"
     pr_api = f"{repo_api}/pulls/{args.number}"
     comments_api = f"{repo_api}/issues/{args.number}/comments"
-    stamp = f"Snapshot do PR: \x60{args.head}\x60"
-    if not body.startswith(stamp + "\n"):
-        raise ValueError("guide is missing its pinned head stamp")
-    marker = f"<!-- review-guide-inputs: {args.basis} -->"
+    COMMENT_CONTENT(body, args.head)
+    marker = publication_marker(args.basis)
     require_open_snapshot(pr_api, args.head, args.base)
-    comment_id = published_comment(comments_api, marker, stamp)
+    comment_id = published_comment(comments_api, marker, args.head)
     if comment_id is None:
         require_open_snapshot(pr_api, args.head, args.base)
         sent_body = f"{body.rstrip()}\n\n{marker}"
@@ -54,8 +69,9 @@ def publish(args, body):
     else:
         sent_body = None
     saved = github(f"{repo_api}/issues/comments/{comment_id}")
-    if not saved["body"].startswith(stamp + "\n") or not saved["body"].endswith("\n" + marker):
-        raise ValueError("saved guide has a different snapshot or input marker")
+    COMMENT_CONTENT(saved["body"], args.head)
+    if not saved["body"].endswith("\n" + marker):
+        raise ValueError("saved guide has a different input marker")
     if sent_body is not None and saved["body"] != sent_body:
         raise ValueError("saved guide differs from the verified body")
     require_open_snapshot(pr_api, args.head, args.base)

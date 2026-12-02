@@ -365,7 +365,7 @@ check_scenario_flows() {
         scenario_seen = 1
         next
     }
-    in_evidences && /<summary>Testes automatizados<\/summary>/ { has_coverage_line = 1 }
+    in_evidences && (/^### Testes automatizados$/ || /<summary>Testes automatizados<\/summary>/) { has_coverage_line = 1 }
     in_evidences && depth == 0 && $0 !~ /^[ \t]*$/ && $0 !~ /^#/ && !scenario_seen { has_coverage_line = 1 }
     /<summary>Scenario [0-9]+ - .*<\/summary>/ {
         title = $0
