@@ -25,7 +25,7 @@ When N is above 1, or §4 found a leg with no finished run, give the merge agent
 Then assemble in `<RUN_DIR>` first: `cat <RUN_DIR>/stamp.md <tooling> <RUN_DIR>/leg-failures.md <RUN_DIR>/merged-findings.md | ~/unix-utils/configs/ai-docs/agents-cli/scripts/write-atomically.py <RUN_DIR>/assembled.md`, so the human reads only the stamp, tooling problems and failed runs above `## Findings`. Leave `leg-failures.md` out of the `cat` when no run failed.
 
 Then write `<RUN_DIR>/assembled.md`'s content to `<merged path>` with the Write tool.
-- Why: the merged path sits in CWD, and `claude-bash-write-guard.sh` blocks every Bash write into a repo work tree, while a Write-tool write passes it.
+- Why: the merged path sits in CWD, and `check-shell-file-writes.sh` blocks every Bash write into a repo work tree, while a Write-tool write passes it.
 
 Write `<RUN_DIR>/stamp.md` first, per [`reviewed-commit-and-stamp.md`](reviewed-commit-and-stamp.md) "Write the stamp file", and when the assemble write fails, follow its "A failed verdict write".
 
@@ -33,7 +33,7 @@ Write `<RUN_DIR>/stamp.md` first, per [`reviewed-commit-and-stamp.md`](reviewed-
 
 Verify without reading the merged file into main:
 
-- It exists and is non-empty, and `check-finding-bodies.py` and the [`merge-review-verdicts.md`](merge-review-verdicts.md) prose checkers exit 0 on `<RUN_DIR>/merged-findings.md` alone.
+- It exists and is non-empty, and the verdict body check and the [`merge-review-verdicts.md`](merge-review-verdicts.md) prose checkers exit 0 on `<RUN_DIR>/merged-findings.md` alone.
   - A prose hit first re-dispatches the merge agent once with that output.
 
 - The merged count, fence-aware, equals k plus the sources' summed findings, plus one per leg with no finished run, minus those absorbed.
@@ -44,7 +44,7 @@ Verify without reading the merged file into main:
 
 Then drop the unconfirmed findings. Write each leg's findings to `<RUN_DIR>/legs.json` as `{"legs": [[finding, ...], ...], "skipped": [...], "off_diff": [...]}`.
 
-Call [prepare-review-verdict](../../prepare-review-verdict/SKILL.md) for the confirmed findings from <RUN_DIR>/legs.json and the merged verdict.
+Run `python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/review-verdict/get-confirmed-findings.py <RUN_DIR>/legs.json --verdict <merged-path>` after confirming candidates. This aggregation step returns the kept and dropped data and writes the dropped section.
 
 - Each finding carries `title`, `severity`, `confidence` and `sites` (`path`, `line`, `content`).
 

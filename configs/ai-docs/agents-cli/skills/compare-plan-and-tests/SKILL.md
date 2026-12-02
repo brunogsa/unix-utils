@@ -88,7 +88,7 @@ Reserve a fresh `verdict_test-sdd_<branch-slug>_<timestamp>.md` under `--out-dir
 
 Spawn a single `agent(subAgent=test-reviewer, title=Planned-test presence check)`, in the **background** (the default).
 
-The invoking session often wrote the tests under check. [The dispatch rules](../session-work/SKILL.md) require a fresh context to guard against that bias.
+The invoking session often wrote the tests under check. [The dispatch rules](../dispatch-and-verify-agents/SKILL.md) require a fresh context to guard against that bias.
 
 Use the [shared report-only contract](../prepare-review-context/SKILL.md) for the dispatch.
 
@@ -100,45 +100,7 @@ Give the reviewer the absolute path to [the matching procedure](references/match
 
 ## 6. Report schema
 
-Write the complete report to `$VERDICT_PATH`. Every missing title is one numbered finding.
-
-```markdown
-# Compare plan and tests Verdict: <plan-file>
-
-- **Plan:** `<plan-file>`
-- **Tasks checked:** <ids>, of <total> in the plan
-- **Result:** <M> of <T> planned tests present - <K> missing
-- **Unplanned tests:** <U> added by the branch that match no planned title
-
-## Summary
-
-| Task | Status | Planned | Found | Missing |
-|------|--------|---------|-------|---------|
-| 3    | [Done] | 4       | 3     | 1       |
-
-Tasks with zero planned tests (no annotated `it()` carries the task's token, or a legacy `**Tests (planned)**: N/A`): <ids, or "none">.
-Tasks opted out via `**DECISION:** Skip planned-test check`: <ids with reasons, or "none">.
-
-## Findings
-
-### 1. 🟡 [Recommended] Missing planned test - task <N>: "<planned title>"
-
-- **Task:** <N> - <task heading title> <status marker, or "no status marker">
-
-- **Planned title:** the title verbatim, as [read-plan-tasks](../read-plan-tasks/SKILL.md) returned it for `planned-tests PLAN N`
-
-- **Searched:** the grep command run, and what the semantic pass looked for after it
-
-- **Nearest existing test:** `path:line` of the closest match, or `none found`
-
-- **Why it is a miss:** why the nearest match does not cover the planned title
-
-### 2. 🟢 [Nit] Unplanned tests added by the branch
-
-- `path:line` - gate: <changed-line coverage | CRAP | entangled-test split | gate unknown>
-
-  "<title>" - <one-line design of what it asserts>
-```
+Use the planned-test variant from [write-review-verdict](../write-review-verdict/SKILL.md) at `$VERDICT_PATH`. Supply the checked tasks and counts, each missing literal title with its search evidence, and any unplanned tests.
 
 Rules the schema depends on:
 
