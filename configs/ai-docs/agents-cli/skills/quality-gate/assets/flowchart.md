@@ -33,7 +33,7 @@ Numbered comments in the pseudo-code match the diagram node IDs.
 
 - **`--report-only`** - Writes missing planned tests and reports other findings for the user to review. Ambiguous document choices can still prompt unless `--auto` is set.
 
-- **Review leg** - One review check, such as refactor-check, metrics-review, or sdd-test-review.
+- **Review leg** - One review check, such as refactor-check, metrics-review, or compare-plan-and-tests.
 
 - **Review stamp** - The `Reviewed commit: <sha>` line. A later run can review only changes after that commit while it remains in the current history.
 
@@ -104,7 +104,7 @@ flowchart TD
 
 [Prepare the run](../SKILL.md#3-prepare-shared-inputs-then-dispatch-the-legs) before starting a leg. [Review scope](../references/re-review.md) depends on the previous stamp, pending writes, and whether the intent changed.
 
-On your own open PR, read the completion stamp from the description and fall back to the newest complete local verdict. For a colleague's PR, [PR review](../../pr-review/assets/flowchart.md) restores the last complete verdict for that repository and PR.
+On your own open PR, read the completion stamp from the description and fall back to the newest complete local verdict. For a colleague's PR, [PR review](../../pr-review/SKILL.md) restores the last complete verdict for that repository and PR.
 
 At the same head, unchanged intent and no pending writes let the gate skip the legs. With new commits, review the diff after the stamp, excluding changes brought in by base-branch merges. A missing prior verdict or a stamp outside the current history requires a full review. [Checkpoint rules](../references/re-review.md)
 
@@ -123,7 +123,7 @@ flowchart TD
   n10a -->|"No"| n9
   n9 -->|"Already reviewed"| n9a["9a. Print reviewed commit and exit"]
   n9 -->|"Skip code legs, new context finding"| n9c["9c. Send context finding to verdict"]
-  n9 -->|"Compare commits"| n11[["11. /review-common · prepare pinned context"]]:::skill
+  n9 -->|"Compare commits"| n11[["11. /prepare-review-context · prepare pinned context"]]:::skill
   n11 --> n11a{"11a. Any code changes in the comparison?"}
   n11a -->|"Yes"| n12["12. Prepare shared inputs before dispatch"]
   n11a -->|"No · new context finding"| n9c
@@ -143,10 +143,10 @@ flowchart TD
 
 ~~~mermaid
 flowchart TD
-  n12(["12. Pinned context ready"]):::start --> n12a[["12a. /review-risk · if no valid tier"]]:::skill
+  n12(["12. Pinned context ready"]):::start --> n12a[["12a. /rate-change-risk · if no valid tier"]]:::skill
   n12a --> n12b[["12b. /proof-review · prepare checks and baselines"]]:::skill
   n12b --> n12c[["12c. /metrics-review · prepare measures and coupling"]]:::skill
-  n12c --> n12d[["12d. /sdd-test-review · scope if a plan exists"]]:::skill
+  n12c --> n12d[["12d. /compare-plan-and-tests · scope if a plan exists"]]:::skill
   n12d --> n12e[["12e. /scout-review · snapshot pending Scouts"]]:::skill
   n12e --> n12g["12g. Prepare the comment-format result"]
   n12g --> n12f["12f. Pass shared inputs to dispatch"]
@@ -159,11 +159,11 @@ flowchart TD
 
 [Preparation and dispatch](../references/prepare-and-dispatch.md) lists the inputs and when each skill runs. The preparation calls finish before the parallel judgments. One headroom GO covers legs started together.
 
-[Review preparation](../../review-common/assets/flowchart.md) and [proof](../../proof-review/assets/flowchart.md) define the shared inputs.
+[Review preparation](../../prepare-review-context/SKILL.md) and [proof](../../proof-review/SKILL.md) define the shared inputs.
 
-[Correctness](../../correctness-review/assets/flowchart.md), [testing](../../testing-review/assets/flowchart.md), [security](../../security-review/assets/flowchart.md), and [docs and logging](../../docs-and-logging-review/assets/flowchart.md) each own a separate rubric.
+[Correctness](../../correctness-review/SKILL.md), [testing](../../testing-review/SKILL.md), [security](../../security-review/SKILL.md), and [docs and logging](../../docs-and-logging-review/SKILL.md) each own a separate rubric.
 
-[Refactor](../../refactor-check/assets/flowchart.md), [metrics](../../metrics-review/assets/flowchart.md), [instructions](../../agents-md-review/assets/flowchart.md), [planned tests](../../sdd-test-review/assets/flowchart.md), and [Scouts](../../scout-review/assets/flowchart.md) use the same preparation.
+[Refactor](../../refactor-check/SKILL.md), [metrics](../../metrics-review/SKILL.md), [instructions](../../agents-md-review/SKILL.md), [planned tests](../../compare-plan-and-tests/SKILL.md), and [Scouts](../../scout-review/SKILL.md) use the same preparation.
 
 ~~~mermaid
 flowchart TD
@@ -173,7 +173,7 @@ flowchart TD
   n13m -->|"GO · parallel"| n13c[["13c. /correctness-review"]]:::skill
   n13m -->|"GO · parallel"| n13d[["13d. /proof-review · judge"]]:::skill
   n13m -->|"GO · parallel"| n13e[["13e. /testing-review"]]:::skill
-  n13m -->|"GO · planned tasks"| n13f[["13f. /sdd-test-review"]]:::skill
+  n13m -->|"GO · planned tasks"| n13f[["13f. /compare-plan-and-tests"]]:::skill
   n13m -->|"GO · parallel"| n13g[["13g. /security-review"]]:::skill
   n13m -->|"GO · pending Scouts"| n13h[["13h. /scout-review · judge"]]:::skill
   n13m -->|"GO · parallel"| n13i[["13i. /metrics-review · judge"]]:::skill
@@ -278,7 +278,7 @@ flowchart TD
 
 ### Apply and report
 
-[/address-verdicts](../../address-verdicts/assets/flowchart.md) takes `--marked-in <path>` or the exact required planned-test IDs on fallback. Quality-gate uses its verification result and [final commit validation](../references/shared-validation.md#final-commit) to decide whether it can publish.
+[/address-verdicts](../../address-verdicts/SKILL.md) takes `--marked-in <path>` or the exact required planned-test IDs on fallback. Quality-gate uses its verification result and [final commit validation](../references/shared-validation.md#final-commit) to decide whether it can publish.
 
 [Publication](../references/unreviewed-commits-and-refresh.md) requires a direct developer invocation, an open PR, and confirmation. A developer's own `--auto` confirms on an auto-solve run. Interactive runs ask once.
 
@@ -453,7 +453,7 @@ def dispatch_review_legs(inputs):
         runs.dispatch("proof-review")                               # 13d ·
         runs.dispatch("testing-review")                             # 13e ·
         if inputs.tasks and inputs.tasks.succeeded:
-            runs.dispatch("sdd-test-review")                         # 13f ·
+            runs.dispatch("compare-plan-and-tests")                         # 13f ·
         runs.dispatch("security-review")                            # 13g ·
         if inputs.scouts and inputs.scouts.count:
             runs.dispatch("scout-review")                           # 13h ·

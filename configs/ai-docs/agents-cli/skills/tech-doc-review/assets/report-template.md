@@ -26,7 +26,7 @@ Linguagem simples, sempre que possível:
 
 - Nomes de campo, códigos de tabela do SAP, tipos e expressões regulares vão em sub-bullets, nunca na primeira frase.
 
-- Defina os termos técnicos essenciais no glossário do resumo. Veja [seleção e ordem dos termos](../../doc-standards/references/glossaries.md).
+- Defina os termos técnicos essenciais no glossário do resumo. Veja [seleção e ordem dos termos](../../glossary-standards/SKILL.md).
 
 - Ruim: "`updatedAt` é DATS, sem fuso". Bom: "A data de alteração não traz a hora nem o fuso horário", com `updatedAt` e DATS num sub-bullet.
 

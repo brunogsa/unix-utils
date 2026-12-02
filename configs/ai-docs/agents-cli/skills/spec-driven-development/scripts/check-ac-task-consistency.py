@@ -48,8 +48,7 @@ import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-EXTRACT_DESIGN_TESTS = SCRIPT_DIR / "extract-design-tests.sh"
-PLAN_SECTION = SCRIPT_DIR / "plan-section.sh"
+PLAN_READER = SCRIPT_DIR.parents[2] / "scripts" / "read-plan-tasks"
 
 SECTION_HEADING = re.compile(r"^## ")
 DESIGN_HEADING = re.compile(r"^## Test Design[ \t]*$")
@@ -295,7 +294,7 @@ def read_annotation_rows(plan):
     Test Design, delegated to the single-source annotation
     parser, or None when it finds no it() row at all."""
     result = subprocess.run(
-        [str(EXTRACT_DESIGN_TESTS), "--annotations", str(plan)],
+        [str(PLAN_READER), "design-tests", "--annotations", str(plan)],
         capture_output=True,
         text=True,
     )
@@ -310,7 +309,7 @@ def reads_test_design_na(plan):
     plan-section.sh call check-test-distribution.sh makes."""
     result = subprocess.run(
         [
-            str(PLAN_SECTION),
+            str(PLAN_READER), "section",
             str(plan),
             "##",
             "^Test Design[[:space:]]*$",

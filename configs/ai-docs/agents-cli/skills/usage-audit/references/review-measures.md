@@ -9,7 +9,7 @@ $S/claude-usage-report.py --review-measures [--change-date YYYY-MM-DD] > <scratc
 
 - `--change-date` is a UTC date; with it, each skill's rates and percentiles also read before and after that date.
 
-- **The mode runs the capture first**, so every read starts from current stores.
+- The report uses [capture-review-results](../../capture-review-results/SKILL.md) through its integrated capture before reading the stores. Invoke the report once.
 
   - A non-zero exit after a printed report means a source could not be read. The capture message at the top names which PRs were not read.
 

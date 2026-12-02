@@ -1,8 +1,8 @@
 # Risk section and evidence rendering
 
-Read before rendering `## Evidências`. Use the [shared evidence section](../../code-review-guide/references/evidence-section.md) through `code-review-guide --render-only`.
+Read before rendering `## Evidências`. Use the [format-pr-evidence](../../format-pr-evidence/SKILL.md) for the shared section.
 
-Resolve risk with `review-risk` at the intended PR head. Pass the base,
+Resolve risk with `rate-change-risk` at the intended PR head. Pass the base,
 head, risk file, resolved delivery report and manual artifacts to the
 renderer. On refresh also pass the current published body and available
 CI results. The renderer uses the exact head and preserves older run SHAs.
@@ -10,7 +10,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 ## Verification evidence
 
 - Read the resolved delivery report before drafting. From the PR worktree run
-  `~/unix-utils/configs/ai-docs/agents-cli/skills/implement/scripts/check-delivery-report.py <report>`.
+  `/implement validate-delivery-report <report>`.
 
   - Render each finding as `NOT PROVEN: <subject> - <reason>`. On checker exit 2, render the checker failure as `NOT PROVEN: delivery report - <reason>`.
 

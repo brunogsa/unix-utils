@@ -114,7 +114,7 @@ fences_lib="$script_dir/../../../scripts/parse-fences.awk"
 # Assigned inside an if-condition (never a bare assignment) so a
 # non-zero exit here doesn't abort the script under
 # `set -e`.
-if pr_entries=$("$script_dir/parse-pr-breakdown.sh" "$plan_file"); then
+if pr_entries=$("$script_dir/../../../scripts/read-plan-tasks" pr-breakdown "$plan_file"); then
   :
 else
   parse_exit=$?

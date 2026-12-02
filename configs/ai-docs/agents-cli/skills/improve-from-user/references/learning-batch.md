@@ -3,7 +3,7 @@
 
 A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` for one PR, which maps to `read_window(..., pr=...)`) turns the learnings queued in the learning store into one proposal per finding class. Run these steps in order.
 
-1. Capture first: run `capture-review-measures.py` (in `skills/usage-audit/scripts/`), so the run lists learnings only after it captured the latest ones.
+1. Invoke [capture-review-results](../../capture-review-results/SKILL.md) before listing the learning window. Include any incomplete sources in the run report.
    - Then call `learning_recovery.attach_branch_prs(folder)` from `scripts/learning_recovery.py`, so a learning recorded under a branch with no PR attaches to its PR before listing.
 
 2. List with `learning_window.read_window(folder, pr=..., weeks=..., transcripts=[...], transcript_items=[...])` from `scripts/learning_window.py`.

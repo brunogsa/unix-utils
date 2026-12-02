@@ -9,7 +9,7 @@ The stamp is a `Reviewed commit: <sha>` line.
 - **Your own branch with an open PR.** Run `python3 scripts/pr-review-stamp.py read <body-file>` on the PR description. It reads the hidden completion marker, with the legacy section as fallback.
   Fall back to the newest complete verdict for the branch in CWD if there is no stamp or open PR.
 
-- **A colleague's PR.** [PR review's checkpoint discovery](../../pr-review/references/github-guards.md)
+- **A colleague's PR.** [PR review's checkpoint discovery](../../pr-review/SKILL.md)
   restores a complete verdict from a prior run for the same repository and PR. It can also supply an
   attributable signed review stamp when the remote review includes a completion marker. Follow the
   missing-verdict rule below if a remote stamp has no matching complete verdict. Posted findings
@@ -63,7 +63,7 @@ When `<REVIEWED>` matches the stamp and intent is unchanged, skip code legs and 
 
 ## 3. The new diff
 
-Give [shared context preparation](../../review-common/SKILL.md) the reviewed stamp as the comparison start and the pinned base tip as `--exclude-through`. The resulting `diff.patch` excludes commits imported from the base branch and retains conflict-resolution edits.
+Give [shared context preparation](../../prepare-review-context/SKILL.md) the reviewed stamp as the comparison start and the pinned base tip as `--exclude-through`. The resulting `diff.patch` excludes commits imported from the base branch and retains conflict-resolution edits.
 
 When the prepared context records `has_changes: false`, skip code legs. Carry any new intent finding to the verdict and let §6.2 advance the stamp.
 

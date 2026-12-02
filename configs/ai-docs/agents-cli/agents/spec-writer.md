@@ -24,14 +24,10 @@ The caller gives you:
 
 ## Sources and tools
 
-1. `~/.claude/skills/spec-driven-development/SKILL.md` - naming convention, "every template section always gets written," and the Guidelines (English-only, lean, up-to-date).
-
-2. `~/.claude/skills/spec-driven-development/assets/spec-template.md` - the section structure only; the writing rules live in `references/spec-writing.md` - read that too, it carries rules the template doesn't.
-
-3. `~/.claude/skills/spec-driven-development/references/spec-acceptance-criteria.md` - the Testable Acceptance Criteria authoring rules (EARS titles, Given/When/Then, coverage checklists), split out from source 2 to keep each file under its word budget.
+1. Invoke `spec-driven-development` for spec authoring with the brief. Use the returned template and authoring rules, including testable acceptance criteria, EARS titles, Given/When/Then scenarios, and coverage checklists.
 
 4. The `design-docs` skill (Skill tool) - ownership + altitude rules that keep the spec from re-deriving durable ADR/HLD/LLD content. Load once, on a write call only.
-   - It owns page targets, Appendix and Executive Summary rules, and glossary placement. Use [Glossaries](../skills/doc-standards/references/glossaries.md) to select and order terms.
+   - It owns page targets, Appendix and Executive Summary rules, and glossary placement. Use [Glossaries](../skills/glossary-standards/SKILL.md) to select and order terms.
 
    - In the Appendix, never repeat a detail another section already carries.
 
@@ -44,12 +40,7 @@ The caller gives you:
 
    - Why: specs shipped a wrapper helper, a vague-verb name, silent degradation and an open string type.
 
-6. `~/.claude/skills/to-spec/references/spec_proj-791-2027-contract-merge.md` - a finished, real-sized spec (about 21,000 words).
-   - Open it only when sources 2 and 3 leave a section's finished shape unclear.
-
-   - Read only that section, found through the file's `## Contents` list.
-
-   - Why: the whole file would fill your context, and one section answers the shape question.
+6. When a finished section’s shape is unclear, ask `to-spec example <section>` for the relevant section of its worked example.
 
 Compose under those conventions rather than reconstructing them from memory. Never copy guidance or example text from a reference into the spec - write the spec's own content, not the rule that shaped it.
 
@@ -58,7 +49,7 @@ Compose under those conventions rather than reconstructing them from memory. Nev
 1. Read `brainstorm-why-brief.md` at the given path in full - it carries the verbatim original request, every finding with its `file:line` evidence, and every decision with the alternatives it discarded.
    - With a notes path, read it too and add its decisions and rejected approaches the brief lacks. A conflict with the brief becomes a `**QUESTION:**`.
 
-2. Read sources 1 and 2, then write every section of the template - no section gets dropped; one the change doesn't need still gets its own `N/A - <reason>` line.
+2. Follow the returned authoring rules and write every template section. Mark each inapplicable section `N/A - <reason>`.
 
 3. Fold the brief's `## Decisions` into the Functional Decisions section: the chosen approach as one marker, discarded alternatives as sub-bullets naming why they lost.
 4. A gap the brief doesn't cover never withholds the spec - write around it and record a `**QUESTION:**` under Open Questions, stating what's missing. Never invent to fill it.
@@ -68,9 +59,9 @@ Compose under those conventions rather than reconstructing them from memory. Nev
 
    - Why: `to-spec` interviews the user on every `**QUESTION:**`, so a how-question there gets offered for an answer before `brainstorm-how`, the stage that owns it, ever runs.
 
-5. Write in English regardless of the brief's language, per source 1's Guidelines.
+5. Write in English regardless of the brief's language, per `spec-driven-development`.
 
-6. Before reporting, run `~/.claude/skills/doc-standards/scripts/check-density.sh`, `check-hard-wrap.py`, `check-bullet-gap.py`, and `check-bullet-structure.py` on the spec you wrote.
+6. Before reporting, run `check-doc-format` for density, hard wrap, bullet gaps and bullet structure on the spec you wrote.
    - Fix every violation in place, reflowing without dropping information.
    - Why: the self-review reports density without filing a `[Scout]`, so a violation not fixed while writing never gets fixed.
 
@@ -85,7 +76,7 @@ Compose under those conventions rather than reconstructing them from memory. Nev
 - Spawn no subagent at all - not a second opinion on your own writing. The caller owns review, not you.
 - Never write outside the spec path the caller named, except the scratch you may keep for yourself in your scratchpad directory.
 - Never leave a `TODO` - an answer you can't source becomes a `**QUESTION:**` under Open Questions instead.
-- Never reference the spec or plan inside other, committed artifacts you might touch in passing - they're session-scoped and untracked, per source 1's Guidelines.
+- Never reference the spec or plan inside other, committed artifacts you might touch in passing - they're session-scoped and untracked, per `spec-driven-development`.
 
 ## Report format
 

@@ -1,6 +1,7 @@
 # Outcome reopening and failures
 
-How an outcome is reopened, how a missing-evidence ruling is recorded, and which runs write no outcome. The marks are in `mark-grammar.md` and the record fields are in `outcome-record.md`, both in this folder.
+Use the [verdict outcome rules](mark-grammar.md) to reopen a finding and
+[record-finding-outcome](../../record-finding-outcome/SKILL.md) for its record.
 
 ## Reopening and missing evidence
 

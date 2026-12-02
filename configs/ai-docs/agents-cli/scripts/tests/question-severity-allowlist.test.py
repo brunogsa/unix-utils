@@ -17,7 +17,7 @@ from pathlib import Path
 
 CLAUDE_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = Path(__file__).resolve().parents[5]
-SEARCHED_TREES = ["skills", "scripts"]
+SEARCHED_TREES = ["skills", "scripts", "lib/review"]
 SEARCH_PATTERN = "QUESTION|PERGUNTA"
 
 # Files whose QUESTION use is prose, not a severity value.
@@ -30,17 +30,17 @@ OPEN_QUESTION_MARKER_FILES = {
     "skills/spec-driven-development/scripts/check-open-questions.awk",
     "skills/spec-driven-development/scripts/check-open-questions.sh",
     "skills/spec-driven-development/scripts/tests/test-check-open-questions.sh",
-    "skills/spec-driven-development/scripts/tests/test-plan-section.sh",
+    "scripts/plan_tasks/tests/test-plan-section.sh",
     "skills/plan-status-markers/SKILL.md",
 }
 OTHER_PROSE_FILES = {
     "skills/improve-from-user/scripts/extract-session-feedback.py",
     "skills/improve-from-user/scripts/tests/extract-session-feedback.test.py",
-    "skills/review-common/scripts/tests/check-finding-bodies-layout.test.py",
+    "scripts/review-verdict/tests/check-finding-bodies-layout.test.py",
 }
 
 # The AskUserQuestion tool name, not a severity.
-TOOL_NAME_FILES = {"skills/usage-audit/scripts/review_runs.py"}
+TOOL_NAME_FILES = {"lib/review/scripts/review_runs.py"}
 ALLOWED_FILES = (
     OPEN_QUESTION_MARKER_FILES | OTHER_PROSE_FILES | TOOL_NAME_FILES
 )
@@ -118,11 +118,11 @@ class TestSeverityEnumHoldsNoQuestion:
 
     def test_should_flag_a_file_on_no_allowlist_even_before_the_removal_date(self):
         flagged = list_disallowed_hits(
-            ["skills/review-common/references/validator.md"],
+            ["skills/prepare-review-verdict/references/validator.md"],
             date(2026, 11, 25),
         )
 
-        assert flagged == ["skills/review-common/references/validator.md"]
+        assert flagged == ["skills/prepare-review-verdict/references/validator.md"]
 
     def test_should_pin_the_dated_allowlist_to_the_removal_date_written_inside_get_fix_apply_list(
         self,

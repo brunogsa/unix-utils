@@ -13,7 +13,7 @@ The sources are the spec, the plan entry covering this PR, the PR title, the des
 
 - With `--intent-dir <dir>`, read the saved `.md` sources, `failed-sources.json`, and `broken-refs.md` from that directory. The latter two record gaps. Reuse the completed fetch so every leg sees the same inputs.
 
-- Without it, use the shared [intent fetch](../../review-common/references/intent-fetch.md) under `<RUN_DIR>`. Build its manifest from the available PR text, parent PR text and cited tickets.
+- Without it, use the shared [intent fetch](../../collect-review-intent/SKILL.md) under `<RUN_DIR>`. Build its manifest from the available PR text, parent PR text and cited tickets.
 
 - Retry optional PR text and reference-discovery reads once. Save each exhausted read's role, reference, and diagnostic.
 
@@ -33,7 +33,7 @@ Write one `<RUN_DIR>/intent-context.md` finding tagged `[Important][auto-review]
 
 - Include any intent preparation or read errors when the verdict can still be written. A colleague review still requires the exact PR head and base.
 
-- Write this finding once in main and include it in the merged verdict. For teammate PRs, `/pr-review` posts that finding using its [context anchor and duplicate rules](../../pr-review/references/intent-and-context-finding.md#post-the-context-finding).
+- Write this finding once in main and include it in the merged verdict. For teammate PRs, `/pr-review` posts that finding using its [context anchor and duplicate rules](../../pr-review/SKILL.md).
 
 - For standalone runs, also bring confirmed broken-reference entries into `intent-context.md`, with numbered headings tagged `[Recommended][auto-review][Intent]` and standard finding bodies. Colleague review posts those entries separately.
 

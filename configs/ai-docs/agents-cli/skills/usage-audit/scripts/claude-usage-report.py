@@ -73,8 +73,8 @@
 #   misfiled 44.2% of priced records (12,693 sampled) for a
 #   UTC-3 user who works evenings.
 #
-# The code is split across this entry point and three sibling
-# modules in the same directory:
+# The command and the single-session audit share transcript
+# parsing and pricing:
 #
 # - usage_report_core: pricing, repo class, record primitives.
 # - usage_report_scan: one transcript -> stats, subagent links.
@@ -84,7 +84,6 @@
 # other scripts keep loading everything from here.
 
 import argparse
-import glob
 import importlib
 import importlib.util
 import json
@@ -99,13 +98,15 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 # realpath resolves the ~/.claude symlink, and a caller that
-# loads this file by path (tests, extract-session-timeline.py)
+# loads this file by path (for example, tests)
 # never has this directory on sys.path, so add it before the
 # sibling imports below.
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
+sys.path.insert(0, os.path.normpath(os.path.join(SCRIPT_DIR, "..", "..", "..", "lib", "review", "scripts")))
+from session_transcripts import require_session
 from usage_report_core import (
     FAST_MODE_PRICES, INTERRUPT_SENTINEL, MODEL_PRICES,
     SONNET_5_INTRO_LAST_DAY, SONNET_5_INTRO_PRICES, TOKEN_KINDS,
@@ -119,8 +120,7 @@ from usage_report_aggregate import (
     aggregate, build_payload, derived_metrics)
 
 # Names this file never reads itself but re-exports: the tests
-# and audit-session's extract-session-timeline.py load this
-# file by path and read them off the loaded module.
+# load this file by path and read them off the loaded module.
 __all__ = [
     "FAST_MODE_PRICES", "INTERRUPT_SENTINEL", "MODEL_PRICES",
     "SONNET_5_INTRO_LAST_DAY", "SONNET_5_INTRO_PRICES",
@@ -191,42 +191,6 @@ def find_transcripts(since_epoch):
         else:
             main_files.append(path)
     return main_files, subagent_files
-
-
-def project_directories():
-    """Every ~/.claude/projects/*/ directory, sorted for stable
-    --session error output."""
-    return sorted(entry.path for entry in os.scandir(TRANSCRIPTS_ROOT) if entry.is_dir())
-
-
-def find_session_transcripts(sid):
-    """(main_path, subagent_paths) for one session id, searched
-    across every project directory rather than only the
-    caller's cwd project - a --session audit commonly targets
-    a past run made from a different working directory than
-    the one auditing it now. main_path is None when no project
-    directory holds "<sid>.jsonl"; subagent_paths is [] in
-    that case.
-    """
-    for project_dir in project_directories():
-        main_path = os.path.join(project_dir, f"{sid}.jsonl")
-        if os.path.isfile(main_path):
-            subagent_glob = os.path.join(project_dir, sid, "subagents", "*.jsonl")
-            return main_path, sorted(glob.glob(subagent_glob))
-    return None, []
-
-
-def exit_session_not_found(sid):
-    """Exit 1 naming every project directory searched - the one
-    failure path for a sid that matches no transcript. Shared
-    with extract-session-timeline.py, which imports this
-    module rather than re-deriving the message: two copies
-    would let the two entry points drift into reporting the
-    same failure differently."""
-    print(f"session {sid!r} not found. Searched project directories:", file=sys.stderr)
-    for project_dir in project_directories():
-        print(f"  {project_dir}", file=sys.stderr)
-    sys.exit(1)
 
 
 def oldest_retained_day():
@@ -895,9 +859,7 @@ def main():
         # mid-session read is inherently partial and must not be
         # mistaken for the immutable closed-day record those two
         # produce.
-        main_path, subagent_files = find_session_transcripts(args.session)
-        if main_path is None:
-            exit_session_not_found(args.session)
+        main_path, subagent_files = require_session(TRANSCRIPTS_ROOT, args.session)
         result = aggregate([main_path], subagent_files, 0, float("inf"))
         print(json.dumps(build_payload(result, args.top), indent=2))
         return

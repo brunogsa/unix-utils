@@ -75,7 +75,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Assigned inside an if-condition (never a bare assignment)
 # so a non-zero exit here doesn't abort the script under
 # `set -e`.
-if entries=$("$script_dir/parse-pr-breakdown.sh" "$plan_file"); then
+if entries=$("$script_dir/../../../scripts/read-plan-tasks" pr-breakdown "$plan_file"); then
   :
 else
   parse_exit=$?

@@ -121,9 +121,9 @@ STUB
 # gates all exit 0, copies the runner in, and sets
 # TREE/RUNNER/CALL_LOG/PLAN/SPEC.
 build_tree() {
-  TREE=$(mktemp -d "$work_dir/tree.XXXXXX")
-  local sdd="$TREE/spec-driven-development" doc="$TREE/doc-standards"
-  mkdir -p "$sdd/scripts" "$sdd/assets" "$doc/scripts"
+  TREE="$(mktemp -d "$work_dir/tree.XXXXXX")/skills"
+  local sdd="$TREE/spec-driven-development" doc="$TREE/../scripts"
+  mkdir -p "$sdd/scripts" "$sdd/assets" "$doc"
   cp "$RUNNER_SRC" "$sdd/scripts/check-deterministic-gates.sh"
   RUNNER="$sdd/scripts/check-deterministic-gates.sh"
   : > "$sdd/assets/plan-template.md"
@@ -134,10 +134,32 @@ build_tree() {
     check-ac-task-consistency.py check-ac-coverage.sh check-coverage-checklists.sh check-ac-references.py; do
     make_stub "$sdd/scripts/$g" "$g" 0
   done
-  make_stub "$doc/scripts/check-density.sh" check-density.sh 0
-  make_stub "$doc/scripts/check-bullet-gap.py" check-bullet-gap.py 0
-  make_stub "$doc/scripts/check-bullet-structure.py" check-bullet-structure.py 0
-  make_stub "$doc/scripts/check-hard-wrap.py" check-hard-wrap.py 0
+  make_stub "$doc/check-density.sh" check-density.sh 0
+  make_stub "$doc/check-bullet-gap.py" check-bullet-gap.py 0
+  make_stub "$doc/check-bullet-structure.py" check-bullet-structure.py 0
+  make_stub "$doc/check-hard-wrap.py" check-hard-wrap.py 0
+  cat > "$doc/check-doc-format" <<'FORMAT'
+#!/usr/bin/env bash
+rule="$1"
+shift
+ext=py
+[ "$rule" = density ] && ext=sh
+exec "${0%/*}/check-$rule.$ext" "$@"
+FORMAT
+  chmod +x "$doc/check-doc-format"
+  mkdir -p "$TREE/../scripts"
+  cat > "$TREE/../scripts/read-plan-tasks" <<'SH'
+#!/usr/bin/env bash
+case "$1" in
+  validate-prs) stub=check-pr-dag.sh ;;
+  validate-tasks) stub=check-tasks-dag.sh ;;
+  validate-projection) stub=check-pr-task-projection.py ;;
+  *) exit 2 ;;
+esac
+shift
+exec "$(dirname "$0")/../skills/spec-driven-development/scripts/$stub" "$@"
+SH
+  chmod +x "$TREE/../scripts/read-plan-tasks"
   CALL_LOG="$TREE/calls.log"
   export CALL_LOG
   : > "$CALL_LOG"
@@ -231,7 +253,7 @@ it_should_count_a_gate_usage_error_as_a_failure() {
 
 it_should_warn_without_failing_the_run_when_a_density_check_finds_a_violation() {
   build_tree
-  make_stub "$TREE/doc-standards/scripts/check-density.sh" check-density.sh 1 "TOO-DENSE-MARKER"
+  make_stub "$TREE/../scripts/check-density.sh" check-density.sh 1 "TOO-DENSE-MARKER"
   run_runner "$PLAN" "$SPEC"
   assert_eq "should exit 0 when only density reports violations (reported, not a blocker)" "0" "$RUN_EXIT"
   assert_contains "should label the density result WARN" "WARN exit=1 check-density.sh" "$RUN_OUT"
@@ -240,7 +262,7 @@ it_should_warn_without_failing_the_run_when_a_density_check_finds_a_violation() 
 
 it_should_warn_without_failing_the_run_when_a_plan_or_spec_has_a_hard_wrapped_paragraph() {
   build_tree
-  make_stub "$TREE/doc-standards/scripts/check-hard-wrap.py" check-hard-wrap.py 1 "HARD-WRAP-MARKER"
+  make_stub "$TREE/../scripts/check-hard-wrap.py" check-hard-wrap.py 1 "HARD-WRAP-MARKER"
   run_runner "$PLAN" "$SPEC"
   assert_eq "should exit 0 when only hard-wrap reports violations (reported, not a blocker)" "0" "$RUN_EXIT"
   assert_contains "should label the plan's hard-wrap result WARN" "WARN exit=1 check-hard-wrap.py (plan)" "$RUN_OUT"
@@ -250,7 +272,7 @@ it_should_warn_without_failing_the_run_when_a_plan_or_spec_has_a_hard_wrapped_pa
 
 it_should_count_a_hard_wrap_checker_usage_error_as_a_failure() {
   build_tree
-  make_stub "$TREE/doc-standards/scripts/check-hard-wrap.py" check-hard-wrap.py 2 "UNREADABLE-MARKER"
+  make_stub "$TREE/../scripts/check-hard-wrap.py" check-hard-wrap.py 2 "UNREADABLE-MARKER"
   run_runner "$PLAN" "$SPEC"
   assert_eq "should exit 1 when the hard-wrap checker exits 2" "1" "$RUN_EXIT"
   assert_contains "should report the checker's exit 2 as FAIL" "FAIL exit=2 check-hard-wrap.py (plan)" "$RUN_OUT"
@@ -355,11 +377,11 @@ it_should_exit_2_naming_the_file_when_the_spec_is_missing() {
 
 it_should_exit_2_naming_the_directory_when_the_doc_standards_sibling_is_missing() {
   build_tree
-  rm -rf "$TREE/doc-standards"
+  rm "$TREE/../scripts/check-doc-format"
   run_runner "$PLAN" "$SPEC"
-  assert_eq "should exit 2 when doc-standards cannot be resolved" "2" "$RUN_EXIT"
-  assert_contains "should name the unresolved doc-standards directory on stderr" "error: cannot resolve the doc-standards scripts directory" "$RUN_ERR"
-  assert_eq "should run no gate when doc-standards cannot be resolved" "" "$(cat "$CALL_LOG")"
+  assert_eq "should exit 2 when the document format checker is unavailable" "2" "$RUN_EXIT"
+  assert_contains "should name the missing document format checker on stderr" "error: cannot execute document format checker" "$RUN_ERR"
+  assert_eq "should run no gate when the document format checker is unavailable" "" "$(cat "$CALL_LOG")"
 }
 
 it_should_exit_2_naming_the_directory_when_the_assets_sibling_is_missing() {

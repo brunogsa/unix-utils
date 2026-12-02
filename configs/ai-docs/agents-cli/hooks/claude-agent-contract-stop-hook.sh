@@ -111,7 +111,7 @@ command -v jq >/dev/null 2>&1 || exit 0
 stop_hook_active=$(printf '%s' "$input" | jq -r '.stop_hook_active // false' 2>/dev/null || true)
 [ "$stop_hook_active" = "true" ] && exit 0
 
-CHECKER="$HOME/.claude/skills/agent-standards/scripts/check-agent-contract.sh"
+CHECKER="$HOME/.claude/scripts/check-agent-contract.sh"
 [ -x "$CHECKER" ] || exit 0
 
 transcript_path=$(printf '%s' "$input" | jq -r '.transcript_path // empty' 2>/dev/null || true)

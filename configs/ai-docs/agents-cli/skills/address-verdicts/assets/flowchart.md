@@ -353,7 +353,7 @@ flowchart TD
 
 ### 10. Close with validation and a report
 
-[Proof-review flowchart](../../proof-review/assets/flowchart.md) shows how matching receipts are reused and new committed snapshots are checked.
+[Proof-review flowchart](../../proof-review/SKILL.md) shows how matching receipts are reused and new committed snapshots are checked.
 
 Marked runs use their per-branch checks and CI watch. A qualifying quality-gate invocation receives the ledger of finding outcomes, the test command, and a manifest of checks still due on the final commit.
 

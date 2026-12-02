@@ -13,7 +13,7 @@ A `verdict_quality-gate_*.md` counts as a source for all five lenses: `refactor`
 - The newest merged file's findings tagged with that lens - the `[test-sdd]`, `[metrics]` and `[scout]` entries included.
 - Or the newest standalone `verdict_<lens>_*.md`, whichever was modified later.
 
-Why: `/quality-gate` moves its own standalone files away, so an older one left in CWD would be worked beside the merged file. Only `/sdd-test-review` run alone writes a standalone `test-sdd` file, which is the fallback for that lens.
+Why: `/quality-gate` moves its own standalone files away, so an older one left in CWD would be worked beside the merged file. Only `/compare-plan-and-tests` run alone writes a standalone `test-sdd` file, which is the fallback for that lens.
 
 A standalone `metrics` verdict exists only on quality-gate's merge-fail fallback, where its section 4.1 moves the rendered metrics verdict and the judge file `metrics-judge_<ts>.md` back into CWD.
 
@@ -29,4 +29,4 @@ The `scout` lens has no standalone source: on that fallback `scout-leg_<ts>.md` 
   - If `<which ones>` explicitly named it, stop instead - say no report exists for it.
   - Never fabricate one by re-running the reviewer.
 
-- **No lens has any file**: stop with a clear message - nothing to address yet, run `/quality-gate` or a single lens (`/refactor-check`, `/correctness-review`, `/sdd-test-review`) first.
+- **No lens has any file**: stop with a clear message - nothing to address yet, run `/quality-gate` or a single lens (`/refactor-check`, `/correctness-review`, `/compare-plan-and-tests`) first.

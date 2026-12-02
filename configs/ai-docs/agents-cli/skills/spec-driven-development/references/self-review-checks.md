@@ -9,7 +9,7 @@ A run may write the plan alone (SKILL.md) - never report the absent spec as a fi
 **Deterministic** - a script or renderer returns the verdict.
 
 - Members: `scripts/check-mermaid-renders.sh`, the density checks, `check-hard-wrap.py`, `scripts/check-sections.sh`, `scripts/check-test-distribution.sh`.
-  - `scripts/check-pr-dag.sh`, `scripts/check-tasks-dag.sh`, `scripts/check-pr-task-projection.py`, `scripts/check-files-union.sh`, `check-ac-task-consistency.py`, `check-ac-references.py`.
+  - `/read-plan-tasks validate-prs`, `/read-plan-tasks validate-tasks`, `/read-plan-tasks validate-projection`, `scripts/check-files-union.sh`, `check-ac-task-consistency.py`, `check-ac-references.py`.
   - With a spec: `check-ac-coverage.sh`, `check-coverage-checklists.sh`, `check-ac-references.py` on the spec.
 
 - Run all with `scripts/check-deterministic-gates.sh <plan> [<spec>]`; no spec `SKIP`s the spec-taking gates.
@@ -62,7 +62,7 @@ Both measure rather than judge - never inline.
 
 - **Artifacts Valid**: `scripts/check-mermaid-renders.sh` on each resolved doc path; a failure routes to `agent(subAgent=mermaid-fixer, title=Fix spec/plan diagram)`.
 
-- **Density**: run `doc-standards`' `scripts/check-density.sh`, `scripts/check-bullet-gap.py`, `scripts/check-bullet-structure.py`, and `scripts/check-hard-wrap.py` on the resolved docs.
+- **Density**: use `check-doc-format` for density, bullet gaps and structure, and hard wraps on the resolved docs.
   - Runs after mermaid validation: repairing a diagram adds lines density must measure.
 
   - On any violation, name the file and the off-standard lines in the self-review output - never file a `[Scout]` for it.
@@ -116,5 +116,5 @@ With no spec, skip that script; each task's `## Task Details` acceptance criteri
 
 ## PR and Task dependency DAGs
 
-- `scripts/check-pr-dag.sh <plan>` validates the PR Breakdown's `Depends on:` graph (trivial on `Single PR.`); exit 1 blocks.
-- `scripts/check-tasks-dag.sh <plan>` runs the same on the Task Breakdown's graph; exit 1 blocks.
+- `/read-plan-tasks validate-prs <plan>` validates the PR Breakdown's `Depends on:` graph (trivial on `Single PR.`); exit 1 blocks.
+- `/read-plan-tasks validate-tasks <plan>` runs the same on the Task Breakdown's graph; exit 1 blocks.

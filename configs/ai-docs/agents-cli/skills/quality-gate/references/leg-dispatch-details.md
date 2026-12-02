@@ -37,16 +37,16 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/ai-doc
 - Put in every leg's dispatch: after 30 minutes waiting on the lock, report a stall in your return, never steal the lock.
   - Why: main can check the owner's PID and decide, while a stolen lock restarts the overlap the lock exists to prevent.
 
-## Scope the sdd-test-review leg
+## Scope the compare-plan-and-tests leg
 
-**Scope the sdd-test-review leg** (plan resolved, no `--tasks`): main runs `git branch --show-current` as its own call, then `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-plan-tasks-for-branch.py <plan> <branch>` with the branch name written literally.
+**Scope the compare-plan-and-tests leg** (plan resolved, no `--tasks`): main runs `git branch --show-current` as its own call, then `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-plan-tasks-for-branch.py <plan> <branch>` with the branch name written literally.
 - **Non-empty output** → pass it as the leg's `--tasks`.
-- **Empty output, exit 0** → no `--tasks`; §7 reads `sdd-test-review: every plan task (no PR entry names <branch>)`.
-- **Non-zero exit** → dispatch no sdd-test-review leg; §7 reads `sdd-test-review leg: FAIL (task scoping exited <rc>: <its stderr>)`, a failing outcome, never a clean one.
+- **Empty output, exit 0** → no `--tasks`; §7 reads `compare-plan-and-tests: every plan task (no PR entry names <branch>)`.
+- **Non-zero exit** → dispatch no compare-plan-and-tests leg; §7 reads `compare-plan-and-tests leg: FAIL (task scoping exited <rc>: <its stderr>)`, a failing outcome, never a clean one.
 
 ## What to tell each leg about writes
 
-The `check-reviewer-writes.sh` hook backs report-only; its terms are in [`code-reviewer-tail-pair.md`](../../review-common/references/code-reviewer-tail-pair.md).
+The `check-reviewer-writes.sh` hook backs report-only; its terms are in [follow-up review](../../review-comment-fixes/SKILL.md).
 
 Tell each leg the `/tmp` half too: a leg that believes only `verdict_*` is writable skips the `$work_dir` persistence its compaction-resume needs.
 

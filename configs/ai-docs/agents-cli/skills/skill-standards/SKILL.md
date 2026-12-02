@@ -83,6 +83,41 @@ See [`references/eval-workflow.md`](references/eval-workflow.md) for the full ru
 
 ## Descriptions
 
+- [Instruction] Name a callable skill for the result or effect its caller requests.
+  - [Why] A caller chooses from names before it reads implementations.
+
+  - [Example] `read-plan-tasks` returns tasks from a plan. `glossary-standards` supplies a reference convention.
+
+- [Instruction] Check a proposed name alongside the existing names nearest in meaning.
+  - [Why] Two names can each read clearly alone and still send a caller to the wrong skill.
+
+  - [Example] `measure-code-changes` measures a diff. `capture-review-results` records completed reviews.
+
+- [Instruction] State default writes in the skill description.
+  - [Why] The caller decides whether to invoke the skill before loading its body.
+
+  - [Example] A PR watcher that can push fixes names that effect in its description.
+
+## Public entry points
+
+To check the skill graph, supply the user-maintained skills directory to
+`python3 ~/.claude/scripts/check-skill-boundaries.py <skills-directory>`.
+The check reads the current tree, including new skills. It reports the caller,
+line and provider for each static private dependency. Use `--show-data` to
+inspect historical and fixture references separately. Review computed paths
+and natural-language instructions that cannot be resolved from literals.
+
+- [Instruction] CRITICAL: Call another skill only through its public entry point.
+  - [Why] A provider can reorganize its implementation when every caller depends only on its public contract.
+
+  - [Example] Invoke `glossary-standards` by name or link to its root `SKILL.md`. The provider selects its own files and steps.
+
+- [Instruction] Extract an independently needed job into a skill when existing public entry points cannot deliver it.
+  - [Why] A caller that only needs validation would otherwise repeat a complete review or reach into its implementation.
+
+- [Instruction] Define the accepted inputs, returned result and write effects as the public contract for each operation.
+  - [Why] A workflow can pass prepared inputs and use the result without reopening the provider's implementation.
+
 - [Instruction] State a skill's purpose and when to invoke it, never an inventory of what it covers.
   - [Why] Only the first 250 chars drive `/skills` routing (2.1.86+ cap) - an inventory burns budget, changing nothing.
 
@@ -143,41 +178,7 @@ ALWAYS use this exact template:
 - [Instruction] Break bundled files past ~512 words into `## ` sections, except `assets/flowchart.md`.
   - [Why] Without a landmark the reader scans the whole file to find one section, and a bigger budget can't fix that.
 
-- [Instruction] Set an honest `words-budget:`/`lines-budget:` override on a bundled file whose size is fixed by an artifact it reproduces - a schema, a filled-in template, a realistic worked example.
-  - [Why] Tightening can't shrink a faithful reproduction - a trim makes it wrong, a split scatters one thing apart.
-
-- [Instruction] Propose that override to the user alongside the trim and split alternatives - never apply one on your own initiative.
-  - [Why] The budget trade-off is the user's to own, per the same user-only rule `performance-check-principles-and-skills` sets.
-
-- [Instruction] Raise an `assets/flowchart.md` budget without asking - the one exception, since the file is parked in assets and never loaded by the model.
-  - [Why] Its words cost no context, so the gate measures a spend that never happens.
-
-- [Instruction] Set every `words-budget:`/`lines-budget:` value to a power of 2 - 1024, 2048, 4096, 8192 - never a bespoke number like 5096.
-  - [Why] A round doubling reads as a deliberate tier; a bespoke number reads as an unaudited guess.
-
-- [Instruction] Trim toward the lower power first, and propose the doubling only once the file still exceeds it after that trim.
-  - [Why] Doubling on a small overage buys 2x the budget for a few words, and the slack absorbs later additions unmeasured.
-
-- [Instruction] Skip that trim-first step for `assets/flowchart.md` - raise straight to whichever power of 2 fits its current size.
-  - [Why] It costs no context, so trimming it first strips diagram fidelity for a savings that doesn't exist.
-
-- [Instruction] Move a worked example between files intact - never trim one to fit a budget.
-  - [Why] An example earns its keep by being realistic, and realism is the first thing a size-driven trim takes away.
-
-### Trimming a body over its budget
-
-This specializes the intact-move rule above: examples are what moves, and each still moves whole.
-
-- [Instruction] Move the lower-value examples of a SKILL.md body over its `words-budget` into that skill's `references/more-examples.md`.
-  - [Why] Examples are the words a run most often does without, so moving them trims the body while keeping every rule.
-
-- [Instruction] Keep inline every example an instruction depends on to be applied correctly.
-  - [Why] Moving it leaves that instruction misapplied on every run that never opens the file.
-
-- [Instruction] Carry one pointer in SKILL.md naming `references/more-examples.md` and the condition under which to open it.
-  - [Why] That condition is the conditional read the earn-the-move rule requires, so a typical run never loads the file.
-
-  - [Example] "Open `references/more-examples.md` only when a case falls outside the inline examples."
+When a file exceeds its budget, apply [budget overrides and trimming](references/budget-overrides.md).
 
 ## Procedural skills
 
@@ -192,7 +193,7 @@ This specializes the intact-move rule above: examples are what moves, and each s
 
 - [Instruction] Cite shared session rules instead of repeating them.
   - [Why] A restated rule drifts from its source on the next edit, leaving two versions and no way to tell which one binds.
-  - [Example] Tasklist seeding in the global AGENTS.md and dispatch-line formatting in [the dispatch rules](../session-work/references/dispatch.md).
+  - [Example] Give [session-work](../session-work/SKILL.md) the dispatch task to obtain its handoff rules.
 
 ## Shared names and modes
 

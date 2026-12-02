@@ -6,14 +6,14 @@ user-invocable: false
 
 # Jira CLI
 
-Self-contained Jira API utilities. Scripts live in this skill's `scripts/` directory.
+Self-contained Jira API utilities. Shared shell utilities live in the harness `~/unix-utils/configs/ai-docs/agents-cli/scripts/jira/` directory.
 
 ## Setup
 
 Source the utilities before use:
 
 ```bash
-source ~/.claude/skills/jira-cli/scripts/jira-utilities.sh
+source ~/unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira-utilities.sh
 ```
 
 Required environment variables:
@@ -26,10 +26,10 @@ export JIRA_API_TOKEN='your-api-token'
 
 ## Scripts
 
-- `scripts/jira.sh` -- core auth and request primitives (sourced automatically by the other scripts)
-- `scripts/jira-utilities.sh` -- CRUD, links, transitions, queries, markdown helpers
-- `scripts/fetch-jira-review-context.sh` -- fetch issue context as markdown for code reviews
-- `scripts/md-to-adf.py` -- convert Markdown to Atlassian Document Format JSON (required by Jira REST API v3 for rich-text fields)
+- `~/unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira.sh` -- core auth and request primitives (sourced automatically by the other scripts)
+- `~/unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira-utilities.sh` -- CRUD, links, transitions, queries, markdown helpers
+- `~/unix-utils/configs/ai-docs/agents-cli/scripts/jira/fetch-jira-review-context.sh` -- fetch issue context as markdown for code reviews
+- `~/unix-utils/configs/ai-docs/agents-cli/scripts/jira/md-to-adf.py` -- convert Markdown to Atlassian Document Format JSON (required by Jira REST API v3 for rich-text fields)
 
 ## Functions
 
@@ -86,7 +86,7 @@ The `extra-fields-json` is merged into the request body, so you can set labels, 
 ## Examples
 
 ```bash
-source ~/.claude/skills/jira-cli/scripts/jira-utilities.sh
+source ~/unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira-utilities.sh
 
 create-jira-issue PROJ Story "My story" '{"parent":{"key":"PROJ-100"},"labels":["team-a"]}'
 link-jira-issues "PROJ-100" "Blocks" "PROJ-101"

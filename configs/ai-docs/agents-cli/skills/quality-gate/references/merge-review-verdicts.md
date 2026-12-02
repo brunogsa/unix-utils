@@ -15,7 +15,7 @@ Use the exact source paths main supplies per [Merge the legs' files](merge-and-v
 
 ## Layout
 
-Write the file in the layout of [`local-review-template.md`](../../review-common/references/local-review-template.md): same four-part body, same budget. Skip the template's header: main puts the metrics tooling problems first.
+Write the file in the layout of [verdict format](../../prepare-review-verdict/SKILL.md): same four-part body, same budget. Skip the template's header: main puts the metrics tooling problems first.
 
 - One numbered list, `### k+1.`, `### k+2.`, ... in that order, ordered by severity as that template orders it. With `k` = 0 it starts at `### 1.`.
 
@@ -55,7 +55,7 @@ A duplicate is the same defect at overlapping lines of the same file, across or 
 
 - Keep the higher severity (`Important` > `Recommended` > `Nit`).
 
-- Use [shared ownership](../../review-common/references/leg-contract.md#shared-validation) to select the owner's tag and keep one four-part body. Preserve distinct evidence for the same defect.
+- Use [shared ownership](../../prepare-review-context/SKILL.md) to select the owner's tag and keep one four-part body. Preserve distinct evidence for the same defect.
 
 - Tag it `auto-review` when the fix changes behavior, meaning some input behaves differently before and after, so it needs a RED test from `tdd-coder`.
 
@@ -71,21 +71,13 @@ The checker below skips `[test-sdd]` findings, because they follow test-sdd's ow
 
 ## Check and return
 
-After writing, run:
-
-```bash
-python3 ~/.claude/skills/review-common/scripts/check-finding-bodies.py <RUN_DIR>/merged-findings.md
-```
+Request validation of <RUN_DIR>/merged-findings.md from [prepare-review-verdict](../../prepare-review-verdict/SKILL.md) and save its exit status.
 
 - On exit 1, rewrite only the flagged findings, at most twice, then report any leftovers.
 
 Main writes the merged verdict into a repo file, where the doc-standards prose hook blocks it on any hit, so it must also pass:
 
-```bash
-~/.claude/skills/doc-standards/scripts/check-density.sh <RUN_DIR>/merged-findings.md
-~/.claude/skills/doc-standards/scripts/check-hard-wrap.py <RUN_DIR>/merged-findings.md
-~/.claude/skills/doc-standards/scripts/check-bullet-gap.py <RUN_DIR>/merged-findings.md
-```
+Call [check-doc-format](../../check-doc-format/SKILL.md) with the merged findings file for density, hard-wrap and bullet-gap checks. Retain each result.
 
 - Repair each flagged line by layout only: a blank line between bullets, or an over-cap bullet split into a short bullet plus an indented paragraph after a blank line.
   - Reason: "verbatim" above guards the words that titles, keys and tags match on, never the line breaks.

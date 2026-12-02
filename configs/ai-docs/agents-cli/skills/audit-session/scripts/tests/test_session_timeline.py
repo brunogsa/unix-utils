@@ -158,7 +158,7 @@ class TestSessionTimeline(unittest.TestCase):
         """build_timeline_payload(sid) with TRANSCRIPTS_ROOT
         (and optionally TASKS_ROOT) mocked to this test's temp
         directory."""
-        patches = [mock.patch.object(sti.usage_report, "TRANSCRIPTS_ROOT", tmp)]
+        patches = [mock.patch.object(sti, "TRANSCRIPTS_ROOT", tmp)]
         if tasks_root is not None:
             patches.append(mock.patch.object(sti, "TASKS_ROOT", tasks_root))
         with contextlib.ExitStack() as stack:
@@ -1294,7 +1294,7 @@ class TestSessionTimeline(unittest.TestCase):
                 _human_record(1000),
                 _turn_duration_record(1010, duration_ms=10_000),
             ])
-            with mock.patch.object(sti.usage_report, "TRANSCRIPTS_ROOT", tmp):
+            with mock.patch.object(sti, "TRANSCRIPTS_ROOT", tmp):
                 payload = sti.build_timeline_payload(sid)
 
         self.assertEqual(payload["sid"], sid,
@@ -1314,7 +1314,7 @@ class TestSessionTimeline(unittest.TestCase):
             os.makedirs(dir_b)
             _write_transcript(dir_a, "other-session.jsonl", [_human_record(1000)])
             stderr_buf = io.StringIO()
-            with mock.patch.object(sti.usage_report, "TRANSCRIPTS_ROOT", tmp), \
+            with mock.patch.object(sti, "TRANSCRIPTS_ROOT", tmp), \
                  contextlib.redirect_stderr(stderr_buf):
                 with self.assertRaises(SystemExit) as ctx:
                     sti.build_timeline_payload("nonexistent-sid")

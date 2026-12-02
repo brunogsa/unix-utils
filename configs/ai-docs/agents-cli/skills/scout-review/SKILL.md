@@ -1,6 +1,6 @@
 ---
 name: scout-review
-description: "Turn pending tasklist Scouts tied to the reviewed change into a verdict. Use for /scout-review, 'turn my Scouts into findings', or the quality-gate Scout leg."
+description: "Review pending Scouts and write a verdict. Settlement updates the tasklist for a verified verdict. Use for /scout-review, 'turn my Scouts into findings', or the quality-gate Scout leg."
 ---
 
 # Scout review
@@ -11,7 +11,7 @@ Review pending Scouts and retain actionable in-goal findings in a verdict. Use t
 
 Quality-gate supplies the current CLI, session ID, run directory, reviewed changes, resolved intent, and Scout snapshot. Reuse the supplied inputs. If the caller supplied an empty snapshot outcome, return that outcome.
 
-For a standalone review, create a new scratchpad run directory. Prepare the base, reviewed changes, and intent with [review-common](../review-common/SKILL.md). Read [tasklist rules](../session-work/references/tasklists.md) for the running CLI.
+For a standalone review, create a new scratchpad run directory. Prepare the base, reviewed changes, and intent with [prepare-review-context](../prepare-review-context/SKILL.md). Read [tasklist rules](../session-work/SKILL.md) for the running CLI.
 
 Snapshot pending Scouts once. Use the session ID from the active CLI and pass its vendor explicitly:
 
@@ -34,7 +34,7 @@ In a standalone run dispatch one fresh `reviewer` on the prepared snapshot. In q
 
 Verify that the worker supplied both the findings and the classification files. Report their paths and the exported, in-goal, and off-goal counts. A missing file is a failed review.
 
-Standalone review leaves the tasklist untouched. A caller can use [Settle merged Scouts](references/settle-merged-scouts.md) when it has verified its merged verdict.
+Standalone review leaves the tasklist untouched. For a settlement request, accept the verified merged verdict and the matching Scout classifications. Apply [settlement](references/settle-merged-scouts.md) and return task IDs with their final states.
 
 ## Flowchart (human-facing)
 

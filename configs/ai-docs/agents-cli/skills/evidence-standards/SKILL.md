@@ -63,7 +63,7 @@ Turning a manual check into an automated test follows the manual-verification ch
 
 ## Tier, choice and the unavailable chain
 
-- [Instruction] Check the agreed proof list on every `review-risk` tier, Low included, and require step 7 only on High, or on Medium whose recorded prod-check intent is yes.
+- [Instruction] Check the agreed proof list on every `rate-change-risk` tier, Low included, and require step 7 only on High, or on Medium whose recorded prod-check intent is yes.
   - [Why] Tier scales depth, but the agreed list holds on every tier, and the tier is unknown when the intent is decided.
 
   - [Example] The human's proof decision in brainstorm-how or to-plan records a prod-check intent, yes or no, for every delivery.

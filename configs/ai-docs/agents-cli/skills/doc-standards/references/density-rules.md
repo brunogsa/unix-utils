@@ -7,7 +7,7 @@ The rule - two caps, not one, because hard-wrapping is forbidden here: one parag
 - Over the cap → split into more (shorter) paragraphs *or* convert to bullets+sub-bullets.
 - Never drop information.
 
-Verify with `~/.claude/skills/doc-standards/scripts/check-density.sh <file>`.
+Verify the file's density with [check-doc-format](../../check-doc-format/SKILL.md).
 
 ## Why bullets, not just shorter prose
 

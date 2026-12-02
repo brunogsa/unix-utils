@@ -1,6 +1,6 @@
 ---
 name: create-pr
-description: "Create or update a GitHub PR with a rich description. Auto-detects spec_[slug].md/plan_[slug].md for context. Optional parent arg stacks it on another PR (base = parent's branch)."
+description: "Create or update a GitHub PR and its description. Auto-detects spec_[slug].md/plan_[slug].md for context. Optional parent arg stacks it on another PR (base = parent's branch)."
 ---
 
 # Create Pull Request
@@ -13,7 +13,7 @@ description: "Create or update a GitHub PR with a rich description. Auto-detects
 
 Read [`references/pr-page-budget.md`](references/pr-page-budget.md) before drafting or reviewing a PR body. It owns the one-page budget and cut order.
 
-Load `evidence-standards` before resolving proof sources. Use `code-review-guide --render-only` for the shared section. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, including draft-only agent runs.
+Load `evidence-standards` before resolving proof sources. Use `format-pr-evidence` for the shared section. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, including draft-only agent runs.
 
 ## Process
 
@@ -48,7 +48,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 - **Resolve the output filename's `<slug>` and `<N>` (used in step 2)**: `<slug>` is the shared filename slug from the resolved spec/plan filenames.
   - Fall back to the current branch name (`/` → `-`) when neither spec nor plan resolved.
   - Single PR plan or no plan resolved → omit `_pr<N>`, auto-resolved.
-  - Count the entries with `~/.claude/skills/implement/scripts/parse-pr-breakdown.sh <plan>`, one line per `PR-N`; 2+ → open question **(B) Which PR-N**, setting `<N>` to that number.
+  - Count the entries with `/read-plan-tasks pr-breakdown <plan>`, one line per `PR-N`; 2+ → open question **(B) Which PR-N**, setting `<N>` to that number.
 
 - **Resolve the base branch (used by `changes-gatherer` below and by step 4)**: default is `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh`, which falls back from origin/HEAD to local main to local master.
   - Empty result (none of the three resolve) → omit `--base` in step 4.
@@ -94,7 +94,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
 **All four gates belong to the agent - never re-run them here, and never hand-fix its prose.**
 
-- It loops `check-pr-page-fit.py`, `check-pr-evidence.sh` and `check-pr-mermaid.sh` until all pass, so a main-session re-run re-measures an already-measured file and pays for a second dispatch.
+- It loops `check-pr-page-fit.py`, `check-pr-evidence.sh` and the shared harness `check-pr-mermaid.sh` until all pass, so a main-session re-run re-measures an already-measured file and pays for a second dispatch.
 
 - **The agent fixes density itself** -- never send the file back for it.
   - File no `[Scout]` for the unsplittable lines it reports.
@@ -167,7 +167,7 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
     - An over-budget body shows in the rendered PR; an over-cap one makes `gh pr create` fail loudly at the API.
 
 - **Push the branch here, never earlier.** Use the
-  [feature-branch push form](../commit-standards/references/guarded-git-forms.md#push), with `-u` when it has no upstream.
+  [feature-branch push form](../commit-standards/SKILL.md), with `-u` when it has no upstream.
 
   - The push is the run's first outward-facing act - it fires CI and makes the branch visible, while every step above only writes local files.
 

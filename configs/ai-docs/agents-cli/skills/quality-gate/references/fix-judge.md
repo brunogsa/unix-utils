@@ -24,9 +24,9 @@ Dispatch one fresh `agent(subAgent=reviewer, title=Verdict triage)` with the exa
 
 - Return one decision per ID, with a proposed heading mark and a short reason.
 
-  Use [the shared marker grammar](../../address-verdicts/references/mark-grammar.md). Use `[AI!]` or `[AI!: <instruction>]` for an agreed fix, `[AI: <note>]` for a skip, deferral or invalid finding, and `[AI?: <question>]` when a concrete question needs an answer. Give evidence for an invalid finding and a concrete reason when exceeding a target.
+  Use [the shared marker grammar](../../parse-ai-markers/SKILL.md). Use `[AI!]` or `[AI!: <instruction>]` for an agreed fix, `[AI: <note>]` for a skip, deferral or invalid finding, and `[AI?: <question>]` when a concrete question needs an answer. Give evidence for an invalid finding and a concrete reason when exceeding a target.
 
-- Return any newly discovered Scout separately with its severity, location, impact and recommended handling. Main records it on the session TaskList through [session-work](../../session-work/references/scouts.md).
+- Return any newly discovered Scout separately with its severity, location, impact and recommended handling. Main records it on the session TaskList through [session-work](../../session-work/SKILL.md).
 
 ## Validate and mark
 

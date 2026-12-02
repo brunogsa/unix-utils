@@ -12,7 +12,7 @@ Find behavior-preserving improvements in changed code. The [owning skill](../SKI
 
 - **Scout** records the other side of a split repository convention for later review.
 
-- **Verdict** is the full findings file. [Address-verdicts](../../address-verdicts/assets/flowchart.md) applies selected findings in a separate run.
+- **Verdict** is the full findings file. [Address-verdicts](../../address-verdicts/SKILL.md) applies selected findings in a separate run.
 
 ## Flowchart
 

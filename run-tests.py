@@ -61,6 +61,8 @@ BASH_SUITE_GLOBS = (
     "configs/ai-docs/agents-cli/scripts/tests/test-*.sh",
     "configs/ai-docs/agents-cli/hooks/tests/test-*.sh",
     "configs/ai-docs/agents-cli/skills/*/scripts/tests/test-*.sh",
+    "configs/ai-docs/agents-cli/tools/*/tests/test-*.sh",
+    "configs/ai-docs/agents-cli/scripts/*/tests/test-*.sh",
 )
 
 # node:test suites run as one more leg, globbed over the
@@ -72,6 +74,8 @@ NODE_SUITE_GLOBS = (
     "configs/ai-docs/agents-cli/scripts/tests/*.test.js",
     "configs/ai-docs/agents-cli/hooks/tests/*.test.js",
     "configs/ai-docs/agents-cli/skills/*/scripts/tests/*.test.js",
+    "configs/ai-docs/agents-cli/tools/*/tests/*.test.js",
+    "configs/ai-docs/agents-cli/scripts/*/tests/*.test.js",
 )
 
 # What a path argument may name, one kind per runner.

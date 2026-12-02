@@ -26,12 +26,12 @@ isolated_git_env = support.isolated_git_env
 run_split = support.run_split
 
 SKILLS_DIR = Path(__file__).resolve().parents[3]
-SDD_SCRIPTS = SKILLS_DIR / "spec-driven-development/scripts"
+PLAN_READER = SKILLS_DIR.parent / "scripts" / "read-plan-tasks"
 
 
 def run_plan_checker(checker, plan):
     return subprocess.run(
-        [str(SDD_SCRIPTS / checker), str(plan)],
+        [str(PLAN_READER), checker, str(plan)],
         capture_output=True, text=True,
     )
 
@@ -67,8 +67,8 @@ def test_should_append_the_refactor_prs_entry_and_make_the_feature_pr_depend_on_
     assert "**Depends on**: PR-1\n" in new_entry
     assert "**Depends on**: PR-1, PR-3\n" in get_pr_entry(plan_text, "PR-2")
     assert plan_text.index("### PR-3.") < plan_text.index("## Open Questions")
-    assert run_plan_checker("check-pr-dag.sh", plan).returncode == 0
-    projection = run_plan_checker("check-pr-task-projection.py", plan)
+    assert run_plan_checker("validate-prs", plan).returncode == 0
+    projection = run_plan_checker("validate-projection", plan)
     assert projection.returncode == 0, projection.stderr
 
 

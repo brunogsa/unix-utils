@@ -14,7 +14,7 @@ A correctness fix needs `tdd-coder`'s test-first discipline; the refusal catches
 
 ## Why a prose-covering test-sdd finding is never written
 
-The [dispatch rules](../../session-work/references/dispatch.md) exclude prose from TDD even when the approved plan names a test.
+The [dispatch rules](../../session-work/SKILL.md) exclude prose from TDD even when the approved plan names a test.
 
 ## Why TDD batches keep independent commits
 

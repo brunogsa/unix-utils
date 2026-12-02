@@ -28,13 +28,13 @@ Read this when `--intent-dir`, `--review-guide`, `--runs` or `--risk-tier-file` 
 
 ## Risk tier
 
-Use the `review-risk` skill as the tier source. Its "When to rate and re-rate" section defines `check`, `write` and re-rating.
+Use the `rate-change-risk` skill as the tier source. Its "When to rate and re-rate" section defines `check`, `write` and re-rating.
 Its "Failure and missing rating" section defines the High default.
 
 - Check the rating against the reviewed SHA, concern, and evidence basis. Reuse the pinned PR basis when supplied.
   - On exit 0 use the printed tier.
 
-  - On any other exit, or with no flag, re-rate through `review-risk` over the whole branch diff and store it with `write`.
+  - On any other exit, or with no flag, re-rate through `rate-change-risk` over the whole branch diff and store it with `write`.
 
   - Why: a stored tier of another commit or another concern text would set the evidence depth from a rating nobody made for this run.
 
@@ -47,7 +47,7 @@ Its "Failure and missing rating" section defines the High default.
 
 ## Concern text
 
-The `review-risk` skill's "Concern text" section owns how concern text is trimmed and when it counts as none; apply it as written.
+The `rate-change-risk` skill's "Concern text" section owns how concern text is trimmed and when it counts as none; apply it as written.
 
 - Pass the trimmed concern text to every leg in the prepared inputs.
   - A leg steered by it still reviews the whole diff; the focus decides what it looks at first, never what it skips.
@@ -62,7 +62,7 @@ The `review-risk` skill's "Concern text" section owns how concern text is trimme
 
 The [dispatch table](prepare-and-dispatch.md#dispatch-the-reviews) identifies which skills run N times. N defaults to 1 at every tier. Only `--runs <n>` changes it. Repeat the judgment and reuse the prepared proof and context.
 
-The risk tier controls [required proof](../../proof-review/references/review-proof.md#tier-required-proof) and the PR guide's read-list cap. Low lists no files, Medium at most 2, and High at most 4.
+The risk tier controls [required proof](../../proof-review/SKILL.md) and the PR guide's read-list cap. Low lists no files, Medium at most 2, and High at most 4.
 
 - A branch with no PR still gets the verdict: it holds the findings and no read list, and that is not a failure and raises no finding.
   - The read list belongs to the shared PR evidence renderer.

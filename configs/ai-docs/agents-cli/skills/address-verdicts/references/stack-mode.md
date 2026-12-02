@@ -43,7 +43,7 @@ Also read every `verdict_scouts*.md` in CWD, with the same `[AI!]` heading test 
 
 - Each scouts branch is its own PR, so skip the tree walk and the merge forward from the parent branch.
   - Check out the branch, apply through §3-§5, validate, then use the
-    [fast-forward push form](../../commit-standards/references/guarded-git-forms.md#push).
+    [fast-forward push form](../../commit-standards/SKILL.md).
   - Stop before pushing if §4.1 leaves a landed fix unresolved.
   - Why: scouts branches are independent PRs, so merging the trunk-ward neighbor in would drag unrelated changes between them.
 

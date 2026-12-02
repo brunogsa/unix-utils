@@ -12,7 +12,7 @@ Remove it first if it already exists, then recreate it empty, so no file in it s
 
 1. Rebuild `/tmp/audit-session-<sid>/` per the rule above.
 
-2. Run `claude-usage-report.py --session <sid> --json` and save its stdout to `/tmp/audit-session-<sid>/cost.json`.
+2. Request this session's cost from [usage-audit](../../usage-audit/SKILL.md). Save its JSON to `/tmp/audit-session-<sid>/cost.json`.
 
 3. Run `extract-session-timeline.py <sid>` and save its stdout to `/tmp/audit-session-<sid>/timeline.json`.
 
@@ -46,7 +46,7 @@ Apply the same retry-once-then-INCOMPLETE rule from step 5 to S5.
 
 A live or mid-session read is inherently partial.
 
-Neither this procedure, `claude-usage-report.py --session` mode, nor `extract-session-timeline.py` may write under `usage-history/snapshots/` - that series depends on days being immutable and closed.
+Neither this procedure, the single-session cost report, nor `extract-session-timeline.py` may write under `usage-history/snapshots/` - that series depends on days being immutable and closed.
 
 ## The digest schema every shard writes
 

@@ -96,9 +96,9 @@ Diagrams are the fastest thing in the PR to review, so they must not start colla
 
 ## Evidências
 
-[Insert the shared evidence section from `code-review-guide --render-only`.
+[Insert the shared evidence section from `format-pr-evidence`.
 See the [evidence sources](risk-and-evidence-rendering.md) and
-[section contract](../../code-review-guide/references/evidence-section.md).]
+[section contract](../../format-pr-evidence/SKILL.md).]
 
 ## Appendix - optional reading
 [Budget: 5 lines - this heading, at most 1 line of intro, and one collapsed block per subsection.

@@ -32,7 +32,7 @@ Line numbers, if the caller supplies any, are stale the moment you edit - re-run
 
 - Your Edits auto-approve.
 
-- The ONLY Bash allowed is a command naming `check-comment-format`: the script under `~/.claude/skills/doc-standards/scripts/`, its test file, or a `git checkout --` of it.
+- The ONLY Bash allowed is a command naming `check-comment-format`: the script under `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/`, its test file, or a `git checkout --` of it.
   - Any other command prompts, so never rely on one.
 
 - `~/.claude/skills/doc-standards/references/comment-formatting.md` - the fix shapes, bad/good pairs, and the Python docstring caveat.
@@ -54,17 +54,17 @@ Line numbers, if the caller supplies any, are stale the moment you edit - re-run
 - Fixing the script means teaching it to REPAIR the case correctly. It NEVER means raising `--max-chars`/`--max-lines`, broadening an exemption, or making the checker stop reporting.
   - That is silencing the check: it ships the defect the rule exists to catch and drops the guard for everyone.
 
-- After any edit to the script, run `node --test ~/.claude/skills/doc-standards/scripts/tests/check-comment-format.test.js` and leave it green.
+- After any edit to the script, run `node --test ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/check-comment-format.test.js` and leave it green.
   - A fixer that regresses the checker breaks every future caller, which costs far more than the line it was fixing.
 
-- If the suite is not green after two attempts, run `git -C ~/unix-utils checkout -- configs/ai-docs/agents-cli/skills/doc-standards/scripts/check-comment-format.js`, then hand-fix and report the script gap.
+- If the suite is not green after two attempts, run `git -C ~/unix-utils checkout -- configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js`, then hand-fix and report the script gap.
   - Leaving a half-edited checker behind is worse than the residue you were trying to automate away.
 
 ## Procedure
 
 For each file the caller names:
 
-1. Run `~/.claude/skills/doc-standards/scripts/get-changed-lines.sh <file>` FIRST, before touching the checker.
+1. Run `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/get-changed-lines.sh <file>` FIRST, before touching the checker.
 
    - Empty output (exit 0) means the file has no lines changed vs HEAD.
 
@@ -74,7 +74,7 @@ For each file the caller names:
 
    - Non-empty output means the file has changed lines; continue to the next step for that file.
 
-2. Run `node ~/.claude/skills/doc-standards/scripts/check-comment-format.js --fix --changed-only <file>` before reading or editing anything.
+2. Run `node ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js --fix --changed-only <file>` before reading or editing anything.
 
    - `--changed-only` scopes every rule to the lines `get-changed-lines.sh` reports vs HEAD for that file, so you never touch or report on a line the caller didn't change.
 
@@ -113,7 +113,7 @@ For each file the caller names:
 
    - Re-run after every edit round: shortening a line can lengthen the paragraph it sits in, and inserting a paragraph break can move a line past the width cap.
 
-6. Once those rows have settled, run `node ~/.claude/skills/doc-standards/scripts/check-comment-format.js --content-loss <file>`.
+6. Once those rows have settled, run `node ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js --content-loss <file>`.
 
    - It diffs the comment vocabulary of the file's `HEAD` version against the working tree's, printing one `CONTENT-LOSS <word>` row per content word your edits dropped.
 
@@ -164,8 +164,8 @@ For each file the caller names:
 Close your report with the literal, unedited output of one final verification run per file - the checker's own rows and its exit code, pasted rather than described:
 
 ```bash
-node ~/.claude/skills/doc-standards/scripts/check-comment-format.js --changed-only <file>; echo "check exit: $?"
-node ~/.claude/skills/doc-standards/scripts/check-comment-format.js --content-loss <file>; echo "content-loss exit: $?"
+node ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js --changed-only <file>; echo "check exit: $?"
+node ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js --content-loss <file>; echo "content-loss exit: $?"
 ```
 
 - Paste both runs. The first proves the format rules are satisfied, the second proves you satisfied them by re-flowing rather than by condensing.

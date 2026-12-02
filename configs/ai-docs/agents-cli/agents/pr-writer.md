@@ -27,7 +27,7 @@ The caller gives you an INPUT naming the output path to write, plus:
 
   - None resolved → the manual block records any verifiable published proof or its absence. Do not turn recollection into recorded proof.
 
-- The stored risk tier, as Low, Medium or High, read as the `review-risk` skill defines; High when none is stored.
+- The stored risk tier, as Low, Medium or High, read as the `rate-change-risk` skill defines; High when none is stored.
 
 - The resolved ticket ID, or "none".
 - The appendix section titles to extract.
@@ -72,16 +72,16 @@ The format has to stay stable, because the page-fit script can only hold a secti
    Paste each extracted section verbatim inside its collapsed block, then apply the numbered-token strip that the "ZERO references to untracked session docs" rule in `writing-style.md` mandates for pasted spec/plan text.
    You load that file as source 3 every dispatch, so it already reaches you with the token list and the replace-or-drop choice.
 
-4. Use `code-review-guide --render-only` with the base, head, risk file and proof sources for `## Evidências`. Author the other sections from the changes digest.
+4. Use `format-pr-evidence` with the base, head, risk file and proof sources for `## Evidências`. Author the other sections from the changes digest.
    If the digest is insufficient for one section, read that file's targeted diff (`git diff <base> -- <path>`); never fall back to reading the full diff.
 
 5. Write the file, then run every gate - see **Fixing what a gate flags** for which ones you loop on and which one you only report:
 
    ```bash
-   ~/.claude/skills/doc-standards/scripts/check-density.sh <file>
+   ~/.claude/scripts/check-doc-format density <file>
    ~/.claude/skills/create-pr/scripts/check-pr-page-fit.py <file>
    ~/.claude/skills/create-pr/scripts/check-pr-evidence.sh --risk <stored tier> [--evidence-file <evidence path>] [--flow-order "<riskiest flow>,<next flow>,..."] <file>
-   ~/.claude/skills/create-pr/scripts/check-pr-mermaid.sh <file>
+   ~/.claude/scripts/check-pr-mermaid.sh <file>
    ```
 
    Pass `--evidence-file` only when a manual-evidence artifact resolved, and `--flow-order` only when the body lists manual scenarios, riskiest flow first.

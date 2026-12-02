@@ -26,7 +26,7 @@
 #      writes to the main session's notes.md.
 #
 # Both `.md` and `.html` count as a verdict
-# file: the html-artifacts router picks the extension per
+# file: the render-reader-artifact router picks the extension per
 # artifact type, and it routes a review report to an HTML
 # artifact.
 #
@@ -143,7 +143,7 @@ allowed_write_reason() {
 CMD=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
 
 # Review scratch directory variables under /tmp used by
-# review-common and refactor-check (work_dir) and quality-gate
+# prepare-review-context and refactor-check (work_dir) and quality-gate
 # (RUN_DIR).
 SCRATCH_DIR_VARS='work_dir|RUN_DIR'
 

@@ -7,7 +7,11 @@ description: Audit Claude Code and Codex CLI cost and usage from local transcrip
 
 Track autonomous time per human touch, daily spend, and user messages and interruptions. See `usage-history/README.md` for definitions.
 
-## The run order - Steps 0-7, every invocation, in order
+## Single-session cost report
+
+Run `scripts/claude-usage-report.py --session <sid> --json` for one Claude session's cost. Return the transcript-derived JSON.
+
+## Usage audit run order
 
 - Run Steps 0-7 in order, even when a step seems empty. Ignore arguments and tell the user. Step 1 derives the reproducible range from committed state.
 

@@ -106,7 +106,7 @@ This list is step 2-7's working input. When session-sweep mode's read stage esca
    - High-level principle or workflow rule → AGENTS.md (appropriate section)
    - Detailed code example or pattern → `skills/code-standards/SKILL.md`
    - Test example or strategy → `skills/test-standards/SKILL.md`
-   - Review process improvement → `skills/review-common/references/review-principles.md`
+   - Review process improvement → `prepare-review-verdict`
    - How a spec or plan is authored or reviewed, or a design principle about the system it specifies → see [`references/spec-plan-lesson-targets.md`](references/spec-plan-lesson-targets.md)
    - Domain-specific knowledge → relevant domain skill
    - New topic not covered by existing skills → propose a new skill

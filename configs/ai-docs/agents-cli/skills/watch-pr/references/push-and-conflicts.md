@@ -32,7 +32,7 @@ The watch's clone, and the rule never to touch the developer's working tree, are
 ## Pushing and a rejected push
 
 - Push from the watch's clone using the
-  [fast-forward push form](../../commit-standards/references/guarded-git-forms.md#push).
+  [fast-forward push form](../../commit-standards/SKILL.md).
 
 - When origin rejects the push because the branch moved on origin, fetch, merge origin's branch into the clone's branch and push again.
   - Why: a force push or a rebase would erase the commit a teammate pushed after the watch's last fetch.

@@ -1,19 +1,22 @@
 ---
 name: spec-driven-development
-description: "Self-review gates and living-doc conventions for spec_[slug].md/plan_[slug].md, run before a human reviews the plan. Read by path from to-spec, to-plan, design-docs, plan-writing; run /brainstorm-why to produce them."
+description: "Self-review gates and living-doc conventions for spec_[slug].md/plan_[slug].md, run before a human reviews the plan. Use for spec or plan authoring, self-review and validation; run /brainstorm-why to produce them."
 ---
 
 # Spec-Driven Development
 
-Conventions and gates for the two living documents in CWD that drive development, code review, and PR description generation.
+Use these naming, discovery, and validation rules for specs and plans.
+The brainstorm and authoring skills own the interviews and handoffs.
 
-This library defines document naming, discovery, structure and pre-review gates.
+## Public operations
 
-The procedure producing them - interview, spec, plan, self-review, handoff - lives in `brainstorm-why`, `to-spec`, `brainstorm-how`, and `to-plan`.
+Given a document kind and objective, return the applicable template and authoring rules. Supply the clarify-task shape on request.
 
-Why the split: `/implement`, `/quality-gate`, `/create-pr` consume these docs without authoring one, so the authoring flow is dead weight in their context.
+For self-review, return the required checks from [self-review checks](references/self-review-checks.md).
+With `validate <plan> [<spec>]` or `validate --spec-only <spec>`, run `scripts/check-deterministic-gates.sh` with the supplied arguments and return its findings and exit status.
 
-**Callers reach this file by path, not by a skill load (the glossary's "load a skill")** - `Read ~/.claude/skills/spec-driven-development/SKILL.md`.
+With `check-ac-coverage <plan> <spec>`, run `scripts/check-ac-coverage.sh` and return the diagnostics and exit status.
+
 ## Documents
 
 Two living documents in CWD. Templates live in `assets/`, populated from the user's input.
@@ -57,7 +60,7 @@ Everything else diverges per consumer; each consumer's own `SKILL.md` is canonic
 - **When and how that pick is asked.** `/quality-gate` prompts inline; `/create-pr` folds it into its one up-front interview.
   - `/implement` asks it as one of the only pre-flight questions it has no default for.
 
-- **Unattended quality gate** - with `--auto`, ambiguous discovery stops and lists the candidates and the flags to select them. See [Spec and plan selection](../quality-gate/references/resolve-spec-plan-base.md#spec-and-plan).
+- **Unattended quality gate** - with `--auto`, ambiguous discovery stops and lists the candidates and the flags to select them. See [quality-gate](../quality-gate/SKILL.md).
 
 - **Zero matches, or only one kind.** Only `/implement` stops without a plan; every other consumer degrades to the diff alone.
 
@@ -107,7 +110,7 @@ The PR Breakdown mirrors the same priority order one level up.
 
 Uses BDD/TDD by default: load the `test-driven-development` skill once per task, before implementing it.
 
-Opt out per task with `**Tests (planned)**: N/A - <reason>` inside the task - the one opt-out with a runner, which `scripts/extract-planned-tests-for-task.sh` short-circuits on.
+Opt out per task with `**Tests (planned)**: N/A - <reason>` inside the task - the one opt-out with a runner, which `/read-plan-tasks planned-tests` short-circuits on.
 
 ## Self-review gates
 
@@ -148,9 +151,9 @@ The formal checks run in sequence:
 | Every cited AC is its task's | `check-ac-task-consistency.py` | a Test Design row citing an AC its own task never declares | Always on |
 | Every test has a task | `check-test-distribution.sh` | Test Design↔per-task assignment | Always on |
 | How would this break? | `check-coverage-checklists.sh`, then `spec-reviewer` | checklist completeness + inversion sweep, merged | Always on |
-| PR dependencies form a DAG | `check-pr-dag.sh` | cyclic, dangling, or duplicate PR-N label in the PR Breakdown | Always on |
-| Task dependencies form a DAG | `check-tasks-dag.sh` | cyclic, dangling, or duplicate task id in the Task Breakdown | Always on |
-| Task graph fits the PR order | `check-pr-task-projection.py` | a code task in no PR or 2+ PRs, a `[Gate]`/`[Clarify]` task under a PR's `**Tasks**:`, an undefined task id in a PR, or a dependency on a non-ancestor PR's task | Always on |
+| PR dependencies form a DAG | `/read-plan-tasks validate-prs` | cyclic, dangling, or duplicate PR-N label in the PR Breakdown | Always on |
+| Task dependencies form a DAG | `/read-plan-tasks validate-tasks` | cyclic, dangling, or duplicate task id in the Task Breakdown | Always on |
+| Task graph fits the PR order | `/read-plan-tasks validate-projection` | a code task in no PR or 2+ PRs, a `[Gate]`/`[Clarify]` task under a PR's `**Tasks**:`, an undefined task id in a PR, or a dependency on a non-ancestor PR's task | Always on |
 | Every task file is in the files union | `check-files-union.sh` | a task `Files (logical order)` path missing from the plan's `## Files to Create or Modify` union | Always on |
 | Every line traces to an AC | `plan-reviewer` | machinery↔AC traceability | Toggle |
 | Right-sized plan | `plan-reviewer` | scope vs. request, simplest design | Toggle |

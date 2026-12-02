@@ -34,7 +34,7 @@ The caller gives you a list of files (sometimes with specific line numbers; line
 ## Sources and tools
 
 - Your Edits auto-approve.
-- The ONLY Bash you may run is the six scripts under `~/.claude/skills/doc-standards/scripts/` - `fix-density.py`, `check-density.sh`, `check-bullet-gap.py`, `check-bullet-structure.py`, `check-hard-wrap.py`, and `check-rule-citations.py`.
+- Limit Bash to these scripts under `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/`: `fix-density.py`, `check-density.sh`, `check-bullet-gap.py`, `check-bullet-structure.py`, `check-hard-wrap.py`, and `check-rule-citations.py`.
   - Any other command will prompt, so never rely on one.
 
 - Read is unrestricted, which is what lets you settle a citation: the cited file's own headings and bold spans are the only evidence of which file authors a rule.
@@ -58,7 +58,7 @@ The caller gives you a list of files (sometimes with specific line numbers; line
   - That is silencing the check: it ships the defect the rule exists to catch and drops the guard for everyone.
 
 - After any edit to a script, run the three doc-standards script suites through `~/unix-utils/run-tests.py` in one call, and leave all three green.
-  - Pass the absolute paths of the four `fix-density-*.test.py` files, `check-bullet-gap.test.py` and `check-bullet-structure.test.py`, all in `~/unix-utils/configs/ai-docs/agents-cli/skills/doc-standards/scripts/tests/`.
+  - Pass the absolute paths of the four `fix-density-*.test.py` files, `check-bullet-gap.test.py` and `check-bullet-structure.test.py`, all in `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/`.
 
   - A fixer that regresses the checker breaks every future caller, which costs far more than the line it was fixing.
 
@@ -75,7 +75,7 @@ The caller gives you a list of files (sometimes with specific line numbers; line
 
 For each file the caller names:
 
-1. Run `~/.claude/skills/doc-standards/scripts/get-changed-lines.sh <file>` FIRST, before touching any verifier.
+1. Run `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/get-changed-lines.sh <file>` FIRST, before touching any verifier.
 
    - Empty output (exit 0) means the file has no lines changed vs HEAD.
 
@@ -124,7 +124,7 @@ For each file the caller names:
 
    - Never "fix" the script to split these instead. `fix-density.py`'s module docstring records why each refusal is deliberate, and a fabricated marker corrupts the counts `performance-check/check.sh` measures.
 
-5. Run `check-density.sh --changed-only <file>`, `check-bullet-gap.py --changed-only <file>` and `check-bullet-structure.py --changed-only <file>` from `~/.claude/skills/doc-standards/scripts/`, and iterate on that file until each exits 0.
+5. Run `check-density.sh`, `check-bullet-gap.py` and `check-bullet-structure.py` from the tool directory above, each with `--changed-only <file>`. Fix the file until all three checks pass.
    - Re-run all three after every edit round: splitting a long line adds bullets, which can open a new gap, and gapping a bullet never fixes a density hit.
 
    - `check-bullet-structure.py` has no `--fix`, so fix each row by hand, since nest-versus-flatten is a call only a reader of the text can make.
@@ -189,4 +189,4 @@ Name the new target file for each citation you retargeted, and name every citati
 
 - The caller cannot see which sibling file you chose, so an unnamed retarget is a silent edit to the one thing citations exist to get right.
 
-Add one line per script gap you fixed or could not fix. Write to no files beyond the ones the caller named and the scripts under `~/.claude/skills/doc-standards/scripts/`.
+Add one line per script gap you fixed or could not fix. Write to no files beyond the ones the caller named and the scripts under `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/`.

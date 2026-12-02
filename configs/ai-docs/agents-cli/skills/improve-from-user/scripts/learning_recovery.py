@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 SKILL_SCRIPTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(SKILL_SCRIPTS.parents[1] / "usage-audit" / "scripts"))
+sys.path.insert(0, str(SKILL_SCRIPTS.parents[2] / "lib" / "review" / "scripts"))
 sys.path.insert(0, str(SKILL_SCRIPTS.parents[2] / "scripts"))
 
 import importlib
@@ -38,7 +38,9 @@ IDENTITY_FIELDS = ("finding_id", "proof_key", "catch_position", "test_path")
 
 # What the readers need to list a record as a learning again.
 READABLE_FIELDS = ("raised_by", "severity", "severity_source",
-                   "outcome")
+                   "outcome", "feedback_text", "original_finding", "answer",
+                   "review_id", "comment_id", "reviewed_commit", "resolution",
+                   "finding_author_kind")
 
 
 def pending_pr_url(learning):
@@ -135,7 +137,7 @@ def landing_record(learning, *, url, landed_at, now):
         "landed_at": landed_at,
         "captured_at": github_reader.utc_text(now),
         "written_by": WRITTEN_BY})
-    if "raised_by" not in record and learning.get("note"):
+    if ("raised_by" not in record or record.get("feedback_text")) and learning.get("note"):
         record["developer_note"] = learning["note"]
     return record
 

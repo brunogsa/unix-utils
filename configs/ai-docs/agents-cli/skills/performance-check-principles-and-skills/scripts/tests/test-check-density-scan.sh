@@ -59,15 +59,12 @@ assert_not_contains() {
     fi
 }
 
-# Replace the fake HOME's symlinked doc-standards with a real
-# dir holding only a stub check-density.sh; $1 is the stub
-# body, run under bash.
+# Each stub exercises one result through the installed format checker.
 install_density_stub() {
-    rm -rf "$FAKE_HOME/.claude/skills/doc-standards"
-    mkdir -p "$FAKE_HOME/.claude/skills/doc-standards/scripts"
-    printf '#!/usr/bin/env bash\n%s\n' "$1" \
-        > "$FAKE_HOME/.claude/skills/doc-standards/scripts/check-density.sh"
-    chmod +x "$FAKE_HOME/.claude/skills/doc-standards/scripts/check-density.sh"
+    local checker="$FAKE_HOME/.claude/scripts/check-doc-format"
+    rm -f "$checker"
+    printf '#!/usr/bin/env bash\n[[ $1 == density ]] || exit 2\nshift\n%s\n' "$1" > "$checker"
+    chmod +x "$checker"
 }
 
 # Fixture with a CLAUDE.md so the density section has a target.

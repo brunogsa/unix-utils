@@ -28,14 +28,14 @@ flowchart TD
   pin["2. Read metadata and pin the clone and full patch"]
   pinned{"3. PR open and snapshot pinned?"}:::gate
   restore["4. Restore review history and collect shared intent and remote CI"]
-  risk[["5. Call /review-risk with the full patch"]]:::skill
+  risk[["5. Call /rate-change-risk with the full patch"]]:::skill
   guide[["6. Call /code-review-guide with the prepared inputs"]]:::skill
   verified{"7. Guide verified for this snapshot?"}:::gate
   qg[["8. Call /quality-gate report-only with CI-first proof"]]:::skill
   route["9. Route verdict findings and save local items"]
   write{"10. GitHub findings to stage?"}:::gate
   current{"11. Live snapshot still matches under lock?"}:::gate
-  publish["12. Stage or reuse pending comments and read them back"]
+  publish[["12. Call /edit-pending-pr-review to stage and verify findings"]]:::skill
   passed{"13. Pending readback verified?"}:::gate
   done(["14. Print results and the available review ID"])
   stopped(["15. Report the blocker and retain local artifacts"])

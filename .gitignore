@@ -23,8 +23,8 @@ layers_inferred_*.yaml
 configs/ai-docs/agents-cli/skills/usage-audit/usage-history/viewer.html
 # Restored by install.sh from the committed package.json, which is where the
 # TypeScript version check-comment-format.js needs is actually pinned.
-configs/ai-docs/agents-cli/skills/doc-standards/scripts/node_modules/
-configs/ai-docs/agents-cli/skills/doc-standards/scripts/package-lock.json
+configs/ai-docs/agents-cli/tools/doc-format/node_modules/
+configs/ai-docs/agents-cli/tools/doc-format/package-lock.json
 # Restored by install.sh from the committed package.json, which pins
 # the quality metrics' node tools.
 configs/ai-docs/agents-cli/scripts/quality_metrics/node_tools/node_modules/

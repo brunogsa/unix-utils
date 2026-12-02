@@ -41,7 +41,7 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-doc_scripts_dir="$script_dir/../skills/doc-standards/scripts"
+doc_scripts_dir="$script_dir/../tools/doc-format"
 
 # shellcheck source=lib/prose-format-extensions.sh
 . "$script_dir/lib/prose-format-extensions.sh" 2>/dev/null
@@ -239,7 +239,7 @@ Dash-ended bullet whose next bullet continues its sentence: rewrite the pair as 
         -*) extra_flag="-- " ;;
       esac
       quoted_path=$(printf '%q' "$file_path")
-      printf '  ~/.claude/skills/doc-standards/scripts/%-*s   %s%s%s\n' \
+      printf '  ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/%-*s   %s%s%s\n' \
         "$name_width" "$name" "${scope_flag:+$scope_flag }" "$extra_flag" "$quoted_path"
     done < "$hit_checkers_file"
   else

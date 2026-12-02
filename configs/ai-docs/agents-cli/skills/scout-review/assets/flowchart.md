@@ -12,13 +12,13 @@ Scout review evaluates pending Scouts against the reviewed change. The [owning s
 
 ## Flowchart
 
-Standalone runs use the [review preparation flow](../../review-common/assets/flowchart.md).
+Standalone runs use the [review preparation flow](../../prepare-review-context/SKILL.md).
 
 ~~~mermaid
 flowchart TD
   n1["1. Receive a Scout review request"]:::start
   n2{"2. Did the caller prepare the review and its Scout snapshot?"}:::gate
-  n2a["2a. Run /review-common to prepare the reviewed changes and intent"]:::skill
+  n2a["2a. Run /prepare-review-context to prepare the reviewed changes and intent"]:::skill
   n2b["2b. Export pending Scouts from the current CLI's tasklist"]:::hook
   n3{"3. Is the Scout snapshot ready and nonempty?"}:::gate
   n3a["3a. Report the empty or missing tasklist, or the export failure"]
@@ -52,7 +52,7 @@ def scout_review(request):  # 1
     if request.has_prepared_review:  # 2
         review, snapshot = request.review, request.scout_snapshot
     else:
-        review = call_skill("review-common", request)  # 2a
+        review = call_skill("prepare-review-context", request)  # 2a
         snapshot = export_pending_scouts(request.vendor, request.session_id)  # 2b
     if not snapshot.ready_and_nonempty:  # 3
         return report_snapshot_outcome(snapshot)  # 3a

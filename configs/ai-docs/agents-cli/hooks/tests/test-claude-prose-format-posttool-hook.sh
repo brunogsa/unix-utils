@@ -289,7 +289,7 @@ it_should_use_the_line_number_regime_under_the_threshold() {
   assert_eq "should exit 2 under the threshold" "2" "$HOOK_EXIT"
   assert_line_number_row_matches "should print the violated line number" "L1" "$HOOK_OUT"
   assert_not_contains "should not list a script pointer under threshold" \
-    "doc-standards/scripts/check-density.sh" "$HOOK_OUT"
+    "tools/doc-format/check-density.sh" "$HOOK_OUT"
 }
 
 it_should_stay_silent_on_a_shell_write_with_an_over_width_comment() {

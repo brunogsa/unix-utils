@@ -25,7 +25,7 @@ You carry no assumptions from whatever produced the change - treat every claim a
 
 The caller gives you the review question and the artifacts. Use the applicable mode or the caller's review procedure.
 
-- **Prepared review** uses one skill name, a pinned repository root, a prepared context directory, and an exact verdict path. Read `~/unix-utils/configs/ai-docs/agents-cli/skills/review-common/references/leg-contract.md`.
+- **Prepared review** uses one skill name, a pinned repository root, a prepared context directory, and an exact verdict path. Use `prepare-review-context` with the supplied snapshot and `prepare-review-verdict` for the verdict format.
 
 - **Direct review** uses the caller's diff, file, or commit range and its review question or rubric.
 

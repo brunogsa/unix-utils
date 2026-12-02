@@ -36,7 +36,7 @@ Each state file has exactly this shape:
   - `branch` / `worktree_path` are set only for a per-task worktree; `worktree`, `pr`, `repo_green_gate.wanted`, and `quality_gate.wanted` come from §1.2's chosen values.
   - `quality_gate.auto_fix` is §1.2's auto-fix choice, default true, read only when `wanted` is true.
 
-- Populate `depends_on` from the plan's `**Depends on**:` clause `check-tasks-dag.sh` validated (§1.3), as bare id strings (`["3", "5"]`; `none` → `[]`).
+- Populate `depends_on` from the plan's `**Depends on**:` clause `/read-plan-tasks validate-tasks` validated (§1.3), as bare id strings (`["3", "5"]`; `none` → `[]`).
   - `implement-loop-state.py` reads it to pick a DAG-eligible next task; unset, it degrades to lowest-id-first - seed it here.
 
   - An id absent from this unit's `tasks[]` counts as satisfied: it belongs to an earlier PR that `pr-awareness.md`'s stop predicate requires `[Done]`.

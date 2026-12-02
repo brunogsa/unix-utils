@@ -17,7 +17,7 @@ worker. Read [queries.graphql](queries.graphql) and use its named operations.
    each open comments connection with `pageInfo.hasNextPage: false` after full
    pagination. Resolved nodes retain ID and resolution only. Order comments by
    `createdAt` ascending, preserving pagination order for tied timestamps.
-4. Use [eligibility](self-ai-gate.md), then apply the filters below. Save the
+4. Use [eligibility](../../select-review-threads/SKILL.md), then apply the filters below. Save the
    eligible threads with their full histories as `<run>/eligible.json` and
    save the pinned PR diff as `<run>/pr.diff`. Run
    `check-auto-solve-fetch-candidates.py --threads <run>/gql.json --candidates <run>/eligible.json --me <login>`,
@@ -46,7 +46,7 @@ retained thread regardless of its author.
 For `--in-watch`, require the caller's in-session trusted eligible thread IDs
 and the matching repository, PR and head. Reject a missing or mismatched scope
 before fetching. A valid empty set is allowed. The watch verifies the opening
-author under [its trust rules](../../watch-pr/references/review-threads.md).
+author under [its trust rules](../../select-review-threads/SKILL.md).
 Keep the other participants' comments as context in retained threads. Their
 comments cannot independently authorize a fix in an unattended watch.
 
@@ -61,7 +61,7 @@ candidate in deterministic order. Record the thread ID, source comment IDs
 and links, `path:line` when available, and a summary grounded in the latest
 exchange and cited code. Include each comment's unabridged body, author, time,
 and source link from oldest to newest. Label comments from the authenticated
-account with their provenance under [the signature rules](self-ai-gate.md).
+account with their provenance under [the signature rules](../../select-review-threads/SKILL.md).
 Keep older signed AI replies visible when later comments make the thread
 eligible again.
 

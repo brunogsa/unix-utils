@@ -12,7 +12,7 @@ The drain scope is the items of the three kinds that are either of these:
 
 - carrying any review run's id in their TaskList metadata, filed before this drain starts, and recorded for this run's repo and branch;
 
-- older in-goal items with no run ID, using [the Scout classification rules](../../scout-review/references/classify-and-render.md) for all three kinds.
+- older in-goal items with no run ID, using [the Scout classification rules](../../scout-review/SKILL.md) for all three kinds.
 
 Excluded: a Harness item whose metadata records its kind as `confirmation-path`.
 
@@ -36,7 +36,7 @@ Before converting an item, take its lock: `scripts/lock-task.py take --store ski
 ## Convert
 
 An item's second mark (`[Important]`, `[Recommended]`, `[Nit]`) becomes the finding's severity.
-- Before any drop rule, use the [Scout mark definitions](../../session-work/references/scouts.md) to assign a missing or malformed second mark's severity.
+- Before any drop rule, use the [Scout mark definitions](../../session-work/SKILL.md) to assign a missing or malformed second mark's severity.
   The finding body notes "second mark missing".
 
 Then route by kind and by where the defect lives:
@@ -79,7 +79,7 @@ Every outcome carries one `**Item**: #<task-id>` line outside code fences: a fin
 Append the item to `tasklist.md` through `offload-tasklist`'s append path, before deleting it, in these cases:
 
 - It became a `[Pre-Existing]` finding, with a pointer to the verdict file, the finding number, and the finding's `finding_id` and `catch_position`.
-  - [Why] The later fixing run's record reuses that identity (`../../address-verdicts/references/outcome-record.md`).
+  - [Why] The later fixing run's record reuses that identity (`record-finding-outcome`).
 
 - It is a work request.
 

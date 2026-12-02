@@ -18,7 +18,7 @@ SKILL.md's `§8.1 → §8.2 → §8.3 → §8.4` is the running order and the on
 Delivered work reaches the remote before anything that can stall gets a turn - two audited batches once stalled unpushed for ~40 hours.
 
 1. **Push the branch on every batch end, regardless of `pr.wanted`.**
-   - Use the [feature-branch push form](../../commit-standards/references/guarded-git-forms.md#push) with `-u`
+   - Use the [commit-standards](../../commit-standards/SKILL.md) with `-u`
      and the literal name printed by `git branch --show-current`.
    - **`~/.claude/skills/implement/scripts/get-push-route.py` printing `by-hand` (main/master, which `hooks/claude-git-guard.py` blocks) skips every §8 push, never halting.**
      - The package prints `git rev-list --count @{u}..HEAD` (`<BATCH_BASE_SHA>..HEAD` when `@{u}` does not resolve) and `git push -u origin HEAD`.
@@ -42,7 +42,7 @@ Delivered work reaches the remote before anything that can stall gets a turn - t
 
 **Entry: only when `quality_gate.wanted: true` (§1.2).** Otherwise skip to the repo-green gate (§8.3); the package then says exactly: "hard metrics not run (quality gate skipped by request)". No retroactive re-run; invoke `/quality-gate` manually later.
 
-This runs before §8.3's repo-green gate so that gate gets the last word, measuring a tree that already carries the `sdd-test-review` leg's written tests.
+This runs before §8.3's repo-green gate so that gate gets the last word, measuring a tree that already carries the `compare-plan-and-tests` leg's written tests.
 
 Always pass `--auto` to prevent setup prompts. Add `--report-only` when §1.2's auto-fix answer was no.
 
@@ -58,7 +58,7 @@ Invoke the skill in this session with the paths §1.1 resolved. Pass `--spec non
 
 It runs here, not in a subagent, for two reasons:
 
-- Its `sdd-test-review` leg's write-permission prompt only renders in the main session.
+- Its `compare-plan-and-tests` leg's write-permission prompt only renders in the main session.
 - Its review agents already use fresh context, and the metrics leg runs in main. Wrapping the call would spend a nesting level.
 
 `--tasks` scopes only the planned-test leg to **this** unit's task-ids - on a PR-label run, keeping PR-2's tail from reporting PR-3's unwritten tests as misses.
@@ -130,7 +130,7 @@ The human reviews this package once every task is `[Done]`. Unfinished units hal
 
   - Include the outcome, the commit SHA if any, and the reason or proof needed to retry if skipped, invalid or unresolved.
 
-- **Missing planned tests** - the `sdd-test-review` leg's misses, called out on their own line, not buried in the finding list; the gap this batch exists to close, attempted every run.
+- **Missing planned tests** - the `compare-plan-and-tests` leg's misses, called out on their own line, not buried in the finding list; the gap this batch exists to close, attempted every run.
 
 - **Every recorded `[Scout]` note**, pre-existing issues surfaced along the way (§4.3, §8.3) - this run never fixes one.
   - Off-goal ones stay in the tasklist for the human; the gate's scout leg turns an in-goal one into a `[scout]` finding.

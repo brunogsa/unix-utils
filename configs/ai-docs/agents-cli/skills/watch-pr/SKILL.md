@@ -1,6 +1,6 @@
 ---
 name: watch-pr
-description: "USE when the user says /watch-pr, 'watch this PR', or 'babysit CI'. Watches PR checks and optionally follows a named GitHub Actions deploy workflow after merge."
+description: "Watch PR checks, fix failures and address eligible review threads in auto-solve mode (default for a standalone watch). Use --no-auto-solve for monitoring. Optionally follow a named GitHub Actions deploy workflow after merge."
 ---
 
 # Watch PR
@@ -174,7 +174,7 @@ Use the original four-hour deadline for the merge wait, run discovery and run wa
 
    - Read back the same run's status and conclusion with `gh run view`. Recheck merge CI before the success handoff.
 
-   - On completed `success` with no red merge CI, pass the PR, SHA and verified run links to [implement's after-deploy resume](../implement/references/after-deploy-resume.md).
+   - On completed `success` with no red merge CI, pass the PR, SHA and verified run links to [implement's after-deploy resume](../implement/SKILL.md).
 
    - A completed deploy with any other conclusion failed. Report an unconfirmed result at the deadline as unfinished, with any lookup or watch error.
 

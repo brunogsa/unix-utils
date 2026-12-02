@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS.parents[2] / "lib" / "review" / "scripts"))
 from usage_report_codex_prices import response_cost
 
 RESPONSE_TOKENS = {

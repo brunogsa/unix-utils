@@ -1,0 +1,108 @@
+"""Capture and complete pending draft feedback in the local learning queue."""
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+import learning_store
+
+
+def nonblank(record, field):
+    value = record.get(field)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} requires text")
+    return value
+
+
+def capture(folder, record):
+    fields = ("pr", "reviewed_commit", "original_finding", "feedback_text")
+    saved = {field: nonblank(record, field) for field in fields}
+    if not re.fullmatch(r"https://[^/]+/[^/]+/[^/]+/pull/[1-9][0-9]*", saved["pr"]):
+        raise ValueError("pr requires a canonical pull request URL")
+    for field in ("review_id", "comment_id", "occurrence"):
+        value = record.get(field, 1 if field == "occurrence" else None)
+        if field == "comment_id" and value is None:
+            saved[field] = None
+            continue
+        if type(value) is not int or value < 1:
+            raise ValueError(f"{field} requires a positive integer")
+        saved[field] = value
+    key = [saved[k] for k in ("pr", "review_id", "comment_id", "original_finding",
+                              "feedback_text", "occurrence")]
+    digest = hashlib.sha256(json.dumps(key).encode()).hexdigest()
+    saved.update(finding_id="draft:" + digest, captured_at=utc_now(), state="captured")
+    draft_intent = ("requested_operation", "expected_body", "marked_body",
+                    "resolution", "answer", "evidence")
+    saved.update({k: record[k] for k in draft_intent if k in record})
+    path = folder / "draft-feedback" / (digest + ".json")
+    if path.exists():
+        return json.loads(path.read_text())
+    learning_store.replace_whole_file(path, json.dumps(saved))
+    return saved
+
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def complete(folder, record):
+    identity = nonblank(record, "finding_id")
+    if not re.fullmatch(r"draft:[a-f0-9]{64}", identity):
+        raise ValueError("invalid draft finding id")
+    path = folder / "draft-feedback" / (identity[6:] + ".json")
+    saved = json.loads(path.read_text())
+    if saved["state"] == "complete":
+        return saved
+    resolution = nonblank(record, "resolution")
+    captured_at = datetime.fromisoformat(saved["captured_at"].replace("Z", "+00:00"))
+    day = folder / f"{captured_at:%Y-%m-%d}.jsonl"
+    # A killed process may have appended to the capture day before closing the receipt.
+    if day.exists():
+        with day.open() as entries:
+            for line in entries:
+                existing = json.loads(line)
+                if existing.get("finding_id") == identity and existing.get("state") == "complete":
+                    learning_store.replace_whole_file(path, json.dumps(existing))
+                    return existing
+    saved.update(state="complete", outcome=resolution, resolution=resolution,
+                 raised_by="developer", developer_note=saved["feedback_text"],
+                 written_by="address-ai-comments", completed_at=utc_now())
+    saved.update({k: record[k] for k in ("answer", "evidence") if k in record})
+    learning_store.append_record(folder, saved, now=captured_at)
+    learning_store.replace_whole_file(path, json.dumps(saved))
+    return saved
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["capture", "complete", "pending"])
+    parser.add_argument("pr", nargs="?")
+    parser.add_argument("--learning-folder", type=Path, default=learning_store.DEFAULT_STORE_FOLDER)
+    args = parser.parse_args()
+    folder = args.learning_folder
+    try:
+        folder.mkdir(exist_ok=True, parents=True)
+        with learning_store.locked(folder):
+            if args.action == "pending":
+                if not args.pr:
+                    raise ValueError("pending requires a PR URL")
+                receipts = (json.loads(p.read_text()) for p in sorted((folder / "draft-feedback").glob("*.json")))
+                result = [r for r in receipts if r["pr"] == args.pr and r["state"] == "captured"]
+            else:
+                operation = capture if args.action == "capture" else complete
+                data = json.load(sys.stdin)
+                if not isinstance(data, dict):
+                    raise ValueError("expected a JSON object")
+                result = operation(folder, data)
+        print(json.dumps(result))
+    except (ValueError, OSError, learning_store.StoreError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

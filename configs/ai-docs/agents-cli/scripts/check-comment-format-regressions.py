@@ -21,7 +21,7 @@ CLAUDE_DIR = Path(__file__).resolve().parents[1]
 
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[4]
 
-CHECKER = CLAUDE_DIR / "skills/doc-standards/scripts/check-comment-format.js"
+CHECKER = CLAUDE_DIR / "tools/doc-format/check-comment-format.js"
 
 
 def list_source_globs():

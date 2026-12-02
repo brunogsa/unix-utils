@@ -35,7 +35,7 @@ When N is above 1, each repeated worker's verdict is a source, and the merge age
 
   - Why: the usage-audit yield report counts a finding as an extra run's catch only when run 1 is missing from that list.
 
-- It shows no count for a finding from a leg that runs once (`sdd-test-review`, `scout-review`, `metrics-review`, `agents-md-review`), and none when N is 1.
+- It shows no count for a finding from a leg that runs once (`compare-plan-and-tests`, `scout-review`, `metrics-review`, `agents-md-review`), and none when N is 1.
 
 Give the merge agent each leg §4 found with no finished run too: it writes one Important finding for each, naming the leg and saying its checks were not reviewed, tagged with that leg's tag.
 - Why: the merge agent alone writes numbered findings, and the tag check below needs each one tagged.

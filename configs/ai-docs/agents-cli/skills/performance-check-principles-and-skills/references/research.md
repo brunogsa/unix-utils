@@ -22,7 +22,7 @@ The citations are split into three files so a reader loads one cluster, not ever
   - [Skill name length](research-skill-budgets.md#skill-name-length) - 64 chars.
 
 - [`research-instruction-load-budgets.md`](research-instruction-load-budgets.md) - how many rules a file may carry.
-  - [Instruction-count budgets](research-instruction-load-budgets.md#instruction-count-budgets) - 100 in CLAUDE.md, 200 across `*-standards`.
+  - [Instruction-count budgets](research-instruction-load-budgets.md#instruction-count-budgets) - 100 in CLAUDE.md, 204 across `*-standards`.
   - [CRITICAL emphasis ratio](research-instruction-load-budgets.md#critical-emphasis-ratio) - 16% per file.
 
 ## Summary
@@ -39,7 +39,7 @@ The citations are split into three files so a reader loads one cluster, not ever
 | Skill description chars | 250 | Claude Code 2.1.86 `/skills` listing cap |
 | Skill name chars | 64 | Anthropic frontmatter validation hard cap |
 | CLAUDE.md [Instruction] count | 100 | Deliberately tight share - well under IFScale 500 ceiling |
-| *-standards [Instruction] total | 200 | Deliberately tight share - well under IFScale 500 ceiling |
+| *-standards [Instruction] total | 204 | Deliberately tight share - well under IFScale 500 ceiling |
 | CRITICAL ratio per file | 16% | Reasoned (Pareto + Miller + ConInstruct); flagged for re-derivation |
 
 When dialling any budget, update both this file and `SKILL.md`'s table.

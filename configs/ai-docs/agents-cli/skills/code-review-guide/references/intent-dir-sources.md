@@ -8,15 +8,7 @@ The guide reads its business-goal sources from one intent dir: `.md` files, none
 
 ## No dir passed
 
-Run this after Step 2's stack walk, since the manifest needs the parents.
-
-- Write `<work_dir>/intent-manifest.json` with `pr` `{title, body, branch}` from `pr.json`, `tickets` `[[tracker, KEY]]` and `parents` `[{title, body, tickets}]`, one per stack parent.
-  - Take the tickets from `jq -r '.title, .body, (.headRefName | ascii_upcase)' <work_dir>/pr.json | ~/.claude/skills/review-common/scripts/extract-issue-refs.py --known-prefixes-only`, never the PR text pasted into a shell command.
-
-- Run `~/.claude/skills/review-common/scripts/fetch-issue-context.py --intent-dir <work_dir>/intent --manifest <work_dir>/intent-manifest.json`.
-
-- Read its exit codes per [`intent-fetch.md`](../../review-common/references/intent-fetch.md), which also covers the `--follow-ups-only` second pass. Read it now.
-  - Exit 4 keeps the sources that loaded. Exit 2 or 3 stops the guide with the error and work dir path.
+Pass the PR metadata and stack parents to [collect-review-intent](../../collect-review-intent/SKILL.md) and request the intent directory. Keep available sources on a partial fetch. Report the diagnostic and work directory on failure.
 
 ## Reading the dir
 

@@ -89,7 +89,7 @@ Snapshot gerado sobre o commit [`{SHORT_SHA}`]({COMMIT_URL}).
 
 **Glossário.** As abstrações do código que o resto do guia usa.
 
-<!-- See ../../doc-standards/references/glossaries.md for term selection and order. The sub-bullet is optional. -->
+<!-- See the glossary-standards skill for term selection and order. The sub-bullet is optional. -->
 
 - *{TERM}* (`{CODE_NAME}`, [{FILE}:{LINE}]({BLOB}/{PATH}#L{LINE})): {DEFINITION}
 
@@ -99,7 +99,7 @@ Snapshot gerado sobre o commit [`{SHORT_SHA}`]({COMMIT_URL}).
 
 - {READ_FROM} ([{FILE}:{LINE}]({BLOB}/{PATH}#L{LINE})).
 
-<!-- READ LIST: built per references/read-list.md; it says when to omit the block. READ_NOTE: the unread remainder, or that no changed file matched the concern text. -->
+<!-- READ LIST: supplied by format-pr-evidence. READ_NOTE: the unread remainder, or that no changed file matched the concern text. -->
 
 **Leitura recomendada.** {READ_NOTE}
 

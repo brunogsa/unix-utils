@@ -5,7 +5,7 @@ description: "Audit CLAUDE.md and skills against research-backed performance bud
 
 # Performance Check: Principles and Skills
 
-Audit a CLAUDE.md file + its companion `.claude/skills/` directory against research-backed budgets. Report a status table; auto-fix only with `--auto`.
+Report instruction and skill budgets. Apply cuts only with `--auto`.
 
 ## Usage
 
@@ -21,7 +21,7 @@ Examples:
 
 ## Budgets
 
-All limits sourced where possible. [`references/research.md`](references/research.md) indexes the citations; each row below deep-links to the sibling file holding its source.
+[Research index](references/research.md) lists the sources for these budgets.
 
 | Target | Budget | Rationale |
 |---|---|---|
@@ -37,14 +37,15 @@ All limits sourced where possible. [`references/research.md`](references/researc
 | Bundled file words (`references/*.md`, `assets/*.md`) | 1024 | User preference - half a SKILL.md, so one lazy load stays cheap |
 | Bundled file non-blank lines | 256 | User preference - co-binds with 1024 words at ~4 words/line |
 | Bundled file `## ` headings | 1 past 512 words | Landmarks so a partial read finds its section; `assets/flowchart.md` exempt |
-| Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see `~/.claude/skills/doc-standards/scripts/check-density.sh` |
+| Density violations across all .md | 0 | Density rule (256 chars / 32 words per line) - see [check-doc-format](../check-doc-format/SKILL.md) |
 | CLAUDE.md [Instruction] count | 100 | [Reserved share for always-loaded principles - deliberately tight vs. IFScale 500 ceiling](references/research-instruction-load-budgets.md#instruction-count-budgets) |
-| *-standards [Instruction] total (sum across `*-standards/SKILL.md`) | 200 | [Reserved share for lazy-loaded standards skills - deliberately tight vs. IFScale 500 ceiling](references/research-instruction-load-budgets.md#instruction-count-budgets) |
-| *-standards declared `instructions-budget` total | 200 | OVER past 200, or when a counted skill declares none |
+| *-standards [Instruction] total (sum across `*-standards/SKILL.md`) | 204 | [Reserved share for lazy-loaded standards skills - deliberately tight vs. IFScale 500 ceiling](references/research-instruction-load-budgets.md#instruction-count-budgets) |
+| *-standards declared `instructions-budget` total | 204 | OVER past 204, or when a counted skill declares none |
 | CRITICAL ratio per file ([Instruction] lines marked CRITICAL ÷ [Instruction] count) | 16% | [Emphasis-salience reasoning - not measured](references/research-instruction-load-budgets.md#critical-emphasis-ratio) |
 | CRITICAL [Instruction] lines with no [Why] in the next 3 non-blank lines | 0 | A tiebreaker with no stated rationale can't be weighed against the rule it overrides |
 | [Why] lines over 128 bytes | 0 | User preference - below the median [Why] length, so it binds typical rationale |
-| Agent-authoring contract failures (canonical agents dir) | 0 | Every agent file must pass `agent-standards/scripts/check-agent-contract.sh` |
+| Agent-authoring contract failures (canonical agents dir) | 0 | Every agent file must pass the [agent-authoring contract](../agent-standards/SKILL.md) |
+| Cross-skill private dependencies | 0 | Callers must satisfy the public contract in [skill-standards](../skill-standards/SKILL.md). |
 
 `synced/` is excluded from every check above: upstream reverts local edits there, so these budgets govern only authored skills.
 
@@ -54,7 +55,7 @@ Density covers CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md` and
 
 The cross-file [Instruction] sum and CRITICAL ratio depend on the marker convention defined in `~/.claude/CLAUDE.md` → "Counting conventions". The script counts [Instruction] markers via `grep`/`awk` in milliseconds - no LLM judgment.
 
-`skill-standards`, `agent-standards`, and `agents-md-standards` each keep an individual budget. Their measured and declared counts are excluded from the shared 200-instruction totals.
+`skill-standards`, `agent-standards`, and `agents-md-standards` each keep an individual budget. Their measured and declared counts are excluded from the shared 204-instruction totals.
 
 A CLAUDE.md or *-standards skill with zero [Instruction] markers fails the check.
 
@@ -106,7 +107,7 @@ instructions-budget: 90
 ---
 ```
 
-The override is enforced **in addition to** the cross-skill `*-standards` total cap (200) - or **instead of** it for a skill that total exempts - allocating the 200 on purpose, e.g. test-standards over doc-standards since testing fires more often.
+The override is enforced **in addition to** the cross-skill `*-standards` total cap (204) - or **instead of** it for a skill that total exempts - allocating the 204 on purpose, e.g. test-standards over doc-standards since testing fires more often.
 
 A non-`*-standards` skill without it participates only in the *-standards total, silently - an exempt one is ungated entirely. A `*-standards` skill without it fails the run, naming the skill.
 

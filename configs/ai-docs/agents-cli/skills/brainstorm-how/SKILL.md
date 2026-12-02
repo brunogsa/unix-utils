@@ -46,12 +46,12 @@ It never offers `sdd-grill-tech`, even on a machine where the Acme plugin is pre
 
 Why: `sdd-grill-tech` hard-requires an Acme-pipeline `domains/**/<initiative>/prd.md` with `status != draft`, which this design never produces, so a `spec_<slug>.md` in CWD can never satisfy it.
 
-Read [`../brainstorm-why/references/interview-engine.md`](../brainstorm-why/references/interview-engine.md) and run it, never restating its discipline here. The engine lives under `brainstorm-why/` so that one directory owns it.
+Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the solution-design objective, seed, notes path and brief path below.
 
 - Seed: the approved spec when one exists, otherwise the settled-problem sources (conversation and user-pointed investigation docs, tickets, threads), plus your own codebase read of where the change lands.
 - Agenda: every `**HOW:**` entry under the spec's `### Deferred to brainstorm-how` subsection, each one a how-question earlier stages left for this interview to settle.
 - Notes: `<scratchpad>/notes.md` throughout, in the scratchpad directory named in this session's system prompt.
-- Brief: `<scratchpad>/brainstorm-how-brief.md`, composed once when the engine's close criterion is met.
+- Brief: `<scratchpad>/brainstorm-how-brief.md`, composed once when interview-for-decisions returns.
 
 Ask only how questions: architecture, approach and alternatives, risks and their mitigations, and failure modes. Ground every question in the user's own conventions, read from their `AGENTS.md`, skills and code, and never import outside ones.
 
@@ -59,7 +59,7 @@ Why the brief matters: `to-plan` hands it to `plan-writer`, so it is a real down
 
 ### 2. Settle the agreed proof list
 
-Load `evidence-standards` first; its `references/catalog.md` holds the rows to cite.
+Use `evidence-standards` to select the applicable proof rows.
 
 Take each of these from the spec's `## How success is verified (final user's view)` when it records it, and ask only for the ones it lacks, once:
 

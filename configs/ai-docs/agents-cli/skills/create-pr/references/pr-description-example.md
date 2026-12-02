@@ -420,7 +420,7 @@ The criteria below carry the field-by-field mapping (source → destination → 
 
 #### Corner cases
 
-**Boundary checklist** - one line per item of the corner-cases taxonomy (`~/.claude/skills/test-standards/references/coverage-taxonomy.md`):
+**Boundary checklist** - one line per item of the corner-cases taxonomy (`test-standards`):
 
 - empty / single / many: single/many **covered** (1 vs many `materiais`/kits; single-brand vs multi-brand); empty `materiais` = invalid payload → local validation before any call.
 
@@ -458,7 +458,7 @@ The criteria below carry the field-by-field mapping (source → destination → 
 
 #### Failure modes
 
-**Failure category checklist** - one line per item of the failure-modes taxonomy (`~/.claude/skills/test-standards/references/coverage-taxonomy.md`):
+**Failure category checklist** - one line per item of the failure-modes taxonomy (`test-standards`):
 
 - validation error (4xx): **covered** (4XX → terminal)
 - downstream timeout / never-responds: **covered** (408 → retryable)
@@ -737,7 +737,7 @@ describe("SgeSeriesMapper", () => {
 
 **Coverage completeness** - each acceptance criterion in the spec block above ends with its own `Covered by` pointer, so a criterion and its proof are read together.
 
-`spec-driven-development/scripts/check-ac-coverage.sh <plan> <spec>` verifies that every criterion has at least one test, and that every test it names exists.
+`/spec-driven-development check-ac-coverage <plan> <spec>` verifies that every criterion has at least one test, and that every test it names exists.
 
 ---
 ### Technical Decisions

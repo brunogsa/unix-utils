@@ -14,15 +14,15 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Flowchart
 
-[Review-common flowchart](../../review-common/assets/flowchart.md)
+[Review-common flowchart](../../prepare-review-context/SKILL.md)
 
 ```mermaid
 flowchart TD
   n1(["1. Request security review"]):::start
   n2{"2. Step 1 · Caller assigned a review leg?"}
-  n2a["2a. Run /review-common to prepare one review"]:::skill
+  n2a["2a. Run /prepare-review-context to prepare one review"]:::skill
   n2b["2b. Dispatch reviewer · agent-pinned · background · serial"]:::dispatch
-  n2c["2c. Run /review-common to validate the returned verdict"]:::skill
+  n2c["2c. Run /prepare-review-context to validate the returned verdict"]:::skill
   n2d(["2d. Report the verified path or failure"])
   n3{"3. Inputs match the review scope and assigned output?"}
   n3a(["3a. Report invalid or missing inputs"])

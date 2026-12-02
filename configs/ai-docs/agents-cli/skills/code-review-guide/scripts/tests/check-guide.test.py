@@ -34,7 +34,7 @@ Veja [o PR](https://github.com/org/repo/pull/1).
 
 def install_fake_mermaid_check(home, exit_code, message):
     """Put a stub check-pr-mermaid.sh under a fake HOME."""
-    script_dir = home / ".claude/skills/create-pr/scripts"
+    script_dir = home / "unix-utils/configs/ai-docs/agents-cli/scripts"
     script_dir.mkdir(parents=True)
     stub = script_dir / "check-pr-mermaid.sh"
     stub.write_text(

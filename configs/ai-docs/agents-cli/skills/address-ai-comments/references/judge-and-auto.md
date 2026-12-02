@@ -2,7 +2,7 @@
 
 This file adds how the AI judge closes a code-file marker's finding, what happens to a held finding, and what `--auto` changes.
 
-The order of writes is in `marker-lifecycle.md`. The marks, outcome lines and `decided_by` are in `../../address-verdicts/references/mark-grammar.md` and `outcome-record.md`.
+Follow the [local lifecycle](marker-lifecycle.md) and pass provenance and the final ruling to [record-finding-outcome](../../record-finding-outcome/SKILL.md).
 
 ## The judge closes every finding before its strip
 

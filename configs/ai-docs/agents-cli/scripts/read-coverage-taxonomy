@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -eu
+
+if [ "$#" -ne 0 ]; then
+    echo "usage: read-coverage-taxonomy" >&2
+    exit 2
+fi
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+cat "$script_dir/../tools/test-coverage/coverage-taxonomy.md"

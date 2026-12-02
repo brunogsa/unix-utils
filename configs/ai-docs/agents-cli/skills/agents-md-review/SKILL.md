@@ -17,9 +17,9 @@ Quality-gate supplies prepared inputs and an explicit verdict path. Standalone, 
 
 ## 1. Accept or prepare the review context
 
-Use the [shared leg contract](../review-common/references/leg-contract.md).
+Use the [shared leg contract](../prepare-review-context/SKILL.md).
 
-For a standalone review, follow the [quality-gate base validation](../quality-gate/SKILL.md#1-validate-arguments-and-resolve-the-review-base). Pin HEAD as the reviewed commit and use the merge base as the comparison start. Run [review-common](../review-common/SKILL.md) to prepare the comparison.
+For a standalone review, follow the [quality-gate base validation](../prepare-review-context/SKILL.md). Pin HEAD as the reviewed commit and use the merge base as the comparison start. Run [prepare-review-context](../prepare-review-context/SKILL.md) to prepare the comparison.
 
 Consume the pinned reviewed commit and merge-base commit, `diff.patch`, the rename-aware `changed-paths.txt`, and the per-path `base-rules.md`. Stop with a preparation error when an artifact is missing or belongs to a different comparison. An empty applicable-rule set is valid.
 
@@ -31,6 +31,6 @@ Use prepared evidence and read-only source inspection. In PR mode issue no comma
 
 ## 3. Write the verdict
 
-Use the caller's verdict path and the shared format. Write an explicit no-findings outcome even if no base instructions applied. Report unavailable verification as a gap. Leave reviewed files untouched. For standalone use, run [review-common](../review-common/SKILL.md) to validate the verdict once.
+Use the caller's verdict path and the shared format. Write an explicit no-findings outcome even if no base instructions applied. Report unavailable verification as a gap. Leave reviewed files untouched. For standalone use, run [prepare-review-context](../prepare-review-context/SKILL.md) to validate the verdict once.
 
 Human-facing [flowchart](assets/flowchart.md). Do not load it for execution.

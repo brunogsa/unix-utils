@@ -68,7 +68,7 @@ Each task produces at least one base commit (tests, code, IaC/docs together; RED
 
 - Its body entry also holds the backtick-wrapped `**Linear**:` field `sdd-to-linear` writes, like a PR's.
 
-- List it under no PR's `**Tasks**:` - `check-pr-task-projection.py` rejects that, since the task has no commit.
+- List it under no PR's `**Tasks**:` - `/read-plan-tasks validate-projection` rejects that, since the task has no commit.
 
 - Each dependent lists it as a `- Task N` bullet under `**Depends on**:`; that dependency is satisfied outside the PR graph.
 
@@ -79,10 +79,10 @@ Each task produces at least one base commit (tests, code, IaC/docs together; RED
 **Gate task**: a task with no code - a Stage proof of concept, a read-only query, a team notice, a prod check - is the other exception to "Each task produces at least one base commit".
 
 - [Instruction] Head a gate task `### N. [Gate] <check to run>`, with `**Tests (planned)**: N/A - gate task, no code`.
-  - [Why] `check-pr-task-projection.py` exempts a task from "claimed by no PR" only by its `[Gate]` or `[Clarify]` heading tag.
+  - [Why] Only a `[Gate]` or `[Clarify]` heading tag exempts a task from the missing-PR check.
 
 - [Instruction] Name a gate task under the `**Gates**:` of each PR it guards, never under a PR's `**Tasks**:`.
-  - [Why] It has no commit, so `check-pr-task-projection.py` rejects it under `**Tasks**:`.
+  - [Why] It has no commit, so `/read-plan-tasks validate-projection` rejects it under `**Tasks**:`.
 
 Sub-step breadcrumb: optional, semicolon-separated parenthetical after the title - `### N. Title (sub-step; sub-step)`; keep ~4 items, else split the task.
 
@@ -159,7 +159,7 @@ One `### PR-N.` heading per PR, one level above Task Breakdown's `### N.`.
 
 Only the orchestrating agent writes two inline fields, absent until then:
 - `[<status>]` (`[Doing]`/`[Done]`/`[Blocked]`/`[Deferred]`/`[Dropped]`) after `PR-N.`, at batch-end.
-- Backtick-wrapped `**Branch**:`, once that PR's batch pushes - `parse-pr-breakdown.sh` reads the branch name between backticks.
+- Backtick-wrapped `**Branch**:`, once that PR's batch pushes - `/read-plan-tasks pr-breakdown` reads the branch name between backticks.
 
 Only `sdd-to-linear` writes `**Linear**:`, at export time, its issue URL wrapped in backticks like `**Branch**:`. The awk parser's `field()` ends a value at the first period, so a bare `https://linear.app/...` truncates at `https://linear`.
 

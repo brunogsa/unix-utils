@@ -44,7 +44,7 @@ Verify without reading the merged file into main:
 
 Then drop the unconfirmed findings. Write each leg's findings to `<RUN_DIR>/legs.json` as `{"legs": [[finding, ...], ...], "skipped": [...], "off_diff": [...]}`.
 
-Run `~/.claude/skills/review-common/scripts/get-confirmed-findings.py <RUN_DIR>/legs.json --verdict <merged path>` once.
+Call [prepare-review-verdict](../../prepare-review-verdict/SKILL.md) for the confirmed findings from <RUN_DIR>/legs.json and the merged verdict.
 
 - Each finding carries `title`, `severity`, `confidence` and `sites` (`path`, `line`, `content`).
 
@@ -68,6 +68,6 @@ Then append two sections after `## Dropped`, in this order, each as its own `##`
   - Example categories: live-service behavior a payment call needs, or a leg that failed.
   - Write the single line `none` when every check ran.
 
-Then settle the scout tasks as [Scout settlement](../../scout-review/references/settle-merged-scouts.md) says: delete each in-goal one the merged file carries, complete each already fixed, keep the rest, and write `<RUN_DIR>/scout-outcomes.md`.
+Then settle the scout tasks as [Scout settlement](../../scout-review/SKILL.md) says: delete each in-goal one the merged file carries, complete each already fixed, keep the rest, and write `<RUN_DIR>/scout-outcomes.md`.
 
 **Fail** → follow [`merge-check-failure.md`](merge-check-failure.md), which restores the sources and leaves the scout tasks pending.

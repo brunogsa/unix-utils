@@ -17,11 +17,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-SKILLS_DIR = Path(__file__).resolve().parents[1] / "skills"
+HARNESS_SCRIPTS = Path(__file__).resolve().parent
 
-EXTRACT_DESIGN_TESTS = (
-    SKILLS_DIR / "spec-driven-development/scripts/extract-design-tests.sh"
-)
+PLAN_READER = HARNESS_SCRIPTS / "read-plan-tasks"
 
 GATE_UNKNOWN = "gate unknown"
 
@@ -83,7 +81,7 @@ def normalize_title(title):
 
 def read_planned_titles(plan_path):
     completed = subprocess.run(
-        [str(EXTRACT_DESIGN_TESTS), "--pairs", plan_path],
+        [str(PLAN_READER), "design-tests", "--pairs", plan_path],
         capture_output=True,
         text=True,
     )

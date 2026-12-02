@@ -11,7 +11,7 @@ execution.
 
 ## Glossary
 
-- **Answered exchange** is an open thread whose latest comment comes from your GitHub account and ends with the skill's signature. [Eligibility rules](../references/self-ai-gate.md)
+- **Answered exchange** is an open thread whose latest comment comes from your GitHub account and ends with the skill's signature. [Eligibility rules](../../select-review-threads/SKILL.md)
 
 - **Batch review** is one pass over addressed findings, committed fixes, and exact replies. `--skip-batch-judge` skips this pass while preserving ordinary checks.
 
@@ -21,7 +21,7 @@ execution.
 
 - **Current exchange** is an open thread whose history still matches the captured comments, so the saved reply answers the intended comment.
 
-- **Mark** is an instruction, note, or question written in the verdict. [Mark grammar](../../address-verdicts/references/mark-grammar.md)
+- **Mark** is an instruction, note, or question written in the verdict. [Mark grammar](../../parse-ai-markers/SKILL.md)
 
 - **Pending reply** is a saved draft held when the thread changes, the verified push fails, or a cited commit is missing on the remote.
 
@@ -140,7 +140,7 @@ flowchart TD
 
 ### 4. Apply fixes and review the draft once
 
-[Address-verdicts flowchart](../../address-verdicts/assets/flowchart.md)
+[Address-verdicts flowchart](../../address-verdicts/SKILL.md)
 
 ```mermaid
 flowchart TD
@@ -199,12 +199,12 @@ flowchart TD
 
 ### 6. Run optional reviews after publication
 
-[Shared review flowchart](../../review-common/assets/flowchart.md)
+[Shared review flowchart](../../prepare-review-context/SKILL.md)
 
 ```mermaid
 flowchart TD
   n1(["1. Replies processed"]) --> n2{"2. Review tails enabled?"}
-  n2 -->|"Yes"| n3[["3. Call /review-common · review tails"]]:::skill
+  n2 -->|"Yes"| n3[["3. Call /review-comment-fixes"]]:::skill
   n2 -->|"No"| n4(["4. Continue to optional follow-up and report"])
   n3 --> n4
 

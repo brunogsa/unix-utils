@@ -221,9 +221,8 @@ EOF
 # Before the fix, `find -L` descended into it
 # unconditionally - harmless for a tiny fixture.
 #
-# But this repo's doc-standards/scripts/node_modules/typescript
-# ships multi-megabyte minified bundles that turned this same
-# walk into a multi-minute hang ending in SIGBUS (Scout #42).
+# TypeScript's multi-megabyte bundles turned this walk into
+# a multi-minute hang ending in SIGBUS (Scout #42).
 it_should_exclude_files_under_a_node_modules_directory_from_a_skills_own_file_list() {
     echo "it_should_exclude_files_under_a_node_modules_directory_from_a_skills_own_file_list"
     local d; d=$(new_fixture)

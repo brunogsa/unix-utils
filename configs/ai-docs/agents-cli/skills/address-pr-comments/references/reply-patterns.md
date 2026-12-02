@@ -26,6 +26,6 @@ signature for an applied, skipped or invalid disposition. Use the source
 the reply addresses and list all covered source IDs in the section metadata.
 
 End every skill-posted reply with the exact signature from
-[eligibility](self-ai-gate.md) for this client and mode. The signature marks
+[eligibility](../../select-review-threads/SKILL.md) for this client and mode. The signature marks
 the delivery as an action by the skill, including when the developer
 provided the wording. Main posts the final local body after the checks.

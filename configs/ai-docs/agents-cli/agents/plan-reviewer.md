@@ -62,7 +62,7 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Don't drift into an unrelated critique they didn't request.
 
-   When the plan has a `## PR Breakdown`, check it against the PR slicing instructions in `~/.claude/skills/spec-driven-development/references/plan-tasks-and-appendix.md` under `## PR Breakdown section`.
+   When the plan has a `## PR Breakdown`, check it against the PR slicing requirements supplied by `spec-driven-development`.
 
    Report each PR that breaks one as a finding that quotes that PR's heading or line.
 

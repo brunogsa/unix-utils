@@ -7,6 +7,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(SCRIPTS.parents[2] / "lib" / "review" / "scripts"))
 from usage_report_codex_daily import codex_days
 
 DAY = "2026-11-29"

@@ -1,6 +1,6 @@
 # Research - instruction-count and CRITICAL-emphasis budgets
 
-Citations behind the adherence numbers: CLAUDE.md at most 100 `[Instruction]` markers, the `*-standards` total at most 200, and at most a 16% CRITICAL ratio per file.
+Citations behind the adherence numbers: CLAUDE.md at most 100 `[Instruction]` markers, the `*-standards` total at most 204, and at most a 16% CRITICAL ratio per file.
 
 These govern how many rules a file may carry. The CLAUDE.md line and word caps are separate - see [`research-claudemd-budgets.md`](research-claudemd-budgets.md).
 
@@ -8,11 +8,13 @@ These govern how many rules a file may carry. The CLAUDE.md line and word caps a
 
 ## Instruction-count budgets
 
-**Budgets: CLAUDE.md ≤ 100 [Instruction], `*-standards` total ≤ 200 [Instruction]**
+**Budgets: CLAUDE.md ≤ 100 [Instruction], `*-standards` total ≤ 204 [Instruction]**
 
 The two numbers sit deliberately well under the published 500-instruction adherence ceiling, splitting capacity by where each surface lives in the assembled prompt.
 
-The combined 300 leaves ~200 instructions of slack against the 500 cliff - buffer for repo-level CLAUDE.md, ad-hoc rules, and inevitable drift.
+The maintainer allocated four additional slots to the extracted glossary rules. Both measured instructions and declared allocations share the 204 limit.
+
+The combined 304 leaves 196 instructions of slack against the 500 cliff - buffer for repo-level CLAUDE.md, ad-hoc rules, and inevitable drift.
 
 ### Jaroslawicz et al. 2026 - 500-instruction ceiling
 
@@ -25,16 +27,16 @@ IFScale benchmark, 500 keyword-inclusion instructions across 20 frontier models.
 
 The 500 ceiling is the absolute upper bound; beyond it, adherence collapses for every model in the benchmark. Our split keeps the cross-file load at or below that line.
 
-### Why the 100 / 200 split (and not the full 500)
+### Why the 100 / 204 split (and not the full 500)
 
 - **CLAUDE.md ≤ 100** - always-loaded principles compete with every system-prompt token.
   - Tightening to 100 (half the 200 line ceiling) forces the cross-cutting set to stay genuinely cross-cutting; domain-specific goes to a skill.
 
-- ***-standards ≤ 200** - covers lazy-loaded skills (`code-`, `test-`, `doc-`, `debug-`, `commit-standards`).
+- ***-standards ≤ 204** - covers lazy-loaded skills (`code-`, `test-`, `doc-`, `debug-`, `commit-standards`).
   - These enter context only when triggered, so per-load bandwidth is larger than CLAUDE.md's - but the cross-skill sum still must leave attention room.
 
 - **Why not budget the full 500?** - the IFScale 500 ceiling is where adherence has already started decaying.
-  - Leaving ~200 of slack gives room for repo-level CLAUDE.md, ad-hoc rules, and marker drift. Burning to 500 puts you at the cliff with no headroom.
+  - Leaving 196 instructions of slack gives room for repo-level CLAUDE.md, ad-hoc rules, and marker drift. Burning to 500 puts you at the cliff with no headroom.
 
 The split is enforced as **two independent per-bucket budgets** rather than one summed check. Rationale:
 - Failure mode is specific - the report tells you exactly which bucket overflowed.

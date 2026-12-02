@@ -20,7 +20,7 @@ from pathlib import Path
 SKILL_SCRIPTS = Path(__file__).resolve().parent.parent
 SCRIPT = SKILL_SCRIPTS / "backfill-landed-at.py"
 SHARED_SCRIPTS = SKILL_SCRIPTS.parents[3] / "scripts"
-AUDIT_SCRIPTS = SKILL_SCRIPTS.parents[1] / "usage-audit" / "scripts"
+AUDIT_SCRIPTS = SKILL_SCRIPTS.parents[2] / "lib" / "review" / "scripts"
 sys.path.insert(0, str(AUDIT_SCRIPTS))
 sys.path.insert(0, str(SHARED_SCRIPTS))
 sys.path.insert(0, str(SKILL_SCRIPTS))

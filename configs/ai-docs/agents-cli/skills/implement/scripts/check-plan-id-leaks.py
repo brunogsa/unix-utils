@@ -5,9 +5,8 @@ committed files.
 
 A plan is never committed, so an ID copied out of it is
 undecodable in code. The token rule mirrors the plan
-annotation grammar `// AC-<n>... T<n>...` that
-check-ac-references.py in spec-driven-development/scripts/
-exempts inside plan code fences:
+annotation grammar `// AC-<n>... T<n>...` permitted inside
+plan code fences:
   - `AC-<n>` (word-bounded) is flagged anywhere on an added
     line, unless that line also cites a `.md` path committed
     at HEAD - the shape a repo uses to keep a design-doc ID

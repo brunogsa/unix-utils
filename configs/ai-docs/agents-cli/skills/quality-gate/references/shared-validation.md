@@ -2,7 +2,7 @@
 
 ## Reviewed commit
 
-Run [proof review preparation](../../proof-review/references/prepare-proof.md) to completion before dispatching the review legs. Pass the final inventory and its receipts, CI evidence, or unavailable reasons to all consumers. The coordinator owns shared execution.
+Run [proof review preparation](../../proof-review/SKILL.md) to completion before dispatching the review legs. Pass the final inventory and its receipts, CI evidence, or unavailable reasons to all consumers. The coordinator owns shared execution.
 
 ## Final commit
 
@@ -11,7 +11,7 @@ caller context. Main owns the final `--test-cmd` and the named integration proof
 accepted from `/address-verdicts`. Give the workers the exact commands and scopes
 for any lint or type checks the gate accepts for final validation.
 
-Capture the full final HEAD as `<FINAL_HEAD>` before validation. Run the transferred test command and accepted lint or type checks through [proof-review's shared runner](../../proof-review/references/prepare-proof.md#local-checkout) at that SHA.
+Capture the full final HEAD as `<FINAL_HEAD>` before validation. Run the transferred test command and accepted lint or type checks through [proof-review's shared runner](../../proof-review/SKILL.md) at that SHA.
 
 Require a passing receipt with `exit_code: 0`, `problem: null` and a readable log for each accepted check. Reuse a receipt only when its full execution identity matches. When one command covers multiple accepted checks, use its receipt and output for each.
 

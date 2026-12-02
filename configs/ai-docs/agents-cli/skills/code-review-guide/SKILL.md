@@ -1,11 +1,11 @@
 ---
 name: code-review-guide
-description: "Render the PT-BR PR evidence and risk-aware reading guide. Triggers: review guide, guia de review, reading guide, create-pr, pr-review."
+description: "Verify and post a PT-BR PR reading guide as a GitHub discussion comment. Render-only writes a local fragment. Triggers: review guide, guia de review, reading guide, create-pr, pr-review."
 ---
 
 # Code Review Guide
 
-Produce the same [Evidências section](references/evidence-section.md) for an authored PR description and a review comment. The evidence standard owns proof levels. The review-risk skill owns the tier. This skill owns the Markdown layout and risk-aware file recommendations.
+Produce the same [Evidências section](../format-pr-evidence/SKILL.md) for an authored PR description and a review comment. The evidence standard owns proof levels. The rate-change-risk skill owns the tier. This skill prepares, verifies and publishes the review comment.
 
 ## Modes
 
@@ -39,7 +39,7 @@ Follow [the intent source order](references/intent-dir-sources.md).
 
 Use the PR's direct base for tests and file ranking, including in a stack.
 
-Resolve the risk through `review-risk` at this snapshot.
+Resolve the risk through `rate-change-risk` at this snapshot.
 
 Reuse the supplied rating for an in-progress run.
 
@@ -51,11 +51,11 @@ For a colleague's PR, get run evidence from published results and inspect source
 
 When `pr-review` supplies a snapshot, reuse its intent and risk receipts.
 
-For an authored body take the proof sources already resolved by [create-pr](../create-pr/references/risk-and-evidence-rendering.md).
+For an authored body take the proof sources already resolved by [create-pr](../create-pr/SKILL.md).
 
 ## Write and verify
 
-Render the [shared section](references/evidence-section.md).
+Pass the prepared context and pinned diff to [format-pr-evidence](../format-pr-evidence/SKILL.md) and insert its verified fragment.
 
 Wrap comments in `<details>` with `<summary>Snapshot do PR: <code>FULL_SHA</code></summary>` on the next line.
 
@@ -63,7 +63,7 @@ Start the body with `## Contexto do PR`. Explain the business outcome and archit
 
 Separate paragraphs, optional diagrams and the intent link with blank lines. Append the shared section and close the wrapper after a blank line.
 
-Check both modes with `python3 scripts/check-evidence-section.py --risk <tier> <path>`. In comment mode add `--snapshot <full SHA>` and run `scripts/check-guide.py <path>` for links, size and Mermaid. Use commit permalinks. Before delivering, check test titles, proof, risk and the recommended files against the pinned source and published results.
+Validate the assembled body through `format-pr-evidence`. For a wrapped comment supply the snapshot SHA and run `scripts/check-guide.py <path>` for links, size and Mermaid. Use commit permalinks. Before delivering, check test titles, proof, risk and the recommended files against the pinned source and published results.
 
 ## Publish the comment
 
@@ -73,4 +73,4 @@ Compute a SHA-256 digest of the pinned rating basis, concern and intent sources.
 
 Pass `--snapshot <snapshot.json>` for a prepared PR snapshot so the helper checks all its refs before the write and during readback.
 
-Save the returned `body` as the local guide and verify that copy with the same checks. Print the returned URL. On publication failure report the error and draft path. Render-only mode ends after verification.
+Save the returned `body` as the local guide and verify that copy with the same checks. Print the returned URL. On publication failure report the error, recommended files and draft path. Render-only mode ends after verification.

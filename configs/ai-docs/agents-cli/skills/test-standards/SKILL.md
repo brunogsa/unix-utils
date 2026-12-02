@@ -12,6 +12,8 @@ Principles for any test work. Each section pairs a principle with its WHY, with 
 
 Open `references/more-examples.md` only when a case falls outside the inline examples.
 
+For a coverage-taxonomy request, return the corner-case and failure-mode checklists from `bash ~/.claude/scripts/read-coverage-taxonomy`. This read-only operation also supplies deterministic callers.
+
 ## Test types
 
 - [Instruction] Reach for a unit test to stress-test corner cases in a leaf function - a parser, normalizer, validator, or formatter - exercised in isolation.
@@ -53,7 +55,7 @@ Open `references/more-examples.md` only when a case falls outside the inline exa
 
   - [Example] Bad: 9 CNPJs checked by hand against prod Protheus, nothing kept. Good: the Protheus responses the debug logs recorded, replayed through nock, with LocalStack for the rest.
 
-- [Instruction] **Probe corner-case and failure-mode coverage against the canonical checklists in `references/coverage-taxonomy.md`** - that file owns the category lists; other skills only recap it.
+- [Instruction] Probe corner-case and failure-mode coverage against this skill’s coverage taxonomy.
   - [Why] One canonical taxonomy keeps probes, checklists, and test design aligned; parallel copies drift and ship gaps.
 
 Concrete patterns this rule generates:
@@ -332,7 +334,7 @@ expect(myFunc(items)).toEqual(expectedFiltered);
 - [Instruction] Before refactoring or rewriting untested code, pin its current behavior with tests, then keep them green through the change.
   - [Why] Untested code has no suite to lean on, so pinned current behavior is the only proof the change is equivalent.
 
-  - [Example] For a `.sh` script, `scripts/capture-script-behavior.py` records every row's stdout/stderr/exit code and fixture post-state as golden, then replays the table against the rewrite.
+  - [Example] For a shell script, `~/.claude/scripts/capture-script-behavior.py` records each row's stdout, stderr, exit code and fixture state, then replays it against the rewrite.
 
 ### Question every skipped test
 

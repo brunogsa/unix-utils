@@ -25,7 +25,7 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **Judge** assesses ambiguous findings.
 
-- **Learning record** - The outcome queued by `append-learning-record.py`. The marker can be stripped only after that append succeeds.
+- **Learning record** - The outcome saved by record-finding-outcome. Its receipt permits stripping the marker.
 
 - **Outcome labels** are `APPLIED` for a committed fix, `SKIPPED` for a declined request, and `INVALID` for an invalid marker.
 
@@ -43,12 +43,18 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 ```mermaid
 flowchart TD
-  setup["Validate flags and persist run setup"]:::start
+  target{"File path or PR URL?"}:::start
+  draft["Read the authenticated user's pending review and compare staged originals"]
+  capture["Prepare changes and capture each human marker before a write"]
+  verify["Apply the draft edit and complete outcomes after readback"]
+  setup["Validate flags and persist run setup"]
   gather["Recover interrupted work and gather verdict findings"]
   resolve["Answer questions, decide actions, and strip resolved marks"]
   report["Run optional review tails and report once"]
   stopped(["Stop before editing"])
 
+  target -->|"PR URL"| draft --> capture --> verify
+  target -->|"File path"| setup
   setup -->|"Setup saved"| gather
   setup -->|"Retired flag or missing automatic target"| stopped
   gather -->|"Findings and tasklist recorded"| resolve
@@ -148,13 +154,13 @@ If a requested action proves invalid during resolution, write `INVALID (<why>)` 
 
 ### Run optional review tails and report once
 
-The [shared tail flow](../../review-common/references/code-reviewer-tail-pair.md) owns the review write guard, report triage, and opt-in apply offer. A tail that errors leaves the other report usable. A mutation that violates the review contract aborts the run.
+The [review-comment-fixes skill](../../review-comment-fixes/SKILL.md) owns the review write guard, report triage, and opt-in apply offer. A failed review leaves the other reports usable.
 
 ```mermaid
 flowchart TD
   n21(["21. Resolved clusters and recorded holds or failures"]):::start
   n21 --> n22{"22. Were optional review tails enabled?"}
-  n22 -->|"Yes"| n22a[["22a. Step 5 · Call /review-common · review tails · ∥"]]:::skill
+  n22 -->|"Yes"| n22a[["22a. Step 5 · Call /review-comment-fixes"]]:::skill
   n22a --> n22b{"22b. Did a tail violate the review mutation contract?"}
   n22b -->|"Yes"| n22b1(["22b1. Abort and report the contract violation"])
   n22b -->|"No"| n22c["22c. Collect usable findings and note any missing tail"]

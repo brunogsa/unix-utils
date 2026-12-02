@@ -116,7 +116,7 @@ Issue every independent call in one message - the reads that open the files, the
 
 - **Exception**: a non-code artifact - a document, spec, plan, or other prose file - never bounces, even when you can name a distinguishing input.
   - Apply and commit it here regardless.
-  - See the rationale in [the dispatch rules](../skills/session-work/references/dispatch.md).
+  - See the rationale in [the dispatch rules](../skills/session-work/SKILL.md).
 
 - **Exception**: a code change does not bounce when the caller states the plan marks its planned tests N/A AND the repo has no test runner for that file type.
   - Apply and commit it.

@@ -18,7 +18,7 @@ from unittest import mock
 
 SCRIPTS = Path(__file__).parent.parent
 sys.path.insert(0, str(SCRIPTS))
-sys.path.insert(0, str(SCRIPTS.parents[1] / "improve-from-user" / "scripts"))
+sys.path.insert(0, str(SCRIPTS.parents[2] / "lib" / "review" / "scripts"))
 
 learning_sources = __import__("learning_sources")
 

@@ -18,7 +18,7 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **[Reminder]** - A tasklist entry that keeps a workflow step visible after context compaction.
 
-- **Scratchpad and shared interview engine**. The scratchpad stores working notes. The interview engine controls question rounds and when enough is settled to close.
+- **Scratchpad and interview-for-decisions**. The scratchpad stores working notes. The interview engine controls question rounds and when enough is settled to close.
 
 - **Spec** - An approved specification in the current working directory. It can seed the interview and supply agreed verification.
 
@@ -74,7 +74,7 @@ flowchart TD
 
 ### Interview on the solution and agree on proof
 
-Use the shared interview engine for architecture, alternatives, risks, and failure modes. Bring each deferred HOW question from the spec into the agenda. The engine records notes in the session scratchpad and controls when the interview closes.
+Use the interview-for-decisions for architecture, alternatives, risks, and failure modes. Bring each deferred HOW question from the spec into the agenda. The engine records notes in the session scratchpad and controls when the interview closes.
 
 ```mermaid
 flowchart TD
@@ -125,7 +125,7 @@ def brainstorm_how():                                             # 1 ·
 
 def interview_on_solution(problem):
     # 5 · Step 1 · Use the codebase and deferred HOW questions with
-    # the shared interview engine. Keep notes.md during the interview.
+    # the interview-for-decisions. Keep notes.md during the interview.
     notes = run_solution_interview(problem)
     brief = write_brief_once_at_close(notes)                      # 6 ·
 

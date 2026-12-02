@@ -22,8 +22,8 @@ flowchart TD
   ready{"2. Caller supplied the snapshot and inputs?"}:::gate
   reuse["3. Reuse the pinned snapshot, intent, CI and risk"]
   prepare["4. Resolve pinned source and gather the required inputs"]
-  rating[["5. Call /review-risk when a usable receipt is absent"]]:::skill
-  render["6. Render the evidence section and any comment context"]
+  rating[["5. Call /rate-change-risk when a usable receipt is absent"]]:::skill
+  render[["6. Call format-pr-evidence with the prepared sources"]]:::skill
   verified{"7. Guide and evidence checks pass?"}:::gate
   fragment{"8. Render-only?"}:::gate
   live{"9. Live PR still matches under lock?"}:::gate

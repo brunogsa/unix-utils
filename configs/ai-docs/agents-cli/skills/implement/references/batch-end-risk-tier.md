@@ -2,9 +2,9 @@
 
 Read this from [`batch-end-pr.md`](batch-end-pr.md), before the `pr-creator` dispatch.
 
-Rate the branch's risk tier once with the `review-risk` skill, over the whole branch diff against §1.2's base.
+Rate the branch's risk tier once with the `rate-change-risk` skill, over the whole branch diff against §1.2's base.
 
-- Store the rating with its `write` mode in `risk-tier_<branch-slug>.md` in CWD, with `git rev-parse HEAD` as the full SHA and the evidence basis from `review-risk`.
+- Store the rating with its `write` mode in `risk-tier_<branch-slug>.md` in CWD, with `git rev-parse HEAD` as the full SHA and the evidence basis from `rate-change-risk`.
   - A missing, failed or out-of-range rating is stored as High.
 
   - Why: the consumers read this one file, so none of them rates again and they cannot disagree.

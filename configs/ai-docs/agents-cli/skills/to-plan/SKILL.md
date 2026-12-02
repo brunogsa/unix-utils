@@ -5,6 +5,8 @@ description: "Turn already-held context into plan_[slug].md by dispatching plan-
 
 # To Plan
 
+For `example <section>`, return the requested section from the [finished plan example](references/plan_2027-contract-merge.md). This lookup writes nothing and completes before the authoring workflow.
+
 Write `plan_<slug>.md` from context that already exists, self-review it, and offer `sdd-to-linear`.
 
 This skill consumes context and never builds it.
@@ -63,7 +65,7 @@ Why ask here: the toggles gate the document, not the interview, so the interview
 
 ### 3. Settle the agreed proof list
 
-Load `evidence-standards`; its `references/catalog.md` holds the rows to cite.
+Use `evidence-standards` to select the proof rows to cite.
 
 Reuse the final-user verification, the proof list and the prod-check intent from the spec's `## How success is verified (final user's view)` or from `<scratchpad>/brainstorm-how-brief.md`, and ask only for what neither records, once.
 
@@ -77,7 +79,7 @@ Why once: a question already answered upstream makes the user repeat a decision 
 
 Derive a short kebab-case `<slug>` from the spec when one exists, else from the original request in the briefs or session context, without asking the user.
 
-`plan-writer` loads `task-breakdown` over the work, per `~/.claude/skills/spec-driven-development/references/plan-writing.md`; this session does not load it.
+`plan-writer` loads `task-breakdown` over the work, under the [spec-driven-development](../spec-driven-development/SKILL.md) authoring contract; this session does not load it.
 
 Dispatch `agent(subAgent=plan-writer, title=Write the plan)` in the background and wait for it. Pass it:
 
@@ -121,7 +123,7 @@ Why a clarify task: an `## Open Questions` entry blocks nothing in the tracker, 
 
 Why a premise: waiting on another team stalls the plan, while a premise that names what a contrary answer reopens costs one targeted edit if it proves false. Asking the party runs in parallel and never freezes the plan.
 
-Carry the task's full shape inline in the `plan-editor` dispatch - heading, body fields, Task Details entry, and each dependent's `- Task N` bullet - because `plan-editor` reads only the plan and its instructions. The shape is the "Clarify task" block in `~/.claude/skills/spec-driven-development/references/plan-tasks-and-appendix.md`.
+Carry the task's full shape inline in the `plan-editor` dispatch - heading, body fields, Task Details entry, and each dependent's `- Task N` bullet - because `plan-editor` reads only the plan and its instructions. Request the clarify-task shape from [spec-driven-development](../spec-driven-development/SKILL.md).
 
 Why before the review: the reviewer judges the settled plan, so reviewing a plan with open questions reviews text the answers will change, and the review would run twice.
 
@@ -129,11 +131,11 @@ Why settle by default: the common path is a plan with no open question left, and
 
 ### 5. Self-review the plan once, with fresh eyes
 
-Read `~/.claude/skills/spec-driven-development/references/self-review-checks.md` now.
+Use the self-review operation of [spec-driven-development](../spec-driven-development/SKILL.md) for the gates below.
 
 Before the first gate run, copy the plan file to the session scratchpad. The plan is untracked in git, so `git diff` shows nothing, and the copy is the only baseline.
 
-Run the deterministic gates first with `~/.claude/skills/spec-driven-development/scripts/check-deterministic-gates.sh <plan> [<spec>]`, passing the spec path when one exists, and fix each miss through `plan-editor`. Re-run the same gates after every `plan-editor` batch in this step, and send each new miss back through `plan-editor` the same way.
+Run the deterministic gates first with `/spec-driven-development validate <plan> [<spec>]`, passing the spec path when one exists, and fix each miss through `plan-editor`. Re-run the same gates after every `plan-editor` batch in this step, and send each new miss back through `plan-editor` the same way.
 
 A runner exit of 1 is a finding to fix. **Exit 2, or a `FAIL exit=2` line, means a gate could not run** - report it to the user, never route it to `plan-editor`, and never count the plan as gated.
 

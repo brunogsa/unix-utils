@@ -1,7 +1,7 @@
 
 ## Issue tracker - Linear first, Jira if Linear is absent
 
-Use Linear when its MCP tools load; use Jira only when Linear is not available and `jira-validate-env` succeeds. Report "no tracker" otherwise.
+Use Linear when its MCP tools load; use Jira only when Linear is not available and Jira credentials are available. Report "no tracker" otherwise.
 
 ### Linear
 
@@ -19,9 +19,9 @@ Tools: ToolSearch `select:mcp__plugin_linear_linear__list_issues,mcp__plugin_lin
 
 ### Jira
 
-Tools: the `jira-cli` skill's `query-jira` (load the skill; `source ~/.claude/skills/jira-cli/scripts/jira-utilities.sh`).
+Use [jira-cli](../../jira-cli/SKILL.md) to check availability and query the issues.
 
-- Run `jira-validate-env` first; on failure report "Jira env vars unset" and stop.
+- Check credential availability first. On failure report "Jira env vars unset" and stop.
 
 - Query `(assignee = currentUser() OR reporter = currentUser()) AND updated >= "<start>" ORDER BY updated ASC` with fields `summary,status,assignee,reporter,created,resolutiondate`.
 

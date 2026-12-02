@@ -12,11 +12,11 @@ Three entry points: a change the user asks for after the push, step 4 finding th
   body and resolved sources. Preserve each proof's actual execution SHA.
   Remove any superseded standalone guide from the authored body.
 
-- Run `python3 <quality-gate>/scripts/pr-review-stamp.py render <body-file>`
+- Run `/quality-gate render-review-stamp <body-file>`
   to keep the existing completed-review SHA and migrate the legacy section.
   If the new draft has no stamp, read the live body's stamp and pass it as `--reviewed` to render. The push cannot advance that SHA.
 
-- Check the shared section with `check-evidence-section.py --risk <tier>` after the refresh.
+- Check the shared section with `format-pr-evidence` in validation mode after the refresh.
 
 - **Drop a checker's pasted output from `## Evidences` once CI's badge for it finished** -- the rule is in [`risk-and-evidence-rendering.md`](risk-and-evidence-rendering.md).
   - Write the badges file with verified execution SHAs and run `check-pr-evidence.sh --ci-badges <that file>` on the refreshed body.
@@ -31,4 +31,4 @@ Three entry points: a change the user asks for after the push, step 4 finding th
 - **A scope or decision change updates the PR body and the linked Linear issue in the same step** -- find the issue through [`ticket-id.md`](ticket-id.md).
   - Confirm the issue's edit with the user like the body's.
   - Reviewers and the team read the PR and the ticket, never the session notes; twice the stale one had to be requested.
-  - `implement` §8.4 already refreshes the description at batch end, so this entry covers a change made outside that refresh.
+  - `implement` already refreshes the description at batch end, so this entry covers a change made outside that refresh.

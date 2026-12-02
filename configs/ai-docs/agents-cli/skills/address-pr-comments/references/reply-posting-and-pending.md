@@ -34,7 +34,7 @@ A new incoming comment belongs in a fresh verdict and judgment.
 If the latest comment from the authenticated account is already the exact
 signed draft body, record its URL as delivered without posting again.
 If there is already a different skill-signed latest reply, hold the target.
-Use the [signature rules](self-ai-gate.md) and persisted delivery results
+Use the [signature rules](../../select-review-threads/SKILL.md) and persisted delivery results
 to distinguish an existing delivery from a newer conversation.
 
 Extract the exact body from the saved Markdown into a scratchpad file

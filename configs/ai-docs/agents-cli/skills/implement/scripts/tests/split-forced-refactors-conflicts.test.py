@@ -22,8 +22,8 @@ isolated_git_env = support.isolated_git_env
 run_split = support.run_split
 
 FINDING_CHECKER = (
-    Path(__file__).resolve().parents[3]
-    / "review-common/scripts/check-finding-bodies.py"
+    Path(__file__).resolve().parents[4]
+    / "scripts/review-verdict/check-finding-bodies.py"
 )
 
 

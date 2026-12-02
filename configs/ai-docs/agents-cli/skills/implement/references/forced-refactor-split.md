@@ -46,7 +46,7 @@ Read `outcome` in the JSON.
 - **`moved`** - the commits now sit on the refactor branch and the feature branch was rebased.
 
   - Push each branch in `needs_push` with its own call, using the
-    [feature-branch push form](../../commit-standards/references/guarded-git-forms.md#push).
+    [commit-standards](../../commit-standards/SKILL.md).
     Include the explicit lease for the feature branch when its `force_with_lease` is true.
 
   - That push replaces the next step's plain re-push for the feature branch.

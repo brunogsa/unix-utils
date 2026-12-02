@@ -392,7 +392,7 @@ npm install -g ccusage
 # Installed beside the script instead of globally, so the `tsc`
 # on PATH stays whichever version the user wants for their own
 # work.
-npm install --prefix ~/unix-utils/configs/ai-docs/agents-cli/skills/doc-standards/scripts
+npm install --prefix ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format
 
 # The quality metrics' pyright, eslint, knip and Stryker are
 # pinned beside the harness, so the copies on PATH stay

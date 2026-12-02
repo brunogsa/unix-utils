@@ -15,6 +15,10 @@ Time each §3 leg, §4.1, §4.2 and each §6 apply dispatch using `scripts/quali
 
 The §3 span targets 30 minutes. Finish every leg regardless. Judge, apply and total fall outside that target. §7 reports the clock without a phase mark.
 
+## Render a review stamp
+
+For `/quality-gate render-review-stamp <body-file> [--reviewed <full SHA>]`, run `python3 scripts/pr-review-stamp.py render <body-file>` with the optional reviewed SHA and return stdout. This operation reads the local body and performs no review or GitHub write.
+
 ## Usage
 
 ```
@@ -25,7 +29,7 @@ The §3 span targets 30 minutes. Finish every leg regardless. Judge, apply and t
 
 - `--spec` and `--plan` are optional. Pass `none` to skip discovery for that kind. Positional `spec_` and `plan_` paths work in either order.
 
-- `--tasks <ids>` - comma-list of plan task ids (`1,2,5`) for the `sdd-test-review` leg.
+- `--tasks <ids>` - comma-list of plan task ids (`1,2,5`) for the `compare-plan-and-tests` leg.
   - Omitted, §3 derives the ids from the plan's PR entry for the current branch.
 
 - `--base-ref <ref>` overrides automatic Git base detection with a branch, tag, or commit SHA.
@@ -64,7 +68,7 @@ Use the fix policy selected by the flags. If neither flag was passed, ask how to
 
 If either kind has multiple matches, ask which one to use. Bundle both document choices and the fix-policy question into one prompt when they are open together. With `--auto`, stop on ambiguity and list the choices and flags. Follow [Spec and plan](references/resolve-spec-plan-base.md#spec-and-plan) for selection errors.
 
-Print the selected paths and name any absent kind. A missing plan skips `sdd-test-review`.
+Print the selected paths and name any absent kind. A missing plan skips `compare-plan-and-tests`.
 
 ## 3. Prepare shared inputs, then dispatch the legs
 
@@ -101,7 +105,7 @@ Report-only, merge fallback and the colleague-PR caller skip triage.
 
 ## 5. Select required planned tests
 
-Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` against the merged file, or the original `sdd-test-review` verdict on merge fallback. Follow [Required planned tests](references/fix-judge.md#required-planned-tests) for automatic marks and explicit fallback selection. A colleague-PR caller applies nothing, including planned tests.
+Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` against the merged file, or the original `compare-plan-and-tests` verdict on merge fallback. Follow [Required planned tests](references/fix-judge.md#required-planned-tests) for automatic marks and explicit fallback selection. A colleague-PR caller applies nothing, including planned tests.
 
 ## 6. Apply through `/address-verdicts`
 

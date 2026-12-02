@@ -9,7 +9,7 @@ lines-budget: 2048
 
 # Plan: one merged SALES agreement per 2027 B2C school (ALFA, BETA, GAMA)
 
-Spec: [spec_proj-791-2027-contract-merge.md](../../to-spec/references/spec_proj-791-2027-contract-merge.md)
+Spec: the companion contract-merge example in [to-spec](../../to-spec/SKILL.md)
 
 Linear: `https://linear.example/acme/project/contract-merge`
 

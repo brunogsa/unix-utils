@@ -24,12 +24,11 @@ coverage with
 If coverage or evidence is missing, stop before applying marks or publishing.
 
 Main writes the reviewer-supported marks to the fresh verdict using the
-[mark grammar](../../address-verdicts/references/mark-grammar.md). Map
+[mark grammar](../../parse-ai-markers/SKILL.md). Map
 `AI!` to an `AI!:` fix instruction, `none` to an `AI:` note with the
 disposition, and `AI?` to an `AI?:` question with its evidence. Record
 the ruling beside its mark and the exact generated marker under
-`## Triage marker provenance` per the
-[provenance rules](../../address-verdicts/references/marked-selection.md#ai-marker-provenance).
+`## Triage marker provenance`. Identify each generated mark by finding and exact text so a later manual edit can be distinguished from AI triage.
 Retain the distinction between the developer and AI judge in the outcome
 provenance. An author-only question in
 `--auto` gets a signed question reply where appropriate. It does not pause

@@ -1,18 +1,6 @@
-# Mark grammar
+# Verdict outcomes for parsed marks
 
-`address-verdicts`, `address-pr-comments` and `address-ai-comments` read the developer's marks by this one grammar. Each one points here and never restates it. The outcome record they write is in `outcome-record.md`, and the reopen and failure rules are in `outcome-reopening-and-failures.md`, both in this folder.
-
-## Mark grammar
-
-A mark is `AI!`, `AI` or `AI?`, a colon, then free text. An optional severity tag may lead it: `[Important] AI!: <message>`.
-
-A legacy mark is still read: a verdict heading tag `[AI!]` or `[AI! <message>]` reads as `AI!:`, and a code-file `AI!` or `AI?` with no colon reads as `AI!:` or `AI?:`.
-
-| Mark | Reads as | The address skill |
-|---|---|---|
-| `AI!: <message>` | An instruction for the fix | Applies the finding the way the message says |
-| `AI: <note>` | A note the AI judge weighs | The judge decides which of the outcomes below the note leads to |
-| `AI?: <question>` | A question about the finding | The judge answers in the verdict file and closes the finding in the same step |
+Use [parse-ai-markers](../../parse-ai-markers/SKILL.md) for syntax, legacy spellings and invalid marks. Apply the verdict decisions below to its result.
 
 - Close every marked finding whose apply or ruling succeeded with an outcome in the step that handles it - never leave one waiting for a follow-up.
   - [Why] A finding with no outcome has no final record, and nothing else would ever write one.
@@ -62,14 +50,6 @@ A legacy mark is still read: a verdict heading tag `[AI!]` or `[AI! <message>]` 
   - [Example] `# [Critical] AI!: retry once` records one of the three, source `assumed`, and the warning names the marker and `[Critical]`.
 
 ## Marks that are not acted on
-
-- List a malformed mark in the run's warning with its file and the mark text, and apply nothing from it.
-  - [Why] Silently ignoring it leaves the developer waiting on a change that will never come.
-
-  - [Example] `# AI!?: retry once` is not a marker, so the warning lists its file and `AI!?:`.
-
-- Treat `AI:` or `AI?:` with no message as malformed and list it; an `AI!:` with no message applies its finding as written.
-  - [Why] `AI!:` inherits the finding's instruction. The other marks need text to judge or answer.
 
 - Select no finding that has an outcome line and no mark written since: dispatch nothing and write no record.
   - [Why] Its outcome is already final, so a second run would write a second record for one decision.

@@ -52,7 +52,7 @@ The human body is everything above the literal `# Appendix` heading. Appendix `#
 
 ## Size guideline
 
-For the human body (everything above `# Appendix`), use [design doc length and placement guidance](../../design-docs/references/doc-length-and-shape.md) as a soft guideline.
+For the human body (everything above `# Appendix`), use [design-docs](../../design-docs/SKILL.md) as a soft guideline.
 
 Load `evidence-standards` when writing the plan's verification or proof list, and use its catalog as the guide.
 
@@ -82,7 +82,7 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 
 ## Glossary
 
-- Write the Glossary before the first diagram. Select and order terms using [Glossaries](../../doc-standards/references/glossaries.md).
+- Write the Glossary before the first diagram. Select and order terms using [glossary-standards](../../glossary-standards/SKILL.md).
   - Why: the glossary gives the developer the terms needed to read the diagrams.
 
 ## Diagram conventions
@@ -103,7 +103,7 @@ subgraph trust_db["trust: service account"]
 
 Tick every box this change touches. Each ticked box carries its mitigation on the same line, appended after the box's text. An unmitigated threat becomes an Open Question, never a bullet - it blocks approval instead of shipping as an unvoted risk.
 
-The five boxes map to `review-common/references/review-checklists.md`'s Security Checklist vocabulary: untrusted input → injection, XSS/output-encoding gaps, unsafe deserialization. Permissions → authn/authz. Personal data → the data-handling side of secret/credential exposure. A secret/credential → secret and credential exposure. Code/shell/SQL built from input → SSRF/RCE, unsafe eval or dynamic execution.
+The five boxes map to the security vocabulary from `security-review`: untrusted input → injection, XSS/output-encoding gaps, unsafe deserialization. Permissions → authn/authz. Personal data → the data-handling side of secret/credential exposure. A secret/credential → secret and credential exposure. Code/shell/SQL built from input → SSRF/RCE, unsafe eval or dynamic execution.
 
 Reuse this vocabulary rather than inventing a second one - a second taxonomy would drift from the one review applies.
 
@@ -111,7 +111,7 @@ The old `asset ← threat ⇒ mitigation → AC-N` line format is dropped - the 
 
 ## Reliability checklist
 
-When the change touches a retry, migration, queue, timeout, idempotency or persisted-schema area, read `review-common/references/reliability-checklist.md` and apply each item whose trigger matches. Cite the matched items in the plan, because the review reads the same file.
+When the change touches a retry, migration, queue, timeout, idempotency or persisted-schema area, use `correctness-review` to select the applicable reliability checks for the plan. Cite each matched check.
 
 ## Boundaries
 

@@ -14,7 +14,7 @@ Appendix `## ` headings come heading-first, with a `<details>` collapsible insid
 
 ## Size guideline
 
-For the human body (everything above `# Appendix`), use [design doc length and placement guidance](../../design-docs/references/doc-length-and-shape.md) as a soft guideline.
+For the human body (everything above `# Appendix`), use [design-docs](../../design-docs/SKILL.md) as a soft guideline.
 
 When a detail the AI needs is already carried by another section, the Appendix does not repeat it - a rejected alternative lives once, in the Functional Decisions log.
 
@@ -34,7 +34,7 @@ What we want to achieve (outcomes, not implementation).
 
 ## Glossary
 
-- Write the Glossary before the first diagram. Select and order terms using [Glossaries](../../doc-standards/references/glossaries.md).
+- Write the Glossary before the first diagram. Select and order terms using [glossary-standards](../../glossary-standards/SKILL.md).
   - Why: the glossary gives the developer the terms needed to read the diagrams.
 
 ## User Stories

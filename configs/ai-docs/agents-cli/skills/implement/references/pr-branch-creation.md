@@ -44,7 +44,7 @@ When `need-git-checkout.sh` prints `yes`, create or adopt the PR branch below. [
 
     - No parent to guard against or record.
 
-  - **Exactly one parent** → resolve the parent's branch name from column 4 of `parse-pr-breakdown.sh <plan-file>`, the field `check-pr-dependencies-ready.sh`'s own `branch_for_pr()` uses.
+  - **Exactly one parent** → resolve the parent's branch name from column 4 of `/read-plan-tasks pr-breakdown <plan-file>`, the field `check-pr-dependencies-ready.sh`'s own `branch_for_pr()` uses.
 
     - `git checkout -b <pr_branch> <parent-branch>` - explicit base ref, same as the "Zero parents" bullet, never bare HEAD.
 
@@ -76,7 +76,7 @@ When `need-git-checkout.sh` prints `yes`, create or adopt the PR branch below. [
 
   - **Two or more parents** (diamond dependency) → resolve each parent's branch name from its own PR Breakdown entry first, in the order listed in `Depends on:`.
 
-    - Read it from column 4 of `parse-pr-breakdown.sh <plan-file>`, as in the single-parent case.
+    - Read it from column 4 of `/read-plan-tasks pr-breakdown <plan-file>`, as in the single-parent case.
 
     - `git checkout -b <pr_branch> <first-listed-parent-branch>` - explicit base ref, same as the "Zero parents" bullet, never bare HEAD.
 

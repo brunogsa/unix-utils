@@ -16,7 +16,7 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/check-pr-mermaid.sh"
+SCRIPT="$script_dir/../../../scripts/check-pr-mermaid.sh"
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT

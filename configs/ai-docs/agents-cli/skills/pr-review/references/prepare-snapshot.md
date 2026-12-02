@@ -22,7 +22,7 @@
 
 - Fetch `refs/pull/<n>/head:refs/pinned/head` and `refs/heads/<base branch>:refs/pinned/base` with `--no-recurse-submodules`.
 
-- Run `python3 <pr-review>/scripts/pin-pr-snapshot.py prepare --repo <owner/repo> --number <n> --work-dir <work dir>`.
+- Run `python3 <agents-cli>/scripts/pin-pr-snapshot.py prepare --repo <owner/repo> --number <n> --work-dir <work dir>`.
 
 - Require the fetched head to match the PR record and the fetched base to match the live branch tip.
   If the live tip differs from the reported base, require both comparisons to yield the same merge base.
@@ -79,7 +79,7 @@
   Verify the producer's checkout and suite scope before using a downloaded LCOV report.
   If needed for attribution, collect the merge base's published CI separately.
 
-- Rate the whole PR with [review-risk](../../review-risk/SKILL.md) from the pinned full patch and write its receipt to `<work dir>/risk-tier_pr-<n>.md`.
+- Rate the whole PR with [rate-change-risk](../../rate-change-risk/SKILL.md) from the pinned full patch and write its receipt to `<work dir>/risk-tier_pr-<n>.md`.
 
 - Both downstream skills consume this receipt.
 

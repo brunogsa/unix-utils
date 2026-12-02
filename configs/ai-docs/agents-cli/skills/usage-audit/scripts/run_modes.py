@@ -33,7 +33,7 @@ CALLED_AUTO_SOLVE_FLAGS = {
 
 # Skills that are review-skill runs only when typed on their
 # own; quality-gate calls test-sdd as one of its legs.
-STANDALONE_REVIEW_SKILLS = ("test-sdd", "sdd-test-review")
+STANDALONE_REVIEW_SKILLS = ("test-sdd", "sdd-test-review", "compare-plan-and-tests")
 
 Invocation = namedtuple("Invocation", "flags is_called")
 

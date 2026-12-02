@@ -17,7 +17,7 @@ SKILL.md §1.3 ran both DAG checkers once for the whole invocation before §2 se
 For each `PR-N` in the arg, in order, resolve its task-id list:
 
 ```bash
-~/.claude/skills/implement/scripts/get-pr-tasks.sh <plan-file> <PR-N>
+bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/read-plan-tasks pr-tasks <plan-file> <PR-N>
 ```
 
 Exit 0 prints the comma-space task-id list in `<task-ids>` format - feed it straight into §3.3's exact-match loop. Exit 1 (label not found) or exit 2 (usage/parse error) surfaces the diagnostic and stops before dispatching anything for that PR.

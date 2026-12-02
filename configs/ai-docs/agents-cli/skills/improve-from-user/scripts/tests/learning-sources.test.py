@@ -29,6 +29,34 @@ PR_URL = "https://github.com/acme/orders/pull/412"
 OTHER_PR_URL = "https://github.com/acme/orders/pull/413"
 
 
+def test_finding_author_and_mark_author_are_independent(tmp_path):
+    store_record(tmp_path, finding_id="ai", outcome="APPLIED",
+                 raised_by="correctness-review", severity="Important",
+                 decided_by="ai_judge")
+    store_record(tmp_path, finding_id="teammate", outcome="APPLIED",
+                 raised_by="correctness-review", finding_author_kind="human",
+                 decided_by="ai_judge")
+    learnings, failures = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    assert not failures
+    assert {item["finding_id"]: item["source"] for item in learnings} == {
+        "ai": "AI", "teammate": "human",
+    }
+
+
+def test_unverified_draft_feedback_keeps_the_words_without_teaching_a_proposed_answer(tmp_path):
+    receipts = tmp_path / "draft-feedback"
+    receipts.mkdir()
+    data = {"pr": PR_URL, "finding_id": "draft:example", "state": "captured",
+            "captured_at": "2026-12-02T09:30:00Z", "original_finding": "Retry loses state",
+            "feedback_text": "AI? Which caller?", "resolution": "answered",
+            "answer": "A proposed answer"}
+    (receipts / "example.json").write_text(json.dumps(data))
+    learnings, failures = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    assert not failures
+    assert [(r["note"], r["outcome"], r["answer"]) for r in learnings] == [
+        ("AI? Which caller?", "captured", None)]
+
+
 def store_record(folder, **fields):
     record = {
         "finding_id": "finding-retry-resend",

@@ -1,6 +1,6 @@
 # Marker lifecycle
 
-Each code-file marker becomes one finding in a verdict file, and the marker leaves the code file only after that finding's record exists. The marks are in `../../address-verdicts/references/mark-grammar.md` and the record is in `../../address-verdicts/references/outcome-record.md`; this file adds the order of writes.
+Each file marker returned by [parse-ai-markers](../../parse-ai-markers/SKILL.md) becomes one finding. Remove it only after [record-finding-outcome](../../record-finding-outcome/SKILL.md) has durably recorded the result.
 
 ## The verdict file
 
@@ -25,7 +25,7 @@ Each code-file marker becomes one finding in a verdict file, and the marker leav
 
 2. Apply it, when it is applied this run. Commit that change alone, never with another marker's change, and record `APPLIED (<sha>)` naming that commit.
 
-3. Pipe the finding's record to `append-learning-record.py --stamp <the finding's commit stamp>`. A failed append keeps the marker, per `../../address-verdicts/references/outcome-reopening-and-failures.md`, "Append failures".
+3. Pass the finding, outcome and commit stamp to record-finding-outcome using its verdict operation. A failed append keeps the marker.
 
 4. Only then strip the marker line from the working tree.
 
@@ -54,7 +54,7 @@ Each code-file marker becomes one finding in a verdict file, and the marker leav
 
 Before reading new markers, check what an earlier run left behind and finish it, in this order:
 
-1. Apply commit exists, queue record missing: append the record with `append-learning-record.py`, then strip the marker. Make no new commit for the change.
+1. When the apply commit exists and its record is missing, pass the committed outcome to record-finding-outcome and strip the marker after receiving its receipt. Reuse the apply commit.
    - The record is missing when no line in the learning queue carries the marker's `finding_id`, the `ai-marker:<repo-relative doc path>::<whitespace-normalized marker text>` id built above.
 
 2. Queue record exists, strip uncommitted: strip if still needed, and commit the removals as the run's first commit.

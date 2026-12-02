@@ -133,7 +133,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **Use web search, preferring trusted/official sources** -- triggers: complex themes, walls, consecutive failures, confirmation requests.
   - [Why] Training-data drift makes stale answers feel current, and only current primary sources detect it.
 
-- [Instruction] When you notice a pre-existing issue, test gap or incorrect text, follow the Scout classification and routing rules. Load `session-work` and read `references/scouts.md`.
+- [Instruction] When you notice a pre-existing issue, test gap or incorrect text, follow the Scout classification and routing rules. Use `session-work` for Scout classification.
 
 ### PR stacks
 
@@ -294,7 +294,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] **Mirror remaining steps as TaskList entries** -- when a step-shaped skill starts, add each remaining step as a `[Reminder]` entry and complete it as it runs.
   - [Why] Steps were observed skipped after compaction; TaskList survives it and re-surfaces every turn.
 
-- [Instruction] Before producing a reader-facing artifact (report, review, research synthesis), consult the `html-artifacts` router - Markdown vs HTML vs Google Docs.
+- [Instruction] Before producing a reader-facing artifact (report, review, research synthesis), consult the `render-reader-artifact` router - Markdown vs HTML vs Google Docs.
   - [Why] Its router is lazy-loaded, so without this always-on nudge everything defaults to Markdown by omission.
 
 ### Editing & permissions
@@ -320,11 +320,11 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] **CRITICAL: Change file contents with Edit or Write, never through Bash** (sed, awk, perl, heredoc), whatever the harness prompt allows - except an editor-style replace-all of the same text.
   - [Why] A Bash edit can silently change the wrong line or nothing, with no diff prompt, mismatch error or hook to catch it.
 
-- [Instruction] For two or more things to do, or a tasklist request, follow the tasklist rules before recording or dispatching work. Load `session-work` and read `references/tasklists.md`.
+- [Instruction] For two or more things to do, or a tasklist request, follow the tasklist rules before recording or dispatching work. Use `session-work` for tasklists.
 
 - [Instruction] Update subagent-model-guard.py’s docstring before revising the corresponding pin rule.
 
-- [Instruction] When recording findings, resuming after compaction, or handing off context, follow the scratchpad rules. Load `session-work` and read `references/notes.md`.
+- [Instruction] When recording findings, resuming after compaction, or handing off context, follow the scratchpad rules. Use `session-work` for scratchpad notes.
 
 ### Slow commands
 
@@ -369,7 +369,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 - [Instruction] Report every exception you carve to a measured limit where I read it first, so I decide whether the limit itself needs retuning.
   - [Why] An exception buried in the run never reaches whoever tunes the limit, so a wrong limit and a gamed one look the same.
 
-- [Instruction] Route each addition a step made beyond the approved plan by its kind, per `implement`'s `references/unplanned-addition-routing.md` - never one task per addition.
+- [Instruction] Route each addition a step made beyond the approved plan by its kind, using `implement` to classify unplanned additions - never one task per addition.
   - [Why] One task per addition left 95 open finding tasks after one run, burying the few that needed me.
   - [Example] Wrong in-goal behavior → `[Scout][Important]`; unproven test, wrong doc → `[Harness][Recommended]`; small in-place fix → Drift.
 
@@ -402,4 +402,4 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
   - [Example] Bad: `FILES="a.md b.md"; git add $FILES` → fails, pathspec matches nothing. Good: `files=(a.md b.md); git add "${files[@]}"`.
 
-- [Instruction] Before splitting work, dispatching, or verifying your own or a subagent’s output, follow the subagent rules. Load `session-work` and read `references/dispatch.md`.
+- [Instruction] Before splitting work, dispatching, or verifying your own or a subagent’s output, follow the subagent rules. Use `session-work` for agent dispatch.

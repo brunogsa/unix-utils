@@ -98,16 +98,7 @@ if [ ! -f "$plan" ]; then
 fi
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
-extract="$script_dir/extract-planned-tests-for-task.sh"
-design_extract="$script_dir/extract-design-tests.sh"
-section_slice="$script_dir/plan-section.sh"
-
-for sib in "$extract" "$design_extract" "$section_slice"; do
-  if [ ! -x "$sib" ]; then
-    echo "error: sibling script not found or not executable: $sib" >&2
-    exit 2
-  fi
-done
+plan_reader="$script_dir/../../../scripts/read-plan-tasks"
 
 # A: Test Design breadcrumbs (<describe> [> class] > it),
 # reconstructed by the shared extractor so the breadcrumb format
@@ -122,7 +113,7 @@ trap 'rm -f "$design_err"' EXIT
 
 is_design_na=false
 
-if ! set_a=$("$design_extract" "$plan" 2>"$design_err"); then
+if ! set_a=$("$plan_reader" design-tests "$plan" 2>"$design_err"); then
   # Per-section escape sanctioned by plan-template.md: a
   # Test Design body reading "N/A" (case-insensitive,
   # word-boundary so "N/Ax" misses) designs no test, so
@@ -137,7 +128,7 @@ if ! set_a=$("$design_extract" "$plan" 2>"$design_err"); then
   #
   # An absent section slices to an empty body, which no
   # escape matches - so a missing Test Design still fails.
-  design_body=$("$section_slice" "$plan" "##" '^Test Design[[:space:]]*$' | sed '/^[[:space:]]*$/d')
+  design_body=$("$plan_reader" section "$plan" "##" '^Test Design[[:space:]]*$' | sed '/^[[:space:]]*$/d')
 
   # Here-string, not printf | grep -q: grep -q quits on the
   # first match, and under pipefail the printf it cut off
@@ -172,7 +163,7 @@ fi
 is_annotated=false
 
 if [ "$is_design_na" = false ]; then
-  annotation_rows=$("$design_extract" --annotations "$plan")
+  annotation_rows=$("$plan_reader" design-tests --annotations "$plan")
   if printf '%s\n' "$annotation_rows" | awk -F'\t' '$4 != "" { found = 1 } END { exit !found }'; then
     is_annotated=true
   fi
@@ -226,7 +217,7 @@ for n in $task_nums; do
   # in this skill's references/), so under an N/A Test Design
   # a task without it plans no test.
   if [ "$is_design_na" = true ]; then
-    task_body=$("$section_slice" "$plan" "###" "^${n}[.]")
+    task_body=$("$plan_reader" section "$plan" "###" "^${n}[.]")
     if ! grep -qF '**Tests (planned)**:' <<<"$task_body"; then
       continue
     fi
@@ -235,7 +226,7 @@ for n in $task_nums; do
   # extract exits 1 if a task lacks its
   # `**Tests (planned)**:` bullet - surface that as a plan
   # defect.
-  if ! titles=$("$extract" "$plan" "$n"); then
+  if ! titles=$("$plan_reader" planned-tests "$plan" "$n"); then
     echo "error: task $n is malformed (missing '**Tests (planned)**:' bullet); see extractor output above" >&2
     exit 1
   fi

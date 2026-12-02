@@ -10,7 +10,7 @@
 # Rules: placeholder, anchor-link, sha-in-url,
 #   template-comment, too-long, summary-spacing, context-spacing, mermaid.
 #
-# The mermaid rule runs create-pr's check-pr-mermaid.sh, which
+# The mermaid rule runs the shared diagram checker, which
 # needs mmdc.
 #
 # exit: 0 clean, 1 violations found, 2 bad input (guide
@@ -29,7 +29,7 @@ MAX_MERMAID_EXCERPT_CHARS = 300
 
 MERMAID_CHECK = (
     Path.home()
-    / ".claude/skills/create-pr/scripts/check-pr-mermaid.sh"
+    / "unix-utils/configs/ai-docs/agents-cli/scripts/check-pr-mermaid.sh"
 )
 MERMAID_FAILED_EXIT = 3
 MERMAID_MISSING_EXIT = 4
@@ -56,7 +56,7 @@ FENCE = re.compile(r"^\s*```(\w*)")
 MERMAID_LANGUAGE = "mermaid"
 TEMPLATE_COMMENT_OPENER = "<!--"
 WITHOUT_GUIDE_MARKER = runpy.run_path(
-    str(Path(__file__).with_name("check-evidence-section.py"))
+    str(Path(__file__).resolve().parents[3] / "scripts/check-evidence-section.py")
 )["without_guide_marker"]
 
 

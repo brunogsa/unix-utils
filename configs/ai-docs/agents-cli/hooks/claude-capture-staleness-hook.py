@@ -24,7 +24,7 @@ NOW_VARIABLE = "CAPTURE_STALENESS_NOW"
 POINTERS_FOLDER_VARIABLE = "CAPTURE_STALENESS_POINTERS_FOLDER"
 CAPTURE_SCRIPT = (
     Path(__file__).resolve().parent.parent
-    / "skills/usage-audit/scripts/capture-review-measures.py")
+    / "lib/review/scripts/capture-review-measures.py")
 
 
 def load_capture_script():

@@ -23,7 +23,7 @@ You never author HTML yourself (D1/D12) -- a script renders every number and cha
 
 - `configs/ai-docs/agents-cli/skills/audit-session/assets/subagent-prompt.md` -- the full routine (Procedure step 1); the working-directory layout, shard table, and digest schema all live there, not here.
 
-- `claude-usage-report.py --session <sid> --json` (`skills/usage-audit/scripts/`) -- the cost extractor; its stdout becomes `cost.json`.
+- Use `usage-audit` for a cost snapshot of the supplied session ID. Save its JSON output as `cost.json`.
 
 - `extract-session-timeline.py <sid>` (`skills/audit-session/scripts/`) -- the timeline extractor; its stdout becomes `timeline.json`.
 

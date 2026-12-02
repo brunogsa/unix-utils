@@ -61,7 +61,7 @@ Combine when both apply: `While <precondition>, when <trigger>, the <system> sha
 
 Both the boundary checklist (corner cases) and the failure-category checklist (failure modes) live in the Appendix, under Coverage Checklists, and share one rule, stated once here instead of twice in the template.
 
-Instantiate one row per item in the corner-cases list (boundary checklist) or the failure-modes list (failure-category checklist) of the canonical coverage taxonomy (`~/.claude/skills/test-standards/references/coverage-taxonomy.md`) - e.g. empty/single/many/max-size/overflow, null/undefined/missing, boundary numbers for the boundary checklist; validation error (4xx), downstream timeout/5xx, partial failure for the failure-category checklist.
+Instantiate one row per item in the corner-cases list (boundary checklist) or the failure-modes list (failure-category checklist) of the canonical coverage taxonomy from `test-standards` - e.g. empty/single/many/max-size/overflow, null/undefined/missing, boundary numbers for the boundary checklist; validation error (4xx), downstream timeout/5xx, partial failure for the failure-category checklist.
 
 Mark each row either `covered (<recap of the covering AC>)` or `N/A - <one-word reason>`.
 

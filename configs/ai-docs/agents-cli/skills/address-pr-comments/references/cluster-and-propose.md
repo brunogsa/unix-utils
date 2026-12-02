@@ -18,7 +18,7 @@ Create one tasklist parent per cluster and one sub-step per marked
 finding, with finding ID, mark, disposition, thread ID, source IDs and final
 commit or reply status. Persist the full Rule and Sites in run state.
 Record unmarked findings using the
-[shared rules for unselected findings](../../address-verdicts/references/outcome-severity-and-unselected.md).
+[shared rules for unselected findings](../../record-finding-outcome/SKILL.md).
 
 ## Address-verdicts handoff
 
@@ -42,7 +42,7 @@ coauthor trailers, including a correction. Prove and draft against the SHAs
 created with those trailers. When preflight protected dirty paths, pass the
 protected paths to workers and hold any fix whose Sites overlap them.
 
-Use the [handoff contract](../../address-verdicts/references/pr-comments-handoff.md)
+Use the [handoff contract](../../address-verdicts/SKILL.md)
 for apply, correct and finalize. The apply pass returns provisional SHAs and
 proof. Main owns combined judgment, finalization, outcome records and
 publication.

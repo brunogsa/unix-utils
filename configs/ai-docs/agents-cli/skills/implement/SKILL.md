@@ -1,6 +1,6 @@
 ---
 name: implement
-description: "Execute plan_[slug].md tasks end-to-end as fresh-context subagents, fully async. Trigger: /implement [id(s)] or natural language (\"let's implement that\", \"implement this plan\") when a plan_[slug].md exists."
+description: "Execute approved plans end-to-end using the session tasklist. Trigger: /implement [id(s)] or natural language (\"let's implement that\", \"implement this plan\") for a plan file or a plan approved in chat."
 words-budget: 4096
 ---
 
@@ -21,6 +21,8 @@ In task execution, `--auto` takes supplied answers or defaults. Otherwise it sto
 `<PR-label(s)>` is `PR-N` or a comma-list, same convention - `PR-1`, or `PR-1, PR-2` - from the plan's PR Breakdown, resolving to its own task-id list.
 
 See [`references/pr-awareness.md`](references/pr-awareness.md), loaded whenever the arg is a PR-label.
+
+For `validate-delivery-report <arguments>`, run `scripts/check-delivery-report.py` with the supplied arguments. Return the diagnostics and exit status. This standalone validation does not start plan execution.
 
 ## Execution model - orchestrator + per-task subagents
 
@@ -74,7 +76,9 @@ Keep §1.2's worktree for the human. `parallel-worktrees` owns its own worktrees
 
 ### 1.1. Locate the plan (and spec)
 
-Glob in CWD (top-level only):
+If the requested plan was approved in chat, use [session-work](../session-work/SKILL.md) to track and dispatch its tasks in dependency order. Carry forward the approved scope and verification, then report the results. The numbered procedure below is for file-based plans.
+
+Otherwise, glob in CWD (top-level only):
 
 ```bash
 ls -1 plan_*.md spec_*.md 2>/dev/null
@@ -106,7 +110,7 @@ Mid-run `.env` needs are self-served (copied from the original checkout), never 
 - **Worktree**: no - an explicit request turns it on, and §1.4 creates it from HEAD and symlinks files in.
 - **Draft PR at batch end**: yes - decides the PR only.
   - No when the repo's own CLAUDE.md says to commit directly to the default branch with no PR, as a sole-maintainer repo does.
-  - Resolve the ticket ID per [`ticket-id.md`](../create-pr/references/ticket-id.md) without asking; when it stays open, use none and say so in the block.
+  - Resolve the ticket ID per [create-pr](../create-pr/SKILL.md) without asking; when it stays open, use none and say so in the block.
 
 - **Stacked delivery, each task its own PR**: no - see "Two delivery shapes" above.
   - Only an explicit developer request loads [`references/stacked-by-task.md`](references/stacked-by-task.md): it owns two gates that can overrule the request, and the layer order.
@@ -148,16 +152,14 @@ Record all chosen values - §2.3 persists them to the state file.
 Run all three checkers on the resolved plan, before §2 seeds anything:
 
 ```bash
-~/.claude/skills/spec-driven-development/scripts/check-tasks-dag.sh <plan-file>
-~/.claude/skills/spec-driven-development/scripts/check-pr-dag.sh <plan-file>
-~/.claude/skills/spec-driven-development/scripts/check-pr-task-projection.py <plan-file>
+bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/read-plan-tasks validate <plan-file>
 ```
 
 The first two validate one graph each in isolation - the Task Breakdown's, and the PR Breakdown's.
 
 A plan can pass both and still be wrong: an early-PR task can depend on a later-PR task never listed.
 
-§2.3's "absent id counts as satisfied" rule then dispatches it early - caught only by `check-pr-task-projection.py`.
+§2.3's "absent id counts as satisfied" rule then dispatches it early - caught only by `/read-plan-tasks validate-projection`.
 
 **All three run once per invocation, PR-label or not** - never again per task, per PR, or on retry.
 
@@ -183,7 +185,7 @@ Commands, ordering, and result handling live in [`references/full-suite-baseline
 
 ## 2. Seed the whole tasklist upfront, in execution order
 
-Before dispatching anything, create every tasklist entry the run will need, top-to-bottom - the list *is* the run's timeline.
+Before dispatching anything, use [session-work](../session-work/SKILL.md) to seed the live tasklist in execution order, even for a one-task plan.
 
 Within each batch: **tasks first, then that batch's batch-end reminders**, since reminders fire after the last task lands.
 
@@ -199,7 +201,7 @@ On a PR-label run, prefix each subject with its owning label: `PR-2 · 5. <task 
 
 The tasklist carries **status only** - attempt counts, gate outcomes, and fix SHAs live in the JSON state file (§2.3).
 
-The [tasklist `metadata` rule](../session-work/references/tasklists.md) yields here because the verdict script and Stop hook cannot read it.
+The [session-work](../session-work/SKILL.md) yields here because the verdict script and Stop hook cannot read it.
 
 ### 2.2. One reminder per batch-end step this run will perform (they survive compaction)
 
@@ -237,7 +239,7 @@ Create the run's durable state **immediately after §2.2's reminders land**, nev
   - `/tmp/implement_<session_id>.json` on a plain `<task-ids>` run.
   - `/tmp/implement_<session_id>_pr<n>.json` per PR on a PR-label run (`_pr1`, `_pr2`, …) - one per label, **all created now**, never lazily.
 
-- **`<scratchpad>/notes.md`**, per the [scratchpad rules](../session-work/references/notes.md). Holds blocked-task notes (§5.5).
+- **`<scratchpad>/notes.md`**, per the [session-work](../session-work/SKILL.md). Holds blocked-task notes (§5.5).
 
 Each state file's shape and field meanings live in [`references/state-file.md`](references/state-file.md), loaded here.
 
@@ -285,7 +287,7 @@ Don't dump the log into chat.
 
 Exact-match each task-id against the numeric prefixes of the plan's task headings.
 
-A prefix matching more than one heading means the plan changed underneath the run - §1.3's `check-tasks-dag.sh` already rejected duplicate ids. Stop and say so; never guess the heading.
+A prefix matching more than one heading means the plan changed underneath the run - §1.3's `/read-plan-tasks validate-tasks` already rejected duplicate ids. Stop and say so; never guess the heading.
 
 ### 3.4. Activate a task
 
@@ -311,9 +313,9 @@ When a helper or drift surfaces mid-task, the subagent inserts new RED-GREEN lin
 
 ### 4.0. Pick the lane, per task
 
-Run `~/.claude/skills/spec-driven-development/scripts/extract-planned-tests-for-task.sh <plan-path> <task-N>` before dispatch.
+Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch.
 Non-empty stdout routes to `tdd-coder` (§4.1). Empty stdout routes to [`direct-coder`](references/direct-coder-dispatch.md).
-See the [dispatch rules](../session-work/references/dispatch.md) for the rationale.
+See the [session-work](../session-work/SKILL.md) for the rationale.
 
 Exit 1 (malformed task section) is a plan defect, not a lane choice - stop, per §1.3's non-zero-exit rule.
 
@@ -448,7 +450,7 @@ tdd-coder lane: RED + GREEN share one commit; a refactor lands as its own, per `
 
 Scouts are never committed by the subagent - they route to the orchestrator per §4.3.
 
-Never auto-invoke `/refactor-check`, `/sdd-test-review`, or `/quality-gate` **mid-task** - those belong to the user, or to §8.2's batch-end quality-gate tail.
+Never auto-invoke `/refactor-check`, `/compare-plan-and-tests`, or `/quality-gate` **mid-task** - those belong to the user, or to §8.2's batch-end quality-gate tail.
 
 ## 8. Batch end - push, PR, quality gate, repo-green gate & package
 
@@ -476,7 +478,7 @@ Run the batch-end flow over `<BATCH_BASE_SHA>..HEAD`, then present the batch for
 
 §8.1 runs first because it opens a **draft** PR whose description §8.4 later refreshes against the final diff - [`references/batch-end-review.md`](references/batch-end-review.md) covers why.
 
-`/quality-gate`'s `sdd-test-review` leg carries this run's **only** planned-test check, read against the batch's final state, and writes any tests it finds missing.
+`/quality-gate`'s `compare-plan-and-tests` leg carries this run's **only** planned-test check, read against the batch's final state, and writes any tests it finds missing.
 
 Every dispatch contract, package content, the Finalize step order, and the §5.5 halts on a red repo, a failed push, or a failed PR dispatch live in [`references/batch-end-review.md`](references/batch-end-review.md).
 

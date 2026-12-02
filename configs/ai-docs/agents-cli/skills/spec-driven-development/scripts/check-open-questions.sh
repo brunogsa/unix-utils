@@ -65,7 +65,7 @@ found=0
 fences_lib="$script_dir/../../../scripts/parse-fences.awk"
 
 for doc in "$@"; do
-  section=$("$script_dir/plan-section.sh" "$doc" "##" '^Open Questions[[:space:]]*$')
+  section=$("$script_dir/../../../scripts/read-plan-tasks" section "$doc" "##" '^Open Questions[[:space:]]*$')
 
   # The section body starts on the line after its heading, so
   # the heading's own line is the offset from a section line to

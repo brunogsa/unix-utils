@@ -5,6 +5,8 @@ description: "Turn an already-held interview into spec_[slug].md by dispatching 
 
 # To Spec
 
+For `example <section>`, return the requested section from the [finished spec example](references/spec_proj-791-2027-contract-merge.md). This lookup writes nothing and completes before the authoring workflow.
+
 Write `spec_<slug>.md` from context that already exists, self-review it, and offer `brainstorm-how`.
 
 This skill consumes context and never builds it.
@@ -112,11 +114,11 @@ Why settle by default: the common path is a spec with no open question left, and
 
 ### 5. Self-review the spec once, with fresh eyes
 
-Read `~/.claude/skills/spec-driven-development/references/self-review-checks.md` now.
+Use the self-review operation of [spec-driven-development](../spec-driven-development/SKILL.md) for the gates below.
 
 Before the first gate run, copy the spec file to the session scratchpad. The spec is untracked in git, so `git diff` shows nothing, and the copy is the only baseline.
 
-Run the deterministic gates first with `~/.claude/skills/spec-driven-development/scripts/check-deterministic-gates.sh --spec-only <spec>`, and fix each miss through `spec-editor`. Re-run the same gates after every `spec-editor` batch in this step, and send each new miss back through `spec-editor` the same way.
+Run the deterministic gates first with `/spec-driven-development validate --spec-only <spec>`, and fix each miss through `spec-editor`. Re-run the same gates after every `spec-editor` batch in this step, and send each new miss back through `spec-editor` the same way.
 
 A runner exit of 1 is a finding to fix. **Exit 2, or a `FAIL exit=2` line, means a gate could not run** - report it to the user, never route it to `spec-editor`, and never count the spec as gated.
 

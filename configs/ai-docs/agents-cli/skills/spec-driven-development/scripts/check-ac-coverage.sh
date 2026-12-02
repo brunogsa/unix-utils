@@ -112,10 +112,10 @@ for f in "$plan" "$spec"; do
   awk -f "$fences_lib" "$f"
 done
 
-design_extract="$script_dir/extract-design-tests.sh"
+plan_reader="$script_dir/../../../scripts/read-plan-tasks"
 
-if [ ! -x "$design_extract" ]; then
-  echo "error: sibling script not found or not executable: $design_extract" >&2
+if [ ! -x "$plan_reader" ]; then
+  echo "error: sibling script not found or not executable: $plan_reader" >&2
   exit 2
 fi
 
@@ -151,7 +151,7 @@ fi
 # Detect the plan's Test Design form via extract-design-tests.sh
 # --annotations: any it() row with a non-empty AC or T column
 # puts the WHOLE plan in annotated form (see header comment).
-if ! annotation_rows=$("$design_extract" --annotations "$plan"); then
+if ! annotation_rows=$("$plan_reader" design-tests --annotations "$plan"); then
   echo "error: could not extract Test Design breadcrumbs from $plan (see above)" >&2
   exit 1
 fi
@@ -183,7 +183,7 @@ if [ "$is_annotated" = "yes" ]; then
   # test that the distribution and task-consistency checks
   # would then count.
   design_heading_re='^Test Design[[:space:]]*$'
-  design_section=$("$script_dir/plan-section.sh" \
+  design_section=$("$script_dir/../../../scripts/read-plan-tasks" section \
     "$plan" "##" "$design_heading_re")
   prose_acs=$(printf '%s\n' "$design_section" \
     | grep -E "$PROSE_AC_MARKER_RE" \
@@ -229,7 +229,7 @@ cited_tests=$(awk -f "$fences_lib" \
 # it) via the shared extractor, so `cited ⊆ design` compares
 # breadcrumb-to-breadcrumb (the plan's lists carry the same
 # format).
-if ! design_tests=$("$design_extract" "$plan" | sort -u); then
+if ! design_tests=$("$plan_reader" design-tests "$plan" | sort -u); then
   echo "error: could not extract Test Design breadcrumbs from $plan (see above)" >&2
   exit 1
 fi

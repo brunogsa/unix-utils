@@ -9,7 +9,7 @@ Read this file when auto-solve is on, at each poll start and after every compact
 
 ## Which threads count as addressed
 
-- Use [the address-pr-comments eligibility rules](../../address-pr-comments/references/self-ai-gate.md).
+- Use [the address-pr-comments eligibility rules](../../select-review-threads/SKILL.md).
   A resolved thread is out of scope. An open thread remains unaddressed until its
   latest comment carries the skill's signature and comes from the developer's
   account. A later comment makes the thread eligible again, including a comment

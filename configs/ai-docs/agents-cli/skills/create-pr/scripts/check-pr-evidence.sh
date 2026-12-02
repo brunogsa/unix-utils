@@ -295,7 +295,7 @@ check_risk_section() {
 
 if [[ -n "$risk_tier" ]]; then
     if grep -qx '## Evidências' "$file" && grep -qx '### Nível de risco' "$file"; then
-        checker="$(dirname "$0")/../../code-review-guide/scripts/check-evidence-section.py"
+        checker="$(dirname "$0")/../../../scripts/check-evidence-section.py"
         add_failures "$(python3 "$checker" --risk "$risk_tier" "$file" 2>&1)"
     else
         add_failures "$(check_risk_section)"

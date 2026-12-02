@@ -25,7 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parents[5]
 
 TYPESCRIPT = (
     REPO_ROOT
-    / "configs/ai-docs/agents-cli/skills/doc-standards/scripts"
+    / "configs/ai-docs/agents-cli/tools/doc-format"
     / "node_modules/typescript"
 )
 

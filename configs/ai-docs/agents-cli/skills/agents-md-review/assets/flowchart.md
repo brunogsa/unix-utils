@@ -12,13 +12,13 @@ The diagram and pseudo-code show the same workflow. Pseudo-code comments use the
 
 ## Flowchart
 
-Shared comparison preparation is shown in the [review-common flowchart](../../review-common/assets/flowchart.md).
+Shared comparison preparation is shown in the [prepare-review-context flowchart](../../prepare-review-context/SKILL.md).
 
 ```mermaid
 flowchart TD
   n1(["1. Start an instruction review"]):::start
   n2{"2. Step 1 · Did the caller supply prepared context?"}:::gate
-  n2a["2a. Pin revisions and run /review-common to prepare the comparison"]:::skill
+  n2a["2a. Pin revisions and run /prepare-review-context to prepare the comparison"]:::skill
   n3{"3. Is the context complete and for this comparison?"}:::gate
   n3a(["3a. Report preparation failure and stop"])
   n4["4. Step 2 · Check the diff against applicable base rules"]
@@ -27,7 +27,7 @@ flowchart TD
   n5b["5b. Compare old and proposed instructions, including reachability"]
   n6["6. Step 3 · Write the verdict with findings or an explicit clean result"]:::state
   n7{"7. Is this a standalone review?"}:::gate
-  n7a["7a. Run /review-common to validate the verdict"]:::skill
+  n7a["7a. Run /prepare-review-context to validate the verdict"]:::skill
   n8(["8. Return the verdict path and count"])
 
   n1 --> n2
@@ -61,7 +61,7 @@ Function names stand for orchestrator actions. This pseudo-code is not executabl
 def review_instructions(prepared_context, standalone):
     # 2. Step 1 · Check for caller-supplied context.
     if prepared_context is None:
-        # 2a. Pin the revisions and run /review-common.
+        # 2a. Pin the revisions and run /prepare-review-context.
         prepared_context = prepare_with_review_common(resolve_revisions())
 
     # 3. Confirm the prepared comparison matches the requested scope.
@@ -84,7 +84,7 @@ def review_instructions(prepared_context, standalone):
 
     # 7. Check whether this is a standalone review.
     if standalone:
-        # 7a. Run /review-common to validate the verdict.
+        # 7a. Run /prepare-review-context to validate the verdict.
         verdict = validate_with_review_common(verdict)
 
     # 8. Return the verdict path and finding count.

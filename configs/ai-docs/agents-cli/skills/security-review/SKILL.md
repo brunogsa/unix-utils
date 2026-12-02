@@ -7,9 +7,9 @@ description: "Review changed code for unsafe trust boundaries, missing authoriza
 
 ## 1. Accept or prepare the review inputs
 
-For an assigned review leg, validate the prepared context and verdict path against the [review leg contract](../review-common/references/leg-contract.md). Report missing or unusable inputs as a failed leg.
+For an assigned review leg, validate the prepared context and verdict path against the [review leg contract](../prepare-review-context/SKILL.md). Report missing or unusable inputs as a failed leg.
 
-For standalone use, run /review-common to prepare the current scope for this review and obtain a verdict path. Hand the inputs to one fresh reviewer. Use /review-common to validate the resulting verdict, then report its path or the failure.
+For standalone use, run /prepare-review-context to prepare the current scope for this review and obtain a verdict path. Hand the inputs to one fresh reviewer. Use /prepare-review-context to validate the resulting verdict, then report its path or the failure.
 
 ## 2. Review the evidence
 
@@ -25,6 +25,6 @@ Take ownership of disclosure through logs and errors. Send missing diagnostic co
 
 ## 3. Write the verdict
 
-Use the [review leg contract](../review-common/references/leg-contract.md) to write one Markdown verdict at the supplied path, including when no findings survive. Use `[security]` as the source tag. Return the verdict path and finding count or report the failure.
+Use the [review leg contract](../prepare-review-context/SKILL.md) to write one Markdown verdict at the supplied path, including when no findings survive. Use `[security]` as the source tag. Return the verdict path and finding count or report the failure.
 
 The [flowchart](assets/flowchart.md) is for human review. Skip loading it during a run.

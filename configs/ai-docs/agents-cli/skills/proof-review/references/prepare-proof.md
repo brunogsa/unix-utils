@@ -12,7 +12,7 @@ Record absent checks and unavailable inputs with their reasons. Finish `<RUN_DIR
 
 ## Local checkout
 
-Use a clean checkout of the pinned SHA. State that its receipts cover the committed tree when the review includes uncommitted edits. Execute the inventory under the gate's [headroom and heavy-command rules](../../quality-gate/references/leg-dispatch-details.md#machine-headroom-before-each-leg). Keep mutation testing disabled in quality-gate. Record headroom refusals and other execution problems as unavailable proof.
+Use a clean checkout of the pinned SHA. State that its receipts cover the committed tree when the review includes uncommitted edits. Execute the inventory under the gate's [headroom and heavy-command rules](../../quality-gate/SKILL.md). Keep mutation testing disabled in quality-gate. Record headroom refusals and other execution problems as unavailable proof.
 
 ```sh
 python3 <proof-review-dir>/scripts/run-check-once.py \
@@ -45,5 +45,5 @@ Combine complementary shards only when the reports cover the same pinned source 
 Distinguish unmeasured scope from lines measured as uncovered.
 
 Finish with CI alone when it supplies every required item, at any tier.
-Carry remaining gaps to the [targeted local fallback](../../pr-review/references/local-test-fallback.md).
+Carry remaining gaps to the [targeted local fallback](../../pr-review/SKILL.md).
 Use the same pinned inventory for metrics and proof, including local receipts and scope omissions.

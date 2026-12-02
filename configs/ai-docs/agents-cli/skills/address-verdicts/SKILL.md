@@ -31,7 +31,7 @@ With `--auto`, follow `references/auto-selection.md` for rulings and explicit li
 
 ## What this is
 
-This is the shared apply step for any `verdict_*.md`. Skills such as `/refactor-check`, `/sdd-test-review`, and `/quality-gate` use the same routing, commit, and annotation rules.
+This is the shared apply step for any `verdict_*.md`. Skills such as `/refactor-check`, `/compare-plan-and-tests`, and `/quality-gate` use the same routing, commit, and annotation rules.
 
 `/quality-gate` marks its verified verdict and calls this skill with `--marked-in` and `--auto`. It can also pin an explicit list for required planned tests.
 
@@ -147,9 +147,9 @@ Record final skips and invalid rulings as each batch returns. Save pending evide
   - `SKIPPED (<reason>)` - why not applied; final - no later run selects it until the human deletes the line.
   - `INVALID (<why>)` - the agent judged the finding wrong, with its evidence directly below; held out of every later run exactly like `SKIPPED`, so no later run writes a second one.
 
-The mark forms (`AI!`, `AI`, `AI?`), and the outcome each leads to and its decider: [`references/mark-grammar.md`](references/mark-grammar.md).
+Parse verdict marks with [parse-ai-markers](../parse-ai-markers/SKILL.md), then apply the [verdict outcome rules](references/mark-grammar.md).
 
-The outcome record written per finding, which the skill pipes to `~/unix-utils/configs/ai-docs/agents-cli/scripts/append-learning-record.py --stamp <the finding's commit stamp>` once the outcome is final: [`references/outcome-record.md`](references/outcome-record.md); a failed append: [`references/outcome-reopening-and-failures.md`](references/outcome-reopening-and-failures.md).
+Submit the final finding to [the outcome recorder](../record-finding-outcome/SKILL.md); a failed append: [`references/outcome-reopening-and-failures.md`](references/outcome-reopening-and-failures.md).
 
 **A selection mark occupies the same slot `[Done]` takes.**
 
@@ -181,7 +181,7 @@ One line per finding - never a bare id, count, or SHA alone: `<lens>#N (<file>:<
   - A judge that errors, stalls or rules unreadably is listed here as a judge failure, with no record and the mark kept.
   - Rule: `references/outcome-reopening-and-failures.md`, Runs that produce no outcome.
 
-Report the fix verification status and any corrective commits. Apply [unselected outcome rules](references/outcome-severity-and-unselected.md#unmarked-and-unselected-findings), and include TaskList IDs for new scouts.
+Report the fix verification status and any corrective commits. Pass unselected findings and the selection mode to [record-finding-outcome](../record-finding-outcome/SKILL.md), and include TaskList IDs for new scouts.
 
 In marked mode, also report one line per tree branch and stopped subtree, per [`references/stack-mode.md`](references/stack-mode.md).
 

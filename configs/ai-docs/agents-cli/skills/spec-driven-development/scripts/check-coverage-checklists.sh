@@ -6,14 +6,7 @@
 # Usage:
 #   check-coverage-checklists.sh <spec-file> [<taxonomy-file>]
 #
-# <taxonomy-file> defaults to the canonical coverage taxonomy at
-# test-standards/references/coverage-taxonomy.md, resolved next
-# to this script first;
-#
-# spec-driven-development and test-standards are sibling skill
-# dirs in both the repo source and the ~/.claude symlink.
-# It falls back to the $HOME-anchored path only when that
-# relative file is missing.
+# The optional taxonomy overrides the rows published by test-standards.
 #
 # spec-template.md's checklists now live under "## Coverage
 # Checklists", not "#### Corner cases" / "#### Failure modes".
@@ -80,16 +73,16 @@ fi
 spec_file="$1"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+
 if [ -n "${2:-}" ]; then
   taxonomy_file="$2"
 else
-  # Sibling-dir path works from both the repo source and the
-  # ~/.claude symlink; only fall back when it doesn't resolve.
-  default_taxonomy="$script_dir/../../test-standards/references/coverage-taxonomy.md"
-  if [ -f "$default_taxonomy" ]; then
-    taxonomy_file="$default_taxonomy"
-  else
-    taxonomy_file="$HOME/.claude/skills/test-standards/references/coverage-taxonomy.md"
+  taxonomy_file="$work_dir/taxonomy.md"
+  if ! bash "$script_dir/../../../scripts/read-coverage-taxonomy" > "$taxonomy_file"; then
+    echo "error: could not read coverage taxonomy from test-standards" >&2
+    exit 2
   fi
 fi
 
@@ -100,8 +93,6 @@ for f in "$spec_file" "$taxonomy_file"; do
   fi
 done
 
-work_dir=$(mktemp -d)
-trap 'rm -rf "$work_dir"' EXIT
 
 # strip_fences - drop ``` or ~~~ regions so a quoted example
 # row is never read as a real entry.
@@ -115,7 +106,7 @@ strip_fences() {
 # suffix (e.g. "Corner cases (data-shape boundaries)") still
 # matches.
 labels_under() {
-  "$script_dir/plan-section.sh" "$taxonomy_file" "##" "$1" \
+  "$script_dir/../../../scripts/read-plan-tasks" section "$taxonomy_file" "##" "$1" \
     | strip_fences \
     | awk '/^- / { sub(/^- /, ""); print }'
 }
@@ -125,7 +116,7 @@ labels_under '^Failure modes' > "$work_dir/failure-labels.txt"
 
 # coverage_section - written to a file because plan-section.sh
 # needs a real path; this is the outer bound described above.
-coverage_section=$("$script_dir/plan-section.sh" "$spec_file" "##" \
+coverage_section=$("$script_dir/../../../scripts/read-plan-tasks" section "$spec_file" "##" \
   '^Coverage Checklists[[:space:]]*$')
 
 violations_found=0
@@ -138,7 +129,7 @@ check_category() {
   local name="$1" heading_pattern="$2" labels_file="$3"
 
   local full_section
-  full_section=$("$script_dir/plan-section.sh" "$coverage_section_file" \
+  full_section=$("$script_dir/../../../scripts/read-plan-tasks" section "$coverage_section_file" \
     "###" "$heading_pattern")
   [ -z "$full_section" ] && return 0
 

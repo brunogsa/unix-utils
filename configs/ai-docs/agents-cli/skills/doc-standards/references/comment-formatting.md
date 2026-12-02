@@ -1,6 +1,6 @@
 # Comment formatting - fix shapes & worked examples
 
-Read this when `scripts/check-comment-format.js` flags a violation, or when a comment carries bullets.
+Read this when [check-doc-format](../../check-doc-format/SKILL.md) flags a comment violation, or when a comment carries bullets.
 
 The caps themselves live in `SKILL.md`; this file holds the remedies and bad/good pairs for each.
 

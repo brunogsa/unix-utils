@@ -17,39 +17,28 @@
 # Exit 1, naming every project directory searched, when
 # `sid` matches no transcript anywhere under
 # ~/.claude/projects.
-#
-# WHY REUSE CLAUDE-USAGE-REPORT.PY'S HELPERS: parse_ts,
-# local_day, iter_records, find_session_transcripts,
-# project_directories and is_human_message already parse the
-# same transcript shape correctly.
-#
-# That covers torn final lines, ISO timestamps, local-day
-# bucketing, and sid resolution across every project directory.
-#
-# This script must never re-derive what that one already got
-# right.
-#
-# Imported by file path via importlib because the filename's
-# dash makes it an invalid module name for a plain
-# `import`, the same precedent build-usage-viewer.py uses
-# for config-change-ledger.py and delivered-work-ledger.py.
 
 import argparse
 import bisect
-import importlib.util
 import json
 import os
 import re
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
+sys.path.insert(0, str(Path(SCRIPT_DIR).parents[2] / "lib" / "review" / "scripts"))
+import usage_report_core as usage_report
+from session_transcripts import require_session
+
 from audit_time import merge_intervals as _merge_intervals
 from audit_time import percentages_summing_to_100 as _percentages_summing_to_100
 
+TRANSCRIPTS_ROOT = os.path.expanduser("~/.claude/projects")
 TASKS_ROOT = os.path.expanduser("~/.claude/tasks")
 
 # Tool names whose wall-clock span is a subagent run, not a
@@ -68,31 +57,8 @@ COMMIT_NOTE = ("a commit made by a hook, or folded into an existing commit by "
                "missing from this list")
 
 
-def _load_usage_report():
-    path = os.path.normpath(os.path.join(
-        SCRIPT_DIR, "..", "..", "usage-audit", "scripts", "claude-usage-report.py"))
-    spec = importlib.util.spec_from_file_location("claude_usage_report", path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load claude-usage-report.py from {path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-usage_report = _load_usage_report()
-
-
 def resolve_session(sid):
-    """(main_path, subagent_paths) for sid, or exit(1) naming
-    every searched project directory - delegates entirely to
-    find_session_transcripts() / project_directories() /
-    exit_session_not_found() so sid resolution AND its failure
-    message never drift from claude-usage-report.py's own
-    --session behavior."""
-    main_path, subagent_paths = usage_report.find_session_transcripts(sid)
-    if main_path is None:
-        usage_report.exit_session_not_found(sid)
-    return main_path, subagent_paths
+    return require_session(TRANSCRIPTS_ROOT, sid)
 
 
 def _iso_from_epoch(epoch):

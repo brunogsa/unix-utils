@@ -4,7 +4,7 @@
 
 The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared CI evidence: <ci-evidence.json>` as caller context. Require the snapshot. If CI is unavailable, take the adapter's reason into the proof inventory.
 
-1. Pin the repository root, merge base, reviewed SHA, and comparison start. Run [review-common](../../review-common/SKILL.md) to write the context.
+1. Pin the repository root, merge base, reviewed SHA, and comparison start. Run [prepare-review-context](../../prepare-review-context/SKILL.md) to write the context.
 
    For incremental review, start at the last valid reviewed stamp and pass the pinned base tip as `--exclude-through`.
 
@@ -15,17 +15,17 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 2. Resolve the risk tier once. Agree on the proof and metrics inputs before scheduling work. Apply the [headroom rules](leg-dispatch-details.md#machine-headroom-before-each-leg).
 
 3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md).
-   For PRs prefer the pinned CI bundle and fill eligible gaps through the [targeted local fallback](../../pr-review/references/local-test-fallback.md).
+   For PRs prefer the pinned CI bundle and fill eligible gaps through the [targeted local fallback](../../pr-review/SKILL.md).
 
-   Complete [metrics preparation](../../metrics-review/SKILL.md) once, including coupling. Both local gates and PRs use source-only measurement. For PRs, pass coverage receipts from proof preparation into metrics without rerunning tests.
+   Complete [metrics preparation](../../measure-code-changes/SKILL.md) once, including coupling. Both local gates and PRs use source-only measurement. For PRs, pass coverage receipts from proof preparation into metrics without rerunning tests.
 
-4. With a plan, [scope the planned tests](leg-dispatch-details.md#scope-the-sdd-test-review-leg) and prepare the [unplanned-tests input](../../sdd-test-review/SKILL.md) from the pinned changes.
+4. With a plan, [scope the planned tests](leg-dispatch-details.md#scope-the-compare-plan-and-tests-leg) and prepare the [unplanned-tests input](../../compare-plan-and-tests/SKILL.md) from the pinned changes.
 
    Tell testing-review which tasks the planned-test pass owns, or that it is absent.
 
 5. Use [scout-review](../../scout-review/SKILL.md) to snapshot pending Scouts once before dispatch. Pass the active vendor and session ID. Use its export outcomes to decide whether the worker starts.
 
-Prepare the comment-format result once using the [leg contract](../../review-common/references/leg-contract.md). Give every worker its applicable prepared inputs, including any concern text. For PRs, also give correctness-review the [plan and PR rules](intent-sources.md#4-plan-and-pr-rules-for-correctness-review). Record exact paths and run numbers before dispatch. A worker that needs evidence missing from preparation records the gap and checks the supplied artifacts for what they establish.
+Prepare the comment-format result once using the [leg contract](../../prepare-review-context/SKILL.md). Give every worker its applicable prepared inputs, including any concern text. For PRs, also give correctness-review the [plan and PR rules](intent-sources.md#4-plan-and-pr-rules-for-correctness-review). Record exact paths and run numbers before dispatch. A worker that needs evidence missing from preparation records the gap and checks the supplied artifacts for what they establish.
 
 ## Dispatch the reviews
 
@@ -41,7 +41,7 @@ When the comparison has code to review, start the applicable workers in parallel
 | [proof-review](../../proof-review/SKILL.md) | N | Code review |
 | [metrics-review](../../metrics-review/SKILL.md) | 1 | Code review |
 | [agents-md-review](../../agents-md-review/SKILL.md) | 1 | Code review |
-| [sdd-test-review](../../sdd-test-review/SKILL.md) | 1 | Plan resolved and task scoping succeeded |
+| [compare-plan-and-tests](../../compare-plan-and-tests/SKILL.md) | 1 | Plan resolved and task scoping succeeded |
 | [scout-review](../../scout-review/SKILL.md) | 1 | Export contains pending Scouts |
 
 Give each worker one exact verdict path inside its run directory. The proof worker writes a proof verdict and evidence section with its unique run ID. The Scout worker uses the established Scout verdict and classification paths. Assign planned tests to `test-reviewer`; assign the other judgments to the read-only `reviewer`.

@@ -19,7 +19,7 @@ The split that matters most is **purpose**: HLD, LLD, and ADR are **decision & a
 
 So durable docs carry tests, tasks, and launch at **alignment altitude** - strategy, titles, cross-team deps - while the plan carries the **concrete** version - commit-tasks, file paths, test titles.
 
-The spec/plan/tasks workflow splits by phase: interviewing lives in `brainstorm-why` and `brainstorm-how`; drafting and self-review live in `to-spec`, `to-plan`, and `task-breakdown`. The self-review gates both `to-spec` and `to-plan` run live in `spec-driven-development/references/self-review-checks.md`. This skill only covers their shape and altitude.
+The spec/plan/tasks workflow splits by phase: interviewing lives in `brainstorm-why` and `brainstorm-how`; drafting and self-review live in `to-spec`, `to-plan`, and `task-breakdown`. The self-review gates both `to-spec` and `to-plan` run belong to [spec-driven-development](../spec-driven-development/SKILL.md). This skill only covers their shape and altitude.
 
 ## Who owns what (single source of truth)
 
@@ -167,7 +167,7 @@ flowchart TD
 
 ## Templates and worked examples - start here to write one
 
-Copy the matching `assets/` template and read its `references/` example. See [page targets and section placement](references/doc-length-and-shape.md) and [glossary rules](../doc-standards/references/glossaries.md).
+Copy the matching `assets/` template and read its `references/` example. See [page targets and section placement](references/doc-length-and-shape.md) and [glossary-standards](../glossary-standards/SKILL.md).
 
 Every diagram in these examples was validated with the `mermaid-diagrams` skill - load it before you paste your own.
 
@@ -184,13 +184,12 @@ Every diagram in these examples was validated with the `mermaid-diagrams` skill 
   - The top comment block holds the HLD↔LLD boundary rule.
 
 - The spec - do **not** improvise from this skill's altitude/ownership notes.
-  - Read `~/.claude/skills/spec-driven-development/SKILL.md` (by path - it is not Skill-invocable) and populate its `assets/spec-template.md`.
+  - Use the spec authoring contract from [spec-driven-development](../spec-driven-development/SKILL.md).
 
-  - Follow `references/spec-writing.md` for the section rules and `references/spec-acceptance-criteria.md` for AC authoring.
 
   - This skill owns only the spec's *altitude and ownership*; the section structure and self-review gates live in that library, and the interview workflow in `brainstorm-why` and `brainstorm-how`.
 
-- The plan - same rule: read that same library by path and populate its `assets/plan-template.md` per `references/plan-writing.md` and `references/plan-tasks-and-appendix.md`.
+- The plan - same rule: use the plan authoring contract from [spec-driven-development](../spec-driven-development/SKILL.md).
   - Authoring a spec/plan from the altitude notes above instead of these templates is the known failure mode this route exists to prevent.
 
 - Schema as JSONC - render request/response/event payloads as annotated JSONC (real values, each field tagged with type/required/constraints/description); copy `references/example-good-schema.jsonc`.

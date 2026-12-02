@@ -64,7 +64,7 @@ The merge agent writes only `<RUN_DIR>/merged-findings.md`. Main then runs `cat 
 
 That keeps the tooling file byte-identical to what the script wrote, which a model rewriting it could not promise. The atomic write also means a killed run leaves no partial merged verdict in CWD.
 
-The `sdd-test-review` leg's verdict lands in `<RUN_DIR>` for the same reason: a quality-gate run leaves no `verdict_test-sdd_*` file in CWD, only the one merged verdict.
+The `compare-plan-and-tests` leg's verdict lands in `<RUN_DIR>` for the same reason: a quality-gate run leaves no `verdict_test-sdd_*` file in CWD, only the one merged verdict.
 
 ## Why the merge count is checked as an equality
 

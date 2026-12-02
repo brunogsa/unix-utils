@@ -33,7 +33,7 @@ A declined answer means no Linear call anywhere in the run.
 
 ### 2. Read the plan and count its PRs
 
-Parse the plan's `### PR-N.` headings under the PR Breakdown, each with its `**Tasks**:`, `**Branch**:` and `**Linear**:` fields.
+Request the PR breakdown from [read-plan-tasks](../read-plan-tasks/SKILL.md) using the approved plan path. Use the returned task IDs and branches to select the corresponding plan text and its `**Linear**:` fields. Stop on a parser error before writing to Linear.
 
 A PR Breakdown holding zero PRs produces zero Linear writes. Say so and stop, never inventing a catch-all issue.
 
@@ -115,13 +115,11 @@ Write relations only after all the issues exist, because a relation needs both e
 
 Read a relation back with `get_issue(includeRelations: true)` to verify it landed.
 
-The plan stays the source of truth and Linear is a projection of it, never the origin. Export only a graph `check-pr-dag.sh`, `check-tasks-dag.sh` and `check-pr-task-projection.py` already accepted.
+Use the validate operation of [read-plan-tasks](../read-plan-tasks/SKILL.md) before export. Its success confirms the plan's PR graph, task graph and projection agree.
 
 Why: Linear documents no cycle detection and no depth limit on `blocks`/`blockedBy`.
 
-So those three gates alone can reject a cyclic or cross-level graph.
-
-Exporting only a graph they accepted keeps an uncheckable cycle out of Linear.
+Rejecting cyclic or inconsistent graphs locally keeps an uncheckable cycle out of Linear.
 
 Once the issues exist, write each PR's decisions as one comment on that PR's issue through `save_comment`.
 

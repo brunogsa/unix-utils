@@ -5,7 +5,7 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 ## Timing, files and measured results
 
 - Every verdict file path this run produced: the merged file, the rendered metrics verdict and judge file (now in `<RUN_DIR>`), the source paths §4.1 moved, and the fallback when it happened.
-  - Also any leg that failed to produce a file, and the `sdd-test-review` leg when §2 resolved no plan.
+  - Also any leg that failed to produce a file, and the `compare-plan-and-tests` leg when §2 resolved no plan.
 
 - **A failed metrics leg reads `metrics: FAIL - leg failed (<reason>)`, never as clean.**
 
@@ -53,7 +53,7 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 - Report the apply ledger's `Fix verification` status and original or corrective SHAs with their evidence. If nothing landed, report `fix verification: not applicable`.
 
-- The `sdd-test-review` `Unplanned tests added by the branch` finding, its tests listed, never dispatched, for the human to mark `[Done]`.
+- The `compare-plan-and-tests` `Unplanned tests added by the branch` finding, its tests listed, never dispatched, for the human to mark `[Done]`.
 
 - Findings `/address-verdicts` skipped, with the reason, and findings whose apply failed, with what it needs to retry.
 
@@ -87,8 +87,8 @@ Report the outcome that happened, and every bucket of ids that had members. Read
   - `scout leg: not run (no tasklist for session <SESSION_ID>)`.
   - `scout leg: FAIL (export exited <rc>: <stderr>)`, a failing outcome, never a clean one.
   - `scout leg: merge fell back, no scout task deleted`.
-  - `sdd-test-review: every plan task (no PR entry names <branch>)`.
-  - `sdd-test-review leg: FAIL (task scoping exited <rc>: <stderr>)`, a failing outcome, never a clean one.
+  - `compare-plan-and-tests: every plan task (no PR entry names <branch>)`.
+  - `compare-plan-and-tests leg: FAIL (task scoping exited <rc>: <stderr>)`, a failing outcome, never a clean one.
 
 - After a merge that passed, each of these that is not empty:
   - The in-goal ids deleted, with the merged verdict path where their findings live.

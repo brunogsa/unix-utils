@@ -5,7 +5,7 @@ Merge propagation cannot amend, reorder, split, or move commits between PRs. Tho
 
 If you do rewrite, propagate one **linear** leg at a time from its topmost branch (Git ≥ 2.38).
 Before rebasing, record the reviewed remote tip of each affected branch with `git ls-remote origin refs/heads/<branch>`.
-Use the recorded tip as the expected commit ID in the [explicit lease](../../commit-standards/references/guarded-git-forms.md#push).
+Use the recorded tip as the expected commit ID in the [commit-standards](../../commit-standards/SKILL.md).
 The lease rejects a push if the remote branch changed after you recorded its tip.
 
 ```bash

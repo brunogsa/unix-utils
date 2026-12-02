@@ -22,7 +22,7 @@ The [owning skill](../SKILL.md) defines the workflow. Numbered comments match di
 
 ### Prepare before dispatch
 
-[Proof review](../../proof-review/assets/flowchart.md) owns repository check execution during a quality gate.
+[Proof review](../../proof-review/SKILL.md) owns repository check execution during a quality gate.
 
 ~~~mermaid
 flowchart TD

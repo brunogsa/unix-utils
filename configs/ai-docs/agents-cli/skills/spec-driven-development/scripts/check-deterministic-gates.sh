@@ -112,12 +112,11 @@ assets_dir="$(cd "$script_dir/../assets" && pwd)" || {
   exit 2
 }
 
-# doc-standards is a sibling skill dir in both the repo
-# source and the ~/.claude symlink.
-density_dir="$(cd "$script_dir/../../doc-standards/scripts" && pwd)" || {
-  echo "error: cannot resolve the doc-standards scripts directory: $script_dir/../../doc-standards/scripts" >&2
+format_checker="$script_dir/../../../scripts/check-doc-format"
+if [ ! -x "$format_checker" ]; then
+  echo "error: cannot execute document format checker: $format_checker" >&2
   exit 2
-}
+fi
 
 failed=0
 out_file=$(mktemp)
@@ -173,20 +172,20 @@ run_plan_gate() {
 
 run_plan_gate gate plan check-mermaid-renders.sh bash "$script_dir/check-mermaid-renders.sh" "$plan"
 run_spec_gate gate spec check-mermaid-renders.sh bash "$script_dir/check-mermaid-renders.sh" "$spec"
-run_plan_gate prose plan check-density.sh bash "$density_dir/check-density.sh" "$plan"
-run_plan_gate prose plan check-bullet-gap.py "$density_dir/check-bullet-gap.py" "$plan"
-run_plan_gate prose plan check-bullet-structure.py "$density_dir/check-bullet-structure.py" "$plan"
-run_plan_gate prose plan check-hard-wrap.py "$density_dir/check-hard-wrap.py" "$plan"
-run_spec_gate prose spec check-density.sh bash "$density_dir/check-density.sh" "$spec"
-run_spec_gate prose spec check-bullet-gap.py "$density_dir/check-bullet-gap.py" "$spec"
-run_spec_gate prose spec check-bullet-structure.py "$density_dir/check-bullet-structure.py" "$spec"
-run_spec_gate prose spec check-hard-wrap.py "$density_dir/check-hard-wrap.py" "$spec"
+run_plan_gate prose plan check-density.sh "$format_checker" density "$plan"
+run_plan_gate prose plan check-bullet-gap.py "$format_checker" bullet-gap "$plan"
+run_plan_gate prose plan check-bullet-structure.py "$format_checker" bullet-structure "$plan"
+run_plan_gate prose plan check-hard-wrap.py "$format_checker" hard-wrap "$plan"
+run_spec_gate prose spec check-density.sh "$format_checker" density "$spec"
+run_spec_gate prose spec check-bullet-gap.py "$format_checker" bullet-gap "$spec"
+run_spec_gate prose spec check-bullet-structure.py "$format_checker" bullet-structure "$spec"
+run_spec_gate prose spec check-hard-wrap.py "$format_checker" hard-wrap "$spec"
 run_plan_gate gate plan check-sections.sh bash "$script_dir/check-sections.sh" "$plan" "$assets_dir/plan-template.md"
 run_spec_gate gate spec check-sections.sh bash "$script_dir/check-sections.sh" "$spec" "$assets_dir/spec-template.md"
 run_plan_gate gate plan check-test-distribution.sh bash "$script_dir/check-test-distribution.sh" "$plan"
-run_plan_gate gate plan check-pr-dag.sh bash "$script_dir/check-pr-dag.sh" "$plan"
-run_plan_gate gate plan check-tasks-dag.sh bash "$script_dir/check-tasks-dag.sh" "$plan"
-run_plan_gate gate plan check-pr-task-projection.py "$script_dir/check-pr-task-projection.py" "$plan"
+run_plan_gate gate plan check-pr-dag.sh "$script_dir/../../../scripts/read-plan-tasks" validate-prs "$plan"
+run_plan_gate gate plan check-tasks-dag.sh "$script_dir/../../../scripts/read-plan-tasks" validate-tasks "$plan"
+run_plan_gate gate plan check-pr-task-projection.py "$script_dir/../../../scripts/read-plan-tasks" validate-projection "$plan"
 run_plan_gate gate plan check-files-union.sh bash "$script_dir/check-files-union.sh" "$plan"
 run_plan_gate gate plan check-ac-task-consistency.py "$script_dir/check-ac-task-consistency.py" "$plan"
 

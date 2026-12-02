@@ -30,8 +30,24 @@ def group_by_proof_key(learnings):
     for position, learning in enumerate(learnings):
         key = proof_key_of(learning) or ("unkeyed", position)
         groups.setdefault(key, []).append(learning)
-    return [sorted(group, key=lambda each: each.get("captured_at") or "")
-            for group in groups.values()]
+    result = []
+    for group in groups.values():
+        ordered = sorted(group, key=lambda each: each.get("captured_at") or "")
+        result.extend(separate_thread_feedback(ordered))
+    return result
+
+
+def separate_thread_feedback(ordered):
+    """Keep distinct human marks while joining a thread's escape record once."""
+    marked = [row for row in ordered if row.get("proof_key") and row.get("feedback_text")]
+    if not marked:
+        return [ordered]
+    latest_mark = marked[-1]["feedback_text"]
+    groups = {}
+    for row in ordered:
+        mark = row.get("feedback_text") or latest_mark
+        groups.setdefault(mark, []).append(row)
+    return list(groups.values())
 
 
 def merge_learnings(learnings):
@@ -48,6 +64,11 @@ def merge_learnings(learnings):
     not_queued = []
     for group in group_by_proof_key(learnings):
         latest = dict(group[-1])
+        if latest.get("proof_key") and not latest.get("feedback_text"):
+            previous = next((row for row in reversed(group) if row.get("feedback_text")), None)
+            if previous:
+                for field in ("finding_id", "feedback_text", "original_finding", "answer", "note"):
+                    latest[field] = previous.get(field)
         older = group[:-1]
         earlier_decided = [each for each in older
                            if each.get("learning_outcome")]

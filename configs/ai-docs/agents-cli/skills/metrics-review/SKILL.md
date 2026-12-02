@@ -17,13 +17,7 @@ A caller supplies the absolute run directory, repository, base, reviewed SHA, pr
 
 ## 1. Prepare inputs in the coordinator
 
-Quality-gate calls this step before dispatching review workers. Standalone use does the same preparation before dispatching its judge. Follow [measurement preparation](references/metrics-leg.md).
-
-- For a local quality gate, measure size and function structure with `--source-only`. [Proof review](../proof-review/SKILL.md) owns repository check execution. Carry omitted measurements into the report.
-- Use `--source-only` for PRs and standalone runs that need size, function structure and Git churn without project execution.
-
-- Use pinned coverage receipts when the PR adapter supplies them. Trusted standalone runs without the flag use full measurement.
-- Run [change coupling](references/metrics-leg.md#change-coupling) once for the pinned range. Save its exit status and output with the prepared inputs.
+Call [measure-code-changes](../measure-code-changes/SKILL.md) with the pinned range, execution policy and any existing receipts. Local quality gates and PRs use source-only measurement. Return collector failures to the judge alongside available measurements and the coupling result.
 
 ## 2. Judge the prepared inputs
 
@@ -33,9 +27,17 @@ Give the worker [the metrics lens](references/metrics-lens.md), the prepared rep
 
 ## 3. Verify and return
 
-Check that the verdict and judge files exist and are usable. Where measurements ran, main runs `check-metrics-judge-coverage.py` against the numeric report and judge file. If the judge output is unusable, retry the judgment once against the same inputs. Surface a second failure as `metrics: FAIL - leg failed (<reason>)`. See [output checks](references/metrics-leg.md#4-a-failed-leg).
+Check that the verdict and judge files exist and are usable. Where measurements ran, main runs `check-metrics-judge-coverage.py` against the numeric report and judge file.
+
+If the judge output is unusable, retry the judgment once against the same inputs. Surface a second failure as `metrics: FAIL - leg failed (<reason>)`.
+
+An exit 2 from measurement fails that measurement. Preserve static and coupling results.
+
+For PR mode require the report to record every unavailable measurement. Merge other legs with k = 0 when this leg fails.
 
 Report the verdict paths, findings by severity, tooling and setup outcomes, measurement availability, and coupling status. Coupling signals are advisory and stay outside the apply list.
+
+Raw metric records stay as unnumbered evidence. Only judged findings enter the apply list. Number tooling problems first and metrics findings after them.
 
 Standalone runs finish with `<!-- claude-done: metrics-review[ scope=<base>..<head>] -->`, adding the scope when known. A quality-gate leg returns its files to the caller.
 

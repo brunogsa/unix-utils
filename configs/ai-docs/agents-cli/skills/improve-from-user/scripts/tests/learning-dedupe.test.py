@@ -34,6 +34,23 @@ def append(folder, record):
         now=CAPTURED_AT)
 
 
+def test_distinct_human_marks_of_one_review_thread_remain_separate_after_escape_capture(tmp_path):
+    thread = ["gh:example/demo:88", 1]
+    base = {"proof_key": thread, "finding_id": "gh:example/demo:88",
+            "outcome": "SKIPPED", "raised_by": "teammate", "pr": PR_URL}
+    for text in ("AI? Which caller?", "AI: Covered elsewhere", "AI: Covered elsewhere"):
+        append(tmp_path, {**base, "developer_note": text, "feedback_text": text,
+                          "original_finding": "Check the retry."})
+    append(tmp_path, {"proof_key": thread, "comment": "Check the retry.", "pr_url": PR_URL})
+    learnings, unreadable = learning_sources.list_learnings(tmp_path, pr=PR_URL)
+    assert not unreadable
+    merged = learning_dedupe.merge_learnings(learnings)
+    assert [item["feedback_text"] for item in merged["queued"]] == [
+        "AI? Which caller?", "AI: Covered elsewhere"]
+    assert all(item["original_finding"] == "Check the retry." for item in merged["queued"])
+    assert len(merged["not_queued"]) == 2
+
+
 def test_should_list_one_human_source_learning_carrying_the_teammates_words_for_the_pr_when_a_teammates_comment_escaped_the_review(
         tmp_path):
     comment = "this retry resends the order when the vendor already took it"

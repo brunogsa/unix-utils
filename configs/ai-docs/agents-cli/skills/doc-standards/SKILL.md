@@ -144,7 +144,7 @@ Authoring a full ADR/HLD/LLD/spec/plan, or a JSONC payload schema? Load the **`d
 
 ### What a doc should and shouldn't contain
 
-For glossary selection and ordering, see [Glossaries](references/glossaries.md).
+Use [glossary-standards](../glossary-standards/SKILL.md) to select and order glossary entries.
 
 - [Instruction] Lead with the bottom line - state a doc's and each section's conclusion first, then its support (BLUF).
   - [Why] NN/g eye-tracking shows readers scan in an F-pattern and bail early, missing a buried conclusion.

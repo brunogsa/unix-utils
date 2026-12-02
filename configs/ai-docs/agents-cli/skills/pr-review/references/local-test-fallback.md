@@ -2,7 +2,7 @@
 
 ## Decide from the evidence
 
-Keep the [proof inventory](../../proof-review/references/prepare-proof.md#github-pr).
+Ask [proof-review](../../proof-review/SKILL.md) for the proof inventory for this PR.
 For each gap record the scenario, required evidence, available CI and decision.
 
 | Inventory result | Local execution |
@@ -46,7 +46,7 @@ Keep the required proof depth when a fallback can verify only part of a scenario
 
 ## Record scope and results
 
-- Use the [proof receipt runner](../../proof-review/references/prepare-proof.md#local-checkout).
+- Request a local checkout proof receipt from proof-review.
   Record selected tests and excluded scope with the reasons. Capture LCOV from the same run.
 
 - For a red check, prefer equivalent CI at the merge base.

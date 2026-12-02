@@ -46,7 +46,7 @@ Its `metadata` holds `parent`, `child`, `child_pr` and `missing_commits`, then `
 
 ## Merge the walked pair
 
-The merge, validation and push follow `~/.claude/skills/address-verdicts/references/stack-mode.md`: its §Validate, and steps 1-4 and 7 of its §"Per branch, top-down" (fast-forward, build steps, `git merge --no-edit`, validate the merged paths, push without `--force`).
+Fast-forward the child to its remote tip before merging. Validate the merged paths with the repository's checks before pushing.
 
 Only the tree differs: run them with `git -C <tree>` in the tree picked below, never by checking out in this run's own checkout, which stays on the PR branch.
 
@@ -59,7 +59,7 @@ Only the tree differs: run them with `git -C <tree>` in the tree picked below, n
 
    - Run the repo's documented new-worktree setup (its CLAUDE.md names it) in a temp worktree before validating, since it shares no dependencies or build output.
 
-3. Merge `origin/<parent>`, validate and push per stack-mode.md. Step 8 there never applies, since no child PR is based on the trunk.
+3. Merge `origin/<parent>` using `git merge --no-edit`, validate and push the child branch without force.
 
 4. Record the pushed SHA in the task's `metadata`, mark the task done, and `git worktree remove` a temp worktree this run added.
 

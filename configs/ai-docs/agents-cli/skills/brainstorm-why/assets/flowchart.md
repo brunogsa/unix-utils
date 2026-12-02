@@ -16,7 +16,7 @@ Numbered pseudo-code comments match the detail diagrams for [Brainstorm Why](../
 
 - **Scope decomposition**. Split the request into problems that can be understood and validated independently.
 
-- **Scratchpad and shared interview engine**. The scratchpad stores notes. The engine runs question rounds until success criteria are settled.
+- **Scratchpad and interview-for-decisions**. The scratchpad stores notes. The engine runs question rounds until success criteria are settled.
 
 - **`to-spec`**. The skill that turns the settled problem and success criteria into a specification.
 
@@ -147,7 +147,7 @@ def brainstorm_why(idea):                                         # 1 ·
 
 
 def run_problem_interview(interview):
-    # 7 · Step 2 · Seed the shared interview engine from the idea and codebase.
+    # 7 · Step 2 · Seed the interview-for-decisions from the idea and codebase.
     seed_problem_interview_and_notes(interview)
     while True:
         round = ask_next_problem_questions(interview)

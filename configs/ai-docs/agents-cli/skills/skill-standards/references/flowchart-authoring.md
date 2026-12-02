@@ -15,7 +15,7 @@ The file carries an H1 title and a human-facing non-authoritative preamble (SKIL
 
 Follow the preamble with these sections.
 
-1. `## Glossary`. Follow [Glossaries](../../doc-standards/references/glossaries.md). Define terms in context. Prioritize acronyms and flags, modes, or statuses that change decisions. Use `None.` when every term is familiar.
+1. `## Glossary`. Apply [glossary-standards](../../glossary-standards/SKILL.md). Define terms in context. Prioritize acronyms and flags, modes, or statuses that change decisions. Use `None.` when every term is familiar.
 
 2. `## Flowchart`. Show the skill's control flow in Mermaid. Split at phase boundaries when the diagram would exceed the complexity checks.
 
@@ -170,7 +170,7 @@ Prove node coverage rather than eyeballing it: extract every declared mermaid no
 
 Anything under 100% is an unwritten step, not a formatting nit.
 
-Run `doc-standards/scripts/check-density.sh` on the file. Fenced blocks are skipped, so it only ever measures the preamble - a violation there is real and one sentence away from fixed.
+Use `check-doc-format` to check the file's prose density. Fenced blocks are skipped, so a violation in the preamble identifies prose to revise.
 
 Both renderings count toward the same bundled-resource budgets, so a first pseudo-code pass roughly doubles the file.
 

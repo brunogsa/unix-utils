@@ -15,7 +15,7 @@ from pathlib import Path
 from audit_time import merge_intervals, percentages_summing_to_100
 
 SCRIPTS = Path(__file__).resolve().parent
-sys.path.insert(0, str(SCRIPTS.parents[1] / "usage-audit" / "scripts"))
+sys.path.insert(0, str(SCRIPTS.parents[2] / "lib" / "review" / "scripts"))
 from usage_report_codex import CodexLayoutError, iter_rollout_paths
 from usage_report_codex_daily import CodexDay, add_rollout_usage, ratio, skill_events_by_thread
 from usage_report_codex_rollouts import projection_messages, read_rollout

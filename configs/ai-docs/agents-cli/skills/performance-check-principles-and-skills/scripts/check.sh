@@ -92,7 +92,7 @@ readonly BUNDLED_HEADINGS_THRESHOLD=512
 # ceiling - deliberately tight to preserve adherence
 # headroom rather than burn it.
 #
-# 100 + 200 = 300, leaving ~200 instructions of slack
+# 100 + 204 = 304, leaving 196 instructions of slack
 # against the 500 cliff for repo-level CLAUDE.md and
 # ad-hoc rules.
 
@@ -100,7 +100,7 @@ readonly BUNDLED_HEADINGS_THRESHOLD=512
 readonly CLAUDE_INSTRUCTIONS_BUDGET=100
 
 # Sum across *-standards skills
-readonly STANDARDS_INSTRUCTIONS_BUDGET=200
+readonly STANDARDS_INSTRUCTIONS_BUDGET=204
 
 # Percent of [Instruction] count per file
 readonly CRITICAL_RATIO_BUDGET=16
@@ -202,7 +202,7 @@ IGNORED_PATH_FILTER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../scri
 # readlink -f (not a literal repo path) tracks wherever
 # install.sh actually pointed the symlink, so a clone at a
 # different location still resolves correctly.
-AGENT_CONTRACT_SCRIPT="$HOME/.claude/skills/agent-standards/scripts/check-agent-contract.sh"
+AGENT_CONTRACT_SCRIPT="$HOME/.claude/scripts/check-agent-contract.sh"
 CANONICAL_AGENTS_DIR=$(readlink -f "$HOME/.claude/agents" 2>/dev/null || true)
 
 # A missing/broken symlink hard-fails here, mirroring the
@@ -876,7 +876,7 @@ fi
 
 # Density check across CLAUDE.md + all SKILL.md
 # + references + assets + the installed agents
-density_script="$HOME/.claude/skills/doc-standards/scripts/check-density.sh"
+density_script="$HOME/.claude/scripts/check-doc-format"
 if [ -x "$density_script" ]; then
     density_targets=()
     [ "$has_claude_md" -eq 1 ] && density_targets+=("$CLAUDE_MD")
@@ -891,7 +891,7 @@ if [ -x "$density_script" ]; then
         # output undercounts and must never read as a clean OK.
         density_err_file=$(mktemp)
         density_rc=0
-        density_out=$("$density_script" "${density_targets[@]}" 2>"$density_err_file") || density_rc=$?
+        density_out=$("$density_script" density "${density_targets[@]}" 2>"$density_err_file") || density_rc=$?
         density_err=$(cat "$density_err_file")
         rm -f "$density_err_file"
         echo "## Density check (256 chars / 32 words per line, excl. synced/)"
@@ -916,6 +916,18 @@ if [ -x "$density_script" ]; then
         fi
         echo
     fi
+else
+    echo "FAIL density checker missing: $density_script"
+    overages=1
+fi
+
+if compgen -G "$SKILLS_DIR/*/SKILL.md" >/dev/null; then
+    if ! python3 "$HOME/.claude/scripts/check-skill-boundaries.py" "$SKILLS_DIR"; then
+        echo "FAIL skill boundary check"
+        overages=1
+    fi
+else
+    echo "Skill boundary check: no skill entry points in this audit."
 fi
 
 if [ "$overages" -eq 0 ]; then

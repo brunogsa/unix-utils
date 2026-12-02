@@ -38,11 +38,11 @@ A declined answer means no Arco call anywhere in the run.
 
 ### 2. Run the interview
 
-Read [`references/interview-engine.md`](references/interview-engine.md) and run it, never restating its discipline here.
+Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the problem-framing objective, seed, notes path and brief path below.
 
 - Seed: the raw request plus your own codebase read of the problem space.
 - Notes: `<scratchpad>/notes.md` throughout, in the scratchpad directory named in this session's system prompt.
-- Brief: `<scratchpad>/brainstorm-why-brief.md`, composed once when the engine's close criterion is met.
+- Brief: `<scratchpad>/brainstorm-why-brief.md`, composed once when interview-for-decisions returns.
 
 Ask only why/what questions: problem, goal and success metrics, who benefits, constraints, acceptance scenarios, and their failure modes.
 
@@ -54,7 +54,7 @@ When the user answers a HOW now, record only the HOW as parked and ask the WHY a
 
 When success is settled, ask what the end user observes that proves it, and record the answer in the brief.
 
-A "tests pass" answer is valid only for a refactor. For any other delivery, re-ask once for what the end user observes, then park the question per the engine's close rule.
+A "tests pass" answer is valid only for a refactor. For any other delivery, re-ask once for what the end user observes, then park the question per the interview close rule.
 
 Why: the spec's "How success is verified (final user's view)" section needs that answer, and a test-suite answer proves the code, not the user's outcome.
 
@@ -66,7 +66,7 @@ With no module selected, go straight to step 4.
 
 With the module selected, `sdd:sdd-grill` is this skill's LAST ACT, because a nested skill load can return control to the main context instead of resuming this skill (Claude Code bug https://github.com/anthropics/claude-code/issues/17351). Nothing scheduled after the call may depend on this text still being loaded.
 
-The spike in `~/.claude/skills/usage-audit/usage-history/experiment-nested-skill-invocation.md` measured 0 losses in 19 runs on 2.1.285, using a trivial child in a headless session. The real module is long and interactive, so the pattern stays.
+The nested invocation experiment recorded in unix-utils commit `b0f41b385b4961ae1528d4b923e3a5830841397b` measured 0 losses in 19 runs on 2.1.285, using a trivial child in a headless session. The real module is long and interactive, so the pattern stays.
 
 Before the call, in this order:
 

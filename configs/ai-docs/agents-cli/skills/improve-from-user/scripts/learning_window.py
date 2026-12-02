@@ -8,6 +8,7 @@ transcripts, and writes nothing.
 """
 
 import importlib
+import json
 import math
 import os
 import sys
@@ -17,7 +18,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 sys.path.insert(
-    0, str(Path(__file__).resolve().parents[2] / "usage-audit" / "scripts"))
+    0, str(Path(__file__).resolve().parents[3] / "lib" / "review" / "scripts"))
 
 import github_reader
 import learning_dedupe
@@ -116,7 +117,10 @@ def finding_key(learning):
     escape has no finding id, so its proof key tells it from the
     other escapes; a finding has no proof key."""
     proof_key = learning.get("proof_key")
-    return (learning.get("finding_id"),
+    finding_id = learning.get("finding_id")
+    if proof_key and learning.get("feedback_text"):
+        finding_id = json.dumps([finding_id, learning["feedback_text"]])
+    return (finding_id,
             tuple(proof_key) if proof_key else None)
 
 

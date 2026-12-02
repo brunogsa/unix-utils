@@ -2,6 +2,7 @@
   "extraPaths": [
     "../../../scripts",
     "../../../scripts/.pytest-site-packages",
-    "../../review-common/scripts"
+    "../../../lib/review/scripts",
+    "../../../scripts/review-verdict"
   ]
 }

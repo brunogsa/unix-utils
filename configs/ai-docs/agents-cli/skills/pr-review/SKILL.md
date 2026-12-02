@@ -9,6 +9,14 @@ cap-harness-minutes-runs: 35
 
 Run `/pr-review <pr-url>`. Review from an isolated clone. Use the same workflow for every PR author.
 
+With a prepared snapshot, a caller may request only the PR policy for
+proof fallback, anchors, intent findings or receipts. Return the applicable
+[local test scope](references/local-test-fallback.md),
+[finding routing](references/findings-routing.md),
+[context finding rules](references/intent-and-context-finding.md) or
+[receipt guards](references/github-guards.md). This lookup is read-only and
+returns before review preparation, gate execution or publication.
+
 ## Prepare the review
 
 - Create the [pinned snapshot](references/prepare-snapshot.md). Stop if the PR is closed or merged, or if the head, base or diff cannot be pinned.
@@ -65,7 +73,7 @@ Run `/pr-review <pr-url>`. Review from an isolated clone. Use the same workflow 
 
 - Write comments in Brazilian Portuguese and stamp each with the verdict's reviewed commit.
 
-- [Publish and verify the pending review](references/publish-pending-review.md) under the per-PR lock.
+- Invoke [edit-pending-pr-review](../edit-pending-pr-review/SKILL.md) to stage the prepared findings and return verified receipts.
 
 - Update the verdict's per-finding posting receipts only after readback.
 

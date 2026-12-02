@@ -37,7 +37,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
   The agent loads its own skill's conventions but can't see this batch's specifics (output path, PR-label, base branch) unless the prompt states them:
 
   - Check `.github/PULL_REQUEST_TEMPLATE.md` / `.github/pull_request_template.md` first; if present it's the base structure - keep every section/checkbox, fill with rich content, never replace it.
-  - The body's section list and order are `create-pr`'s, owned by [`pr-template.md`](../../create-pr/references/pr-template.md).
+  - The body's section list and order are `create-pr`'s, owned by [create-pr](../../create-pr/SKILL.md).
 
     The prompt does NOT re-enumerate this item, since a copy here would drift and outrank the original.
     - Drop a section only when it is genuinely N/A for this batch, never silently.
@@ -77,12 +77,12 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
     - **Updating an existing PR's body: use the REST API, never `gh pr edit --body-file`** - the command and its mandatory read-back live in the `gh-cli-usage` skill.
       - Name the skill in the dispatch prompt; never paste the command.
 
-  - On a refresh of an existing PR, update the shared evidence and preserve the completed-review SHA as `create-pr/references/post-push-changes.md` defines it.
+  - On a refresh of an existing PR, update the shared evidence and preserve the completed-review SHA as `create-pr` requires.
 
   - The same refresh replaces checker output only with a finished CI badge for its execution SHA, per `post-push-changes.md`.
 
   - Put completed Scout / repo-green fix-loop (§8.3) commits under an **"Unexpected extras"** section in the PR body.
-  - Pass §1.2's ticket ID or "none" ([`ticket-id.md`](../../create-pr/references/ticket-id.md)); the subagent cannot ask.
+  - Pass §1.2's ticket ID or "none" ([create-pr](../../create-pr/SKILL.md)); the subagent cannot ask.
 
   - Pass the resolved `<this-PR-label>` explicitly in the dispatch prompt, so the subagent opens one PR without asking which it covers.
 

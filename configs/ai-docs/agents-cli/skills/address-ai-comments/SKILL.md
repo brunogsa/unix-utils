@@ -1,6 +1,6 @@
 ---
 name: address-ai-comments
-description: "Gather AI!/AI?/AI: comments left in code or docs as verdict findings, cluster, apply and strip resolved marks. Use for raise/gather/check/find/see the AI comments I left on [paths], or /address-ai-comments [paths]."
+description: "Address human AI markers in files or the authenticated user's pending PR review. Writes local fixes for file targets or verified GitHub draft edits for a PR URL. Saves feedback before stripping marks."
 ---
 
 # Address AI Comments
@@ -10,7 +10,7 @@ Sweep `AI!`/`AI?`/`AI:` markers left in code or docs, turn them into tracked wor
 ## Usage
 
 ```
-/address-ai-comments [--auto] <file(s) or folder(s)>
+/address-ai-comments [--auto] <file(s), folder(s), or PR URL>
 ```
 
 `--auto` asks no question: the AI judge rules held findings, and a setup question with no default stops the run. Rules: [`references/judge-and-auto.md`](references/judge-and-auto.md), read with `marker-lifecycle.md`.
@@ -19,12 +19,17 @@ The retired flags `--auto-solve` and `--no-ask` stop the run before any work, wi
 
 Also triggers on natural phrasing: "raise/gather/check/find/see the AI? / AI! comments I left on `<path>`".
 
-## Marker semantics
+## Select the target
+
+A GitHub pull request URL selects [pending review markers](references/pending-review.md).
+Finish that workflow and return. Paths select the local workflow below.
+
+## Local marker semantics
 
 - `AI!` - an action. Do it yourself; no back-and-forth needed unless the action itself turns out ambiguous once you read it.
 - `AI?` - a question. Answer it in the verdict file's finding, never by writing the answer back into the code file.
 
-This skill reads `AI!`, `AI?` and `AI:` in code files, each as a finding in a verdict file. The order of writes, commits and strips is in [`references/marker-lifecycle.md`](references/marker-lifecycle.md); read it before step 2. The shared mark grammar, for the skills that read verdict findings: `../address-verdicts/references/mark-grammar.md`. The outcome record is `../address-verdicts/references/outcome-record.md`.
+Invoke [parse-ai-markers](../parse-ai-markers/SKILL.md) on the human annotations. Each mark becomes a finding. Follow the local [marker lifecycle](references/marker-lifecycle.md) for commits and strips and use [record-finding-outcome](../record-finding-outcome/SKILL.md) for durable records.
 
 `TODO`/`XXX` comments are a different, unrelated convention - don't sweep them into this flow, even when they sit next to an `AI?`/`AI!` marker.
 
@@ -71,9 +76,7 @@ See "When a subagent might still help" below for the one case worth revisiting.
    - This step opens no lateral window and starts no `/improve-from-user` run.
    - Each marker's learning reaches the learning store through its outcome record, and only `/improve-from-user`'s batch run teaches it.
 
-   - A malformed mark and a severity outside the three follow `../address-verdicts/references/mark-grammar.md`; a failed apply and a run with no markers follow `../address-verdicts/references/outcome-reopening-and-failures.md`.
-
-   - The sections that cover them are Legacy severities, Marks that are not acted on and Runs that produce no outcome.
+   - Report parser errors and held findings. Send only supported outcomes to the recorder. A failed apply leaves its marker available for recovery.
 
    - Put the cluster's file:line references and each marker's original text in the task's `metadata` field, not the description.
    - The description stays a concise, human-readable summary of the cluster's theme - metadata carries the machine-checkable state.
@@ -105,7 +108,7 @@ See "When a subagent might still help" below for the one case worth revisiting.
      - Write it before stripping anything: the strip removes the marker, never the `INVALID` record.
      - A marker already preceded by an `INVALID (` line (directly above it) is never selected again, and gets no second `INVALID`.
 
-5. **Optional review tails (only when step 1's toggle is on).** Dispatch the shared review tails - [`review-common/references/code-reviewer-tail-pair.md`](../review-common/references/code-reviewer-tail-pair.md).
+5. **Optional follow-up reviews (only when step 1's toggle is on).** Call [review-comment-fixes](../review-comment-fixes/SKILL.md).
    - Set `<BASE_REF>` = `BATCH_BASE_SHA`, diffing against the working tree since this batch may be uncommitted.
    - No `<SPEC_PLAN_PATHS>` - this flow has no spec/plan.
    - No new lint/test gate is needed - the tails are report-only; that means this skill adds no lint/test gate of its own.

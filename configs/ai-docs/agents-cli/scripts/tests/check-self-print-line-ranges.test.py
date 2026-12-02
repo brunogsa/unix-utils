@@ -198,8 +198,8 @@ REPO_ROOT = Path(__file__).resolve().parents[5]
 # The scripts whose --help once printed a fixed line range of
 # their own file, each range ending before the header did.
 FORMER_FIXED_RANGE_PRINTERS = [
-    "review-common/scripts/extract-commentable-lines.sh",
-    "review-common/scripts/extract-skipped-files.sh",
+    "../scripts/review-diff/extract-commentable-lines.sh",
+    "../scripts/review-diff/extract-skipped-files.sh",
     "consistency-check-principles-and-skills/scripts/check-refs.sh",
     "consistency-check-principles-and-skills/scripts/"
     "gen-shard-manifest.sh",

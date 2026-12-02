@@ -45,7 +45,7 @@ from pathlib import Path
 from finding_tags import NEVER_APPLIED_TAGS, VERDICT_SELECTION_MARK
 
 SCRIPTS_DIR = Path(__file__).parent
-REVIEW_COMMON_SCRIPTS = SCRIPTS_DIR.parent / "skills/review-common/scripts"
+REVIEW_VERDICT_SCRIPTS = SCRIPTS_DIR / "review-verdict"
 
 PARSE_FENCES_PATH = SCRIPTS_DIR / "parse-fences.py"
 
@@ -93,7 +93,7 @@ def load_toggle_fence():
 
 
 def load_finding_body_checks():
-    sys.path.insert(0, str(REVIEW_COMMON_SCRIPTS))
+    sys.path.insert(0, str(REVIEW_VERDICT_SCRIPTS))
     return importlib.import_module("finding_bodies.checks")
 
 
