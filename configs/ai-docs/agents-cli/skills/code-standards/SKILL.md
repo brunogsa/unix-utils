@@ -247,6 +247,7 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 
 - [Instruction] Include the affected entity's identifying key (SKU, order id, user id) in the error message itself, not only in surrounding logs.
   - [Why] Whoever triages reads the message first - a generic one forces hunting for which entity failed.
+  - [Example] A failed order update names the rejected `shippingZone` field and a safe order ID, and keeps the original validation error as its cause.
 
 - [Instruction] Phrase an error message as the rule that must hold, not as a judgment word about the violation.
   - [Why] A judgment word makes the reader infer which rule broke; the rule stated outright hands it to them.
