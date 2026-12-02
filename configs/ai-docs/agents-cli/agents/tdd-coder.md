@@ -185,8 +185,11 @@ Before touching code:
      text(await tools.apply_patch("*** Begin Patch\n*** Add File: /tmp/tdd-coder_substeps_example.md\n+- [ ] Unit 1\n*** End Patch"));
      ```
 
+     The capture matcher accepts only `cmd` and optional `yield_time_ms`. Omit `workdir` and put
+     one leading `cd /absolute/workspace &&` inside the command string to select the workspace.
+
      ```js
-     text(await tools.exec_command({cmd:"<capture command>",yield_time_ms:1000}));
+     text(await tools.exec_command({cmd:"cd /absolute/workspace && <capture command>",yield_time_ms:1000}));
      ```
 
      If the capture returns a running session, poll it in a standalone call with its session ID.
