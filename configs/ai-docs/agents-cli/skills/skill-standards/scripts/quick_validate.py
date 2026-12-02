@@ -24,7 +24,7 @@ CLAUDE_CODE_PROPERTIES = {
 }
 
 # Repo part: budget overrides that check.sh reads from a
-# SKILL.md (performance-check-principles-and-skills).
+# SKILL.md (harness-perf-check).
 REPO_PROPERTIES = {'words-budget', 'instructions-budget'}
 ALLOWED_PROPERTIES = CLAUDE_CODE_PROPERTIES | REPO_PROPERTIES
 

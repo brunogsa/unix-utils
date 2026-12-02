@@ -204,7 +204,7 @@ flowchart TD
 ```mermaid
 flowchart TD
   n1(["1. Replies processed"]) --> n2{"2. Review tails enabled?"}
-  n2 -->|"Yes"| n3[["3. Call /review-comment-fixes"]]:::skill
+  n2 -->|"Yes"| n3[["3. Call /review-fix-diff"]]:::skill
   n2 -->|"No"| n4(["4. Continue to optional follow-up and report"])
   n3 --> n4
 

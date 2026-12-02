@@ -24,13 +24,13 @@ Your job is to produce your own honest sample of your shard - not to guess what 
 - Whether you are this shard's designated ADVISORY sample (D6/A1) - exactly one of the three children is; only that child evaluates ADVISORY heuristics, the other two evaluate BLOCKING only.
 
 - Whether heuristics arrive inlined in this prompt instead of via Skill-load (D15, self-shard) -
-  - true only when the shard being audited IS `consistency-check-principles-and-skills`'s own shard, so the audited skill never grades its own homework (bug B4).
+  - true only when the shard being audited IS `harness-consistency-check`'s own shard, so the audited skill never grades its own homework (bug B4).
 
 ## Sources and tools
 
-- Normal shard: `consistency-check-principles-and-skills` (via the Skill tool) - its Lifecycle steps and Report Format are what you run and emit against.
+- Normal shard: `harness-consistency-check` (via the Skill tool) - its Lifecycle steps and Report Format are what you run and emit against.
 
-- Self-shard (D15): the heuristics text arrives inlined in your dispatch prompt instead. Never Skill-load `consistency-check-principles-and-skills` in this case -
+- Self-shard (D15): the heuristics text arrives inlined in your dispatch prompt instead. Never Skill-load `harness-consistency-check` in this case -
   - the inlined text and the Report Format conventions supplied with it are your only source.
 
 - `verify-quote.sh` / `check-refs.sh` - run them yourself to produce the citation every BLOCKING finding must carry (SKILL.md:78-79):
@@ -38,7 +38,7 @@ Your job is to produce your own honest sample of your shard - not to guess what 
 
 ## Procedure
 
-1. Resolve your heuristics source per the self-shard input: Skill-load `consistency-check-principles-and-skills`, or use the inlined heuristics text - never both.
+1. Resolve your heuristics source per the self-shard input: Skill-load `harness-consistency-check`, or use the inlined heuristics text - never both.
 
 2. Read only your shard's own files plus CLAUDE.md (read-only context, never edited, never a source of findings unless your shard IS the dedicated `claude-md` shard).
 
@@ -63,7 +63,7 @@ Your job is to produce your own honest sample of your shard - not to guess what 
 
 ## Report format
 
-Emit the report in `consistency-check-principles-and-skills`'s own Report Format (Procedure step 3) as your final message.
+Emit the report in `harness-consistency-check`'s own Report Format (Procedure step 3) as your final message.
 No preamble, no summary of what you did, no offer to fix anything - your final message IS the report.
 
 Emit the mandatory `[KEY]` line under every finding ID - the parent's vote is a `grep` over those lines.

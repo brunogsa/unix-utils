@@ -6,7 +6,7 @@
   - [Why] Tightening can't shrink a faithful reproduction - a trim makes it wrong, a split scatters one thing apart.
 
 - [Instruction] Propose that override to the user alongside the trim and split alternatives - never apply one on your own initiative.
-  - [Why] The budget trade-off is the user's to own, per the same user-only rule `performance-check-principles-and-skills` sets.
+  - [Why] The budget trade-off is the user's to own, per the same user-only rule `harness-perf-check` sets.
 
 - [Instruction] Raise an `assets/flowchart.md` budget without asking - the one exception, since the file is parked in assets and never loaded by the model.
   - [Why] Its words cost no context, so the gate measures a spend that never happens.

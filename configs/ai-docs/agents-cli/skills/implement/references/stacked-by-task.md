@@ -100,7 +100,7 @@ An earlier halted run may have left the branch behind, and since there is no res
 
 ## Stacked mode is strictly sequential
 
-§5.4's parallel dispatch is **off** for the whole unit: never load `parallel-worktrees`, and treat a multi-id `--eligible-set` as its lowest-ordered member alone.
+§5.4's parallel dispatch is **off** for the whole unit: never load `run-tasks-in-worktrees`, and treat a multi-id `--eligible-set` as its lowest-ordered member alone.
 
 Each layer's branch is cut from the previous layer's tip, so a task cannot start until the one before it has committed.
 

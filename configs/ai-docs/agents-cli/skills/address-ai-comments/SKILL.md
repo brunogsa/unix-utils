@@ -108,7 +108,7 @@ See "When a subagent might still help" below for the one case worth revisiting.
      - Write it before stripping anything: the strip removes the marker, never the `INVALID` record.
      - A marker already preceded by an `INVALID (` line (directly above it) is never selected again, and gets no second `INVALID`.
 
-5. **Optional follow-up reviews (only when step 1's toggle is on).** Call [review-comment-fixes](../review-comment-fixes/SKILL.md).
+5. **Optional follow-up reviews (only when step 1's toggle is on).** Call [review-fix-diff](../review-fix-diff/SKILL.md).
    - Set `<BASE_REF>` = `BATCH_BASE_SHA`, diffing against the working tree since this batch may be uncommitted.
    - No `<SPEC_PLAN_PATHS>` - this flow has no spec/plan.
    - No new lint/test gate is needed - the tails are report-only; that means this skill adds no lint/test gate of its own.

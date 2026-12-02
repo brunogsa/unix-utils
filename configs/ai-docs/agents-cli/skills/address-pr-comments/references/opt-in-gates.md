@@ -76,7 +76,7 @@ checks at final HEAD without a second review or general repair pass.
 
 Runs only on a yes to step 1d's persisted toggle. When it is off, skip straight to step 9c.
 
-Otherwise dispatch the [shared review tails](../../review-comment-fixes/SKILL.md).
+Otherwise dispatch the [shared review tails](../../review-fix-diff/SKILL.md).
 
 Pass `<BASE_REF>` = `<BATCH_BASE_SHA>` and no `<SPEC_PLAN_PATHS>`, since this flow has no spec/plan.
 

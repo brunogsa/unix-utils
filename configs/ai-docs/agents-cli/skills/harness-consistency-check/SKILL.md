@@ -1,17 +1,17 @@
 ---
-name: consistency-check-principles-and-skills
+name: harness-consistency-check
 description: "Audit AGENTS.md + skills for semantic coherence (contradictions, untagged constraints, stale cross-refs). Trigger: 'consistency check'. Heavy: sharded two-wave fanout; BLOCKING findings script-verified, ADVISORY capped top 5. Report-only."
 ---
 
 ## Usage
 
 ```
-/consistency-check-principles-and-skills           # user ~/.claude CLAUDE.md and skills by default
-/consistency-check-principles-and-skills <path>
-/consistency-check-principles-and-skills skill X   # accepts natural language
+/harness-consistency-check           # user ~/.claude CLAUDE.md and skills by default
+/harness-consistency-check <path>
+/harness-consistency-check skill X   # accepts natural language
 ```
 
-# Consistency Check: Principles and Skills
+# Harness consistency check
 
 Audit AGENTS.md file and skills for semantic coherence issues.
 Report findings; never auto-fix.

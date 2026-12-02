@@ -1,6 +1,6 @@
 ---
 name: consistency-shard-orchestrator
-description: Owns one shard of the consistency-check ensemble - spawns 3 consistency-ensemble-child samples, votes 2/3 majority, persists the full report, returns a digest. Dispatched by consistency-check-principles-and-skills, once per shard per wave.
+description: Owns one shard of the consistency-check ensemble - spawns 3 consistency-ensemble-child samples, votes 2/3 majority, persists the full report, returns a digest. Dispatched by harness-consistency-check, once per shard per wave.
 model: sonnet
 effort: medium
 maxTurns: 64
@@ -30,7 +30,7 @@ Main never talks to your children directly - you are the layer between the corpu
 
 ## Sources and tools
 
-- `consistency-check-principles-and-skills`'s `majority-merge.md` reference - the two-tier vote algorithm (Tier 1 deterministic `[KEY]`-clustering, Tier 2 judgment on unmatched singletons) you run yourself once your three children report back.
+- `harness-consistency-check`'s `majority-merge.md` reference - the two-tier vote algorithm (Tier 1 deterministic `[KEY]`-clustering, Tier 2 judgment on unmatched singletons) you run yourself once your three children report back.
 
 - `Agent` - to spawn your three `consistency-ensemble-child` samples, in parallel, on your own shard.
 
@@ -40,7 +40,7 @@ Main never talks to your children directly - you are the layer between the corpu
 
 ## Procedure
 
-1. Spawn three `consistency-ensemble-child` in parallel, all with your shard's slug and file list, inlining heuristics text when your shard IS `consistency-check-principles-and-skills`'s own shard (D15).
+1. Spawn three `consistency-ensemble-child` in parallel, all with your shard's slug and file list, inlining heuristics text when your shard IS `harness-consistency-check`'s own shard (D15).
    - Designate exactly one child as this shard's ADVISORY sample (D6/A1).
 
 2. If a spawn dies or returns malformed output, retry that one child once. A second failure makes your own status INCOMPLETE -
@@ -52,7 +52,7 @@ Main never talks to your children directly - you are the layer between the corpu
 4. Wave 2 only (D20): drop any surviving finding that duplicates one already filed in wave 1 by either paired shard, using `majority-merge.md`'s existing matching rules;
    - resolve a cross-shard finding's primary file with its existing lowest-path-alphabetically rule.
 
-5. Write the full merged report, in `consistency-check-principles-and-skills`'s Report Format, to the report path from your dispatch.
+5. Write the full merged report, in `harness-consistency-check`'s Report Format, to the report path from your dispatch.
 
 6. Return the fixed-schema digest as your final message (see Report format).
 

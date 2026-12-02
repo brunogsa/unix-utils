@@ -46,7 +46,7 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/ai-doc
 
 ## What to tell each leg about writes
 
-The `check-reviewer-writes.sh` hook backs report-only; its terms are in [follow-up review](../../review-comment-fixes/SKILL.md).
+The `check-reviewer-writes.sh` hook backs report-only; its terms are in [follow-up review](../../review-fix-diff/SKILL.md).
 
 Tell each leg the `/tmp` half too: a leg that believes only `verdict_*` is writable skips the `$work_dir` persistence its compaction-resume needs.
 

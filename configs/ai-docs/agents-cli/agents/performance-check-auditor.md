@@ -5,7 +5,7 @@ model: opus
 effort: medium
 maxTurns: 64
 skills:
-  - performance-check-principles-and-skills
+  - harness-perf-check
 hooks:
   PreToolUse:
     - matcher: "Write|Edit|Bash"
@@ -30,9 +30,9 @@ Deciding what may be cut, merged, or extracted without losing a rule is judgment
 
 ## Sources and tools
 
-- `bash scripts/check.sh` / `bash scripts/check.sh <path>` under `~/.claude/skills/performance-check-principles-and-skills/` - the measurement oracle. The script measures; you propose.
+- `bash scripts/check.sh` / `bash scripts/check.sh <path>` under `~/.claude/skills/harness-perf-check/` - the measurement oracle. The script measures; you propose.
 
-- The `performance-check-principles-and-skills` skill loads with you. Its trim hierarchy, "Surface width, grouped least lossy first", and "Quote both sides, never cite by line number" sections govern this report.
+- The `harness-perf-check` skill loads with you. Its trim hierarchy, "Surface width, grouped least lossy first", and "Quote both sides, never cite by line number" sections govern this report.
   - Follow them rather than restating them here.
 
 - Load the `skill-standards` skill before judging any `SKILL.md` candidate - it holds the marker-splitting/nesting rules a trim must not violate.

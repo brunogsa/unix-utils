@@ -490,7 +490,7 @@ A skill is a set of local instructions to follow.
 ### Skill roots
 - `r0` = `/Users/someone/unix-utils/configs/ai-docs/agents-cli/skills`
 ### Available skills
-- debug-sync-agreement-flow: Trace a contract through the PIC: ERP sync. (file: r0/debug-sync-agreement-flow/SKILL.md)
+- parse-ai-markers: Parse inputs: files or pending findings. (file: r0/parse-ai-markers/SKILL.md)
 - improve-from-user: Mine current session, a PR's comments (file: r0/improve-from-user/SKILL.md)
 - pages:write-page: Create or edit requested Page/Space content (file: r2/write-page/SKILL.md)
 </skills_instructions>
@@ -505,7 +505,7 @@ def test_should_read_each_skill_name_codex_injected_into_the_session(tmp_path):
 
     names = codex_probe_helpers.injected_skill_names(rollout)
 
-    assert names == {"debug-sync-agreement-flow", "improve-from-user",
+    assert names == {"parse-ai-markers", "improve-from-user",
                      "pages:write-page"}
 
 

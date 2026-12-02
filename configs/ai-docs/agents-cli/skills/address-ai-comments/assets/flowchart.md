@@ -154,13 +154,13 @@ If a requested action proves invalid during resolution, write `INVALID (<why>)` 
 
 ### Run optional review tails and report once
 
-The [review-comment-fixes skill](../../review-comment-fixes/SKILL.md) owns the review write guard, report triage, and opt-in apply offer. A failed review leaves the other reports usable.
+The [review-fix-diff skill](../../review-fix-diff/SKILL.md) owns the review write guard, report triage, and opt-in apply offer. A failed review leaves the other reports usable.
 
 ```mermaid
 flowchart TD
   n21(["21. Resolved clusters and recorded holds or failures"]):::start
   n21 --> n22{"22. Were optional review tails enabled?"}
-  n22 -->|"Yes"| n22a[["22a. Step 5 · Call /review-comment-fixes"]]:::skill
+  n22 -->|"Yes"| n22a[["22a. Step 5 · Call /review-fix-diff"]]:::skill
   n22a --> n22b{"22b. Did a tail violate the review mutation contract?"}
   n22b -->|"Yes"| n22b1(["22b1. Abort and report the contract violation"])
   n22b -->|"No"| n22c["22c. Collect usable findings and note any missing tail"]

@@ -45,7 +45,7 @@ The manifest lists the whole corpus. Choose scope before dispatch and carry both
 
 ```mermaid
 flowchart TD
-  n1(["1. /consistency-check-principles-and-skills with optional skills or paths"]):::start
+  n1(["1. /harness-consistency-check with optional skills or paths"]):::start
   n2["2. Step 1 · Generate the complete shard manifest"]:::hook
   n3{"3. Did the user specify a scope?"}
   n3a["3a. Select shards matching the named skills or paths"]

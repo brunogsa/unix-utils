@@ -200,10 +200,10 @@ REPO_ROOT = Path(__file__).resolve().parents[5]
 FORMER_FIXED_RANGE_PRINTERS = [
     "../scripts/review-diff/extract-commentable-lines.sh",
     "../scripts/review-diff/extract-skipped-files.sh",
-    "consistency-check-principles-and-skills/scripts/check-refs.sh",
-    "consistency-check-principles-and-skills/scripts/"
+    "harness-consistency-check/scripts/check-refs.sh",
+    "harness-consistency-check/scripts/"
     "gen-shard-manifest.sh",
-    "consistency-check-principles-and-skills/scripts/verify-quote.sh",
+    "harness-consistency-check/scripts/verify-quote.sh",
     "refactor-check/scripts/prep-refactor-context.sh",
 ]
 

@@ -1,23 +1,23 @@
 ---
-name: performance-check-principles-and-skills
+name: harness-perf-check
 description: "Audit CLAUDE.md and skills against research-backed performance budgets. USE PROACTIVELY after editing CLAUDE.md or any SKILL.md to catch drift. Trigger on 'performance check' / 'check budget'. Report-only unless --auto."
 ---
 
-# Performance Check: Principles and Skills
+# Harness performance check
 
 Report instruction and skill budgets. Apply cuts only with `--auto`.
 
 ## Usage
 
 ```
-/performance-check-principles-and-skills           # user: ~/.claude/CLAUDE.md + ~/.claude/skills/
-/performance-check-principles-and-skills <path>    # repo: <path>/CLAUDE.md + <path>/.claude/skills/
-/performance-check-principles-and-skills .         # repo: current working directory
-/performance-check-principles-and-skills --auto    # AI judges apply the cuts
+/harness-perf-check           # user: ~/.claude/CLAUDE.md + ~/.claude/skills/
+/harness-perf-check <path>    # repo: <path>/CLAUDE.md + <path>/.claude/skills/
+/harness-perf-check .         # repo: current working directory
+/harness-perf-check --auto    # AI judges apply the cuts
 ```
 
 Examples:
-- `/performance-check-principles-and-skills this repo` / `... here` / `... current` - Claude resolves these to `.`
+- `/harness-perf-check this repo` / `... here` / `... current` - Claude resolves these to `.`
 
 ## Budgets
 

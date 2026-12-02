@@ -9,7 +9,7 @@ Read Units (ACs), Verification, and Files from the task's `## Task Details` entr
 - **Units**: the task's ACs and planned-test titles, one unit per forcing case, in the plan slice's order.
   - Cap one dispatch at **3 units**; a bigger task splits into ≤3-unit dispatches, each its own `<run-label>`. `tdd-coder.md` forbids self-splitting; enforce it here.
   - Even a single-unit dispatch has auto-compacted before, so keep the pushed prompt small.
-  - Chunks of one task run **sequentially**, never in parallel - same branch, same git index. Cross-task parallelism stays with `parallel-worktrees` (§5.4).
+  - Chunks of one task run **sequentially**, never in parallel - same branch, same git index. Cross-task parallelism stays with `run-tasks-in-worktrees` (§5.4).
   - Give a later chunk's **Context** a one-line summary of earlier chunks' landing, plus `base:`, so it can `git log` the *why*.
   - A test and the change it covers are **one unit, never two**: `tdd-coder` commits one per unit; splitting them violates commit-standards.
 
@@ -22,7 +22,7 @@ Read Units (ACs), Verification, and Files from the task's `## Task Details` entr
   - `files:` - the task's **Files (logical order)** list as the **starting set** - touch more when needed, per §4.3.
   - `references:` - `plan_<slug>.md`, plus `spec_<slug>.md` when one exists.
   - `base:` - `BATCH_BASE_SHA` and the base branch.
-  - `worktree:` - left unset: a single-worktree run sits inside that worktree via CWD (§1.4); a per-task worktree routes through `parallel-worktrees`'s four-input contract (§5.4).
+  - `worktree:` - left unset: a single-worktree run sits inside that worktree via CWD (§1.4); a per-task worktree routes through `run-tasks-in-worktrees`'s four-input contract (§5.4).
   - `<run-label>` - this task's number.
 
 Everything else is baked into `tdd-coder.md`. Don't re-push any of it.
