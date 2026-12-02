@@ -23,6 +23,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 import codex_subagents
+from codex_pricing import standard_token_cost
 from codex_scratchpad import CODEX_SCRATCH_ROOT, reuse_legacy_scratchpad, scratchpad_path
 from codex_tasklist import (
     PANE_OWNER_OPTION,
@@ -115,6 +116,7 @@ HUD_LINE_MAX_CHARACTERS = 80
 AGENTS_ELLIPSIS = "..."
 TMUX_REGISTRATION_RETRY_SECONDS = 2
 ESTIMATE_MARK = "~"
+PARTIAL_COST_MARK = "+ ?"
 FIVE_HOUR_WINDOW_MINUTES = 300
 
 # Codex writes one rollout file per thread, named
@@ -147,29 +149,6 @@ SUBSCRIPTION_PLAN_LABELS = {
     "sci_plus": "Academic Researchers Plus",
 }
 
-# USD per 1M tokens: (input, cached input, output), standard
-# tier, up to 272K input tokens. Read from
-# https://developers.openai.com/api/docs/pricing on 2026-11-27.
-#
-# That page prices no cache writes, so the estimate bills them
-# as plain input, and it lists a higher rate past 272K input
-# tokens that the estimate ignores.
-MODEL_PRICES_PER_MILLION_USD = {
-    "gpt-6.2-astra": (8.00, 0.40, 40.00),
-    "gpt-6.2-sol": (2.00, 0.10, 10.00),
-    "gpt-6-astra": (10.00, 1.00, 50.00),
-    "gpt-6.1-sol": (2.00, 0.10, 10.00),
-    "gpt-6.1-terra": (1.00, 0.05, 5.00),
-    "gpt-6-luna": (0.10, 0.01, 0.50),
-    "gpt-6-sol": (2.00, 0.20, 10.00),
-    "gpt-5.6-sol": (4.00, 0.40, 20.00),
-    "gpt-5.6-terra": (2.00, 0.20, 12.00),
-    "gpt-5.6-luna": (0.20, 0.02, 1.20),
-    "gpt-5.5": (5.00, 0.50, 30.00),
-    "gpt-5.4": (2.50, 0.25, 15.00),
-    "gpt-5.4-mini": (0.75, 0.075, 4.50),
-    "gpt-5.4-nano": (0.20, 0.02, 1.25),
-}
 MINUTES_PER_DAY = 24 * 60
 TOKENS_PER_THOUSAND = 1_000
 TOKENS_PER_MILLION = 1_000_000
@@ -288,69 +267,74 @@ def read_system_compaction_limit():
     return limit if type(limit) is int and limit > 0 else None
 
 
-def estimate_cost_usd(model_id, token_counts):
-    """None when the model has no known price."""
-    prices = MODEL_PRICES_PER_MILLION_USD.get(model_id)
-    if prices is None:
+def session_rollout_cost(thread_id):
+    if not isinstance(thread_id, str):
         return None
-    input_price, cached_price, output_price = prices
-    cached_tokens = token_counts["cache_read_input_tokens"]
-    uncached_tokens = token_counts["total_input_tokens"] - cached_tokens
-    cost_micros = (
-        uncached_tokens * input_price
-        + cached_tokens * cached_price
-        + token_counts["output_tokens"] * output_price
+    rollout = codex_subagents.find_thread_rollout(CODEX_SESSIONS_ROOT, thread_id)
+    if rollout is None:
+        return None
+    try:
+        metadata = codex_subagents.read_rollout_metadata(rollout)
+    except OSError:
+        return None
+    if metadata is None:
+        return None
+    return codex_subagents.read_rollout_usage(
+        rollout, start_ordinal=metadata.history_start_ordinal,
     )
-    return cost_micros / TOKENS_PER_MILLION
+
+
+def estimated_cost_text(amount, incomplete):
+    suffix = f" {PARTIAL_COST_MARK}" if incomplete else ""
+    return f"{ESTIMATE_MARK}${amount:.2f}{suffix}"
 
 
 def read_session_cost(state):
-    """The cost Codex reports, else a `~` estimate from token
-    counts, else `$n/a` for a model with no known price."""
     thread = state.get("thread", {})
     usage = thread.get("usage", {})
-    total_cost_usd = usage.get("cost", {}).get("total_cost_usd")
+    total_cost_usd = (usage.get("cost") or {}).get("total_cost_usd")
     if total_cost_usd is not None:
         return [(f"${total_cost_usd:.2f}", COST_COLOR)]
+    recorded = session_rollout_cost(thread.get("id"))
+    if recorded is not None:
+        amount, incomplete, saw_usage = recorded
+        if amount == 0 and incomplete:
+            return [(f"${NOT_AVAILABLE}", COST_COLOR)]
+        if saw_usage:
+            return [(estimated_cost_text(amount, incomplete), COST_COLOR)]
+    return read_aggregate_cost(thread, usage)
+
+
+def read_aggregate_cost(thread, usage):
     token_counts = usage.get("total")
     if not token_counts:
         return None
-    estimate = estimate_cost_usd(thread.get("model", {}).get("id"), token_counts)
+    estimate = standard_token_cost(
+        thread.get("model", {}).get("id"),
+        token_counts["total_input_tokens"],
+        token_counts["cache_read_input_tokens"],
+        token_counts["output_tokens"],
+    )
     if estimate is None:
         return [(f"${NOT_AVAILABLE}", COST_COLOR)]
-    return [(f"{ESTIMATE_MARK}${estimate:.2f}", COST_COLOR)]
+    return [(estimated_cost_text(estimate, False), COST_COLOR)]
 
 
 def read_subagent_cost(state):
     thread_id = state.get("thread", {}).get("id")
     if not isinstance(thread_id, str):
         return None
-    usages = codex_subagents.descendant_token_counts(
+    costs = codex_subagents.descendant_costs(
         sessions_root=CODEX_SESSIONS_ROOT, parent_thread_id=thread_id, now_epoch=current_time(),
     )
     total = 0
-    is_partial = False
-    for usage in usages:
-        if usage is None:
-            is_partial = True
-            continue
-        model, (input_tokens, cached_tokens, output_tokens) = usage
-        if input_tokens == output_tokens == 0:
-            continue
-        estimate = estimate_cost_usd(model, {
-            "total_input_tokens": input_tokens,
-            "cache_read_input_tokens": cached_tokens,
-            "output_tokens": output_tokens,
-        })
-        if estimate is None:
-            is_partial = True
-        else:
-            total += estimate
-    amount = f"{total:.2f}"
-    if amount == "0.00":
-        return [plain_span("+ ?")] if is_partial else None
-    mark = ESTIMATE_MARK if is_partial else ""
-    return [plain_span(f"+ {mark}${amount}")]
+    incomplete = False
+    for amount, partial, _ in costs:
+        total += amount
+        incomplete |= partial
+    if round(total, 2) == 0:
+        return [plain_span(PARTIAL_COST_MARK)] if incomplete else None
+    return [plain_span(f"+ {estimated_cost_text(total, incomplete)}")]
 
 
 def read_rollout_start_epoch(thread_id):

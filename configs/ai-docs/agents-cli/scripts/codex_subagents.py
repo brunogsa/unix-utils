@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 
+from codex_pricing import pricing_day, response_cost
+
 THREAD_ID_PATTERN = re.compile(r"[0-9a-fA-F-]+")
 
 # A real session_meta line inlines the base instructions, about
@@ -211,7 +213,7 @@ def is_written_since(rollout_path, start_epoch):
         return False
 
 
-def candidate_rollouts_for_thread(*, sessions_root, parent_thread_id, now_epoch):
+def candidate_rollouts_for_thread(*, sessions_root, parent_thread_id, now_epoch, archive=None):
     """Return None if the parent's start time is unavailable."""
     parent_rollout = find_thread_rollout(sessions_root, parent_thread_id)
     if parent_rollout is None:
@@ -222,7 +224,13 @@ def candidate_rollouts_for_thread(*, sessions_root, parent_thread_id, now_epoch)
         return None
     if start_epoch is None:
         return None
-    return list_candidate_rollouts(parent_rollout, start_epoch, now_epoch)
+    candidates = list_candidate_rollouts(parent_rollout, start_epoch, now_epoch)
+    if archive is not None:
+        candidates.extend(
+            path for path in archive.glob("rollout-*.jsonl")
+            if is_written_since(path, start_epoch)
+        )
+    return candidates
 
 
 def running_child_roles(*, sessions_root, parent_thread_id, now_epoch):
@@ -267,92 +275,206 @@ def descendant_rollouts(candidates, *, parent_thread_id):
                 yield path, metadata
 
 
+THREAD_SETTINGS_EVENT = "thread_settings_applied"
+TOKEN_COUNT_EVENT = "token_count"
+TURN_CONTEXT_RECORD = "turn_context"
+RESPONSE_USAGE_RECORD = "token_usage_record"
+USAGE_RECORD_MARKS = tuple(
+    json.dumps(kind).encode()
+    for kind in (THREAD_SETTINGS_EVENT, TOKEN_COUNT_EVENT, TURN_CONTEXT_RECORD, RESPONSE_USAGE_RECORD)
+)
+PRICING_FIELDS = ("model", "service_tier", "prompt_cache_retention")
+UNKNOWN_COST = (0.0, True, False)
+
+
+@dataclass
+class PriceTotal:
+    usd: float = 0.0
+    is_partial: bool = False
+    has_usage: bool = False
+
+    def add(self, usd):
+        self.has_usage = True
+        if usd is None:
+            self.is_partial = True
+        else:
+            self.usd += usd
+
+
+@dataclass
+class TurnCost:
+    responses: PriceTotal = field(default_factory=PriceTotal)
+    legacy: PriceTotal = field(default_factory=PriceTotal)
+
+    def total(self):
+        # Rollouts can contain both response records and their legacy token count events.
+        return self.responses if self.responses.has_usage else self.legacy
+
+
+@dataclass
+class TurnPricing:
+    explicit: dict
+    settings: dict
+
+    def context(self):
+        return self.settings | self.explicit
+
+
+def recorded_pricing_fields(payload):
+    return {key: payload[key] for key in PRICING_FIELDS if payload.get(key) is not None}
+
+
+def price_recorded_tokens(tokens, *, context, timestamp):
+    if not isinstance(tokens, dict):
+        return None
+    pricing_tokens = {
+        "input_tokens": tokens.get("input_tokens"),
+        "cached_input_tokens": tokens.get("cached_input_tokens", 0),
+        "cache_write_input_tokens": tokens.get("cache_write_input_tokens", 0),
+        "output_tokens": tokens.get("output_tokens"),
+    }
+    if any(type(count) is not int or count < 0 for count in pricing_tokens.values()):
+        return None
+    epoch = parse_timestamp_epoch(timestamp)
+    return response_cost(
+        model=context.get("model"), tier=context.get("service_tier"),
+        cache_ttl=context.get("prompt_cache_retention"), tokens=pricing_tokens,
+        day=pricing_day(epoch) if epoch is not None else None,
+    )
+
+
 @dataclass
 class RolloutUsage:
     offset: int = 0
     ordinal: int = 0
-    model: str | None = None
-    last_total: dict | None = None
-    is_partial: bool = False
-    token_counts_by_model: dict = field(default_factory=dict)
+    current_turn: str | None = None
+    last_legacy_total: dict | None = None
+    has_invalid_records: bool = False
+    thread_settings: dict = field(default_factory=dict)
+    contexts: dict = field(default_factory=dict)
+    response_ids: set = field(default_factory=set)
+    costs: dict = field(default_factory=lambda: defaultdict(TurnCost))
 
-    def add_token_usage(self, info):
-        if not isinstance(info, dict):
+    def pricing_context(self, turn):
+        context = self.contexts.get(turn)
+        return self.thread_settings if context is None else context.context()
+
+    def add_legacy_usage(self, info, *, timestamp):
+        if info is None:
             return
         total = info.get("total_token_usage")
-        if total is not None and total == self.last_total:
+        if total is not None and total == self.last_legacy_total:
             return
-        last = info["last_token_usage"]
-        input_tokens = last["input_tokens"]
-        cached_tokens = last["cached_input_tokens"]
-        output_tokens = last["output_tokens"]
-        old_input, old_cached, old_output = self.token_counts_by_model.get(self.model, (0, 0, 0))
-        self.token_counts_by_model[self.model] = (
-            old_input + input_tokens, old_cached + cached_tokens, old_output + output_tokens,
-        )
-        self.last_total = total
+        self.last_legacy_total = total
+        context = self.pricing_context(self.current_turn)
+        usd = price_recorded_tokens(info.get("last_token_usage"), context=context, timestamp=timestamp)
+        self.costs[self.current_turn].legacy.add(usd)
 
-    def read_record(self, line):
-        if b'"turn_context"' not in line and b'"token_count"' not in line:
+    def add_response_usage(self, payload, *, timestamp):
+        response_id = payload["response_id"]
+        if not isinstance(response_id, str) or not response_id:
+            raise ValueError("response usage is missing its response ID")
+        if response_id in self.response_ids:
+            return
+        self.response_ids.add(response_id)
+        turn = payload.get("turn_id") or self.current_turn
+        context = self.pricing_context(turn)
+        usd = price_recorded_tokens(payload.get("usage"), context=context, timestamp=timestamp)
+        self.costs[turn].responses.add(usd)
+
+    def save_turn_context(self, payload):
+        self.current_turn = payload.get("turn_id")
+        self.contexts[self.current_turn] = TurnPricing(
+            explicit=recorded_pricing_fields(payload), settings=self.thread_settings,
+        )
+
+    def save_thread_settings(self, payload):
+        self.thread_settings = recorded_pricing_fields(payload["thread_settings"])
+        current = self.contexts.get(self.current_turn)
+        # Codex may write initial thread settings after the first turn context.
+        if current is not None and self.current_turn not in self.costs:
+            current.settings = self.thread_settings
+
+    def read_record(self, line, *, start_ordinal):
+        if not any(mark in line for mark in USAGE_RECORD_MARKS):
             return
         record = json.loads(line)
+        if record.get("ordinal", self.ordinal) < start_ordinal:
+            return
         payload = record["payload"]
-        if record["type"] == "turn_context":
-            self.model = payload.get("model")
-        elif record["type"] == "event_msg" and payload.get("type") == "token_count":
-            self.add_token_usage(payload.get("info"))
+        match record["type"]:
+            case "turn_context":
+                self.save_turn_context(payload)
+            case "token_usage_record":
+                self.add_response_usage(payload, timestamp=record.get("timestamp"))
+            case "event_msg":
+                self.read_usage_event(payload, timestamp=record.get("timestamp"))
+
+    def read_usage_event(self, payload, *, timestamp):
+        match payload.get("type"):
+            case "thread_settings_applied":
+                self.save_thread_settings(payload)
+            case "token_count":
+                self.add_legacy_usage(payload.get("info"), timestamp=timestamp)
 
     def read_appended_records(self, stream, *, start_ordinal):
         stream.seek(self.offset)
         while (line := stream.readline()).endswith(b"\n"):
-            if self.ordinal >= start_ordinal:
-                try:
-                    self.read_record(line)
-                except (AttributeError, KeyError, TypeError, ValueError):
-                    self.is_partial = True
+            try:
+                self.read_record(line, start_ordinal=start_ordinal)
+            except (AttributeError, KeyError, TypeError, ValueError):
+                self.has_invalid_records = True
             self.ordinal += 1
             self.offset += len(line)
 
+    def total(self):
+        turn_totals = [turn.total() for turn in self.costs.values()]
+        return (
+            sum(turn.usd for turn in turn_totals),
+            self.has_invalid_records or any(turn.is_partial for turn in turn_totals),
+            any(turn.has_usage for turn in turn_totals),
+        )
+
+
+@dataclass
+class CachedRolloutUsage:
+    usage: RolloutUsage = field(default_factory=RolloutUsage)
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def read_cost(self, stream, *, start_ordinal):
+        with self.lock:
+            if os.fstat(stream.fileno()).st_size < self.usage.offset:
+                self.usage = RolloutUsage()
+            self.usage.read_appended_records(stream, start_ordinal=start_ordinal)
+            return self.usage.total()
+
 
 @lru_cache(maxsize=128)
-def cached_rollout_usage(path, device, inode):
-    return RolloutUsage()
-
-
-USAGE_LOCK = threading.Lock()
+def cached_rollout_usage(path, *, device, inode, start_ordinal):
+    return CachedRolloutUsage()
 
 
 def read_rollout_usage(path, *, start_ordinal):
-    with path.open("rb") as stream:
-        file = os.fstat(stream.fileno())
-        usage = cached_rollout_usage(path, file.st_dev, file.st_ino)
-        if file.st_size < usage.offset:
-            cached_rollout_usage.cache_clear()
-            usage = cached_rollout_usage(path, file.st_dev, file.st_ino)
-        usage.read_appended_records(stream, start_ordinal=start_ordinal)
-        counts = list(usage.token_counts_by_model.items())
-        if usage.is_partial:
-            counts.append(None)
-        return counts
+    """Return the known USD estimate, whether it is partial, and whether usage was recorded."""
+    if start_ordinal is None:
+        return UNKNOWN_COST
+    try:
+        with path.open("rb") as stream:
+            file = os.fstat(stream.fileno())
+            cached = cached_rollout_usage(
+                path, device=file.st_dev, inode=file.st_ino, start_ordinal=start_ordinal,
+            )
+            return cached.read_cost(stream, start_ordinal=start_ordinal)
+    except OSError:
+        return UNKNOWN_COST
 
 
-def descendant_token_counts(*, sessions_root, parent_thread_id, now_epoch):
-    """Yield None for each rollout with missing usage."""
+def descendant_costs(*, sessions_root, parent_thread_id, now_epoch):
     candidates = candidate_rollouts_for_thread(
         sessions_root=sessions_root, parent_thread_id=parent_thread_id, now_epoch=now_epoch,
+        archive=sessions_root.parent / "archived_sessions",
     )
     if candidates is None:
         return
     for path, metadata in descendant_rollouts(candidates, parent_thread_id=parent_thread_id):
-        if not USAGE_LOCK.acquire(blocking=False):
-            yield None
-            continue
-        try:
-            # Codex writes copied history before this zero-based
-            # rollout ordinal.
-            counts = read_rollout_usage(path, start_ordinal=metadata.history_start_ordinal)
-        except (OSError, KeyError, TypeError, ValueError):
-            counts = [None]
-        finally:
-            USAGE_LOCK.release()
-        yield from counts
+        yield read_rollout_usage(path, start_ordinal=metadata.history_start_ordinal)

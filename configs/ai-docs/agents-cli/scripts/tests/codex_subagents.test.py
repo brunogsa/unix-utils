@@ -73,7 +73,8 @@ def child_thread_id(number):
 
 
 @pytest.fixture
-def subagents():
+def subagents(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS_DIR))
     return load_module(MODULE_PATH, "codex_subagents")
 
 
@@ -153,10 +154,160 @@ def test_should_open_an_unchanged_unrelated_rollout_once_for_activity_and_cost(
     monkeypatch.setattr(Path, "open", watch_open)
 
     assert count(subagents, sessions_root) == 0
-    assert list(subagents.descendant_token_counts(
+    assert list(subagents.descendant_costs(
         sessions_root=sessions_root, parent_thread_id=PARENT_THREAD_ID, now_epoch=NOW,
     )) == []
     assert len(metadata_reads) == 1
+
+
+def cost_context(model, *, turn_id=None, tier=None, cache_ttl=None):
+    return {"type": "turn_context", "timestamp": PARENT_START_ISO, "payload": {
+        "turn_id": turn_id, "model": model, "service_tier": tier,
+        "prompt_cache_retention": cache_ttl,
+    }}
+
+
+def recorded_usage(turn_id, response_id, *, tokens):
+    return {"type": "token_usage_record", "timestamp": PARENT_START_ISO, "payload": {
+        "turn_id": turn_id, "response_id": response_id, "usage": tokens,
+    }}
+
+
+def legacy_usage(tokens, *, total=None):
+    return {"type": "event_msg", "timestamp": PARENT_START_ISO, "payload": {
+        "type": "token_count", "info": {"last_token_usage": tokens, "total_token_usage": total},
+    }}
+
+
+def test_should_price_only_the_subagents_own_responses_once_at_the_recorded_tier(
+    subagents, sessions_root,
+):
+    thread_id = child_thread_id(1)
+    metadata = session_meta(thread_id, PARENT_THREAD_ID)
+    metadata["payload"]["subagent_history_start_ordinal"] = 3
+    copied_tokens = {"input_tokens": 80_019, "cached_input_tokens": 535, "output_tokens": 271}
+    tokens = {
+        "input_tokens": 301_124, "cached_input_tokens": 101_013,
+        "cache_write_input_tokens": 21_003, "output_tokens": 377,
+    }
+    usage = recorded_usage("child-turn", "resp_child", tokens=tokens)
+    settings = {"type": "event_msg", "payload": {
+        "type": "thread_settings_applied",
+        "thread_settings": {"model": "gpt-6.2-sol", "service_tier": "priority"},
+    }}
+    rollout = write_rollout(sessions_root, thread_id, [
+        metadata, cost_context("gpt-6.2-astra", turn_id="parent-turn"),
+        recorded_usage("parent-turn", "resp_parent", tokens=copied_tokens),
+        settings, cost_context("gpt-6.2-sol", turn_id="child-turn", cache_ttl="30m"),
+        usage, legacy_usage(tokens, total=tokens), usage,
+    ])
+
+    assert subagents.read_rollout_usage(rollout, start_ordinal=3) == (
+        pytest.approx(1.6946092), False, True,
+    )
+
+
+def test_should_keep_legacy_turn_cost_when_a_later_turn_records_responses(
+    subagents, sessions_root,
+):
+    legacy_tokens = {"input_tokens": 123_456, "cached_input_tokens": 21_234, "output_tokens": 513}
+    modern_tokens = {"input_tokens": 95_244, "cached_input_tokens": 81_877, "output_tokens": 209}
+    rollout = write_rollout(sessions_root, child_thread_id(2), [
+        session_meta(child_thread_id(2), PARENT_THREAD_ID),
+        cost_context("gpt-6.2-astra"),
+        legacy_usage(legacy_tokens, total=legacy_tokens),
+        legacy_usage(legacy_tokens, total=legacy_tokens),
+        cost_context("gpt-6.2-sol", turn_id="resumed-turn"),
+        recorded_usage("resumed-turn", "resp_resumed", tokens=modern_tokens),
+    ])
+
+    assert subagents.read_rollout_usage(rollout, start_ordinal=1) == (
+        pytest.approx(0.8838013), False, True,
+    )
+
+
+def test_should_count_an_appended_response_after_its_rollout_record_is_complete(
+    subagents, sessions_root,
+):
+    tokens = {"input_tokens": 51_099, "cached_input_tokens": 37_128, "output_tokens": 341}
+    context = cost_context("gpt-6.2-sol", turn_id="active-turn")
+    usage = recorded_usage("active-turn", "resp_active", tokens=tokens)
+    pending = json.dumps(usage)
+    rollout = write_rollout(sessions_root, child_thread_id(3), [context], raw_tail=pending[:-1])
+
+    assert subagents.read_rollout_usage(rollout, start_ordinal=0) == (0, False, False)
+
+    with rollout.open("a") as stream:
+        stream.write(pending[-1:] + "\n")
+
+    assert subagents.read_rollout_usage(rollout, start_ordinal=0) == (
+        pytest.approx(0.0350648), False, True,
+    )
+
+
+def test_should_flag_an_unknown_response_price_and_preserve_the_known_cost(
+    subagents, sessions_root,
+):
+    tokens = {"input_tokens": 51_099, "cached_input_tokens": 37_128, "output_tokens": 341}
+    rollout = write_rollout(sessions_root, child_thread_id(4), [
+        cost_context("gpt-6.2-sol", turn_id="known-turn"),
+        recorded_usage("known-turn", "resp_known", tokens=tokens),
+        cost_context("unpriced-model", turn_id="unknown-turn"),
+        recorded_usage("unknown-turn", "resp_unknown", tokens=tokens),
+    ])
+
+    assert subagents.read_rollout_usage(rollout, start_ordinal=0) == (
+        pytest.approx(0.0350648), True, True,
+    )
+
+
+def test_should_use_settings_recorded_after_the_turn_context_when_the_tier_is_omitted(
+    subagents, sessions_root,
+):
+    tokens = {"input_tokens": 51_099, "cached_input_tokens": 37_128, "output_tokens": 341}
+    settings = {"type": "event_msg", "payload": {
+        "type": "thread_settings_applied",
+        "thread_settings": {"model": "gpt-6.2-sol", "service_tier": "priority"},
+    }}
+    rollout = write_rollout(sessions_root, child_thread_id(7), [
+        session_meta(child_thread_id(7), PARENT_THREAD_ID),
+        cost_context("gpt-6.2-sol", turn_id="first-turn"), settings,
+        recorded_usage("first-turn", "resp_first", tokens=tokens),
+    ])
+
+    assert subagents.read_rollout_usage(rollout, start_ordinal=1) == (
+        pytest.approx(0.0701296), False, True,
+    )
+
+
+def test_should_retain_the_cost_of_an_archived_subagent_and_its_own_subagent(
+    subagents, sessions_root,
+):
+    child_id = child_thread_id(5)
+    grandchild_id = child_thread_id(6)
+    child_tokens = {"input_tokens": 51_099, "cached_input_tokens": 37_128, "output_tokens": 341}
+    grandchild_tokens = {"input_tokens": 95_244, "cached_input_tokens": 81_877, "output_tokens": 209}
+    child = write_rollout(sessions_root, child_id, [
+        session_meta(child_id, PARENT_THREAD_ID),
+        cost_context("gpt-6.2-sol", turn_id="child-turn"),
+        recorded_usage("child-turn", "resp_child", tokens=child_tokens),
+    ])
+    write_rollout(sessions_root, grandchild_id, [
+        session_meta(grandchild_id, child_id),
+        cost_context("gpt-6.2-sol", turn_id="grandchild-turn"),
+        recorded_usage("grandchild-turn", "resp_grandchild", tokens=grandchild_tokens),
+    ])
+    archive = sessions_root.parent / "archived_sessions"
+    archive.mkdir()
+    child.rename(archive / child.name)
+
+    costs = list(subagents.descendant_costs(
+        sessions_root=sessions_root, parent_thread_id=PARENT_THREAD_ID, now_epoch=NOW,
+    ))
+
+    assert sorted(costs) == [
+        (pytest.approx(0.0350648), False, True), (pytest.approx(0.0370117), False, True),
+    ]
 
 
 def test_should_count_a_rollout_as_its_metadata_becomes_readable_and_changes(

@@ -332,7 +332,7 @@ def test_should_drop_the_context_and_cost_segments_instead_of_printing_n_a_when_
 def test_should_render_the_advisor_status_without_an_agent_file(tmp_path, policy_enabled, status):
     script = tmp_path / SCRIPT.name
     shutil.copy(SCRIPT, script)
-    for name in ("codex_subagents.py", "codex_scratchpad.py", "codex_tasklist.py"):
+    for name in ("codex_subagents.py", "codex_pricing.py", "codex_scratchpad.py", "codex_tasklist.py"):
         (tmp_path / name).symlink_to(SCRIPT.with_name(name))
     if policy_enabled is not None:
         source = ADVISOR_POLICY.read_text(encoding="utf-8")
@@ -795,6 +795,37 @@ def child_usage_records(model, *, input_tokens, cached_tokens, output_tokens):
     ]
 
 
+def fast_astra_usage_records():
+    turn_id = "fast-astra-turn"
+    return [
+        {
+            "timestamp": iso_utc(NOW),
+            "type": "turn_context",
+            "payload": {
+                "turn_id": turn_id,
+                "model": "gpt-6.2-astra",
+                "service_tier": "priority",
+                "prompt_cache_retention": "30m",
+            },
+        },
+        {
+            "timestamp": iso_utc(NOW),
+            "type": "token_usage_record",
+            "payload": {
+                "turn_id": turn_id,
+                "response_id": "astra-response",
+                "usage": {
+                    "input_tokens": 190_000,
+                    "cached_input_tokens": 80_000,
+                    "cache_write_input_tokens": 35_000,
+                    "output_tokens": 4_321,
+                    "total_tokens": 194_321,
+                },
+            },
+        },
+    ]
+
+
 def write_resumed_session_history(sessions_root, thread_id):
     start_epoch = time.time() - 3 * 86400
     start_iso = iso_utc(start_epoch)
@@ -820,6 +851,8 @@ def write_resumed_session_history(sessions_root, thread_id):
     with parent.open("a", encoding="utf-8") as stream:
         stream.writelines([message] * (21 * 1024**2 // len(message)))
         stream.write(json.dumps(plan) + "\n")
+        for record in fast_astra_usage_records():
+            stream.write(json.dumps(record) + "\n")
     write_child_rollout(
         sessions_root, str(uuid4()), "task_started",
         parent_id=thread_id, first_record_epoch=start_epoch + 60, day_dir=day_dir,
@@ -867,7 +900,7 @@ def assert_resumed_hud(result):
     text = flatten_text(tree)
     assert "⚠" not in text
     for expected in (
-        "[Plus] GPT-6.2 Astra high", "Ctx 155.5k", "$1.37 + $0.13",
+        "[Plus] GPT-6.2 Astra high", "Ctx 155.5k", "~$2.31 + ~$0.13",
         "⏱ 72h", "5h 17%", "7d 9%", "◐ 1 agent · reviewer",
     ):
         assert expected in text
@@ -878,6 +911,7 @@ def test_should_return_resumed_session_hud_within_800_ms_on_every_read(tmp_path)
     write_resumed_session_history(tmp_path / ".codex" / "sessions", thread_id)
     state = build_state()
     state["thread"]["id"] = thread_id
+    del state["thread"]["usage"]["cost"]
     env = {key: value for key, value in os.environ.items() if key not in {"TMUX", "TMUX_PANE"}}
     env["HOME"] = str(tmp_path)
     with subprocess.Popen(
@@ -928,7 +962,7 @@ def test_should_show_running_and_completed_subagent_cost_beside_the_parent_cost(
 
     first_line = flatten_text(server.build_widget_tree(STATE)).splitlines()[0]
 
-    assert " · $1.37 + $0.50 · " in first_line
+    assert " · $1.37 + ~$0.50 · " in first_line
 
 
 def test_should_price_only_the_subagents_own_calls_at_each_calls_model(tmp_path):
@@ -945,7 +979,7 @@ def test_should_price_only_the_subagents_own_calls_at_each_calls_model(tmp_path)
         copied_records=copied_records, usage_records=first_call,
     )
     first_render = flatten_text(server.build_widget_tree(STATE)).splitlines()[0]
-    assert " · $1.37 + $0.13 · " in first_render
+    assert " · $1.37 + ~$0.13 · " in first_render
 
     second_call = child_usage_records(
         "gpt-6.2-astra", input_tokens=78_000, cached_tokens=38_000, output_tokens=990,
@@ -959,12 +993,12 @@ def test_should_price_only_the_subagents_own_calls_at_each_calls_model(tmp_path)
         for record in second_call:
             stream.write(json.dumps(record) + "\n")
     next_render = flatten_text(server.build_widget_tree(STATE)).splitlines()[0]
-    assert " · $1.37 + $0.50 · " in next_render
+    assert " · $1.37 + ~$0.50 · " in next_render
 
 
 @pytest.mark.parametrize(
     ("other_model", "suffix"),
-    [(None, "+ ?"), ("gpt-6.2-sol", "+ ~$0.13")],
+    [(None, "+ ?"), ("gpt-6.2-sol", "+ ~$0.13 + ?")],
 )
 def test_should_mark_subagent_costs_incomplete_when_a_model_has_no_rate(
     tmp_path, other_model, suffix,
@@ -1004,7 +1038,7 @@ def test_should_keep_priced_subagent_calls_on_both_sides_of_a_malformed_call(
 
     first_line = flatten_text(server.build_widget_tree(STATE)).splitlines()[0]
 
-    assert " · $1.37 + ~$0.50 · " in first_line
+    assert " · $1.37 + ~$0.50 + ? · " in first_line
 
 
 @pytest.mark.parametrize(
@@ -1406,13 +1440,63 @@ def test_should_prefix_an_estimated_cost_with_a_tilde_and_color_it_green(tmp_pat
     assert ("~$7.44", "green") in leaves
 
 
+def test_should_estimate_session_cost_at_the_rates_of_each_model_used(tmp_path):
+    server = load_server_with_fixed_clock(tmp_path)
+    rollout = server.codex_subagents.find_thread_rollout(server.CODEX_SESSIONS_ROOT, THREAD_ID)
+    standard_sol = child_usage_records(
+        "gpt-6.2-sol", input_tokens=90_000, cached_tokens=31_000, output_tokens=850,
+    )
+    with rollout.open("a") as stream:
+        for record in [*standard_sol, *fast_astra_usage_records()]:
+            stream.write(json.dumps(record) + "\n")
+
+    leaves = colored_leaves(server.build_widget_tree(subscription_state()))
+
+    assert ("~$2.44", "green") in leaves
+
+
+def test_should_exclude_copied_usage_when_the_hud_belongs_to_a_forked_subagent(tmp_path):
+    server = load_server_with_fixed_clock(tmp_path)
+    child_id = "019b3c52-7e1a-7d44-8f0b-000000000001"
+    copied_usage = child_usage_records(
+        "gpt-6.2-astra", input_tokens=90_000, cached_tokens=31_000, output_tokens=850,
+    )
+    write_child_rollout(
+        server.CODEX_SESSIONS_ROOT, child_id, "task_complete",
+        copied_records=copied_usage, usage_records=fast_astra_usage_records(),
+    )
+    state = subscription_state()
+    state["thread"]["id"] = child_id
+
+    leaves = colored_leaves(server.build_widget_tree(state))
+
+    assert ("~$2.31", "green") in leaves
+
+
+def test_should_display_a_subagent_fast_tier_cost_as_an_estimate(tmp_path):
+    server = load_server_with_fixed_clock(tmp_path)
+    write_child_rollout(
+        server.CODEX_SESSIONS_ROOT, "019b3c52-7e1a-7d44-8f0b-000000000001",
+        "task_complete", usage_records=fast_astra_usage_records(),
+    )
+
+    first_line = flatten_text(server.build_widget_tree(STATE)).splitlines()[0]
+
+    assert " · $1.37 + ~$2.31 · " in first_line
+
+
 def test_should_prefer_the_cost_codex_reports_over_an_estimate_and_print_no_tilde(
     tmp_path,
 ):
+    server = load_server_with_fixed_clock(tmp_path)
+    rollout = server.codex_subagents.find_thread_rollout(server.CODEX_SESSIONS_ROOT, THREAD_ID)
+    with rollout.open("a") as stream:
+        for record in fast_astra_usage_records():
+            stream.write(json.dumps(record) + "\n")
     state = subscription_state()
     state["thread"]["usage"]["cost"] = {"total_cost_usd": 0.35}
 
-    first_line = first_line_of(tmp_path, state)
+    first_line = flatten_text(server.build_widget_tree(state)).splitlines()[0]
 
     assert " · $0.35 · " in first_line
     assert "~" not in first_line
