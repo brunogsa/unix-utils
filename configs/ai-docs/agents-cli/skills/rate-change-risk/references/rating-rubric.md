@@ -25,6 +25,8 @@ the failure scenarios, then score each on two axes.
   The highest scenario tier is the PR tier. Explain the scenario driving
   it, the missing evidence, and the cost of failure and recovery.
 
+Adding an optional diagnostic field is a Low-risk scenario when you verify that no current consumer reads it and existing behavior is preserved. Score the rest of the diff to determine the PR tier.
+
 ## Evidence basis
 
 At a new run, collect the available evidence before choosing proof depth.
