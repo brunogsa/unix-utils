@@ -253,9 +253,13 @@ flowchart TB
 
 ### Execution leaves commits and inspectable proof
 
-The worktree runner receives eligible tasks, paths, a base commit, and a run identifier directly. A worker receives the task, branch, and worktree path. The runner retains caller-owned worktrees and those with unresolved work, cleanup failures, or an `evidences/` directory. Evidence does not transfer just because a branch fast-forwards. [Worktree runner](skills/run-tasks-in-worktrees/SKILL.md)
+The worktree runner receives eligible tasks, paths, a base commit, and a run identifier directly. A worker receives the task, branch, and worktree path. The runner retains caller-owned worktrees and those with unresolved work, cleanup failures, or outstanding proof files, including proof outside `evidences/`. [Worktree runner](skills/run-tasks-in-worktrees/SKILL.md)
 
 An `evidence_<slug>.md` in the checkout records commands, expected and observed behavior, and outcomes. Keep raw receipts in `evidences/` when needed. The delivery report `delivery-report_<slug>.md` gives the human a summary and links the proof after implementation. [Evidence contract](skills/evidence-standards/SKILL.md) · [Implementation](skills/implement/SKILL.md)
+
+Before cleanup or retry, `implement` copies returned `evidence_<slug>.md` or legacy `manual-tests-evidences.md` and its linked proof to the delivery checkout. It rewrites the links for that checkout, reuses identical copies, and assigns `evidence_<unit>-<task>-<attempt>.md` to legacy or colliding reports.
+
+If any source or link cannot be verified, the worker checkout stays available and the delivery report records the gap. Downstream evidence validation reads the relevant reports together and preserves the execution commit, date, and outcome of each. [Delivery evidence](skills/implement/references/delivery-evidence.md)
 
 ```mermaid
 flowchart TB
@@ -263,7 +267,8 @@ flowchart TB
     planner["read-plan-tasks"]
     runner["run-tasks-in-worktrees"]
     worker[["tdd-coder"]]
-    evidence[("evidence_#lt;slug#gt;.md")]
+    evidence[("Worker evidence report and linked proof")]
+    local[("Delivery checkout copies")]
     report[("delivery-report_#lt;slug#gt;.md")]
     repo[/"Git checkout"/]
     human(("Human"))
@@ -271,8 +276,10 @@ flowchart TB
     implement -->|"Passes ready tasks, paths, base commit and run identifier"| runner
     runner -->|"Assigns the branch and worktree path for eligible batches"| worker
     worker -->|"Commits each verified task"| repo
-    worker -->|"Writes permitted manual verification in the checkout"| evidence
-    implement -->|"Reads verification evidence"| evidence
+    worker -->|"Returns the relative paths of manual verification"| evidence
+    implement -->|"Reads reported evidence on every return"| evidence
+    implement -->|"Copies proof before cleanup and preserves execution metadata"| local
+    implement -->|"Validates the relevant reports together"| local
     implement -->|"Writes the delivery report after verification"| report
     human -->|"Reads the result and evidence locations"| report
 ```
@@ -368,6 +375,8 @@ flowchart TB
 ```
 
 ### Claude stop checks
+
+Claude registers `run-session-stop-checks.sh` on Stop, which calls the coverage hook. Codex has a Stop hook for tmux attention. For coverage in Codex, run the same stable command directly from the checkout, `scripts/check-spec-and-plan coverage <plan> [<spec>]`, using the harness scripts directory. [Claude registration](settings.json) · [Codex registration](codex/hooks.json) · [Coverage command](scripts/check-spec-and-plan)
 
 ```mermaid
 flowchart TB
