@@ -36,7 +36,7 @@ Before converting an item, take its lock: `scripts/lock-task.py take --store ski
 ## Convert
 
 An item's second mark (`[Important]`, `[Recommended]`, `[Nit]`) becomes the finding's severity.
-- Before any drop rule, use the [Scout mark definitions](../../session-work/SKILL.md) to assign a missing or malformed second mark's severity.
+- Before any drop rule, use the [Scout mark definitions](../../route-session-discoveries/SKILL.md) to assign a missing or malformed second mark's severity.
   The finding body notes "second mark missing".
 
 Then route by kind and by where the defect lives:
