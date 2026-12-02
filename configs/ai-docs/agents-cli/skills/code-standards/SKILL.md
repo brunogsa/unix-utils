@@ -115,6 +115,7 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
 - [Instruction] Let a low-level client signal failures as typed errors and let the business-aware caller decide what each one means - never bake the business reaction into the client.
   - [Why] The client sees the protocol, not the domain, so a policy chosen there binds every caller that will ever use it.
   - [Example] Bad: a contract-lookup use case throwing a terminal "no contract for this ERP" error. Good: it returns `[]`, and the sync caller decides that empty means an error callback.
+  - [Example] One queue contract has the consumer send an error callback and acknowledge a business rejection. The consumer retries a dependency outage.
 
 - [Instruction] Never let shared code import from a feature-specific module; move the symbol both need into a shared location.
   - [Why] Importing a feature from shared code ties every consumer to that feature's lifetime.
