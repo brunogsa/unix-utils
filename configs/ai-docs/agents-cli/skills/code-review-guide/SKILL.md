@@ -67,10 +67,10 @@ Check both modes with `python3 scripts/check-evidence-section.py --risk <tier> <
 
 ## Publish the comment
 
-Read the PR state and head before posting. When the caller supplied a snapshot, check its base SHA too. Stop on a closed PR or moved ref and tell the caller the observed state. Use the caller's per-PR lock when it already holds one. For direct invocations use the same lock described in [PR Review](../pr-review/SKILL.md).
+Read the PR state and head before posting. When the caller supplied a snapshot, check its reported base and live target tip too. Stop on a closed PR or moved ref and tell the caller the observed state. Use the caller's per-PR lock when it already holds one. For direct invocations use the same lock described in [PR Review](../pr-review/SKILL.md).
 
 Compute a SHA-256 digest of the pinned rating basis, concern and intent sources. Under the PR lock, call `python3 scripts/publish-review-guide.py` with the repo, PR number, head, digest and verified draft path. It checks the head, reuses the authenticated account's matching comment, or posts and reads back the new one. It checks the head again before returning.
 
-Pass `--base <full base SHA>` for the prepared snapshot so the helper checks both refs before the write and during readback.
+Pass `--snapshot <snapshot.json>` for a prepared PR snapshot so the helper checks all its refs before the write and during readback.
 
 Save the returned `body` as the local guide and verify that copy with the same checks. Print the returned URL. On publication failure report the error and draft path. Render-only mode ends after verification.

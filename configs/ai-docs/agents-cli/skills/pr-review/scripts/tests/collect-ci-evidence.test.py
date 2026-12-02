@@ -1,6 +1,8 @@
 import importlib.util
+import io
 import json
 from pathlib import Path
+from zipfile import ZipFile
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "collect-ci-evidence.py"
@@ -81,3 +83,41 @@ def test_keeps_results_when_status_read_fails_and_ignores_external_log_url(monke
     assert result["statuses"] == []
     assert result["unavailable"] == ["statuses: GitHub request failed (exit 1)"]
     assert not list(tmp_path.iterdir())
+
+
+def test_collects_only_coverage_from_the_pinned_workflow_run(monkeypatch, tmp_path):
+    buffer = io.BytesIO()
+    with ZipFile(buffer, mode="w") as archive:
+        archive.writestr("workspace/coverage/lcov.info", "SF:src/unit.ts\nDA:1,1\nend_of_record\n")
+        archive.writestr("../unrelated", "ignored")
+    api_fixture(monkeypatch, {
+        CHECKS: [{"check_runs": [check(1)]}],
+        STATUS: [{"sha": HEAD, "statuses": []}],
+        WORKFLOWS: [{"workflow_runs": [
+            {"id": 11, "head_sha": HEAD, "check_suite_id": 23, "path": ".github/workflows/unit.yml"},
+            {"id": 99, "head_sha": OTHER_HEAD, "check_suite_id": 24, "path": ".github/workflows/unit.yml"},
+        ]}],
+        JOB_LOG: "unit test failed\n",
+        f"{ROOT}/actions/runs/11/artifacts?per_page=100": [{"artifacts": [
+            {"id": 31, "name": "coverage-core", "size_in_bytes": len(buffer.getvalue())},
+            {"id": 32, "name": "coverage-old", "expired": True},
+            {"id": 33, "name": "documentation-preview"},
+        ]}],
+    })
+    downloads = []
+
+    def download(endpoint, destination):
+        downloads.append(endpoint)
+        destination.write_bytes(buffer.getvalue())
+
+    monkeypatch.setattr(CI_EVIDENCE, "download_zip", download, raising=False)
+    result = CI_EVIDENCE.collect(REPO, HEAD, tmp_path)
+
+    assert downloads == [f"{ROOT}/actions/artifacts/31/zip"]
+    report, = result["coverage_reports"]
+    assert report["head_sha"] == HEAD
+    assert report["run_id"] == 11
+    assert report["member"] == "workspace/coverage/lcov.info"
+    assert Path(report["path"]).read_text() == "SF:src/unit.ts\nDA:1,1\nend_of_record\n"
+    assert not (tmp_path.parent / "unrelated").exists()
+    assert any("coverage-old" in reason for reason in result["unavailable"])

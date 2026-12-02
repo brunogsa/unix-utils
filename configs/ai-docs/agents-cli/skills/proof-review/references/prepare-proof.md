@@ -32,4 +32,14 @@ When pinned CI shows a red checker that passed locally, use the CI log for its f
 
 Read the caller's pinned `ci-evidence.json`. Match its `repository` and `reviewed_commit` to the snapshot, then read check runs, statuses, and any available logs. For a base comparison, read the separate CI artifact for the pinned merge-base SHA and match the original check's identity and failure signatures.
 
-Execute zero commands from the reviewed checkout, including test discovery, builds, fixture setup, and baseline reproduction. Inspect tracked declarations as text and record missing or stale CI evidence and unavailable real runs in the inventory.
+Use read-only inspection to map each required check to the changed behavior it exercises. Fetch a successful job's log when its conclusion alone cannot establish its command or scope. Verify the workflow ran the reviewed commit even if the run metadata names that commit. A workflow can override the checkout ref.
+
+For each LCOV report, verify the workflow, checkout SHA, suite, working directory, and shard scope before using it.
+Record its path, producer source root and covered files in the inventory.
+Map absolute paths using the verified producer checkout root.
+Combine complementary shards only when the reports cover the same pinned source and the known shard set.
+Distinguish unmeasured scope from lines measured as uncovered.
+
+Finish with CI alone when it supplies every required item, at any tier.
+Carry remaining gaps to the [targeted local fallback](../../pr-review/references/local-test-fallback.md).
+Use the same pinned inventory for metrics and proof, including local receipts and scope omissions.

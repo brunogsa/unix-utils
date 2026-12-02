@@ -10,9 +10,9 @@
 
 - Hold it across each guide or pending review write and readback.
 
-- Re-read the live PR while holding the lock.
+- Run `python3 <pr-review>/scripts/pin-pr-snapshot.py check --snapshot <snapshot.json>` while holding the lock.
 
-- If the PR closed or either SHA differs from the pinned snapshot, keep the verdict and stop publication.
+- If the PR closed or its head, reported base, or live target branch tip changed, keep the verdict and stop publication.
 
 - Always publish with the verdict's pinned head SHA.
 

@@ -6,13 +6,13 @@
 
 - **Anchor** is the changed line GitHub uses to position a comment.
 
-- **CI evidence** records published checks and statuses tied to one full commit SHA.
+- **CI evidence** records published checks, statuses and available coverage reports tied to one commit.
 
 - **Merge base** is the common ancestor used for the full pull request patch.
 
 - **Pending review** is a GitHub review draft the human can filter and submit.
 
-- **Pinned snapshot** records the exact head, base, full patch, and PR metadata.
+- **Pinned snapshot** records the head, reported base, live target tip, and verified patch.
 
 - **Posting receipt** records whether GitHub readback verified that a verdict finding was posted.
 
@@ -31,7 +31,7 @@ flowchart TD
   risk[["5. Call /review-risk with the full patch"]]:::skill
   guide[["6. Call /code-review-guide with the prepared inputs"]]:::skill
   verified{"7. Guide verified for this snapshot?"}:::gate
-  qg[["8. Call /quality-gate in report-only mode"]]:::skill
+  qg[["8. Call /quality-gate report-only with CI-first proof"]]:::skill
   route["9. Route verdict findings and save local items"]
   write{"10. GitHub findings to stage?"}:::gate
   current{"11. Live snapshot still matches under lock?"}:::gate

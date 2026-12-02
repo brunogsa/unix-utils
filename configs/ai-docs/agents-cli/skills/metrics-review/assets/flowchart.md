@@ -27,11 +27,10 @@ The [owning skill](../SKILL.md) defines the workflow. Numbered comments match di
 ~~~mermaid
 flowchart TD
   n1(["1. Start metrics review with a local or supplied scope"]):::start
-  n1 --> n2{"2. Trusted local scope?"}:::gate
-  n2 -->|"No"| n2a["2a. Record numerical measurements unavailable"]:::state
-  n2 -->|"Yes"| n2b{"2b. Local quality gate?"}:::gate
-  n2b -->|"Yes"| n2c["2c. Measure source once and record omitted measurements"]
-  n2b -->|"No"| n3{"3. Tool map available?"}:::gate
+  n1 --> n2{"2. PR, quality gate, or source-only?"}:::gate
+  n2 -->|"Yes"| n2a["2a. Measure source and churn with verified coverage when supplied"]
+  n2a --> n2b["2b. Record omitted measurements"]:::state
+  n2 -->|"No"| n3{"3. Tool map available?"}:::gate
   n3 -->|"No"| n3a["3a. Dispatch Explore inspector · agent-pinned · foreground · serial"]:::dispatch
   n3a --> n3b["3b. Verify the report and apply justified detector fixes"]
   n3 -->|"Yes"| n4
@@ -41,8 +40,7 @@ flowchart TD
   n6 -->|"Yes"| n6a["6a. Repair tools or setup, then refresh under changed conditions"]
   n6a --> n5
   n6 -->|"No"| n7{"7. Is the scope in Git?"}:::gate
-  n2a --> n7
-  n2c --> n7
+  n2b --> n7
   n7 -->|"Yes"| n7a["7a. Run read-only change coupling once"]:::hook
   n7 -->|"No"| n7b["7b. Record coupling unavailable outside Git"]:::state
   n7a --> n8["8. Save and hand off prepared inputs"]:::state
@@ -83,10 +81,9 @@ Function names represent orchestrator actions.
 ~~~python
 def prepare_metrics(supplied_scope=None):
     scope = resolve_or_accept_scope(supplied_scope)                # 1 ·
-    if not scope.trusted_local:                                    # 2 ·
-        measurements = record_pr_measurements_unavailable()       # 2a ·
-    elif scope.local_quality_gate:                                # 2b ·
-        measurements = measure_source_once_and_record_omissions() # 2c ·
+    if scope.source_only:                                         # 2 ·
+        measurements = measure_source_with_verified_coverage()    # 2a ·
+        record_omitted_measurements(measurements)                  # 2b ·
     else:
         if not tool_map_available(scope):                          # 3 ·
             report = dispatch_explore_inspector(scope)             # 3a ·

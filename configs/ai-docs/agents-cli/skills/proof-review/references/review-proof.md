@@ -12,7 +12,7 @@ Match receipts to the repository, commit, command, working directory, scope, and
 
 ## 2. Compare red checks with baseline evidence
 
-Read the coordinator's baseline evidence at the pinned merge base. For PRs, compare only remote CI evidence for matching check runs or statuses. Use the supplied CI log when CI is red and a local check passed.
+Read the coordinator's baseline evidence at the pinned merge base. For PRs, prefer matching CI evidence. Use a targeted local baseline receipt only when the inventory confirms the same command, test scope and fixture. Use the supplied CI log when CI is red and a local check passed.
 
 Match failures by file and test name or by lint rule and file. Count findings per checker per kind.
 
@@ -30,7 +30,7 @@ Match failures by file and test name or by lint rule and file. Count findings pe
 
 Judge every agreed proof item at every tier. The tier sets the minimum real-run depth. Raise one Important finding per `NOT PROVEN` item.
 
-Raise an Important finding when a tier-required real run lacks an end-to-end harness or environment, fails before exercising the change, or is unavailable as pinned CI proof in PR mode. An unavailable Low-tier real run alone raises no tier finding.
+Raise an Important finding when a tier-required real run lacks an end-to-end harness or environment, fails before exercising the change, or has no adequate pinned CI or local evidence. An unavailable Low-tier real run alone raises no tier finding.
 
 ## 3. Return findings and evidence
 

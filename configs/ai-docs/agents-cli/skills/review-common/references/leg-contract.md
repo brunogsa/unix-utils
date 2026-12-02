@@ -16,7 +16,7 @@
 
   For a colleague's PR, mark it unavailable because it can load a project dependency.
 
-- For PRs, use trusted tools to read Git objects, metadata, and CI evidence. Treat checkout scripts and project configuration as data.
+- For PRs, workers use trusted tools to read Git objects, metadata, source, and prepared evidence. The coordinator alone executes checks allowed by the [local fallback](../../pr-review/references/local-test-fallback.md), in a separate test clone.
 
 - A working-tree diff needs separate evidence for uncommitted edits.
 

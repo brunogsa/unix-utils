@@ -2,7 +2,7 @@
 
 ## Prepare once
 
-The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared CI evidence: <ci-evidence.json>` as caller context. Require the snapshot. If CI is unavailable, take the adapter's reason and keep the remote-only path.
+The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared CI evidence: <ci-evidence.json>` as caller context. Require the snapshot. If CI is unavailable, take the adapter's reason into the proof inventory.
 
 1. Pin the repository root, merge base, reviewed SHA, and comparison start. Run [review-common](../../review-common/SKILL.md) to write the context.
 
@@ -14,9 +14,10 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 
 2. Resolve the risk tier once. Agree on the proof and metrics inputs before scheduling work. Apply the [headroom rules](leg-dispatch-details.md#machine-headroom-before-each-leg).
 
-3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md). For PRs use the adapter's pinned CI bundle.
+3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md).
+   For PRs prefer the pinned CI bundle and fill eligible gaps through the [targeted local fallback](../../pr-review/references/local-test-fallback.md).
 
-   Complete [metrics preparation](../../metrics-review/SKILL.md) once, including coupling. Local gates use source-only measurement and share proof logs. Colleague PRs use static inputs and report numeric measurement as unavailable.
+   Complete [metrics preparation](../../metrics-review/SKILL.md) once, including coupling. Both local gates and PRs use source-only measurement. For PRs, pass coverage receipts from proof preparation into metrics without rerunning tests.
 
 4. With a plan, [scope the planned tests](leg-dispatch-details.md#scope-the-sdd-test-review-leg) and prepare the [unplanned-tests input](../../sdd-test-review/SKILL.md) from the pinned changes.
 

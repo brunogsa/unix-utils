@@ -139,7 +139,7 @@ flowchart TD
 
 ### Prepare shared inputs
 
-[Shared preparation](../references/prepare-and-dispatch.md#prepare-once) runs once per scope. Recorded CI replaces checkout execution for a GitHub review. The coordinator completes shared checks before handing their outputs to reviewers.
+[Shared preparation](../references/prepare-and-dispatch.md#prepare-once) runs once per scope. GitHub reviews use CI first and run affected local tests for eligible evidence gaps. The coordinator completes shared checks before handing their outputs to reviewers.
 
 ~~~mermaid
 flowchart TD

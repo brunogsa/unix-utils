@@ -20,7 +20,8 @@ flowchart TD
   n2b["2b. Run /review-risk"]:::skill
   n3["3. List declared checks and tier-required proof"]
   n4{"4. Reviewing a GitHub PR?"}:::gate
-  n4a["4a. Match remote CI evidence to pinned commits"]
+  n4a{"4a. Pinned CI evidence leaves an eligible gap?"}:::gate
+  n4b["4b. Run affected tests with independent fixtures in a separate clone"]:::hook
   n5["5. Execute each distinct local check once"]:::hook
   n6{"6. Comparable baseline required?"}:::gate
   n6a["6a. Record one baseline receipt per red check"]:::hook
@@ -33,7 +34,9 @@ flowchart TD
   n2 -->|Yes| n3
   n2 -->|No| n2a --> n2b --> n3
   n3 --> n4
-  n4 -->|Yes, run no checkout commands| n4a --> n7
+  n4 -->|Yes| n4a
+  n4a -->|Yes| n4b --> n6
+  n4a -->|No| n7
   n4 -->|No| n5 --> n6
   n6 -->|Yes| n6a --> n7
   n6 -->|No| n7
@@ -67,8 +70,14 @@ def proof_review(caller):
     inventory = list_proof_requirements(review, risk)
     # 4 · Choose GitHub PR or local checkout
     if review.is_github_pr:
-        # 4a · Read pinned remote evidence and run no checkout commands
+        # 4a · Verify pinned CI evidence and check for an eligible gap
         add_pinned_ci_evidence(inventory, review)
+        if has_eligible_gap(inventory, risk):
+            # 4b · Run affected tests with independent fixtures
+            receipts = collect_targeted_pr_receipts(inventory, review)
+            # 6 · Check baseline when needed, preferring CI
+            if requires_baseline(inventory, receipts):
+                add_baseline_receipts(inventory, review, receipts)  # 6a ·
     else:
         # 5 · Execute each distinct local check once
         receipts = collect_local_receipts(inventory, review)

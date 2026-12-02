@@ -39,6 +39,10 @@ With a stamp, classify it:
 
 When `<REVIEWED>` matches the stamp and intent is unchanged, skip code legs and a second guide if no writes are pending. Print `head <short SHA> already reviewed` only if no Important context finding is new. Pending writes include description refreshes and finding posts.
 
+- For `pr-review`, check the previous verdict's proof inventory and metric availability against the current policy.
+  When required evidence changed, rerun the affected legs at this head.
+  Retain the posting ledger to deduplicate unchanged findings.
+
 - For an intent-only checkpoint, reconcile pending writes from both verdicts with posted receipts.
 
 - Compare the available PR title and description's `## Context` section with the `Intent:` digest in the saved stamp. Use `shasum -a 256` on the same inputs as the stamped run.

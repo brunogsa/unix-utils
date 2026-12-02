@@ -9,7 +9,7 @@ Measure the branch against its base, inspect changed paths for performance regre
 
 ## Usage
 
-`/metrics-review [--base-ref <ref>]`
+`/metrics-review [--base-ref <ref>] [--source-only]`
 
 A standalone run creates a scratch run directory and resolves the base with `resolve-base-ref.sh` when omitted. If detection fails, report the failure with its stderr. Outside Git, measure session-edited files and mark Git-only checks unavailable.
 
@@ -20,7 +20,9 @@ A caller supplies the absolute run directory, repository, base, reviewed SHA, pr
 Quality-gate calls this step before dispatching review workers. Standalone use does the same preparation before dispatching its judge. Follow [measurement preparation](references/metrics-leg.md).
 
 - For a local quality gate, measure size and function structure with `--source-only`. [Proof review](../proof-review/SKILL.md) owns repository check execution. Carry omitted measurements into the report.
-- Standalone trusted runs use full measurement. PR reviews use the pinned diff and read-only Git history and record numerical measurements as unavailable.
+- Use `--source-only` for PRs and standalone runs that need size, function structure and Git churn without project execution.
+
+- Use pinned coverage receipts when the PR adapter supplies them. Trusted standalone runs without the flag use full measurement.
 - Run [change coupling](references/metrics-leg.md#change-coupling) once for the pinned range. Save its exit status and output with the prepared inputs.
 
 ## 2. Judge the prepared inputs

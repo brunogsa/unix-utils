@@ -3,10 +3,16 @@
 
 import argparse
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
+from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
+from zipfile import BadZipFile, ZipFile
+
+
+MAX_COVERAGE_BYTES = 32 * 1024 * 1024
+COVERAGE_ARTIFACT = re.compile(r"(?:^|[-_. ])(?:coverage|lcov)(?:$|[-_. ])", re.I)
 
 
 def gh_api(endpoint, paginate=False):
@@ -56,6 +62,78 @@ def job_id(repo, url):
     return None
 
 
+def download_zip(endpoint, destination):
+    with destination.open("wb") as output:
+        result = subprocess.run(["gh", "api", endpoint], stdout=output,
+                                stderr=subprocess.PIPE, timeout=60)
+    if result.returncode:
+        raise ValueError(f"coverage download failed (exit {result.returncode})")
+    if destination.stat().st_size > MAX_COVERAGE_BYTES:
+        raise ValueError("coverage archive exceeds size limit")
+
+
+def coverage_members(archive):
+    members = [member for member in archive.infolist()
+               if PurePosixPath(member.filename).name == "lcov.info" and not member.is_dir()]
+    if not members:
+        raise ValueError("archive has no lcov.info")
+    if sum(member.file_size for member in members) > MAX_COVERAGE_BYTES:
+        raise ValueError("LCOV reports exceed size limit")
+    for member in members:
+        path = PurePosixPath(member.filename)
+        if path.is_absolute() or ".." in path.parts or "\\" in member.filename:
+            raise ValueError("unsafe LCOV member path")
+    return members
+
+
+def download_coverage(root, revision, run, artifact, log_dir):
+    run_id, artifact_id = run["id"], artifact["id"]
+    with TemporaryDirectory() as scratch:
+        archive_path = Path(scratch) / "artifact.zip"
+        download_zip(f"{root}/actions/artifacts/{artifact_id}/zip", archive_path)
+        with ZipFile(archive_path) as archive:
+            reports = []
+            for index, member in enumerate(coverage_members(archive), 1):
+                contents = archive.read(member).decode("utf-8")
+                if not contents.strip():
+                    raise ValueError("empty LCOV report")
+                reports.append((member.filename, contents, index))
+    result = []
+    for member, contents, index in reports:
+        output = log_dir / f"{revision}-run-{run_id}-artifact-{artifact_id}-{index}.lcov"
+        output.write_text(contents, encoding="utf-8")
+        result.append({
+            "head_sha": revision, "run_id": run_id, "workflow": run.get("path"),
+            "artifact_id": artifact_id, "artifact_name": artifact["name"],
+            "member": member, "path": str(output.resolve()),
+        })
+    return result
+
+
+def collect_coverage(root, revision, workflow_rows, log_dir, unavailable):
+    runs = {row["id"]: row for row in workflow_rows
+            if row.get("head_sha") == revision and type(row.get("id")) is int}
+    reports = []
+    for run_id, run in runs.items():
+        endpoint = f"{root}/actions/runs/{run_id}/artifacts?per_page=100"
+        for artifact in pages(endpoint, "artifacts", unavailable):
+            name = artifact.get("name")
+            if not isinstance(name, str) or not COVERAGE_ARTIFACT.search(name):
+                continue
+            try:
+                if artifact.get("expired"):
+                    raise ValueError("artifact expired")
+                size = artifact.get("size_in_bytes")
+                if type(artifact.get("id")) is not int or type(size) is not int:
+                    raise ValueError("artifact identity or size missing")
+                if not 0 < size <= MAX_COVERAGE_BYTES:
+                    raise ValueError("artifact size outside coverage limit")
+                reports.extend(download_coverage(root, revision, run, artifact, log_dir))
+            except (OSError, ValueError, RuntimeError, BadZipFile, subprocess.TimeoutExpired) as error:
+                unavailable.append(f"run {run_id} coverage artifact {name}: {error}")
+    return reports
+
+
 def collect(repo, revision, log_dir):
     root = f"repos/{repo}"
     commit = f"{root}/commits/{revision}"
@@ -72,6 +150,7 @@ def collect(repo, revision, log_dir):
         for row in workflow_rows
         if row.get("head_sha") == revision and row.get("check_suite_id") and row.get("path")
     }
+    coverage_reports = collect_coverage(root, revision, workflow_rows, log_dir, unavailable)
     check_runs = []
     logs = {}
     for check in checks:
@@ -118,7 +197,7 @@ def collect(repo, revision, log_dir):
         })
     return {
         "repository": repo, "reviewed_commit": revision, "check_runs": check_runs,
-        "statuses": status_records, "unavailable": unavailable,
+        "statuses": status_records, "coverage_reports": coverage_reports, "unavailable": unavailable,
     }
 
 

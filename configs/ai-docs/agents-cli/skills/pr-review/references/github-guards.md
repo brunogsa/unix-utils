@@ -2,7 +2,7 @@
 
 ## Guard the snapshot
 
-Read the PR with the REST pulls endpoint in [pin the pull request](prepare-snapshot.md#pin-the-pull-request). If `merged` is true or `state` is closed, print `abort: PR MERGED` or `abort: PR CLOSED` respectively and stop. Recheck live head, base and open state inside the publication lock before each write.
+Read the PR with the REST pulls endpoint in [pin the pull request](prepare-snapshot.md#pin-the-pull-request). If `merged` is true or `state` is closed, print `abort: PR MERGED` or `abort: PR CLOSED` respectively and stop. Recheck the head, reported base, live target tip and open state inside the publication lock before each write.
 
 ## Restore review history
 

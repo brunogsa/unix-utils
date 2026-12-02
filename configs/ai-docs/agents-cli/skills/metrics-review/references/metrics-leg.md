@@ -4,7 +4,8 @@ The coordinator prepares these inputs before dispatch. The review worker follows
 
 ## 1. Choose measurement scope
 
-For a PR review, pass `not measured: PR checkout execution disabled` with the diff and coupling result. Skip the inspector, layer inference, setup hooks and numeric measurement.
+For PRs or explicit `--source-only`, follow the
+[source-only execution contract](source-only.md).
 
 For a local quality gate, run `measure-quality-metrics.py --diff <BASE>...<REVIEWED> --source-only` once with the shared heavy-command lock. Save JSON to `<RUN_DIR>/metrics-report.json`. This measures size and function structure. Report the script's `omitted_measurements` separately from its findings. [Proof review](../../proof-review/SKILL.md) owns repository checks. Skip the inspector, layer inference and test setup.
 
@@ -94,7 +95,7 @@ The rendered metrics verdict states which checks it skipped, including removed c
 
 An exit 2 from numeric measurement fails that measurement. Retain the failure while judging static performance and reporting coupling. Missing verdict files, an exit 2 from the renderer, or a failed judge coverage check require one retry of judgment against the same inputs. Persistent judge failure fails the leg.
 
-For PR mode, check that both the static verdict and judge files exist and that the verdict records numerical unavailability. The record-coverage checker applies only when an actual numeric report exists.
+For PR mode, check that both the verdict and judge files exist and that the verdict records every unavailable measurement. Use the record-coverage checker on any numerical report.
 
 Merge the other legs with k = 0 and report `metrics: FAIL - leg failed (<reason>)` in §7.
 
