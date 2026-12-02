@@ -177,6 +177,24 @@ Before touching code:
 
    - When `[checked-paths]` reports it absent (e.g. `/tmp` was cleared), write it fresh.
 
+   - In Codex, send each checklist edit and RED/GREEN evidence capture as a standalone `functions.exec` call.
+     The commit evidence hook matches the whole script, so use JSON string literals and omit variables,
+     template literals, batches, and extra wrappers.
+
+     ```js
+     text(await tools.apply_patch("*** Begin Patch\n*** Add File: /tmp/tdd-coder_substeps_example.md\n+- [ ] Unit 1\n*** End Patch"));
+     ```
+
+     ```js
+     text(await tools.exec_command({cmd:"<capture command>",yield_time_ms:1000}));
+     ```
+
+     If the capture returns a running session, poll it in a standalone call with its session ID.
+
+     ```js
+     text(await tools.write_stdin({session_id:12345,chars:"",yield_time_ms:1000}));
+     ```
+
 PHASE RED:
 
 - Before writing tests for verdict units, check that the starting tree
