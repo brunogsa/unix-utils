@@ -1,10 +1,12 @@
 ---
 name: record-finding-outcome
-description: Capture human review feedback before a draft edit or record the outcome of a verdict decision. Writes to the local learning store and returns a durable receipt.
+description: Resolve a parsed review mark into an outcome without writing, capture human feedback before a draft edit, or record a verified decision and return its durable receipt.
 user-invocable: false
 ---
 
 # Record finding outcome
+
+With `resolve`, supply the source kind, parsed mark and provenance, original finding, ruling or applied commit, and verification evidence. Include the full answer for a question. Return [the resolved decision](references/resolve-decision.md), its reason, decision maker, and evidence, or the unresolved reason. This operation makes no edits or learning-store writes.
 
 For verdicts, accept the final decision, original finding, author, human mark
 when present, and evidence. Follow the [outcome contract](references/outcome-record.md)

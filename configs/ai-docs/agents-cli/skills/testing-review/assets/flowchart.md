@@ -22,7 +22,7 @@ flowchart TD
   n2{"2. Step 1 · Caller assigned a review leg?"}
   n2a["2a. Run /prepare-review-context to prepare one review"]:::skill
   n2b["2b. Dispatch reviewer · agent-pinned · background · serial"]:::dispatch
-  n2c["2c. Run /prepare-review-context to validate the returned verdict"]:::skill
+  n2c["2c. Run /validate-review-verdict to validate the returned verdict"]:::skill
   n2d(["2d. Report the verified path or failure"])
   n3{"3. Inputs match the review scope and assigned output?"}
   n3a(["3a. Report invalid or missing inputs"])
@@ -58,7 +58,7 @@ def review(request):  # 1 · Request a review.
     if not request.is_assigned_leg():  # 2 · Step 1
         inputs = run_review_common_for_one_review(request)  # 2a ·
         result = dispatch_reviewer(inputs)  # 2b ·
-        verdict = run_review_common_validation(result)  # 2c ·
+        verdict = validate_review_verdict(result)  # 2c ·
         return report_path_or_failure(verdict)  # 2d ·
 
     if not inputs_match_scope_and_output(request):  # 3 ·

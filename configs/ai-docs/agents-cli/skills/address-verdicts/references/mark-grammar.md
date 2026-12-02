@@ -1,38 +1,6 @@
-# Verdict outcomes for parsed marks
+# Verdict selection and reopening
 
-Use [parse-ai-markers](../../parse-ai-markers/SKILL.md) for syntax, legacy spellings and invalid marks. Apply the verdict decisions below to its result.
-
-- Close every marked finding whose apply or ruling succeeded with an outcome in the step that handles it - never leave one waiting for a follow-up.
-  - [Why] A finding with no outcome has no final record, and nothing else would ever write one.
-
-- A failed apply or judge follows "Runs that produce no outcome" in `outcome-reopening-and-failures.md`.
-
-- Under each skill's `--auto` flag, the judge answers an `AI?` the same way and never stops to ask the developer.
-
-### What each mark leads to
-
-| Mark and what it says | Outcome line | Decided by |
-|---|---|---|
-| `AI!: <message>`, applied | `APPLIED (<sha>) - per the note: <message>` | developer |
-| `AI: <note>` and the judge changes code | `APPLIED (<sha>)` | AI judge |
-| `AI: <note>` says the finding is wrong, the judge verifies it | `INVALID (<why>)`, evidence directly below | AI judge |
-| `AI: <note>` says the finding is wrong, the judge finds it right | `SKIPPED (<why the judge disagrees with the note>)`, evidence below | AI judge |
-| `AI: <reason>` asks not to apply it, no later fix wanted | `SKIPPED (<reason>)` | developer |
-| `AI: <note>` asks for the fix in a later change | `SKIPPED (deferred: <where it will be fixed>)`, the judge's evidence below | developer |
-| `AI?: <question>`, answer changes nothing | `SKIPPED (<answer summary>)`, evidence below | AI judge |
-| `AI?: <question>`, answer leads to a code change | `APPLIED (<sha>)` | AI judge |
-| `AI?: <question>`, answer shows with evidence the finding is wrong | `INVALID (<answer summary>)`, evidence below | AI judge |
-| `AI?: <question>` on a valid finding, the question rests on a wrong premise | `SKIPPED (<answer summary>)`, evidence below, never INVALID | AI judge |
-
-- Write the judge's answer to an `AI?` into the verdict file, whichever outcome follows.
-  - [Why] The outcome summary omits the answer readers need as a reply and as teaching context.
-
-- When the judge's evidence shows a finding marked `AI: <note>` for a later fix is wrong, write `INVALID (<why>)` with that evidence, never a deferral.
-
-- That record names `ai_judge` as `decided_by` and keeps the developer's note in `developer_note`.
-  - [Why] A deferral records a valid finding to fix later, and a wrong finding has nothing to defer.
-
-- A deferral's `SKIPPED (deferred: <where>)` stays apart from every other SKIPPED, and the thread reply `address-pr-comments` posts carries the judge's evidence.
+Use [parse-ai-markers](../../parse-ai-markers/SKILL.md) for syntax and [record-finding-outcome](../../record-finding-outcome/SKILL.md) to resolve decisions before writing. A failed apply or judge follows [outcome reopening and failures](outcome-reopening-and-failures.md). With `--auto`, the judge answers questions without waiting for the developer.
 
 ## Legacy severities
 

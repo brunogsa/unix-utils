@@ -31,6 +31,6 @@ Use prepared evidence and read-only source inspection. In PR mode issue no comma
 
 ## 3. Write the verdict
 
-Use the caller's verdict path and the shared format. Write an explicit no-findings outcome even if no base instructions applied. Report unavailable verification as a gap. Leave reviewed files untouched. For standalone use, run [prepare-review-context](../prepare-review-context/SKILL.md) to validate the verdict once.
+Use the caller's verdict path and the [finding grammar](../write-review-verdict/SKILL.md). Write an explicit no-findings outcome even if no base instructions applied. Report unavailable verification as a gap. Leave reviewed files untouched. For standalone use, run [validate-review-verdict](../validate-review-verdict/SKILL.md) to check the verdict once.
 
 Human-facing [flowchart](assets/flowchart.md). Do not load it for execution.

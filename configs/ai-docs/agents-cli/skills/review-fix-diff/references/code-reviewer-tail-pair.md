@@ -2,7 +2,9 @@
 
 [address-ai-comments](../../address-ai-comments/SKILL.md) and [address-pr-comments](../../address-pr-comments/SKILL.md) call this report-only workflow when the user enables it.
 
-Use [prepare-review-context](../../prepare-review-context/SKILL.md) to prepare the caller's batch range once. Use the pinned starting commit for both the base and comparison start. Pin HEAD as the reviewed commit. For a batch with tracked uncommitted edits, use the working-tree option. Supply the caller's resolved spec and plan when available.
+Use [prepare-review-context](../../prepare-review-context/SKILL.md) to reuse the caller's supplied context. Report missing or mismatched inputs before dispatch.
+
+When given only a batch range, prepare it once. Use the pinned starting commit for both base and comparison start. Use the supplied end commit, defaulting to HEAD. Include tracked uncommitted edits only when the caller selected the working-tree option. Supply the caller's resolved spec and plan when available.
 
 Dispatch [refactor-check](../../refactor-check/SKILL.md), [correctness-review](../../correctness-review/SKILL.md), and [testing-review](../../testing-review/SKILL.md) in parallel. Give each assigned reviewer the shared context and an exact, timestamped verdict path. Use `verdict_refactor_*` for structure and `verdict_auto-review_*` with distinct suffixes for correctness and test quality. Keep the reports for human review.
 

@@ -1,0 +1,15 @@
+---
+name: write-review-verdict
+description: Evaluate candidate findings against pinned review evidence and write a Markdown verdict at the caller's path. Supply the finding grammar or evaluation rubric on request.
+user-invocable: false
+---
+
+# Write a review verdict
+
+For a format or rubric request, return the applicable [standard finding template](references/local-review-template.md), [posted-thread, planned-test, or selection variant](references/finding-variants.md), or [candidate checks](references/validator.md). These requests are read-only.
+
+For a review, accept the pinned scope and evidence, candidate findings, routing tags, and exact output path. Apply the [review principles](references/review-principles.md) and candidate checks. Use the [review checklists](references/review-checklists.md) or [reliability checklist](references/reliability-checklist.md) for those concerns.
+
+Write the accepted findings at the supplied path in the requested format. Record why a candidate was dropped or absorbed. Write an explicit no-findings verdict when none survive. Return the path, finding count and evidence gaps so the caller can validate or merge the result.
+
+The [flowchart](assets/flowchart.md) shows the input and return paths for human review.

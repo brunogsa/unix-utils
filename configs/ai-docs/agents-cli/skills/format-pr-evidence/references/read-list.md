@@ -34,7 +34,7 @@ The [risk tier](../../rate-change-risk/SKILL.md) sets the cap. Low lists zero fi
 - State in the block that the rest of a partly listed file is unread.
 
 - A Human attention entry the cap leaves off is marked unread, never dropped. On a Low PR every Human attention entry is marked unread.
-  - The entries come from the verdict file's "Human attention" section, defined in [prepare-review-verdict](../../prepare-review-verdict/SKILL.md).
+  - The entries come from the verdict file's "Human attention" section, defined in [quality-gate](../../quality-gate/SKILL.md).
 
 ## Test files
 

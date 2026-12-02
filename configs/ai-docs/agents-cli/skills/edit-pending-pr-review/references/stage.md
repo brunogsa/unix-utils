@@ -28,7 +28,7 @@
 
 ## Validate and post
 
-- Pass the routed finding bodies as a JSON array to [prepare-review-verdict](../../prepare-review-verdict/SKILL.md) for validation.
+- Pass the routed finding bodies as a JSON array to [validate-review-verdict](../../validate-review-verdict/SKILL.md) for validation.
 
 - On exit 1 rewrite only flagged bodies and recheck up to twice.
 

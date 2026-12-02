@@ -16,7 +16,7 @@
    Prepare one record per human mark, including exact text, original finding,
    reviewed SHA, PR/review/comment identity and occurrence among identical
    marks.
-4. Answer questions against the pinned code before applying instructions.
+4. Use the read-only `resolve` operation of [record-finding-outcome](../../record-finding-outcome/SKILL.md) for each pending-review mark. Answer questions against the pinned code before applying instructions.
    Fold supported answers into submit-ready PT-BR prose. When evidence
    undermines the finding, report the evidence and hold it for the human.
    A note keeps the finding. Apply an instruction to the comment itself.

@@ -15,7 +15,7 @@ Use the exact source paths main supplies per [Merge the legs' files](merge-and-v
 
 ## Layout
 
-Write the file in the layout of [verdict format](../../prepare-review-verdict/SKILL.md): same four-part body, same budget. Skip the template's header: main puts the metrics tooling problems first.
+Write the file in the layout of [verdict format](../../write-review-verdict/SKILL.md): same four-part body, same budget. Skip the template's header: main puts the metrics tooling problems first.
 
 - One numbered list, `### k+1.`, `### k+2.`, ... in that order, ordered by severity as that template orders it. With `k` = 0 it starts at `### 1.`.
 
@@ -71,7 +71,7 @@ The checker below skips `[test-sdd]` findings, because they follow test-sdd's ow
 
 ## Check and return
 
-Request validation of <RUN_DIR>/merged-findings.md from [prepare-review-verdict](../../prepare-review-verdict/SKILL.md) and save its exit status.
+Request validation of <RUN_DIR>/merged-findings.md from [validate-review-verdict](../../validate-review-verdict/SKILL.md) and save its exit status.
 
 - On exit 1, rewrite only the flagged findings, at most twice, then report any leftovers.
 

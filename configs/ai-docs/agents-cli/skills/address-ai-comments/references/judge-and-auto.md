@@ -2,7 +2,7 @@
 
 This file adds how the AI judge closes a code-file marker's finding, what happens to a held finding, and what `--auto` changes.
 
-Follow the [local lifecycle](marker-lifecycle.md) and pass provenance and the final ruling to [record-finding-outcome](../../record-finding-outcome/SKILL.md).
+Follow the [local lifecycle](marker-lifecycle.md). Use the read-only `resolve` operation of [record-finding-outcome](../../record-finding-outcome/SKILL.md) with the parsed mark, provenance, evidence and ruling. Record the returned outcome before stripping a resolved marker.
 
 ## The judge closes every finding before its strip
 

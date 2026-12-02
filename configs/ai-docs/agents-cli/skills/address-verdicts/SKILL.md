@@ -31,7 +31,7 @@ With `--auto`, follow `references/auto-selection.md` for rulings and explicit li
 
 ## What this is
 
-This is the shared apply step for any `verdict_*.md`. Skills such as `/refactor-check`, `/compare-plan-and-tests`, and `/quality-gate` use the same routing, commit, and annotation rules.
+Read numbered headings, routing tags, and previous outcomes with the public [finding grammar](../write-review-verdict/SKILL.md). Skills such as `/refactor-check`, `/compare-plan-and-tests`, and `/quality-gate` use this apply step's routing, commit, and annotation rules.
 
 `/quality-gate` marks its verified verdict and calls this skill with `--marked-in` and `--auto`. It can also pin an explicit list for required planned tests.
 
@@ -147,7 +147,7 @@ Record final skips and invalid rulings as each batch returns. Save pending evide
   - `SKIPPED (<reason>)` - why not applied; final - no later run selects it until the human deletes the line.
   - `INVALID (<why>)` - the agent judged the finding wrong, with its evidence directly below; held out of every later run exactly like `SKIPPED`, so no later run writes a second one.
 
-Parse verdict marks with [parse-ai-markers](../parse-ai-markers/SKILL.md), then apply the [verdict outcome rules](references/mark-grammar.md).
+Parse verdict marks with [parse-ai-markers](../parse-ai-markers/SKILL.md). Use the read-only `resolve` operation of [record-finding-outcome](../record-finding-outcome/SKILL.md) to determine the outcome and decider, then finalize under the [verdict selection rules](references/mark-grammar.md).
 
 Submit the final finding to [the outcome recorder](../record-finding-outcome/SKILL.md); a failed append: [`references/outcome-reopening-and-failures.md`](references/outcome-reopening-and-failures.md).
 

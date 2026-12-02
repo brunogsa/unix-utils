@@ -24,7 +24,7 @@
 
 - The assigned worker runs one rubric on the supplied scope. Read source to verify candidates. Record evidence gaps for the coordinator.
 
-- Write the complete [Markdown verdict](../../prepare-review-verdict/SKILL.md) at the assigned path, including a no-findings result when appropriate. Return the path and count.
+- Write the complete [Markdown verdict](../../write-review-verdict/SKILL.md) at the assigned path, including a no-findings result when appropriate. Return the path and count.
 
 - Report-only workers leave source and GitHub untouched and dispatch no nested reviewers.
 
@@ -40,4 +40,4 @@ Assign one owner to each underlying defect. Correctness owns runtime failures, t
 
 A measured signal can support another owner's finding. Merge similar symptoms at different sites only when a single fix addresses them.
 
-Validate the candidate set once using the [shared rubric](../../prepare-review-verdict/SKILL.md). Record each rejection and its reason.
+Validate the candidate set once using the [shared rubric](../../write-review-verdict/SKILL.md). Record each rejection and its reason.

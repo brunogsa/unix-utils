@@ -33,7 +33,7 @@ If the inventory has no applicable rules, report that and continue to the instru
 
 ## Finding evidence
 
-- Use the [verdict format](../../prepare-review-verdict/SKILL.md) for both checks.
+- Use the [verdict format](../../write-review-verdict/SKILL.md) for both checks.
 
 - Anchor each finding at the relevant path and line. State its kind, quote the rule when available, and give the evidence and correction in the template's existing fields.
 

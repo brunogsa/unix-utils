@@ -38,7 +38,7 @@ For standalone use, dispatch one background `reviewer` with the output path, the
 
 Load the relevant code standards and apply the [structure rubric](references/structure-rubric.md). Keep the scan on the supplied scope. A duplication finding can name copies outside the diff if fixing only the changed copy would preserve the same maintenance problem.
 
-Write to the exact output path in English using the [verdict format](../prepare-review-verdict/SKILL.md). Preserve the severity tag before the routing tag.
+Write to the exact output path in English using the [verdict format](../write-review-verdict/SKILL.md). Preserve the severity tag before the routing tag.
 
 Add `[LINTER GAP]` after those tags for gaps a lint rule could catch. When the verdict is empty, put `No findings.` under `## Findings`.
 
@@ -48,7 +48,7 @@ Return the verdict path, count, one title per finding, and one `Scout:` line per
 
 If the verdict is missing or empty, retry the reviewer once. If the retry fails, report that the findings are unavailable.
 
-Call [prepare-review-verdict in validation mode](../prepare-review-verdict/SKILL.md) on the artifact. Tighten flagged bodies and recheck at most twice.
+Call [validate-review-verdict](../validate-review-verdict/SKILL.md) on the artifact. Tighten flagged bodies and recheck at most twice.
 
 Read the verdict end to end. Print its path, a one-line index per finding, and any remaining body violations. Record each split-convention Scout in the tasklist. End after the report.
 

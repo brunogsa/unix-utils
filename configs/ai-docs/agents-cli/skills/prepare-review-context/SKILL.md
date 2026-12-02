@@ -6,6 +6,10 @@ user-invocable: false
 
 # Prepare review context
 
+## Reuse a prepared context
+
+When given a prepared context directory, read its receipts and compare the repository, comparison range and working-tree policy with the requested scope. Return the existing directory, any caller-supplied verdict path and any missing or mismatched inputs. Stop here so each reviewer sees the same snapshot even if HEAD moves. The caller handles any required preparation.
+
 ## 1. Prepare the review context
 
 Resolve the repository, merge base, comparison start, and reviewed commit in the caller. The comparison starts at the merge base on a full review and at the prior reviewed commit on an incremental review. Reuse the caller's pinned intent and risk inputs.
@@ -26,4 +30,4 @@ Follow [the leg contract](references/leg-contract.md) to finish preparation and 
 
 Pass the same context to each leg with its skill name and its own exact verdict path. Each reviewer owns its rubric and output. Prepare once again only when the scope or inputs change. A retry uses the same context and a fresh output path.
 
-Return the context directory and missing inputs to each caller. The caller owns its verdict and can request [verdict preparation](../prepare-review-verdict/SKILL.md) separately.
+Return the context directory and missing inputs to each caller. The caller owns its verdict and can request [verdict writing](../write-review-verdict/SKILL.md) separately.

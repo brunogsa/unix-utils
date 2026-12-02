@@ -27,7 +27,7 @@ flowchart TD
   n5b["5b. Compare old and proposed instructions, including reachability"]
   n6["6. Step 3 · Write the verdict with findings or an explicit clean result"]:::state
   n7{"7. Is this a standalone review?"}:::gate
-  n7a["7a. Run /prepare-review-context to validate the verdict"]:::skill
+  n7a["7a. Run /validate-review-verdict to validate the verdict"]:::skill
   n8(["8. Return the verdict path and count"])
 
   n1 --> n2
@@ -84,8 +84,8 @@ def review_instructions(prepared_context, standalone):
 
     # 7. Check whether this is a standalone review.
     if standalone:
-        # 7a. Run /prepare-review-context to validate the verdict.
-        verdict = validate_with_review_common(verdict)
+        # 7a. Run /validate-review-verdict to validate the verdict.
+        verdict = validate_review_verdict(verdict)
 
     # 8. Return the verdict path and finding count.
     return verdict.path, verdict.count
