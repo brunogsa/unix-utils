@@ -258,6 +258,7 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 
 - [Instruction] On fatal failure, emit a best-effort report of what completed before aborting.
   - [Why] A partial-progress report turns a crashed batch into a known state instead of a guess about what landed.
+  - [Example] A report keeps rows from readable sources, names each source it could not read, and lists successfully read sources with zero rows as empty.
 
 ## Data handling
 
