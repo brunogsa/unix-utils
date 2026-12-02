@@ -16,17 +16,15 @@ The watch flags pre-answer §1.2's defaults ([watch-after-push](references/watch
 
 In task execution, `--auto` takes supplied answers or defaults. Otherwise it stops, naming the missing decision.
 
-`<task-ids>` names unique plan task headings by numeric prefix, separated by comma-space for multiple IDs.
+`<task-ids>` selects plan headings by unique numeric prefix. Separate IDs with comma-space.
 
-`<PR-label(s)>` is `PR-N` or a comma-list, same convention - `PR-1`, or `PR-1, PR-2` - from the plan's PR Breakdown, resolving to its own task-id list.
-
-See [`references/pr-awareness.md`](references/pr-awareness.md), loaded whenever the arg is a PR-label.
+`<PR-label(s)>` selects tasks from the plan's PR Breakdown, e.g. `PR-1, PR-2`. Load [PR selection](references/pr-awareness.md) for these arguments.
 
 For `validate-delivery-report <arguments>`, run `scripts/check-delivery-report.py` with the supplied arguments. Return the diagnostics and exit status. This standalone validation does not start plan execution.
 
 ## Execution model - orchestrator + per-task subagents
 
-`/implement` is **fully async**: it runs the batch and hands you the finished commits - the only handshake is the batch-end review. Two roles:
+`/implement` runs asynchronously and hands the finished commits to the human for batch-end review.
 
 - **Orchestrator** (this session) - pre-flight, tasklist, dispatch, post-commit verification, batch-end report. Holds only orchestration state - the **only** role that spawns subagents.
 

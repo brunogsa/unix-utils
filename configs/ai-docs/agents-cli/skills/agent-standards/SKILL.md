@@ -74,13 +74,13 @@ slice of subagent spend in usage telemetry and had no native turn cap.
   - [Why] check-subagent-dispatch-policy.py treats a missing model: as unpinned, inheriting the session's model, often priciest.
 
 - [Instruction] Give every non-shadow agent file a frontmatter `effort:` key.
-  - [Why] check-subagent-dispatch-policy.py gates model only, so an undeclared effort inherits the dispatching session's tier unreported.
+  - [Why] The dispatch hook checks only the model. An agent without an effort pin silently inherits the session's tier.
 
 - [Instruction] Exempt a shadow file from the `model:` and `effort:` requirements only - its `name:`/`description:` still must pass.
   - [Why] A shadow file's purpose can be leaving those unpinned, so forcing them there breaks the behavior it preserves.
 
 - [Instruction] Add `allowedModelOverrides:` to an agent file only when a minority of its dispatches genuinely need a tier the pin doesn't give, listing each by family alias.
-  - [Why] check-subagent-dispatch-policy.py reads that list as the pin's only escape hatch - every alias listed becomes spendable later.
+  - [Why] The dispatch hook permits every listed override, so each alias authorizes future spend.
 
   - [Example] `tdd-coder.md` pins `model: sonnet` for ordinary task execution and declares `allowedModelOverrides: opus` for the `[Harness]`-task dispatches AGENTS.md routes to it.
 
@@ -139,7 +139,7 @@ Any other exemption is a deliberate edit to that script's `DESC_BUDGET_EXEMPT` l
   - [Why] Inline work reads as the session's spend and can't be budgeted or compared; a type gets its own report row.
 
 - [Instruction] Name the model when dispatching to an agent with no file or no `model:` pin, using [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) for dispatch.
-  - [Why] check-subagent-dispatch-policy.py denies an omitted model only there - that call inherits the session's model, often priciest.
+  - [Why] An unpinned agent would inherit the session's model and cost. The dispatch hook blocks that implicit choice.
 
 - [Instruction] Omit the model on a dispatch to a pinned agent type, letting that file's `model:` bind.
   - [Why] The guard accepts a pinned model only when absent or matching the file - naming it is redundant, denied on repin.

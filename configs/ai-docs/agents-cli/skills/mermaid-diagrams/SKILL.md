@@ -10,12 +10,11 @@ description: "Best practices for writing Mermaid diagrams. Use when writing, rev
 Run every diagram through `mmdc` before sharing it. A syntax error can leave readers with raw source.
 
 ```bash
-# <scratchpad> = the scratchpad directory your system prompt names.
-# Single diagram saved to a .mmd file:
+# Use the session scratchpad.
 mmdc -i <scratchpad>/d.mmd -o <scratchpad>/d.svg
 echo "exit: $?"   # non-zero = parse error; read the message, fix, re-run.
 
-# Validate every block already inside a markdown file (use this BEFORE you commit / open the PR):
+# Check every Markdown block before committing or opening a PR.
 awk '/^```mermaid/{f=1; n++; out="<scratchpad>/d"n".mmd"; next} /^```$/{if(f){f=0; close(out)}} f{print > out}' file.md
 for f in <scratchpad>/d*.mmd; do
   printf "%s: " "$(basename "$f")"
