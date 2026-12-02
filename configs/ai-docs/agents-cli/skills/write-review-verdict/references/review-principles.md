@@ -51,7 +51,9 @@ Every review comment opens with a bold, bracketed severity tag on its own line, 
 
   - It carries the whole finding on its own - a reader who stops there still knows whether this blocks them.
 
-  - If readers need context, precede the problem with up to four sentences explaining the relevant flow and defining unfamiliar terms. Count them toward the body budget.
+  - When the finding depends on an unfamiliar flow, precede the problem with one context paragraph of up to four sentences.
+
+  - Explain the interaction and define essential terms. Use an example if it helps. Count the context toward the body budget.
 
 - **Sugestão** / **Suggestion**: the fix, shown as code whenever possible.
   - Prefer a `suggestion` fenced block whenever the replacement fits the commented lines - GitHub renders it as an applyable before/after diff, so no prose has to describe the current state.
