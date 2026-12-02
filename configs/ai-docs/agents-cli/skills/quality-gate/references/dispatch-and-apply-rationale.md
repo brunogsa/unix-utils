@@ -68,7 +68,7 @@ The `compare-plan-and-tests` leg's verdict lands in `<RUN_DIR>` for the same rea
 
 ## Why the merge count is checked as an equality
 
-An upper bound would let dropped findings pass, and the agent's own counts would let it hide one. Main counts the rendered file for `k` and every source itself, then requires the merged count to equal `k` plus the summed findings minus the absorbed.
+An upper bound can hide missing findings, so main counts the inputs independently and checks the [merged count](merge-and-verify-verdict.md#verify-the-merged-file).
 
 ## Why the §3 legs have a 30-minute target and per-phase marks
 
