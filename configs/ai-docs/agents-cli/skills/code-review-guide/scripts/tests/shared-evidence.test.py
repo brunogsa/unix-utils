@@ -47,7 +47,7 @@ def test_low_guide_cannot_recommend_files():
 
 def test_recommended_file_needs_a_paragraph_next_to_its_link():
     link = "[checkout.ts:42](https://github.com/owner/repo/blob/abc1234/checkout.ts#L42)"
-    without_description = EVIDENCE.replace(link + " Confira", link + "\nConfira")
+    without_description = EVIDENCE.replace(link + " ", link + "\n")
     with pytest.raises(ValueError, match="recommendation needs a link followed by a paragraph"):
         CHECK(without_description, "Medium")
 

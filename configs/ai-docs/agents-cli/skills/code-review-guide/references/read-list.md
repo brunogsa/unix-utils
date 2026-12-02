@@ -56,7 +56,9 @@ The [risk tier](../../quality-gate/references/run-count-and-flags.md#run-count-b
 
 ## Block shape
 
-- Give each file a commit-pinned `{file}:{line}` link followed by one PT-BR paragraph of up to four sentences explaining what to inspect and why.
+- Give each file a commit-pinned `{file}:{line}` link followed by one PT-BR paragraph of up to four sentences.
+
+- State the file's role in the flow, then explain what the PR changes there and how it affects the flow. Use declarative prose.
 
 ## Posting failure
 

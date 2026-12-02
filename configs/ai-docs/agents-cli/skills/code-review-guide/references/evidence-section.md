@@ -91,7 +91,7 @@ Reverter a versão restaura o fluxo anterior. Falta medir a resposta real.
 <details>
 <summary>Arquivos recomendados</summary>
 
-- [checkout.ts:42](https://github.com/owner/repo/blob/abc1234/checkout.ts#L42) Confira quando a finalização é retomada após o prazo do provedor. Essa transição determina se a compra pode prosseguir quando a primeira resposta demora.
+- [checkout.ts:42](https://github.com/owner/repo/blob/abc1234/checkout.ts#L42) Este arquivo coordena a finalização da compra após consultar o provedor. O PR retoma a finalização quando a primeira consulta excede o prazo e a tentativa seguinte recebe uma resposta.
 
 </details>
 ```
