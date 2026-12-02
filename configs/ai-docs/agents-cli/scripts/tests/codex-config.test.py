@@ -7,12 +7,11 @@ CONFIG_PATH = Path(__file__).resolve().parents[2] / "codex" / "config.toml"
 HOOKS_JSON_PATH = Path(__file__).resolve().parents[2] / "codex" / "hooks.json"
 SESSION_START_SOURCES = ("startup", "resume", "clear", "fork")
 COMPACT_SOURCE = "compact"
-TITLE_REMINDER = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-tmux-title-reminder.sh"
-TITLE_COMPACT_REMINDER = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-tmux-title-compact-reminder.sh"
+TITLE_REMINDER = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-tmux-title-reminder.sh --codex"
+TITLE_COMPACTION_HANDLER = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-tmux-compaction-count.py"
 TITLE_RESET_COUNTER = "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --reset-counter"
-TITLE_BUMP_COUNTER = "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --bump-counter"
-IMPLEMENT_COMPACT_REMINDER = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-implement-compact-reminder.sh"
-SKILL_RELOAD = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-compact-skill-reload.sh"
+IMPLEMENT_COMPACT_REMINDER = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-implement-progress-reminder.sh"
+SKILL_RELOAD = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-skill-reload-reminder.sh"
 TITLE_RELEASE_OWNER = "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --release-owner"
 
 
@@ -204,8 +203,13 @@ def test_should_register_the_tmux_title_hook_on_codexs_matching_events():
         assert TITLE_RESET_COUNTER in commands
 
     compact_commands = session_start_commands(COMPACT_SOURCE)
-    assert TITLE_COMPACT_REMINDER in compact_commands
-    assert TITLE_BUMP_COUNTER in compact_commands
+    compaction_groups = load_hooks_file()["hooks"]["PostCompact"]
+    for trigger in ("manual", "auto"):
+        assert any(
+            re.fullmatch(group["matcher"], trigger)
+            and any(hook["command"] == TITLE_COMPACTION_HANDLER for hook in group["hooks"])
+            for group in compaction_groups
+        )
 
     # The start-of-session directive stays off after a compact.
     assert TITLE_REMINDER not in compact_commands

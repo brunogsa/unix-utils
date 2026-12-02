@@ -53,7 +53,7 @@ configs/ai-docs/agents-cli/skills/synced/
 # unignored, the comment-format gate scans those copies as repo files.
 configs/ai-docs/agents-cli/skills/.trash/
 # Raw review records and saved run values carry work-repo data, so
-# a public repo never holds them; claude-git-guard.py refuses these
+# a public repo never holds them; check-git-commands.py refuses these
 # two folders too, and the two lock folders below.
 configs/ai-docs/agents-cli/skills/improve-from-user/learning-store/
 configs/ai-docs/agents-cli/skills/improve-from-user/run-values/

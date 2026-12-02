@@ -28,7 +28,7 @@ Exit code 0, no crash, on both trees.
 
 `unix-utils` HEAD at capture time: `96fd600bef36a06a4f9b5818f79ba1f5ce300618`.
 
-A second Claude Code session commits to this same working tree roughly once a minute, so this table is a point-in-time snapshot, not a value the classifier will reproduce byte-for-byte on a later run. Four of the files below (`claude-compact-skill-reload.sh`, `claude-tmux-title-compact-reminder.sh`, `claude-tmux-title-reminder.sh`, `tmux-window-title.sh`, and their four new paired `test-*.sh` files) were mid-edit or newly-added and uncommitted in that session at capture time.
+A second Claude Code session commits to this same working tree roughly once a minute, so this table is a point-in-time snapshot, not a value the classifier will reproduce byte-for-byte on a later run. Four of the files below (`post-skill-reload-reminder.sh`, `post-tmux-retitle-reminder-after-compaction.sh`, `post-tmux-title-reminder.sh`, `tmux-window-title.sh`, and their four new paired `test-*.sh` files) were mid-edit or newly-added and uncommitted in that session at capture time.
 
 The `Target` column is stale in a second, narrower way: at capture time `classify-conversion.py` unconditionally emitted `py` for every row, `stays-sh` rows included.
 
@@ -63,36 +63,36 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 
 | Path | Verdict | Target | Triggering reason | Harness fate |
 |---|---|---|---|---|
-| `configs/ai-docs/agents-cli/hooks/claude-agent-contract-stop-hook.sh` | convert | py | awk+jq; 156 lines (>128) | - |
+| `configs/ai-docs/agents-cli/hooks/check-agent-contracts-before-stop.sh` | convert | py | awk+jq; 156 lines (>128) | - |
 | `configs/ai-docs/agents-cli/hooks/claude-comment-format-stop-hook.sh` | convert | py | awk+jq; 270 lines (>128) | - |
-| `configs/ai-docs/agents-cli/hooks/claude-compact-skill-reload.sh` | convert | py | jq+sed -E+here-doc | - |
-| `configs/ai-docs/agents-cli/hooks/claude-explore-mandate-hook.sh` | convert | py | awk+jq+here-doc | - |
+| `configs/ai-docs/agents-cli/hooks/post-skill-reload-reminder.sh` | convert | py | jq+sed -E+here-doc | - |
+| `configs/ai-docs/agents-cli/hooks/check-repeated-main-session-searches.sh` | convert | py | awk+jq+here-doc | - |
 | `configs/ai-docs/agents-cli/hooks/claude-git-guard.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | - |
-| `configs/ai-docs/agents-cli/hooks/claude-implement-compact-reminder.sh` | convert | py | jq+here-doc; 188 lines (>128) | - |
-| `configs/ai-docs/agents-cli/hooks/claude-implement-stop-hook.sh` | convert | py | jq; 159 lines (>128) | - |
+| `configs/ai-docs/agents-cli/hooks/post-implement-progress-reminder.sh` | convert | py | jq+here-doc; 188 lines (>128) | - |
+| `configs/ai-docs/agents-cli/hooks/check-unfinished-implement-units.sh` | convert | py | jq; 159 lines (>128) | - |
 | `configs/ai-docs/agents-cli/hooks/claude-markdown-standards-stop-hook.sh` | convert | py | awk+jq; 282 lines (>128) | - |
-| `configs/ai-docs/agents-cli/hooks/claude-rm-guard.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | - |
-| `configs/ai-docs/agents-cli/hooks/claude-sdd-stop-hook.sh` | convert | py | jq | - |
-| `configs/ai-docs/agents-cli/hooks/claude-stop-orchestrator.sh` | convert | py | jq; 197 lines (>128) | - |
-| `configs/ai-docs/agents-cli/hooks/claude-stopfailure-resume.sh` | convert | py | jq; 193 lines (>128) | - |
-| `configs/ai-docs/agents-cli/hooks/claude-tmux-notification.sh` | convert | py | jq; 174 lines (>128) | - |
-| `configs/ai-docs/agents-cli/hooks/claude-tmux-title-compact-reminder.sh` | convert | py | jq+here-doc | - |
-| `configs/ai-docs/agents-cli/hooks/claude-tmux-title-reminder.sh` | convert | py | jq+here-doc | - |
+| `configs/ai-docs/agents-cli/hooks/check-file-removal-recoverability.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | - |
+| `configs/ai-docs/agents-cli/hooks/check-spec-and-plan-coverage.sh` | convert | py | jq | - |
+| `configs/ai-docs/agents-cli/hooks/run-session-stop-checks.sh` | convert | py | jq; 197 lines (>128) | - |
+| `configs/ai-docs/agents-cli/hooks/post-resume-prompt-after-api-error.sh` | convert | py | jq; 193 lines (>128) | - |
+| `configs/ai-docs/agents-cli/hooks/post-tmux-attention-notification.sh` | convert | py | jq; 174 lines (>128) | - |
+| `configs/ai-docs/agents-cli/hooks/post-tmux-retitle-reminder-after-compaction.sh` | convert | py | jq+here-doc | - |
+| `configs/ai-docs/agents-cli/hooks/post-tmux-title-reminder.sh` | convert | py | jq+here-doc | - |
 | `configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | - |
-| `configs/ai-docs/agents-cli/hooks/tests/test-claude-agent-contract-stop-hook.sh` | convert | py | jq; 167 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-check-agent-contracts-before-stop.sh` | convert | py | jq; 167 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-comment-format-stop-hook.sh` | convert | py | jq; 255 lines (>128) | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/hooks/tests/test-claude-compact-skill-reload.sh` | convert | py | jq | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/hooks/tests/test-claude-explore-mandate-hook.sh` | convert | py | jq; 177 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-post-skill-reload-reminder.sh` | convert | py | jq | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-check-repeated-main-session-searches.sh` | convert | py | jq; 177 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-git-guard.sh` | convert | py | jq+here-doc; 142 lines (>128) | Port to pytest - subject stays `.sh` |
-| `configs/ai-docs/agents-cli/hooks/tests/test-claude-implement-compact-reminder.sh` | convert | py | jq+here-doc; 313 lines (>128) | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/hooks/tests/test-claude-implement-stop-hook.sh` | convert | py | jq; 248 lines (>128) | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/hooks/tests/test-claude-rm-guard.sh` | convert | py | jq+here-doc; 210 lines (>128) | Port to pytest - subject stays `.sh` |
-| `configs/ai-docs/agents-cli/hooks/tests/test-claude-stop-orchestrator.sh` | convert | py | jq+here-doc; 217 lines (>128) | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/hooks/tests/test-claude-stopfailure-resume.sh` | convert | py | awk+here-doc; 296 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-post-implement-progress-reminder.sh` | convert | py | jq+here-doc; 313 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-check-unfinished-implement-units.sh` | convert | py | jq; 248 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-check-file-removal-recoverability.sh` | convert | py | jq+here-doc; 210 lines (>128) | Port to pytest - subject stays `.sh` |
+| `configs/ai-docs/agents-cli/hooks/tests/test-run-session-stop-checks.sh` | convert | py | jq+here-doc; 217 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-post-resume-prompt-after-api-error.sh` | convert | py | awk+here-doc; 296 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-tmux-compact-bump.sh` | convert | py | here-doc; 153 lines (>128) | Delete - subject already converted to `claude-tmux-compact-bump.py` |
-| `configs/ai-docs/agents-cli/hooks/tests/test-claude-tmux-title-compact-reminder.sh` | convert | py | jq | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/hooks/tests/test-subagent-disallowed-tools-guard.sh` | convert | py | jq+here-doc; 156 lines (>128) | Delete - subject already converted to `subagent-disallowed-tools-guard.py` |
-| `configs/ai-docs/agents-cli/hooks/tests/test-subagent-model-guard.sh` | convert | py | jq+here-doc | Delete - subject already converted to `subagent-model-guard.py` |
+| `configs/ai-docs/agents-cli/hooks/tests/test-post-tmux-retitle-reminder-after-compaction.sh` | convert | py | jq | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-subagent-disallowed-tools-guard.sh` | convert | py | jq+here-doc; 156 lines (>128) | Delete - subject already converted to `check-subagent-tool-permissions.py` |
+| `configs/ai-docs/agents-cli/hooks/tests/test-subagent-model-guard.sh` | convert | py | jq+here-doc | Delete - subject already converted to `check-subagent-dispatch-policy.py` |
 | `configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh` | stays-sh | py | no risky construct, <=128 lines | - |
 | `configs/ai-docs/agents-cli/scripts/statusline-tier.sh` | convert | py | awk+jq+here-doc; 827 lines (>128) | - |
 | `configs/ai-docs/agents-cli/scripts/tests/test-resolve-base-ref.sh` | convert | py | 157 lines (>128) | Ported to pytest as `resolve-base-ref.test.py` - port already done |
@@ -103,12 +103,12 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/skills/agent-standards/scripts/tests/test-check-agent-contract.sh` | convert | py | here-doc; 778 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-commentable-lines.sh` | convert | py | awk | - |
 | `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-skipped-files.sh` | convert | py | awk | - |
-| `configs/ai-docs/agents-cli/skills/consistency-check-principles-and-skills/scripts/check-refs.sh` | convert | py | sed -E; 288 lines (>128) | - |
-| `configs/ai-docs/agents-cli/skills/consistency-check-principles-and-skills/scripts/gen-shard-manifest.sh` | convert | py | awk+here-doc; 323 lines (>128) | - |
-| `configs/ai-docs/agents-cli/skills/consistency-check-principles-and-skills/scripts/tests/test-check-refs.sh` | convert | py | 275 lines (>128) | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/skills/consistency-check-principles-and-skills/scripts/tests/test-gen-shard-manifest.sh` | convert | py | awk+here-doc; 522 lines (>128) | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/skills/consistency-check-principles-and-skills/scripts/tests/test-verify-quote.sh` | convert | py | here-doc; 182 lines (>128) | Port to pytest - subject stays `.sh` |
-| `configs/ai-docs/agents-cli/skills/consistency-check-principles-and-skills/scripts/verify-quote.sh` | stays-sh | py | no risky construct, <=128 lines | - |
+| `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/check-refs.sh` | convert | py | sed -E; 288 lines (>128) | - |
+| `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/gen-shard-manifest.sh` | convert | py | awk+here-doc; 323 lines (>128) | - |
+| `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/tests/test-check-refs.sh` | convert | py | 275 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/tests/test-gen-shard-manifest.sh` | convert | py | awk+here-doc; 522 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/tests/test-verify-quote.sh` | convert | py | here-doc; 182 lines (>128) | Port to pytest - subject stays `.sh` |
+| `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/verify-quote.sh` | stays-sh | py | no risky construct, <=128 lines | - |
 | `configs/ai-docs/agents-cli/skills/create-pr/scripts/check-pr-body-size.sh` | convert | py | awk | - |
 | `configs/ai-docs/agents-cli/skills/create-pr/scripts/check-pr-page-fit.sh` | convert | py | awk+sed -E; 245 lines (>128) | Converted to `check-pr-page-fit.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/create-pr/scripts/extract-md-sections.sh` | convert | py | awk | - |
@@ -135,8 +135,8 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/skills/jira-cli/scripts/jira.sh` | convert | py | jq | - |
 | `configs/ai-docs/agents-cli/skills/open-in-tmux/scripts/diffview-in-tmux.sh` | stays-sh | py | no risky construct, <=128 lines | - |
 | `configs/ai-docs/agents-cli/skills/open-in-tmux/scripts/open-in-tmux.sh` | convert | py | awk | - |
-| `configs/ai-docs/agents-cli/skills/performance-check-principles-and-skills/scripts/check.sh` | convert | py | awk; 685 lines (>128) | - |
-| `configs/ai-docs/agents-cli/skills/performance-check-principles-and-skills/scripts/tests/test-check-missing-why.sh` | convert | py | awk+here-doc; 232 lines (>128) | Delete - subject is `check.sh` (converts), not a same-stem file |
+| `configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/check.sh` | convert | py | awk; 685 lines (>128) | - |
+| `configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/tests/test-check-missing-why.sh` | convert | py | awk+here-doc; 232 lines (>128) | Delete - subject is `check.sh` (converts), not a same-stem file |
 | `configs/ai-docs/agents-cli/skills/spec-driven-development/scripts/check-ac-coverage.sh` | convert | py | awk; 147 lines (>128) | - |
 | `configs/ai-docs/agents-cli/skills/spec-driven-development/scripts/check-coverage-checklists.sh` | convert | py | awk; 224 lines (>128) | - |
 | `configs/ai-docs/agents-cli/skills/spec-driven-development/scripts/check-open-questions.sh` | convert | py | awk | - |
@@ -203,12 +203,12 @@ The measured split here is **87 convert / 11 stays-sh** (98 non-excluded), not t
 - **The repo grew between that baseline and this sweep.**
   - Of the 93 in-scope files that existed at or before commit `6ab6ed88`, 36 are `test-*.sh` / `tests/`-directory harnesses and 57 are the scripts they test - together already exceeding 82.
 
-  - One more file, `configs/ai-docs/agents-cli/hooks/tests/test-claude-implement-compact-reminder.sh`, was added afterward at commit `fbd8480f`.
+  - One more file, `configs/ai-docs/agents-cli/hooks/tests/test-post-implement-progress-reminder.sh`, was added afterward at commit `fbd8480f`.
 
 - **Four more files are in-flight in the concurrent session** at capture time and were never committed at all when `6ab6ed88` ran:
-  - `configs/ai-docs/agents-cli/hooks/tests/test-claude-compact-skill-reload.sh`
+  - `configs/ai-docs/agents-cli/hooks/tests/test-post-skill-reload-reminder.sh`
   - `configs/ai-docs/agents-cli/hooks/tests/test-claude-tmux-compact-bump.sh`
-  - `configs/ai-docs/agents-cli/hooks/tests/test-claude-tmux-title-compact-reminder.sh`
+  - `configs/ai-docs/agents-cli/hooks/tests/test-post-tmux-retitle-reminder-after-compaction.sh`
   - `configs/ai-docs/agents-cli/skills/spec-driven-development/scripts/tests/test-check-ac-coverage.sh`
 
 - **`test-*.sh` harnesses inflate the count on both sides of the split.**

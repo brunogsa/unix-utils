@@ -6,7 +6,7 @@
 #   bash claude-git-guard.sh
 #
 # stdin: the PreToolUse JSON payload, passed through as is
-# stdout/stderr: claude-git-guard.py's own
+# stdout/stderr: check-git-commands.py's own
 # exit: 0 when the guard allows, else 2 (blocks, crash
 #   included)
 #
@@ -16,4 +16,4 @@
 
 # Claude Code blocks only on exit 2, so a guard crash (python
 # exits 1) must still block the call.
-python3 "$(dirname "$0")/claude-git-guard.py" || exit 2
+python3 "$(dirname "$0")/check-git-commands.py" || exit 2

@@ -12,7 +12,7 @@ Shadows Claude Code's built-in `Explore` agent, overriding only
 the model policy, so exploration never inherits an arbitrary session
 model. Opus is the default; the caller may name sonnet instead
 (`allowedModelOverrides: sonnet`), and any other model, haiku
-included, is denied by `hooks/subagent-model-guard.py`. There is
+included, is denied by `hooks/check-subagent-dispatch-policy.py`. There is
 deliberately no `effort:` key: per the Claude Code subagent docs a
 frontmatter `effort` overrides the session level, while omitting it
 inherits the session's, so the caller decides the effort (all of

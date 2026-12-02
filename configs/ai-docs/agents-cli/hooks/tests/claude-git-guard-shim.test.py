@@ -1,5 +1,5 @@
 """Tests for claude-git-guard.sh, the shim that hands every Bash
-PreToolUse payload to claude-git-guard.py.
+PreToolUse payload to check-git-commands.py.
 
 The shim exists only so a session started before the cut-over,
 whose settings still name the .sh hook, keeps being guarded.
@@ -57,7 +57,7 @@ def test_allows_a_read_only_git_command(tmp_path):
 def test_blocks_the_call_keeping_the_error_when_the_python_guard_crashes(tmp_path):
     shim = tmp_path / SHIM.name
     shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-    (tmp_path / "claude-git-guard.py").write_text(
+    (tmp_path / "check-git-commands.py").write_text(
         "raise RuntimeError('payload parser broke on a heredoc')\n", encoding="utf-8"
     )
 

@@ -2,7 +2,7 @@
 # build-implement-invocation-marker - Records that /implement
 # was invoked in this session.
 #
-# This lets claude-implement-stop-hook.sh tell "no run" apart
+# This lets check-unfinished-implement-units.sh tell "no run" apart
 # from "run that never wrote its §2.3 state file".
 #
 # Usage (Claude Code UserPromptSubmit hook):
@@ -32,7 +32,7 @@
 #   Every downstream guard was blind: implement-loop-state.py
 #   errors correctly on a missing path but nothing called it.
 #
-#   claude-implement-stop-hook.sh's session scoping reads an
+#   check-unfinished-implement-units.sh's session scoping reads an
 #   empty state-file glob as "no /implement in this session"
 #   and exits silently.
 #
@@ -51,7 +51,7 @@
 # - Written here, on every /implement invocation, so a second
 #   /implement in the same session re-arms the guard.
 #
-# - Removed by claude-implement-stop-hook.sh, in gate mode only,
+# - Removed by check-unfinished-implement-units.sh, in gate mode only,
 #   the moment it sees a state file (the §2.3 witness).
 #
 # - Also trashed by the implement skill's §8.4, together with
@@ -71,7 +71,7 @@
 #   skill): the Stop hook's block reason names `trash
 #   /tmp/implement_<session_id>.expected`.
 #
-#   It says trash rather than rm because claude-rm-guard.sh
+#   It says trash rather than rm because check-file-removal-recoverability.sh
 #   blocks rm on /tmp paths.
 #
 # Coverage limits - real gaps, stated so no reader assumes this
@@ -100,7 +100,7 @@
 #   unexpected non-zero would otherwise eat the prompt), and `||
 #   true` on every command that can fail.
 #
-#   `claude-implement-stop-hook.sh` sets the house precedent for
+#   `check-unfinished-implement-units.sh` sets the house precedent for
 #   trimming this line for the same fail-open reason: it runs
 #   `set -eo pipefail`, dropping -u on purpose.
 #
@@ -124,7 +124,7 @@
 #   failing loudly - costs the human their prompt.
 #
 # NO env-var opt-out by design, matching
-# claude-implement-stop-hook.sh: a kill switch would let Claude
+# check-unfinished-implement-units.sh: a kill switch would let Claude
 # silence its own accountability mechanism via a Bash call.
 #
 # To disable, remove the UserPromptSubmit entry from

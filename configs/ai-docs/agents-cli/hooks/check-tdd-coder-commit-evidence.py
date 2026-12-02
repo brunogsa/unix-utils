@@ -520,7 +520,7 @@ SCREEN_GUIDANCE = (
 
 # A prose-only call skips the evidence check, so it allows
 # only words whose meaning the screen can read off the text,
-# in a shape claude-git-guard.py also lets run.
+# in a shape check-git-commands.py also lets run.
 PROSE_MESSAGE_OPTIONS = frozenset({"-m", "--message"})
 ATTACHED_MESSAGE_PREFIX = "--message="
 PROSE_COMMIT_FLAGS = frozenset({"-q"})

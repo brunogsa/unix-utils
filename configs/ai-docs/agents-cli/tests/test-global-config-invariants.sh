@@ -16,7 +16,7 @@
 # No bats dependency by design - a handful of small checks
 # don't justify a new cross-platform test-runner dependency
 # in install.sh (same precedent as the hook suite
-# hooks/tests/test-claude-implement-compact-reminder.sh).
+# hooks/tests/test-post-implement-progress-reminder.sh).
 #
 # Each "describe(...)" comment below marks one test group;
 # bash has no native describe/it, so the group name lives in
@@ -249,7 +249,7 @@ it_should_fail_when_extraknownmarketplaces_still_lists_claude_hud
 # ============================================================
 
 HOOKS_DIR="$repo_root/configs/ai-docs/agents-cli/hooks"
-SUBAGENT_BUMP_HOOK="$HOOKS_DIR/resolve-subagent-compaction-bump.py"
+SUBAGENT_BUMP_HOOK="$HOOKS_DIR/render-subagent-compaction-count.py"
 DEAD_COMPACT_ROUTER="$HOOKS_DIR/claude-tmux-compact-bump.py"
 DEAD_COMPACT_ROUTER_HARNESS="$HOOKS_DIR/tests/test-claude-tmux-compact-bump.sh"
 
@@ -277,7 +277,7 @@ session_start_compact_commands() {
 
 it_should_run_the_subagent_compaction_bump_hook_when_a_subagent_stops() {
   local actual
-  subagent_stop_commands | grep -q 'hooks/resolve-subagent-compaction-bump.py' \
+  subagent_stop_commands | grep -q 'hooks/render-subagent-compaction-count.py' \
     && actual=true || actual=false
   assert_eq \
     "SubagentCompactionCounterWiring > happy > should run the subagent compaction-bump hook when a subagent stops" \
@@ -297,9 +297,9 @@ it_should_allow_the_subagent_compaction_bump_hook_path_on_both_macos_and_linux()
   # is allowed both bare and interpreter-prefixed, because a
   # caller may write either and only the literal string matches.
   local macos linux tilde
-  macos=$(working_settings | jq -r '[.permissions.allow[] | select(contains("/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/hooks/resolve-subagent-compaction-bump.py"))] | length')
-  linux=$(working_settings | jq -r '[.permissions.allow[] | select(contains("/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/hooks/resolve-subagent-compaction-bump.py"))] | length')
-  tilde=$(working_settings | jq -r '[.permissions.allow[] | select(contains("~/.claude/hooks/resolve-subagent-compaction-bump.py"))] | length')
+  macos=$(working_settings | jq -r '[.permissions.allow[] | select(contains("/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/hooks/render-subagent-compaction-count.py"))] | length')
+  linux=$(working_settings | jq -r '[.permissions.allow[] | select(contains("/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/hooks/render-subagent-compaction-count.py"))] | length')
+  tilde=$(working_settings | jq -r '[.permissions.allow[] | select(contains("~/.claude/hooks/render-subagent-compaction-count.py"))] | length')
   assert_eq \
     "SubagentCompactionCounterWiring > happy > should allow the subagent compaction-bump hook path bare and python3-prefixed on both macOS and Linux" \
     "2 2 2" "$macos $linux $tilde"
@@ -363,7 +363,7 @@ it_should_wire_the_reset_entry_on_startup_clear_resume_and_fork() {
 
 it_should_wire_the_reminder_entry_on_startup_clear_resume_and_fork_but_never_on_compact() {
   local actual
-  actual=$(session_start_matcher_for "bash ~/.claude/hooks/claude-tmux-title-reminder.sh")
+  actual=$(session_start_matcher_for "bash ~/.claude/hooks/post-tmux-title-reminder.sh")
   assert_eq \
     "TmuxTitleSessionStartWiring > happy > should wire the reminder entry on startup, clear, resume and fork but never on compact" \
     "startup|clear|resume|fork" "$actual"

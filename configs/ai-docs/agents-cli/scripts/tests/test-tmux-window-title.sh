@@ -14,7 +14,7 @@
 # sibling suites under configs/ai-docs/agents-cli/:
 #
 # - scripts/tests/test-statusline-tier.sh
-# - hooks/tests/test-claude-implement-compact-reminder.sh
+# - hooks/tests/test-post-implement-progress-reminder.sh
 
 # The script under test only acts inside tmux, so each test
 # runs against a PRIVATE tmux server on its own socket

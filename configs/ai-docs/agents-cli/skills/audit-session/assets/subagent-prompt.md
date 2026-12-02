@@ -86,7 +86,7 @@ S5 (Recommendations) is the one exception to the JSON slice pattern - what its d
 
 Every run fans out to exactly these 5 shards, no more, no fewer (D3).
 
-Each row's `model`/`effort` is a fixed tier from the plan's per-component split - `effort:` is this file's own convention, since `subagent-model-guard.py` gates only `model`, never `effort`.
+Each row's `model`/`effort` is a fixed tier from the plan's per-component split - `effort:` is this file's own convention, since `check-subagent-dispatch-policy.py` gates only `model`, never `effort`.
 
 `general-purpose` carries no frontmatter pin, so every dispatch below must name `model` explicitly or the guard hook denies it - never `fable`, forbidden by `deniedModels:`.
 

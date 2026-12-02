@@ -21,7 +21,7 @@ from pathlib import Path
 
 # why: the guard owns which branches Claude may never push
 # to, so asking it keeps that list in one place.
-GIT_GUARD = Path(__file__).resolve().parents[3] / "hooks" / "claude-git-guard.py"
+GIT_GUARD = Path(__file__).resolve().parents[3] / "hooks" / "check-git-commands.py"
 GUARD_ALLOWS = 0
 GUARD_BLOCKS = 2
 SYMBOLIC_REF_DETACHED = 1

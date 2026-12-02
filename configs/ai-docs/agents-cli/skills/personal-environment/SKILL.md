@@ -35,7 +35,7 @@ A `Bash(...)` rule in `settings.json` `permissions.allow` matches the **command 
 
 Why: a Bash rule "doesn't match the same program invoked in a different form" (https://code.claude.com/docs/en/permissions#bash-rule-limits) - a row for one form silently leaves the other prompting.
 
-- `~/.claude/...` form: one row covers both platforms; `claude-prose-format-posttool-hook.sh` prints its re-run commands in this form.
+- `~/.claude/...` form: one row covers both platforms; `check-prose-after-edit.sh` prints its re-run commands in this form.
 - Canonical form (`realpath`): one row per platform, since home dirs differ.
   - macOS: `"Bash(/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/skills/.../script.sh *)"`
   - Linux: `"Bash(/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/skills/.../script.sh *)"`

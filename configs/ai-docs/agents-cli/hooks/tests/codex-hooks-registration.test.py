@@ -15,20 +15,20 @@ from pathlib import Path
 import pytest
 
 HOOKS_JSON = Path(__file__).resolve().parents[2] / "codex" / "hooks.json"
-GIT_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/claude-git-guard.py || exit 2"
-DASH_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/dash-guard.py || exit 2"
-NOTES_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/subagent-notes-guard.py || exit 2"
-TYPE_CAST_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/type-cast-guard.py || exit 2"
-SECRET_READ_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/secret-read-guard.py || exit 2"
-SUBAGENT_MODEL_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/subagent-model-guard.py || exit 2"
-RENDER_AGENTS_HOOK_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-agents-hook.py"
+GIT_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-git-commands.py || exit 2"
+DASH_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-new-en-and-em-dashes.py || exit 2"
+NOTES_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-subagent-scratchpad-writes.py || exit 2"
+TYPE_CAST_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-new-typescript-casts.py || exit 2"
+SECRET_READ_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-shell-secret-paths.py || exit 2"
+SUBAGENT_MODEL_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-subagent-dispatch-policy.py || exit 2"
+RENDER_AGENTS_HOOK_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-agents-on-edit-or-start.py"
 TDD_CODER_GATE_COMMAND = (
     "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/run-committed-hook.py"
     " ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-tdd-coder-commit-evidence.py || true"
 )
-EXPLORE_MANDATE_SCRIPT ="claude-explore-mandate-hook.sh"
-TMUX_COMPACT_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-compact.py"
-TMUX_STATE_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-state.py"
+EXPLORE_MANDATE_SCRIPT ="check-repeated-main-session-searches.sh"
+TMUX_COMPACT_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-tmux-compaction-count.py"
+TMUX_STATE_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-attention-state.py"
 
 
 def load_hooks_file():
@@ -108,7 +108,7 @@ def test_lets_codex_go_on_when_the_agent_rerender_hook_crashes():
         for groups in load_hooks_file()["hooks"].values()
         for group in groups
         for hook in group["hooks"]
-        if "render-codex-agents-hook.py" in hook["command"]
+        if "render-codex-agents-on-edit-or-start.py" in hook["command"]
     ]
 
     assert registered
@@ -128,14 +128,14 @@ def test_updates_the_title_as_soon_as_codex_compacts(trigger):
 
 def test_startup_uses_the_codex_goal_title_reminder():
     commands = commands_for_matcher("SessionStart", "startup")
-    assert any(command.endswith("claude-tmux-title-reminder.sh --codex") for command in commands)
+    assert any(command.endswith("post-tmux-title-reminder.sh --codex") for command in commands)
 
 
 def test_compact_session_start_keeps_the_implement_reminder_without_updating_the_title():
     commands = commands_for_matcher("SessionStart", "compact")
     commands += commands_for_every_source("SessionStart")
 
-    assert any("claude-implement-compact-reminder.sh" in command for command in commands)
+    assert any("post-implement-progress-reminder.sh" in command for command in commands)
     assert all("tmux" not in command for command in commands)
 
 

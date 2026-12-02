@@ -16,5 +16,5 @@ work such as reconciling design docs.
 
 Keep behavior otherwise equivalent to the built-in - full tool
 access, model inherited from the caller except fable, which
-`subagent-model-guard.py` denies. Dispatch a different, pinned agent
+`check-subagent-dispatch-policy.py` denies. Dispatch a different, pinned agent
 type when the task genuinely needs that tier.

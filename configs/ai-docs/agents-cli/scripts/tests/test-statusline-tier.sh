@@ -13,7 +13,7 @@
 # No bats dependency by design - same precedent as these
 # sibling suites under configs/ai-docs/agents-cli/:
 #
-# - hooks/tests/test-claude-implement-compact-reminder.sh
+# - hooks/tests/test-post-implement-progress-reminder.sh
 # - tests/test-global-config-invariants.sh
 
 # Every fixture below runs under a scratch $HOME plus explicit

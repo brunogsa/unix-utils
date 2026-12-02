@@ -20,7 +20,7 @@ Delivered work reaches the remote before anything that can stall gets a turn - t
 1. **Push the branch on every batch end, regardless of `pr.wanted`.**
    - Use the [commit-standards](../../commit-standards/SKILL.md) with `-u`
      and the literal name printed by `git branch --show-current`.
-   - **`~/.claude/skills/implement/scripts/get-push-route.py` printing `by-hand` (main/master, which `hooks/claude-git-guard.py` blocks) skips every §8 push, never halting.**
+   - **`~/.claude/skills/implement/scripts/get-push-route.py` printing `by-hand` (main/master, which `hooks/check-git-commands.py` blocks) skips every §8 push, never halting.**
      - The package prints `git rev-list --count @{u}..HEAD` (`<BATCH_BASE_SHA>..HEAD` when `@{u}` does not resolve) and `git push -u origin HEAD`.
 
    - A pushed branch with no PR is an ordinary outcome.
@@ -36,7 +36,7 @@ Delivered work reaches the remote before anything that can stall gets a turn - t
    - **Any failure there is a §5.5 halt too**, per that file's own closing rule.
    - `pr.wanted: false` is not a failure - proceed to §8.2 with no PR outcome to report.
 
-`phase` stays `gates` throughout: `hooks/claude-implement-stop-hook.sh` blocks on `gates`, so publishing early never ends the run.
+`phase` stays `gates` throughout: `hooks/check-unfinished-implement-units.sh` blocks on `gates`, so publishing early never ends the run.
 
 ## The quality-gate tail (§8.2)
 
@@ -194,7 +194,7 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 
 7. **Finalize the phase.**
    - Set `phase: "presented"`, then dispose of the state file with `trash <state-file>`, never `rm`.
-   - It lives in `/tmp`, outside any git repo, the unrecoverable case `claude-rm-guard.sh` blocks `rm` on.
+   - It lives in `/tmp`, outside any git repo, the unrecoverable case `check-file-removal-recoverability.sh` blocks `rm` on.
    - With the last state file, `trash /tmp/implement_<session_id>.expected` if present; left armed, it blocks this Stop.
    - The Stop hook releases on this phase; a presented batch is never resumed.
    - **`presented` is written here and nowhere earlier.**

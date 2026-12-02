@@ -619,7 +619,7 @@ class TestCannotRunAsk:
         assert reason == "mutmut could not run on 61 files: Traceback (most recent call last):"
 
     def test_keeps_every_file_it_could_not_run_on_in_the_ask(self):
-        paths = ["configs/ai-docs/agents-cli/hooks/dash-guard.py", "configs/ai-docs/agents-cli/hooks/claude-git-guard.py"]
+        paths = ["configs/ai-docs/agents-cli/hooks/check-new-en-and-em-dashes.py", "configs/ai-docs/agents-cli/hooks/check-git-commands.py"]
 
         assert cannot_run_ask("mutmut", paths, "boom")["failed_paths"] == paths
 

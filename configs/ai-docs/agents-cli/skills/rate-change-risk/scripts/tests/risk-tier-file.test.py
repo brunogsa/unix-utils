@@ -366,7 +366,7 @@ def test_should_write_no_file_and_exit_non_zero_when_asked_to_write_a_sha_that_i
     assert "sha" in result.stderr
 
 
-PROSE_HOOK = Path(__file__).parents[4] / "hooks/claude-prose-format-posttool-hook.sh"
+PROSE_HOOK = Path(__file__).parents[4] / "hooks/check-prose-after-edit.sh"
 
 # Each one runs past 80% of the bullet density cap, the length
 # at which the prose checker wants a blank line between bullets.

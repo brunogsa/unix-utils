@@ -8,7 +8,7 @@ The gap this suite covers, end to end:
   dispatch. On 2026-08-10 a whole six-task batch ran with NO
   state file and nothing noticed - implement-loop-state.py
   already errors on a missing path, but nothing ever called it,
-  and claude-implement-stop-hook.sh's session scoping treats an
+  and check-unfinished-implement-units.sh's session scoping treats an
   empty glob as "no /implement in this session" and exits
   silently.
 
@@ -19,8 +19,8 @@ fixtures:
       writes /tmp/implement_<session_id>.expected when the
       submitted prompt is a /implement slash-command invocation.
 
-  claude-implement-stop-hook.sh
-      (Stop, via claude-stop-orchestrator.sh)
+  check-unfinished-implement-units.sh
+      (Stop, via run-session-stop-checks.sh)
       now separates the two empty-glob cases: marker absent →
       unchanged silent exit 0; marker present with no §2.3
       evidence → block naming the path.
@@ -31,7 +31,7 @@ hardcoded in both hooks and are exactly what the guard keys on
 - a test that stubbed the path would not be testing the guard.
 
 Session ids are all prefixed "pyb1-" so they can never collide
-with hooks/tests/test-claude-implement-stop-hook.sh, whose EXIT
+with hooks/tests/test-check-unfinished-implement-units.sh, whose EXIT
 trap cleans only /tmp/implement_sess-*.json. Teardown here
 removes every /tmp/implement_pyb1-* artifact - .json, .md and
 .expected alike - so a crashed run cannot leave a stale marker
@@ -53,7 +53,7 @@ from pathlib import Path
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 MARKER_HOOK = HOOKS_DIR / "build-implement-invocation-marker.sh"
-STOP_HOOK = HOOKS_DIR / "claude-implement-stop-hook.sh"
+STOP_HOOK = HOOKS_DIR / "check-unfinished-implement-units.sh"
 
 BASH = shutil.which("bash") or "/bin/bash"
 
@@ -132,7 +132,7 @@ def cat_only_bin(tmp_dir: Path) -> Path:
     Both hooks read stdin with `input=$(cat)` before reaching
     their jq guard, so a jq-unavailable fixture has to keep cat
     reachable - the same construction
-    test-claude-implement-stop-hook.sh uses for its own jq
+    test-check-unfinished-implement-units.sh uses for its own jq
     test.
     """
     fake_bin = tmp_dir / "fake-bin"
@@ -252,7 +252,7 @@ class MarkerHookTestCase(unittest.TestCase):
 
 
 class StopHookStateFileGuardTestCase(unittest.TestCase):
-    """claude-implement-stop-hook.sh - the two empty-glob cases,
+    """check-unfinished-implement-units.sh - the two empty-glob cases,
     told apart."""
 
     def setUp(self):
@@ -307,7 +307,7 @@ class StopHookStateFileGuardTestCase(unittest.TestCase):
         self.assertIn(
             f"trash {marker_path(self.sid)}", decision["reason"],
             msg="an aborted pre-flight leaves the marker behind; the reason must "
-                "say how to clear it, and with trash (claude-rm-guard.sh blocks rm "
+                "say how to clear it, and with trash (check-file-removal-recoverability.sh blocks rm "
                 "on /tmp paths)")
 
     def test_should_leave_the_marker_in_place_when_it_blocks_so_a_later_stop_still_blocks(self):

@@ -60,12 +60,12 @@
       "Bash(node /Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js*)",
       "Bash(/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js*)",
       "Bash(node /home/brunogsa/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js*)",
-      "Bash(~/.claude/skills/performance-check-principles-and-skills/scripts/check.sh *)",
-      "Bash(bash ~/.claude/skills/performance-check-principles-and-skills/scripts/check.sh *)",
-      "Bash(/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/skills/performance-check-principles-and-skills/scripts/check.sh *)",
-      "Bash(bash /Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/skills/performance-check-principles-and-skills/scripts/check.sh *)",
-      "Bash(/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/skills/performance-check-principles-and-skills/scripts/check.sh *)",
-      "Bash(bash /home/brunogsa/unix-utils/configs/ai-docs/agents-cli/skills/performance-check-principles-and-skills/scripts/check.sh *)",
+      "Bash(~/.claude/skills/harness-perf-check/scripts/check.sh *)",
+      "Bash(bash ~/.claude/skills/harness-perf-check/scripts/check.sh *)",
+      "Bash(/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/check.sh *)",
+      "Bash(bash /Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/check.sh *)",
+      "Bash(/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/check.sh *)",
+      "Bash(bash /home/brunogsa/unix-utils/configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/check.sh *)",
       "Bash(~/.claude/skills/open-in-tmux/scripts/open-in-tmux.sh *)",
       "Bash(bash ~/.claude/skills/open-in-tmux/scripts/open-in-tmux.sh *)",
       "Bash(/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/skills/open-in-tmux/scripts/open-in-tmux.sh *)",
@@ -90,12 +90,12 @@
       "Bash(python3 /Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/skills/usage-audit/scripts/claude-usage-report.py*)",
       "Bash(/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/skills/usage-audit/scripts/claude-usage-report.py*)",
       "Bash(python3 /home/brunogsa/unix-utils/configs/ai-docs/agents-cli/skills/usage-audit/scripts/claude-usage-report.py*)",
-      "Bash(~/.claude/hooks/resolve-subagent-compaction-bump.py*)",
-      "Bash(python3 ~/.claude/hooks/resolve-subagent-compaction-bump.py*)",
-      "Bash(/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/hooks/resolve-subagent-compaction-bump.py*)",
-      "Bash(python3 /Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/hooks/resolve-subagent-compaction-bump.py*)",
-      "Bash(/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/hooks/resolve-subagent-compaction-bump.py*)",
-      "Bash(python3 /home/brunogsa/unix-utils/configs/ai-docs/agents-cli/hooks/resolve-subagent-compaction-bump.py*)",
+      "Bash(~/.claude/hooks/render-subagent-compaction-count.py*)",
+      "Bash(python3 ~/.claude/hooks/render-subagent-compaction-count.py*)",
+      "Bash(/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/hooks/render-subagent-compaction-count.py*)",
+      "Bash(python3 /Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/hooks/render-subagent-compaction-count.py*)",
+      "Bash(/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/hooks/render-subagent-compaction-count.py*)",
+      "Bash(python3 /home/brunogsa/unix-utils/configs/ai-docs/agents-cli/hooks/render-subagent-compaction-count.py*)",
       "Bash(~/.claude/scripts/tmux-window-title.sh *)",
       "Bash(bash ~/.claude/scripts/tmux-window-title.sh *)",
       "Bash(/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh *)",
@@ -160,27 +160,27 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/claude-git-guard.py || exit 2"
+            "command": "python3 ~/.claude/hooks/check-git-commands.py || exit 2"
           },
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/terraform-apply-guard.py || exit 2"
+            "command": "python3 ~/.claude/hooks/check-production-terraform-apply.py || exit 2"
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-rm-guard.sh"
+            "command": "bash ~/.claude/hooks/check-file-removal-recoverability.sh"
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-scan-hang-guard.sh"
+            "command": "bash ~/.claude/hooks/check-shell-scan-commands.sh"
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-bash-write-guard.sh"
+            "command": "bash ~/.claude/hooks/check-shell-file-writes.sh"
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-bash-prose-aftercheck.sh --mark"
+            "command": "bash ~/.claude/hooks/check-prose-after-shell-changes.sh --mark"
           }
         ]
       },
@@ -189,7 +189,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/subagent-model-guard.py"
+            "command": "python3 ~/.claude/hooks/check-subagent-dispatch-policy.py"
           }
         ]
       },
@@ -198,7 +198,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/subagent-disallowed-tools-guard.py"
+            "command": "python3 ~/.claude/hooks/check-subagent-tool-permissions.py"
           }
         ]
       },
@@ -207,7 +207,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-explore-mandate-hook.sh"
+            "command": "bash ~/.claude/hooks/check-repeated-main-session-searches.sh"
           }
         ]
       },
@@ -216,7 +216,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/mermaid-complexity-hook.py"
+            "command": "python3 ~/.claude/hooks/check-edited-mermaid-diagrams.py"
           }
         ]
       },
@@ -225,7 +225,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/dash-guard.py"
+            "command": "python3 ~/.claude/hooks/check-new-en-and-em-dashes.py"
           }
         ]
       },
@@ -234,11 +234,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/subagent-notes-guard.py"
+            "command": "python3 ~/.claude/hooks/check-subagent-scratchpad-writes.py"
           },
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/type-cast-guard.py"
+            "command": "python3 ~/.claude/hooks/check-new-typescript-casts.py"
           }
         ]
       }
@@ -249,7 +249,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-explore-mandate-hook.sh --reset"
+            "command": "bash ~/.claude/hooks/check-repeated-main-session-searches.sh --reset"
           }
         ]
       },
@@ -258,11 +258,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-prose-format-posttool-hook.sh"
+            "command": "bash ~/.claude/hooks/check-prose-after-edit.sh"
           },
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/mermaid-complexity-hook.py",
+            "command": "python3 ~/.claude/hooks/check-edited-mermaid-diagrams.py",
             "timeout": 55
           }
         ]
@@ -272,7 +272,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-bash-prose-aftercheck.sh"
+            "command": "bash ~/.claude/hooks/check-prose-after-shell-changes.sh"
           }
         ]
       },
@@ -301,7 +301,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-bash-prose-aftercheck.sh"
+            "command": "bash ~/.claude/hooks/check-prose-after-shell-changes.sh"
           }
         ]
       }
@@ -325,7 +325,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-tmux-notification.sh notification"
+            "command": "bash ~/.claude/hooks/post-tmux-attention-notification.sh notification"
           }
         ]
       }
@@ -335,7 +335,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-stop-orchestrator.sh"
+            "command": "bash ~/.claude/hooks/run-session-stop-checks.sh"
           }
         ]
       },
@@ -343,7 +343,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-stopfailure-resume.sh --reset"
+            "command": "bash ~/.claude/hooks/post-resume-prompt-after-api-error.sh --reset"
           }
         ]
       }
@@ -353,7 +353,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-stopfailure-resume.sh"
+            "command": "bash ~/.claude/hooks/post-resume-prompt-after-api-error.sh"
           }
         ]
       }
@@ -364,7 +364,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-tmux-title-reminder.sh"
+            "command": "bash ~/.claude/hooks/post-tmux-title-reminder.sh"
           }
         ]
       },
@@ -391,7 +391,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/claude-capture-staleness-hook.py"
+            "command": "python3 ~/.claude/hooks/check-review-capture-freshness.py"
           }
         ]
       },
@@ -400,7 +400,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/session-start-nested-vendor.py"
+            "command": "python3 ~/.claude/hooks/post-nested-session-vendor-question.py"
           }
         ]
       },
@@ -409,15 +409,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-implement-compact-reminder.sh"
+            "command": "bash ~/.claude/hooks/post-implement-progress-reminder.sh"
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-compact-skill-reload.sh"
+            "command": "bash ~/.claude/hooks/post-skill-reload-reminder.sh"
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/claude-tmux-title-compact-reminder.sh"
+            "command": "bash ~/.claude/hooks/post-tmux-retitle-reminder-after-compaction.sh"
           },
           {
             "type": "command",
@@ -431,7 +431,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/resolve-subagent-compaction-bump.py"
+            "command": "python3 ~/.claude/hooks/render-subagent-compaction-count.py"
           },
           {
             "type": "command",

@@ -793,7 +793,7 @@ fi
 # Its SessionStart and SessionEnd hooks must not reset, bump
 # or release the parent's window.
 #
-# Same rule as claude-tmux-title-reminder.sh:
+# Same rule as post-tmux-title-reminder.sh:
 # CLAUDE_CODE_ENTRYPOINT is "cli" only for a genuine
 # interactive launch. Unset means an older Claude Code that
 # predates the var, so it counts as interactive.

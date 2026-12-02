@@ -22,7 +22,7 @@
 #   3. scratch under /tmp - the review coordinator provides
 #      a directory there for leg verdicts and merge artifacts.
 #
-#      Safe only because subagent-notes-guard.py denies
+#      Safe only because check-subagent-scratchpad-writes.py denies
 #      writes to the main session's notes.md.
 #
 # Both `.md` and `.html` count as a verdict

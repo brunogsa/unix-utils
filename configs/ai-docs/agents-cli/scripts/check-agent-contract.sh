@@ -247,7 +247,7 @@ for file in "$dir"/*.md; do
           reasons = reasons "frontmatter model: key is missing\n"
         }
 
-        # Paired with model: on purpose. subagent-model-guard.py gates
+        # Paired with model: on purpose. check-subagent-dispatch-policy.py gates
         # model only, so an undeclared effort silently inherits the
         # tier of whatever session dispatched the agent -- real spend
         # with nothing anywhere reporting where it went.
