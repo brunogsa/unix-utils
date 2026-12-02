@@ -1,0 +1,34 @@
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from quality_metrics_support import commit_all, head_of, make_repo, run_measure
+
+
+def test_source_only_import_measures_only_files_present_in_pinned_report(tmp_path):
+    initial = 'export const amount = 0;\n'
+    repo = make_repo(tmp_path, {f'src/{name}.js': initial for name in ['cart', 'shipping']})
+    base = head_of(repo)
+    for path in (repo / 'src').iterdir():
+        path.write_text(path.read_text().replace('0', '1'))
+    commit_all(repo, 'change both sources')
+    head = head_of(repo)
+    declaration = tmp_path / 'declaration.yaml'
+    declaration.write_text('excluded_paths: []\nper_unit: []\nlanguages:\n  js:\n    extensions: [.js]\n    metrics: [coverage]\n')
+    report = tmp_path / 'lcov.info'
+    report.write_text('SF:/ci/checkout/src/cart.js\nDA:1,1\nend_of_record\n')
+
+    result = run_measure(repo, declaration, '--source-only', '--diff', f'{base}...{head}',
+                         '--coverage-commit', head, '--coverage-lcov', str(report), '/ci/checkout')
+
+    payload = json.loads(result.stdout or '{}')
+    coverage = {row['file']: row['value'] for row in payload.get('measurements', [])
+                if row['metric'] == 'coverage'}
+    assert coverage == {'src/cart.js': 100, 'src/shipping.js': None}, result.stderr
+    assert payload['unmeasured_coverage_files'] == ['src/shipping.js']
+
+    mismatch = run_measure(repo, declaration, '--source-only', '--diff', f'{base}...{head}',
+                           '--coverage-commit', base, '--coverage-lcov', str(report), '/ci/checkout')
+    assert mismatch.returncode == 2
+    assert 'must match the full reviewed SHA' in mismatch.stderr

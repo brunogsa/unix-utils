@@ -89,6 +89,7 @@ class MeasureSetup:
     dependency_run: object
     static_run: object = None
     source_only: bool = False
+    imported_coverage: dict | None = None
 
 
 def range_ends(diff_range):
@@ -202,6 +203,11 @@ def measure_target(setup, target):
         setup.declaration, target.language, setup.mode, target.repo_path
     )
     for module_name, module_metrics in _group_by_module(metrics).items():
+        if module_name == COVERAGE_MODULE and setup.imported_coverage is not None:
+            measurements += crap_coverage.measure_imported(
+                target, module_metrics, setup.declaration, setup.imported_coverage.get(target.repo_path)
+            )
+            continue
         if setup.source_only and module_name not in SOURCE_ONLY_MODULES:
             continue
         try:

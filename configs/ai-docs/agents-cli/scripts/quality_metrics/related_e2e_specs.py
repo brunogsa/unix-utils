@@ -72,6 +72,13 @@ def _load_excluded_specs_script():
 _excluded_specs_script = _load_excluded_specs_script()
 
 
+def is_integration_or_e2e_spec(path):
+    test_directories = {"e2e", "integration", "__e2e__", "__integration__"}
+    return bool(_excluded_specs_script.EXCLUDED_SPEC_PATTERN.search(str(path))) or any(
+        part in test_directories for part in Path(path).parent.parts
+    )
+
+
 def e2e_specs_importing(repo, run_dir, changed_paths):
     """The absolute paths of the e2e and integration specs
     inside `run_dir` that import one of the repo-relative

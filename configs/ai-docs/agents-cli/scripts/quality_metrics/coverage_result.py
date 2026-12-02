@@ -12,10 +12,12 @@ pessimistic.
 """
 
 from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
 from typing import Optional
 
 from quality_metrics.crap import parse_lcov
 from quality_metrics.repo_paths import repo_relative_hits
+from quality_metrics.related_e2e_specs import summed_hits
 from quality_metrics.tools import ToolError
 
 
@@ -42,6 +44,35 @@ DEFERRED_COVERAGE = CoverageResult(hits_by_file={}, has_failed_tests=False, is_d
 class NoFreshCoverageError(ToolError):
     """A passing coverage run left no report newer than the
     run."""
+
+
+def imported_lcov_hits(reports):
+    hits_by_file = {}
+    for report_path, producer_root in reports:
+        try:
+            report_hits = parse_lcov(Path(report_path).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise ToolError(f"cannot read LCOV report {report_path}: {error}") from error
+        hits_by_file = summed_hits(hits_by_file, _imported_paths(report_hits, producer_root))
+    return hits_by_file
+
+
+def _imported_paths(report_hits, producer_root):
+    normalized = {}
+    for name, hits in report_hits.items():
+        path = PurePosixPath(name)
+        if not hits or ".." in path.parts:
+            continue
+        if path.is_absolute():
+            if not path.is_relative_to(producer_root):
+                continue
+            path = path.relative_to(producer_root)
+        if path.parts:
+            key = path.as_posix()
+            file_hits = normalized.setdefault(key, {})
+            for line, count in hits.items():
+                file_hits[line] = file_hits.get(line, 0) + count
+    return normalized
 
 
 def read_fresh_lcov(lcov_file, repo_dir, run_started):

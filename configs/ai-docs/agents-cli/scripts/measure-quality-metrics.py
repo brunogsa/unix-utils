@@ -29,15 +29,18 @@
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 from contextlib import contextmanager, nullcontext
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from quality_metrics import declaration as declaring
 from quality_metrics import dependencies, gate_inputs
 from quality_metrics.churn import with_churn
 from quality_metrics.collection import CoverageRun
+from quality_metrics.coverage_result import imported_lcov_hits
+from quality_metrics.crap_coverage import MISSING_LCOV_FILE
 from quality_metrics.debt import debt_score, measured_nloc
 from quality_metrics.debt_delta import branch_debt_delta
 from quality_metrics.dependency_trees import clean_checkout_of
@@ -45,6 +48,7 @@ from quality_metrics.failures import holds_commit
 from quality_metrics.functions import is_over_limit
 from quality_metrics.leaked_processes import reclaim_leaked_processes
 from quality_metrics.measuring import (
+    COVERAGE_MODULE,
     METRIC_MODULES,
     SOURCE_ONLY_MODULES,
     MeasureSetup,
@@ -124,7 +128,8 @@ def _measure(options, head_ref, user_checkout):
     changed_files = {}
     if options.source_only:
         coverage_run = CoverageRun(Path.cwd())
-        setup = MeasureSetup(declaration, mode, coverage_run, None, source_only=True)
+        imported = imported_lcov_hits(options.coverage_lcov) if options.coverage_lcov else None
+        setup = MeasureSetup(declaration, mode, coverage_run, None, source_only=True, imported_coverage=imported)
     else:
         require_clean_working_tree(declaration, mode, touched_by_file, head_ref)
         changed_files = _changed_files_by_language(declaration, touched_by_file)
@@ -154,12 +159,23 @@ def _measure(options, head_ref, user_checkout):
         "unclaimed_files": unclaimed,
     }
     if options.source_only:
-        found["omitted_measurements"] = sorted(
-            metric for metric, module in METRIC_MODULES.items()
-            if module not in SOURCE_ONLY_MODULES
-        )
+        found.update(_source_only_status(setup, measurements))
     delta = branch_debt_delta(judged_against, head_ref or "HEAD", declaration)
     return _print_report(measurements, found, setup.coverage_run, delta)
+
+
+def _source_only_status(setup, measurements):
+    available = set(SOURCE_ONLY_MODULES)
+    status = {}
+    if setup.imported_coverage is not None:
+        available.add(COVERAGE_MODULE)
+        status["unmeasured_coverage_files"] = sorted({
+            row["file"] for row in measurements if row.get("status") == MISSING_LCOV_FILE
+        })
+    status["omitted_measurements"] = sorted(
+        metric for metric, module in METRIC_MODULES.items() if module not in available
+    )
+    return status
 
 
 def _full_measurement_setup(options, declaration, mode, base_ref, head_ref, changed_files, checkout):
@@ -240,6 +256,7 @@ def _print_report(measurements, found, coverage_run, delta):
     has_violation = (
         violations or gate_input_violations or coverage_run.asks
         or has_deferred_candidate or found.get("mutants_not_run")
+        or found.get("unmeasured_coverage_files")
     )
     return EXIT_VIOLATION if has_violation else EXIT_CLEAN
 
@@ -266,6 +283,9 @@ def _parse_arguments(arguments):
                              "report the survivors (up to 5 minutes)")
     parser.add_argument("--source-only", action="store_true",
                         help="measure size and function structure without running repo tools")
+    parser.add_argument("--coverage-lcov", action="append", nargs=2, metavar=("REPORT", "SOURCE_ROOT"),
+                        help="read LCOV with --source-only; SOURCE_ROOT is its checkout root or '.'")
+    parser.add_argument("--coverage-commit", metavar="SHA", help="the reviewed SHA the LCOV measures")
     parser.add_argument("--layers", metavar="FILE",
                         help="layer map the layer imports are checked against "
                              "(default: none, so only cycles are checked)")
@@ -281,7 +301,22 @@ def _parse_arguments(arguments):
         parser.error("--source-only cannot be combined with --mutation, --layers, or --session-id")
     if options.diff and "..." not in options.diff:
         parser.error("--diff takes a range written BASE...HEAD")
+    _validate_imported_lcov(parser, options)
     return options
+
+
+def _validate_imported_lcov(parser, options):
+    if not (options.coverage_lcov or options.coverage_commit):
+        return
+    if not (options.coverage_lcov and options.source_only and options.diff):
+        parser.error("--coverage-lcov requires --source-only, --diff and --coverage-commit")
+    _, reviewed_sha = range_ends(options.diff)
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", reviewed_sha) or options.coverage_commit != reviewed_sha:
+        parser.error("--coverage-commit must match the full reviewed SHA in --diff")
+    for _, root in options.coverage_lcov:
+        if root != "." and (not PurePosixPath(root).is_absolute() or ".." in PurePosixPath(root).parts):
+            parser.error("LCOV SOURCE_ROOT must be an absolute POSIX path or '.'")
+    options.coverage_lcov = [(Path(report).absolute(), root) for report, root in options.coverage_lcov]
 
 
 def _add_tool_map_arguments(parser):

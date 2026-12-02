@@ -4,12 +4,29 @@ Both metrics read the same test run, so one module serves them.
 """
 
 from quality_metrics.collection import NO_COVERAGE_DATA
-from quality_metrics.coverage import coverage_measurement
+from quality_metrics.coverage import coverage_measurement, not_applicable_record
 from quality_metrics.crap import FULL_COVERAGE, crap_measurements, crap_record, crap_score
 from quality_metrics.declaration import is_coverage_opted_out
 from quality_metrics.deferred import deferred_coverage_measurement, deferred_crap_measurements
 from quality_metrics.functions import touched_functions
 from quality_metrics.repo_paths import repo_relative
+
+MISSING_LCOV_FILE = "unmeasured: file missing from supplied LCOV"
+
+
+def measure_imported(target, metrics, declaration, line_hits):
+    if is_coverage_opted_out(declaration, target.language):
+        return measure_at_full_coverage(target, metrics)
+    if line_hits is None:
+        return [not_applicable_record(target, MISSING_LCOV_FILE)]
+    records = []
+    if "crap" in metrics:
+        instrumented = [function for function in touched_functions(target)
+                        if any(function.owns(line) for line in line_hits)]
+        records += crap_measurements(declaration, target, instrumented, line_hits)
+    if "coverage" in metrics:
+        records.append(coverage_measurement(target, line_hits))
+    return records
 
 
 def measure(target, metrics, declaration, coverage_run):
