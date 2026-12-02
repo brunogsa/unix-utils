@@ -48,7 +48,13 @@ Write the file in the layout of [verdict format](../../write-review-verdict/SKIL
 
 - Keep every other tag the source heading had after the lens tag. Place `[Pre-Existing]` immediately after severity.
 
-- Start the file with one line of counts under a `## Findings` heading: findings taken from each source, findings absorbed by duplicate groups, findings written.
+- Under `## Findings`, count inputs per source, duplicates absorbed, exclusions, and findings written.
+
+## Exclusions
+
+Apply before deduplication.
+
+- Exclude historical base references when confirmation verifies the parent merged and the PR targets the default branch. Keep findings where the reference still directs readers to the wrong diff or action.
 
 ## Duplicates
 
@@ -93,5 +99,7 @@ Return exactly this:
 - Per-source input counts.
 - Duplicate groups collapsed, each listing every member: `refactor#A + auto-review#B + refactor#C → #N`.
 - Total findings absorbed: a group of n findings collapsed into one absorbs n-1, so sum n-1 over all groups.
+
+- Exclusions with their source findings and evidence.
 - Output finding count.
 - The exit code of `check-finding-bodies.py` and of each prose checker.

@@ -14,6 +14,10 @@ Use the [verdict writer's candidate evaluation rubric](../../write-review-verdic
 
 - A review check whose own confidence in a finding is under 80% drops it and writes one Dropped line, never a question.
 
+- For a former-base finding, cite PR metadata for the pinned target, default branch and cited parent's merge state. Mark unavailable evidence unknown.
+
+  Record whether the reference directs readers to the wrong diff or action.
+
 Split the file into chunks of 32 findings per confirmation dispatch.
 
 - The measured basis: one confirmation agent ruled 39 findings in 35 tool calls and 138.6k tokens, so context binds before the turn cap does.

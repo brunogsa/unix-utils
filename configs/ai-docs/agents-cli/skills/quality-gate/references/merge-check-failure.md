@@ -6,6 +6,8 @@ Read this only when a §4.1 verification check fails and the merged file cannot 
 
 Move the merged file into `<RUN_DIR>`. Restore the leg sources and rendered metrics verdict to CWD, excluding the scout files and `intent-context.md`.
 
+Apply the [merge exclusions](merge-review-verdicts.md#exclusions) using confirmation evidence before routing fallback findings.
+
 When N is above 1, that means every run file for each repeated review leg, never just one.
 - Why: a restore that skips a run file loses that run's findings from the fallback verdict.
 
