@@ -4,6 +4,9 @@
 - [Instruction] **Leverage the tasklist proactively** whenever there are 2+ things to do.
   - [Why] Tracking open items keeps them visible while work proceeds.
 
+- [Instruction] Seed the live tasklist from every approved plan before executing it, including a single task or a plan approved in chat.
+  - [Why] The tasklist preserves the approved scope and progress across turns regardless of where the plan was written.
+
 - [Instruction] Use `<session scratchpad>/tasklist.md` as the sole live tasklist in Codex.
   - [Why] The HUD reads this session's file, so it reflects the same task state the agent sees.
 
