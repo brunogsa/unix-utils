@@ -28,7 +28,9 @@ NOTE_WORD_CAP = 64
 
 def print_help():
     print("""Usage: check-mermaid-complexity.py FILE [FILE ...]
-       check-mermaid-complexity.py --changed-blocks-json
+       check-mermaid --changed-blocks-json
+       check-mermaid --extract FILE...
+       check-mermaid --extract-before-edit FILE...
 
 Read Mermaid fences from Markdown or standalone .mmd diagrams.
 The hook mode reads an array of {path, line, source} objects from stdin.
@@ -52,7 +54,7 @@ def diagram_kind(source):
     raise ValueError("empty Mermaid diagram")
 
 
-def read_blocks(arguments):
+def read_blocks(arguments, *, allow_unclosed=False):
     if arguments == ["--changed-blocks-json"]:
         blocks = json.load(sys.stdin)
         if not isinstance(blocks, list):
@@ -66,7 +68,7 @@ def read_blocks(arguments):
         path = Path(argument)
         if path.suffix.lower() not in {".md", ".mmd"}:
             raise ValueError(f"{path}: expected a .md or .mmd file")
-        blocks.extend(mermaid_blocks(path.read_text(encoding="utf-8"), path))
+        blocks.extend(mermaid_blocks(path.read_text(encoding="utf-8"), path, allow_unclosed=allow_unclosed))
     return blocks
 
 
@@ -167,6 +169,9 @@ def main(arguments):
         print_help()
         return 0
     try:
+        if arguments[:1] in (["--extract"], ["--extract-before-edit"]):
+            print(json.dumps(read_blocks(arguments[1:], allow_unclosed=arguments[0] == "--extract-before-edit")))
+            return 0
         return check_blocks(read_blocks(arguments))
     except (ValueError, OSError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
         print(f"check-mermaid-complexity: {error}", file=sys.stderr)
