@@ -37,7 +37,9 @@ No signature footer needed - the file belongs to the user.
 
 ## Body parts
 
-Each finding's body holds exactly four parts: the bold priority tag, a one-sentence summary, **Suggestion**, **Trade-off of not doing it**.
+Each finding's body holds exactly four parts: the bold priority tag, the summary, **Suggestion**, **Trade-off of not doing it**.
+
+- Use the [feedback structure](review-principles.md#feedback-structure-severity-tag--summary--sugestão--trade-off-de-não-fazer) for the summary and any context it needs.
 
 - Leave out verification labels (CONFIRMED/PLAUSIBLE), "How it happens"/"Scenario"/"Spec gap" sections, a fix-or-skip prior, and scope or Scout notes.
   - Use the [pre-existing finding rules](pre-existing-and-security-findings.md) for issues the branch did not introduce. The PR adapter handles findings outside commentable lines separately.

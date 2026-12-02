@@ -31,9 +31,9 @@ Validation is expensive to abort - the work is done, and dropping it loses the r
 
 Avoid speculative "maybe"/"possibly"/"consider" at the emission gate without strong justification. Don't compensate at validation.
 
-## Feedback structure: severity tag → summary line → Sugestão → Trade-off de não fazer
+## Feedback structure: severity tag → summary → Sugestão → Trade-off de não fazer
 
-Every review comment opens with a bold, bracketed severity tag on its own line, then a one-sentence plain summary, then two bold-labeled sections:
+Every review comment opens with a bold, bracketed severity tag on its own line, followed by the summary and two bold-labeled sections.
 
 - **Severity tag**: one of the tags under "Priority tags" below, in bold.
   - It is a farol then the English tag: `**🔴 [Important]**`, `**🟡 [Recommended]**` or `**🟢 [Nit]**`.
@@ -42,7 +42,7 @@ Every review comment opens with a bold, bracketed severity tag on its own line, 
 
   - The tag must match the finding's `severity` field 1:1 - the visible tag and the machine-readable field can never disagree.
 
-- **Summary line**: one plain sentence naming the visible effect and its cause, with no bold label and no bullet.
+- **Summary**: one plain sentence naming the visible effect and its cause, with no bold label and no bullet.
   - Example: *"Fees come out 100x too high because the rate unit is wrong."*
 
   - Name the effect in what a person sees, never in internal values they never read - grid coordinates, JSON keys, offsets go in the evidence.
@@ -50,6 +50,8 @@ Every review comment opens with a bold, bracketed severity tag on its own line, 
     - Bad: *"The per-client grid fills y 0-19, but widgets already sit at y=6."* Good: *"The 18 new client widgets land on top of 5 existing dashboard widgets."*
 
   - It carries the whole finding on its own - a reader who stops there still knows whether this blocks them.
+
+  - If readers need context, precede the problem with up to four sentences explaining the relevant flow and defining unfamiliar terms. Count them toward the body budget.
 
 - **Sugestão** / **Suggestion**: the fix, shown as code whenever possible.
   - Prefer a `suggestion` fenced block whenever the replacement fits the commented lines - GitHub renders it as an applyable before/after diff, so no prose has to describe the current state.

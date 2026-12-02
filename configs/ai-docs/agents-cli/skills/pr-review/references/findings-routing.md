@@ -4,7 +4,11 @@
 
 - Route Scouts, Sides and Harness items whose fix lands in the reviewed repository to its pending review. A cross-repo finding contributes only its part about the reviewed repository.
 
-- Use `[Pre-Existing]` when the defect already exists on the default branch.
+- Place `[Pre-Existing]` immediately after the severity tag when the defect already exists on the default branch.
+
+- If a cap limits how many PR findings can be staged, omit eligible `[Pre-Existing]` findings first. Keep the omitted findings and the reason in the verdict.
+
+- Give each distinct issue its own draft comment, even when the comments use the same line.
 
 - When a stack parent introduced it, use the regular finding label and name the parent PR as the place to fix it.
 

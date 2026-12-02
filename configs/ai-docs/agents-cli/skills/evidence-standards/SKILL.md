@@ -48,8 +48,10 @@ Every proof item reaches one step of this 7-step scale, lowest first.
 
   - [Example] The line sits in a fenced block under its scenario, in the delivery report and in the PR `## Evidences` copied from it.
 
-- [Instruction] Mark a proof that only runs after merge `PENDING AFTER DEPLOY: <item> - step <N> - <who checks, when>`, never `NOT PROVEN`.
+- [Instruction] In our delivery proof, label a check that only runs after merge `PENDING AFTER DEPLOY: <item> - step <N> - <who checks, when>`.
   - [Why] A check not yet runnable is not a failed proof, so it raises no finding.
+
+  - [Example] Our PR body includes that line for every agreed post-deploy check.
 
   - [Example] An after-deploy action with no proof step, such as a terraform apply, reads `PENDING AFTER DEPLOY: <action> - <who, when>`.
 
@@ -57,8 +59,10 @@ Every proof item reaches one step of this 7-step scale, lowest first.
 
   - [Example] Infra in that repo still reaches step 6 before merge through the real-account `terraform plan`; only its post-apply read is pending.
 
-- [Instruction] Describe every `PENDING AFTER DEPLOY` item in the PR body with who runs it and when, and raise one missing there as an Important finding.
-  - [Why] A reviewer sees only the PR body, so a pending item missing there is never run.
+- [Instruction] Raise an Important finding when the PR evidence omits an agreed post-deploy check, its owner, or its timing.
+  - [Why] A check without an owner and timing can be missed after deployment.
+
+  - [Example] A colleague's PR can show QA evidence in the author's format. Pending checks list owner and timing in that format, with or without the `PENDING AFTER DEPLOY` marker.
 
 - [Instruction] Record the proof of a test written under `tdd-coder` as the RED evidence entry plus the GREEN commit.
   - [Why] `tdd-coder` blocks a commit until GREEN, so no red commit exists to cite.
