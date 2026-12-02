@@ -218,7 +218,10 @@ def utc_time_of(text, what):
     """The UTC datetime of a UTC text. Raises SourceUnreadable
     naming what the text was when it is missing or not UTC."""
     try:
-        return github_reader.parse_utc_text(text)
+        timestamp = datetime.fromisoformat(text)
+        if timestamp.tzinfo != timezone.utc:
+            raise ValueError("expected a zero UTC offset")
+        return timestamp
     except (TypeError, ValueError) as error:
         raise github_reader.SourceUnreadable(
             f"{what} {text!r} is not a UTC time") from error

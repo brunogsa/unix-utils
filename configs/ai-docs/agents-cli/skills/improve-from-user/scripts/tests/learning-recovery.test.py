@@ -217,12 +217,12 @@ BRANCH_CAPTURED_AT = datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc)
 
 
 def append_branch_learning(folder, number, captured, *,
-                           branch=FEATURE_BRANCH):
+                           branch=FEATURE_BRANCH, captured_at=None):
     record = {
         "proof_key": [f"gh:acme/orders:{number}", 1],
         "developer_note": f"note {number}", "repo": ORDERS_CHECKOUT,
         "branch": branch,
-        "captured_at": f"{captured:%Y-%m-%dT%H:%M:%SZ}"}
+        "captured_at": captured_at or f"{captured:%Y-%m-%dT%H:%M:%SZ}"}
     learning_store.append_record(folder, record, now=captured)
 
 
@@ -260,6 +260,45 @@ def test_should_attach_a_branch_learning_to_the_first_pr_opened_from_that_branch
          "https://github.com/acme/orders/pull/415")]
     assert result["unattached"] == []
     assert result["complete"] is True
+
+
+@pytest.mark.parametrize("captured_at, earlier, next_opened, later", [
+    ("2026-11-30T08:11:43.019Z", "2026-11-30T08:11:43.018999Z",
+     "2026-11-30T08:11:43.019001Z", "2026-11-30T08:11:43.020Z"),
+    ("2026-11-30T17:11:51.603457+00:00", "2026-11-30T17:11:51.603456Z",
+     "2026-11-30T17:11:51.603457Z", "2026-11-30T17:11:51.603458Z"),
+])
+def test_should_attach_to_the_earliest_pr_opened_at_or_after_a_fractional_utc_capture(
+        tmp_path, captured_at, earlier, next_opened, later):
+    append_branch_learning(tmp_path, 1, BRANCH_CAPTURED_AT,
+                           captured_at=captured_at)
+    github = FakeGitHub({ORDERS_BRANCH_PULLS_PATH: (200, [
+        branch_pr(430, later), branch_pr(401, earlier),
+        branch_pr(415, next_opened)])})
+
+    result = attach(tmp_path, github)
+
+    assert result["complete"] is True, result.get("failure")
+    assert [each["pr"] for each in result["attached"]] == [
+        "https://github.com/acme/orders/pull/415"]
+
+
+@pytest.mark.parametrize("created_at", [
+    None, "2026-12-03T11:30:00", "2026-12-03T11:30:00+01:00",
+    "2026-12-03T11:30:00.badZ",
+])
+def test_should_keep_the_learning_unattached_when_a_pr_creation_time_is_invalid_as_utc(
+        tmp_path, created_at):
+    append_branch_learning(tmp_path, 1, BRANCH_CAPTURED_AT)
+    github = FakeGitHub({ORDERS_BRANCH_PULLS_PATH: (200, [
+        branch_pr(415, created_at)])})
+
+    result = attach(tmp_path, github)
+
+    assert result["complete"] is False
+    assert result["attached"] == []
+    assert len(result["unattached"]) == 1
+    assert f"{created_at!r} is not a UTC time" in result["failure"]
 
 
 def test_should_attach_a_branch_learning_to_a_pr_listed_on_the_second_page_of_the_branchs_prs(
