@@ -92,6 +92,8 @@ it('should filter by assignee', ...);
 - [Instruction] For a guard whose contract is "never allow X", test its failure paths - missing input, parse error, unmatched case - and assert each blocks rather than allows.
   - [Why] Two guards failed open; every untested error branch of a deny rule is a silent allow.
 
+  - [Example] A CLI invocation ending with `--output` exercises the missing-value branch. The expected exit status signals refusal to scripts, and stderr identifies `--output` as missing its value.
+
 - [Instruction] **Observably-non-empty BEFORE and AFTER** - for filter/transition tests (UI or API), baseline and final state must both be non-empty.
   - [Why] Empty-to-something only proves the filter renders/returns something - not that it changes the result meaningfully.
 
