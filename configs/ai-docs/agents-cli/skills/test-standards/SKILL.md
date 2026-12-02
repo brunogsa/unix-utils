@@ -224,6 +224,8 @@ Distinguish the two rules above: the code-path rule collapses cases that reach o
 - [Instruction] One test = one behavior asserted; a title joined by "and" (or covering two independent behaviors) splits into two tests.
   - [Why] A compound assertion hides which half broke - you re-read the body to find out, instead of scanning the title.
 
+  - [Example] Billing and fulfillment cases share an order fixture. Each case names its destination and checks that destination's expected payload, so failures identify the affected consumer.
+
 - [Instruction] Group tests by intent - happy path, corner cases, failure scenarios - using nested describe blocks.
   - [Why] Readers scanning "what does this do when it works?" shouldn't wade through error paths to find out.
 
