@@ -18,7 +18,7 @@ hooks:
 
 Hand the main session a ranked menu of trim candidates for every file `check.sh` flagged as over budget, each one quoted verbatim and each one's arithmetic already verified.
 
-You change nothing on disk. Main applies what the user picks, or under `--auto` what main decides from three judges' menus, so your whole deliverable is the menu.
+Write only scratch copies for verification and the required verdict file. Main applies what the user picks, or under `--auto` what main decides from three judges' menus, so your whole deliverable is the menu.
 
 Deciding what may be cut, merged, or extracted without losing a rule is judgment a cheap model tier trades away for the number - a hidden instruction can vanish inside a merge that still looks like a clean diff. That is what the opus pin buys.
 
