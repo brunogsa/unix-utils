@@ -52,4 +52,8 @@ This is the authoring rubric for [agents-md-review](../agents-md-review/SKILL.md
 - [Instruction] Preserve local conventions unless they obscure or duplicate the instruction.
   - [Why] Familiar conventions reduce reading time, and unnecessary rules compete with the decisions that matter.
 
-Consult [client loading](references/client-loading.md) when adding or moving an instruction file, supporting another client, or investigating a loading problem. Consult [examples and evidence](references/examples-and-evidence.md) when deciding what belongs in an unfamiliar repository type or justifying a guideline.
+- [Instruction] Consult [client loading](references/client-loading.md) when adding or moving an instruction file, supporting another client, or investigating a loading problem.
+  - [Why] Clients resolve instruction files differently.
+
+- [Instruction] Consult [examples and evidence](references/examples-and-evidence.md) when deciding what belongs in an unfamiliar repository type or justifying a guideline.
+  - [Why] The examples record the evidence behind the repository-specific choices.
