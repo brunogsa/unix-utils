@@ -34,4 +34,4 @@ The developer attribution above assumes a human wrote the mark. Preserve AI prov
 
 For a pending draft, return the intended disposition using the verified original and human-edited body. A note preserves the finding. Answer a question from pinned evidence. An instruction may revise a finding. Only an explicit human request to remove it authorizes deletion.
 
-Return a held disposition on conflicting requests, failed verification, or unsupported answers. The caller captures the decision before editing GitHub and completes the receipt only after verified readback. The human submits the review.
+Return a held disposition on conflicting requests, failed verification, or unsupported answers. The caller captures the decision before editing GitHub and completes an edited receipt after verified readback or records a held receipt with the reason no edit was made. The human submits the review.
