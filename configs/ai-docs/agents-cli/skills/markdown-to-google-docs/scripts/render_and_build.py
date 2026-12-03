@@ -225,7 +225,7 @@ def verify_media_counts(text, out_docx):
     and the Google Doc would silently lose it.
     """
     media = subprocess.run(["unzip", "-l", str(out_docx)],
-                           capture_output=True, text=True).stdout
+                           capture_output=True, text=True, check=True).stdout
     media_count = media.count("word/media/")
     img_refs = len(get_image_targets_outside_code(text))
     if media_count != img_refs:
