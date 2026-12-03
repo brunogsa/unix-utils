@@ -7,5 +7,5 @@ Read this on every `create-pr` run (step 1), after the interview answers are in 
   - `### References` joins them there as authored content, so the appendix survives even when no spec/plan resolved.
 
 - **CRITICAL: Both halves of a spec/plan reach the PR by script, never by re-authoring** -- the main session derives the list, and step 2's agent runs the extractors.
-  - Sections come from `scripts/extract-md-sections.py`; diagrams from `scripts/extract-mermaid-blocks.sh`, whose every fenced `mermaid` block becomes the Architecture section and leaves the appendix.
+  - Sections come from `scripts/extract-md-sections.py`. The Architecture section takes every fenced `mermaid` block from `scripts/extract-mermaid-blocks.py`, leaving those diagrams out of the appendix.
   - A re-summarized section or a re-drawn diagram diverges from what the spec/plan was reviewed against, and nothing downstream catches the divergence.

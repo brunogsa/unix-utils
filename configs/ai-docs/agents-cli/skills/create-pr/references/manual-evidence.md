@@ -38,7 +38,7 @@ Read before writing any `<a id="scenario-N"></a>` block in `## Evidences`.
   - `scripts/check-pr-page-fit.py` charges a collapsed block only its `<summary>` line, then skips to `</details>`.
   - 200 lines of cURL and JSON inside cost the same 1 line a one-sentence summary would. There is no page-budget reason to ever summarize evidence.
 
-- **The only real ceiling is GitHub's 65536-character body cap**, already guarded by `scripts/check-pr-body-size.sh`.
+- **The only real ceiling is GitHub's 65536-character body cap**, already guarded by `scripts/check-pr-body-size.py`.
   - Pushing that cap means eliding inside the oversized payload per the rule above, never dropping the request or status line.
 
 ## No artifact, no scenario

@@ -58,7 +58,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
 2. Build the Architecture section by running the extractor, never by re-drawing a diagram:
 
    ```bash
-   ~/.claude/skills/create-pr/scripts/extract-mermaid-blocks.sh <spec-or-plan> [<file> ...]
+   ~/.claude/skills/create-pr/scripts/extract-mermaid-blocks.py <spec-or-plan> [<file> ...]
    ```
 
    Paste its output as-is. A re-drawn diagram silently diverges from the one the spec/plan was reviewed against.

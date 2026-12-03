@@ -8,7 +8,7 @@ the kept sections in file order.
 Built for embedding chosen slices of spec_<slug>.md /
 plan_<slug>.md into a PR description without hand-copying,
 since the whole file usually blows GitHub's 65536-char body
-cap (see the sibling check-pr-body-size.sh).
+cap (see the sibling check-pr-body-size.py).
 
 Content before the first kept heading (title, preamble) is
 dropped, as are any "## " sections you don't name.

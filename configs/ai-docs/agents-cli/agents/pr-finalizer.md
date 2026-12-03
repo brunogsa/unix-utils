@@ -54,7 +54,7 @@ The repo's template is the base structure, never the thing being replaced.
 
    ```bash
    ~/.claude/scripts/check-doc-format density <file>
-   ~/.claude/skills/create-pr/scripts/check-pr-body-size.sh <file>
+   ~/.claude/skills/create-pr/scripts/check-pr-body-size.py <file>
    python3 ~/.claude/scripts/check-evidence-section.py --risk <tier> <file>
    ~/.claude/scripts/check-pr-mermaid.sh <file>
    ```
