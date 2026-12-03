@@ -282,6 +282,7 @@ list_line_ref_candidates() {
 #
 # shellcheck disable=SC2094
 for file in "$@"; do
+    case "$file" in *.md|*.markdown) ;; *) continue ;; esac
     line_num=0
     in_fence=0
     while IFS= read -r line || [ -n "$line" ]; do

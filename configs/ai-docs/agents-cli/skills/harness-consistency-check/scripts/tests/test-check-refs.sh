@@ -325,6 +325,19 @@ it_should_still_scan_a_link_after_an_unpaired_backtick() {
     rm -rf "$d"
 }
 
+it_should_check_markdown_links_without_treating_shell_fixtures_as_links() {
+    echo "it_should_check_markdown_links_without_treating_shell_fixtures_as_links"
+    local d; d=$(new_fixture)
+    printf '%s\n' "fixture='[example](missing-fixture.md)'" > "$d/example.sh"
+    printf '%s\n' '[guide [with details]](missing-guide.md)' > "$d/source.md"
+    local status; bash "$CHECK" "$d/example.sh" "$d/source.md" >"$RUN_TMP/check-refs-out.txt" 2>&1; status=$?
+    assert_status "exits 1" "1" "$status"
+    assert_eq "reports only the real Markdown reference" \
+        "$d/source.md:1 -> missing-guide.md" "$(cat "$RUN_TMP/check-refs-out.txt")"
+    rm -rf "$d"
+}
+
+it_should_check_markdown_links_without_treating_shell_fixtures_as_links
 it_should_report_a_markdown_link_whose_target_is_a_git_remote_branch_name
 it_should_report_a_markdown_link_whose_target_is_the_na_abbreviation
 it_should_pass_a_markdown_link_ref_that_resolves
